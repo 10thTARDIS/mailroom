@@ -279,7 +279,7 @@ export class MailActions {
   }
 
   async setFlagged(ids: Id[], flagged: boolean): Promise<void> {
-    await this.keyword(ids, KEYWORD_FLAGGED, flagged, flagged ? "Starred" : "Unstarred");
+    await this.keyword(ids, KEYWORD_FLAGGED, flagged, flagged ? "Put in the in-tray" : "Took out of the in-tray");
   }
 
   /**

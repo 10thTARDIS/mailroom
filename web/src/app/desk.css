@@ -338,11 +338,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  /* ONE ROW (#162): ui/desk/SelectionToolbar.tsx measures it and moves the
+     rightmost buttons into More; it never wraps. */
+  flex-wrap: nowrap;
   padding: 6px 12px;
   border-top: 1px solid var(--border);
   background: var(--bg-selected);
 }
+.desk-toolbar > .button, .desk-toolbar .desk-refile, .desk-toolbar .desk-more, .desk-toolbar-count { flex: none; }
+.desk-toolbar .button { white-space: nowrap; }
+.desk-more { position: relative; }
+.desk-more > .pane-menu { left: 0; right: auto; }
+/* The count takes what Clear leaves, and no more. */
+.desk-toolbar-count { white-space: nowrap; }
 
 .desk-toolbar-count {
   font-size: 0.8571rem;

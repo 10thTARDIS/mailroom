@@ -50,7 +50,7 @@ A rule files, labels or flags mail as it arrives.
 1. Open a message, then choose **More** → **Create a rule from this message…**, and pick the basis: **From this sender**, **From anyone at** the domain, **With this subject** or **From this mailing list**. Or go to Settings → **Rules** → **New rule**.
 2. Under **Only for messages that are**, optionally limit the rule to one kind of message: **Personal mail**, **Receipts and account mail**, **Promotions**, **Notifications**, **Mailing lists and newsletters**, **Other automatic mail**, or leave **Any kind of message**.
 3. Under **When a message matches**, add conditions (for example **Sender** **is** an address, or **Subject** **contains** a word) joined by **all of** or **any of**.
-4. Under **Do this**, add actions: **Apply label**, **Mark important**, **Star it**, **Skip the inbox**, **Archive it**, or **Stop processing further rules**.
+4. Under **Do this**, add actions: **Apply label**, **Mark important**, **Put it in the in-tray**, **Skip the inbox**, **Archive it**, or **Stop processing further rules**.
 5. Choose **Check what this matches** to see how many of your messages the rule would catch, with examples.
 6. Choose **Save rule**.
 
@@ -76,7 +76,7 @@ A **label** describes what mail is about and a message can have several. Press `
 
 **Folders** are your provider's own folders. Drag a message onto a folder or label in the sidebar to file it.
 
-**Needs a category** is a separate queue where Mailroom asks about mail it could not categorise; **Label all** files a group at once.
+**Needs sorting** is the one queue for mail nothing has placed yet: it is in the sidebar under your areas, and `g` then `n` opens it. It holds mail no area claims and the mail Mailroom could not categorise, so you can sort both in one place. Where Mailroom has a question about a group of messages it asks it there; **Label all** files a group at once, and `-` marks a message as not needing sorting.
 
 ## Clean up old senders
 

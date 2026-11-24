@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE COMPOSER TOOLBAR'S MENUS (#162/#151): "Text style" and "More". One component for
+// THE TOOLBARS' MENUS (#162/#151): the composer's "Text style" and "More", the desk selection bar's "More". One component for
 // both, so the keyboard model is learned once.
 //
 // A real `role="menu"`: ArrowUp/Down, Home/End, Escape and click-outside, the same as
-// the reading pane's More menu (ui/pane/PaneToolbar.tsx). Toggles are
+// the reading pane's More menu (pane/PaneToolbar.tsx). Toggles are
 // `menuitemcheckbox` with `aria-checked`, choices among alternatives (a font, a size)
 // are `menuitemradio`; `aria-pressed` is not a menu item's attribute. Escape is
 // stopped here for the reason the pane's menu gives: the composer's own Escape
@@ -33,7 +33,7 @@ export type MenuEntry =
   | { kind: "heading"; id: string; label: string }
   | { kind: "separator"; id: string };
 
-export function EditorMenu({
+export function ToolbarMenu({
   label,
   entries,
   onClose,

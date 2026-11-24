@@ -193,6 +193,11 @@
 //                                 Escape closing the token dialog, the banner
 //                                 not a polite live region, or the cleanup
 //                                 unable to deny the requests
+//    37  WRAP <toolbar>     — a toolbar (the composer's formatting bar or Send row,
+//                             the reading toolbar, the desk's selection toolbar, the
+//                             top bar) is on more than one line, or runs past its own
+//                             edge, at 1440/1024/768/390/320 px; or one of the
+//                             guard's own negative controls stayed green
 //    32  PHONEMENUS <menu>      — at 320 or 390 px wide, portrait or rotated, a
 //                                 pop-up menu (the desk's Re-file with two
 //                                 rows selected, the list's Move to area, the
@@ -286,6 +291,7 @@ const tally = {
   folded: 0,
   phoneWidth: 0,
   phoneMenus: 0,
+  wrapGuard: 0,
   composerEditor: 0,
   quote: 0,
   keys: 0,
@@ -1286,7 +1292,7 @@ const SURFACES = [
     name: "compose-text-colour-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await page.click('section.compose button[aria-label="Text colour"]');
+        await composerClick(page, "Text colour");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -1295,17 +1301,28 @@ const SURFACES = [
     name: "compose-highlight-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await page.click('section.compose button[aria-label="Highlight colour"]');
+        await composerClick(page, "Highlight colour");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
   },
   {
-    name: "compose-font-select-focused",
+    // THE TEXT STYLE MENU, open: font and size in one menu (#162). The menu is a
+    // role=menu of radios, which axe judges only while it is on screen.
+    name: "compose-text-style-menu",
     async open(page) {
       await openComposeWith(page, async () => {
-        await page.focus('section.compose select[aria-label="Font"]');
-        await waitForSelectorD(page, 'section.compose select[aria-label="Font"]:focus', { timeout: 30000 });
+        await page.click('section.compose .editor-toolbar button[data-tool="textStyle"]');
+        await waitForSelectorD(page, 'section.compose .editor-toolbar [role="menu"] [role="menuitemradio"]', { timeout: 30000 });
+      });
+    },
+  },
+  {
+    // THE MORE MENU, open (#162): strike, code, picture, table, clear formatting ...
+    name: "compose-more-menu",
+    async open(page) {
+      await openComposeWith(page, async () => {
+        await composerMoreOpen(page);
       });
     },
   },
@@ -6012,6 +6029,43 @@ async function quotedReplyCarry(page) {
   }
 }
 
+/** THE COMPOSER'S TOOLBAR IS ONE ROW WITH A MORE MENU (#162), so a control is either
+ * on the bar or inside More. These two helpers name a control and find it either way,
+ * so a surface or a step does not depend on where the width put it. */
+async function composerMoreOpen(page) {
+  if (await page.$('section.compose .editor-toolbar [role="menu"]')) return;
+  await page.click('section.compose .editor-toolbar button[data-tool="more"]');
+  await waitForSelectorD(page, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
+}
+async function composerMenuClose(page) {
+  if (!(await page.$('section.compose .editor-toolbar [role="menu"]'))) return;
+  await page.keyboard.press("Escape");
+  await until("the toolbar menu closed", 10000, () => page.evaluate(() => !document.querySelector('section.compose .editor-toolbar [role="menu"]')), 33);
+}
+/** The selector of a composer toolbar control, wherever it is: on the bar, or in
+ * More's menu (opened here if it is not). */
+async function composerControl(page, name) {
+  const onBar = 'section.compose .editor-toolbar > button[aria-label="' + name + '"]';
+  if (await page.$(onBar)) return onBar;
+  await composerMoreOpen(page);
+  return 'section.compose .editor-toolbar [role^="menuitem"][aria-label="' + name + '"]';
+}
+async function composerClick(page, name) {
+  await page.click(await composerControl(page, name));
+}
+/** Picks a font or size from the Text style menu: `group` is fontFamily or fontSize. */
+async function composerStyle(page, group, value) {
+  await page.click('section.compose .editor-toolbar button[data-tool="textStyle"]');
+  await waitForSelectorD(page, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
+  const ok = await page.evaluate((g, v) => {
+    const el = [...document.querySelectorAll('section.compose .editor-toolbar [role="menu"] [data-group]')].find((e) => e.dataset.group === g && e.dataset.value === v);
+    if (!el) return false;
+    el.click();
+    return true;
+  }, group, value);
+  if (!ok) throw new Fail(33, "COMPOSER the Text style menu has no " + group + " " + JSON.stringify(value));
+}
+
 /** Opens the composer the way the "compose" surface does, then runs `use` (opens
  * a palette, focuses a select). One place, so the beta-2 surfaces cannot drift from
  * the surface they extend. */
@@ -6029,7 +6083,7 @@ async function openComposeWith(page, use) {
  * editor), the arrow keys are. Used by the table surfaces. */
 async function insertTableWithText(page, rows) {
   await page.click("section.compose .editor-surface");
-  await page.click('section.compose button[aria-label="Insert table"]');
+  await composerClick(page, "Insert table");
   await waitForSelectorD(page, "section.compose .editor-surface table th", { timeout: 30000 });
   for (let r = 0; r < rows.length; r++) {
     for (let c = 0; c < rows[r].length; c++) {
@@ -6283,14 +6337,14 @@ async function composerEditorSurfaces(page, cdp) {
   await page.keyboard.down("Control");
   await page.keyboard.press("a");
   await page.keyboard.up("Control");
-  await page.click('section.compose button[aria-label="Text colour"]');
+  await composerClick(page, "Text colour");
   await waitForSelectorD(page, 'section.compose .editor-palette button[aria-label="Red"]', { timeout: 10000 });
   await page.click('section.compose .editor-palette button[aria-label="Red"]');
   await until("the palette closed and focus returned to the body", 10000, () =>
     page.evaluate(() => !document.querySelector("section.compose .editor-palette") && document.activeElement && document.activeElement.classList.contains("editor-surface")),
   33);
-  await page.select('section.compose select[aria-label="Font size"]', "18px");
-  await page.select('section.compose select[aria-label="Font"]', "Georgia, 'Times New Roman', serif");
+  await composerStyle(page, "fontSize", "18px");
+  await composerStyle(page, "fontFamily", "Georgia, 'Times New Roman', serif");
   const toolbarApplied = await page.evaluate(() => {
     const root = document.querySelector("section.compose .editor-surface");
     return [...root.querySelectorAll("span[style]")].map((e) => e.getAttribute("style"));
@@ -6307,30 +6361,47 @@ async function composerEditorSurfaces(page, cdp) {
   // has no layout), Tab leaving from the last cell without adding a row, and the
   // style attributes exactly as the editor writes them (jsdom re-serialises them).
   const TABLE_ONLY = ["Add row above", "Add row below", "Add column left", "Add column right", "Delete row", "Delete column", "Header row", "Delete table"];
+  // THE TABLE TOOLS ARE IN MORE, under a Table heading, ONLY WHILE THE CURSOR IS IN A
+  // TABLE (#162). Outside one they are not offered at all; inside they are menu
+  // items of a menu, not unavailable buttons. The state of each is read from the
+  // accessibility tree with More open.
   const controlState = async () => {
+    await composerMoreOpen(page);
     const out = {};
     for (const name of ["Insert table"].concat(TABLE_ONLY)) {
-      const snap = await axSnapshot(page, 'section.compose button[aria-label="' + name + '"]');
+      const snap = await axSnapshot(page, 'section.compose .editor-toolbar [role^="menuitem"][aria-label="' + name + '"]');
       out[name] = snap ? { role: snap.role, name: snap.name, disabled: !!snap.disabled } : null;
     }
+    out["__heading"] = await page.evaluate(() => [...document.querySelectorAll("section.compose .editor-toolbar [role=menu] .editor-menu-heading")].map((h) => h.textContent).includes("Table"));
+    await composerMenuClose(page);
+    // Closing the menu returns focus to More; the steps that follow type into the
+    // body, so put focus back where the caret already is.
+    await page.evaluate(() => document.querySelector("section.compose .editor-surface").focus());
     return out;
   };
-  const expectControls = (state, insertDisabled, tableDisabled, where) => {
+  const expectControls = (state, insertDisabled, tableAvailable, where) => {
     for (const [name, st] of Object.entries(state)) {
-      if (!st || st.role !== "button" || st.name !== name) fail(where + ": the control " + JSON.stringify(name) + " is not a button of that name in the accessibility tree: " + JSON.stringify(st));
-      const want = name === "Insert table" ? insertDisabled : tableDisabled;
-      if (st.disabled !== want) fail(where + ": " + JSON.stringify(name) + " should " + (want ? "" : "not ") + "be announced as unavailable: " + JSON.stringify(st));
+      if (name === "__heading") continue;
+      const isInsert = name === "Insert table";
+      if (!isInsert && !tableAvailable) {
+        if (st) fail(where + ": the table tool " + JSON.stringify(name) + " is offered outside a table: " + JSON.stringify(st));
+        continue;
+      }
+      if (!st || st.role !== "menuitem" || st.name !== name) fail(where + ": the control " + JSON.stringify(name) + " is not a menu item of that name in the accessibility tree: " + JSON.stringify(st));
+      if (isInsert && st.disabled !== insertDisabled) fail(where + ": " + JSON.stringify(name) + " should " + (insertDisabled ? "" : "not ") + "be announced as unavailable: " + JSON.stringify(st));
+      if (!isInsert && st.disabled) fail(where + ": " + JSON.stringify(name) + " is announced as unavailable inside a table: " + JSON.stringify(st));
     }
+    if (state["__heading"] !== tableAvailable) fail(where + ": the Table heading should " + (tableAvailable ? "" : "not ") + "be in More");
   };
   await page.evaluate(() => document.querySelector("section.compose .editor-surface").focus());
   await page.keyboard.down("Control");
   await page.keyboard.press("End");
   await page.keyboard.up("Control");
-  expectControls(await controlState(), false, true, "outside a table");
+  expectControls(await controlState(), false, false, "outside a table");
 
-  await page.click('section.compose button[aria-label="Insert table"]');
+  await composerClick(page, "Insert table");
   await waitForSelectorD(page, "section.compose .editor-surface table th", { timeout: 10000 });
-  expectControls(await controlState(), true, false, "inside a table");
+  expectControls(await controlState(), true, true, "inside a table");
 
   // (Tiptap writes a style as the browser's own "prop: value;" text, so the fixed
   // #999 reads back as rgb(153, 153, 153): the same colour. Compared declaration by
@@ -6401,16 +6472,18 @@ async function composerEditorSurfaces(page, cdp) {
 
   // The toolbar acts in the real browser: add a row and a column, then delete the table.
   await page.click("section.compose .editor-surface table tr:nth-child(2) td:nth-child(2)");
-  await page.click('section.compose button[aria-label="Add row below"]');
-  await page.click('section.compose button[aria-label="Add column right"]');
+  await composerClick(page, "Add row below");
+  await page.click("section.compose .editor-surface table tr:nth-child(2) td:nth-child(2)");
+  await composerClick(page, "Add column right");
   const grown = await page.evaluate(() => {
     const t = document.querySelector("section.compose .editor-surface table");
     return [t.rows.length, t.rows[0].cells.length];
   });
   if (grown.join() !== "4,4") fail("Add row below / Add column right made a " + grown.join("x") + " table, not 4x4");
-  await page.click('section.compose button[aria-label="Delete table"]');
+  await page.click("section.compose .editor-surface table tr:nth-child(2) td:nth-child(2)");
+  await composerClick(page, "Delete table");
   await until("the table is gone", 10000, () => page.evaluate(() => !document.querySelector("section.compose .editor-surface table")), 33);
-  expectControls(await controlState(), false, true, "after Delete table");
+  expectControls(await controlState(), false, false, "after Delete table");
   const afterTables = await page.evaluate(() => window.__cspViolations.slice());
   if (afterTables.length) fail("CSP violations while using tables: " + JSON.stringify(afterTables));
   if (requested.length) fail("tables caused requests to " + PAYLOAD_HOST + ": " + requested.join(", "));
@@ -6419,9 +6492,16 @@ async function composerEditorSurfaces(page, cdp) {
   // unavailable, or a Tab that does not leave, would be seen (the same functions
   // on a page that has been made to misbehave).
   await control("composer-table-state-check", async () => {
-    await page.evaluate(() => document.querySelector('section.compose button[aria-label="Delete table"]').removeAttribute("aria-disabled"));
-    const st = await controlState();
-    return st["Delete table"] && st["Delete table"].disabled === false;
+    // Back into a table, where Insert table must be announced unavailable; then
+    // remove that announcement and the same reading must see the difference.
+    await page.click("section.compose .editor-surface");
+    await composerClick(page, "Insert table");
+    await waitForSelectorD(page, "section.compose .editor-surface table th", { timeout: 10000 });
+    await composerMoreOpen(page);
+    await page.evaluate(() => document.querySelector('section.compose .editor-toolbar [role^="menuitem"][aria-label="Insert table"]').removeAttribute("aria-disabled"));
+    const snap = await axSnapshot(page, 'section.compose .editor-toolbar [role^="menuitem"][aria-label="Insert table"]');
+    await composerMenuClose(page);
+    return !!snap && snap.disabled === false;
   });
   await page.evaluate(() => { window.__cspViolations.length = 0; });
 
@@ -7113,7 +7193,7 @@ async function phoneWidthSurfaces(page, contactIds) {
           paneClient: pane.clientWidth,
           rowScroll: row.scrollWidth,
           rowClient: row.clientWidth,
-          buttons: [...row.querySelectorAll(":scope > .button, :scope > .pane-more > .button")].map((b) => b.textContent.trim()),
+          buttons: [...row.querySelectorAll(":scope > .button, :scope > .pane-more > .button")].map((b) => b.getAttribute("aria-label") || b.textContent.trim()),
         };
       });
     {
@@ -7180,7 +7260,11 @@ async function phoneWidthSurfaces(page, contactIds) {
       // Reply all still on a row that overflows is the squeeze not happening; the
       // overflow check above names it, and this names the cause (measured on the
       // unfixed code: the row needed 574 px of 493, with Reply all on it).
-      if (r.rowScroll > r.rowClient + 1 && r.buttons.includes("Reply all")) bad.push("ROW-NOT-SQUEEZED Reply all is on a " + r.rowClient + "px row that needs " + r.rowScroll + "px " + JSON.stringify(r.buttons));
+      // THE FIXED SET (#162): Archive, In-tray, Snooze, Reply and Reply all are on the
+      // bar at every width, in that order — words when there is room, icons with the
+      // same names when there is not. (An icon's name is its aria-label.)
+      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Remove from in-tray$/, "In-tray"));
+      if (fixed.join("|") !== "Archive|In-tray|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
       if (bad.length) {
         failures.push(
           "PHONEWIDTH " + v.name + " at " + DESKTOP_SIZE.width + "x" + DESKTOP_SIZE.height + ": " + bad.length + " offender(s)\n  " + bad.join("\n  "),
@@ -7354,8 +7438,12 @@ async function phoneMenusSurfaces(page) {
     await until("phone-menus: the selection toolbar shows 2 selected", 15000, () =>
       p.evaluate(() => /2 selected|^2/.test((document.querySelector(".desk-toolbar-count") || {}).textContent || "")),
     );
+    // Re-file is on the bar when there is room for it and listed inside More when
+    // there is not (#162, the one-row selection toolbar): either way the menu that
+    // opens holds every area, and is held to the same fit.
     await p.evaluate(() => {
-      [...document.querySelectorAll(".desk-toolbar button")].find((b) => /^Re-file/.test((b.textContent || "").trim())).click();
+      const re = [...document.querySelectorAll(".desk-toolbar button")].find((b) => /^Re-file/.test((b.textContent || "").trim()));
+      (re || document.querySelector(".desk-toolbar .desk-more > button")).click();
     });
     await waitForSelectorD(p, '.desk-toolbar [role="menu"]', { timeout: 10000 });
   };
@@ -7543,6 +7631,208 @@ async function phoneMenusSurfaces(page) {
   console.log(
     "phone-menus       " + rows.length + " menu checks (" + MENUS.length + " menus x " + MENU_SIZES.length +
       " sizes, portrait and landscape) on screen, scrollable to the last item, not covered; 2 probe controls tripped",
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// THE WRAP GUARD (#162/#151). Exit 37, WRAP.
+// ---------------------------------------------------------------------------
+//
+// No toolbar wraps. The survey that preceded v1.105 found the composer's formatting
+// bar on thirty lines at 760 px, the Send row on three, the desk's selection bar on
+// two at an ordinary laptop's width — and nothing in the suite noticed, because
+// axe judges names and contrast and the phone pass judges the PAGE's width. A bar
+// that wraps hides its controls on a line nobody looks at; one that overflows
+// sideways hides them off the edge.
+//
+// WHAT IT MEASURES. At 1440, 1024, 768, 390 and 320 px, for each toolbar — the
+// composer's formatting bar, its Send row (new message, and a reply, which has
+// Send & archive), the reading toolbar, the desk's selection toolbar and the top
+// bar — the controls' vertical centres are clustered: more than one cluster is a
+// second line. And the row's own scrollWidth against its clientWidth: a row that
+// stayed on one line by running past its edge fails too.
+//
+// ⚠ IN-RUN NEGATIVE CONTROLS, because a guard that has never gone red is a claim:
+//   (1) a wide dummy control is added to each toolbar with wrapping switched on —
+//       the measure must name a second line;
+//   (2) a dummy 3000 px wide control is added to the reading toolbar with wrapping
+//       off — the measure must name the overflow.
+// If either stays clean, the run fails with CONTROLPASSED.
+const WRAP_SIZES = [
+  { width: 1440, height: 900, mobile: false },
+  { width: 1024, height: 768, mobile: false },
+  { width: 768, height: 1024, mobile: false },
+  { width: 390, height: 844, mobile: true },
+  { width: 320, height: 568, mobile: true },
+];
+
+/** Runs in the page. `sel` names the toolbar; the verdict says how many lines its
+ * controls are on and how far it overflows. Controls inside a menu or a listbox are
+ * not part of the row (they are laid out where they open). */
+function oneLineProbe(sel) {
+  const c = document.querySelector(sel);
+  if (!c) return { missing: true, sel };
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  const items = [...c.querySelectorAll("button, select, input, a[href], [role=status], .brand, .desk-toolbar-count, .compose-save-state")].filter(
+    (el) => visible(el) && !el.closest('[role="menu"], [role="listbox"], .search-suggestions, .editor-palette'),
+  );
+  const lines = [];
+  for (const el of items) {
+    const r = el.getBoundingClientRect();
+    const mid = r.top + r.height / 2;
+    const line = lines.find((l) => Math.abs(l.mid - mid) <= Math.min(l.h, r.height) / 2);
+    if (line) line.n += 1;
+    else lines.push({ mid, h: r.height, n: 1 });
+  }
+  const box = c.getBoundingClientRect();
+  return {
+    sel,
+    items: items.length,
+    lines: lines.length,
+    overflowX: Math.round(c.scrollWidth - c.clientWidth),
+    width: Math.round(box.width),
+    pageOverflow: Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  };
+}
+
+async function wrapGuardSurfaces(page) {
+  const plain = FIX.messages.find((m) => m.subject === "Lunch on Thursday?") || FIX.messages[0];
+  const failures = [];
+  let measured = 0;
+  const judge = (size, name, v) => {
+    measured += 1;
+    if (v.missing) return failures.push("WRAP " + name + " at " + size.width + "px: no `" + v.sel + "` on the page, so nothing was measured");
+    if (v.items < 2) return failures.push("WRAP " + name + " at " + size.width + "px: only " + v.items + " control(s) found in `" + v.sel + "` — a verdict from that proves little");
+    if (v.lines > 1) failures.push("WRAP " + name + " at " + size.width + "px is on " + v.lines + " lines (" + v.items + " controls, " + v.width + "px wide)");
+    if (v.overflowX > 1) failures.push("WRAP " + name + " at " + size.width + "px overflows its own width by " + v.overflowX + "px");
+  };
+  const waitPane = async () => {
+    await waitForSelectorD(page, "aside.thread-pane .thread-toolbar", { timeout: 30000 });
+    await until("wrap guard: the open message is " + JSON.stringify(plain.subject), 30000, () =>
+      page.evaluate((subj) => {
+        const h = document.querySelector("h1.thread-subject");
+        return !!h && h.textContent.indexOf(subj) >= 0;
+      }, plain.subject),
+    );
+  };
+
+  /** The negative controls, on one toolbar. */
+  const controlOn = async (size, name, sel, mode) => {
+    tally.controlsRun += 1;
+    await page.evaluate((s, m) => {
+      const c = document.querySelector(s);
+      if (m === "wrap") {
+        c.setAttribute("data-wrap-control", "1");
+        c.style.setProperty("flex-wrap", "wrap");
+      }
+      for (let i = 0; i < (m === "wrap" ? 3 : 1); i += 1) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "button";
+        b.setAttribute("data-wrap-dummy", "1");
+        b.textContent = "dummy control";
+        b.style.cssText = m === "wrap" ? "flex:none;width:70%;" : "flex:none;width:3000px;";
+        c.appendChild(b);
+      }
+    }, sel, mode);
+    await sleep(300);
+    const v = await page.evaluate(oneLineProbe, sel);
+    await page.evaluate((s) => {
+      const c = document.querySelector(s);
+      for (const d of c.querySelectorAll("[data-wrap-dummy]")) d.remove();
+      if (c.hasAttribute("data-wrap-control")) {
+        c.removeAttribute("data-wrap-control");
+        c.style.removeProperty("flex-wrap");
+      }
+    }, sel);
+    const named = mode === "wrap" ? v.lines > 1 : v.overflowX > 1;
+    if (!named) {
+      throw new Fail(
+        10,
+        "CONTROLPASSED wrap-guard/" + name + "/" + mode + " at " + size.width + "px: a wide control added to `" + sel + "` was not reported (" + JSON.stringify(v) +
+          ") — a clean verdict from the guard would mean nothing",
+      );
+    }
+    tally.controlsTripped += 1;
+  };
+
+  try {
+    for (const size of WRAP_SIZES) {
+      await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 3 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+      const control = size.width === 1024;
+
+      // ---- the desk: the top bar, and the selection toolbar with two rows picked
+      await load(page, "#/inbox/review");
+      await waitForDesk(page);
+      await sleep(300);
+      judge(size, "top bar", await page.evaluate(oneLineProbe, ".topbar"));
+      if (control) await controlOn(size, "top-bar", ".topbar", "wrap");
+      await until("wrap guard: two desk rows can be selected", 30000, () =>
+        page.evaluate(() => document.querySelectorAll("button.desk-sender").length >= 2),
+      );
+      await page.evaluate(() => {
+        const b = document.querySelectorAll("button.desk-sender");
+        b[0].click();
+        b[1].click();
+      });
+      await until("wrap guard: the selection toolbar shows 2 selected", 15000, () =>
+        page.evaluate(() => /2 selected|^2/.test((document.querySelector(".desk-toolbar-count") || {}).textContent || "")),
+      );
+      await sleep(300);
+      judge(size, "desk selection toolbar", await page.evaluate(oneLineProbe, ".desk-toolbar"));
+      if (control) await controlOn(size, "desk-selection", ".desk-toolbar", "wrap");
+
+      // ---- the reading toolbar
+      await load(page, "#/all?m=" + plain.id);
+      await waitPane();
+      await sleep(400);
+      judge(size, "reading toolbar", await page.evaluate(oneLineProbe, ".thread-toolbar"));
+      if (control) {
+        await controlOn(size, "reading", ".thread-toolbar", "wrap");
+        await controlOn(size, "reading", ".thread-toolbar", "overflow");
+      }
+
+      // ---- the composer: a new message, and a reply (which also has Send & archive)
+      await load(page, "#/inbox/review");
+      await waitForDesk(page);
+      await page.keyboard.press("c");
+      await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
+      await waitForEditor(page);
+      await sleep(400);
+      judge(size, "composer formatting bar", await page.evaluate(oneLineProbe, "section.compose .editor-toolbar"));
+      judge(size, "composer Send row", await page.evaluate(oneLineProbe, "section.compose .compose-actions"));
+      if (control) {
+        await controlOn(size, "composer-format", "section.compose .editor-toolbar", "wrap");
+        await controlOn(size, "composer-send", "section.compose .compose-actions", "wrap");
+      }
+      await discardComposer(page);
+
+      await load(page, "#/all?m=" + plain.id);
+      await waitPane();
+      await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+      await page.keyboard.press("r");
+      await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
+      await waitForEditor(page);
+      await sleep(400);
+      judge(size, "reply composer formatting bar", await page.evaluate(oneLineProbe, "section.compose .editor-toolbar"));
+      judge(size, "reply composer Send row", await page.evaluate(oneLineProbe, "section.compose .compose-actions"));
+      await discardComposer(page);
+    }
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100 });
+  }
+  if (failures.length) {
+    throw new Fail(37, failures.join("\n") + "\nWRAP " + failures.length + " problem(s) in " + measured + " measurements");
+  }
+  tally.wrapGuard = 1;
+  console.log(
+    "wrap-guard        " + measured + " toolbar measurements (" + WRAP_SIZES.map((x) => x.width).join(", ") +
+      " px): every toolbar on one line, none overflowing; the injected wide controls were reported",
   );
 }
 
@@ -8487,6 +8777,8 @@ async function main() {
     // Every pop-up menu on a phone (#880), after the API-key requests are denied
     // so no banner shifts the layout it measures.
     await phoneMenusSurfaces(page);
+    // No toolbar wraps, at five widths (#162); with its own negative controls.
+    await wrapGuardSurfaces(page);
 
     // ---- the negative controls ------------------------------------------
     await negativeControls(page, cdp);
@@ -8569,6 +8861,8 @@ async function main() {
         (tally.phoneWidth ? "ok" : "NOT-RUN") +
         " phone_menus=" +
         (tally.phoneMenus ? "ok" : "NOT-RUN") +
+        " wrap_guard=" +
+        (tally.wrapGuard ? "ok" : "NOT-RUN") +
         " keys=" +
         (tally.keys ? "ok" : "NOT-RUN") +
         " contacts=" +

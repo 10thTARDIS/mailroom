@@ -26,8 +26,8 @@ import { editorHtml, liveEditor } from "./editorHtml";
 import { FONT_FAMILIES, FONT_SIZES } from "./styleValues";
 import type { EditorHooks } from "./extensions";
 import { isAllowedLinkUri, linkFromPrompt } from "./uri";
-import { EditorMenu } from "./EditorMenu";
-import type { MenuEntry } from "./EditorMenu";
+import { ToolbarMenu } from "../ToolbarMenu";
+import type { MenuEntry } from "../ToolbarMenu";
 import { fitCount } from "../overflow";
 
 export interface RichTextEditorProps {
@@ -822,7 +822,7 @@ export default function RichTextEditor({
             onClick={() => setMenu((m) => (m === "style" ? null : "style"))}
           />
           {menu === "style" ? (
-            <EditorMenu label={t("compose.textStyle")} entries={styleEntries} onClose={closeMenu} />
+            <ToolbarMenu label={t("compose.textStyle")} entries={styleEntries} onClose={closeMenu} />
           ) : null}
         </span>
         {onBar.map((id, i) => {
@@ -868,7 +868,7 @@ export default function RichTextEditor({
             {t("compose.more")}
           </button>
           {menu === "more" ? (
-            <EditorMenu
+            <ToolbarMenu
               label={t("compose.moreFormatting")}
               entries={moreEntries}
               onClose={closeMenu}

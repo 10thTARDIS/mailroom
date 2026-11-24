@@ -9,6 +9,39 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.105 beta 1: one name for each thing, a sidebar door to Unread, In-tray and Snoozed, and toolbars that stay on one line at any width.** Nothing here changes what your mail does; it changes what things are called and where the controls sit, so you can find them without hunting and so none of them ends up on a second line you cannot see.
+
+### What's new: for you
+
+- **The in-tray has one name.** The flag that was "Star" in the message list and "the tray" on the desk is the **In-tray** everywhere: buttons, menus, the undo messages, the rule action, the shortcut list and the screen-reader labels. The star icon stays, and is labelled **In-tray**. Searching with `is:starred` still works, and `is:intray` finds the same mail.
+- **One queue for mail that needs sorting.** "Needs a category" and "Needs sorting" were two names for the same place. It is now **Needs sorting** in the sidebar, the command palette and the shortcut list (`g` then `n`). The questions Mailroom asks about groups of messages are inside it, and `-` marks a message as not needing sorting.
+- **A Views group in the sidebar.** A folded **Views** heading holds **Unread**, **In-tray** and **Snoozed**. It is closed until you open it, and Mailroom remembers that on each device.
+- **"Release" and "Release anyway".** A held attachment now uses the same two words on the attachment and in the viewer.
+- **"Match system"** is the name of the theme option that follows your device, on the sign-in page and in Settings.
+- **The shortcut list is grouped** as **Moving around**, **Acting on mail**, **Writing** and **The desk**, the same as the guide. The `-` key's line now says it works in the Needs sorting queue.
+- **Account health in Settings.** Settings → **Accounts** shows the same health cards as the account switcher. When an account needs attention (it is failing, needs reconnecting, or is paused with changes waiting) a status dot appears on the account switcher.
+
+### The message toolbar
+
+- **The same five actions, always.** **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all** are on the bar in that order at every width. When there is not room for their words they become icons with the same names and a tooltip, instead of moving into **More**.
+- **More holds the same things every time**, starting with **Mute conversation**. Reply all and Mute no longer move in and out as you resize the window.
+- **On a phone** the bar docked to the bottom shows four actions and **More**: **Archive**, **In-tray**, **Snooze** and **Reply**, the same four at every phone width. **Reply all** is the first item in **More** there.
+
+### The composer
+
+- **The formatting toolbar is always one row.** It was up to thirty lines tall on a narrow window. It now has **Text style** (font and size together), **Bold**, **Italic**, **Underline**, bulleted and numbered lists, quote and link, then **More**. **More** holds strikethrough, code, subscript, superscript, picture, **Insert table**, **Clear formatting**, undo and redo, text and highlight colours, indent and outdent, and code block.
+- **Table tools appear only inside a table.** While your cursor is in a table, a **Table** section appears in **More** with the row, column, header and delete tools.
+- **Controls that do not fit move into More**, starting from the right, rather than onto a second line. The toolbar's arrow-key navigation and every keyboard shortcut work as before.
+- **The Send row stays on one line**, down to a 320 px screen. **Send later**, **Send & archive**, signature and template buttons become icons with the same names when space is short, the save status shortens ("Saved", "Not saved"), and **Discard** keeps its place.
+
+### Safety and behaviour
+
+- **The desk's selection toolbar no longer wraps.** It showed on two lines at an ordinary laptop width and four on a phone. Archive, In-tray and Re-file stay on the bar, with **Mark read**, **Mark unread**, **Mark as important** and **Label** in a **More** menu. If even those do not fit, the rightmost move into **More** too, and Re-file lists your areas there.
+
+### Under the hood
+
+- The accessibility test lane now fails if any toolbar (the composer's formatting bar and Send row, the message toolbar, the desk's selection toolbar, or the top bar) is on more than one line, or runs past its edge, at five widths from 1440 down to 320 px, and it proves the check can fail by injecting a wide control.
+
 ## [1.104.0-beta.2] — 2026-11-24
 
 **The second beta of v1.104: learned sorting now files mail for more senders, and you can see what it learned, make it forget, and trust a sender it cannot verify.** Read this one before you upgrade: learned sorting acts on the mail it files without asking, and these changes make it act sooner and on more senders. Every change below is held back by the same safety brake as before, which pauses an area whose recent placements you keep correcting, and every placement it makes this way is counted on its own so you can judge it.

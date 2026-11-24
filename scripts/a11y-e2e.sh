@@ -160,6 +160,11 @@
 #                                 suggestions) is off the screen, cut off,
 #                                 not scrollable to its last item, or covered
 #                                 (#880; axe cannot see this class of defect)
+#    37  WRAP                   — a toolbar wraps onto a second line or runs past its
+#                                 edge at 1440/1024/768/390/320 px (composer
+#                                 formatting bar and Send row, reading toolbar, desk
+#                                 selection toolbar, top bar), or the guard's own
+#                                 injected wide control was not reported (#162)
 #    34  RISKY                  — the risky-file question (ADR-056): a risky
 #                                 file downloaded without the alertdialog, Cancel
 #                                 or Escape downloaded anyway, "Download anyway"

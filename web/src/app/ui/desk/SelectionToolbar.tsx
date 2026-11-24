@@ -2,7 +2,15 @@
 
 // WHAT TO DO WITH THE ROWS YOU PICKED (#375 increment 3).
 //
-//   2 selected · Archive · In-tray · Mark read · Mark unread · Mark as important · Label ▾ · Re-file ▾ · Clear
+//   2 selected · Archive · In-tray · Re-file ▾ · More ▾ · Clear
+//
+// ONE ROW AT ANY WIDTH (#162/#151). It wrapped to two lines at 1020 px and to four
+// at 320. The eight buttons are now: the ones used all the time (Archive, In-tray,
+// Re-file) on the bar, and the less common bulk actions (Mark read, Mark unread,
+// Mark as important, Label) in More. When even the bar's own buttons do not fit the
+// rightmost move into More, in order (ui/overflow.ts fitCount) — so the row is
+// measured, never wrapped, and Clear and the count are always there. A Re-file that
+// has moved into More lists the areas inside it.
 //
 // It appears only with a selection and sticks to the top of the list, so the
 // verbs stay reachable after scrolling down forty rows to build the selection.
@@ -20,10 +28,14 @@
 // keyword atom to put on the message, so that area is offered DISABLED with the
 // reason, rather than silently doing nothing (the same choice LabelMenu makes).
 
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
 import { t } from "../../i18n";
 import type { Id } from "../../../core/jmap/types";
+import { fitCount } from "../overflow";
+import { ToolbarMenu } from "../ToolbarMenu";
+import type { MenuEntry } from "../ToolbarMenu";
 
 export interface RefileTarget {
   id: Id;
@@ -78,13 +90,115 @@ export function SelectionToolbar({
   onRefile: (areaId: Id) => void;
   onClear: () => void;
 }): JSX.Element {
-  const tray = (
-    <button type="button" className="button" onClick={onTray}>
-      {trayAction === "remove" ? t("tray.remove") : t("desk.selection.tray")}
-    </button>
-  );
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const widths = useRef<Record<string, number>>({});
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement | null>(null);
+
+  /** The bar's own buttons, in the order they read. On the in-tray page the tray
+   * verb leads (see `trayAction`). */
+  const order: ("archive" | "tray" | "refile")[] =
+    trayAction === "remove" ? ["tray", "archive", "refile"] : ["archive", "tray", "refile"];
+  const [fit, setFit] = useState<number>(order.length);
+
+  const measure = useCallback((): void => {
+    const row = rowRef.current;
+    if (!row) return;
+    for (const el of row.querySelectorAll<HTMLElement>("[data-tool]")) {
+      const id = el.dataset["tool"];
+      if (id) widths.current[id] = el.getBoundingClientRect().width;
+    }
+    const cs = getComputedStyle(row);
+    const gap = parseFloat(cs.columnGap) || 0;
+    const inner = row.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    const fixed = (widths.current["count"] ?? 0) + (widths.current["clear"] ?? 0) + 2 * gap;
+    setFit(
+      fitCount(
+        order.map((id) => widths.current[id] ?? 0),
+        inner - fixed,
+        widths.current["more"] ?? 0,
+        gap,
+        true,
+      ),
+    );
+    // `order` is a function of trayAction alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trayAction]);
+  useLayoutEffect(() => {
+    measure();
+    const row = rowRef.current;
+    if (!row || typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, [measure, count, areas.length, allImportant]);
+
+  const shown = order.slice(0, fit);
+  const spilled = order.slice(fit);
+
+  const buttons: Record<"archive" | "tray", JSX.Element> = {
+    archive: (
+      <button key="archive" type="button" className="button" data-tool="archive" onClick={onArchive}>
+        {t("action.archive")}
+      </button>
+    ),
+    tray: (
+      <button key="tray" type="button" className="button" data-tool="tray" onClick={onTray}>
+        {trayAction === "remove" ? t("tray.remove") : t("desk.selection.tray")}
+      </button>
+    ),
+  };
+
+  const moreEntries: MenuEntry[] = [
+    ...spilled.flatMap((id): MenuEntry[] =>
+      id === "refile"
+        ? []
+        : [
+            {
+              kind: "item",
+              id,
+              label: id === "archive" ? t("action.archive") : trayAction === "remove" ? t("tray.remove") : t("desk.selection.tray"),
+              role: "menuitem",
+              run: id === "archive" ? onArchive : onTray,
+            },
+          ],
+    ),
+    { kind: "item", id: "markRead", label: t("desk.selection.markRead"), role: "menuitem", run: onMarkRead },
+    { kind: "item", id: "markUnread", label: t("desk.selection.markUnread"), role: "menuitem", run: onMarkUnread },
+    // THE LABEL NAMES THE VERB (#921): "Mark as important" while the selection is
+    // not all important, "Not important" only when every selected message already is.
+    {
+      kind: "item",
+      id: "important",
+      label: allImportant ? t("priority.markNotImportant") : t("priority.markImportant"),
+      role: "menuitem",
+      run: onImportant,
+    },
+    { kind: "item", id: "label", label: `${t("action.label")}…`, role: "menuitem", run: onLabel },
+    // Re-file, when it has no room on the bar: the areas are listed here.
+    ...(spilled.includes("refile")
+      ? ([
+          { kind: "separator", id: "sep-refile" },
+          { kind: "heading", id: "h-refile", label: t("desk.selection.refile") },
+          ...(areas.length === 0
+            ? ([{ kind: "heading", id: "no-areas", label: t("desk.refile.noAreas") }] as MenuEntry[])
+            : areas.map(
+                (area): MenuEntry => ({
+                  kind: "item",
+                  id: `refile:${area.id}`,
+                  label: area.name,
+                  role: "menuitem",
+                  disabled: area.blocked !== null,
+                  title: area.blocked ?? undefined,
+                  run: () => onRefile(area.id),
+                }),
+              )),
+        ] as MenuEntry[])
+      : []),
+  ];
+
   return (
-    <div className="desk-toolbar" role="toolbar" aria-label={t("desk.selection.label")}>
+    <div ref={rowRef} className="desk-toolbar" role="toolbar" aria-label={t("desk.selection.label")}>
       {/* THE COUNT IS A STATUS (#447). The selection is built with the keyboard —
           `x`, Space, Shift+Space, Shift+click — and without this the only feedback
           for "did that one go in?" is a number nobody is looking at. `role="status"`
@@ -97,61 +211,70 @@ export function SelectionToolbar({
           selection onwards. Stated rather than papered over with a permanently
           mounted empty region, which would be a second live region on a surface
           whose one live region is the header sentence (ui/desk/DeskHeader.tsx). */}
-      <span className="desk-toolbar-count" role="status">
+      <span className="desk-toolbar-count" role="status" data-tool="count">
         {t("desk.selection.count", { n: count })}
       </span>
-      {trayAction === "remove" ? tray : null}
-      <button type="button" className="button" onClick={onArchive}>
-        {t("action.archive")}
-      </button>
-      {trayAction === "remove" ? null : tray}
-      <button type="button" className="button" onClick={onMarkRead}>
-        {t("desk.selection.markRead")}
-      </button>
-      <button type="button" className="button" onClick={onMarkUnread}>
-        {t("desk.selection.markUnread")}
-      </button>
-      {/* THE LABEL NAMES THE VERB (#921): "Mark as important" while the
-          selection is not all important, "Not important" only when every
-          selected message already is. */}
-      <button type="button" className="button" onClick={onImportant}>
-        {allImportant ? t("priority.markNotImportant") : t("priority.markImportant")}
-      </button>
-      <button type="button" className="button" onClick={onLabel}>
-        {t("action.label")} ▾
-      </button>
-      <span className="desk-refile">
+      {shown.map((id) =>
+        id === "refile" ? (
+          <span className="desk-refile" key="refile" data-tool="refile">
+            <button
+              type="button"
+              className="button"
+              aria-expanded={refileOpen}
+              aria-haspopup="menu"
+              onClick={onToggleRefile}
+            >
+              {t("desk.selection.refile")} ▾
+            </button>
+            {refileOpen ? (
+              <div className="desk-refile-menu" role="menu" aria-label={t("desk.refile.label")}>
+                {areas.length === 0 ? (
+                  <p className="desk-refile-none">{t("desk.refile.noAreas")}</p>
+                ) : null}
+                {areas.map((area) => (
+                  <button
+                    key={area.id}
+                    type="button"
+                    role="menuitem"
+                    className="desk-refile-item"
+                    disabled={area.blocked !== null}
+                    title={area.blocked ?? undefined}
+                    onClick={() => onRefile(area.id)}
+                  >
+                    {area.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </span>
+        ) : (
+          buttons[id]
+        ),
+      )}
+      <span className="desk-more" data-tool="more">
         <button
+          ref={moreRef}
           type="button"
           className="button"
-          aria-expanded={refileOpen}
+          data-menu-owner=""
           aria-haspopup="menu"
-          onClick={onToggleRefile}
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((v) => !v)}
         >
-          {t("desk.selection.refile")} ▾
+          {t("pane.more")} ▾
         </button>
-        {refileOpen ? (
-          <div className="desk-refile-menu" role="menu" aria-label={t("desk.refile.label")}>
-            {areas.length === 0 ? (
-              <p className="desk-refile-none">{t("desk.refile.noAreas")}</p>
-            ) : null}
-            {areas.map((area) => (
-              <button
-                key={area.id}
-                type="button"
-                role="menuitem"
-                className="desk-refile-item"
-                disabled={area.blocked !== null}
-                title={area.blocked ?? undefined}
-                onClick={() => onRefile(area.id)}
-              >
-                {area.name}
-              </button>
-            ))}
-          </div>
+        {moreOpen ? (
+          <ToolbarMenu
+            label={t("pane.more.label")}
+            entries={moreEntries}
+            onClose={(returnFocus) => {
+              setMoreOpen(false);
+              if (returnFocus) moreRef.current?.focus();
+            }}
+          />
         ) : null}
       </span>
-      <button type="button" className="button button-quiet" onClick={onClear}>
+      <button type="button" className="button button-quiet" data-tool="clear" onClick={onClear}>
         {t("desk.selection.clear")}
       </button>
     </div>

@@ -58,7 +58,7 @@ If you see "Sweeping is switched off for this login", drawers will not archive b
 
 ## The in-tray
 
-The in-tray is for mail you must come back to. Press `s` on a message to put it there or take it out; the in-tray uses the same flag as **Star**. Open **In-tray** in the sidebar to see everything in it, grouped as **Today**, **This week**, **Over a week** and **Over a month**.
+The in-tray is for mail you must come back to. Press `s` on a message to put it there or take it out; the star icon on a message is the same in-tray flag, labelled **In-tray**. Open **In-tray** in the sidebar to see everything in it, grouped as **Today**, **This week**, **Over a week** and **Over a month**.
 
 Set when the strip above the desk starts nagging in Settings → **In-tray** (**Nag after**). It never moves or deletes anything.
 

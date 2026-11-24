@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment jsdom
+
+// THE SHORTCUT SHEET IS GROUPED (#162): Moving around, Acting on mail, Writing, The
+// desk — the same four, in the same order, as docs/guide/keyboard-shortcuts.md. A
+// key added to the sheet has to choose a group; one that was in the flat list before
+// is still somewhere.
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+
+import { ShortcutsHelp, SHORTCUT_GROUPS } from "./ShortcutsHelp";
+
+const guides = import.meta.glob("../../../../docs/guide/keyboard-shortcuts.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+let host: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  flushSync(() => root.unmount());
+  host.remove();
+});
+
+describe("the shortcut sheet", () => {
+  it("has the four groups, named and ordered as the guide has them", () => {
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
+    const headings = Array.from(host.querySelectorAll("h3")).map((h) => h.textContent);
+    expect(headings).toEqual(["Moving around", "Acting on mail", "Writing", "The desk"]);
+    const guide = Object.values(guides)[0] ?? "";
+    expect(guide.length).toBeGreaterThan(100); // the guide was really read
+    const guideHeadings = Array.from(guide.matchAll(/^## (.+)$/gm)).map((m) => m[1]);
+    expect(guideHeadings.slice(0, 4)).toEqual(headings);
+  });
+
+  it("each group is a named region holding its own list, and every row has a key and a sentence", () => {
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
+    const groups = Array.from(host.querySelectorAll("section.shortcut-group"));
+    expect(groups).toHaveLength(4);
+    for (const g of groups) {
+      const label = g.getAttribute("aria-labelledby")!;
+      expect(g.querySelector(`#${label}`)?.tagName).toBe("H3");
+      for (const row of g.querySelectorAll(".shortcut")) {
+        expect(row.querySelector("kbd")?.textContent).toBeTruthy();
+        expect(row.querySelector("dd")?.textContent).toBeTruthy();
+      }
+    }
+  });
+
+  it("puts the keys where the guide does", () => {
+    const where = (key: string): string | undefined => SHORTCUT_GROUPS.find((g) => g.keys.some(([k]) => k === key))?.id;
+    expect(where("j / k / ↑ / ↓")).toBe("moving");
+    expect(where("g then g")).toBe("moving");
+    expect(where("e")).toBe("acting");
+    expect(where("x / Space")).toBe("acting");
+    expect(where("Ctrl/⌘+Z")).toBe("acting");
+    expect(where("r")).toBe("writing");
+    expect(where("Ctrl/⌘+Enter")).toBe("writing");
+    expect(where("1–9")).toBe("desk");
+    expect(where("← / →")).toBe("desk");
+  });
+
+  it("the - key's row says it works in the Needs sorting queue", () => {
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
+    const row = Array.from(host.querySelectorAll(".shortcut")).find((r) => r.querySelector("kbd")?.textContent === "-");
+    expect(row?.querySelector("dd")?.textContent).toContain("Needs sorting");
+    expect(row?.querySelector("dd")?.textContent).not.toMatch(/category/i);
+  });
+
+  it("no key is listed twice, and the in-tray flag is called the in-tray", () => {
+    const all = SHORTCUT_GROUPS.flatMap((g) => g.keys.map(([k]) => k));
+    expect(new Set(all).size).toBe(all.length);
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
+    const s = Array.from(host.querySelectorAll(".shortcut")).find((r) => r.querySelector("kbd")?.textContent === "s");
+    expect(s?.querySelector("dd")?.textContent).toContain("in-tray");
+  });
+});
