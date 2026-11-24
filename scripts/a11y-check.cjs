@@ -6387,7 +6387,7 @@ async function composerEditorSurfaces(page, cdp) {
         if (st) fail(where + ": the table tool " + JSON.stringify(name) + " is offered outside a table: " + JSON.stringify(st));
         continue;
       }
-      if (!st || st.role !== "menuitem" || st.name !== name) fail(where + ": the control " + JSON.stringify(name) + " is not a menu item of that name in the accessibility tree: " + JSON.stringify(st));
+      if (!st || !/^menuitem/.test(st.role) || st.name !== name) fail(where + ": the control " + JSON.stringify(name) + " is not a menu item of that name in the accessibility tree: " + JSON.stringify(st));
       if (isInsert && st.disabled !== insertDisabled) fail(where + ": " + JSON.stringify(name) + " should " + (insertDisabled ? "" : "not ") + "be announced as unavailable: " + JSON.stringify(st));
       if (!isInsert && st.disabled) fail(where + ": " + JSON.stringify(name) + " is announced as unavailable inside a table: " + JSON.stringify(st));
     }
@@ -6498,10 +6498,14 @@ async function composerEditorSurfaces(page, cdp) {
     await composerClick(page, "Insert table");
     await waitForSelectorD(page, "section.compose .editor-surface table th", { timeout: 10000 });
     await composerMoreOpen(page);
-    await page.evaluate(() => document.querySelector('section.compose .editor-toolbar [role^="menuitem"][aria-label="Insert table"]').removeAttribute("aria-disabled"));
-    const snap = await axSnapshot(page, 'section.compose .editor-toolbar [role^="menuitem"][aria-label="Insert table"]');
+    const sel = 'section.compose .editor-toolbar [role^="menuitem"][aria-label="Insert table"]';
+    // Announced unavailable first (the mechanism is there) ...
+    const before = await axSnapshot(page, sel);
+    await page.evaluate((q) => document.querySelector(q).removeAttribute("aria-disabled"), sel);
+    // ... and no longer once the attribute is gone: the same reading sees the difference.
+    const after = await axSnapshot(page, sel);
     await composerMenuClose(page);
-    return !!snap && snap.disabled === false;
+    return !!before && !!after && before.disabled === true && !after.disabled;
   });
   await page.evaluate(() => { window.__cspViolations.length = 0; });
 
@@ -7443,7 +7447,7 @@ async function phoneMenusSurfaces(page) {
     // opens holds every area, and is held to the same fit.
     await p.evaluate(() => {
       const re = [...document.querySelectorAll(".desk-toolbar button")].find((b) => /^Re-file/.test((b.textContent || "").trim()));
-      (re || document.querySelector(".desk-toolbar .desk-more > button")).click();
+      (re || document.querySelector(".desk-toolbar .desk-toolbar-more > button")).click();
     });
     await waitForSelectorD(p, '.desk-toolbar [role="menu"]', { timeout: 10000 });
   };
@@ -7471,6 +7475,37 @@ async function phoneMenusSurfaces(page) {
           [...document.querySelectorAll(".list-toolbar button")].find((n) => /^Move to area/.test((n.textContent || "").trim())).click();
         });
         await waitForSelectorD(p, '.list-toolbar [role="menu"]', { timeout: 10000 });
+      },
+    },
+    {
+      // The composer's More menu (#162): strike, code, picture, table, clear
+      // formatting, undo and redo, colours, indent... a long menu hung from a bar
+      // near the top of a short screen.
+      name: "composer-more",
+      hash: "#/inbox/review",
+      sel: 'section.compose .editor-toolbar [role="menu"]',
+      minItems: 10,
+      open: async (p) => {
+        await waitForDesk(p);
+        await p.keyboard.press("c");
+        await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
+        await waitForEditor(p);
+        await p.click('section.compose .editor-toolbar button[data-tool="more"]');
+        await waitForSelectorD(p, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
+      },
+    },
+    {
+      name: "composer-text-style",
+      hash: "#/inbox/review",
+      sel: 'section.compose .editor-toolbar [role="menu"]',
+      minItems: 8,
+      open: async (p) => {
+        await waitForDesk(p);
+        await p.keyboard.press("c");
+        await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
+        await waitForEditor(p);
+        await p.click('section.compose .editor-toolbar button[data-tool="textStyle"]');
+        await waitForSelectorD(p, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
       },
     },
     {

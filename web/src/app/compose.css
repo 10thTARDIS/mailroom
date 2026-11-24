@@ -42,7 +42,11 @@
   /* The composer IS the third column, and the list keeps the 320–420px track
      `.content` gives it beside a thread. */
   .app[data-compose="pane"] .workspace {
-    grid-template-columns: var(--nav-w) minmax(320px, 420px) minmax(0, 1fr);
+    /* THE COMPOSER KEEPS 320 PX (#162). It used to be `minmax(0, 1fr)` beside a list
+       that held 320 to 420: at 768 px the list took its 420 and left the composer
+       about 100 px, so its toolbar and Send row could not be on one line at any
+       price. The list gives way instead, down to 200 px. */
+    grid-template-columns: var(--nav-w) minmax(200px, 420px) minmax(320px, 1fr);
   }
   .app[data-compose="pane"] .content {
     grid-area: 1 / 2;

@@ -345,10 +345,17 @@
   border-top: 1px solid var(--border);
   background: var(--bg-selected);
 }
-.desk-toolbar > .button, .desk-toolbar .desk-refile, .desk-toolbar .desk-more, .desk-toolbar-count { flex: none; }
+.desk-toolbar > .button, .desk-toolbar .desk-refile, .desk-toolbar .desk-toolbar-more, .desk-toolbar-count { flex: none; }
 .desk-toolbar .button { white-space: nowrap; }
-.desk-more { position: relative; }
-.desk-more > .pane-menu { left: 0; right: auto; }
+.desk-toolbar-more { position: relative; }
+.desk-toolbar-more > .pane-menu {
+  left: 0;
+  right: auto;
+  /* The cap the Re-file menu has always had, so this menu fits a short phone the
+     same way (ui/popoverFit.ts caps it further when the screen is shorter). */
+  max-height: 320px;
+  overflow-y: auto;
+}
 /* The count takes what Clear leaves, and no more. */
 .desk-toolbar-count { white-space: nowrap; }
 

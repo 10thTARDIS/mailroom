@@ -150,11 +150,10 @@ export function ToolbarMenu({
               e.run();
             }}
           >
-            {e.role === "menuitem" ? null : (
-              <span className="editor-menu-mark" aria-hidden="true">
-                {e.checked ? "✓" : ""}
-              </span>
-            )}
+            {/* The tick column is always there, so plain items and toggles line up. */}
+            <span className="editor-menu-mark" aria-hidden="true">
+              {e.role !== "menuitem" && e.checked ? "✓" : ""}
+            </span>
             {e.label}
           </button>
         );

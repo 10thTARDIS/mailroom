@@ -251,7 +251,7 @@ export function SelectionToolbar({
           buttons[id]
         ),
       )}
-      <span className="desk-more" data-tool="more">
+      <span className="desk-toolbar-more" data-tool="more">
         <button
           ref={moreRef}
           type="button"
