@@ -1099,6 +1099,10 @@ html[data-row-layout="multiLine"] .desk-preview {
 
 .rail-switcher-caret { flex: none; font-size: 0.7143rem; color: var(--fg-muted); }
 
+/* The status dot before the name when an account needs attention. The words are
+   its aria-label and the "· 1 failing" clause beside it. */
+.rail-switcher-attention { margin-right: 6px; }
+
 /* The trailing "· 1 failing". Muted, and words rather than a colour: the line
    is a statement, not a warning light. */
 .rail-switcher-trouble {

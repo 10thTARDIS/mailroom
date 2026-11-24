@@ -403,3 +403,26 @@ export function saveCollapsedSections(ids: ReadonlySet<string>): void {
     /* see loadCollapsedSections */
   }
 }
+
+/** The sidebar's "Views" group (Unread, In-tray, Snoozed): folded unless the user
+ * opened it, remembered per device. A plain "1" / absent, not JSON, for the same
+ * reason the collapsed sections are not (see encodeCollapsed). */
+const VIEWS_OPEN_KEY = "mailroom.sidebar.viewsOpen";
+
+export function loadViewsOpen(): boolean {
+  try {
+    return localStorage.getItem(VIEWS_OPEN_KEY) === "1";
+  } catch {
+    // Storage disabled: fold, the default.
+    return false;
+  }
+}
+
+export function saveViewsOpen(open: boolean): void {
+  try {
+    if (open) localStorage.setItem(VIEWS_OPEN_KEY, "1");
+    else localStorage.removeItem(VIEWS_OPEN_KEY);
+  } catch {
+    /* see loadViewsOpen */
+  }
+}

@@ -990,23 +990,26 @@ mark { background: var(--mark-bg); color: var(--mark-fg); padding: 0 1px; }
   border-bottom: 1px solid var(--border);
 }
 
-/* THE SQUEEZED ROW (#803): ui/pane/PaneToolbar.tsx measured that the full row
-   does not fit its pane and moved Reply all and Mute into More. If even the
-   remaining buttons are wider than the pane (a very narrow split, the largest
-   text size), they truncate with an ellipsis rather than push the pane
-   sideways, the same rule the phone's row has (desk.css, #798). This is NOT
-   applied to the full row: a row whose buttons quietly shrink never overflows,
-   so it could never be seen to need squeezing. */
-.thread-toolbar.is-squeezed > .button,
-.thread-toolbar.is-squeezed > .pane-more {
-  flex: 0 1 auto;
-  min-width: 0;
+/* THE ROW NEVER WRAPS AND NEVER LOSES A BUTTON (#162). ui/pane/PaneToolbar.tsx
+   measured that the labelled row does not fit its pane and turned the five actions
+   into icons (`is-icons`), with the word as aria-label and tooltip. Nothing moves
+   into More. Each icon button is a full 44 px-high target. If even the icons are
+   wider than the pane (an extreme split) the buttons truncate rather than push the
+   pane sideways, as the phone's row has since #798. */
+.thread-toolbar { flex-wrap: nowrap; }
+.thread-toolbar .button { white-space: nowrap; flex: none; }
+.thread-toolbar .button.is-icon {
+  min-width: 2.4286rem;
+  padding-inline: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-.thread-toolbar.is-squeezed .button {
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.thread-toolbar.is-icons { gap: 6px; }
+/* The pressed state of an icon is not a changing word any more, so it is drawn. */
+.thread-toolbar .button.is-icon[aria-pressed="true"] {
+  background: var(--bg-hover);
+  border-color: var(--accent);
 }
 
 /* The measure cap keeps long plain-text bodies readable, but it must be
@@ -1511,7 +1514,10 @@ a.attachment:hover { background: var(--bg-sunken); }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-raised);
-  overflow: hidden;
+  /* Visible, not hidden: the toolbar's Text style and More menus hang below the bar
+     and would be clipped by the box. The corners are rounded on the two ends
+     instead (`.editor-toolbar`, `.editor-body`). */
+  overflow: visible;
 }
 .editor-head {
   display: flex;
@@ -1535,13 +1541,19 @@ a.attachment:hover { background: var(--bg-sunken); }
      has no automatic minimum height, so without this a long body's flex basis took
      the difference out of the toolbar. */
   flex: none;
-  flex-wrap: wrap;
+  /* ONE ROW, ALWAYS (#162). ui/editor/RichTextEditor.tsx measures the bar and moves
+     the rightmost controls into More when they do not fit, so it neither wraps nor
+     scrolls sideways. */
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 2px;
   padding: 4px;
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--bg-sunken);
 }
 .editor-tool {
+  flex: none;
   min-width: 30px;
   min-height: 2rem;
   padding: 2px 8px;
@@ -1574,17 +1586,26 @@ a.attachment:hover { background: var(--bg-sunken); }
 }
 .editor-tool[data-tool="textColour"],
 .editor-tool[data-tool="highlightColour"] { line-height: 1; }
-/* The font and size selects sit in the same roving order as the buttons. */
-.editor-select {
-  min-height: 2rem;
-  max-width: 9.5rem;
-  padding: 2px 4px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-raised);
-  color: var(--fg);
-  font: inherit;
+/* Text style and More are menu buttons; the caret is drawn from CSS so it is not
+   label content (it is not part of the button's name). */
+.editor-menu-wrap { position: relative; display: inline-flex; flex: none; }
+.editor-menu-wrap > .pane-menu { left: 0; right: auto; }
+.editor-menu-wrap:last-child > .pane-menu { left: auto; right: 0; }
+.editor-menu-button::after { content: " \25BE"; }
+.editor-menu-button[data-tool="textStyle"] { font-weight: 600; }
+.editor-menu-button[aria-expanded="true"] { background: var(--bg-hover); border-color: var(--border-strong); }
+.editor-menu { max-height: 70vh; overflow-y: auto; }
+.editor-menu-heading {
+  padding: 6px 8px 2px;
+  color: var(--fg-muted);
+  font-size: 0.8571rem;
+  font-weight: 600;
 }
+.editor-menu-sep { margin: 4px 0; border-top: 1px solid var(--border); }
+.editor-menu-item { display: flex; align-items: center; gap: 6px; }
+.editor-menu-item[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.editor-menu-item[aria-checked="true"] { font-weight: 600; }
+.editor-menu-mark { display: inline-block; width: 1em; flex: none; }
 /* The colour palette: a row under the toolbar while a colour button is open. */
 .editor-palette {
   display: flex;
@@ -1615,14 +1636,8 @@ a.attachment:hover { background: var(--bg-sunken); }
   font: inherit;
   cursor: pointer;
 }
-/* A narrow window, or a phone held sideways, has no room for a wrapped toolbar
-   (#83: the body is a fixed size and the toolbar must not eat it). The toolbar is
-   one row that scrolls inside itself; the buttons keep their size. */
-@media (max-width: 720px), (max-height: 520px) {
-  .editor-toolbar { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
-  .editor-toolbar > .editor-tool { flex: none; }
-}
 .editor-body {
+  border-radius: 0 0 var(--radius) var(--radius);
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -2043,7 +2058,8 @@ li.ProseMirror-selectednode::after {
   margin-bottom: 10px;
 }
 
-.shortcut-list { margin: 0; padding: 12px 16px; }
+.shortcut-group-heading { margin: 0; padding: 12px 16px 0; font-size: 0.875rem; color: var(--fg-muted); font-weight: 600; }
+.shortcut-list { margin: 0; padding: 4px 16px 12px; }
 .shortcut { display: flex; gap: 12px; padding: 5px 0; }
 .shortcut dt { min-width: 170px; }
 .shortcut dd { margin: 0; color: var(--fg-muted); }

@@ -25,7 +25,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
-import { button, click, inCell, mountEditor, paste, press } from "./editorTestkit";
+import { button, click, inCell, mountEditor, paste, press, chooseStyle } from "./editorTestkit";
 import { htmlToText } from "./plainText";
 import type { Mounted } from "./editorTestkit";
 
@@ -78,13 +78,8 @@ async function record(
   m = null;
 }
 
-const choose = async (mm: Mounted, label: string, value: string): Promise<void> => {
-  const s = mm.host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
-  await act(async () => {
-    s.value = value;
-    s.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-};
+const choose = (mm: Mounted, label: string, value: string): Promise<void> =>
+  chooseStyle(mm, label === "Font" ? "fontFamily" : "fontSize", value);
 const swatch = async (mm: Mounted, trigger: string, name: string): Promise<void> => {
   await click(button(mm, trigger));
   const sw = mm.host.querySelector<HTMLElement>(`.editor-palette button[aria-label="${name}"]`);

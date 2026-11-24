@@ -107,7 +107,7 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [
 export const IS_VALUES = [
   "unread",
   "read",
-  "flagged",
+  "intray",
   "trashed",
   "snoozed",
   "muted",

@@ -253,14 +253,16 @@ function HealthCard({ h, paused }: { h: AccountHealth; paused: boolean }): JSX.E
  * failed and empty cases each say which of the three they are, since "no
  * accounts have problems" and "we could not ask" must not look alike.
  */
-export function AccountHealthContent(): JSX.Element {
+export function AccountHealthContent({ refresh = true }: { refresh?: boolean } = {}): JSX.Element {
   const { accounts, healthCards, loading, error, loaded, searchStalenessSeconds, reload } = useAccounts();
 
   // Mount-only: opening the switcher is the gesture that asks for a fresh
   // snapshot, and re-running on every change of the snapshot itself would be a
   // request per response.
   useEffect(() => {
-    void reload();
+    // Settings shows the same cards beside the account list, which has just been
+    // read from the same snapshot: it asks for no second request (`refresh={false}`).
+    if (refresh) void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

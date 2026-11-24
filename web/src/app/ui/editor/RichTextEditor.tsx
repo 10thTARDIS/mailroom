@@ -15,7 +15,7 @@
 // and a paste is parsed into the schema in an inert document (ADR-015 amended by
 // ADR-051 §4).
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, FocusEvent, JSX, KeyboardEvent } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
@@ -26,6 +26,9 @@ import { editorHtml, liveEditor } from "./editorHtml";
 import { FONT_FAMILIES, FONT_SIZES } from "./styleValues";
 import type { EditorHooks } from "./extensions";
 import { isAllowedLinkUri, linkFromPrompt } from "./uri";
+import { EditorMenu } from "./EditorMenu";
+import type { MenuEntry } from "./EditorMenu";
+import { fitCount } from "../overflow";
 
 export interface RichTextEditorProps {
   initialHTML: string;
@@ -133,11 +136,47 @@ interface Tool {
   run: () => void;
 }
 
-/** One stop on the toolbar: a button, or a select (font, size). All are `.editor-tool`
- * elements in one roving tab order. */
-type Item =
-  | { kind: "tool"; tool: Tool }
-  | { kind: "select"; id: string; labelKey: MessageKey; value: string; options: Array<{ value: string; label: string }>; onChange: (v: string) => void };
+/** One control of the toolbar, before it is placed on the bar or in More. */
+type Item = { kind: "tool"; tool: Tool };
+
+/** The controls on the bar, in order, after the Text style menu. The rest of the row
+ * is More. When the row is too narrow the RIGHTMOST of these move into More (ui/
+ * overflow.ts fitCount), so the order a person learned is the order they keep. */
+const PRIMARY_IDS = ["bold", "italic", "underline", "bulletList", "orderedList", "blockquote", "link"] as const;
+/** More's own items, in order. The first seven are the ones the design names; the
+ * rest are controls that existed before the one-row bar and are kept, not dropped. */
+const MORE_IDS = [
+  "strike",
+  "code",
+  "subscript",
+  "superscript",
+  "image",
+  "insertTable",
+  "clearFormatting",
+  "undo",
+  "redo",
+  "textColour",
+  "highlightColour",
+  "outdent",
+  "indent",
+  "codeBlock",
+] as const;
+/** Shown in More under a "Table" heading, only while the cursor is in a table. */
+const TABLE_IDS = [
+  "tableRowBefore",
+  "tableRowAfter",
+  "tableColBefore",
+  "tableColAfter",
+  "tableDeleteRow",
+  "tableDeleteCol",
+  "tableHeaderRow",
+  "tableDelete",
+] as const;
+/** Tools that are toggles: a checkbox in More. */
+const TOGGLE_IDS: ReadonlySet<string> = new Set([
+  "bold", "italic", "underline", "bulletList", "orderedList", "blockquote",
+  "strike", "code", "subscript", "superscript", "codeBlock", "tableHeaderRow",
+]);
 
 export default function RichTextEditor({
   initialHTML,
@@ -158,6 +197,12 @@ export default function RichTextEditor({
   // which of its swatches holds the roving tab stop.
   const [palette, setPalette] = useState<PaletteKind | null>(null);
   const [paletteRove, setPaletteRove] = useState(0);
+  // Which of the toolbar's two menus is open, and how many of the primary controls
+  // fit on the bar (the rest are in More). `fit` starts at "all" so the first
+  // render can be measured, and is settled before the browser paints.
+  const [menu, setMenu] = useState<"style" | "more" | null>(null);
+  const [fit, setFit] = useState<number>(PRIMARY_IDS.length);
+  const widths = useRef<Record<string, number>>({});
 
   // The callbacks the editor was built with must see the newest props without
   // rebuilding the editor (which would lose the document).
@@ -298,29 +343,6 @@ export default function RichTextEditor({
         disabled: !state?.canRedo,
         run: () => void chain()?.redo().run(),
       },
-    },
-    {
-      kind: "select",
-      id: "fontFamily",
-      labelKey: "compose.fontFamily",
-      value: FONT_FAMILIES.some((f) => f.css === state?.fontFamily) ? (state?.fontFamily ?? "") : "",
-      options: [
-        { value: "", label: t("compose.fontDefault") },
-        ...FONT_FAMILIES.map((f) => ({ value: f.css, label: t(FAMILY_LABEL[f.id] as MessageKey) })),
-      ],
-      onChange: (v) => applyFont("family", v),
-    },
-    {
-      kind: "select",
-      id: "fontSize",
-      labelKey: "compose.fontSize",
-      value: FONT_SIZES.some((f) => f.css === state?.fontSize) ? (state?.fontSize ?? "") : "",
-      options: [
-        { value: FONT_SIZES[0]!.css, label: t("compose.sizeSmall") },
-        { value: "", label: t("compose.sizeNormal") },
-        ...FONT_SIZES.slice(1).map((f) => ({ value: f.css, label: t(SIZE_LABEL[f.id] as MessageKey) })),
-      ],
-      onChange: (v) => applyFont("size", v),
     },
     {
       kind: "tool",
@@ -501,6 +523,17 @@ export default function RichTextEditor({
     {
       kind: "tool",
       tool: {
+        id: "clearFormatting",
+        labelKey: "compose.clearFormatting",
+        glyph: "Tx",
+        cssGlyph: true,
+        title: t("compose.clearFormatting"),
+        run: () => void chain()?.unsetAllMarks().clearNodes().run(),
+      },
+    },
+    {
+      kind: "tool",
+      tool: {
         id: "link",
         labelKey: "compose.link",
         glyph: "🔗",
@@ -573,18 +606,141 @@ export default function RichTextEditor({
     },
   ];
 
+  const toolMap = new Map<string, Tool>(items.map((i) => [i.tool.id, i.tool]));
+  const tool = (id: string): Tool => toolMap.get(id) as Tool;
+
+  // -- the one-row bar, measured ------------------------------------------------
+  // The bar never wraps and never scrolls: when its controls are wider than it, the
+  // rightmost primary ones move into More. Widths are measured while a control is on
+  // the bar and remembered, because a control that is in More has no width to read.
+  // jsdom does no layout (every width is 0), where everything simply fits.
+  const measureBar = useCallback((): void => {
+    const bar = toolbarRef.current;
+    if (!bar) return;
+    for (const el of bar.querySelectorAll<HTMLElement>("[data-tool]")) {
+      const id = el.dataset["tool"];
+      if (id) widths.current[id] = el.getBoundingClientRect().width;
+    }
+    const cs = getComputedStyle(bar);
+    const gap = parseFloat(cs.columnGap) || 0;
+    const avail = bar.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    const more = widths.current["more"] ?? 0;
+    const style = widths.current["textStyle"] ?? 0;
+    // The Text style menu is always on the bar; it is not one of the movable ones.
+    const list = PRIMARY_IDS.map((id) => widths.current[id] ?? 0);
+    const room = avail - style - gap;
+    setFit(fitCount(list, room, more, gap, true));
+  }, []);
+  useLayoutEffect(() => {
+    measureBar();
+    const bar = toolbarRef.current;
+    if (!bar || typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(measureBar);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [measureBar]);
+
+  const menuRef = useRef(menu);
+  menuRef.current = menu;
+  const closeMenu = useCallback((returnFocus: boolean): void => {
+    const which = menuRef.current;
+    setMenu(null);
+    if (!returnFocus) return;
+    toolbarRef.current?.querySelector<HTMLElement>(`[data-tool="${which === "more" ? "more" : "textStyle"}"]`)?.focus();
+  }, []);
+
+  // Roving focus over what is on the bar NOW: the Text style menu, the primary
+  // controls that fit, and More. (Controls in More are reached inside its menu.)
+  const barTools = (): HTMLElement[] =>
+    Array.from(toolbarRef.current?.querySelectorAll<HTMLElement>(".editor-tool") ?? []);
   const onToolbarKey = (ev: KeyboardEvent<HTMLDivElement>): void => {
-    const n = items.length;
+    // Keys inside an open menu are the menu's own.
+    if ((ev.target as Element).closest?.('[role="menu"]')) return;
+    const all = barTools();
+    const n = all.length;
+    const here = all.indexOf(ev.target as HTMLElement);
+    const cur = here >= 0 ? here : Math.min(stop, n - 1);
     let next = -1;
-    if (ev.key === "ArrowRight") next = (rove + 1) % n;
-    else if (ev.key === "ArrowLeft") next = (rove - 1 + n) % n;
+    if (ev.key === "ArrowRight") next = (cur + 1) % n;
+    else if (ev.key === "ArrowLeft") next = (cur - 1 + n) % n;
     else if (ev.key === "Home") next = 0;
     else if (ev.key === "End") next = n - 1;
+    else if (ev.key === "ArrowDown" && (ev.target as HTMLElement).hasAttribute("data-menu-owner")) {
+      // The standard way into a menu button's menu.
+      ev.preventDefault();
+      setMenu((ev.target as HTMLElement).dataset["tool"] === "more" ? "more" : "style");
+      return;
+    }
     if (next < 0) return;
     ev.preventDefault();
     setRove(next);
-    toolbarRef.current?.querySelectorAll<HTMLElement>(".editor-tool")[next]?.focus();
+    all[next]?.focus();
   };
+
+  // What the two menus hold.
+  const group = (id: string, labelKey: MessageKey): MenuEntry => ({ kind: "heading", id, label: t(labelKey) });
+  const styleEntries: MenuEntry[] = [
+    group("h-font", "compose.fontFamily"),
+    ...[
+      { value: "", label: t("compose.fontDefault") },
+      ...FONT_FAMILIES.map((f) => ({ value: f.css, label: t(FAMILY_LABEL[f.id] as MessageKey) })),
+    ].map(
+      (o): MenuEntry => ({
+        kind: "item",
+        id: `font:${o.value}`,
+        label: o.label,
+        role: "menuitemradio",
+        checked: o.value === (FONT_FAMILIES.some((f) => f.css === state?.fontFamily) ? (state?.fontFamily ?? "") : ""),
+        group: "fontFamily",
+        value: o.value,
+        run: () => applyFont("family", o.value),
+      }),
+    ),
+    { kind: "separator", id: "sep-style" },
+    group("h-size", "compose.fontSize"),
+    ...[
+      { value: FONT_SIZES[0]!.css, label: t("compose.sizeSmall") },
+      { value: "", label: t("compose.sizeNormal") },
+      ...FONT_SIZES.slice(1).map((f) => ({ value: f.css, label: t(SIZE_LABEL[f.id] as MessageKey) })),
+    ].map(
+      (o): MenuEntry => ({
+        kind: "item",
+        id: `size:${o.value}`,
+        label: o.label,
+        role: "menuitemradio",
+        checked: o.value === (FONT_SIZES.some((f) => f.css === state?.fontSize) ? (state?.fontSize ?? "") : ""),
+        group: "fontSize",
+        value: o.value,
+        run: () => applyFont("size", o.value),
+      }),
+    ),
+  ];
+  const asEntry = (id: string): MenuEntry => {
+    const tl = tool(id);
+    const toggle = TOGGLE_IDS.has(id);
+    return {
+      kind: "item",
+      id,
+      label: t(tl.labelKey),
+      role: toggle ? "menuitemcheckbox" : "menuitem",
+      checked: toggle ? tl.active === true : undefined,
+      disabled: tl.disabled,
+      title: tl.title,
+      run: tl.run,
+    };
+  };
+  const onBar = PRIMARY_IDS.slice(0, fit);
+  // The tab stop, kept on the bar when it shrinks under a focused control.
+  const stop = Math.min(rove, onBar.length + 1);
+  const spilled = PRIMARY_IDS.slice(fit);
+  const moreEntries: MenuEntry[] = [
+    ...spilled.map(asEntry),
+    ...(spilled.length > 0 ? [{ kind: "separator", id: "sep-spilled" } as MenuEntry] : []),
+    ...MORE_IDS.map(asEntry),
+    ...(state?.inTable
+      ? [{ kind: "separator", id: "sep-table" } as MenuEntry, group("h-table", "compose.tableGroup"), ...TABLE_IDS.map(asEntry)]
+      : []),
+  ];
 
   // The palette is a small widget of its own: the arrow keys step through the
   // swatches (one tab stop), Escape closes it and gives focus back to its button,
@@ -603,8 +759,9 @@ export default function RichTextEditor({
       ev.stopPropagation();
       const open = palette;
       setPalette(null);
-      const trigger = items.findIndex((i) => i.kind === "tool" && i.tool.palette === open);
-      toolbarRef.current?.querySelectorAll<HTMLElement>(".editor-tool")[trigger]?.focus();
+      void open;
+      // The colour buttons live in More: focus goes back to it.
+      toolbarRef.current?.querySelector<HTMLElement>('[data-tool="more"]')?.focus();
       return;
     }
     if (next < 0) return;
@@ -644,59 +801,80 @@ export default function RichTextEditor({
         ref={toolbarRef}
         className="editor-toolbar"
         role="toolbar"
-        // On a narrow screen the bar scrolls sideways inside itself; its keyboard
-        // route is its own roving items, which scroll into view when focused.
-        data-scroll-x="intentional"
         aria-label={t("compose.formatting")}
         onKeyDown={onToolbarKey}
       >
-        {items.map((item, i) => {
-          if (item.kind === "select") {
-            return (
-              <select
-                key={item.id}
-                className="editor-tool editor-select"
-                data-tool={item.id}
-                aria-label={t(item.labelKey)}
-                value={item.value}
-                tabIndex={i === rove ? 0 : -1}
-                onFocus={() => setRove(i)}
-                onChange={(ev) => item.onChange(ev.target.value)}
-              >
-                {item.options.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            );
-          }
-          const tool = item.tool;
+        {/* TEXT STYLE: font and size in one menu. */}
+        <span className="editor-menu-wrap">
+          <button
+            type="button"
+            className="editor-tool editor-menu-button"
+            data-tool="textStyle"
+            data-menu-owner=""
+            data-glyph="Aa"
+            aria-label={t("compose.textStyle")}
+            title={t("compose.textStyle")}
+            aria-haspopup="menu"
+            aria-expanded={menu === "style"}
+            tabIndex={stop === 0 ? 0 : -1}
+            onFocus={() => setRove(0)}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => setMenu((m) => (m === "style" ? null : "style"))}
+          />
+          {menu === "style" ? (
+            <EditorMenu label={t("compose.textStyle")} entries={styleEntries} onClose={closeMenu} />
+          ) : null}
+        </span>
+        {onBar.map((id, i) => {
+          const tl = tool(id);
           return (
             <button
-              key={tool.id}
+              key={id}
               type="button"
               className="editor-tool"
-              data-tool={tool.id}
-              aria-label={t(tool.labelKey)}
-              title={tool.title}
-              aria-pressed={tool.active === undefined ? undefined : tool.active}
-              aria-disabled={tool.disabled ? true : undefined}
-              aria-expanded={tool.palette ? palette === tool.palette : undefined}
-              aria-controls={tool.palette && palette === tool.palette ? "editor-palette" : undefined}
-              data-glyph={tool.cssGlyph ? tool.glyph : undefined}
-              style={tool.palette ? ({ "--swatch": tool.swatch ?? "transparent" } as CSSProperties) : undefined}
-              tabIndex={i === rove ? 0 : -1}
-              onFocus={() => setRove(i)}
+              data-tool={id}
+              aria-label={t(tl.labelKey)}
+              title={tl.title}
+              aria-pressed={tl.active === undefined ? undefined : tl.active}
+              aria-disabled={tl.disabled ? true : undefined}
+              data-glyph={tl.cssGlyph ? tl.glyph : undefined}
+              tabIndex={i + 1 === stop ? 0 : -1}
+              onFocus={() => setRove(i + 1)}
               // A mouse press must not take focus from the editor (it would drop
               // the selection the action is about); the keyboard acts on click.
               onMouseDown={(ev) => ev.preventDefault()}
-              onClick={tool.disabled ? undefined : tool.run}
+              onClick={tl.disabled ? undefined : tl.run}
             >
-              {tool.cssGlyph ? null : tool.glyph}
+              {tl.cssGlyph ? null : tl.glyph}
             </button>
           );
         })}
+        {/* MORE: what is not on the bar, every time, plus whatever did not fit. */}
+        <span className="editor-menu-wrap">
+          <button
+            type="button"
+            className="editor-tool editor-menu-button"
+            data-tool="more"
+            data-menu-owner=""
+            aria-label={t("compose.moreFormatting")}
+            title={t("compose.moreFormatting")}
+            aria-haspopup="menu"
+            aria-expanded={menu === "more"}
+            tabIndex={stop === onBar.length + 1 ? 0 : -1}
+            onFocus={() => setRove(onBar.length + 1)}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => setMenu((m) => (m === "more" ? null : "more"))}
+          >
+            {t("compose.more")}
+          </button>
+          {menu === "more" ? (
+            <EditorMenu
+              label={t("compose.moreFormatting")}
+              entries={moreEntries}
+              onClose={closeMenu}
+            />
+          ) : null}
+        </span>
       </div>
       {palette ? (
         <div

@@ -56,7 +56,7 @@
 // (its part blobId), which internal/api/draft.go resolveAttachments accepts
 // through the same ownership gate the download route uses.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
 import type { EffectiveEmail } from "../../core/store";
@@ -127,6 +127,9 @@ import {
 import { requestPaneLeave } from "./useListVerbs";
 import { currentRoute } from "../routing";
 import { pickSignatureFor } from "./compose/signature";
+import { nextCompact } from "./overflow";
+import type { CompactState } from "./overflow";
+import { ToolbarIcon } from "./pane/toolbarIcons";
 
 /**
  * What the composer was opened to do.
@@ -1621,6 +1624,59 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           ? t("compose.notSaved", { reason: saveState.reason })
           : t("compose.notSavedYet");
 
+  // THE SEND ROW NEVER WRAPS (#162). When the buttons and the status do not fit the
+  // row, the secondary buttons keep their place and lose their words (an icon with
+  // the word as its name and tooltip) and the status takes its short form; they get
+  // their words back when the row is as wide as the wordy form needed. Send and
+  // Discard keep their words down to 320 px except when Send & archive, a signature
+  // and a template are ALL offered, which only the icons make room for.
+  const actionsRef = useRef<HTMLDivElement | null>(null);
+  const [iconActions, setIconActions] = useState(false);
+  const actionsState = useRef<CompactState>({ compact: false, fullNeeds: 0 });
+  useLayoutEffect(() => {
+    const row = actionsRef.current;
+    if (!row) return;
+    const check = (): void => {
+      const next = nextCompact(actionsState.current, row.clientWidth, row.scrollWidth);
+      actionsState.current = next;
+      setIconActions(next.compact);
+    };
+    check();
+    if (typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(row);
+    return () => ro.disconnect();
+    // The row's content changes with these: re-measure when it does.
+  }, [iconActions, canSendAndArchive, hasSignatures, hasTemplates, sending]);
+  const saveShort =
+    saveState.kind === "saving"
+      ? t("compose.saving")
+      : saveState.kind === "saved"
+        ? t("compose.savedShort")
+        : t("compose.notSavedShort");
+  /** A secondary action: its words, or only its icon with the words as name. */
+  const quietAction = (opts: {
+    label: string;
+    icon: "archive" | "snooze" | "signature" | "template" | "discard";
+    className: string;
+    onClick: () => void;
+    disabled: boolean;
+    title?: string;
+    haspopup?: boolean;
+  }): JSX.Element => (
+    <button
+      type="button"
+      className={`${opts.className}${iconActions ? " is-icon" : ""}`}
+      disabled={opts.disabled}
+      title={iconActions ? opts.label : opts.title}
+      {...(opts.haspopup ? { "aria-haspopup": "dialog" as const } : {})}
+      {...(iconActions ? { "aria-label": opts.label } : {})}
+      onClick={opts.onClick}
+    >
+      {iconActions ? <ToolbarIcon name={opts.icon} /> : opts.label}
+    </button>
+  );
+
   return (
     <section
       className={`compose compose-${placement}`}
@@ -1864,7 +1920,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           warnDays={client.pgpKeyExpiryWarningDays()}
         />
 
-        <div className="compose-actions">
+        <div ref={actionsRef} className={iconActions ? "compose-actions is-icons" : "compose-actions"}>
           <button
             type="submit"
             className="button button-primary"
@@ -1878,70 +1934,67 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
               resumed draft, which have none. Sends exactly like Send, then
               archives the same message `e` would (see the `send` function's own
               comment for why that is "the conversation" here). */}
-          {canSendAndArchive ? (
-            <button
-              type="button"
-              className="button"
-              disabled={sending || uploading || editorPending}
-              title={t("compose.sendArchiveShortcut")}
-              onClick={() => void send(undefined, { archive: true })}
-            >
-              {t("action.sendAndArchive")}
-            </button>
-          ) : null}
+          {canSendAndArchive
+            ? quietAction({
+                label: t("action.sendAndArchive"),
+                icon: "archive",
+                className: "button",
+                disabled: sending || uploading || editorPending,
+                title: t("compose.sendArchiveShortcut"),
+                onClick: () => void send(undefined, { archive: true }),
+              })
+            : null}
           {/* SEND LATER (#56). Beside Send rather than inside it: scheduling is a
               different act from sending, and burying it in a split button makes the
               common case worse to serve the rare one. */}
-          <button
-            type="button"
-            className="button"
-            disabled={sending || uploading || editorPending}
-            aria-haspopup="dialog"
-            onClick={() => setSendLaterOpen(true)}
-          >
-            {t("sendLater.open")}
-          </button>
+          {quietAction({
+            label: t("sendLater.open"),
+            icon: "snooze",
+            className: "button",
+            disabled: sending || uploading || editorPending,
+            haspopup: true,
+            onClick: () => setSendLaterOpen(true),
+          })}
           {/* A DEFAULT SIGNATURE is already in the body when this opens
               (Compose.tsx's `openingBodies`) — these two controls are for
               everything else: any OTHER saved signature (#649, picked by hand,
               only when at least one exists) and a template (only before you
               start writing, SnippetPicker's own rule). */}
-          {hasSignatures ? (
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={sending}
-              aria-haspopup="dialog"
-              onClick={() => setSnippetPicker("signature")}
-            >
-              {t("compose.insertSignature")}
-            </button>
-          ) : null}
-          {hasTemplates ? (
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={sending}
-              aria-haspopup="dialog"
-              onClick={() => setSnippetPicker("template")}
-            >
-              {t("compose.insertTemplate")}
-            </button>
-          ) : null}
+          {hasSignatures
+            ? quietAction({
+                label: t("compose.insertSignature"),
+                icon: "signature",
+                className: "button button-quiet",
+                disabled: sending,
+                haspopup: true,
+                onClick: () => setSnippetPicker("signature"),
+              })
+            : null}
+          {hasTemplates
+            ? quietAction({
+                label: t("compose.insertTemplate"),
+                icon: "template",
+                className: "button button-quiet",
+                disabled: sending,
+                haspopup: true,
+                onClick: () => setSnippetPicker("template"),
+              })
+            : null}
           {/* data-state is the same fact as the words, for a reader that cannot
               read them: scripts/a11y-check.cjs waits on it before Discard, since a
-              Discard pressed mid-save cannot destroy the draft that save creates. */}
+              Discard pressed mid-save cannot destroy the draft that save creates.
+              The short form is for a narrow row; the full sentence stays the title
+              (and the accessible description) either way. */}
           <span className="compose-save-state" data-state={saveState.kind} title={saveText}>
-            {saveText}
+            {iconActions ? saveShort : saveText}
           </span>
-          <button
-            type="button"
-            className="button button-quiet compose-discard"
-            disabled={sending}
-            onClick={() => void discard()}
-          >
-            {t("compose.discard")}
-          </button>
+          {quietAction({
+            label: t("compose.discard"),
+            icon: "discard",
+            className: "button button-quiet compose-discard",
+            disabled: sending,
+            onClick: () => void discard(),
+          })}
         </div>
       </form>
 

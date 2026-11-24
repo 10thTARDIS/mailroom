@@ -32,6 +32,7 @@ import type { Route } from "../../core/routes";
 import { navigate, setRememberedAccount, useListRoute } from "../routing";
 import { t } from "../i18n";
 import { AccountHealthContent } from "./AccountHealthPanel";
+import { attentionCount } from "./accountAttention";
 import { useShell } from "./shellContext";
 import { useAccounts } from "./useAccounts";
 import type { AccountEntry, AccountStatus } from "./useAccounts";
@@ -185,6 +186,7 @@ export function AccountSwitcher({
     }
   };
 
+  const attention = attentionCount(accounts) > 0;
   const sheet = variant === "sheet";
   const current = scope === null ? null : accounts.find((a) => a.id === scope) ?? null;
   const line = current ? current.name : t("switcher.allAccounts");
@@ -294,6 +296,9 @@ export function AccountSwitcher({
           setOpen((v) => !v);
         }}
       >
+        {attention ? (
+          <span className="health-dot health-dot-error rail-switcher-attention" role="img" aria-label={t("switcher.attention")} />
+        ) : null}
         <span className="rail-switcher-name">{line}</span>
         <span className="rail-switcher-caret" aria-hidden="true">
           ▾
