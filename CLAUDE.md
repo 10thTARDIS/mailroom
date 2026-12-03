@@ -132,6 +132,14 @@ measurements nobody audited**. These rules are earned, each from a named inciden
 
 ## Releases & changelog
 
+- **Every release is built on its own branch.** A release starts as
+  `release/vX.Y`, cut from `main`; its pull requests target that branch and its
+  betas are tagged there. It reaches `main` only when it is ready for the final
+  release, as one pull request, and the final is tagged on `main`. Urgent fixes
+  branch from `main` and are merged into the open release branch.
+  `tag-provenance` enforces it: finals must be on `main`, prereleases on `main`
+  or a `release/*` branch, and both need a green CI push run.
+
 - **Versioning is semantic (spec §16).** While pre-1.0, each delivered feature
   **wave** bumps the MINOR version (`v0.6.0`, `v0.7.0`, …); patch bumps are for
   fixes within a wave; `v1.0.0` will mark the MVP milestone. Tags are annotated

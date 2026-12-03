@@ -9,6 +9,12 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Under the hood
+
+- Each release is now built on its own branch and reaches the main branch only when it is
+  finished. Betas are published from the release branch; a final release can only be published
+  from the main branch.
+
 ## [1.104.0-beta.3] — 2026-11-24
 
 **The third beta of v1.104 makes trusting a sender work from their card, and fixes the Enter key on focused buttons.** Open a message from a sender whose mail can't be verified: their card now says so and offers to trust them for sorting, but only when trusting would actually help.

@@ -72,11 +72,24 @@ A change that deviates from the spec needs an ADR in [`docs/adr/`](adr/).
 ## Releases
 
 Versions are semantic. Every change lands in [`CHANGELOG.md`](../CHANGELOG.md)
-under `[Unreleased]`, written for the person using Mailroom. Tagging `vX.Y.Z`
-on a commit whose CI on `main` is green publishes the image
+under `[Unreleased]`, written for the person using Mailroom.
+
+Each release is built on its own branch and reaches `main` only when it is
+finished:
+
+1. A release starts as `release/vX.Y`, cut from `main`.
+2. Pull requests for that release target the release branch.
+3. Betas (`vX.Y.0-beta.N`) are tagged on the release branch.
+4. The final release is one pull request from the release branch into `main`,
+   and `vX.Y.0` is tagged on `main`.
+5. An urgent fix branches from `main`, ships as a patch release, and is merged
+   into any open release branch.
+
+Tagging a commit whose CI push run is green publishes the image
 `ghcr.io/10thtardis/mailroom:X.Y.Z` and a GitHub release with that version's
 changelog section
 ([`.github/workflows/tag-provenance.yml`](../.github/workflows/tag-provenance.yml)).
+A final release must be on `main`; a prerelease may be on a release branch.
 
 ## Related guides
 

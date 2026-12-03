@@ -75,22 +75,43 @@ jobs:
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "version $VERSION, commit $SHA"
 
-      - name: The tagged commit must be reachable from main
+      # A FINAL release (vX.Y.Z) must be reachable from main: main only ever
+      # holds finished releases. A PRERELEASE (vX.Y.Z-beta.N, -rc.N) may instead
+      # be reachable from a release branch (origin/release/*), where each
+      # release is built before it reaches main. Either way the next step still
+      # requires a green push run of ci.yml for this exact commit.
+      - name: The tagged commit must be on main (or, for a prerelease, a release branch)
         env:
           SHA: ${{ steps.ver.outputs.sha }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -eu
           if ! git rev-parse --verify -q origin/main >/dev/null 2>&1; then
             echo "::error::origin/main did not resolve after a full-history checkout - cannot verify provenance"
             exit 1
           fi
-          if ! git merge-base --is-ancestor "$SHA" origin/main; then
-            echo "::error::$SHA is not reachable from main."
-            echo "This tag was cut from a commit that never went through main."
-            echo "Push it as a branch, let CI go green, merge to main, THEN tag main's tip."
-            exit 1
+          if git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "$SHA is reachable from main."
+            exit 0
           fi
-          echo "$SHA is reachable from main."
+          case "$VERSION" in
+            *-*)
+              for b in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/release/); do
+                if git merge-base --is-ancestor "$SHA" "$b"; then
+                  echo "prerelease $VERSION: $SHA is reachable from $b."
+                  exit 0
+                fi
+              done
+              echo "::error::$SHA is on neither main nor any release/* branch."
+              echo "Tag a prerelease only from a release branch commit whose CI push run is green."
+              exit 1
+              ;;
+            *)
+              echo "::error::$SHA is not reachable from main, and $VERSION is a final release."
+              echo "A final release is tagged on main, after its release branch has been merged."
+              exit 1
+              ;;
+          esac
 
       - name: CI must have already succeeded for this exact commit
         env:
