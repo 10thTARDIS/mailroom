@@ -1765,3 +1765,27 @@ html[data-row-layout="multiLine"] .desk-preview {
     display: none;
   }
 }
+
+/* THE SENDER CARD'S PANELS ON A SHORT SCREEN (#179). A phone turned on its side is
+   wider than the phone breakpoint (so the card floats like a desktop one) and only
+   390 px tall: a panel opened in flow inside a card capped at 70% of that is cut off
+   by the card's own scroll. Below 600 px of height the panels are fixed to the bottom
+   of the screen exactly as on a phone, whatever the width. */
+@media (max-height: 600px) and (min-width: 760px) {
+  .sender-popover .sender-more,
+  .sender-popover .desk-refile-menu {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    z-index: 31;
+    max-height: min(60dvh, 360px);
+    margin: 0;
+    overflow-y: auto;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-2);
+  }
+  .sender-popover .desk-refile-menu { z-index: 32; }
+}

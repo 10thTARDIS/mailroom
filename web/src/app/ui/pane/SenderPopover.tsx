@@ -154,7 +154,13 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
   const [pinned, setPinned] = useState(false);
   const [areaMenu, setAreaMenu] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The Move all menu inside More is its own component; the card only needs to know
+  // that it is open, so it can place itself again around the taller card.
+  const [moveMenuOpen, setMoveMenuOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!moreOpen) setMoveMenuOpen(false);
+  }, [moreOpen]);
   const [at, setAt] = useState<PopoverPlacement | null>(null);
 
   const anchorRef = useRef<HTMLButtonElement | null>(null);
@@ -207,7 +213,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
         { width: window.innerWidth, height: window.innerHeight },
       ),
     );
-  }, [open, pinned, areaMenu, moreOpen, sheet]);
+  }, [open, pinned, areaMenu, moreOpen, moveMenuOpen, sheet]);
 
   // ESCAPE, IN THE CAPTURE PHASE, AND THAT IS THE POINT. The shell owns one
   // window-level keydown chain (ui/Shell.tsx) whose Escape peels a ROUTE —
@@ -737,6 +743,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
                     startSenderMove(id);
                   }}
                   disabled={senderMove !== null}
+                  onOpenChange={setMoveMenuOpen}
                 />
               ) : null}
               <button
