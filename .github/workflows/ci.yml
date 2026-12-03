@@ -33,8 +33,17 @@ on:
   # whose CI passed on main, not a stray local commit — now lives in its own
   # cheap job: .github/workflows/tag-provenance.yml, which is the only
   # workflow in this repo that still triggers on `tags:`.
+  #
+  # RELEASE BRANCHES (2026-12): each release is built on its own `release/vX.Y`
+  # branch and reaches main only as a finished release. Betas are tagged on the
+  # release branch, and tag-provenance needs a green PUSH run for the tagged
+  # commit, so pushes to `release/**` run the matrix exactly as pushes to main
+  # do. Feature branches are still tested by their pull request only. Open the
+  # final release-branch -> main PR only once the branch is frozen: a push to a
+  # release branch with that PR open would start a push run and a PR run in
+  # different concurrency groups, and the e2e jobs' fixed Docker names collide.
   push:
-    branches: [main]
+    branches: [main, "release/**"]
   pull_request:
 
 # ⚠ WITHOUT THIS, SUPERSEDED RUNS NEVER STOP (#346). The `on:` block above keeps

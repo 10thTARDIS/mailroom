@@ -41,6 +41,24 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 ### Under the hood
 
 - The accessibility test lane now fails if any toolbar (the composer's formatting bar and Send row, the message toolbar, the desk's selection toolbar, or the top bar) is on more than one line, or runs past its edge, at five widths from 1440 down to 320 px, and it proves the check can fail by injecting a wide control.
+- Each release is now built on its own branch and reaches the main branch only when it is
+  finished. Betas are published from the release branch; a final release can only be published
+  from the main branch.
+
+## [1.104.0-beta.3] — 2026-11-24
+
+**The third beta of v1.104 makes trusting a sender work from their card, and fixes the Enter key on focused buttons.** Open a message from a sender whose mail can't be verified: their card now says so and offers to trust them for sorting, but only when trusting would actually help.
+
+### Fixes
+
+- **You can now trust a sender from their card when their mail can't be verified.** The "Trust this sender for sorting" switch never appeared on a sender's card, because the card did not look at any particular message and so could not tell the sender's mail was unverified. The card now looks at the message you opened it from. If that message was held back only because its sender could not be verified, the card says so and shows the switch. If the message failed its sender check, or carries a sender warning, trusting would not help, so the switch stays hidden, and the card says plainly that the message failed its check. Open a message from the sender to see the switch.
+- **Enter works on a focused button or link while a message list is open.** It used to open
+  the highlighted message instead, so a keyboard user could not press, for example, Forget on a
+  sender's card.
+
+### Under the hood
+
+- The accessibility check now covers the sender card's Learned sorting section and Settings' learned sorting status in all three themes: the exact sentences, the Forget question's focus and Escape, and the trust switch's name.
 
 ## [1.104.0-beta.2] — 2026-11-24
 
