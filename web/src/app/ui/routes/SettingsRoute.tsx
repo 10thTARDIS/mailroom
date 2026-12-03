@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// ⚠ SINCE v1.105 BETA 3 (#30) THE PAGE IS NO LONGER AN ACCORDION. What follows is
+// the history of the ROWS, and the rows are unchanged: each is still built here,
+// with the same facts, scopes, values and body, and `#/settings/<row>` still names
+// it. What changed is the frame. The rows are grouped into SECTIONS
+// (ui/settings/sections.ts), a section is shown alone beside a column of them
+// (ui/settings/SettingsLayout.tsx), and a row is rendered as a static panel, not a
+// disclosure (ui/settings/SettingsRow.tsx SettingsPanel). Nothing was removed; the
+// mapping is tested so that nothing can be.
+//
 // SETTINGS AS ONE SEARCHABLE PAGE (#374 increment 2).
 //
 // WHERE THIS CAME FROM. Settings was a popover menu that opened four modal sheets
