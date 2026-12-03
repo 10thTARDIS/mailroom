@@ -849,13 +849,15 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     >
       {shown === null
         ? null
-        : shown.rows.map((id) => {
+        : shown.rows.map((id, i) => {
             const r = specs[id];
             return (
               <SettingsPanel
                 key={id}
                 id={r.id}
-                {...(shown.rows.length > 1 ? { heading: r.name } : {})}
+                // The first row IS the section (its name is the h2); each row after it
+                // is named, so a section that holds two says which is which.
+                {...(i > 0 ? { heading: r.name } : {})}
                 scopes={r.scopes}
                 facts={r.facts}
                 {...(r.more ? { more: r.more } : {})}

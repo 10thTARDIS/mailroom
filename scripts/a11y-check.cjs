@@ -9487,6 +9487,12 @@ async function designShots(page) {
         for (const [name, hash] of sections) {
           await load(page, hash);
           await sleep(1500);
+          // A rules list that failed to load once reads as the page's own state in a
+          // picture; ask again, and wait longer, before taking it.
+          if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+            await load(page, hash);
+            await sleep(4000);
+          }
           await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.width + "-" + name + ".png" });
         }
         await load(page, "#/all?m=" + FIX.attachment.id);

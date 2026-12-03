@@ -212,6 +212,14 @@
   background: transparent;
 }
 
+/* The 18px the accordion indented a row's facts and body by was the width of its
+   caret. A panel has no caret, so it lines up with its section's heading. */
+.setting-static .setting-scope,
+.setting-static .setting-state,
+.setting-static .setting-body {
+  padding-left: 0;
+}
+
 .setting-static .setting-heading {
   margin: 8px 0 2px;
   font-size: 1.0714rem;

@@ -148,9 +148,9 @@ export function SettingsRow({
  * `setting-body-<row id>` the accordion gave it, which the accessibility lane and
  * the deep links both address.
  *
- * `heading` is the row's name as an `h3`, and is passed ONLY when its section holds
- * more than one row: a section with a single row already has that name as its `h2`,
- * and saying it twice in a row is noise for a screen reader.
+ * `heading` is the row's name as an `h3`, and is passed ONLY for the second and later
+ * rows of a section: the first row is the section, and its name is already the `h2`;
+ * saying it twice in a row is noise for a screen reader.
  */
 export function SettingsPanel({
   id,
