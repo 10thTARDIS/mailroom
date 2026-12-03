@@ -153,6 +153,8 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [areaMenu, setAreaMenu] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null);
   const [at, setAt] = useState<PopoverPlacement | null>(null);
 
   const anchorRef = useRef<HTMLButtonElement | null>(null);
@@ -181,6 +183,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
       setOpen(false);
       setPinned(false);
       setAreaMenu(false);
+      setMoreOpen(false);
       if (restoreFocus) anchorRef.current?.focus();
     },
     [clearTimers],
@@ -204,7 +207,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
         { width: window.innerWidth, height: window.innerHeight },
       ),
     );
-  }, [open, pinned, areaMenu, sheet]);
+  }, [open, pinned, areaMenu, moreOpen, sheet]);
 
   // ESCAPE, IN THE CAPTURE PHASE, AND THAT IS THE POINT. The shell owns one
   // window-level keydown chain (ui/Shell.tsx) whose Escape peels a ROUTE —
@@ -571,9 +574,6 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
             {from.address && from.address !== sender ? (
               <span className="sender-popover-address">{from.address}</span>
             ) : null}
-            {alias ? (
-              <span className="sender-popover-alias">{t("popover.writesTo", { alias })}</span>
-            ) : null}
             <button
               type="button"
               className="icon-button sender-popover-pin"
@@ -585,33 +585,169 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
             </button>
           </div>
 
-          {saved && contactRoute ? (
-            <p className="sender-popover-saved">
-              {saved.isSaved ? (
-                <a href={formatRoute(contactRoute)} onClick={openContact}>
-                  {t("contacts.popover.in")}
+          {/* THE ACTION ROW (v1.105 beta 3, #151): one line of short actions — images,
+              VIP, block, contact, more — instead of a column of full-width buttons.
+              The visible words are short; each button's accessible NAME is the long
+              form ("Always show images from news@example.com"), which still contains
+              the visible word (WCAG 2.5.3). Each is absent until its fact is known:
+              a toggle that guessed "not a VIP" would be a claim nobody made. */}
+          <div className="sender-actions-row" role="group" aria-label={t("popover.actionsLabel", { sender })}>
+            {from.address ? (
+              <button
+                type="button"
+                className="button button-quiet"
+                aria-pressed={allowedBy !== null}
+                aria-label={t("popover.alwaysShowImages", { address: from.address })}
+                title={t("popover.alwaysShowImages", { address: from.address })}
+                onClick={() =>
+                  allowedBy
+                    ? void actions.revokeRemoteContent(allowedBy.id)
+                    : void actions.allowRemoteContent("address", from.address)
+                }
+              >
+                {t("popover.action.images")}
+              </button>
+            ) : null}
+            {markers ? (
+              <>
+                <button
+                  type="button"
+                  className="button button-quiet"
+                  aria-pressed={markers.isVip === true}
+                  disabled={markBusy}
+                  onClick={toggleVip}
+                >
+                  {t("senders.vip.toggle")}
+                </button>
+                {markers.isBlocked ? (
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    disabled={markBusy}
+                    aria-label={t("senders.unblock", { address: from.address })}
+                    title={t("senders.unblock", { address: from.address })}
+                    onClick={unblock}
+                  >
+                    {t("popover.action.unblock")}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="button button-quiet"
+                    aria-expanded={blockForm !== null}
+                    aria-label={t("senders.block.open", { address: from.address })}
+                    title={t("senders.block.open", { address: from.address })}
+                    disabled={markBusy || bulk.state !== null}
+                    onClick={() =>
+                      setBlockForm((f) =>
+                        f ? null : { dest: markers.blockDestination ?? "junk", moveExisting: false },
+                      )
+                    }
+                  >
+                    {t("popover.action.block")}
+                  </button>
+                )}
+              </>
+            ) : null}
+            {saved && contactRoute ? (
+              saved.isSaved ? (
+                <a
+                  className="button button-quiet"
+                  href={formatRoute(contactRoute)}
+                  aria-label={t("contacts.popover.in")}
+                  title={t("contacts.popover.in")}
+                  onClick={openContact}
+                >
+                  {t("popover.action.contact")}
                 </a>
               ) : (
                 <button
                   type="button"
-                  className="button button-quiet sender-popover-add"
+                  className="button button-quiet"
                   disabled={saving}
+                  aria-label={t("contacts.popover.add")}
+                  title={t("contacts.popover.add")}
                   onClick={addToContacts}
                 >
-                  {saving ? t("contacts.popover.adding") : t("contacts.popover.add")}
+                  {t("popover.action.contact")}
                 </button>
-              )}
-            </p>
-          ) : null}
+              )
+            ) : null}
+            <button
+              type="button"
+              ref={moreButtonRef}
+              className="button button-quiet sender-more-button"
+              aria-expanded={moreOpen}
+              aria-controls={`${popId}-more`}
+              aria-label={t("popover.more")}
+              title={t("popover.more")}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              <span aria-hidden="true">⋯</span>
+            </button>
+          </div>
 
-          {why.length > 0 || lineSideKey ? (
-            <section className="sender-popover-section">
-              <h3>{t("popover.whyHere")}</h3>
-              {why.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-              {lineSideKey ? <p>{t(lineSideKey)}</p> : null}
-            </section>
+          {/* MORE: what the old card showed as full-width buttons and extra lines
+              and the compact card has no room for. A disclosure, not a menu: it
+              holds a note, a menu of its own (Move all) and a button, and a role of
+              "menu" would promise arrow-key items it does not have. On a phone the
+              stylesheet draws it as a bottom panel, because the card there is a
+              sheet that scrolls and a panel hanging off its middle is cut off (#179). */}
+          {moreOpen ? (
+            <div
+              className="sender-more"
+              id={`${popId}-more`}
+              role="group"
+              aria-label={t("popover.more")}
+              onKeyDown={(ev) => {
+                if (ev.key !== "Escape") return;
+                // The Move all menu inside answers its own Escape first.
+                if ((ev.target as Element | null)?.closest?.('[role="menu"]')) return;
+                ev.stopPropagation();
+                ev.preventDefault();
+                setMoreOpen(false);
+                moreButtonRef.current?.focus();
+              }}
+            >
+              {alias ? <p className="sender-more-note">{t("popover.writesTo", { alias })}</p> : null}
+              {why.length > 0 || lineSideKey ? (
+                <div className="sender-more-note">
+                  <h3>{t("popover.whyHere")}</h3>
+                  {why.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                  {lineSideKey ? <p>{t(lineSideKey)}</p> : null}
+                </div>
+              ) : null}
+              {movable ? (
+                <AreaMenu
+                  buttonText={t("areaMove.sender.button", { address: from.address })}
+                  menuLabel={t("areaMove.sender.menuLabel", { address: from.address })}
+                  areas={areasInDeskOrder(state.areas).map((a) => ({
+                    id: a.id,
+                    name: a.name,
+                    blocked: state.labels[a.labelId]
+                      ? null
+                      : t("desk.refile.labelMissing", { area: a.name }),
+                  }))}
+                  onPick={(id) => {
+                    setMoreOpen(false);
+                    startSenderMove(id);
+                  }}
+                  disabled={senderMove !== null}
+                />
+              ) : null}
+              <button
+                type="button"
+                className="button button-quiet"
+                onClick={() => {
+                  close(false);
+                  shell.openRuleDraft(draftRuleFrom(email));
+                }}
+              >
+                {t("rules.fromMessage")}
+              </button>
+            </div>
           ) : null}
 
           {notice ? (
@@ -638,137 +774,59 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
             </section>
           ) : null}
 
-          {areaName ? (
-            <section className="sender-popover-section">
-              <h3>{t("popover.area")}</h3>
-              <p>
-                {t("popover.areaLine", {
-                  area: areaName,
-                  how: t(areaProvenanceKey(area?.provenance ?? null)),
-                })}
-              </p>
-            </section>
-          ) : null}
+          {/* AREA, THEN CHANGE (#151): where this sender's mail goes and who put it
+              there, with the menu that moves it, on one line. Learned sorting
+              follows, unchanged. */}
+          <section className="sender-popover-section sender-area">
+            <div className="sender-area-row">
+              <div className="sender-area-text">
+                <h3>{t("popover.area")}</h3>
+                {areaName ? (
+                  <p>
+                    {t("popover.areaLine", {
+                      area: areaName,
+                      how: t(areaProvenanceKey(area?.provenance ?? null)),
+                    })}
+                  </p>
+                ) : null}
+              </div>
+              <span className="sender-popover-refile">
+                <button
+                  type="button"
+                  className="button button-quiet"
+                  aria-expanded={areaMenu}
+                  aria-haspopup="menu"
+                  onClick={() => setAreaMenu((v) => !v)}
+                >
+                  {t("popover.changeArea")} ▾
+                </button>
+                {areaMenu ? (
+                  <div className="desk-refile-menu" role="menu" aria-label={t("desk.refile.label")}>
+                    {areaTargets.length === 0 ? (
+                      <p className="desk-refile-none">{t("desk.refile.noAreas")}</p>
+                    ) : null}
+                    {areaTargets.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        role="menuitem"
+                        className="desk-refile-item"
+                        disabled={!a.loaded}
+                        title={
+                          !a.loaded ? t("desk.refile.labelMissing", { area: a.name }) : undefined
+                        }
+                        onClick={() => refile(a.id)}
+                      >
+                        {a.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </span>
+            </div>
+          </section>
 
           {from.address ? <LearnedSenderSection address={from.address} messageId={email.id} /> : null}
-
-          <div className="sender-popover-actions">
-            {from.address ? (
-              allowedBy ? (
-                <button
-                  type="button"
-                  className="button button-quiet"
-                  onClick={() => void actions.revokeRemoteContent(allowedBy.id)}
-                >
-                  {t("popover.stopShowingImages")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="button button-quiet"
-                  onClick={() => void actions.allowRemoteContent("address", from.address)}
-                >
-                  {t("popover.alwaysShowImages", { address: from.address })}
-                </button>
-              )
-            ) : null}
-
-            <span className="sender-popover-refile">
-              <button
-                type="button"
-                className="button button-quiet"
-                aria-expanded={areaMenu}
-                aria-haspopup="menu"
-                onClick={() => setAreaMenu((v) => !v)}
-              >
-                {t("popover.changeArea")} ▾
-              </button>
-              {areaMenu ? (
-                <div className="desk-refile-menu" role="menu" aria-label={t("desk.refile.label")}>
-                  {areaTargets.length === 0 ? (
-                    <p className="desk-refile-none">{t("desk.refile.noAreas")}</p>
-                  ) : null}
-                  {areaTargets.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      role="menuitem"
-                      className="desk-refile-item"
-                      disabled={!a.loaded}
-                      title={
-                        !a.loaded ? t("desk.refile.labelMissing", { area: a.name }) : undefined
-                      }
-                      onClick={() => refile(a.id)}
-                    >
-                      {a.name}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </span>
-
-            {movable ? (
-              <AreaMenu
-                buttonText={t("areaMove.sender.button", { address: from.address })}
-                menuLabel={t("areaMove.sender.menuLabel", { address: from.address })}
-                areas={areasInDeskOrder(state.areas).map((a) => ({
-                  id: a.id,
-                  name: a.name,
-                  blocked: state.labels[a.labelId]
-                    ? null
-                    : t("desk.refile.labelMissing", { area: a.name }),
-                }))}
-                onPick={startSenderMove}
-                disabled={senderMove !== null}
-              />
-            ) : null}
-
-            <button
-              type="button"
-              className="button button-quiet"
-              onClick={() => {
-                close(false);
-                shell.openRuleDraft(draftRuleFrom(email));
-              }}
-            >
-              {t("rules.fromMessage")}
-            </button>
-
-            {/* VIP and block (#59). Absent until the contact has been read —
-                a toggle that guessed "not a VIP" would be a claim nobody made. */}
-            {markers ? (
-              <>
-                <button
-                  type="button"
-                  className="button button-quiet"
-                  aria-pressed={markers.isVip === true}
-                  disabled={markBusy}
-                  onClick={toggleVip}
-                >
-                  {t("senders.vip.toggle")}
-                </button>
-                {markers.isBlocked ? (
-                  <button type="button" className="button button-quiet" disabled={markBusy} onClick={unblock}>
-                    {t("senders.unblock", { address: from.address })}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="button button-quiet"
-                    aria-expanded={blockForm !== null}
-                    disabled={markBusy || bulk.state !== null}
-                    onClick={() =>
-                      setBlockForm((f) =>
-                        f ? null : { dest: markers.blockDestination ?? "junk", moveExisting: false },
-                      )
-                    }
-                  >
-                    {t("senders.block.open", { address: from.address })}
-                  </button>
-                )}
-              </>
-            ) : null}
-          </div>
 
           {/* THE BLOCK FORM, IN THE POPOVER: where new mail goes (Junk unless
               changed), and whether the mail already here moves too — off
