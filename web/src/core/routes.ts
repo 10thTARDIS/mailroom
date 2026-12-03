@@ -136,9 +136,21 @@ function settingsSectionOf(raw: string | undefined): SettingsSection | null {
   return LEGACY_SECTIONS[raw] ?? null;
 }
 
-/** The two halves of the inbox the desk splits it into (#375): what wants a
- * decision, and what does not. Neither is a category tab — see views.ts. */
-export type InboxTab = "review" | "rest";
+/**
+ * WHICH TAB OF THE DESK a link opens (#151, v1.105 beta 2): `"all"`, an area's
+ * id, or `"unsorted"` for Needs sorting. A string rather than a union because
+ * an area id is data, not a name this file knows; the desk turns one it cannot
+ * find (a deleted area, a stale link) into All rather than into an error.
+ *
+ * It used to be `"review" | "rest"`, the desk's two halves. Those two names
+ * still PARSE (parseRoute) — as All, since every link someone saved to either
+ * half should still open the desk — and are never produced. Neither is a
+ * category tab; see views.ts.
+ */
+export type InboxTab = string;
+
+/** The tab that shows every area at once. */
+export const DESK_ALL = "all";
 
 /**
  * A composer that can be named by a URL.
@@ -377,11 +389,14 @@ export function parseRoute(hash: string): Route {
       return { page: "inbox", tab: null, ...shared };
 
     case "inbox": {
-      // `#/inbox/<anything else>` is the plain inbox, which is also what
-      // viewFromHash does with a tail it does not recognise.
+      // `#/inbox/<tab>` names a desk tab: `all`, an area's id, or `unsorted`.
+      // One the desk does not know opens All rather than failing (DeskRoute).
       const sub = segs[1];
       if (sub === "sort") return { page: "inbox", tab: null, sort: true, ...shared };
-      if (sub === "review" || sub === "rest") return { page: "inbox", tab: sub, ...shared };
+      // The two halves this desk had before tabs, kept readable: a saved link
+      // to either opens the desk, on its All tab.
+      if (sub === "review" || sub === "rest") return { page: "inbox", tab: DESK_ALL, ...shared };
+      if (sub !== undefined) return { page: "inbox", tab: sub, ...shared };
       return { page: "inbox", tab: null, ...shared };
     }
 
@@ -622,10 +637,9 @@ export function viewForRoute(r: Route, ctx: RouteContext = {}): View {
       // both, and a queue that silently rendered as a mail list would be the
       // more confusing of the two answers.
       if (r.sort) return scoped({ kind: "needsCategory" });
-      // `review` is the priority inbox (#154): the same mail, important first.
-      if (r.tab === "review") return scoped({ kind: "priority" });
-      // `rest` and the bare inbox are the inbox itself. They differ on the desk
-      // (#375), which splits the list; underneath they are one query.
+      // Every desk tab is the inbox itself: they differ on the desk (#375),
+      // which draws one area at a time; underneath they are one query. (The
+      // priority view is reached by its own route, `#/priority`.)
       return scoped({ kind: "role", role: "inbox" });
 
     case "tray":

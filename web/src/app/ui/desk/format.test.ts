@@ -25,7 +25,8 @@ import {
   overWeekText,
   rowTime,
   syncedAgoText,
-  drawerButtonLabel,
+  lineSummaryText,
+  sweepText,
   lineValueText,
   thresholdText,
   waitText,
@@ -363,40 +364,40 @@ describe("lineValueText — what the line's slider says instead of a number", ()
   });
 });
 
-describe("drawerButtonLabel — which drawer, and what happens to it", () => {
-  it("names the area, the count and the sweep", () => {
-    expect(drawerButtonLabel("Promotions", 24, 30, true)).toBe(
-      "Promotions drawer, 24 messages, auto-archives after 30 days",
-    );
+describe("sweepText — what a drawer does on its own", () => {
+  it("says the period, in days", () => {
+    expect(sweepText(7, true)).toBe("clears after 7 days");
+    expect(sweepText(1, true)).toBe("clears after 1 day");
   });
 
   it("says the sweep is off, without hiding the period it would use", () => {
     // The period is still the area's setting and still what WOULD happen if the
-    // login-level switch were on (#443, which defaults to off), so it stays — the
-    // same choice the visible line makes with "· sweep off".
-    expect(drawerButtonLabel("Promotions", 24, 30, false)).toBe(
-      "Promotions drawer, 24 messages, auto-archives after 30 days, sweep off",
-    );
+    // login-level switch were on (#443, which defaults to off).
+    expect(sweepText(30, false)).toBe("clears after 30 days · sweep off");
   });
 
   it("says nothing about a period there is none of", () => {
-    // The case that catches a name built from the wrong field: no period must not
-    // become "after null days", and it must not silently reuse the sweep sentence.
-    expect(drawerButtonLabel("Receipts", 3, null, true)).toBe(
-      "Receipts drawer, 3 messages, never auto-archives",
+    // The case that catches a sentence built from the wrong field: no period
+    // must not become "after null days", and must not claim a sweep is off.
+    expect(sweepText(null, true)).toBe("never clears");
+    expect(sweepText(null, false)).toBe("never clears");
+  });
+});
+
+describe("lineSummaryText — what is on the far side of the line", () => {
+  it("says one area's drawer and what it does on its own", () => {
+    expect(lineSummaryText(2, { periodDays: 7, sweepEnabled: true })).toBe(
+      "2 in the drawer · clears after 7 days",
     );
-    expect(drawerButtonLabel("Receipts", 3, null, false)).toBe(
-      "Receipts drawer, 3 messages, never auto-archives",
-    );
-    expect(drawerButtonLabel("Receipts", 3, null, true)).not.toContain("sweep off");
   });
 
-  it("counts one message as one, and one day as one", () => {
-    expect(drawerButtonLabel("Bills", 1, 1, true)).toBe(
-      "Bills drawer, 1 message, auto-archives after 1 day",
-    );
-    expect(drawerButtonLabel("Bills", 0, 30, true)).toBe(
-      "Bills drawer, 0 messages, auto-archives after 30 days",
+  it("says only the total on All, where there are several drawers with several periods", () => {
+    expect(lineSummaryText(37, null)).toBe("37 in the drawers");
+  });
+
+  it("prints zero rather than nothing", () => {
+    expect(lineSummaryText(0, { periodDays: null, sweepEnabled: false })).toBe(
+      "0 in the drawer · never clears",
     );
   });
 });

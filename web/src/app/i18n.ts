@@ -2232,8 +2232,8 @@ const en = {
     "Go to inbox / priority / needs sorting / in-tray / snoozed / sent / drafts / trash / archive",
   "shortcuts.refile": "Re-file into the Nth area (in Needs sorting: place it there)",
   "shortcuts.undoToast": "Move to the Undo button (the countdown pauses there)",
-  "shortcuts.deskTabs":
-    "Switch between Review first and Everything else (with a tab focused)",
+  "shortcuts.deskTabs": "Switch between the desk's tabs (with a tab focused)",
+  "shortcuts.deskTabStep": "Go to the previous / next tab: All, then each area",
   "shortcuts.switcher": "Open the account switcher",
   "shortcuts.scope": "Show all accounts / only the Nth account",
   "shortcuts.help": "This help",
@@ -2521,12 +2521,14 @@ const en = {
   "desk.wait.hours": "{n} h",
   "desk.wait.days": "{n} d",
 
-  "desk.tabs.label": "Inbox halves",
+  "desk.tabs.label": "Areas",
   // The tab's own accessible name (#447), which the list borrows: the visible tab
-  // is a label and a count pill, and "6" on its own is a number with no noun.
-  "desk.tab.name": "{tab}, {n} messages",
-  "desk.tab.review": "Review first",
-  "desk.tab.rest": "Everything else",
+  // is a name and a count pill, and "6" on its own is a number with no noun. The
+  // count is the mail that needs you — above the line — so that is what it says.
+  "desk.tab.name": "{tab}, {n} to review",
+  "desk.tab.all": "All",
+  // The in-tray and follow-up strip above the tabs (ui/desk/DeskStrip.tsx).
+  "desk.strip.label": "In-tray and follow-ups",
 
   "desk.section.needsSorting": "Needs sorting",
   // Why this pile is worth clearing: placing a message once is what creates the
@@ -2536,8 +2538,6 @@ const en = {
   "desk.section.error": "This part of the desk could not be loaded: {error}",
 
   "desk.line.label": "The line",
-  "desk.line.toReview": "{n} to review",
-  "desk.line.inDrawers": "{n} in drawers",
   "desk.line.stricter": "stricter",
   "desk.line.looser": "looser",
   "desk.line.preview": "at {threshold}: {review} to review · {drawers} in drawers",
@@ -2557,30 +2557,25 @@ const en = {
   "desk.line.moveToSurface": "the line at {threshold} would move {n} to the surface",
   "desk.line.moveNone": "the line at {threshold} would move nothing",
 
-  "desk.drawer.open": "Open",
-  "desk.drawer.close": "Close",
   "desk.drawer.archiveAll": "Archive all",
   // Starts with the visible words "Archive all" (WCAG 2.5.3, axe
   // label-content-name-mismatch from axe-core 4.14): "Archive everything in"
   // does not contain what the button shows.
   "desk.drawer.archiveAllNamed": "Archive all in {area}",
-  "desk.drawer.sweep": "auto-archives after {n} d",
-  "desk.drawer.noSweep": "never auto-archives",
-  // The period is a setting; whether the sweep RUNS is a separate, login-level
-  // switch that defaults to off (#443). Both are said, because printing only
-  // the period would promise something nothing performs.
+  // What a drawer does on its own (ui/desk/format.ts sweepText). The period is
+  // a setting; whether the sweep RUNS is a separate, login-level switch that
+  // defaults to off (#443). Both are said, because printing only the period
+  // would promise something nothing performs.
+  "desk.drawer.noSweep": "never clears",
   "desk.drawer.sweepOff": "sweep off",
-  // ---- the drawer's button, named (#447) -----------------------------------
-  //
-  // Its visible word is "Open"/"Close" and its NAME is the row: a reader tabbing
-  // down this tab used to hear "Open, button" once per area with nothing to tell
-  // them apart. The period is spelled out here and abbreviated on screen ("30
-  // days" against "30 d") — the row has a column to fit, and "d" read aloud is
-  // the letter d.
-  "desk.drawer.button.one": "{area} drawer, 1 message, {sweep}",
-  "desk.drawer.button.other": "{area} drawer, {count} messages, {sweep}",
-  "desk.drawer.sweepDays.one": "auto-archives after 1 day",
-  "desk.drawer.sweepDays.other": "auto-archives after {count} days",
+  "desk.drawer.sweepDays.one": "clears after 1 day",
+  "desk.drawer.sweepDays.other": "clears after {count} days",
+  // The line's own summary of the other side of it (ui/desk/format.ts).
+  "desk.line.name": "the line",
+  "desk.line.summaryOne": "{n} in the drawer",
+  "desk.line.summaryAll": "{n} in the drawers",
+  // A drawer's label on the All tab: whose drawer these rows are below the line.
+  "desk.drawer.label": "{area} drawer",
   "desk.drawer.confirmTitle": "Archive {n} messages in {area}?",
   "desk.drawer.confirmBody": "They stay under their labels, in All mail and in search.",
   "desk.drawer.archived": "Archived {n} messages from {area}",
@@ -2635,7 +2630,8 @@ const en = {
   // included). The only remaining block is the label not having loaded yet.
   "desk.refile.labelMissing": "{area}'s label has not loaded yet, so mail cannot be filed there right now.",
 
-  "desk.empty": "Nothing in the tray. Nothing to review. {n} in drawers.",
+  "desk.empty.all": "Nothing to review. {n} in drawers.",
+  "desk.empty.area": "Nothing to review in {area}.",
 
   // The rail and switcher (#375). The rail's entries are DESTINATIONS, so they
   // are nouns; the switcher's words are STATES, so they are adjectives. Where a

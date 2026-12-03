@@ -1,94 +1,107 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-
-// THE DESK'S TWO HALVES (#375 increment 3).
+// THE DESK'S TABS (#375 increment 3, rebuilt for #151).
 //
-//   [ Review first · 6 ] [ Everything else · 37 ]
+//   [ All · 9 ] [ Bills · 4 ] [ Family · 3 ] [ Receipts · 0 ] ...
 //
+// One tab per area, in rail order, behind an All tab (ui/desk/tabModel.ts).
 // NOT the category-tab strip (ui/TabStrip.tsx) and deliberately not built from
 // it: those five tabs are a filter over the inbox that the user can switch on
-// and off, while these two are the desk's own partition — every message is in
-// exactly one of them, always, and neither can be disabled. Sharing a component
-// would tie two controls with different meanings to one set of styles.
+// and off, while these are the desk's own partition — every message is on
+// exactly one of them (and on All), and none can be disabled. Sharing a
+// component would tie two controls with different meanings to one set of
+// styles.
 //
 // THE URL IS THE TRUTH. A click navigates; the selected tab is read back from
-// the route, never from local state. So the back button moves between halves,
-// a link to "everything else" is a link someone can send, and a reload lands
-// where it left. `saveScope` (app/routing.ts) remembers the last one per
-// device, which is what makes a bare `#/inbox` open where you were.
+// the route, never from local state. So the back button moves between tabs, a
+// link to one is a link someone can send, and a reload lands where it left.
+// `saveScope` (app/routing.ts) remembers the last one per device, which is what
+// makes a bare `#/inbox` open where you were.
 //
-// AND IT IS A REAL TABLIST (#447). It had the roles and `aria-selected` and
-// nothing else, which is the half of the pattern that is easy: what was missing
-// was the keyboard. Both tabs were in the tab order (so Tab walked THROUGH the
-// halves on the way to the list) and the arrows did nothing, while `Tab` itself
-// was being swallowed inside the list to switch halves — a shortcut that made the
-// controls inside the list unreachable and is gone with this issue.
+// IT IS A REAL TABLIST (#447), and it does not wrap (#151): the row scrolls
+// sideways and keeps the selected tab in view, because a second line of tabs
+// pushes the mail down by a tab's height and moves the one thing a user is
+// aiming at.
 //
-//   * ONE TAB STOP: only the selected tab is tabbable, so Tab enters the strip
-//     once and leaves it once, which is what makes the whole desk walkable.
-//   * ←/→ move between the halves, Home/End to the ends.
-//   * AUTOMATIC ACTIVATION — the arrow SELECTS as it moves, rather than requiring
-//     Enter. That is the WAI-ARIA choice for a tab whose panel is cheap to show,
-//     and here it is doubly right: switching halves is a navigation this app can
-//     do instantly from state it already has, and each tab prints its own count,
-//     so a reader who lands on "Everything else 37" has already been told what
-//     they are about to see.
-//   * FOCUS FOLLOWS THE SELECTION, explicitly. The selected tab is read back from
-//     the ROUTE, so after an arrow key the tabbable tab is a different element
-//     from the one holding focus — the keystroke has to move focus itself or the
-//     next arrow would come from the tab the user just left.
+//   * ONE TAB STOP: only the selected tab is tabbable, so Tab enters the row
+//     once and leaves it once (roving tabindex).
+//   * ←/→ move between the tabs, Home/End to the ends.
+//   * AUTOMATIC ACTIVATION — the arrow SELECTS as it moves. That is the
+//     WAI-ARIA choice for a panel that is cheap to show, and here it is
+//     doubly right: switching is a navigation this app does instantly from
+//     state it already has, and each tab prints its own count.
+//   * FOCUS FOLLOWS THE SELECTION, explicitly. The selected tab is read back
+//     from the ROUTE, so after an arrow key the tabbable tab is a different
+//     element from the one holding focus — the keystroke has to move focus
+//     itself or the next arrow would come from the tab the user just left.
+//   * A TAB PANEL, NAMED BY ITS TAB. The list is wrapped in a `tabpanel`
+//     whose `aria-labelledby` is the selected tab (DeskRoute), and each tab's
+//     `aria-controls` points at it.
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { JSX } from "react";
 
 import { t } from "../../i18n";
-import type { DeskTab } from "../../../core/desk";
+import type { TabSpec } from "./tabModel";
 
-/**
- * The DOM id of the desk's list.
- *
- * Here rather than in the route because it is shared BETWEEN the tabs and the
- * list: each tab's `aria-controls` points at it, and the list is named by the
- * selected tab in return (ui/desk/VirtualList.tsx says why a grid takes the tab
- * panel's place). Two string literals for one relationship is one of them being
- * renamed on its own, which fails silently — an `aria-controls` naming nothing is
- * not an error anywhere.
- */
+/** The DOM id of the desk's list (a `role="grid"`). */
 export const DESK_GRID_ID = "desk-grid";
 
-/** A tab's own DOM id, which is what the list points at to borrow its name. */
-export function deskTabId(tab: DeskTab): string {
+/** The DOM id of the tab panel the list sits in — what every tab's
+ * `aria-controls` names. Here, with the tabs, because it is shared BETWEEN the
+ * tabs and the route: two string literals for one relationship is one of them
+ * being renamed on its own, which fails silently — an `aria-controls` naming
+ * nothing is not an error anywhere. */
+export const DESK_PANEL_ID = "desk-panel";
+
+/** A tab's own DOM id, which is what the panel (and the list) point at to
+ * borrow its name. */
+export function deskTabId(tab: string): string {
   return `desk-tab-${tab}`;
 }
 
-/** The halves in the order they are drawn, which is the order the arrows walk. */
-const ORDER: DeskTab[] = ["review", "rest"];
-
 export function DeskTabs({
-  tab,
-  reviewCount,
-  restCount,
+  tabs,
+  selected,
   onSelect,
 }: {
-  tab: DeskTab;
-  reviewCount: number;
-  restCount: number;
-  onSelect: (tab: DeskTab) => void;
+  tabs: readonly TabSpec[];
+  selected: string;
+  onSelect: (tab: string) => void;
 }): JSX.Element {
-  const nodes = useRef<Partial<Record<DeskTab, HTMLButtonElement | null>>>({});
+  const nodes = useRef<Record<string, HTMLButtonElement | null>>({});
+  const row = useRef<HTMLDivElement | null>(null);
 
-  /** Select a half AND put focus on it — see the header on why the second half
+  // KEEP THE SELECTED TAB IN VIEW. Done by hand on the row's own scroll
+  // position rather than with scrollIntoView, which would also scroll every
+  // ancestor — the desk's pane is one, and a tab change must never move the
+  // list underneath it.
+  useEffect(() => {
+    const scroller = row.current;
+    const node = nodes.current[selected];
+    if (!scroller || !node) return;
+    const pad = 8;
+    if (node.offsetLeft - pad < scroller.scrollLeft) {
+      scroller.scrollLeft = Math.max(0, node.offsetLeft - pad);
+    } else if (node.offsetLeft + node.offsetWidth + pad > scroller.scrollLeft + scroller.clientWidth) {
+      scroller.scrollLeft = node.offsetLeft + node.offsetWidth + pad - scroller.clientWidth;
+    }
+  }, [selected, tabs.length]);
+
+  /** Select a tab AND put focus on it — see the header on why the second half
    * cannot be left to the re-render. */
-  const go = (next: DeskTab): void => {
+  const go = (next: string): void => {
     onSelect(next);
     nodes.current[next]?.focus();
   };
 
   const onKeyDown = (ev: React.KeyboardEvent<HTMLDivElement>): void => {
-    const from = ORDER.indexOf(tab);
+    const from = Math.max(
+      0,
+      tabs.findIndex((tab) => tab.id === selected),
+    );
     let to = -1;
     switch (ev.key) {
       case "ArrowRight":
-        to = Math.min(ORDER.length - 1, from + 1);
+        to = Math.min(tabs.length - 1, from + 1);
         break;
       case "ArrowLeft":
         to = Math.max(0, from - 1);
@@ -97,60 +110,21 @@ export function DeskTabs({
         to = 0;
         break;
       case "End":
-        to = ORDER.length - 1;
+        to = tabs.length - 1;
         break;
       default:
         return;
     }
     ev.preventDefault();
     // Stopped so the shell's one window-level chain does not also act on it
-    // (ui/Shell.tsx) — Shift is not involved here, but `Home`/`End` reaching the
-    // list would move the cursor as well as the half.
+    // (ui/Shell.tsx) — `Home`/`End` reaching the list would move the cursor as
+    // well as the tab.
     ev.stopPropagation();
-    const target = ORDER[to];
+    const target = tabs[to];
     // Already there: the arrow clamps rather than wrapping (the same choice the
     // cursor makes at the ends of the list), so there is nothing to do.
-    if (target === undefined || target === tab) return;
-    go(target);
-  };
-
-  const entry = (value: DeskTab, label: string, count: number): JSX.Element => {
-    const selected = tab === value;
-    return (
-      <button
-        type="button"
-        role="tab"
-        id={deskTabId(value)}
-        ref={(node) => {
-          nodes.current[value] = node;
-        }}
-        aria-selected={selected}
-        // NAMED EXPLICITLY, rather than left to be computed from "Review first"
-        // plus a count pill. Two reasons: what a name computed from a flex row's
-        // children looks like ("Review first6"? "Review first 6"?) is
-        // implementation-dependent on exactly the boundary between the label and
-        // the number, and this name is BORROWED by the list below
-        // (`aria-labelledby`), so it is worth being one string this app chose. The
-        // visible words are still inside it (WCAG 2.5.3).
-        aria-label={t("desk.tab.name", { tab: label, n: count })}
-        // The list this tab shows. It is a `role="grid"`, not a `tabpanel` — a
-        // grid cannot be both — so the association is `aria-controls` here and
-        // the grid borrowing this tab's NAME in return
-        // (ui/desk/VirtualList.tsx).
-        aria-controls={DESK_GRID_ID}
-        tabIndex={selected ? 0 : -1}
-        className={selected ? "desk-tab is-selected" : "desk-tab"}
-        onClick={() => onSelect(value)}
-      >
-        {label}
-        {/* A real space, which renders nothing inside the flex row but keeps
-            the DOM text "Review first 6" rather than "Review first6" — the
-            form the name above has to contain (WCAG 2.5.3, axe
-            label-content-name-mismatch from axe-core 4.14). */}
-        {" "}
-        <span className="desk-tab-count">{count}</span>
-      </button>
-    );
+    if (target === undefined || target.id === selected) return;
+    go(target.id);
   };
 
   return (
@@ -158,10 +132,58 @@ export function DeskTabs({
       className="desk-tabs"
       role="tablist"
       aria-label={t("desk.tabs.label")}
+      // Scrolls sideways on purpose when the areas do not fit, and says so to the
+      // lane's phone-width check (scripts/a11y-check.cjs intentionalScroller):
+      // the tabs are its keyboard route and it is named.
+      data-scroll-x="intentional"
+      ref={row}
       onKeyDown={onKeyDown}
     >
-      {entry("review", t("desk.tab.review"), reviewCount)}
-      {entry("rest", t("desk.tab.rest"), restCount)}
+      {tabs.map((tab) => {
+        const isSelected = tab.id === selected;
+        return (
+          <button
+            type="button"
+            role="tab"
+            key={tab.id}
+            id={deskTabId(tab.id)}
+            ref={(node) => {
+              nodes.current[tab.id] = node;
+            }}
+            aria-selected={isSelected}
+            // NAMED EXPLICITLY, rather than left to be computed from the name
+            // plus a count pill. What a name computed from a flex row's children
+            // looks like ("Bills4"? "Bills 4"?) is implementation-dependent on
+            // exactly the boundary between the label and the number, and this
+            // name is BORROWED by the panel (`aria-labelledby`), so it is
+            // worth being one string this app chose. The visible words are
+            // still inside it (WCAG 2.5.3).
+            aria-label={t("desk.tab.name", { tab: tab.name, n: tab.count })}
+            aria-controls={DESK_PANEL_ID}
+            tabIndex={isSelected ? 0 : -1}
+            className={[
+              "desk-tab",
+              isSelected ? "is-selected" : "",
+              tab.dimmed ? "is-dimmed" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            onClick={() => onSelect(tab.id)}
+          >
+            {/* The name is a bare text node, not a span of its own: the contrast
+                allowlist (scripts/a11y-contrast.allow) names the tab by `.desk-tab`,
+                and a wrapper would be a new element that had to be measured and
+                written down again for the same words in the same colour. */}
+            {tab.name}
+            {/* A real space, which renders nothing inside the flex row but keeps
+                the DOM text "Bills 4" rather than "Bills4" — the form the name
+                above has to contain (WCAG 2.5.3, axe label-content-name-mismatch
+                from axe-core 4.14). */}
+            {" "}
+            <span className="desk-tab-count">{tab.count}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
