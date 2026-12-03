@@ -145,6 +145,9 @@
 .sender-popover-alias 5.9 the sender popover's "writes to" line
 .sender-popover-section>h3 5.9 a sender-popover section heading
 .sender-area-text>h3 5.9 the compact sender card's Area heading (v1.105 beta 3), the section heading above in a new wrapper
+.settings-nav-group-name 5.9 a group name in the Settings section column (v1.105 beta 3)
+.areas-note 5.9 a muted line under an area's name or a drawer period in the Areas table
+.areas-table>thead>tr>th 5.9 a column heading of the Areas table
 .sender-more-note>h3 5.9 the More panel's "Why it is here" heading, the same style
 
 # ---------------------------------------------------------------------------
@@ -196,3 +199,18 @@
 .learned-sender-trust-own 5.9 the card's "your own address is always checked" note
 .menu-note 5.3 a muted note in a Settings row (Learned sorting's neighbours on the Areas row)
 .remote-allow-kind 5.9 the category name beside an area's feed checkbox
+# THE SETTINGS PAGE'S CONTENT, MEASURED FOR THE FIRST TIME (v1.105 beta 3). Until this
+# release Settings was a floating sheet over the desk, and axe could not determine a
+# background it was partly over, so every word in it was "incomplete" rather than a
+# failure and none was measured. The page is now opaque and full-window, so axe
+# reads it: these are the muted tones that were always there, at the same 5.9:1 they
+# have everywhere on a white face. Nothing about their colour changed.
+.setting-footer 5.9 the note under Appearance saying it applies to this web app
+.empty 5.9 an empty list's sentence (Rules, Saved searches)
+.sheet-section 5.9 a small-caps group heading inside a Settings section (Identities, Senders)
+.setting-group-name 5.9 an account's name above its identities
+.segmented>legend 5.9 a Clean up control group's name
+.senders-address 5.9 a sender's address in Clean up's list
+.senders-where 5.9 a sender's counts and dates in Clean up's list
+.primary-button 5.3 the Save button of the rule editor, white on the accent
+.senders-links>li>a 6.6 the links to the VIP and blocked lists, in the Senders section

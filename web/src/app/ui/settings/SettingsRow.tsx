@@ -170,7 +170,7 @@ export function SettingsPanel({
   const [moreOpen, setMoreOpen] = useState(false);
   return (
     <section
-      className="setting is-open setting-static"
+      className="setting setting-static"
       {...(heading ? { "aria-labelledby": `setting-h-${id}` } : {})}
     >
       {heading ? (
