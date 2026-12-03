@@ -38,7 +38,7 @@ Exporting or deleting everything in your login is done by your operator, not fro
 
 ## Account health
 
-Open the account switcher; **Account health** is listed there. It shows, per account, whether syncing is **Healthy**, **Needs attention** or **Not syncing**, plus delivery failures, stuck changes and **Sends today**.
+**Account health** is listed in the account switcher and under Settings → **Accounts**. When an account needs attention (it is failing, needs reconnecting, or is paused with changes waiting) the account switcher shows a status dot. Account health shows, per account, whether syncing is **Healthy**, **Needs attention** or **Not syncing**, plus delivery failures, stuck changes and **Sends today**.
 
 ## Related
 

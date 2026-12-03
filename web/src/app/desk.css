@@ -338,11 +338,26 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  /* ONE ROW (#162): ui/desk/SelectionToolbar.tsx measures it and moves the
+     rightmost buttons into More; it never wraps. */
+  flex-wrap: nowrap;
   padding: 6px 12px;
   border-top: 1px solid var(--border);
   background: var(--bg-selected);
 }
+.desk-toolbar > .button, .desk-toolbar .desk-refile, .desk-toolbar .desk-toolbar-more, .desk-toolbar-count { flex: none; }
+.desk-toolbar .button { white-space: nowrap; }
+.desk-toolbar-more { position: relative; }
+.desk-toolbar-more > .pane-menu {
+  left: 0;
+  right: auto;
+  /* The cap the Re-file menu has always had, so this menu fits a short phone the
+     same way (ui/popoverFit.ts caps it further when the screen is shorter). */
+  max-height: 320px;
+  overflow-y: auto;
+}
+/* The count takes what Clear leaves, and no more. */
+.desk-toolbar-count { white-space: nowrap; }
 
 .desk-toolbar-count {
   font-size: 0.8571rem;
@@ -1098,6 +1113,10 @@ html[data-row-layout="multiLine"] .desk-preview {
 }
 
 .rail-switcher-caret { flex: none; font-size: 0.7143rem; color: var(--fg-muted); }
+
+/* The status dot before the name when an account needs attention. The words are
+   its aria-label and the "· 1 failing" clause beside it. */
+.rail-switcher-attention { margin-right: 6px; }
 
 /* The trailing "· 1 failing". Muted, and words rather than a colour: the line
    is a statement, not a warning light. */

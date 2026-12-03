@@ -9,7 +9,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { act } from "react";
-import { button, click, mountEditor, press } from "./editorTestkit";
+import { button, chooseStyle, click, isOn, mountEditor, press } from "./editorTestkit";
 import type { KeyInit, Mounted } from "./editorTestkit";
 import { FONT_FAMILIES, FONT_SIZES } from "./styleValues";
 import { HIGHLIGHT_COLOURS, TEXT_COLOURS } from "./RichTextEditor";
@@ -32,19 +32,21 @@ async function cursorAtEnd(mm: Mounted): Promise<void> {
   });
 }
 
-function select(mm: Mounted, name: string): HTMLSelectElement {
-  const s = mm.host.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`);
-  if (!s) throw new Error(`no select ${name}`);
-  return s;
+/** The Text style menu's radios for a group, opening the menu if it is shut. */
+async function styleItems(mm: Mounted, group: "fontFamily" | "fontSize"): Promise<HTMLElement[]> {
+  if (!mm.host.querySelector('[role="menu"]')) await click(mm.host.querySelector<HTMLElement>('button[data-tool="textStyle"]')!);
+  return Array.from(mm.host.querySelectorAll<HTMLElement>(`[data-group="${group}"]`));
 }
 
-async function choose(mm: Mounted, name: string, value: string): Promise<void> {
-  const s = select(mm, name);
-  await act(async () => {
-    s.value = value;
-    s.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+/** The value of the checked radio of a group (what the old select's `.value` was). */
+async function currentStyle(mm: Mounted, group: "fontFamily" | "fontSize"): Promise<string> {
+  const on = (await styleItems(mm, group)).find((i) => i.getAttribute("aria-checked") === "true");
+  if (!on) throw new Error(`nothing is checked in ${group}`);
+  return on.dataset["value"] ?? "";
 }
+
+const choose = (mm: Mounted, name: string, value: string): Promise<void> =>
+  chooseStyle(mm, name === "Font" ? "fontFamily" : "fontSize", value);
 
 /** A style value as the serializer writes it: jsdom (like a browser) re-serializes
  * `#cc0000` as `rgb(204, 0, 0)` and single quotes as double. Compared by parsing. */
@@ -69,11 +71,11 @@ describe("simple marks and blocks: button and shortcut", () => {
       m = await mountEditor("<p>hello</p>");
       await selectAll(m);
       expect(button(m, name).title).toBe(title);
-      expect(button(m, name).getAttribute("aria-pressed")).toBe("false");
+      expect(isOn(button(m, name))).toBe(false);
       await click(button(m, name));
       expect(m.html()).toBe(want);
       expect(m.changes.at(-1)).toBe(want);
-      expect(button(m, name).getAttribute("aria-pressed")).toBe("true");
+      expect(isOn(button(m, name))).toBe(true);
       if (name === "Block quote") return; // (toggling off a quote is its own test: it needs a cursor, not select-all)
       await click(button(m, name));
       expect(m.html()).toBe("<p>hello</p>");
@@ -89,7 +91,7 @@ describe("simple marks and blocks: button and shortcut", () => {
   it("Block quote toggles off again with the cursor in it", async () => {
     m = await mountEditor("<blockquote><p>hello</p></blockquote>");
     await cursorAtEnd(m);
-    expect(button(m, "Block quote").getAttribute("aria-pressed")).toBe("true");
+    expect(isOn(button(m, "Block quote"))).toBe(true);
     await click(button(m, "Block quote"));
     expect(m.html()).toBe("<p>hello</p>");
   });
@@ -274,58 +276,59 @@ describe("indent and outdent", () => {
 });
 
 describe("font family and size", () => {
-  it("the selects are named, and list Default plus each family / Small, Normal, Large, Huge", async () => {
+  it("the Text style menu holds Default plus each family, and Small, Normal, Large, Huge", async () => {
     m = await mountEditor("");
-    expect(Array.from(select(m, "Font").options).map((o) => o.textContent)).toEqual(["Default font", "Sans-serif", "Serif", "Monospace", "Wide"]);
-    expect(Array.from(select(m, "Font").options).map((o) => o.value)).toEqual(["", ...FONT_FAMILIES.map((f) => f.css)]);
-    expect(Array.from(select(m, "Font size").options).map((o) => o.textContent)).toEqual(["Small", "Normal", "Large", "Huge"]);
-    expect(Array.from(select(m, "Font size").options).map((o) => o.value)).toEqual(["12px", "", "18px", "24px"]);
+    const fonts = await styleItems(m, "fontFamily");
+    expect(fonts.map((o) => o.getAttribute("aria-label"))).toEqual(["Default font", "Sans-serif", "Serif", "Monospace", "Wide"]);
+    expect(fonts.map((o) => o.dataset["value"])).toEqual(["", ...FONT_FAMILIES.map((f) => f.css)]);
+    const sizes = await styleItems(m, "fontSize");
+    expect(sizes.map((o) => o.getAttribute("aria-label"))).toEqual(["Small", "Normal", "Large", "Huge"]);
+    expect(sizes.map((o) => o.dataset["value"])).toEqual(["12px", "", "18px", "24px"]);
+    // They are radios: the choice among alternatives, not toggles.
+    expect(fonts.every((o) => o.getAttribute("role") === "menuitemradio")).toBe(true);
   });
 
   for (const f of FONT_FAMILIES) {
-    it(`family ${f.css}: set from the select, read back as the select's value, removed by Default`, async () => {
+    it(`family ${f.css}: set from the Text style menu, read back as its checked item, removed by Default`, async () => {
       m = await mountEditor("<p>hello</p>");
       await selectAll(m);
       await choose(m, "Font", f.css);
       expect(m.editor.getAttributes("textStyle")["fontFamily"]).toBe(f.css);
       const style = styleOf(m.html(), "span");
       expect(style.fontFamily.replace(/"/g, "'")).toBe(f.css);
-      expect(select(m, "Font").value).toBe(f.css);
+      expect(await currentStyle(m, "fontFamily")).toBe(f.css);
       await choose(m, "Font", "");
       expect(m.html()).toBe("<p>hello</p>");
     });
   }
 
   for (const s of FONT_SIZES) {
-    it(`size ${s.css}: set from the select and removed by Normal`, async () => {
+    it(`size ${s.css}: set from the Text style menu and removed by Normal`, async () => {
       m = await mountEditor("<p>hello</p>");
       await selectAll(m);
       await choose(m, "Font size", s.css);
       expect(styleOf(m.html(), "span").fontSize).toBe(s.css);
-      expect(select(m, "Font size").value).toBe(s.css);
+      expect(await currentStyle(m, "fontSize")).toBe(s.css);
       await choose(m, "Font size", "");
       expect(m.html()).toBe("<p>hello</p>");
     });
   }
 
-  it("a select leaves focus where it is, so the arrow keys keep stepping through it", async () => {
+  it("choosing from the menu closes it and the text is formatted, with focus back in the editing surface", async () => {
     m = await mountEditor("<p>hello</p>");
     await selectAll(m);
-    const s = select(m, "Font size");
-    s.focus();
     await choose(m, "Font size", "18px");
-    expect(document.activeElement).toBe(s);
+    expect(m.host.querySelector('[role="menu"]')).toBeNull();
+    expect(m.editor.getAttributes("textStyle")["fontSize"]).toBe("18px");
   });
 
-  it("the selects are in the toolbar's roving tab order", async () => {
+  it("Text style is the first stop of the toolbar's roving tab order, and it names a menu", async () => {
     m = await mountEditor("");
-    const s = select(m, "Font");
-    expect(s.className).toContain("editor-tool");
-    expect(s.tabIndex).toBe(-1);
-    await act(async () => {
-      s.focus();
-    });
-    expect(s.tabIndex).toBe(0);
+    const b = m.host.querySelector<HTMLButtonElement>('button[data-tool="textStyle"]')!;
+    expect(b.className).toContain("editor-tool");
+    expect(b.getAttribute("aria-haspopup")).toBe("menu");
+    expect(b.getAttribute("aria-label")).toBe("Text style");
+    expect(b.tabIndex).toBe(0);
   });
 
   it("seeded and reopened drafts keep their families and sizes", async () => {
@@ -400,13 +403,10 @@ describe("colour palettes", () => {
   it("the text colour palette opens as a named group of named swatches plus Remove colour, and focus moves in", async () => {
     m = await mountEditor("<p>hello</p>");
     expect(panel(m)).toBeNull();
-    expect(trigger(m, "Text colour").getAttribute("aria-expanded")).toBe("false");
     await click(trigger(m, "Text colour"));
-    expect(trigger(m, "Text colour").getAttribute("aria-expanded")).toBe("true");
     const p = panel(m)!;
     expect(p.getAttribute("role")).toBe("group");
     expect(p.getAttribute("aria-label")).toBe("Text colour");
-    expect(trigger(m, "Text colour").getAttribute("aria-controls")).toBe(p.id);
     expect(swatchNames(m)).toEqual(["Black", "Dark grey", "Grey", "Red", "Orange", "Green", "Blue", "Dark blue", "Purple", "Brown", "Remove colour"]);
     expect(document.activeElement).toBe(p.querySelector("button"));
   });
@@ -475,10 +475,11 @@ describe("colour palettes", () => {
       document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     });
     expect(panel(m)).toBeNull();
-    expect(document.activeElement).toBe(trigger(m, "Highlight colour"));
+    // The colour buttons live in More, so focus goes back to More.
+    expect(document.activeElement).toBe(m.host.querySelector('button[data-tool="more"]'));
   });
 
-  it("clicking the button again closes it; opening the other one switches", async () => {
+  it("choosing the same colour item again closes the palette; choosing the other one switches", async () => {
     m = await mountEditor("<p>hello</p>");
     await click(trigger(m, "Text colour"));
     await click(trigger(m, "Highlight colour"));

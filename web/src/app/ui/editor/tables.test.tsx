@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { button, click, mountEditor, press } from "./editorTestkit";
+import { button, click, isOn, mountEditor, press } from "./editorTestkit";
 import type { Mounted } from "./editorTestkit";
 
 // Every test mounts a real editor, some several; the default 5 s is too tight when the
@@ -119,7 +119,7 @@ describe("Insert table", () => {
     expect(grid(m)[0]![0]).toBe("Name");
   });
 
-  it("its title and name are the same plain words, and it is a button on the bar", async () => {
+  it("its title and name are the same plain words, and it is an item of More", async () => {
     m = await mountEditor("<p>x</p>");
     const b = button(m, "Insert table");
     expect(b.title).toBe("Insert table");
@@ -136,20 +136,38 @@ describe("Insert table", () => {
   });
 });
 
-describe("the table controls are on the bar always, and say when they are not available", () => {
-  it("outside a table every table-only control is aria-disabled, stays in the roving order, and does nothing", async () => {
+describe("the table tools appear in More, under Table, only while the cursor is in a table", () => {
+  const moreItems = async (mm: Mounted): Promise<string[]> => {
+    await click(mm.host.querySelector<HTMLElement>('button[data-tool="more"]')!);
+    const names = Array.from(mm.host.querySelectorAll<HTMLElement>('[role^="menuitem"]')).map((i) => i.getAttribute("aria-label")!);
+    // close it again
+    await click(mm.host.querySelector<HTMLElement>('button[data-tool="more"]')!);
+    return names;
+  };
+  const headings = (mm: Mounted): string[] => Array.from(mm.host.querySelectorAll(".editor-menu-heading")).map((h) => h.textContent ?? "");
+
+  it("outside a table none of them is offered anywhere, and there is no Table heading", async () => {
     m = await mountEditor("<p>no table here</p>");
-    for (const name of TABLE_ONLY) {
-      expect(disabled(m, name), name).toBe(true);
-      expect(button(m, name).disabled, `${name} must stay focusable`).toBe(false);
-      await click(button(m, name));
-    }
-    expect(m.html()).toBe("<p>no table here</p>");
+    const names = await moreItems(m);
+    for (const name of TABLE_ONLY) expect(names, name).not.toContain(name);
+    expect(names).toContain("Insert table");
+    await click(m.host.querySelector<HTMLElement>('button[data-tool="more"]')!);
+    expect(headings(m)).not.toContain("Table");
+    expect(m.host.querySelector('.editor-toolbar > button[aria-label="Add row below"]')).toBeNull();
   });
 
-  it("inside a table they all become available", async () => {
+  it("inside a table they all become available, under a Table heading, and the bar itself is unchanged", async () => {
     m = await withTable();
-    for (const name of TABLE_ONLY) expect(disabled(m, name), name).toBe(false);
+    const barBefore = Array.from(m.host.querySelectorAll(".editor-toolbar > .editor-tool, .editor-toolbar > .editor-menu-wrap > .editor-tool")).length;
+    const names = await moreItems(m);
+    for (const name of TABLE_ONLY) {
+      expect(names, name).toContain(name);
+      expect(disabled(m, name), name).toBe(false);
+    }
+    // (the menu is open now: the checks above opened it)
+    if (!m.host.querySelector('[role="menu"]')) await click(m.host.querySelector<HTMLElement>('button[data-tool="more"]')!);
+    expect(headings(m)).toContain("Table");
+    expect(Array.from(m.host.querySelectorAll(".editor-toolbar > .editor-tool, .editor-toolbar > .editor-menu-wrap > .editor-tool")).length).toBe(barBefore);
   });
 
   it("they leave again when the cursor leaves the table", async () => {
@@ -159,7 +177,8 @@ describe("the table controls are on the bar always, and say when they are not av
     });
     // (The leading paragraph exists because a table at the edge gets one.)
     expect(cursorCell(m)).toBeNull();
-    for (const name of TABLE_ONLY) expect(disabled(m, name), name).toBe(true);
+    const names = await moreItems(m);
+    for (const name of TABLE_ONLY) expect(names, name).not.toContain(name);
     expect(disabled(m, "Insert table")).toBe(false);
   });
 
@@ -212,10 +231,10 @@ describe("each table action", () => {
 
   it("Header row toggles the top row between header cells and ordinary cells, and says which in aria-pressed", async () => {
     m = await withTable();
-    expect(button(m, "Header row").getAttribute("aria-pressed")).toBe("true");
+    expect(isOn(button(m, "Header row"))).toBe(true);
     await click(button(m, "Header row"));
     expect(kinds(m)).toEqual(["tableCell", "tableCell", "tableCell"]);
-    expect(button(m, "Header row").getAttribute("aria-pressed")).toBe("false");
+    expect(isOn(button(m, "Header row"))).toBe(false);
     expect(m.html()).not.toContain("<th");
     await click(button(m, "Header row"));
     expect(kinds(m)[0]).toBe("tableHeader");
@@ -227,7 +246,9 @@ describe("each table action", () => {
     await click(button(m, "Delete table"));
     expect(m.html()).not.toContain("<table");
     expect(m.html()).toContain("intro");
-    expect(disabled(m, "Delete table")).toBe(true);
+    // Out of the table, its tools are gone from More altogether.
+    await click(m.host.querySelector<HTMLElement>('button[data-tool="more"]')!);
+    expect(m.host.querySelector('[aria-label="Delete table"]')).toBeNull();
   });
 
   it("nothing in the commands merges, splits or resizes: the schema has no colwidth", async () => {

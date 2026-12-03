@@ -18,7 +18,7 @@ const en = {
 
   "nav.inbox": "Inbox",
   "nav.priority": "Priority",
-  "nav.needsCategory": "Needs a category",
+  "nav.needsCategory": "Needs sorting",
   // The category-tab strip (#228). "Primary" is the inbox itself, so it is the
   // strip label rather than a separate destination.
   "tabs.strip": "Categories",
@@ -52,7 +52,8 @@ const en = {
   "tabs.mapping.offOption": "{tab} (off)",
   "tabs.mapping.forLabel": "Category for the label {label}",
   "tabs.mapping.noLabels": "You have no labels yet, so there is nothing to point at a category.",
-  "nav.starred": "Starred",
+  "nav.starred": "In-tray",
+  "nav.views": "Views",
   "nav.snoozed": "Snoozed",
   "nav.unread": "Unread",
   "nav.sent": "Sent",
@@ -178,8 +179,8 @@ const en = {
   "action.notJunk": "Not junk",
   "action.markRead": "Mark as read",
   "action.markUnread": "Mark as unread",
-  "action.star": "Star",
-  "action.unstar": "Remove star",
+  "action.star": "Put in the in-tray",
+  "action.unstar": "Take out of the in-tray",
   "action.label": "Label",
   "action.reply": "Reply",
   // #646. The decision of who this goes to (Reply-To over From, plus the
@@ -255,8 +256,8 @@ const en = {
   // on its own — rather than "ungrouped", which describes the software's
   // difficulty rather than the user's mail.
   "queue.rest": "One at a time",
-  "queue.dismissOne": "Does not need a category",
-  "queue.dismissed": "{count} marked as not needing a category.",
+  "queue.dismissOne": "Does not need sorting",
+  "queue.dismissed": "{count} marked as not needing sorting.",
   "queue.reasonFor": "suggests it",
   "queue.reasonAgainst": "argues against",
   // "No record of why" and "looked, found nothing" are DIFFERENT statements and
@@ -318,7 +319,7 @@ const en = {
   // The empty state is a SUCCESS. "Nothing here" is what an empty Trash says,
   // and it is the wrong sentence for a queue that is empty because the system
   // is not stuck on anything.
-  "queue.empty.headline": "Everything has a category.",
+  "queue.empty.headline": "Everything is sorted.",
   "queue.empty.body":
     "Nothing is waiting on you. New mail that nothing has categorised will appear here.",
 
@@ -699,14 +700,14 @@ const en = {
   "viewer.held.unscanned.title": "This file is held: it could not be scanned.",
   "viewer.held.unscanned.body":
     "The scanner could not open it — usually a password-protected archive or PDF. That is not a verdict about the file; it means nothing has checked it. Held files cannot be opened, saved or forwarded. Releasing lets you do all three, and covers every copy of this same file in your mailbox, now and later.",
-  "viewer.held.unscanned.release": "Release and open",
+  "viewer.held.unscanned.release": "Release",
   // ⚠ AND THE FLAGGED CASE NEVER SOFTENS. This is a detection, the risk lands on
   // the device the file gets opened on, and the sentence says so — the button that
   // agrees to it is the secondary one and it asks again.
   "viewer.held.flagged.title": "This file is flagged by the scanner.",
   "viewer.held.flagged.body":
     "Flagged files are held because the scanner believes they are harmful, not because it could not read them. Releasing a flagged file is a real risk to the device you open it on. If you release it anyway, it is released everywhere it appears and marked as released by you, with the date.",
-  "viewer.held.flagged.release": "I understand the risk — release",
+  "viewer.held.flagged.release": "Release anyway",
   "viewer.held.keep": "Keep held",
   // The second ask, for a flagged file only. It states what will be true
   // afterwards rather than asking "are you sure?" — the same rule
@@ -715,7 +716,7 @@ const en = {
   "viewer.held.confirmTitle": "Release {name} anyway?",
   "viewer.held.confirmBody":
     "The scanner flagged this file as harmful. Releasing it lets it be downloaded and attached to outgoing mail — every copy of the same file, now and later — and records that you released it, with the date. Only do this if you are certain what the file is.",
-  "viewer.held.confirmRelease": "Release it anyway",
+  "viewer.held.confirmRelease": "Release anyway",
 
   "compose.title": "New message",
   "compose.replyTitle": "Reply",
@@ -789,6 +790,11 @@ const en = {
   "compose.needRecipient": "Add at least one recipient.",
   "compose.needFrom": "Choose the address to send from.",
   "compose.formatting": "Text formatting",
+  "compose.textStyle": "Text style",
+  "compose.more": "More",
+  "compose.moreFormatting": "More formatting options",
+  "compose.clearFormatting": "Clear formatting",
+  "compose.tableGroup": "Table",
   "compose.bold": "Bold",
   "compose.italic": "Italic",
   "compose.underline": "Underline",
@@ -951,6 +957,9 @@ const en = {
   "compose.saved": "Saved a moment ago",
   "compose.saving": "Saving…",
   "compose.notSavedYet": "Not saved yet",
+  // The send row's short forms, for a narrow row. The long ones stay the tooltip.
+  "compose.savedShort": "Saved",
+  "compose.notSavedShort": "Not saved",
   "compose.notSaved": "Not saved · {reason}",
   "compose.discard": "Discard",
   // The composer's column while the message it is about is still being fetched
@@ -1044,7 +1053,7 @@ const en = {
   "health.writeback.on": "Mailroom syncs and writes to this account normally.",
   "health.writeback.off": "Ingest only: Mailroom is not writing to this account.",
   "health.writeback.flagsProvisional":
-    "Read/unread and stars are provisional — they mirror the server and will be replaced by it.",
+    "Read/unread and the in-tray flag are provisional — they mirror the server and will be replaced by it.",
   "health.writeback.localDurable": "Labels, filing and trash stay local and are durable.",
   "health.writeback.suppressed.one": "1 change recorded but not sent.",
   "health.writeback.suppressed.other": "{count} changes recorded but not sent.",
@@ -1831,7 +1840,7 @@ const en = {
     "Returned snoozes and bounces are not yet routed here; the tray is the flag. A snooze that wakes comes back to the list it left, and a bounce appears on the account's health.",
 
   "settings.theme": "Theme",
-  "settings.theme.system": "Follow system",
+  "settings.theme.system": "Match system",
   "settings.theme.light": "Light",
   "settings.theme.dark": "Dark",
   "settings.density": "Density",
@@ -2170,6 +2179,11 @@ const en = {
     "Blocking matches exact addresses: an address this sender starts using later is not blocked.",
 
   "shortcuts.title": "Keyboard shortcuts",
+  "shortcuts.group.moving": "Moving around",
+  "shortcuts.group.acting": "Acting on mail",
+  "shortcuts.group.writing": "Writing",
+  "shortcuts.group.desk": "The desk",
+  "shortcuts.dismiss": "Does not need sorting (in the Needs sorting queue)",
   "shortcuts.navigate": "Next / previous message",
   // #447. The list is a grid now, so it owns the arrows, the ends and the page
   // keys while focus is in it — and the halves are switched on the tabs
@@ -2184,7 +2198,7 @@ const en = {
   // Toggles the same flag everywhere; the word differs by surface (`flagWord` in
   // ui/useListVerbs.ts) — "star" in the message list, "in-tray" on the desk and
   // the tray page, which is why both are named here.
-  "shortcuts.star": "Toggle star (the in-tray flag, on the desk and in-tray lists)",
+  "shortcuts.star": "Toggle the in-tray flag",
   "shortcuts.sendCompose": "Send the message you are composing",
   // #648, only meaningful on a reply/reply-all/forward (offersSendAndArchive) —
   // listed unconditionally like every other context-dependent key on this sheet.
@@ -2215,7 +2229,7 @@ const en = {
   // order. A review found "needs a category" and "archive" missing here (#624
   // §1), which made this the one place `g n` and `g a` were undiscoverable.
   "shortcuts.goto":
-    "Go to inbox / priority / needs a category / starred / snoozed / sent / drafts / trash / archive",
+    "Go to inbox / priority / needs sorting / in-tray / snoozed / sent / drafts / trash / archive",
   "shortcuts.refile": "Re-file into the Nth area (in Needs sorting: place it there)",
   "shortcuts.undoToast": "Move to the Undo button (the countdown pauses there)",
   "shortcuts.deskTabs":
@@ -2254,7 +2268,7 @@ const en = {
   "signin.devauth.open": "Open Mailroom",
 
   "signin.theme": "Theme",
-  "signin.theme.system": "System",
+  "signin.theme.system": "Match system",
   "signin.theme.light": "Light",
   "signin.theme.dark": "Dark",
 
@@ -2326,7 +2340,7 @@ const en = {
 
   "rules.action.addLabel": "Apply label",
   "rules.action.markPriority": "Mark important",
-  "rules.action.flag": "Star it",
+  "rules.action.flag": "Put it in the in-tray",
   "rules.action.skipInbox": "Skip the inbox",
   "rules.action.archive": "Archive it",
   "rules.action.stop": "Stop processing further rules",
@@ -2698,6 +2712,11 @@ const en = {
   // Beside one account in the open list. Nothing is said about a healthy one.
   "switcher.statusPaused": "paused",
   "switcher.statusFailing": "failing",
+  // The dot on the folded line, and the heading over the health cards in
+  // Settings > Accounts. The dot's words are for screen readers; sighted users get
+  // the dot and the clause beside it.
+  "switcher.attention": "An account needs attention",
+  "settings.accounts.health": "Account health",
 
   "tray.title": "In-tray",
   "tray.pane": "The in-tray",
@@ -2706,7 +2725,7 @@ const en = {
   // which is also what keeps "oldest waiting" honest, since a bounded window
   // holds the newest rows and therefore the least old of them.
   "tray.bounded": "showing the newest {n} of {total}",
-  "tray.remove": "Remove from tray",
+  "tray.remove": "Remove from in-tray",
   // The four groups, in order. They are durations, not dates: the question is
   // "what have I been ignoring", and the answer to that is a shape.
   "tray.group.today": "Today",
@@ -2939,14 +2958,14 @@ const en = {
   // The desk's word for the flag is the TRAY; the message list's is the star.
   // Same keyword underneath, two vocabularies on top, and a toast that used the
   // other surface's word would be the app renaming things as you move around it.
-  "undo.trayed.one": "Put 1 message in the tray",
-  "undo.trayed.other": "Put {n} messages in the tray",
-  "undo.untrayed.one": "Took 1 message out of the tray",
-  "undo.untrayed.other": "Took {n} messages out of the tray",
-  "undo.starred.one": "Starred 1 message",
-  "undo.starred.other": "Starred {n} messages",
-  "undo.unstarred.one": "Unstarred 1 message",
-  "undo.unstarred.other": "Unstarred {n} messages",
+  "undo.trayed.one": "Put 1 message in the in-tray",
+  "undo.trayed.other": "Put {n} messages in the in-tray",
+  "undo.untrayed.one": "Took 1 message out of the in-tray",
+  "undo.untrayed.other": "Took {n} messages out of the in-tray",
+  "undo.starred.one": "Put 1 message in the in-tray",
+  "undo.starred.other": "Put {n} messages in the in-tray",
+  "undo.unstarred.one": "Took 1 message out of the in-tray",
+  "undo.unstarred.other": "Took {n} messages out of the in-tray",
   "undo.snoozed.one": "Snoozed 1 message",
   "undo.snoozed.other": "Snoozed {n} messages",
   "undo.read.one": "Marked 1 message read",
@@ -3002,7 +3021,7 @@ const en = {
   "shadow.title": "{name} is ingest-only",
   "shadow.notWriting": "Mailroom is not writing to this server.",
   "shadow.flagsProvisional":
-    "Read/unread and stars are provisional — they mirror the server and will be replaced by it.",
+    "Read/unread and the in-tray flag are provisional — they mirror the server and will be replaced by it.",
   "shadow.localDurable": "Labels, filing and trash stay local and are durable.",
   "shadow.suppressed.one": "1 change recorded but not sent.",
   "shadow.suppressed.other": "{count} changes recorded but not sent.",

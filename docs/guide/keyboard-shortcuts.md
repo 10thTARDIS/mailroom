@@ -3,7 +3,7 @@
 
 Every shortcut Mailroom has. Press `?` in the app to see the same list.
 
-Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and Linux, and ⌘ on a Mac. The app lists these in a single flat list; the groups below are for reading only.
+Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and Linux, and ⌘ on a Mac. The app shows them in the same four groups as this page.
 
 ## Moving around
 
@@ -14,7 +14,7 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 | `PageUp` / `PageDown` | A screenful of messages at a time |
 | `Enter` / `o` | Open the selected message |
 | `u` / `Esc` | Back to the list |
-| `g` then `i` / `p` / `n` / `s` / `b` / `e` / `d` / `t` / `a` | Go to inbox / priority / needs a category / starred / snoozed / sent / drafts / trash / archive |
+| `g` then `i` / `p` / `n` / `s` / `b` / `e` / `d` / `t` / `a` | Go to inbox / priority / needs sorting / in-tray / snoozed / sent / drafts / trash / archive |
 | `g` then `g` | Open the account switcher |
 | `g` then `0`–`9` | Show all accounts / only the Nth account |
 | `/` | Search |
@@ -27,7 +27,7 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 |---|---|
 | `e` | Archive |
 | `#` | Delete |
-| `s` | Toggle star (the in-tray flag, on the desk and in-tray lists) |
+| `s` | Toggle the in-tray flag |
 | `p` | Toggle pin |
 | `b` | Snooze (in the Snoozed view: bring it back) |
 | `!` | Correct the priority verdict (important / not important) |
@@ -35,17 +35,12 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 | `Shift+I` / `Shift+U` | Mark read / mark unread |
 | `l` | Label |
 | `l` then `1`–`9` | Apply one of the first nine labels without leaving the keyboard |
-| `-` | Does not need a category (in the **Needs a category** view) |
-| `Ctrl/⌘+Z` | Undo the last thing you did |
-| `g` then `u` | Move to the Undo button (the countdown pauses there) |
-
-## Selecting
-
-| Keys | Does |
-|---|---|
+| `-` | Does not need sorting (works in the **Needs sorting** queue) |
 | `x` / `Space` | Toggle selection (Space: the desk and in-tray lists only) |
 | `Shift`+click | Select a range |
 | `Ctrl/⌘`+click | Add or remove one message from the selection (the desk and in-tray lists) |
+| `Ctrl/⌘+Z` | Undo the last thing you did |
+| `g` then `u` | Move to the Undo button (the countdown pauses there) |
 
 ## Writing
 
@@ -58,7 +53,7 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 | `Ctrl/⌘+Enter` | Send the message you are composing |
 | `Ctrl/⌘+Shift+Enter` | Send & archive the conversation you are replying to or forwarding |
 
-## On the desk
+## The desk
 
 | Keys | Does |
 |---|---|

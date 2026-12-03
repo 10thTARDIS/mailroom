@@ -109,12 +109,14 @@ describe("the toolbar as a widget", () => {
     m = await mountEditor("");
     const bar = m.host.querySelector('[role="toolbar"]') as HTMLElement;
     expect(bar.getAttribute("aria-label")).toBe("Text formatting");
-    // Buttons and the two selects are one roving group.
+    // Text style, the controls that fit, and More are one roving group. In jsdom
+    // (no layout) everything fits: Text style, seven primaries, More.
     const tools = Array.from(bar.querySelectorAll<HTMLElement>(".editor-tool"));
     const n = tools.length;
-    // 21 through beta 3, plus the nine table controls of beta 4 (insert, six row and
-    // column actions, header row, delete table).
-    expect(n).toBe(30);
+    expect(n).toBe(9);
+    expect(tools.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Text style", "Bold", "Italic", "Underline", "Bulleted list", "Numbered list", "Block quote", "Insert link", "More formatting options",
+    ]);
     expect(tools.map((b) => b.tabIndex)).toEqual([0, ...Array(n - 1).fill(-1)]);
     tools[0]!.focus();
     await act(async () => {

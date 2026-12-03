@@ -53,6 +53,7 @@ import { useApp, useMailState } from "../../../state";
 import type { Account, AccountGmailImport, AccountHealth, Id, Rule } from "../../../../core/jmap/types";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { syncedAgoText } from "../../desk/format";
+import { AccountHealthContent } from "../../AccountHealthPanel";
 import { forgetAccounts, useAccounts } from "../../useAccounts";
 import type { AccountEntry } from "../../useAccounts";
 import {
@@ -199,6 +200,11 @@ function AccountList(): JSX.Element {
       </ul>
       <OAuthConnectButtons />
       <AddAccountWizard trigger="words" />
+      {/* THE SAME HEALTH CARDS THE ACCOUNT SWITCHER OPENS TO (#162): sync state,
+          delivery failures, send quota. Settings is where someone goes to fix an
+          account, so the health is here too, not only behind the rail. */}
+      <h4 className="sheet-section">{t("settings.accounts.health")}</h4>
+      <AccountHealthContent refresh={false} />
     </>
   );
 }

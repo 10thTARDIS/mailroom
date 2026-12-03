@@ -66,6 +66,7 @@ describe("PaneToolbar: Reply all on the phone (#798)", () => {
     render(true);
     expect(rowLabels()).not.toContain("Reply all");
     expect(rowLabels().filter((l) => l !== "←")).toEqual(["Archive", "In-tray", "Snooze", "Reply", "More ▾"]);
+    // Which four is a documented fact (docs/guide/reading.md), not an accident.
   });
 
   it("is More's first item on the phone, and it replies to all", () => {
@@ -80,6 +81,7 @@ describe("PaneToolbar: Reply all on the phone (#798)", () => {
   it("stays in the desktop row, and is not repeated in More there", () => {
     render(false);
     expect(rowLabels()).toContain("Reply all");
-    expect(openMore().map((i) => i.textContent)).toEqual(["Delete"]);
+    // Mute leaves the bar for More for good: More's contents do not depend on width.
+    expect(openMore().map((i) => i.textContent)).toEqual(["Mute conversation", "Delete"]);
   });
 });

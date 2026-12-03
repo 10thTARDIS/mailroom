@@ -409,7 +409,7 @@ func flagAtom(v string) (string, bool) {
 		return FlagUnread, true
 	case "read", "seen":
 		return FlagRead, true
-	case "starred", "flagged", "star":
+	case "starred", "flagged", "star", "intray", "in-tray":
 		return FlagStarred, true
 	case "answered", "replied":
 		return FlagAnswered, true

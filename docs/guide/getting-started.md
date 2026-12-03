@@ -25,7 +25,7 @@ If you see "That account cannot use this Mailroom", ask your operator to enable 
 | List or desk | Your messages. The default view is the desk: see [The desk and areas](desk-and-areas.md). |
 | Reading pane | Shows the open message, beside the list or below it. |
 
-**Starred**, **Snoozed**, **Priority** and **Unread** are not in the sidebar. Open them with the command palette (**Ctrl/⌘+K**). **Starred**, **Snoozed** and **Priority** also open with `g` then `s`, `b` or `p`. Press `?` anywhere for the [shortcut list](keyboard-shortcuts.md).
+A folded **Views** group in the sidebar holds **Unread**, **In-tray** and **Snoozed**. Open it once and Mailroom remembers that on this device. **Priority** is not in the sidebar: open it with the command palette (**Ctrl/⌘+K**). **In-tray**, **Snoozed** and **Priority** also open with `g` then `s`, `b` or `p`. Press `?` anywhere for the [shortcut list](keyboard-shortcuts.md), which is grouped as **Moving around**, **Acting on mail**, **Writing** and **The desk**.
 
 ## Add a mail account
 
@@ -62,7 +62,7 @@ On iPhone, notifications work only once Mailroom is installed to the Home Screen
 
 ## Choose a theme
 
-Go to Settings → **Appearance**. **Theme** offers **Follow system**, **Light** and **Dark**. The same page sets **Density**, **Text size**, **Rows** and the **Reading pane** layout.
+Go to Settings → **Appearance**. **Theme** offers **Match system**, **Light** and **Dark**. The same page sets **Density**, **Text size**, **Rows** and the **Reading pane** layout.
 
 ## Related
 

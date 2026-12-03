@@ -11,7 +11,7 @@ With your mail provider, as always. Mailroom keeps a synchronised copy on the se
 
 ## Can I still use my phone's mail app?
 
-Yes. Your provider still holds your mail, so any mail app works alongside Mailroom. Read, unread, star and archive changes sync both ways. Some things stay inside Mailroom: areas, and labels marked "stays in Mailroom". Muting is also Mailroom-only.
+Yes. Your provider still holds your mail, so any mail app works alongside Mailroom. Read, unread, in-tray and archive changes sync both ways. Some things stay inside Mailroom: areas, and labels marked "stays in Mailroom". Muting is also Mailroom-only.
 
 ## What happens if Mailroom is down?
 
@@ -47,7 +47,7 @@ Technically, yes: whoever runs the server holds the stored copy and the keys tha
 
 ## Why is mail missing or late?
 
-Open **Account health** from the account switcher. It shows whether each account is syncing, and any stuck changes. A paused account stops receiving new mail until you choose **Resume sync**. If an account says it **needs reconnecting**, choose **Reconnect**: nothing is lost in the meantime.
+Open **Account health** from the account switcher, or look under Settings → **Accounts**. A dot beside the account switcher means an account needs attention. Account health shows whether each account is syncing, and any stuck changes. A paused account stops receiving new mail until you choose **Resume sync**. If an account says it **needs reconnecting**, choose **Reconnect**: nothing is lost in the meantime.
 
 ## Why does Mailroom say "Offline" when my connection is fine?
 

@@ -17,7 +17,7 @@
 //   │ Settings                   │
 //   │ ▸ Folders                  │
 //
-// WHAT LEFT, AND WHERE IT WENT. Priority, Starred, Snoozed, Unread, Needs a
+// WHAT LEFT, AND WHERE IT WENT. Priority, In-tray, Snoozed, Unread, Needs a
 // category and the per-account list are no longer rail entries. NONE OF THEM
 // WAS REMOVED — every one is still a view with a URL, still reachable by `g p`,
 // `g s`, `g b`, `g n`, the command palette and a pasted link. What went is the
@@ -65,6 +65,7 @@ import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { AccountSwitcher } from "./AccountSwitcher";
+import { SidebarViews } from "./SidebarViews";
 import { outboxCount } from "./outbox";
 import { useAccounts } from "./useAccounts";
 
@@ -619,6 +620,15 @@ export function Sidebar({
           )}
         </li>
       </ul>
+
+      {/* VIEWS: Unread, In-tray and Snoozed, folded by default and remembered
+          per device. Doors into views that already existed (palette, `g` keys). */}
+      <SidebarViews
+        active={active}
+        scope={scope}
+        onNavigate={onNavigate}
+        onTray={route.page === "tray"}
+      />
 
       {/* SETTINGS IS A RAIL ENTRY. The gear in the header stays — it is where
           people's hands already are — but the rail is where a destination

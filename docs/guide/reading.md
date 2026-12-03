@@ -3,11 +3,17 @@
 
 What Mailroom does to protect you when you open a message, and what you can decide yourself.
 
-**On this page:** [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [Attachments](#attachments) · [View the source](#view-the-source)
+**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [Attachments](#attachments) · [View the source](#view-the-source)
 
 ![Reading a message in the dark theme, with a warning that the sender claims your own domain](../images/reading-dark.png)
 
 Message HTML is cleaned on the server and shown in a sandbox, so a message cannot run code on your device.
+
+## The toolbar
+
+Above an open message, the toolbar always shows the same five actions in the same order: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. When the pane is too narrow for their words, they turn into icons with the same names (hold the pointer over one to see its name) instead of moving anywhere else. **More** holds the same items every time: **Mute conversation**, **Forward**, **Delete**, **Pin**, **Important**, **Label**, **Re-file** (when you have areas), **Create rule**, **Print** and **View source…**, plus **Does not need sorting** on a message Mailroom still has a question about.
+
+On a phone (740 px wide or less) the toolbar is docked to the bottom with four actions and **More**: **Archive**, **In-tray**, **Snooze** and **Reply**. **Reply all** goes first in **More** there, ahead of **Mute conversation**. It is the same four at every phone width.
 
 ## Remote images
 
@@ -45,7 +51,7 @@ Every attachment is scanned for viruses before you can open it. Attachments on o
 
 A file the scanner flagged, or could not check (often because it is password-protected or encrypted), is **Withheld**. You see why: "The scanner flagged this file as malware" or "The scanner could not check this file". It cannot be opened, saved or forwarded.
 
-If you are certain what it is, choose **Release** and then **Release anyway**. Releasing applies to every copy of the same file, now and later.
+If you are certain what it is, choose **Release**; for a flagged file Mailroom asks once more, and you choose **Release anyway**. The same two words are on the attachment and in the viewer. Releasing applies to every copy of the same file, now and later.
 
 > **Important:** A flagged file is a real risk to the device that opens it. Release only files you know and trust.
 
