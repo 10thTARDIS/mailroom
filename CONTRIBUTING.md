@@ -30,7 +30,8 @@ it rules out.
 
 ## Making a change
 
-1. Fork, branch from `main`, and read [docs/development.md](docs/development.md)
+1. Fork, branch from the open release branch (`release/vX.Y`), or from `main` if
+   there is none, and read [docs/development.md](docs/development.md)
    for the layout and the test scripts. Everything runs in Docker.
 2. Keep to the house rules: `gofmt` and `golangci-lint` clean, database access
    only through `internal/store`, a `change_log` row for every mutation of a
@@ -38,8 +39,8 @@ it rules out.
    failed proves little, so break the code once and watch the test go red.
 3. Add a line under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md), written
    for someone using Mailroom rather than for a developer.
-4. Open a pull request against `main`. CI runs the full suite; every job must
-   pass before merge.
+4. Open a pull request against the branch you started from. CI runs the full
+   suite; every job must pass before merge.
 
 ## Privacy in public places
 
