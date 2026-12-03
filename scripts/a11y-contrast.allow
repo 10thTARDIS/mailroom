@@ -144,6 +144,8 @@
 .sender-popover-address 5.9 the sender popover's address line
 .sender-popover-alias 5.9 the sender popover's "writes to" line
 .sender-popover-section>h3 5.9 a sender-popover section heading
+.sender-area-text>h3 5.9 the compact sender card's Area heading (v1.105 beta 3), the section heading above in a new wrapper
+.sender-more-note>h3 5.9 the More panel's "Why it is here" heading, the same style
 
 # ---------------------------------------------------------------------------
 # 2. THE ACCENT AS TEXT (--accent on a background, --accent-fg on --accent).
