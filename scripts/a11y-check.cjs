@@ -9266,7 +9266,9 @@ async function lsStatusProblems(page) {
 }
 
 async function lsOpenStatus(page) {
-  await load(page, "#/settings/areas");
+  // Learned sorting is its own Settings section since v1.105 beta 3 (it was inside
+  // Areas and drawers).
+  await load(page, "#/settings/learned");
   await waitForSelectorD(page, '.learned-status[role="group"]', { timeout: 45000 });
 }
 
@@ -9455,6 +9457,52 @@ async function learnedSenderSurfaces(page, cdp) {
   for (const s of seen) console.log("learned sender    " + s);
 }
 
+/**
+ * DESIGN SHOTS (v1.105 beta 3): the Settings page and the sender card at the two
+ * sizes the design was judged at — a 1024 x 768 laptop and a 390 px phone — in the
+ * light and dark themes, saved to /tmp/shots as design-<theme>-<width>-<name>.png.
+ * Only with A11Y_SHOTS=1; nothing is asserted, so it can never make a run green or
+ * red. One section from each of the five groups, plus the page's top and the Areas
+ * table.
+ */
+async function designShots(page) {
+  const sections = [
+    ["settings-top", "#/settings"],
+    ["sorting-areas", "#/settings/areas"],
+    ["sorting-rules", "#/settings/rules"],
+    ["accounts-identities", "#/settings/identities"],
+    ["privacy-senders", "#/settings/senders"],
+    ["data-cleanup", "#/settings/cleanup"],
+    ["device-appearance", "#/settings/appearance"],
+  ];
+  const sizes = [
+    { width: 1024, height: 768, mobile: false },
+    { width: 390, height: 844, mobile: true },
+  ];
+  try {
+    for (const theme of THEMES.slice(0, 2)) {
+      await chooseTheme(page, theme);
+      for (const size of sizes) {
+        await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+        for (const [name, hash] of sections) {
+          await load(page, hash);
+          await sleep(1500);
+          await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.width + "-" + name + ".png" });
+        }
+        await load(page, "#/all?m=" + FIX.attachment.id);
+        await waitForSelectorD(page, "button.message-from-button", { timeout: 30000 });
+        await page.click("button.message-from-button");
+        await waitForSelectorD(page, '.sender-popover[role="dialog"]', { timeout: 30000 });
+        await sleep(2500);
+        await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.width + "-sender-card.png" });
+      }
+    }
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100 });
+  }
+  console.log("design-shots      saved");
+}
+
 async function main() {
   console.log(
     "fixture accountId=" +
@@ -9536,6 +9584,12 @@ async function main() {
     // confirmed, and nothing is trusted or untrusted), it needs no other step's
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
+    if (SHOTS) await designShots(page);
+    // A11Y_SHOTS_ONLY=1 stops here (set by hand when only the pictures are wanted).
+    if (process.env.A11Y_SHOTS_ONLY === "1") {
+      console.log("A11Y_SHOTS_ONLY: stopping after the design shots");
+      process.exit(0);
+    }
 
     // ---- axe, every surface, every theme --------------------------------
     for (const theme of THEMES) {

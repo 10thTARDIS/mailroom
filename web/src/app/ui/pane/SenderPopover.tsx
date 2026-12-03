@@ -656,7 +656,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
                 <a
                   className="button button-quiet"
                   href={formatRoute(contactRoute)}
-                  aria-label={t("contacts.popover.in")}
+                  aria-label={t("popover.contact.open")}
                   title={t("contacts.popover.in")}
                   onClick={openContact}
                 >
@@ -667,7 +667,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
                   type="button"
                   className="button button-quiet"
                   disabled={saving}
-                  aria-label={t("contacts.popover.add")}
+                  aria-label={t("popover.contact.add")}
                   title={t("contacts.popover.add")}
                   onClick={addToContacts}
                 >

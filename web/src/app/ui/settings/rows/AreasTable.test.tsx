@@ -107,9 +107,9 @@ describe("the Areas table", () => {
   });
 
   it("Fed by says what feeds the area, and its picker reaches the tabs and labels", async () => {
-    expect(named("Fed by, for Receipts").textContent).toContain("Promotions, Gym");
-    expect(named("Fed by, for Travel").textContent).toContain("only its own label");
-    await click(named("Fed by, for Travel"));
+    expect(named("Fed by, for Receipts: Promotions, Gym").textContent).toContain("Promotions, Gym");
+    expect(named("Fed by, for Travel: only its own label").textContent).toContain("only its own label");
+    await click(named("Fed by, for Travel: only its own label"));
     const panel = host.querySelector("#area-feeds-A2") as HTMLElement;
     expect([...panel.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Category tabs", "Labels"]);
     // A label another area holds is annotated, not disabled.
@@ -119,7 +119,7 @@ describe("the Areas table", () => {
   });
 
   it("toggling a feed sends BOTH arrays (the server replaces them whole)", async () => {
-    await click(named("Fed by, for Receipts"));
+    await click(named("Fed by, for Receipts: Promotions, Gym"));
     const panel = host.querySelector("#area-feeds-A1") as HTMLElement;
     const gym = [...panel.querySelectorAll("label")].find((l) => l.textContent?.includes("Gym")) as HTMLElement;
     await click(gym.querySelector("input"));

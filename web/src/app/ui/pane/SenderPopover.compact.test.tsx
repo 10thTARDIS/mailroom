@@ -102,7 +102,7 @@ describe("the compact sender card", () => {
       if (visible === "⋯") continue;
       expect(name.toLowerCase(), visible).toContain(visible.toLowerCase());
     }
-    expect(names.map((n) => n.name)).toEqual([`Always show images from ${ADDRESS}`, "VIP", `Block ${ADDRESS}…`, "Add to contacts", "More actions"]);
+    expect(names.map((n) => n.name)).toEqual([`Always show images from ${ADDRESS}`, "VIP", `Block ${ADDRESS}…`, "Add as a contact", "More actions"]);
   });
 
   it("Images writes the always-show-images allowance for this address", async () => {

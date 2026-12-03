@@ -243,6 +243,7 @@ function FeedPicker({
     ...TABS.filter((tab) => area.tabs.includes(tab)).map(tabLabel),
     ...feedLabels.filter((l) => area.labelIds.includes(l.id)).map((l) => l.name),
   ];
+  const summary = names.length === 0 ? t("settings.areas.fedByNone") : names.join(", ");
   const panelId = `area-feeds-${area.id}`;
   return (
     <div className="areas-feeds">
@@ -251,12 +252,13 @@ function FeedPicker({
         className="button button-quiet areas-feeds-button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={t("settings.areas.fedByFor", { name: area.name })}
+        // The name carries the visible words too ("…: Promotions, Gym"): a name that
+        // dropped them would fail WCAG 2.5.3, and "only its own label" on every row
+        // is no name at all without the area it belongs to.
+        aria-label={`${t("settings.areas.fedByFor", { name: area.name })}: ${summary}`}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="areas-feeds-summary">
-          {names.length === 0 ? t("settings.areas.fedByNone") : names.join(", ")}
-        </span>
+        <span className="areas-feeds-summary">{summary}</span>
         <span aria-hidden="true"> {open ? "▴" : "▾"}</span>
       </button>
       {open ? (

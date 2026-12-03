@@ -2849,6 +2849,11 @@ const en = {
   "popover.action.block": "Block",
   "popover.action.unblock": "Unblock",
   "popover.action.contact": "Contact",
+  // The long names of that one button. They say "contact" as a WHOLE word, because a
+  // visible word has to be found in the name as a word ("contacts" does not contain
+  // "contact" for axe's label-content-name-mismatch, WCAG 2.5.3).
+  "popover.contact.add": "Add as a contact",
+  "popover.contact.open": "Open contact",
   "popover.more": "More actions",
   // The sender card's Learned sorting section (#167). Short, plain sentences.
   "learnedSender.heading": "Learned sorting",
