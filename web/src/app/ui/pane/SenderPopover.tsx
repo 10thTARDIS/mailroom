@@ -221,7 +221,9 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
       if (ev.key !== "Escape") return;
       // The Forget question inside the card answers its own Escape (it cancels
       // the question, not the card): let that one through to it.
-      if ((ev.target as Element | null)?.closest?.(".learned-sender-confirm")) return;
+      // Likewise the More panel and the Move all menu inside it: each closes ITSELF
+      // on Escape and returns focus to its button, and the card stays.
+      if ((ev.target as Element | null)?.closest?.(".learned-sender-confirm, .sender-more")) return;
       ev.stopPropagation();
       close(true);
     };

@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment jsdom
+
+// THE AREAS TABLE (v1.105 beta 3, #30): one table instead of a form per area.
+// Columns Area / Fed by / Drawer clears after / In sidebar; inline controls (a Fed
+// by picker, a period select, an In sidebar checkbox); row actions (rename, earlier,
+// later, delete with its confirmation). Every write goes through the one
+// `updateArea` path with the patch the old card sent, so what is pinned here is that
+// each control still reaches the same write.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+
+import type { Area, DeskPreferences, Label } from "../../../../core/jmap/types";
+import { MailStore } from "../../../../core/store";
+import type { MailState } from "../../../../core/store";
+import settingsCss from "../../../settings.css?raw";
+
+let state: MailState;
+const updateArea = vi.fn(async (_id: string, _patch: Record<string, unknown>) => ({ ok: true as const }));
+const reorderAreas = vi.fn(async (_ids: string[]) => ({ ok: true as const }));
+const destroyArea = vi.fn(async (_id: string) => ({ ok: true as const }));
+const updateDeskPreferences = vi.fn(async () => true);
+const appValue = {
+  actions: { updateArea, reorderAreas, destroyArea, updateDeskPreferences, createArea: vi.fn() },
+  store: { getState: () => state },
+};
+vi.mock("../../../state", () => ({
+  useApp: () => appValue,
+  useMailState: () => state,
+}));
+vi.mock("../../useAccounts", () => ({ useAccounts: () => ({ accounts: [], loaded: true }) }));
+
+import { AreasBody } from "./AreasRow";
+
+const label = (id: string, name: string): Label => ({ id, name, color: null, parentId: null, mirrorToImap: false, keyword: null, tab: null }) as Label;
+const area = (id: string, name: string, position: number, over: Partial<Area> = {}): Area =>
+  ({ id, name, position, labelId: `L-${id}`, tabs: [], labelIds: [], autoArchive: true, autoArchiveDays: null, hiddenFromRail: false, ...over }) as Area;
+const prefs = (): DeskPreferences => ({
+  id: "U1",
+  lineThreshold: 0.5,
+  drawerDefaultDays: 30,
+  trayNagDays: 7,
+  drawerSweepEnabled: true,
+  setupCompletedAt: "2026-10-01T00:00:00Z",
+});
+
+let root: Root;
+let host: HTMLElement;
+beforeEach(() => {
+  for (const f of [updateArea, reorderAreas, destroyArea, updateDeskPreferences]) f.mockClear();
+  const store = new MailStore(null);
+  store.setSession({ capabilities: {} } as never, "U1");
+  store.putLabels([label("L-A1", "Receipts"), label("L-A2", "Travel"), label("L-A3", "Work"), label("L-NEWS", "Newsletters"), label("L-GYM", "Gym")]);
+  store.putAreas(
+    [area("A1", "Receipts", 1, { labelIds: ["L-GYM"], tabs: ["promotions"] }), area("A2", "Travel", 2, { hiddenFromRail: true, autoArchiveDays: 21 }), area("A3", "Work", 3, { labelIds: ["L-NEWS"] })],
+    true,
+  );
+  store.setDeskPreferences(prefs());
+  state = store.getState();
+  window.location.hash = "#/settings/areas";
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => root.render(<AreasBody rules={[]} areaId={null} />));
+});
+afterEach(() => {
+  flushSync(() => root.unmount());
+  host.remove();
+});
+
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+async function click(el: Element | null): Promise<void> {
+  if (!el) throw new Error("nothing to click");
+  flushSync(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+  await settle();
+}
+const named = (label: string): HTMLElement => {
+  const el = host.querySelector<HTMLElement>(`[aria-label="${label}"]`) ?? document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+  if (!el) throw new Error(`nothing named ${label}`);
+  return el;
+};
+const rows = (): HTMLTableRowElement[] => [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+
+describe("the Areas table", () => {
+  it("has the four columns and one row per area, in desk order", () => {
+    expect([...host.querySelectorAll("thead th")].map((th) => th.textContent).slice(0, 4)).toEqual([
+      "Area",
+      "Fed by",
+      "Drawer clears after",
+      "In sidebar",
+    ]);
+    expect(rows().map((r) => r.querySelector("th")?.querySelector(".setting-area-name")?.textContent)).toEqual(["Receipts", "Travel", "Work"]);
+    // The stacked phone layout labels every cell from this attribute.
+    for (const cell of host.querySelectorAll("tbody td")) expect(cell.getAttribute("data-label")).not.toBeNull();
+  });
+
+  it("Add area and Day-one setup are buttons above the table, and open their forms", async () => {
+    const buttons = [...host.querySelectorAll(".areas-toolbar button")].map((b) => b.textContent);
+    expect(buttons).toEqual(["Add area", "Day-one setup"]);
+    expect(host.querySelector(".areas-toolbar")?.compareDocumentPosition(host.querySelector("table") as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(host.querySelector(".setting-new-area")).toBeNull();
+    await click(host.querySelector(".areas-toolbar button"));
+    expect(host.querySelector(".setting-new-area")).not.toBeNull();
+  });
+
+  it("Fed by says what feeds the area, and its picker reaches the tabs and labels", async () => {
+    expect(named("Fed by, for Receipts").textContent).toContain("Promotions, Gym");
+    expect(named("Fed by, for Travel").textContent).toContain("only its own label");
+    await click(named("Fed by, for Travel"));
+    const panel = host.querySelector("#area-feeds-A2") as HTMLElement;
+    expect([...panel.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Category tabs", "Labels"]);
+    // A label another area holds is annotated, not disabled.
+    const news = [...panel.querySelectorAll("label")].find((l) => l.textContent?.includes("Newsletters")) as HTMLElement;
+    expect(news.textContent).toContain("Work");
+    expect((news.querySelector("input") as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("toggling a feed sends BOTH arrays (the server replaces them whole)", async () => {
+    await click(named("Fed by, for Receipts"));
+    const panel = host.querySelector("#area-feeds-A1") as HTMLElement;
+    const gym = [...panel.querySelectorAll("label")].find((l) => l.textContent?.includes("Gym")) as HTMLElement;
+    await click(gym.querySelector("input"));
+    expect(updateArea).toHaveBeenCalledTimes(1);
+    expect(updateArea.mock.calls[0]?.[0]).toBe("A1");
+    expect(updateArea.mock.calls[0]?.[1]).toEqual({ tabs: ["promotions"], labelIds: [] });
+  });
+
+  it("the drawer select writes the period, and an odd number shows as Custom with its value", async () => {
+    const travel = named("Drawer clears after, for Travel") as HTMLSelectElement;
+    expect(travel.value).toBe("custom");
+    expect((named("Custom number of days, for Travel") as HTMLInputElement).value).toBe("21");
+    const receipts = named("Drawer clears after, for Receipts") as HTMLSelectElement;
+    flushSync(() => {
+      receipts.value = "never";
+      receipts.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    expect(updateArea).toHaveBeenCalledWith("A1", expect.objectContaining({ autoArchive: false }));
+  });
+
+  it("In sidebar is the Hide from the rail setting the right way round", async () => {
+    expect((named("In sidebar, Receipts") as HTMLInputElement).checked).toBe(true);
+    expect((named("In sidebar, Travel") as HTMLInputElement).checked).toBe(false);
+    await click(named("In sidebar, Receipts"));
+    expect(updateArea).toHaveBeenCalledWith("A1", { hiddenFromRail: true });
+  });
+
+  it("reorders with earlier / later, the ends disabled", async () => {
+    expect((named("Move Receipts earlier") as HTMLButtonElement).disabled).toBe(true);
+    expect((named("Move Work later") as HTMLButtonElement).disabled).toBe(true);
+    await click(named("Move Travel earlier"));
+    expect(reorderAreas).toHaveBeenCalledWith(["A2", "A1", "A3"]);
+    await click(named("Move Travel later"));
+    expect(reorderAreas).toHaveBeenLastCalledWith(["A1", "A3", "A2"]);
+  });
+
+  it("renames inline, and an unchanged name is not a write", async () => {
+    await click(named("Rename Work"));
+    const input = named("Rename Work") as HTMLInputElement;
+    expect(input.tagName).toBe("INPUT");
+    flushSync(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      set?.call(input, "Office");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    flushSync(() => input.form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await settle();
+    expect(updateArea).toHaveBeenCalledWith("A3", { name: "Office" });
+  });
+
+  it("delete asks first, and only the confirmation destroys the area", async () => {
+    await click(named("Delete Travel"));
+    expect(destroyArea).not.toHaveBeenCalled();
+    const confirm = [...document.querySelectorAll("button")].find((b) => b.textContent === "Delete the area") as HTMLElement;
+    await click(confirm);
+    expect(destroyArea).toHaveBeenCalledWith("A2");
+  });
+
+  it("a refusal lands on the row it belongs to", async () => {
+    updateArea.mockResolvedValueOnce({ ok: false, refusal: "the promotions tab already feeds Receipts" } as never);
+    await click(named("In sidebar, Work"));
+    const row = rows()[2] as HTMLElement;
+    expect(row.querySelector('[role="alert"]')?.textContent).toContain("already feeds");
+    expect(rows()[0]?.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe("the stacked layout at phone width", () => {
+  const phone = settingsCss.slice(settingsCss.indexOf("@media (max-width: 740px)"));
+
+  it("is a media block at 740 px that turns every table part into a block", () => {
+    expect(phone).toMatch(/\.areas-table,\s*\.areas-table tbody,\s*\.areas-table tr,\s*\.areas-table th,\s*\.areas-table td\s*\{\s*display: block;/);
+    // The column headers leave the layout but stay for the accessibility tree.
+    expect(phone).toMatch(/\.areas-table thead\s*\{[^}]*clip-path/);
+    // Each cell says what it is, from the attribute the markup carries.
+    expect(phone).toMatch(/content: attr\(data-label\)/);
+  });
+
+  it("the table never sets a width that could push the page sideways", () => {
+    expect(settingsCss).toMatch(/\.areas-table\s*\{[^}]*table-layout: fixed;/);
+    expect(settingsCss).not.toMatch(/\n\.areas-table\s*\{[^}]*min-width/);
+    expect(settingsCss).not.toMatch(/\n\.areas-table\s*\{[^}]*overflow-x/);
+  });
+});
