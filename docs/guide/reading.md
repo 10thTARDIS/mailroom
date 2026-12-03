@@ -3,7 +3,7 @@
 
 What Mailroom does to protect you when you open a message, and what you can decide yourself.
 
-**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [Attachments](#attachments) · [View the source](#view-the-source)
+**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [The sender card](#the-sender-card) · [Attachments](#attachments) · [View the source](#view-the-source)
 
 ![Reading a message in the dark theme, with a warning that the sender claims your own domain](../images/reading-dark.png)
 
@@ -21,7 +21,7 @@ Many emails load pictures from the internet. Doing so tells the sender you opene
 
 - Choose **Show remote content** to load them for this message. They load through your own server, so the sender learns that you opened it but not where you are.
 - Choose **Always allow this sender** to load images from that sender from now on. **Always allow anyone at** the domain is broader, so it also covers senders you have not seen yet.
-- To undo, choose **Stop allowing** on the message, or go to Settings → **Reading and safety**, where **Senders whose images load** lists everything you have allowed.
+- To undo, choose **Stop allowing** on the message, or go to Settings → **Privacy and security** → **Senders**, under **Reading and safety**, where **Senders whose images load** lists everything you have allowed. The sender card's **Images** button does the same for one sender (see [The sender card](#the-sender-card)).
 
 ## Tracking pixels
 
@@ -42,6 +42,22 @@ Mailroom checks whether a message really came from who it claims. A warning appe
 | "Verified by Mailroom (DKIM, …)" | Your provider did not check, so Mailroom did, and it matched. | None needed. |
 
 Messages with a warning are never sorted into an area by [learned sorting](sorting.md#learned-sorting).
+
+## The sender card
+
+Click or tap a sender's name to open their card. It is a small card that fits on one screen, even a short one, and has four parts:
+
+1. **The sender**: their name (a link to their contact page if you have saved them) and their address.
+2. **One row of short actions**:
+   - **Images** always loads pictures from this address (press it again to stop).
+   - **VIP** marks them as important.
+   - **Block** asks where their new mail should go (Junk or Trash) and whether to move what is already here. It becomes **Unblock** once blocked.
+   - **Contact** adds them to your contacts, or opens their page if they are already saved.
+   - **More** (**⋯**) holds **Move all from … to…**, **Create a rule from this message…**, the address of yours they write to and why the message was ranked where it was.
+3. **Area**: where this sender's mail goes and who put it there (for example "Primary, by learned sorting"), with **Change area** to file this message elsewhere.
+4. **Learned sorting**: what Mailroom has learned about the sender, with **Forget this sender** and the trust switch. See [Learned sorting](sorting.md#learned-sorting).
+
+On a phone the card is a sheet that slides up from the bottom, and the menus it opens appear along the bottom of the screen so they are never cut off. Press `Esc`, or drag the sheet down, to close it.
 
 ## Attachments
 

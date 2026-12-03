@@ -9,6 +9,26 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.105 beta 3: Settings is a page of its own, areas are one table, and the sender card is small enough to fit any screen.** Nothing about how your mail is sorted changes. Every setting is still there, but they are easier to find, one section at a time instead of one long list, and the card that opens when you click a sender no longer runs off a short screen.
+
+### What's new: for you
+
+- **Settings is a page, not a window over your mail.** Down the left are the sections, grouped under **Sorting**, **Accounts**, **Privacy and security**, **Data** and **This device**. Choose one and it fills the rest of the page. **Find a setting** is above the list: it narrows the list to the sections that match and opens the first.
+- **On a phone, Settings starts as a list.** Tap a section to open it and **All settings** to come back. Focus moves to the section's heading when it opens, so a screen reader starts at the top of it.
+- **Your links still work.** Every address that pointed at part of Settings (including the three older ones from before the last redesign) opens the same controls. The few that now share a section take you to the section that holds them: **Reading and safety** is inside **Senders**.
+- **Learned sorting has its own section**, under **Sorting**, with its switch, what it filed lately and the senders it is not learning. It used to sit at the top of **Areas and drawers**.
+- **Rules and filters is one section with two tabs.** **Mailroom rules** is the rules editor you know. **Server filters** says they arrive in the next beta.
+- **Areas and drawers is one table.** Each area is a row with **Area**, **Fed by**, **Drawer clears after** and **In sidebar**. Pick what feeds an area (category tabs and labels) from the **Fed by** button, change how long its drawer waits from a menu, and untick **In sidebar** to hide it from the sidebar. Each row has **Rename**, **↑** and **↓** to reorder, and **Delete**, which still asks first. **Add area** and **Day-one setup** are buttons above the table. On a phone each area is a stacked card, and the page never scrolls sideways.
+- **A compact sender card.** The card has the sender's name and address, then one row of short actions: **Images**, **VIP**, **Block**, **Contact** and **More** (**⋯**). Below it is the area, with **Change area**, then what learned sorting has learned. It fits a 768-pixel-tall screen without scrolling inside itself. **Move all from … to…** and **Create a rule from this message…** are under **More**, along with the address the message was sent to and why it was ranked where it was.
+
+### Fixes
+
+- **The sender card's menus are never cut off.** On a small phone the **Move all** menu could open partly below the screen. The card's menus (**Change area**, **More** and **Move all**) now open along the bottom of the screen, fully visible and scrollable.
+
+### Upgrading
+
+Nothing to do. If you keep bookmarks to parts of Settings, they still work.
+
 ## [1.105.0-beta.1] — 2026-12-03
 
 **v1.105 beta 1: one name for each thing, a sidebar door to Unread, In-tray and Snoozed, and toolbars that stay on one line at any width.** Nothing here changes what your mail does; it changes what things are called and where the controls sit, so you can find them without hunting and so none of them ends up on a second line you cannot see.

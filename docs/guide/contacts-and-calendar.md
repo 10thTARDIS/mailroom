@@ -19,7 +19,7 @@ Open a contact to see their addresses, how often you have written, recent mail (
 
 ## VIPs and blocking
 
-- **VIP** marks someone important. Their mail can notify you during quiet hours, and `is:vip` finds it. Toggle it on their contact page, from the sender card, or in Settings → **Senders**.
+- **VIP** marks someone important. Their mail can notify you during quiet hours, and `is:vip` finds it. Toggle it on their contact page, from the sender card, or in Settings → **Privacy and security** → **Senders**.
 - **Block…** sends their new mail to Junk or Trash (you choose, under **New mail from them goes to**). Mail already here stays where it is. A block matches the exact address. **Unblock** reverses it.
 
 ## Merge two addresses into one contact
@@ -46,7 +46,7 @@ Mailroom does not have a calendar view or sync with calendar apps. Add events to
 
 An automatic reply for when you are away.
 
-1. Go to Settings → **Out of office**.
+1. Go to Settings → **Accounts** → **Out of office**.
 2. Switch on **Send an automatic reply** for the account.
 3. Optionally set **First day away** and **Last day away**. With no first day it starts when you save; with no last day it runs until you turn it off.
 4. Write the **Subject** and **Message**.
