@@ -7,14 +7,23 @@ How Mailroom arranges your inbox so that what needs you comes first.
 
 ## The desk
 
-The desk is your inbox, split into two tabs under **Inbox halves**:
+The desk is your inbox, arranged by area. Along the top is a row of tabs: **All**, then one tab for each area, in the same order as the sidebar. Each tab shows how many messages in it need you, and an area with nothing waiting and an empty drawer is shown dimmed. It stays there, so you can always see all your areas.
 
-- **Review first**: mail that needs a decision from you, grouped by area.
-- **Everything else**: mail that can wait, kept in a drawer for each area.
+Inside a tab you read from top to bottom:
 
-The header counts what is waiting, for example "3 in tray", "12 to review" and "40 in drawers". Use the arrow keys to switch tabs.
+1. **The mail that needs you** comes first.
+2. **The line** is a bar across the list. It says what is on the far side of it, for example "the line · 2 in the drawer · clears after 7 days".
+3. **That area's drawer** is below the line: mail the line decided can wait, drawn a little quieter.
 
-Mail that belongs to no area yet appears under **Needs sorting**. Place a message once and Mailroom adds the label and offers a rule. The sidebar's **Needs sorting** entry opens the whole queue.
+It is one list, so the arrow keys and `j` / `k` carry on across the line into the drawer.
+
+The **All** tab shows every area's mail that needs you, each group under its area's name, then a single line, then every area's drawer. The names are only labels: nothing on this page folds or hides.
+
+The row of tabs never wraps onto a second line. If there are more areas than fit, it scrolls sideways and keeps the tab you are on in view. Mailroom remembers your tab on this device, and the address in your browser includes it, so a link opens the same tab. Use `[` and `]` to move to the previous and next tab, or the left and right arrow keys while a tab is focused.
+
+Above the tabs, one slim strip shows what is in your in-tray and how long the oldest has been waiting, with **Open tray**, and a **Follow up** count when something is due. It links to the [In-tray page](#the-in-tray); nothing in it opens or expands.
+
+Mail that belongs to no area yet appears on **All**, and gets its own **Needs sorting** tab while there is any. Place a message once and Mailroom adds the label and offers a rule. The sidebar's **Needs sorting** entry opens the whole queue.
 
 ## Areas
 
@@ -37,7 +46,7 @@ Manage areas in Settings → **Areas and drawers**: **Add area**, **Rename**, re
 
 The line is a score. Mail at or above it is on the surface waiting for you; mail below it goes to the area's drawer. The score is learned from what you do, and **Why is this ranked here?** explains each message.
 
-1. On the desk, find **The line**.
+1. On the desk, find **the line**, the bar between the mail that needs you and the drawer.
 2. Choose **stricter** (fewer messages to review) or **looser**.
 3. Read the preview, for example "at 0.65: 12 to review, 40 in drawers".
 4. Choose **Apply**.
@@ -48,9 +57,9 @@ To correct a single message, press `!` to mark it important or not important, or
 
 ## Drawers
 
-A drawer holds an area's mail that sits below the line. Each shows how long it waits ("auto-archives after 7 days") or "never auto-archives".
+A drawer holds an area's mail that sits below the line. It is already on the page, under the line on that area's tab (and under its own "drawer" label on **All**), so there is nothing to open. The line, or the drawer's label, says how long its mail waits ("clears after 7 days") or "never clears". If it also says "sweep off", the period is set but nothing is running it yet.
 
-- **Open** shows the drawer; **Archive all** archives everything in it after a confirmation.
+- **Archive all** archives everything in the drawer after a confirmation. It sits at the end of the line on an area's tab, and on the drawer's label on **All**.
 - A drawer only archives. It never deletes and never marks mail read, and archived mail stays in **All mail** and in search.
 - Set how long each area waits in Settings → **Areas and drawers** (**Auto-archives after**, or the **Default drawer period**).
 
@@ -60,11 +69,11 @@ If you see "Sweeping is switched off for this login", drawers will not archive b
 
 The in-tray is for mail you must come back to. Press `s` on a message to put it there or take it out; the star icon on a message is the same in-tray flag, labelled **In-tray**. Open **In-tray** in the sidebar to see everything in it, grouped as **Today**, **This week**, **Over a week** and **Over a month**.
 
-Set when the strip above the desk starts nagging in Settings → **In-tray** (**Nag after**). It never moves or deletes anything.
+The strip above the desk's tabs links to this page, where the in-tray is listed with your follow-ups above it. Set when the strip starts nagging in Settings → **In-tray** (**Nag after**). It never moves or deletes anything.
 
 ## Follow-ups
 
-Under **Follow up** on the desk, Mailroom reminds you of conversations that went quiet. Each shows **Done** or **Snooze…**. Turn them on in Settings → **In-tray**:
+Mailroom reminds you of conversations that went quiet. The desk's strip counts them ("Follow up · 2") and links to the In-tray page, where each one shows **Done** or **Snooze…**. Turn them on in Settings → **In-tray**:
 
 - **Remind me when no one has answered my mail for a week**
 - **Remind me about mail I haven't replied to** (off until you turn it on), with **Remind me after** a number of days
