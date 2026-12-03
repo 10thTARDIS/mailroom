@@ -9,6 +9,8 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.105.0-beta.1] — 2026-12-03
+
 **v1.105 beta 1: one name for each thing, a sidebar door to Unread, In-tray and Snoozed, and toolbars that stay on one line at any width.** Nothing here changes what your mail does; it changes what things are called and where the controls sit, so you can find them without hunting and so none of them ends up on a second line you cannot see.
 
 ### What's new: for you
