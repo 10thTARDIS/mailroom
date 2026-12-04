@@ -1961,6 +1961,20 @@
     margin-right: 0;
   }
 
+  /* The checkbox cell is a label and a box on one line, not a block of its own. */
+  .settings-page .areas-table td.areas-cell-check {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+
+  .settings-page .areas-table td.areas-cell-check::before {
+    margin: 0;
+  }
+
   .settings-page .areas-table td[data-label]::before {
     margin-bottom: 4px;
     font-size: 0.9286rem;
