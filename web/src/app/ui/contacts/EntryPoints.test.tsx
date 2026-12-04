@@ -127,10 +127,12 @@ describe("the sender card (#816)", () => {
     contact = NEWS_BLOCKED;
     await openPopover("updates@news.theatre.example.com", "The Grand Theatre");
     expect(document.querySelector("a.sender-popover-contact")).toBeNull();
-    await click(byText("button", "Add to contacts"));
+    // The card's Contact button: short word, long name (v1.105 beta 3).
+    await click(document.querySelector('button[aria-label="Add as a contact"]') as Element);
     expect(setContactMarkers).toHaveBeenCalledWith(NEWS_BLOCKED.id, { isSaved: true }, expect.any(String));
-    expect(maybe("button", "Add to contacts")).toBeUndefined();
-    const link = byText("a", "In your contacts");
+    expect(document.querySelector('button[aria-label="Add as a contact"]')).toBeNull();
+    const link = document.querySelector('a[aria-label="Open contact"]') as HTMLAnchorElement;
+    expect(link.textContent).toBe("Contact");
     expect(link.getAttribute("href")).toBe(`#/contacts/${NEWS_BLOCKED.id}`);
     // And the name at the top is the same link now.
     expect(document.querySelector("a.sender-popover-contact")?.getAttribute("href")).toBe(`#/contacts/${NEWS_BLOCKED.id}`);
@@ -149,8 +151,8 @@ describe("the sender card (#816)", () => {
     const { isSaved: _drop, ...old } = ADA_NAMED;
     contact = old as Contact;
     await openPopover("ada@example.com", "Ada Lovelace");
-    expect(maybe("button", "Add to contacts")).toBeUndefined();
-    expect(maybe("a", "In your contacts")).toBeUndefined();
+    expect(document.querySelector('button[aria-label="Add as a contact"]')).toBeNull();
+    expect(document.querySelector('a[aria-label="Open contact"]')).toBeNull();
   });
 });
 

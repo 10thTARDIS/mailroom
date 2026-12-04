@@ -194,6 +194,7 @@
 # Usage:  scripts/a11y-e2e.sh
 #         MAILROOM_IMAGE=mailroom:test scripts/a11y-e2e.sh
 #         A11Y_SHOT_DIR=/tmp/shots scripts/a11y-e2e.sh     # also save API-key screenshots
+#         A11Y_SHOT_DIR=/tmp/shots A11Y_SHOTS_ONLY=1 scripts/a11y-e2e.sh   # only the design pictures
 #         A11Y_CONTRAST_REPORT=1 scripts/a11y-e2e.sh    # measure AAA, gate nothing
 #
 # A11Y_CONTRAST_REPORT=1 is how scripts/a11y-contrast.allow is (re)written: it
@@ -2296,6 +2297,7 @@ CHKC=$(docker create --network "$NET" --shm-size=1g \
   -e A11Y_CONTRAST_REPORT="${A11Y_CONTRAST_REPORT:-0}" \
   -e A11Y_PREFS_SET_DELAY_MS="${A11Y_PREFS_SET_DELAY_MS:-1500}" \
   -e A11Y_SHOTS="$([ -n "${A11Y_SHOT_DIR:-}" ] && echo 1 || echo 0)" \
+  -e A11Y_SHOTS_ONLY="${A11Y_SHOTS_ONLY:-0}" \
   --entrypoint node "$CHROME_IMAGE" /tmp/a11y-check.cjs)
 docker cp "$REPO_HOST/scripts/a11y-check.cjs" "$CHKC:/tmp/a11y-check.cjs" >/dev/null
 docker cp "$REPO_HOST/scripts/a11y-contrast.allow" "$CHKC:/tmp/a11y-contrast.allow" >/dev/null

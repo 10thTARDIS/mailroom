@@ -67,7 +67,7 @@ Open **Search options** beside the box for a form: **From**, **To**, **Subject**
 1. Run a search.
 2. Choose the star button (**Save this search**), type a name under **Save as**, and tick **Show in the sidebar**.
 
-A saved search appears under **Smart folders** and behaves like a folder that fills itself. Change the name or query, or delete one, in Settings → **Saved searches** (**Edit**, **Delete**).
+A saved search appears under **Smart folders** and behaves like a folder that fills itself. Change the name or query, or delete one, in Settings → **Sorting** → **Saved searches** (**Edit**, **Delete**).
 
 ## Related
 

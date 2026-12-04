@@ -109,6 +109,8 @@ describe("Move all from <address> to… (#708)", () => {
   async function open(): Promise<void> {
     flushSync(() => root.render(<SenderPopover email={shown} />));
     await click(document.querySelector("button.message-from-button") as Element);
+    // Move all lives behind the card's More (⋯) button since v1.105 beta 3.
+    await click(document.querySelector('button[aria-label="More actions"]') as Element);
     await click(byText("button", `Move all from ${ADDRESS} to… ▾`));
   }
 

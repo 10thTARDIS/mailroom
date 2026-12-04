@@ -1108,6 +1108,27 @@ const en = {
 
   // The search field. The label is visible rather than a placeholder, because a
   // placeholder disappears the moment anyone types.
+  // THE PAGE'S FIVE GROUPS AND ITS SECTION NAMES (v1.105 beta 3, #30). The section
+  // names that are not a row's old name are here; the rest reuse the row's key.
+  "settings.group.sorting": "Sorting",
+  "settings.group.accounts": "Accounts",
+  "settings.group.privacy": "Privacy and security",
+  "settings.group.data": "Data",
+  "settings.group.device": "This device",
+  "settings.rulesAndFilters": "Rules and filters",
+  "settings.exportDelete": "Export and delete",
+  "settings.appearanceShortcuts": "Appearance and shortcuts",
+  "settings.aiTools": "AI tools",
+  "settings.nav.label": "Settings sections",
+  "settings.back": "All settings",
+  "settings.activity.link": "See what AI tools and apps have done, in Activity",
+  "settings.rules.tabs.label": "Rules and filters",
+  "settings.rules.tab.rules": "Mailroom rules",
+  "settings.rules.tab.server": "Server filters",
+  "settings.rules.server.placeholder": "Server-side filters arrive in the next beta.",
+  "settings.learned.unavailable": "Learned sorting is not available on this server.",
+  "settings.state.learnedOn": "learned sorting on",
+  "settings.state.learnedOff": "learned sorting off",
   "settings.search.label": "Find a setting",
   "settings.search.placeholder": "Type to find a setting or its value…",
   "settings.search.none": "Nothing here matches “{query}”.",
@@ -1744,6 +1765,23 @@ const en = {
     "Sweeping is switched off for this login, so no drawer auto-archives anything whatever the periods below say. Choosing a drawer period in Day-one setup turns it on; your operator can too.",
   "settings.areas.noneYet":
     "No areas yet. Everything on the desk sits under “Needs sorting” until an area claims it.",
+  "settings.areas.tableCaption": "Areas: what feeds each one, when its drawer clears, and whether it is in the sidebar",
+  "settings.areas.col.area": "Area",
+  "settings.areas.col.fedBy": "Fed by",
+  "settings.areas.col.drawer": "Drawer clears after",
+  "settings.areas.col.sidebar": "In sidebar",
+  "settings.areas.col.actions": "Actions",
+  "settings.areas.fedByFor": "Fed by, for {name}",
+  "settings.areas.fedByNone": "only its own label",
+  "settings.areas.feedTabs": "Category tabs",
+  "settings.areas.feedLabels": "Labels",
+  "settings.areas.drawerFor": "Drawer clears after, for {name}",
+  "settings.areas.customFor": "Custom number of days, for {name}",
+  "settings.areas.inSidebarFor": "In sidebar, {name}",
+  "settings.areas.renameNamed": "Rename {name}",
+  "settings.areas.deleteNamed": "Delete {name}",
+  "settings.areas.deleteShort": "Delete",
+  "settings.areas.rulesHereLine": "Rules that place mail here: {rules}.",
   "settings.areas.rename": "Rename",
   "settings.areas.moveUp": "Move {name} earlier",
   "settings.areas.moveDown": "Move {name} later",
@@ -2804,6 +2842,19 @@ const en = {
   "popover.alwaysShowImages": "Always show images from {address}",
   "popover.stopShowingImages": "Stop always showing images",
   "popover.changeArea": "Change area",
+  // The compact card's one row of short actions (v1.105 beta 3, #151). The visible
+  // word is short; each button's accessible name is the long form above.
+  "popover.actionsLabel": "Actions for {sender}",
+  "popover.action.images": "Images",
+  "popover.action.block": "Block",
+  "popover.action.unblock": "Unblock",
+  "popover.action.contact": "Contact",
+  // The long names of that one button. They say "contact" as a WHOLE word, because a
+  // visible word has to be found in the name as a word ("contacts" does not contain
+  // "contact" for axe's label-content-name-mismatch, WCAG 2.5.3).
+  "popover.contact.add": "Add as a contact",
+  "popover.contact.open": "Open contact",
+  "popover.more": "More actions",
   // The sender card's Learned sorting section (#167). Short, plain sentences.
   "learnedSender.heading": "Learned sorting",
   "learnedSender.acting.address": "Files new mail from this sender to {area} (learned from {count} of your moves).",

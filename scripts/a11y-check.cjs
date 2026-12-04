@@ -1270,7 +1270,7 @@ const SURFACES = [
     name: "settings",
     async open(page) {
       await load(page, "#/settings");
-      await waitForSelectorD(page, '.settings-page[role="dialog"]', { timeout: 30000 });
+      await waitForSelectorD(page, '.settings-page', { timeout: 30000 });
     },
   },
   {
@@ -1280,6 +1280,48 @@ const SURFACES = [
       await waitForSelectorD(page, "#setting-body-appearance input[name='theme']", {
         timeout: 30000,
       });
+    },
+  },
+  // THE SETTINGS PAGE'S SECTIONS (v1.105 beta 3, #30): one section from each of the
+  // five groups, each audited in all three themes. This (`settings`) is the page
+  // with its default section and the section column; `settings-section-open`
+  // (Appearance) is the "This device" group; the four below are Sorting (the Areas
+  // table, and Rules and filters with its two tabs), Accounts, Privacy and
+  // security, and Data.
+  {
+    name: "settings-areas",
+    async open(page) {
+      await load(page, "#/settings/areas");
+      await waitForSelectorD(page, ".settings-page .areas-table tbody tr", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-rules",
+    async open(page) {
+      await load(page, "#/settings/rules");
+      await waitForSelectorD(page, '.settings-page [role="tablist"] [role="tab"]', { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-identities",
+    async open(page) {
+      await load(page, "#/settings/identities");
+      await waitForSelectorD(page, ".settings-page #setting-body-identities", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-senders-section",
+    async open(page) {
+      await load(page, "#/settings/senders");
+      await waitForSelectorD(page, ".settings-page #setting-body-senders", { timeout: 30000 });
+      await waitForSelectorD(page, ".settings-page #setting-body-reading", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-cleanup-section",
+    async open(page) {
+      await load(page, "#/settings/cleanup");
+      await waitForSelectorD(page, ".settings-page #setting-body-cleanup", { timeout: 30000 });
     },
   },
   {
@@ -2422,6 +2464,11 @@ async function moveToAreaSurfaces(page) {
             (n) => /^Move all from .* to…/.test((n.textContent || "").trim()) && !n.disabled,
           );
           if (b) b.click();
+          else {
+            // Move all lives behind the compact card's More (⋯) button (v1.105 beta 3).
+            const more = document.querySelector(pop + ' button[aria-label="More actions"]');
+            if (more && more.getAttribute("aria-expanded") !== "true") more.click();
+          }
           return null;
         }
         const it = items.find((n) => !n.disabled);
@@ -3792,7 +3839,7 @@ async function keysSurfaces(page, cdp) {
         !document.querySelector('.key-revoke[role="dialog"]') &&
         document.activeElement &&
         document.activeElement.getAttribute("data-a11y-opener") === "1" &&
-        !!document.querySelector('.settings-page[role="dialog"]'),
+        !!document.querySelector('.settings-page'),
     ),
     29,
     () =>
@@ -6877,7 +6924,18 @@ async function phoneWidthSurfaces(page, contactIds) {
     {
       name: "settings",
       hash: "#/settings",
-      ready: (p) => waitForSelectorD(p, '.settings-page[role="dialog"]', { timeout: 30000 }),
+      ready: (p) => waitForSelectorD(p, '.settings-page', { timeout: 30000 }),
+    },
+    // The Areas table at phone width: stacked, never scrolling the page sideways.
+    {
+      name: "settings-areas",
+      hash: "#/settings/areas",
+      ready: (p) => waitForSelectorD(p, ".settings-page .areas-table tbody tr", { timeout: 30000 }),
+    },
+    {
+      name: "settings-rules",
+      hash: "#/settings/rules",
+      ready: (p) => waitForSelectorD(p, '.settings-page [role="tablist"]', { timeout: 30000 }),
     },
     // Settings › Keys with the two keys keysSurfaces made, its revoke dialog,
     // and the desk carrying the key-expiry banner (#796, #795).
@@ -7555,11 +7613,49 @@ async function phoneMenusSurfaces(page) {
                 (n) => /^Move all from .* to…/.test((n.textContent || "").trim()) && !n.disabled,
               );
               if (b) b.click();
+              else {
+                // Behind the compact card's More (⋯) button (v1.105 beta 3, #179).
+                const more = document.querySelector('.sender-popover[role="dialog"] button[aria-label="More actions"]');
+                if (more && more.getAttribute("aria-expanded") !== "true") more.click();
+              }
             });
             return false;
           },
           32,
         );
+      },
+    },
+    {
+      // The compact card's More panel (#151, #179): Move all and Create a rule. On a
+      // phone it is a bottom panel fixed to the screen; the check is that every
+      // button in it is on screen, reachable and not covered, at all four sizes.
+      name: "sender-card-more",
+      hash: "#/all?m=" + FIX.attachment.id,
+      sel: ".sender-popover .sender-more",
+      minItems: 2,
+      open: async (p) => {
+        await waitForSelectorD(p, "button.message-from-button", { timeout: 30000 });
+        await p.click("button.message-from-button");
+        await waitForSelectorD(p, '.sender-popover[role="dialog"]', { timeout: 30000 });
+        await waitForSelectorD(p, '.sender-popover[role="dialog"] button[aria-label="More actions"]', { timeout: 30000 });
+        await p.click('.sender-popover[role="dialog"] button[aria-label="More actions"]');
+        await waitForSelectorD(p, ".sender-popover .sender-more", { timeout: 10000 });
+      },
+    },
+    {
+      // The card's Change area menu: as long as the areas the check seeded, so a
+      // short menu fitting says nothing about a long one.
+      name: "sender-card-change-area",
+      hash: "#/all?m=" + FIX.attachment.id,
+      sel: '.sender-popover .sender-area [role="menu"]',
+      minItems: EXTRA_AREAS,
+      open: async (p) => {
+        await waitForSelectorD(p, "button.message-from-button", { timeout: 30000 });
+        await p.click("button.message-from-button");
+        await waitForSelectorD(p, '.sender-popover[role="dialog"]', { timeout: 30000 });
+        await waitForSelectorD(p, ".sender-popover .sender-area button", { timeout: 30000 });
+        await p.click(".sender-popover .sender-area button");
+        await waitForSelectorD(p, '.sender-popover .sender-area [role="menu"]', { timeout: 10000 });
       },
     },
     {
@@ -7749,6 +7845,55 @@ function oneLineProbe(sel) {
   };
 }
 
+/** Runs in the page. For a COLUMN of links (the Settings section list): the column
+ * has no row to count lines on, so the question is whether any LABEL breaks onto a
+ * second line, and whether the column or the page runs past its edge. `items` is
+ * the number of links measured, the denominator a verdict is worth. */
+function columnProbe(sel) {
+  const c = document.querySelector(sel);
+  if (!c) return { missing: true, sel };
+  const links = [...c.querySelectorAll("a[href]")].filter((a) => a.getClientRects().length > 0);
+  const wrapped = [];
+  for (const a of links) {
+    const r = a.getBoundingClientRect();
+    const lh = parseFloat(getComputedStyle(a).lineHeight) || parseFloat(getComputedStyle(a).fontSize) * 1.3;
+    const pad = parseFloat(getComputedStyle(a).paddingTop) + parseFloat(getComputedStyle(a).paddingBottom);
+    if (r.height - pad > lh * 1.6) wrapped.push((a.textContent || "").trim());
+  }
+  return {
+    sel,
+    items: links.length,
+    wrapped,
+    overflowX: Math.round(c.scrollWidth - c.clientWidth),
+    pageOverflow: Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  };
+}
+
+/** Runs in the page. The pinned sender card must fit the screen WITHOUT scrolling
+ * inside itself: all of it on screen, and nothing in it past its own bottom edge. */
+function cardFitProbe() {
+  const c = document.querySelector('.sender-popover[role="dialog"]');
+  if (!c) return { missing: true };
+  const r = c.getBoundingClientRect();
+  return {
+    scrollH: c.scrollHeight,
+    clientH: c.clientHeight,
+    top: Math.round(r.top),
+    bottom: Math.round(r.bottom),
+    ih: window.innerHeight,
+  };
+}
+
+/** The ways the pinned card can fail to fit, from `cardFitProbe`. */
+function cardFitProblems(f) {
+  if (f.missing) return ["the card is not open, so nothing was measured"];
+  const bad = [];
+  if (f.scrollH > f.clientH + 1) bad.push("it scrolls inside itself (" + f.scrollH + "px of content in " + f.clientH + "px)");
+  if (f.top < -1) bad.push("it starts " + -f.top + "px above the screen");
+  if (f.bottom > f.ih + 1) bad.push("it ends " + (f.bottom - f.ih) + "px below the screen");
+  return bad;
+}
+
 async function wrapGuardSurfaces(page) {
   const plain = FIX.messages.find((m) => m.subject === "Lunch on Thursday?") || FIX.messages[0];
   const failures = [];
@@ -7844,6 +7989,97 @@ async function wrapGuardSurfaces(page) {
       if (control) {
         await controlOn(size, "reading", ".thread-toolbar", "wrap");
         await controlOn(size, "reading", ".thread-toolbar", "overflow");
+      }
+
+      // ---- the sender card's action row, and (on a desktop) the whole card ------
+      // The compact card (#151): its one row of short actions must stay one row at
+      // every width, and on a desktop screen the card must show whole, with no
+      // scrolling inside it. 1024 x 768 is the size the design named.
+      await page.click("button.message-from-button");
+      await waitForSelectorD(page, '.sender-popover[role="dialog"]', { timeout: 30000 });
+      await until("wrap guard: the sender card's action row has its buttons", 30000, () =>
+        page.evaluate(() => document.querySelectorAll(".sender-popover .sender-actions-row > *").length >= 4),
+      );
+      await sleep(500);
+      judge(size, "sender card action row", await page.evaluate(oneLineProbe, ".sender-popover .sender-actions-row"));
+      if (control) await controlOn(size, "sender-card-row", ".sender-popover .sender-actions-row", "wrap");
+      if (size.width >= 760) {
+        measured += 1;
+        const fit = await page.evaluate(cardFitProbe);
+        const bad = cardFitProblems(fit);
+        if (bad.length) failures.push("SENDERCARD at " + size.width + "x" + size.height + ": " + bad.join("; "));
+        if (control) {
+          // The card made taller than the screen must be named, or the check says nothing.
+          tally.controlsRun += 1;
+          await page.evaluate(() => {
+            const d = document.createElement("div");
+            d.setAttribute("data-card-dummy", "1");
+            d.style.cssText = "height:900px;flex:none";
+            document.querySelector('.sender-popover[role="dialog"]').appendChild(d);
+          });
+          await sleep(300);
+          const grown = cardFitProblems(await page.evaluate(cardFitProbe));
+          await page.evaluate(() => document.querySelector("[data-card-dummy]").remove());
+          if (grown.length === 0) {
+            throw new Fail(
+              10,
+              "CONTROLPASSED wrap-guard/sender-card-fit at " + size.width + "x" + size.height +
+                ": a card 900px taller was not reported — a clean verdict from the check would mean nothing",
+            );
+          }
+          tally.controlsTripped += 1;
+        }
+      }
+      await page.keyboard.press("Escape");
+      await until("wrap guard: the sender card closed", 10000, () =>
+        page.evaluate(() => !document.querySelector('.sender-popover[role="dialog"]')),
+      );
+
+      // ---- the Settings section column -----------------------------------------
+      // A column, not a row: what must hold is that no label breaks onto a second
+      // line and nothing runs past the column's or the page's edge. (On a phone the
+      // column is the first screen, so it is measured there too.)
+      await load(page, "#/settings");
+      await waitForSelectorD(page, ".settings-nav .settings-nav-link", { timeout: 30000 });
+      await sleep(300);
+      {
+        measured += 1;
+        const v = await page.evaluate(columnProbe, ".settings-nav");
+        if (v.missing) failures.push("WRAP settings section column at " + size.width + "px: no `.settings-nav`");
+        else {
+          if (v.items < 10) failures.push("WRAP settings section column at " + size.width + "px: only " + v.items + " links measured");
+          if (v.wrapped.length) failures.push("WRAP settings section column at " + size.width + "px: labels on two lines: " + v.wrapped.join(", "));
+          if (v.overflowX > 1) failures.push("WRAP settings section column at " + size.width + "px overflows by " + v.overflowX + "px");
+          if (v.pageOverflow > 1) failures.push("WRAP settings page at " + size.width + "px scrolls sideways by " + v.pageOverflow + "px");
+        }
+        if (control) {
+          // A label squeezed into a narrow link must be named as wrapped, and one
+          // too wide to fit must be named as overflowing.
+          for (const mode of ["wrap", "overflow"]) {
+            tally.controlsRun += 1;
+            await page.evaluate((m) => {
+              const a = document.createElement("a");
+              a.href = "#/settings/areas";
+              a.className = "settings-nav-link";
+              a.setAttribute("data-wrap-dummy", "1");
+              a.textContent = "Dummy label that is far too long to fit on one line of this column";
+              if (m === "overflow") a.style.cssText = "white-space:nowrap;width:3000px";
+              document.querySelector(".settings-nav ul").appendChild(a);
+            }, mode);
+            await sleep(300);
+            const got = await page.evaluate(columnProbe, ".settings-nav");
+            await page.evaluate(() => document.querySelector(".settings-nav [data-wrap-dummy]").remove());
+            const named = mode === "wrap" ? got.wrapped.length > 0 : got.overflowX > 1;
+            if (!named) {
+              throw new Fail(
+                10,
+                "CONTROLPASSED wrap-guard/settings-column/" + mode + " at " + size.width + "px: a dummy link was not reported (" + JSON.stringify(got) +
+                  ") — a clean verdict from the guard would mean nothing",
+              );
+            }
+            tally.controlsTripped += 1;
+          }
+        }
       }
 
       // ---- the composer: a new message, and a reply (which also has Send & archive)
@@ -9030,7 +9266,9 @@ async function lsStatusProblems(page) {
 }
 
 async function lsOpenStatus(page) {
-  await load(page, "#/settings/areas");
+  // Learned sorting is its own Settings section since v1.105 beta 3 (it was inside
+  // Areas and drawers).
+  await load(page, "#/settings/learned");
   await waitForSelectorD(page, '.learned-status[role="group"]', { timeout: 45000 });
 }
 
@@ -9193,7 +9431,7 @@ async function learnedSenderSurfaces(page, cdp) {
   if (q0.length) lsFail("control precondition: the untouched Forget question already fails: " + q0.join("; "));
   await control("learned-escape-closes-card", async () => {
     await page.evaluate((card) => {
-      const b = document.querySelector(card + " .sender-popover-actions button");
+      const b = document.querySelector(card + " .sender-actions-row button");
       if (b) b.focus();
     }, LS_CARD);
     return (await lsEscapeProblems(page)).length > 0;
@@ -9217,6 +9455,58 @@ async function learnedSenderSurfaces(page, cdp) {
       " themes: exact sentences, section name, switch role and name, the Forget question's focus and Escape asserted before axe, then axe AA, AAA contrast and target size; status block against the server (" + statusLine + "); 6 controls tripped",
   );
   for (const s of seen) console.log("learned sender    " + s);
+}
+
+/**
+ * DESIGN SHOTS (v1.105 beta 3): the Settings page and the sender card at the two
+ * sizes the design was judged at — a 1024 x 768 laptop and a 390 px phone — in the
+ * light and dark themes, saved to /tmp/shots as design-<theme>-<width>-<name>.png.
+ * Only with A11Y_SHOTS=1; nothing is asserted, so it can never make a run green or
+ * red. One section from each of the five groups, plus the page's top and the Areas
+ * table.
+ */
+async function designShots(page) {
+  const sections = [
+    ["settings-top", "#/settings"],
+    ["sorting-areas", "#/settings/areas"],
+    ["sorting-rules", "#/settings/rules"],
+    ["accounts-identities", "#/settings/identities"],
+    ["privacy-senders", "#/settings/senders"],
+    ["data-cleanup", "#/settings/cleanup"],
+    ["device-appearance", "#/settings/appearance"],
+  ];
+  const sizes = [
+    { width: 1024, height: 768, mobile: false },
+    { width: 390, height: 844, mobile: true },
+  ];
+  try {
+    for (const theme of THEMES.slice(0, 2)) {
+      await chooseTheme(page, theme);
+      for (const size of sizes) {
+        await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+        for (const [name, hash] of sections) {
+          await load(page, hash);
+          await sleep(1500);
+          // A rules list that failed to load once reads as the page's own state in a
+          // picture; ask again, and wait longer, before taking it.
+          if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+            await load(page, hash);
+            await sleep(4000);
+          }
+          await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.width + "-" + name + ".png" });
+        }
+        await load(page, "#/all?m=" + FIX.attachment.id);
+        await waitForSelectorD(page, "button.message-from-button", { timeout: 30000 });
+        await page.click("button.message-from-button");
+        await waitForSelectorD(page, '.sender-popover[role="dialog"]', { timeout: 30000 });
+        await sleep(2500);
+        await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.width + "-sender-card.png" });
+      }
+    }
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100 });
+  }
+  console.log("design-shots      saved");
 }
 
 async function main() {
@@ -9300,6 +9590,12 @@ async function main() {
     // confirmed, and nothing is trusted or untrusted), it needs no other step's
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
+    if (SHOTS) await designShots(page);
+    // A11Y_SHOTS_ONLY=1 stops here (set by hand when only the pictures are wanted).
+    if (process.env.A11Y_SHOTS_ONLY === "1") {
+      console.log("A11Y_SHOTS_ONLY: stopping after the design shots");
+      process.exit(0);
+    }
 
     // ---- axe, every surface, every theme --------------------------------
     for (const theme of THEMES) {

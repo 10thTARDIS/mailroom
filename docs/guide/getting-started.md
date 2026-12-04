@@ -11,7 +11,7 @@ How to sign in, find your way around, add your mail accounts and install Mailroo
 
 1. Open your Mailroom address in a browser.
 2. Press **Sign in**. Mailroom sends you to your identity provider (the service that holds your login), then brings you straight back.
-3. To leave, use Settings → **Sign out**.
+3. To leave, use Settings → **Data** → **Export and delete** → **Sign out**.
 
 If you see "That account cannot use this Mailroom", ask your operator to enable it.
 
@@ -53,7 +53,7 @@ Mailroom installs from your browser; there is nothing to download from an app st
 
 Notifications are set per device.
 
-1. On the device, go to Settings → **Notifications**.
+1. On the device, go to Settings → **Accounts** → **Notifications**.
 2. Choose **Enable notifications** and allow them in the browser prompt.
 3. Under **This device notifies you about**, choose **Every new message**, **Mail above the line**, **Mail from VIPs** or **Mail above the line or from VIPs**.
 4. Optionally turn on **Quiet hours**. During them only VIP mail notifies you.
@@ -62,7 +62,7 @@ On iPhone, notifications work only once Mailroom is installed to the Home Screen
 
 ## Choose a theme
 
-Go to Settings → **Appearance**. **Theme** offers **Match system**, **Light** and **Dark**. The same page sets **Density**, **Text size**, **Rows** and the **Reading pane** layout.
+Go to Settings → **This device** → **Appearance and shortcuts**. **Theme** offers **Match system**, **Light** and **Dark**. The same page sets **Density**, **Text size**, **Rows** and the **Reading pane** layout.
 
 ## Related
 

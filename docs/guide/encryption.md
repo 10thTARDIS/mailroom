@@ -14,11 +14,11 @@ PGP uses a pair of keys. Your **public key** is shared so people can encrypt mai
 
 Both people need PGP for encryption. Mailroom does not store decrypted text: an encrypted message is decrypted when you open it, so it does not appear in search.
 
-> **Important:** If your server cannot manage keys, Settings → **Keys** says "no key service is connected". Ask your operator.
+> **Important:** If your server cannot manage keys, Settings → **Privacy and security** → **Keys** says "no key service is connected". Ask your operator.
 
 ## Your keys
 
-Go to Settings → **Keys**. Under **Your keys** you can:
+Go to Settings → **Privacy and security** → **Keys**. Under **Your keys** you can:
 
 - **Make a new key…**: choose the **Address** (a key names one address), when it **Expires**, and tick **Sign my mail from this address with it**.
 - **Import your own key…**: paste a private key or choose a file, with its passphrase if it has one.
@@ -50,7 +50,7 @@ Mailroom fetches correspondents' keys from their published directories and from 
 | "…key has expired" or "was revoked" | Choose **Check for an updated key**, or ask them for a new one. |
 | "the key … has changed since you last wrote to them" | Confirm the new key first: see [When a key changes](#when-a-key-changes). |
 
-Settings → **Keys** → **Correspondents' keys** lists every key held, with where it came from, and lets you **Remove…** one or **Don't use this key…**.
+Settings → **Privacy and security** → **Keys** → **Correspondents' keys** lists every key held, with where it came from, and lets you **Remove…** one or **Don't use this key…**.
 
 ## Read signed and encrypted mail
 
@@ -80,7 +80,7 @@ Choose **Compare the keys** for advice. In short: ask them to read their fingerp
 
 When you try to send them an encrypted message, you are asked the same question ("… has a new key.") before it can go.
 
-To change a decision later, open Settings → **Keys** → **Correspondents' keys** and use **Use this key again** or **Don't use this key…**.
+To change a decision later, open Settings → **Privacy and security** → **Keys** → **Correspondents' keys** and use **Use this key again** or **Don't use this key…**.
 
 ## Related
 

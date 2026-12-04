@@ -140,3 +140,73 @@ export function SettingsRow({
     </section>
   );
 }
+
+/**
+ * A row as it appears on the Settings PAGE (v1.105 beta 3): not a disclosure any
+ * more, because the section it sits in is already the thing that is open. Same
+ * scope word, same state line, same `more` — and the body keeps the id
+ * `setting-body-<row id>` the accordion gave it, which the accessibility lane and
+ * the deep links both address.
+ *
+ * `heading` is the row's name as an `h3`, and is passed ONLY for the second and later
+ * rows of a section: the first row is the section, and its name is already the `h2`;
+ * saying it twice in a row is noise for a screen reader.
+ */
+export function SettingsPanel({
+  id,
+  heading,
+  scopes,
+  facts,
+  children,
+  more,
+}: {
+  id: string;
+  heading?: string;
+  scopes: readonly SettingsScope[];
+  facts: readonly StateFact[];
+  children?: ReactNode;
+  more?: ReactNode;
+}): JSX.Element {
+  const [moreOpen, setMoreOpen] = useState(false);
+  return (
+    <section
+      className="setting setting-static"
+      {...(heading ? { "aria-labelledby": `setting-h-${id}` } : {})}
+    >
+      {heading ? (
+        <h3 className="setting-heading" id={`setting-h-${id}`}>
+          <span className="setting-name">{heading}</span>
+        </h3>
+      ) : null}
+      <Scope scopes={scopes} />
+      {facts.length > 0 ? (
+        <p className="setting-state">
+          {facts.map((fact, i) => (
+            <span key={`${i}-${fact.text}`}>
+              {i > 0 ? <span className="setting-sep"> · </span> : null}
+              <span className={fact.tone === "warn" ? "setting-fact is-warn" : "setting-fact"}>
+                {fact.text}
+              </span>
+            </span>
+          ))}
+        </p>
+      ) : null}
+      <div className="setting-body" id={`setting-body-${id}`}>
+        {children}
+        {more ? (
+          <div className="setting-more">
+            <button
+              type="button"
+              className="link-button setting-more-button"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              {moreOpen ? t("settings.less") : t("settings.more")}
+            </button>
+            {moreOpen ? <div className="setting-more-body">{more}</div> : null}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
