@@ -143,7 +143,7 @@ uses for that provider. Anything the server advertises wins over a preset.
 | `generic` | none | 100 | none | not stated |
 | `gmail` | 5 minutes | 100 | none | alias must be verified at Google |
 | `microsoft` (Outlook.com, Microsoft 365) | none | 100 | Sent Items, Drafts, Deleted Items, Junk Email, Archive; calendar-style folders are not synced | needs the Send As permission |
-| `fastmail` | none | 100 | Sent, Drafts, Trash, Spam, Archive | alias must be set up at Fastmail |
+| `fastmail` | none | 100 | none (uses SPECIAL-USE) | alias must be set up at Fastmail |
 | `migadu` | none | 100 | none | any address on the domain, once configured at Migadu |
 
 A new account that names no profile takes the one its IMAP or SMTP host identifies

@@ -199,15 +199,8 @@ var presets = map[string]Preset{
 		// Send limit: schema default; Fastmail's published limits are not
 		// verified here, so no provider-specific number is stated.
 		DailySendLimit: schemaDailySendLimit,
-		// Folder names: Fastmail's standard folders as it documents them. It
-		// advertises SPECIAL-USE, so this is a fallback that should not fire.
-		Folders: FolderNames{
-			Sent:    []string{"sent"},
-			Drafts:  []string{"drafts"},
-			Trash:   []string{"trash"},
-			Junk:    []string{"spam"},
-			Archive: []string{"archive"},
-		},
+		// Folder names: none. Fastmail documents no IMAP folder names; it is
+		// expected to advertise SPECIAL-USE, and unverified names are not guessed.
 		// Send-as: Fastmail sends only from addresses set up under the
 		// account's identities / aliases.
 		SendAs: SendAsProviderPermission,

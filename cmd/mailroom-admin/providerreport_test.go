@@ -23,11 +23,11 @@ func TestPresetDiffsExistingProfilesUnchanged(t *testing.T) {
 	}
 }
 
-func TestPresetDiffsFastmailListsFolderFallbacks(t *testing.T) {
-	d := presetDiffs("fastmail")
-	if len(d) != 1 || !strings.Contains(d[0], "special-folder fallback names") ||
-		!strings.Contains(d[0], `\Junk=spam`) || !strings.Contains(d[0], "none ->") {
-		t.Errorf("fastmail diffs = %v; want the one new folder-fallback line", d)
+// Fastmail states no folder names, so it is a known profile with no upgrade
+// change either; nothing is invented to make the report look busy.
+func TestPresetDiffsFastmailNone(t *testing.T) {
+	if d := presetDiffs("fastmail"); len(d) != 0 {
+		t.Errorf("fastmail diffs = %v; want none", d)
 	}
 }
 
@@ -46,10 +46,9 @@ func TestReportProviders(t *testing.T) {
 		"account 2: profile=generic preset=generic",
 		`hosts identify profile "fastmail"`,
 		"account 3: profile=fastmail preset=fastmail",
-		"upgrade changes: special-folder fallback names",
 		"stored daily send cap 250 differs from the preset's 100",
 		`"legacy-thing" is not a known profile`,
-		"accounts whose behaviour changes on upgrade: 1",
+		"accounts whose behaviour changes on upgrade: 0",
 		"accounts whose hosts identify another known profile: 1",
 		"accounts whose stored send cap differs from the preset: 1",
 		"accounts with an unknown profile: 1",
@@ -59,9 +58,9 @@ func TestReportProviders(t *testing.T) {
 			t.Errorf("report lacks %q\n%s", want, got)
 		}
 	}
-	// NEGATIVE CONTROL: the report must observe a difference when there is one.
-	// The gmail account above reports "none"; if the report always said "none"
-	// the fastmail assertion would have failed instead.
+	if strings.Contains(got, "upgrade changes: poll") || strings.Contains(got, "upgrade changes: special") {
+		t.Errorf("an unchanged profile reports a change\n%s", got)
+	}
 	if !strings.Contains(got, "upgrade changes: none") {
 		t.Errorf("an unchanged account does not say so\n%s", got)
 	}

@@ -26,7 +26,7 @@ func TestPresetTable(t *testing.T) {
 		ProfileGeneric:   {floor: 0, limit: 100, sendAs: SendAsUnspecified},
 		ProfileGmail:     {floor: 5 * time.Minute, limit: 100, sendAs: SendAsProviderPermission, vendor: "Google", noSv: true},
 		ProfileMicrosoft: {floor: 0, limit: 100, sendAs: SendAsProviderPermission, vendor: "Microsoft", folder: `sent items=>\Sent`, nonMail: true},
-		ProfileFastmail:  {floor: 0, limit: 100, sendAs: SendAsProviderPermission, folder: `spam=>\Junk`},
+		ProfileFastmail:  {floor: 0, limit: 100, sendAs: SendAsProviderPermission},
 		ProfileMigadu:    {floor: 0, limit: 100, sendAs: SendAsAnyDomainAddress},
 	}
 	if got := len(Presets()); got != len(cases) {
@@ -88,11 +88,11 @@ func TestPresetTable(t *testing.T) {
 // Every special-use fallback maps to the right attribute and only top-level.
 func TestFolderFallbackNames(t *testing.T) {
 	for _, c := range []struct{ profile, name, want string }{
-		{ProfileFastmail, "Sent", `\Sent`}, {ProfileFastmail, "Drafts", `\Drafts`},
-		{ProfileFastmail, "TRASH", `\Trash`}, {ProfileFastmail, "Spam", `\Junk`},
-		{ProfileFastmail, "Archive", `\Archive`}, {ProfileFastmail, "Work/Sent", ""},
-		{ProfileFastmail, "Sent Items", ""}, // a Microsoft name is not Fastmail's
-		{ProfileMicrosoft, "Sent", ""},      // and the reverse
+		// Fastmail documents no folder names, so nothing is guessed.
+		{ProfileFastmail, "Sent", ""}, {ProfileFastmail, "Drafts", ""}, {ProfileFastmail, "Trash", ""},
+		{ProfileFastmail, "Spam", ""}, {ProfileFastmail, "Archive", ""}, {ProfileFastmail, "Sent Items", ""},
+		{ProfileMicrosoft, "Sent Items", `\Sent`}, {ProfileMicrosoft, "Deleted Items", `\Trash`},
+		{ProfileMicrosoft, "Sent", ""}, // and the reverse
 		{ProfileMigadu, "Sent", ""}, {ProfileGeneric, "Sent", ""}, {ProfileGmail, "Sent", ""},
 	} {
 		if got := FolderSpecialUse(c.profile, c.name, '/'); got != c.want {
