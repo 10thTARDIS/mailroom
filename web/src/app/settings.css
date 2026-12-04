@@ -1348,6 +1348,11 @@
   margin-top: 8px;
 }
 
+/* A group label that follows something is set off from it by one group gap. */
+.settings-page .setting-body * + :is(h4, h5, .sheet-section) {
+  margin-top: 16px;
+}
+
 .settings-page .menu-group > legend {
   float: left;
   width: 100%;
@@ -1591,7 +1596,7 @@
   white-space: nowrap;
 }
 
-.settings-page :is(.chip-warn, .setting-sweep-off.areas-note, .own-key-facts .is-warn, .remote-allow-kind.is-warn) {
+.settings-page :is(.chip-warn, .areas-sweep-off, .own-key-facts .is-warn, .remote-allow-kind.is-warn) {
   display: inline-flex;
   width: fit-content;
   padding: 0 8px;
@@ -1633,8 +1638,9 @@
   color: var(--fg-muted);
 }
 
-.settings-page .feed-held::before {
-  content: "— ";
+.settings-page .feed-held {
+  flex-basis: 100%;
+  padding-left: calc(1.1429rem + 8px);
 }
 
 /* ---- notices: one shape for a sentence that needs attention -------------- */
@@ -1762,11 +1768,11 @@
 
 /* Column widths: the two small columns and the actions are as wide as their content
    needs; the rest is shared by the three that hold sentences. */
-.settings-page .areas-table thead th:nth-child(1) { width: 20%; }
-.settings-page .areas-table thead th:nth-child(2) { width: 30%; }
+.settings-page .areas-table thead th:nth-child(1) { width: 16%; }
+.settings-page .areas-table thead th:nth-child(2) { width: 28%; }
 .settings-page .areas-table thead th:nth-child(3) { width: 22%; }
 .settings-page .areas-table thead th:nth-child(4) { width: 6.5rem; text-align: center; }
-.settings-page .areas-table thead th:nth-child(5) { width: 15.5rem; }
+.settings-page .areas-table thead th:nth-child(5) { width: 17.5rem; }
 
 .settings-page .areas-cell-actions {
   display: table-cell;
@@ -1805,7 +1811,7 @@
 
 .settings-page :is(.setting-feed-tabs, .setting-feed-labels, .areas-feeds-panel .setting-feed-tabs, .areas-feeds-panel .setting-feed-labels) {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: 0 12px;
   margin: 0;
 }
@@ -1816,8 +1822,8 @@
 }
 
 .settings-page .areas-row .field-inline > .select {
-  min-width: 0;
-  flex: 1 1 8rem;
+  min-width: 9.5rem;
+  flex: 1 1 9.5rem;
 }
 
 .settings-page .areas-row td > .button {

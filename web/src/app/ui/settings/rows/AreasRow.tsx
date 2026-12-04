@@ -551,7 +551,7 @@ function AreaTableRow({
         {/* ⚠ THE SWEEP-OFF CLAUSE COMES FIRST when it applies, because it makes the
             period conditional: an area set to auto-archive after 30 days under a
             switch that is off archives nothing, ever. */}
-        {sweepOn ? null : <span className="areas-note setting-sweep-off">{t("desk.drawer.sweepOff")}</span>}
+        {sweepOn ? null : <span className="areas-sweep-off setting-sweep-off">{t("desk.drawer.sweepOff")}</span>}
         {/* Omitted, not zeroed: no desk summary means nobody has counted, and
             "archived 0 so far" is the #176 shape. */}
         {archived === null ? null : (
