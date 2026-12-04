@@ -220,7 +220,7 @@ CREATE TYPE app.object_type      AS ENUM ('Email', 'Mailbox', 'Thread',
                                           'CategoryTab',
                                           'Area', 'DeskPreferences',
                                           'ClientPreferences', 'SetupRun',
-                                          'OutOfOffice');
+                                          'OutOfOffice', 'ServerFilters');
 -- The Gmail-style category tabs (migration 00028, #219). A closed vocabulary:
 -- a tab is only useful if something can decide it and the decider is code, so a
 -- sixth tab needs a release regardless of how it is stored.
@@ -4404,6 +4404,93 @@ CREATE POLICY out_of_office_isolation ON app.out_of_office
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 
+-- SERVER-SIDE FILTERS (#29, ADR-057, migration 00105): a structured list per
+-- mail account, compiled into the one Sieve script "mailroom" that the
+-- out-of-office reply shares. JMAP-visible as 'ServerFilters' with the account
+-- id as its id. server_script records the script's installed SHA-256 (drift),
+-- the old "mailroom-vacation" script's SHA-256 until deleted, and the last look
+-- at the server. mailbox_id has no foreign key on purpose (a deleted folder
+-- marks the filter "needs a folder"). See the migration for the commentary.
+CREATE TABLE app.server_filters (
+  user_id    app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  id         app.ulid NOT NULL,
+  account_id app.ulid NOT NULL REFERENCES app.accounts(id) ON DELETE CASCADE,
+  position   int NOT NULL CHECK (position >= 0),
+  name       text NOT NULL DEFAULT '' CHECK (length(name) <= 400),
+  enabled    boolean NOT NULL DEFAULT true,
+  match_all  boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, id)
+);
+CREATE INDEX server_filters_by_account ON app.server_filters (user_id, account_id, position);
+
+CREATE TABLE app.server_filter_conditions (
+  user_id     app.ulid NOT NULL,
+  filter_id   app.ulid NOT NULL,
+  position    int NOT NULL CHECK (position >= 0 AND position < 10),
+  field       text NOT NULL CHECK (field IN ('from', 'to_cc', 'subject', 'list_id', 'header')),
+  header_name text NOT NULL DEFAULT '',
+  op          text NOT NULL CHECK (op IN ('contains', 'is', 'ends_with')),
+  value       text NOT NULL CHECK (length(value) BETWEEN 1 AND 2000),
+  PRIMARY KEY (user_id, filter_id, position),
+  FOREIGN KEY (user_id, filter_id) REFERENCES app.server_filters (user_id, id) ON DELETE CASCADE,
+  CONSTRAINT server_filter_conditions_header CHECK ((field = 'header') = (header_name <> ''))
+);
+
+CREATE TABLE app.server_filter_actions (
+  user_id     app.ulid NOT NULL,
+  filter_id   app.ulid NOT NULL,
+  position    int NOT NULL CHECK (position >= 0 AND position < 8),
+  kind        text NOT NULL CHECK (kind IN ('move', 'mark_read', 'flag', 'stop')),
+  mailbox_id  app.ulid,
+  folder_name text NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, filter_id, position),
+  FOREIGN KEY (user_id, filter_id) REFERENCES app.server_filters (user_id, id) ON DELETE CASCADE,
+  CONSTRAINT server_filter_actions_folder CHECK ((kind = 'move') = (mailbox_id IS NOT NULL))
+);
+
+CREATE TABLE app.server_script (
+  user_id          app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  account_id       app.ulid NOT NULL UNIQUE REFERENCES app.accounts(id) ON DELETE CASCADE,
+  installed_sha256 bytea CHECK (installed_sha256 IS NULL OR length(installed_sha256) = 32),
+  legacy_sha256    bytea CHECK (legacy_sha256 IS NULL OR length(legacy_sha256) = 32),
+  legacy_kept      boolean NOT NULL DEFAULT false,
+  server_state     text NOT NULL DEFAULT 'off'
+                   CHECK (server_state IN ('off', 'active', 'displaced', 'missing', 'modified', 'error', 'not_on_server')),
+  server_detail    text NOT NULL DEFAULT '',
+  checked_at       timestamptz,
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, account_id)
+);
+
+ALTER TABLE app.server_filters ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.server_filters FORCE ROW LEVEL SECURITY;
+CREATE POLICY server_filters_isolation ON app.server_filters
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+ALTER TABLE app.server_filter_conditions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.server_filter_conditions FORCE ROW LEVEL SECURITY;
+CREATE POLICY server_filter_conditions_isolation ON app.server_filter_conditions
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+ALTER TABLE app.server_filter_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.server_filter_actions FORCE ROW LEVEL SECURITY;
+CREATE POLICY server_filter_actions_isolation ON app.server_filter_actions
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+ALTER TABLE app.server_script ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.server_script FORCE ROW LEVEL SECURITY;
+CREATE POLICY server_script_isolation ON app.server_script
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
 -- LOCAL DKIM AT INGEST (#776, ADR-036, migration 00066): what Mailroom's own
 -- DKIM check found on a message that arrived with no trusted
 -- Authentication-Results. Written once, in the ingest transaction (so it rides
@@ -4669,7 +4756,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   app.areas, app.area_feeds, app.desk_preferences, app.client_preferences,
   app.drawer_archives, app.setup_runs, app.setup_journal,
   app.learned_placements, app.learned_placement_gate_resets,
-  app.out_of_office
+  app.out_of_office,
+  app.server_filters, app.server_filter_conditions, app.server_filter_actions, app.server_script
 TO mailroom_app;
 
 -- Category dismissals (#176): a tombstone is written once and removed, never

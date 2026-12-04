@@ -18,6 +18,7 @@ import (
 	"mailroom/internal/crypto"
 	"mailroom/internal/onboarding"
 	"mailroom/internal/provider"
+	"mailroom/internal/serverfilter"
 	"mailroom/internal/sieve"
 	"mailroom/internal/store"
 )
@@ -49,9 +50,11 @@ func (k KeyCredentials) OpenAccountCredentials(ctx context.Context, userID ulid.
 	return onboarding.OpenCredentials(master, userID, ct)
 }
 
-// Manager runs the out-of-office reply for every account: it validates the
-// form, talks to the provider's ManageSieve server through Install / Remove /
-// Inspect, and keeps app.out_of_office in step with what the server holds.
+// Manager runs the out-of-office reply AND the server filters for every
+// account (ADR-057: they share one script, so one place writes it): it
+// validates the forms, talks to the provider's ManageSieve server through
+// Install / Remove / Inspect, and keeps app.out_of_office, app.server_filters
+// and app.server_script in step with what the server holds.
 type Manager struct {
 	store        *store.Store
 	creds        Credentials
@@ -143,6 +146,9 @@ type View struct {
 	// Supported is false when the provider has no ManageSieve service.
 	Supported   bool
 	Unsupported string
+	// LegacyKept: the old "mailroom-vacation" script was edited outside
+	// Mailroom, so it was left on the server, inactive (ADR-057 §1).
+	LegacyKept bool
 }
 
 // ErrUnsupported is returned when the provider has no ManageSieve service.
@@ -153,6 +159,11 @@ type account struct {
 	acct      store.Account
 	row       store.OutOfOffice
 	addresses []string
+	// script is the state of the one shared script; filters and folders are
+	// the account's filter list and its mailboxes' server names.
+	script  store.ServerScript
+	filters []serverfilter.Filter
+	folders map[ulid.ULID]string
 }
 
 func (m *Manager) load(ctx context.Context, userID, accountID ulid.ULID) (account, error) {
@@ -163,6 +174,15 @@ func (m *Manager) load(ctx context.Context, userID, accountID ulid.ULID) (accoun
 			return e
 		}
 		if a.row, e = tx.GetOutOfOffice(ctx, accountID); e != nil {
+			return e
+		}
+		if a.script, e = tx.GetServerScript(ctx, accountID); e != nil {
+			return e
+		}
+		if a.filters, e = tx.ListServerFilters(ctx, accountID); e != nil {
+			return e
+		}
+		if a.folders, e = tx.AccountMailboxNames(ctx, accountID); e != nil {
 			return e
 		}
 		ids, e := tx.ListIdentities(ctx)
@@ -193,15 +213,17 @@ func accountAddresses(accountID ulid.ULID, ids []store.Identity) []string {
 
 func (m *Manager) view(a account) View {
 	_, ok, why := m.endpoint(a.acct.ProviderProfile, a.acct.IMAPHost)
-	return View{OutOfOffice: a.row, AccountName: a.acct.Name, Addresses: a.addresses, Supported: ok, Unsupported: why}
+	return View{OutOfOffice: a.row, AccountName: a.acct.Name, Addresses: a.addresses, Supported: ok, Unsupported: why,
+		LegacyKept: a.script.LegacyKept}
 }
 
 // List returns every account's out-of-office object, stored or default.
 func (m *Manager) List(ctx context.Context, userID ulid.ULID) ([]View, error) {
 	var (
-		accts []store.Account
-		rows  []store.OutOfOffice
-		ids   []store.Identity
+		accts   []store.Account
+		rows    []store.OutOfOffice
+		ids     []store.Identity
+		scripts []store.ServerScript
 	)
 	if err := m.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		var e error
@@ -209,6 +231,9 @@ func (m *Manager) List(ctx context.Context, userID ulid.ULID) ([]View, error) {
 			return e
 		}
 		if rows, e = tx.ListOutOfOffice(ctx); e != nil {
+			return e
+		}
+		if scripts, e = tx.ListServerScripts(ctx); e != nil {
 			return e
 		}
 		ids, e = tx.ListIdentities(ctx)
@@ -220,13 +245,17 @@ func (m *Manager) List(ctx context.Context, userID ulid.ULID) ([]View, error) {
 	for _, r := range rows {
 		byAcct[r.AccountID] = r
 	}
+	scriptOf := map[ulid.ULID]store.ServerScript{}
+	for _, sc := range scripts {
+		scriptOf[sc.AccountID] = sc
+	}
 	out := make([]View, 0, len(accts))
 	for _, ac := range accts {
 		row, ok := byAcct[ac.ID]
 		if !ok {
 			row = store.DefaultOutOfOffice(ac.ID)
 		}
-		out = append(out, m.view(account{acct: ac, row: row, addresses: accountAddresses(ac.ID, ids)}))
+		out = append(out, m.view(account{acct: ac, row: row, addresses: accountAddresses(ac.ID, ids), script: scriptOf[ac.ID]}))
 	}
 	return out, nil
 }
@@ -303,10 +332,176 @@ func (m *Manager) validate(in Input, a account) (Input, error) {
 	return in, nil
 }
 
+// legacySHA is the SHA-256 Mailroom stored in the old "mailroom-vacation"
+// script, while that script may still exist: recorded on the shared script's
+// row once migrated, or on the out-of-office row before the first write after
+// upgrade.
+func (a account) legacySHA() []byte {
+	if a.script.LegacySHA256 != nil {
+		return a.script.LegacySHA256
+	}
+	if a.script.InstalledSHA256 == nil && a.row.InstalledSHA256 != nil {
+		return a.row.InstalledSHA256
+	}
+	return nil
+}
+
+// onLegacy: the reply is installed the pre-ADR-057 way and nothing has been
+// written since the upgrade, so "mailroom-vacation" is what runs.
+func (a account) onLegacy() bool {
+	return a.script.InstalledSHA256 == nil && a.row.InstalledSHA256 != nil
+}
+
+// scriptKnown: Mailroom has, or believes it has, something on this account's
+// server, so turning everything off must go and look.
+func (a account) scriptKnown() bool {
+	return a.row.Enabled || a.row.InstalledSHA256 != nil || a.script.InstalledSHA256 != nil ||
+		a.script.LegacySHA256 != nil || drifted(a.row.ServerState) || drifted(a.script.ServerState)
+}
+
+// needsFolder: a move target is gone or was renamed since the filter was saved
+// (ADR-057 §9), so the filter is kept, shown as "needs a folder", and not
+// rendered.
+func needsFolder(f serverfilter.Filter, folders map[ulid.ULID]string) bool {
+	for _, act := range f.Actions {
+		if act.Kind != serverfilter.ActionMove {
+			continue
+		}
+		cur, ok := folders[act.MailboxID]
+		if !ok || cur != act.FolderName {
+			return true
+		}
+	}
+	return false
+}
+
+// rules resolves the filters' folders to the server's CURRENT names. A filter
+// that needs a folder is passed on disabled, which the renderer skips.
+func rules(filters []serverfilter.Filter, folders map[ulid.ULID]string) []serverfilter.Rule {
+	out := make([]serverfilter.Rule, 0, len(filters))
+	for _, f := range filters {
+		r := serverfilter.Rule{Filter: f}
+		for _, act := range f.Actions {
+			if act.Kind == serverfilter.ActionMove {
+				r.Folder = folders[act.MailboxID]
+			}
+		}
+		if needsFolder(f, folders) {
+			r.Filter.Enabled = false
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// applied is what apply did on the server.
+type applied struct {
+	// contacted: the server was asked at all.
+	contacted bool
+	// built is the script put on the server (zero when removed or untouched).
+	built     Built
+	installed bool
+	legacy    LegacyOutcome
+	removed   RemoveResult
+}
+
+// apply puts the account's server in the state its settings call for: ONE
+// script holding the reply (nil: none) and the filters, or no script of
+// Mailroom's if there is nothing to hold. It touches the server only when
+// there is something to write or something of ours to take down, and it saves
+// nothing: the caller saves once the server has agreed.
+func (m *Manager) apply(ctx context.Context, userID ulid.ULID, a account, reply *Input, filters []serverfilter.Filter) (applied, error) {
+	rs := rules(filters, a.folders)
+	if reply == nil && serverfilter.Count(rs) == 0 {
+		if !a.scriptKnown() {
+			return applied{}, nil
+		}
+		w, err := m.dial(ctx, userID, a.acct)
+		if err != nil {
+			return applied{}, err
+		}
+		res, err := Remove(ctx, w, a.legacySHA())
+		closeWriter(ctx, w)
+		if err != nil {
+			return applied{}, err
+		}
+		return applied{contacted: true, removed: res, legacy: res.Legacy}, nil
+	}
+	w, err := m.dial(ctx, userID, a.acct)
+	if err != nil {
+		return applied{}, err
+	}
+	built, err := m.build(ctx, userID, w, a, reply, rs)
+	if err != nil {
+		closeWriter(ctx, w)
+		return applied{}, err
+	}
+	legacy, err := Install(ctx, w, built.Script, a.legacySHA())
+	closeWriter(ctx, w)
+	if err != nil {
+		return applied{}, err
+	}
+	return applied{contacted: true, built: built, installed: true, legacy: legacy}, nil
+}
+
+// scriptAfter is the shared script's row once apply has succeeded.
+func scriptAfter(a account, ap applied, now time.Time) store.ServerScript {
+	next := a.script
+	next.AccountID = a.acct.ID
+	if !ap.contacted {
+		return next
+	}
+	next.CheckedAt = &now
+	next.LegacySHA256, next.LegacyKept = a.legacySHA(), false
+	switch ap.legacy {
+	case LegacyAbsent, LegacyDeleted:
+		next.LegacySHA256 = nil
+	case LegacyKept:
+		next.LegacyKept = true
+	}
+	if ap.installed {
+		next.InstalledSHA256 = ap.built.SHA256[:]
+		next.ServerState, next.ServerDetail = string(StateActive), ""
+		return next
+	}
+	next.InstalledSHA256 = nil
+	next.ServerState, next.ServerDetail = string(StateOff), removeDetail(ap.removed.Outcome, ap.removed.Other)
+	return next
+}
+
+// mirror records the shared script's state on the out-of-office row, which
+// shows it beside the reply. Before the first write after upgrade the row's
+// own state (about "mailroom-vacation") stands.
+func mirror(row store.OutOfOffice, script store.ServerScript) store.OutOfOffice {
+	if script.InstalledSHA256 == nil && row.InstalledSHA256 != nil {
+		return row
+	}
+	// The reply's own row keeps the script's hash while the reply is in it.
+	row.InstalledSHA256 = nil
+	if row.Enabled {
+		row.InstalledSHA256 = script.InstalledSHA256
+	}
+	if !row.Enabled {
+		row.ServerState, row.ServerDetail = string(StateOff), ""
+		if script.ServerState == string(StateOff) {
+			row.ServerDetail = script.ServerDetail
+		}
+		row.CheckedAt = script.CheckedAt
+		return row
+	}
+	st := script.ServerState
+	if st == string(StateNotOnServer) {
+		st = string(StateDisplaced)
+	}
+	row.ServerState, row.ServerDetail, row.CheckedAt = st, script.ServerDetail, script.CheckedAt
+	return row
+}
+
 // Set saves the form. Turning the reply ON installs and activates the script
 // first and saves only if the server accepted it; a refusal (another script is
 // active) is returned as *ForeignActiveError and nothing is saved. Turning it
-// OFF removes the script first and saves only once the server agreed.
+// OFF takes the reply out of the script (or removes the script if no filter is
+// left) first and saves only once the server agreed.
 func (m *Manager) Set(ctx context.Context, userID, accountID ulid.ULID, in Input) (View, error) {
 	defer m.lock(accountID)()
 	a, err := m.load(ctx, userID, accountID)
@@ -324,25 +519,17 @@ func (m *Manager) Set(ctx context.Context, userID, accountID ulid.ULID, in Input
 	next.FromAddress, next.ContactsOnly = in.FromAddress, in.ContactsOnly
 
 	var jobs []time.Time
+	var script store.ServerScript
+	scriptp := &script // nil: a settings-only save leaves the script's row alone
 	switch {
 	case in.Enabled:
-		w, err := m.dial(ctx, userID, a.acct)
+		ap, err := m.apply(ctx, userID, a, &in, a.filters)
 		if err != nil {
 			return View{}, err
 		}
-		built, err := m.build(ctx, userID, w, a, in)
-		if err != nil {
-			closeWriter(ctx, w)
-			return View{}, err
-		}
-		if err := Install(ctx, w, built.Script); err != nil {
-			closeWriter(ctx, w)
-			return View{}, err
-		}
-		closeWriter(ctx, w)
-		next.InstalledSHA256 = built.SHA256[:]
-		next.ServerState, next.ServerDetail, next.CheckedAt = string(StateActive), "", &now
-		next.ContactsIncluded, next.ContactsTotal = contactCounts(in.ContactsOnly, built)
+		script = scriptAfter(a, ap, now)
+		next.InstalledSHA256 = nil // the old script's SHA lives on the script row now
+		next.ContactsIncluded, next.ContactsTotal = contactCounts(in.ContactsOnly, ap.built)
 		if in.From != nil && in.From.After(now) {
 			jobs = append(jobs, *in.From)
 		}
@@ -352,29 +539,35 @@ func (m *Manager) Set(ctx context.Context, userID, accountID ulid.ULID, in Input
 		if in.ContactsOnly {
 			jobs = append(jobs, now.Add(refreshInterval))
 		}
-	case a.row.Enabled || a.row.InstalledSHA256 != nil || drifted(a.row.ServerState):
-		w, err := m.dial(ctx, userID, a.acct)
+	case a.scriptKnown():
+		ap, err := m.apply(ctx, userID, a, nil, a.filters)
 		if err != nil {
 			return View{}, err
 		}
-		outcome, other, err := Remove(ctx, w)
-		closeWriter(ctx, w)
-		if err != nil {
-			return View{}, err
-		}
+		script = scriptAfter(a, ap, now)
 		next.InstalledSHA256 = nil
-		next.ServerState, next.ServerDetail, next.CheckedAt = string(StateOff), removeDetail(outcome, other), &now
 		next.ContactsIncluded, next.ContactsTotal = nil, nil
 	default:
 		// Off and nothing installed: a settings-only save, no server contact.
+		script, scriptp = a.script, nil
 		next.InstalledSHA256 = nil
 	}
-	if err := m.save(ctx, userID, next, jobs); err != nil {
+	next = a.mirrorInto(next, script)
+	if err := m.save(ctx, userID, a.acct.ID, &next, scriptp, nil, jobs); err != nil {
 		return View{}, err
 	}
-	a.row = next
+	a.row, a.script = next, script
 	a.row.Stored = true
 	return m.view(a), nil
+}
+
+// mirrorInto is mirror, except that a settings-only save of a reply that is off
+// and never was installed keeps the row's own defaults.
+func (a account) mirrorInto(row store.OutOfOffice, script store.ServerScript) store.OutOfOffice {
+	if !script.Stored && script.ServerState == string(StateOff) && !row.Enabled {
+		return row
+	}
+	return mirror(row, script)
 }
 
 func drifted(state string) bool {
@@ -386,7 +579,7 @@ func drifted(state string) bool {
 }
 
 func contactCounts(contactsOnly bool, b Built) (*int, *int) {
-	if !contactsOnly {
+	if !contactsOnly || b.ContactsTotal == 0 && b.ContactsIncluded == 0 {
 		return nil, nil
 	}
 	inc, tot := b.ContactsIncluded, b.ContactsTotal
@@ -395,36 +588,45 @@ func contactCounts(contactsOnly bool, b Built) (*int, *int) {
 
 func removeDetail(o RemoveOutcome, other string) string {
 	if o == RemovedLeftOther {
-		return fmt.Sprintf("The filter script %q had been made active on the server since; Mailroom left it active and deleted only its own inactive reply script.",
+		return fmt.Sprintf("The filter script %q had been made active on the server since; Mailroom left it active and deleted only its own inactive script.",
 			sieve.Printable(other))
 	}
 	return ""
 }
 
-// build gathers the contacts (if any) and generates the script against the
-// server's size limit.
-func (m *Manager) build(ctx context.Context, userID ulid.ULID, w Writer, a account, in Input) (Built, error) {
-	if len(a.addresses) == 0 {
-		return Built{}, fmt.Errorf("%w: this account has no address of its own to reply from", ErrInvalid)
+// build gathers the contacts (if any), renders the one script against the
+// server's size limit and checks the server has every extension it needs.
+func (m *Manager) build(ctx context.Context, userID ulid.ULID, w Writer, a account, reply *Input, rs []serverfilter.Rule) (Built, error) {
+	in := ScriptInput{Filters: rs}
+	var total int
+	if reply != nil {
+		if len(a.addresses) == 0 {
+			return Built{}, fmt.Errorf("%w: this account has no address of its own to reply from", ErrInvalid)
+		}
+		var contacts []string
+		if reply.ContactsOnly {
+			if err := m.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+				var e error
+				contacts, total, e = tx.OutOfOfficeContacts(ctx, MaxContacts)
+				return e
+			}); err != nil {
+				return Built{}, err
+			}
+		}
+		s := m.settings(*reply, a, contacts)
+		in.Reply = &s
 	}
-	var contacts []string
-	if in.ContactsOnly {
-		var total int
-		if err := m.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-			var e error
-			contacts, total, e = tx.OutOfOfficeContacts(ctx, MaxContacts)
-			return e
-		}); err != nil {
-			return Built{}, err
-		}
-		b, err := Build(m.settings(in, a, contacts), w.Capabilities().MaxScriptSize())
-		if err != nil {
-			return Built{}, err
-		}
+	b, err := BuildScript(in, w.Capabilities().MaxScriptSize())
+	if err != nil {
+		return Built{}, err
+	}
+	if reply != nil && reply.ContactsOnly {
 		b.ContactsTotal = total // the whole set, not only the first MaxContacts
-		return b, nil
 	}
-	return Build(m.settings(in, a, nil), w.Capabilities().MaxScriptSize())
+	if err := CheckExtensions(b.Extensions, w.Capabilities()); err != nil {
+		return Built{}, err
+	}
+	return b, nil
 }
 
 func (m *Manager) settings(in Input, a account, contacts []string) ScriptSettings {
@@ -434,19 +636,27 @@ func (m *Manager) settings(in Input, a account, contacts []string) ScriptSetting
 	}
 }
 
-// save writes the row (one change_log row if anything changed) and schedules
-// the timers, in one transaction.
-func (m *Manager) save(ctx context.Context, userID ulid.ULID, row store.OutOfOffice, jobs []time.Time) error {
-	payload, err := json.Marshal(map[string]string{"account_id": row.AccountID.String()})
+// save writes whatever is non-nil (one change_log row per changed object) and
+// schedules the timers, in one transaction.
+func (m *Manager) save(ctx context.Context, userID, accountID ulid.ULID, row *store.OutOfOffice, script *store.ServerScript,
+	filters *[]serverfilter.Filter, jobs []time.Time) error {
+	payload, err := json.Marshal(map[string]string{"account_id": accountID.String()})
 	if err != nil {
 		return err
 	}
 	return m.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		if _, err := tx.PutOutOfOffice(ctx, row); err != nil {
-			return err
+		if row != nil {
+			if _, err := tx.PutOutOfOffice(ctx, *row); err != nil {
+				return err
+			}
+		}
+		if script != nil || filters != nil {
+			if _, err := tx.SaveServerFilters(ctx, accountID, filters, script); err != nil {
+				return err
+			}
 		}
 		for _, at := range jobs {
-			key := fmt.Sprintf("oof:%s:%d:%s", row.AccountID, at.Unix(), store.NewULID())
+			key := fmt.Sprintf("oof:%s:%d:%s", accountID, at.Unix(), store.NewULID())
 			if _, err := tx.EnqueueJob(ctx, JobKind, at, payload, key); err != nil {
 				return err
 			}
@@ -462,45 +672,90 @@ func (m *Manager) Check(ctx context.Context, userID, accountID ulid.ULID) (View,
 	if err != nil {
 		return View{}, err
 	}
-	next := m.inspect(ctx, userID, a)
-	if err := m.save(ctx, userID, next, nil); err != nil {
+	if err := m.recheck(ctx, userID, &a); err != nil {
 		return View{}, err
 	}
-	a.row = next
-	a.row.Stored = true
 	return m.view(a), nil
 }
 
-// inspect returns the row with the server's current state recorded on it. A
+// recheck inspects the server and records what it found on a.
+func (m *Manager) recheck(ctx context.Context, userID ulid.ULID, a *account) error {
+	row, script := m.inspect(ctx, userID, *a)
+	var rowp *store.OutOfOffice
+	if a.row.Stored {
+		rowp = &row
+	}
+	if err := m.save(ctx, userID, a.acct.ID, rowp, &script, nil, nil); err != nil {
+		return err
+	}
+	a.script = script
+	if rowp != nil {
+		a.row = row
+		a.row.Stored = true
+	}
+	return nil
+}
+
+// inspect returns the rows with the server's current state recorded on them. A
 // failure to reach the server is recorded as StateError, not returned.
-func (m *Manager) inspect(ctx context.Context, userID ulid.ULID, a account) store.OutOfOffice {
-	next := a.row
+func (m *Manager) inspect(ctx context.Context, userID ulid.ULID, a account) (store.OutOfOffice, store.ServerScript) {
+	row, script := a.row, a.script
+	script.AccountID = a.acct.ID
 	now := m.now().UTC()
-	next.CheckedAt = &now
+	script.CheckedAt, row.CheckedAt = &now, &now
+	fail := func(err error) (store.OutOfOffice, store.ServerScript) {
+		row.ServerState, row.ServerDetail = string(StateError), sieve.Printable(err.Error())
+		script.ServerState, script.ServerDetail = row.ServerState, row.ServerDetail
+		return row, script
+	}
 	w, err := m.dial(ctx, userID, a.acct)
 	if err != nil {
-		next.ServerState, next.ServerDetail = string(StateError), sieve.Printable(err.Error())
-		return next
+		return fail(err)
 	}
 	defer closeWriter(ctx, w)
-	ins, err := Inspect(ctx, w, a.row.InstalledSHA256)
-	if err != nil {
-		next.ServerState, next.ServerDetail = string(StateError), sieve.Printable(err.Error())
-		return next
+
+	if a.onLegacy() {
+		// Nothing has been written since the upgrade: the reply is still the
+		// old script, and that is what is compared.
+		ins, err := Inspect(ctx, w, LegacyScriptName, a.row.InstalledSHA256)
+		if err != nil {
+			return fail(err)
+		}
+		row.ServerState, row.ServerDetail = string(ins.State), inspectDetail(ins)
+		return row, a.script
 	}
-	next.ServerState, next.ServerDetail = string(ins.State), inspectDetail(ins)
-	return next
+	if a.script.ServerState == string(StateNotOnServer) && a.script.InstalledSHA256 == nil {
+		// Saved in Mailroom, refused by the server's one-script rule. Say
+		// whether that still stands.
+		scripts, err := w.ListScripts(ctx)
+		if err != nil {
+			return fail(err)
+		}
+		script.ServerState = string(StateNotOnServer)
+		if other := activeOther(scripts); other != "" {
+			script.ServerDetail = (&ForeignActiveError{Script: other}).Error()
+		} else {
+			script.ServerDetail = "The script that was in the way is no longer active. Save your filters again to put them on the mail server."
+		}
+		return row, script
+	}
+	ins, err := Inspect(ctx, w, ScriptName, a.script.InstalledSHA256)
+	if err != nil {
+		return fail(err)
+	}
+	script.ServerState, script.ServerDetail = string(ins.State), inspectDetail(ins)
+	return a.mirrorInto(row, script), script
 }
 
 func inspectDetail(ins Inspection) string {
 	switch ins.State {
 	case StateDisplaced:
-		return fmt.Sprintf("The filter script %q is now the active script on the server, so the reply is not being sent. Mailroom does not switch it off.",
+		return fmt.Sprintf("The filter script %q is now the active script on the server, so Mailroom's filters and reply are not running. Mailroom does not switch it off.",
 			sieve.Printable(ins.Other))
 	case StateMissing:
-		return "The reply's script is no longer active on the server: it was deactivated or deleted outside Mailroom. Turn out of office off and on again to reinstall it."
+		return "Mailroom's script is no longer active on the server: it was deactivated or deleted outside Mailroom. Save again to reinstall it."
 	case StateModified:
-		return "The reply's script on the server is not the one Mailroom installed: it was changed outside Mailroom."
+		return "Mailroom's script on the server is not the one Mailroom installed: it was changed outside Mailroom."
 	}
 	return ""
 }
@@ -524,9 +779,10 @@ func (m *Manager) HandleJob(ctx context.Context, job store.Job) error {
 }
 
 // Reconcile is what every timer does: end the reply once its window has
-// closed; otherwise check the server and, for a contacts-only reply that is
-// still exactly ours and active, refresh the list. It never activates a script
-// and never touches another one: drift is recorded, not repaired.
+// closed (the filters, if any, stay); otherwise check the server and, for a
+// contacts-only reply that is still exactly ours and active, refresh the list.
+// It never activates a script and never touches another one: drift is
+// recorded, not repaired.
 func (m *Manager) Reconcile(ctx context.Context, userID, accountID ulid.ULID) error {
 	defer m.lock(accountID)()
 	a, err := m.load(ctx, userID, accountID)
@@ -543,32 +799,33 @@ func (m *Manager) Reconcile(ctx context.Context, userID, accountID ulid.ULID) er
 	next := a.row
 
 	if a.row.To != nil && !now.Before(*a.row.To) {
-		w, err := m.dial(ctx, userID, a.acct)
-		if err != nil {
-			m.recordError(ctx, userID, a.row, err)
-			return err // retried: the reply must not outlive its window
+		if serverfilter.Count(rules(a.filters, a.folders)) > 0 && !a.onLegacy() {
+			return m.endReplyKeepFilters(ctx, userID, a, now)
 		}
-		outcome, other, err := Remove(ctx, w)
-		closeWriter(ctx, w)
+		// The window is over and no filter is left: take Mailroom's script down
+		// (Remove leaves another active script alone and says so). Retried on
+		// failure: the reply must not outlive its window.
+		ap, err := m.apply(ctx, userID, a, nil, a.filters)
 		if err != nil {
-			m.recordError(ctx, userID, a.row, err)
+			m.recordError(ctx, userID, a, err)
 			return err
 		}
+		script := scriptAfter(a, ap, now)
 		next.Enabled, next.InstalledSHA256 = false, nil
-		next.ServerState, next.CheckedAt = string(StateOff), &now
-		next.ServerDetail = removeDetail(outcome, other)
 		next.ContactsIncluded, next.ContactsTotal = nil, nil
-		return m.save(ctx, userID, next, nil)
+		next = mirror(next, script)
+		return m.save(ctx, userID, accountID, &next, &script, nil, nil)
 	}
 
-	next = m.inspect(ctx, userID, a)
+	next, script := m.inspect(ctx, userID, a)
 	var jobs []time.Time
 	if next.ServerState == string(StateActive) && a.row.ContactsOnly {
-		refreshed, err := m.refresh(ctx, userID, a)
+		refreshed, rscript, err := m.refresh(ctx, userID, a)
 		if err != nil {
 			next.ServerState, next.ServerDetail = string(StateError), sieve.Printable(err.Error())
+			script.ServerState, script.ServerDetail = next.ServerState, next.ServerDetail
 		} else {
-			next = refreshed
+			next, script = refreshed, rscript
 		}
 	}
 	if a.row.ContactsOnly {
@@ -577,47 +834,138 @@ func (m *Manager) Reconcile(ctx context.Context, userID, accountID ulid.ULID) er
 			jobs = append(jobs, at)
 		}
 	}
-	return m.save(ctx, userID, next, jobs)
+	return m.save(ctx, userID, accountID, &next, &script, nil, jobs)
+}
+
+// endReplyKeepFilters ends the reply at the close of its window while filters
+// remain. A TIMER NEVER ACTIVATES A SCRIPT (ADR-034 §4, ADR-057 §7), so this is
+// not apply: Install would PUTSCRIPT and SETACTIVE, which would put filters live
+// that the user saved while another script was in the way, or fail for ever
+// against the user's own active script. Instead:
+//
+//   - ours is the active script and exactly what Mailroom installed: replace it
+//     in place with the filters only (CHECKSCRIPT, PUTSCRIPT; nothing is
+//     activated). A failure here is returned, so the job retries.
+//   - anything else (another script active, ours missing, inactive or edited,
+//     the filters not on the server): write nothing and record what was found.
+//     The reply still stops on time, because the script carries its own
+//     currentdate guard on the window's end (ADR-034 §5).
+func (m *Manager) endReplyKeepFilters(ctx context.Context, userID ulid.ULID, a account, now time.Time) error {
+	_, script := m.inspect(ctx, userID, a)
+	if script.ServerState == string(StateError) {
+		// The server could not be asked: retry rather than give up on taking
+		// the reply out of the script (the guard already stops it replying).
+		err := errors.New(script.ServerDetail)
+		m.recordError(ctx, userID, a, err)
+		return err
+	}
+	if script.ServerState == string(StateActive) {
+		w, err := m.dial(ctx, userID, a.acct)
+		if err != nil {
+			m.recordError(ctx, userID, a, err)
+			return err
+		}
+		built, err := m.build(ctx, userID, w, a, nil, rules(a.filters, a.folders))
+		if err == nil && string(built.SHA256[:]) != string(a.script.InstalledSHA256) {
+			if err = w.CheckScript(ctx, built.Script); err == nil {
+				err = w.PutScript(ctx, ScriptName, built.Script)
+			}
+		}
+		closeWriter(ctx, w)
+		if err != nil {
+			m.recordError(ctx, userID, a, err)
+			return err
+		}
+		script.InstalledSHA256 = built.SHA256[:]
+		script.ServerState, script.ServerDetail = string(StateActive), ""
+	}
+	next := a.row
+	next.Enabled, next.InstalledSHA256 = false, nil
+	next.ContactsIncluded, next.ContactsTotal = nil, nil
+	next = mirror(next, script)
+	return m.save(ctx, userID, a.acct.ID, &next, &script, nil, nil)
 }
 
 // refresh rebuilds a contacts-only script and replaces ours in place if the
 // list changed. Called only while ours is active and unmodified.
-func (m *Manager) refresh(ctx context.Context, userID ulid.ULID, a account) (store.OutOfOffice, error) {
+func (m *Manager) refresh(ctx context.Context, userID ulid.ULID, a account) (store.OutOfOffice, store.ServerScript, error) {
 	w, err := m.dial(ctx, userID, a.acct)
 	if err != nil {
-		return a.row, err
+		return a.row, a.script, err
 	}
 	defer closeWriter(ctx, w)
 	in := Input{Enabled: true, From: a.row.From, To: a.row.To, Subject: a.row.Subject, Body: a.row.Body,
 		ReplyDays: a.row.ReplyDays, FromAddress: a.row.FromAddress, ContactsOnly: true}
-	built, err := m.build(ctx, userID, w, a, in)
-	if err != nil {
-		return a.row, err
+	if a.onLegacy() {
+		// Nothing has been written since the upgrade, and a timer does not
+		// migrate (ADR-057 §1): the old script is refreshed in place, as it
+		// always was, and stays the old script.
+		built, err := m.build(ctx, userID, w, a, &in, nil)
+		if err != nil {
+			return a.row, a.script, err
+		}
+		next := a.row
+		now := m.now().UTC()
+		next.CheckedAt = &now
+		next.ContactsIncluded, next.ContactsTotal = contactCounts(true, built)
+		if string(built.SHA256[:]) == string(a.row.InstalledSHA256) {
+			return next, a.script, nil
+		}
+		if err := w.CheckScript(ctx, built.Script); err != nil {
+			return a.row, a.script, err
+		}
+		if err := w.PutScript(ctx, LegacyScriptName, built.Script); err != nil {
+			return a.row, a.script, err
+		}
+		next.InstalledSHA256 = built.SHA256[:]
+		return next, a.script, nil
 	}
-	next := a.row
+	for _, f := range a.filters {
+		if f.Enabled && needsFolder(f, a.folders) {
+			// A timer does not change which filters are live (ADR-057 §7): with a
+			// filter whose folder went away, a rebuild would silently drop it from
+			// the server. Leave the script as it is and say why; the next Save
+			// settles it.
+			next, script := a.row, a.script
+			now := m.now().UTC()
+			next.CheckedAt, script.CheckedAt = &now, &now
+			detail := "The contacts list was not refreshed: a filter's folder was renamed or deleted. Open your server filters and save them to update both."
+			next.ServerDetail, script.ServerDetail = detail, detail
+			return next, script, nil
+		}
+	}
+	built, err := m.build(ctx, userID, w, a, &in, rules(a.filters, a.folders))
+	if err != nil {
+		return a.row, a.script, err
+	}
+	next, script := a.row, a.script
 	now := m.now().UTC()
-	next.CheckedAt = &now
+	next.CheckedAt, script.CheckedAt = &now, &now
+	script.ServerState, script.ServerDetail = string(StateActive), ""
 	next.ServerState, next.ServerDetail = string(StateActive), ""
 	next.ContactsIncluded, next.ContactsTotal = contactCounts(true, built)
-	if string(built.SHA256[:]) == string(a.row.InstalledSHA256) {
-		return next, nil
+	if string(built.SHA256[:]) == string(a.script.InstalledSHA256) {
+		return next, script, nil
 	}
 	// Ours is the active script (inspect said so a moment ago): CHECKSCRIPT,
 	// then PUTSCRIPT replaces it in place. Nothing is activated.
 	if err := w.CheckScript(ctx, built.Script); err != nil {
-		return a.row, err
+		return a.row, a.script, err
 	}
 	if err := w.PutScript(ctx, ScriptName, built.Script); err != nil {
-		return a.row, err
+		return a.row, a.script, err
 	}
-	next.InstalledSHA256 = built.SHA256[:]
-	return next, nil
+	script.InstalledSHA256 = built.SHA256[:]
+	return next, script, nil
 }
 
-func (m *Manager) recordError(ctx context.Context, userID ulid.ULID, row store.OutOfOffice, cause error) {
+func (m *Manager) recordError(ctx context.Context, userID ulid.ULID, a account, cause error) {
 	now := m.now().UTC()
+	row, script := a.row, a.script
+	script.AccountID = a.acct.ID
 	row.ServerState, row.ServerDetail, row.CheckedAt = string(StateError), sieve.Printable(cause.Error()), &now
-	if err := m.save(ctx, userID, row, nil); err != nil {
+	script.ServerState, script.ServerDetail, script.CheckedAt = row.ServerState, row.ServerDetail, &now
+	if err := m.save(ctx, userID, a.acct.ID, &row, &script, nil, nil); err != nil {
 		m.log.Warn("out of office: could not record a server error", "err", err)
 	}
 }
