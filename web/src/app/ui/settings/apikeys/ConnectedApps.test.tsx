@@ -90,8 +90,10 @@ async function render(apiKeyId: string | null): Promise<void> {
 }
 const text = () => document.body.textContent ?? "";
 const button = (label: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent === label)!;
-const apps = () => [...host.querySelectorAll(".apikeys-page > .apikey-app-list > li")].map((li) => li.textContent ?? "");
-const keysList = () => [...host.querySelectorAll(".apikey-list:not(.apikey-app-list) > li")].map((li) => li.textContent ?? "");
+const live = (sel: string) =>
+  [...host.querySelectorAll<HTMLElement>(sel)].filter((li) => li.closest(".apikey-revoked") === null).map((li) => li.textContent ?? "");
+const apps = () => live(".apikey-app-list > li");
+const keysList = () => live(".apikey-list:not(.apikey-app-list) > li");
 
 function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
@@ -148,10 +150,13 @@ describe("the Connected apps list", () => {
     expect(a).toContain("Suspended: mass delete: more than 50 deletes in 10 minutes");
   });
 
-  it("keeps a revoked app out of the list, under a disclosure", () => {
+  it("keeps a revoked app out of the live list, and lists it in plain view under its own count", () => {
     expect(text()).toContain("1 disconnected app");
-    expect(host.querySelectorAll(".apikey-app-list")[0]!.textContent).not.toContain("Old Tool");
-    expect(host.querySelector("details.apikey-revoked")!.textContent).toContain("Old Tool");
+    expect(apps().join(" ")).not.toContain("Old Tool");
+    // No <details>: it is a headed section, shown, not folded.
+    expect(host.querySelector("details")).toBeNull();
+    expect(host.querySelector(".apikey-revoked")!.textContent).toContain("Old Tool");
+    expect(host.querySelector(".apikey-revoked h5")!.textContent).toBe("1 disconnected app");
   });
 
   it("opens an app's detail", () => {

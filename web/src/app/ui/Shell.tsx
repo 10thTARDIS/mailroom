@@ -71,6 +71,7 @@ import { Viewer } from "./viewer/Viewer";
 import type { RuleDraft } from "./RuleEditor";
 import { gotoTarget } from "./goto";
 import { useAccounts } from "./useAccounts";
+import { SETTINGS_PHONE_QUERY } from "./settings/phone";
 import { PHONE_QUERY, useMediaQuery } from "./useMediaQuery";
 import { composePlacement as composeFor } from "./compose/placement";
 import { shouldOpenSetup } from "./setup/openSetup";
@@ -135,6 +136,9 @@ export function Shell({
    * from the other side).
    */
   const phone = useMediaQuery(PHONE_QUERY);
+  /** Whether Settings is showing its list of sections as a screen of its own, which
+   * is what decides what Escape peels there (core/routes.ts escapeTarget). */
+  const settingsPhone = useMediaQuery(SETTINGS_PHONE_QUERY);
   const [dragIds, setDragIds] = useState<Id[]>([]);
   const [searchText, setSearchText] = useState(view.kind === "search" ? view.query : "");
   const [ruleDraft, setRuleDraft] = useState<RuleDraft | null>(null);
@@ -497,7 +501,7 @@ export function Shell({
         // the route peels a layer — otherwise Escape out of an open switcher
         // would also leave the message you had open behind it.
         if (railKeys.current?.closeSwitcher()) return;
-        if (escapeNow(route, listRoute)) return;
+        if (escapeNow(route, listRoute, { phone: settingsPhone })) return;
         if (list?.clearSelection()) return;
         if (isTyping(ev.target)) (ev.target as HTMLElement).blur();
         return;
@@ -582,7 +586,7 @@ export function Shell({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [route, listRoute, accountIds, undoLatest]);
+  }, [route, listRoute, accountIds, undoLatest, settingsPhone]);
 
   // Memoised so the seam is stable: the route inside re-renders when the mail
   // state moves, which is often, and a fresh api object each time would
@@ -646,7 +650,7 @@ export function Shell({
         data-pane={
           // Contacts (#816) draws its own list and page; the mail list's open
           // message underneath must not split the content area.
-          listRoute.m && !composeDocked && !viewerDocked && route.page !== "contacts"
+          listRoute.m && !composeDocked && !viewerDocked && route.page !== "contacts" && route.page !== "settings"
             ? "thread"
             : navOpen
               ? "nav"

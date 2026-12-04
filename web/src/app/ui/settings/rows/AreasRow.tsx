@@ -237,32 +237,20 @@ function FeedPicker({
   busy: boolean;
   write: (patch: Record<string, unknown>) => void;
 }): JSX.Element {
-  const [open, setOpen] = useState(false);
   const feedLabels = labels.filter((l) => l.id !== area.labelId);
   const names = [
     ...TABS.filter((tab) => area.tabs.includes(tab)).map(tabLabel),
     ...feedLabels.filter((l) => area.labelIds.includes(l.id)).map((l) => l.name),
   ];
   const summary = names.length === 0 ? t("settings.areas.fedByNone") : names.join(", ");
-  const panelId = `area-feeds-${area.id}`;
   return (
     <div className="areas-feeds">
-      <button
-        type="button"
-        className="button button-quiet areas-feeds-button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        // The name carries the visible words too ("…: Promotions, Gym"): a name that
-        // dropped them would fail WCAG 2.5.3, and "only its own label" on every row
-        // is no name at all without the area it belongs to.
-        aria-label={`${t("settings.areas.fedByFor", { name: area.name })}: ${summary}`}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="areas-feeds-summary">{summary}</span>
-        <span aria-hidden="true"> {open ? "▴" : "▾"}</span>
-      </button>
-      {open ? (
-        <div className="areas-feeds-panel" id={panelId}>
+      {/* THE CHOICES ARE ON SCREEN (v1.105 beta 4). This was a button that opened
+          them — a "Fed by" picker per row, closed. A cell that says what feeds an
+          area and shows the boxes to change it needs no door. The summary stays as
+          the first line, so a row still reads at a glance. */}
+      <p className="areas-feeds-summary">{summary}</p>
+      <div className="areas-feeds-panel" id={`area-feeds-${area.id}`} role="group" aria-label={`${t("settings.areas.fedByFor", { name: area.name })}: ${summary}`}>
           <fieldset className="menu-group">
             <legend>{t("settings.areas.feedTabs")}</legend>
             <div className="setting-feed-tabs">
@@ -324,8 +312,7 @@ function FeedPicker({
             )}
           </fieldset>
           <p className="field-hint">{t("settings.areas.feedExclusive")}</p>
-        </div>
-      ) : null}
+      </div>
     </div>
   );
 }
@@ -679,7 +666,7 @@ function NewArea(): JSX.Element {
 
   return (
     <form
-      className="setting-new-area"
+      className="setting-new-area menu-group"
       onSubmit={(e) => {
         e.preventDefault();
         if (name.trim() === "") return;
@@ -693,6 +680,7 @@ function NewArea(): JSX.Element {
         })();
       }}
     >
+      <h4 className="areas-tool-heading">{t("settings.areas.new")}</h4>
       {refusal === null ? null : (
         <p className="banner banner-warn" role="alert">
           {refusal}
@@ -910,7 +898,6 @@ export function AreasBody({
   const labels = Object.values(state.labels).sort((a, b) => a.name.localeCompare(b.name));
   const summary = state.deskSummary;
   const unsorted = summary?.rows.find((r) => r.areaId === null) ?? null;
-  const [tool, setTool] = useState<"add" | "dayone" | null>(null);
 
   return (
     <>
@@ -923,32 +910,12 @@ export function AreasBody({
         <p className="menu-note setting-sweep-off">{t("settings.areas.sweepOffRow")}</p>
       ) : null}
 
-      {/* ADD AREA AND DAY-ONE SETUP ARE BUTTONS ABOVE THE TABLE (#30): each opens
-          the form it always had, below the buttons and above the table, so the
-          table itself is only ever the areas. */}
-      <div className="areas-toolbar">
-        <button
-          type="button"
-          className="button button-quiet"
-          aria-expanded={tool === "add"}
-          aria-controls="areas-tool-panel"
-          onClick={() => setTool((v) => (v === "add" ? null : "add"))}
-        >
-          {t("settings.areas.new")}
-        </button>
-        <button
-          type="button"
-          className="button button-quiet"
-          aria-expanded={tool === "dayone"}
-          aria-controls="areas-tool-panel"
-          onClick={() => setTool((v) => (v === "dayone" ? null : "dayone"))}
-        >
-          {t("settings.areas.dayOne")}
-        </button>
-      </div>
-      <div id="areas-tool-panel" hidden={tool === null}>
-        {tool === "add" ? <NewArea /> : null}
-        {tool === "dayone" ? <DayOneEntry /> : null}
+      {/* ADD AREA AND DAY-ONE SETUP, BOTH ON SCREEN ABOVE THE TABLE. Beta 3 made them
+          two buttons that each opened their form; the forms are small and are the
+          answer to "how do I get another area", so they are simply here. */}
+      <div className="areas-tools">
+        <NewArea />
+        <DayOneEntry />
       </div>
 
       {areas.length === 0 ? (

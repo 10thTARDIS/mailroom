@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE SETTINGS PAGE'S FRAME (v1.105 beta 3, #30): a header, the "Find a setting"
-// field above a column of sections grouped under five headings, and ONE section at
-// full height beside it. Presentation and focus only — it knows nothing about what a
-// section holds; the route hands it the open section's panels as children. Kept
-// apart from ui/routes/SettingsRoute.tsx because that file reads a dozen stores and
-// servers and cannot be mounted in a test, while everything this file decides — the
-// phone's list-then-section flow, `aria-current`, where focus lands — is exactly
-// what needs one.
+// THE SETTINGS PAGE'S FRAME (v1.105 beta 4, #30): a place in the app, drawn in the
+// content area BESIDE the app's own sidebar like the inbox or the in-tray, not a
+// card floating over it. A header with a clearly labelled way out ("Back to mail"),
+// the "Find a setting" field above a column of sections grouped under five
+// headings, and ONE section beside it, laid out as panels in a responsive grid
+// that takes the rest of the width. Presentation and focus only — it knows nothing
+// about what a section holds; the route hands it the open section's panels as
+// children. Kept apart from ui/routes/SettingsRoute.tsx because that file reads a
+// dozen stores and servers and cannot be mounted in a test, while everything this
+// file decides — the narrow layout's list-then-section flow, `aria-current`, where
+// focus lands — is exactly what needs one.
 //
-// PHONE (740 px and below) IS A DIFFERENT TREE, not the same one restyled: the list
-// of sections is the first screen, choosing one opens it with a back control, and
-// the search field belongs to the list screen only.
+// NARROW (899 px and below, ui/settings/phone.ts) IS A DIFFERENT TREE, not the same
+// one restyled: the list of sections is the first screen, choosing one opens it with
+// a back control, and the search field belongs to the list screen only. The app's
+// own header, ☰ rail and bottom bar stay around it, so leaving is one tap.
 //
-// ⚠ NOT A `<main>` LANDMARK, DELIBERATELY (#447). Settings sits ON TOP of the list
-// route (ui/App.tsx `overlays`) and the desk's own `<main id="messages">` is still in
-// the document: a second one would be two `main` landmarks. It is a full PAGE (it
-// covers the window, is not a dialog, has no backdrop) with one `h1`, an `h2` per
-// section and a `nav` of the sections.
+// NOT A DIALOG AND NOT A FOCUS TRAP. Beta 3 covered the window and trapped Tab so
+// focus could not walk out into a desk nobody could see. Now the sidebar and the
+// top bar are real, visible and usable beside it, so Tab goes where the eye does.
+// The route renders this inside the page's `<main id="messages">`; this is its one
+// `h1`, an `h2` per section and a `nav` of the sections.
 
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
@@ -26,7 +30,7 @@ import type { JSX } from "react";
 import { t } from "../../i18n";
 import type { Route, SettingsRowId } from "../../../core/routes";
 import { formatRoute } from "../../../core/routes";
-import { closeFocusTarget, focusablesIn, trapTab } from "../focusTrap";
+import { closeFocusTarget, focusablesIn } from "../focusTrap";
 import { DESK_GRID_ID } from "../desk/DeskTabs";
 import { SETTINGS_GROUPS, sectionOfRow } from "./sections";
 import type { SettingsSectionDef } from "./sections";
@@ -133,16 +137,16 @@ export function SettingsLayout({
       role="region"
       aria-label={t("settings.title")}
       ref={rootRef}
-      // The page covers the window, so Tab walking out into the desk behind it
-      // would be focus on something nobody can see (#447). Only Tab is acted on —
-      // every other key on this page is ordinary input.
-      onKeyDown={(ev) => trapTab(rootRef.current, ev)}
     >
       <header className="settings-header">
-        <h1>{t("settings.title")}</h1>
-        <button type="button" className="icon-button" aria-label={t("action.close")} onClick={onClose}>
-          ✕
+        {/* THE WAY OUT, in words, first on the page. Beta 2's was a ✕ in a corner of
+            a card, and finding it took several seconds. The sidebar beside this page
+            leaves it too; this is the one that says so. */}
+        <button type="button" className="button settings-exit" onClick={onClose}>
+          <span aria-hidden="true">‹ </span>
+          {t("settings.backToMail")}
         </button>
+        <h1>{t("settings.title")}</h1>
       </header>
 
       <div className={`settings-layout${phone ? " is-phone" : ""}`}>
@@ -228,7 +232,10 @@ export function SettingsLayout({
               <h2 id="settings-section-heading" className="settings-section-heading" tabIndex={-1}>
                 {t(shown.name)}
               </h2>
-              {children}
+              {/* THE PANELS: a responsive grid, so a wide window gets several columns
+                  of cards instead of one long column and a narrow one gets one
+                  (app/settings.css). */}
+              <div className="settings-panels">{children}</div>
             </section>
           </div>
         ) : null}

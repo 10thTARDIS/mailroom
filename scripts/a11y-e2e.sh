@@ -165,6 +165,16 @@
 #                                 formatting bar and Send row, reading toolbar, desk
 #                                 selection toolbar, top bar), or the guard's own
 #                                 injected wide control was not reported (#162)
+#    38  SETTINGSFIT            — Settings (v1.105 beta 4): not beside the app's
+#                                 sidebar (or the phone's header and bottom bar),
+#                                 the sidebar not marking it current, no visible
+#                                 "Back to mail", the page scrolling sideways, the
+#                                 panels spanning under 70% of the page at 1920 px
+#                                 and wider (WIDTHUSE), a <details> / aria-expanded
+#                                 toggle / control named More, Show, Advanced or
+#                                 Expand anywhere in it (NOTHINGHIDDEN), one Escape
+#                                 not leaving it on a laptop, or an in-run control
+#                                 staying green
 #    34  RISKY                  — the risky-file question (ADR-056): a risky
 #                                 file downloaded without the alertdialog, Cancel
 #                                 or Escape downloaded anyway, "Download anyway"
@@ -195,6 +205,8 @@
 #         MAILROOM_IMAGE=mailroom:test scripts/a11y-e2e.sh
 #         A11Y_SHOT_DIR=/tmp/shots scripts/a11y-e2e.sh     # also save API-key screenshots
 #         A11Y_SHOT_DIR=/tmp/shots A11Y_SHOTS_ONLY=1 scripts/a11y-e2e.sh   # only the design pictures
+#         A11Y_SHOT_DIR=/tmp/shots A11Y_SHOTS_ONLY=1 A11Y_SHOT_SIZES=1920,3840 scripts/a11y-e2e.sh   # only some sizes
+#         A11Y_SETTINGS_ONLY=1 scripts/a11y-e2e.sh      # only the Settings layout check (exit 38)
 #         A11Y_CONTRAST_REPORT=1 scripts/a11y-e2e.sh    # measure AAA, gate nothing
 #
 # A11Y_CONTRAST_REPORT=1 is how scripts/a11y-contrast.allow is (re)written: it
@@ -2298,6 +2310,8 @@ CHKC=$(docker create --network "$NET" --shm-size=1g \
   -e A11Y_PREFS_SET_DELAY_MS="${A11Y_PREFS_SET_DELAY_MS:-1500}" \
   -e A11Y_SHOTS="$([ -n "${A11Y_SHOT_DIR:-}" ] && echo 1 || echo 0)" \
   -e A11Y_SHOTS_ONLY="${A11Y_SHOTS_ONLY:-0}" \
+  -e A11Y_SETTINGS_ONLY="${A11Y_SETTINGS_ONLY:-0}" \
+  -e A11Y_SHOT_SIZES="${A11Y_SHOT_SIZES:-}" \
   --entrypoint node "$CHROME_IMAGE" /tmp/a11y-check.cjs)
 docker cp "$REPO_HOST/scripts/a11y-check.cjs" "$CHKC:/tmp/a11y-check.cjs" >/dev/null
 docker cp "$REPO_HOST/scripts/a11y-contrast.allow" "$CHKC:/tmp/a11y-contrast.allow" >/dev/null

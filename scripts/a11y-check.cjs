@@ -302,6 +302,7 @@ const tally = {
   phoneWidth: 0,
   phoneMenus: 0,
   wrapGuard: 0,
+  settingsFit: 0,
   composerEditor: 0,
   quote: 0,
   keys: 0,
@@ -9661,13 +9662,285 @@ async function learnedSenderSurfaces(page, cdp) {
   for (const s of seen) console.log("learned sender    " + s);
 }
 
+// ---------------------------------------------------------------------------
+// SETTINGS AS PART OF THE APP (v1.105 beta 4): beside the sidebar, using the width,
+// nothing hidden
+// ---------------------------------------------------------------------------
+//
+// Three claims, each with a measurement and each with its own negative control:
+//   1. Settings sits in the content area BESIDE the app sidebar (phone: under the
+//      app's own header and bottom bar), marks itself the current place, and has a
+//      visible way out.
+//   2. At 1920 px and wider the panels span at least 70% of the Settings page. Today's
+//      layout (a 820px column on a full-window page) measured 21% at 3840 px.
+//   3. Nothing is behind a disclosure: no <details>, no aria-expanded toggle that is
+//      not a menu, no control called More / Show / Advanced / Expand.
+
+/** The sizes the operator uses, from a phone to an ultrawide. */
+const SETTINGS_SIZES = [
+  { name: "phone-390", width: 390, height: 844, mobile: true },
+  { name: "phone-320", width: 320, height: 568, mobile: true },
+  { name: "laptop-1366", width: 1366, height: 768, mobile: false },
+  { name: "laptop-1440", width: 1440, height: 900, mobile: false },
+  { name: "desktop-1920", width: 1920, height: 1080, mobile: false },
+  { name: "4k-150pct-2560", width: 2560, height: 1440, mobile: false },
+  { name: "ultrawide-3440", width: 3440, height: 1440, mobile: false },
+  { name: "4k-3840", width: 3840, height: 2160, mobile: false },
+];
+
+/** The sections measured for width use: a table, many-panel sections, a two-panel
+ * section, and plain ones. */
+const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "senders", "appearance", "cleanup", "rules", "accounts"];
+
+/** In the page. How much of the Settings page the panels use, and what is around it. */
+function settingsFitProbe() {
+  const root = document.querySelector(".settings-page");
+  if (!root) return { missing: true };
+  const vis = (el) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  const rr = root.getBoundingClientRect();
+  const panels = [...root.querySelectorAll(".setting")].filter(vis);
+  let left = Infinity;
+  let right = -Infinity;
+  const lefts = new Set();
+  for (const p of panels) {
+    const r = p.getBoundingClientRect();
+    left = Math.min(left, r.left);
+    right = Math.max(right, r.right);
+    lefts.add(Math.round(r.left / 8));
+  }
+  const sidebar = document.querySelector(".sidebar");
+  let sidebarHit = false;
+  if (vis(sidebar)) {
+    const sr = sidebar.getBoundingClientRect();
+    const hit = document.elementFromPoint(sr.left + sr.width / 2, Math.min(sr.top + 60, window.innerHeight - 5));
+    sidebarHit = !!hit && sidebar.contains(hit);
+  }
+  const current = document.querySelector('.sidebar [aria-current="page"]');
+  const back = [...root.querySelectorAll("a,button")].find((b) => /back to mail/i.test(b.textContent || ""));
+  return {
+    missing: false,
+    pageW: Math.round(rr.width),
+    pageLeft: Math.round(rr.left),
+    panels: panels.length,
+    columns: lefts.size,
+    span: panels.length ? Math.round(right - left) : 0,
+    ratio: panels.length ? (right - left) / rr.width : 0,
+    sidebarVisible: vis(sidebar),
+    sidebarHit,
+    sidebarCurrent: current ? (current.textContent || "").trim() : null,
+    backVisible: vis(back),
+    docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+    topbar: vis(document.querySelector(".topbar .nav-toggle")),
+    bottomBar: vis(document.querySelector(".bottom-bar")),
+  };
+}
+
+/** In the page. Everything inside Settings that hides something. */
+function settingsHiddenProbe() {
+  const root = document.querySelector(".settings-page");
+  if (!root) return { missing: true, found: [] };
+  const found = [];
+  for (const d of root.querySelectorAll("details")) found.push("details: " + (d.textContent || "").trim().slice(0, 40));
+  for (const el of root.querySelectorAll("button, a, [role=button], summary")) {
+    const name = (el.getAttribute("aria-label") || el.textContent || "").trim();
+    if (/more|show|advanced|expand/i.test(name)) found.push("button: " + name.slice(0, 60));
+  }
+  for (const el of root.querySelectorAll("[aria-expanded]")) {
+    if (el.getAttribute("aria-haspopup") || el.getAttribute("role") === "combobox") continue;
+    found.push("aria-expanded: " + (el.textContent || "").trim().slice(0, 40));
+  }
+  return { missing: false, found };
+}
+
+async function settingsIntegratedSurfaces(page) {
+  const failures = [];
+  const lines = [];
+  let measured = 0;
+  try {
+    for (const size of SETTINGS_SIZES) {
+      await page.setViewport({
+        width: size.width,
+        height: size.height,
+        deviceScaleFactor: size.mobile ? 2 : 1,
+        isMobile: size.mobile,
+        hasTouch: size.mobile,
+      });
+      const phone = size.width < 760;
+      await load(page, "#/settings/areas");
+      await waitForSelectorD(page, ".settings-page .areas-table tbody tr", { timeout: 30000 });
+      await sleep(400);
+      measured += 1;
+      const v = await page.evaluate(settingsFitProbe);
+      if (v.missing) {
+        failures.push("SETTINGSFIT " + size.name + ": no .settings-page");
+        continue;
+      }
+      if (v.docOverflow > 1) failures.push("SETTINGSFIT " + size.name + ": the page scrolls sideways by " + v.docOverflow + "px");
+      if (!v.backVisible) failures.push("SETTINGSFIT " + size.name + ": no visible Back to mail control");
+      if (phone) {
+        // The app's own phone chrome stays: the header with its rail button and the bottom bar.
+        if (!v.topbar) failures.push("SETTINGSFIT " + size.name + ": the header's rail button is not on screen");
+        if (!v.bottomBar) failures.push("SETTINGSFIT " + size.name + ": the bottom bar is not on screen");
+      } else {
+        if (!v.sidebarVisible) failures.push("SETTINGSFIT " + size.name + ": the app sidebar is not visible beside Settings");
+        else if (!v.sidebarHit) failures.push("SETTINGSFIT " + size.name + ": the sidebar is covered by something");
+        if (v.sidebarCurrent === null || !/settings/i.test(v.sidebarCurrent)) {
+          failures.push("SETTINGSFIT " + size.name + ": the sidebar does not mark Settings as the current place (" + JSON.stringify(v.sidebarCurrent) + ")");
+        }
+      }
+      const nums = [];
+      if (size.width >= 1920) {
+        for (const id of SETTINGS_WIDTH_SECTIONS) {
+          await gotoHash(page, "#/settings/" + id);
+          await sleep(700);
+          measured += 1;
+          const w = await page.evaluate(settingsFitProbe);
+          nums.push(id + "=" + (w.ratio * 100).toFixed(0) + "%/" + w.columns + "col");
+          if (w.ratio < 0.7) {
+            failures.push(
+              "WIDTHUSE " + size.name + " " + id + ": the panels span " + w.span + "px of a " + w.pageW + "px page (" +
+                (w.ratio * 100).toFixed(0) + "%, want at least 70%)",
+            );
+          }
+        }
+      }
+      lines.push(
+        "settings-fit      " + size.name + " page=" + v.pageW + "px panels=" + v.panels + " columns=" + v.columns +
+          " sidebar=" + (v.sidebarVisible ? "yes" : "no") + (nums.length ? " width-use: " + nums.join(" ") : ""),
+      );
+    }
+    if (process.env.A11Y_SETTINGS_ONLY === "1" && failures.length) {
+      // Report-only run against a build that is expected to fail (the probe of the check).
+      for (const l of lines) console.log(l);
+      throw new Fail(38, failures.join("\n") + "\nSETTINGSFIT " + failures.length + " problem(s) in " + measured + " measurements");
+    }
+
+    // ---- nothing hidden: every section, one laptop width, plus the control ----
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+    await load(page, "#/settings/areas");
+    await waitForSelectorD(page, ".settings-nav .settings-nav-link", { timeout: 30000 });
+    const ids = await page.evaluate(() =>
+      [...document.querySelectorAll(".settings-nav .settings-nav-link")].map((a) => a.getAttribute("href").replace(/^#\/settings\//, "")),
+    );
+    if (ids.length < 15) failures.push("NOTHINGHIDDEN: only " + ids.length + " sections found in the column");
+    for (const id of ids) {
+      await gotoHash(page, "#/settings/" + id);
+      await sleep(900);
+      measured += 1;
+      const h = await page.evaluate(settingsHiddenProbe);
+      if (h.missing) failures.push("NOTHINGHIDDEN " + id + ": no .settings-page");
+      else if (h.found.length) failures.push("NOTHINGHIDDEN " + id + ": " + h.found.join("; "));
+    }
+    lines.push("nothing-hidden    " + ids.length + " sections: no details, no aria-expanded disclosure, no control named more/show/advanced/expand");
+    // The control: the same probe must name a planted disclosure, a planted More and a planted toggle.
+    tally.controlsRun += 1;
+    await gotoHash(page, "#/settings/appearance");
+    await sleep(600);
+    await page.evaluate(() => {
+      const root = document.querySelector(".settings-page");
+      const d = document.createElement("details");
+      d.setAttribute("data-hidden-dummy", "1");
+      const s = document.createElement("summary");
+      s.textContent = "Dummy";
+      d.appendChild(s);
+      const b = document.createElement("button");
+      b.setAttribute("data-hidden-dummy", "1");
+      b.textContent = "More options";
+      const e = document.createElement("button");
+      e.setAttribute("data-hidden-dummy", "1");
+      e.setAttribute("aria-expanded", "false");
+      e.textContent = "Dummy fold";
+      root.appendChild(d);
+      root.appendChild(b);
+      root.appendChild(e);
+    });
+    const planted = await page.evaluate(settingsHiddenProbe);
+    await page.evaluate(() => document.querySelectorAll("[data-hidden-dummy]").forEach((n) => n.remove()));
+    const kinds = ["details:", "button: More options", "aria-expanded:"];
+    const missed = kinds.filter((k) => !planted.found.some((f) => f.startsWith(k)));
+    if (missed.length) {
+      throw new Fail(10, "CONTROLPASSED settings-nothing-hidden: the probe did not name " + missed.join(", ") + " (" + JSON.stringify(planted.found) + ")");
+    }
+    tally.controlsTripped += 1;
+    // And the width check: panels squeezed into 700px must be reported.
+    tally.controlsRun += 1;
+    await page.setViewport({ width: 1920, height: 1080 });
+    await load(page, "#/settings/identities");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await sleep(500);
+    await page.evaluate(() => {
+      const r = document.querySelector(".settings-page");
+      for (const el of r.querySelectorAll(".setting")) el.style.setProperty("max-width", "700px", "important");
+      for (const el of r.querySelectorAll(".settings-panels")) el.style.setProperty("display", "block", "important");
+    });
+    const squeezed = await page.evaluate(settingsFitProbe);
+    if (!(squeezed.ratio < 0.7)) {
+      throw new Fail(10, "CONTROLPASSED settings-width-use: panels squeezed to 700px still measured " + (squeezed.ratio * 100).toFixed(0) + "% of the page");
+    }
+    tally.controlsTripped += 1;
+    lines.push("settings-fit      controls: planted details/More/aria-expanded named; panels squeezed to 700px measured " + (squeezed.ratio * 100).toFixed(0) + "%");
+
+    // ---- the way out: one Escape on a laptop, and Back to mail ----------------
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+    await load(page, "#/settings/identities");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await page.keyboard.press("Escape");
+    const left = await until("one Escape leaves Settings", 8000, () => page.evaluate(() => !document.querySelector(".settings-page")), 38).then(
+      () => true,
+      () => false,
+    );
+    if (!left) failures.push("ESCAPE one press of Escape on a laptop did not leave Settings: " + (await page.evaluate(() => location.hash)));
+    await load(page, "#/settings/areas");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await page.evaluate(() => {
+      const b = [...document.querySelectorAll(".settings-page a, .settings-page button")].find((x) => /back to mail/i.test(x.textContent || ""));
+      if (b) b.click();
+    });
+    const out = await until("Back to mail leaves Settings", 8000, () => page.evaluate(() => !document.querySelector(".settings-page")), 38).then(
+      () => true,
+      () => false,
+    );
+    if (!out) failures.push("BACKTOMAIL the Back to mail control did not leave Settings");
+    // On a phone: Escape from a section lands on the list of sections, the next one leaves.
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await load(page, "#/settings/identities");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await page.keyboard.press("Escape");
+    const toList = await until("phone Escape returns to the section list", 8000, () =>
+      page.evaluate(() => !!document.querySelector(".settings-page .settings-nav") && !document.querySelector(".settings-page .setting")), 38,
+    ).then(() => true, () => false);
+    if (!toList) failures.push("ESCAPE on a phone, Escape from a section did not return to the list of sections");
+    await page.keyboard.press("Escape");
+    const phoneOut = await until("second phone Escape leaves", 8000, () => page.evaluate(() => !document.querySelector(".settings-page")), 38).then(
+      () => true,
+      () => false,
+    );
+    if (!phoneOut) failures.push("ESCAPE on a phone, the second Escape did not leave Settings");
+    lines.push("settings-exit     laptop: one Escape and Back to mail leave; phone: section -> list -> out");
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+  }
+  if (failures.length) {
+    throw new Fail(38, failures.join("\n") + "\nSETTINGSFIT " + failures.length + " problem(s) in " + measured + " measurements");
+  }
+  tally.settingsFit = 1;
+  for (const l of lines) console.log(l);
+}
+
 /**
- * DESIGN SHOTS (v1.105 beta 3): the Settings page and the sender card at the two
- * sizes the design was judged at — a 1024 x 768 laptop and a 390 px phone — in the
- * light and dark themes, saved to /tmp/shots as design-<theme>-<width>-<name>.png.
- * Only with A11Y_SHOTS=1; nothing is asserted, so it can never make a run green or
- * red. One section from each of the five groups, plus the page's top and the Areas
- * table.
+ * DESIGN SHOTS (v1.105 beta 4): Settings at every size the operator uses, in the
+ * light and dark themes, saved to /tmp/shots as
+ * design-<theme>-<size>-<section>.png. Only with A11Y_SHOTS=1; the one thing it
+ * asserts is nothing (the checks are settingsIntegratedSurfaces), so it can never
+ * make a run green or red. Each shot also prints how much of the page the panels
+ * span, so the pictures and the numbers come from the same moment.
  */
 async function designShots(page) {
   const sections = [
@@ -9676,17 +9949,16 @@ async function designShots(page) {
     ["sorting-rules", "#/settings/rules"],
     ["accounts-identities", "#/settings/identities"],
     ["privacy-senders", "#/settings/senders"],
+    ["privacy-keys", "#/settings/keys"],
     ["data-cleanup", "#/settings/cleanup"],
     ["device-appearance", "#/settings/appearance"],
   ];
-  const sizes = [
-    { width: 1024, height: 768, mobile: false },
-    { width: 390, height: 844, mobile: true },
-  ];
+  const only = process.env.A11Y_SHOT_SIZES ? process.env.A11Y_SHOT_SIZES.split(",") : null;
   try {
     for (const theme of THEMES.slice(0, 2)) {
       await chooseTheme(page, theme);
-      for (const size of sizes) {
+      for (const size of SETTINGS_SIZES) {
+        if (only && !only.includes(String(size.width))) continue;
         await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
         for (const [name, hash] of sections) {
           await load(page, hash);
@@ -9697,18 +9969,25 @@ async function designShots(page) {
             await load(page, hash);
             await sleep(4000);
           }
-          await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.width + "-" + name + ".png" });
+          const fit = await page.evaluate(settingsFitProbe);
+          console.log(
+            "design-shot       " + theme.name + " " + size.name + " " + name + " page=" + fit.pageW + "px span=" + fit.span + "px (" +
+              (fit.ratio * 100).toFixed(0) + "%) columns=" + fit.columns + " sidebar=" + (fit.sidebarVisible ? "yes" : "no"),
+          );
+          await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.name + "-" + name + ".png" });
         }
-        await load(page, "#/all?m=" + FIX.attachment.id);
-        await waitForSelectorD(page, "button.message-from-button", { timeout: 30000 });
-        await page.click("button.message-from-button");
-        await waitForSelectorD(page, '.sender-popover[role="dialog"]', { timeout: 30000 });
-        await sleep(2500);
-        await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.width + "-sender-card.png" });
+        if (size.width === 390 || size.width === 1440) {
+          await load(page, "#/all?m=" + FIX.attachment.id);
+          await waitForSelectorD(page, "button.message-from-button", { timeout: 30000 });
+          await page.click("button.message-from-button");
+          await waitForSelectorD(page, '.sender-popover[role="dialog"]', { timeout: 30000 });
+          await sleep(2500);
+          await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.name + "-sender-card.png" });
+        }
       }
     }
   } finally {
-    await page.setViewport({ width: 1680, height: 1100 });
+    await page.setViewport({ width: 1680, height: 1100, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
   }
   console.log("design-shots      saved");
 }
@@ -9795,6 +10074,12 @@ async function main() {
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
     if (SHOTS) await designShots(page);
+    // A11Y_SETTINGS_ONLY=1 runs the Settings layout check alone (to probe it against a build).
+    if (process.env.A11Y_SETTINGS_ONLY === "1") {
+      await settingsIntegratedSurfaces(page);
+      console.log("A11Y_SETTINGS_ONLY: stopping after the Settings layout check");
+      process.exit(0);
+    }
     // A11Y_SHOTS_ONLY=1 stops here (set by hand when only the pictures are wanted).
     if (process.env.A11Y_SHOTS_ONLY === "1") {
       console.log("A11Y_SHOTS_ONLY: stopping after the design shots");
@@ -9885,6 +10170,8 @@ async function main() {
     await deskShots(page);
     // No toolbar wraps, at five widths (#162); with its own negative controls.
     await wrapGuardSurfaces(page);
+    // Settings beside the sidebar, using the width, nothing hidden (exit 38).
+    await settingsIntegratedSurfaces(page);
 
     // ---- the negative controls ------------------------------------------
     await negativeControls(page, cdp);
@@ -9969,6 +10256,8 @@ async function main() {
         (tally.phoneMenus ? "ok" : "NOT-RUN") +
         " wrap_guard=" +
         (tally.wrapGuard ? "ok" : "NOT-RUN") +
+        " settings_fit=" +
+        (tally.settingsFit ? "ok" : "NOT-RUN") +
         " keys=" +
         (tally.keys ? "ok" : "NOT-RUN") +
         " contacts=" +

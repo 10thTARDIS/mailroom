@@ -44,17 +44,39 @@ describe("decideEscape — Escape and the back button do the same thing", () => 
     expect(decideEscape({ page: "view", view: { kind: "starred" } }, 3)).toBe("none");
   });
 
-  it("peels one layer at a time, and settings returns to the list supplied", () => {
+  it("peels one layer at a time on the phone, and settings returns to the list supplied", () => {
     const previous: Route = { page: "view", view: { kind: "starred" } };
-    expect(decideEscape({ page: "settings", section: "rules" }, 0)).toEqual({
+    const phone = { phone: true };
+    expect(decideEscape({ page: "settings", section: "rules" }, 0, undefined, phone)).toEqual({
       replace: { page: "settings", section: null },
     });
-    expect(decideEscape({ page: "settings", section: null }, 0, previous)).toEqual({
+    expect(decideEscape({ page: "settings", section: null }, 0, previous, phone)).toEqual({
       replace: previous,
     });
-    expect(decideEscape({ page: "settings", section: null }, 0)).toEqual({
+    expect(decideEscape({ page: "settings", section: null }, 0, undefined, phone)).toEqual({
       replace: INBOX_ROUTE,
     });
+  });
+
+  it("leaves settings in ONE press on a laptop or desktop, from a section or from the bare page", () => {
+    const previous: Route = { page: "view", view: { kind: "starred" } };
+    expect(decideEscape({ page: "settings", section: "rules" }, 0, previous)).toEqual({ replace: previous });
+    expect(decideEscape({ page: "settings", section: null }, 0, previous)).toEqual({ replace: previous });
+    expect(decideEscape({ page: "settings", section: "rules" }, 0)).toEqual({ replace: INBOX_ROUTE });
+  });
+
+  it("leaving settings is a replacement even with history behind it, so it is never a walk through sections", () => {
+    // Three sections opened one after another leave three entries; going BACK would
+    // land on the previous section, which is exactly the "Escape does nothing" report.
+    const previous: Route = { page: "view", view: { kind: "starred" } };
+    expect(decideEscape({ page: "settings", section: "rules" }, 4, previous)).toEqual({ replace: previous });
+    // The phone's list screen leaves the same way.
+    expect(decideEscape({ page: "settings", section: null }, 4, previous, { phone: true })).toEqual({
+      replace: previous,
+    });
+    // But a layer INSIDE settings is still a step back, so Escape and the back button agree.
+    expect(decideEscape({ page: "settings", section: "rules" }, 4, previous, { phone: true })).toBe("back");
+    expect(decideEscape({ page: "settings", section: "accounts", accountId: ACC }, 4, previous)).toBe("back");
   });
 
   it("treats a nonsense depth as zero rather than backing out blind", () => {

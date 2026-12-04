@@ -549,9 +549,12 @@ describe("escapeTarget — one layer per press, outermost first", () => {
     expect(noCompose).toEqual({ page: "settings", section: "rules", m: M1 });
     const noMessage = escapeTarget(noCompose) as Route;
     expect(noMessage).toEqual({ page: "settings", section: "rules" });
-    const noSection = escapeTarget(noMessage) as Route;
+    // On the phone the list of sections is a screen of its own, so it is a layer.
+    const noSection = escapeTarget(noMessage, undefined, { phone: true }) as Route;
     expect(noSection).toEqual({ page: "settings", section: null });
-    expect(escapeTarget(noSection, previous)).toEqual(previous);
+    expect(escapeTarget(noSection, previous, { phone: true })).toEqual(previous);
+    // Beside the sidebar there is no such screen: the same press leaves.
+    expect(escapeTarget(noMessage, previous)).toEqual(previous);
   });
 
   it("returns to the inbox from settings when no list is supplied", () => {
@@ -565,7 +568,8 @@ describe("escapeTarget — one layer per press, outermost first", () => {
     const inside: Route = { page: "settings", section: "accounts", accountId: ACC };
     const list = escapeTarget(inside) as Route;
     expect(list).toEqual({ page: "settings", section: "accounts" });
-    expect(escapeTarget(list)).toEqual({ page: "settings", section: null });
+    expect(escapeTarget(list, undefined, { phone: true })).toEqual({ page: "settings", section: null });
+    expect(escapeTarget(list)).toEqual(INBOX_ROUTE);
   });
 
   it("peels one AREA the same way, keeping the scope", () => {
@@ -585,7 +589,7 @@ describe("escapeTarget — one layer per press, outermost first", () => {
   });
 
   it("keeps the scope while backing out", () => {
-    expect(escapeTarget({ page: "settings", section: "rules", acct: ACC })).toEqual({
+    expect(escapeTarget({ page: "settings", section: "rules", acct: ACC }, undefined, { phone: true })).toEqual({
       page: "settings",
       section: null,
       acct: ACC,
@@ -630,7 +634,9 @@ describe("listRouteOf — what the settings ✕ closes to, in ONE step", () => {
     // layer); the ✕ must not settle for that.
     const deep: Route = { page: "settings", section: "appearance" };
     expect(listRouteOf(deep, listRoute)).toEqual(listRoute);
-    expect(listRouteOf(deep, listRoute)).not.toEqual(escapeTarget(deep, listRoute));
+    // (the phone's Escape still peels to the section list; a laptop's does not)
+    expect(listRouteOf(deep, listRoute)).not.toEqual(escapeTarget(deep, listRoute, { phone: true }));
+    expect(listRouteOf(deep, listRoute)).toEqual(escapeTarget(deep, listRoute));
   });
 
   it("returns the list directly from a settings DETAIL (account/area), skipping every layer", () => {

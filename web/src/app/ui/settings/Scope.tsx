@@ -19,7 +19,7 @@
 // has a login-wide default sweep period and a per-area override — and the honest
 // rendering of that is two words, not the broader of the two.
 //
-// It is a WORD, not a colour or a badge: colour is a second channel here at best
+// It is a WORD, not a colour or a badge, and its sentence is printed beside it: colour is a second channel here at best
 // (tokens.css's "never colour alone"), and there is no icon that distinguishes a
 // login from an account without being learned first.
 
@@ -46,24 +46,22 @@ function explain(scope: SettingsScope): string {
 }
 
 /**
- * The scope words for one row.
+ * The scope words for one row, each with its sentence IN PLAIN VIEW.
  *
- * The `title` carries the sentence-long meaning of each word so the short label
- * is not the only explanation anywhere — a four-word vocabulary a reader has to
- * infer is a vocabulary half of them will infer wrongly. It is on the individual
- * word rather than the group, because in `login · area` the two words mean
- * different things and one tooltip covering both would have to say so in a
- * sentence nobody reads.
+ * Until beta 4 the sentence was a `title`, which is a tooltip: invisible on a phone
+ * and on a keyboard, and found only by a reader who already suspected there was
+ * something to find. The short word is still first, so the line scans; the sentence
+ * follows it. It is on the individual word rather than the group, because in
+ * `login · area` the two words mean different things.
  */
 export function Scope({ scopes }: { scopes: readonly SettingsScope[] }): JSX.Element {
   return (
     <p className="setting-scope">
       {scopes.map((scope, i) => (
-        <span key={scope}>
+        <span key={scope} className="setting-scope-item">
           {i > 0 ? <span className="setting-sep"> · </span> : null}
-          <span className="setting-scope-word" title={explain(scope)}>
-            {label(scope)}
-          </span>
+          <span className="setting-scope-word">{label(scope)}</span>
+          <span className="setting-scope-explain"> {explain(scope)}</span>
         </span>
       ))}
     </p>
