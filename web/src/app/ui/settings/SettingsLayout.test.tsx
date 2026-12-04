@@ -160,3 +160,54 @@ describe("the page on a phone (740 px and below)", () => {
     expect(document.activeElement?.id).toBe("settings-nav-devices");
   });
 });
+
+describe("the way out, and a frame that hides nothing (beta 4)", () => {
+  it("leads with a Back to mail button, in words, and it leaves in one click", () => {
+    const p = render();
+    const first = q<HTMLButtonElement>(".settings-header button");
+    expect(first?.textContent).toContain("Back to mail");
+    expect(first?.getAttribute("aria-label")).toBeNull();
+    // First in the header, before the title: the eye reaches it first.
+    const header = q(".settings-header") as HTMLElement;
+    expect(header.firstElementChild).toBe(first);
+    click(first);
+    expect(p.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no corner ✕ any more", () => {
+    render();
+    expect([...host.querySelectorAll("button")].some((b) => (b.textContent ?? "").trim() === "✕")).toBe(false);
+  });
+
+  it("is the same on the phone: Back to mail is on the list screen and inside a section", () => {
+    render({ phone: true, routeSection: null, shown: null });
+    expect(q(".settings-header button")?.textContent).toContain("Back to mail");
+    render({ phone: true, routeSection: "keys", shown: sectionById("keys") });
+    expect(q(".settings-header button")?.textContent).toContain("Back to mail");
+  });
+
+  it("puts the open section's panels in the grid that fills the width", () => {
+    render();
+    const grid = q(".settings-panels") as HTMLElement;
+    expect(grid).not.toBeNull();
+    expect(grid.querySelector("#the-body")).not.toBeNull();
+    expect(q(".settings-main")?.contains(grid)).toBe(true);
+  });
+
+  it("folds nothing: no details, no aria-expanded toggle, no control named More, Show, Advanced or Expand", () => {
+    render();
+    expect(host.querySelector("details, summary, [aria-expanded]")).toBeNull();
+    const named = [...host.querySelectorAll("button, a")].map((b) => (b.textContent ?? "").trim());
+    expect(named.filter((n) => /more|show|advanced|expand/i.test(n))).toEqual([]);
+  });
+
+  it("does not trap Tab: the page is beside the sidebar, so Tab leaves it like any other place", () => {
+    render();
+    const links = host.querySelectorAll<HTMLElement>("a, button, input");
+    const last = links[links.length - 1] as HTMLElement;
+    last.focus();
+    const ev = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    last.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+  });
+});

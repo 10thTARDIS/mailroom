@@ -131,15 +131,15 @@ does not re-announce the sentence around it).
 | the composer's formatting bar | `role="toolbar"`, **always one row** (v1.105: it never wraps and never scrolls sideways) with **one tab stop** (roving `tabIndex`; Left, Right, Home and End move along what is on the bar *now*: Text style, the controls that fit, More). The editing surface is a `role="textbox" aria-multiline` named "Message". **Text style** (font and size together) and **More** are menu buttons (`aria-haspopup="menu"`, `aria-expanded`; Down opens, Escape closes and returns to the button) that open a real `role="menu"` with Up, Down, Home and End: font and size are `menuitemradio`s in two headed groups, the toggles in More (strike, code, subscript, superscript, code block, header row, and any primary control that has moved in) are `menuitemcheckbox`es with `aria-checked`, the rest `menuitem`s; an unavailable one uses `aria-disabled`. When the bar is narrower than its controls, the rightmost primary controls move into More (a measured overflow, `ui/overflow.ts`), at the top, in their order. Primary: Bold, Italic, Underline (`aria-pressed`, and each title lists its shortcut), the two lists, quote, link. More: strikethrough, code, subscript, superscript, picture, Insert table, Clear formatting, then undo, redo, text and highlight colour, indent, outdent and code block. The two colour items open a named palette row under the bar (`aria-expanded` is not on a menu item: the row is `role="group"`; focus moves into it, the arrow keys step through the named swatches, Escape closes it and returns to More). Indent is Ctrl+] and Outdent Ctrl+[. Tab leaves the body (it does not indent a list item or a paragraph). **Tables (ADR-051 beta 4):** *Insert table* is in More always; the eight table tools (add row above and below, add column left and right, delete row, delete column, *Header row*, delete table) appear in More under a **Table** heading only while the cursor is in a table (v1.105: they used to sit on the bar `aria-disabled` outside one, which is what made the bar thirty controls wide). They are in More, not on the bar, so the bar never changes size under the user and the fixed-size body's layout checks, #83, never see it shift. *Insert table* is `aria-disabled` inside a table (tables stay simple, no table in a cell). *Header row* is a toggle (`aria-pressed`). There is no merge, split or resize control. In the body, the arrow keys move between cells (ProseMirror's own cell navigation: at the edge of a cell's text an arrow crosses into the next cell, and Up and Down move between rows), and **Tab and Shift+Tab leave the editor from every cell**, the last one included: the table extension's own Tab (which adds a row at the last cell) is switched off. A table wider than the body scrolls sideways inside the editing surface, which is the focusable scroller; the page does not. The editor is a separate chunk, so the composer shows a polite "Loading the editor…" status until it arrives, and the axe lane waits for the real surface before it measures (ADR-051). **Quoted originals (ADR-051 beta 5):** a reply or forward opens with the original quoted inside the body as ordinary content, a `blockquote` under the attribution paragraph, so a screen reader reads it as a quotation in the editing surface and the arrow keys move through it like any text. There is no new control and no live region. Where the quote left something out it says so in plain text inside the quote ("[picture not included]", "[The rest of the original message is not included]"), which is the only way a non-visual reader would learn that a picture or the tail was dropped; a flattened newsletter reads as plain headings, paragraphs and lists in order, and a kept data table keeps its header cells (`th scope="col"`) |
 | sender popover | `role="tooltip"` while hovered (the anchor points `aria-describedby` at it), `role="dialog"` once pinned |
 | attachment viewer | `role="dialog" aria-modal`, focus trapped, Escape closes and returns focus |
-| settings | `role="dialog" aria-modal`, focus trapped, with an `<h2>` for the page and an `<h3>` per row. Deliberately **not** a `main` landmark: the list route stays mounted underneath, so a second `main` would be a real violation |
+| settings | a place in the content area beside the sidebar, not a dialog and not trapped. `<main id="messages" class="content settings-content">` (the skip link's target, like every other place) holding a `region` named "Settings" with one `<h1>`, a `nav` of sections, an `<h2>` per section and an `<h3>` per second-and-later panel. A **Back to mail** button leads the header; the sidebar marks Settings `aria-current="page"` and nothing else. Nothing is folded: no `<details>`, no `aria-expanded` toggle, no control named More, Show, Advanced or Expand (lane exit 38) |
 | search box | the input is an ARIA 1.2 `combobox` that owns its `listbox` of suggestions through `aria-controls`/`aria-activedescendant`; focus never leaves the input, nothing is active until an arrow key, Escape collapses the list and keeps the text |
 | search options | an in-page `<form>` named by its `<h2>`, opened by a button with `aria-expanded`/`aria-controls`; not a dialog and not trapped (the results it refines stay usable). Focus goes to its first field on open and back to the button on Escape or Cancel; every control is named by its visible `<label>`; one column at phone width |
 | search sort | `role="group"` named "Sort search results" of two buttons with `aria-pressed` |
-| key dialogs (Settings › Keys) | `role="dialog" aria-modal`, named by their `<h2>` (`aria-labelledby`), focus trapped, Escape closes and returns focus to the button that opened them. They open INSIDE the settings dialog, so each stops Tab and Escape from propagating: the page's own trap and the shell's Escape never see a key the dialog handled |
+| key dialogs (Settings › Keys) | `role="dialog" aria-modal`, named by their `<h2>` (`aria-labelledby`), focus trapped, Escape closes and returns focus to the button that opened them. They open over the settings page, so each stops Escape from propagating: the shell's Escape never sees a key the dialog handled |
 | revoke key | the confirm button is `aria-disabled`, NOT `disabled`, until a reason is chosen and the fingerprint's last 8 characters are typed: it stays a tab stop, is announced as unavailable, and its `aria-describedby` names what it is waiting for. A click on it while unavailable does nothing |
 | key-expiry banner | a `banner-warn` block on the desk whose sentence is `role="status"`; "Extend it" and "Dismiss" are word buttons, Dismiss named for the key it dismisses |
 | pending-approvals banner | in the shell, over every mail view: a `role="status"` (polite) wrapper that is always rendered and empty while nothing waits; "N actions waiting for your approval" and a word button, "Review", that opens Settings → API keys |
-| API key token dialog | a labelled modal (`aria-labelledby` → its heading) that traps Tab and starts on the token field; it has NO close button and ignores Escape and clicks outside, because closing it is when the key is gone for good: only "Done, I've saved the key" closes it. Escape is still stopped there, so it cannot peel the settings page behind |
+| API key token dialog | a labelled modal (`aria-labelledby` → its heading) that traps Tab and starts on the token field; it has NO close button and ignores Escape and clicks outside, because closing it is when the key is gone for good: only "Done, I've saved the key" closes it. Escape is still stopped there, so it cannot leave Settings behind it |
 | approve request | Approve… opens a labelled modal that traps Tab, starts on Cancel, and states in one sentence exactly what approving does; the request's recipients, subject and names are each their own `<bdi dir="auto">`, never loose text, so right-to-left characters in them cannot reorder the page's own words; the server's answer is a `role="status"` line on the card |
 | create API key | the Create button is `aria-disabled`, not `disabled`, until the form is complete (and, for send plus delete, until the phrase is typed), described by the sentence saying what it waits for; a click while unavailable sends nothing |
 | invitation card | a `<section aria-label>` → `region` named "Calendar invitation: <title>" (or "Cancelled event: …", "Reply to an invitation: …"); Accept / Maybe / Decline are a `role="group"` named "Respond to this invitation" of buttons whose `aria-pressed` is the answer the SERVER recorded, after a reload, not the click. The answer is announced by the undo toast, so the card adds no live region |
@@ -184,13 +184,14 @@ pure and tested, including the case hand-rolled traps miss: focus on the dialog'
 own container, where forward is already right and **backward walks out of the
 back of the dialog**.
 
-- **Trapped:** the attachment viewer, the desk's confirm dialog, settings (and
-  the key dialogs inside it), and the composer when it has the main area or the
-  phone screen. Each has something
-  live behind it — the list beside it, or covered opaquely but still in the tab
-  order. Settings opens on the search field and, on close, hands focus back to
-  whatever opened it if that is still in the document, or to the desk's grid if
-  not.
+- **Trapped:** the attachment viewer, the desk's confirm dialog, the key dialogs
+  in Settings, and the composer when it has the main area or the phone screen.
+  Each has something live behind it — the list beside it, or covered opaquely but
+  still in the tab order. **Settings is not trapped** (v1.105 beta 4): it sits
+  beside the sidebar and under the top bar, which are real and usable, so Tab
+  goes where the eye does. It opens on the search field and, on close, hands focus
+  back to whatever opened it if that is still in the document, or to the desk's
+  grid if not.
 - **Not trapped:** focused reading. There the stylesheet gives the list
   `display: none`, so it is not in the tab order at all and there is nothing to
   trap focus away from; what *is* still on screen is the rail, the search box and
@@ -356,20 +357,50 @@ instruments can see:
 | a settings row's body | `#setting-body-<rowId>` |
 | the search box | `input.search-input`, its listbox `#search-suggestions`, options `#search-suggestions-<n>`; the options form `#search-options`, its fields `#search-options-<field>` |
 
-## The Settings page (v1.105 beta 3)
+## The Settings page (v1.105 beta 4)
 
-Settings is a page of its own, not a dialog: the sections are a `nav` with a group
-label above each run of links, and the open section is the link with
-`aria-current="page"` (and a heavier weight and a leading bar, so it is not colour
-alone). One `h1` names the page, and each section is one `h2`. Choosing a section
-moves focus to its `h2` (`tabIndex=-1`), so a screen-reader user starts at the top
-of what they chose; going back to the list on a phone puts focus on the link for the
-section just left. While someone is typing in "Find a setting", the search never
-steals focus — it narrows the list and opens the first match instead.
+Settings is a place in the app, not a dialog and not a card over it. It renders in
+the content area, beside the sidebar, the way the inbox does; on a phone the
+header's ☰ rail and the bottom bar stay around it. The sidebar marks **Settings**
+`aria-current="page"` and marks no folder (the list underneath is not on screen).
+The way out is a **Back to mail** button first in the page's header, the sidebar
+beside it, and **one Escape** on a laptop or desktop; on a phone Escape goes from a
+section to the list of sections and then out. `escapeTarget` is told which layout
+it is (`{ phone }`, from the viewport, which `core/` does not read), and leaving
+Settings is always a replacement of the route rather than `history.back()`, so it is
+never a walk back through the sections opened on the way.
 
-At 740 px and below the list is the first screen and a section opens on its own with
-an "All settings" back button. The page is not a `main` landmark: the desk's own
-`main` is still in the document underneath.
+The sections are a `nav` with a group label above each run of links, and the open
+section is the link with `aria-current="page"` (and a heavier weight and a leading
+bar, so it is not colour alone). One `h1` names the page, and each section is one
+`h2`. Choosing a section moves focus to its `h2` (`tabIndex=-1`), so a
+screen-reader user starts at the top of what they chose; going back to the list on
+the narrow layout puts focus on the link for the section just left. While someone is
+typing in "Find a setting", the search never steals focus — it narrows the list and
+opens the first match instead.
+
+**Nothing is folded away.** Every setting and its explanation is on the page: no
+`<details>`, no `aria-expanded` toggle, no "More", "Show more", "Advanced" or tab.
+Beta 3's per-row "more" controls are panels of their own; the two halves of Rules and
+filters are two headed parts side by side; every area's "Fed by" checkboxes, Add area
+and Day-one setup are always shown; each key's history is read as the card appears and
+listed under it; a pending approval lists every recipient; the revoked keys and
+disconnected apps are headed lists with their counts. The scope words ("login",
+"account", "area", "web") print their sentence beside them instead of in a tooltip.
+The lane walks every section in a real browser (zero `details`, no `aria-expanded`
+without `aria-haspopup`, no control named /more|show|advanced|expand/i, with a planted
+one proving the probe can fail), and a source test does the same for every file.
+
+**Width.** The open section is a CSS grid of cards,
+`repeat(auto-fit, minmax(min(100%, 26rem), 1fr))`, so a wide window shows as many
+columns as there are panels and a narrow one shows one; tables take the whole row;
+prose is capped at 70 characters inside a card, never on the page. The lane measures
+at 1920, 2560, 3440 and 3840 px that the panels span at least 70% of the page and
+prints the numbers.
+
+At 899 px and below (the content beside the sidebar is then too narrow for two
+columns) the list is the first screen and a section opens on its own with an "All
+settings" back button.
 
 The Areas and drawers table is a real `table` with a visually-hidden caption and
 column headers. At phone width it becomes a stacked list per area (the headers stay

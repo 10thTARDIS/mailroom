@@ -17,6 +17,7 @@ import { useSyncExternalStore } from "react";
 import type { Id } from "../core/jmap/types";
 import type { InboxTab, Route } from "../core/routes";
 import { INBOX_ROUTE, escapeTarget, formatRoute, isListRoute, parseRoute } from "../core/routes";
+import type { EscapeOptions } from "../core/routes";
 
 // -- storage -----------------------------------------------------------------
 //
@@ -236,9 +237,20 @@ export type EscapeDecision = "back" | { replace: Route } | "none";
  * Pure so the decision can be tested without a history stack, which is the only
  * way to test it at all — a real one cannot be inspected from script.
  */
-export function decideEscape(route: Route, depth: number, previous?: Route): EscapeDecision {
-  const target = escapeTarget(route, previous);
+export function decideEscape(
+  route: Route,
+  depth: number,
+  previous?: Route,
+  opts?: EscapeOptions,
+): EscapeDecision {
+  const target = escapeTarget(route, previous, opts);
   if (!target) return "none";
+  // LEAVING SETTINGS IS ONE PRESS WHATEVER THE HISTORY HOLDS (v1.105 beta 4). Going
+  // back is only right when the entry behind this one is the layer being peeled;
+  // after a visit that opened three sections it is another SECTION, and "Escape"
+  // would walk through them one press at a time. The Back to mail button writes the
+  // same replacement (ui/routes/SettingsRoute.tsx close).
+  if (route.page === "settings" && target.page !== "settings") return { replace: target };
   return depth > 0 ? "back" : { replace: target };
 }
 
@@ -280,8 +292,8 @@ function markEscapeConsumed(): void {
 /** Back out one layer. Returns false when there was nothing to back out of, so
  * the caller can fall through to whatever it does next (clear the selection,
  * blur the field). */
-export function escapeNow(route: Route, previous?: Route): boolean {
-  const decision = decideEscape(route, ownDepth(), previous);
+export function escapeNow(route: Route, previous?: Route, opts?: EscapeOptions): boolean {
+  const decision = decideEscape(route, ownDepth(), previous, opts);
   if (decision === "none") return false;
   markEscapeConsumed();
   if (decision === "back") back();

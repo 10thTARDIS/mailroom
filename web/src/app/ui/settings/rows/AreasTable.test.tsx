@@ -97,19 +97,21 @@ describe("the Areas table", () => {
     for (const cell of host.querySelectorAll("tbody td")) expect(cell.getAttribute("data-label")).not.toBeNull();
   });
 
-  it("Add area and Day-one setup are buttons above the table, and open their forms", async () => {
-    const buttons = [...host.querySelectorAll(".areas-toolbar button")].map((b) => b.textContent);
-    expect(buttons).toEqual(["Add area", "Day-one setup"]);
-    expect(host.querySelector(".areas-toolbar")?.compareDocumentPosition(host.querySelector("table") as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(host.querySelector(".setting-new-area")).toBeNull();
-    await click(host.querySelector(".areas-toolbar button"));
+  it("Add area and Day-one setup are forms on screen above the table, with no button to open them", () => {
+    const tools = host.querySelector(".areas-tools") as HTMLElement;
+    expect(tools).not.toBeNull();
+    expect(tools.compareDocumentPosition(host.querySelector("table") as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(host.querySelector(".setting-new-area")).not.toBeNull();
+    expect([...tools.querySelectorAll("legend, h4")].map((l) => l.textContent)).toEqual(["Add area", "Day-one setup"]);
+    expect(tools.querySelector("[aria-expanded]")).toBeNull();
   });
 
-  it("Fed by says what feeds the area, and its picker reaches the tabs and labels", async () => {
-    expect(named("Fed by, for Receipts: Promotions, Gym").textContent).toContain("Promotions, Gym");
-    expect(named("Fed by, for Travel: only its own label").textContent).toContain("only its own label");
-    await click(named("Fed by, for Travel: only its own label"));
+  it("Fed by lists what feeds each area with its checkboxes ALWAYS on screen, no picker to open", () => {
+    const summaryOf = (label: string): string | null | undefined =>
+      named(label).parentElement?.querySelector(".areas-feeds-summary")?.textContent;
+    expect(summaryOf("Fed by, for Receipts: Promotions, Gym")).toBe("Promotions, Gym");
+    expect(summaryOf("Fed by, for Travel: only its own label")).toBe("only its own label");
+    expect(host.querySelector("table [aria-expanded]")).toBeNull();
     const panel = host.querySelector("#area-feeds-A2") as HTMLElement;
     expect([...panel.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Category tabs", "Labels"]);
     // A label another area holds is annotated, not disabled.
@@ -119,7 +121,6 @@ describe("the Areas table", () => {
   });
 
   it("toggling a feed sends BOTH arrays (the server replaces them whole)", async () => {
-    await click(named("Fed by, for Receipts: Promotions, Gym"));
     const panel = host.querySelector("#area-feeds-A1") as HTMLElement;
     const gym = [...panel.querySelectorAll("label")].find((l) => l.textContent?.includes("Gym")) as HTMLElement;
     await click(gym.querySelector("input"));
@@ -189,9 +190,9 @@ describe("the Areas table", () => {
 });
 
 describe("the stacked layout at phone width", () => {
-  const phone = settingsCss.slice(settingsCss.indexOf("@media (max-width: 740px)"));
+  const phone = settingsCss.slice(settingsCss.indexOf("@media (max-width: 899px)"));
 
-  it("is a media block at 740 px that turns every table part into a block", () => {
+  it("is a media block at 899 px that turns every table part into a block", () => {
     expect(phone).toMatch(/\.areas-table,\s*\.areas-table tbody,\s*\.areas-table tr,\s*\.areas-table th,\s*\.areas-table td\s*\{\s*display: block;/);
     // The column headers leave the layout but stay for the accessibility tree.
     expect(phone).toMatch(/\.areas-table thead\s*\{[^}]*clip-path/);

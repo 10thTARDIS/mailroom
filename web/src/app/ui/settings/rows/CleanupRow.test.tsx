@@ -3,7 +3,7 @@
 
 // The clean-up view (#53). Real MailStore; the server and the writes are
 // stand-ins that record what they were asked. Pinned: the ranking request
-// follows the controls; the bound is stated ("Showing N of M") and "Show more"
+// follows the controls; the bound is stated ("Showing N of M") and "Load the next 50 senders"
 // asks for more; each grouping's actions search for exactly that row's mail
 // (`from:`, `from:@`, `list:`) and move nothing before the confirm; block on a
 // list row blocks every listed address in ONE Contact/set and moves nothing
@@ -109,12 +109,12 @@ describe("Clean up (#53)", () => {
   });
   afterEach(() => flushSync(() => root.unmount()));
 
-  it("asks for the last 90 days by sender, states the bound, and Show more asks for more", async () => {
+  it("asks for the last 90 days by sender, states the bound, and the next-page button asks for more", async () => {
     await render();
     expect(senderStatsGet).toHaveBeenLastCalledWith({ groupBy: "address", sort: "volume", sinceDays: 90, position: 0, limit: 50 });
     expect(document.body.textContent).toContain("Showing 2 of 344 senders.");
     expect(rows()[0]!.textContent).toContain("12 messages · 9 unread · 83% ignored");
-    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Show more")!);
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Load the next 50 senders")!);
     expect(senderStatsGet).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100 }));
   });
 

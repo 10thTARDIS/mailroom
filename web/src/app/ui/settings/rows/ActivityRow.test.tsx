@@ -224,13 +224,13 @@ describe("the bound", () => {
     await mount(fakeApi(() => page([REFUSED, DECRYPT], "c1")));
     expect(text()).toContain("Showing the 2 most recent entries. There are older ones.");
     expect(text()).not.toMatch(/of \d+|total/i);
-    expect(button("Load more")).toBeDefined();
+    expect(button("Load older entries")).toBeDefined();
   });
 
   it("says that is everything at the end, and offers no Load more", async () => {
     await mount(fakeApi(() => page([REFUSED, DECRYPT], null)));
     expect(text()).toContain("Showing 2 entries. That is everything recorded for these filters.");
-    expect(button("Load more")).toBeUndefined();
+    expect(button("Load older entries")).toBeUndefined();
   });
 
   it("says how far back sign-ins go when sessions are shown", async () => {
@@ -252,25 +252,25 @@ describe("Load more", () => {
     const api = fakeApi((q) => (q.before ? page([DECRYPT, PURGE], null) : page([REFUSED, DECRYPT], "cursor-1")));
     await mount(api);
     expect(items()).toHaveLength(2);
-    flushSync(() => button("Load more")!.click());
+    flushSync(() => button("Load older entries")!.click());
     await settle();
     await settle();
     expect(calls[1]).toMatchObject({ before: "cursor-1", limit: ACTIVITY_PAGE });
     // DECRYPT came back on page two: shown once.
     expect(items()).toHaveLength(3);
-    expect(button("Load more")).toBeUndefined();
+    expect(button("Load older entries")).toBeUndefined();
     expect(text()).toContain("Showing 3 entries. That is everything");
   });
 
   it("keeps what is shown when a further page fails, and says so", async () => {
     const api = fakeApi((q) => (q.before ? null : page([REFUSED], "c")));
     await mount(api);
-    flushSync(() => button("Load more")!.click());
+    flushSync(() => button("Load older entries")!.click());
     await settle();
     await settle();
     expect(items()).toHaveLength(1);
     expect(text()).toContain("Could not load more. What is shown is unchanged.");
-    expect(button("Load more")).toBeDefined();
+    expect(button("Load older entries")).toBeDefined();
   });
 });
 
@@ -285,7 +285,7 @@ describe("the filters", () => {
 
   it("starts again from the first page when a filter changes (no stale cursor)", async () => {
     await mount(fakeApi((q) => page([REFUSED], q.before ? null : "c1")));
-    flushSync(() => button("Load more")!.click());
+    flushSync(() => button("Load older entries")!.click());
     await settle();
     await settle();
     await act_toggle(/Deletes/);

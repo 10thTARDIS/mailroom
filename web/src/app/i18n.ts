@@ -1086,9 +1086,9 @@ const en = {
   "settings.keys": "Keys",
   "settings.data": "Data",
   "settings.signOut": "Sign out",
-  // The one disclosure a row is allowed, for its rarer controls.
-  "settings.more": "more ▸",
-  "settings.less": "less ▾",
+  // The way out of Settings, first on the page and in words: beside the sidebar it is
+  // a place like the inbox, and leaving it should never be a hunt for a corner.
+  "settings.backToMail": "Back to mail",
   "settings.changed": "changed",
   "settings.reset": "Reset",
 
@@ -1122,7 +1122,6 @@ const en = {
   "settings.nav.label": "Settings sections",
   "settings.back": "All settings",
   "settings.activity.link": "See what AI tools and apps have done, in Activity",
-  "settings.rules.tabs.label": "Rules and filters",
   "settings.rules.tab.rules": "Mailroom rules",
   "settings.rules.tab.server": "Server filters",
   "settings.rules.server.placeholder": "Server-side filters arrive in the next beta.",
@@ -2033,7 +2032,7 @@ const en = {
   "remoteAllows.explain":
     "Remote images stay blocked for everyone else. These are the senders you chose to always load, and you can stop any of them here.",
   "remoteAllows.empty":
-    "Nothing remembered � every message still asks before loading remote images.",
+    "Nothing remembered — every message still asks before loading remote images.",
   "remoteAllows.anyoneAt": "Anyone at {domain}",
   "remoteAllows.broad": "whole domain",
   "remoteAllows.revoke": "Stop allowing",
@@ -2191,7 +2190,7 @@ const en = {
   "cleanup.facts": "{total} messages · {unread} unread · {ignored} ignored · last {last}",
   "cleanup.addresses": "· from {count} addresses",
   "cleanup.isBlocked": "· blocked",
-  "cleanup.more": "Show more",
+  "cleanup.more": "Load the next 50 senders",
   "cleanup.unsubscribe": "Unsubscribe…",
   "cleanup.archiveAll": "Archive all",
   "cleanup.moveAll": "Move all to…",
@@ -3618,7 +3617,7 @@ const en = {
   "activity.source.purge": "Deletes",
   "activity.source.session": "Sign-ins",
   "activity.source.bulk": "Bulk changes",
-  "activity.loadMore": "Load more",
+  "activity.loadMore": "Load older entries",
   "activity.loading": "Loading…",
   "activity.bound.more.one": "Showing the most recent entry. There are older ones.",
   "activity.bound.more.other": "Showing the {count} most recent entries. There are older ones.",
@@ -3886,8 +3885,6 @@ const en = {
   "apiKeys.pending.namesBound": "The server kept {shown} of {total}.",
   "apiKeys.pending.restorable": "Can it be undone?",
   "apiKeys.pending.restorableText": "Yes: messages stay restorable from Trash for 30 days.",
-  "apiKeys.pending.showAll": "Show all {count}",
-  "apiKeys.pending.showFewer": "Show fewer",
   "apiKeys.pending.expiresIn": "Denied automatically in {left} if you don't answer.",
   "apiKeys.pending.expiredNow": "This request has expired.",
   "apiKeys.pending.approve": "Approve…",

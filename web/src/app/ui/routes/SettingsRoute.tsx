@@ -63,7 +63,7 @@
 // is talking to, and degrades to "not available on this server" rather than
 // guessing (ui/settings/rows/KeysRow.tsx).
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { JSX } from "react";
 
@@ -86,6 +86,7 @@ import { SavedSearchesBody } from "../SavedSearchesSheet";
 
 import { SettingsPanel, factsText } from "../settings/SettingsRow";
 import { SettingsLayout } from "../settings/SettingsLayout";
+import { SETTINGS_PHONE_QUERY } from "../settings/phone";
 import type { StateFact } from "../settings/SettingsRow";
 import type { SettingsScope } from "../settings/Scope";
 import { sectionById, sectionsMatching } from "../settings/sections";
@@ -123,9 +124,7 @@ import { RulesAndFilters } from "../settings/rows/RulesAndFilters";
 import { LineBody } from "../settings/rows/LineRow";
 import { TrayBody } from "../settings/rows/TrayRow";
 
-/** At this width and below the section list is the first screen. Written again in
- * app/settings.css, which cannot read it. */
-export const SETTINGS_PHONE_QUERY = "(max-width: 740px)";
+export { SETTINGS_PHONE_QUERY };
 
 /** The settings half of the route union, so `route.section` narrows without a
  * check at every use. */
@@ -139,7 +138,13 @@ interface RowSpec extends SearchableRow {
   scopes: SettingsScope[];
   facts: StateFact[];
   body: ReactNode;
-  more?: ReactNode;
+  /** The row's second panel, drawn beside or under the first. Beta 3 kept these
+   * behind a "more"; they are panels now, with nothing to open. */
+  extra?: ReactNode;
+  /** A table or long list: the card takes the whole row of the grid. */
+  wide?: boolean;
+  /** The body is several independent groups, laid out as a grid inside the card. */
+  blocks?: boolean;
 }
 
 function row(spec: Omit<RowSpec, "stateText">): RowSpec {
@@ -340,13 +345,35 @@ function readingFacts(allowCount: number): StateFact[] {
 // The route
 // ---------------------------------------------------------------------------
 
+/**
+ * THE PAGE, in the content area (v1.105 beta 4).
+ *
+ * Rendered by App.tsx as the Shell's CHILD, beside the sidebar and under the app's
+ * own top bar (and, on a phone, its bottom bar) — the way the inbox, the in-tray
+ * and Contacts are. Beta 2 and 3 drew it in `overlays`, over the whole window, which
+ * is why the sidebar vanished and leaving took a hunt for a ✕. `<main id="messages">`
+ * for the reason every other place has one: it is what the skip link lands on.
+ */
 export function SettingsRoute(): JSX.Element | null {
   const route = useRoute();
   if (route.page !== "settings") return null;
-  // The keyboard sheet is not a row: nothing on it can be changed, searched for by
-  // value, or scoped, so it stays the sheet the `?` key has always opened.
-  if (route.section === "shortcuts") return <ShortcutsSheet route={route} />;
-  return <SettingsPage route={route} />;
+  // The keyboard sheet is not a row (see SettingsSheets), and the list route it sits
+  // over is what stays in the content area.
+  if (route.section === "shortcuts") return null;
+  return (
+    <main className="content settings-content" id="messages" tabIndex={-1}>
+      <SettingsPage route={route} />
+    </main>
+  );
+}
+
+/** The one thing settings still draws over the window: the keyboard sheet. Nothing
+ * on it can be changed, searched for by value, or scoped, so it stays the sheet the
+ * `?` key has always opened. */
+export function SettingsSheets(): JSX.Element | null {
+  const route = useRoute();
+  if (route.page !== "settings" || route.section !== "shortcuts") return null;
+  return <ShortcutsSheet route={route} />;
 }
 
 /** `#/settings/shortcuts`. Backing out of it lands on the settings page, exactly
@@ -476,13 +503,12 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         ...Object.values(state.mailboxes).map((m) => m.name),
       ],
       body: <AccountsBody accountId={route.accountId ?? null} />,
-      // ⚠ THE ROW'S `more` IS THE ACCOUNT'S `more`, and it exists only inside an
-      // account. SettingsRow renders one `more` per row, so the two screens this
-      // row has cannot each declare their own — and the LIST has nothing rare to
-      // hold, while an account has its provider profile, its rules and the
-      // remove-account door. Absent on the list, present on the detail.
+      wide: true,
+      // The account's provider profile, its rules and the remove-account door. They
+      // used to be behind a "more"; they are a panel of their own now, and exist only
+      // inside an account (the list has nothing of the kind to hold).
       ...(route.accountId
-        ? { more: <AccountsMore accountId={route.accountId} rules={rules} /> }
+        ? { extra: <AccountsMore accountId={route.accountId} rules={rules} /> }
         : {}),
     }),
     areas: row({
@@ -501,10 +527,11 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       // same array the state line counts (settings/areaFeeds.ts rulesForArea).
       body: <AreasBody rules={rules} areaId={route.areaId ?? null} />,
       // The category strip's enable/order controls, which are another of the three
-      // things that feed an area. Behind `more` because arranging the strip is a
-      // once-a-year job; reachable from here so #373's `#/settings/category-tabs`
-      // lost nothing.
-      more: <CategoryTabsBody />,
+      // things that feed an area. A panel under the table, in plain view like every
+      // other control (it was behind a "more" until beta 4); reachable from here so
+      // #373's `#/settings/category-tabs` lost nothing.
+      extra: <CategoryTabsBody />,
+      wide: true,
     }),
     learned: row({
       id: "learned",
@@ -533,6 +560,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     rules: row({
       id: "rules",
+      wide: true,
       name: t("rules.title"),
       scopes: ["login", "account"],
       facts: ruleFacts(rules),
@@ -542,6 +570,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     identities: row({
       id: "identities",
+      blocks: true,
       name: t("settings.identities"),
       scopes: ["account"],
       facts: identitiesStateText(
@@ -559,6 +588,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     notifications: row({
       id: "notifications",
+      blocks: true,
       name: t("settings.notifications"),
       scopes: ["login", "account"],
       // Nothing at all until the read resolves: "off" states that the user's
@@ -603,6 +633,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     cleanup: row({
       id: "cleanup",
+      wide: true,
       name: t("settings.cleanup"),
       scopes: ["login"],
       // No count on the line: the ranking is a query over the whole mailbox,
@@ -624,6 +655,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     keys: row({
       id: "keys",
+      wide: true,
       name: t("settings.keys"),
       scopes: ["login"],
       // An expired or expiring key is a warn-toned fact on this line (#795).
@@ -658,6 +690,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // on this page with a deadline.
     "api-keys": row({
       id: "api-keys",
+      wide: true,
       name: t("settings.apiKeys"),
       scopes: ["login"],
       facts: apiKeysFacts(apiKeys.reading, pending.waiting),
@@ -702,6 +735,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // Signed-in devices (#937, ADR-048 section 6): the login's live sessions.
     devices: row({
       id: "devices",
+      wide: true,
       name: t("settings.devices"),
       scopes: ["login"],
       facts: devicesFacts(devices.reading),
@@ -716,6 +750,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // The merged Activity list (ADR-053): what happened to your mail and access.
     activity: row({
       id: "activity",
+      wide: true,
       name: t("settings.activity"),
       scopes: ["login"],
       facts: activityFacts(activity.reading),
@@ -743,6 +778,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     appearance: row({
       id: "appearance",
+      blocks: true,
       name: t("settings.appearance"),
       scopes: ["web"],
       facts: appearanceStateText(appearance.reading).map(fact),
@@ -760,7 +796,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
           <ShortcutsEntry />
         </>
       ),
-      more: <AppearanceMore />,
+      extra: <AppearanceMore />,
     }),
     data: row({
       id: "data",
@@ -852,18 +888,29 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         : shown.rows.map((id, i) => {
             const r = specs[id];
             return (
+              <Fragment key={id}>
               <SettingsPanel
-                key={id}
                 id={r.id}
                 // The first row IS the section (its name is the h2); each row after it
                 // is named, so a section that holds two says which is which.
                 {...(i > 0 ? { heading: r.name } : {})}
                 scopes={r.scopes}
                 facts={r.facts}
-                {...(r.more ? { more: r.more } : {})}
+                {...(r.wide ? { wide: true } : {})}
+                {...(r.blocks ? { blocks: true } : {})}
               >
                 {r.body}
               </SettingsPanel>
+              {r.extra ? (
+                <SettingsPanel
+                  id={`${r.id}-extra`}
+                  {...(r.wide ? { wide: true } : {})}
+                  {...(r.blocks ? { blocks: true } : {})}
+                >
+                  {r.extra}
+                </SettingsPanel>
+              ) : null}
+              </Fragment>
             );
           })}
     </SettingsLayout>

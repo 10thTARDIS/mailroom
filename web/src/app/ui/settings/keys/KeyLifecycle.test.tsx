@@ -7,7 +7,7 @@
 //   * each key's title is its primary user ID, the others beneath and revoked
 //     ones marked, as TEXT (a user ID holding "<b>" shows the characters);
 //     a key whose user IDs do not name its address says so, and so does a bind;
-//   * History is collapsed under each list, says it, opens by keyboard, holds
+//   * History is a plain section under each list (on screen, with its count), holds
 //     the retired, revoked and removed keys with their dates — "date not
 //     recorded" when it was not — and "Replaced by" moves to the newer key;
 //   * Replace… says what happens, offers generate's expiry choices, and a
@@ -198,30 +198,23 @@ describe("user IDs (#812)", () => {
 });
 
 describe("your keys' History (#815)", () => {
-  const toggle = () => ownSection().querySelector<HTMLButtonElement>(".key-history-toggle")!;
+  const heading = () => ownSection().querySelector<HTMLElement>(".key-history-heading")!;
 
-  it("is collapsed, says so and what it holds, and opens", () => {
+  it("is a plain section on screen, says what it holds, and has nothing to open", () => {
     render();
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
-    expect(toggle().textContent).toContain("History (2)");
-    expect(toggle().getAttribute("aria-label")).toBe("History (2), your keys");
-    const region = document.getElementById(toggle().getAttribute("aria-controls")!)!;
-    expect(region.hidden).toBe(true);
+    // Nothing in Settings is folded away (v1.105 beta 4): no toggle, no region to open.
+    expect(ownSection().querySelector(".key-history-toggle")).toBeNull();
+    expect(ownSection().querySelector("[aria-expanded]")).toBeNull();
+    expect(heading().textContent).toContain("History (2)");
+    const body = ownSection().querySelector<HTMLElement>(".key-history-body")!;
+    expect(body.hidden).toBe(false);
+    expect(body.querySelectorAll(".own-key")).toHaveLength(2);
     // The two past keys are not in the list of keys in use.
-    expect(ownCards()).toHaveLength(3);
-    flushSync(() => toggle().click());
-    expect(toggle().getAttribute("aria-expanded")).toBe("true");
-    const open = document.getElementById(toggle().getAttribute("aria-controls")!)!;
-    expect(open.hidden).toBe(false);
-    expect(open.getAttribute("role")).toBe("region");
-    expect(open.querySelectorAll(".own-key")).toHaveLength(2);
-    flushSync(() => toggle().click());
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(ownSection().querySelectorAll(".own-key-list > .own-key, .own-key-list > li").length).toBeGreaterThan(0);
   });
 
   it("a replaced key says when it was retired, and links to the key that replaced it", async () => {
     render();
-    flushSync(() => toggle().click());
     const old = cardFor(C1_KEY_REPLACED.fingerprint);
     expect(old.textContent).toContain("Retired on 21 Oct 2026");
     expect(old.textContent).not.toContain("Used for");
@@ -236,7 +229,6 @@ describe("your keys' History (#815)", () => {
 
   it("a retirement that was not recorded says so, and invents no date", () => {
     render([C1_KEY_REPLACEMENT, C1_KEY_RETIRED_NOT_RECORDED]);
-    flushSync(() => toggle().click());
     const old = cardFor(C1_KEY_RETIRED_NOT_RECORDED.fingerprint);
     expect(old.textContent).toContain("Retired (date not recorded)");
     expect(old.textContent).not.toContain("Retired on");
@@ -246,7 +238,6 @@ describe("your keys' History (#815)", () => {
 describe("Replace (#817)", () => {
   it("is offered on bound keys in use only", () => {
     render();
-    flushSync(() => ownSection().querySelector<HTMLButtonElement>(".key-history-toggle")!.click());
     const offered = ownCards().filter((c) => buttonIn(c, "Replace…")).map((c) => c.querySelector("h5")?.id);
     expect(offered).toEqual(
       [C1_KEY_REPLACEMENT, C1_KEY_NOT_LISTED, C1_KEY_TWO_USER_IDS].map((k) => `key-${k.id}`),
@@ -402,13 +393,11 @@ describe("correspondents' keys: history and removal (#815)", () => {
     expect(text).not.toContain("forgets");
   });
 
-  it("removed keys are under History, with when they were removed and nothing to do but read", async () => {
+  it("removed keys are a plain History section, with when they were removed and nothing to do but read", async () => {
     render();
     await settle();
-    expect(theirCards().some((c) => (c.textContent ?? "").includes("bob@example.org"))).toBe(false);
-    const toggle = theirSection().querySelector<HTMLButtonElement>(".key-history-toggle")!;
-    expect(toggle.getAttribute("aria-label")).toBe("History (1), correspondents' keys");
-    flushSync(() => toggle.click());
+    expect(theirSection().querySelector(".key-history-toggle")).toBeNull();
+    expect(theirSection().querySelector(".key-history-heading")!.textContent).toContain("History (1)");
     const bob = theirCard("bob@example.org");
     expect(bob.textContent).toContain("Removed on 21 Oct 2026");
     expect(bob.textContent).toContain("Refused by you");
@@ -417,29 +406,21 @@ describe("correspondents' keys: history and removal (#815)", () => {
     expect(buttonIn(bob, "Don't use this key…")).toBeUndefined();
   });
 
-  it("Show history lists the key's events in words, and hides them again", async () => {
+  it("each key's events are listed in words as the card appears, with no Show history button", async () => {
     render();
     await settle();
-    flushSync(() => theirSection().querySelector<HTMLButtonElement>(".key-history-toggle")!.click());
+    await new Promise((resolve) => setTimeout(resolve, 30));
     const bob = theirCard("bob@example.org");
-    const show = buttonIn(bob, "Show history")!;
-    expect(show.getAttribute("aria-expanded")).toBe("false");
-    expect(show.getAttribute("aria-label")).toBe("Show history of the key for Bob Example <bob@example.org>");
-    flushSync(() => show.click());
-    await settle();
+    expect(buttonIn(bob, "Show history")).toBeUndefined();
+    expect(bob.querySelector("[aria-expanded]")).toBeNull();
     expect(api.correspondentKeyHistory).toHaveBeenCalledWith(C1_CONTACT_KEY_BOB_REMOVED.id);
     const list = bob.querySelector<HTMLElement>(".key-events")!;
-    expect(document.getElementById(show.getAttribute("aria-controls")!)?.contains(list)).toBe(true);
     expect([...list.querySelectorAll("li")].map((l) => l.textContent)).toEqual([
       "21 Oct 2026 You imported it",
       "21 Oct 2026 You chose not to use it",
       "21 Oct 2026 You removed it",
     ]);
     expect(list.querySelector("time")?.getAttribute("dateTime")).toBe(C1_HISTORY_BOB[0]!.at);
-    const hide = buttonIn(bob, "Hide history")!;
-    expect(hide.getAttribute("aria-expanded")).toBe("true");
-    flushSync(() => hide.click());
-    expect(bob.querySelector(".key-events")).toBeNull();
   });
 
   it("Don't use this key asks, then refuses it through ContactKey/decide", async () => {

@@ -18,18 +18,26 @@
 
 /* ---- the page ----------------------------------------------------------- */
 
-/* THE PAGE (v1.105 beta 3, #30). A full page, not a sheet floating over the list: a
-   header, then a column of sections down the left and ONE section at full height on
-   the right. Still mounted on top of the list route (ui/App.tsx `overlays`), so
-   closing it costs no refetch and loses no selection; it simply covers the window.
-   z-index 12 is the .sheet's own, so every dialog a section opens (20 and above)
-   stacks over it. */
+/* THE PAGE (v1.105 beta 4, #30). A PLACE IN THE APP, not a card over it: it fills the
+   content area BESIDE the sidebar (ui/App.tsx renders it as the Shell's child, in a
+   `<main class="content settings-content">`), under the app's own top bar and, on a
+   phone, above its bottom bar. Beta 3 was `position: fixed; inset: 0` over the whole
+   window, which is why the sidebar vanished and why leaving it took a hunt for a ✕.
+
+   ITS HEIGHT COMES FROM THE GRID IT IS A CHILD OF (`.content` stretches to the
+   workspace row), and it scrolls INSIDE: the section column and the open section each
+   scroll on their own, so a short window never hides the last section and a long
+   section never scrolls the column away. `overflow: hidden` on the content element is
+   what lets a grid item be smaller than its content (the automatic minimum size). */
+.settings-content {
+  overflow: hidden;
+}
+
 .settings-page {
-  position: fixed;
-  inset: 0;
-  z-index: 12;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   /* The raised face, which is what the sheet was and what every muted word in the
      page's allowlist was measured on (5.9:1). --bg is the grey behind the desk
      (5.3:1). */
@@ -40,9 +48,9 @@
 .settings-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   flex: none;
-  padding: 10px 12px 10px 16px;
+  padding: 8px 16px;
   background: var(--bg-sunken);
   border-bottom: 1px solid var(--border);
 }
@@ -52,9 +60,20 @@
   font-size: 1.1429rem;
 }
 
+/* THE WAY OUT: first in the header, a real button with words in it. */
+.settings-exit {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* THE TWO COLUMNS: the section list, and the open section taking EVERYTHING that is
+   left. The list is a fixed readable width; the section is not capped, because what
+   is capped is a line of prose inside a panel (`.setting-body p` below), never the
+   page. On a 4K or an ultrawide screen the extra width goes to more columns of
+   panels. */
 .settings-layout {
   display: grid;
-  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -79,12 +98,31 @@
 }
 
 .settings-main > section {
-  max-width: 820px;
+  max-width: none;
+}
+
+/* THE PANELS: a grid of cards that fills the width it is given.
+
+   `auto-fit` (not `auto-fill`) is the point: empty tracks COLLAPSE, so a section with
+   one panel gives it the whole row, a section with two gives each half of it, and a
+   wide window shows as many columns as there are panels to put in them, up to what
+   fits at 26rem each. `min(100%, 26rem)` is what lets a 320 px phone have one column
+   without a horizontal scrollbar. The same structure at every size; only the number
+   of columns changes. A table or a long list opts into a whole row (`.is-wide`). */
+.settings-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 8px;
 }
 
 .settings-section-heading {
   margin: 12px 0 4px;
   font-size: 1.2857rem;
+  /* The heading takes focus when a section opens; its ring hugs the words
+     rather than drawing a box across the whole page. */
+  width: fit-content;
 }
 
 .settings-section-heading:focus {
@@ -161,34 +199,6 @@
   border: 0;
 }
 
-/* The two tabs of Rules and filters. */
-.settings-tabs {
-  display: flex;
-  gap: 4px;
-  margin: 4px 0 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.settings-tab {
-  padding: 6px 12px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
-}
-
-.settings-tab[aria-selected="true"] {
-  font-weight: 600;
-  border-bottom-color: var(--accent);
-}
-
-.settings-tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
 .setting-activity-link,
 .setting-shortcuts-entry {
   margin: 12px 0 0;
@@ -206,14 +216,22 @@
   width: 100%;
 }
 
+/* A PANEL IS A CARD (v1.105 beta 4): a border and a radius, so the grid reads as
+   separate things rather than one long column with rules between. */
 .setting-static {
-  padding-left: 0;
-  padding-right: 0;
-  background: transparent;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
 }
 
-/* The 18px the accordion indented a row's facts and body by was the width of its
-   caret. A panel has no caret, so it lines up with its section's heading. */
+.setting-static.is-wide {
+  grid-column: 1 / -1;
+}
+
+/* The accordion indented a row's facts and body by the width of its caret. A panel
+   has no caret, so it lines up with its own heading. */
 .setting-static .setting-scope,
 .setting-static .setting-state,
 .setting-static .setting-body {
@@ -221,8 +239,94 @@
 }
 
 .setting-static .setting-heading {
-  margin: 8px 0 2px;
+  margin: 0 0 2px;
   font-size: 1.0714rem;
+}
+
+/* PROSE IS CAPPED INSIDE A PANEL, NEVER THE PAGE: a line of explanation stays about 70
+   characters wide however wide the card is, and the controls and tables around it use
+   the whole card. */
+.setting-body :is(p, .field-hint, .menu-note, .hint),
+.setting-scope,
+.setting-state {
+  max-width: 70ch;
+}
+
+/* A panel whose body is several independent groups (a theme, a density, a text size)
+   lays them out as a grid of their own inside the card, so a wide card is not one
+   narrow stack on its left. */
+.setting-blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.setting-blocks > .setting-block,
+.setting-blocks > fieldset {
+  min-width: 0;
+  margin: 0;
+}
+
+.setting-blocks > .setting-done,
+.setting-blocks > .setting-span {
+  grid-column: 1 / -1;
+}
+
+/* Two parts of one panel (Mailroom rules, Server filters): side by side when there is
+   room, stacked when there is not. The rules editor gets the larger share. */
+.rules-and-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.rules-part {
+  min-width: 0;
+}
+
+.rules-part .sheet-section {
+  margin-top: 0;
+}
+
+/* The Areas tools: Add area and Day-one setup, side by side above the table. */
+.areas-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 12px 24px;
+  align-items: start;
+  margin: 10px 0;
+}
+
+.areas-tool-heading {
+  margin: 0 0 6px;
+  font-size: 0.9286rem;
+}
+
+.apikey-revoked {
+  margin-top: 8px;
+}
+
+.apikey-revoked-heading {
+  margin: 8px 0 4px;
+  font-size: 0.9286rem;
+}
+
+/* Your keys and correspondents' keys: two columns where there is room for two. */
+.keys-page {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.keys-page > .setting-done {
+  grid-column: 1 / -1;
+}
+
+.keys-page > section {
+  min-width: 0;
 }
 
 /* ---- one row ------------------------------------------------------------ */
@@ -300,14 +404,19 @@
 }
 
 .setting-scope-word {
-  /* A dotted underline, because there is a sentence behind each word (its title).
-     Not a link colour: it does not navigate. */
-  border-bottom: 1px dotted var(--border-strong);
-  cursor: help;
+  /* The word is in strong type and its sentence follows it in plain view (it was a
+     tooltip until beta 4, which a phone and a keyboard never see). */
+  font-weight: 600;
 }
 
 .setting-sep {
   color: var(--border-strong);
+}
+
+/* The scope sentence is read, not skimmed past: full-strength text (it clears the
+   enhanced contrast bar the muted colour does not). */
+.setting-scope-explain {
+  color: var(--fg);
 }
 
 /* A fact that is a PROBLEM. A tone on top of words that already say so, never
@@ -838,10 +947,9 @@
   text-align: center;
 }
 
-.areas-feeds-button {
-  max-width: 100%;
-  text-align: left;
-  white-space: normal;
+.areas-feeds-summary {
+  margin: 0;
+  font-weight: 600;
 }
 
 .areas-feeds-panel {
@@ -852,19 +960,21 @@
   margin-top: 6px;
 }
 
-.areas-toolbar {
+/* The checkboxes flow in rows, so a row of the table is a few lines tall rather
+   than one line per category and label. */
+.areas-feeds-panel .setting-feed-tabs,
+.areas-feeds-panel .setting-feed-labels {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0;
+  gap: 2px 16px;
 }
 
 /* ---- narrow screens ----------------------------------------------------- */
 
-/* 740 px AND BELOW: the section list is the first screen, and a section opens on its
+/* 899 px AND BELOW: the section list is the first screen, and a section opens on its
    own with a back control. The same number as SETTINGS_PHONE_QUERY in
-   ui/routes/SettingsRoute.tsx, written twice because CSS cannot read a constant. */
-@media (max-width: 740px) {
+   ui/settings/phone.ts, written twice because CSS cannot read a constant. */
+@media (max-width: 899px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -33,8 +33,10 @@ import type { Route } from "../../core/routes";
 import { t } from "../i18n";
 
 export interface BottomBarProps {
-  /** The route the destinations are compared against — the LIST route, so a
-   * settings sheet over the desk still shows Inbox as where you are. */
+  /** The route the destinations are compared against — the LIST route, so a sheet
+   * over the desk still shows Inbox as where you are. On the Settings page (a place
+   * of its own since v1.105 beta 4) the shell passes the settings route itself, so
+   * none of the five is marked. */
   route: Route;
   /** Navigating keeps the current scope; the caller adds the account. */
   onNavigate: (to: Route) => void;

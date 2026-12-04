@@ -21,7 +21,7 @@
 //
 // User IDs are text from whoever made the key: text nodes only, never markup.
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
 import {
@@ -70,7 +70,12 @@ export function CorrespondentKeyCard({
   onRemove,
   onRefuse,
   contactLink,
+  historyShown = false,
 }: {
+  /** Settings (v1.105 beta 4): the history is read as the card appears and listed
+   * under it, with no Show history button — nothing in Settings is folded away.
+   * Elsewhere (a contact's page) it is still asked for. */
+  historyShown?: boolean;
   /** Settings (#816): a link to the contact this key is held under. */
   contactLink?: { href: string; open: () => void };
   row: CorrespondentKeyRow;
@@ -99,15 +104,25 @@ export function CorrespondentKeyCard({
   const prominent = !removed && refreshIsProminent(k);
   const address = decideAddress(k, contactAddresses);
 
+  const loadHistory = async (): Promise<void> => {
+    setHistory({ kind: "loading" });
+    const out = await api.correspondentKeyHistory(k.id);
+    setHistory(out.ok ? { kind: "loaded", lines: keyHistoryLines(out.value) } : { kind: "failed", error: out.error });
+  };
   const toggleHistory = async (): Promise<void> => {
     if (history.kind !== "closed") {
       setHistory({ kind: "closed" });
       return;
     }
-    setHistory({ kind: "loading" });
-    const out = await api.correspondentKeyHistory(k.id);
-    setHistory(out.ok ? { kind: "loaded", lines: keyHistoryLines(out.value) } : { kind: "failed", error: out.error });
+    await loadHistory();
   };
+  // Shown, not asked for: read once when the card appears, and again when the key's
+  // own record changes (a refresh that merged something adds a line to its history).
+  useEffect(() => {
+    if (!historyShown) return;
+    void loadHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyShown, k.id, k.expiresAt, k.revoked, k.refused]);
 
   const check = async (): Promise<void> => {
     if (refresh.kind === "busy") return;
@@ -232,18 +247,20 @@ export function CorrespondentKeyCard({
 
       <div className="own-key-actions" role="group" aria-label={t("keys.actionsFor", { key: name })}>
         {prominent ? refreshButton : null}
-        <button
-          type="button"
-          className="button key-history-show"
-          aria-expanded={history.kind !== "closed"}
-          aria-controls={historyId}
-          aria-label={
-            history.kind === "closed" ? t("keys.history.showFor", { name }) : t("keys.history.hideFor", { name })
-          }
-          onClick={() => void toggleHistory()}
-        >
-          {history.kind === "closed" ? t("keys.history.show") : t("keys.history.hide")}
-        </button>
+        {historyShown ? null : (
+          <button
+            type="button"
+            className="button key-history-show"
+            aria-expanded={history.kind !== "closed"}
+            aria-controls={historyId}
+            aria-label={
+              history.kind === "closed" ? t("keys.history.showFor", { name }) : t("keys.history.hideFor", { name })
+            }
+            onClick={() => void toggleHistory()}
+          >
+            {history.kind === "closed" ? t("keys.history.show") : t("keys.history.hide")}
+          </button>
+        )}
         {!removed && !k.refused ? (
           <button
             type="button"
@@ -310,6 +327,7 @@ export function CorrespondentKeyCard({
         />
       ) : null}
 
+      {historyShown ? <p className="key-events-heading field-hint">{t("keys.history.heading")}</p> : null}
       <div id={historyId} className="key-events-wrap" hidden={history.kind === "closed"}>
         {history.kind === "loading" ? (
           <p className="field-hint" role="status">

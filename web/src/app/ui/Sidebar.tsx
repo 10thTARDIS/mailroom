@@ -370,7 +370,12 @@ export function Sidebar({
 
   // On Contacts (#816) no mail view is where you are, though the mail list
   // underneath is still the last one you were on: no entry for it is current.
-  const active: string | null = route.page === "contacts" ? null : viewKey(view);
+  // A PLACE THAT IS NOT A VIEW HAS NO CURRENT VIEW. Contacts and, since v1.105 beta 4,
+  // Settings draw in the content area beside this rail while the list underneath
+  // keeps its view in the store, so without this the rail would mark Settings AND
+  // the folder you came from as the page you are on.
+  const active: string | null =
+    route.page === "contacts" || route.page === "settings" ? null : viewKey(view);
   const onInbox = route.page === "inbox" && !route.sort;
   const onAllMail = route.page === "all" && !route.area && !route.label;
 

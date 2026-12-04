@@ -54,8 +54,12 @@ export function CorrespondentKeys({
   onChanged,
   contact,
   onOpenContact,
+  historyShown = false,
 }: {
   api: KeysApi;
+  /** Settings: every key's history is on screen (loaded as the card appears) and
+   * the removed keys are a plain section; nothing is folded. */
+  historyShown?: boolean;
   onChanged: (message: string) => void;
   /** On a contact's page: only this contact's keys. */
   contact?: { id: Id; addresses: readonly string[] };
@@ -144,6 +148,7 @@ export function CorrespondentKeys({
         setConfirm({ kind: "refuse", row: r });
       }}
       {...(onOpenContact ? { contactLink: onOpenContact(row.key.contactId) } : {})}
+      historyShown={historyShown}
     />
   );
 
@@ -212,6 +217,7 @@ export function CorrespondentKeys({
         <HistoryDisclosure
           open={historyOpen}
           onToggle={setHistoryOpen}
+          shown={historyShown}
           count={reading.removed.length}
           label={contact ? t("contacts.key.historyLabel") : t("keys.history.theirsLabel")}
         >

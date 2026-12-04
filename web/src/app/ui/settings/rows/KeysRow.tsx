@@ -176,9 +176,8 @@ export function KeysBody({
 }): JSX.Element {
   const [open, setOpen] = useState<null | "generate" | "import">(null);
   const [done, setDone] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  // "Replaced by" moves focus to another key's card; when that card is under
-  // History, History opens first and the move happens once it is drawn.
+  // "Replaced by" moves focus to another key's card, which is always on screen now
+  // (History is a plain section since v1.105 beta 4, not something that opens).
   const [showKey, setShowKey] = useState<Id | null>(null);
   useEffect(() => {
     if (showKey === null) return;
@@ -187,7 +186,7 @@ export function KeysBody({
     el.scrollIntoView?.({ block: "center" });
     el.focus();
     setShowKey(null);
-  }, [showKey, historyOpen]);
+  }, [showKey]);
 
   if (reading.kind === "unavailable") {
     return <p className="field-hint">{t("settings.keys.unavailableLong")}</p>;
@@ -209,8 +208,6 @@ export function KeysBody({
   const past = sorted.filter((k) => isPastKey(k));
   const byId = new Map(reading.keys.map((k) => [k.id, k]));
   const goToKey = (id: Id): void => {
-    const target = byId.get(id);
-    if (target && isPastKey(target)) setHistoryOpen(true);
     setShowKey(id);
   };
   const card = (k: UserKey): JSX.Element => (
@@ -256,8 +253,9 @@ export function KeysBody({
           </div>
         ) : null}
         <HistoryDisclosure
-          open={historyOpen}
-          onToggle={setHistoryOpen}
+          shown
+          open
+          onToggle={() => undefined}
           count={past.length}
           label={t("keys.history.yoursLabel")}
         >
@@ -272,6 +270,7 @@ export function KeysBody({
 
       <CorrespondentKeys
         api={api}
+        historyShown
         onChanged={(m) => changed(m)}
         // #816: each key links to the page of the contact it is held under.
         onOpenContact={(id) => ({
