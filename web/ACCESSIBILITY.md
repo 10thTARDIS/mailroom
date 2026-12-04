@@ -391,6 +391,26 @@ The lane walks every section in a real browser (zero `details`, no `aria-expande
 without `aria-haspopup`, no control named /more|show|advanced|expand/i, with a planted
 one proving the probe can fail), and a source test does the same for every file.
 
+**Server filters (v1.105 beta 5).** Rules and filters' second part is one block per mail
+account, each a `section` named by its account's heading (`aria-labelledby`), so a
+reader with two accounts hears "Main, region" and "Work, region". Every filter is a
+`fieldset` whose `legend` is "Filter N: name", with the conditions as a list and the
+actions as a nested `fieldset` ("Then") of labelled checkboxes. The condition selects and
+text inputs are named by `aria-label` with the filter and condition numbers ("Condition 2
+of filter 1: the text"); the header-name field exists only while the condition is
+"Another header". Up, Down, Delete, Remove and Add condition carry the filter number in
+their names and still contain their visible words ("Up" in "Move filter 2 up"). Up on the
+first filter and Down on the last are `disabled`. The status line is `role="status"`,
+polite, and a warning is the sentence plus the warn tone, never colour alone. A refusal
+from Save is `role="alert"` beside the button. The generated script is a `pre` with
+`role="region"`, `tabindex="0"` and a name ("The script generated for Main"), so a
+keyboard user can scroll it. There is no `<details>`, no disclosure and no "More".
+The lane (exit 39) builds a filter through the page, runs axe on it in light, dark and
+system dark, checks every control's computed name, that Move ticks Stop, that the script
+is on screen and focusable, presses Save and requires an alerted refusal or a saved line,
+and strips a control's name to prove the name check can fail. The lane has no ManageSieve
+server, so a save that the provider accepts is not exercised there.
+
 **Width.** The open section is a CSS grid of cards,
 `repeat(auto-fit, minmax(min(100%, 26rem), 1fr))`, so a wide window shows as many
 columns as there are panels and a narrow one shows one; tables take the whole row;

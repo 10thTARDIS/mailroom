@@ -133,6 +133,19 @@
 //                                 visible label, an account's form not named
 //                                 by its account, no status line, or the in-run
 //                                 negative control staying green
+//    39  SERVERFILTERS <what>   — Settings › Rules and filters › Server filters
+//                                 (#29): an account's block not a region named
+//                                 by its account, a control whose computed name
+//                                 is empty or lacks its visible text, no
+//                                 header-name field for Another header, Move to
+//                                 folder not ticking Stop, the generated script
+//                                 not on screen and focusable, a details or
+//                                 disclosure control, the plain statements
+//                                 about what filters cannot do missing, Save
+//                                 giving neither a saved line nor an alerted
+//                                 refusal, or the in-run negative control
+//                                 staying green. The lane has no ManageSieve
+//                                 server, so the refusal path is the one run.
 //    27  FOLDED <what>          — a folded message in the reading pane (#759):
 //                                 no folded button where the fixture made one,
 //                                 a computed name that does not contain the
@@ -298,6 +311,7 @@ const tally = {
   invite: 0,
   followUp: 0,
   oof: 0,
+  serverFilters: 0,
   folded: 0,
   phoneWidth: 0,
   phoneMenus: 0,
@@ -1309,6 +1323,12 @@ const SURFACES = [
     async open(page) {
       await load(page, "#/settings/rules");
       await waitForSelectorD(page, '.settings-page .rules-and-filters', { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-server-filters",
+    async open(page) {
+      await serverFiltersFill(page);
     },
   },
   {
@@ -3239,6 +3259,202 @@ async function outOfOfficeSurfaces(page, cdp) {
   console.log(
     "out-of-office     " + ok.forms + " account form(s) named by their accounts, each with a status line; " +
       ok.controls + " controls named by their labels; form-name control tripped",
+  );
+}
+
+/**
+ * SETTINGS › RULES AND FILTERS › SERVER FILTERS (#29, ADR-057) — exit 39.
+ *
+ * serverFiltersFill() opens the section and builds one filter THROUGH THE PAGE
+ * (Add filter, another header, Move to folder, a folder), so axe and the checks
+ * below see an editor card with its header-name field, its folder select and
+ * its generated-script block, not the empty list a fresh fixture shows. It is
+ * also the `open` of the settings-server-filters surface, so axe runs on it in
+ * all three themes.
+ *
+ * What axe cannot see, asserted here: each account's block is a region NAMED
+ * BY ITS ACCOUNT; every input, select and button has a computed accessible
+ * name that CONTAINS its visible text; Move to folder ticks Stop; the
+ * header-name field exists only for "Another header"; the generated script is
+ * on screen and focusable; no details or disclosure control. Then Save is
+ * pressed and one of its two outcomes (saved, or a refusal in an alert) must
+ * arrive: the lane has NO ManageSieve server, so a real save cannot succeed
+ * and the refusal path is what is exercised. An in-run negative control strips
+ * a control's name and requires the name check to go red.
+ */
+async function serverFiltersFill(page) {
+  await load(page, "#/settings/rules");
+  await until(
+    "server filters: an account block is drawn",
+    30000,
+    () => page.evaluate(() => document.querySelectorAll(".sf-account").length > 0),
+    14,
+    () => page.evaluate(() => (document.querySelector(".settings-page") || {}).textContent || "no settings page"),
+  );
+  const state = await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter");
+    if (!addBtn) return { ok: false, why: "no Add filter button in the first account block (is the account unsupported?)" };
+    return { ok: true };
+  });
+  if (!state.ok) throw new Fail(39, "SERVERFILTERS NOFIXTURE " + state.why);
+  const set = (fn, arg) => page.evaluate(fn, arg);
+  // Add a filter, point its first condition at another header, tick Move.
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter").click();
+  });
+  await sleep(200);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const sel = card.querySelector(".sf-condition select");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(sel, "header");
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await sleep(200);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const val = (el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const texts = [...card.querySelectorAll(".sf-condition input[type=text]")];
+    if (texts[0]) val(texts[0], "X-Example-Header");
+    if (texts[1]) val(texts[1], "billing@example.com");
+    const move = [...card.querySelectorAll(".sf-actions label")].find((l) => /^Move to folder/.test(l.textContent || ""));
+    move.querySelector("input").click();
+  });
+  await sleep(250);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const folder = card.querySelector(".sf-move select");
+    const opt = [...folder.options].find((o) => o.value !== "");
+    if (opt) {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(folder, opt.value);
+      folder.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const nm = card.querySelector(".sf-head input[type=text]");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(nm, "Lane filter");
+    nm.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await sleep(250);
+}
+
+async function serverFiltersProblems(page, cdp) {
+  const found = await page.evaluate(() => {
+    let n = 0;
+    return [...document.querySelectorAll(".sf-account")].map((a) => {
+      if (!a.id) a.id = "a11y-sf-acct-" + n++;
+      const h = a.querySelector(".sf-subheading");
+      const controls = [...a.querySelectorAll("input, select, button")].map((c) => {
+        if (!c.id) c.id = "a11y-sf-c-" + n++;
+        const wrap = c.closest("label");
+        const pointed = c.id && document.querySelector('label[for="' + c.id + '"]');
+        let visible = "";
+        if (c.tagName === "BUTTON") visible = (c.textContent || "").trim();
+        else if (pointed) visible = (pointed.textContent || "").trim();
+        else if (wrap) visible = [...wrap.childNodes].filter((k) => k !== c).map((k) => (k.textContent || "").trim()).join(" ").trim();
+        return { id: c.id, visible, tag: c.tagName };
+      });
+      return { id: a.id, account: h ? (h.textContent || "").trim() : "", controls };
+    });
+  });
+  const bad = [];
+  let controls = 0;
+  for (const a of found) {
+    const ax = await axCDP(cdp, "#" + a.id);
+    if (!ax || ax.role !== "region" || !a.account || !ax.name || ax.name.indexOf(a.account) < 0) {
+      bad.push({ account: a.id, name: a.account, ax: ax && { role: ax.role, name: ax.name } });
+    }
+    for (const c of a.controls) {
+      controls += 1;
+      const cax = await axCDP(cdp, "#" + c.id);
+      const name = ((cax && cax.name) || "").trim();
+      if (name === "" || (c.visible && name.toLowerCase().indexOf(c.visible.toLowerCase().slice(0, 12)) < 0)) {
+        bad.push({ id: c.id, visible: c.visible, name });
+      }
+    }
+  }
+  return { accounts: found.length, controls, bad };
+}
+
+async function serverFiltersSurfaces(page, cdp) {
+  await serverFiltersFill(page);
+  await injectAxe(page);
+  await axeAA(page, "settings-server-filters", "light");
+  const facts = await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const pre = acct.querySelector("pre.sf-script");
+    const r = pre ? pre.getBoundingClientRect() : { width: 0, height: 0 };
+    return {
+      headerField: !!card.querySelector('.sf-condition input[type=text]'),
+      stopTicked: [...card.querySelectorAll(".sf-actions label")].some(
+        (l) => /^Stop/.test(l.textContent || "") && l.querySelector("input").checked,
+      ),
+      moveHasFolder: !!(card.querySelector(".sf-move select") || {}).value,
+      scriptShown: !!pre && r.width > 0 && r.height > 0,
+      scriptFocusable: !!pre && pre.tabIndex === 0,
+      hidden: document.querySelectorAll(".sf-body details, .sf-body [aria-expanded]").length,
+      semantics: (document.querySelector(".sf-semantics") || {}).textContent || "",
+      safety: (document.querySelector(".sf-body") || {}).textContent || "",
+    };
+  });
+  if (!facts.headerField) throw new Fail(39, "SERVERFILTERS: choosing Another header showed no header-name field");
+  if (!facts.stopTicked) throw new Fail(39, "SERVERFILTERS: ticking Move to folder did not tick Stop");
+  if (!facts.scriptShown || !facts.scriptFocusable) throw new Fail(39, "SERVERFILTERS: the generated script is not on screen and focusable: " + JSON.stringify(facts));
+  if (facts.hidden) throw new Fail(39, "SERVERFILTERS: " + facts.hidden + " details/disclosure control(s) in the part");
+  if (!/cannot delete or forward/.test(facts.safety) || !/out-of-office reply always runs first/.test(facts.semantics)) {
+    throw new Fail(39, "SERVERFILTERS: the plain statements about what filters can and cannot do are missing");
+  }
+  const ok = await serverFiltersProblems(page, cdp);
+  if (ok.accounts < 1 || ok.controls < 14) {
+    throw new Fail(39, "SERVERFILTERS " + ok.accounts + " account(s), " + ok.controls + " controls, want >= 1 and >= 14");
+  }
+  if (ok.bad.length > 0) throw new Fail(39, "SERVERFILTERS name: " + JSON.stringify(ok.bad));
+
+  // Save, and require ONE of its outcomes: a lane with no ManageSieve server
+  // refuses, and the refusal must be shown beside Save, in an alert.
+  await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    [...acct.querySelectorAll("button")].find((b) => /^Save filters/.test((b.textContent || "").trim())).click();
+  });
+  let outcome = null;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30000 && !outcome) {
+    outcome = await page.evaluate(() => {
+      const acct = document.querySelector(".sf-account");
+      const err = acct.querySelector(".sf-error");
+      if (err) return { kind: "refused", text: (err.textContent || "").trim().slice(0, 160), alert: err.getAttribute("role") === "alert" };
+      const st = [...acct.querySelectorAll('[role="status"]')].find((e) => /^Saved/.test((e.textContent || "").trim()));
+      if (st) return { kind: "saved", text: (st.textContent || "").trim().slice(0, 160), alert: true };
+      return null;
+    });
+    if (!outcome) await sleep(300);
+  }
+  if (!outcome) throw new Fail(39, "SERVERFILTERS: Save produced neither a saved line nor a refusal within 30s");
+  if (!outcome.alert) throw new Fail(39, "SERVERFILTERS: the refusal is not an alert: " + JSON.stringify(outcome));
+
+  // The in-run negative control: a control with no name must be seen.
+  await page.evaluate(() => {
+    const sel = document.querySelector(".sf-account .sf-condition select");
+    sel.removeAttribute("aria-label");
+  });
+  const broken = await serverFiltersProblems(page, cdp);
+  tally.controlsRun += 1;
+  if (!broken.bad.some((b) => b.id)) {
+    throw new Fail(39, "SERVERFILTERS CONTROLPASSED control-name — a select with no name went unseen");
+  }
+  tally.controlsTripped += 1;
+  console.log("control server-filters-name tripped=yes");
+  tally.serverFilters = 1;
+  console.log(
+    "server-filters    " + ok.accounts + " account block(s) named by their accounts; " + ok.controls +
+      " controls named; header field, Move-ticks-Stop, script on screen, nothing hidden; Save outcome: " +
+      outcome.kind + " (" + outcome.text + "); name control tripped",
   );
 }
 
@@ -10137,6 +10353,7 @@ async function main() {
     // the settings overlay tripping label-content-name-mismatch — is fixed
     // (#759), and the folded pane is now linted on purpose by foldedSurfaces.
     await outOfOfficeSurfaces(page, cdp);
+    await serverFiltersSurfaces(page, cdp);
     await foldedSurfaces(page, cdp);
     // The v1.103 hardening (ADR-056): the risky-file question, then the re-check
     // on open against the real clamd. Both before anything else that could open
@@ -10251,6 +10468,8 @@ async function main() {
         (tally.followUp ? "ok" : "NOT-RUN") +
         " out_of_office=" +
         (tally.oof ? "ok" : "NOT-RUN") +
+        " server_filters=" +
+        (tally.serverFilters ? "ok" : "NOT-RUN") +
         " folded=" +
         (tally.folded ? "ok" : "NOT-RUN") +
         " phone_width=" +
