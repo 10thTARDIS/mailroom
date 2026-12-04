@@ -9,7 +9,32 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**v1.105 beta 3: Settings is a page of its own, areas are one table, and the sender card is small enough to fit any screen.** Nothing about how your mail is sorted changes. Every setting is still there, but they are easier to find, one section at a time instead of one long list, and the card that opens when you click a sender no longer runs off a short screen.
+**v1.105 beta 3: the desk has one tab for each area.** The desk used to split your inbox into two halves, "Review first" and "Everything else", with a heading for each area that folded away. It is now one row of tabs: **All**, then a tab for each of your areas. Inside a tab you read the mail that needs you, then the line, then that area's drawer. Nothing about which mail is on which side of the line has changed; it is drawn where you can see it all at once.
+
+### What's new: for you
+
+- **One tab for each area.** The tabs are **All** and then your areas, in the same order as the sidebar. Each tab shows how many messages in it need you. An area with nothing waiting and an empty drawer is shown dimmed, and stays where it is so you can always reach it. Mail that belongs to no area gets a **Needs sorting** tab while there is any.
+- **The mail that needs you, then the line, then the drawer.** Inside a tab, the mail above the line comes first. The line is a bar across the list that says what is on its far side, for example "the line · 2 in the drawer · clears after 7 days". That area's drawer follows it, in the same list and a little quieter, so there is nothing to open: you scroll, or press `j` and `k`, straight through it. **stricter**, **looser** and the preview are on the line as before, and **Archive all** for the drawer sits at its end.
+- **All shows everything, in order.** The **All** tab lists each area's mail that needs you under that area's name, then one line, then each area's drawer under its own name. The names are plain labels: nothing on the desk folds any more, and the areas are tabs instead.
+- **The tab you are on is remembered, and linkable.** Mailroom remembers your tab on each device. The address in your browser includes it, so a link or a bookmark opens the same tab, and a link to a tab for an area you have since deleted opens **All**. Links saved from before, to "Review first" or "Everything else", open **All**.
+- **Move between tabs from the keyboard.** The left and right arrow keys move between tabs when one is focused, Home and End jump to the first and last, and `[` and `]` go to the previous and next tab from anywhere on the desk. The shortcut list and the keyboard guide say so.
+- **The tabs stay on one line.** If you have more areas than fit, the row scrolls sideways and keeps your current tab in view, instead of wrapping onto a second line. It is the same on a phone.
+- **The in-tray and follow-ups are one slim strip.** Above the tabs, a single line says what is in your in-tray and how long the oldest has waited, with **Open tray**, plus a **Follow up** count when something is due. Both link to the In-tray page. Nothing in the strip opens or expands, and the phone has the same strip instead of a separate link.
+- **Follow-ups are on the In-tray page.** The list of follow-ups, with **Done** and **Snooze…**, moved from the desk to the top of the In-tray page, which the strip links to.
+
+### Safety and behaviour
+
+- **No more folding areas.** The area headings no longer fold, and the in-tray strip no longer opens. Anything your browser remembered about folded areas or an opened strip is simply no longer used, and nothing needs clearing.
+- **Nothing is hidden by a tab.** Every message is on its area's tab and on **All**. A message that belongs to no area is on **All** and on **Needs sorting**.
+
+### Under the hood
+
+- The accessibility test lane follows the new desk: it checks the tab row in light, dark and system-dark themes and an area's tab with its line and drawer, walks the arrow keys between tabs, checks that the panel under the tabs is named by its tab, and checks that `j` and `k` cross the line inside a tab.
+- The check that no toolbar wraps now covers the desk's tab row at all five widths, from 1440 down to 320 px, and checks that the selected tab is kept in view.
+
+## [1.105.0-beta.2] — 2026-12-04
+
+**v1.105 beta 2: Settings is a page of its own, areas are one table, and the sender card is small enough to fit any screen.** Nothing about how your mail is sorted changes. Every setting is still there, but they are easier to find, one section at a time instead of one long list, and the card that opens when you click a sender no longer runs off a short screen.
 
 ### What's new: for you
 
