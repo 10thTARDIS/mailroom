@@ -433,7 +433,11 @@ export function loadScope(): RememberedScope {
   const raw = readJson<RememberedScope>(localStore(), SCOPE_KEY);
   if (!raw || typeof raw !== "object") return {};
   const scope: RememberedScope = {};
-  if (raw.tab === "review" || raw.tab === "rest") scope.tab = raw.tab;
+  // The halves this desk had before tabs ("review", "rest") are dropped, not
+  // translated: what they remembered has no tab to be.
+  if (typeof raw.tab === "string" && raw.tab !== "" && raw.tab !== "review" && raw.tab !== "rest") {
+    scope.tab = raw.tab;
+  }
   if (typeof raw.acct === "string") scope.acct = raw.acct;
   return scope;
 }

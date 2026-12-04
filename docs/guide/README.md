@@ -3,7 +3,7 @@
 
 Mailroom is one fast, searchable inbox for all your email accounts, run on a server you control. It sorts your mail the way you do, and it explains every decision it makes.
 
-![The desk: mail to review first, grouped by area](../images/desk-light.png)
+![The desk: a tab for each area, the mail that needs you, the line, then that area's drawer](../images/desk-light.png)
 
 ## A one-minute tour
 

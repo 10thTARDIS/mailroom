@@ -100,7 +100,9 @@ export const SHORTCUT_GROUPS: { id: string; heading: MessageKey; keys: Row[] }[]
       // to cross.
       ["Shift+↑", "shortcuts.toSurface"],
       ["Shift+↓", "shortcuts.toDrawer"],
-      // Not Tab (#447): the halves are a real tablist, so the arrows move between them.
+      // `[` and `]` (#151) work from anywhere on the desk and stop at the ends.
+      ["[ / ]", "shortcuts.deskTabStep"],
+      // Not Tab (#447): the tabs are a real tablist, so the arrows move between them.
       ["← / →", "shortcuts.deskTabs"],
     ],
   },

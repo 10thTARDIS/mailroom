@@ -107,6 +107,10 @@ export interface RowAria {
    *   "own"       the content supplies its own cells (a message row has three).
    */
   cell?: "cell" | "rowheader" | "own";
+  /** Drawn quieter: a message BELOW the line, which the desk is keeping
+   * rather than showing. Style only — it is still a row in the same grid, with
+   * the same keys and the same name. */
+  quiet?: boolean;
 }
 
 /** What the grid does with the keys it owns. Supplied by the surface, because
@@ -175,10 +179,10 @@ export function VirtualList<T extends { kind: string }>({
   /** The grid's accessible name, for a surface with no tab to name it. */
   label?: string;
   /** ...or the id of the element that names it: on the desk that is the SELECTED
-   * TAB. A `role="grid"` cannot also be a `tabpanel`, and WAI-ARIA's answer for a
-   * panel that holds one widget is to let the widget take the panel's place —
-   * which means taking its NAME, so the grid is called "Review first 6" rather
-   * than something generic that repeats what the tab above it just said. */
+   * TAB. The grid sits INSIDE the tab panel (a `role="grid"` cannot also be a
+   * `tabpanel`), and takes the same name, so it is called "Bills, 4 to review"
+   * rather than something generic that repeats what the tab above it just
+   * said. */
   labelledBy?: string;
 }): JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -443,7 +447,7 @@ export function VirtualList<T extends { kind: string }>({
             {...(aria.label ? { "aria-label": aria.label } : {})}
             {...(aria.selected === undefined ? {} : { "aria-selected": aria.selected })}
             {...(aria.current ? { "aria-current": true } : {})}
-            className={`desk-item desk-item-${item.kind}`}
+            className={`desk-item desk-item-${item.kind}${aria.quiet ? " is-quiet" : ""}`}
             style={unmeasured ? undefined : { top: `${index * metrics.rowHeight}px` }}
           >
             {aria.cell === "own" ? (

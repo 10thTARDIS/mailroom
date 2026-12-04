@@ -33,9 +33,6 @@ const TEXT_SIZE_KEY = "mailroom.textSize";
 const ROW_LAYOUT_KEY = "mailroom.rowLayout";
 const PANE_LAYOUT_KEY = "mailroom.paneLayout";
 const PANE_SPLIT_KEY = "mailroom.paneSplit";
-const TRAY_OPEN_KEY = "mailroom.desk.trayOpen";
-/** Which desk sections are folded to their headings (#375 increment 7). */
-const COLLAPSED_KEY = "mailroom.desk.collapsed";
 /** The last layout the reading pane was BESIDE the list in (#375 increment 5).
  *  `messageOpens: "focused"` is `PaneLayout "off"`, and going back to "beside"
  *  has to restore the orientation the user chose rather than silently picking
@@ -337,76 +334,16 @@ export function watchSystemTheme(getTheme: () => Theme): () => void {
   return () => mq.removeEventListener("change", onChange);
 }
 
-/** Whether the desk's in-tray strip is expanded (#375).
- *
- * A device preference, like theme and density, and stored the same way: how
- * much room the tray deserves depends on the screen you are looking at, not on
- * the account. It defaults to CLOSED — the strip states the backlog in one line
- * and the desk below it is what the screen is for.
- */
-export function loadTrayOpen(): boolean {
-  try {
-    return localStorage.getItem(TRAY_OPEN_KEY) === "1";
-  } catch {
-    // A browser with storage disabled loses the memory, never the app.
-    return false;
-  }
-}
-
-export function saveTrayOpen(open: boolean): void {
-  try {
-    localStorage.setItem(TRAY_OPEN_KEY, open ? "1" : "0");
-  } catch {
-    /* see loadTrayOpen */
-  }
-}
-
-/**
- * The desk sections folded to their headings (#375 increment 7).
- *
- * A DEVICE PREFERENCE, like the tray strip above and for a stronger version of
- * the same reason: folding is how the phone fits a dozen areas on a screen four
- * inches tall, and syncing that to the desktop would fold sections on a monitor
- * that had room for all of them. There is no server field for it and there
- * should not be.
- *
- * ⚠ THE ENCODING IS DELIBERATELY NOT JSON. The members are ULIDs (ADR-007:
- * Crockford base32, so no commas, no braces, no quotes) plus the literal
- * `unsorted`, which makes a comma-separated list both sufficient and immune to
- * the one failure JSON has here — a half-written or hand-edited value throwing
- * inside a render. Sorted on the way out so the same set is always the same
- * string, which is what makes the round trip testable at all.
- */
-export function encodeCollapsed(ids: ReadonlySet<string>): string {
-  return [...ids].filter((id) => id !== "").sort().join(",");
-}
-
-export function decodeCollapsed(raw: string | null): Set<string> {
-  if (!raw) return new Set();
-  return new Set(raw.split(",").filter((id) => id !== ""));
-}
-
-export function loadCollapsedSections(): Set<string> {
-  try {
-    return decodeCollapsed(localStorage.getItem(COLLAPSED_KEY));
-  } catch {
-    // A browser with storage disabled loses the memory, never the app — and an
-    // empty set is the safe direction to fail in: nothing hidden.
-    return new Set();
-  }
-}
-
-export function saveCollapsedSections(ids: ReadonlySet<string>): void {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, encodeCollapsed(ids));
-  } catch {
-    /* see loadCollapsedSections */
-  }
-}
+// TWO DEVICE PREFERENCES THIS FILE USED TO KEEP are gone (#151): whether the
+// in-tray strip was expanded (`mailroom.desk.trayOpen`) and which desk sections
+// were folded to their headings (`mailroom.desk.collapsed`). The strip no longer
+// expands and the headings no longer fold — the tabs narrow the desk instead.
+// What a browser already stored under those keys is simply never read again; it
+// is not migrated, translated or cleared, because it is harmless where it sits.
 
 /** The sidebar's "Views" group (Unread, In-tray, Snoozed): folded unless the user
  * opened it, remembered per device. A plain "1" / absent, not JSON, for the same
- * reason the collapsed sections are not (see encodeCollapsed). */
+ * reason the stored lists elsewhere in this file are not JSON. */
 const VIEWS_OPEN_KEY = "mailroom.sidebar.viewsOpen";
 
 export function loadViewsOpen(): boolean {

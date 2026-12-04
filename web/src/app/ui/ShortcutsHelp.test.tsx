@@ -63,6 +63,18 @@ describe("the shortcut sheet", () => {
     expect(where("Ctrl/⌘+Enter")).toBe("writing");
     expect(where("1–9")).toBe("desk");
     expect(where("← / →")).toBe("desk");
+    expect(where("[ / ]")).toBe("desk");
+  });
+
+  it("lists the next-tab keys in the sheet and in the guide, and no longer names the old halves (#151)", () => {
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
+    const text = host.textContent ?? "";
+    expect(text).toContain("previous / next tab");
+    expect(text).not.toContain("Review first");
+    expect(text).not.toContain("Everything else");
+    const guide = Object.values(guides)[0] ?? "";
+    expect(guide).toContain("| `[` / `]` |");
+    expect(guide).not.toContain("Review first");
   });
 
   it("the - key's row says it works in the Needs sorting queue", () => {

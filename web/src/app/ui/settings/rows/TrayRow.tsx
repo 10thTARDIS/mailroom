@@ -8,7 +8,7 @@
 // per-login number this row reads and writes.
 //
 // ⚠ NOTHING READS IT BACK YET. The strip's "over a week" nudge
-// (ui/desk/TrayStrip.tsx) comes from a fixed `WEEK_MS` (core/desk.ts), not from
+// (ui/desk/DeskStrip.tsx) comes from a fixed `WEEK_MS` (core/desk.ts), not from
 // this setting — so today the field records an intention the tray strip does
 // not act on.
 //

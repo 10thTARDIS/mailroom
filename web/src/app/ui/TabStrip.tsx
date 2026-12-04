@@ -59,7 +59,7 @@ export function TabStrip({
   const current = currentTab(view);
 
   return (
-    <div className="tab-strip" role="tablist" aria-label={label}>
+    <div className="tab-strip" role="tablist" aria-label={label} data-scroll-x="intentional">
       {enabled.map((t) => {
         const selected = t.tab === current;
         return (

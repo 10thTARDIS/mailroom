@@ -19,8 +19,15 @@ a `role="grid"`:
 | the list (`ul.desk-list`) | `grid` | `tabIndex=0`, `aria-rowcount`, `aria-multiselectable`, `aria-activedescendant` |
 | each item (`li.desk-item`) | `row` | `aria-rowindex` (one-based, into the whole list — not into what is rendered) |
 | a message row's three regions | `gridcell` | sender · subject+preview · time and marks |
-| an area heading | `rowheader` | holds the `<h2><button aria-expanded>` it already was |
-| the line, a drawer, "show more", a section error, the empty state | one `gridcell` | |
+| an area's label (the All tab only) | `rowheader` | holds an `<h2>` that is a plain label, **not a control**: no button, no `aria-expanded`, nothing folds (v1.105 beta 2). It stays an `<h2>` so a reader can still jump between areas by heading |
+| the line, a drawer's label (the All tab only), "show more", a section error, the empty state | one `gridcell` | |
+
+**One grid per tab, with the drawer inside it** (v1.105 beta 2). A tab's list is
+the mail that needs you, then the line, then that area's drawer, all as rows of
+the same `role="grid"`: `aria-rowcount` and `aria-rowindex` count straight
+through the line, `j`/`k` and the arrow keys cross it, and a drawer's messages are
+ordinary message rows (the same names, selection and cursor) that carry only an
+`is-quiet` class. The grid sits inside the tab panel below.
 
 **Focus is on the container, with `aria-activedescendant` naming the cursor row —
 not a roving `tabIndex`.** The list is virtualised, so a row can unmount while it
@@ -87,8 +94,8 @@ open moving the cursor also moves the reading pane.
 
 **`Tab` is Tab again.** It used to switch desk halves while focus was in the
 list, which trapped the keyboard in both directions *and* meant Tab could never
-reach the controls inside the list — a section's fold, a drawer's Open, the
-line's stricter/looser were unreachable. The halves move on the tabs' own arrows.
+reach the controls inside the list — the line's stricter/looser and a drawer's
+Archive all were unreachable. The tabs move on their own arrows.
 
 ## One live region
 
@@ -116,9 +123,11 @@ does not re-announce the sentence around it).
 | rail / bottom bar | `<nav aria-label>` |
 | the route | `<main id="messages" tabIndex={-1}>` — the skip link's target, with a visible focus edge |
 | reading pane | `<aside aria-label={subject}>` → `complementary` |
-| desk halves | `role="tablist"` of `role="tab"`, one tab stop, `aria-controls` → the grid. Each tab is named explicitly ("Review first, 6 messages") rather than from its label plus a count pill, because the grid BORROWS that name: a grid cannot also be a `tabpanel`, so it takes the panel's place and its name |
+| the desk's tabs | `role="tablist"` (`aria-label` "Areas") of `role="tab"`: **All**, then one per area in rail order, then **Needs sorting** while it holds mail. One tab stop (roving `tabIndex`), `aria-selected`, `aria-controls` → `#desk-panel`. Left, Right, Home and End move between tabs and **select as they go** (automatic activation), moving focus with the selection; they stop at the ends. Each tab is named explicitly ("Bills, 4 to review") rather than from its name plus a count pill, because the panel and the grid BORROW that name. **The row never wraps** (it scrolls sideways and keeps the selected tab in view); an area with nothing above the line and an empty drawer is `is-dimmed`, drawn in the muted colour and italic, and is still a tab. `[` and `]` step to the previous and next tab from anywhere on the desk |
+| the desk's tab panel | `role="tabpanel"` `#desk-panel`, `aria-labelledby` → the selected tab, and holding the grid, which carries the same `aria-labelledby`. **axe has no rule that a tab panel has a name**, so the lane asserts it itself (`tabPanelProblems`, exit 7) and proves it can fail by stripping the label |
+| the in-tray and follow-up strip | `<nav aria-label="In-tray and follow-ups">` of links to the In-tray page. It never expands: no button, no `aria-expanded`. The follow-up list itself (a region named "Follow up", each row's action group named by its row) is on the In-tray page |
 | the line | `role="slider"`, `aria-valuemin=0` / `max=1` / `now`, and an `aria-valuetext` that states the split rather than the number |
-| toolbars | `role="toolbar" aria-label`, every button a word, or (when the width is short) an icon whose `aria-label` and `title` are that word. **No toolbar wraps** (v1.105, exit 37 in the lane at 1440, 1024, 768, 390 and 320 px). The reading toolbar's five actions (Archive, In-tray, Snooze, Reply, Reply all) are always on the bar and turn into icons rather than moving into More; More's contents are the same at every width. The desk's selection toolbar keeps Archive, In-tray and Re-file on the bar with the less common bulk actions in More. The composer's Send row shortens its status and turns its secondary buttons into icons |
+| toolbars | `role="toolbar" aria-label`, every button a word, or (when the width is short) an icon whose `aria-label` and `title` are that word. **No toolbar wraps** (v1.105, exit 37 in the lane at 1440, 1024, 768, 390 and 320 px). The reading toolbar's five actions (Archive, In-tray, Snooze, Reply, Reply all) are always on the bar, on a phone too, and turn into icons rather than moving into More (the phone row is always icons); More's contents are the same at every width. The desk's selection toolbar keeps Archive, In-tray and Re-file on the bar with the less common bulk actions in More. The composer's Send row shortens its status and turns its secondary buttons into icons |
 | the composer's formatting bar | `role="toolbar"`, **always one row** (v1.105: it never wraps and never scrolls sideways) with **one tab stop** (roving `tabIndex`; Left, Right, Home and End move along what is on the bar *now*: Text style, the controls that fit, More). The editing surface is a `role="textbox" aria-multiline` named "Message". **Text style** (font and size together) and **More** are menu buttons (`aria-haspopup="menu"`, `aria-expanded`; Down opens, Escape closes and returns to the button) that open a real `role="menu"` with Up, Down, Home and End: font and size are `menuitemradio`s in two headed groups, the toggles in More (strike, code, subscript, superscript, code block, header row, and any primary control that has moved in) are `menuitemcheckbox`es with `aria-checked`, the rest `menuitem`s; an unavailable one uses `aria-disabled`. When the bar is narrower than its controls, the rightmost primary controls move into More (a measured overflow, `ui/overflow.ts`), at the top, in their order. Primary: Bold, Italic, Underline (`aria-pressed`, and each title lists its shortcut), the two lists, quote, link. More: strikethrough, code, subscript, superscript, picture, Insert table, Clear formatting, then undo, redo, text and highlight colour, indent, outdent and code block. The two colour items open a named palette row under the bar (`aria-expanded` is not on a menu item: the row is `role="group"`; focus moves into it, the arrow keys step through the named swatches, Escape closes it and returns to More). Indent is Ctrl+] and Outdent Ctrl+[. Tab leaves the body (it does not indent a list item or a paragraph). **Tables (ADR-051 beta 4):** *Insert table* is in More always; the eight table tools (add row above and below, add column left and right, delete row, delete column, *Header row*, delete table) appear in More under a **Table** heading only while the cursor is in a table (v1.105: they used to sit on the bar `aria-disabled` outside one, which is what made the bar thirty controls wide). They are in More, not on the bar, so the bar never changes size under the user and the fixed-size body's layout checks, #83, never see it shift. *Insert table* is `aria-disabled` inside a table (tables stay simple, no table in a cell). *Header row* is a toggle (`aria-pressed`). There is no merge, split or resize control. In the body, the arrow keys move between cells (ProseMirror's own cell navigation: at the edge of a cell's text an arrow crosses into the next cell, and Up and Down move between rows), and **Tab and Shift+Tab leave the editor from every cell**, the last one included: the table extension's own Tab (which adds a row at the last cell) is switched off. A table wider than the body scrolls sideways inside the editing surface, which is the focusable scroller; the page does not. The editor is a separate chunk, so the composer shows a polite "Loading the editor…" status until it arrives, and the axe lane waits for the real surface before it measures (ADR-051). **Quoted originals (ADR-051 beta 5):** a reply or forward opens with the original quoted inside the body as ordinary content, a `blockquote` under the attribution paragraph, so a screen reader reads it as a quotation in the editing surface and the arrow keys move through it like any text. There is no new control and no live region. Where the quote left something out it says so in plain text inside the quote ("[picture not included]", "[The rest of the original message is not included]"), which is the only way a non-visual reader would learn that a picture or the tail was dropped; a flattened newsletter reads as plain headings, paragraphs and lists in order, and a kept data table keeps its header cells (`th scope="col"`) |
 | sender popover | `role="tooltip"` while hovered (the anchor points `aria-describedby` at it), `role="dialog"` once pinned |
 | attachment viewer | `role="dialog" aria-modal`, focus trapped, Escape closes and returns focus |
@@ -161,9 +170,12 @@ line, `Escape` cancels. `Home`/`End` are deliberately unimplemented — their
 slider meaning is "jump to the minimum/maximum", and the ends of this range are
 "show everything" and "show nothing".
 
-**A drawer's disclosure button is named** "Promotions drawer, 24 messages,
-auto-archives after 30 days" (or "never auto-archives", or with ", sweep off"
-appended). The visible word stays Open/Close; the state is `aria-expanded`'s job.
+**The line says what is below it** (v1.105 beta 2): its visible words are "the
+line" and a summary, "2 in the drawer · clears after 7 days" on an area's tab
+(or "never clears", or with "· sweep off" appended) and "37 in the drawers" on All,
+where each drawer has its own label ("Promotions drawer · 24 · clears after 30
+days"). A drawer is not a disclosure any more, so it has no `aria-expanded`; its
+**Archive all** is named for the area ("Archive all in Promotions").
 
 ## Focus when a surface takes over
 
@@ -232,8 +244,9 @@ an empty desk is the shape of the mistake this project keeps a rule about.
 Two instruments, because one of them cannot see most of this file:
 
 **axe-core** (exact-pinned devDependency; nothing in `src/` imports it) runs over
-fifteen surfaces — the day-one setup wizard (`#/setup`), desk / Review first, desk
-/ Everything else with a drawer open, the in-tray page, All mail, Settings,
+sixteen surfaces — the day-one setup wizard (`#/setup`), the desk's All tab, the
+desk's **tab row** (v1.105 beta 2), an area's tab showing the line and its drawer,
+the in-tray page, All mail, Settings,
 Settings with a section open, the composer, **the composer reached by reloading its URL** (the warm path once stayed green while a reload hung), the reading pane, the sender popover
 pinned, the attachment viewer, focused reading, **the desk in the multi-line row
 layout**, and **the desk at the largest text size** — in **three themes** (light,
@@ -252,7 +265,8 @@ line names an element, the **worst ratio it was actually measured at**, and why
 consumes — is asserted after each step of the desk's core loop: opening the app,
 moving between rows, archiving (with `g u`, the Undo button's name, and the
 `role="timer"` holding while focused), flagging, crossing the line, the line's
-slider and its `aria-valuetext`, switching halves and opening a drawer, and a
+slider and its `aria-valuetext`, moving between tabs, the tab panel's name, the
+drawer below the line and `j`/`k` crossing the line inside a tab, and a
 fault replacing the header sentence. Each step asserts the computed **role, name,
 value and states** of the active row or focused node, plus the text of the live
 region — the inputs to any announcement — and the transcript is printed, so the
@@ -332,7 +346,9 @@ instruments can see:
 | the desk's grid | `#desk-grid` |
 | the in-tray page's grid | `#tray-grid` |
 | a row | `<gridId>-item-<itemKey>`, non-word characters replaced by `-` (`#desk-grid-item-r-01J…` for a message row, `#desk-grid-item-line`, `#desk-grid-item-d-<areaId>`) |
-| the desk's tabs | `#desk-tab-review`, `#desk-tab-rest` |
+| the desk's tabs | `#desk-tab-<id>`: `#desk-tab-all`, `#desk-tab-<areaId>`, `#desk-tab-unsorted`; the row `.desk-tabs` |
+| the desk's tab panel | `#desk-panel` |
+| the in-tray strip | `nav.desk-strip`, its follow-up link `a.desk-strip-followup` |
 | the line's slider | `#desk-line-slider` |
 | the header sentence | `p.desk-header[role=status]` |
 | the toast container | `div.toasts[role=status]`, an undo toast's button `.toast-undo .toast-undo-action`, its countdown `.toast-countdown[role=timer]` |

@@ -13,7 +13,7 @@ Message HTML is cleaned on the server and shown in a sandbox, so a message canno
 
 Above an open message, the toolbar always shows the same five actions in the same order: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. When the pane is too narrow for their words, they turn into icons with the same names (hold the pointer over one to see its name) instead of moving anywhere else. **More** holds the same items every time: **Mute conversation**, **Forward**, **Delete**, **Pin**, **Important**, **Label**, **Re-file** (when you have areas), **Create rule**, **Print** and **View source…**, plus **Does not need sorting** on a message Mailroom still has a question about.
 
-On a phone (740 px wide or less) the toolbar is docked to the bottom with four actions and **More**: **Archive**, **In-tray**, **Snooze** and **Reply**. **Reply all** goes first in **More** there, ahead of **Mute conversation**. It is the same four at every phone width.
+On a phone, or a window 740 px wide or less, the toolbar is docked to the bottom with the same five actions as icons, followed by **More**: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. Each icon carries its name for screen readers, and shows it as a tooltip when you hover over it with a mouse.
 
 ## Remote images
 

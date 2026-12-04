@@ -60,7 +60,8 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 | `1`–`9` | Re-file into the Nth area (in Needs sorting: place it there) |
 | `Shift+↑` | Move above the line: this belongs on the surface |
 | `Shift+↓` | Move below the line: this belongs in the drawer |
-| `←` / `→` | Switch between Review first and Everything else (with a tab focused) |
+| `[` / `]` | Go to the previous or next tab (All, then each area) |
+| `←` / `→` | Switch between tabs (with a tab focused) |
 
 ## Related
 

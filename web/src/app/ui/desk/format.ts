@@ -327,44 +327,43 @@ export function asOfText(seconds: number | null): string {
 }
 
 /**
- * WHAT A DRAWER'S DISCLOSURE BUTTON IS CALLED (#447).
- *
- * The button's visible word is "Open" / "Close", and until this issue that was
- * also its accessible name — so a reader tabbing down the Everything-else tab
- * heard "Open, button. Open, button. Open, button." once per area, with no way to
- * tell which drawer any of them belonged to. The name now carries the three facts
- * the row prints beside it: whose drawer, how much is in it, and what will happen
- * to it on its own.
- *
- * THE VISIBLE WORD STAYS. It is the shortest true label for a pointer, and the
- * state is on `aria-expanded` rather than in this string — a name that said "Open"
- * while `aria-expanded` said "expanded" would be two answers to one question.
- *
- * THE PERIOD IS SPELLED OUT HERE AND ABBREVIATED ON SCREEN ("30 days" against
- * "30 d"). Not an inconsistency: the row is a fixed-height line with a column to
- * fit, and "d" read aloud is the letter d.
+ * WHAT A DRAWER DOES ON ITS OWN, in a few words: "clears after 7 days", "never
+ * clears", and "· sweep off" when the period is set but nothing runs it.
  *
  * `periodDays: null` is "never sweeps" — and is ALSO what the caller passes while
- * the preferences have not loaded (core/desk.ts drawerPeriodDays). This says
- * exactly what the visible line says in that case rather than inventing a third
- * sentence for a state the row does not distinguish either.
+ * the preferences have not loaded (core/desk.ts drawerPeriodDays), so this says
+ * exactly that rather than inventing a third sentence for a state nobody can
+ * tell apart.
+ *
+ * THE SWITCH IS CONSULTED HERE, not folded into the period: the period is an
+ * area's setting and the sweep's master switch is a login-level one that
+ * defaults to off (#443). On an instance nobody has switched on, every area
+ * reports a period and not one of them sweeps, so "clears after 7 days" alone
+ * would be a promise about the user's mail that nothing keeps. "sweep off" is
+ * APPENDED rather than replacing the period: the period is still what would
+ * happen if the switch were on, and hiding it would make the drawer sound
+ * unconfigured.
  */
-export function drawerButtonLabel(
-  area: string,
-  count: number,
-  periodDays: number | null,
-  sweepEnabled: boolean,
+export function sweepText(periodDays: number | null, sweepEnabled: boolean): string {
+  if (periodDays === null) return t("desk.drawer.noSweep");
+  const period = tCount("desk.drawer.sweepDays", periodDays);
+  return sweepEnabled ? period : `${period} · ${t("desk.drawer.sweepOff")}`;
+}
+
+/**
+ * THE LINE'S OWN SUMMARY: what is on the other side of it.
+ *
+ *   one area:  "2 in the drawer · clears after 7 days"
+ *   All:       "37 in the drawers"
+ *
+ * On All there are several drawers with several periods, so the single line
+ * says only the total and each drawer's own label (ui/desk/DrawerRow.tsx)
+ * says the rest.
+ */
+export function lineSummaryText(
+  drawerCount: number,
+  detail: { periodDays: number | null; sweepEnabled: boolean } | null,
 ): string {
-  const period = periodDays === null ? null : tCount("desk.drawer.sweepDays", periodDays);
-  const sweep =
-    period === null
-      ? t("desk.drawer.noSweep")
-      : // "sweep off" is APPENDED rather than replacing the period, exactly as the
-        // visible line appends it: the period is still this area's setting and
-        // still what would happen if the master switch were on, and hiding it
-        // would make the drawer sound unconfigured.
-        sweepEnabled
-        ? period
-        : `${period}, ${t("desk.drawer.sweepOff")}`;
-  return tCount("desk.drawer.button", count, { area, sweep });
+  if (detail === null) return t("desk.line.summaryAll", { n: drawerCount });
+  return `${t("desk.line.summaryOne", { n: drawerCount })} · ${sweepText(detail.periodDays, detail.sweepEnabled)}`;
 }

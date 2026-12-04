@@ -1118,7 +1118,7 @@ async function chooseTheme(page, theme) {
       page.evaluate((want) => document.documentElement.dataset["theme"] === want, theme.expect),
     13,
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
   const applied = await page.evaluate(() => document.documentElement.dataset["theme"]);
   if (applied !== theme.expect) {
@@ -1150,7 +1150,7 @@ async function chooseRowLayout(page, value) {
   await until("row layout " + value, 20000, () =>
     page.evaluate((want) => document.documentElement.dataset["rowLayout"] === want, value),
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
@@ -1166,7 +1166,7 @@ async function chooseTextSize(page, size) {
   await until("text size " + size, 20000, () =>
     page.evaluate((want) => document.documentElement.dataset["textSize"] === want, size),
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
@@ -1186,7 +1186,7 @@ async function chooseMessageOpens(page, value) {
     11,
     describePaneLayout(page),
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
@@ -1227,26 +1227,34 @@ const SURFACES = [
     },
   },
   {
-    name: "desk-review",
+    // THE ALL TAB (#151): every area's mail under non-interactive labels, one
+    // line, then every drawer.
+    name: "desk-all",
     async open(page) {
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
     },
   },
   {
-    name: "desk-rest-drawer-open",
+    // THE TAB ROW ON ITS OWN (#151): All selected, the row focused, so axe
+    // lints the tablist, its tabs' names and the dimmed tab (an area with
+    // nothing above the line and an empty drawer) in every theme.
+    name: "desk-tabs",
     async open(page) {
-      await load(page, "#/inbox/rest");
-      const sel = await focusFixtureDrawerButton(page);
-      await page.click(sel);
-      await until("a drawer opened", 30000, () =>
-        page.evaluate(
-          () => document.querySelectorAll('.desk-drawer button[aria-expanded="true"]').length > 0,
-        ),
-      );
-      await until("the open drawer has rows", 30000, () =>
-        page.evaluate(() => document.querySelectorAll("#desk-grid li.desk-item-row").length > 0),
-      );
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await waitForSelectorD(page, '.desk-tabs[role="tablist"] [role="tab"][aria-selected="true"]', {
+        timeout: 30000,
+      });
+      await page.evaluate(() => document.querySelector('.desk-tabs [role="tab"][aria-selected="true"]').focus());
+    },
+  },
+  {
+    // AN AREA'S TAB SHOWING THE LINE AND ITS DRAWER (#151): the fixture's drawer
+    // area, whose rows are drawn BELOW the line in the same grid.
+    name: "desk-area-line-drawer",
+    async open(page) {
+      await openFixtureDrawerTab(page);
     },
   },
   {
@@ -1327,7 +1335,7 @@ const SURFACES = [
   {
     name: "compose",
     async open(page) {
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
       // `c` — the key, not the URL, so the shell's own chain is what opens it.
       await page.keyboard.press("c");
@@ -1402,7 +1410,7 @@ const SURFACES = [
     // is checked by quotedReplyCarry, last.
     name: "compose-reply-quoted-newsletter",
     async open(page) {
-      await load(page, "#/inbox/review?compose=reply:" + FIX.newsletter.id);
+      await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
       await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
       await waitForEditor(page);
       await waitForQuote(page);
@@ -1425,7 +1433,7 @@ const SURFACES = [
     // real composer matches, so this wait IS the assertion.
     name: "compose-cold-forward",
     async open(page) {
-      await load(page, "#/inbox/review?compose=forward:" + FIX.attachment.id);
+      await load(page, "#/inbox/all?compose=forward:" + FIX.attachment.id);
       await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
       await waitForEditor(page);
     },
@@ -1604,56 +1612,40 @@ const SURFACES = [
 ];
 
 /**
- * Open the ONE drawer the fixture put mail in, by NAME.
+ * Open the tab of the ONE area whose drawer the fixture put mail in, and wait
+ * for that drawer's rows to be drawn BELOW THE LINE (#151).
  *
- * ⚠ NOT "the first closed drawer". Everything else lists one drawer per area, and
- * most of them are empty — a drawer with nothing in it opens, says
- * `aria-expanded="true"`, and produces no rows, which would make "rows appeared
- * beneath it" fail for a reason that has nothing to do with disclosure. The
- * fixture manifest names the drawer that has a count, so this asks for that one.
+ * ⚠ NOT "the first area's tab". Most areas have an empty drawer — a tab for one
+ * of them shows the line and nothing under it, which would make "rows appeared
+ * below the line" fail for a reason that has nothing to do with the layout. The
+ * fixture manifest names the area that has a drawer count, so this asks for that
+ * one, and says plainly when the count it measured is not what the server's
+ * summary promised.
  */
-async function openFixtureDrawer(page) {
-  await waitForSelectorD(page, ".desk-drawer button[aria-expanded]", { timeout: 30000 });
-  const found = await page.evaluate((name) => {
-    const drawers = Array.from(document.querySelectorAll(".desk-drawer"));
-    const hit = drawers.find((d) => {
-      const n = d.querySelector(".desk-drawer-name");
-      return !!n && n.textContent.trim() === name;
-    });
-    if (!hit) return { err: "no drawer row called " + name };
-    const btn = hit.querySelector("button[aria-expanded]");
-    if (!btn) return { err: "the " + name + " drawer has no disclosure button" };
-    const count = Number((hit.querySelector(".desk-drawer-count") || {}).textContent || "0");
-    return { count, expanded: btn.getAttribute("aria-expanded"), label: btn.getAttribute("aria-label") };
-  }, FIX.drawerArea.name);
-  if (found.err) throw new Fail(14, "NOFIXTURE " + found.err);
-  if (!(found.count > 0)) {
-    throw new Fail(
-      14,
-      "NOFIXTURE the " + FIX.drawerArea.name + " drawer shows " + found.count + " messages",
-    );
+async function openFixtureDrawerTab(page) {
+  await load(page, "#/inbox/" + FIX.drawerArea.id);
+  await waitForDesk(page);
+  await waitForSelectorD(page, '#desk-grid li.desk-item-line', { timeout: 30000 });
+  const found = await until(
+    "the " + FIX.drawerArea.name + " drawer's rows are drawn below the line",
+    30000,
+    () =>
+      page.evaluate(() => {
+        const line = document.querySelector("#desk-grid li.desk-item-line");
+        if (!line) return false;
+        const at = Number(line.getAttribute("aria-rowindex") || "0");
+        const below = [...document.querySelectorAll("#desk-grid li.desk-item-row")].filter(
+          (li) => Number(li.getAttribute("aria-rowindex") || "0") > at,
+        );
+        return below.length > 0 ? { below: below.length, quiet: below.filter((li) => li.classList.contains("is-quiet")).length } : false;
+      }),
+    20,
+    () => page.evaluate(() => "NOFIXTURE no row below the line; rows=" + document.querySelectorAll("#desk-grid li.desk-item-row").length),
+  );
+  if (found.quiet !== found.below) {
+    throw new Fail(14, "NOFIXTURE " + found.below + " row(s) below the line but only " + found.quiet + " drawn quiet");
   }
   return found;
-}
-
-/** Focus the fixture drawer's disclosure button, and return the node's own
- * selector so callers can read it back out of the AX tree. */
-async function focusFixtureDrawerButton(page) {
-  await openFixtureDrawer(page);
-  const ok = await page.evaluate((name) => {
-    const drawers = Array.from(document.querySelectorAll(".desk-drawer"));
-    const hit = drawers.find((d) => {
-      const n = d.querySelector(".desk-drawer-name");
-      return !!n && n.textContent.trim() === name;
-    });
-    const btn = hit && hit.querySelector("button[aria-expanded]");
-    if (!btn) return false;
-    btn.id = "a11y-drawer-disclosure";
-    btn.focus();
-    return document.activeElement === btn;
-  }, FIX.drawerArea.name);
-  if (!ok) throw new Fail(14, "NOFIXTURE could not focus the " + FIX.drawerArea.name + " drawer button");
-  return "#a11y-drawer-disclosure";
 }
 
 /** The desk with the fixture's ATTACHMENT message open — the one message that can
@@ -1766,7 +1758,7 @@ async function discardComposer(page) {
   await until("the composer has closed", 30000, () => page.evaluate(() => !document.querySelector("section.compose")));
 }
 
-async function openTheAttachmentMessage(page, list = "inbox/review") {
+async function openTheAttachmentMessage(page, list = "inbox/all") {
   await load(page, "#/" + list + "?m=" + FIX.attachment.id);
   await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
   await until("the open message is the fixture's", 30000, () =>
@@ -2272,7 +2264,7 @@ async function scrollAwayFromCursor(page) {
 async function paneClosesInOneStep(page) {
   const results = [];
   for (const how of ["Escape", "close button"]) {
-    await load(page, "#/inbox/review");
+    await load(page, "#/inbox/all");
     await waitForDesk(page);
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll("#desk-grid li.desk-item-row")].slice(0, 3).map((li) => li.id),
@@ -3068,8 +3060,27 @@ async function followUpGroupProblems(page, cdp) {
 }
 
 async function followUpSurfaces(page, cdp) {
-  await load(page, "#/inbox/review");
+  // THE DESK'S STRIP only COUNTS the nudges and links to the in-tray page (#151);
+  // the list, with Done and Snooze, is on that page. Both halves are checked.
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
+  await until(
+    "follow-up: the desk's strip counts the nudge",
+    45000,
+    () => page.evaluate(() => !!document.querySelector("nav.desk-strip a.desk-strip-followup")),
+    25,
+    () => page.evaluate(() => "NOFIXTURE no Follow up link on the strip: " + ((document.querySelector("nav.desk-strip") || {}).textContent || "no strip")),
+  );
+  const stripLinks = await page.evaluate(() => ({
+    hrefs: [...document.querySelectorAll("nav.desk-strip a")].map((a) => a.getAttribute("href")),
+    expanders: document.querySelectorAll("nav.desk-strip [aria-expanded], nav.desk-strip button").length,
+    text: (document.querySelector("nav.desk-strip") || {}).textContent,
+  }));
+  if (stripLinks.expanders !== 0 || !stripLinks.hrefs.every((h) => /^#\/tray/.test(h || ""))) {
+    throw new Fail(25, "FOLLOWUP strip: " + JSON.stringify(stripLinks) + " — want links to the in-tray page and nothing that expands");
+  }
+  await page.click("nav.desk-strip a.desk-strip-followup");
+  await waitForSelectorD(page, "#tray-grid[role=grid]", { timeout: 30000 });
   await until(
     "follow-up: the strip is drawn",
     45000,
@@ -3101,8 +3112,8 @@ async function followUpSurfaces(page, cdp) {
   console.log("control followup-group-name tripped=yes");
 
   // Done: gone now, and still gone after a reload (stored, not hidden).
-  await load(page, "#/inbox/review");
-  await waitForDesk(page);
+  await load(page, "#/tray");
+  await waitForSelectorD(page, "#tray-grid[role=grid]", { timeout: 30000 });
   await until(
     "follow-up: the strip is back after the control's reload",
     45000,
@@ -3122,8 +3133,8 @@ async function followUpSurfaces(page, cdp) {
     () => page.evaluate((n) => document.querySelectorAll("li.desk-followup-item").length === n - 1, before),
     25,
   );
-  await load(page, "#/inbox/review");
-  await waitForDesk(page);
+  await load(page, "#/tray");
+  await waitForSelectorD(page, "#tray-grid[role=grid]", { timeout: 30000 });
   // Give FollowUp/get its turn before counting: the strip is drawn after it.
   await new Promise((r) => setTimeout(r, 3000));
   const after = await page.evaluate(() => document.querySelectorAll("li.desk-followup-item").length);
@@ -3644,7 +3655,7 @@ async function apiKeysSurfaces(page, cdp) {
     }
 
     // ---- the desk with the banner -----------------------------------------
-    await load(page, "#/inbox/review");
+    await load(page, "#/inbox/all");
     await waitForDesk(page);
     await until("apikeys: the banner says two are waiting", 30000, () =>
       page.evaluate(() => /2 actions waiting for your approval/.test((document.querySelector(".pending-banner") || {}).textContent || "")),
@@ -3706,7 +3717,7 @@ async function apiKeysSurfaces(page, cdp) {
       await openTokenDialog(page, "Phone token " + theme.name);
       await shoot(page, "phone-" + theme.name + "-token");
       await page.click(".apikey-token-done");
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
       await page.screenshot({ path: "/tmp/shots/phone-" + theme.name + "-banner.png" });
       console.log("shot phone-" + theme.name + "-banner");
@@ -3876,7 +3887,7 @@ async function keysSurfaces(page, cdp) {
 
   // ---- the desk's expiry banner -------------------------------------------
   await page.evaluate(() => localStorage.removeItem("mailroom.keyWarnings.dismissed"));
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   await until("keys: the desk warns about the ten-day key", 30000, () =>
     page.evaluate(() => {
@@ -3897,7 +3908,7 @@ async function keysSurfaces(page, cdp) {
   // Dismissed stays dismissed across a reload (localStorage).
   await page.evaluate(() => [...document.querySelectorAll(".key-expiry-banner button")].find((b) => (b.textContent || "").trim() === "Dismiss").click());
   await until("keys: Dismiss took the banner away", 10000, () => page.evaluate(() => !document.querySelector(".key-expiry-banner")), 29);
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   await sleep(1500);
   if (await page.$(".key-expiry-banner")) throw new Fail(29, "KEYS a dismissed warning came back on reload");
@@ -4392,11 +4403,73 @@ async function contactsSurfaces(page, cdp) {
   return ids;
 }
 
+/**
+ * THE TAB PANEL IS NAMED BY ITS TAB (#151). axe has no rule that a `tabpanel`
+ * has a name (it is not in WCAG's text and axe's rule set leaves it out), so this
+ * lane asserts it itself, the way it does for the follow-up groups: the panel's
+ * computed role and name are read from Chromium's accessibility tree, the name
+ * must be the selected tab's, and every tab must control the panel that exists.
+ * The in-run negative control strips the label and requires this to go red.
+ */
+async function tabPanelProblems(page, cdp) {
+  const facts = await page.evaluate(() => {
+    const sel = document.querySelector('.desk-tabs [role="tab"][aria-selected="true"]');
+    const tabs = [...document.querySelectorAll('.desk-tabs [role="tab"]')];
+    return {
+      selected: sel ? sel.getAttribute("aria-label") : null,
+      panel: !!document.querySelector('#desk-panel[role="tabpanel"]'),
+      controls: tabs.every((t) => t.getAttribute("aria-controls") === "desk-panel"),
+      count: tabs.length,
+    };
+  });
+  const bad = [];
+  if (!facts.panel) bad.push("no #desk-panel with role=tabpanel");
+  if (!facts.controls) bad.push("a tab's aria-controls does not name #desk-panel");
+  if (facts.count < 2) bad.push("only " + facts.count + " tab(s)");
+  const ax = await axCDP(cdp, "#desk-panel");
+  if (!ax || ax.role !== "tabpanel" || !ax.name || (facts.selected && ax.name !== facts.selected)) {
+    bad.push("the panel is role=" + (ax && ax.role) + " name=" + JSON.stringify(ax && ax.name) + ", want a tabpanel named " + JSON.stringify(facts.selected));
+  }
+  return bad;
+}
+
+/**
+ * `j` and `k` move across THE LINE inside a tab (#151): the drawer's rows are in
+ * the same grid as the mail above it, so the cursor walks into them. Starts on
+ * the last row above the line (reached with Home and the arrows, which open
+ * nothing) and reports where it went.
+ */
+async function crossTheLineByKeyboard(page, cdp, tabName) {
+  const lineIndex = await page.evaluate(() => Number(document.querySelector("#desk-grid li.desk-item-line").getAttribute("aria-rowindex")));
+  const above = await page.evaluate(
+    (at) => [...document.querySelectorAll("#desk-grid li.desk-item-row")].filter((li) => Number(li.getAttribute("aria-rowindex")) < at).length,
+    lineIndex,
+  );
+  await page.evaluate(() => document.querySelector("#desk-grid").focus());
+  await page.keyboard.press("Home");
+  for (let i = 0; i < above - 1; i += 1) await page.keyboard.press("ArrowDown");
+  const from = await until("cross: the cursor is on the last row above the line", 10000, async () => {
+    const r = await readActiveRow(page, cdp);
+    return !r.err && r.rowindex < lineIndex ? r : false;
+  }, 9);
+  await page.keyboard.press("j");
+  const into = await until("cross: j moved the cursor below the line", 10000, async () => {
+    const r = await readActiveRow(page, cdp);
+    return !r.err && r.rowindex > lineIndex ? r : false;
+  }, 9);
+  await page.keyboard.press("k");
+  const back = await until("cross: k moved the cursor back above the line", 10000, async () => {
+    const r = await readActiveRow(page, cdp);
+    return !r.err && r.rowindex < lineIndex ? r : false;
+  }, 9);
+  return tabName + ":" + from.rowindex + "->" + into.rowindex + "->" + back.rowindex + " (line at " + lineIndex + ")";
+}
+
 async function announcementScript(page, cdp) {
   console.log("--- the announcement script (light theme; this is about the tree, not colour)");
 
   // ---- 1. open ------------------------------------------------------------
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
   // The skip link's target, then the grid — the two tab stops a keyboard user
   // actually crosses to get here.
@@ -4638,8 +4711,10 @@ async function announcementScript(page, cdp) {
   );
 
   // ---- 6. the line --------------------------------------------------------
-  // It is the LAST item of a virtualised list, so it has to be scrolled to
-  // before it is in the document at all.
+  // Since v1.105 beta 2 the line sits BETWEEN the mail and the drawer, not at the
+  // end of the list, so "scrolled to the bottom" no longer brings it into view —
+  // it is the LAST ROW (the drawer's) that proves the window follows the scroll,
+  // and the pane is scrolled back to the top afterwards to reach the line.
   //
   // ⚠ AT A SHORT VIEWPORT, SO THIS SCROLL IS LOAD-BEARING (#673). At 1100px the
   // whole list fits in the first window and the scroll below moved nothing, which
@@ -4664,7 +4739,7 @@ async function announcementScript(page, cdp) {
   // The window can lag a resize by a frame, so wait for it to be the short one.
   const shortBefore = await until("scroll: the window is shorter than the list", 15000, async () => {
     const d = await drawnRows();
-    return d.count > 0 && d.max < d.count && !d.hasLine ? d : false;
+    return d.count > 0 && d.max < d.count ? d : false;
   }).catch(async () => {
     const d = await drawnRows();
     throw new Fail(
@@ -4707,6 +4782,11 @@ async function announcementScript(page, cdp) {
       shortAfter.count +
       " at a 360px viewport",
   );
+  // Back to the top, where the line (mid-list now) is inside the window.
+  await page.evaluate(() => {
+    const pane = document.querySelector(".desk-pane");
+    if (pane) pane.scrollTop = 0;
+  });
   await waitForSelectorD(page, "#desk-line-slider", { timeout: 20000 });
   await page.evaluate(() => document.querySelector("#desk-line-slider").focus());
   const sliderBefore = await axSnapshot(page, "#desk-line-slider");
@@ -4787,64 +4867,94 @@ async function announcementScript(page, cdp) {
   // Back to the fixed viewport the rest of the run (and every axe pass) assumes.
   await page.setViewport(FULL_VIEWPORT);
 
-  // ---- 7. the other half, and a drawer ------------------------------------
-  await page.evaluate(() => document.querySelector("#desk-tab-review").focus());
+  // ---- 7. the tabs, the line, and a drawer below it -----------------------
+  // The arrow keys move between the tabs and SELECT as they go (automatic
+  // activation): from All, ArrowRight is the first area's tab.
+  await page.evaluate(() => document.querySelector("#desk-tab-all").focus());
   await page.keyboard.press("ArrowRight");
-  await until("tabs: Everything else is selected", 20000, () =>
+  const first = await until("tabs: the first area's tab is selected", 20000, () =>
     page.evaluate(() => {
-      const rest = document.querySelector("#desk-tab-rest");
+      const sel = document.querySelector('.desk-tabs [role="tab"][aria-selected="true"]');
       const grid = document.querySelector("#desk-grid");
-      return (
-        !!rest &&
-        rest.getAttribute("aria-selected") === "true" &&
-        !!grid &&
-        grid.getAttribute("aria-labelledby") === "desk-tab-rest"
-      );
+      const panel = document.querySelector("#desk-panel");
+      return sel && sel.id !== "desk-tab-all" && !!grid && !!panel &&
+        grid.getAttribute("aria-labelledby") === sel.id &&
+        panel.getAttribute("aria-labelledby") === sel.id &&
+        location.hash.indexOf("#/inbox/" + sel.id.replace("desk-tab-", "")) === 0 &&
+        document.activeElement === sel
+        ? { id: sel.id }
+        : false;
     }),
   );
-  const restTab = await axSnapshot(page, "#desk-tab-rest");
+  const firstTab = await axSnapshot(page, "#" + first.id);
   console.log(
-    'announce tabs     role=' +
-      (restTab && restTab.role) +
-      ' name="' +
-      (restTab && restTab.name) +
-      '" selected=' +
-      String(restTab && restTab.selected) +
-      " grid_labelled_by=desk-tab-rest",
+    'announce tabs     role=' + (firstTab && firstTab.role) + ' name="' + (firstTab && firstTab.name) +
+      '" selected=' + String(firstTab && firstTab.selected) + " panel_and_grid_labelled_by=" + first.id,
   );
   tally.announcements += 1;
-  const drawerSel = await focusFixtureDrawerButton(page);
-  const drawerBtn = await axCDP(cdp, drawerSel);
-  if (!drawerBtn || !/ drawer, \d+ message/.test(String(drawerBtn.name))) {
-    throw new Fail(
-      7,
-      "NONAME drawer: the disclosure is called " +
-        JSON.stringify(drawerBtn && drawerBtn.name) +
-        ' — want "<area> drawer, N messages, <sweep>"',
-    );
+  const panelOk = await tabPanelProblems(page, cdp);
+  if (panelOk.length) throw new Fail(7, "NONAME tab panel: " + JSON.stringify(panelOk));
+  // The in-run negative control: a tab panel that lost its label must be seen.
+  await page.evaluate(() => document.querySelector("#desk-panel").removeAttribute("aria-labelledby"));
+  const panelBroken = await tabPanelProblems(page, cdp);
+  tally.controlsRun += 1;
+  if (panelBroken.length === 0) {
+    throw new Fail(10, "CONTROLPASSED tab-panel-name — a tab panel with no name went unseen");
   }
-  const rowsBefore = await page.evaluate(
-    () => document.querySelectorAll("#desk-grid li.desk-item-row").length,
-  );
-  await page.keyboard.press("Enter");
-  await until("drawer: it says it is expanded", 20000, () =>
-    page.evaluate(
-      () => document.querySelectorAll('.desk-drawer button[aria-expanded="true"]').length > 0,
-    ),
-  );
-  const rowsAfter = await until("drawer: rows appeared beneath it", 30000, async () => {
-    const n = await page.evaluate(
-      () => document.querySelectorAll("#desk-grid li.desk-item-row").length,
-    );
-    return n > rowsBefore ? n : false;
+  tally.controlsTripped += 1;
+  console.log("control tab-panel-name tripped=yes");
+
+  // The fixture's drawer area: its tab shows its mail, THE LINE, and its drawer
+  // below it, all in the one grid.
+  await openFixtureDrawerTab(page);
+  const shape = await page.evaluate(() => {
+    const g = document.querySelector("#desk-grid");
+    const items = [...g.querySelectorAll(":scope > li.desk-item")].map((li) => ({
+      kind: li.className.replace(/.*desk-item-(\w+).*/, "$1"),
+      quiet: li.classList.contains("is-quiet"),
+      index: Number(li.getAttribute("aria-rowindex") || "0"),
+    }));
+    const line = items.find((i) => i.kind === "line");
+    const lineLi = g.querySelector("li.desk-item-line");
+    return {
+      grids: document.querySelectorAll("[role=grid]").length,
+      line: lineLi ? lineLi.textContent : null,
+      above: items.filter((i) => i.kind === "row" && line && i.index < line.index).length,
+      below: items.filter((i) => i.kind === "row" && line && i.index > line.index).length,
+      expanders: g.querySelectorAll("[aria-expanded]").length,
+      selectedName: ((document.querySelector('.desk-tabs [aria-selected="true"]') || {}).firstChild || {}).textContent,
+    };
   });
-  announce("drawer", drawerBtn, await liveText(page));
+  if (
+    shape.grids !== 1 || !shape.line || shape.line.indexOf("the line") < 0 || shape.line.indexOf("in the drawer") < 0 ||
+    shape.below < 1 || shape.expanders !== 0 || shape.selectedName !== FIX.drawerArea.name
+  ) {
+    throw new Fail(7, "NOSTEP tabs: the " + FIX.drawerArea.name + " tab is not mail / the line / its drawer in one grid: " + JSON.stringify(shape));
+  }
+  // The keyboard crosses the line inside the tab: with the cursor on the last row
+  // above it, `j` lands on the first row below it (and `k` comes back) — on this
+  // area's tab where it has mail above the line, and on All, which always does.
+  const crossings = [];
+  if (shape.above > 0) crossings.push(await crossTheLineByKeyboard(page, cdp, FIX.drawerArea.name));
+  await gotoHash(page, "#/inbox/all");
+  await waitForDesk(page);
+  await until("tabs: All has rows below its line", 30000, () =>
+    page.evaluate(() => {
+      const line = document.querySelector("#desk-grid li.desk-item-line");
+      const at = line ? Number(line.getAttribute("aria-rowindex")) : 0;
+      return [...document.querySelectorAll("#desk-grid li.desk-item-row")].some((li) => Number(li.getAttribute("aria-rowindex")) > at);
+    }),
+  );
+  crossings.push(await crossTheLineByKeyboard(page, cdp, "All"));
+  announce("tabs-line-drawer", firstTab, await liveText(page));
+  console.log("announce crossing  " + crossings.join("; "));
   console.log(
-    "announce drawer   aria-expanded=true rows " + rowsBefore + " -> " + rowsAfter,
+    "announce drawer   tab=" + shape.selectedName + " rows_above_line=" + shape.above + " rows_below_line=" + shape.below +
+      ' line="' + String(shape.line).replace(/\s+/g, " ").slice(0, 100) + '"',
   );
 
   // ---- 8. a fault replaces the header sentence ----------------------------
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
   const okSentence = await liveText(page);
   await page.setOfflineMode(true);
@@ -5043,7 +5153,7 @@ async function control(name, run) {
  * the only form that is a reload whatever the current URL is.
  */
 async function reloadDesk(page) {
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
@@ -5605,8 +5715,9 @@ async function oauthSurfaces(page, cdp) {
  *     focusable and named (#896). That is the reading pane's failure, which a
  *     clip-only test would excuse, since the pane "clipped" its own overflow by
  *     scrolling;
- *   * the reading pane's phone row shows its labels whole (four buttons and
- *     More; a truncated label means a button was squeezed in);
+ *   * the reading pane's phone row carries all five actions as named icons,
+ *     Reply all included, and More's word is whole (v1.105: Reply all no longer
+ *     moves into More on a phone or a narrow window);
  *   * in the reading view the DOCUMENT is what scrolls, the pane is not a
  *     scroller, and the action row and bottom bar stay on screen after
  *     scrolling. Safari collapses its toolbars only on document scroll, the
@@ -5730,8 +5841,9 @@ function phoneWidthProbe(limit) {
   //     non-empty aria-label): a screen-reader user must know what the block is
   //     before they reach it.
   // The OUTSIDE check is NOT waived: the box itself must still fit the screen.
-  //   * A TOOLBAR (role="toolbar", the composer's formatting bar, ADR-051) is the
-  //     one other shape: it scrolls sideways at a phone's width on purpose, and its
+  //   * A TABLIST (the desk's tab row and the category tab strip) is a third
+  //     shape, below. A TOOLBAR (role="toolbar", the composer's formatting bar,
+  //     ADR-051) is the other: it scrolls sideways at a phone's width on purpose, and its
   //     keyboard route is its own items, not a tab stop of the container (which
   //     would be a second stop in front of the roving one). So instead of its own
   //     tabindex it must hold the roving stop (a descendant with tabindex 0), and
@@ -5739,7 +5851,12 @@ function phoneWidthProbe(limit) {
   const intentionalScroller = (el) => {
     if (el.getAttribute("data-scroll-x") !== "intentional") return false;
     const toolbar = el.getAttribute("role") === "toolbar" && !!el.querySelector('[tabindex="0"]');
-    if (!(el.tabIndex >= 0) && !toolbar) return false;
+    // A TABLIST (#151) is the same shape: the desk's tab row scrolls sideways when
+    // the areas do not fit, and the way a keyboard user reaches the off-screen tabs
+    // is its own tabs (the selected one is the tab stop; the arrows move along), not
+    // a second stop on the container. It must hold a reachable tab, and be named.
+    const tablist = el.getAttribute("role") === "tablist" && !!el.querySelector('[role="tab"]:not([tabindex="-1"])');
+    if (!(el.tabIndex >= 0) && !toolbar && !tablist) return false;
     const labelledby = el.getAttribute("aria-labelledby");
     if (labelledby) {
       const named = labelledby
@@ -5912,7 +6029,7 @@ async function quotedReplyCarry(page) {
     });
   });
   try {
-    await load(page, "#/inbox/review?compose=reply:" + FIX.newsletter.id);
+    await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
     await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
     await waitForEditor(page);
     await waitForQuote(page);
@@ -6131,7 +6248,7 @@ async function composerStyle(page, group, value) {
  * a palette, focuses a select). One place, so the beta-2 surfaces cannot drift from
  * the surface they extend. */
 async function openComposeWith(page, use) {
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   await page.keyboard.press("c");
   await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
@@ -6259,7 +6376,7 @@ async function composerEditorSurfaces(page, cdp) {
   };
   const openDraft = async () => {
     const id = await makeDraft();
-    await load(page, "#/inbox/review?compose=draft:" + id);
+    await load(page, "#/inbox/all?compose=draft:" + id);
     await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
     await waitForEditor(page);
     await until("the draft's text is in the editor", 30000, () =>
@@ -6751,7 +6868,7 @@ async function composerEditorSurfaces(page, cdp) {
   // recipient field, so the field could not be clicked), and Send must be
   // reachable by scrolling the form.
   await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
-  await load(page, "#/inbox/review?compose=new");
+  await load(page, "#/inbox/all?compose=new");
   await waitForSelectorD(page, 'section.compose[role="dialog"] input.compose-chip-text', { timeout: 30000 });
   await waitForEditor(page);
   const landscape = await page.evaluate(() => {
@@ -6774,7 +6891,7 @@ async function composerEditorSurfaces(page, cdp) {
     fail("at 844x390 a composer field or Send is covered: " + JSON.stringify(landscape));
   }
   await page.setViewport({ width: 1680, height: 1100 });
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
 
   // The control for the layout half: with the body's own scrolling taken away the
@@ -6817,7 +6934,7 @@ async function composerEditorSurfaces(page, cdp) {
     // explicitly, as the landscape check does, so nothing races the next surface.
     await discardOpenDraft();
     await page.setViewport(viewport);
-    await load(page, "#/inbox/review");
+    await load(page, "#/inbox/all");
     await waitForDesk(page);
     return spread.actions > 1;
   });
@@ -6852,7 +6969,7 @@ async function phoneWidthSurfaces(page, contactIds) {
     );
   };
   const VIEWS = [
-    { name: "desk", hash: "#/inbox/review", ready: (p) => waitForDesk(p) },
+    { name: "desk", hash: "#/inbox/all", ready: (p) => waitForDesk(p) },
     {
       name: "all-mail",
       hash: "#/all",
@@ -6888,14 +7005,14 @@ async function phoneWidthSurfaces(page, contactIds) {
     },
     {
       name: "compose",
-      hash: "#/inbox/review?compose=new",
+      hash: "#/inbox/all?compose=new",
       ready: (p) => waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 }),
     },
     // A reply quoting the wide newsletter (ADR-051 beta 5): the quote is the
     // newsletter flattened to paragraphs, so it must fit the phone like any text.
     {
       name: "compose-reply-newsletter",
-      hash: "#/inbox/review?compose=reply:" + FIX.newsletter.id,
+      hash: "#/inbox/all?compose=reply:" + FIX.newsletter.id,
       ready: async (p) => {
         await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
         await waitForEditor(p);
@@ -6908,7 +7025,7 @@ async function phoneWidthSurfaces(page, contactIds) {
     // not.
     {
       name: "compose-wide-table",
-      hash: "#/inbox/review?compose=new",
+      hash: "#/inbox/all?compose=new",
       ready: async (p) => {
         await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
         await waitForEditor(p);
@@ -7018,10 +7135,10 @@ async function phoneWidthSurfaces(page, contactIds) {
     },
     {
       name: "desk-key-banner",
-      hash: "#/inbox/review",
+      hash: "#/inbox/all",
       ready: async (p) => {
         await p.evaluate(() => localStorage.removeItem("mailroom.keyWarnings.dismissed"));
-        await load(p, "#/inbox/review");
+        await load(p, "#/inbox/all");
         await waitForDesk(p);
         await waitForSelectorD(p, ".key-expiry-banner", { timeout: 30000 });
       },
@@ -7046,7 +7163,7 @@ async function phoneWidthSurfaces(page, contactIds) {
       const controls = [
         {
           name: "topbar-640",
-          hash: "#/inbox/review",
+          hash: "#/inbox/all",
           ready: (p) => waitForDesk(p),
           // CSSOM, not a <style> tag, so the app's CSP cannot quietly refuse it.
           fault: () => document.querySelector(".topbar").style.setProperty("min-width", "640px"),
@@ -7240,6 +7357,14 @@ async function phoneWidthSurfaces(page, contactIds) {
           // truncate rather than overflow, so words cut there are the design, and the
           // overflow checks above still hold.
           if (size.width >= 360) for (const c of cut) bad.push("TRUNCATED the phone's action row cuts " + c);
+          // REPLY ALL IS ON THE PHONE'S ROW (v1.105 review): a narrow window is a
+          // phone to the app, and Reply all once vanished into More there.
+          const replyAllShown = await page.evaluate(() =>
+            [...document.querySelectorAll(".thread-toolbar > .button")].some(
+              (b) => b.offsetParent !== null && b.getAttribute("aria-label") === "Reply all",
+            ),
+          );
+          if (!replyAllShown) bad.push("NO-REPLY-ALL the phone's action row has no visible Reply all button");
         }
         // Every view and both sizes are measured before failing, so one run
         // prints the whole list rather than the first offender only.
@@ -7491,7 +7616,7 @@ async function phoneMenusSurfaces(page) {
   const plain = FIX.messages.find((m) => m.subject === "Lunch on Thursday?") || FIX.messages[0];
 
   // ---- seed: areas enough to overflow a 320 px tall screen -----------------
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   const create = {};
   for (let i = 1; i <= EXTRA_AREAS; i += 1) create["pm" + i] = { name: "Phone menu area " + String(i).padStart(2, "0") };
   const made = await phoneMenusJmap(page, [["Area/set", { create }, "mk"]]);
@@ -7527,7 +7652,7 @@ async function phoneMenusSurfaces(page) {
   const MENUS = [
     {
       name: "desk-refile-2-selected",
-      hash: "#/inbox/review",
+      hash: "#/inbox/all",
       sel: '.desk-toolbar [role="menu"]',
       minItems: EXTRA_AREAS,
       open: openRefileDesk,
@@ -7554,7 +7679,7 @@ async function phoneMenusSurfaces(page) {
       // formatting, undo and redo, colours, indent... a long menu hung from a bar
       // near the top of a short screen.
       name: "composer-more",
-      hash: "#/inbox/review",
+      hash: "#/inbox/all",
       sel: 'section.compose .editor-toolbar [role="menu"]',
       minItems: 10,
       open: async (p) => {
@@ -7568,7 +7693,7 @@ async function phoneMenusSurfaces(page) {
     },
     {
       name: "composer-text-style",
-      hash: "#/inbox/review",
+      hash: "#/inbox/all",
       sel: 'section.compose .editor-toolbar [role="menu"]',
       minItems: 8,
       open: async (p) => {
@@ -7685,7 +7810,7 @@ async function phoneMenusSurfaces(page) {
     },
     {
       name: "compose-recipient-suggestions",
-      hash: "#/inbox/review?compose=new",
+      hash: "#/inbox/all?compose=new",
       sel: "ul.recipient-suggestions",
       minItems: 1,
       open: async (p) => {
@@ -7721,7 +7846,7 @@ async function phoneMenusSurfaces(page) {
     ];
     for (const c of controls) {
       tally.controlsRun += 1;
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await openRefileDesk(page);
       await page.evaluate(c.fault);
       await sleep(200);
@@ -7760,7 +7885,7 @@ async function phoneMenusSurfaces(page) {
   } finally {
     await page.setViewport({ width: 1680, height: 1100 });
     if (createdIds.length) {
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await phoneMenusJmap(page, [["Area/set", { destroy: createdIds }, "rm"]]);
     }
   }
@@ -7845,6 +7970,49 @@ function oneLineProbe(sel) {
   };
 }
 
+/**
+ * THE DESK'S PICTURES (#151), only when A11Y_SHOT_DIR asked for screenshots: the
+ * All tab and an area's tab showing its line and its drawer, at 1440 and 390 px,
+ * light and dark — plus the 1680 px All tab the README and the guide show
+ * (docs/images/desk-light.png, desk-dark.png). They are taken from the lane's own
+ * fixture, so a picture in the documentation is a picture of this desk and not
+ * of a mock-up.
+ */
+async function deskShots(page) {
+  if (!SHOTS) return;
+  const sizes = [
+    { name: "1440", width: 1440, height: 900, mobile: false },
+    { name: "390", width: 390, height: 844, mobile: true },
+  ];
+  const views = [
+    { name: "all", open: async () => { await load(page, "#/inbox/all"); await waitForDesk(page); } },
+    { name: "area-line-drawer", open: async () => { await openFixtureDrawerTab(page); } },
+  ];
+  try {
+    for (const theme of [THEMES[0], THEMES[1]]) {
+      await chooseTheme(page, theme);
+      for (const size of sizes) {
+        await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+        for (const view of views) {
+          await view.open();
+          await sleep(600);
+          await page.screenshot({ path: "/tmp/shots/desk-" + view.name + "-" + size.name + "-" + theme.name + ".png" });
+          console.log("shot desk-" + view.name + "-" + size.name + "-" + theme.name);
+        }
+      }
+      await page.setViewport({ width: 1680, height: 1100 });
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await sleep(600);
+      await page.screenshot({ path: "/tmp/shots/docs-desk-" + theme.name + ".png" });
+      console.log("shot docs-desk-" + theme.name);
+    }
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100 });
+    await chooseTheme(page, THEMES[0]);
+  }
+}
+
 /** Runs in the page. For a COLUMN of links (the Settings section list): the column
  * has no row to count lines on, so the question is whether any LABEL breaks onto a
  * second line, and whether the column or the page runs past its edge. `items` is
@@ -7898,12 +8066,20 @@ async function wrapGuardSurfaces(page) {
   const plain = FIX.messages.find((m) => m.subject === "Lunch on Thursday?") || FIX.messages[0];
   const failures = [];
   let measured = 0;
-  const judge = (size, name, v) => {
+  // `scrolls` is for a row that is MEANT to run past its edge: the desk's tab row
+  // scrolls sideways when the areas do not fit (#151). It still must not wrap, and
+  // it still must not push the PAGE sideways — what is not asked of it is that
+  // every tab be visible at once.
+  const judge = (size, name, v, scrolls = false) => {
     measured += 1;
     if (v.missing) return failures.push("WRAP " + name + " at " + size.width + "px: no `" + v.sel + "` on the page, so nothing was measured");
     if (v.items < 2) return failures.push("WRAP " + name + " at " + size.width + "px: only " + v.items + " control(s) found in `" + v.sel + "` — a verdict from that proves little");
     if (v.lines > 1) failures.push("WRAP " + name + " at " + size.width + "px is on " + v.lines + " lines (" + v.items + " controls, " + v.width + "px wide)");
-    if (v.overflowX > 1) failures.push("WRAP " + name + " at " + size.width + "px overflows its own width by " + v.overflowX + "px");
+    if (scrolls) {
+      if (v.pageOverflow > 1) failures.push("WRAP " + name + " at " + size.width + "px pushes the page " + v.pageOverflow + "px wider than the screen");
+    } else if (v.overflowX > 1) {
+      failures.push("WRAP " + name + " at " + size.width + "px overflows its own width by " + v.overflowX + "px");
+    }
   };
   const waitPane = async () => {
     await waitForSelectorD(page, "aside.thread-pane .thread-toolbar", { timeout: 30000 });
@@ -7961,11 +8137,48 @@ async function wrapGuardSurfaces(page) {
       const control = size.width === 1024;
 
       // ---- the desk: the top bar, and the selection toolbar with two rows picked
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
       await sleep(300);
       judge(size, "top bar", await page.evaluate(oneLineProbe, ".topbar"));
       if (control) await controlOn(size, "top-bar", ".topbar", "wrap");
+      // THE DESK'S TAB ROW (#151): one line at every width, scrolling sideways
+      // rather than wrapping when the areas do not fit, with the selected tab
+      // kept in view.
+      judge(size, "desk tab row", await page.evaluate(oneLineProbe, ".desk-tabs"), true);
+      const inView = await page.evaluate(() => {
+        const row = document.querySelector(".desk-tabs");
+        const sel = row && row.querySelector('[aria-selected="true"]');
+        if (!row || !sel) return false;
+        const r = row.getBoundingClientRect();
+        const t = sel.getBoundingClientRect();
+        return t.left >= r.left - 1 && t.right <= r.right + 1;
+      });
+      measured += 1;
+      if (!inView) failures.push("WRAP desk tab row at " + size.width + "px: the selected tab is not inside the visible part of the row");
+      if (control) await controlOn(size, "desk-tabs", ".desk-tabs", "wrap");
+      // ...and the LAST tab, which at the narrow widths starts off-screen: selecting it
+      // must bring it into view, and the row must still be one line.
+      await page.evaluate(() => {
+        const tabs = [...document.querySelectorAll('.desk-tabs [role="tab"]')];
+        tabs[tabs.length - 1].click();
+      });
+      await sleep(500);
+      const lastInView = await page.evaluate(() => {
+        const row = document.querySelector(".desk-tabs");
+        const tabs = [...row.querySelectorAll('[role="tab"]')];
+        const last = tabs[tabs.length - 1];
+        const r = row.getBoundingClientRect();
+        const t = last.getBoundingClientRect();
+        return { selected: last.getAttribute("aria-selected") === "true", inView: t.left >= r.left - 1 && t.right <= r.right + 1, scrolled: Math.round(row.scrollLeft) };
+      });
+      judge(size, "desk tab row (last tab selected)", await page.evaluate(oneLineProbe, ".desk-tabs"), true);
+      if (!lastInView.selected || !lastInView.inView) {
+        failures.push("WRAP desk tab row at " + size.width + "px: the last tab, once selected, is not inside the visible part of the row " + JSON.stringify(lastInView));
+      }
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await sleep(300);
       await until("wrap guard: two desk rows can be selected", 30000, () =>
         page.evaluate(() => document.querySelectorAll("button.desk-sender").length >= 2),
       );
@@ -8083,7 +8296,7 @@ async function wrapGuardSurfaces(page) {
       }
 
       // ---- the composer: a new message, and a reply (which also has Send & archive)
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
       await page.keyboard.press("c");
       await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
@@ -8708,7 +8921,7 @@ async function kcMakeDraft(page, name) {
 
 async function kcOpenComposer(page, name) {
   const id = await kcMakeDraft(page, name);
-  await load(page, "#/inbox/review?compose=draft:" + id);
+  await load(page, "#/inbox/all?compose=draft:" + id);
   await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
   // The switch is drawn once the recipient's key has been looked up.
   await until("the " + name + " encrypt switch is drawn", 45000, () =>
@@ -8900,7 +9113,7 @@ async function keyChangeSurfaces(page, cdp) {
   await kcCloseComposer(page);
 
   if (!own.already) await kcBindOwnKey(page, false, own.keyId);
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   tally.keyChange = 1;
   console.log(
@@ -9447,7 +9660,7 @@ async function learnedSenderSurfaces(page, cdp) {
     return (await lsStatusProblems(page)).bad.length > 0;
   });
 
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   tally.learned = 1;
   console.log(
@@ -9582,7 +9795,7 @@ async function main() {
     await cdp.send("DOM.enable");
     await cdp.send("Accessibility.enable");
 
-    await settled(page, "first load", () => page.goto(BASE + "/#/inbox/review", { waitUntil: "networkidle2", timeout: 60000 }));
+    await settled(page, "first load", () => page.goto(BASE + "/#/inbox/all", { waitUntil: "networkidle2", timeout: 60000 }));
     await waitForDesk(page);
 
     // The sender card's Learned sorting section and Settings' status block (#167).
@@ -9677,6 +9890,8 @@ async function main() {
     // Every pop-up menu on a phone (#880), after the API-key requests are denied
     // so no banner shifts the layout it measures.
     await phoneMenusSurfaces(page);
+    // The desk's pictures, when screenshots were asked for (A11Y_SHOT_DIR).
+    await deskShots(page);
     // No toolbar wraps, at five widths (#162); with its own negative controls.
     await wrapGuardSurfaces(page);
 
