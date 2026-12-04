@@ -9,6 +9,46 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.105 beta 5: server filters, and a tidier Settings.** You can now set your mail provider's own filters from Mailroom. They run on the provider's server as each message arrives, so they keep working in any other mail program and while Mailroom is not running. They are in Settings, under Rules and filters, next to Mailroom's own rules. Settings itself has had a design pass: every panel has the same shape, text and buttons are consistent, and Areas and drawers is much more compact.
+
+### What's new
+
+- **Server filters, one list per mail account.** Each account has its own block, headed with its name. A filter has a name, an on switch, a choice of "all" or "any" of its conditions, and one or more conditions. A condition looks at From, To or Cc, Subject, List-Id or another header you name, and checks whether it contains, is exactly, or ends with some text.
+- **What a filter does.** Move the message to one of the account's folders, mark it as read, flag it, and stop, so that no later filter runs on that message. A new move also ticks Stop, so a message goes to one folder only. You can untick it.
+- **Everything is on screen.** Every filter is shown whole and editable, with Up, Down and Delete beside it, an Add filter button and an Add condition button. Nothing is folded away. Nothing changes on your mail server until you choose Save filters, and a line tells you when you have changes that are not saved yet.
+- **A status line for each account** says in plain words whether the filters are on your mail server. Check the server asks the provider what it holds now, without changing anything.
+- **The script that runs.** Under the editor, "What runs on your mail server" shows the script Mailroom wrote for the account, read-only.
+- **Plain statements about behaviour**, shown under the editor: the out-of-office reply always runs first; two filters that both move a message put a copy in each folder unless the first one also stops; a mark-as-read or flag filter placed after a move that did not stop has no effect on the moved copy; and server filters run before Mailroom's own rules, so a message they move is not filed again.
+
+### Settings: a tidier, more consistent look
+
+- Every Settings panel now has the same shape: a title, who it applies to, how it is set right now, then its controls. The first panel of a section no longer goes without a title, and the "applies to your whole login" note is the same quiet line everywhere.
+- Text in Settings uses five styles instead of a dozen: section heading, panel title, group label, body and help text. The small upper-case labels are gone.
+- Buttons all look alike. "Rename", "Delete", "Reset", "Cancel" and the others that used to be underlined links in tinted boxes are ordinary buttons with the same height and padding as every other button, and a button's words never wrap onto a second line. Delete, Remove and Revoke are drawn in red so they read as the careful ones.
+- Places you go (the rules, the Contacts lists, "Run setup again", "Back") are now real links in the accent colour, not buttons and not default blue. Things you do are buttons.
+- Choices are one style: the text size, the row layout and the others are plain radio buttons and tick boxes with their words beside them. The text size no longer has a second, duplicate slider above its choices.
+- "changed" and Reset, warnings such as "sweep off", and the grey "login" and "this device" tags are now three consistent small badges, one shape for each meaning.
+- Wide screens: panels with one column of text are no longer stretched across an empty card, and panels with independent groups lay them out in columns.
+- On a phone, buttons, fields and choices are at least 44 pixels tall, and spacing between rows is the same as on a laptop.
+- A new style guide, `web/STYLE.md`, writes down the type sizes, spacing, buttons, form controls, panel layout and badges, and the accessibility check now fails if a panel has no title, if text uses a size outside the scale, or if a button's label wraps.
+- Server filters, the editor for your mail provider's own filters, now follows the same design: each account is a titled card, each filter a tidy card with aligned rows of fields, Up and Down as ordinary buttons with Delete in red, status and unsaved-changes notices in the shared styles, and the installed script in a proper code block. On a laptop the Mailroom rules and the server filters stack so neither is squeezed.
+- Areas and drawers is quieter: the table now shows one short line per area saying what feeds it, and a single "What feeds each area" list has one row per category tab and per label with one choice for the area it feeds. Because a tab or label can only feed one area, you can no longer pick one that is taken; moving it takes it from the area that had it. The table's columns keep their natural widths on wide screens, and the category tabs list stays a readable width.
+- Fixed: opening Rules and filters straight from a reload could say "Could not load your rules: the server is unreachable" before the server had been asked. The rules list now waits for your session.
+- The section heading that takes focus when a section opens now shows a thin underline instead of a box.
+
+### Safety and behaviour
+
+- **Filters cannot delete or forward mail.** There is no such choice. Moving to Trash is only a move and can be undone.
+- **Your list is never lost.** If another filter script is already active on your mail server, Mailroom does not replace it. It keeps your list, says that the filters are not on the server, and tells you to turn the other filters off in your provider's own settings and save again.
+- **Anything else that stops a save** (a filter that is not valid, a list too large for the provider with the sizes given, a missing feature on the server, or a server that cannot be reached) is shown beside Save, in the server's own words, and nothing is saved.
+- **A filter whose folder was deleted or renamed** says "Needs a folder" and does not run until you choose a folder and save.
+- **An old out-of-office script that was edited outside Mailroom** is left in place and switched off, and Settings says so.
+- An account whose provider cannot take filters says why instead of showing the editor.
+
+### Under the hood
+
+- The settings page and the generated-script block are checked in a real browser in light, dark and system-dark themes, and at phone and very wide widths.
+
 ## [1.105.0-beta.4] — 2026-12-04
 
 **v1.105 beta 4: Settings is part of the app.** Settings no longer opens as a big card over your mail. It sits in the main area with the sidebar beside it, like your inbox or the in-tray, it fills the width of your screen, and nothing in it is folded away. Every setting is still there, with the same controls, the same links and the same scope words.
