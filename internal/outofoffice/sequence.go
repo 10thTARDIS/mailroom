@@ -33,16 +33,19 @@ var _ Writer = (*sieve.WriteSession)(nil)
 type ForeignActiveError struct{ Script string }
 
 func (e *ForeignActiveError) Error() string {
-	return fmt.Sprintf("Out of office was not turned on: the filter script %q is active on your mail server, "+
-		"and the server runs only one script at a time. Turning on the reply would switch %q off. "+
-		"Deactivate it in your provider's webmail first, or leave out of office off.",
+	return fmt.Sprintf("Nothing was put on your mail server: the filter script %q is active there, "+
+		"and the server runs only one script at a time. Activating Mailroom's script would switch %q off. "+
+		"Deactivate it in your provider's webmail first, or leave out of office and server filters off.",
 		sieve.Printable(e.Script), sieve.Printable(e.Script))
 }
+
+// isOurs: the two script names Mailroom owns (ADR-057 §1).
+func isOurs(name string) bool { return name == ScriptName || name == LegacyScriptName }
 
 // activeOther returns the name of the active script if it is not ours.
 func activeOther(scripts []sieve.Script) string {
 	for _, sc := range scripts {
-		if sc.Active && sc.Name != ScriptName {
+		if sc.Active && !isOurs(sc.Name) {
 			return sc.Name
 		}
 	}
@@ -58,43 +61,90 @@ func find(scripts []sieve.Script, name string) (sieve.Script, bool) {
 	return sieve.Script{}, false
 }
 
-// Install is the enable sequence (#50):
+// LegacyOutcome says what became of the old "mailroom-vacation" script.
+type LegacyOutcome int
+
+const (
+	// LegacyAbsent: there is no such script (the usual case).
+	LegacyAbsent LegacyOutcome = iota
+	// LegacyDeleted: it held exactly what Mailroom stored there, so it was
+	// deleted after the new script took over.
+	LegacyDeleted
+	// LegacyKept: it is still on the server, inactive, because it does not
+	// carry the SHA-256 Mailroom recorded (it was edited outside Mailroom, or
+	// Mailroom has no record of it). Mailroom never deletes what it cannot
+	// prove it wrote.
+	LegacyKept
+)
+
+// settleLegacy deals with the old reply script after the new one is active or
+// the account is switched off: delete it only when its body hashes to
+// legacySHA. scripts is a listing taken after the new state was reached.
+func settleLegacy(ctx context.Context, w Writer, scripts []sieve.Script, legacySHA []byte) LegacyOutcome {
+	if _, ok := find(scripts, LegacyScriptName); !ok {
+		return LegacyAbsent
+	}
+	if legacySHA == nil {
+		return LegacyKept
+	}
+	body, err := w.GetScript(ctx, LegacyScriptName)
+	if err != nil {
+		return LegacyKept
+	}
+	sum := sha256.Sum256([]byte(body))
+	if string(sum[:]) != string(legacySHA) {
+		return LegacyKept
+	}
+	if err := w.DeleteScript(ctx, LegacyScriptName); err != nil {
+		return LegacyKept
+	}
+	return LegacyDeleted
+}
+
+// Install is the write sequence (#50, ADR-034, ADR-057 §1):
 //
 //  1. LISTSCRIPTS: if any script other than ours is active, refuse.
 //  2. CHECKSCRIPT: the server compiles the script without storing it.
-//  3. PUTSCRIPT mailroom-vacation: stored, not yet active.
+//  3. PUTSCRIPT mailroom: stored, not yet active.
 //  4. LISTSCRIPTS again: if something else became active meanwhile, take our
 //     just-stored script back out (if it was not there before) and refuse.
-//  5. SETACTIVE mailroom-vacation.
+//  5. SETACTIVE mailroom.
+//  6. Migration: if the old "mailroom-vacation" is still there, DELETESCRIPT
+//     it, but only when it hashes to legacySHA (what Mailroom stored in it).
+//     Otherwise it stays, inactive, and the result says so.
 //
 // Inactive scripts that are not ours are never read, written or deleted.
-func Install(ctx context.Context, w Writer, script string) error {
+func Install(ctx context.Context, w Writer, script string, legacySHA []byte) (LegacyOutcome, error) {
 	before, err := w.ListScripts(ctx)
 	if err != nil {
-		return err
+		return LegacyAbsent, err
 	}
 	if other := activeOther(before); other != "" {
-		return &ForeignActiveError{Script: other}
+		return LegacyAbsent, &ForeignActiveError{Script: other}
 	}
 	_, existed := find(before, ScriptName)
 	if err := w.CheckScript(ctx, script); err != nil {
-		return fmt.Errorf("the mail server rejected the reply script: %w", err)
+		return LegacyAbsent, fmt.Errorf("the mail server rejected the script: %w", err)
 	}
 	if err := w.PutScript(ctx, ScriptName, script); err != nil {
-		return fmt.Errorf("the mail server would not store the reply script: %w", err)
+		return LegacyAbsent, fmt.Errorf("the mail server would not store the script: %w", err)
 	}
 	after, err := w.ListScripts(ctx)
 	if err != nil {
-		return err
+		return LegacyAbsent, err
 	}
 	if other := activeOther(after); other != "" {
 		if !existed {
 			// Ours is inactive (another script is active), so it can go.
 			_ = w.DeleteScript(ctx, ScriptName)
 		}
-		return &ForeignActiveError{Script: other}
+		return LegacyAbsent, &ForeignActiveError{Script: other}
 	}
-	return w.SetActive(ctx, ScriptName)
+	if err := w.SetActive(ctx, ScriptName); err != nil {
+		return LegacyAbsent, err
+	}
+	// SETACTIVE has switched the legacy script off if it was the active one.
+	return settleLegacy(ctx, w, after, legacySHA), nil
 }
 
 // RemoveOutcome says what Remove found and did.
@@ -112,36 +162,59 @@ const (
 	RemovedLeftOther
 )
 
-// Remove is the disable sequence. There was no active script before Mailroom
-// installed its own (Install refuses otherwise), so turning ours off restores
-// exactly that: SETACTIVE "" and then DELETESCRIPT. If the user has activated
-// another script since, it is left alone and only our inactive script goes.
-// It returns the other script's name for RemovedLeftOther.
-func Remove(ctx context.Context, w Writer) (RemoveOutcome, string, error) {
+// RemoveResult is what Remove did.
+type RemoveResult struct {
+	Outcome RemoveOutcome
+	// Other is the other script's name for RemovedLeftOther (and, for
+	// RemovedNothing, the foreign active script if there is one).
+	Other  string
+	Legacy LegacyOutcome
+}
+
+// Remove is the switch-everything-off sequence. There was no active script
+// before Mailroom installed its own (Install refuses otherwise), so turning
+// ours off restores exactly that: SETACTIVE "" and then DELETESCRIPT. If the
+// user has activated another script since, it is left alone and only our
+// inactive script goes. The old "mailroom-vacation" is deleted only when it
+// hashes to legacySHA, and otherwise left inactive and reported.
+func Remove(ctx context.Context, w Writer, legacySHA []byte) (RemoveResult, error) {
 	scripts, err := w.ListScripts(ctx)
 	if err != nil {
-		return RemovedNothing, "", err
+		return RemoveResult{}, err
 	}
-	ours, ok := find(scripts, ScriptName)
-	if !ok {
-		return RemovedNothing, activeOther(scripts), nil
+	ours, haveOurs := find(scripts, ScriptName)
+	legacy, haveLegacy := find(scripts, LegacyScriptName)
+	other := activeOther(scripts)
+	if !haveOurs && !haveLegacy {
+		return RemoveResult{Outcome: RemovedNothing, Other: other}, nil
 	}
-	if ours.Active {
+	res := RemoveResult{}
+	wasActive := (haveOurs && ours.Active) || (haveLegacy && legacy.Active)
+	if wasActive {
 		if err := w.SetActive(ctx, ""); err != nil {
-			return RemovedNothing, "", err
+			return RemoveResult{}, err
 		}
+	}
+	if haveOurs {
 		if err := w.DeleteScript(ctx, ScriptName); err != nil {
-			return RemovedActive, "", fmt.Errorf("the reply was switched off but its script could not be deleted: %w", err)
+			if wasActive {
+				return RemoveResult{Outcome: RemovedActive}, fmt.Errorf("the script was switched off but could not be deleted: %w", err)
+			}
+			return RemoveResult{}, err
 		}
-		return RemovedActive, "", nil
 	}
-	if err := w.DeleteScript(ctx, ScriptName); err != nil {
-		return RemovedNothing, "", err
+	if haveLegacy {
+		res.Legacy = settleLegacy(ctx, w, scripts, legacySHA)
 	}
-	if other := activeOther(scripts); other != "" {
-		return RemovedLeftOther, other, nil
+	switch {
+	case wasActive:
+		res.Outcome = RemovedActive
+	case other != "":
+		res.Outcome, res.Other = RemovedLeftOther, other
+	default:
+		res.Outcome = RemovedInactive
 	}
-	return RemovedInactive, "", nil
+	return res, nil
 }
 
 // ServerState is what Inspect found, as stored and shown.
@@ -154,6 +227,9 @@ const (
 	StateMissing   ServerState = "missing"   // we installed it, and it is gone or inactive
 	StateModified  ServerState = "modified"  // ours active, but its body is not what we installed
 	StateError     ServerState = "error"     // the server could not be asked
+	// StateNotOnServer: the filters are saved in Mailroom but were refused by
+	// the server's single-active-script rule; nothing of Mailroom's runs.
+	StateNotOnServer ServerState = "not_on_server"
 )
 
 // Inspection is the server's view of our script.
@@ -163,15 +239,17 @@ type Inspection struct {
 	Other string
 }
 
-// Inspect compares the server with what Mailroom installed (wantSHA nil:
-// nothing installed). It reads only our own script's body.
-func Inspect(ctx context.Context, w Writer, wantSHA []byte) (Inspection, error) {
+// Inspect compares the server with what Mailroom installed under name (wantSHA
+// nil: nothing installed). name is ScriptName, or LegacyScriptName for a reply
+// installed before the first write after upgrade. It reads only that script's
+// body.
+func Inspect(ctx context.Context, w Writer, name string, wantSHA []byte) (Inspection, error) {
 	scripts, err := w.ListScripts(ctx)
 	if err != nil {
 		return Inspection{}, err
 	}
 	other := activeOther(scripts)
-	ours, ok := find(scripts, ScriptName)
+	ours, ok := find(scripts, name)
 	switch {
 	case wantSHA == nil && !ok:
 		return Inspection{State: StateOff, Other: other}, nil
@@ -187,7 +265,7 @@ func Inspect(ctx context.Context, w Writer, wantSHA []byte) (Inspection, error) 
 	case !ok || !ours.Active:
 		return Inspection{State: StateMissing}, nil
 	}
-	body, err := w.GetScript(ctx, ScriptName)
+	body, err := w.GetScript(ctx, name)
 	if err != nil {
 		var se *sieve.ServerError
 		if errors.As(err, &se) {

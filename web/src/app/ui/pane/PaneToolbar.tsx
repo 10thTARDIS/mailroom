@@ -15,11 +15,11 @@
 //
 // MORE HOLDS THE SAME ITEMS EVERY TIME: Mute, then the rest the pane passes in
 // (Delete, Pin, Important, Label, Create rule, Print, and Dismiss for a message the
-// classifier still has a question about). The one exception is the PHONE's docked
-// row (`compact`): it carries FOUR actions plus More — Archive, In-tray, Snooze and
-// Reply, the same four at every phone width — and Reply all goes to the top of More
-// there. That is a property of the phone, decided by the viewport and not by
-// measurement, so it never changes under a user's hands.
+// classifier still has a question about). The PHONE's docked row (`compact`) is
+// no exception: it carries the same five actions, always as icons, because five
+// labelled buttons and More do not fit a phone (#798 measured 416 px). Reply all
+// used to move to the top of More there; a small window is a phone to this code,
+// so a desktop user lost Reply all from the bar just by narrowing the window.
 //
 // NO KEY LEGENDS ANYWHERE. The Keys sheet is the one place keys are listed.
 //
@@ -232,6 +232,8 @@ export function PaneToolbar({
     return () => ro.disconnect();
   }, [icons, compactProp]);
   const compact = compactProp;
+  // The phone's row is always icons (see the header); elsewhere, measurement decides.
+  const iconsShown = compact || icons;
 
   const close = useCallback(() => {
     setMenuOpen(false);
@@ -240,17 +242,14 @@ export function PaneToolbar({
     moreRef.current?.focus();
   }, []);
 
-  // MORE'S CONTENTS DO NOT DEPEND ON WIDTH. Mute leads; the phone adds Reply all
-  // ahead of it because the docked row has only four slots.
+  // MORE'S CONTENTS DO NOT DEPEND ON WIDTH OR DEVICE. Mute leads.
   const muteItem: PaneMenuItem = {
     key: "mute",
     label: muted ? t("action.unmute") : t("action.mute"),
     onSelect: onMute,
     pressed: muted,
   };
-  const items: PaneMenuItem[] = compact
-    ? [{ key: "replyAll", label: t("action.replyAll"), onSelect: onReplyAll }, muteItem, ...menu]
-    : [muteItem, ...menu];
+  const items: PaneMenuItem[] = [muteItem, ...menu];
 
   /** One action: its word, or only its icon (with the word as name and tooltip). */
   const action = (opts: {
@@ -262,17 +261,17 @@ export function PaneToolbar({
   }): JSX.Element => (
     <button
       type="button"
-      className={`button${opts.className ? ` ${opts.className}` : ""}${icons ? " is-icon" : ""}`}
+      className={`button${opts.className ? ` ${opts.className}` : ""}${iconsShown ? " is-icon" : ""}`}
       {...(opts.pressed === undefined ? {} : { "aria-pressed": opts.pressed })}
-      {...(icons ? { "aria-label": opts.label, title: opts.label } : {})}
+      {...(iconsShown ? { "aria-label": opts.label, title: opts.label } : {})}
       onClick={opts.onClick}
     >
-      {icons ? <ToolbarIcon name={opts.icon} /> : opts.label}
+      {iconsShown ? <ToolbarIcon name={opts.icon} /> : opts.label}
     </button>
   );
 
   return (
-    <div ref={rowRef} className={icons ? "thread-toolbar is-icons" : "thread-toolbar"} role="toolbar" aria-label={t("pane.toolbar")}>
+    <div ref={rowRef} className={iconsShown ? "thread-toolbar is-icons" : "thread-toolbar"} role="toolbar" aria-label={t("pane.toolbar")}>
       {/* Hidden on the phone by the stylesheet, where the pane's TOP LINE
           carries the back affordance ("← Inbox · 3 of 6") and this row has
           docked to the other end of the screen. Two backs, one at each end,
@@ -297,7 +296,7 @@ export function PaneToolbar({
         pressed: snoozed,
       })}
       {action({ label: t("action.reply"), icon: "reply", onClick: onReply, className: "button-primary" })}
-      {compact ? null : action({ label: t("action.replyAll"), icon: "replyAll", onClick: onReplyAll })}
+      {action({ label: t("action.replyAll"), icon: "replyAll", onClick: onReplyAll })}
       <span className="pane-more">
         <button
           ref={moreRef}

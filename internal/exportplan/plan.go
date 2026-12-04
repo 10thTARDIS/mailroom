@@ -174,6 +174,19 @@ var plan = map[string]Entry{
 	// Out of office (#50, migration 00065): the user's own reply text and
 	// window, per account by name. The server-side state does not travel.
 	"out_of_office": {Exported, "out_of_office.json", ""},
+	// Server filters (#29, migration 00105): the user's own ordered rules per
+	// account, by account NAME, with each move target's folder NAME. What is
+	// on the provider's server does not travel.
+	"server_filters": {Exported, "server_filters.json", ""},
+	"server_filter_conditions": {Exported, "server_filters.json (nested under their filter)",
+		"part of the filter above; same file, same reasoning"},
+	"server_filter_actions": {Exported, "server_filters.json (nested under their filter)",
+		"part of the filter above; a move names its folder, since a mailbox id would " +
+			"be a dangling pointer into a database the importing side does not have"},
+	"server_script": {Dropped, "",
+		"what this deployment last saw on the provider's server (the script's hash, drift, " +
+			"whether an old script was left): state about one server, not the user's data; the " +
+			"importing side installs the script itself and the refusal rules run again"},
 	// The drawer auto-archive job's audit table (#443, migration 00048):
 	// folded into the per-message sidecar as `drawer_archived_at`, the same
 	// reasoning triage_scores above gives — a per-message fact keyed by

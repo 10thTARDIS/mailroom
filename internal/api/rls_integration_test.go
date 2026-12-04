@@ -112,6 +112,8 @@ type rlsUser struct {
 	// OOFSubject is B's saved out-of-office subject (#50): the user's own words
 	// (and often where they are), so a leak of it is a leak of content.
 	OOFSubject string
+	// SFValue is the distinctive value of the user's server filter (#29).
+	SFValue string
 }
 
 // identifiers is every id/atom that is B's and must NEVER surface in A's
@@ -128,7 +130,7 @@ func (u rlsUser) identifiers() []string {
 		u.AreaID.String(), u.ClientPrefWebID.String(),
 		u.UserKeyID.String(), u.UserKeyFingerprint,
 		u.SetupRunID.String(), u.SetupLabelID.String(),
-		u.OOFSubject,
+		u.OOFSubject, u.SFValue,
 	}
 }
 
@@ -158,6 +160,8 @@ func newRLSHarness(t *testing.T) *rlsHarness {
 	// Out of office (#50) over the real store. No credentials opener: a probe
 	// that reached a dial would have resolved B's account, which is the leak.
 	h.api.outOfOffice = outofoffice.NewManager(h.store, nil)
+	// Server filters (#29) over the same kind of manager: the same reasoning.
+	h.api.serverFilters = outofoffice.NewManager(h.store, nil)
 	// Own-key management (#796) over the real crypto service and store, so the
 	// UserKey probes exercise the real paths rather than failing closed on a
 	// missing custody.
@@ -373,7 +377,18 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	      VALUES ($1, $2, true, $3, 'gone fishing', 'active')`,
 		f.UserID.String(), f.AccountID.String(), oofSubject)
 
-	return rlsUser{apiFixture: f, IdentityID: idID, SubmissionID: subID, RuleID: ruleID,
+	// A server filter (#29) with a distinctive condition value, so the
+	// ServerFilters probes have real state to fail to read or overwrite.
+	sfValue := "sf-secret-" + tag + "@example.com"
+	sfID := store.NewULID().String()
+	exec(`INSERT INTO app.server_filters (user_id, id, account_id, position, name) VALUES ($1, $2, $3, 0, $4)`,
+		f.UserID.String(), sfID, f.AccountID.String(), "sf-"+tag)
+	exec(`INSERT INTO app.server_filter_conditions (user_id, filter_id, position, field, op, value)
+	      VALUES ($1, $2, 0, 'from', 'is', $3)`, f.UserID.String(), sfID, sfValue)
+	exec(`INSERT INTO app.server_filter_actions (user_id, filter_id, position, kind) VALUES ($1, $2, 0, 'stop')`,
+		f.UserID.String(), sfID)
+
+	return rlsUser{apiFixture: f, IdentityID: idID, SFValue: sfValue, SubmissionID: subID, RuleID: ruleID,
 		OOFSubject:    oofSubject,
 		RemoteAllowID: allowID, RemoteAllowValue: allowValue,
 		SnippetID: snippetID, SnippetName: snippetName,
@@ -2372,6 +2387,38 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		superScan(t, h, &enabled, `SELECT enabled FROM app.out_of_office WHERE account_id=$1`, b.AccountID.String())
 		if subject != b.OOFSubject || !enabled {
 			t.Errorf("A's OutOfOffice/set changed B's reply: subject %q enabled %v", subject, enabled)
+		}
+	},
+
+	"ServerFilters/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeGetFindsNothing("ServerFilters/get", "ids", func(b rlsUser) string { return b.AccountID.String() })(t, h, a, b)
+		res, mErr := invokeAs(t, h, "ServerFilters/get", a.UserID, map[string]any{})
+		if mErr != nil {
+			t.Fatalf("ServerFilters/get: %+v", mErr)
+		}
+		assertNoBLeak(t, "ServerFilters/get (all)", res, b)
+		// Positive control: A's own filter is there, so "B's is not" means something.
+		if !strings.Contains(string(mustJSON(t, res)), a.SFValue) {
+			t.Errorf("ServerFilters/get (all) did not return A's own filter: the probe would pass vacuously")
+		}
+	},
+	"ServerFilters/check": probeGetFindsNothing("ServerFilters/check", "ids",
+		func(b rlsUser) string { return b.AccountID.String() }),
+	"ServerFilters/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		res, mErr := invokeAs(t, h, "ServerFilters/set", a.UserID, map[string]any{
+			"update": map[string]any{b.AccountID.String(): map[string]any{"filters": []any{}}},
+		})
+		if mErr != nil {
+			t.Fatalf("ServerFilters/set: %+v", mErr)
+		}
+		if !mapHasKey(res, "notUpdated", b.AccountID.String()) || mapHasKey(res, "updated", b.AccountID.String()) {
+			t.Errorf("ServerFilters/set did not refuse B's account: %v", res)
+		}
+		assertNoBLeakExcept(t, "ServerFilters/set", res, b, b.AccountID.String())
+		var n int
+		superScan(t, h, &n, `SELECT count(*) FROM app.server_filter_conditions WHERE user_id=$1 AND value=$2`, b.UserID.String(), b.SFValue)
+		if n != 1 {
+			t.Errorf("A's ServerFilters/set emptied B's filters (%d conditions left)", n)
 		}
 	},
 

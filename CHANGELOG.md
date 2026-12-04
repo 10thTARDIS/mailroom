@@ -9,6 +9,38 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.105 beta 4: Settings is part of the app.** Settings no longer opens as a big card over your mail. It sits in the main area with the sidebar beside it, like your inbox or the in-tray, it fills the width of your screen, and nothing in it is folded away. Every setting is still there, with the same controls, the same links and the same scope words.
+
+### What's new: for you
+
+- **The sidebar stays.** Settings opens beside it, and the sidebar marks **Settings** as where you are. Click any folder, area, **In-tray** or **Contacts** and you are out. On a phone, the usual top bar (with its sidebar button) and the bottom bar stay on screen, so leaving is one tap.
+- **A clear way out.** **Back to mail** is the first thing on the page. One press of Escape leaves Settings on a laptop or desktop. On a phone, Escape (or the back button) goes from a section to the list of sections, and then out.
+- **It uses the whole screen.** The list of sections is a column on the left, and the section you open takes all the rest of the width, laid out as panels in a grid. A phone shows one column of panels; a laptop shows one or two; a 4K screen or an ultrawide shows as many columns as the section has panels. Tables, like **Areas and drawers**, take the full width. Sentences stay a comfortable line length inside each panel, and the page never scrolls sideways at any size.
+- **Nothing is hidden.** There are no **More** buttons, no collapsed rows, no **Show history** or **Show all** buttons and no tabs left in Settings. Everything a setting does is written out where you can read it:
+  - **Areas and drawers**: every area's **Fed by** choices are checkboxes in its row, and **Add area** and **Day-one setup** are forms above the table. Choosing the category strip is a panel under the table, not behind **more**.
+  - **Rules and filters**: **Mailroom rules** and **Server filters** are side by side (stacked on a narrow screen), not tabs.
+  - **Keys**: each key's history is listed under it, and old and revoked keys are a plain section with a count.
+  - **AI tools**: a request waiting for your approval lists every recipient, and revoked keys and disconnected apps are listed under their own headings.
+  - **Appearance and shortcuts**, **Accounts** and **Areas** have their second group of controls as a panel of their own.
+  - Each setting's scope (**login**, **account**, **area** or **web**) now prints its explanation next to it instead of in a pop-up you had to hover for.
+- **Clean up** and **Activity** still load more in pages, but say so plainly: the buttons now read **Load the next 50 senders** and **Load older entries**, and the line above each one says how many are shown of how many.
+
+### Fixes
+
+- **Reply all is always on the reading toolbar.** On a phone, or in a narrow window, Reply all used to move into **More**. It now stays on the toolbar with Archive, In-tray, Snooze and Reply, shown as icons when space is short, and **More** holds the same items everywhere.
+- **The sidebar no longer marks two places.** With Settings open, the folder you came from is no longer highlighted as well.
+- **A garbled character in Senders is fixed.** "Nothing remembered — every message still asks…" showed a broken symbol in place of the dash.
+
+### Under the hood
+
+- The accessibility checks now open Settings at a phone, a laptop, a 1080p desktop, 4K at 100% and at 150%, and an ultrawide screen. They fail if the sidebar is missing or covered, if there is no visible way out, if the panels use less than 70% of the page's width on a wide screen, or if any section contains a disclosure or a control called More, Show, Advanced or Expand. Each check is shown to fail on a deliberately broken page in the same run.
+
+- **The groundwork for server filters is in place.** Mailroom can now keep a list of filters on your mail server, sharing one script with the out-of-office reply (which always runs first). The screens to build them arrive in the next beta, so nothing changes for you yet. Mailroom never offers a filter that deletes, rejects or forwards mail.
+
+### Upgrading
+
+Nothing to do. Your Settings links and bookmarks still work. This beta adds a database migration, applied automatically when Mailroom starts.
+
 ## [1.105.0-beta.3] — 2026-12-04
 
 **v1.105 beta 3: the desk has one tab for each area.** The desk used to split your inbox into two halves, "Review first" and "Everything else", with a heading for each area that folded away. It is now one row of tabs: **All**, then a tab for each of your areas. Inside a tab you read the mail that needs you, then the line, then that area's drawer. Nothing about which mail is on which side of the line has changed; it is drawn where you can see it all at once.
