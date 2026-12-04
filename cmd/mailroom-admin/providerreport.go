@@ -158,50 +158,50 @@ func noneIfEmpty(s string) string {
 
 // reportProviders prints the report for every target.
 func reportProviders(w io.Writer, targets []providerTarget) {
-	fmt.Fprintf(w, "provider-report: %d account(s). Read-only; profile names and counts only.\n\n", len(targets))
+	_, _ = fmt.Fprintf(w, "provider-report: %d account(s). Read-only; profile names and counts only.\n\n", len(targets))
 	perProfile := map[string]int{}
 	changed, hostMismatch, quotaDiffers, unknown := 0, 0, 0, 0
 	for i, t := range targets {
 		p, known := provider.Lookup(t.Profile)
 		perProfile[t.Profile]++
-		fmt.Fprintf(w, "account %d: profile=%s preset=%s auth=%s sync=%s\n",
+		_, _ = fmt.Fprintf(w, "account %d: profile=%s preset=%s auth=%s sync=%s\n",
 			i+1, t.Profile, p.Profile, authWord(t.OAuth), onOff(t.SyncEnabled))
 		if !known {
 			unknown++
-			fmt.Fprintf(w, "  note: %q is not a known profile; it gets the generic preset (as before)\n", t.Profile)
+			_, _ = fmt.Fprintf(w, "  note: %q is not a known profile; it gets the generic preset (as before)\n", t.Profile)
 		}
 		diffs := presetDiffs(t.Profile)
 		if len(diffs) == 0 {
-			fmt.Fprintln(w, "  upgrade changes: none")
+			_, _ = fmt.Fprintln(w, "  upgrade changes: none")
 		} else {
 			changed++
 			for _, d := range diffs {
-				fmt.Fprintf(w, "  upgrade changes: %s\n", d)
+				_, _ = fmt.Fprintf(w, "  upgrade changes: %s\n", d)
 			}
 		}
 		if t.Detected != t.Profile && t.Detected != provider.ProfileGeneric {
 			hostMismatch++
-			fmt.Fprintf(w, "  note: its hosts identify profile %q; the stored profile is kept (only a new connect with no profile named detects one)\n", t.Detected)
+			_, _ = fmt.Fprintf(w, "  note: its hosts identify profile %q; the stored profile is kept (only a new connect with no profile named detects one)\n", t.Detected)
 		}
 		if want := p.DailySendLimit; want > 0 && t.StoredQuota != want {
 			quotaDiffers++
-			fmt.Fprintf(w, "  note: stored daily send cap %d differs from the preset's %d; existing accounts keep their stored cap\n", t.StoredQuota, want)
+			_, _ = fmt.Fprintf(w, "  note: stored daily send cap %d differs from the preset's %d; existing accounts keep their stored cap\n", t.StoredQuota, want)
 		}
-		fmt.Fprintf(w, "  info: send-as=%s keywords=%s poll floor=%s\n", p.SendAs, p.Keywords, p.PollFloor)
+		_, _ = fmt.Fprintf(w, "  info: send-as=%s keywords=%s poll floor=%s\n", p.SendAs, p.Keywords, p.PollFloor)
 	}
 	names := make([]string, 0, len(perProfile))
 	for n := range perProfile {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	fmt.Fprintf(w, "\nsummary: %d account(s)", len(targets))
+	_, _ = fmt.Fprintf(w, "\nsummary: %d account(s)", len(targets))
 	for _, n := range names {
-		fmt.Fprintf(w, ", %s=%d", n, perProfile[n])
+		_, _ = fmt.Fprintf(w, ", %s=%d", n, perProfile[n])
 	}
-	fmt.Fprintf(w, "\n  accounts whose behaviour changes on upgrade: %d\n", changed)
-	fmt.Fprintf(w, "  accounts whose hosts identify another known profile: %d\n", hostMismatch)
-	fmt.Fprintf(w, "  accounts whose stored send cap differs from the preset: %d\n", quotaDiffers)
-	fmt.Fprintf(w, "  accounts with an unknown profile: %d\n", unknown)
+	_, _ = fmt.Fprintf(w, "\n  accounts whose behaviour changes on upgrade: %d\n", changed)
+	_, _ = fmt.Fprintf(w, "  accounts whose hosts identify another known profile: %d\n", hostMismatch)
+	_, _ = fmt.Fprintf(w, "  accounts whose stored send cap differs from the preset: %d\n", quotaDiffers)
+	_, _ = fmt.Fprintf(w, "  accounts with an unknown profile: %d\n", unknown)
 }
 
 func authWord(oauth bool) string {
