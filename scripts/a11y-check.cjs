@@ -10322,6 +10322,12 @@ async function designShots(page) {
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.
           if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+            const timing = await page.evaluate(() =>
+              "navs=" + performance.getEntriesByType("navigation").length + " now=" + Math.round(performance.now()) +
+              " jmap: " + performance.getEntriesByType("resource").filter((e) => /\/jmap/.test(e.name)).map((e) =>
+                new URL(e.name).pathname + "@" + Math.round(e.startTime) + "+" + Math.round(e.duration) + "=" + (e.responseStatus || 0)).join(" "),
+            );
+            console.log("design-shot-diag  timing " + timing);
             const diag = await page.evaluate(async () => {
               try {
                 const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
