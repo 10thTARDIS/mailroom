@@ -9,12 +9,88 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**After beta 5.**
+## [1.105.0] — 2026-12-04
 
-### Server filters
+**v1.105 redesigns Settings and the desk, gives each thing one name, keeps every toolbar on one line, and lets you set your mail provider's own filters from Mailroom.**
+- **Settings** is now a page of the app beside the sidebar. It uses the whole width of any screen, from a phone to an ultrawide monitor, and nothing in it is folded away.
+- **The desk** is one row of tabs, one per area, with the line and that area's drawer inside each tab.
+- **Server filters** run at your provider as mail arrives, so they keep working in other mail apps and while Mailroom is off.
+- Nothing about where your existing mail goes has changed.
 
-- **A hint when a value is in quote marks.** Filters match quote marks as ordinary characters, so `"invoice"` only matches text that contains the quote marks too. When a condition's text starts and ends with quote marks, a line under it now says so and suggests leaving them out.
-- **Capital letters do not matter, and the editor says so.** "invoice" also matches "Invoice" and "INVOICE"; this is now one of the notes under "How filters behave".
+### What's new: Settings
+
+- **Part of the app.** Settings opens beside the sidebar, which marks it as where you are. Click anything in the sidebar to leave, use **Back to mail** at the top, or press Escape once. On a phone the top bar and bottom bar stay, and a section opens from the list of sections.
+- **Uses the whole screen.** The list of sections is a column on the left. The section you open fills the rest of the width as panels in a grid: one column on a phone, more on wide screens. Tables take the full width, and lines of text stay a comfortable length.
+- **Nothing hidden.** There are no **More** buttons, collapsed rows, tabs or hover-only tips. Everything a setting does is written out where you can read it.
+- **Grouped sections:** **Sorting**, **Accounts**, **Privacy and security**, **Data** and **This device**, with **Find a setting** above them. Every address that pointed at part of Settings still opens the same controls.
+- **One consistent design.** Every panel has the same shape: a title, who it applies to, how it is set now, then its controls. Text uses one small set of sizes. Buttons all look alike, with **Delete** in red. Places you go are links and things you do are buttons. Badges such as "changed" and "sweep off" share one style.
+- **Areas and drawers is one compact table.** It has a line per area: its name, what feeds it, how long its drawer waits, whether it is in the sidebar, then **Rename**, **↑**/**↓** and **Delete**. A single **What feeds each area** list has one choice per category tab and per label. Because a tab or label can feed only one area, choosing one moves it there. **Add area** and **Day-one setup** sit above the table.
+- **Learned sorting has its own section**, and **Rules and filters** shows Mailroom's rules and your server filters side by side.
+- **Appearance** uses plain choices. The text size no longer has a duplicate slider.
+
+### What's new: server filters
+
+- **One list per mail account**, under Settings → **Rules and filters**. A filter matches From, To or Cc, Subject, List-Id or another header you name ("contains", "is" or "ends with"), on all or any of up to ten conditions. It can **move to a folder**, **mark as read**, **flag**, and **stop** later filters. A new move also ticks **Stop**, so a message goes to one folder only.
+- **Everything on screen.** Every filter is shown whole. Nothing changes on your mail server until you choose **Save filters**, and a line tells you when there are changes you have not saved. A status line says whether the filters are on your server, **Check the server** asks your provider without changing anything, and "What runs on your mail server" shows the exact script, read-only.
+- **How filters behave, in plain words**, under the editor:
+  - the out-of-office reply always runs first;
+  - filters run top to bottom;
+  - matching ignores capital letters;
+  - two filters that both move a message put a copy in each folder unless the first also stops;
+  - a message a server filter moves is not filed again by Mailroom.
+- **Quote marks are matched as part of the text**, and a hint under the field says so when a value is wrapped in them.
+
+### What's new: the desk
+
+- **One tab for each area.** The tabs are **All** and then your areas, in sidebar order, each with how many messages need you. Inside a tab you see the mail that needs you, then **the line** (a bar saying what is in the drawer and when it clears), then that area's drawer, all in one list. An area with nothing in it is dimmed but stays in place. **Needs sorting** appears while any mail belongs to no area.
+- **Remembered and linkable.** Your tab is remembered on each device and is part of the address, so a bookmark opens it. Old links to "Review first" or "Everything else" open **All**.
+- **Keyboard:** the arrow keys, Home and End move between tabs, and `[` and `]` go to the previous and next tab from anywhere on the desk.
+- **One slim strip above the tabs** shows your in-tray count, how long the oldest has waited and **Open tray**, plus **Follow up** when something is due. Follow-ups, with **Done** and **Snooze…**, are at the top of the In-tray page.
+
+### What's new: names and toolbars
+
+- **One name for each thing.**
+  - The star flag is the **In-tray** everywhere; `is:starred` and `is:intray` both work.
+  - "Needs a category" and "Needs sorting" are one queue, **Needs sorting**.
+  - A **Views** group in the sidebar holds **Unread**, **In-tray** and **Snoozed**.
+  - Held attachments say **Release** and **Release anyway**.
+  - The theme that follows your device is **Match system**.
+  - The shortcut list is grouped the same way as the guide.
+- **The message toolbar is the same five actions at every width:** **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. They become named icons when space is short. That includes a phone or a narrow window, where Reply all used to move into **More**. **More** holds the same items everywhere.
+- **The composer's formatting bar is one row**, with the rest under **More**. Table tools appear only inside a table. The Send row stays on one line down to a 320-pixel screen.
+- **The desk's selection toolbar no longer wraps.**
+- **A compact sender card.** It shows the sender's name and address, one row of short actions (**Images**, **VIP**, **Block**, **Contact**, **More**), the area with **Change area**, and what learned sorting has learned. It fits a short screen without scrolling inside itself, and its menus open fully on screen on a small phone.
+- **Account health in Settings → Accounts**, with a status dot on the account switcher when an account needs attention.
+
+### Safety and behaviour
+
+- **Server filters cannot delete or forward mail.** There is no such choice. Moving to Trash is only a move and can be undone.
+- **Mailroom never replaces your other filters.** Your provider runs one filter script at a time. If another is active, for example from your provider's webmail, saving is refused with a sentence naming it. Your list is kept in Mailroom, marked "not on the server". Turn the other one off and save again.
+- **Filters and the out-of-office reply share one script**, and the reply always runs first. Size and server support are checked before anything is sent. Nothing is ever dropped silently.
+- **Changes made on the server are shown, never forced back.** No timer switches a script on or changes which filters are live; only saving does.
+- **A filter whose folder was renamed or deleted** says "Needs a folder" and does not run until you choose one and save.
+
+### Fixes
+
+- **Opening Rules and filters straight from a reload** no longer says "Could not load your rules: the server is unreachable" before the server has been asked.
+- **A garbled character in Senders** ("Nothing remembered — every message still asks…") is fixed.
+- **The sidebar no longer marks two places** while Settings is open.
+
+### Under the hood
+
+- **A written style guide**, `web/STYLE.md`, covers type sizes, spacing, buttons, form controls, panels and badges.
+- **The accessibility checks now fail if:**
+  - a panel has no title, text is off the scale, or a button's label wraps;
+  - any toolbar is on more than one line;
+  - Settings hides anything, covers the sidebar or leaves wide screens empty, measured from a phone up to 4K and ultrawide sizes.
+
+  Each check is shown to fail on a deliberately broken page.
+- **The server side of the filters passed an independent security review.** It found nothing critical or high. The one medium finding, a timer that could switch on filters saved while another script was in the way, was fixed before release, with tests.
+
+### Upgrading
+
+- One database migration adds the tables for server filters. It is applied automatically on start and changes no existing data.
+- **The out-of-office reply moves into Mailroom's single script** the first time you save a filter or the reply. The old script is removed only if it is exactly what Mailroom wrote. If you edited it yourself, it is left in place, switched off, and Settings tells you. Until then an existing reply keeps running untouched.
 
 ## [1.105.0-beta.5] — 2026-12-04
 
@@ -176,6 +252,68 @@ Nothing to do. If you keep bookmarks to parts of Settings, they still work.
 - Each release is now built on its own branch and reaches the main branch only when it is
   finished. Betas are published from the release branch; a final release can only be published
   from the main branch.
+
+## [1.104.0] — 2026-12-04
+
+**v1.104 makes learned sorting file mail for more of your senders, and shows you what it learned.** It now acts after a single move, it follows a recent habit over an old one, and it can file mail from a sender you trust when it can't verify them. On a sender's card you can see what it learned about them, make it forget, or trust them. Every new kind of placement is counted separately and held back by the same safety brake as before, which pauses an area whose recent placements you keep correcting. This release also measures learned sorting on your own mailbox, so changes are chosen from your numbers rather than guessed. If you are upgrading from v1.103, read "How to see it and undo it" first: learned sorting moves the mail it files without asking.
+
+### What's new: learned sorting files more mail
+
+- **After one move.** Move a sender's message into an area once and their new mail from that exact address goes there too, as long as you have never moved their mail anywhere else. If you correct one of these, that sender stays unsorted until you have moved two more of their messages to the same place.
+- **A recent habit wins.** If you used to file a sender in one area and have moved them to another three times in a row since, new mail follows your latest habit. A move somewhere else in between starts the count again.
+- **Senders you trust.** Learned sorting only files mail whose sender it can confirm is genuine, and automatic mail from your own servers often can't be confirmed. You can now trust one exact address so that a missing confirmation no longer stops it. Trust never overrides a check that clearly failed or a sender warning, a whole domain can't be trusted, and mail claiming to come from your own address's domain is always checked. Trust only senders whose mail no one else could plausibly fake.
+- **The number of learned senders jumps when you upgrade.** Senders you have moved once now count, so the count is much larger straight away. That number alone moves nothing: it counts senders, not messages.
+
+### What's new: see it, change it, undo it
+
+- **A sender's card shows what learned sorting knows about them:** which area it files them in, how many of your moves that rests on, and whether it will act on their next message.
+- **Forget a sender, or a whole domain.** Everything you did with that sender before stops counting. Nothing is deleted, your messages stay where they are, and moves you make afterwards count again.
+- **Trust from the card.** When a message was held back only because its sender couldn't be verified, that sender's card says so and offers **Trust this sender for sorting**. When trusting would not help, for example because the message failed its check, the switch stays hidden and the card says why.
+- **A status view in Settings:** how many messages learned sorting filed in the last 30 days, how many you moved again, how reliable it has been, how many senders it knows, and why it held other mail back.
+- **Forget, trust and stop trusting appear in Activity.**
+- **One name everywhere.** The feature is called **Learned sorting**, including the label on a message it filed.
+
+### How to see it and undo it
+
+- Mail it filed is marked **Learned sorting**. Move a message to the right area to correct it, and that sender is paused.
+- **Forget** on a sender's card starts that sender again from scratch.
+- To turn the whole feature off, untick **Sort new mail into areas by learning from your moves** in Settings → Sorting → Learned sorting.
+
+### What's new: for the person running Mailroom
+
+- **`mailroom-admin placement-measure`**, a new read-only report, measures on a real mailbox:
+  - why new mail was not filed;
+  - how much is refused only because the sender can't be verified;
+  - how often recent habits are clear;
+  - whether "opened and left alone" or "archived unread" would be useful hints;
+  - whether mailing lists could separate mixed senders.
+
+  It prints counts and your area names only, and says when a figure is a lower or upper bound.
+- **`placement-report`** shows single-move and recent-habit placements on their own rows, so a weaker rule cannot hide inside a good overall figure. **`placement-explain`** says which rule a decision rests on and whether trust or a Forget applied. **`placement-backfill`** uses the same decision; its plan splits moves by the evidence behind them, and `--no-single` / `--no-recency` leave the weaker ones out. Backfilled moves are not covered by the safety brake, so read the plan first.
+- Mailroom keeps a small daily count, per reason, of why it did not file a new message. Nothing about the message itself is kept.
+
+### Safety
+
+- Every new kind of placement is held back by the safety brake and counted on its own.
+- Sender addresses behind the Activity lines are stored with your account data and removed with it; they are never written to the audit log.
+- Area and label names are checked when you save them, including in day-one setup: a name with a control or invisible formatting character is refused. Accents, other scripts and emoji are fine, and existing names are untouched.
+
+### Fixes
+
+- **Enter works on a focused button or link while a message list is open.** It used to open the highlighted message instead.
+- **Day-one setup no longer saves folder names with hidden control characters as labels,** and labels with such characters no longer cause duplicates or stop an import or Gmail sync. A Gmail label renamed this way stays local, so Mailroom never writes a changed name back to Gmail.
+- **The admin reports no longer print raw control characters from area names.**
+- **The attachment viewer's "loading" and "showing the first part" notes are easier to read.**
+
+### Under the hood
+
+- Each release is now built on its own branch and reaches the main branch only when it is finished.
+- The accessibility check covers the sender card's Learned sorting section and the learned sorting status in Settings, in all three themes.
+
+### Upgrading
+
+- From v1.103: the migrations that run on start add four tables and one column. No existing data is rewritten.
+- Run `mailroom-admin placement-report` before and after upgrading if you want to compare.
 
 ## [1.104.0-beta.3] — 2026-11-24
 
