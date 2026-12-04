@@ -94,8 +94,8 @@ import type {
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_DEVICES, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, MAILROOM_USING } from "./types";
-import type { OutOfOffice, OutOfOfficeUpdate } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_DEVICES, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_SERVER_FILTERS, MAILROOM_USING } from "./types";
+import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
   ContactMergeResult,
   ContactSeparateResult,
@@ -1163,6 +1163,72 @@ export class JmapClient {
     const updated = v.updated?.[id];
     if (updated) return { ok: true, value: updated };
     return { ok: false, error: v.notUpdated?.[id]?.description ?? "" };
+  }
+
+  // -- Server filters (#29, ADR-057) -----------------------------------------
+  //
+  // Same shape as the out-of-office helpers: the capability is named in
+  // `using` only when the session advertises it, and nothing here throws.
+
+  /** The capability's vocabularies and bounds, or null when not advertised. */
+  serverFiltersCapability(): ServerFiltersCapability | null {
+    if (!this.hasCapability(CAP_SERVER_FILTERS)) return null;
+    return (this.session?.capabilities[CAP_SERVER_FILTERS] as ServerFiltersCapability | undefined) ?? {};
+  }
+
+  /** Every account's filters, or null when this server has none or the call failed. */
+  async serverFiltersGet(): Promise<ServerFilters[] | null> {
+    if (!this.hasCapability(CAP_SERVER_FILTERS)) return null;
+    try {
+      const [r] = await this.request(
+        [{ name: "ServerFilters/get", args: { accountId: this.accountId, ids: null }, id: "f" }],
+        [...MAILROOM_USING, CAP_SERVER_FILTERS],
+      );
+      if (!r || r.error || !r.value) return null;
+      return ((r.value as unknown as GetResult<ServerFilters>).list ?? []) as ServerFilters[];
+    } catch {
+      return null;
+    }
+  }
+
+  /** Ask the provider what it holds for this account now (drift), or null. */
+  async serverFiltersCheck(id: Id): Promise<ServerFilters | null> {
+    if (!this.hasCapability(CAP_SERVER_FILTERS)) return null;
+    try {
+      const [r] = await this.request(
+        [{ name: "ServerFilters/check", args: { accountId: this.accountId, ids: [id] }, id: "k" }],
+        [...MAILROOM_USING, CAP_SERVER_FILTERS],
+      );
+      if (!r || r.error || !r.value) return null;
+      return (((r.value as unknown as GetResult<ServerFilters>).list ?? [])[0] as ServerFilters | undefined) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Save one account's WHOLE ordered list. A refusal comes back as
+   * `{ ok: false, error }` with the server's own sentence; nothing was saved. */
+  async serverFiltersSet(
+    id: Id,
+    filters: ServerFilter[],
+  ): Promise<{ ok: true; value: ServerFilters } | { ok: false; error: string }> {
+    if (!this.hasCapability(CAP_SERVER_FILTERS)) return { ok: false, error: "" };
+    try {
+      const [r] = await this.request(
+        [{ name: "ServerFilters/set", args: { accountId: this.accountId, update: { [id]: { filters } } }, id: "t" }],
+        [...MAILROOM_USING, CAP_SERVER_FILTERS],
+      );
+      if (!r || r.error || !r.value) return { ok: false, error: r?.error?.description ?? "" };
+      const v = r.value as unknown as {
+        updated?: Record<Id, ServerFilters | null> | null;
+        notUpdated?: Record<Id, { description?: string }> | null;
+      };
+      const updated = v.updated?.[id];
+      if (updated) return { ok: true, value: updated };
+      return { ok: false, error: v.notUpdated?.[id]?.description ?? "" };
+    } catch {
+      return { ok: false, error: "" };
+    }
   }
 
   // -- Signed-in devices (#937, ADR-048 §6) ------------------------------------

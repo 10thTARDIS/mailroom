@@ -225,6 +225,16 @@ export const CAP_PGP = "urn:mailroom:pgp";
 export const CAP_OUT_OF_OFFICE = "urn:mailroom:outofoffice";
 
 /**
+ * Server filters (#29, ADR-057): one ServerFilters object per MAIL account, the
+ * whole ordered filter list, written to the provider as part of the one Sieve
+ * script the out-of-office reply shares. Not in `MAILROOM_USING`, for
+ * CAP_OUT_OF_OFFICE's reason: a server that predates it would refuse every
+ * request naming it, so the helpers in jmap/client.ts add it themselves, and
+ * only when the session advertises it.
+ */
+export const CAP_SERVER_FILTERS = "urn:mailroom:serverfilters";
+
+/**
  * Agent access (#49, ADR-042): API keys, their activity, and the approval
  * requests a confirm-mode key leaves for a person. Absent from
  * `MAILROOM_USING` for CAP_PGP's reason: a server that predates v1.95 would
@@ -516,6 +526,76 @@ export interface OutOfOfficeUpdate {
   replyDays: number;
   fromAddress: string;
   contactsOnly: boolean;
+}
+
+/** What the last look at the provider found for an account's filters. */
+export type ServerFiltersState =
+  | "off"
+  | "active"
+  | "displaced"
+  | "missing"
+  | "modified"
+  | "error"
+  | "not_on_server";
+
+export type ServerFilterField = "from" | "toCc" | "subject" | "listId" | "header";
+export type ServerFilterOp = "contains" | "is" | "endsWith";
+export type ServerFilterActionType = "move" | "markRead" | "flag" | "stop";
+
+export interface ServerFilterCondition {
+  field: ServerFilterField;
+  /** Only read when field is "header". */
+  headerName: string;
+  op: ServerFilterOp;
+  value: string;
+}
+
+export interface ServerFilterAction {
+  type: ServerFilterActionType;
+  /** Move only: the folder (a mailbox id of the same account). */
+  mailboxId?: Id;
+}
+
+/** One filter, as the server holds it and as /set takes it. */
+export interface ServerFilter {
+  /** Empty or unknown ids are given new ones by the server. */
+  id: Id;
+  name: string;
+  isEnabled: boolean;
+  match: "all" | "any";
+  conditions: ServerFilterCondition[];
+  actions: ServerFilterAction[];
+  /** The folder it moved to was deleted or renamed; the filter is not in the script. */
+  needsFolder?: boolean;
+}
+
+/** One mail account's server filters (internal/api/serverfilters.go). */
+export interface ServerFilters {
+  /** The MAIL account's id. */
+  id: Id;
+  accountName: string;
+  isSupported: boolean;
+  unsupportedReason?: string;
+  filters: ServerFilter[];
+  serverState: ServerFiltersState;
+  serverDetail: string;
+  checkedAt: string | null;
+  legacyScriptKept: boolean;
+  /** The Sieve the filters render to, read-only. */
+  script: string;
+}
+
+/** The `urn:mailroom:serverfilters` capability object: the closed vocabularies and bounds. */
+export interface ServerFiltersCapability {
+  fields?: string[];
+  operators?: string[];
+  matches?: string[];
+  actions?: string[];
+  maxFilters?: number;
+  maxConditions?: number;
+  maxValueLen?: number;
+  maxHeaderLen?: number;
+  maxNameLen?: number;
 }
 
 /**

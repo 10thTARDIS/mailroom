@@ -3,9 +3,7 @@
 // RULES AND FILTERS: ONE SECTION, TWO PARTS, BOTH ON SCREEN (v1.105 beta 4, #30).
 //
 // "Mailroom rules" is the existing rules editor, unchanged. "Server filters" is
-// where the provider's own server-side filters (#29) will live; until they are
-// built the part says so rather than being absent, so the section's shape does not
-// change when they arrive and nobody is left wondering where they are.
+// the provider's own server-side filters (#29, ADR-057), one block per mail account.
 //
 // Beta 3 drew the two as TABS. A tab is a thing you have to know to click: the
 // half you are not looking at is hidden, and nothing on the page says it exists
@@ -17,6 +15,7 @@ import type { JSX } from "react";
 import { RulesBody } from "../../RuleEditor";
 import type { RuleDraft } from "../../RuleEditor";
 import { t } from "../../../i18n";
+import { ServerFiltersBody } from "./ServerFiltersRow";
 
 export function RulesAndFilters({ initialDraft }: { initialDraft?: RuleDraft | undefined }): JSX.Element {
   return (
@@ -31,7 +30,7 @@ export function RulesAndFilters({ initialDraft }: { initialDraft?: RuleDraft | u
         <h4 id="rules-server-heading" className="sheet-section">
           {t("settings.rules.tab.server")}
         </h4>
-        <p className="field-hint">{t("settings.rules.server.placeholder")}</p>
+        <ServerFiltersBody />
       </section>
     </div>
   );
