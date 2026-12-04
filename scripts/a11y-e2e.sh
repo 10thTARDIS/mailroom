@@ -1645,7 +1645,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     newsletter: { id: newsletter.id, subject: newsletter.subject },
     risky,
     rescan,
-    drawerArea: { name: drawers[0].areaName, count: drawers[0].drawer },
+    drawerArea: { id: drawers[0].areaId, name: drawers[0].areaName, count: drawers[0].drawer },
     messages: mail.map((m) => ({
       id: m.id,
       subject: m.subject,

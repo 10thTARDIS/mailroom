@@ -30,9 +30,12 @@
 import type { Area, AreaSummaryRow, DeskPreferences, Email, EmailFilter, Id } from "./jmap/types";
 import { KEYWORD_FLAGGED } from "./jmap/types";
 
-/** The desk's two tabs. Matches routes.ts InboxTab, which is what a URL
- * carries — the same two names on both sides, so a route never has to be
- * translated into a data-layer concept. */
+/** The two PLANS the engine loads a desk with — a data-layer concept, not what
+ * the user sees. `review` fetches the counts, the tray and every area's
+ * above-the-line section in one pass, and is what the desk (whose tabs are
+ * windows onto it) asks for; `rest` is the counts and the tray alone, which is
+ * the in-tray page's whole load. The tab a URL carries (routes.ts InboxTab) is
+ * an area, not one of these. */
 export type DeskTab = "review" | "rest";
 
 /** The three kinds of list the desk renders. */

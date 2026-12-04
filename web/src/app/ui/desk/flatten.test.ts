@@ -1,24 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// The desk's flattened model (#375 increment 3).
+// The desk's flattened model (#375 increment 3, tabs since #151).
 //
 // What is worth testing here is not that arrays concatenate. It is the handful
 // of facts the screen would otherwise get wrong in silence:
 //
-//   * NEEDS SORTING IS DRAWN, and drawn last. It is the only section whose mail
-//     no area claims and no drawer will ever sweep, so a tab that dropped it
-//     would hide mail with nowhere else to be shown — the one failure a mail
-//     client must never have.
-//   * an EMPTY AREA still shows its heading, or the user cannot see that the
-//     partition is whole;
+//   * NEEDS SORTING IS DRAWN, and drawn last, on All. It is the only section
+//     whose mail no area claims and no drawer will ever sweep, so an All that
+//     dropped it would hide mail with nowhere else to be shown — the one failure
+//     a mail client must never have;
 //   * the "show more" item appears ONLY when the window is a bound, or the desk
 //     offers to fetch mail that is already on screen;
-//   * a CLOSED DRAWER contributes exactly one item, which is what lets the tab
-//     paint before any drawer's contents exist;
-//   * the LINE sits below the sections on one tab and above the drawers on the
-//     other, because on one it is a floor and on the other a ceiling;
-//   * `j`/`k` walk ROWS, crossing headings, the line and drawer rows — a cursor
-//     that can land on a heading is a cursor whose next keystroke does nothing.
+//   * the DRAWER is below the line, in the same list, so `j`/`k` walk across
+//     the line and into it — and an area's own tab labels nothing, because the
+//     tab is the label;
+//   * an errored section is an error, never an empty one;
+//   * `j`/`k` walk ROWS, crossing labels and the line — a cursor that can land
+//     on a label is a cursor whose next keystroke does nothing.
 
 import { describe, expect, it } from "vitest";
 
@@ -30,19 +28,19 @@ function section(key: string, areaId: string | null, over: Partial<SectionView> 
 }
 
 function drawer(areaId: string, over: Partial<DrawerView> = {}): DrawerView {
-  return { areaId, key: `d/${areaId}`, open: false, ids: [], total: 0, error: null, ...over };
+  return { areaId, key: `d/${areaId}`, count: 0, ids: [], total: 0, error: null, ...over };
 }
 
 function model(over: Partial<DeskModel> = {}): DeskModel {
-  return { tab: "review", sections: [], drawers: [], trayCount: 0, ...over };
+  return { view: "all", sections: [], drawers: [], ...over };
 }
 
 function kinds(items: DeskItem[]): string[] {
   return items.map((i) => i.kind);
 }
 
-describe("flatten: Review first", () => {
-  it("draws every section in order, Needs sorting last, and ends with the line", () => {
+describe("flatten: the All tab", () => {
+  it("draws every area's mail, then ONE line, then every drawer — Needs sorting last above it", () => {
     const items = flatten(
       model({
         sections: [
@@ -50,47 +48,77 @@ describe("flatten: Review first", () => {
           section("s/B", "B", { ids: ["3"], total: 1, count: 1 }),
           section("s/none", null, { ids: ["4"], total: 1, count: 1 }),
         ],
-      }),
-    );
-    expect(kinds(items)).toEqual([
-      "heading",
-      "row",
-      "row",
-      "heading",
-      "row",
-      "heading",
-      "row",
-      "line",
-    ]);
-    // Needs sorting is the LAST heading, and it is present at all.
-    const headings = items.filter((i) => i.kind === "heading");
-    expect(headings.map((h) => (h.kind === "heading" ? h.areaId : null))).toEqual(["A", "B", null]);
-    expect(rowIds(items)).toEqual(["1", "2", "3", "4"]);
-  });
-
-  it("shows an empty area's heading, so the partition is visibly whole", () => {
-    const items = flatten(
-      model({
-        trayCount: 1,
-        sections: [
-          section("s/A", "A", { ids: [], total: 0, count: 0 }),
-          section("s/B", "B", { ids: ["3"], total: 1, count: 1 }),
+        drawers: [
+          drawer("A", { ids: ["d1"], total: 1, count: 1 }),
+          drawer("B", { ids: ["d2", "d3"], total: 2, count: 2 }),
         ],
       }),
     );
+    expect(kinds(items)).toEqual([
+      "heading", "row", "row",
+      "heading", "row",
+      "heading", "row",
+      "line",
+      "drawer", "row",
+      "drawer", "row", "row",
+    ]);
+    expect(items.filter((i) => i.kind === "line")).toHaveLength(1);
     const headings = items.filter((i) => i.kind === "heading");
-    expect(headings).toHaveLength(2);
-    expect(headings[0]).toMatchObject({ areaId: "A", count: 0 });
+    expect(headings.map((h) => (h.kind === "heading" ? h.areaId : "?"))).toEqual(["A", "B", null]);
+    expect(rowIds(items)).toEqual(["1", "2", "3", "4", "d1", "d2", "d3"]);
+  });
+
+  it("groups by area under non-interactive labels, not by time", () => {
+    // The choice #151's brief left open, pinned: the rows under a label are that
+    // area's, in the order the server gave them — never merged and re-sorted.
+    const items = flatten(
+      model({
+        sections: [
+          section("s/A", "A", { ids: ["a-new", "a-old"], total: 2, count: 2 }),
+          section("s/B", "B", { ids: ["b-newest"], total: 1, count: 1 }),
+        ],
+      }),
+    );
+    expect(rowIds(items)).toEqual(["a-new", "a-old", "b-newest"]);
+  });
+
+  it("leaves an area with nothing out of All — the tab row is where it stays visible", () => {
+    const items = flatten(
+      model({
+        sections: [section("s/A", "A"), section("s/B", "B", { ids: ["3"], total: 1, count: 1 })],
+        drawers: [drawer("A"), drawer("B")],
+      }),
+    );
+    expect(items.filter((i) => i.kind === "heading")).toHaveLength(1);
+    expect(items.filter((i) => i.kind === "drawer")).toHaveLength(0);
+  });
+
+  it("labels a drawer that counts mail even before its rows have been fetched", () => {
+    const items = flatten(
+      model({
+        sections: [section("s/A", "A", { ids: ["1"], total: 1, count: 1 })],
+        drawers: [drawer("A", { count: 40 })],
+      }),
+    );
+    expect(kinds(items)).toEqual(["heading", "row", "line", "drawer"]);
   });
 
   it("carries the summary count and the section's own total separately", () => {
-    // They answer different questions: the heading prints what the AREA holds,
+    // They answer different questions: the label prints what the AREA holds,
     // while the total is what the section's query said — and "Show N more" is a
     // bound on the second, not the first.
     const [heading] = flatten(
       model({ sections: [section("s/A", "A", { ids: ["1"], total: 218, count: 220 })] }),
     );
     expect(heading).toMatchObject({ kind: "heading", count: 220, total: 218 });
+  });
+
+  it("has no fold: the labels are not a way to hide an area", () => {
+    // The model has no `collapsed`, and a label is data, not a control.
+    const [heading] = flatten(
+      model({ sections: [section("s/A", "A", { ids: ["1"], total: 1, count: 1 })] }),
+    );
+    expect(heading).not.toHaveProperty("collapsed");
   });
 
   it("adds a `more` item only when the window is a bound", () => {
@@ -117,51 +145,97 @@ describe("flatten: Review first", () => {
     expect(items[1]).toMatchObject({ kind: "error", message: "no route to host" });
   });
 
-  it("collapses to the empty state, keeping the line, when nothing is anywhere", () => {
-    const items = flatten(model({ trayCount: 0, sections: [section("s/A", "A"), section("s/none", null)] }));
+  it("collapses the part above the line to the empty state, keeping the line", () => {
+    const items = flatten(model({ sections: [section("s/A", "A"), section("s/none", null)] }));
     expect(kinds(items)).toEqual(["empty", "line"]);
   });
 
-  it("is not empty while the tray holds something", () => {
-    const items = flatten(model({ trayCount: 3, sections: [section("s/A", "A")] }));
-    expect(kinds(items)).toEqual(["heading", "line"]);
+  it("keeps the drawer under an empty state: nothing to review is not nothing", () => {
+    const items = flatten(
+      model({
+        sections: [section("s/A", "A")],
+        drawers: [drawer("A", { ids: ["d1"], total: 1, count: 1 })],
+      }),
+    );
+    expect(kinds(items)).toEqual(["empty", "line", "drawer", "row"]);
   });
 
   it("is not empty when a section merely FAILED — unknown is not nothing", () => {
-    const items = flatten(model({ sections: [section("s/A", "A", { error: "timeout" })] }));
-    // "Nothing to review" over a query that failed is the exact wrong answer:
-    // it states a fact about the mailbox that nobody actually established.
+    const items = flatten(model({ sections: [section("s/A", "A", { error: "boom" })] }));
     expect(kinds(items)).toEqual(["heading", "error", "line"]);
+  });
+
+  it("marks the rows below the line, and only those", () => {
+    const items = flatten(
+      model({
+        sections: [section("s/A", "A", { ids: ["1"], total: 1, count: 1 })],
+        drawers: [drawer("A", { ids: ["d1"], total: 1, count: 1 })],
+      }),
+    );
+    const rows = items.filter((i) => i.kind === "row");
+    expect(rows.map((r) => (r.kind === "row" ? r.below : null))).toEqual([false, true]);
   });
 });
 
-describe("flatten: Everything else", () => {
-  it("puts the line above the drawers and gives a closed drawer exactly one item", () => {
-    const items = flatten(
-      model({
-        tab: "rest",
-        drawers: [drawer("A", { total: 824 }), drawer("B", { total: 12 })],
-      }),
-    );
-    expect(kinds(items)).toEqual(["line", "drawer", "drawer"]);
+describe("flatten: an area's own tab", () => {
+  const tab = (over: Partial<DeskModel> = {}): DeskModel =>
+    model({
+      view: "A",
+      sections: [section("s/A", "A", { ids: ["1", "2"], total: 2, count: 2 })],
+      drawers: [drawer("A", { ids: ["d1", "d2"], total: 2, count: 2 })],
+      ...over,
+    });
+
+  it("is the mail that needs you, then the line, then THAT area's drawer, with no labels", () => {
+    const items = flatten(tab());
+    expect(kinds(items)).toEqual(["row", "row", "line", "row", "row"]);
   });
 
-  it("draws an open drawer's rows under it, with its own bound", () => {
-    const items = flatten(
-      model({
-        tab: "rest",
-        drawers: [
-          drawer("A", { open: true, ids: ["1", "2"], total: 824 }),
-          drawer("B", { total: 12 }),
-        ],
-      }),
-    );
-    expect(kinds(items)).toEqual(["line", "drawer", "row", "row", "more", "drawer"]);
-    expect(items[4]).toMatchObject({ kind: "more", remaining: 822 });
+  it("names its area on the line, so the line can summarise that drawer", () => {
+    const [, , line] = flatten(tab());
+    expect(line).toEqual({ kind: "line", areaId: "A" });
   });
 
-  it("shows the empty state when there are no areas at all", () => {
-    expect(kinds(flatten(model({ tab: "rest" })))).toEqual(["line", "empty"]);
+  it("puts the drawer below the line in the SAME list, so j/k cross it", () => {
+    const items = flatten(tab());
+    expect(nextRowId(items, "2", 1)).toBe("d1");
+    expect(nextRowId(items, "d1", -1)).toBe("2");
+    expect(rowIndexOf(items, "d1")).toBe(3);
+  });
+
+  it("shows a drawer's error in place of its rows", () => {
+    const items = flatten(tab({ drawers: [drawer("A", { count: 5, error: "gone" })] }));
+    expect(kinds(items)).toEqual(["row", "row", "line", "error"]);
+  });
+
+  it("offers `more` for a drawer that is a bound", () => {
+    const items = flatten(tab({ drawers: [drawer("A", { ids: ["d1"], total: 90, count: 90 })] }));
+    expect(items[items.length - 1]).toEqual({ kind: "more", section: "d/A", remaining: 89 });
+  });
+
+  it("with nothing to review, says so and still shows the line and the drawer", () => {
+    const items = flatten(tab({ sections: [section("s/A", "A")] }));
+    expect(kinds(items)).toEqual(["empty", "line", "row", "row"]);
+    expect(items[0]).toEqual({ kind: "empty", view: "A" });
+  });
+
+  it("is only the line when the area is empty everywhere", () => {
+    const items = flatten(tab({ sections: [section("s/A", "A")], drawers: [drawer("A")] }));
+    expect(kinds(items)).toEqual(["empty", "line"]);
+  });
+});
+
+describe("flatten: the Needs sorting tab", () => {
+  it("is its mail and a line that summarises the whole desk, for it has no drawer", () => {
+    const items = flatten(
+      model({
+        view: UNSORTED,
+        sections: [section("s/none", null, { ids: ["u1"], total: 1, count: 1 })],
+        drawers: [],
+      }),
+    );
+    expect(kinds(items)).toEqual(["row", "line"]);
+    expect(items[1]).toEqual({ kind: "line", areaId: null });
   });
 });
 
@@ -172,137 +246,30 @@ describe("nextRowId", () => {
         section("s/A", "A", { ids: ["a1", "a2"], total: 2, count: 2 }),
         section("s/B", "B", { ids: ["b1"], total: 1, count: 1 }),
       ],
+      drawers: [drawer("A", { ids: ["d1"], total: 1, count: 1 })],
     }),
   );
 
-  it("crosses a heading rather than landing on one", () => {
-    // The cursor must go a2 → b1. Walking the item array itself would stop on
-    // B's heading, where every verb the user then presses does nothing.
-    expect(nextRowId(items, "a2", 1)).toBe("b1");
-    expect(nextRowId(items, "b1", -1)).toBe("a2");
-  });
-
-  it("steps within a section", () => {
+  it("walks rows only — across labels and the line", () => {
     expect(nextRowId(items, "a1", 1)).toBe("a2");
-    expect(nextRowId(items, "a2", -1)).toBe("a1");
+    expect(nextRowId(items, "a2", 1)).toBe("b1"); // over B's label
+    expect(nextRowId(items, "b1", 1)).toBe("d1"); // over the line and the drawer's label
+    expect(nextRowId(items, "d1", -1)).toBe("b1");
   });
 
   it("stays put at either end rather than wrapping", () => {
-    expect(nextRowId(items, "b1", 1)).toBe("b1");
+    expect(nextRowId(items, "d1", 1)).toBe("d1");
     expect(nextRowId(items, "a1", -1)).toBe("a1");
   });
 
   it("starts from the near end when the cursor is not on this tab", () => {
     expect(nextRowId(items, null, 1)).toBe("a1");
-    expect(nextRowId(items, null, -1)).toBe("b1");
-    expect(nextRowId(items, "gone", 1)).toBe("a1");
+    expect(nextRowId(items, null, -1)).toBe("d1");
+    expect(nextRowId(items, "elsewhere", 1)).toBe("a1");
   });
 
-  it("walks into an open drawer, across the line and the drawer row", () => {
-    const rest = flatten(
-      model({
-        tab: "rest",
-        drawers: [
-          drawer("A", { open: true, ids: ["a1", "a2"], total: 2 }),
-          drawer("B", { open: true, ids: ["b1"], total: 1 }),
-        ],
-      }),
-    );
-    expect(nextRowId(rest, null, 1)).toBe("a1");
-    expect(nextRowId(rest, "a2", 1)).toBe("b1");
-  });
-
-  it("returns nothing at all when the tab holds no rows", () => {
+  it("finds nothing in a tab with no rows", () => {
     expect(nextRowId(flatten(model()), null, 1)).toBeNull();
-  });
-});
-
-describe("flatten: collapsed sections (#375 increment 7)", () => {
-  it("gives a collapsed section its heading and nothing else", () => {
-    const items = flatten(
-      model({
-        sections: [
-          section("s/A", "A", { ids: ["a1", "a2"], total: 40, count: 40 }),
-          section("s/B", "B", { ids: ["b1"], total: 1, count: 1 }),
-        ],
-        collapsed: new Set(["A"]),
-      }),
-    );
-    // A's two rows AND its "show more" are gone; B is untouched.
-    expect(kinds(items)).toEqual(["heading", "heading", "row", "line"]);
-    expect(rowIds(items)).toEqual(["b1"]);
-  });
-
-  it("still prints the summary count on the folded heading", () => {
-    // The number is the whole reason a fold is safe: "Bills · 40", folded, is
-    // not the same screen as an area that has quietly vanished.
-    const [heading] = flatten(
-      model({ sections: [section("s/A", "A", { ids: ["a1"], total: 40, count: 40 })], collapsed: new Set(["A"]) }),
-    );
-    expect(heading).toMatchObject({ kind: "heading", areaId: "A", count: 40, collapsed: true });
-  });
-
-  it("marks an expanded section's heading as not collapsed", () => {
-    const [heading] = flatten(model({ sections: [section("s/A", "A", { ids: ["a1"], total: 1, count: 1 })] }));
-    expect(heading).toMatchObject({ kind: "heading", collapsed: false });
-  });
-
-  it("collapses Needs sorting, which has no area id to be named by", () => {
-    // `areaId: null` is what "no area claims this mail" means, and null is not
-    // a set key — hence the sentinel. Getting this wrong would leave the one
-    // section that asks for work as the one section that cannot be folded.
-    const items = flatten(
-      model({
-        sections: [
-          section("s/A", "A", { ids: ["a1"], total: 1, count: 1 }),
-          section("s/none", null, { ids: ["u1", "u2"], total: 2, count: 2 }),
-        ],
-        collapsed: new Set([UNSORTED]),
-      }),
-    );
-    expect(kinds(items)).toEqual(["heading", "row", "heading", "line"]);
-    expect(rowIds(items)).toEqual(["a1"]);
-  });
-
-  it("does not fold a section merely because another one is folded", () => {
-    const items = flatten(
-      model({
-        sections: [section("s/A", "A", { ids: ["a1"], total: 1, count: 1 })],
-        collapsed: new Set(["B"]),
-      }),
-    );
-    expect(rowIds(items)).toEqual(["a1"]);
-  });
-
-  it("keeps the headings when everything is folded, rather than the empty state", () => {
-    // "Nothing to review" over sections the USER folded would be the desk
-    // reporting a fact about the mailbox that is a fact about a preference.
-    const items = flatten(
-      model({
-        sections: [
-          section("s/A", "A", { ids: ["a1"], total: 1, count: 1 }),
-          section("s/none", null, { ids: ["u1"], total: 1, count: 1 }),
-        ],
-        collapsed: new Set(["A", UNSORTED]),
-      }),
-    );
-    expect(kinds(items)).toEqual(["heading", "heading", "line"]);
-  });
-
-  it("takes the folded rows out of the cursor's walk", () => {
-    // The cursor indexes the ITEM list, so a row that is not emitted must not
-    // be reachable — otherwise `j` lands on a message that is not on screen.
-    const items = flatten(
-      model({
-        sections: [
-          section("s/A", "A", { ids: ["a1", "a2"], total: 2, count: 2 }),
-          section("s/B", "B", { ids: ["b1"], total: 1, count: 1 }),
-        ],
-        collapsed: new Set(["A"]),
-      }),
-    );
-    expect(nextRowId(items, null, 1)).toBe("b1");
-    expect(rowIndexOf(items, "a1")).toBe(-1);
   });
 });
 
@@ -317,39 +284,32 @@ describe("positionOf (#375 increment 7)", () => {
   );
 
   it("counts from one, because it is a sentence a person reads", () => {
-    // "0 of 3" is either an off-by-one or a claim the message is not in the
-    // list; neither is what the reader of the FIRST message should be told.
     expect(positionOf(items, "a1")).toEqual({ index: 1, count: 3 });
     expect(positionOf(items, "a2")).toEqual({ index: 2, count: 3 });
     expect(positionOf(items, "b1")).toEqual({ index: 3, count: 3 });
   });
 
-  it("counts ROWS, not items — headings and the line are not messages", () => {
-    // The item list here is heading,row,row,heading,row,line = 6 items and 3
-    // messages. A denominator of 6 would promise three messages that are not
-    // reachable by swiping.
+  it("counts ROWS, not items — labels and the line are not messages", () => {
+    // heading,row,row,heading,row,line = 6 items and 3 messages. A denominator of
+    // 6 would promise three messages that are not reachable by swiping.
     expect(items).toHaveLength(6);
-    expect(positionOf(items, "b1")?.count).toBe(3);
+    expect(positionOf(items, "a1")?.count).toBe(3);
   });
 
-  it("answers null for a message this list does not hold", () => {
-    expect(positionOf(items, "gone")).toBeNull();
-    expect(positionOf(items, null)).toBeNull();
-    expect(positionOf(flatten(model()), "a1")).toBeNull();
-  });
-
-  it("counts only the rows a collapsed section left on screen", () => {
-    const folded = flatten(
+  it("counts the drawer's rows too: they are in the same list", () => {
+    const withDrawer = flatten(
       model({
-        sections: [
-          section("s/A", "A", { ids: ["a1", "a2"], total: 2, count: 2 }),
-          section("s/B", "B", { ids: ["b1"], total: 1, count: 1 }),
-        ],
-        collapsed: new Set(["A"]),
+        view: "A",
+        sections: [section("s/A", "A", { ids: ["a1"], total: 1, count: 1 })],
+        drawers: [drawer("A", { ids: ["d1"], total: 1, count: 1 })],
       }),
     );
-    expect(positionOf(folded, "b1")).toEqual({ index: 1, count: 1 });
-    expect(positionOf(folded, "a1")).toBeNull();
+    expect(positionOf(withDrawer, "d1")).toEqual({ index: 2, count: 2 });
+  });
+
+  it("is null for a message the list does not contain, or for no message", () => {
+    expect(positionOf(items, "nope")).toBeNull();
+    expect(positionOf(items, null)).toBeNull();
   });
 });
 
@@ -358,7 +318,7 @@ describe("rowIndexOf", () => {
     const items = flatten(
       model({ sections: [section("s/A", "A", { ids: ["a1", "a2"], total: 2, count: 2 })] }),
     );
-    expect(rowIndexOf(items, "a1")).toBe(1); // after the heading
+    expect(rowIndexOf(items, "a1")).toBe(1); // after the label
     expect(rowIndexOf(items, "a2")).toBe(2);
     expect(rowIndexOf(items, null)).toBe(-1);
     expect(rowIndexOf(items, "nope")).toBe(-1);

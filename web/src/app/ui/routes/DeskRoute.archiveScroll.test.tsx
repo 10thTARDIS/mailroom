@@ -79,7 +79,7 @@ vi.mock("../useMediaQuery", async (orig) => ({
 }));
 vi.mock("../desk/DeskHeader", () => ({ DeskHeader: () => null }));
 vi.mock("../desk/ShadowBanner", () => ({ ShadowBanners: () => null }));
-vi.mock("../desk/TrayStrip", async (orig) => ({ ...(await orig<object>()), TrayStrip: () => null }));
+vi.mock("../desk/DeskStrip", async (orig) => ({ ...(await orig<object>()), DeskStrip: () => null }));
 vi.mock("../PaneSplitter", () => ({ PaneSplitter: () => null }));
 vi.mock("../ThreadPane", () => ({
   ThreadPane: ({ email, onArchive }: { email: { id: string }; onArchive: () => void }) => (

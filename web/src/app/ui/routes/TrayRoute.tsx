@@ -64,6 +64,9 @@ import { ShadowBanners } from "../desk/ShadowBanner";
 import { SelectionToolbar } from "../desk/SelectionToolbar";
 import type { RefileTarget } from "../desk/SelectionToolbar";
 import { TrayHeader } from "../desk/TrayHeader";
+import { FollowUpStrip } from "../desk/FollowUpStrip";
+import { useFollowUps } from "../desk/useFollowUps";
+import type { FollowUpItem } from "../../../core/jmap/types";
 import { VirtualList } from "../desk/VirtualList";
 import type { GridKeys, RowAria } from "../desk/VirtualList";
 import { rowNameFor } from "../desk/rowName";
@@ -96,9 +99,19 @@ const BUCKET_LABEL: Record<WaitBucket, MessageKey> = {
 };
 
 export function TrayRoute(): JSX.Element {
-  const { actions, sync, store, pushToast, offerUndo } = useApp();
+  const { actions, sync, store, pushToast, offerUndo, client } = useApp();
   const state = useMailState();
   const shell = useShell();
+  // FOLLOW UP (#58): the nudges due now. They used to sit on the desk under the
+  // in-tray strip; the desk's strip only counts them now (#151) and this page,
+  // which the strip links to, is where they are listed and dealt with.
+  const followUps = useFollowUps(
+    client,
+    state.accountId,
+    state.deskPreferences?.followUp,
+    state.lastSyncAt,
+  );
+  const [followUpSnooze, setFollowUpSnooze] = useState<FollowUpItem | null>(null);
   const { byId: accountsById, accounts } = useAccounts();
   // The LIST route, not the current one: settings sits on top of the tray
   // rather than replacing it (core/routes.ts listRouteOf).
@@ -717,6 +730,10 @@ export function TrayRoute(): JSX.Element {
           setSnoozeIds(null);
           return true;
         }
+        if (followUpSnooze) {
+          setFollowUpSnooze(null);
+          return true;
+        }
         return false;
       },
       clearSelection: () => {
@@ -724,7 +741,7 @@ export function TrayRoute(): JSX.Element {
         clearSelection();
         return true;
       },
-      blocksVerbs: () => paletteOpen || snoozeIds !== null,
+      blocksVerbs: () => paletteOpen || snoozeIds !== null || followUpSnooze !== null,
       handleVerb,
     };
     return () => {
@@ -881,6 +898,24 @@ export function TrayRoute(): JSX.Element {
               phone={phone}
             />
             <ShadowBanners notices={shadowNotices} />
+            <FollowUpStrip
+              items={followUps.items}
+              now={now}
+              pending={followUps.pending}
+              onOpen={(item) => {
+                // A nudge is often for mail this page has not loaded (a sent
+                // message, ten days old), so its conversation is fetched as it
+                // opens; the pane appears when the message lands.
+                if (item.threadId) void sync.loadThread(item.threadId, item.emailId, { open: true });
+                openMessage(item.emailId);
+              }}
+              onDone={(item) => {
+                void followUps.dismiss(item).then((ok) => {
+                  if (!ok) pushToast({ kind: "error", message: t("followUp.doneFailed") });
+                });
+              }}
+              onSnooze={(item) => setFollowUpSnooze(item)}
+            />
             {selected.size > 0 ? (
               <SelectionToolbar
                 count={selected.size}
@@ -974,6 +1009,15 @@ export function TrayRoute(): JSX.Element {
           // The tray LISTS snoozed mail (its query has no snooze condition), so
           // a snoozed row stays and the reading pane does not advance — the row
           // simply gains its "returns …" cue.
+        />
+      ) : null}
+      {followUpSnooze ? (
+        <SnoozeMenu
+          ids={[followUpSnooze.emailId]}
+          onClose={() => setFollowUpSnooze(null)}
+          // A snoozed message is not a candidate until it wakes (the server
+          // leaves it out), so its row leaves the list now.
+          onSnoozed={() => followUps.remove(followUpSnooze.emailId)}
         />
       ) : null}
       {paletteOpen ? (
