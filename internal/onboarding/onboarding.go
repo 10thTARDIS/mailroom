@@ -32,7 +32,7 @@ type Dialer func(ctx context.Context, cfg sync.Config) (sync.ReadSession, error)
 // AccountSpec is the operator-provided description of an account to add.
 type AccountSpec struct {
 	Name            string
-	ProviderProfile string // "" -> store default ("generic")
+	ProviderProfile string // "" -> detected from the hosts (provider.DetectProfile), else "generic"
 	IMAPHost        string
 	IMAPPort        int // 0 -> 993
 	SMTPHost        string

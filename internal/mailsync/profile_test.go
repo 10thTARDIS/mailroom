@@ -140,3 +140,46 @@ func TestReenabledNonMailFolderStaysOn(t *testing.T) {
 		t.Errorf("the re-enabled folder was not polled: selects %v", sess.selects)
 	}
 }
+
+// THE SERVER WINS (#46), and a preset with no sourced names guesses nothing.
+// Fastmail documents no IMAP folder names, so without SPECIAL-USE its folders
+// get no role; with SPECIAL-USE the server's roles apply. (The fallback-used
+// and server-wins-over-name halves for a profile WITH names are
+// TestMicrosoftProfileFolderMap.)
+//
+// PROBE: give the Fastmail preset a folder name and the first half goes red;
+// ignore the server's attribute and the second half goes red.
+func TestFastmailNoGuessedFolderNames(t *testing.T) {
+	run := func(mbs []sync.Mailbox) *recordingStore {
+		boxes := map[string]*fakeBox{}
+		for _, mb := range mbs {
+			boxes[mb.Name] = &fakeBox{status: sync.MailboxStatus{UIDValidity: 1, UIDNext: 1}}
+		}
+		sess := &fakeSession{mailboxes: mbs, boxes: boxes}
+		rs := &recordingStore{fakeStore: newFakeStore()}
+		ing := newFakeIngester()
+		ing.st = rs.fakeStore
+		req := testReq()
+		req.ProviderProfile = "fastmail"
+		if _, err := New(rs, ing, factoryFor(sess)).SyncAccount(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+		return rs
+	}
+	rs := run([]sync.Mailbox{inbox(), {Name: "Sent", Delimiter: '/'}, {Name: "Drafts", Delimiter: '/'},
+		{Name: "Trash", Delimiter: '/'}, {Name: "Spam", Delimiter: '/'}, {Name: "Archive", Delimiter: '/'}})
+	for _, name := range []string{"Sent", "Drafts", "Trash", "Spam", "Archive"} {
+		if got := rs.records[name].SpecialUse; got != "" {
+			t.Errorf("fastmail without SPECIAL-USE: %q got role %q; nothing may be guessed", name, got)
+		}
+	}
+	rs = run([]sync.Mailbox{inbox(),
+		{Name: "Sent", Delimiter: '/', Attrs: []sync.MailboxAttr{`\Trash`}},
+		{Name: "Archive", Delimiter: '/', Attrs: []sync.MailboxAttr{`\Sent`}}})
+	if got := rs.records["Sent"].SpecialUse; got != `\Trash` {
+		t.Errorf("server SPECIAL-USE ignored: Sent = %q", got)
+	}
+	if got := rs.records["Archive"].SpecialUse; got != `\Sent` {
+		t.Errorf("server SPECIAL-USE ignored: Archive = %q", got)
+	}
+}

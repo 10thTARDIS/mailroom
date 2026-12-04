@@ -344,7 +344,7 @@ Per-account: sync lag seconds, IDLE connection state, action-queue depth, writeb
 
 ### Ops
 - Docker Compose profiles `minimal` / `enhanced(+Ollama)`; **Caddy** proxy; **OIDC provider** (e.g. Authentik); Postgres; embedded search; filesystem blobs behind a `BlobStore` interface (MinIO slots in when >1 disk); IaC via **Ansible** or similar; health probes; encrypted backups (e.g. restic) per the §11 restore unit.
-- A **Migadu provider profile** encoding folder names and send-as rules (send-as + ManageSieve **confirmed available**; concurrent-IMAP cap ⚠ pending a support answer, §18) for one-block onboarding. The provider layer is generic so any IMAP/SMTP host slots in.
+- A **Migadu provider profile** encoding folder names and send-as rules (send-as + ManageSieve **confirmed available**; concurrent-IMAP cap ⚠ pending a support answer, §18) for one-block onboarding. The provider layer is generic so any IMAP/SMTP host slots in. Profiles are one data table (`internal/provider/presets.go`, #46); the server's advertised capabilities always win over a preset.
 - **[v0.4] Onboarding flow (per user):** add-account wizard → credential validation → **SPECIAL-USE (RFC 6154) folder detection with manual mapping fallback** for nonstandard folder names → initial-sync progress with usable-before-complete search (§7) → multi-hour backfill runs visibly in the background.
 
 ---

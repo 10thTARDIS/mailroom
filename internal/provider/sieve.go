@@ -29,19 +29,12 @@ type SieveEndpoint struct {
 // ManageSievePort is the IANA ManageSieve port (RFC 5804 §1.8).
 const ManageSievePort = 4190
 
-// noManageSieve lists profiles whose provider has no ManageSieve service.
-var noManageSieve = map[string]string{
-	// Gmail filters are configured in its web UI or its own API; there is no
-	// ManageSieve server.
-	"gmail": "Gmail offers no ManageSieve service",
-}
-
 // ManageSieveEndpoint derives the ManageSieve endpoint for an account from its
 // provider profile and IMAP host. ok is false (with a reason) when the profile
 // is known to have no ManageSieve service.
 func ManageSieveEndpoint(profile, imapHost string) (ep SieveEndpoint, ok bool, reason string) {
-	if why, none := noManageSieve[profile]; none {
-		return SieveEndpoint{}, false, why
+	if p, _ := Lookup(profile); p.NoManageSieve != "" {
+		return SieveEndpoint{}, false, p.NoManageSieve
 	}
 	return SieveEndpoint{
 		Host:   imapHost,

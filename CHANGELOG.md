@@ -9,6 +9,28 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.106 beta 1: Mailroom knows your mail provider.** Mailroom now keeps what it knows about each mail provider in one place, recognises Fastmail, and sets a new account up for its provider without being told. Nothing changes for the accounts you already have.
+
+### What's new
+
+- **One set of provider presets.** Gmail, Outlook and Microsoft 365, Fastmail, Migadu and a generic default each have a preset. A preset holds:
+  - how often the provider tolerates being checked for new mail;
+  - the daily send cap for a new account;
+  - the folder names to fall back on;
+  - which folders are not mail;
+  - how sending as another address works at that provider.
+- **New accounts are recognised.** When you add an account without naming its provider, Mailroom recognises Gmail, Outlook, Fastmail and Migadu from their published server names. If you name the provider yourself, Mailroom never changes it.
+- **The server wins.** Folder names from a preset are used only when the server does not say what its folders are for.
+
+### For the person running Mailroom
+
+- **New `mailroom-admin provider-report --user-id <id>`.** For each account it shows the provider, the preset it maps to, and anything the presets would change. It only reads, and it prints provider names and counts, never addresses.
+- **`add-account` detects the provider when `--provider-profile` is left out** (it used to assume generic). The same applies to an accounts file that leaves the profile out.
+
+### Upgrading
+
+- Nothing to do, and no database change. Existing accounts keep the provider and the send cap they were created with.
+
 ## [1.105.0] — 2026-12-04
 
 **v1.105 redesigns Settings and the desk, gives each thing one name, keeps every toolbar on one line, and lets you set your mail provider's own filters from Mailroom.**

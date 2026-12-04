@@ -46,7 +46,7 @@ multi-user instance.
 | `name` | yes | Stable key. Renaming it creates a second account. |
 | `imap_host`, `smtp_host`, `username`, `password` | yes | Connection details. |
 | `imap_port`, `smtp_port` | no | Default `993` and `465` (implicit TLS). |
-| `provider_profile` | no | Provider quirks, default `generic`. |
+| `provider_profile` | no | Provider preset: `generic`, `gmail`, `microsoft`, `fastmail` or `migadu`. Left out, it is detected from the IMAP and SMTP host (the provider's published hosts only), else `generic`. See [provider presets](#provider-presets). |
 | `smtp_username`, `smtp_password` | no | Separate submission login. Default: the IMAP login. |
 | `identities` | no | Exact addresses this account may send as. Default: just the username. |
 | `wildcard_domains` | no | Domains where every address may be sent from. Only list what the provider has granted. |
@@ -132,6 +132,29 @@ IMAP login, it keeps the SMTP pair and says `SMTP login KEPT`. Add `--smtp-too` 
 password to the SMTP login as well (the SMTP username is kept). The web client has no such
 protection: it seals the IMAP login as the SMTP login too. `--from-accounts-file` writes the file's
 own SMTP login and refuses `--smtp-too`.
+
+## Provider presets
+
+Each account has a provider profile, and each profile maps to a preset: the defaults Mailroom
+uses for that provider. Anything the server advertises wins over a preset.
+
+| Profile | Poll floor | Daily send cap (new account) | Folder names used only when the server sends no SPECIAL-USE | Send as |
+|---|---|---|---|---|
+| `generic` | none | 100 | none | not stated |
+| `gmail` | 5 minutes | 100 | none | alias must be verified at Google |
+| `microsoft` (Outlook.com, Microsoft 365) | none | 100 | Sent Items, Drafts, Deleted Items, Junk Email, Archive; calendar-style folders are not synced | needs the Send As permission |
+| `fastmail` | none | 100 | none (uses SPECIAL-USE) | alias must be set up at Fastmail |
+| `migadu` | none | 100 | none | any address on the domain, once configured at Migadu |
+
+A new account that names no profile takes the one its IMAP or SMTP host identifies
+(`imap.fastmail.com`, `imap.gmail.com`, `outlook.office365.com`, `imap.migadu.com` and the other
+published hosts). A profile named explicitly, `generic` included, is never overridden. Existing
+accounts keep their stored profile and send cap. The send cap is a conservative app-side limit
+and not the provider's own; the poll floor only slows an account, never speeds it up.
+
+Before relying on a preset, run `mailroom-admin provider-report --user-id U`. It prints, per
+account, the profile, its preset and every field where the preset differs from what Mailroom did
+before presets existed, with profile names and counts only.
 
 ## Send as aliases is a permission at the provider
 

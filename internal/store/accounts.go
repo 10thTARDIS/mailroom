@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/provider"
 )
 
 // This file holds the store surface for account configuration (spec §4 "Account
@@ -70,7 +72,7 @@ const grantNeedsReauth = `(accounts.auth_kind = 'oauth2' AND NOT EXISTS (SELECT 
 // credentials. Zero-valued optional fields fall back to the schema defaults.
 type AccountRow struct {
 	Name            string
-	ProviderProfile string // "" -> "generic"
+	ProviderProfile string // "" -> detected from the hosts, else "generic"
 	IMAPHost        string
 	IMAPPort        int // <= 0 -> 993
 	SMTPHost        string
@@ -178,9 +180,12 @@ func (tx *UserTx) CreateAccount(ctx context.Context, a AccountRow) (ulid.ULID, e
 	if smtpPort <= 0 {
 		smtpPort = 465
 	}
+	// No profile named: take the one the hosts identify (a known provider's
+	// published IMAP/SMTP host), else "generic". An explicit profile is never
+	// overridden.
 	profile := a.ProviderProfile
 	if profile == "" {
-		profile = "generic"
+		profile = provider.DetectProfile(a.IMAPHost, a.SMTPHost)
 	}
 	authKind := a.AuthKind
 	if authKind == "" {
@@ -214,12 +219,17 @@ func (tx *UserTx) CreateAccount(ctx context.Context, a AccountRow) (ulid.ULID, e
 		}
 		return ulid.ULID{}, fmt.Errorf("store: create account: %w", err)
 	}
-	if a.OutboundDailyQuota > 0 {
-		// A profile's stated send cap (provider.OutboundDailyQuota); without
-		// one the column keeps its schema default, which this never restates.
+	quota := a.OutboundDailyQuota
+	if quota <= 0 {
+		quota = provider.OutboundDailyQuota(profile)
+	}
+	if quota > 0 {
+		// The caller's cap, else the profile preset's stated send cap
+		// (provider.OutboundDailyQuota); with neither the column keeps its
+		// schema default, which this never restates.
 		if _, err := sp.Exec(ctx, `
 			UPDATE app.accounts SET outbound_daily_quota = $3 WHERE user_id = $1 AND id = $2`,
-			tx.userID.String(), id.String(), a.OutboundDailyQuota); err != nil {
+			tx.userID.String(), id.String(), quota); err != nil {
 			_ = sp.Rollback(ctx)
 			return ulid.ULID{}, fmt.Errorf("store: create account (quota): %w", err)
 		}
@@ -408,7 +418,7 @@ func (tx *UserTx) UpdateAccount(ctx context.Context, id ulid.ULID, patch Account
 		n.NotifyPush = *patch.NotifyPush
 	}
 	if c := patch.Connection; c != nil {
-		n.ProviderProfile = firstNonEmptyStr(c.ProviderProfile, "generic")
+		n.ProviderProfile = firstNonEmptyStr(c.ProviderProfile, provider.DetectProfile(c.IMAPHost, c.SMTPHost))
 		n.IMAPHost, n.IMAPPort = c.IMAPHost, defaultPort(c.IMAPPort, 993)
 		n.SMTPHost, n.SMTPPort = c.SMTPHost, defaultPort(c.SMTPPort, 465)
 		n.CredentialsCT = c.CredentialsCT
