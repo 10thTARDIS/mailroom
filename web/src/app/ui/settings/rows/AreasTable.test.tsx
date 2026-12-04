@@ -190,9 +190,9 @@ describe("the Areas table", () => {
 });
 
 describe("the stacked layout at phone width", () => {
-  const phone = settingsCss.slice(settingsCss.indexOf("@media (max-width: 740px)"));
+  const phone = settingsCss.slice(settingsCss.indexOf("@media (max-width: 899px)"));
 
-  it("is a media block at 740 px that turns every table part into a block", () => {
+  it("is a media block at 899 px that turns every table part into a block", () => {
     expect(phone).toMatch(/\.areas-table,\s*\.areas-table tbody,\s*\.areas-table tr,\s*\.areas-table th,\s*\.areas-table td\s*\{\s*display: block;/);
     // The column headers leave the layout but stay for the accessibility tree.
     expect(phone).toMatch(/\.areas-table thead\s*\{[^}]*clip-path/);

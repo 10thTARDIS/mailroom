@@ -9972,7 +9972,7 @@ async function designShots(page) {
           const fit = await page.evaluate(settingsFitProbe);
           console.log(
             "design-shot       " + theme.name + " " + size.name + " " + name + " page=" + fit.pageW + "px span=" + fit.span + "px (" +
-              (fit.ratio * 100).toFixed(0) + "%) columns=" + fit.columns + " sidebar=" + (fit.sidebarVisible ? "yes" : "no"),
+              (fit.ratio * 100).toFixed(0) + "%) columns=" + fit.columns + " sidebar=" + (fit.sidebarHit ? "usable" : fit.sidebarVisible ? "covered" : "none"),
           );
           await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.name + "-" + name + ".png" });
         }

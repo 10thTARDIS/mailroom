@@ -1343,7 +1343,6 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
                           <button
                             type="button"
                             className="link-button"
-                            aria-expanded={applying === r.id}
                             onClick={() => {
                               setTightening(null);
                               setApplying(applying === r.id ? null : r.id);
@@ -1358,7 +1357,6 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
                           <button
                             type="button"
                             className="link-button"
-                            aria-expanded={tightening === r.id}
                             onClick={() => {
                               setApplying(null);
                               setTightening(tightening === r.id ? null : r.id);

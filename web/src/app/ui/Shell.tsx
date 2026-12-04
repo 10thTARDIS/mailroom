@@ -792,7 +792,10 @@ export function Shell({
             a reading pane (ui/BottomBar.tsx). */}
         {phone ? (
           <BottomBar
-            route={listRoute}
+            // On Settings nothing in the bar is "where you are": the list underneath
+            // is not on screen, so the settings route itself is passed and matches none
+            // of the five.
+            route={route.page === "settings" ? route : listRoute}
             // The SCOPE follows you: Inbox from one account's desk is that
             // account's inbox, exactly as `g i` is (the goto chain above).
             onNavigate={(to) => navigate(withAcct(to, listRoute.acct ?? null))}

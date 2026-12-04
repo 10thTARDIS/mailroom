@@ -1,9 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Settings map
 
-Every section of Settings in one place, with where to read more. Open Settings from the sidebar. Settings is a page of its own: a list of sections down the left, grouped under **Sorting**, **Accounts**, **Privacy and security**, **Data** and **This device**, and the section you choose on the right. Use **Find a setting** above the list to search by name or value. It narrows the list to the sections that match and opens the first one.
+Every section of Settings in one place, with where to read more. Open Settings from the sidebar. Settings is a place in the app, like your inbox or the in-tray: it opens in the main area with the sidebar still beside it, so you can click any folder, area or **Contacts** to leave. It has a list of sections down the left, grouped under **Sorting**, **Accounts**, **Privacy and security**, **Data** and **This device**, and the section you choose fills the rest of the width. Use **Find a setting** above the list to search by name or value. It narrows the list to the sections that match and opens the first one.
 
-On a phone, the list of sections is the first screen. Choose a section to open it, and use **All settings** at the top to come back. Every section has its own link (for example `#/settings/areas`), so you can bookmark it.
+**Leaving Settings.** Choose **Back to mail** at the top of the page, click anything in the sidebar, or press Escape once.
+
+**Nothing is hidden.** Every setting and its explanation is on the page. There are no "More" buttons, no collapsed rows and no tabs. A section's settings are laid out as panels in a grid, so a wide window shows several panels side by side and a narrow one shows them one under another. The layout is the same on a phone, a laptop, a 4K monitor and an ultrawide; only the number of columns changes.
+
+On a phone, or any window narrower than about 900 pixels, the list of sections is the first screen. Choose a section to open it, and use **All settings** at the top to come back. Escape goes from a section to the list, and from the list out of Settings. Your usual top bar and bottom bar stay on screen, so leaving is one tap. Every section has its own link (for example `#/settings/areas`), so you can bookmark it.
 
 Each section shows what it applies to: your whole **login**, one **account**, one **area**, or this **web** app.
 
@@ -11,10 +15,10 @@ Each section shows what it applies to: your whole **login**, one **account**, on
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Areas and drawers** | A table of your areas: what feeds each one, when its drawer clears, whether it is in the sidebar; the default drawer period; day-one setup; the category tabs | [Desk and areas](desk-and-areas.md) |
+| **Areas and drawers** | A table of your areas: what feeds each one, when its drawer clears, whether it is in the sidebar; the default drawer period; **Add area** and **Day-one setup**; the category tabs. Every area's **Fed by** checkboxes are on the page | [Desk and areas](desk-and-areas.md) |
 | **The line** | Where the line is, with a preview of its effect | [Desk and areas](desk-and-areas.md#move-the-line) |
 | **Learned sorting** | The switch for sorting new mail by learning from your moves, what it filed lately, and the senders it is not learning | [Sorting](sorting.md#learned-sorting) |
-| **Rules and filters** | Two tabs. **Mailroom rules**: create, order, preview and apply rules. **Server filters**: server-side filters (arriving in the next beta) | [Sorting](sorting.md#rules) |
+| **Rules and filters** | Two parts side by side. **Mailroom rules**: create, order, preview and apply rules. **Server filters**: server-side filters (arriving in a later beta) | [Sorting](sorting.md#rules) |
 | **Saved searches** | Edit or delete smart folders | [Search](search.md#saved-searches) |
 | **In-tray** | How long before the tray nags; **Follow-up reminders** | [Desk and areas](desk-and-areas.md#the-in-tray) |
 

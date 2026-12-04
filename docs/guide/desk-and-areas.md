@@ -40,7 +40,7 @@ To see why a message is in its area, open the sender's name for the sender card,
 | filed by an AI tool (API key) | An [assistant](ai-assistants.md) |
 | automatically | The built-in sorting of mail by what it does |
 
-Manage areas in Settings → **Sorting** → **Areas and drawers**. It is one table with a row per area and four columns: **Area**, **Fed by**, **Drawer clears after** and **In sidebar**. In a row you can change what feeds the area (the category tabs and labels under **Fed by**), how long its drawer waits, and whether it is in the sidebar (untick **In sidebar** to remove it from the sidebar but not from the desk). Each row also has **Rename**, **↑** and **↓** to reorder, and **Delete**, which asks first (the label stays on its mail, and the mail moves to **Needs sorting**). **Add area** and **Day-one setup** are buttons above the table. On a phone each area is a stacked card instead of a table row.
+Manage areas in Settings → **Sorting** → **Areas and drawers**. It is one table with a row per area and four columns: **Area**, **Fed by**, **Drawer clears after** and **In sidebar**. In a row you can change what feeds the area (the category tabs and labels under **Fed by**, which are checkboxes shown in the row), how long its drawer waits, and whether it is in the sidebar (untick **In sidebar** to remove it from the sidebar but not from the desk). Each row also has **Rename**, **↑** and **↓** to reorder, and **Delete**, which asks first (the label stays on its mail, and the mail moves to **Needs sorting**). **Add area** and **Day-one setup** are forms above the table. On a phone each area is a stacked card instead of a table row.
 
 ## Move the line
 
