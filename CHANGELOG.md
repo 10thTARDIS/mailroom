@@ -9,6 +9,8 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.105.0-beta.3] — 2026-12-04
+
 **v1.105 beta 3: the desk has one tab for each area.** The desk used to split your inbox into two halves, "Review first" and "Everything else", with a heading for each area that folded away. It is now one row of tabs: **All**, then a tab for each of your areas. Inside a tab you read the mail that needs you, then the line, then that area's drawer. Nothing about which mail is on which side of the line has changed; it is drawn where you can see it all at once.
 
 ### What's new: for you
