@@ -9,11 +9,67 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.104.0] — 2026-12-04
+
+**v1.104 makes learned sorting file mail for more of your senders, and shows you what it learned.** It now acts after a single move, it follows a recent habit over an old one, and it can file mail from a sender you trust when it can't verify them. On a sender's card you can see what it learned about them, make it forget, or trust them. Every new kind of placement is counted separately and held back by the same safety brake as before, which pauses an area whose recent placements you keep correcting. This release also measures learned sorting on your own mailbox, so changes are chosen from your numbers rather than guessed. If you are upgrading from v1.103, read "How to see it and undo it" first: learned sorting moves the mail it files without asking.
+
+### What's new: learned sorting files more mail
+
+- **After one move.** Move a sender's message into an area once and their new mail from that exact address goes there too, as long as you have never moved their mail anywhere else. If you correct one of these, that sender stays unsorted until you have moved two more of their messages to the same place.
+- **A recent habit wins.** If you used to file a sender in one area and have moved them to another three times in a row since, new mail follows your latest habit. A move somewhere else in between starts the count again.
+- **Senders you trust.** Learned sorting only files mail whose sender it can confirm is genuine, and automatic mail from your own servers often can't be confirmed. You can now trust one exact address so that a missing confirmation no longer stops it. Trust never overrides a check that clearly failed or a sender warning, a whole domain can't be trusted, and mail claiming to come from your own address's domain is always checked. Trust only senders whose mail no one else could plausibly fake.
+- **The number of learned senders jumps when you upgrade.** Senders you have moved once now count, so the count is much larger straight away. That number alone moves nothing: it counts senders, not messages.
+
+### What's new: see it, change it, undo it
+
+- **A sender's card shows what learned sorting knows about them:** which area it files them in, how many of your moves that rests on, and whether it will act on their next message.
+- **Forget a sender, or a whole domain.** Everything you did with that sender before stops counting. Nothing is deleted, your messages stay where they are, and moves you make afterwards count again.
+- **Trust from the card.** When a message was held back only because its sender couldn't be verified, that sender's card says so and offers **Trust this sender for sorting**. When trusting would not help, for example because the message failed its check, the switch stays hidden and the card says why.
+- **A status view in Settings:** how many messages learned sorting filed in the last 30 days, how many you moved again, how reliable it has been, how many senders it knows, and why it held other mail back.
+- **Forget, trust and stop trusting appear in Activity.**
+- **One name everywhere.** The feature is called **Learned sorting**, including the label on a message it filed.
+
+### How to see it and undo it
+
+- Mail it filed is marked **Learned sorting**. Move a message to the right area to correct it, and that sender is paused.
+- **Forget** on a sender's card starts that sender again from scratch.
+- To turn the whole feature off, untick **Sort new mail into areas by learning from your moves** in Settings → Sorting → Learned sorting.
+
+### What's new: for the person running Mailroom
+
+- **`mailroom-admin placement-measure`**, a new read-only report, measures on a real mailbox:
+  - why new mail was not filed;
+  - how much is refused only because the sender can't be verified;
+  - how often recent habits are clear;
+  - whether "opened and left alone" or "archived unread" would be useful hints;
+  - whether mailing lists could separate mixed senders.
+
+  It prints counts and your area names only, and says when a figure is a lower or upper bound.
+- **`placement-report`** shows single-move and recent-habit placements on their own rows, so a weaker rule cannot hide inside a good overall figure. **`placement-explain`** says which rule a decision rests on and whether trust or a Forget applied. **`placement-backfill`** uses the same decision; its plan splits moves by the evidence behind them, and `--no-single` / `--no-recency` leave the weaker ones out. Backfilled moves are not covered by the safety brake, so read the plan first.
+- Mailroom keeps a small daily count, per reason, of why it did not file a new message. Nothing about the message itself is kept.
+
+### Safety
+
+- Every new kind of placement is held back by the safety brake and counted on its own.
+- Sender addresses behind the Activity lines are stored with your account data and removed with it; they are never written to the audit log.
+- Area and label names are checked when you save them, including in day-one setup: a name with a control or invisible formatting character is refused. Accents, other scripts and emoji are fine, and existing names are untouched.
+
+### Fixes
+
+- **Enter works on a focused button or link while a message list is open.** It used to open the highlighted message instead.
+- **Day-one setup no longer saves folder names with hidden control characters as labels,** and labels with such characters no longer cause duplicates or stop an import or Gmail sync. A Gmail label renamed this way stays local, so Mailroom never writes a changed name back to Gmail.
+- **The admin reports no longer print raw control characters from area names.**
+- **The attachment viewer's "loading" and "showing the first part" notes are easier to read.**
+
 ### Under the hood
 
-- Each release is now built on its own branch and reaches the main branch only when it is
-  finished. Betas are published from the release branch; a final release can only be published
-  from the main branch.
+- Each release is now built on its own branch and reaches the main branch only when it is finished.
+- The accessibility check covers the sender card's Learned sorting section and the learned sorting status in Settings, in all three themes.
+
+### Upgrading
+
+- From v1.103: the migrations that run on start add four tables and one column. No existing data is rewritten.
+- Run `mailroom-admin placement-report` before and after upgrading if you want to compare.
 
 ## [1.104.0-beta.3] — 2026-11-24
 
