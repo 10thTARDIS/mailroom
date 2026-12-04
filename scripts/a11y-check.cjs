@@ -4035,22 +4035,14 @@ async function dialogTrapProblems(page, sel) {
 async function openKeysPage(page) {
   await load(page, "#/settings/keys");
   await waitForSelectorD(page, ".keys-page .own-key", { timeout: 30000 });
-  await waitForSelectorD(page, ".correspondent-keys .key-history-toggle", { timeout: 30000 });
+  await waitForSelectorD(page, ".correspondent-keys .key-history-heading", { timeout: 30000 });
 }
 
-/** Both History sections open, and the first correspondent key's history
- * shown: the state the phone-width check and the screenshots measure. */
+/** Both History sections and the first correspondent key's history, which are all on
+ * screen without asking (v1.105 beta 4: nothing in Settings is folded away): the
+ * state the phone-width check and the screenshots measure. */
 async function openKeyHistories(page) {
   await openKeysPage(page);
-  await page.evaluate(() => {
-    for (const b of document.querySelectorAll(".keys-page .key-history-toggle")) {
-      if (b.getAttribute("aria-expanded") === "false") b.click();
-    }
-  });
-  await page.evaluate(() => {
-    const b = document.querySelector(".correspondent-keys .correspondent-key .key-history-show");
-    if (b && b.getAttribute("aria-expanded") === "false") b.click();
-  });
   await waitForSelectorD(page, ".correspondent-keys .key-events li", { timeout: 15000 });
 }
 
@@ -4095,42 +4087,44 @@ async function keyLifecycleSurfaces(page, cdp) {
     throw new Fail(29, "KEYS could not remove bob's key: " + JSON.stringify(removed));
   }
 
-  // ---- the History disclosures, by keyboard --------------------------------
+  // ---- History is a plain section on screen, with nothing to open ---------------
   await openKeysPage(page);
-  for (const [which, sel] of [
-    ["yours", ".own-keys .key-history-toggle"],
-    ["correspondents'", ".correspondent-keys .key-history-toggle"],
-  ]) {
-    const closed = await disclosureState(cdp, sel);
-    if (!closed.found || closed.role !== "button" || !/History/.test(closed.name || "") || closed.expanded !== false) {
-      throw new Fail(29, "KEYS the " + which + " History is not a collapsed, named button: " + JSON.stringify(closed));
-    }
-    await page.focus(sel);
-    await page.keyboard.press("Enter");
-    await until("keys: Enter opened the " + which + " History", 5000, async () => (await disclosureState(cdp, sel)).expanded === true, 29);
-    const region = await page.evaluate((sel) => {
-      const r = document.getElementById(document.querySelector(sel).getAttribute("aria-controls"));
-      return !!r && !r.hidden && r.getAttribute("role") === "region" && r.offsetParent !== null;
-    }, sel);
-    if (!region) throw new Fail(29, "KEYS the " + which + " History opened no visible region");
-    await page.keyboard.press("Space");
-    await until("keys: Space closed the " + which + " History", 5000, async () => (await disclosureState(cdp, sel)).expanded === false, 29);
-    await page.keyboard.press("Enter");
-    await until("keys: Enter opened the " + which + " History again", 5000, async () => (await disclosureState(cdp, sel)).expanded === true, 29);
-  }
-  await control("keys-history-expanded", async () => {
-    await page.evaluate(() => document.querySelector(".own-keys .key-history-toggle").removeAttribute("aria-expanded"));
-    const s = await disclosureState(cdp, ".own-keys .key-history-toggle");
-    return !(s.expanded === true || s.expanded === false);
+  const historyProblems = () =>
+    page.evaluate(() => {
+      const bad = [];
+      const heads = [...document.querySelectorAll(".keys-page .key-history-heading")];
+      if (heads.length < 2) bad.push("only " + heads.length + " History headings");
+      for (const h of heads) {
+        const r = h.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0) || !/History/.test(h.textContent || "")) bad.push("History heading not shown: " + (h.textContent || ""));
+      }
+      for (const b of document.querySelectorAll(".keys-page .key-history-toggle, .keys-page .key-history-show, .keys-page [aria-expanded]")) {
+        bad.push("a toggle: " + (b.textContent || "").trim().slice(0, 30));
+      }
+      for (const body of document.querySelectorAll(".keys-page .key-history-body")) {
+        if (body.hidden || body.offsetParent === null) bad.push("a History body is not visible");
+      }
+      return bad;
+    });
+  const shownBad = await historyProblems();
+  if (shownBad.length) throw new Fail(29, "KEYS History is not a plain section on screen: " + shownBad.join("; "));
+  await control("keys-history-plain", async () => {
+    await page.evaluate(() => {
+      const b = document.createElement("button");
+      b.className = "key-history-toggle";
+      b.setAttribute("aria-expanded", "false");
+      b.textContent = "History";
+      document.querySelector(".keys-page").appendChild(b);
+    });
+    const bad = await historyProblems();
+    await page.evaluate(() => document.querySelector(".keys-page .key-history-toggle").remove());
+    return bad.length > 0;
   });
 
   // ---- a correspondent key's history, and a refresh ------------------------
   await openKeyHistories(page);
   const events = await page.evaluate(() => document.querySelectorAll(".correspondent-keys .key-events li").length);
-  const showState = await disclosureState(cdp, ".correspondent-keys .correspondent-key .key-history-show");
-  if (showState.expanded !== true || !/Show history of|Hide history of/.test(showState.name || "")) {
-    throw new Fail(29, "KEYS Show history is not an expanded, named button once open: " + JSON.stringify(showState));
-  }
+  if (events < 1) throw new Fail(29, "KEYS a correspondent key's history lists no events on screen");
   await page.click(".correspondent-keys .correspondent-key .key-refresh");
   await until("keys: the refresh said what it found", 30000, () =>
     page.evaluate(() => {
