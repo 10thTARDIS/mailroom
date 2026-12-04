@@ -219,5 +219,9 @@
 # native, neither with a face of its own, so both take the browser's: white on #6b6b6b in the
 # dark theme (5.32:1: AA passes, as for the key-change buttons above; the light theme's black on
 # #efefef is far above 7:1). Each is named by its words or its label.
-.sf-account .secondary-button 5.3 Check the server, Add filter, Add condition, Up and Down on the browser's own dark button face
-.sf-account select 5.3 the match, field, comparison and folder selects on the browser's own dark face
+.sf-toolbar>.secondary-button 5.3 Check the server and Add filter on the browser's own dark button face
+.sf-add-condition>.secondary-button 5.3 Add condition on the same face
+.sf-order>.secondary-button 5.3 Up and Down on the same face
+.sf-match>select 5.3 the all-or-any select on the browser's own dark face
+.sf-condition>select 5.3 a condition's field and comparison selects on the same face
+.sf-move>select 5.3 the folder select on the same face
