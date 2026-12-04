@@ -1555,8 +1555,14 @@
   gap: 8px;
 }
 
-.sf-card legend {
+/* Beat `.menu-group legend` (small, upper-case, muted): a filter's title and its "Then"
+   are read, so they take the full text colour. */
+.sf-account .sf-card legend,
+.sf-account .sf-actions legend {
+  font-size: 1rem;
   font-weight: 600;
+  text-transform: none;
+  color: var(--fg);
   padding: 0 4px;
 }
 
