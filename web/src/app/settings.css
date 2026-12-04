@@ -1189,6 +1189,21 @@
   gap: 8px;
   margin: 4px 0;
 }
+/* The setup guide is a long run of short groups: it uses the width as columns rather
+   than as one 70-character strip on the left of a wide card. */
+.apikeys-page .setup-guide {
+  column-width: 30rem;
+  column-gap: 32px;
+}
+
+.apikeys-page .setup-guide > * {
+  break-inside: avoid;
+}
+
+.apikeys-page .setup-guide :is(h4, h5) {
+  break-after: avoid;
+}
+
 .apikey-both {
   margin: 10px 0 0;
 }
