@@ -77,7 +77,9 @@ run.
    - The stored SHA-256 covers the whole `mailroom` script.
    - `displaced`, `missing` and `modified` are reported for filters exactly as
      they are for the reply.
-   - No timer rewrites a script. A Save is the only write.
+   - No timer activates a script or changes which filters are live; only a
+     Save does. Timers may replace our own active, unmodified script in place
+     to refresh the contacts list or take the reply out at its window's end.
    - **The reply's window ending is a timer, too.** When filters remain, it
      replaces Mailroom's script in place (CHECKSCRIPT, PUTSCRIPT, no
      SETACTIVE) only if that script is active and unmodified. Otherwise it
