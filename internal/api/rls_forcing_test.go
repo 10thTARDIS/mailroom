@@ -236,6 +236,15 @@ var crossUserProbedMethods = map[string]bool{
 	"OutOfOffice/set":   true,
 	"OutOfOffice/check": true,
 
+	// Server filters (#29): one object per mail account, id = the account id,
+	// exactly like OutOfOffice. Naming B's account must look like naming one
+	// that does not exist, for /get, for /check (which would dial B's provider
+	// with B's credentials) and for /set (which would install a script on B's
+	// server).
+	"ServerFilters/get":   true,
+	"ServerFilters/set":   true,
+	"ServerFilters/check": true,
+
 	"ClientPreferences/get":     true,
 	"ClientPreferences/changes": true,
 	// ClientPreferences/set's sharp case: naming B's row id (not B's user id)

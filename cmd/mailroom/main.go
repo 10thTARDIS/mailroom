@@ -955,6 +955,8 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	opts = append(opts, api.WithGmailDailyBudget(int64(cfg.GmailDailyDownloadMB)*1000*1000))
 	if oof != nil {
 		opts = append(opts, api.WithOutOfOffice(oof))
+		// The same manager: the reply and the filters share one script.
+		opts = append(opts, api.WithServerFilters(oof))
 	}
 	// The per-user request-rate limit (spec §10, MAILROOM_RATE_LIMIT_RPS /
 	// MAILROOM_RATE_LIMIT_BURST). Without this call api.New's compiled default

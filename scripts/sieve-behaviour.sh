@@ -33,7 +33,57 @@ expect() { # script message want(REPLY|none)
   echo "ok   $1/$2: $got"
 }
 
+# --- Server filters (#29, ADR-057): the same interpreter, the filters' own
+# scripts. mkm writes a message with extra header lines; run prints what
+# sieve-test did.
+mkm() { # file from subject extra-headers
+  printf 'From: %s\r\nTo: me@example.com\r\nSubject: %s\r\nMessage-ID: <%s@example.test>\r\n%sbody\r\n' "$2" "$3" "$1" "$4" > "$DIR/$1.eml"
+}
+HOSTILE='a"; discard; redirect "x@example.test"; "\\ \*'
+mkm fnews a@news.example.com hello ""
+mkm fhostile x@example.org "$HOSTILE" ""
+mkm flist z@example.org hello "$(printf 'List-Id: <list.example.com>\r\n')"
+mkm fcc z@example.org hello "$(printf 'Cc: team@example.com\r\n')"
+mkm fprio z@example.org hello "$(printf 'X-Priority: 1\r\n')"
+mkm fstar z@example.org 'hello*' ""
+mkm fplain z@example.org hello ""
+mkm ffriend friend@example.net hello ""
+mkm fstranger stranger@example.net hello ""
+
+run() { sieve-test -a me@example.com -r me@example.com "$DIR/$1.sieve" "$DIR/$2.eml" 2>&1; }
+# check script message "want1|want2|..." "forbid1|forbid2|..." : every want is a
+# substring of sieve-test's output, no forbid is.
+check() {
+  out=$(run "$1" "$2"); ok=1
+  if printf '%s' "$out" | grep -qi "error: .*\(failed to compile\|parse\|unknown\)"; then
+    echo "FAIL $1/$2: the interpreter reported an error:"; printf '%s\n' "$out"; return 1
+  fi
+  OLDIFS=$IFS; IFS='|'
+  for w in $3; do [ -n "$w" ] && ! printf '%s' "$out" | grep -qF -- "$w" && { echo "FAIL $1/$2: output lacks '$w'"; ok=0; }; done
+  for w in $4; do [ -n "$w" ] && printf '%s' "$out" | grep -qF -- "$w" && { echo "FAIL $1/$2: output has '$w'"; ok=0; }; done
+  IFS=$OLDIFS
+  if [ "$ok" = 1 ]; then echo "ok   $1/$2"; else printf '%s\n' "$out"; return 1; fi
+}
+
 fail=0
+[ -f "$DIR/filters.sieve" ] && [ -f "$DIR/both.sieve" ] || { echo "FAIL: the filter scripts were not generated"; exit 1; }
+# move + mark read + flag + stop: the later filters never see mail it moved.
+check filters fnews "store message in folder: News|\\flagged|\\seen" "Lists|Stars|Odd|discard" || fail=1
+# Values that would be commands are only data: the message that carries them is
+# matched as text and filed, and nothing is discarded or redirected.
+check filters fhostile "store message in folder: Odd" "discard|redirect|News" || fail=1
+check filters flist "store message in folder: Lists" "News|Stars" || fail=1
+# flag only, mark read only: no move, so the message is kept.
+check filters fcc "\\flagged" "\\seen|store message in folder: News|store message in folder: Lists" || fail=1
+check filters fprio "\\seen" "\\flagged|store message in folder: News" || fail=1
+# ends-with "*" is a literal star: "hello*" matches, "hello" does not.
+check filters fstar "store message in folder: Stars" "News|Lists" || fail=1
+check filters fplain "" "store message in folder: News|store message in folder: Lists|store message in folder: Stars|store message in folder: Odd|add IMAP flags" || fail=1
+# The reply is evaluated BEFORE the filters and the filter's stop cannot silence
+# it: mail the filter moved is still answered; a stranger is neither.
+check both ffriend "store message in folder: Friends|send vacation message" "" || fail=1
+check both fstranger "" "send vacation message|store message in folder: Friends" || fail=1
+
 for f in current expired future; do
   [ -f "$DIR/$f.sieve" ] || { echo "FAIL: $f.sieve was not generated"; exit 1; }
 done

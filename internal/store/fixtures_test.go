@@ -51,6 +51,7 @@ var appTables = []string{
 	"calendar_invites", "calendar_responses",
 	"nudge_dismissals", "rule_suggestion_dismissals", "area_index_state",
 	"out_of_office",
+	"server_filters", "server_filter_conditions", "server_filter_actions", "server_script",
 	"message_local_auth",
 	"pgp_decrypt_audit",
 	"contact_key_pins",
@@ -425,6 +426,18 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.out_of_office (user_id, account_id, enabled, subject, body)
 	      VALUES ($1, $2, true, $3, 'away until Monday')`,
 		u.ID, u.AccountID, "Away "+tag)
+
+	// One server filter with a condition and an action, and one script state
+	// (#29, migration 00105), so the RLS inventory probes all four tables: a
+	// leak of them is a leak of who the user filters out and where they file it.
+	sfID := NewULID().String()
+	exec(`INSERT INTO app.server_filters (user_id, id, account_id, position, name) VALUES ($1, $2, $3, 0, $4)`,
+		u.ID, sfID, u.AccountID, "Filter "+tag)
+	exec(`INSERT INTO app.server_filter_conditions (user_id, filter_id, position, field, op, value)
+	      VALUES ($1, $2, 0, 'from', 'contains', $3)`, u.ID, sfID, "news-"+tag+"@example.com")
+	exec(`INSERT INTO app.server_filter_actions (user_id, filter_id, position, kind) VALUES ($1, $2, 0, 'stop')`, u.ID, sfID)
+	exec(`INSERT INTO app.server_script (user_id, account_id, server_state, server_detail)
+	      VALUES ($1, $2, 'off', $3)`, u.ID, u.AccountID, "detail "+tag)
 
 	// One local DKIM verdict (#776, migration 00066), so the RLS inventory
 	// probes it. A leak would tell one user which of another's senders
