@@ -175,6 +175,13 @@
 #                                 Expand anywhere in it (NOTHINGHIDDEN), one Escape
 #                                 not leaving it on a laptop, or an in-run control
 #                                 staying green
+#    39  SERVERFILTERS           — Settings › Rules and filters › Server filters
+#                                 (#29): a block not named by its account, an
+#                                 unnamed control, no header-name field for
+#                                 Another header, Move not ticking Stop, the
+#                                 generated script off screen, a disclosure, or
+#                                 Save with no visible outcome. The lane has no
+#                                 ManageSieve server: only the refusal is run.
 #    34  RISKY                  — the risky-file question (ADR-056): a risky
 #                                 file downloaded without the alertdialog, Cancel
 #                                 or Escape downloaded anyway, "Download anyway"

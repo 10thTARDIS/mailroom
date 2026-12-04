@@ -1947,3 +1947,126 @@
     color: var(--fg);
   }
 }
+
+/* ---- server filters (#29) ------------------------------------------------ */
+
+/* One block per mail account; side by side when the part is wide enough. */
+.sf-accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 16px 24px;
+  align-items: start;
+  margin: 8px 0;
+}
+
+.sf-account {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sf-subheading {
+  margin: 8px 0 2px;
+  font-size: 1rem;
+}
+
+.sf-list,
+.sf-conditions,
+.sf-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sf-notes {
+  list-style: disc;
+  padding-left: 1.2em;
+}
+
+.sf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sf-card {
+  margin: 0;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Beat `.menu-group legend` (small, upper-case, muted): a filter's title and its "Then"
+   are read, so they take the full text colour. */
+.sf-account .sf-card legend,
+.sf-account .sf-actions legend {
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+  color: var(--fg);
+  padding: 0 4px;
+}
+
+.sf-head,
+.sf-match,
+.sf-move,
+.sf-toolbar,
+.sf-order,
+.sf-condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.sf-head input[type="text"] {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.sf-condition input[type="text"] {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.sf-condition select {
+  max-width: 100%;
+}
+
+.sf-actions {
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-script {
+  margin: 0;
+  padding: 8px;
+  max-height: 24rem;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8571rem;
+  white-space: pre;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-sunken);
+}
+
+/* A warning is never colour alone: the sentence says what happened. */
+.sf-status.warn,
+.sf-error,
+.sf-needs {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  padding: 4px 6px;
+  border-radius: 3px;
+}
