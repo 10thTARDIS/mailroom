@@ -53,7 +53,7 @@ vi.mock("../../../state", () => ({
   useMailState: () => ({ accountId: "U1", mailboxes }),
 }));
 
-import { ServerFiltersBody } from "./ServerFiltersRow";
+import { ServerFiltersBody, isQuoted } from "./ServerFiltersRow";
 
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 let host: HTMLDivElement;
@@ -137,6 +137,32 @@ describe("Server filters part", () => {
     expect(host.textContent).toContain("has no effect on the copy that was moved");
     expect(host.textContent).toContain("also ticks Stop");
     expect(host.textContent).not.toMatch(/reject|redirect/i);
+  });
+
+  it("says when a value is wrapped in quote marks, and that matching ignores capitals", async () => {
+    await mount();
+    expect(host.textContent).toContain("Matching ignores capital letters");
+    const value = host.querySelector(".sf-condition input.text-input:last-of-type") as HTMLInputElement;
+    expect(host.querySelector(".sf-quote-hint")).toBeNull();
+    setValue(value, '"mailroom filter test"');
+    const hint = host.querySelector(".sf-quote-hint");
+    expect(hint?.textContent).toContain("Quote marks are matched as part of the text");
+    expect(value.getAttribute("aria-describedby")).toBe(hint?.id);
+    setValue(value, "mailroom filter test");
+    expect(host.querySelector(".sf-quote-hint")).toBeNull();
+    expect(value.hasAttribute("aria-describedby")).toBe(false);
+  });
+
+  it("recognises straight and curly quotes, and not a lone or inner quote", () => {
+    expect(isQuoted('"a"')).toBe(true);
+    expect(isQuoted("'a'")).toBe(true);
+    expect(isQuoted("\u201Ca\u201D")).toBe(true);
+    expect(isQuoted("\u2018a\u2019")).toBe(true);
+    expect(isQuoted('  "a"  ')).toBe(true);
+    expect(isQuoted('"')).toBe(false);
+    expect(isQuoted('say "hi" there')).toBe(false);
+    expect(isQuoted("it's")).toBe(false);
+    expect(isQuoted("")).toBe(false);
   });
 
   it("shows the header-name field only for Another header", async () => {

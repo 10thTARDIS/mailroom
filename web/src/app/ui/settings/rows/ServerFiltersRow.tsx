@@ -101,6 +101,7 @@ export function ServerFiltersBody(): JSX.Element {
         <ul className="sf-notes">
           <li>{t("sf.semantics.reply")}</li>
           <li>{t("sf.semantics.order")}</li>
+          <li>{t("sf.semantics.case")}</li>
           <li>{t("sf.semantics.twoMoves")}</li>
           <li>{t("sf.semantics.afterMove")}</li>
           <li>{t("sf.semantics.stopDefault")}</li>
@@ -109,6 +110,17 @@ export function ServerFiltersBody(): JSX.Element {
       </section>
     </div>
   );
+}
+
+/** A value wrapped in quote marks. Filters match quotes as ordinary characters
+ * (nothing typed ever becomes script syntax), so `"invoice"` only matches text
+ * that contains the quote marks too. A user who quotes a phrase out of habit
+ * gets a filter that never fires, which is worth a sentence under the field. */
+export function isQuoted(v: string): boolean {
+  const s = v.trim();
+  if (s.length < 2) return false;
+  const pairs: Array<[string, string]> = [['"', '"'], ["'", "'"], ["\u201C", "\u201D"], ["\u2018", "\u2019"]];
+  return pairs.some(([a, b]) => s.startsWith(a) && s.endsWith(b));
 }
 
 type Bounds = typeof DEFAULTS;
@@ -299,6 +311,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                           aria-label={t("sf.cond.value", { c: cn, n })}
                           value={c.value}
                           maxLength={bounds.maxValueLen}
+                          {...(isQuoted(c.value) ? { "aria-describedby": `sf-quoted-${i}-${k}` } : {})}
                           onChange={(e) => patchCondition(i, k, (x) => ({ ...x, value: e.target.value }))}
                         />
                         <button
@@ -312,6 +325,11 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                         >
                           {t("sf.remove")}
                         </button>
+                        {isQuoted(c.value) ? (
+                          <p className="field-hint sf-quote-hint" id={`sf-quoted-${i}-${k}`}>
+                            {t("sf.cond.quoted")}
+                          </p>
+                        ) : null}
                       </li>
                     );
                   })}

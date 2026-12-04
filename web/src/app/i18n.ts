@@ -2184,6 +2184,7 @@ const en = {
   "sf.cond.op": "Condition {c} of filter {n}: how to compare",
   "sf.cond.value": "Condition {c} of filter {n}: the text",
   "sf.cond.remove": "Remove condition {c} of filter {n}",
+  "sf.cond.quoted": "Quote marks are matched as part of the text. Leave them out to match the words alone.",
   "sf.remove": "Remove",
   "sf.addCondition": "Add condition",
   "sf.addConditionTo": "Add condition to filter {n}",
@@ -2215,6 +2216,7 @@ const en = {
   "sf.semantics.reply":
     "The out-of-office reply always runs first, before any filter, and no filter can stop it.",
   "sf.semantics.order": "Filters run from the top of the list down, so the order matters.",
+  "sf.semantics.case": "Matching ignores capital letters: \u201cinvoice\u201d also matches \u201cInvoice\u201d and \u201cINVOICE\u201d.",
   "sf.semantics.twoMoves":
     "If two filters both move the same message, a copy goes into each folder, unless the first one also stops.",
   "sf.semantics.afterMove":

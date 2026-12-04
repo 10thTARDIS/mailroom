@@ -2232,3 +2232,9 @@
 .sf-condition > .text-input {
   max-width: 24rem;
 }
+
+/* The quote-marks hint sits on its own line under the condition's fields. */
+.sf-condition > .sf-quote-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
