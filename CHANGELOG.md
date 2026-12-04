@@ -9,7 +9,9 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**v1.105 beta 3: Settings is a page of its own, areas are one table, and the sender card is small enough to fit any screen.** Nothing about how your mail is sorted changes. Every setting is still there, but they are easier to find, one section at a time instead of one long list, and the card that opens when you click a sender no longer runs off a short screen.
+## [1.105.0-beta.2] — 2026-12-04
+
+**v1.105 beta 2: Settings is a page of its own, areas are one table, and the sender card is small enough to fit any screen.** Nothing about how your mail is sorted changes. Every setting is still there, but they are easier to find, one section at a time instead of one long list, and the card that opens when you click a sender no longer runs off a short screen.
 
 ### What's new: for you
 
