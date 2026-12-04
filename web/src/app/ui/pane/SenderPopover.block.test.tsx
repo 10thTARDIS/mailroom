@@ -92,6 +92,14 @@ const byText = (sel: string, text: string): HTMLElement => {
   if (!found) throw new Error(`no ${sel} with text ${text}; have ${document.body.textContent}`);
   return found;
 };
+/** The compact card's buttons carry a short visible word and a long accessible NAME
+ * (v1.105 beta 3), so the long form is found by its aria-label. */
+const byLabel = (label: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(`button[aria-label="${label}"]`);
+  if (!found) throw new Error(`no button named ${label}; have ${document.body.textContent}`);
+  return found;
+};
+const maybeLabel = (label: string): HTMLElement | null => document.querySelector<HTMLElement>(`button[aria-label="${label}"]`);
 const maybe = (sel: string, text: string): HTMLElement | undefined =>
   [...document.querySelectorAll<HTMLElement>(sel)].find((n) => n.textContent?.trim() === text);
 
@@ -127,7 +135,7 @@ describe("VIP and Block on the sender card (#59)", () => {
     contact = { id: "C1", displayName: "Pest", addresses: [{ address: ADDRESS, reachedMeAt: null }] };
     await open();
     expect(maybe("button", "VIP")).toBeUndefined();
-    expect(maybe("button", `Block ${ADDRESS}…`)).toBeUndefined();
+    expect(maybeLabel(`Block ${ADDRESS}…`)).toBeNull();
   });
 
   it("VIP is a pressed toggle that writes the marker", async () => {
@@ -141,20 +149,20 @@ describe("VIP and Block on the sender card (#59)", () => {
 
   it("blocks to Junk by default and moves NOTHING unless asked; Undo unblocks", async () => {
     await open();
-    await click(byText("button", `Block ${ADDRESS}…`));
+    await click(byLabel(`Block ${ADDRESS}…`));
     const form = document.querySelector("form.sender-block-form") as HTMLFormElement;
     const junk = form.querySelector('input[value="junk"]') as HTMLInputElement;
     const move = form.querySelector('input[type="checkbox"]') as HTMLInputElement;
     expect(junk.checked).toBe(true);
     expect(move.checked).toBe(false);
-    await click(byText("button", "Block"));
+    await click(document.querySelector(".sender-block-form button[type=submit]") as Element);
     expect(setContactMarkers).toHaveBeenCalledWith("C1", { isBlocked: true, blockDestination: "junk" }, expect.any(String));
     expect(allMatchingIds).not.toHaveBeenCalled();
     expect(moveToJunk).not.toHaveBeenCalled();
     expect(undos.map((u) => u.label)).toEqual([`Blocked ${ADDRESS}. New mail from them goes to Junk.`]);
     // Blocked now: the card says so and offers Unblock.
     expect(document.body.textContent).toContain("Blocked: new mail from this address goes to Junk.");
-    expect(maybe("button", `Unblock ${ADDRESS}`)).toBeDefined();
+    expect(maybeLabel(`Unblock ${ADDRESS}`)).not.toBeNull();
     await undos[0]!.inverse();
     expect(setContactMarkers).toHaveBeenLastCalledWith("C1", { isBlocked: false }, expect.any(String));
   });
@@ -169,18 +177,18 @@ describe("VIP and Block on the sender card (#59)", () => {
       contact = { ...(contact as Contact), addresses: [{ address: addr, reachedMeAt: null }] };
       await open();
       expect(document.body.textContent).not.toContain(`Move all from ${addr}`);
-      await click(byText("button", `Block ${addr}…`));
+      await click(byLabel(`Block ${addr}…`));
       expect(document.body.textContent).not.toContain("Also move the mail already here");
     },
   );
 
   it("with the box ticked, counts and confirms in the card before moving to Trash", async () => {
     await open();
-    await click(byText("button", `Block ${ADDRESS}…`));
+    await click(byLabel(`Block ${ADDRESS}…`));
     const form = document.querySelector("form.sender-block-form") as HTMLFormElement;
     await click(form.querySelector('input[value="trash"]') as Element);
     await click(form.querySelector('input[type="checkbox"]') as Element);
-    await click(byText("button", "Block"));
+    await click(document.querySelector(".sender-block-form button[type=submit]") as Element);
     expect(setContactMarkers).toHaveBeenCalledWith("C1", { isBlocked: true, blockDestination: "trash" }, expect.any(String));
     expect(allMatchingIds).toHaveBeenCalledTimes(1);
     expect(allMatchingIds.mock.calls[0]![0]).toEqual({ kind: "search", query: `from:${ADDRESS}` });

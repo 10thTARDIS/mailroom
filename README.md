@@ -57,7 +57,7 @@ and explains every decision it makes.
   identity provider, strict per-user isolation, encrypted storage, tested backups.
 
 <p align="center">
-  <img src="docs/images/sender-card-light.png" alt="The sender card: why a message is here, its area, and one-click actions for everything from that sender" width="49%">
+  <img src="docs/images/sender-card-light.png" alt="The sender card: one row of short actions, then the sender's area and what learned sorting has learned" width="49%">
   <img src="docs/images/reading-dark.png" alt="Reading a message in the dark theme, with a warning that a sender claiming your own domain was not authenticated" width="49%">
 </p>
 <p align="center"><sub>Every placement explains itself (left); a message pretending to come from your own domain is flagged (right). Screenshots use synthetic test mail.</sub></p>

@@ -112,7 +112,7 @@ docker compose -f deploy/compose.yml logs mailroom | grep 'sync pass complete'
 | Re-enable a disabled account | `mradmin enable-account --user-id <id> --account-id <id>`. Re-validates first, `--force` skips that. A restart does not do this. |
 | Pause an account | `mradmin disable-account --user-id <id> --account-id <id>` |
 | Turn writeback on or off | JMAP `Account/set` with `writebackEnabled`. The CLI only sets it at creation, with `add-account --ingest-only`. |
-| Remove an account | Settings, "Remove account". There is no CLI command, and deleting the file entry does nothing. |
+| Remove an account | Settings → Accounts, open the account, "Remove account…". There is no CLI command, and deleting the file entry does nothing. |
 | Find ids | `mradmin list-accounts --user-id <id>` |
 
 Rotate a password from the CLI. Both forms validate the new credential first (IMAP always; SMTP

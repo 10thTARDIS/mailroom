@@ -89,7 +89,7 @@ record. Disabling a user ends their sessions on the next request.
 - A database error while checking a session answers 503, not 401, so open tabs are not bounced.
 - The session key now only signs the login-state cookie. Rotating it invalidates sign-ins in
   flight, not live sessions.
-- Settings > Security lists signed-in devices. Behind a proxy, set `MAILROOM_TRUSTED_PROXIES`
+- Settings → Privacy and security → Signed-in devices lists signed-in devices. Behind a proxy, set `MAILROOM_TRUSTED_PROXIES`
   so it shows real addresses.
 
 ## What an anonymous visitor reaches

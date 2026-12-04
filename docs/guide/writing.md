@@ -23,7 +23,7 @@ Above the message box, the button **Plain text** (or **Rich text**) switches mod
 
 The **From** line picks the address you send as. Mailroom suggests one: the address the person wrote to when you reply, otherwise your primary address. Choose **Change** to pick another, including a catch-all address at your domain (you can send as any address there, if your provider allows it).
 
-Settings → **Identities and signatures** lists your addresses in the order Mailroom prefers them, with each marked primary, catch-all or disabled. A disabled address cannot send.
+Settings → **Accounts** → **Identities and signatures** lists your addresses in the order Mailroom prefers them, with each marked primary, catch-all or disabled. A disabled address cannot send.
 
 ## Reply, reply all and forward
 
@@ -50,7 +50,7 @@ Offline, a message is saved and sent when you reconnect.
 
 ## Signatures and templates
 
-Create them in Settings → **Identities and signatures**.
+Create them in Settings → **Accounts** → **Identities and signatures**.
 
 - A **signature** is added below your text. Mark one **Use this one automatically** to have it added to every message, and bind it to an address so it is used only when you send from that address.
 - A **template** is a whole message to start from. **Insert template** appears only before you start writing.

@@ -35,7 +35,7 @@ Most actions show a message with **Undo** for a few seconds; `Ctrl/⌘+Z` does t
 
 ## How do I stop Mailroom learning where I file things?
 
-Move a message back to the right area to correct it. To switch it off, untick **Sort new mail into areas by learning from your moves** in Settings → **Areas and drawers**. See [Learned sorting](sorting.md#learned-sorting).
+Move a message back to the right area to correct it. To switch it off, untick **Sort new mail into areas by learning from your moves** in Settings → **Sorting** → **Learned sorting**. See [Learned sorting](sorting.md#learned-sorting).
 
 ## Does it send my mail to an AI?
 
@@ -56,11 +56,11 @@ in again, your sign-in had expired; Mailroom takes you there by itself when it c
 
 ## Why am I not getting notifications?
 
-Notifications are per device: turn them on in Settings → **Notifications** on each one. Check the choice under **This device notifies you about**, any **Quiet hours**, and that the account is ticked under **Accounts that notify**. On iPhone, install Mailroom to the Home Screen first.
+Notifications are per device: turn them on in Settings → **Accounts** → **Notifications** on each one. Check the choice under **This device notifies you about**, any **Quiet hours**, and that the account is ticked under **Accounts that notify**. On iPhone, install Mailroom to the Home Screen first.
 
 ## How do I export or delete my data?
 
-Your operator does this for you. See Settings → **Data**.
+Your operator does this for you. See Settings → **Data** → **Export and delete**.
 
 ## Related
 

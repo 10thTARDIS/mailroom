@@ -40,7 +40,7 @@ To see why a message is in its area, open the sender's name for the sender card,
 | filed by an AI tool (API key) | An [assistant](ai-assistants.md) |
 | automatically | The built-in sorting of mail by what it does |
 
-Manage areas in Settings → **Areas and drawers**: **Add area**, **Rename**, reorder, choose which labels feed an area, or **Delete area…** (the label stays on its mail, and the mail moves to **Needs sorting**). **Hide from the rail** removes an area from the sidebar but not from the desk.
+Manage areas in Settings → **Sorting** → **Areas and drawers**. It is one table with a row per area and four columns: **Area**, **Fed by**, **Drawer clears after** and **In sidebar**. In a row you can change what feeds the area (the category tabs and labels under **Fed by**), how long its drawer waits, and whether it is in the sidebar (untick **In sidebar** to remove it from the sidebar but not from the desk). Each row also has **Rename**, **↑** and **↓** to reorder, and **Delete**, which asks first (the label stays on its mail, and the mail moves to **Needs sorting**). **Add area** and **Day-one setup** are buttons above the table. On a phone each area is a stacked card instead of a table row.
 
 ## Move the line
 
@@ -51,7 +51,7 @@ The line is a score. Mail at or above it is on the surface waiting for you; mail
 3. Read the preview, for example "at 0.65: 12 to review, 40 in drawers".
 4. Choose **Apply**.
 
-Nothing moves until you apply. You can also set it in Settings → **The line**, which shows what the last 7 days would have looked like.
+Nothing moves until you apply. You can also set it in Settings → **Sorting** → **The line**, which shows what the last 7 days would have looked like.
 
 To correct a single message, press `!` to mark it important or not important, or use `Shift+↑` and `Shift+↓` to move it above or below the line.
 
@@ -61,7 +61,7 @@ A drawer holds an area's mail that sits below the line. It is already on the pag
 
 - **Archive all** archives everything in the drawer after a confirmation. It sits at the end of the line on an area's tab, and on the drawer's label on **All**.
 - A drawer only archives. It never deletes and never marks mail read, and archived mail stays in **All mail** and in search.
-- Set how long each area waits in Settings → **Areas and drawers** (**Auto-archives after**, or the **Default drawer period**).
+- Set how long each area waits in Settings → **Sorting** → **Areas and drawers** (**Drawer clears after** in the area's row, or the **Default drawer period** above the table).
 
 If you see "Sweeping is switched off for this login", drawers will not archive by themselves until you pick a drawer period in day-one setup.
 
@@ -69,11 +69,11 @@ If you see "Sweeping is switched off for this login", drawers will not archive b
 
 The in-tray is for mail you must come back to. Press `s` on a message to put it there or take it out; the star icon on a message is the same in-tray flag, labelled **In-tray**. Open **In-tray** in the sidebar to see everything in it, grouped as **Today**, **This week**, **Over a week** and **Over a month**.
 
-The strip above the desk's tabs links to this page, where the in-tray is listed with your follow-ups above it. Set when the strip starts nagging in Settings → **In-tray** (**Nag after**). It never moves or deletes anything.
+The strip above the desk's tabs links to this page, where the in-tray is listed with your follow-ups above it. Set when the strip starts nagging in Settings → **Sorting** → **In-tray** (**Nag after**). It never moves or deletes anything.
 
 ## Follow-ups
 
-Mailroom reminds you of conversations that went quiet. The desk's strip counts them ("Follow up · 2") and links to the In-tray page, where each one shows **Done** or **Snooze…**. Turn them on in Settings → **In-tray**:
+Mailroom reminds you of conversations that went quiet. The desk's strip counts them ("Follow up · 2") and links to the In-tray page, where each one shows **Done** or **Snooze…**. Turn them on in Settings → **Sorting** → **In-tray**:
 
 - **Remind me when no one has answered my mail for a week**
 - **Remind me about mail I haven't replied to** (off until you turn it on), with **Remind me after** a number of days
@@ -89,7 +89,7 @@ The first time you sign in with mail, a four-step wizard turns your folders into
 3. **Rules, learned from your folders**: proposed rules, each showing what it would have done.
 4. **The line and the drawers, to start**.
 
-Choose **Skip setup, open the desk** at any time. To run it again or import one folder later, go to Settings → **Areas and drawers** → **Day-one setup**.
+Choose **Skip setup, open the desk** at any time. To run it again or import one folder later, go to Settings → **Sorting** → **Areas and drawers** → **Day-one setup**.
 
 ## Related
 

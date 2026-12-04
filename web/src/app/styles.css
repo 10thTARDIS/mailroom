@@ -1449,17 +1449,72 @@ a.attachment:hover { background: var(--bg-sunken); }
 }
 .sender-popover-section p { margin: 0 0 2px; }
 
-.sender-popover-actions {
+/* THE COMPACT CARD (v1.105 beta 3, #151). One row of short actions, then Area with
+   its Change menu, then Learned sorting. The row NEVER wraps (the lane's wrap guard
+   measures it): five buttons share the line, shrink their padding before they would
+   break, and the glyph-only More button keeps its size. */
+.sender-actions-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.sender-actions-row .button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  text-align: center;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.sender-actions-row .sender-more-button { flex: 0 0 auto; }
+
+.sender-area-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sender-area-text { min-width: 0; flex: 1 1 auto; }
+.sender-popover-refile { position: relative; flex: none; }
+
+/* The panels this card opens — Change area, Move all, More — open IN FLOW, inside
+   the card: a menu hung off the card's middle is clipped by the card's own scroll
+   (#179). Capped, and scrolling, so even a long list of areas cannot make the card
+   taller than the screen. On a phone they are bottom panels instead (desk.css). */
+.sender-popover .desk-refile-menu {
+  position: static;
+  min-width: 0;
+  max-height: 200px;
+  margin-top: 4px;
+  box-shadow: none;
+}
+.sender-popover-refile .desk-refile-menu { margin-top: 4px; }
+.sender-popover .desk-refile { display: block; }
+.sender-popover .desk-refile > .button { width: 100%; }
+
+.sender-more {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
 }
-.sender-popover-refile { position: relative; }
-.sender-popover-refile .button { width: 100%; }
+.sender-more-note { margin: 0; }
+.sender-more-note h3 {
+  margin: 0 0 2px;
+  font-size: 0.7857rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.sender-more-note p { margin: 0 0 2px; }
 
 /* The block form and the shared count/confirm panel (#59). Solid surfaces,
    the popover's own section rhythm; the fieldset loses its default frame so it

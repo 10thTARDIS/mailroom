@@ -355,3 +355,28 @@ instruments can see:
 | the sender popover | `#sender-popover-<messageId>` |
 | a settings row's body | `#setting-body-<rowId>` |
 | the search box | `input.search-input`, its listbox `#search-suggestions`, options `#search-suggestions-<n>`; the options form `#search-options`, its fields `#search-options-<field>` |
+
+## The Settings page (v1.105 beta 3)
+
+Settings is a page of its own, not a dialog: the sections are a `nav` with a group
+label above each run of links, and the open section is the link with
+`aria-current="page"` (and a heavier weight and a leading bar, so it is not colour
+alone). One `h1` names the page, and each section is one `h2`. Choosing a section
+moves focus to its `h2` (`tabIndex=-1`), so a screen-reader user starts at the top
+of what they chose; going back to the list on a phone puts focus on the link for the
+section just left. While someone is typing in "Find a setting", the search never
+steals focus — it narrows the list and opens the first match instead.
+
+At 740 px and below the list is the first screen and a section opens on its own with
+an "All settings" back button. The page is not a `main` landmark: the desk's own
+`main` is still in the document underneath.
+
+The Areas and drawers table is a real `table` with a visually-hidden caption and
+column headers. At phone width it becomes a stacked list per area (the headers stay
+for the accessibility tree; each cell shows its own column name), and it never
+scrolls the page sideways. Every control in a row names the area it belongs to.
+
+The sender card's short actions keep their long names ("Always show images from …")
+because a visible word has to be found in the name as a WORD (axe's
+label-content-name-mismatch). The card's menus open in flow on a desktop and fixed to
+the bottom of the screen on a phone, so none is cut off.
