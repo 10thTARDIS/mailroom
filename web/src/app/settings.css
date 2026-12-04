@@ -2221,3 +2221,14 @@
   color: var(--fg);
 }
 
+
+/* On very wide screens a filter's fields stay at a readable width instead of
+   stretching across the panel: the name and each condition's text fields have
+   a ceiling, and the controls keep their order and alignment. */
+.sf-head .text-input {
+  max-width: 32rem;
+}
+
+.sf-condition > .text-input {
+  max-width: 24rem;
+}

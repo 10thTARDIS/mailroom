@@ -1176,6 +1176,8 @@ const en = {
   "settings.state.trayNag.one": "nag after 1 day",
   "settings.state.trayNag.other": "nag after {count} days",
   "settings.state.trayNotRouted": "returned snoozes and bounces are not yet routed here",
+  "settings.state.rules.one": "{count} rule",
+  "settings.state.rules.other": "{count} rules",
   "settings.state.rulesSuggested": "{count} suggested",
   "settings.state.identitiesAcross": "{identities} across {accounts}",
   "settings.state.identityCount.one": "1 identity",

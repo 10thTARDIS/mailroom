@@ -326,7 +326,7 @@ function trayFacts(state: MailState): StateFact[] {
  */
 function ruleFacts(rules: Rule[] | null): StateFact[] {
   if (rules === null) return [];
-  const facts: StateFact[] = [fact(String(rules.length))];
+  const facts: StateFact[] = [fact(tCount("settings.state.rules", rules.length))];
   const suggested = rules.filter((r) => r.systemSuggested).length;
   if (suggested > 0) facts.push(fact(t("settings.state.rulesSuggested", { count: suggested })));
   return facts;
