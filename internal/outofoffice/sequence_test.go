@@ -69,7 +69,7 @@ func assertImportedUntouched(t *testing.T, f *sievetest.Server) {
 func TestInstallOnAServerWithNothingActive(t *testing.T) {
 	f := fake(t)
 	body := script(t)
-	if err := Install(context.Background(), open(t, f), body); err != nil {
+	if _, err := Install(context.Background(), open(t, f), body, nil); err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 	ours, ok := get(f, ScriptName)
@@ -97,7 +97,7 @@ func TestInstallOnAServerWithNothingActive(t *testing.T) {
 // and happens BEFORE any state-changing verb is sent.
 func TestInstallRefusesWhileAForeignScriptIsActive(t *testing.T) {
 	f := fake(t, sievetest.Script{Name: "webmail-filters", Body: "keep;\r\n", Active: true})
-	err := Install(context.Background(), open(t, f), script(t))
+	_, err := Install(context.Background(), open(t, f), script(t), nil)
 	var fe *ForeignActiveError
 	if !errors.As(err, &fe) || fe.Script != "webmail-filters" {
 		t.Fatalf("err = %v, want a refusal naming webmail-filters", err)
@@ -124,7 +124,7 @@ func TestInstallRefusesARaceWithWebmail(t *testing.T) {
 		Username: "me@example.com", Password: "pw", AllowWrites: true, ActivateOnPut: "imported",
 		Scripts: []sievetest.Script{{Name: "imported", Body: importedBody}},
 	})
-	err := Install(context.Background(), open(t, f), script(t))
+	_, err := Install(context.Background(), open(t, f), script(t), nil)
 	var fe *ForeignActiveError
 	if !errors.As(err, &fe) || fe.Script != "imported" {
 		t.Fatalf("err = %v, want a refusal naming imported", err)
@@ -144,7 +144,7 @@ func TestInstallStopsOnACompileError(t *testing.T) {
 	f := sievetest.New(t, sievetest.Options{
 		Username: "me@example.com", Password: "pw", AllowWrites: true, InvalidMarker: "vacation",
 	})
-	err := Install(context.Background(), open(t, f), script(t))
+	_, err := Install(context.Background(), open(t, f), script(t), nil)
 	if err == nil || f.VerbCount("PUTSCRIPT") != 0 || f.VerbCount("SETACTIVE") != 0 {
 		t.Fatalf("err = %v; PUTSCRIPT %d SETACTIVE %d after CHECKSCRIPT failed",
 			err, f.VerbCount("PUTSCRIPT"), f.VerbCount("SETACTIVE"))
@@ -156,7 +156,7 @@ func TestInstallStopsOnACompileError(t *testing.T) {
 func TestInstallUpdatesOurOwnActiveScript(t *testing.T) {
 	f := fake(t, sievetest.Script{Name: ScriptName, Body: "old", Active: true})
 	body := script(t)
-	if err := Install(context.Background(), open(t, f), body); err != nil {
+	if _, err := Install(context.Background(), open(t, f), body, nil); err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 	if sc, _ := get(f, ScriptName); !sc.Active || sc.Body != body {
@@ -168,7 +168,8 @@ func TestInstallUpdatesOurOwnActiveScript(t *testing.T) {
 // nothing is active and ours is gone — the state before Install.
 func TestRemoveRestoresNothingActive(t *testing.T) {
 	f := fake(t, sievetest.Script{Name: ScriptName, Body: "x", Active: true})
-	out, other, err := Remove(context.Background(), open(t, f))
+	res, err := Remove(context.Background(), open(t, f), nil)
+	out, other := res.Outcome, res.Other
 	if err != nil || out != RemovedActive || other != "" {
 		t.Fatalf("Remove = %v %q %v", out, other, err)
 	}
@@ -191,7 +192,8 @@ func TestRemoveRestoresNothingActive(t *testing.T) {
 func TestRemoveLeavesAScriptTheUserActivatedSince(t *testing.T) {
 	f := fake(t, sievetest.Script{Name: ScriptName, Body: "x"})
 	f.Activate("imported")
-	out, other, err := Remove(context.Background(), open(t, f))
+	res, err := Remove(context.Background(), open(t, f), nil)
+	out, other := res.Outcome, res.Other
 	if err != nil || out != RemovedLeftOther || other != "imported" {
 		t.Fatalf("Remove = %v %q %v", out, other, err)
 	}
@@ -208,7 +210,8 @@ func TestRemoveLeavesAScriptTheUserActivatedSince(t *testing.T) {
 
 func TestRemoveWithNothingOfOursIsANoOp(t *testing.T) {
 	f := fake(t)
-	out, _, err := Remove(context.Background(), open(t, f))
+	res, err := Remove(context.Background(), open(t, f), nil)
+	out := res.Outcome
 	if err != nil || out != RemovedNothing || f.WriteAttempts() != 0 {
 		t.Fatalf("Remove = %v %v, writes %d", out, err, f.WriteAttempts())
 	}
@@ -234,16 +237,16 @@ func TestInspectSeesDrift(t *testing.T) {
 	}
 	for _, c := range cases {
 		c.setup()
-		ins, err := Inspect(ctx, open(t, f), want)
+		ins, err := Inspect(ctx, open(t, f), ScriptName, want)
 		if err != nil || ins.State != c.want || ins.Other != c.other {
 			t.Errorf("%s: %+v %v, want %s %q", c.name, ins, err, c.want, c.other)
 		}
 	}
 	empty := fake(t)
-	if ins, err := Inspect(ctx, open(t, empty), nil); err != nil || ins.State != StateOff {
+	if ins, err := Inspect(ctx, open(t, empty), ScriptName, nil); err != nil || ins.State != StateOff {
 		t.Errorf("nothing installed: %+v %v", ins, err)
 	}
-	if ins, err := Inspect(ctx, open(t, empty), want); err != nil || ins.State != StateMissing {
+	if ins, err := Inspect(ctx, open(t, empty), ScriptName, want); err != nil || ins.State != StateMissing {
 		t.Errorf("installed but gone: %+v %v", ins, err)
 	}
 }
@@ -254,7 +257,7 @@ func TestInspectNeverReadsAForeignScript(t *testing.T) {
 	body := script(t)
 	sum := sha256.Sum256([]byte(body))
 	f := fake(t, sievetest.Script{Name: ScriptName, Body: body, Active: true})
-	if _, err := Inspect(context.Background(), open(t, f), sum[:]); err != nil {
+	if _, err := Inspect(context.Background(), open(t, f), ScriptName, sum[:]); err != nil {
 		t.Fatal(err)
 	}
 	raw := string(f.Raw())

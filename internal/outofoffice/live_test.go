@@ -90,7 +90,7 @@ func TestLiveEnableDisableAndInactiveScriptsUntouched(t *testing.T) {
 	}
 
 	body := fullScript(t)
-	if err := Install(ctx, w, body); err != nil {
+	if _, err := Install(ctx, w, body, nil); err != nil {
 		t.Fatalf("Install on real Pigeonhole: %v", err)
 	}
 	if got := liveScripts(t, w); !got[ScriptName] || got["imported"] {
@@ -103,11 +103,12 @@ func TestLiveEnableDisableAndInactiveScriptsUntouched(t *testing.T) {
 		t.Fatalf("Pigeonhole did not return the script byte-for-byte (%v)", err)
 	}
 	sum := sha256.Sum256([]byte(body))
-	if ins, err := Inspect(ctx, w, sum[:]); err != nil || ins.State != StateActive {
+	if ins, err := Inspect(ctx, w, ScriptName, sum[:]); err != nil || ins.State != StateActive {
 		t.Fatalf("Inspect: %+v %v", ins, err)
 	}
 
-	out, _, err := Remove(ctx, w)
+	res, err := Remove(ctx, w, nil)
+	out := res.Outcome
 	if err != nil || out != RemovedActive {
 		t.Fatalf("Remove: %v %v", out, err)
 	}
@@ -129,7 +130,7 @@ func TestLiveRefusalWhileAForeignScriptIsActive(t *testing.T) {
 	if err := w.SetActive(ctx, "webmail"); err != nil {
 		t.Fatal(err)
 	}
-	err := Install(ctx, w, fullScript(t))
+	_, err := Install(ctx, w, fullScript(t), nil)
 	var fe *ForeignActiveError
 	if !errors.As(err, &fe) || fe.Script != "webmail" {
 		t.Fatalf("err = %v, want a refusal naming webmail", err)
@@ -145,7 +146,7 @@ func TestLiveRefusalWhileAForeignScriptIsActive(t *testing.T) {
 func TestLiveRealServerRejectsABrokenScript(t *testing.T) {
 	ctx := context.Background()
 	w := liveWriter(t, liveUser())
-	err := Install(ctx, w, "require \"vacation\";\r\nvacation :days \"x\";\r\n")
+	_, err := Install(ctx, w, "require \"vacation\";\r\nvacation :days \"x\";\r\n", nil)
 	if err == nil {
 		t.Fatal("Pigeonhole accepted a broken script")
 	}
