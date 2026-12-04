@@ -5715,8 +5715,9 @@ async function oauthSurfaces(page, cdp) {
  *     focusable and named (#896). That is the reading pane's failure, which a
  *     clip-only test would excuse, since the pane "clipped" its own overflow by
  *     scrolling;
- *   * the reading pane's phone row shows its labels whole (four buttons and
- *     More; a truncated label means a button was squeezed in);
+ *   * the reading pane's phone row carries all five actions as named icons,
+ *     Reply all included, and More's word is whole (v1.105: Reply all no longer
+ *     moves into More on a phone or a narrow window);
  *   * in the reading view the DOCUMENT is what scrolls, the pane is not a
  *     scroller, and the action row and bottom bar stay on screen after
  *     scrolling. Safari collapses its toolbars only on document scroll, the
@@ -7356,6 +7357,14 @@ async function phoneWidthSurfaces(page, contactIds) {
           // truncate rather than overflow, so words cut there are the design, and the
           // overflow checks above still hold.
           if (size.width >= 360) for (const c of cut) bad.push("TRUNCATED the phone's action row cuts " + c);
+          // REPLY ALL IS ON THE PHONE'S ROW (v1.105 review): a narrow window is a
+          // phone to the app, and Reply all once vanished into More there.
+          const replyAllShown = await page.evaluate(() =>
+            [...document.querySelectorAll(".thread-toolbar > .button")].some(
+              (b) => b.offsetParent !== null && b.getAttribute("aria-label") === "Reply all",
+            ),
+          );
+          if (!replyAllShown) bad.push("NO-REPLY-ALL the phone's action row has no visible Reply all button");
         }
         // Every view and both sizes are measured before failing, so one run
         // prints the whole list rather than the first offender only.

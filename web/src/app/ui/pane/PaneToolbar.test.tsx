@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 
-// THE PHONE'S ROW IS FOUR BUTTONS AND MORE (#375, #798). #646 added Reply all
-// to both forms of the row. On a phone that sixth button made the row 416 px
-// wide, and the whole reading pane scrolled sideways under it. Reply all stays
-// one tap away, as More's first item. These tests pin both halves: it LEFT the
-// phone's row, and it is still REACHABLE there. The desktop row keeps it.
+// REPLY ALL IS ON THE BAR AT EVERY WIDTH (#798, then the v1.105 review). The
+// phone's row once moved Reply all to the top of More, because six labelled
+// buttons made it 416 px wide. A small desktop window is a phone to this code, so
+// a desktop user lost Reply all just by narrowing the window. The phone's row now
+// keeps all five actions as icons (named, so a screen reader still hears the word),
+// and More holds the same items on every device.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "react-dom";
@@ -47,11 +48,17 @@ function render(compact: boolean, onReplyAll = vi.fn()): void {
   flushSync(() => root.render(<PaneToolbar {...props} />));
 }
 
-/** The row's own buttons, by their text, excluding the menu's items. */
+/** The row's own buttons, by accessible name (an icon's aria-label, else its text). */
 function rowLabels(): string[] {
   const row = host.querySelector('[role="toolbar"]');
-  return [...(row?.querySelectorAll<HTMLButtonElement>(":scope > button, :scope > .pane-more > button") ?? [])].map(
-    (b) => (b.textContent ?? "").trim(),
+  return [...(row?.querySelectorAll<HTMLButtonElement>(":scope > button, :scope > .pane-more > button") ?? [])]
+    .filter((b) => !b.classList.contains("pane-back"))
+    .map((b) => b.getAttribute("aria-label") ?? (b.textContent ?? "").trim());
+}
+
+function rowButton(name: string): HTMLButtonElement | undefined {
+  return [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] > button')].find(
+    (b) => b.getAttribute("aria-label") === name,
   );
 }
 
@@ -61,27 +68,30 @@ function openMore(): HTMLButtonElement[] {
   return [...host.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
 }
 
-describe("PaneToolbar: Reply all on the phone (#798)", () => {
-  it("is not a button in the phone's row", () => {
+describe("PaneToolbar: Reply all on every device", () => {
+  it("is on the phone's row, with all five actions as named icons", () => {
     render(true);
-    expect(rowLabels()).not.toContain("Reply all");
-    expect(rowLabels().filter((l) => l !== "←")).toEqual(["Archive", "In-tray", "Snooze", "Reply", "More ▾"]);
-    // Which four is a documented fact (docs/guide/reading.md), not an accident.
+    expect(rowLabels()).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "More ▾"]);
+    const replyAll = rowButton("Reply all");
+    expect(replyAll?.classList.contains("is-icon")).toBe(true);
+    expect(replyAll?.getAttribute("title")).toBe("Reply all");
   });
 
-  it("is More's first item on the phone, and it replies to all", () => {
+  it("replies to all from the phone's row", () => {
     const onReplyAll = vi.fn();
     render(true, onReplyAll);
-    const items = openMore();
-    expect(items.map((i) => i.textContent)).toEqual(["Reply all", "Mute conversation", "Delete"]);
-    flushSync(() => items[0]?.click());
+    flushSync(() => rowButton("Reply all")?.click());
     expect(onReplyAll).toHaveBeenCalledTimes(1);
   });
 
-  it("stays in the desktop row, and is not repeated in More there", () => {
+  it("is never in More, on the phone or the desktop", () => {
+    render(true);
+    expect(openMore().map((i) => i.textContent)).toEqual(["Mute conversation", "Delete"]);
+  });
+
+  it("stays in the desktop row too", () => {
     render(false);
     expect(rowLabels()).toContain("Reply all");
-    // Mute leaves the bar for More for good: More's contents do not depend on width.
     expect(openMore().map((i) => i.textContent)).toEqual(["Mute conversation", "Delete"]);
   });
 });
