@@ -410,6 +410,12 @@
   color: var(--border-strong);
 }
 
+/* The scope sentence is read, not skimmed past: full-strength text (it clears the
+   enhanced contrast bar the muted colour does not). */
+.setting-scope-explain {
+  color: var(--fg);
+}
+
 /* A fact that is a PROBLEM. A tone on top of words that already say so, never
    instead of them. */
 .setting-fact.is-warn {
@@ -949,6 +955,15 @@
 
 .areas-feeds-panel .menu-group {
   margin-top: 6px;
+}
+
+/* The checkboxes flow in rows, so a row of the table is a few lines tall rather
+   than one line per category and label. */
+.areas-feeds-panel .setting-feed-tabs,
+.areas-feeds-panel .setting-feed-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
 }
 
 /* ---- narrow screens ----------------------------------------------------- */

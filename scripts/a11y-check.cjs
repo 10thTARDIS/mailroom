@@ -1308,7 +1308,7 @@ const SURFACES = [
     name: "settings-rules",
     async open(page) {
       await load(page, "#/settings/rules");
-      await waitForSelectorD(page, '.settings-page [role="tablist"] [role="tab"]', { timeout: 30000 });
+      await waitForSelectorD(page, '.settings-page .rules-and-filters', { timeout: 30000 });
     },
   },
   {
@@ -7052,7 +7052,7 @@ async function phoneWidthSurfaces(page, contactIds) {
     {
       name: "settings-rules",
       hash: "#/settings/rules",
-      ready: (p) => waitForSelectorD(p, '.settings-page [role="tablist"]', { timeout: 30000 }),
+      ready: (p) => waitForSelectorD(p, '.settings-page .rules-and-filters', { timeout: 30000 }),
     },
     // Settings › Keys with the two keys keysSurfaces made, its revoke dialog,
     // and the desk carrying the key-expiry banner (#796, #795).
