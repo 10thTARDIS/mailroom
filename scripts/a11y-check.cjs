@@ -10166,6 +10166,8 @@ async function designShots(page) {
     ["settings-top", "#/settings"],
     ["sorting-areas", "#/settings/areas"],
     ["sorting-rules", "#/settings/rules"],
+    // The same page with one server filter built through it (header field, Move, a folder).
+    ["sorting-server-filters", "#/settings/rules", serverFiltersFill],
     ["accounts-identities", "#/settings/identities"],
     ["privacy-senders", "#/settings/senders"],
     ["privacy-keys", "#/settings/keys"],
@@ -10179,8 +10181,9 @@ async function designShots(page) {
       for (const size of SETTINGS_SIZES) {
         if (only && !only.includes(String(size.width))) continue;
         await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
-        for (const [name, hash] of sections) {
-          await load(page, hash);
+        for (const [name, hash, fill] of sections) {
+          if (fill) await fill(page);
+          else await load(page, hash);
           await sleep(1500);
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.

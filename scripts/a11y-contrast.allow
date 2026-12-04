@@ -215,10 +215,9 @@
 .primary-button 5.3 the Save button of the rule editor, white on the accent
 .senders-links>li>a 6.6 the links to the VIP and blocked lists, in the Senders section
 
-# Server filters (#29): Check the server, Add filter, Add condition, Up and Down are the
-# app's `.secondary-button`, which has no face of its own and so takes the browser's, white
-# on #6b6b6b in the dark theme (5.32:1: AA passes, as for the key-change buttons above; the
-# light theme's black on #efefef is far above 7:1). Each is named by its words.
-.sf-toolbar>.secondary-button 5.3 Check the server and Add filter on the browser's own dark button face
-.sf-add-condition>.secondary-button 5.3 Add condition on the same face
-.sf-order>.secondary-button 5.3 Up and Down on the same face
+# Server filters (#29): the buttons are the app's `.secondary-button`, and the selects are
+# native, neither with a face of its own, so both take the browser's: white on #6b6b6b in the
+# dark theme (5.32:1: AA passes, as for the key-change buttons above; the light theme's black on
+# #efefef is far above 7:1). Each is named by its words or its label.
+.sf-account .secondary-button 5.3 Check the server, Add filter, Add condition, Up and Down on the browser's own dark button face
+.sf-account select 5.3 the match, field, comparison and folder selects on the browser's own dark face
