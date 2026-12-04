@@ -444,7 +444,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
       <h5 className="sf-subheading">
         {t("sf.script.title")}
       </h5>
-      <pre className="sf-script" role="region" tabIndex={0} aria-label={t("sf.script.label", { name: obj.accountName })}>
+      <pre className="sf-script" role="region" tabIndex={0} data-scroll-x="intentional" aria-label={t("sf.script.label", { name: obj.accountName })}>
         {obj.script.trim() === "" ? t("sf.script.empty") : obj.script}
       </pre>
     </section>
