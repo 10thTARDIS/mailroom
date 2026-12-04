@@ -209,7 +209,7 @@ function AccountReply({ initial, onSaved }: { initial: OutOfOffice; onSaved: (o:
           {saved}
         </p>
       )}
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="button button-primary" disabled={busy}>
         {busy ? t("oof.saving") : t("oof.save", { name: obj.accountName })}
       </button>
     </form>

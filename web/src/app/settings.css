@@ -366,7 +366,7 @@
 /* The Areas tools: Add area and Day-one setup, side by side above the table. */
 .areas-tools {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 16px 32px;
   align-items: start;
 }
@@ -1319,6 +1319,10 @@
 .settings-page .apikey-revoked-heading,
 .settings-page .areas-table thead th,
 .settings-page .setting-operator-title,
+.settings-page .quiet-hours legend,
+.settings-page .cleanup-controls legend,
+.settings-page .activity-sources legend,
+.settings-page fieldset > legend,
 .settings-page .rule-form h3,
 .settings-page .rule-tighten h4 {
   margin: 0 0 8px;
@@ -1559,7 +1563,7 @@
 .settings-page .choice-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
+  gap: 0 20px;
 }
 
 .settings-page .menu-group > :is(.checkbox, .radio) + :is(.checkbox, .radio) {
@@ -1723,6 +1727,17 @@
   font-size: 0.8571rem;
 }
 
+/* The rules editor's own padding came from the sheet it was built for; inside a panel
+   the panel's 16px is the padding. */
+.settings-page .rule-list-header,
+.settings-page .rule-form {
+  padding: 0;
+}
+
+.settings-page .rule-list {
+  padding: 0;
+}
+
 /* ---- the table of areas -------------------------------------------------- */
 
 .settings-page .areas-table {
@@ -1790,7 +1805,7 @@
 
 .settings-page :is(.setting-feed-tabs, .setting-feed-labels, .areas-feeds-panel .setting-feed-tabs, .areas-feeds-panel .setting-feed-labels) {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: 0 12px;
   margin: 0;
 }
@@ -1849,9 +1864,9 @@
   }
 }
 
-/* THE AREAS TABLE STACKS when the SECTION is narrow (below 62rem): one block per area,
+/* THE AREAS TABLE STACKS when the SECTION is narrow (below 52rem): one block per area,
    each cell a label over its control. It never scrolls the page sideways. */
-@container settings-main (max-width: 62rem) {
+@container settings-main (max-width: 52rem) {
   /* The areas table becomes a stacked list per area: each row a block, each cell a
      label and its control. It never scrolls the page sideways. */
   .settings-page .areas-table,
@@ -1887,7 +1902,7 @@
   .settings-page .areas-table td[data-label]::before {
     display: block;
     margin-bottom: 2px;
-    font-size: 0.7857rem;
+    font-size: 0.9286rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;

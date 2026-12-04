@@ -289,6 +289,7 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             onReset={() => pickTheme(APPEARANCE_DEFAULTS.theme)}
           />
         </legend>
+        <div className="choice-row">
         {(["system", "light", "dark"] as Theme[]).map((v) => (
           <label className="radio" key={v}>
             <input
@@ -301,6 +302,7 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             {t(`settings.theme.${v}` as MessageKey)}
           </label>
         ))}
+        </div>
       </fieldset>
 
       <fieldset className="menu-group">
@@ -312,6 +314,7 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             onReset={() => pickDensity(APPEARANCE_DEFAULTS.density)}
           />
         </legend>
+        <div className="choice-row">
         {(["comfortable", "cozy", "compact"] as Density[]).map((v) => (
           <label className="radio" key={v}>
             <input
@@ -324,6 +327,7 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             {t(`settings.density.${v}` as MessageKey)}
           </label>
         ))}
+        </div>
       </fieldset>
 
       {/* TEXT SIZE (#514): five words, one choice — a radio group like every other
@@ -398,6 +402,7 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             onReset={() => pickOpens(APPEARANCE_DEFAULTS.messageOpens)}
           />
         </legend>
+        <div className="choice-row">
         {(["beside", "focused"] as const).map((v) => (
           <label className="radio" key={v}>
             <input
@@ -410,6 +415,7 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             {t(`settings.messageOpens.${v}` as MessageKey)}
           </label>
         ))}
+        </div>
       </fieldset>
 
       <fieldset className="menu-group">

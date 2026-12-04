@@ -9796,9 +9796,15 @@ function settingsStyleProbe() {
   const wrapped = [];
   for (const b of root.querySelectorAll("button, a.button, .button")) {
     if (!vis(b) || !(b.textContent || "").trim()) continue;
-    const range = document.createRange();
-    range.selectNodeContents(b);
-    const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top / 4)));
+    // Per TEXT NODE: a dot or an icon beside the words sits at its own height and is not a second line.
+    const tops = new Set();
+    const tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!(n.nodeValue || "").trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top / 4));
+    }
     if (tops.size > 1) wrapped.push((b.textContent || "").trim().slice(0, 40));
   }
   return { missing: false, untitled, sizes: [...sizes.entries()].map(([k, v]) => k + " x" + v), wrapped };
