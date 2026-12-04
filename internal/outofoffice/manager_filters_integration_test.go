@@ -482,6 +482,116 @@ func TestReplyWindowEndKeepsTheFilters(t *testing.T) {
 	}
 }
 
+// TestReplyWindowEndWhileDisplacedWritesNothing: the reply and filters are in
+// our script, then the user activates their own webmail script. At the end of
+// the window the timer must not install, activate or retry for ever: it records
+// what it found, turns the reply off, and leaves the server alone (the script's
+// own date guard already stops the reply).
+func TestReplyWindowEndWhileDisplacedWritesNothing(t *testing.T) {
+	h := newHarness(t)
+	c := &clock{t: time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)}
+	f := newFakeServer(t, sievetest.Script{Name: "webmail", Body: "keep;\r\n"})
+	m := h.manager(f, c)
+	userID, accountID := h.seed(t, "migadu")
+	ctx := context.Background()
+	news := h.folder(t, userID, accountID, "News")
+	if _, err := m.SetFilters(ctx, userID, accountID, []serverfilter.Filter{moveFilter(news, "a@example.com")}); err != nil {
+		t.Fatal(err)
+	}
+	in := onInput(c)
+	if _, err := m.Set(ctx, userID, accountID, in); err != nil {
+		t.Fatal(err)
+	}
+	f.Activate("webmail")
+	writes := f.WriteAttempts()
+	c.t = *in.To
+	if err := m.Reconcile(ctx, userID, accountID); err != nil {
+		t.Fatalf("a displaced script is recorded, not an error to retry: %v", err)
+	}
+	if f.WriteAttempts() != writes {
+		t.Fatalf("the timer wrote to the server: %v", f.Verbs())
+	}
+	if sc, _ := get(f, "webmail"); !sc.Active {
+		t.Fatal("the user's script is no longer active")
+	}
+	if sc, _ := ours(f); sc.Active {
+		t.Fatal("the timer activated our script")
+	}
+	ov, _ := m.Get(ctx, userID, accountID)
+	if ov.Enabled {
+		t.Fatalf("the reply outlived its window: %+v", ov.OutOfOffice)
+	}
+	fv, _ := m.GetFilters(ctx, userID, accountID)
+	if fv.ServerState != "displaced" {
+		t.Fatalf("filters state = %s, want displaced", fv.ServerState)
+	}
+}
+
+// TestReplyWindowEndNeverActivatesFiltersSavedWhileBlocked: filters saved while
+// another script was active are "not on the server". The user then switches that
+// script off but does not save again. The window's end must not put the filters
+// live: only a Save does that (ADR-057 §7).
+func TestReplyWindowEndNeverActivatesFiltersSavedWhileBlocked(t *testing.T) {
+	h := newHarness(t)
+	c := &clock{t: time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)}
+	f := newFakeServer(t, sievetest.Script{Name: "webmail", Body: "keep;\r\n"})
+	m := h.manager(f, c)
+	userID, accountID := h.seed(t, "migadu")
+	ctx := context.Background()
+	news := h.folder(t, userID, accountID, "News")
+	in := onInput(c)
+	if _, err := m.Set(ctx, userID, accountID, in); err != nil {
+		t.Fatal(err)
+	}
+	f.Activate("webmail")
+	v, err := m.SetFilters(ctx, userID, accountID, []serverfilter.Filter{moveFilter(news, "a@example.com")})
+	if err != nil || v.ServerState != "not_on_server" {
+		t.Fatalf("save while blocked: %+v %v", v, err)
+	}
+	f.Activate("")
+	setActive := f.VerbCount("SETACTIVE")
+	writes := f.WriteAttempts()
+	c.t = *in.To
+	if err := m.Reconcile(ctx, userID, accountID); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if f.VerbCount("SETACTIVE") != setActive || f.WriteAttempts() != writes {
+		t.Fatalf("the timer wrote or activated: %v", f.Verbs())
+	}
+	if sc, _ := ours(f); sc.Active {
+		t.Fatal("the filters went live without a Save")
+	}
+	ov, _ := m.Get(ctx, userID, accountID)
+	if ov.Enabled {
+		t.Fatalf("the reply outlived its window: %+v", ov.OutOfOffice)
+	}
+}
+
+// TestEmptyListClearsAStaleRefusal: a list that was refused and is now emptied
+// no longer reports the old "script X is active" sentence.
+func TestEmptyListClearsAStaleRefusal(t *testing.T) {
+	h := newHarness(t)
+	c := &clock{t: time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)}
+	f := newFakeServer(t, sievetest.Script{Name: "webmail", Body: "keep;\r\n", Active: true})
+	m := h.manager(f, c)
+	userID, accountID := h.seed(t, "migadu")
+	ctx := context.Background()
+	news := h.folder(t, userID, accountID, "News")
+	if v, err := m.SetFilters(ctx, userID, accountID, []serverfilter.Filter{moveFilter(news, "a@example.com")}); err != nil || v.ServerState != "not_on_server" {
+		t.Fatalf("save while blocked: %+v %v", v, err)
+	}
+	v, err := m.SetFilters(ctx, userID, accountID, []serverfilter.Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.ServerState != "off" || v.ServerDetail != "" {
+		t.Fatalf("after emptying: state=%s detail=%q", v.ServerState, v.ServerDetail)
+	}
+	if f.WriteAttempts() != 0 {
+		t.Fatalf("emptying a list that was never on the server wrote to it: %v", f.Verbs())
+	}
+}
+
 // TestFiltersIsolation: another user's account is "not found", and /check never
 // dials its provider.
 func TestFiltersIsolation(t *testing.T) {

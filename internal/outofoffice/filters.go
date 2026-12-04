@@ -228,6 +228,14 @@ func (m *Manager) SetFilters(ctx context.Context, userID, accountID ulid.ULID, i
 		script = scriptAfter(a, ap, now)
 		if !ap.contacted {
 			scriptp = nil
+			if len(filters) == 0 && reply == nil && a.script.ServerState == string(StateNotOnServer) {
+				// Nothing was ever put on the server and now there is nothing to
+				// put: the old refusal no longer describes anything.
+				script = a.script
+				script.AccountID = a.acct.ID
+				script.ServerState, script.ServerDetail, script.CheckedAt = string(StateOff), "", &now
+				scriptp = &script
+			}
 		}
 	}
 	var rowp *store.OutOfOffice

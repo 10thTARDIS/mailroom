@@ -799,9 +799,12 @@ func (m *Manager) Reconcile(ctx context.Context, userID, accountID ulid.ULID) er
 	next := a.row
 
 	if a.row.To != nil && !now.Before(*a.row.To) {
-		// The window is over: rewrite the script without the reply, or take it
-		// down if no filter is left. Retried on failure: the reply must not
-		// outlive its window.
+		if serverfilter.Count(rules(a.filters, a.folders)) > 0 && !a.onLegacy() {
+			return m.endReplyKeepFilters(ctx, userID, a, now)
+		}
+		// The window is over and no filter is left: take Mailroom's script down
+		// (Remove leaves another active script alone and says so). Retried on
+		// failure: the reply must not outlive its window.
 		ap, err := m.apply(ctx, userID, a, nil, a.filters)
 		if err != nil {
 			m.recordError(ctx, userID, a, err)
@@ -832,6 +835,55 @@ func (m *Manager) Reconcile(ctx context.Context, userID, accountID ulid.ULID) er
 		}
 	}
 	return m.save(ctx, userID, accountID, &next, &script, nil, jobs)
+}
+
+// endReplyKeepFilters ends the reply at the close of its window while filters
+// remain. A TIMER NEVER ACTIVATES A SCRIPT (ADR-034 §4, ADR-057 §7), so this is
+// not apply: Install would PUTSCRIPT and SETACTIVE, which would put filters live
+// that the user saved while another script was in the way, or fail for ever
+// against the user's own active script. Instead:
+//
+//   - ours is the active script and exactly what Mailroom installed: replace it
+//     in place with the filters only (CHECKSCRIPT, PUTSCRIPT; nothing is
+//     activated). A failure here is returned, so the job retries.
+//   - anything else (another script active, ours missing, inactive or edited,
+//     the filters not on the server): write nothing and record what was found.
+//     The reply still stops on time, because the script carries its own
+//     currentdate guard on the window's end (ADR-034 §5).
+func (m *Manager) endReplyKeepFilters(ctx context.Context, userID ulid.ULID, a account, now time.Time) error {
+	_, script := m.inspect(ctx, userID, a)
+	if script.ServerState == string(StateError) {
+		// The server could not be asked: retry rather than give up on taking
+		// the reply out of the script (the guard already stops it replying).
+		err := errors.New(script.ServerDetail)
+		m.recordError(ctx, userID, a, err)
+		return err
+	}
+	if script.ServerState == string(StateActive) {
+		w, err := m.dial(ctx, userID, a.acct)
+		if err != nil {
+			m.recordError(ctx, userID, a, err)
+			return err
+		}
+		built, err := m.build(ctx, userID, w, a, nil, rules(a.filters, a.folders))
+		if err == nil && string(built.SHA256[:]) != string(a.script.InstalledSHA256) {
+			if err = w.CheckScript(ctx, built.Script); err == nil {
+				err = w.PutScript(ctx, ScriptName, built.Script)
+			}
+		}
+		closeWriter(ctx, w)
+		if err != nil {
+			m.recordError(ctx, userID, a, err)
+			return err
+		}
+		script.InstalledSHA256 = built.SHA256[:]
+		script.ServerState, script.ServerDetail = string(StateActive), ""
+	}
+	next := a.row
+	next.Enabled, next.InstalledSHA256 = false, nil
+	next.ContactsIncluded, next.ContactsTotal = nil, nil
+	next = mirror(next, script)
+	return m.save(ctx, userID, a.acct.ID, &next, &script, nil, nil)
 }
 
 // refresh rebuilds a contacts-only script and replaces ours in place if the
@@ -867,6 +919,20 @@ func (m *Manager) refresh(ctx context.Context, userID ulid.ULID, a account) (sto
 		}
 		next.InstalledSHA256 = built.SHA256[:]
 		return next, a.script, nil
+	}
+	for _, f := range a.filters {
+		if f.Enabled && needsFolder(f, a.folders) {
+			// A timer does not change which filters are live (ADR-057 §7): with a
+			// filter whose folder went away, a rebuild would silently drop it from
+			// the server. Leave the script as it is and say why; the next Save
+			// settles it.
+			next, script := a.row, a.script
+			now := m.now().UTC()
+			next.CheckedAt, script.CheckedAt = &now, &now
+			detail := "The contacts list was not refreshed: a filter's folder was renamed or deleted. Open your server filters and save them to update both."
+			next.ServerDetail, script.ServerDetail = detail, detail
+			return next, script, nil
+		}
 	}
 	built, err := m.build(ctx, userID, w, a, &in, rules(a.filters, a.folders))
 	if err != nil {

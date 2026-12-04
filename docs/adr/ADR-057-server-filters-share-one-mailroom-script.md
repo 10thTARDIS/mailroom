@@ -30,9 +30,10 @@ run.
    - The script is rendered from Mailroom's stored state on every change: the
      reply block, then the filter list (§4). It is never patched in place.
    - **Migration.** The first write after upgrade, of either filters or the
-     reply, follows ADR-034's install sequence: PUTSCRIPT `mailroom`,
-     CHECKSCRIPT, LISTSCRIPTS, SETACTIVE `mailroom`, then DELETESCRIPT
-     `mailroom-vacation`, but only when it carries ADR-034's recorded SHA-256.
+     reply, follows ADR-034's install sequence: LISTSCRIPTS, CHECKSCRIPT,
+     PUTSCRIPT `mailroom`, LISTSCRIPTS again, SETACTIVE `mailroom`, then
+     DELETESCRIPT `mailroom-vacation`, but only when it carries ADR-034's
+     recorded SHA-256.
      A `mailroom-vacation` edited outside Mailroom is left in place, inactive,
      and reported. Until that first write, an existing reply keeps running
      untouched.
@@ -77,6 +78,13 @@ run.
    - `displaced`, `missing` and `modified` are reported for filters exactly as
      they are for the reply.
    - No timer rewrites a script. A Save is the only write.
+   - **The reply's window ending is a timer, too.** When filters remain, it
+     replaces Mailroom's script in place (CHECKSCRIPT, PUTSCRIPT, no
+     SETACTIVE) only if that script is active and unmodified. Otherwise it
+     writes nothing and records what it found. The script's own date guard
+     still stops the reply on time (ADR-034 §5). The daily contacts refresh
+     likewise leaves the script alone while any filter needs a folder.
+
 8. **Turning everything off restores the previous state.** With no filters and
    no reply, Mailroom runs SETACTIVE "" and DELETESCRIPT `mailroom`. ADR-034
    §3's rule that Mailroom leaves the user's own active script alone carries
