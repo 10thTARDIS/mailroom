@@ -18,6 +18,7 @@ import (
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
 	"mailroom/internal/onboarding"
+	"mailroom/internal/provider"
 	"mailroom/internal/store"
 )
 
@@ -359,14 +360,13 @@ func compareOneAccount(d config.Account, s storedAccount) []driftNote {
 		diff("smtp_port", strconv.Itoa(d.SMTPPort), strconv.Itoa(s.SMTPPort))
 	}
 
-	// provider_profile: empty in the file means "the store default", which is
-	// "generic" — mirrored from store.CreateAccount's own default
-	// (internal/store/accounts.go: `profile := a.ProviderProfile; if profile ==
-	// "" { profile = "generic" }`), so a file that never set it does not read as
+	// provider_profile: empty in the file means "detected from the hosts"
+	// (onboarding.AddAccount: provider.DetectProfile, "generic" when no known
+	// provider's host matches), so a file that never set it does not read as
 	// drift against the row that default produced.
 	declaredProfile := d.ProviderProfile
 	if declaredProfile == "" {
-		declaredProfile = "generic"
+		declaredProfile = provider.DetectProfile(d.IMAPHost, d.SMTPHost)
 	}
 	if declaredProfile != s.ProviderProfile {
 		diff("provider_profile", declaredProfile, s.ProviderProfile)

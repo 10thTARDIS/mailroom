@@ -15,27 +15,17 @@ import "time"
 // up. This keeps a single conservative default from having to be pessimal for
 // every provider at once.
 //
-// The table is deliberately small, documented, and extensible: add a row when a
-// provider's polling tolerance is actually known, and leave everything else on
-// the "generic" default (no floor). It is a pure lookup with no I/O, so the sync
-// loop can consult it on every scheduling decision.
-var imapMinSyncInterval = map[string]time.Duration{
-	// generic: no floor — the operator's configured base interval governs.
-	"generic": 0,
-	// migadu: no known polling penalty; base interval governs.
-	"migadu": 0,
-	// gmail: Gmail's IMAP throttles clients that reconnect/poll too aggressively,
-	// so never poll a Gmail account faster than every 5 minutes regardless of a
-	// tighter global base interval. Conservative on purpose.
-	"gmail": 5 * time.Minute,
-}
+// The floors live in the provider preset table (presets.go); this is a pure
+// lookup with no I/O, so the sync loop can consult it on every scheduling
+// decision.
 
 // IMAPMinSyncInterval returns the minimum re-sync interval to honor for a
 // provider profile, or 0 when the profile is unknown or has no floor (in which
 // case the caller's base interval governs). It never returns a negative value.
 func IMAPMinSyncInterval(profile string) time.Duration {
-	if d := imapMinSyncInterval[profile]; d > 0 {
-		return d
+	p, _ := Lookup(profile)
+	if p.PollFloor > 0 {
+		return p.PollFloor
 	}
 	return 0
 }

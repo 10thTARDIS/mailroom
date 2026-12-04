@@ -285,3 +285,24 @@ func TestSyncOnceIgnoresSchedule(t *testing.T) {
 		t.Errorf("account synced %d times, want 2 (SyncOnce must ignore not-due)", got)
 	}
 }
+
+// THE POLL FLOOR COMES FROM THE PRESET TABLE (#46). The literal is here on
+// purpose: moving the floor out of the table's reach, or changing the Gmail
+// value, turns this red, and so does an IDLE debounce that stops reading it.
+func TestProviderFloorsAreThePresetValues(t *testing.T) {
+	r := New(&fakeLister{}, &fakeSyncer{}, idPrepare,
+		WithInterval(time.Minute), WithLogger(discardLogger()))
+	for profile, want := range map[string]time.Duration{
+		"gmail": 5 * time.Minute, "generic": time.Minute, "migadu": time.Minute,
+		"microsoft": time.Minute, "fastmail": time.Minute,
+	} {
+		acct := store.Account{ID: ulid.Make(), Name: "a", ProviderProfile: profile}
+		if got := r.effectiveInterval(acct); got != want {
+			t.Errorf("%s effectiveInterval = %v, want %v", profile, got, want)
+		}
+	}
+	gmail := store.Account{ID: ulid.Make(), Name: "g", ProviderProfile: "gmail"}
+	if got := r.idleDebounce(gmail); got != 5*time.Minute {
+		t.Errorf("gmail idleDebounce = %v, want the 5m preset floor", got)
+	}
+}

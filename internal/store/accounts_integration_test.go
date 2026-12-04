@@ -355,3 +355,52 @@ func TestDeleteAccountCascadesAndRemovesOwnMail(t *testing.T) {
 		t.Errorf("Account destroyed change_log rows = %d, want 1", n)
 	}
 }
+
+// A CONNECT THAT NAMES NO PROFILE TAKES THE ONE ITS HOSTS IDENTIFY, AND THE
+// PRESET'S SEND CAP (#46): each known provider's published hosts pick its
+// preset; an explicit profile is never overridden; an unknown host is generic.
+func TestCreateAccountDetectsProfileFromHosts(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	s := h.appStore()
+	userID := NewULID()
+	if _, err := h.super.Exec(ctx,
+		`INSERT INTO app.users (id, oidc_subject, email) VALUES ($1, $2, $3)`,
+		userID.String(), "sub-"+userID.String(), userID.String()+"@example.com"); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	cases := []struct{ name, profile, imap, smtp, want string }{
+		{"g", "", "imap.gmail.com", "smtp.gmail.com", "gmail"},
+		{"m", "", "outlook.office365.com", "smtp.office365.com", "microsoft"},
+		{"f", "", "imap.fastmail.com", "smtp.fastmail.com", "fastmail"},
+		{"d", "", "imap.migadu.com", "smtp.migadu.com", "migadu"},
+		{"x", "", "imap.example.com", "smtp.example.com", "generic"},
+		{"e", "generic", "imap.fastmail.com", "smtp.fastmail.com", "generic"}, // explicit wins
+	}
+	for _, c := range cases {
+		var id ulid.ULID
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			var err error
+			id, err = tx.CreateAccount(ctx, AccountRow{Name: c.name, ProviderProfile: c.profile,
+				IMAPHost: c.imap, SMTPHost: c.smtp, CredentialsCT: []byte{1}, CredentialsDEK: NewULID(), SyncEnabled: true})
+			return err
+		}); err != nil {
+			t.Fatalf("%s: create: %v", c.name, err)
+		}
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			a, err := tx.GetAccount(ctx, id)
+			if err != nil {
+				return err
+			}
+			if a.ProviderProfile != c.want {
+				t.Errorf("%s: profile = %q, want %q", c.name, a.ProviderProfile, c.want)
+			}
+			if a.OutboundDailyQuota != 100 {
+				t.Errorf("%s: daily send cap = %d, want the preset's 100", c.name, a.OutboundDailyQuota)
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("%s: read: %v", c.name, err)
+		}
+	}
+}

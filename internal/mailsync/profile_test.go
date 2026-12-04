@@ -140,3 +140,54 @@ func TestReenabledNonMailFolderStaysOn(t *testing.T) {
 		t.Errorf("the re-enabled folder was not polled: selects %v", sess.selects)
 	}
 }
+
+// THE SERVER WINS, THE PRESET IS THE FALLBACK (#46), for a preset added with
+// the table. Fastmail names its folders Sent, Drafts, Trash, Spam and Archive;
+// with no SPECIAL-USE from the server those names give the roles, and with
+// SPECIAL-USE the server's attribute decides, even against the name.
+//
+// PROBE: drop the provider.FolderSpecialUse fallback in mailboxSpecialUse and
+// the without-SPECIAL-USE half goes red; make the fallback run first and the
+// with-SPECIAL-USE half goes red.
+func TestFastmailFolderFallbackServerWins(t *testing.T) {
+	run := func(profile string, mbs []sync.Mailbox) *recordingStore {
+		boxes := map[string]*fakeBox{}
+		for _, mb := range mbs {
+			boxes[mb.Name] = &fakeBox{status: sync.MailboxStatus{UIDValidity: 1, UIDNext: 1}}
+		}
+		sess := &fakeSession{mailboxes: mbs, boxes: boxes}
+		rs := &recordingStore{fakeStore: newFakeStore()}
+		ing := newFakeIngester()
+		ing.st = rs.fakeStore
+		req := testReq()
+		req.ProviderProfile = profile
+		if _, err := New(rs, ing, factoryFor(sess)).SyncAccount(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
+		return rs
+	}
+	// Without SPECIAL-USE: names give the roles.
+	rs := run("fastmail", []sync.Mailbox{inbox(),
+		{Name: "Sent", Delimiter: '/'}, {Name: "Drafts", Delimiter: '/'}, {Name: "Trash", Delimiter: '/'},
+		{Name: "Spam", Delimiter: '/'}, {Name: "Archive", Delimiter: '/'}, {Name: "Receipts", Delimiter: '/'}})
+	for name, want := range map[string]string{"Sent": `\Sent`, "Drafts": `\Drafts`, "Trash": `\Trash`,
+		"Spam": `\Junk`, "Archive": `\Archive`, "Receipts": "", "INBOX": ""} {
+		if got := rs.records[name].SpecialUse; got != want {
+			t.Errorf("fastmail without SPECIAL-USE: %q = %q, want %q", name, got, want)
+		}
+	}
+	// With SPECIAL-USE: the server's attribute wins over the name.
+	rs = run("fastmail", []sync.Mailbox{inbox(),
+		{Name: "Sent", Delimiter: '/', Attrs: []sync.MailboxAttr{`\Trash`}},
+		{Name: "Archive", Delimiter: '/', Attrs: []sync.MailboxAttr{`\Sent`}}})
+	if got := rs.records["Sent"].SpecialUse; got != `\Trash` {
+		t.Errorf("SPECIAL-USE did not win over the name: Sent = %q", got)
+	}
+	if got := rs.records["Archive"].SpecialUse; got != `\Sent` {
+		t.Errorf("SPECIAL-USE did not win over the name: Archive = %q", got)
+	}
+	// A profile whose preset states no names leaves the same listing alone.
+	if got := run("migadu", []sync.Mailbox{inbox(), {Name: "Sent", Delimiter: '/'}}).records["Sent"].SpecialUse; got != "" {
+		t.Errorf("migadu preset has no folder names, got %q", got)
+	}
+}
