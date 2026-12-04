@@ -9,6 +9,8 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.105.0-beta.4] — 2026-12-04
+
 **v1.105 beta 4: Settings is part of the app.** Settings no longer opens as a big card over your mail. It sits in the main area with the sidebar beside it, like your inbox or the in-tray, it fills the width of your screen, and nothing in it is folded away. Every setting is still there, with the same controls, the same links and the same scope words.
 
 ### What's new: for you
