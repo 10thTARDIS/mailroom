@@ -9,6 +9,8 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.106.0-beta.1] — 2026-12-04
+
 **v1.106 beta 1: Mailroom knows your mail provider.** Mailroom now keeps what it knows about each mail provider in one place, recognises Fastmail, and sets a new account up for its provider without being told. Nothing changes for the accounts you already have.
 
 ### What's new
