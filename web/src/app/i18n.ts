@@ -2032,7 +2032,7 @@ const en = {
   "remoteAllows.explain":
     "Remote images stay blocked for everyone else. These are the senders you chose to always load, and you can stop any of them here.",
   "remoteAllows.empty":
-    "Nothing remembered � every message still asks before loading remote images.",
+    "Nothing remembered — every message still asks before loading remote images.",
   "remoteAllows.anyoneAt": "Anyone at {domain}",
   "remoteAllows.broad": "whole domain",
   "remoteAllows.revoke": "Stop allowing",

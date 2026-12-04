@@ -120,6 +120,9 @@
 .settings-section-heading {
   margin: 12px 0 4px;
   font-size: 1.2857rem;
+  /* The heading takes focus when a section opens; its ring hugs the words
+     rather than drawing a box across the whole page. */
+  width: fit-content;
 }
 
 .settings-section-heading:focus {
