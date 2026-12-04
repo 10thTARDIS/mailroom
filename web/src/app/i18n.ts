@@ -1813,9 +1813,11 @@ const en = {
   // A hint from the client's own copy of the areas, not a prediction: the same
   // fact the server's refusal would state, shown before the click rather than
   // after it. The box stays clickable — see the comment at it.
-  "settings.areas.feedsOther": "feeds {name}",
-  "settings.areas.feedExclusive":
-    "A tab or label feeds one area at a time. Choosing one that another area already has is refused, and the refusal names that area.",
+  "settings.areas.feedGrid.title": "What feeds each area",
+  "settings.areas.feedGrid.hint":
+    "Each category tab and each label feeds one area at a time. Choose the area; moving one takes it from the area that had it. An area's own label always feeds that area.",
+  "settings.areas.feedGrid.none": "No area",
+  "settings.areas.feedGrid.select": "Area fed by {name}",
   "settings.areas.drawer": "Auto-archives after",
   "settings.areas.resetToDefault": "Use the login default",
   "settings.areas.drawerPromise":

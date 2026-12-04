@@ -42,6 +42,7 @@ import { LearnedPlacementToggle } from "./LearnedPlacementToggle";
 import type { Area, CategoryTab, DeskPreferences, Id, Label, Rule } from "../../../../core/jmap/types";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { feedPatch, labelsInNoArea, movedByOne, rulesForArea } from "../areaFeeds";
+import type { FeedChange } from "../areaFeeds";
 import { useKeepScope } from "../nav";
 import { SettingsLink } from "../SettingsLink";
 import { useAccounts } from "../../useAccounts";
@@ -60,19 +61,6 @@ const TABS: readonly CategoryTab[] = ["primary", "social", "promotions", "update
 
 function tabLabel(tab: CategoryTab): string {
   return t(`tabs.${tab}` as MessageKey);
-}
-
-/** Which OTHER area already holds a tab as a feed, or null. A feed is exclusive
- * server-side; this is a hint from the client's own copy, not a substitute for the
- * refusal (see the comment at the checkbox). */
-function tabHolder(tab: CategoryTab, others: readonly Area[]): Area | null {
-  return others.find((a) => a.tabs.includes(tab)) ?? null;
-}
-
-/** The same for a label — which counts an area's OWN label as held, because it is
- * a feed row for that area and adding it here is refused just the same. */
-function labelHolder(labelId: Id, others: readonly Area[]): Area | null {
-  return others.find((a) => a.labelId === labelId || a.labelIds.includes(labelId)) ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -213,31 +201,14 @@ function periodKey(period: DrawerPeriod): string {
 }
 
 /**
- * THE FED BY PICKER: a button that says what feeds the area, and opens the
- * checkboxes (tabs, then labels) beneath it, in the cell.
- *
- * INLINE, NOT A FLOATING MENU. The table lives in a scrolling pane and a phone's
- * stacked list; an absolutely-positioned panel is exactly what gets clipped by
- * either. Opening in flow pushes the row taller and can never be off screen.
- *
- * ⚠ A FEED ANOTHER AREA HOLDS IS ANNOTATED, NOT DISABLED (it was on the card too).
- * The annotation is a read of this client's own areas, a hint rather than a second
- * opinion; the box stays clickable and the server stays the authority, so a client
- * one poll behind cannot forbid a feed the server would have accepted.
+ * FED BY, READ-ONLY: one short line saying what feeds the area (tabs, then labels),
+ * or "only its own label". The choosing happens in ONE place, the grid under the
+ * table (FeedGrid): a tab or a label feeds exactly one area, so a grid with one row
+ * per tab and per label and one control choosing its area cannot express the
+ * "already feeds X" conflict that five rows of checkboxes could, and each area's row
+ * stays one line tall instead of twenty.
  */
-function FeedPicker({
-  area,
-  labels,
-  otherAreas,
-  busy,
-  write,
-}: {
-  area: Area;
-  labels: Label[];
-  otherAreas: Area[];
-  busy: boolean;
-  write: (patch: Record<string, unknown>) => void;
-}): JSX.Element {
+function FeedSummary({ area, labels }: { area: Area; labels: Label[] }): JSX.Element {
   const feedLabels = labels.filter((l) => l.id !== area.labelId);
   const names = [
     ...TABS.filter((tab) => area.tabs.includes(tab)).map(tabLabel),
@@ -245,73 +216,142 @@ function FeedPicker({
   ];
   const summary = names.length === 0 ? t("settings.areas.fedByNone") : names.join(", ");
   return (
-    <div className="areas-feeds">
-      {/* THE CHOICES ARE ON SCREEN (v1.105 beta 4). This was a button that opened
-          them — a "Fed by" picker per row, closed. A cell that says what feeds an
-          area and shows the boxes to change it needs no door. The summary stays as
-          the first line, so a row still reads at a glance. */}
-      <p className="areas-feeds-summary">{summary}</p>
-      <div className="areas-feeds-panel" id={`area-feeds-${area.id}`} role="group" aria-label={`${t("settings.areas.fedByFor", { name: area.name })}: ${summary}`}>
-          <fieldset className="menu-group">
-            <legend>{t("settings.areas.feedTabs")}</legend>
-            <div className="setting-feed-tabs">
-              {TABS.map((tab) => {
-                const held = area.tabs.includes(tab) ? null : tabHolder(tab, otherAreas);
-                return (
-                  <label className="checkbox" key={tab}>
-                    <input
-                      type="checkbox"
-                      checked={area.tabs.includes(tab)}
-                      disabled={busy}
-                      onChange={() => write({ ...feedPatch(area, { kind: "toggleTab", tab }) })}
-                    />
-                    {tabLabel(tab)}
-                    {held === null ? null : (
-                      <span className="feed-held">
-                        {t("settings.areas.feedsOther", { name: held.name })}
-                      </span>
-                    )}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-          <fieldset className="menu-group">
-            <legend>{t("settings.areas.feedLabels")}</legend>
-            {feedLabels.length === 0 ? (
-              <p className="field-hint">{t("settings.areas.noOtherLabels")}</p>
-            ) : (
-              <div className="setting-feed-labels">
-                {feedLabels.map((label) => {
-                  const on = area.labelIds.includes(label.id);
-                  const held = on ? null : labelHolder(label.id, otherAreas);
-                  return (
-                    <label className="checkbox" key={label.id}>
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        disabled={busy}
-                        onChange={() =>
-                          write({
-                            ...feedPatch(area, {
-                              kind: on ? "removeLabel" : "addLabel",
-                              labelId: label.id,
-                            }),
-                          })
-                        }
-                      />
-                      {label.name}
-                      {held === null ? null : (
-                        <span className="feed-held">
-                          {t("settings.areas.feedsOther", { name: held.name })}
-                        </span>
-                      )}
-                    </label>
-                  );
-                })}
+    <p className="areas-feeds-summary" id={`area-feeds-${area.id}`}>
+      {summary}
+    </p>
+  );
+}
+
+/**
+ * WHAT FEEDS EACH AREA: one grid, one row per category tab and per label, each with a
+ * single control choosing the area it feeds (or none).
+ *
+ * EXCLUSIVITY BY CONSTRUCTION. The server refuses a feed another area holds
+ * (store.ErrFeedTaken). A select that names ONE area cannot select two, so choosing
+ * a new area for a feed first takes it from the area that held it (an Area/set
+ * removing it, with the complete arrays, see areaFeeds.ts) and then gives it to the
+ * new one. If the second write is refused the first is put back, so a refusal never
+ * leaves a feed fed by nobody. Every write is the same `updateArea` the checkboxes
+ * made, with the same `feedPatch` arrays; only the way of asking changed.
+ *
+ * AN AREA'S OWN LABEL IS NOT A ROW: it is immutable and always feeds its own area
+ * (the server refuses it anywhere else), so a row would offer a write that cannot
+ * succeed. They are named once, in the sentence above the grid.
+ */
+function FeedGrid({ areas, labels }: { areas: Area[]; labels: Label[] }): JSX.Element | null {
+  const { actions } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  if (areas.length === 0) return null;
+
+  const ownLabelIds = new Set(areas.map((a) => a.labelId));
+  const feedLabels = labels.filter((l) => !ownLabelIds.has(l.id));
+  const holderOfTab = (tab: CategoryTab): Area | null => areas.find((a) => a.tabs.includes(tab)) ?? null;
+  const holderOfLabel = (id: Id): Area | null => areas.find((a) => a.labelIds.includes(id)) ?? null;
+
+  /** Takes the feed from `from`, gives it to `to`; either may be null. */
+  const move = (
+    from: Area | null,
+    to: Area | null,
+    take: FeedChange,
+    give: FeedChange,
+  ): void => {
+    if ((from?.id ?? null) === (to?.id ?? null)) return;
+    setBusy(true);
+    setRefusal(null);
+    void (async () => {
+      let failure: string | null = null;
+      if (from !== null) {
+        const r = await actions.updateArea(from.id, { ...feedPatch(from, take) });
+        if (!r.ok) failure = r.refusal;
+      }
+      if (failure === null && to !== null) {
+        const r = await actions.updateArea(to.id, { ...feedPatch(to, give) });
+        if (!r.ok) {
+          failure = r.refusal;
+          // Put it back where it was: a refused move must not leave the feed with nobody.
+          // The ORIGINAL arrays, not a toggle: `from` is the area as it was before the
+          // removal, so toggling it again would take the feed away a second time.
+          if (from !== null) {
+            await actions.updateArea(from.id, {
+              tabs: [...from.tabs],
+              labelIds: from.labelIds.filter((id) => id !== from.labelId),
+            });
+          }
+        }
+      }
+      setBusy(false);
+      setRefusal(failure);
+    })();
+  };
+
+  const select = (name: string, value: string, holder: Area | null, onPick: (to: Area | null) => void): JSX.Element => (
+    <label className="feed-row">
+      <span className="feed-row-name">{name}</span>
+      <select
+        className="select"
+        value={holder?.id ?? ""}
+        disabled={busy}
+        aria-label={t("settings.areas.feedGrid.select", { name })}
+        onChange={(e) => onPick(areas.find((a) => a.id === e.target.value) ?? null)}
+      >
+        <option value="">{t("settings.areas.feedGrid.none")}</option>
+        {areas.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  return (
+    <div className="feed-grid" role="group" aria-labelledby="feed-grid-heading">
+      <h4 id="feed-grid-heading" className="sheet-section">
+        {t("settings.areas.feedGrid.title")}
+      </h4>
+      <p className="field-hint">{t("settings.areas.feedGrid.hint")}</p>
+      {refusal === null ? null : (
+        <p className="banner banner-warn" role="alert">
+          {refusal}
+        </p>
+      )}
+      <div className="feed-grid-cols">
+        <fieldset className="menu-group">
+          <legend>{t("settings.areas.feedTabs")}</legend>
+          {TABS.map((tab) => {
+            const holder = holderOfTab(tab);
+            return (
+              <div key={tab}>
+                {select(tabLabel(tab), "", holder, (to) =>
+                  move(holder, to, { kind: "toggleTab", tab }, { kind: "toggleTab", tab }),
+                )}
               </div>
-            )}
-          </fieldset>
+            );
+          })}
+        </fieldset>
+        <fieldset className="menu-group">
+          <legend>{t("settings.areas.feedLabels")}</legend>
+          {feedLabels.length === 0 ? (
+            <p className="field-hint">{t("settings.areas.noOtherLabels")}</p>
+          ) : (
+            feedLabels.map((label) => {
+              const holder = holderOfLabel(label.id);
+              return (
+                <div key={label.id}>
+                  {select(label.name, "", holder, (to) =>
+                    move(
+                      holder,
+                      to,
+                      { kind: "removeLabel", labelId: label.id },
+                      { kind: "addLabel", labelId: label.id },
+                    ),
+                  )}
+                </div>
+              );
+            })
+          )}
+        </fieldset>
       </div>
     </div>
   );
@@ -322,7 +362,6 @@ function AreaTableRow({
   prefs,
   labels,
   rules,
-  otherAreas,
   archived,
   first,
   last,
@@ -333,8 +372,6 @@ function AreaTableRow({
   prefs: DeskPreferences | null;
   labels: Label[];
   rules: Rule[] | null;
-  /** Every OTHER area, for the "already feeds X" hint beside a claimed feed. */
-  otherAreas: Area[];
   /** `archivedByDrawer` from the desk summary, or null when no summary is loaded —
    * in which case the count is OMITTED rather than printed as 0. */
   archived: number | null;
@@ -461,7 +498,7 @@ function AreaTableRow({
 
       {/* ---- fed by ---- */}
       <td className="areas-cell" data-label={t("settings.areas.col.fedBy")}>
-        <FeedPicker area={area} labels={labels} otherAreas={otherAreas} busy={busy} write={write} />
+        <FeedSummary area={area} labels={labels} />
       </td>
 
       {/* ---- drawer clears after ---- */}
@@ -934,7 +971,6 @@ export function AreasBody({
                 prefs={prefs}
                 labels={labels}
                 rules={rules}
-                otherAreas={areas.filter((a) => a.id !== area.id)}
                 archived={summary?.rows.find((r) => r.areaId === area.id)?.archivedByDrawer ?? null}
                 first={i === 0}
                 last={i === areas.length - 1}
@@ -948,7 +984,7 @@ export function AreasBody({
         </table>
       )}
 
-      {areas.length === 0 ? null : <p className="field-hint">{t("settings.areas.feedExclusive")}</p>}
+      <FeedGrid areas={areas} labels={labels} />
 
       <div className="areas-tools">
       <HomelessLabels labels={labels} areas={areas} />

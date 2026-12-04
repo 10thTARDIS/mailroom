@@ -180,8 +180,8 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
 
   if (!obj.isSupported) {
     return (
-      <section className="menu-group sf-account" aria-labelledby={headingId}>
-        <h5 id={headingId} className="sf-subheading">
+      <section className="sf-account" aria-labelledby={headingId}>
+        <h5 id={headingId} className="sf-subheading sf-account-title">
           {obj.accountName}
         </h5>
         <p className="field-hint">{status.text}</p>
@@ -191,8 +191,8 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
 
   const dirty = isDirty(drafts, obj);
   return (
-    <section className="menu-group sf-account" aria-labelledby={headingId}>
-      <h5 id={headingId} className="sf-subheading">
+    <section className="sf-account" aria-labelledby={headingId}>
+      <h5 id={headingId} className="sf-subheading sf-account-title">
         {obj.accountName}
       </h5>
       <p className={status.warn ? "field-hint sf-status warn" : "field-hint sf-status"} role="status">
@@ -200,7 +200,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
       </p>
       {obj.legacyScriptKept && <p className="field-hint">{t("sf.legacyKept")}</p>}
       <div className="sf-toolbar">
-        <button type="button" className="secondary-button" disabled={checking} onClick={check}>
+        <button type="button" className="button" disabled={checking} onClick={check}>
           {checking ? t("sf.checking") : t("sf.check")}
         </button>
       </div>
@@ -221,13 +221,14 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                 <div className="sf-head">
                   <label htmlFor={`${fid}-name`}>{t("sf.name")}</label>
                   <input
+                    className="text-input"
                     id={`${fid}-name`}
                     type="text"
                     value={d.name}
                     maxLength={bounds.maxNameLen}
                     onChange={(e) => patchFilter(i, (x) => ({ ...x, name: e.target.value }))}
                   />
-                  <label className="toggle-row">
+                  <label className="checkbox">
                     <input
                       type="checkbox"
                       checked={d.isEnabled}
@@ -239,6 +240,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                 <div className="sf-match">
                   <label htmlFor={`${fid}-match`}>{t("sf.match")}</label>
                   <select
+                    className="select"
                     id={`${fid}-match`}
                     value={d.match}
                     onChange={(e) => patchFilter(i, (x) => ({ ...x, match: e.target.value === "any" ? "any" : "all" }))}
@@ -253,6 +255,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                     return (
                       <li key={c.key} className="sf-condition">
                         <select
+                          className="select"
                           aria-label={t("sf.cond.field", { c: cn, n })}
                           value={c.field}
                           onChange={(e) =>
@@ -267,6 +270,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                         </select>
                         {c.field === "header" && (
                           <input
+                            className="text-input"
                             type="text"
                             aria-label={t("sf.cond.header", { c: cn, n })}
                             placeholder={t("sf.cond.headerPlaceholder")}
@@ -276,6 +280,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                           />
                         )}
                         <select
+                          className="select"
                           aria-label={t("sf.cond.op", { c: cn, n })}
                           value={c.op}
                           onChange={(e) =>
@@ -289,6 +294,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                           ))}
                         </select>
                         <input
+                          className="text-input"
                           type="text"
                           aria-label={t("sf.cond.value", { c: cn, n })}
                           value={c.value}
@@ -297,7 +303,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                         />
                         <button
                           type="button"
-                          className="link-button"
+                          className="button button-quiet"
                           aria-label={t("sf.cond.remove", { c: cn, n })}
                           disabled={d.conditions.length <= 1}
                           onClick={() =>
@@ -313,7 +319,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                 <div className="sf-add-condition">
                   <button
                     type="button"
-                    className="secondary-button"
+                    className="button"
                     aria-label={t("sf.addConditionTo", { n })}
                     disabled={d.conditions.length >= bounds.maxConditions}
                     onClick={() => patchFilter(i, (x) => ({ ...x, conditions: [...x.conditions, newCondition()] }))}
@@ -324,7 +330,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                 <fieldset className="sf-actions">
                   <legend>{t("sf.actions")}</legend>
                   <div className="sf-move">
-                    <label className="toggle-row">
+                    <label className="checkbox">
                       <input
                         type="checkbox"
                         checked={d.move}
@@ -333,6 +339,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                       {t("sf.act.move")}
                     </label>
                     <select
+                      className="select"
                       aria-label={t("sf.act.folder", { n })}
                       value={folderIds.has(d.mailboxId) ? d.mailboxId : ""}
                       disabled={!d.move}
@@ -345,9 +352,9 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                         </option>
                       ))}
                     </select>
-                    {d.needsFolder && <span className="sf-needs warn">{t("sf.needsFolder")}</span>}
+                    {d.needsFolder && <span className="chip chip-warn sf-needs warn">{t("sf.needsFolder")}</span>}
                   </div>
-                  <label className="toggle-row">
+                  <label className="checkbox">
                     <input
                       type="checkbox"
                       checked={d.markRead}
@@ -355,7 +362,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                     />
                     {t("sf.act.markRead")}
                   </label>
-                  <label className="toggle-row">
+                  <label className="checkbox">
                     <input
                       type="checkbox"
                       checked={d.flag}
@@ -363,7 +370,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                     />
                     {t("sf.act.flag")}
                   </label>
-                  <label className="toggle-row">
+                  <label className="checkbox">
                     <input
                       type="checkbox"
                       checked={d.stop}
@@ -375,7 +382,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                 <div className="sf-order">
                   <button
                     type="button"
-                    className="secondary-button"
+                    className="button button-quiet"
                     aria-label={t("sf.upN", { n })}
                     disabled={i === 0}
                     onClick={() => edit((all) => moveItem(all, i, i - 1))}
@@ -384,7 +391,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                   </button>
                   <button
                     type="button"
-                    className="secondary-button"
+                    className="button button-quiet"
                     aria-label={t("sf.downN", { n })}
                     disabled={i === drafts.length - 1}
                     onClick={() => edit((all) => moveItem(all, i, i + 1))}
@@ -393,7 +400,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
                   </button>
                   <button
                     type="button"
-                    className="link-button"
+                    className="button button-quiet button-danger"
                     aria-label={t("sf.deleteN", { n })}
                     onClick={() => edit((all) => all.filter((_, j) => j !== i))}
                   >
@@ -409,7 +416,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
       <div className="sf-toolbar">
         <button
           type="button"
-          className="secondary-button"
+          className="button"
           disabled={drafts.length >= bounds.maxFilters}
           onClick={() => edit((all) => [...all, newFilter()])}
         >
@@ -417,7 +424,7 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
         </button>
         <button
           type="button"
-          className="primary-button"
+          className="button button-primary"
           disabled={busy}
           aria-label={t("sf.saveFor", { name: obj.accountName })}
           onClick={save}
@@ -426,9 +433,9 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
         </button>
       </div>
       {dirty && !error && (
-        <p className="field-hint sf-dirty" role="status">
+        <p className="sf-dirty" role="status"><span className="chip chip-changed">
           {t("sf.unsaved")}
-        </p>
+        </span></p>
       )}
       {error && (
         <p className="field-hint sf-error warn" role="alert">

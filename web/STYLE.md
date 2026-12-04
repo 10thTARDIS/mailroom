@@ -74,7 +74,10 @@ Never an underlined tinted box for an action, never a bordered box for navigatio
   beside them and the whole label as the target. A short list of choices sits in
   a row (`choice-row`), a longer one in a column. There are no pill or segmented
   variants.
-- Focus is the global ring: 2px `--accent`, 1px offset. Do not remove it.
+- Focus is the global ring on every control: 2px `--accent`, 1px offset. Do not remove it.
+  The one exception is a heading that takes focus programmatically (a section just
+  opened): it is not a control, so it shows a 2px accent underline under its words
+  instead of a box.
 - On a phone every primary control is at least 44px tall.
 
 ## Panels (Settings)
@@ -92,6 +95,15 @@ independent groups lays them out in columns (`setting-blocks`); a panel of one
 column of prose in a section of one panel is capped (`is-narrow`) rather than
 stretched. Nothing in Settings is hidden: no details, tabs, More/Show/Advanced
 controls, collapsed rows, or tooltips that hold information.
+
+## Server filters and other editors
+
+Anything that edits a list of cards follows the same pieces: an account or group is a
+bordered sub-card titled with a group label; each item is a card with its title as a
+group label; conditions are rows of selects and inputs at fixed widths so columns
+align; Up/Down are quiet buttons and Delete is `button button-quiet button-danger`
+at the end of the card's last row; a status, a missing choice and unsaved changes are
+chips; a generated script or snippet is a `pre` code block in a sunken box.
 
 ## Chips
 

@@ -106,27 +106,68 @@ describe("the Areas table", () => {
     expect(tools.querySelector("[aria-expanded]")).toBeNull();
   });
 
-  it("Fed by lists what feeds each area with its checkboxes ALWAYS on screen, no picker to open", () => {
-    const summaryOf = (label: string): string | null | undefined =>
-      named(label).parentElement?.querySelector(".areas-feeds-summary")?.textContent;
-    expect(summaryOf("Fed by, for Receipts: Promotions, Gym")).toBe("Promotions, Gym");
-    expect(summaryOf("Fed by, for Travel: only its own label")).toBe("only its own label");
-    expect(host.querySelector("table [aria-expanded]")).toBeNull();
-    const panel = host.querySelector("#area-feeds-A2") as HTMLElement;
-    expect([...panel.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Category tabs", "Labels"]);
-    // A label another area holds is annotated, not disabled.
-    const news = [...panel.querySelectorAll("label")].find((l) => l.textContent?.includes("Newsletters")) as HTMLElement;
-    expect(news.textContent).toContain("Work");
-    expect((news.querySelector("input") as HTMLInputElement).disabled).toBe(false);
+  it("Fed by is a short read-only line per area, and the grid below the table is always on screen", () => {
+    const summaryOf = (id: string): string | null | undefined => host.querySelector(`#area-feeds-${id}`)?.textContent;
+    expect(summaryOf("A1")).toBe("Promotions, Gym");
+    expect(summaryOf("A2")).toBe("only its own label");
+    expect(host.querySelector("table [aria-expanded], table input[type=checkbox][aria-label^='Feeds']")).toBeNull();
+    const grid = host.querySelector(".feed-grid") as HTMLElement;
+    expect([...grid.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Category tabs", "Labels"]);
+    // One row per tab (five) and per label that is not an area's own (two), each choosing ONE area.
+    expect(grid.querySelectorAll("select").length).toBe(7);
+    expect((named("Area fed by Newsletters") as HTMLSelectElement).value).toBe("A3");
+    expect((named("Area fed by Promotions") as HTMLSelectElement).value).toBe("A1");
+    expect((named("Area fed by Social") as HTMLSelectElement).value).toBe("");
+    // An area's own label is not a row: nothing can be fed to a different area.
+    expect([...grid.querySelectorAll(".feed-row-name")].map((n) => n.textContent)).toEqual([
+      "Primary",
+      "Social",
+      "Promotions",
+      "Updates",
+      "Forums",
+      "Gym",
+      "Newsletters",
+    ]);
   });
 
-  it("toggling a feed sends BOTH arrays (the server replaces them whole)", async () => {
-    const panel = host.querySelector("#area-feeds-A1") as HTMLElement;
-    const gym = [...panel.querySelectorAll("label")].find((l) => l.textContent?.includes("Gym")) as HTMLElement;
-    await click(gym.querySelector("input"));
+  const pick = async (label: string, value: string): Promise<void> => {
+    const sel = named(label) as HTMLSelectElement;
+    flushSync(() => {
+      sel.value = value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    await settle();
+  };
+
+  it("choosing an area for a free tab gives it to that area, sending BOTH arrays (the server replaces them whole)", async () => {
+    await pick("Area fed by Social", "A2");
+    expect(updateArea).toHaveBeenCalledTimes(1);
+    expect(updateArea.mock.calls[0]?.[0]).toBe("A2");
+    expect(updateArea.mock.calls[0]?.[1]).toEqual({ tabs: ["social"], labelIds: [] });
+  });
+
+  it("moving a feed takes it from the area that held it first, then gives it to the new one", async () => {
+    await pick("Area fed by Gym", "A2");
+    expect(updateArea.mock.calls.map((c) => c[0])).toEqual(["A1", "A2"]);
+    expect(updateArea.mock.calls[0]?.[1]).toEqual({ tabs: ["promotions"], labelIds: [] });
+    expect(updateArea.mock.calls[1]?.[1]).toEqual({ tabs: [], labelIds: ["L-GYM"] });
+  });
+
+  it("choosing No area takes the feed away and gives it to nobody", async () => {
+    await pick("Area fed by Promotions", "");
     expect(updateArea).toHaveBeenCalledTimes(1);
     expect(updateArea.mock.calls[0]?.[0]).toBe("A1");
-    expect(updateArea.mock.calls[0]?.[1]).toEqual({ tabs: ["promotions"], labelIds: [] });
+    expect(updateArea.mock.calls[0]?.[1]).toEqual({ tabs: [], labelIds: ["L-GYM"] });
+  });
+
+  it("a refused move puts the feed back, so it is never left with nobody, and says why", async () => {
+    updateArea.mockResolvedValueOnce({ ok: true } as never);
+    updateArea.mockResolvedValueOnce({ ok: false, refusal: "no such area" } as never);
+    await pick("Area fed by Promotions", "A3");
+    expect(updateArea.mock.calls.map((c) => c[0])).toEqual(["A1", "A3", "A1"]);
+    expect(updateArea.mock.calls[2]?.[1]).toEqual({ tabs: ["promotions"], labelIds: ["L-GYM"] });
+    expect(host.querySelector(".feed-grid [role=alert]")?.textContent).toContain("no such area");
   });
 
   it("the drawer select writes the period, and an odd number shows as Custom with its value", async () => {

@@ -131,9 +131,14 @@
   outline: none;
 }
 
+/* A heading that takes focus (a section just opened by keyboard) is marked by a
+   2px accent underline beneath its words, not a box round them: it is a place to
+   start reading, not a control (web/STYLE.md, "Focus"). */
 .settings-section-heading:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .settings-nav {
@@ -766,13 +771,6 @@
 /* The tabs and the labels are two rows of checkboxes, wrapped: five tabs fit on a
    line and a label list does not, and forcing either into a column would make the
    commonest edit a scroll. */
-.setting-feed-tabs,
-.setting-feed-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 2px 0 4px;
-}
 
 /* `sweep off` — a fact that makes every period beside it conditional, so it takes
    the same warn tone the state line's version does. */
@@ -864,22 +862,8 @@
   font-weight: 600;
 }
 
-.areas-feeds-panel {
-  margin-top: 6px;
-}
-
-.areas-feeds-panel .menu-group {
-  margin-top: 6px;
-}
-
 /* The checkboxes flow in rows, so a row of the table is a few lines tall rather
    than one line per category and label. */
-.areas-feeds-panel .setting-feed-tabs,
-.areas-feeds-panel .setting-feed-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-}
 
 /* ---- narrow screens ----------------------------------------------------- */
 
@@ -1630,19 +1614,6 @@
   font-size: 0.8571rem;
 }
 
-/* A note that another area already holds a feed: help text beside the box, not a
-   chip on every row. */
-.settings-page .feed-held {
-  font-size: 0.8571rem;
-  font-weight: 400;
-  color: var(--fg-muted);
-}
-
-.settings-page .feed-held {
-  flex-basis: 100%;
-  padding-left: calc(1.1429rem + 8px);
-}
-
 /* ---- notices: one shape for a sentence that needs attention -------------- */
 
 .settings-page .banner {
@@ -1744,10 +1715,42 @@
   padding: 0;
 }
 
+/* The category tabs panel: rows stay a readable length instead of running the width
+   of a 2560px section, with the status text and the arrows next to the name. */
+.settings-page .tab-settings-list {
+  max-width: 44rem;
+}
+
+.settings-page .tab-setting {
+  gap: 12px;
+}
+
+.settings-page .tab-setting-label {
+  flex: 0 0 10rem;
+}
+
+.settings-page .tab-setting-note {
+  flex: 1 1 12rem;
+  font-size: 0.8571rem;
+  color: var(--fg-muted);
+}
+
+.settings-page .tab-setting .select {
+  flex: 0 1 15rem;
+}
+
+.settings-page .tab-setting-move .button-quiet {
+  min-height: 2.5714rem;
+  padding: 0 14px;
+}
+
 /* ---- the table of areas -------------------------------------------------- */
 
 .settings-page .areas-table {
   margin: 0;
+  /* A table of short cells does not stretch across a 2560px section: the columns keep
+     the widths their content wants and the actions stay next to it. */
+  max-width: 84rem;
 }
 
 .settings-page .areas-table thead th {
@@ -1768,10 +1771,10 @@
 
 /* Column widths: the two small columns and the actions are as wide as their content
    needs; the rest is shared by the three that hold sentences. */
-.settings-page .areas-table thead th:nth-child(1) { width: 16%; }
-.settings-page .areas-table thead th:nth-child(2) { width: 28%; }
-.settings-page .areas-table thead th:nth-child(3) { width: 22%; }
-.settings-page .areas-table thead th:nth-child(4) { width: 6.5rem; text-align: center; }
+.settings-page .areas-table thead th:nth-child(1) { width: 24%; }
+.settings-page .areas-table thead th:nth-child(2) { width: 24%; }
+.settings-page .areas-table thead th:nth-child(3) { width: 14rem; }
+.settings-page .areas-table thead th:nth-child(4) { width: 5.5rem; text-align: center; }
 .settings-page .areas-table thead th:nth-child(5) { width: 17.5rem; }
 
 .settings-page .areas-cell-actions {
@@ -1796,34 +1799,42 @@
 
 .settings-page .areas-feeds-summary {
   margin: 0;
-  font-weight: 600;
 }
 
-.settings-page .areas-feeds-panel {
-  display: grid;
-  gap: 12px;
+/* WHAT FEEDS EACH AREA: tabs and labels as two short lists, a name and a select per
+   row, selects at a natural width beside their names rather than at the far edge. */
+.feed-grid > * + * {
   margin-top: 8px;
 }
 
-.settings-page .areas-feeds-panel .menu-group > legend {
-  margin-bottom: 4px;
-}
-
-.settings-page :is(.setting-feed-tabs, .setting-feed-labels, .areas-feeds-panel .setting-feed-tabs, .areas-feeds-panel .setting-feed-labels) {
+.feed-grid-cols {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-  gap: 0 12px;
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 28rem));
+  gap: 16px 32px;
+  align-items: start;
 }
 
-.settings-page .areas-feeds-panel :is(.checkbox) {
-  flex-wrap: wrap;
-  row-gap: 0;
+.settings-page .feed-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 14rem);
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.settings-page .feed-row .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.feed-row-name {
+  overflow-wrap: anywhere;
 }
 
 .settings-page .areas-row .field-inline > .select {
+  width: auto;
   min-width: 9.5rem;
-  flex: 1 1 9.5rem;
+  flex: 0 1 auto;
 }
 
 .settings-page .areas-row td > .button {
@@ -1948,27 +1959,48 @@
   }
 }
 
-/* ---- server filters (#29) ------------------------------------------------ */
+/* ---- server filters (#29), drawn to web/STYLE.md ------------------------- */
 
-/* One block per mail account; side by side when the part is wide enough. */
+/* One card per mail account, side by side when the part is wide enough. Each card is
+   titled with the account's name (a group label) and holds that account's filters. */
 .sf-accounts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  gap: 16px 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 16px;
   align-items: start;
-  margin: 8px 0;
+  margin: 16px 0 0;
 }
 
 .sf-account {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
 }
 
-.sf-subheading {
-  margin: 8px 0 2px;
-  font-size: 1rem;
+.sf-account > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.settings-page .sf-subheading {
+  margin: 0;
+  font-size: 0.9286rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
+}
+
+.settings-page .sf-account-title {
+  font-size: 1.0714rem;
+}
+
+.sf-semantics .sf-subheading {
+  margin-top: 16px;
 }
 
 .sf-list,
@@ -1982,6 +2014,11 @@
 .sf-notes {
   list-style: disc;
   padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8571rem;
+  color: var(--fg-muted);
 }
 
 .sf-list {
@@ -1990,83 +2027,165 @@
   gap: 12px;
 }
 
+/* A filter: a bordered card, its title a group label, rows aligned on one left edge. */
 .sf-card {
   margin: 0;
   min-width: 0;
-  padding: 8px 10px 10px;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
+  background: var(--bg-raised);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
-/* Beat `.menu-group legend` (small, upper-case, muted): a filter's title and its "Then"
-   are read, so they take the full text colour. */
-.sf-account .sf-card legend,
-.sf-account .sf-actions legend {
-  font-size: 1rem;
+.sf-card > legend,
+.sf-actions > legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 0.9286rem;
   font-weight: 600;
-  text-transform: none;
   color: var(--fg);
-  padding: 0 4px;
+}
+
+.sf-card > legend + * {
+  clear: both;
 }
 
 .sf-head,
 .sf-match,
 .sf-move,
 .sf-toolbar,
-.sf-order,
-.sf-condition {
+.sf-order {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 8px;
   align-items: center;
 }
 
-.sf-head input[type="text"] {
+.sf-head label:not(.checkbox),
+.sf-match label {
+  flex: 0 0 5rem;
+  font-size: 0.9286rem;
+  font-weight: 600;
+}
+
+.sf-head .text-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.sf-head .checkbox {
+  flex: none;
+}
+
+.sf-match .select {
+  width: auto;
+  min-width: 12rem;
+}
+
+/* Condition rows share one grid: field, (header name), comparison, value, remove. */
+.sf-condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sf-conditions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sf-condition > .select {
+  flex: 0 0 11rem;
+  width: 11rem;
+  max-width: 100%;
+}
+
+.sf-condition > .text-input {
   flex: 1 1 10rem;
   min-width: 0;
 }
 
-.sf-condition input[type="text"] {
-  flex: 1 1 8rem;
-  min-width: 0;
-}
-
-.sf-condition select {
-  max-width: 100%;
+.sf-condition > .button {
+  flex: none;
 }
 
 .sf-actions {
   margin: 0;
   min-width: 0;
+  padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
+.sf-move .select {
+  width: auto;
+  min-width: 12rem;
+}
+
+.sf-order {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sf-order > .button-danger {
+  margin-left: auto;
+}
+
+.sf-toolbar {
+  gap: 8px;
+}
+
+/* The generated script is a code block: monospace at help size, scrolling sideways in
+   its own box (never wrapped, so what is shown is what is installed). */
 .sf-script {
   margin: 0;
-  padding: 8px;
+  padding: 12px;
   max-height: 24rem;
   overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: ui-monospace, "SFMono-Regular", "Consolas", monospace;
   font-size: 0.8571rem;
+  line-height: 1.5;
   white-space: pre;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
   background: var(--bg-sunken);
 }
 
-/* A warning is never colour alone: the sentence says what happened. */
+/* Status, a missing folder and unsaved changes are chips; an error is a notice. */
 .sf-status.warn,
-.sf-error,
 .sf-needs {
-  color: var(--warn-fg);
+  width: fit-content;
+}
+
+.settings-page p.sf-status.warn {
+  padding: 0 8px;
+  border: 1px solid var(--warn-fg);
+  border-radius: 999px;
   background: var(--warn-bg);
-  padding: 4px 6px;
-  border-radius: 3px;
+  color: var(--warn-fg);
+  font-weight: 600;
+}
+
+.sf-error {
+  padding: 8px 12px;
+  border: 1px solid var(--warn-fg);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 1rem;
+}
+
+.sf-dirty {
+  margin: 0;
 }

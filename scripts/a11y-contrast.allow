@@ -207,7 +207,6 @@
 # have everywhere on a white face. Nothing about their colour changed.
 .button-danger 6.6 a destructive button in Settings (Delete an area, Remove an account, Revoke): --danger on the raised face, 6.68 measured in the dark theme
 .link 5.8 a navigation link in a Settings panel: --accent on the raised face (6.6 light, 7.0 dark) or on a warning notice (5.9 light)
-.feed-held 5.3 the note that another area already holds a feed, beside its checkbox in the Areas table (v1.105 beta 5)
 .setting-footer 5.9 the note under Appearance saying it applies to this web app
 .empty 5.9 an empty list's sentence (Rules, Saved searches)
 .sheet-section 5.9 a small-caps group heading inside a Settings section (Identities, Senders)
