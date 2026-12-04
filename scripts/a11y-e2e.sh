@@ -2322,6 +2322,7 @@ CHKC=$(docker create --network "$NET" --shm-size=1g \
   -e A11Y_SETTINGS_ONLY="${A11Y_SETTINGS_ONLY:-0}" \
   -e A11Y_SHOT_SIZES="${A11Y_SHOT_SIZES:-}" \
   -e A11Y_SHOT_ALL="${A11Y_SHOT_ALL:-0}" \
+  -e A11Y_SHOT_SECTIONS="${A11Y_SHOT_SECTIONS:-}" \
   --entrypoint node "$CHROME_IMAGE" /tmp/a11y-check.cjs)
 docker cp "$REPO_HOST/scripts/a11y-check.cjs" "$CHKC:/tmp/a11y-check.cjs" >/dev/null
 docker cp "$REPO_HOST/scripts/a11y-contrast.allow" "$CHKC:/tmp/a11y-contrast.allow" >/dev/null

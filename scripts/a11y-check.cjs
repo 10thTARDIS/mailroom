@@ -10280,6 +10280,15 @@ async function designShots(page) {
     sections.push(["00-top", "#/settings"]);
     for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance"]) {
       sections.push([id, "#/settings/" + id]);
+      // The Rules page again with one server filter built through it.
+      if (id === "rules") sections.push(["rules-filled", "#/settings/rules", serverFiltersFill]);
+    }
+    // A11Y_SHOT_SECTIONS=areas,rules,... keeps only those pictures.
+    const keep = process.env.A11Y_SHOT_SECTIONS ? process.env.A11Y_SHOT_SECTIONS.split(",") : null;
+    if (keep) {
+      const kept = sections.filter(([n]) => keep.includes(n));
+      sections.length = 0;
+      sections.push(...kept);
     }
   }
   // What failed on the way to a picture: a request that never completed, or an HTTP
