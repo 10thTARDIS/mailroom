@@ -10286,7 +10286,15 @@ async function designShots(page) {
   // error, with its path. A picture of "Could not load your rules" is only evidence
   // of the page if nothing the page asked for was refused.
   const shotNet = [];
-  const onFailed = (r) => shotNet.push("requestfailed " + r.method() + " " + new URL(r.url()).pathname + " " + ((r.failure() || {}).errorText || ""));
+  const callNames = (r) => {
+    try {
+      return (JSON.parse(r.postData() || "{}").methodCalls || []).map((c) => c[0]).join(",");
+    } catch (e) {
+      return "";
+    }
+  };
+  const onFailed = (r) =>
+    shotNet.push("requestfailed " + r.method() + " " + new URL(r.url()).pathname + " [" + callNames(r) + "] " + ((r.failure() || {}).errorText || ""));
   const onResponse = (r) => {
     if (r.status() >= 400) shotNet.push("http " + r.status() + " " + r.request().method() + " " + new URL(r.url()).pathname);
   };
@@ -10305,6 +10313,22 @@ async function designShots(page) {
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.
           if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+            const diag = await page.evaluate(async () => {
+              try {
+                const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+                const acc = Object.keys(sess.accounts)[0];
+                const r = await fetch(sess.apiUrl, {
+                  method: "POST",
+                  credentials: "include",
+                  headers: { "Content-Type": "application/json", Accept: "application/json" },
+                  body: JSON.stringify({ using: Object.keys(sess.capabilities), methodCalls: [["Rule/query", { accountId: acc }, "a"]] }),
+                });
+                return "direct Rule/query: HTTP " + r.status + " " + (await r.text()).slice(0, 200);
+              } catch (e) {
+                return "direct Rule/query threw " + String(e);
+              }
+            });
+            console.log("design-shot-diag  " + hash + " first load failed; " + diag);
             if (fill) await fill(page);
             else await load(page, hash);
             await sleep(4000);
