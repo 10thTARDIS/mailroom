@@ -112,6 +112,7 @@ import type { ActivityFilters } from "../settings/rows/ActivityRow";
 import { useActivityApi } from "../settings/activity/api";
 import { usePendingApprovals } from "../pendingApprovals";
 import { useKeepScope } from "../settings/nav";
+import { SettingsLink } from "../settings/SettingsLink";
 import { NotificationsBody, pushStateKey, usePushStatus } from "../settings/rows/NotificationsRow";
 import { quietHoursFact } from "../settings/notifyPrefs";
 import { SendersBody, sendersFacts, useMarkedSenders } from "../settings/rows/SendersRow";
@@ -135,6 +136,10 @@ type SettingsRouteValue = Extract<Route, { page: "settings" }>;
  * `facts`, so the line the search matches is the line the reader sees. */
 interface RowSpec extends SearchableRow {
   id: SettingsRowId;
+  /** The panel's title (an `h3`): a phrase of its own, not the section's name. */
+  title: string;
+  /** The title of the `extra` panel, when there is one. */
+  extraTitle?: string;
   scopes: SettingsScope[];
   facts: StateFact[];
   body: ReactNode;
@@ -492,6 +497,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const specs: Record<SettingsRowId, RowSpec> = {
     accounts: row({
       id: "accounts",
+      title: t("settings.panel.accounts"),
+      extraTitle: t("settings.panel.accounts.more"),
       name: t("settings.accounts"),
       scopes: ["account"],
       facts: accountFacts(accounts),
@@ -513,6 +520,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     areas: row({
       id: "areas",
+      title: t("settings.panel.areas"),
+      extraTitle: t("settings.panel.areas.tabs"),
       name: t("settings.areas"),
       scopes: ["login", "area"],
       facts: areaFacts(state),
@@ -535,6 +544,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     learned: row({
       id: "learned",
+      title: t("settings.panel.learned"),
       name: t("settings.learned.title"),
       scopes: ["login"],
       facts: learnedFacts(state),
@@ -543,6 +553,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     line: row({
       id: "line",
+      title: t("settings.panel.line"),
       name: t("settings.line"),
       scopes: ["login"],
       facts: lineFacts(state),
@@ -551,6 +562,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     tray: row({
       id: "tray",
+      title: t("settings.panel.tray"),
       name: t("settings.tray"),
       scopes: ["login"],
       facts: trayFacts(state),
@@ -560,6 +572,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     rules: row({
       id: "rules",
+      title: t("settings.panel.rules"),
       wide: true,
       name: t("rules.title"),
       scopes: ["login", "account"],
@@ -570,6 +583,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     identities: row({
       id: "identities",
+      title: t("settings.panel.identities"),
       blocks: true,
       name: t("settings.identities"),
       scopes: ["account"],
@@ -588,6 +602,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     notifications: row({
       id: "notifications",
+      title: t("settings.panel.notifications"),
       blocks: true,
       name: t("settings.notifications"),
       scopes: ["login", "account"],
@@ -608,6 +623,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     senders: row({
       id: "senders",
+      title: t("settings.panel.senders"),
       name: t("settings.senders"),
       scopes: ["login"],
       facts: sendersFacts(senders).map(fact),
@@ -622,6 +638,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // without the API the row says it cannot (rule 2 of this page).
     "out-of-office": row({
       id: "out-of-office",
+      title: t("settings.panel.outOfOffice"),
       name: t("settings.outOfOffice"),
       scopes: ["account"],
       facts: outOfOfficeFacts(oof.list).map(fact),
@@ -633,6 +650,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     cleanup: row({
       id: "cleanup",
+      title: t("settings.panel.cleanup"),
       wide: true,
       name: t("settings.cleanup"),
       scopes: ["login"],
@@ -645,6 +663,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     reading: row({
       id: "reading",
+      title: t("settings.reading"),
       name: t("settings.reading"),
       scopes: ["login"],
       facts: readingFacts(remoteAllows.length),
@@ -655,6 +674,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     keys: row({
       id: "keys",
+      title: t("settings.panel.keys"),
       wide: true,
       name: t("settings.keys"),
       scopes: ["login"],
@@ -690,6 +710,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // on this page with a deadline.
     "api-keys": row({
       id: "api-keys",
+      title: t("settings.panel.apiKeys"),
       wide: true,
       name: t("settings.apiKeys"),
       scopes: ["login"],
@@ -721,13 +742,9 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
           origin={window.location.origin}
         />
         <p className="setting-activity-link">
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => keepScope({ page: "settings", section: "activity" })}
-          >
+          <SettingsLink to={{ page: "settings", section: "activity" }}>
             {t("settings.activity.link")}
-          </button>
+          </SettingsLink>
         </p>
         </>
       ),
@@ -735,6 +752,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // Signed-in devices (#937, ADR-048 section 6): the login's live sessions.
     devices: row({
       id: "devices",
+      title: t("settings.panel.devices"),
       wide: true,
       name: t("settings.devices"),
       scopes: ["login"],
@@ -750,6 +768,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // The merged Activity list (ADR-053): what happened to your mail and access.
     activity: row({
       id: "activity",
+      title: t("settings.panel.activity"),
       wide: true,
       name: t("settings.activity"),
       scopes: ["login"],
@@ -766,6 +785,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     "saved-searches": row({
       id: "saved-searches",
+      title: t("settings.panel.savedSearches"),
       name: t("savedSearch.manage"),
       scopes: ["login"],
       // A count, and no clause when there are none: the body says the useful thing
@@ -778,6 +798,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     appearance: row({
       id: "appearance",
+      title: t("settings.panel.appearance"),
+      extraTitle: t("settings.panel.appearance.pane"),
       blocks: true,
       name: t("settings.appearance"),
       scopes: ["web"],
@@ -800,6 +822,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     data: row({
       id: "data",
+      title: t("settings.panel.data"),
       name: t("settings.data"),
       scopes: ["login"],
       facts: [fact(t("settings.state.dataOperator"))],
@@ -885,25 +908,26 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     >
       {shown === null
         ? null
-        : shown.rows.map((id, i) => {
+        : shown.rows.map((id) => {
             const r = specs[id];
             return (
               <Fragment key={id}>
               <SettingsPanel
                 id={r.id}
-                // The first row IS the section (its name is the h2); each row after it
-                // is named, so a section that holds two says which is which.
-                {...(i > 0 ? { heading: r.name } : {})}
+                // Every panel is titled (web/STYLE.md, "Panel anatomy").
+                title={r.title}
                 scopes={r.scopes}
                 facts={r.facts}
                 {...(r.wide ? { wide: true } : {})}
                 {...(r.blocks ? { blocks: true } : {})}
+                {...(shown.rows.length === 1 && !r.wide && !r.blocks && !r.extra ? { narrow: true } : {})}
               >
                 {r.body}
               </SettingsPanel>
               {r.extra ? (
                 <SettingsPanel
                   id={`${r.id}-extra`}
+                  title={r.extraTitle ?? r.title}
                   {...(r.wide ? { wide: true } : {})}
                   {...(r.blocks ? { blocks: true } : {})}
                 >

@@ -1155,13 +1155,13 @@ async function chooseRowLayout(page, value) {
   await waitForDesk(page);
 }
 
-/** The five-step control's POINTER half — the word buttons, not the slider,
+/** The five-step control (a radio group), clicked
  *  because a click is what puppeteer can do without inventing a drag. The
  *  slider's own keyboard behaviour is unit-tested (web/src/app/
  *  prefs.readingComfort.test.ts); what this lane is for is the RESULT. */
 async function chooseTextSize(page, size) {
   await gotoHash(page, "#/settings/appearance");
-  const sel = '#setting-body-appearance button.text-size-step[data-size="' + size + '"]';
+  const sel = '#setting-body-appearance input[name="textSize"][value="' + size + '"]';
   await waitForSelectorD(page, sel, { timeout: 30000 });
   await clickAndSave(page, sel, "textSize", size);
   await until("text size " + size, 20000, () =>
@@ -9760,6 +9760,50 @@ function settingsHiddenProbe() {
   return { missing: false, found };
 }
 
+/**
+ * In the page. THE STYLE GUIDE, MECHANICALLY (web/STYLE.md): the three rules a screenshot
+ * cannot enforce. Every panel has a title; text in Settings is set in one of the six
+ * sizes of the type scale and no other; no button's label breaks over two lines.
+ * Returns the offenders, so a failure names them.
+ */
+function settingsStyleProbe() {
+  const root = document.querySelector(".settings-page");
+  if (!root) return { missing: true, untitled: [], sizes: [], wrapped: [] };
+  const vis = (el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const SCALE = [1.2857, 1.1429, 1.0714, 1, 0.9286, 0.8571];
+  const untitled = [];
+  for (const p of root.querySelectorAll(".setting")) {
+    const h = p.querySelector(":scope > h3");
+    if (!h || !(h.textContent || "").trim()) untitled.push((p.id || p.className || "panel") + ": " + ((p.querySelector(".setting-body") || {}).id || "?"));
+  }
+  const sizes = new Map();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!(n.nodeValue || "").trim()) continue;
+    const el = n.parentElement;
+    if (!el || !vis(el) || el.closest("script,style,.visually-hidden")) continue;
+    const ratio = parseFloat(getComputedStyle(el).fontSize) / rootPx;
+    if (!SCALE.some((v) => Math.abs(v - ratio) < 0.02)) {
+      const key = ratio.toFixed(3) + "rem on " + el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/)[0] : "");
+      sizes.set(key, (sizes.get(key) || 0) + 1);
+    }
+  }
+  const wrapped = [];
+  for (const b of root.querySelectorAll("button, a.button, .button")) {
+    if (!vis(b) || !(b.textContent || "").trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(b);
+    const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top / 4)));
+    if (tops.size > 1) wrapped.push((b.textContent || "").trim().slice(0, 40));
+  }
+  return { missing: false, untitled, sizes: [...sizes.entries()].map(([k, v]) => k + " x" + v), wrapped };
+}
+
 async function settingsIntegratedSurfaces(page) {
   const failures = [];
   const lines = [];
@@ -9839,6 +9883,53 @@ async function settingsIntegratedSurfaces(page) {
       if (h.missing) failures.push("NOTHINGHIDDEN " + id + ": no .settings-page");
       else if (h.found.length) failures.push("NOTHINGHIDDEN " + id + ": " + h.found.join("; "));
     }
+    // ---- the style guide: titles, the type scale, labels on one line (laptop width) ----
+    const styleSeen = { panels: 0 };
+    for (const id of ids) {
+      await gotoHash(page, "#/settings/" + id);
+      await sleep(900);
+      measured += 1;
+      const st = await page.evaluate(settingsStyleProbe);
+      styleSeen.panels += await page.evaluate(() => document.querySelectorAll(".settings-page .setting").length);
+      if (st.missing) failures.push("SETTINGSSTYLE " + id + ": no .settings-page");
+      if (st.untitled.length) failures.push("SETTINGSSTYLE " + id + ": panel without a title: " + st.untitled.join("; "));
+      if (st.sizes.length) failures.push("SETTINGSSTYLE " + id + ": text outside the type scale: " + st.sizes.join("; "));
+      if (st.wrapped.length) failures.push("SETTINGSSTYLE " + id + ": a button's label wraps: " + st.wrapped.join("; "));
+    }
+    lines.push("settings-style    " + ids.length + " sections, " + styleSeen.panels + " panels: every panel titled, text only in the six sizes of the scale, no button label wraps");
+    // The control: the same probe must name a planted untitled panel, an off-scale size and a wrapped label.
+    tally.controlsRun += 1;
+    await gotoHash(page, "#/settings/appearance");
+    await sleep(600);
+    await page.evaluate(() => {
+      const main = document.querySelector(".settings-panels");
+      const d = document.createElement("section");
+      d.className = "setting setting-static";
+      d.setAttribute("data-style-dummy", "1");
+      const p = document.createElement("p");
+      p.style.fontSize = "0.7rem";
+      p.textContent = "Tiny words";
+      d.appendChild(p);
+      const b = document.createElement("button");
+      b.className = "button";
+      b.style.width = "40px";
+      b.style.whiteSpace = "normal";
+      b.textContent = "A label that cannot fit";
+      d.appendChild(b);
+      main.appendChild(d);
+    });
+    const plantedStyle = await page.evaluate(settingsStyleProbe);
+    await page.evaluate(() => document.querySelectorAll("[data-style-dummy]").forEach((n) => n.remove()));
+    const styleMissed = [
+      plantedStyle.untitled.length ? null : "an untitled panel",
+      plantedStyle.sizes.some((x) => x.startsWith("0.700")) ? null : "an off-scale size",
+      plantedStyle.wrapped.length ? null : "a wrapped button label",
+    ].filter(Boolean);
+    if (styleMissed.length) {
+      throw new Fail(10, "CONTROLPASSED settings-style: the probe did not name " + styleMissed.join(", ") + " (" + JSON.stringify(plantedStyle) + ")");
+    }
+    tally.controlsTripped += 1;
+    lines.push("settings-style    control: a planted untitled panel, a 0.7rem text and a wrapped button label were all named");
     lines.push("nothing-hidden    " + ids.length + " sections: no details, no aria-expanded disclosure, no control named more/show/advanced/expand");
     // The control: the same probe must name a planted disclosure, a planted More and a planted toggle.
     tally.controlsRun += 1;

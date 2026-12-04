@@ -102,7 +102,7 @@ describe("the Areas table", () => {
     expect(tools).not.toBeNull();
     expect(tools.compareDocumentPosition(host.querySelector("table") as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(host.querySelector(".setting-new-area")).not.toBeNull();
-    expect([...tools.querySelectorAll("legend, h4")].map((l) => l.textContent)).toEqual(["Add area", "Day-one setup"]);
+    expect([...tools.querySelectorAll("legend, h4")].map((l) => l.textContent)).toEqual(["Default drawer period", "Add area", "Day-one setup"]);
     expect(tools.querySelector("[aria-expanded]")).toBeNull();
   });
 
@@ -189,11 +189,13 @@ describe("the Areas table", () => {
   });
 });
 
-describe("the stacked layout at phone width", () => {
-  const phone = settingsCss.slice(settingsCss.indexOf("@media (max-width: 899px)"));
+describe("the stacked layout in a narrow section", () => {
+  // Decided by the width of the SECTION (a container query), not of the window: the
+  // sidebar and the column of sections take half of a laptop screen.
+  const phone = settingsCss.slice(settingsCss.indexOf("@container settings-main"));
 
-  it("is a media block at 899 px that turns every table part into a block", () => {
-    expect(phone).toMatch(/\.areas-table,\s*\.areas-table tbody,\s*\.areas-table tr,\s*\.areas-table th,\s*\.areas-table td\s*\{\s*display: block;/);
+  it("is a container block that turns every table part into a block", () => {
+    expect(phone).toMatch(/\.areas-table,\s*\.settings-page \.areas-table tbody,\s*\.settings-page \.areas-table tr,\s*\.settings-page \.areas-table th,\s*\.settings-page \.areas-table td\s*\{\s*display: block;/);
     // The column headers leave the layout but stay for the accessibility tree.
     expect(phone).toMatch(/\.areas-table thead\s*\{[^}]*clip-path/);
     // Each cell says what it is, from the attribute the markup carries.

@@ -57,11 +57,10 @@ function explain(scope: SettingsScope): string {
 export function Scope({ scopes }: { scopes: readonly SettingsScope[] }): JSX.Element {
   return (
     <p className="setting-scope">
-      {scopes.map((scope, i) => (
+      {scopes.map((scope) => (
         <span key={scope} className="setting-scope-item">
-          {i > 0 ? <span className="setting-sep"> · </span> : null}
-          <span className="setting-scope-word">{label(scope)}</span>
-          <span className="setting-scope-explain"> {explain(scope)}</span>
+          <span className="chip chip-info setting-scope-word">{label(scope)}</span>
+          <span className="setting-scope-explain">{explain(scope)}</span>
         </span>
       ))}
     </p>

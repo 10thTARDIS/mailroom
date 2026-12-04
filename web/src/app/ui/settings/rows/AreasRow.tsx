@@ -43,6 +43,7 @@ import type { Area, CategoryTab, DeskPreferences, Id, Label, Rule } from "../../
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { feedPatch, labelsInNoArea, movedByOne, rulesForArea } from "../areaFeeds";
 import { useKeepScope } from "../nav";
+import { SettingsLink } from "../SettingsLink";
 import { useAccounts } from "../../useAccounts";
 import {
   DRAWER_DEFAULT_DAYS,
@@ -266,7 +267,7 @@ function FeedPicker({
                     />
                     {tabLabel(tab)}
                     {held === null ? null : (
-                      <span className="remote-allow-kind">
+                      <span className="feed-held">
                         {t("settings.areas.feedsOther", { name: held.name })}
                       </span>
                     )}
@@ -301,7 +302,7 @@ function FeedPicker({
                       />
                       {label.name}
                       {held === null ? null : (
-                        <span className="remote-allow-kind">
+                        <span className="feed-held">
                           {t("settings.areas.feedsOther", { name: held.name })}
                         </span>
                       )}
@@ -311,7 +312,6 @@ function FeedPicker({
               </div>
             )}
           </fieldset>
-          <p className="field-hint">{t("settings.areas.feedExclusive")}</p>
       </div>
     </div>
   );
@@ -453,13 +453,9 @@ function AreaTableRow({
         {here !== null && here.length > 0 ? (
           <span className="areas-note">
             {t("settings.areas.rulesHereLine", { rules: here.map((r) => r.name).join(", ") })}{" "}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => go({ page: "settings", section: "rules" })}
-            >
+            <SettingsLink to={{ page: "settings", section: "rules" }}>
               {t("settings.account.rules.open")}
-            </button>
+            </SettingsLink>
           </span>
         ) : null}
       </th>
@@ -852,13 +848,7 @@ function DayOneEntry(): JSX.Element {
           </button>
         </div>
       )}
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => go({ page: "setup", step: 1 })}
-      >
-        {t("settings.areas.runSetup")}
-      </button>
+      <SettingsLink to={{ page: "setup", step: 1 }}>{t("settings.areas.runSetup")}</SettingsLink>
     </fieldset>
   );
 }
@@ -901,22 +891,22 @@ export function AreasBody({
 
   return (
     <>
-      <LoginDefault prefs={prefs} />
+      {/* THE THREE GROUPS ABOVE THE TABLE side by side: the login-wide default period,
+          Add area, and Day-one setup. Beta 3 made the last two buttons that each
+          opened their form; the forms are small and are the answer to "how do I get
+          another area", so they are simply here. */}
+      <div className="areas-tools">
+        <LoginDefault prefs={prefs} />
+        <NewArea />
+        <DayOneEntry />
+      </div>
 
       {/* The row's own sweep-off line, said ONCE at the top as well as on each
           row: a reader who never looks at a period still has to know that none of
           them do anything yet. */}
       {prefs !== null && !prefs.drawerSweepEnabled ? (
-        <p className="menu-note setting-sweep-off">{t("settings.areas.sweepOffRow")}</p>
+        <p className="banner banner-warn setting-sweep-off">{t("settings.areas.sweepOffRow")}</p>
       ) : null}
-
-      {/* ADD AREA AND DAY-ONE SETUP, BOTH ON SCREEN ABOVE THE TABLE. Beta 3 made them
-          two buttons that each opened their form; the forms are small and are the
-          answer to "how do I get another area", so they are simply here. */}
-      <div className="areas-tools">
-        <NewArea />
-        <DayOneEntry />
-      </div>
 
       {areas.length === 0 ? (
         // NOT "you have no areas": the areas are reference data loaded with the
@@ -960,6 +950,9 @@ export function AreasBody({
         </table>
       )}
 
+      {areas.length === 0 ? null : <p className="field-hint">{t("settings.areas.feedExclusive")}</p>}
+
+      <div className="areas-tools">
       <HomelessLabels labels={labels} areas={areas} />
 
       {/* NEEDS SORTING — the summary's null row, which is mail no area claims. The
@@ -974,16 +967,12 @@ export function AreasBody({
               unsorted.surface + unsorted.drawer + unsorted.unscored,
             )}
           </p>
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => go({ page: "inbox", tab: null, sort: true })}
-          >
+          <SettingsLink to={{ page: "inbox", tab: null, sort: true }}>
             {t("settings.areas.sortNow")}
-          </button>
+          </SettingsLink>
         </fieldset>
       )}
-
+      </div>
     </>
   );
 }

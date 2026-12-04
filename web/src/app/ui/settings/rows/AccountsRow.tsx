@@ -68,6 +68,7 @@ import type { AccountFormValues } from "../../AddAccountWizard";
 import { ACCOUNT_COLOR_PRESETS } from "../accountColor";
 import { foldersForAccount } from "../foldersForAccount";
 import { useKeepScope } from "../nav";
+import { SettingsLink } from "../SettingsLink";
 import { AccountPushToggle } from "./NotificationControls";
 import { OAuthConnectButtons } from "./OAuthConnect";
 import { KeyConfirmDialog } from "../keys/KeyDialog";
@@ -935,13 +936,9 @@ function IdentitiesControl({ accountId }: { accountId: Id }): JSX.Element {
       <legend>{t("settings.account.identities")}</legend>
       <p className="menu-note">{tCount("settings.state.identityCount", count)}</p>
       {count === 0 ? <p className="menu-note">{t("settings.account.noAddress")}</p> : null}
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => go({ page: "settings", section: "identities" })}
-      >
+      <SettingsLink to={{ page: "settings", section: "identities" }}>
         {t("settings.account.identities.open")}
-      </button>
+      </SettingsLink>
     </fieldset>
   );
 }
@@ -989,13 +986,9 @@ export function AccountsBody({ accountId }: { accountId: Id | null }): JSX.Eleme
 function BackToAccounts(): JSX.Element {
   const go = useKeepScope();
   return (
-    <button
-      type="button"
-      className="link-button setting-back"
-      onClick={() => go({ page: "settings", section: "accounts" })}
-    >
-      {t("settings.account.back")}
-    </button>
+    <SettingsLink to={{ page: "settings", section: "accounts" }} className="setting-back">
+      ‹ {t("settings.account.back")}
+    </SettingsLink>
   );
 }
 
@@ -1062,13 +1055,9 @@ export function AccountsMore({
         {rules === null ? null : (
           <p className="field-hint">{tCount("settings.account.rules.count", rules.length)}</p>
         )}
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => go({ page: "settings", section: "rules" })}
-        >
+        <SettingsLink to={{ page: "settings", section: "rules" }}>
           {t("settings.account.rules.open")}
-        </button>
+        </SettingsLink>
       </fieldset>
 
       <fieldset className="menu-group">

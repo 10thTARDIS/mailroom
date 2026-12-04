@@ -1089,6 +1089,29 @@ const en = {
   // The way out of Settings, first on the page and in words: beside the sidebar it is
   // a place like the inbox, and leaving it should never be a hunt for a corner.
   "settings.backToMail": "Back to mail",
+  // PANEL TITLES (v1.105 beta 5): every panel of a section is titled, the first
+  // included. They are DIFFERENT PHRASES from the section's own name on purpose.
+  "settings.panel.accounts": "Your mail accounts",
+  "settings.panel.accounts.more": "Provider, rules and removal",
+  "settings.panel.areas": "Your areas",
+  "settings.panel.areas.tabs": "Category tabs",
+  "settings.panel.learned": "Sorting from your moves",
+  "settings.panel.line": "Line threshold",
+  "settings.panel.tray": "In-tray reminders",
+  "settings.panel.rules": "Your rules",
+  "settings.panel.savedSearches": "Your saved searches",
+  "settings.panel.identities": "Addresses and snippets",
+  "settings.panel.outOfOffice": "Automatic replies",
+  "settings.panel.notifications": "Delivery and quiet hours",
+  "settings.panel.senders": "Marked senders",
+  "settings.panel.keys": "Your keys and theirs",
+  "settings.panel.apiKeys": "Keys, approvals and setup",
+  "settings.panel.activity": "Recent activity",
+  "settings.panel.devices": "Signed-in devices",
+  "settings.panel.cleanup": "Sender clean-up",
+  "settings.panel.data": "Export and deletion",
+  "settings.panel.appearance": "Look and feel",
+  "settings.panel.appearance.pane": "Reading pane position",
   "settings.changed": "changed",
   "settings.reset": "Reset",
 

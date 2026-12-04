@@ -272,8 +272,8 @@ function Changed({
   if (!changed.includes(control)) return null;
   return (
     <span className="setting-changed">
-      <span className="setting-changed-word">{t("settings.changed")}</span>
-      <button type="button" className="link-button" onClick={onReset}>
+      <span className="chip chip-changed">{t("settings.changed")}</span>
+      <button type="button" className="button button-quiet" onClick={onReset}>
         {t("settings.reset")}
       </button>
     </span>
@@ -341,25 +341,12 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
         ))}
       </fieldset>
 
-      {/* TEXT SIZE (#514) — a five-step control that is TWO controls in the DOM,
-          deliberately, and they are SIBLINGS rather than nested.
-
-          The `role="slider"` is the keyboard's and the screen reader's: one tab
-          stop, arrows to move, `aria-valuetext` saying the WORD ("Large")
-          rather than the number, because "3 of 5" is not a size. The five words
-          are the pointer's: a slider you can only drag is a slider a mouse user
-          has to aim at, and this range has exactly five stops, all of which fit
-          on a line as words.
-
-          ⚠ THE BUTTONS ARE NOT INSIDE THE SLIDER. `slider` is one of the roles
-          that takes no focusable descendants, so nesting them would be a real
-          violation (axe's `nested-interactive`, WCAG 4.1.2) and the
-          accessibility lane would say so. The two controls sit side by side and
-          drive the same value.
-
-          There is no preview swatch because the page IS the preview: the words
-          below, this legend, the row above and every list behind this sheet are
-          all drawn at the size being chosen. */}
+      {/* TEXT SIZE (#514): five words, one choice — a radio group like every other
+          choice on this page (web/STYLE.md, "Choices"). Until beta 5 this was a slider
+          with five unlabelled ticks AND five buttons beside it that drove the same
+          value; two controls for one setting, drawn differently from the radios around
+          them. The arrow keys on a native radio group do the slider's job (one tab
+          stop, arrows move and choose), and each word still says what it sets. */}
       <fieldset className="menu-group">
         <legend>
           {t("settings.textSize")}
@@ -369,68 +356,18 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             onReset={() => pickTextSize(APPEARANCE_DEFAULTS.textSize)}
           />
         </legend>
-        <div
-          className="text-size-slider"
-          role="slider"
-          tabIndex={0}
-          aria-label={t("settings.textSize")}
-          aria-valuemin={1}
-          aria-valuemax={TEXT_SIZES.length}
-          aria-valuenow={stepFromTextSize(reading.textSize)}
-          aria-valuetext={t(`settings.textSize.${reading.textSize}` as MessageKey)}
-          onKeyDown={(ev) => {
-            // Home/End ARE implemented here, unlike on the desk line slider
-            // (web/ACCESSIBILITY.md says why they are not there): the ends of
-            // this range are "smallest" and "largest", which is exactly what
-            // Home and End mean. The ends of the line range are "show
-            // everything" and "show nothing", which they do not.
-            const delta =
-              ev.key === "ArrowRight" || ev.key === "ArrowUp"
-                ? 1
-                : ev.key === "ArrowLeft" || ev.key === "ArrowDown"
-                  ? -1
-                  : 0;
-            if (delta !== 0) {
-              ev.preventDefault();
-              stepTextSize(delta);
-              return;
-            }
-            if (ev.key === "Home") {
-              ev.preventDefault();
-              pickTextSize(TEXT_SIZES[0] as TextSize);
-            } else if (ev.key === "End") {
-              ev.preventDefault();
-              pickTextSize(TEXT_SIZES[TEXT_SIZES.length - 1] as TextSize);
-            }
-          }}
-        >
-          {/* Decorative: the slider own value text is what says where it is. A
-              tick is not a control — clicking one does nothing, because the
-              word under it is the target. */}
+        <div className="choice-row">
           {TEXT_SIZES.map((v) => (
-            <span
-              key={v}
-              aria-hidden="true"
-              className={`text-size-tick${v === reading.textSize ? " is-current" : ""}`}
-            />
-          ))}
-        </div>
-        <div className="text-size-steps">
-          {TEXT_SIZES.map((v) => (
-            <button
-              key={v}
-              type="button"
-              className={`button text-size-step${v === reading.textSize ? " is-current" : ""}`}
-              // The pointer path to the same value. `aria-pressed` rather than
-              // a radio group because the slider beside it already IS the
-              // group — two radiogroups for one value would be announced as two
-              // separate settings.
-              aria-pressed={v === reading.textSize}
-              data-size={v}
-              onClick={() => pickTextSize(v)}
-            >
+            <label className="radio" key={v}>
+              <input
+                type="radio"
+                name="textSize"
+                value={v}
+                checked={reading.textSize === v}
+                onChange={() => pickTextSize(v)}
+              />
               {t(`settings.textSize.${v}` as MessageKey)}
-            </button>
+            </label>
           ))}
         </div>
       </fieldset>
@@ -449,9 +386,9 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
             onReset={() => pickRowLayout(APPEARANCE_DEFAULTS.rowLayout)}
           />
         </legend>
-        <div className="segmented">
+        <div className="choice-row">
           {(["oneLine", "multiLine"] as RowLayout[]).map((v) => (
-            <label className="radio segmented-option" key={v}>
+            <label className="radio" key={v}>
               <input
                 type="radio"
                 name="rowLayout"

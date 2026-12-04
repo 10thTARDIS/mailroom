@@ -22,6 +22,7 @@
 // it lists the app's connections, each of which can be ended without removing
 // the app.
 
+import { SettingsLink } from "../SettingsLink";
 import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
@@ -62,7 +63,6 @@ export function KeyDetail({
   accountNames,
   origin,
   onChanged,
-  onBack,
 }: {
   keyItem: ApiKey;
   api: ApiKeysApi;
@@ -70,7 +70,6 @@ export function KeyDetail({
   origin: string;
   /** After a write: re-read the list. */
   onChanged: () => void;
-  onBack: () => void;
 }): JSX.Element {
   const cap = api.capability();
   const state = keyState(keyItem);
@@ -117,9 +116,9 @@ export function KeyDetail({
   return (
     <div className="apikey-detail">
       <p>
-        <button type="button" className="link-button" onClick={onBack}>
-          {grant ? t("apiKeys.apps.back") : t("apiKeys.detail.back")}
-        </button>
+        <SettingsLink to={{ page: "settings", section: "api-keys" }}>
+          ‹ {grant ? t("apiKeys.apps.back") : t("apiKeys.detail.back")}
+        </SettingsLink>
       </p>
       <h4 className="apikey-detail-name">{grant ? <Untrusted text={keyItem.name} /> : keyItem.name}</h4>
       <p className="setting-done" role="status">
