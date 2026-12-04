@@ -10188,7 +10188,8 @@ async function designShots(page) {
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.
           if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
-            await load(page, hash);
+            if (fill) await fill(page);
+            else await load(page, hash);
             await sleep(4000);
           }
           const fit = await page.evaluate(settingsFitProbe);
