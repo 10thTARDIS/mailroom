@@ -9957,6 +9957,16 @@ async function designShots(page) {
     ["device-appearance", "#/settings/appearance"],
   ];
   const only = process.env.A11Y_SHOT_SIZES ? process.env.A11Y_SHOT_SIZES.split(",") : null;
+  // A11Y_SHOT_ALL=1: every one of the 18 sections (and the phone's list screen), each
+  // picture as tall as its content, so a long section is not cut at the window's edge.
+  const all = process.env.A11Y_SHOT_ALL === "1";
+  if (all) {
+    sections.length = 0;
+    sections.push(["00-top", "#/settings"]);
+    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance"]) {
+      sections.push([id, "#/settings/" + id]);
+    }
+  }
   try {
     for (const theme of THEMES.slice(0, 2)) {
       await chooseTheme(page, theme);
@@ -9977,9 +9987,22 @@ async function designShots(page) {
             "design-shot       " + theme.name + " " + size.name + " " + name + " page=" + fit.pageW + "px span=" + fit.span + "px (" +
               (fit.ratio * 100).toFixed(0) + "%) columns=" + fit.columns + " sidebar=" + (fit.sidebarHit ? "usable" : fit.sidebarVisible ? "covered" : "none"),
           );
+          if (all) {
+            const extra = await page.evaluate(() => {
+              const m = document.querySelector(".settings-main") || document.querySelector(".settings-side");
+              return m ? Math.max(0, m.scrollHeight - m.clientHeight) : 0;
+            });
+            if (extra > 0) {
+              await page.setViewport({ width: size.width, height: Math.min(size.height + extra, 7000), deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+              await sleep(500);
+            }
+          }
           await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.name + "-" + name + ".png" });
+          if (all) {
+            await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+          }
         }
-        if (size.width === 390 || size.width === 1440) {
+        if (!all && (size.width === 390 || size.width === 1440)) {
           await load(page, "#/all?m=" + FIX.attachment.id);
           await waitForSelectorD(page, "button.message-from-button", { timeout: 30000 });
           await page.click("button.message-from-button");
