@@ -205,6 +205,8 @@
 # failure and none was measured. The page is now opaque and full-window, so axe
 # reads it: these are the muted tones that were always there, at the same 5.9:1 they
 # have everywhere on a white face. Nothing about their colour changed.
+.button-danger 6.6 a destructive button in Settings (Delete an area, Remove an account, Revoke): --danger on the raised face, 6.68 measured in the dark theme
+.link 5.8 a navigation link in a Settings panel: --accent on the raised face (6.6 light, 7.0 dark) or on a warning notice (5.9 light)
 .setting-footer 5.9 the note under Appearance saying it applies to this web app
 .empty 5.9 an empty list's sentence (Rules, Saved searches)
 .sheet-section 5.9 a small-caps group heading inside a Settings section (Identities, Senders)
@@ -214,3 +216,8 @@
 .senders-where 5.9 a sender's counts and dates in Clean up's list
 .primary-button 5.3 the Save button of the rule editor, white on the accent
 .senders-links>li>a 6.6 the links to the VIP and blocked lists, in the Senders section
+
+# Server filters (#29): the buttons are the app's `.secondary-button`, and the selects are
+# native, neither with a face of its own, so both take the browser's: white on #6b6b6b in the
+# dark theme (5.32:1: AA passes, as for the key-change buttons above; the light theme's black on
+# #efefef is far above 7:1). Each is named by its words or its label.

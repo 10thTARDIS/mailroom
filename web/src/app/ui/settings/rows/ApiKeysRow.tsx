@@ -20,6 +20,7 @@
 // Keys are not JMAP-synced objects (ADR-042 §1): the list is read when the row
 // opens and again after every change made here.
 
+import { SettingsLink } from "../SettingsLink";
 import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 
@@ -119,15 +120,15 @@ export function ApiKeysBody({
       return (
         <div className="apikeys-page">
           <p>{t("apiKeys.detail.missing")}</p>
-          <button type="button" className="link-button" onClick={() => openKey(null)}>
-            {t("apiKeys.detail.back")}
-          </button>
+          <SettingsLink to={{ page: "settings", section: "api-keys" }}>
+            ‹ {t("apiKeys.detail.back")}
+          </SettingsLink>
         </div>
       );
     }
     return (
       <div className="apikeys-page">
-        <KeyDetail keyItem={k} api={api} accountNames={names} origin={origin} onChanged={reload} onBack={() => openKey(null)} />
+        <KeyDetail keyItem={k} api={api} accountNames={names} origin={origin} onChanged={reload} />
       </div>
     );
   }
@@ -203,7 +204,7 @@ export function ApiKeysBody({
       <ManualClients api={api} />
       </section>
 
-      <section className="setting-block" aria-labelledby="apikeys-setup-h">
+      <section className="setting-block setting-span" aria-labelledby="apikeys-setup-h">
       <h4 id="apikeys-setup-h">{t("apiKeys.setup.heading")}</h4>
       <SetupGuide origin={origin} token={null} scopes={null} />
       </section>

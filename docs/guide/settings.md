@@ -18,7 +18,7 @@ Each section shows what it applies to: your whole **login**, one **account**, on
 | **Areas and drawers** | A table of your areas: what feeds each one, when its drawer clears, whether it is in the sidebar; the default drawer period; **Add area** and **Day-one setup**; the category tabs. Every area's **Fed by** checkboxes are on the page | [Desk and areas](desk-and-areas.md) |
 | **The line** | Where the line is, with a preview of its effect | [Desk and areas](desk-and-areas.md#move-the-line) |
 | **Learned sorting** | The switch for sorting new mail by learning from your moves, what it filed lately, and the senders it is not learning | [Sorting](sorting.md#learned-sorting) |
-| **Rules and filters** | Two parts side by side. **Mailroom rules**: create, order, preview and apply rules. **Server filters**: server-side filters (arriving in a later beta) | [Sorting](sorting.md#rules) |
+| **Rules and filters** | Two parts side by side. **Mailroom rules**: create, order, preview and apply rules. **Server filters**: your mail provider's own filters, one block per account | [Sorting](sorting.md#rules) and [Server filters](sorting.md#server-filters) |
 | **Saved searches** | Edit or delete smart folders | [Search](search.md#saved-searches) |
 | **In-tray** | How long before the tray nags; **Follow-up reminders** | [Desk and areas](desk-and-areas.md#the-in-tray) |
 

@@ -133,6 +133,19 @@
 //                                 visible label, an account's form not named
 //                                 by its account, no status line, or the in-run
 //                                 negative control staying green
+//    39  SERVERFILTERS <what>   — Settings › Rules and filters › Server filters
+//                                 (#29): an account's block not a region named
+//                                 by its account, a control whose computed name
+//                                 is empty or lacks its visible text, no
+//                                 header-name field for Another header, Move to
+//                                 folder not ticking Stop, the generated script
+//                                 not on screen and focusable, a details or
+//                                 disclosure control, the plain statements
+//                                 about what filters cannot do missing, Save
+//                                 giving neither a saved line nor an alerted
+//                                 refusal, or the in-run negative control
+//                                 staying green. The lane has no ManageSieve
+//                                 server, so the refusal path is the one run.
 //    27  FOLDED <what>          — a folded message in the reading pane (#759):
 //                                 no folded button where the fixture made one,
 //                                 a computed name that does not contain the
@@ -298,6 +311,7 @@ const tally = {
   invite: 0,
   followUp: 0,
   oof: 0,
+  serverFilters: 0,
   folded: 0,
   phoneWidth: 0,
   phoneMenus: 0,
@@ -1155,13 +1169,13 @@ async function chooseRowLayout(page, value) {
   await waitForDesk(page);
 }
 
-/** The five-step control's POINTER half — the word buttons, not the slider,
+/** The five-step control (a radio group), clicked
  *  because a click is what puppeteer can do without inventing a drag. The
  *  slider's own keyboard behaviour is unit-tested (web/src/app/
  *  prefs.readingComfort.test.ts); what this lane is for is the RESULT. */
 async function chooseTextSize(page, size) {
   await gotoHash(page, "#/settings/appearance");
-  const sel = '#setting-body-appearance button.text-size-step[data-size="' + size + '"]';
+  const sel = '#setting-body-appearance input[name="textSize"][value="' + size + '"]';
   await waitForSelectorD(page, sel, { timeout: 30000 });
   await clickAndSave(page, sel, "textSize", size);
   await until("text size " + size, 20000, () =>
@@ -1309,6 +1323,12 @@ const SURFACES = [
     async open(page) {
       await load(page, "#/settings/rules");
       await waitForSelectorD(page, '.settings-page .rules-and-filters', { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-server-filters",
+    async open(page) {
+      await serverFiltersFill(page);
     },
   },
   {
@@ -3239,6 +3259,202 @@ async function outOfOfficeSurfaces(page, cdp) {
   console.log(
     "out-of-office     " + ok.forms + " account form(s) named by their accounts, each with a status line; " +
       ok.controls + " controls named by their labels; form-name control tripped",
+  );
+}
+
+/**
+ * SETTINGS › RULES AND FILTERS › SERVER FILTERS (#29, ADR-057) — exit 39.
+ *
+ * serverFiltersFill() opens the section and builds one filter THROUGH THE PAGE
+ * (Add filter, another header, Move to folder, a folder), so axe and the checks
+ * below see an editor card with its header-name field, its folder select and
+ * its generated-script block, not the empty list a fresh fixture shows. It is
+ * also the `open` of the settings-server-filters surface, so axe runs on it in
+ * all three themes.
+ *
+ * What axe cannot see, asserted here: each account's block is a region NAMED
+ * BY ITS ACCOUNT; every input, select and button has a computed accessible
+ * name that CONTAINS its visible text; Move to folder ticks Stop; the
+ * header-name field exists only for "Another header"; the generated script is
+ * on screen and focusable; no details or disclosure control. Then Save is
+ * pressed and one of its two outcomes (saved, or a refusal in an alert) must
+ * arrive: the lane has NO ManageSieve server, so a real save cannot succeed
+ * and the refusal path is what is exercised. An in-run negative control strips
+ * a control's name and requires the name check to go red.
+ */
+async function serverFiltersFill(page) {
+  await load(page, "#/settings/rules");
+  await until(
+    "server filters: an account block is drawn",
+    30000,
+    () => page.evaluate(() => document.querySelectorAll(".sf-account").length > 0),
+    14,
+    () => page.evaluate(() => (document.querySelector(".settings-page") || {}).textContent || "no settings page"),
+  );
+  const state = await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter");
+    if (!addBtn) return { ok: false, why: "no Add filter button in the first account block (is the account unsupported?)" };
+    return { ok: true };
+  });
+  if (!state.ok) throw new Fail(39, "SERVERFILTERS NOFIXTURE " + state.why);
+  const set = (fn, arg) => page.evaluate(fn, arg);
+  // Add a filter, point its first condition at another header, tick Move.
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter").click();
+  });
+  await sleep(200);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const sel = card.querySelector(".sf-condition select");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(sel, "header");
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await sleep(200);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const val = (el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const texts = [...card.querySelectorAll(".sf-condition input[type=text]")];
+    if (texts[0]) val(texts[0], "X-Example-Header");
+    if (texts[1]) val(texts[1], "billing@example.com");
+    const move = [...card.querySelectorAll(".sf-actions label")].find((l) => /^Move to folder/.test(l.textContent || ""));
+    move.querySelector("input").click();
+  });
+  await sleep(250);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const folder = card.querySelector(".sf-move select");
+    const opt = [...folder.options].find((o) => o.value !== "");
+    if (opt) {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(folder, opt.value);
+      folder.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const nm = card.querySelector(".sf-head input[type=text]");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(nm, "Lane filter");
+    nm.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await sleep(250);
+}
+
+async function serverFiltersProblems(page, cdp) {
+  const found = await page.evaluate(() => {
+    let n = 0;
+    return [...document.querySelectorAll(".sf-account")].map((a) => {
+      if (!a.id) a.id = "a11y-sf-acct-" + n++;
+      const h = a.querySelector(".sf-subheading");
+      const controls = [...a.querySelectorAll("input, select, button")].map((c) => {
+        if (!c.id) c.id = "a11y-sf-c-" + n++;
+        const wrap = c.closest("label");
+        const pointed = c.id && document.querySelector('label[for="' + c.id + '"]');
+        let visible = "";
+        if (c.tagName === "BUTTON") visible = (c.textContent || "").trim();
+        else if (pointed) visible = (pointed.textContent || "").trim();
+        else if (wrap) visible = [...wrap.childNodes].filter((k) => k !== c).map((k) => (k.textContent || "").trim()).join(" ").trim();
+        return { id: c.id, visible, tag: c.tagName };
+      });
+      return { id: a.id, account: h ? (h.textContent || "").trim() : "", controls };
+    });
+  });
+  const bad = [];
+  let controls = 0;
+  for (const a of found) {
+    const ax = await axCDP(cdp, "#" + a.id);
+    if (!ax || ax.role !== "region" || !a.account || !ax.name || ax.name.indexOf(a.account) < 0) {
+      bad.push({ account: a.id, name: a.account, ax: ax && { role: ax.role, name: ax.name } });
+    }
+    for (const c of a.controls) {
+      controls += 1;
+      const cax = await axCDP(cdp, "#" + c.id);
+      const name = ((cax && cax.name) || "").trim();
+      if (name === "" || (c.visible && name.toLowerCase().indexOf(c.visible.toLowerCase().slice(0, 12)) < 0)) {
+        bad.push({ id: c.id, visible: c.visible, name });
+      }
+    }
+  }
+  return { accounts: found.length, controls, bad };
+}
+
+async function serverFiltersSurfaces(page, cdp) {
+  await serverFiltersFill(page);
+  await injectAxe(page);
+  await axeAA(page, "settings-server-filters", "light");
+  const facts = await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const pre = acct.querySelector("pre.sf-script");
+    const r = pre ? pre.getBoundingClientRect() : { width: 0, height: 0 };
+    return {
+      headerField: !!card.querySelector('.sf-condition input[type=text]'),
+      stopTicked: [...card.querySelectorAll(".sf-actions label")].some(
+        (l) => /^Stop/.test(l.textContent || "") && l.querySelector("input").checked,
+      ),
+      moveHasFolder: !!(card.querySelector(".sf-move select") || {}).value,
+      scriptShown: !!pre && r.width > 0 && r.height > 0,
+      scriptFocusable: !!pre && pre.tabIndex === 0,
+      hidden: document.querySelectorAll(".sf-body details, .sf-body [aria-expanded]").length,
+      semantics: (document.querySelector(".sf-semantics") || {}).textContent || "",
+      safety: (document.querySelector(".sf-body") || {}).textContent || "",
+    };
+  });
+  if (!facts.headerField) throw new Fail(39, "SERVERFILTERS: choosing Another header showed no header-name field");
+  if (!facts.stopTicked) throw new Fail(39, "SERVERFILTERS: ticking Move to folder did not tick Stop");
+  if (!facts.scriptShown || !facts.scriptFocusable) throw new Fail(39, "SERVERFILTERS: the generated script is not on screen and focusable: " + JSON.stringify(facts));
+  if (facts.hidden) throw new Fail(39, "SERVERFILTERS: " + facts.hidden + " details/disclosure control(s) in the part");
+  if (!/cannot delete or forward/.test(facts.safety) || !/out-of-office reply always runs first/.test(facts.semantics)) {
+    throw new Fail(39, "SERVERFILTERS: the plain statements about what filters can and cannot do are missing");
+  }
+  const ok = await serverFiltersProblems(page, cdp);
+  if (ok.accounts < 1 || ok.controls < 14) {
+    throw new Fail(39, "SERVERFILTERS " + ok.accounts + " account(s), " + ok.controls + " controls, want >= 1 and >= 14");
+  }
+  if (ok.bad.length > 0) throw new Fail(39, "SERVERFILTERS name: " + JSON.stringify(ok.bad));
+
+  // Save, and require ONE of its outcomes: a lane with no ManageSieve server
+  // refuses, and the refusal must be shown beside Save, in an alert.
+  await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    [...acct.querySelectorAll("button")].find((b) => /^Save filters/.test((b.textContent || "").trim())).click();
+  });
+  let outcome = null;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30000 && !outcome) {
+    outcome = await page.evaluate(() => {
+      const acct = document.querySelector(".sf-account");
+      const err = acct.querySelector(".sf-error");
+      if (err) return { kind: "refused", text: (err.textContent || "").trim().slice(0, 160), alert: err.getAttribute("role") === "alert" };
+      const st = [...acct.querySelectorAll('[role="status"]')].find((e) => /^Saved/.test((e.textContent || "").trim()));
+      if (st) return { kind: "saved", text: (st.textContent || "").trim().slice(0, 160), alert: true };
+      return null;
+    });
+    if (!outcome) await sleep(300);
+  }
+  if (!outcome) throw new Fail(39, "SERVERFILTERS: Save produced neither a saved line nor a refusal within 30s");
+  if (!outcome.alert) throw new Fail(39, "SERVERFILTERS: the refusal is not an alert: " + JSON.stringify(outcome));
+
+  // The in-run negative control: a control with no name must be seen.
+  await page.evaluate(() => {
+    const sel = document.querySelector(".sf-account .sf-condition select");
+    sel.removeAttribute("aria-label");
+  });
+  const broken = await serverFiltersProblems(page, cdp);
+  tally.controlsRun += 1;
+  if (!broken.bad.some((b) => b.id)) {
+    throw new Fail(39, "SERVERFILTERS CONTROLPASSED control-name — a select with no name went unseen");
+  }
+  tally.controlsTripped += 1;
+  console.log("control server-filters-name tripped=yes");
+  tally.serverFilters = 1;
+  console.log(
+    "server-filters    " + ok.accounts + " account block(s) named by their accounts; " + ok.controls +
+      " controls named; header field, Move-ticks-Stop, script on screen, nothing hidden; Save outcome: " +
+      outcome.kind + " (" + outcome.text + "); name control tripped",
   );
 }
 
@@ -9760,6 +9976,56 @@ function settingsHiddenProbe() {
   return { missing: false, found };
 }
 
+/**
+ * In the page. THE STYLE GUIDE, MECHANICALLY (web/STYLE.md): the three rules a screenshot
+ * cannot enforce. Every panel has a title; text in Settings is set in one of the six
+ * sizes of the type scale and no other; no button's label breaks over two lines.
+ * Returns the offenders, so a failure names them.
+ */
+function settingsStyleProbe() {
+  const root = document.querySelector(".settings-page");
+  if (!root) return { missing: true, untitled: [], sizes: [], wrapped: [] };
+  const vis = (el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const SCALE = [1.2857, 1.1429, 1.0714, 1, 0.9286, 0.8571];
+  const untitled = [];
+  for (const p of root.querySelectorAll(".setting")) {
+    const h = p.querySelector(":scope > h3");
+    if (!h || !(h.textContent || "").trim()) untitled.push((p.id || p.className || "panel") + ": " + ((p.querySelector(".setting-body") || {}).id || "?"));
+  }
+  const sizes = new Map();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!(n.nodeValue || "").trim()) continue;
+    const el = n.parentElement;
+    if (!el || !vis(el) || el.closest("script,style,.visually-hidden")) continue;
+    const ratio = parseFloat(getComputedStyle(el).fontSize) / rootPx;
+    if (!SCALE.some((v) => Math.abs(v - ratio) < 0.02)) {
+      const key = ratio.toFixed(3) + "rem on " + el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/)[0] : "");
+      sizes.set(key, (sizes.get(key) || 0) + 1);
+    }
+  }
+  const wrapped = [];
+  for (const b of root.querySelectorAll("button, a.button, .button")) {
+    if (!vis(b) || !(b.textContent || "").trim()) continue;
+    // Per TEXT NODE: a dot or an icon beside the words sits at its own height and is not a second line.
+    const tops = new Set();
+    const tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!(n.nodeValue || "").trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top / 4));
+    }
+    if (tops.size > 1) wrapped.push((b.textContent || "").trim().slice(0, 40));
+  }
+  return { missing: false, untitled, sizes: [...sizes.entries()].map(([k, v]) => k + " x" + v), wrapped };
+}
+
 async function settingsIntegratedSurfaces(page) {
   const failures = [];
   const lines = [];
@@ -9839,6 +10105,53 @@ async function settingsIntegratedSurfaces(page) {
       if (h.missing) failures.push("NOTHINGHIDDEN " + id + ": no .settings-page");
       else if (h.found.length) failures.push("NOTHINGHIDDEN " + id + ": " + h.found.join("; "));
     }
+    // ---- the style guide: titles, the type scale, labels on one line (laptop width) ----
+    const styleSeen = { panels: 0 };
+    for (const id of ids) {
+      await gotoHash(page, "#/settings/" + id);
+      await sleep(900);
+      measured += 1;
+      const st = await page.evaluate(settingsStyleProbe);
+      styleSeen.panels += await page.evaluate(() => document.querySelectorAll(".settings-page .setting").length);
+      if (st.missing) failures.push("SETTINGSSTYLE " + id + ": no .settings-page");
+      if (st.untitled.length) failures.push("SETTINGSSTYLE " + id + ": panel without a title: " + st.untitled.join("; "));
+      if (st.sizes.length) failures.push("SETTINGSSTYLE " + id + ": text outside the type scale: " + st.sizes.join("; "));
+      if (st.wrapped.length) failures.push("SETTINGSSTYLE " + id + ": a button's label wraps: " + st.wrapped.join("; "));
+    }
+    lines.push("settings-style    " + ids.length + " sections, " + styleSeen.panels + " panels: every panel titled, text only in the six sizes of the scale, no button label wraps");
+    // The control: the same probe must name a planted untitled panel, an off-scale size and a wrapped label.
+    tally.controlsRun += 1;
+    await gotoHash(page, "#/settings/appearance");
+    await sleep(600);
+    await page.evaluate(() => {
+      const main = document.querySelector(".settings-panels");
+      const d = document.createElement("section");
+      d.className = "setting setting-static";
+      d.setAttribute("data-style-dummy", "1");
+      const p = document.createElement("p");
+      p.style.fontSize = "0.7rem";
+      p.textContent = "Tiny words";
+      d.appendChild(p);
+      const b = document.createElement("button");
+      b.className = "button";
+      b.style.width = "40px";
+      b.style.whiteSpace = "normal";
+      b.textContent = "A label that cannot fit";
+      d.appendChild(b);
+      main.appendChild(d);
+    });
+    const plantedStyle = await page.evaluate(settingsStyleProbe);
+    await page.evaluate(() => document.querySelectorAll("[data-style-dummy]").forEach((n) => n.remove()));
+    const styleMissed = [
+      plantedStyle.untitled.length ? null : "an untitled panel",
+      plantedStyle.sizes.some((x) => x.startsWith("0.700")) ? null : "an off-scale size",
+      plantedStyle.wrapped.length ? null : "a wrapped button label",
+    ].filter(Boolean);
+    if (styleMissed.length) {
+      throw new Fail(10, "CONTROLPASSED settings-style: the probe did not name " + styleMissed.join(", ") + " (" + JSON.stringify(plantedStyle) + ")");
+    }
+    tally.controlsTripped += 1;
+    lines.push("settings-style    control: a planted untitled panel, a 0.7rem text and a wrapped button label were all named");
     lines.push("nothing-hidden    " + ids.length + " sections: no details, no aria-expanded disclosure, no control named more/show/advanced/expand");
     // The control: the same probe must name a planted disclosure, a planted More and a planted toggle.
     tally.controlsRun += 1;
@@ -9950,6 +10263,8 @@ async function designShots(page) {
     ["settings-top", "#/settings"],
     ["sorting-areas", "#/settings/areas"],
     ["sorting-rules", "#/settings/rules"],
+    // The same page with one server filter built through it (header field, Move, a folder).
+    ["sorting-server-filters", "#/settings/rules", serverFiltersFill],
     ["accounts-identities", "#/settings/identities"],
     ["privacy-senders", "#/settings/senders"],
     ["privacy-keys", "#/settings/keys"],
@@ -9957,29 +10272,135 @@ async function designShots(page) {
     ["device-appearance", "#/settings/appearance"],
   ];
   const only = process.env.A11Y_SHOT_SIZES ? process.env.A11Y_SHOT_SIZES.split(",") : null;
+  // A11Y_SHOT_ALL=1: every one of the 18 sections (and the phone's list screen), each
+  // picture as tall as its content, so a long section is not cut at the window's edge.
+  const all = process.env.A11Y_SHOT_ALL === "1";
+  if (all) {
+    sections.length = 0;
+    sections.push(["00-top", "#/settings"]);
+    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance"]) {
+      sections.push([id, "#/settings/" + id]);
+      // The Rules page again with one server filter built through it.
+      if (id === "rules") sections.push(["rules-filled", "#/settings/rules", serverFiltersFill]);
+    }
+    // A11Y_SHOT_SECTIONS=areas,rules,... keeps only those pictures.
+    const keep = process.env.A11Y_SHOT_SECTIONS ? process.env.A11Y_SHOT_SECTIONS.split(",") : null;
+    if (keep) {
+      const kept = sections.filter(([n]) => keep.includes(n));
+      sections.length = 0;
+      sections.push(...kept);
+    }
+  }
+  // What failed on the way to a picture: a request that never completed, or an HTTP
+  // error, with its path. A picture of "Could not load your rules" is only evidence
+  // of the page if nothing the page asked for was refused.
+  const shotNet = [];
+  const callNames = (r) => {
+    try {
+      return (JSON.parse(r.postData() || "{}").methodCalls || []).map((c) => c[0]).join(",");
+    } catch (e) {
+      return "";
+    }
+  };
+  const onFailed = (r) =>
+    shotNet.push("requestfailed " + r.method() + " " + new URL(r.url()).pathname + " [" + callNames(r) + "] " + ((r.failure() || {}).errorText || ""));
+  const onResponse = (r) => {
+    if (r.status() >= 400) shotNet.push("http " + r.status() + " " + r.request().method() + " " + new URL(r.url()).pathname);
+  };
+  page.on("requestfailed", onFailed);
+  page.on("response", onResponse);
+  // A11Y_SHOT_DIAG=1: record, in the page, every /jmap fetch that rejects, with its error
+  // and when (the answer to "which request failed, and why").
+  if (process.env.A11Y_SHOT_DIAG === "1") {
+    await page.evaluateOnNewDocument(() => {
+      const orig = window.fetch;
+      window.__jf = [];
+      window.fetch = function (input, init) {
+        const url = typeof input === "string" ? input : input && input.url;
+        const p = orig.call(this, input, init);
+        if (url && url.indexOf("/jmap") >= 0 && init && typeof init.body === "string") {
+          let names = "";
+          try {
+            names = JSON.parse(init.body).methodCalls.map((c) => c[0]).join(",");
+          } catch (e) {
+            names = "?";
+          }
+          const t0 = Math.round(performance.now());
+          p.then(
+            (r) => {
+              if (!r.ok) window.__jf.push(names + " HTTP " + r.status + " @" + t0);
+            },
+            (e) => window.__jf.push(names + " REJECTED " + String(e) + " @" + t0 + "+" + (Math.round(performance.now()) - t0) + " aborted=" + !!(init.signal && init.signal.aborted)),
+          );
+        }
+        return p;
+      };
+    });
+  }
   try {
     for (const theme of THEMES.slice(0, 2)) {
       await chooseTheme(page, theme);
       for (const size of SETTINGS_SIZES) {
         if (only && !only.includes(String(size.width))) continue;
         await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
-        for (const [name, hash] of sections) {
-          await load(page, hash);
+        for (const [name, hash, fill] of sections) {
+          if (fill) await fill(page);
+          else await load(page, hash);
           await sleep(1500);
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.
           if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
-            await load(page, hash);
+            const timing = await page.evaluate(() =>
+              "navs=" + performance.getEntriesByType("navigation").length + " now=" + Math.round(performance.now()) +
+              " jmap: " + performance.getEntriesByType("resource").filter((e) => /\/jmap/.test(e.name)).map((e) =>
+                new URL(e.name).pathname + "@" + Math.round(e.startTime) + "+" + Math.round(e.duration) + "=" + (e.responseStatus || 0)).join(" "),
+            );
+            console.log("design-shot-diag  timing " + timing);
+            console.log("design-shot-diag  rejected fetches: " + JSON.stringify(await page.evaluate(() => window.__jf || "(no hook)")));
+            const diag = await page.evaluate(async () => {
+              try {
+                const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+                const acc = Object.keys(sess.accounts)[0];
+                const r = await fetch(sess.apiUrl, {
+                  method: "POST",
+                  credentials: "include",
+                  headers: { "Content-Type": "application/json", Accept: "application/json" },
+                  body: JSON.stringify({ using: Object.keys(sess.capabilities), methodCalls: [["Rule/query", { accountId: acc }, "a"]] }),
+                });
+                return "direct Rule/query: HTTP " + r.status + " " + (await r.text()).slice(0, 200);
+              } catch (e) {
+                return "direct Rule/query threw " + String(e);
+              }
+            });
+            console.log("design-shot-diag  " + hash + " first load failed; " + diag);
+            if (fill) await fill(page);
+            else await load(page, hash);
             await sleep(4000);
+          }
+          if (shotNet.length) {
+            console.log("design-shot-net   " + theme.name + " " + size.name + " " + name + ": " + shotNet.splice(0).join(" | "));
           }
           const fit = await page.evaluate(settingsFitProbe);
           console.log(
             "design-shot       " + theme.name + " " + size.name + " " + name + " page=" + fit.pageW + "px span=" + fit.span + "px (" +
               (fit.ratio * 100).toFixed(0) + "%) columns=" + fit.columns + " sidebar=" + (fit.sidebarHit ? "usable" : fit.sidebarVisible ? "covered" : "none"),
           );
+          if (all) {
+            const extra = await page.evaluate(() => {
+              const m = document.querySelector(".settings-main") || document.querySelector(".settings-side");
+              return m ? Math.max(0, m.scrollHeight - m.clientHeight) : 0;
+            });
+            if (extra > 0) {
+              await page.setViewport({ width: size.width, height: Math.min(size.height + extra, 7000), deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+              await sleep(500);
+            }
+          }
           await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.name + "-" + name + ".png" });
+          if (all) {
+            await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+          }
         }
-        if (size.width === 390 || size.width === 1440) {
+        if (!all && (size.width === 390 || size.width === 1440)) {
           await load(page, "#/all?m=" + FIX.attachment.id);
           await waitForSelectorD(page, "button.message-from-button", { timeout: 30000 });
           await page.click("button.message-from-button");
@@ -9992,6 +10413,8 @@ async function designShots(page) {
   } finally {
     await page.setViewport({ width: 1680, height: 1100, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
   }
+  page.off("requestfailed", onFailed);
+  page.off("response", onResponse);
   console.log("design-shots      saved");
 }
 
@@ -10137,6 +10560,7 @@ async function main() {
     // the settings overlay tripping label-content-name-mismatch — is fixed
     // (#759), and the folded pane is now linted on purpose by foldedSurfaces.
     await outOfOfficeSurfaces(page, cdp);
+    await serverFiltersSurfaces(page, cdp);
     await foldedSurfaces(page, cdp);
     // The v1.103 hardening (ADR-056): the risky-file question, then the re-check
     // on open against the real clamd. Both before anything else that could open
@@ -10251,6 +10675,8 @@ async function main() {
         (tally.followUp ? "ok" : "NOT-RUN") +
         " out_of_office=" +
         (tally.oof ? "ok" : "NOT-RUN") +
+        " server_filters=" +
+        (tally.serverFilters ? "ok" : "NOT-RUN") +
         " folded=" +
         (tally.folded ? "ok" : "NOT-RUN") +
         " phone_width=" +

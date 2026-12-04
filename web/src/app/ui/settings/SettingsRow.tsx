@@ -45,11 +45,12 @@ export function factsText(facts: readonly StateFact[]): string {
 }
 
 /**
- * A panel of the Settings page: a card in the section's grid.
- *
- * `heading` is the panel's name as an `h3`, and is passed ONLY for the second and
- * later panels of a section: the first is the section, and its name is already the
- * `h2`; saying it twice in a row is noise for a screen reader.
+ * A panel of the Settings page: a card in the section's grid. EVERY PANEL HAS THE SAME
+ * ANATOMY (web/STYLE.md "Panel anatomy"): a title, then an optional one-line
+ * description, then who it applies to and what state it is in (the meta lines), then
+ * the controls. The title is always there, including on the first panel of a section;
+ * it is a different phrase from the section's own heading, because saying the same
+ * words twice in a row is what made the first panel look untitled.
  *
  * `wide` makes the card take the whole row of the grid — for the things that are
  * tables or long lists and would be cramped in one column of it. Its body keeps the
@@ -57,39 +58,45 @@ export function factsText(facts: readonly StateFact[]): string {
  */
 export function SettingsPanel({
   id,
-  heading,
+  title,
+  description,
   scopes,
   facts,
   wide,
   blocks,
+  narrow,
   children,
 }: {
   id: string;
-  heading?: string;
+  /** The panel's name: an `h3`. Required, so no panel can be built without one. */
+  title: string;
+  /** One line under the title, in help text. Optional. */
+  description?: string;
   scopes?: readonly SettingsScope[];
   facts?: readonly StateFact[];
   wide?: boolean;
   /** The body is several independent groups: lay them out as a grid inside the card. */
   blocks?: boolean;
+  /** One column of prose and a few controls: the card is capped rather than stretched. */
+  narrow?: boolean;
   children?: ReactNode;
 }): JSX.Element {
   const stated = facts ?? [];
   return (
     <section
-      className={`setting setting-static${wide ? " is-wide" : ""}`}
-      {...(heading ? { "aria-labelledby": `setting-h-${id}` } : {})}
+      className={`setting setting-static${wide ? " is-wide" : ""}${narrow ? " is-narrow" : ""}`}
+      aria-labelledby={`setting-h-${id}`}
     >
-      {heading ? (
-        <h3 className="setting-heading" id={`setting-h-${id}`}>
-          <span className="setting-name">{heading}</span>
-        </h3>
-      ) : null}
+      <h3 className="setting-heading" id={`setting-h-${id}`}>
+        <span className="setting-name">{title}</span>
+      </h3>
+      {description ? <p className="setting-desc">{description}</p> : null}
       {scopes && scopes.length > 0 ? <Scope scopes={scopes} /> : null}
       {stated.length > 0 ? (
         <p className="setting-state">
           {stated.map((fact, i) => (
-            <span key={`${i}-${fact.text}`}>
-              {i > 0 ? <span className="setting-sep"> · </span> : null}
+            <span key={`${i}-${fact.text}`} className="setting-fact-item">
+              {i > 0 ? <span className="setting-sep" aria-hidden="true"> · </span> : null}
               <span className={fact.tone === "warn" ? "setting-fact is-warn" : "setting-fact"}>
                 {fact.text}
               </span>
