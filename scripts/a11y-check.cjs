@@ -10282,6 +10282,16 @@ async function designShots(page) {
       sections.push([id, "#/settings/" + id]);
     }
   }
+  // What failed on the way to a picture: a request that never completed, or an HTTP
+  // error, with its path. A picture of "Could not load your rules" is only evidence
+  // of the page if nothing the page asked for was refused.
+  const shotNet = [];
+  const onFailed = (r) => shotNet.push("requestfailed " + r.method() + " " + new URL(r.url()).pathname + " " + ((r.failure() || {}).errorText || ""));
+  const onResponse = (r) => {
+    if (r.status() >= 400) shotNet.push("http " + r.status() + " " + r.request().method() + " " + new URL(r.url()).pathname);
+  };
+  page.on("requestfailed", onFailed);
+  page.on("response", onResponse);
   try {
     for (const theme of THEMES.slice(0, 2)) {
       await chooseTheme(page, theme);
@@ -10298,6 +10308,9 @@ async function designShots(page) {
             if (fill) await fill(page);
             else await load(page, hash);
             await sleep(4000);
+          }
+          if (shotNet.length) {
+            console.log("design-shot-net   " + theme.name + " " + size.name + " " + name + ": " + shotNet.splice(0).join(" | "));
           }
           const fit = await page.evaluate(settingsFitProbe);
           console.log(
@@ -10332,6 +10345,8 @@ async function designShots(page) {
   } finally {
     await page.setViewport({ width: 1680, height: 1100, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
   }
+  page.off("requestfailed", onFailed);
+  page.off("response", onResponse);
   console.log("design-shots      saved");
 }
 
