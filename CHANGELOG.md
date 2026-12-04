@@ -9,6 +9,8 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.105.0-beta.5] — 2026-12-04
+
 **v1.105 beta 5: server filters, and a tidier Settings.** You can now set your mail provider's own filters from Mailroom. They run on the provider's server as each message arrives, so they keep working in any other mail program and while Mailroom is not running. They are in Settings, under Rules and filters, next to Mailroom's own rules. Settings itself has had a design pass: every panel has the same shape, text and buttons are consistent, and Areas and drawers is much more compact.
 
 ### What's new
