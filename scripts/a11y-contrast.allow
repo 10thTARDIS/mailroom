@@ -205,6 +205,7 @@
 # failure and none was measured. The page is now opaque and full-window, so axe
 # reads it: these are the muted tones that were always there, at the same 5.9:1 they
 # have everywhere on a white face. Nothing about their colour changed.
+.feed-held 5.3 the note that another area already holds a feed, beside its checkbox in the Areas table (v1.105 beta 5)
 .setting-footer 5.9 the note under Appearance saying it applies to this web app
 .empty 5.9 an empty list's sentence (Rules, Saved searches)
 .sheet-section 5.9 a small-caps group heading inside a Settings section (Identities, Senders)

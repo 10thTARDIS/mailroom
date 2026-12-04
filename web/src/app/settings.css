@@ -270,6 +270,12 @@
   max-width: 70ch;
 }
 
+/* The scope sentence is read, not skimmed past: full-strength text (it clears the
+   enhanced contrast bar the muted colour does not). */
+.setting-scope-explain {
+  color: var(--fg);
+}
+
 .setting-scope {
   display: flex;
   flex-wrap: wrap;
@@ -901,101 +907,9 @@
 
 /* ---- text size and rows (#514) ------------------------------------------ */
 
-/* THE SLIDER IS A TRACK WITH FIVE MARKS AND NO THUMB TO DRAG, and that is the
-   honest drawing of what it is: a five-stop range whose stops are named words
-   sitting directly underneath it. It carries the keyboard (one tab stop,
-   arrows, Home/End) and the announcement (`aria-valuetext` says "Large", not
-   "4"); the words below carry the pointer.
-
-   NOTHING HERE IS FIXED-SIZE. The whole control is in `em`, so it grows with
-   the setting it sets — which is the clearest possible confirmation that the
-   click took: the control you just used is now bigger. */
-.text-size-slider {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  width: 100%;
-  height: 1.6em;
-  padding: 0 0.4em;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-sunken);
-  cursor: pointer;
-}
-
-.text-size-slider:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* One mark per step, evenly spaced, growing left to right so the direction of
-   the range is visible without reading the words — the same fact the words say,
-   in a second channel. */
-.text-size-tick {
-  flex: 1 1 0;
-  height: 0.25em;
-  margin: 0 0.15em;
-  border-radius: 999px;
-  background: var(--border-strong);
-}
-
-.text-size-tick:nth-child(2) { height: 0.35em; }
-.text-size-tick:nth-child(3) { height: 0.45em; }
-.text-size-tick:nth-child(4) { height: 0.55em; }
-.text-size-tick:nth-child(5) { height: 0.65em; }
-
-.text-size-tick.is-current {
-  background: var(--accent);
-}
-
-.text-size-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-/* Each word is drawn at the size it SETS. The control is the specimen: you can
-   see what "Largest" means before choosing it, which is the one thing a row of
-   equal-sized words cannot tell you. Capped well below the biggest step so the
-   five buttons still fit a line on a settings sheet. */
-.text-size-step[data-size="xs"] { font-size: 0.8571rem; }
-.text-size-step[data-size="s"] { font-size: 0.9286rem; }
-.text-size-step[data-size="m"] { font-size: 1rem; }
-.text-size-step[data-size="l"] { font-size: 1.1429rem; }
-.text-size-step[data-size="xl"] { font-size: 1.2857rem; }
-
-/* The chosen one. `--bg-selected` with `--fg` on it rather than the accent fill
-   a primary button uses: that pair is one tokens.css already promises and
-   checks in both themes (@contrast fg/bg-selected), and it is the same "this is
-   the current one" colour every selected row in this app already uses. The
-   border is the second channel — never colour alone. */
-.text-size-step.is-current {
-  background: var(--bg-selected);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-/* Two options that are one choice, so they are drawn as one object. Still a
-   radio group underneath (AppearanceRow.tsx says why); this is only the look. */
-.segmented {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.segmented-option {
-  padding: 0.2em 0.6em;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-raised);
-}
-
-.segmented-option:has(input:checked) {
-  background: var(--bg-selected);
-  border-color: var(--accent);
-  font-weight: 600;
-}
+/* The text size and the row layout are radio groups like every other choice on the
+   page (.choice-row in the style layer below); beta 5 removed the slider track and
+   the segmented look that used to be drawn here. */
 
 /* Quiet hours (#59): two time fields side by side where there is room, the
    days as a wrapping row of checkboxes, everything stacking at phone width. */
@@ -1040,11 +954,9 @@
 .cleanup-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 16px;
+  align-items: flex-start;
+  gap: 16px 32px;
 }
-.cleanup-controls fieldset { border: 0; margin: 0; padding: 0; }
-.cleanup-controls legend { padding: 0; margin-bottom: 2px; }
 .cleanup-item { flex-direction: row; }
 .cleanup-facts { flex-basis: 100%; }
 .cleanup-actions {
@@ -1391,7 +1303,9 @@
 .settings-page .key-history-heading,
 .settings-page .apikey-revoked-heading,
 .settings-page .areas-table thead th,
-.settings-page .setting-operator-title {
+.settings-page .setting-operator-title,
+.settings-page .rule-form h3,
+.settings-page .rule-tighten h4 {
   margin: 0 0 8px;
   padding: 0;
   font-size: 0.9286rem;
@@ -1651,7 +1565,7 @@
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: transparent;
-  color: var(--fg-muted);
+  color: var(--fg);
   font-size: 0.8571rem;
   font-weight: 600;
   line-height: 1.5;

@@ -145,10 +145,11 @@ export function CleanupBody(): JSX.Element {
   return (
     <>
       <form className="menu-group cleanup-controls" aria-label={t("cleanup.controls")} onSubmit={(e) => e.preventDefault()}>
-        <fieldset className="segmented">
+        <fieldset className="menu-group">
           <legend>{t("cleanup.groupBy")}</legend>
+          <div className="choice-row">
           {(["address", "domain", "list"] as const).map((g) => (
-            <label key={g} className="segmented-option">
+            <label key={g} className="radio">
               <input
                 type="radio"
                 name="cleanup-group"
@@ -161,15 +162,18 @@ export function CleanupBody(): JSX.Element {
               {t(`cleanup.groupBy.${g}`)}
             </label>
           ))}
+          </div>
         </fieldset>
-        <fieldset className="segmented">
+        <fieldset className="menu-group">
           <legend>{t("cleanup.sort")}</legend>
+          <div className="choice-row">
           {(["volume", "neglect"] as const).map((s) => (
-            <label key={s} className="segmented-option">
+            <label key={s} className="radio">
               <input type="radio" name="cleanup-sort" checked={sort === s} onChange={() => setSort(s)} />
               {t(`cleanup.sort.${s}`)}
             </label>
           ))}
+          </div>
         </fieldset>
         <label className="field">
           <span className="field-label">{t("cleanup.window")}</span>

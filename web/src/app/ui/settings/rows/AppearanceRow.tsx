@@ -357,11 +357,9 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
         </div>
       </fieldset>
 
-      {/* ROWS (#514). Radios, styled as a segmented control, for the reason the
-          three groups around it are radios: this is a settings page, the
-          fieldset+legend is already the group name, and a radio group is the
-          one shape every assistive technology reads as "one of these". The
-          segmented LOOK is CSS. */}
+      {/* ROWS (#514). Radios, like the groups around it: the fieldset+legend is the
+          group name, and a radio group is the one shape every assistive technology
+          reads as "one of these". */}
       <fieldset className="menu-group">
         <legend>
           {t("settings.rows")}
