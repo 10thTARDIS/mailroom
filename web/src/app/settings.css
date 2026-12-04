@@ -2044,7 +2044,7 @@
   flex-direction: column;
   gap: 4px;
   font-size: 0.8571rem;
-  color: var(--fg-muted);
+  color: var(--fg);
 }
 
 .sf-list {
