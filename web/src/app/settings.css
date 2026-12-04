@@ -355,7 +355,9 @@
    room, stacked when there is not. The rules editor gets the larger share. */
 .rules-and-filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  /* Side by side only when each part gets 40rem or more: the filter editor's condition
+     rows need the width, and a laptop shows the two stacked. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 40rem), 1fr));
   gap: 16px 32px;
   align-items: start;
 }
@@ -379,6 +381,16 @@
 .areas-tools > .menu-group,
 .areas-tools > form {
   min-width: 0;
+}
+
+.areas-tools {
+  max-width: 84rem;
+}
+
+.settings-page .areas-tools .field-inline > .text-input {
+  flex: 1 1 10rem;
+  width: auto;
+  max-width: 22rem;
 }
 
 
@@ -2068,7 +2080,7 @@
 
 .sf-head label:not(.checkbox),
 .sf-match label {
-  flex: 0 0 5rem;
+  flex: 0 0 8rem;
   font-size: 0.9286rem;
   font-weight: 600;
 }
@@ -2188,4 +2200,10 @@
 
 .sf-dirty {
   margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-selected);
+  color: var(--fg);
 }
+

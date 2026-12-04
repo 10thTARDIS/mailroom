@@ -10309,6 +10309,34 @@ async function designShots(page) {
   };
   page.on("requestfailed", onFailed);
   page.on("response", onResponse);
+  // A11Y_SHOT_DIAG=1: record, in the page, every /jmap fetch that rejects, with its error
+  // and when (the answer to "which request failed, and why").
+  if (process.env.A11Y_SHOT_DIAG === "1") {
+    await page.evaluateOnNewDocument(() => {
+      const orig = window.fetch;
+      window.__jf = [];
+      window.fetch = function (input, init) {
+        const url = typeof input === "string" ? input : input && input.url;
+        const p = orig.call(this, input, init);
+        if (url && url.indexOf("/jmap") >= 0 && init && typeof init.body === "string") {
+          let names = "";
+          try {
+            names = JSON.parse(init.body).methodCalls.map((c) => c[0]).join(",");
+          } catch (e) {
+            names = "?";
+          }
+          const t0 = Math.round(performance.now());
+          p.then(
+            (r) => {
+              if (!r.ok) window.__jf.push(names + " HTTP " + r.status + " @" + t0);
+            },
+            (e) => window.__jf.push(names + " REJECTED " + String(e) + " @" + t0 + "+" + (Math.round(performance.now()) - t0) + " aborted=" + !!(init.signal && init.signal.aborted)),
+          );
+        }
+        return p;
+      };
+    });
+  }
   try {
     for (const theme of THEMES.slice(0, 2)) {
       await chooseTheme(page, theme);
@@ -10328,6 +10356,7 @@ async function designShots(page) {
                 new URL(e.name).pathname + "@" + Math.round(e.startTime) + "+" + Math.round(e.duration) + "=" + (e.responseStatus || 0)).join(" "),
             );
             console.log("design-shot-diag  timing " + timing);
+            console.log("design-shot-diag  rejected fetches: " + JSON.stringify(await page.evaluate(() => window.__jf || "(no hook)")));
             const diag = await page.evaluate(async () => {
               try {
                 const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();

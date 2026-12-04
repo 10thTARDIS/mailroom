@@ -433,9 +433,9 @@ function AccountFilters({ initial, bounds }: { initial: ServerFilters; bounds: B
         </button>
       </div>
       {dirty && !error && (
-        <p className="sf-dirty" role="status"><span className="chip chip-changed">
+        <p className="sf-dirty" role="status">
           {t("sf.unsaved")}
-        </span></p>
+        </p>
       )}
       {error && (
         <p className="field-hint sf-error warn" role="alert">
