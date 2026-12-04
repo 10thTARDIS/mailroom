@@ -928,7 +928,6 @@ function FoldersControl({ accountId }: { accountId: Id }): JSX.Element {
  */
 function IdentitiesControl({ accountId }: { accountId: Id }): JSX.Element {
   const state = useMailState();
-  const go = useKeepScope();
   const count = Object.values(state.identities).filter((i) => i.accountId === accountId).length;
 
   return (
@@ -984,7 +983,6 @@ export function AccountsBody({ accountId }: { accountId: Id | null }): JSX.Eleme
 }
 
 function BackToAccounts(): JSX.Element {
-  const go = useKeepScope();
   return (
     <SettingsLink to={{ page: "settings", section: "accounts" }} className="setting-back">
       ‹ {t("settings.account.back")}

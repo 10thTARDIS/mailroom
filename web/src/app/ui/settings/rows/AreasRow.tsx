@@ -347,7 +347,6 @@ function AreaTableRow({
   onMove: (delta: -1 | 1) => void;
 }): JSX.Element {
   const { actions } = useApp();
-  const go = useKeepScope();
   const rowRef = useRef<HTMLTableRowElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -615,7 +614,7 @@ function AreaTableRow({
         </button>
         <button
           type="button"
-          className="link-button areas-delete"
+          className="button button-quiet button-danger areas-delete"
           aria-label={t("settings.areas.deleteNamed", { name: area.name })}
           onClick={() => setConfirming(true)}
         >
@@ -875,7 +874,6 @@ export function AreasBody({
   areaId: Id | null;
 }): JSX.Element {
   const { actions } = useApp();
-  const go = useKeepScope();
   const state = useMailState();
   const prefs = state.deskPreferences;
   // The same total order the desk and the rail use (core/desk.ts deskSections,

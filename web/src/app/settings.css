@@ -1488,7 +1488,7 @@
      .icon-button               a glyph with an accessible name (up, down), square
    `.link-button` is what older rows were built with: here it IS a quiet button, so no
    action is drawn as an underlined link (links go places; see above). */
-.settings-page :is(.button, .link-button, .icon-button, .primary-button, .secondary-button) {
+.settings-page :is(.button, .button-quiet, .link-button, .icon-button, .primary-button, .secondary-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1506,11 +1506,11 @@
   cursor: pointer;
 }
 
-.settings-page :is(.button, .link-button, .icon-button, .primary-button, .secondary-button):hover {
+.settings-page :is(.button, .button-quiet, .link-button, .icon-button, .primary-button, .secondary-button):hover {
   background: var(--bg-hover);
 }
 
-.settings-page :is(.button-quiet, .link-button) {
+.settings-page :is(.button-quiet, .link-button, .secondary-button) {
   border-color: var(--border);
 }
 
@@ -1522,7 +1522,9 @@
   font-weight: 600;
 }
 
-.settings-page .button-danger {
+.settings-page .button-danger,
+.settings-page .button-quiet.button-danger,
+.settings-page .link-button.button-danger {
   border-color: var(--danger);
   background: var(--bg-raised);
   color: var(--danger);
@@ -1537,7 +1539,7 @@
   padding: 0;
 }
 
-.settings-page :is(.button, .link-button, .icon-button):disabled {
+.settings-page :is(.button, .button-quiet, .link-button, .icon-button):disabled {
   border-color: var(--border);
   background: var(--bg-raised);
   color: var(--fg-muted);
@@ -1889,7 +1891,7 @@
 /* ---- phone --------------------------------------------------------------- */
 
 @media (max-width: 899px) {
-  .settings-page :is(.button, .link-button, .icon-button, .text-input, .select, .primary-button, .secondary-button) {
+  .settings-page :is(.button, .button-quiet, .link-button, .icon-button, .text-input, .select, .primary-button, .secondary-button) {
     min-height: max(44px, 2.5714rem);
   }
 

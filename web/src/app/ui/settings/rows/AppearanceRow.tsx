@@ -51,8 +51,6 @@ import {
   loadTextSize,
   loadTheme,
   pctToPx,
-  stepFromTextSize,
-  textSizeFromStep,
 } from "../../../prefs";
 import type { Density, PaneLayout, RowLayout, TextSize, Theme } from "../../../prefs";
 import { useApp, useMailState } from "../../../state";
@@ -82,10 +80,6 @@ export interface AppearanceApi {
   pickTheme: (v: Theme) => void;
   pickDensity: (v: Density) => void;
   pickTextSize: (v: TextSize) => void;
-  /** Move the text size by whole steps — what the slider's arrow keys do.
-   * CLAMPED at both ends by prefs.ts's textSizeFromStep, so → at Largest stays
-   * at Largest rather than wrapping round to Smallest. */
-  stepTextSize: (delta: number) => void;
   pickRowLayout: (v: RowLayout) => void;
   pickOpens: (v: "beside" | "focused") => void;
   resetSplit: () => void;
@@ -163,13 +157,6 @@ export function useAppearance(): AppearanceApi {
     void actions.saveClientPreferences({ textSize: v });
   };
 
-  const stepTextSize = (delta: number): void => {
-    const next = textSizeFromStep(stepFromTextSize(textSize) + delta);
-    // A key press that lands on the step you are already on writes nothing:
-    // arrowing into the end of the range must not fire a request per keystroke.
-    if (next !== textSize) pickTextSize(next);
-  };
-
   const pickRowLayout = (v: RowLayout): void => {
     setRowLayout(v);
     applyRowLayout(v);
@@ -215,7 +202,6 @@ export function useAppearance(): AppearanceApi {
     pickTheme,
     pickDensity,
     pickTextSize,
-    stepTextSize,
     pickRowLayout,
     pickOpens,
     resetSplit,
@@ -287,7 +273,6 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
     pickTheme,
     pickDensity,
     pickTextSize,
-    stepTextSize,
     pickRowLayout,
     pickOpens,
     resetSplit,

@@ -1382,7 +1382,7 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
                         >
                           {t("rules.edit")}
                         </button>
-                        <button type="button" className="link-button" onClick={() => void remove(r)}>
+                        <button type="button" className="link-button button-danger" onClick={() => void remove(r)}>
                           {t("rules.delete")}
                         </button>
                       </span>
