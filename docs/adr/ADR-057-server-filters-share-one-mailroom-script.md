@@ -28,7 +28,7 @@ run.
    - Mailroom writes, activates and deletes only this script, plus the old
      `mailroom-vacation` while it migrates.
    - The script is rendered from Mailroom's stored state on every change: the
-     filter list, then the reply block. It is never patched in place.
+     reply block, then the filter list (§4). It is never patched in place.
    - **Migration.** The first write after upgrade, of either filters or the
      reply, follows ADR-034's install sequence: PUTSCRIPT `mailroom`,
      CHECKSCRIPT, LISTSCRIPTS, SETACTIVE `mailroom`, then DELETESCRIPT
@@ -82,14 +82,32 @@ run.
    §3's rule that Mailroom leaves the user's own active script alone carries
    over.
 9. **Filters are per account and stored in Mailroom.**
-   - They live in a new `app.server_filters` table: `user_id`, `account_id`,
-     order and the JSON-free columns for each condition and action row. It is
-     RLS-forced like every user table.
-   - Filters are not JMAP mail objects, so there is no `change_log` row. They
-     are settings, like the reply.
+   - They live in `app.server_filters` (one row per filter, in order) with
+     `app.server_filter_conditions` and `app.server_filter_actions` beneath it,
+     all JSON-free columns, all RLS-forced like every user table. A fourth
+     table, `app.server_script`, records what Mailroom last saw of the one
+     script (its SHA-256, the old script's SHA-256 until it is deleted, drift
+     state), because that state is shared by the reply and the filters.
+   - The list is a JMAP object, `ServerFilters`, one per mail account with the
+     account's id as its id (as `OutOfOffice` is), so it has a change state
+     and every change to the list or to the script's recorded state appends
+     one `change_log` row in the same transaction. *Amended at build time:*
+     this sentence first said "Filters are not JMAP mail objects, so there is
+     no `change_log` row". The API exposes the list through `ServerFilters/get`
+     and `/set` with a state string, and the load-bearing invariant covers
+     every JMAP-visible object, so the settings-only reading did not hold.
+   - A filter's name is stored and shown, and is never rendered into the
+     script, not even as a comment.
    - Folders are named by mailbox id and resolved to the server's folder name
-     when the script is rendered. A folder renamed or deleted in Mailroom
-     marks its filters "needs a folder" and is not rendered.
+     when the script is rendered. Each move also stores the server's folder
+     name as of the last save, with no foreign key to the mailbox: a folder
+     that is deleted, or renamed since, marks its filter "needs a folder"
+     (`needsFolder` in the API); the filter is kept and is not rendered. Saving
+     it again re-points it at the folder's current name.
+   - When another script is active the list is still saved, marked
+     `not_on_server` with the refusal's sentence, so nothing typed is lost
+     (§5). Any other failure (invalid, too large, an extension the server
+     lacks, unreachable) saves nothing.
 
 ## How filters and Mailroom's own sorting meet
 

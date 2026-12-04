@@ -476,7 +476,11 @@ func mirror(row store.OutOfOffice, script store.ServerScript) store.OutOfOffice 
 	if script.InstalledSHA256 == nil && row.InstalledSHA256 != nil {
 		return row
 	}
+	// The reply's own row keeps the script's hash while the reply is in it.
 	row.InstalledSHA256 = nil
+	if row.Enabled {
+		row.InstalledSHA256 = script.InstalledSHA256
+	}
 	if !row.Enabled {
 		row.ServerState, row.ServerDetail = string(StateOff), ""
 		if script.ServerState == string(StateOff) {

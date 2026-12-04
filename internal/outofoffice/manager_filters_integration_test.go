@@ -122,10 +122,10 @@ func TestReplyAndFiltersShareTheScript(t *testing.T) {
 	}
 	sc, _ := ours(f)
 	i, j := strings.Index(sc.Body, "vacation :days"), strings.Index(sc.Body, "# Filter 1")
-	if i < 0 || j < 0 || i > j || strings.Count(sc.Body, "fileinto") != 1 {
+	if i < 0 || j < 0 || i > j || strings.Count(sc.Body, `fileinto "`) != 1 {
 		t.Fatalf("combined script:\n%s", sc.Body)
 	}
-	if string(ov.InstalledSHA256) != "" || ov.ServerState != "active" {
+	if string(ov.InstalledSHA256) != string(shaOf(sc.Body)) || ov.ServerState != "active" {
 		t.Fatalf("the reply's row mirrors the shared script: %+v", ov.OutOfOffice)
 	}
 	// Turning the reply off rewrites the script without it; the filter stays.
@@ -235,35 +235,28 @@ func TestFolderGoneMarksTheFilterNeedsAFolder(t *testing.T) {
 	if strings.Contains(got.Script, "fileinto") {
 		t.Errorf("a filter that needs a folder is in the script view:\n%s", got.Script)
 	}
-	// A new filter beside them: saved; the two that need a folder are kept but
-	// not rendered. The script on the server holds only the new one.
+	// Saving the list again: the renamed folder's filter is re-pointed at the
+	// folder's current name (saving is the user's confirmation); the deleted
+	// folder's filter stays "needs a folder" and is not rendered; a new filter
+	// beside them goes in. The rest of the list is not held up by the one gone.
 	other := h.folder(t, userID, accountID, "Other")
 	list := append(v.filtersAsInput(), moveFilter(other, "other@example.com"))
 	got, err = m.SetFilters(ctx, userID, accountID, list)
 	if err != nil {
-		t.Fatalf("SetFilters with filters that need a folder: %v", err)
+		t.Fatalf("SetFilters with a filter that needs a folder: %v", err)
 	}
-	if len(got.Filters) != 3 || !got.Filters[0].NeedsFolder || !got.Filters[1].NeedsFolder || got.Filters[2].NeedsFolder {
+	if len(got.Filters) != 3 || got.Filters[0].NeedsFolder || !got.Filters[1].NeedsFolder || got.Filters[2].NeedsFolder {
 		t.Fatalf("views: %+v", got.Filters)
 	}
 	sc, _ := ours(f)
-	if strings.Count(sc.Body, "fileinto") != 1 || !strings.Contains(sc.Body, `fileinto "Other"`) {
+	if strings.Count(sc.Body, `fileinto "`) != 2 || !strings.Contains(sc.Body, `fileinto "Newsletters"`) ||
+		!strings.Contains(sc.Body, `fileinto "Other"`) || strings.Contains(sc.Body, "Bills") {
 		t.Fatalf("server script:\n%s", sc.Body)
 	}
 	// Pointing a filter at a folder that never existed is refused.
 	bad := []serverfilter.Filter{moveFilter(store.NewULID(), "x@example.com")}
 	if _, err := m.SetFilters(ctx, userID, accountID, bad); !errors.Is(err, serverfilter.ErrInvalid) {
 		t.Fatalf("a new filter naming a nonexistent folder: %v", err)
-	}
-	// Saving the renamed folder's filter again re-points it at the new name.
-	fixed := got.filtersAsInput()[:1]
-	got, err = m.SetFilters(ctx, userID, accountID, fixed)
-	if err != nil || got.Filters[0].NeedsFolder {
-		t.Fatalf("re-saving the renamed folder's filter: %+v %v", got.Filters, err)
-	}
-	sc, _ = ours(f)
-	if !strings.Contains(sc.Body, `fileinto "Newsletters"`) {
-		t.Fatalf("server script after re-save:\n%s", sc.Body)
 	}
 }
 
@@ -323,8 +316,9 @@ func TestMigrationOnTheFirstFilterWrite(t *testing.T) {
 		t.Fatal("the old script was not deleted although it was exactly what Mailroom stored")
 	}
 	assertImportedUntouched(t, f)
-	if h.count(t, `SELECT count(*) FROM app.out_of_office WHERE account_id = $1 AND installed_sha256 IS NULL AND server_state = 'active'`, accountID.String()) != 1 {
-		t.Error("the reply's row still points at the old script")
+	if h.count(t, `SELECT count(*) FROM app.out_of_office WHERE account_id = $1 AND installed_sha256 = $2 AND server_state = 'active'`,
+		accountID.String(), shaOf(sc.Body)) != 1 {
+		t.Error("the reply's row does not point at the new script")
 	}
 	if h.count(t, `SELECT count(*) FROM app.server_script WHERE account_id = $1 AND legacy_sha256 IS NULL AND NOT legacy_kept`, accountID.String()) != 1 {
 		t.Error("the script row still carries the old SHA-256")

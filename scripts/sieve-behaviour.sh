@@ -36,15 +36,16 @@ expect() { # script message want(REPLY|none)
 # --- Server filters (#29, ADR-057): the same interpreter, the filters' own
 # scripts. mkm writes a message with extra header lines; run prints what
 # sieve-test did.
-mkm() { # file from subject extra-headers
-  printf 'From: %s\r\nTo: me@example.com\r\nSubject: %s\r\nMessage-ID: <%s@example.test>\r\n%sbody\r\n' "$2" "$3" "$1" "$4" > "$DIR/$1.eml"
+mkm() { # file from subject extra-header (one line, no line break, or empty)
+  extra=""; [ -n "$4" ] && extra="$4"$'\r\n'
+  printf 'From: %s\r\nTo: me@example.com\r\nSubject: %s\r\nMessage-ID: <%s@example.test>\r\n%s\r\nbody\r\n' "$2" "$3" "$1" "$extra" > "$DIR/$1.eml"
 }
 HOSTILE='a"; discard; redirect "x@example.test"; "\\ \*'
 mkm fnews a@news.example.com hello ""
 mkm fhostile x@example.org "$HOSTILE" ""
-mkm flist z@example.org hello "$(printf 'List-Id: <list.example.com>\r\n')"
-mkm fcc z@example.org hello "$(printf 'Cc: team@example.com\r\n')"
-mkm fprio z@example.org hello "$(printf 'X-Priority: 1\r\n')"
+mkm flist z@example.org hello "List-Id: <list.example.com>"
+mkm fcc z@example.org hello "Cc: team@example.com"
+mkm fprio z@example.org hello "X-Priority: 1"
 mkm fstar z@example.org 'hello*' ""
 mkm fplain z@example.org hello ""
 mkm ffriend friend@example.net hello ""
