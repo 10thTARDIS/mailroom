@@ -11,7 +11,7 @@ With your mail provider, as always. Mailroom keeps a synchronised copy on the se
 
 ## Can I still use my phone's mail app?
 
-Yes. Your provider still holds your mail, so any mail app works alongside Mailroom. Read, unread, star and archive changes sync both ways. Some things stay inside Mailroom: areas, and labels marked "stays in Mailroom". Muting is also Mailroom-only.
+Yes. Your provider still holds your mail, so any mail app works alongside Mailroom. Read, unread, in-tray and archive changes sync both ways. Some things stay inside Mailroom: areas, and labels marked "stays in Mailroom". Muting is also Mailroom-only.
 
 ## What happens if Mailroom is down?
 
@@ -35,7 +35,7 @@ Most actions show a message with **Undo** for a few seconds; `Ctrl/⌘+Z` does t
 
 ## How do I stop Mailroom learning where I file things?
 
-Move a message back to the right area to correct it. To switch it off, untick **Sort new mail into areas by learning from your moves** in Settings → **Areas and drawers**. See [Learned sorting](sorting.md#learned-sorting).
+Move a message back to the right area to correct it. To switch it off, untick **Sort new mail into areas by learning from your moves** in Settings → **Sorting** → **Learned sorting**. See [Learned sorting](sorting.md#learned-sorting).
 
 ## Does it send my mail to an AI?
 
@@ -47,7 +47,7 @@ Technically, yes: whoever runs the server holds the stored copy and the keys tha
 
 ## Why is mail missing or late?
 
-Open **Account health** from the account switcher. It shows whether each account is syncing, and any stuck changes. A paused account stops receiving new mail until you choose **Resume sync**. If an account says it **needs reconnecting**, choose **Reconnect**: nothing is lost in the meantime.
+Open **Account health** from the account switcher, or look under Settings → **Accounts**. A dot beside the account switcher means an account needs attention. Account health shows whether each account is syncing, and any stuck changes. A paused account stops receiving new mail until you choose **Resume sync**. If an account says it **needs reconnecting**, choose **Reconnect**: nothing is lost in the meantime.
 
 ## Why does Mailroom say "Offline" when my connection is fine?
 
@@ -56,11 +56,11 @@ in again, your sign-in had expired; Mailroom takes you there by itself when it c
 
 ## Why am I not getting notifications?
 
-Notifications are per device: turn them on in Settings → **Notifications** on each one. Check the choice under **This device notifies you about**, any **Quiet hours**, and that the account is ticked under **Accounts that notify**. On iPhone, install Mailroom to the Home Screen first.
+Notifications are per device: turn them on in Settings → **Accounts** → **Notifications** on each one. Check the choice under **This device notifies you about**, any **Quiet hours**, and that the account is ticked under **Accounts that notify**. On iPhone, install Mailroom to the Home Screen first.
 
 ## How do I export or delete my data?
 
-Your operator does this for you. See Settings → **Data**.
+Your operator does this for you. See Settings → **Data** → **Export and delete**.
 
 ## Related
 

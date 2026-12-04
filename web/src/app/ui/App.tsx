@@ -28,7 +28,7 @@ import { DeskRoute } from "./routes/DeskRoute";
 import { ListRoute } from "./routes/ListRoute";
 import { OutboxRoute } from "./routes/OutboxRoute";
 import { TrayRoute } from "./routes/TrayRoute";
-import { SettingsRoute } from "./routes/SettingsRoute";
+import { SettingsRoute, SettingsSheets } from "./routes/SettingsRoute";
 import { ComposeRoute } from "./routes/ComposeRoute";
 import { ContactsRoute } from "./routes/ContactsRoute";
 import { SetupRoute } from "./setup/SetupRoute";
@@ -82,9 +82,15 @@ export function App(): JSX.Element {
   // away and the rail is where every other exit lives.
   const setup = route.page === "setup";
 
+  // SETTINGS IS A PLACE, NOT AN OVERLAY (v1.105 beta 4). It takes the main area
+  // beside the sidebar, the way the setup wizard above does, so the rail stays
+  // visible and one click on any of it leaves. The keyboard sheet (`#/settings/
+  // shortcuts`) is the exception: it is a sheet over whatever list is underneath.
+  const settings = route.page === "settings" && route.section !== "shortcuts";
+
   return (
     <Shell
-      overlays={<SettingsRoute />}
+      overlays={<SettingsSheets />}
       // Not an overlay: the composer takes the reading-pane column, which means it
       // is a child of the workspace grid (ui/Shell.tsx says why the two are
       // different props).
@@ -92,6 +98,8 @@ export function App(): JSX.Element {
     >
       {setup ? (
         <SetupRoute />
+      ) : settings ? (
+        <SettingsRoute />
       ) : route.page === "contacts" ? (
         // CONTACTS (#816): a main-area route with no Email/query behind it,
         // branched here for the reason the outbox is.

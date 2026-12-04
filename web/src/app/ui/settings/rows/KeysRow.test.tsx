@@ -144,10 +144,10 @@ describe("your keys", () => {
     expect(host.textContent).toContain("can't make, import, extend, back up or revoke keys");
   });
 
-  it("a revoked key is under History, and offers only a backup", () => {
+  it("a revoked key is under History, on screen, and offers only a backup", () => {
     render(loaded([USER_KEY_REVOKED]));
-    expect(cards()).toHaveLength(0);
-    flushSync(() => host.querySelector<HTMLButtonElement>(".key-history-toggle")!.click());
+    expect(host.querySelector(".key-history-toggle")).toBeNull();
+    expect(host.querySelector(".key-history-heading")!.textContent).toContain("History (1)");
     const card = cards()[0]!;
     expect([...card.querySelectorAll(".own-key-actions button")].map((b) => b.textContent)).toEqual(["Back up…"]);
     expect(card.textContent).toContain("Revoked on 21 Oct 2026");

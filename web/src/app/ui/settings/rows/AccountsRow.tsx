@@ -53,6 +53,7 @@ import { useApp, useMailState } from "../../../state";
 import type { Account, AccountGmailImport, AccountHealth, Id, Rule } from "../../../../core/jmap/types";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { syncedAgoText } from "../../desk/format";
+import { AccountHealthContent } from "../../AccountHealthPanel";
 import { forgetAccounts, useAccounts } from "../../useAccounts";
 import type { AccountEntry } from "../../useAccounts";
 import {
@@ -67,6 +68,7 @@ import type { AccountFormValues } from "../../AddAccountWizard";
 import { ACCOUNT_COLOR_PRESETS } from "../accountColor";
 import { foldersForAccount } from "../foldersForAccount";
 import { useKeepScope } from "../nav";
+import { SettingsLink } from "../SettingsLink";
 import { AccountPushToggle } from "./NotificationControls";
 import { OAuthConnectButtons } from "./OAuthConnect";
 import { KeyConfirmDialog } from "../keys/KeyDialog";
@@ -199,6 +201,11 @@ function AccountList(): JSX.Element {
       </ul>
       <OAuthConnectButtons />
       <AddAccountWizard trigger="words" />
+      {/* THE SAME HEALTH CARDS THE ACCOUNT SWITCHER OPENS TO (#162): sync state,
+          delivery failures, send quota. Settings is where someone goes to fix an
+          account, so the health is here too, not only behind the rail. */}
+      <h4 className="sheet-section">{t("settings.accounts.health")}</h4>
+      <AccountHealthContent refresh={false} />
     </>
   );
 }
@@ -921,7 +928,6 @@ function FoldersControl({ accountId }: { accountId: Id }): JSX.Element {
  */
 function IdentitiesControl({ accountId }: { accountId: Id }): JSX.Element {
   const state = useMailState();
-  const go = useKeepScope();
   const count = Object.values(state.identities).filter((i) => i.accountId === accountId).length;
 
   return (
@@ -929,13 +935,9 @@ function IdentitiesControl({ accountId }: { accountId: Id }): JSX.Element {
       <legend>{t("settings.account.identities")}</legend>
       <p className="menu-note">{tCount("settings.state.identityCount", count)}</p>
       {count === 0 ? <p className="menu-note">{t("settings.account.noAddress")}</p> : null}
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => go({ page: "settings", section: "identities" })}
-      >
+      <SettingsLink to={{ page: "settings", section: "identities" }}>
         {t("settings.account.identities.open")}
-      </button>
+      </SettingsLink>
     </fieldset>
   );
 }
@@ -981,15 +983,10 @@ export function AccountsBody({ accountId }: { accountId: Id | null }): JSX.Eleme
 }
 
 function BackToAccounts(): JSX.Element {
-  const go = useKeepScope();
   return (
-    <button
-      type="button"
-      className="link-button setting-back"
-      onClick={() => go({ page: "settings", section: "accounts" })}
-    >
-      {t("settings.account.back")}
-    </button>
+    <SettingsLink to={{ page: "settings", section: "accounts" }} className="setting-back">
+      ‹ {t("settings.account.back")}
+    </SettingsLink>
   );
 }
 
@@ -1056,13 +1053,9 @@ export function AccountsMore({
         {rules === null ? null : (
           <p className="field-hint">{tCount("settings.account.rules.count", rules.length)}</p>
         )}
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => go({ page: "settings", section: "rules" })}
-        >
+        <SettingsLink to={{ page: "settings", section: "rules" }}>
           {t("settings.account.rules.open")}
-        </button>
+        </SettingsLink>
       </fieldset>
 
       <fieldset className="menu-group">

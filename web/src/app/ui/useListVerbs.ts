@@ -131,8 +131,8 @@ export interface ListVerbsOptions {
    * The desk and the tray call it the TRAY; the message list calls it the STAR.
    * The keyword is the same and the gesture is the same, but the word is one
    * the user learned from the surface they are on, and a toast that answered a
-   * tray keystroke with "Starred 3 messages" would be the app renaming its own
-   * furniture mid-sentence.
+   * tray keystroke with a different word than the surface uses would be the app renaming its own
+   * furniture mid-sentence. (Both surfaces say "in-tray" now, #162; the seam stays.)
    */
   flagWord: FlagWord;
 }

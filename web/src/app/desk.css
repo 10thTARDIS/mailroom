@@ -126,78 +126,69 @@
   text-decoration: underline;
 }
 
-/* ---- the in-tray strip -------------------------------------------------- */
+/* ---- the in-tray and follow-up strip (#151) ----------------------------- */
 
-.desk-tray {
+/* ONE SLIM ROW, NEVER EXPANDING. Two links in a sunken band; the text of the
+   first one gives way (ellipsis) before the second is pushed off, and nothing
+   wraps, so the strip is the same height on every screen. */
+.desk-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
   border-top: 1px solid var(--border);
   background: var(--bg-sunken);
-}
-
-.desk-tray.is-empty {
-  margin: 0;
-  padding: 6px 12px;
   font-size: 0.9286rem;
-  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
-.desk-tray-line {
+.desk-strip-link {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px;
+  min-width: 0;
+  padding: 6px 0;
+  color: var(--fg);
+  text-decoration: none;
 }
 
-.desk-tray-toggle {
+.desk-strip-tray {
   flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+}
+
+.desk-strip-followup {
+  flex: 0 0 auto;
+}
+
+.desk-strip-text {
   min-width: 0;
-  padding: 4px 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-size: 0.9286rem;
-  text-align: left;
-  cursor: pointer;
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.desk-tray-toggle:hover {
-  color: var(--accent);
+/* The one phrase that says it is a link: underlined, in the body colour. NOT
+   --accent — that is 5.9:1 on the sunken band, AA and not the AAA this lane
+   measures, and a new element that misses 7:1 is fixed here rather than
+   written into scripts/a11y-contrast.allow. */
+.desk-strip-open {
+  flex: 0 0 auto;
+  color: var(--fg);
+  text-decoration: underline;
 }
 
-.desk-tray-toggle:focus-visible {
+.desk-strip-followup {
+  text-decoration: underline;
+}
+
+.desk-strip-link:hover .desk-strip-text,
+.desk-strip-link:hover .desk-strip-open {
+  text-decoration: underline;
+}
+
+.desk-strip-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-
-.desk-tray-caret {
-  display: inline-block;
-  transition: transform 120ms ease;
-}
-
-/* The disclosure is the only animated thing on the desk, and it is switched off
-   for anyone who asked for that. */
-@media (prefers-reduced-motion: reduce) {
-  .desk-tray-caret {
-    transition: none;
-  }
-}
-
-.desk-tray-rows {
-  border-top: 1px solid var(--border);
-}
-
-/* A tray preview row is a desk row of the same height, so the strip opening
-   does not change what a row looks like. */
-.desk-tray-row {
-  height: var(--desk-row-h);
-  overflow: hidden;
-  border-bottom: 1px solid var(--border);
 }
 
 /* ---- follow up (#58) ---------------------------------------------------- */
@@ -288,11 +279,19 @@
   gap: 4px;
 }
 
-/* ---- the two halves ----------------------------------------------------- */
+/* ---- the tabs ------------------------------------------------------------ */
 
+/* ONE ROW, ALWAYS (#151). It scrolls sideways when the areas do not fit and
+   never wraps: a second row of tabs would push the mail down by a tab's height
+   and move the thing the user is aiming at. DeskTabs keeps the selected tab
+   inside the visible part; scripts/a11y-check.cjs wrapGuardSurfaces measures it
+   at five widths. */
 .desk-tabs {
   display: flex;
+  flex-wrap: nowrap;
   align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
   border-top: 1px solid var(--border);
 }
 
@@ -305,10 +304,19 @@
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: var(--fg-muted);
+  color: var(--fg);
   font: inherit;
   cursor: pointer;
   white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* An area with nothing above the line and an empty drawer: still a tab, still
+   reachable, drawn quieter. Colour AND italic, never opacity — the tab has to
+   stay readable, it is only saying "nothing here". */
+.desk-tab.is-dimmed {
+  color: var(--fg-muted);
+  font-style: italic;
 }
 
 .desk-tab:hover {
@@ -332,17 +340,36 @@
   color: var(--fg-muted);
 }
 
+.desk-tab.is-dimmed .desk-tab-count {
+  font-style: normal;
+}
+
 /* ---- the selection toolbar ---------------------------------------------- */
 
 .desk-toolbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  /* ONE ROW (#162): ui/desk/SelectionToolbar.tsx measures it and moves the
+     rightmost buttons into More; it never wraps. */
+  flex-wrap: nowrap;
   padding: 6px 12px;
   border-top: 1px solid var(--border);
   background: var(--bg-selected);
 }
+.desk-toolbar > .button, .desk-toolbar .desk-refile, .desk-toolbar .desk-toolbar-more, .desk-toolbar-count { flex: none; }
+.desk-toolbar .button { white-space: nowrap; }
+.desk-toolbar-more { position: relative; }
+.desk-toolbar-more > .pane-menu {
+  left: 0;
+  right: auto;
+  /* The cap the Re-file menu has always had, so this menu fits a short phone the
+     same way (ui/popoverFit.ts caps it further when the screen is shorter). */
+  max-height: 320px;
+  overflow-y: auto;
+}
+/* The count takes what Clear leaves, and no more. */
+.desk-toolbar-count { white-space: nowrap; }
 
 .desk-toolbar-count {
   font-size: 0.8571rem;
@@ -855,39 +882,10 @@ html[data-row-layout="multiLine"] .desk-preview {
   overflow: hidden;
 }
 
-/* The heading IS a button now (#375 increment 7) — it fills the item, because
-   the item is the row-height box and a control that filled less of it would
-   leave a dead strip that looks tappable. Transparent and inheriting: at rest
-   it must read as a heading, not as a button. */
-.desk-heading-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 100%;
+.desk-heading-name,
+.desk-heading-count,
+.desk-heading-hint {
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.desk-heading-button:hover .desk-heading-name {
-  text-decoration: underline;
-}
-
-.desk-heading-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.desk-heading-caret {
-  flex: 0 0 auto;
-  font-size: 0.7143rem;
-  color: var(--fg-muted);
 }
 
 .desk-heading-count {
@@ -922,7 +920,19 @@ html[data-row-layout="multiLine"] .desk-preview {
   overflow: hidden;
 }
 
+/* "the line", and what is on the far side of it. The name is the separator's
+   label; the summary beside it is the drawer's one-line description. */
+.desk-line-name {
+  flex: 0 0 auto;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .desk-line-side {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--fg-muted);
 }
 
@@ -982,9 +992,18 @@ html[data-row-layout="multiLine"] .desk-preview {
   overflow: hidden;
 }
 
-.desk-drawer.is-open {
+/* A drawer's label on All: the sunken band the line also uses, so the rows
+   below it read as kept rather than shown. */
+.desk-drawer {
   background: var(--bg-sunken);
-  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Mail BELOW the line, in the same grid as the rest (#151): the same rows, one
+   step quieter. A background and an edge — never opacity, so every word stays
+   as readable as it was. */
+.desk-item.is-quiet {
+  background: var(--bg-sunken);
+  box-shadow: inset 3px 0 0 var(--border-strong);
 }
 
 .desk-drawer-name {
@@ -1098,6 +1117,10 @@ html[data-row-layout="multiLine"] .desk-preview {
 }
 
 .rail-switcher-caret { flex: none; font-size: 0.7143rem; color: var(--fg-muted); }
+
+/* The status dot before the name when an account needs attention. The words are
+   its aria-label and the "· 1 failing" clause beside it. */
+.rail-switcher-attention { margin-right: 6px; }
 
 /* The trailing "· 1 failing". Muted, and words rather than a colour: the line
    is a statement, not a warning light. */
@@ -1380,48 +1403,31 @@ html[data-row-layout="multiLine"] .desk-preview {
     padding: 0;
   }
 
-  /* -- the in-tray line --------------------------------------------------- */
+  /* -- the line, on two lines ---------------------------------------------- */
 
-  .desk-tray.is-link {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 10px 12px;
-    border: 0;
-    border-top: 1px solid var(--border);
-    background: var(--bg-sunken);
-    color: var(--fg);
-    font: inherit;
-    font-size: 0.9286rem;
-    text-align: left;
-    cursor: pointer;
+  /* The phone's row is two lines tall, and the line's summary ("2 in the
+     drawer · clears after 7 days") is the part of it worth reading, so it gets a
+     line of its own beside the name and the controls drop to the second. The
+     summary's basis leaves less than a button's width beside it, which is what
+     sends stricter / looser to the next line without a break element. Still one
+     item, one row tall — the list's arithmetic does not change. */
+  .desk-line {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 4px;
+    column-gap: 8px;
   }
 
-  .desk-tray.is-link:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+  .desk-line-side {
+    flex: 1 1 calc(100% - 7rem);
   }
 
-  .desk-tray-text {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
+  /* -- the tabs, as a row of pills that scrolls sideways ------------------ */
 
-  .desk-tray-chevron {
-    flex: 0 0 auto;
-    color: var(--fg-muted);
-  }
-
-  /* -- the two halves, as one segmented control --------------------------- */
-
-  /* Still `role="tablist"` with two `role="tab"` children — only the styling
-     changes (ui/desk/DeskTabs.tsx). A full-width pill, because on this screen
-     the two halves are the primary navigation and a two-pixel underline is not
-     a target a thumb can find. */
+  /* Still `role="tablist"` (ui/desk/DeskTabs.tsx) — only the styling changes.
+     Pills, because on this screen the tabs are the primary navigation and a
+     two-pixel underline is not a target a thumb can find. The row never wraps
+     and scrolls sideways; the selected tab is kept in view. */
   .desk-tabs {
     gap: 4px;
     margin: 8px 12px;
@@ -1433,11 +1439,11 @@ html[data-row-layout="multiLine"] .desk-preview {
   }
 
   .desk-tab {
-    flex: 1 1 50%;
+    flex: 0 0 auto;
     justify-content: center;
     gap: 6px;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 8px 12px;
     border-bottom: 0;
     border-radius: 999px;
   }
@@ -1649,6 +1655,30 @@ html[data-row-layout="multiLine"] .desk-preview {
     padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
 
+  /* THE CARD'S PANELS ON A PHONE (#179). The sheet scrolls inside itself, so a
+     panel opened from its middle landed below the visible part and was cut off.
+     These are fixed to the bottom of the SCREEN instead: always fully on screen
+     whatever the sheet is showing, scrolling inside themselves when the list is
+     long. Fixed is not clipped by the sheet's overflow (the sheet has no
+     transform), which is the point. The Move all menu sits inside More, and stacks
+     over it. */
+  .sender-popover.is-sheet .sender-more,
+  .sender-popover.is-sheet .desk-refile-menu {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    z-index: 31;
+    max-height: min(60dvh, 360px);
+    margin: 0;
+    overflow-y: auto;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-2);
+  }
+  .sender-popover.is-sheet .desk-refile-menu { z-index: 32; }
+
   /* The drag handle. Decorative: the close button beside it and Escape are the
      ways out that do not require a gesture. */
   .sender-popover-grip {
@@ -1721,4 +1751,28 @@ html[data-row-layout="multiLine"] .desk-preview {
   html:not([data-row-layout="multiLine"]) .desk-preview {
     display: none;
   }
+}
+
+/* THE SENDER CARD'S PANELS ON A SHORT SCREEN (#179). A phone turned on its side is
+   wider than the phone breakpoint (so the card floats like a desktop one) and only
+   390 px tall: a panel opened in flow inside a card capped at 70% of that is cut off
+   by the card's own scroll. Below 600 px of height the panels are fixed to the bottom
+   of the screen exactly as on a phone, whatever the width. */
+@media (max-height: 600px) and (min-width: 760px) {
+  .sender-popover .sender-more,
+  .sender-popover .desk-refile-menu {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    z-index: 31;
+    max-height: min(60dvh, 360px);
+    margin: 0;
+    overflow-y: auto;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-2);
+  }
+  .sender-popover .desk-refile-menu { z-index: 32; }
 }

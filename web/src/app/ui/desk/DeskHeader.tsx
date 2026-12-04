@@ -66,11 +66,12 @@ export function DeskHeader({
    * The phone form (#375 increment 7): the scope with a `▾` on one line and
    * how long ago it synced under it, instead of one sentence of six clauses.
    *
-   * NO NUMBER IS LOST, it moves. "12 in tray" becomes the in-tray line
-   * directly below (TrayStrip's phone form), and "6 to review · 37 in
-   * drawers" becomes the two counts on the segmented control below that — both
-   * of them next to the thing they are a count OF, which is the trade a
-   * four-inch screen makes for the one-line summary a monitor has room for.
+   * NO NUMBER IS LOST, it moves. "12 in tray" becomes the in-tray strip
+   * directly below (ui/desk/DeskStrip.tsx, the same strip as on a monitor), and
+   * "6 to review" becomes the count on each tab beneath that, with the drawer
+   * count on the line — both of them next to the thing they are a count OF,
+   * which is the trade a four-inch screen makes for the one-line summary a
+   * monitor has room for.
    */
   phone?: boolean;
 }): JSX.Element {

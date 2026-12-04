@@ -18,7 +18,7 @@ const en = {
 
   "nav.inbox": "Inbox",
   "nav.priority": "Priority",
-  "nav.needsCategory": "Needs a category",
+  "nav.needsCategory": "Needs sorting",
   // The category-tab strip (#228). "Primary" is the inbox itself, so it is the
   // strip label rather than a separate destination.
   "tabs.strip": "Categories",
@@ -52,7 +52,8 @@ const en = {
   "tabs.mapping.offOption": "{tab} (off)",
   "tabs.mapping.forLabel": "Category for the label {label}",
   "tabs.mapping.noLabels": "You have no labels yet, so there is nothing to point at a category.",
-  "nav.starred": "Starred",
+  "nav.starred": "In-tray",
+  "nav.views": "Views",
   "nav.snoozed": "Snoozed",
   "nav.unread": "Unread",
   "nav.sent": "Sent",
@@ -178,8 +179,8 @@ const en = {
   "action.notJunk": "Not junk",
   "action.markRead": "Mark as read",
   "action.markUnread": "Mark as unread",
-  "action.star": "Star",
-  "action.unstar": "Remove star",
+  "action.star": "Put in the in-tray",
+  "action.unstar": "Take out of the in-tray",
   "action.label": "Label",
   "action.reply": "Reply",
   // #646. The decision of who this goes to (Reply-To over From, plus the
@@ -255,8 +256,8 @@ const en = {
   // on its own — rather than "ungrouped", which describes the software's
   // difficulty rather than the user's mail.
   "queue.rest": "One at a time",
-  "queue.dismissOne": "Does not need a category",
-  "queue.dismissed": "{count} marked as not needing a category.",
+  "queue.dismissOne": "Does not need sorting",
+  "queue.dismissed": "{count} marked as not needing sorting.",
   "queue.reasonFor": "suggests it",
   "queue.reasonAgainst": "argues against",
   // "No record of why" and "looked, found nothing" are DIFFERENT statements and
@@ -318,7 +319,7 @@ const en = {
   // The empty state is a SUCCESS. "Nothing here" is what an empty Trash says,
   // and it is the wrong sentence for a queue that is empty because the system
   // is not stuck on anything.
-  "queue.empty.headline": "Everything has a category.",
+  "queue.empty.headline": "Everything is sorted.",
   "queue.empty.body":
     "Nothing is waiting on you. New mail that nothing has categorised will appear here.",
 
@@ -699,14 +700,14 @@ const en = {
   "viewer.held.unscanned.title": "This file is held: it could not be scanned.",
   "viewer.held.unscanned.body":
     "The scanner could not open it — usually a password-protected archive or PDF. That is not a verdict about the file; it means nothing has checked it. Held files cannot be opened, saved or forwarded. Releasing lets you do all three, and covers every copy of this same file in your mailbox, now and later.",
-  "viewer.held.unscanned.release": "Release and open",
+  "viewer.held.unscanned.release": "Release",
   // ⚠ AND THE FLAGGED CASE NEVER SOFTENS. This is a detection, the risk lands on
   // the device the file gets opened on, and the sentence says so — the button that
   // agrees to it is the secondary one and it asks again.
   "viewer.held.flagged.title": "This file is flagged by the scanner.",
   "viewer.held.flagged.body":
     "Flagged files are held because the scanner believes they are harmful, not because it could not read them. Releasing a flagged file is a real risk to the device you open it on. If you release it anyway, it is released everywhere it appears and marked as released by you, with the date.",
-  "viewer.held.flagged.release": "I understand the risk — release",
+  "viewer.held.flagged.release": "Release anyway",
   "viewer.held.keep": "Keep held",
   // The second ask, for a flagged file only. It states what will be true
   // afterwards rather than asking "are you sure?" — the same rule
@@ -715,7 +716,7 @@ const en = {
   "viewer.held.confirmTitle": "Release {name} anyway?",
   "viewer.held.confirmBody":
     "The scanner flagged this file as harmful. Releasing it lets it be downloaded and attached to outgoing mail — every copy of the same file, now and later — and records that you released it, with the date. Only do this if you are certain what the file is.",
-  "viewer.held.confirmRelease": "Release it anyway",
+  "viewer.held.confirmRelease": "Release anyway",
 
   "compose.title": "New message",
   "compose.replyTitle": "Reply",
@@ -789,6 +790,11 @@ const en = {
   "compose.needRecipient": "Add at least one recipient.",
   "compose.needFrom": "Choose the address to send from.",
   "compose.formatting": "Text formatting",
+  "compose.textStyle": "Text style",
+  "compose.more": "More",
+  "compose.moreFormatting": "More formatting options",
+  "compose.clearFormatting": "Clear formatting",
+  "compose.tableGroup": "Table",
   "compose.bold": "Bold",
   "compose.italic": "Italic",
   "compose.underline": "Underline",
@@ -951,6 +957,9 @@ const en = {
   "compose.saved": "Saved a moment ago",
   "compose.saving": "Saving…",
   "compose.notSavedYet": "Not saved yet",
+  // The send row's short forms, for a narrow row. The long ones stay the tooltip.
+  "compose.savedShort": "Saved",
+  "compose.notSavedShort": "Not saved",
   "compose.notSaved": "Not saved · {reason}",
   "compose.discard": "Discard",
   // The composer's column while the message it is about is still being fetched
@@ -1044,7 +1053,7 @@ const en = {
   "health.writeback.on": "Mailroom syncs and writes to this account normally.",
   "health.writeback.off": "Ingest only: Mailroom is not writing to this account.",
   "health.writeback.flagsProvisional":
-    "Read/unread and stars are provisional — they mirror the server and will be replaced by it.",
+    "Read/unread and the in-tray flag are provisional — they mirror the server and will be replaced by it.",
   "health.writeback.localDurable": "Labels, filing and trash stay local and are durable.",
   "health.writeback.suppressed.one": "1 change recorded but not sent.",
   "health.writeback.suppressed.other": "{count} changes recorded but not sent.",
@@ -1077,9 +1086,32 @@ const en = {
   "settings.keys": "Keys",
   "settings.data": "Data",
   "settings.signOut": "Sign out",
-  // The one disclosure a row is allowed, for its rarer controls.
-  "settings.more": "more ▸",
-  "settings.less": "less ▾",
+  // The way out of Settings, first on the page and in words: beside the sidebar it is
+  // a place like the inbox, and leaving it should never be a hunt for a corner.
+  "settings.backToMail": "Back to mail",
+  // PANEL TITLES (v1.105 beta 5): every panel of a section is titled, the first
+  // included. They are DIFFERENT PHRASES from the section's own name on purpose.
+  "settings.panel.accounts": "Your mail accounts",
+  "settings.panel.accounts.more": "Provider, rules and removal",
+  "settings.panel.areas": "Your areas",
+  "settings.panel.areas.tabs": "Category tabs",
+  "settings.panel.learned": "Sorting from your moves",
+  "settings.panel.line": "Line threshold",
+  "settings.panel.tray": "In-tray reminders",
+  "settings.panel.rules": "Your rules",
+  "settings.panel.savedSearches": "Your saved searches",
+  "settings.panel.identities": "Addresses and snippets",
+  "settings.panel.outOfOffice": "Automatic replies",
+  "settings.panel.notifications": "Delivery and quiet hours",
+  "settings.panel.senders": "Marked senders",
+  "settings.panel.keys": "Your keys and theirs",
+  "settings.panel.apiKeys": "Keys, approvals and setup",
+  "settings.panel.activity": "Recent activity",
+  "settings.panel.devices": "Signed-in devices",
+  "settings.panel.cleanup": "Sender clean-up",
+  "settings.panel.data": "Export and deletion",
+  "settings.panel.appearance": "Look and feel",
+  "settings.panel.appearance.pane": "Reading pane position",
   "settings.changed": "changed",
   "settings.reset": "Reset",
 
@@ -1099,6 +1131,25 @@ const en = {
 
   // The search field. The label is visible rather than a placeholder, because a
   // placeholder disappears the moment anyone types.
+  // THE PAGE'S FIVE GROUPS AND ITS SECTION NAMES (v1.105 beta 3, #30). The section
+  // names that are not a row's old name are here; the rest reuse the row's key.
+  "settings.group.sorting": "Sorting",
+  "settings.group.accounts": "Accounts",
+  "settings.group.privacy": "Privacy and security",
+  "settings.group.data": "Data",
+  "settings.group.device": "This device",
+  "settings.rulesAndFilters": "Rules and filters",
+  "settings.exportDelete": "Export and delete",
+  "settings.appearanceShortcuts": "Appearance and shortcuts",
+  "settings.aiTools": "AI tools",
+  "settings.nav.label": "Settings sections",
+  "settings.back": "All settings",
+  "settings.activity.link": "See what AI tools and apps have done, in Activity",
+  "settings.rules.tab.rules": "Mailroom rules",
+  "settings.rules.tab.server": "Server filters",
+  "settings.learned.unavailable": "Learned sorting is not available on this server.",
+  "settings.state.learnedOn": "learned sorting on",
+  "settings.state.learnedOff": "learned sorting off",
   "settings.search.label": "Find a setting",
   "settings.search.placeholder": "Type to find a setting or its value…",
   "settings.search.none": "Nothing here matches “{query}”.",
@@ -1125,6 +1176,8 @@ const en = {
   "settings.state.trayNag.one": "nag after 1 day",
   "settings.state.trayNag.other": "nag after {count} days",
   "settings.state.trayNotRouted": "returned snoozes and bounces are not yet routed here",
+  "settings.state.rules.one": "{count} rule",
+  "settings.state.rules.other": "{count} rules",
   "settings.state.rulesSuggested": "{count} suggested",
   "settings.state.identitiesAcross": "{identities} across {accounts}",
   "settings.state.identityCount.one": "1 identity",
@@ -1735,6 +1788,23 @@ const en = {
     "Sweeping is switched off for this login, so no drawer auto-archives anything whatever the periods below say. Choosing a drawer period in Day-one setup turns it on; your operator can too.",
   "settings.areas.noneYet":
     "No areas yet. Everything on the desk sits under “Needs sorting” until an area claims it.",
+  "settings.areas.tableCaption": "Areas: what feeds each one, when its drawer clears, and whether it is in the sidebar",
+  "settings.areas.col.area": "Area",
+  "settings.areas.col.fedBy": "Fed by",
+  "settings.areas.col.drawer": "Drawer clears after",
+  "settings.areas.col.sidebar": "In sidebar",
+  "settings.areas.col.actions": "Actions",
+  "settings.areas.fedByFor": "Fed by, for {name}",
+  "settings.areas.fedByNone": "only its own label",
+  "settings.areas.feedTabs": "Category tabs",
+  "settings.areas.feedLabels": "Labels",
+  "settings.areas.drawerFor": "Drawer clears after, for {name}",
+  "settings.areas.customFor": "Custom number of days, for {name}",
+  "settings.areas.inSidebarFor": "In sidebar, {name}",
+  "settings.areas.renameNamed": "Rename {name}",
+  "settings.areas.deleteNamed": "Delete {name}",
+  "settings.areas.deleteShort": "Delete",
+  "settings.areas.rulesHereLine": "Rules that place mail here: {rules}.",
   "settings.areas.rename": "Rename",
   "settings.areas.moveUp": "Move {name} earlier",
   "settings.areas.moveDown": "Move {name} later",
@@ -1745,9 +1815,11 @@ const en = {
   // A hint from the client's own copy of the areas, not a prediction: the same
   // fact the server's refusal would state, shown before the click rather than
   // after it. The box stays clickable — see the comment at it.
-  "settings.areas.feedsOther": "feeds {name}",
-  "settings.areas.feedExclusive":
-    "A tab or label feeds one area at a time. Choosing one that another area already has is refused, and the refusal names that area.",
+  "settings.areas.feedGrid.title": "What feeds each area",
+  "settings.areas.feedGrid.hint":
+    "Each category tab and each label feeds one area at a time. Choose the area; moving one takes it from the area that had it. An area's own label always feeds that area.",
+  "settings.areas.feedGrid.none": "No area",
+  "settings.areas.feedGrid.select": "Area fed by {name}",
   "settings.areas.drawer": "Auto-archives after",
   "settings.areas.resetToDefault": "Use the login default",
   "settings.areas.drawerPromise":
@@ -1831,7 +1903,7 @@ const en = {
     "Returned snoozes and bounces are not yet routed here; the tray is the flag. A snooze that wakes comes back to the list it left, and a bounce appears on the account's health.",
 
   "settings.theme": "Theme",
-  "settings.theme.system": "Follow system",
+  "settings.theme.system": "Match system",
   "settings.theme.light": "Light",
   "settings.theme.dark": "Dark",
   "settings.density": "Density",
@@ -1986,7 +2058,7 @@ const en = {
   "remoteAllows.explain":
     "Remote images stay blocked for everyone else. These are the senders you chose to always load, and you can stop any of them here.",
   "remoteAllows.empty":
-    "Nothing remembered � every message still asks before loading remote images.",
+    "Nothing remembered — every message still asks before loading remote images.",
   "remoteAllows.anyoneAt": "Anyone at {domain}",
   "remoteAllows.broad": "whole domain",
   "remoteAllows.revoke": "Stop allowing",
@@ -2064,6 +2136,102 @@ const en = {
   "settings.senders.vipCount.one": "1 VIP",
   "settings.senders.vipCount.other": "{count} VIPs",
   "settings.senders.blockedCount": "{count} blocked",
+
+  // ---- Server filters (#29) -------------------------------------------------
+  "sf.loading": "Reading each account’s server filters…",
+  "sf.unavailable": "This server cannot set filters on your mail server.",
+  "sf.noAccounts": "There is no mail account to filter.",
+  "sf.intro":
+    "Server filters run on your mail provider’s server as each message arrives, so they keep working in any other mail program and while Mailroom is not running. Each account has its own list, and the filters run in the order shown.",
+  "sf.safety":
+    "Filters cannot delete or forward mail. A filter can only move a message to a folder, mark it read, flag it, or stop later filters. Moving to Trash can be undone, because the message is still in the Trash folder.",
+  "sf.unsupported": "Filters cannot be set on this account: {reason}",
+  "sf.state.active": "On your mail server. These filters are running there now.",
+  "sf.state.off": "Not on your mail server. Nothing is filtering this account at delivery.",
+  "sf.state.not_on_server": "Your filters are saved in Mailroom but are not on your mail server.",
+  "sf.state.not_on_server.todo":
+    "To put them there, turn off the other filters in your provider’s own settings, then save here again.",
+  "sf.state.displaced": "Another filter script on your mail server has taken over from Mailroom’s.",
+  "sf.state.displaced.todo":
+    "To get your filters running again, turn off the other filters in your provider’s own settings, then save here again.",
+  "sf.state.missing": "The filters Mailroom put on your mail server are no longer there. Save here to put them back.",
+  "sf.state.modified": "The filters on your mail server were changed outside Mailroom. Save here to replace them with this list.",
+  "sf.state.error": "Mailroom could not read your mail server just now. Check again in a moment.",
+  "sf.legacyKept":
+    "The old out-of-office script was left on your mail server, switched off, because it had been edited outside Mailroom. Mailroom did not delete it.",
+  "sf.check": "Check the server",
+  "sf.checking": "Checking…",
+  "sf.limits": "Up to {filters} filters, each with up to {conditions} conditions.",
+  "sf.empty": "No filters yet. Add one below.",
+  "sf.filterN": "Filter {n}",
+  "sf.filterTitle": "Filter {n}: {name}",
+  "sf.name": "Name",
+  "sf.enabled": "On",
+  "sf.match": "A message matches when",
+  "sf.match.all": "all of its conditions are true",
+  "sf.match.any": "any one of its conditions is true",
+  "sf.field.from": "From",
+  "sf.field.toCc": "To or Cc",
+  "sf.field.subject": "Subject",
+  "sf.field.listId": "List-Id",
+  "sf.field.header": "Another header",
+  "sf.op.contains": "contains",
+  "sf.op.is": "is exactly",
+  "sf.op.endsWith": "ends with",
+  "sf.cond.field": "Condition {c} of filter {n}: what to look at",
+  "sf.cond.header": "Condition {c} of filter {n}: header name",
+  "sf.cond.headerPlaceholder": "Header name",
+  "sf.cond.op": "Condition {c} of filter {n}: how to compare",
+  "sf.cond.value": "Condition {c} of filter {n}: the text",
+  "sf.cond.remove": "Remove condition {c} of filter {n}",
+  "sf.cond.quoted": "Quote marks are matched as part of the text. Leave them out to match the words alone.",
+  "sf.remove": "Remove",
+  "sf.addCondition": "Add condition",
+  "sf.addConditionTo": "Add condition to filter {n}",
+  "sf.actions": "Then",
+  "sf.act.move": "Move to folder",
+  "sf.act.folder": "Folder for filter {n}",
+  "sf.act.chooseFolder": "Choose a folder",
+  "sf.act.markRead": "Mark as read",
+  "sf.act.flag": "Flag",
+  "sf.act.stop": "Stop (later filters do not run on this message)",
+  "sf.needsFolder": "Needs a folder: the folder it moved to was deleted or renamed, so this filter is not running. Choose a folder and save.",
+  "sf.up": "Up",
+  "sf.down": "Down",
+  "sf.delete": "Delete",
+  "sf.upN": "Move filter {n} up",
+  "sf.downN": "Move filter {n} down",
+  "sf.deleteN": "Delete filter {n}",
+  "sf.addFilter": "Add filter",
+  "sf.save": "Save filters",
+  "sf.saveFor": "Save filters for {name}",
+  "sf.saving": "Saving…",
+  "sf.unsaved": "You have changes that are not saved yet. Nothing changes on your mail server until you save.",
+  "sf.saved": "Saved, and on your mail server.",
+  "sf.saved.notOnServer": "Saved in Mailroom, but not put on your mail server. The line above says why.",
+  "sf.script.title": "What runs on your mail server",
+  "sf.script.label": "The script generated for {name}",
+  "sf.script.empty": "No filters are on, so there is nothing to run.",
+  "sf.semantics.title": "How filters behave",
+  "sf.semantics.reply":
+    "The out-of-office reply always runs first, before any filter, and no filter can stop it.",
+  "sf.semantics.order": "Filters run from the top of the list down, so the order matters.",
+  "sf.semantics.case": "Matching ignores capital letters: \u201cinvoice\u201d also matches \u201cInvoice\u201d and \u201cINVOICE\u201d.",
+  "sf.semantics.twoMoves":
+    "If two filters both move the same message, a copy goes into each folder, unless the first one also stops.",
+  "sf.semantics.afterMove":
+    "A filter that only marks read or flags, placed after a filter that moved the message without stopping, has no effect on the copy that was moved. Put it above the move, or tick Mark as read or Flag on the filter that moves.",
+  "sf.semantics.stopDefault":
+    "A new Move to folder also ticks Stop, so the message goes to one folder only. Untick Stop if you want later filters to see it too.",
+  "sf.semantics.mailroom":
+    "Server filters run first, at delivery. A message they move never reaches the inbox, so Mailroom’s own rules and learned sorting see it in the folder it was moved to and do not file it again.",
+  "sf.err.failed": "Your filters were not saved. Try again in a moment.",
+  "sf.err.checkFailed": "Mailroom could not check your mail server just now.",
+  "sf.err.noCondition": "{name} needs at least one condition.",
+  "sf.err.emptyValue": "{name} has a condition with no text to look for.",
+  "sf.err.emptyHeader": "{name} has a condition on another header with no header name.",
+  "sf.err.noAction": "{name} does nothing yet. Tick at least one action.",
+  "sf.err.noFolder": "{name} moves to a folder, but no folder is chosen.",
 
   // ---- Out of office (#50) --------------------------------------------------
   "settings.outOfOffice": "Out of office",
@@ -2144,7 +2312,7 @@ const en = {
   "cleanup.facts": "{total} messages · {unread} unread · {ignored} ignored · last {last}",
   "cleanup.addresses": "· from {count} addresses",
   "cleanup.isBlocked": "· blocked",
-  "cleanup.more": "Show more",
+  "cleanup.more": "Load the next 50 senders",
   "cleanup.unsubscribe": "Unsubscribe…",
   "cleanup.archiveAll": "Archive all",
   "cleanup.moveAll": "Move all to…",
@@ -2170,6 +2338,11 @@ const en = {
     "Blocking matches exact addresses: an address this sender starts using later is not blocked.",
 
   "shortcuts.title": "Keyboard shortcuts",
+  "shortcuts.group.moving": "Moving around",
+  "shortcuts.group.acting": "Acting on mail",
+  "shortcuts.group.writing": "Writing",
+  "shortcuts.group.desk": "The desk",
+  "shortcuts.dismiss": "Does not need sorting (in the Needs sorting queue)",
   "shortcuts.navigate": "Next / previous message",
   // #447. The list is a grid now, so it owns the arrows, the ends and the page
   // keys while focus is in it — and the halves are switched on the tabs
@@ -2184,7 +2357,7 @@ const en = {
   // Toggles the same flag everywhere; the word differs by surface (`flagWord` in
   // ui/useListVerbs.ts) — "star" in the message list, "in-tray" on the desk and
   // the tray page, which is why both are named here.
-  "shortcuts.star": "Toggle star (the in-tray flag, on the desk and in-tray lists)",
+  "shortcuts.star": "Toggle the in-tray flag",
   "shortcuts.sendCompose": "Send the message you are composing",
   // #648, only meaningful on a reply/reply-all/forward (offersSendAndArchive) —
   // listed unconditionally like every other context-dependent key on this sheet.
@@ -2215,11 +2388,11 @@ const en = {
   // order. A review found "needs a category" and "archive" missing here (#624
   // §1), which made this the one place `g n` and `g a` were undiscoverable.
   "shortcuts.goto":
-    "Go to inbox / priority / needs a category / starred / snoozed / sent / drafts / trash / archive",
+    "Go to inbox / priority / needs sorting / in-tray / snoozed / sent / drafts / trash / archive",
   "shortcuts.refile": "Re-file into the Nth area (in Needs sorting: place it there)",
   "shortcuts.undoToast": "Move to the Undo button (the countdown pauses there)",
-  "shortcuts.deskTabs":
-    "Switch between Review first and Everything else (with a tab focused)",
+  "shortcuts.deskTabs": "Switch between the desk's tabs (with a tab focused)",
+  "shortcuts.deskTabStep": "Go to the previous / next tab: All, then each area",
   "shortcuts.switcher": "Open the account switcher",
   "shortcuts.scope": "Show all accounts / only the Nth account",
   "shortcuts.help": "This help",
@@ -2254,7 +2427,7 @@ const en = {
   "signin.devauth.open": "Open Mailroom",
 
   "signin.theme": "Theme",
-  "signin.theme.system": "System",
+  "signin.theme.system": "Match system",
   "signin.theme.light": "Light",
   "signin.theme.dark": "Dark",
 
@@ -2326,7 +2499,7 @@ const en = {
 
   "rules.action.addLabel": "Apply label",
   "rules.action.markPriority": "Mark important",
-  "rules.action.flag": "Star it",
+  "rules.action.flag": "Put it in the in-tray",
   "rules.action.skipInbox": "Skip the inbox",
   "rules.action.archive": "Archive it",
   "rules.action.stop": "Stop processing further rules",
@@ -2507,12 +2680,14 @@ const en = {
   "desk.wait.hours": "{n} h",
   "desk.wait.days": "{n} d",
 
-  "desk.tabs.label": "Inbox halves",
+  "desk.tabs.label": "Areas",
   // The tab's own accessible name (#447), which the list borrows: the visible tab
-  // is a label and a count pill, and "6" on its own is a number with no noun.
-  "desk.tab.name": "{tab}, {n} messages",
-  "desk.tab.review": "Review first",
-  "desk.tab.rest": "Everything else",
+  // is a name and a count pill, and "6" on its own is a number with no noun. The
+  // count is the mail that needs you — above the line — so that is what it says.
+  "desk.tab.name": "{tab}, {n} to review",
+  "desk.tab.all": "All",
+  // The in-tray and follow-up strip above the tabs (ui/desk/DeskStrip.tsx).
+  "desk.strip.label": "In-tray and follow-ups",
 
   "desk.section.needsSorting": "Needs sorting",
   // Why this pile is worth clearing: placing a message once is what creates the
@@ -2522,8 +2697,6 @@ const en = {
   "desk.section.error": "This part of the desk could not be loaded: {error}",
 
   "desk.line.label": "The line",
-  "desk.line.toReview": "{n} to review",
-  "desk.line.inDrawers": "{n} in drawers",
   "desk.line.stricter": "stricter",
   "desk.line.looser": "looser",
   "desk.line.preview": "at {threshold}: {review} to review · {drawers} in drawers",
@@ -2543,30 +2716,25 @@ const en = {
   "desk.line.moveToSurface": "the line at {threshold} would move {n} to the surface",
   "desk.line.moveNone": "the line at {threshold} would move nothing",
 
-  "desk.drawer.open": "Open",
-  "desk.drawer.close": "Close",
   "desk.drawer.archiveAll": "Archive all",
   // Starts with the visible words "Archive all" (WCAG 2.5.3, axe
   // label-content-name-mismatch from axe-core 4.14): "Archive everything in"
   // does not contain what the button shows.
   "desk.drawer.archiveAllNamed": "Archive all in {area}",
-  "desk.drawer.sweep": "auto-archives after {n} d",
-  "desk.drawer.noSweep": "never auto-archives",
-  // The period is a setting; whether the sweep RUNS is a separate, login-level
-  // switch that defaults to off (#443). Both are said, because printing only
-  // the period would promise something nothing performs.
+  // What a drawer does on its own (ui/desk/format.ts sweepText). The period is
+  // a setting; whether the sweep RUNS is a separate, login-level switch that
+  // defaults to off (#443). Both are said, because printing only the period
+  // would promise something nothing performs.
+  "desk.drawer.noSweep": "never clears",
   "desk.drawer.sweepOff": "sweep off",
-  // ---- the drawer's button, named (#447) -----------------------------------
-  //
-  // Its visible word is "Open"/"Close" and its NAME is the row: a reader tabbing
-  // down this tab used to hear "Open, button" once per area with nothing to tell
-  // them apart. The period is spelled out here and abbreviated on screen ("30
-  // days" against "30 d") — the row has a column to fit, and "d" read aloud is
-  // the letter d.
-  "desk.drawer.button.one": "{area} drawer, 1 message, {sweep}",
-  "desk.drawer.button.other": "{area} drawer, {count} messages, {sweep}",
-  "desk.drawer.sweepDays.one": "auto-archives after 1 day",
-  "desk.drawer.sweepDays.other": "auto-archives after {count} days",
+  "desk.drawer.sweepDays.one": "clears after 1 day",
+  "desk.drawer.sweepDays.other": "clears after {count} days",
+  // The line's own summary of the other side of it (ui/desk/format.ts).
+  "desk.line.name": "the line",
+  "desk.line.summaryOne": "{n} in the drawer",
+  "desk.line.summaryAll": "{n} in the drawers",
+  // A drawer's label on the All tab: whose drawer these rows are below the line.
+  "desk.drawer.label": "{area} drawer",
   "desk.drawer.confirmTitle": "Archive {n} messages in {area}?",
   "desk.drawer.confirmBody": "They stay under their labels, in All mail and in search.",
   "desk.drawer.archived": "Archived {n} messages from {area}",
@@ -2621,7 +2789,8 @@ const en = {
   // included). The only remaining block is the label not having loaded yet.
   "desk.refile.labelMissing": "{area}'s label has not loaded yet, so mail cannot be filed there right now.",
 
-  "desk.empty": "Nothing in the tray. Nothing to review. {n} in drawers.",
+  "desk.empty.all": "Nothing to review. {n} in drawers.",
+  "desk.empty.area": "Nothing to review in {area}.",
 
   // The rail and switcher (#375). The rail's entries are DESTINATIONS, so they
   // are nouns; the switcher's words are STATES, so they are adjectives. Where a
@@ -2698,6 +2867,11 @@ const en = {
   // Beside one account in the open list. Nothing is said about a healthy one.
   "switcher.statusPaused": "paused",
   "switcher.statusFailing": "failing",
+  // The dot on the folded line, and the heading over the health cards in
+  // Settings > Accounts. The dot's words are for screen readers; sighted users get
+  // the dot and the clause beside it.
+  "switcher.attention": "An account needs attention",
+  "settings.accounts.health": "Account health",
 
   "tray.title": "In-tray",
   "tray.pane": "The in-tray",
@@ -2706,7 +2880,7 @@ const en = {
   // which is also what keeps "oldest waiting" honest, since a bounded window
   // holds the newest rows and therefore the least old of them.
   "tray.bounded": "showing the newest {n} of {total}",
-  "tray.remove": "Remove from tray",
+  "tray.remove": "Remove from in-tray",
   // The four groups, in order. They are durations, not dates: the question is
   // "what have I been ignoring", and the answer to that is a shape.
   "tray.group.today": "Today",
@@ -2785,6 +2959,19 @@ const en = {
   "popover.alwaysShowImages": "Always show images from {address}",
   "popover.stopShowingImages": "Stop always showing images",
   "popover.changeArea": "Change area",
+  // The compact card's one row of short actions (v1.105 beta 3, #151). The visible
+  // word is short; each button's accessible name is the long form above.
+  "popover.actionsLabel": "Actions for {sender}",
+  "popover.action.images": "Images",
+  "popover.action.block": "Block",
+  "popover.action.unblock": "Unblock",
+  "popover.action.contact": "Contact",
+  // The long names of that one button. They say "contact" as a WHOLE word, because a
+  // visible word has to be found in the name as a word ("contacts" does not contain
+  // "contact" for axe's label-content-name-mismatch, WCAG 2.5.3).
+  "popover.contact.add": "Add as a contact",
+  "popover.contact.open": "Open contact",
+  "popover.more": "More actions",
   // The sender card's Learned sorting section (#167). Short, plain sentences.
   "learnedSender.heading": "Learned sorting",
   "learnedSender.acting.address": "Files new mail from this sender to {area} (learned from {count} of your moves).",
@@ -2939,14 +3126,14 @@ const en = {
   // The desk's word for the flag is the TRAY; the message list's is the star.
   // Same keyword underneath, two vocabularies on top, and a toast that used the
   // other surface's word would be the app renaming things as you move around it.
-  "undo.trayed.one": "Put 1 message in the tray",
-  "undo.trayed.other": "Put {n} messages in the tray",
-  "undo.untrayed.one": "Took 1 message out of the tray",
-  "undo.untrayed.other": "Took {n} messages out of the tray",
-  "undo.starred.one": "Starred 1 message",
-  "undo.starred.other": "Starred {n} messages",
-  "undo.unstarred.one": "Unstarred 1 message",
-  "undo.unstarred.other": "Unstarred {n} messages",
+  "undo.trayed.one": "Put 1 message in the in-tray",
+  "undo.trayed.other": "Put {n} messages in the in-tray",
+  "undo.untrayed.one": "Took 1 message out of the in-tray",
+  "undo.untrayed.other": "Took {n} messages out of the in-tray",
+  "undo.starred.one": "Put 1 message in the in-tray",
+  "undo.starred.other": "Put {n} messages in the in-tray",
+  "undo.unstarred.one": "Took 1 message out of the in-tray",
+  "undo.unstarred.other": "Took {n} messages out of the in-tray",
   "undo.snoozed.one": "Snoozed 1 message",
   "undo.snoozed.other": "Snoozed {n} messages",
   "undo.read.one": "Marked 1 message read",
@@ -3002,7 +3189,7 @@ const en = {
   "shadow.title": "{name} is ingest-only",
   "shadow.notWriting": "Mailroom is not writing to this server.",
   "shadow.flagsProvisional":
-    "Read/unread and stars are provisional — they mirror the server and will be replaced by it.",
+    "Read/unread and the in-tray flag are provisional — they mirror the server and will be replaced by it.",
   "shadow.localDurable": "Labels, filing and trash stay local and are durable.",
   "shadow.suppressed.one": "1 change recorded but not sent.",
   "shadow.suppressed.other": "{count} changes recorded but not sent.",
@@ -3552,7 +3739,7 @@ const en = {
   "activity.source.purge": "Deletes",
   "activity.source.session": "Sign-ins",
   "activity.source.bulk": "Bulk changes",
-  "activity.loadMore": "Load more",
+  "activity.loadMore": "Load older entries",
   "activity.loading": "Loading…",
   "activity.bound.more.one": "Showing the most recent entry. There are older ones.",
   "activity.bound.more.other": "Showing the {count} most recent entries. There are older ones.",
@@ -3820,8 +4007,6 @@ const en = {
   "apiKeys.pending.namesBound": "The server kept {shown} of {total}.",
   "apiKeys.pending.restorable": "Can it be undone?",
   "apiKeys.pending.restorableText": "Yes: messages stay restorable from Trash for 30 days.",
-  "apiKeys.pending.showAll": "Show all {count}",
-  "apiKeys.pending.showFewer": "Show fewer",
   "apiKeys.pending.expiresIn": "Denied automatically in {left} if you don't answer.",
   "apiKeys.pending.expiredNow": "This request has expired.",
   "apiKeys.pending.approve": "Approve…",

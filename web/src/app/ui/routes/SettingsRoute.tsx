@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// ⚠ SINCE v1.105 BETA 3 (#30) THE PAGE IS NO LONGER AN ACCORDION. What follows is
+// the history of the ROWS, and the rows are unchanged: each is still built here,
+// with the same facts, scopes, values and body, and `#/settings/<row>` still names
+// it. What changed is the frame. The rows are grouped into SECTIONS
+// (ui/settings/sections.ts), a section is shown alone beside a column of them
+// (ui/settings/SettingsLayout.tsx), and a row is rendered as a static panel, not a
+// disclosure (ui/settings/SettingsRow.tsx SettingsPanel). Nothing was removed; the
+// mapping is tested so that nothing can be.
+//
 // SETTINGS AS ONE SEARCHABLE PAGE (#374 increment 2).
 //
 // WHERE THIS CAME FROM. Settings was a popover menu that opened four modal sheets
@@ -54,7 +63,7 @@
 // is talking to, and degrades to "not available on this server" rather than
 // guessing (ui/settings/rows/KeysRow.tsx).
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { JSX } from "react";
 
@@ -67,20 +76,21 @@ import type { MailState } from "../../../core/store";
 import type { Rule } from "../../../core/jmap/types";
 import { useShell } from "../shellContext";
 import { useAccounts } from "../useAccounts";
+import { useMediaQuery } from "../useMediaQuery";
 import type { AccountsSnapshot } from "../useAccounts";
 import { thresholdText } from "../desk/format";
-import { DESK_GRID_ID } from "../desk/DeskTabs";
-import { closeFocusTarget, focusablesIn, trapTab } from "../focusTrap";
 import { ShortcutsHelp } from "../ShortcutsHelp";
 import { CategoryTabsBody } from "../CategoryTabsSheet";
 import { RemoteAllowsBody } from "../RemoteAllowsSheet";
-import { RulesBody } from "../RuleEditor";
 import { SavedSearchesBody } from "../SavedSearchesSheet";
 
-import { SettingsRow, factsText } from "../settings/SettingsRow";
+import { SettingsPanel, factsText } from "../settings/SettingsRow";
+import { SettingsLayout } from "../settings/SettingsLayout";
+import { SETTINGS_PHONE_QUERY } from "../settings/phone";
 import type { StateFact } from "../settings/SettingsRow";
 import type { SettingsScope } from "../settings/Scope";
-import { filterSettings } from "../settings/search";
+import { sectionById, sectionsMatching } from "../settings/sections";
+import type { SettingsSectionDef } from "../settings/sections";
 import { identityPrecedence } from "../settings/precedence";
 import type { SearchableRow } from "../settings/search";
 import {
@@ -102,6 +112,7 @@ import type { ActivityFilters } from "../settings/rows/ActivityRow";
 import { useActivityApi } from "../settings/activity/api";
 import { usePendingApprovals } from "../pendingApprovals";
 import { useKeepScope } from "../settings/nav";
+import { SettingsLink } from "../settings/SettingsLink";
 import { NotificationsBody, pushStateKey, usePushStatus } from "../settings/rows/NotificationsRow";
 import { quietHoursFact } from "../settings/notifyPrefs";
 import { SendersBody, sendersFacts, useMarkedSenders } from "../settings/rows/SendersRow";
@@ -109,9 +120,12 @@ import { CleanupBody } from "../settings/rows/CleanupRow";
 import { OutOfOfficeBody, useOutOfOffice } from "../settings/rows/OutOfOfficeRow";
 import { outOfOfficeFacts } from "../settings/outOfOffice";
 import { AccountsBody, AccountsMore } from "../settings/rows/AccountsRow";
-import { AreasBody } from "../settings/rows/AreasRow";
+import { AreasBody, LearnedBody } from "../settings/rows/AreasRow";
+import { RulesAndFilters } from "../settings/rows/RulesAndFilters";
 import { LineBody } from "../settings/rows/LineRow";
 import { TrayBody } from "../settings/rows/TrayRow";
+
+export { SETTINGS_PHONE_QUERY };
 
 /** The settings half of the route union, so `route.section` narrows without a
  * check at every use. */
@@ -122,10 +136,20 @@ type SettingsRouteValue = Extract<Route, { page: "settings" }>;
  * `facts`, so the line the search matches is the line the reader sees. */
 interface RowSpec extends SearchableRow {
   id: SettingsRowId;
+  /** The panel's title (an `h3`): a phrase of its own, not the section's name. */
+  title: string;
+  /** The title of the `extra` panel, when there is one. */
+  extraTitle?: string;
   scopes: SettingsScope[];
   facts: StateFact[];
   body: ReactNode;
-  more?: ReactNode;
+  /** The row's second panel, drawn beside or under the first. Beta 3 kept these
+   * behind a "more"; they are panels now, with nothing to open. */
+  extra?: ReactNode;
+  /** A table or long list: the card takes the whole row of the grid. */
+  wide?: boolean;
+  /** The body is several independent groups, laid out as a grid inside the card. */
+  blocks?: boolean;
 }
 
 function row(spec: Omit<RowSpec, "stateText">): RowSpec {
@@ -302,7 +326,7 @@ function trayFacts(state: MailState): StateFact[] {
  */
 function ruleFacts(rules: Rule[] | null): StateFact[] {
   if (rules === null) return [];
-  const facts: StateFact[] = [fact(String(rules.length))];
+  const facts: StateFact[] = [fact(tCount("settings.state.rules", rules.length))];
   const suggested = rules.filter((r) => r.systemSuggested).length;
   if (suggested > 0) facts.push(fact(t("settings.state.rulesSuggested", { count: suggested })));
   return facts;
@@ -326,13 +350,35 @@ function readingFacts(allowCount: number): StateFact[] {
 // The route
 // ---------------------------------------------------------------------------
 
+/**
+ * THE PAGE, in the content area (v1.105 beta 4).
+ *
+ * Rendered by App.tsx as the Shell's CHILD, beside the sidebar and under the app's
+ * own top bar (and, on a phone, its bottom bar) — the way the inbox, the in-tray
+ * and Contacts are. Beta 2 and 3 drew it in `overlays`, over the whole window, which
+ * is why the sidebar vanished and leaving took a hunt for a ✕. `<main id="messages">`
+ * for the reason every other place has one: it is what the skip link lands on.
+ */
 export function SettingsRoute(): JSX.Element | null {
   const route = useRoute();
   if (route.page !== "settings") return null;
-  // The keyboard sheet is not a row: nothing on it can be changed, searched for by
-  // value, or scoped, so it stays the sheet the `?` key has always opened.
-  if (route.section === "shortcuts") return <ShortcutsSheet route={route} />;
-  return <SettingsPage route={route} />;
+  // The keyboard sheet is not a row (see SettingsSheets), and the list route it sits
+  // over is what stays in the content area.
+  if (route.section === "shortcuts") return null;
+  return (
+    <main className="content settings-content" id="messages" tabIndex={-1}>
+      <SettingsPage route={route} />
+    </main>
+  );
+}
+
+/** The one thing settings still draws over the window: the keyboard sheet. Nothing
+ * on it can be changed, searched for by value, or scoped, so it stays the sheet the
+ * `?` key has always opened. */
+export function SettingsSheets(): JSX.Element | null {
+  const route = useRoute();
+  if (route.page !== "settings" || route.section !== "shortcuts") return null;
+  return <ShortcutsSheet route={route} />;
 }
 
 /** `#/settings/shortcuts`. Backing out of it lands on the settings page, exactly
@@ -369,6 +415,11 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const pending = usePendingApprovals(false);
   const keepScope = useKeepScope();
   const [query, setQuery] = useState("");
+  // The phone is a different COMPONENT TREE here (the section list is the first
+  // screen, and a section opens with a back control), not the same one restyled,
+  // so it is a decision and not a stylesheet (ui/useMediaQuery.ts says when).
+  // 740 px, and the stylesheet's own block uses the same number.
+  const phone = useMediaQuery(SETTINGS_PHONE_QUERY);
 
   // `shortcuts` never reaches here — SettingsRoute renders the sheet for it and
   // returns — but the route type cannot say so, and narrowing it HERE rather than
@@ -446,6 +497,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const specs: Record<SettingsRowId, RowSpec> = {
     accounts: row({
       id: "accounts",
+      title: t("settings.panel.accounts"),
+      extraTitle: t("settings.panel.accounts.more"),
       name: t("settings.accounts"),
       scopes: ["account"],
       facts: accountFacts(accounts),
@@ -457,17 +510,18 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         ...Object.values(state.mailboxes).map((m) => m.name),
       ],
       body: <AccountsBody accountId={route.accountId ?? null} />,
-      // ⚠ THE ROW'S `more` IS THE ACCOUNT'S `more`, and it exists only inside an
-      // account. SettingsRow renders one `more` per row, so the two screens this
-      // row has cannot each declare their own — and the LIST has nothing rare to
-      // hold, while an account has its provider profile, its rules and the
-      // remove-account door. Absent on the list, present on the detail.
+      wide: true,
+      // The account's provider profile, its rules and the remove-account door. They
+      // used to be behind a "more"; they are a panel of their own now, and exist only
+      // inside an account (the list has nothing of the kind to hold).
       ...(route.accountId
-        ? { more: <AccountsMore accountId={route.accountId} rules={rules} /> }
+        ? { extra: <AccountsMore accountId={route.accountId} rules={rules} /> }
         : {}),
     }),
     areas: row({
       id: "areas",
+      title: t("settings.panel.areas"),
+      extraTitle: t("settings.panel.areas.tabs"),
       name: t("settings.areas"),
       scopes: ["login", "area"],
       facts: areaFacts(state),
@@ -482,13 +536,24 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       // same array the state line counts (settings/areaFeeds.ts rulesForArea).
       body: <AreasBody rules={rules} areaId={route.areaId ?? null} />,
       // The category strip's enable/order controls, which are another of the three
-      // things that feed an area. Behind `more` because arranging the strip is a
-      // once-a-year job; reachable from here so #373's `#/settings/category-tabs`
-      // lost nothing.
-      more: <CategoryTabsBody />,
+      // things that feed an area. A panel under the table, in plain view like every
+      // other control (it was behind a "more" until beta 4); reachable from here so
+      // #373's `#/settings/category-tabs` lost nothing.
+      extra: <CategoryTabsBody />,
+      wide: true,
+    }),
+    learned: row({
+      id: "learned",
+      title: t("settings.panel.learned"),
+      name: t("settings.learned.title"),
+      scopes: ["login"],
+      facts: learnedFacts(state),
+      values: [t("settings.learned.toggle"), t("settings.learned.senders.heading")],
+      body: <LearnedBody />,
     }),
     line: row({
       id: "line",
+      title: t("settings.panel.line"),
       name: t("settings.line"),
       scopes: ["login"],
       facts: lineFacts(state),
@@ -497,6 +562,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     tray: row({
       id: "tray",
+      title: t("settings.panel.tray"),
       name: t("settings.tray"),
       scopes: ["login"],
       facts: trayFacts(state),
@@ -506,14 +572,19 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     rules: row({
       id: "rules",
+      title: t("settings.panel.rules"),
+      wide: true,
       name: t("rules.title"),
       scopes: ["login", "account"],
       facts: ruleFacts(rules),
       values: (rules ?? []).map((r) => r.name),
-      body: <RulesBody initialDraft={shell.ruleDraft ?? undefined} />,
+      // Two tabs (#30): Mailroom's own rules, and the server-side filters (#29).
+      body: <RulesAndFilters initialDraft={shell.ruleDraft ?? undefined} />,
     }),
     identities: row({
       id: "identities",
+      title: t("settings.panel.identities"),
+      blocks: true,
       name: t("settings.identities"),
       scopes: ["account"],
       facts: identitiesStateText(
@@ -531,6 +602,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     notifications: row({
       id: "notifications",
+      title: t("settings.panel.notifications"),
+      blocks: true,
       name: t("settings.notifications"),
       scopes: ["login", "account"],
       // Nothing at all until the read resolves: "off" states that the user's
@@ -550,6 +623,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     senders: row({
       id: "senders",
+      title: t("settings.panel.senders"),
       name: t("settings.senders"),
       scopes: ["login"],
       facts: sendersFacts(senders).map(fact),
@@ -564,6 +638,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // without the API the row says it cannot (rule 2 of this page).
     "out-of-office": row({
       id: "out-of-office",
+      title: t("settings.panel.outOfOffice"),
       name: t("settings.outOfOffice"),
       scopes: ["account"],
       facts: outOfOfficeFacts(oof.list).map(fact),
@@ -575,6 +650,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     cleanup: row({
       id: "cleanup",
+      title: t("settings.panel.cleanup"),
+      wide: true,
       name: t("settings.cleanup"),
       scopes: ["login"],
       // No count on the line: the ranking is a query over the whole mailbox,
@@ -586,6 +663,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     reading: row({
       id: "reading",
+      title: t("settings.reading"),
       name: t("settings.reading"),
       scopes: ["login"],
       facts: readingFacts(remoteAllows.length),
@@ -596,6 +674,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     keys: row({
       id: "keys",
+      title: t("settings.panel.keys"),
+      wide: true,
       name: t("settings.keys"),
       scopes: ["login"],
       // An expired or expiring key is a warn-toned fact on this line (#795).
@@ -630,11 +710,14 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // on this page with a deadline.
     "api-keys": row({
       id: "api-keys",
+      title: t("settings.panel.apiKeys"),
+      wide: true,
       name: t("settings.apiKeys"),
       scopes: ["login"],
       facts: apiKeysFacts(apiKeys.reading, pending.waiting),
       values: [
         ...(apiKeys.reading.kind === "loaded" ? apiKeys.reading.keys.map((k) => k.name) : []),
+        t("settings.aiTools"),
         "MCP",
         "API",
         "agent",
@@ -644,6 +727,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         t("apiKeys.setup.heading"),
       ],
       body: (
+        <>
         <ApiKeysBody
           reading={apiKeys.reading}
           reload={apiKeys.reload}
@@ -657,11 +741,19 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
           }
           origin={window.location.origin}
         />
+        <p className="setting-activity-link">
+          <SettingsLink to={{ page: "settings", section: "activity" }}>
+            {t("settings.activity.link")}
+          </SettingsLink>
+        </p>
+        </>
       ),
     }),
     // Signed-in devices (#937, ADR-048 section 6): the login's live sessions.
     devices: row({
       id: "devices",
+      title: t("settings.panel.devices"),
+      wide: true,
       name: t("settings.devices"),
       scopes: ["login"],
       facts: devicesFacts(devices.reading),
@@ -676,6 +768,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     // The merged Activity list (ADR-053): what happened to your mail and access.
     activity: row({
       id: "activity",
+      title: t("settings.panel.activity"),
+      wide: true,
       name: t("settings.activity"),
       scopes: ["login"],
       facts: activityFacts(activity.reading),
@@ -691,6 +785,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     "saved-searches": row({
       id: "saved-searches",
+      title: t("settings.panel.savedSearches"),
       name: t("savedSearch.manage"),
       scopes: ["login"],
       // A count, and no clause when there are none: the body says the useful thing
@@ -703,6 +798,9 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     appearance: row({
       id: "appearance",
+      title: t("settings.panel.appearance"),
+      extraTitle: t("settings.panel.appearance.pane"),
+      blocks: true,
       name: t("settings.appearance"),
       scopes: ["web"],
       facts: appearanceStateText(appearance.reading).map(fact),
@@ -713,12 +811,18 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       // line when they are NOT the default (AppearanceRow.tsx says why), so
       // without this a user at the default could not find the setting they were
       // looking for by typing its name — which is the one moment they need to.
-      values: [t("settings.textSize"), t("settings.rows")],
-      body: <AppearanceBody api={appearance} />,
-      more: <AppearanceMore />,
+      values: [t("settings.textSize"), t("settings.rows"), t("settings.shortcuts"), "keyboard", "keys"],
+      body: (
+        <>
+          <AppearanceBody api={appearance} />
+          <ShortcutsEntry />
+        </>
+      ),
+      extra: <AppearanceMore />,
     }),
     data: row({
       id: "data",
+      title: t("settings.panel.data"),
       name: t("settings.data"),
       scopes: ["login"],
       facts: [fact(t("settings.state.dataOperator"))],
@@ -727,177 +831,139 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
   };
 
-  const matches = filterSettings(
+  const matchedSections = sectionsMatching(
     SETTINGS_ROWS.map((id) => specs[id]),
     query,
   );
+  const searching = query.trim() !== "";
 
   /**
-   * WHICH ROW IS OPEN. The route's own section — except that a search narrowed to
-   * exactly ONE row opens it, which is the point of typing a value into the field:
-   * you get the row and its controls, not a row you then have to click.
+   * WHICH SECTION IS ON SCREEN. The route's own — except that a search jumps to
+   * its match: when the section the route names (or the desktop's default one)
+   * does not survive the query, the page moves to the first that does. On a phone
+   * that jump happens only when exactly ONE section matches, because there the
+   * list IS the first screen and moving the reader off it while they are still
+   * typing would hide the field they are typing in.
    *
-   * One at a time by construction: this is a single id, not a set.
+   * The jump WRITES THE ROUTE (below) rather than only drawing differently, so the
+   * URL, the open section, `aria-current` and the hooks that fetch only for an open
+   * section all keep one source of truth.
    */
-  const expanded: SettingsRowId | null = matches.length === 1 ? (matches[0]?.id ?? null) : section;
+  const routeSection = sectionById(section);
+  const desktopDefault = phone ? null : sectionById("areas");
+  const current = routeSection ?? desktopDefault;
+  const survives = (id: SettingsRowId | undefined): boolean =>
+    id === undefined || matchedSections.some((m) => m.id === id);
+  const jumpTo: SettingsSectionDef | null =
+    searching && matchedSections.length > 0 && !survives(current?.id)
+      ? !phone || matchedSections.length === 1
+        ? (matchedSections[0] ?? null)
+        : null
+      : null;
+  useEffect(() => {
+    if (jumpTo === null || jumpTo.id === section) return;
+    navigate({ page: "settings", section: jumpTo.id, ...(route.acct ? { acct: route.acct } : {}) }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpTo?.id]);
+  const shown: SettingsSectionDef | null = jumpTo ?? current;
 
   const acct = route.acct ? { acct: route.acct } : {};
 
-  /**
-   * Clicking a heading writes the ROUTE's section, not the derived expansion.
-   *
-   * The two differ exactly when a search has narrowed the page to one row: that
-   * row is open because it is the only match, and clicking its heading should
-   * put it in the URL rather than fight the search that opened it. Deriving the
-   * next section from `expanded` instead would make the click a no-op you can
-   * see (collapse, then immediately re-expand as the only match).
-   */
-  const toggle = (id: SettingsRowId): void => {
+  const openSection = (id: SettingsRowId): void => {
     // A rule drafted from a message (shellContext openRuleDraft) is consumed by
-    // opening the row; folding the row away is the user declining it. Without this,
-    // re-opening Rules would hand them back a form they had already dismissed.
-    if (id === "rules" && section === "rules") shell.clearRuleDraft();
-    navigate({ page: "settings", section: section === id ? null : id, ...acct });
+    // opening the Rules section; leaving it is the user declining it. Without
+    // this, re-opening Rules would hand them back a form they had already
+    // dismissed.
+    if (section === "rules" && id !== "rules") shell.clearRuleDraft();
+    navigate({ page: "settings", section: id, ...acct });
   };
 
   const close = (): void => {
     shell.clearRuleDraft();
     // ONE CLICK, WHATEVER IS OPEN (reported against the v1.80.0 beta:
     // "I need to click it multiple times"). `leaveTo` undoes exactly ONE pushed
-    // history entry — right for a single-layer sheet's ✕ (ShortcutsSheet below),
+    // history entry — right for a single-layer sheet's ✕ (ShortcutsSheet above),
     // wrong here: entering settings pushes an entry, and so does opening a
-    // section or a detail (`toggle` above, settings/nav.ts useKeepScope), so from
-    // a detail `leaveTo(listRoute)` walked back one layer per click instead of
-    // leaving in one. `listRouteOf` already computes "the list underneath" for
+    // section or a detail (`openSection` above, settings/nav.ts useKeepScope), so
+    // from a detail `leaveTo(listRoute)` walked back one layer per click instead
+    // of leaving in one. `listRouteOf` already computes "the list underneath" for
     // ANY depth in a single step — the same route `escapeTarget` peels back one
     // press at a time, which is what Escape and the browser Back button still do
     // on purpose.
     navigate(listRouteOf(route, listRoute), { replace: true });
   };
 
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-
-  /**
-   * THE TRAP THIS PAGE HAS BEEN CLAIMING WITHOUT DELIVERING (#447): it has said
-   * `aria-modal="true"` since increment 2 while Tab walked straight out into the
-   * desk behind it. Open puts focus on the search field — the one control every
-   * visit to this page starts at, so a keyboard user does not have to walk in
-   * from the top — or the first focusable if the field is somehow absent;
-   * Tab/Shift+Tab wrap at the two edges (ui/focusTrap.ts, shared with the viewer
-   * and the confirm dialog). Close hands focus back to whatever opened this page
-   * if it is still in the document, or to the desk's grid if not — never
-   * `<body>`, which is where a screen reader loses its place entirely and the
-   * grid is the one thing that remembers which row it was on.
-   */
-  const openerRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    openerRef.current = document.activeElement as HTMLElement | null;
-    const root = dialogRef.current;
-    const search = root?.querySelector<HTMLElement>(".settings-search input");
-    (search ?? (root ? focusablesIn(root)[0] : undefined))?.focus();
-    return () => {
-      const opener = openerRef.current;
-      if (closeFocusTarget(opener) === "opener") {
-        opener?.focus();
-        return;
-      }
-      document.querySelector<HTMLElement>(`#${DESK_GRID_ID}`)?.focus();
-    };
-  }, []);
-
   return (
-    // ⚠ NOT A `<main>` LANDMARK, DELIBERATELY (#447). Settings sits ON TOP of the
-    // list route rather than replacing it (ui/App.tsx renders it as `overlays`
-    // while `children` stays mounted), so the desk's own `<main id="messages">`
-    // is still in the document: a second one here would be two `main` landmarks
-    // on one page — a real violation, and the first thing an accessibility audit
-    // reports. What the landmark was wanted FOR is the heading outline, and that
-    // is already here without it: an `<h2>` naming the page and an `<h3>` per row
-    // (ui/settings/SettingsRow.tsx), each one a jump target, inside a dialog that
-    // says it is modal.
-    <div
-      className="sheet settings-page"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("settings.title")}
-      ref={dialogRef}
-      // THE TRAP. Only Tab is acted on here — every other key on this page is
-      // ordinary input, unlike the viewer, which owns the whole keyboard while it
-      // is open.
-      onKeyDown={(ev) => trapTab(dialogRef.current, ev)}
+    <SettingsLayout
+      phone={phone}
+      routeSection={section}
+      shown={shown}
+      matched={matchedSections}
+      acct={route.acct ?? null}
+      query={query}
+      setQuery={setQuery}
+      onOpen={openSection}
+      onBack={() => navigate({ page: "settings", section: null, ...acct })}
+      onClose={close}
     >
-      <header className="sheet-header">
-        <h2>{t("settings.title")}</h2>
-        <div className="settings-header-actions">
-          {/* The keyboard sheet — the one settings surface that is not a row. A
-              words-only button, like the rest of this page. */}
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => navigate({ page: "settings", section: "shortcuts", ...acct })}
-          >
-            {t("settings.shortcuts")}
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t("action.close")}
-            onClick={close}
-          >
-            ✕
-          </button>
-        </div>
-      </header>
-
-      <div className="settings-search">
-        <label className="field">
-          {/* The label is visible, not a placeholder: a placeholder disappears the
-              moment anyone types, taking the only explanation of what the field
-              searches with it. */}
-          <span className="field-label">{t("settings.search.label")}</span>
-          <input
-            type="search"
-            className="text-input"
-            value={query}
-            placeholder={t("settings.search.placeholder")}
-            onChange={(e) => setQuery(e.target.value)}
-            // ESCAPE PEELS THE NARROWED SEARCH FIRST, and the propagation stop is
-            // what makes that one layer rather than two. A `type="search"` input
-            // clears itself on Escape, AND the shell's window listener would peel
-            // the settings route on the same keystroke — one press, two layers,
-            // which is exactly what app/routing.ts's consumeEscape exists to
-            // prevent for sheets. React's stopPropagation stops the NATIVE event
-            // at its root container, so the window listener never sees it.
-            onKeyDown={(e) => {
-              if (e.key !== "Escape" || query === "") return;
-              e.preventDefault();
-              e.stopPropagation();
-              setQuery("");
-            }}
-          />
-        </label>
-      </div>
-
-      {matches.length === 0 ? (
-        <p className="empty">{t("settings.search.none", { query })}</p>
-      ) : (
-        <div className="settings-rows">
-          {matches.map((r) => (
-            <SettingsRow
-              key={r.id}
-              id={r.id}
-              name={r.name}
-              scopes={r.scopes}
-              facts={r.facts}
-              expanded={expanded === r.id}
-              onToggle={() => toggle(r.id)}
-              {...(r.more ? { more: r.more } : {})}
-            >
-              {r.body}
-            </SettingsRow>
-          ))}
-        </div>
-      )}
-    </div>
+      {shown === null
+        ? null
+        : shown.rows.map((id) => {
+            const r = specs[id];
+            return (
+              <Fragment key={id}>
+              <SettingsPanel
+                id={r.id}
+                // Every panel is titled (web/STYLE.md, "Panel anatomy").
+                title={r.title}
+                scopes={r.scopes}
+                facts={r.facts}
+                {...(r.wide ? { wide: true } : {})}
+                {...(r.blocks ? { blocks: true } : {})}
+                {...(shown.rows.length === 1 && !r.wide && !r.blocks && !r.extra ? { narrow: true } : {})}
+              >
+                {r.body}
+              </SettingsPanel>
+              {r.extra ? (
+                <SettingsPanel
+                  id={`${r.id}-extra`}
+                  title={r.extraTitle ?? r.title}
+                  {...(r.wide ? { wide: true } : {})}
+                  {...(r.blocks ? { blocks: true } : {})}
+                >
+                  {r.extra}
+                </SettingsPanel>
+              ) : null}
+              </Fragment>
+            );
+          })}
+    </SettingsLayout>
   );
+}
+
+/** The keyboard sheet's door, in the section it belongs to: nothing on it can be
+ * changed, so it is a sheet and not a setting, but it is where a reader looking at
+ * how this device behaves expects to find it. `?` still opens it from anywhere. */
+function ShortcutsEntry(): JSX.Element {
+  const route = useRoute();
+  const acct = route.acct ? { acct: route.acct } : {};
+  return (
+    <p className="setting-shortcuts-entry">
+      <button
+        type="button"
+        className="button button-quiet"
+        onClick={() => navigate({ page: "settings", section: "shortcuts", ...acct })}
+      >
+        {t("settings.shortcuts")}
+      </button>
+    </p>
+  );
+}
+
+/** `On` or `off` for Learned sorting — said only when the server sent the field
+ * (rule 2 of this page: a fact not measured is omitted, never printed as off). */
+function learnedFacts(state: MailState): StateFact[] {
+  const on = state.deskPreferences?.learnedPlacementEnabled;
+  if (typeof on !== "boolean") return [];
+  return [fact(t(on ? "settings.state.learnedOn" : "settings.state.learnedOff"))];
 }

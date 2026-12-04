@@ -35,8 +35,9 @@ const AREA = "01JBQZ3K7WX2N4Y6P8R0S1T2AR";
 /** Every route form, once each. */
 const BASE_ROUTES: Route[] = [
   { page: "inbox", tab: null },
-  { page: "inbox", tab: "review" },
-  { page: "inbox", tab: "rest" },
+  { page: "inbox", tab: "all" },
+  { page: "inbox", tab: AREA },
+  { page: "inbox", tab: "unsorted" },
   { page: "inbox", tab: null, sort: true },
   { page: "tray" },
   { page: "all" },
@@ -102,11 +103,11 @@ describe("a route survives being written down and read back", () => {
 
   it("has ONE string per route, so the formatted hash can be a key", () => {
     // Same route, different key order in the literal: one string.
-    expect(formatRoute({ page: "inbox", tab: "review", acct: ACC, m: M1 })).toBe(
-      formatRoute({ m: M1, acct: ACC, page: "inbox", tab: "review" }),
+    expect(formatRoute({ page: "inbox", tab: AREA, acct: ACC, m: M1 })).toBe(
+      formatRoute({ m: M1, acct: ACC, page: "inbox", tab: AREA }),
     );
-    expect(formatRoute({ page: "inbox", tab: "review", m: M1, acct: ACC })).toBe(
-      `#/inbox/review?m=${M1}&acct=${ACC}`,
+    expect(formatRoute({ page: "inbox", tab: AREA, m: M1, acct: ACC })).toBe(
+      `#/inbox/${AREA}?m=${M1}&acct=${ACC}`,
     );
     expect(formatRoute({ page: "all", label: LBL, archived: true, m: M1 })).toBe(
       `#/all?label=${LBL}&archived=1&m=${M1}`,
@@ -349,7 +350,7 @@ describe("a hash from outside cannot take the app down", () => {
       "#/////",
       "#/m",
       "#/settings/areas/",
-      "#/inbox/review/extra/segments",
+      `#/inbox/${AREA}/extra/segments`,
       "?m=1",
       "#/all?archived=maybe",
     ];
@@ -357,21 +358,35 @@ describe("a hash from outside cannot take the app down", () => {
       expect(() => formatRoute(parseRoute(hash)), hash).not.toThrow();
     }
     expect(parseRoute("#/all?archived=maybe")).toEqual({ page: "all" });
-    expect(parseRoute("#/inbox/review/extra/segments")).toEqual({ page: "inbox", tab: "review" });
+    expect(parseRoute(`#/inbox/${AREA}/extra/segments`)).toEqual({ page: "inbox", tab: AREA });
+  });
+});
+
+describe("the desk's tab in a link (#151)", () => {
+  it("reads the two halves this desk had before tabs as All, so saved links still open it", () => {
+    expect(parseRoute("#/inbox/review")).toEqual({ page: "inbox", tab: "all" });
+    expect(parseRoute("#/inbox/rest")).toEqual({ page: "inbox", tab: "all" });
+    expect(parseRoute("#/inbox/review?acct=" + ACC)).toEqual({ page: "inbox", tab: "all", acct: ACC });
+  });
+
+  it("writes an area tab as its id, and a bare inbox as no tab at all", () => {
+    expect(formatRoute({ page: "inbox", tab: AREA })).toBe(`#/inbox/${AREA}`);
+    expect(formatRoute({ page: "inbox", tab: null })).toBe("#/inbox");
+    expect(parseRoute("#/inbox")).toEqual({ page: "inbox", tab: null });
   });
 });
 
 describe("routeKey — what list-position memory is keyed by", () => {
   it("ignores the open message and the composer, and nothing else", () => {
-    const list: Route = { page: "inbox", tab: "review", acct: ACC };
+    const list: Route = { page: "inbox", tab: AREA, acct: ACC };
     expect(routeKey({ ...list, m: M1 })).toBe(routeKey(list));
     expect(routeKey({ ...list, compose: { reply: M2 } })).toBe(routeKey(list));
     expect(routeKey({ ...list, m: M1, compose: "new" })).toBe(routeKey(list));
     // Opening a message is not arriving at a different list...
-    expect(routeKey({ ...list, m: M1 })).toBe(`#/inbox/review?acct=${ACC}`);
+    expect(routeKey({ ...list, m: M1 })).toBe(`#/inbox/${AREA}?acct=${ACC}`);
     // ...but a different scope, tab or list IS.
-    expect(routeKey({ page: "inbox", tab: "review" })).not.toBe(routeKey(list));
-    expect(routeKey({ page: "inbox", tab: "rest", acct: ACC })).not.toBe(routeKey(list));
+    expect(routeKey({ page: "inbox", tab: AREA })).not.toBe(routeKey(list));
+    expect(routeKey({ page: "inbox", tab: "all", acct: ACC })).not.toBe(routeKey(list));
     expect(routeKey({ page: "tray" })).not.toBe(routeKey({ page: "all" }));
   });
 });
@@ -379,8 +394,10 @@ describe("routeKey — what list-position memory is keyed by", () => {
 describe("viewForRoute — the one table onto the query layer", () => {
   const cases: [Route, View][] = [
     [{ page: "inbox", tab: null }, { kind: "role", role: "inbox" }],
-    [{ page: "inbox", tab: "rest" }, { kind: "role", role: "inbox" }],
-    [{ page: "inbox", tab: "review" }, { kind: "priority" }],
+    // Every desk tab is the inbox itself underneath (the desk draws one area at
+    // a time; the query is one).
+    [{ page: "inbox", tab: "all" }, { kind: "role", role: "inbox" }],
+    [{ page: "inbox", tab: AREA }, { kind: "role", role: "inbox" }],
     [{ page: "inbox", tab: null, sort: true }, { kind: "needsCategory" }],
     [{ page: "tray" }, { kind: "starred" }],
     [{ page: "all" }, { kind: "all" }],
@@ -446,13 +463,9 @@ describe("viewForRoute — the one table onto the query layer", () => {
       role: "inbox",
       accountId: ACC,
     });
-    expect(viewForRoute({ page: "inbox", tab: "rest", acct: ACC })).toEqual({
+    expect(viewForRoute({ page: "inbox", tab: AREA, acct: ACC })).toEqual({
       kind: "role",
       role: "inbox",
-      accountId: ACC,
-    });
-    expect(viewForRoute({ page: "inbox", tab: "review", acct: ACC })).toEqual({
-      kind: "priority",
       accountId: ACC,
     });
     expect(viewForRoute({ page: "inbox", tab: null, sort: true, acct: ACC })).toEqual({
@@ -536,9 +549,12 @@ describe("escapeTarget — one layer per press, outermost first", () => {
     expect(noCompose).toEqual({ page: "settings", section: "rules", m: M1 });
     const noMessage = escapeTarget(noCompose) as Route;
     expect(noMessage).toEqual({ page: "settings", section: "rules" });
-    const noSection = escapeTarget(noMessage) as Route;
+    // On the phone the list of sections is a screen of its own, so it is a layer.
+    const noSection = escapeTarget(noMessage, undefined, { phone: true }) as Route;
     expect(noSection).toEqual({ page: "settings", section: null });
-    expect(escapeTarget(noSection, previous)).toEqual(previous);
+    expect(escapeTarget(noSection, previous, { phone: true })).toEqual(previous);
+    // Beside the sidebar there is no such screen: the same press leaves.
+    expect(escapeTarget(noMessage, previous)).toEqual(previous);
   });
 
   it("returns to the inbox from settings when no list is supplied", () => {
@@ -552,7 +568,8 @@ describe("escapeTarget — one layer per press, outermost first", () => {
     const inside: Route = { page: "settings", section: "accounts", accountId: ACC };
     const list = escapeTarget(inside) as Route;
     expect(list).toEqual({ page: "settings", section: "accounts" });
-    expect(escapeTarget(list)).toEqual({ page: "settings", section: null });
+    expect(escapeTarget(list, undefined, { phone: true })).toEqual({ page: "settings", section: null });
+    expect(escapeTarget(list)).toEqual(INBOX_ROUTE);
   });
 
   it("peels one AREA the same way, keeping the scope", () => {
@@ -572,7 +589,7 @@ describe("escapeTarget — one layer per press, outermost first", () => {
   });
 
   it("keeps the scope while backing out", () => {
-    expect(escapeTarget({ page: "settings", section: "rules", acct: ACC })).toEqual({
+    expect(escapeTarget({ page: "settings", section: "rules", acct: ACC }, undefined, { phone: true })).toEqual({
       page: "settings",
       section: null,
       acct: ACC,
@@ -590,7 +607,7 @@ describe("escapeTarget — one layer per press, outermost first", () => {
 
   it("has nothing to back out of on a bare list", () => {
     expect(escapeTarget({ page: "inbox", tab: null })).toBeNull();
-    expect(escapeTarget({ page: "inbox", tab: "review" })).toBeNull();
+    expect(escapeTarget({ page: "inbox", tab: AREA })).toBeNull();
     expect(escapeTarget({ page: "tray" })).toBeNull();
     expect(escapeTarget({ page: "all", label: LBL })).toBeNull();
     expect(escapeTarget({ page: "view", view: { kind: "starred" } })).toBeNull();
@@ -617,7 +634,9 @@ describe("listRouteOf — what the settings ✕ closes to, in ONE step", () => {
     // layer); the ✕ must not settle for that.
     const deep: Route = { page: "settings", section: "appearance" };
     expect(listRouteOf(deep, listRoute)).toEqual(listRoute);
-    expect(listRouteOf(deep, listRoute)).not.toEqual(escapeTarget(deep, listRoute));
+    // (the phone's Escape still peels to the section list; a laptop's does not)
+    expect(listRouteOf(deep, listRoute)).not.toEqual(escapeTarget(deep, listRoute, { phone: true }));
+    expect(listRouteOf(deep, listRoute)).toEqual(escapeTarget(deep, listRoute));
   });
 
   it("returns the list directly from a settings DETAIL (account/area), skipping every layer", () => {

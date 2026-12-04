@@ -74,7 +74,8 @@ export function IdentitiesBody(): JSX.Element {
 
   return (
     <>
-      <h4 className="sheet-section">{t("settings.identities.precedence")}</h4>
+      <section className="setting-block" aria-labelledby="identities-precedence-h">
+      <h4 id="identities-precedence-h" className="sheet-section">{t("settings.identities.precedence")}</h4>
       <p className="field-hint">{t("settings.identities.explain")}</p>
       {groups.length === 0 ? (
         <p className="field-hint">{t("settings.identities.none")}</p>
@@ -110,9 +111,12 @@ export function IdentitiesBody(): JSX.Element {
           </div>
         ))
       )}
+      </section>
 
-      <h4 className="sheet-section">{t("snippets.title")}</h4>
+      <section className="setting-block" aria-labelledby="identities-snippets-h">
+      <h4 id="identities-snippets-h" className="sheet-section">{t("snippets.title")}</h4>
       <SnippetsBody />
+      </section>
     </>
   );
 }

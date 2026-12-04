@@ -152,7 +152,7 @@ export function SavedSearchesBody(): JSX.Element {
                   </button>
                   <button
                     type="button"
-                    className="button-quiet"
+                    className="button-quiet button-danger"
                     onClick={() => {
                       // Confirmed because there is no undo: the query would have to
                       // be retyped from memory.

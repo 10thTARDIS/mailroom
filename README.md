@@ -12,8 +12,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/desk-light.png#gh-light-mode-only" alt="The desk: mail to review first, grouped by area, with the in-tray and follow-ups above" width="900">
-  <img src="docs/images/desk-dark.png#gh-dark-mode-only" alt="The desk: mail to review first, grouped by area, with the in-tray and follow-ups above" width="900">
+  <img src="docs/images/desk-light.png#gh-light-mode-only" alt="The desk: a tab for each area, the mail that needs you, the line, then that area's drawer, with the in-tray strip above" width="900">
+  <img src="docs/images/desk-dark.png#gh-dark-mode-only" alt="The desk: a tab for each area, the mail that needs you, the line, then that area's drawer, with the in-tray strip above" width="900">
 </p>
 
 Mailroom connects to the email accounts you already have (Gmail, Outlook,
@@ -57,7 +57,7 @@ and explains every decision it makes.
   identity provider, strict per-user isolation, encrypted storage, tested backups.
 
 <p align="center">
-  <img src="docs/images/sender-card-light.png" alt="The sender card: why a message is here, its area, and one-click actions for everything from that sender" width="49%">
+  <img src="docs/images/sender-card-light.png" alt="The sender card: one row of short actions, then the sender's area and what learned sorting has learned" width="49%">
   <img src="docs/images/reading-dark.png" alt="Reading a message in the dark theme, with a warning that a sender claiming your own domain was not authenticated" width="49%">
 </p>
 <p align="center"><sub>Every placement explains itself (left); a message pretending to come from your own domain is flagged (right). Screenshots use synthetic test mail.</sub></p>

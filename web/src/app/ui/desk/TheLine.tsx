@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE LINE (#375 increment 3).
+// THE LINE (#375 increment 3, a visible separator since #151).
 //
-//   6 to review · stricter · looser · 37 in drawers            0.55
+//   the line · 2 in the drawer · clears after 7 days · stricter · looser  0.55
+//
+// It sits between what needs you (above) and what the line kept (the drawer
+// below, in the same grid), and its first words say what is on the far side of
+// it: on an area's tab that area's drawer and what the drawer does on its own;
+// on All the total. The controls are the same ones it always had.
 //
 // The line is the desk's one setting, and it is drawn where it acts: between
 // what is being shown and what is being kept. Moving it moves mail, so the two
@@ -45,7 +50,7 @@
 // asked for over a line they cannot get back by eye. The two words and the two
 // arrows move it a step at a time, which is what this control has always been.
 
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 
 import { t } from "../../i18n";
 import { lineValueText, thresholdText } from "./format";
@@ -57,6 +62,8 @@ import type { LinePendingMove } from "./format";
 export const LINE_STEP = 0.05;
 
 export function TheLine({
+  summary,
+  trailing,
   reviewCount,
   drawerCount,
   threshold,
@@ -69,6 +76,12 @@ export function TheLine({
   onCancel,
   busy,
 }: {
+  /** What is on the far side of the line (ui/desk/format.ts lineSummaryText). */
+  summary: string;
+  /** Anything that belongs at the end of the row — an area tab's "Archive all". */
+  trailing?: ReactNode;
+  /** The whole desk's split, for the slider's value text and the preview: the
+   * line is ONE setting, so what it says about itself is never one area's. */
   reviewCount: number;
   drawerCount: number;
   /** The stored line — what the desk on screen was split at. */
@@ -160,14 +173,14 @@ export function TheLine({
 
   return (
     <div className="desk-line">
-      <span className="desk-line-side">{t("desk.line.toReview", { n: reviewCount })}</span>
+      <span className="desk-line-name">{t("desk.line.name")}</span>
+      <span className="desk-line-side">{summary}</span>
       <button type="button" className="desk-line-move" onClick={onStricter} disabled={busy}>
         {t("desk.line.stricter")}
       </button>
       <button type="button" className="desk-line-move" onClick={onLooser} disabled={busy}>
         {t("desk.line.looser")}
       </button>
-      <span className="desk-line-side">{t("desk.line.inDrawers", { n: drawerCount })}</span>
       <span
         className="desk-line-value"
         id="desk-line-slider"
@@ -218,6 +231,7 @@ export function TheLine({
           </button>
         </span>
       ) : null}
+      {trailing}
     </div>
   );
 }

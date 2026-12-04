@@ -17,7 +17,7 @@
 //   │ Settings                   │
 //   │ ▸ Folders                  │
 //
-// WHAT LEFT, AND WHERE IT WENT. Priority, Starred, Snoozed, Unread, Needs a
+// WHAT LEFT, AND WHERE IT WENT. Priority, In-tray, Snoozed, Unread, Needs a
 // category and the per-account list are no longer rail entries. NONE OF THEM
 // WAS REMOVED — every one is still a view with a URL, still reachable by `g p`,
 // `g s`, `g b`, `g n`, the command palette and a pasted link. What went is the
@@ -65,6 +65,7 @@ import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { AccountSwitcher } from "./AccountSwitcher";
+import { SidebarViews } from "./SidebarViews";
 import { outboxCount } from "./outbox";
 import { useAccounts } from "./useAccounts";
 
@@ -369,7 +370,12 @@ export function Sidebar({
 
   // On Contacts (#816) no mail view is where you are, though the mail list
   // underneath is still the last one you were on: no entry for it is current.
-  const active: string | null = route.page === "contacts" ? null : viewKey(view);
+  // A PLACE THAT IS NOT A VIEW HAS NO CURRENT VIEW. Contacts and, since v1.105 beta 4,
+  // Settings draw in the content area beside this rail while the list underneath
+  // keeps its view in the store, so without this the rail would mark Settings AND
+  // the folder you came from as the page you are on.
+  const active: string | null =
+    route.page === "contacts" || route.page === "settings" ? null : viewKey(view);
   const onInbox = route.page === "inbox" && !route.sort;
   const onAllMail = route.page === "all" && !route.area && !route.label;
 
@@ -619,6 +625,15 @@ export function Sidebar({
           )}
         </li>
       </ul>
+
+      {/* VIEWS: Unread, In-tray and Snoozed, folded by default and remembered
+          per device. Doors into views that already existed (palette, `g` keys). */}
+      <SidebarViews
+        active={active}
+        scope={scope}
+        onNavigate={onNavigate}
+        onTray={route.page === "tray"}
+      />
 
       {/* SETTINGS IS A RAIL ENTRY. The gear in the header stays — it is where
           people's hands already are — but the rail is where a destination

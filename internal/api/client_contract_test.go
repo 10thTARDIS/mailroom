@@ -112,6 +112,13 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 	for urn := range using {
 		oof[urn] = true
 	}
+	// ServerFilters/* (#29) rides a wider set the same way (MAILROOM_USING +
+	// CAP_SERVER_FILTERS): the helpers check hasCapability first, so a server
+	// that predates v1.105 is never sent the URN.
+	serverFilters := map[string]bool{capServerFilters: true}
+	for urn := range using {
+		serverFilters[urn] = true
+	}
 	// ApiKey/*, PendingAction/*, OAuthClient/* and OAuthFamily/* (#49, ADR-050) ride a wider set the same way
 	// (MAILROOM_USING + CAP_APIKEYS), for the keys' reason: the helpers check
 	// hasCapability first, so a server that predates v1.95 is never sent the URN.
@@ -153,6 +160,9 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		}
 		if strings.HasPrefix(name, "OutOfOffice/") {
 			declared = oof
+		}
+		if strings.HasPrefix(name, "ServerFilters/") {
+			declared = serverFilters
 		}
 		if strings.HasPrefix(name, "ApiKey/") || strings.HasPrefix(name, "PendingAction/") ||
 			strings.HasPrefix(name, "OAuthClient/") || strings.HasPrefix(name, "OAuthFamily/") {

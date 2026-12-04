@@ -120,10 +120,46 @@ export async function press(m: Mounted, init: KeyInit): Promise<KeyboardEvent> {
   return ev;
 }
 
+/** A toolbar control by its accessible name. Controls that live in More (strike,
+ * code, the table tools, ...) are found by opening it, so a test names a control and
+ * not where it sits. The menu closes again when the control is used. */
 export function button(m: Mounted, name: string): HTMLButtonElement {
-  const b = m.host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  const q = (): HTMLButtonElement | null =>
+    m.host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  let b = q();
+  if (!b) {
+    const more = m.host.querySelector<HTMLButtonElement>('button[data-tool="more"]');
+    if (more && !m.host.querySelector('[role="menu"]')) {
+      act(() => {
+        more.click();
+      });
+    }
+    b = q();
+  }
   if (!b) throw new Error(`no toolbar button ${name}`);
   return b;
+}
+
+/** Whether a control is on: a bar button says it in aria-pressed, a menu item in
+ * aria-checked. */
+export function isOn(el: Element): boolean {
+  return (el.getAttribute("aria-pressed") ?? el.getAttribute("aria-checked")) === "true";
+}
+
+/** Whether a control is on the bar itself (as opposed to in More's menu). */
+export function onBar(m: Mounted, name: string): boolean {
+  return m.host.querySelector(`.editor-toolbar > button[aria-label="${name}"]`) !== null;
+}
+
+/** Picks a font or size from the Text style menu. `group` is "fontFamily" or
+ * "fontSize"; `value` is the CSS value ("" for Default / Normal). */
+export async function chooseStyle(m: Mounted, group: "fontFamily" | "fontSize", value: string): Promise<void> {
+  if (!m.host.querySelector('[role="menu"]')) {
+    await click(m.host.querySelector<HTMLElement>('button[data-tool="textStyle"]')!);
+  }
+  const item = m.host.querySelector<HTMLElement>(`[data-group="${group}"][data-value="${value}"]`);
+  if (!item) throw new Error(`no ${group} ${value} in the Text style menu`);
+  await click(item);
 }
 
 export async function click(el: HTMLElement): Promise<void> {

@@ -1,33 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE READING PANE'S ACTION ROW (#375 increment 5; Reply all added by #646).
+// THE READING PANE'S ACTION ROW (#375 increment 5; Reply all added by #646; made a
+// fixed set by #162).
 //
-//   ← · Archive · In-tray · Snooze · Mute · [Reply] · Reply all · More ▾
+//   ← · Archive · In-tray · Snooze · [Reply] · Reply all · More ▾
 //
-// WORDS, NOT GLYPHS, AND NO KEY LEGENDS ANYWHERE. The row this replaces mixed
-// six word buttons with a bare ★ and printed nothing about what any of them
-// did; the desk's own toolbar (desk/SelectionToolbar.tsx) settled that argument
-// already and this is the same answer, for the same reasons. A control
-// annotated with its keystroke teaches shortcuts to the people already using a
-// mouse and clutters the row for everyone else — the Keys sheet is the ONE
-// place keys are listed.
+// A FIXED SET, IN A FIXED ORDER, AT EVERY WIDTH. Archive, In-tray, Snooze, Reply and
+// Reply all are always on the bar. When the pane is too narrow for their words the
+// buttons keep their place and lose their labels: each becomes an icon whose
+// accessible name and tooltip are the word (`is-icons`). They used to move into
+// More as the pane narrowed (`is-squeezed`), which meant the same message showed a
+// different toolbar depending on the user's split — a control you cannot find where
+// you left it is worse than one that is only an icon.
 //
-// ONE PRIMARY BUTTON, AND IT IS REPLY. A toolbar where seven controls look
-// identical has no primary action, so the eye has to read all seven every time.
-// Reply is what a person opens a message to do; everything destructive or
-// irreversible stays an ordinary button, and the rest is behind More.
+// MORE HOLDS THE SAME ITEMS EVERY TIME: Mute, then the rest the pane passes in
+// (Delete, Pin, Important, Label, Create rule, Print, and Dismiss for a message the
+// classifier still has a question about). The PHONE's docked row (`compact`) is
+// no exception: it carries the same five actions, always as icons, because five
+// labelled buttons and More do not fit a phone (#798 measured 416 px). Reply all
+// used to move to the top of More there; a small window is a phone to this code,
+// so a desktop user lost Reply all from the bar just by narrowing the window.
 //
-// WHAT IS IN "MORE" AND WHY: Trash, Pin, Important, Label, Create rule, Print,
-// and — only for a message the classifier still has a question about — Dismiss.
-// They are the verbs used once a week rather than once a minute. Dismiss is
-// CONDITIONAL because "does not need a category" is meaningless for a message
-// nobody asked a question about, and a permanently-disabled item is worse than
-// an absent one.
+// NO KEY LEGENDS ANYWHERE. The Keys sheet is the one place keys are listed.
+//
+// ONE PRIMARY BUTTON, AND IT IS REPLY.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
 import { t } from "../../i18n";
+import { nextCompact } from "../overflow";
+import type { CompactState } from "../overflow";
+import { ToolbarIcon } from "./toolbarIcons";
 
 /** One entry of the More menu. `key` is React's, and the identity a test would
  * name it by. */
@@ -49,7 +53,8 @@ export interface PaneToolbarProps {
   /**
    * The phone's form (#375 increment 7): the row docks to the bottom at the
    * thumb and carries FOUR buttons — Archive · In-tray · Snooze · Reply — with
-   * Reply all (#646, moved by #798) and Mute moved into More.
+   * Reply all (#646, moved by #798) at the top of More, ahead of Mute. The same
+   * four at every phone width.
    *
    * MOVED, NOT HIDDEN. A `display: none` button is still a control the user
    * cannot reach and a menu that is missing an entry it should have; making it
@@ -199,40 +204,36 @@ export function PaneToolbar({
   const [menuOpen, setMenuOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement | null>(null);
 
-  // THE ROW FITS ITS PANE, WHATEVER THE SPLIT (#803). The eight-button row needs
-  // about 574 px; at 1440 px the default split gives the pane about 493, and the
-  // row ran under the pane's edge, so the WHOLE pane scrolled sideways
-  // (`.thread-pane`'s `overflow-y: auto` makes x `auto` too, the #798 mechanism).
-  // A fixed breakpoint cannot know the pane's width, which is the user's split,
-  // so the row measures itself: when its buttons need more than the row has, it
-  // takes the phone's form (Reply all and Mute move into More, the same verbs
-  // one tap further away), and it takes the full form back once the row is at
-  // least as wide as the full form was measured to need. The width the full row
-  // needed is remembered, because a squeezed row cannot say how wide the full
-  // one would be.
+  // THE ROW FITS ITS PANE, WHATEVER THE SPLIT (#803, #162). The five actions and
+  // More need about 600 px with their words; the pane gives the row whatever the
+  // user's split leaves. A fixed breakpoint cannot know that width, so the row
+  // measures itself: when its content is wider than the row, the labels collapse to
+  // icons (nothing moves), and the labels come back once the row is at least as wide
+  // as the labelled form was measured to need (ui/overflow.ts nextCompact).
   const rowRef = useRef<HTMLDivElement | null>(null);
-  const [squeezed, setSqueezed] = useState(false);
-  const fullNeeds = useRef(0);
+  const [icons, setIcons] = useState(false);
+  const measured = useRef<CompactState>({ compact: false, fullNeeds: 0 });
   useLayoutEffect(() => {
     const row = rowRef.current;
     if (!row) return;
     const check = (): void => {
-      if (!squeezed) {
-        if (row.scrollWidth > row.clientWidth + 1) {
-          fullNeeds.current = row.scrollWidth;
-          setSqueezed(true);
-        }
-      } else if (row.clientWidth >= fullNeeds.current) {
-        setSqueezed(false);
-      }
+      const next = nextCompact(
+        { compact: measured.current.compact, fullNeeds: measured.current.fullNeeds },
+        row.clientWidth,
+        row.scrollWidth,
+      );
+      measured.current = next;
+      setIcons(next.compact);
     };
     check();
     if (typeof ResizeObserver !== "function") return;
     const ro = new ResizeObserver(check);
     ro.observe(row);
     return () => ro.disconnect();
-  }, [squeezed, compactProp]);
-  const compact = compactProp || squeezed;
+  }, [icons, compactProp]);
+  const compact = compactProp;
+  // The phone's row is always icons (see the header); elsewhere, measurement decides.
+  const iconsShown = compact || icons;
 
   const close = useCallback(() => {
     setMenuOpen(false);
@@ -241,27 +242,36 @@ export function PaneToolbar({
     moreRef.current?.focus();
   }, []);
 
-  // The verbs that came OUT of the row go first in More, because those are the
-  // ones a hand reaching for them will look for first. Reply all leads: it is
-  // the one used daily. It left the phone's row in #798. #646 had added it to
-  // both forms, and a sixth button needed 416 px. On a 375 px phone that made
-  // the whole reading pane scroll sideways (`.thread-pane`'s `overflow-y: auto`
-  // makes x `auto` too), with the subject and body cut off at the left.
-  const items: PaneMenuItem[] = compact
-    ? [
-        { key: "replyAll", label: t("action.replyAll"), onSelect: onReplyAll },
-        {
-          key: "mute",
-          label: muted ? t("action.unmute") : t("action.mute"),
-          onSelect: onMute,
-          pressed: muted,
-        },
-        ...menu,
-      ]
-    : menu;
+  // MORE'S CONTENTS DO NOT DEPEND ON WIDTH OR DEVICE. Mute leads.
+  const muteItem: PaneMenuItem = {
+    key: "mute",
+    label: muted ? t("action.unmute") : t("action.mute"),
+    onSelect: onMute,
+    pressed: muted,
+  };
+  const items: PaneMenuItem[] = [muteItem, ...menu];
+
+  /** One action: its word, or only its icon (with the word as name and tooltip). */
+  const action = (opts: {
+    label: string;
+    icon: "archive" | "tray" | "snooze" | "reply" | "replyAll" | "notJunk";
+    onClick: () => void;
+    className?: string;
+    pressed?: boolean;
+  }): JSX.Element => (
+    <button
+      type="button"
+      className={`button${opts.className ? ` ${opts.className}` : ""}${iconsShown ? " is-icon" : ""}`}
+      {...(opts.pressed === undefined ? {} : { "aria-pressed": opts.pressed })}
+      {...(iconsShown ? { "aria-label": opts.label, title: opts.label } : {})}
+      onClick={opts.onClick}
+    >
+      {iconsShown ? <ToolbarIcon name={opts.icon} /> : opts.label}
+    </button>
+  );
 
   return (
-    <div ref={rowRef} className={squeezed ? "thread-toolbar is-squeezed" : "thread-toolbar"} role="toolbar" aria-label={t("pane.toolbar")}>
+    <div ref={rowRef} className={iconsShown ? "thread-toolbar is-icons" : "thread-toolbar"} role="toolbar" aria-label={t("pane.toolbar")}>
       {/* Hidden on the phone by the stylesheet, where the pane's TOP LINE
           carries the back affordance ("← Inbox · 3 of 6") and this row has
           docked to the other end of the screen. Two backs, one at each end,
@@ -269,44 +279,24 @@ export function PaneToolbar({
       <button type="button" className="icon-button pane-back" aria-label={t("action.back")} onClick={onBack}>
         ←
       </button>
-      {onNotJunk ? (
-        <button type="button" className="button" onClick={onNotJunk}>
-          {t("action.notJunk")}
-        </button>
-      ) : (
-        <button type="button" className="button" onClick={onArchive}>
-          {t("action.archive")}
-        </button>
-      )}
-      <button type="button" className="button" aria-pressed={inTray} onClick={onTray}>
-        {inTray ? t("tray.remove") : t("desk.selection.tray")}
-      </button>
-      <button
-        type="button"
-        className={`button ${snoozed ? "is-on" : ""}`}
-        aria-pressed={snoozed}
-        onClick={onSnooze}
-      >
-        {t("action.snooze")}
-      </button>
-      {compact ? null : (
-        <button
-          type="button"
-          className={`button ${muted ? "is-on" : ""}`}
-          aria-pressed={muted}
-          onClick={onMute}
-        >
-          {muted ? t("action.unmute") : t("action.mute")}
-        </button>
-      )}
-      <button type="button" className="button button-primary" onClick={onReply}>
-        {t("action.reply")}
-      </button>
-      {compact ? null : (
-        <button type="button" className="button" onClick={onReplyAll}>
-          {t("action.replyAll")}
-        </button>
-      )}
+      {onNotJunk
+        ? action({ label: t("action.notJunk"), icon: "notJunk", onClick: onNotJunk })
+        : action({ label: t("action.archive"), icon: "archive", onClick: onArchive })}
+      {action({
+        label: inTray ? t("tray.remove") : t("desk.selection.tray"),
+        icon: "tray",
+        onClick: onTray,
+        pressed: inTray,
+      })}
+      {action({
+        label: t("action.snooze"),
+        icon: "snooze",
+        onClick: onSnooze,
+        className: snoozed ? "is-on" : "",
+        pressed: snoozed,
+      })}
+      {action({ label: t("action.reply"), icon: "reply", onClick: onReply, className: "button-primary" })}
+      {action({ label: t("action.replyAll"), icon: "replyAll", onClick: onReplyAll })}
       <span className="pane-more">
         <button
           ref={moreRef}

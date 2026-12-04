@@ -9,6 +9,250 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.105.0] — 2026-12-04
+
+**v1.105 redesigns Settings and the desk, gives each thing one name, keeps every toolbar on one line, and lets you set your mail provider's own filters from Mailroom.**
+- **Settings** is now a page of the app beside the sidebar. It uses the whole width of any screen, from a phone to an ultrawide monitor, and nothing in it is folded away.
+- **The desk** is one row of tabs, one per area, with the line and that area's drawer inside each tab.
+- **Server filters** run at your provider as mail arrives, so they keep working in other mail apps and while Mailroom is off.
+- Nothing about where your existing mail goes has changed.
+
+### What's new: Settings
+
+- **Part of the app.** Settings opens beside the sidebar, which marks it as where you are. Click anything in the sidebar to leave, use **Back to mail** at the top, or press Escape once. On a phone the top bar and bottom bar stay, and a section opens from the list of sections.
+- **Uses the whole screen.** The list of sections is a column on the left. The section you open fills the rest of the width as panels in a grid: one column on a phone, more on wide screens. Tables take the full width, and lines of text stay a comfortable length.
+- **Nothing hidden.** There are no **More** buttons, collapsed rows, tabs or hover-only tips. Everything a setting does is written out where you can read it.
+- **Grouped sections:** **Sorting**, **Accounts**, **Privacy and security**, **Data** and **This device**, with **Find a setting** above them. Every address that pointed at part of Settings still opens the same controls.
+- **One consistent design.** Every panel has the same shape: a title, who it applies to, how it is set now, then its controls. Text uses one small set of sizes. Buttons all look alike, with **Delete** in red. Places you go are links and things you do are buttons. Badges such as "changed" and "sweep off" share one style.
+- **Areas and drawers is one compact table.** It has a line per area: its name, what feeds it, how long its drawer waits, whether it is in the sidebar, then **Rename**, **↑**/**↓** and **Delete**. A single **What feeds each area** list has one choice per category tab and per label. Because a tab or label can feed only one area, choosing one moves it there. **Add area** and **Day-one setup** sit above the table.
+- **Learned sorting has its own section**, and **Rules and filters** shows Mailroom's rules and your server filters side by side.
+- **Appearance** uses plain choices. The text size no longer has a duplicate slider.
+
+### What's new: server filters
+
+- **One list per mail account**, under Settings → **Rules and filters**. A filter matches From, To or Cc, Subject, List-Id or another header you name ("contains", "is" or "ends with"), on all or any of up to ten conditions. It can **move to a folder**, **mark as read**, **flag**, and **stop** later filters. A new move also ticks **Stop**, so a message goes to one folder only.
+- **Everything on screen.** Every filter is shown whole. Nothing changes on your mail server until you choose **Save filters**, and a line tells you when there are changes you have not saved. A status line says whether the filters are on your server, **Check the server** asks your provider without changing anything, and "What runs on your mail server" shows the exact script, read-only.
+- **How filters behave, in plain words**, under the editor:
+  - the out-of-office reply always runs first;
+  - filters run top to bottom;
+  - matching ignores capital letters;
+  - two filters that both move a message put a copy in each folder unless the first also stops;
+  - a message a server filter moves is not filed again by Mailroom.
+- **Quote marks are matched as part of the text**, and a hint under the field says so when a value is wrapped in them.
+
+### What's new: the desk
+
+- **One tab for each area.** The tabs are **All** and then your areas, in sidebar order, each with how many messages need you. Inside a tab you see the mail that needs you, then **the line** (a bar saying what is in the drawer and when it clears), then that area's drawer, all in one list. An area with nothing in it is dimmed but stays in place. **Needs sorting** appears while any mail belongs to no area.
+- **Remembered and linkable.** Your tab is remembered on each device and is part of the address, so a bookmark opens it. Old links to "Review first" or "Everything else" open **All**.
+- **Keyboard:** the arrow keys, Home and End move between tabs, and `[` and `]` go to the previous and next tab from anywhere on the desk.
+- **One slim strip above the tabs** shows your in-tray count, how long the oldest has waited and **Open tray**, plus **Follow up** when something is due. Follow-ups, with **Done** and **Snooze…**, are at the top of the In-tray page.
+
+### What's new: names and toolbars
+
+- **One name for each thing.**
+  - The star flag is the **In-tray** everywhere; `is:starred` and `is:intray` both work.
+  - "Needs a category" and "Needs sorting" are one queue, **Needs sorting**.
+  - A **Views** group in the sidebar holds **Unread**, **In-tray** and **Snoozed**.
+  - Held attachments say **Release** and **Release anyway**.
+  - The theme that follows your device is **Match system**.
+  - The shortcut list is grouped the same way as the guide.
+- **The message toolbar is the same five actions at every width:** **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. They become named icons when space is short. That includes a phone or a narrow window, where Reply all used to move into **More**. **More** holds the same items everywhere.
+- **The composer's formatting bar is one row**, with the rest under **More**. Table tools appear only inside a table. The Send row stays on one line down to a 320-pixel screen.
+- **The desk's selection toolbar no longer wraps.**
+- **A compact sender card.** It shows the sender's name and address, one row of short actions (**Images**, **VIP**, **Block**, **Contact**, **More**), the area with **Change area**, and what learned sorting has learned. It fits a short screen without scrolling inside itself, and its menus open fully on screen on a small phone.
+- **Account health in Settings → Accounts**, with a status dot on the account switcher when an account needs attention.
+
+### Safety and behaviour
+
+- **Server filters cannot delete or forward mail.** There is no such choice. Moving to Trash is only a move and can be undone.
+- **Mailroom never replaces your other filters.** Your provider runs one filter script at a time. If another is active, for example from your provider's webmail, saving is refused with a sentence naming it. Your list is kept in Mailroom, marked "not on the server". Turn the other one off and save again.
+- **Filters and the out-of-office reply share one script**, and the reply always runs first. Size and server support are checked before anything is sent. Nothing is ever dropped silently.
+- **Changes made on the server are shown, never forced back.** No timer switches a script on or changes which filters are live; only saving does.
+- **A filter whose folder was renamed or deleted** says "Needs a folder" and does not run until you choose one and save.
+
+### Fixes
+
+- **Opening Rules and filters straight from a reload** no longer says "Could not load your rules: the server is unreachable" before the server has been asked.
+- **A garbled character in Senders** ("Nothing remembered — every message still asks…") is fixed.
+- **The sidebar no longer marks two places** while Settings is open.
+
+### Under the hood
+
+- **A written style guide**, `web/STYLE.md`, covers type sizes, spacing, buttons, form controls, panels and badges.
+- **The accessibility checks now fail if:**
+  - a panel has no title, text is off the scale, or a button's label wraps;
+  - any toolbar is on more than one line;
+  - Settings hides anything, covers the sidebar or leaves wide screens empty, measured from a phone up to 4K and ultrawide sizes.
+
+  Each check is shown to fail on a deliberately broken page.
+- **The server side of the filters passed an independent security review.** It found nothing critical or high. The one medium finding, a timer that could switch on filters saved while another script was in the way, was fixed before release, with tests.
+
+### Upgrading
+
+- One database migration adds the tables for server filters. It is applied automatically on start and changes no existing data.
+- **The out-of-office reply moves into Mailroom's single script** the first time you save a filter or the reply. The old script is removed only if it is exactly what Mailroom wrote. If you edited it yourself, it is left in place, switched off, and Settings tells you. Until then an existing reply keeps running untouched.
+
+## [1.105.0-beta.5] — 2026-12-04
+
+**v1.105 beta 5: server filters, and a tidier Settings.** You can now set your mail provider's own filters from Mailroom. They run on the provider's server as each message arrives, so they keep working in any other mail program and while Mailroom is not running. They are in Settings, under Rules and filters, next to Mailroom's own rules. Settings itself has had a design pass: every panel has the same shape, text and buttons are consistent, and Areas and drawers is much more compact.
+
+### What's new
+
+- **Server filters, one list per mail account.** Each account has its own block, headed with its name. A filter has a name, an on switch, a choice of "all" or "any" of its conditions, and one or more conditions. A condition looks at From, To or Cc, Subject, List-Id or another header you name, and checks whether it contains, is exactly, or ends with some text.
+- **What a filter does.** Move the message to one of the account's folders, mark it as read, flag it, and stop, so that no later filter runs on that message. A new move also ticks Stop, so a message goes to one folder only. You can untick it.
+- **Everything is on screen.** Every filter is shown whole and editable, with Up, Down and Delete beside it, an Add filter button and an Add condition button. Nothing is folded away. Nothing changes on your mail server until you choose Save filters, and a line tells you when you have changes that are not saved yet.
+- **A status line for each account** says in plain words whether the filters are on your mail server. Check the server asks the provider what it holds now, without changing anything.
+- **The script that runs.** Under the editor, "What runs on your mail server" shows the script Mailroom wrote for the account, read-only.
+- **Plain statements about behaviour**, shown under the editor: the out-of-office reply always runs first; two filters that both move a message put a copy in each folder unless the first one also stops; a mark-as-read or flag filter placed after a move that did not stop has no effect on the moved copy; and server filters run before Mailroom's own rules, so a message they move is not filed again.
+
+### Settings: a tidier, more consistent look
+
+- Every Settings panel now has the same shape: a title, who it applies to, how it is set right now, then its controls. The first panel of a section no longer goes without a title, and the "applies to your whole login" note is the same quiet line everywhere.
+- Text in Settings uses five styles instead of a dozen: section heading, panel title, group label, body and help text. The small upper-case labels are gone.
+- Buttons all look alike. "Rename", "Delete", "Reset", "Cancel" and the others that used to be underlined links in tinted boxes are ordinary buttons with the same height and padding as every other button, and a button's words never wrap onto a second line. Delete, Remove and Revoke are drawn in red so they read as the careful ones.
+- Places you go (the rules, the Contacts lists, "Run setup again", "Back") are now real links in the accent colour, not buttons and not default blue. Things you do are buttons.
+- Choices are one style: the text size, the row layout and the others are plain radio buttons and tick boxes with their words beside them. The text size no longer has a second, duplicate slider above its choices.
+- "changed" and Reset, warnings such as "sweep off", and the grey "login" and "this device" tags are now three consistent small badges, one shape for each meaning.
+- Wide screens: panels with one column of text are no longer stretched across an empty card, and panels with independent groups lay them out in columns.
+- On a phone, buttons, fields and choices are at least 44 pixels tall, and spacing between rows is the same as on a laptop.
+- A new style guide, `web/STYLE.md`, writes down the type sizes, spacing, buttons, form controls, panel layout and badges, and the accessibility check now fails if a panel has no title, if text uses a size outside the scale, or if a button's label wraps.
+- Server filters, the editor for your mail provider's own filters, now follows the same design: each account is a titled card, each filter a tidy card with aligned rows of fields, Up and Down as ordinary buttons with Delete in red, status and unsaved-changes notices in the shared styles, and the installed script in a proper code block. On a laptop the Mailroom rules and the server filters stack so neither is squeezed.
+- Areas and drawers is quieter: the table now shows one short line per area saying what feeds it, and a single "What feeds each area" list has one row per category tab and per label with one choice for the area it feeds. Because a tab or label can only feed one area, you can no longer pick one that is taken; moving it takes it from the area that had it. The table's columns keep their natural widths on wide screens, and the category tabs list stays a readable width.
+- Fixed: opening Rules and filters straight from a reload could say "Could not load your rules: the server is unreachable" before the server had been asked. The rules list now waits for your session.
+- The section heading that takes focus when a section opens now shows a thin underline instead of a box.
+
+### Safety and behaviour
+
+- **Filters cannot delete or forward mail.** There is no such choice. Moving to Trash is only a move and can be undone.
+- **Your list is never lost.** If another filter script is already active on your mail server, Mailroom does not replace it. It keeps your list, says that the filters are not on the server, and tells you to turn the other filters off in your provider's own settings and save again.
+- **Anything else that stops a save** (a filter that is not valid, a list too large for the provider with the sizes given, a missing feature on the server, or a server that cannot be reached) is shown beside Save, in the server's own words, and nothing is saved.
+- **A filter whose folder was deleted or renamed** says "Needs a folder" and does not run until you choose a folder and save.
+- **An old out-of-office script that was edited outside Mailroom** is left in place and switched off, and Settings says so.
+- An account whose provider cannot take filters says why instead of showing the editor.
+
+### Under the hood
+
+- The settings page and the generated-script block are checked in a real browser in light, dark and system-dark themes, and at phone and very wide widths.
+
+## [1.105.0-beta.4] — 2026-12-04
+
+**v1.105 beta 4: Settings is part of the app.** Settings no longer opens as a big card over your mail. It sits in the main area with the sidebar beside it, like your inbox or the in-tray, it fills the width of your screen, and nothing in it is folded away. Every setting is still there, with the same controls, the same links and the same scope words.
+
+### What's new: for you
+
+- **The sidebar stays.** Settings opens beside it, and the sidebar marks **Settings** as where you are. Click any folder, area, **In-tray** or **Contacts** and you are out. On a phone, the usual top bar (with its sidebar button) and the bottom bar stay on screen, so leaving is one tap.
+- **A clear way out.** **Back to mail** is the first thing on the page. One press of Escape leaves Settings on a laptop or desktop. On a phone, Escape (or the back button) goes from a section to the list of sections, and then out.
+- **It uses the whole screen.** The list of sections is a column on the left, and the section you open takes all the rest of the width, laid out as panels in a grid. A phone shows one column of panels; a laptop shows one or two; a 4K screen or an ultrawide shows as many columns as the section has panels. Tables, like **Areas and drawers**, take the full width. Sentences stay a comfortable line length inside each panel, and the page never scrolls sideways at any size.
+- **Nothing is hidden.** There are no **More** buttons, no collapsed rows, no **Show history** or **Show all** buttons and no tabs left in Settings. Everything a setting does is written out where you can read it:
+  - **Areas and drawers**: every area's **Fed by** choices are checkboxes in its row, and **Add area** and **Day-one setup** are forms above the table. Choosing the category strip is a panel under the table, not behind **more**.
+  - **Rules and filters**: **Mailroom rules** and **Server filters** are side by side (stacked on a narrow screen), not tabs.
+  - **Keys**: each key's history is listed under it, and old and revoked keys are a plain section with a count.
+  - **AI tools**: a request waiting for your approval lists every recipient, and revoked keys and disconnected apps are listed under their own headings.
+  - **Appearance and shortcuts**, **Accounts** and **Areas** have their second group of controls as a panel of their own.
+  - Each setting's scope (**login**, **account**, **area** or **web**) now prints its explanation next to it instead of in a pop-up you had to hover for.
+- **Clean up** and **Activity** still load more in pages, but say so plainly: the buttons now read **Load the next 50 senders** and **Load older entries**, and the line above each one says how many are shown of how many.
+
+### Fixes
+
+- **Reply all is always on the reading toolbar.** On a phone, or in a narrow window, Reply all used to move into **More**. It now stays on the toolbar with Archive, In-tray, Snooze and Reply, shown as icons when space is short, and **More** holds the same items everywhere.
+- **The sidebar no longer marks two places.** With Settings open, the folder you came from is no longer highlighted as well.
+- **A garbled character in Senders is fixed.** "Nothing remembered — every message still asks…" showed a broken symbol in place of the dash.
+
+### Under the hood
+
+- The accessibility checks now open Settings at a phone, a laptop, a 1080p desktop, 4K at 100% and at 150%, and an ultrawide screen. They fail if the sidebar is missing or covered, if there is no visible way out, if the panels use less than 70% of the page's width on a wide screen, or if any section contains a disclosure or a control called More, Show, Advanced or Expand. Each check is shown to fail on a deliberately broken page in the same run.
+
+- **The groundwork for server filters is in place.** Mailroom can now keep a list of filters on your mail server, sharing one script with the out-of-office reply (which always runs first). The screens to build them arrive in the next beta, so nothing changes for you yet. Mailroom never offers a filter that deletes, rejects or forwards mail.
+
+### Upgrading
+
+Nothing to do. Your Settings links and bookmarks still work. This beta adds a database migration, applied automatically when Mailroom starts.
+
+## [1.105.0-beta.3] — 2026-12-04
+
+**v1.105 beta 3: the desk has one tab for each area.** The desk used to split your inbox into two halves, "Review first" and "Everything else", with a heading for each area that folded away. It is now one row of tabs: **All**, then a tab for each of your areas. Inside a tab you read the mail that needs you, then the line, then that area's drawer. Nothing about which mail is on which side of the line has changed; it is drawn where you can see it all at once.
+
+### What's new: for you
+
+- **One tab for each area.** The tabs are **All** and then your areas, in the same order as the sidebar. Each tab shows how many messages in it need you. An area with nothing waiting and an empty drawer is shown dimmed, and stays where it is so you can always reach it. Mail that belongs to no area gets a **Needs sorting** tab while there is any.
+- **The mail that needs you, then the line, then the drawer.** Inside a tab, the mail above the line comes first. The line is a bar across the list that says what is on its far side, for example "the line · 2 in the drawer · clears after 7 days". That area's drawer follows it, in the same list and a little quieter, so there is nothing to open: you scroll, or press `j` and `k`, straight through it. **stricter**, **looser** and the preview are on the line as before, and **Archive all** for the drawer sits at its end.
+- **All shows everything, in order.** The **All** tab lists each area's mail that needs you under that area's name, then one line, then each area's drawer under its own name. The names are plain labels: nothing on the desk folds any more, and the areas are tabs instead.
+- **The tab you are on is remembered, and linkable.** Mailroom remembers your tab on each device. The address in your browser includes it, so a link or a bookmark opens the same tab, and a link to a tab for an area you have since deleted opens **All**. Links saved from before, to "Review first" or "Everything else", open **All**.
+- **Move between tabs from the keyboard.** The left and right arrow keys move between tabs when one is focused, Home and End jump to the first and last, and `[` and `]` go to the previous and next tab from anywhere on the desk. The shortcut list and the keyboard guide say so.
+- **The tabs stay on one line.** If you have more areas than fit, the row scrolls sideways and keeps your current tab in view, instead of wrapping onto a second line. It is the same on a phone.
+- **The in-tray and follow-ups are one slim strip.** Above the tabs, a single line says what is in your in-tray and how long the oldest has waited, with **Open tray**, plus a **Follow up** count when something is due. Both link to the In-tray page. Nothing in the strip opens or expands, and the phone has the same strip instead of a separate link.
+- **Follow-ups are on the In-tray page.** The list of follow-ups, with **Done** and **Snooze…**, moved from the desk to the top of the In-tray page, which the strip links to.
+
+### Safety and behaviour
+
+- **No more folding areas.** The area headings no longer fold, and the in-tray strip no longer opens. Anything your browser remembered about folded areas or an opened strip is simply no longer used, and nothing needs clearing.
+- **Nothing is hidden by a tab.** Every message is on its area's tab and on **All**. A message that belongs to no area is on **All** and on **Needs sorting**.
+
+### Under the hood
+
+- The accessibility test lane follows the new desk: it checks the tab row in light, dark and system-dark themes and an area's tab with its line and drawer, walks the arrow keys between tabs, checks that the panel under the tabs is named by its tab, and checks that `j` and `k` cross the line inside a tab.
+- The check that no toolbar wraps now covers the desk's tab row at all five widths, from 1440 down to 320 px, and checks that the selected tab is kept in view.
+
+## [1.105.0-beta.2] — 2026-12-04
+
+**v1.105 beta 2: Settings is a page of its own, areas are one table, and the sender card is small enough to fit any screen.** Nothing about how your mail is sorted changes. Every setting is still there, but they are easier to find, one section at a time instead of one long list, and the card that opens when you click a sender no longer runs off a short screen.
+
+### What's new: for you
+
+- **Settings is a page, not a window over your mail.** Down the left are the sections, grouped under **Sorting**, **Accounts**, **Privacy and security**, **Data** and **This device**. Choose one and it fills the rest of the page. **Find a setting** is above the list: it narrows the list to the sections that match and opens the first.
+- **On a phone, Settings starts as a list.** Tap a section to open it and **All settings** to come back. Focus moves to the section's heading when it opens, so a screen reader starts at the top of it.
+- **Your links still work.** Every address that pointed at part of Settings (including the three older ones from before the last redesign) opens the same controls. The few that now share a section take you to the section that holds them: **Reading and safety** is inside **Senders**.
+- **Learned sorting has its own section**, under **Sorting**, with its switch, what it filed lately and the senders it is not learning. It used to sit at the top of **Areas and drawers**.
+- **Rules and filters is one section with two tabs.** **Mailroom rules** is the rules editor you know. **Server filters** says they arrive in the next beta.
+- **Areas and drawers is one table.** Each area is a row with **Area**, **Fed by**, **Drawer clears after** and **In sidebar**. Pick what feeds an area (category tabs and labels) from the **Fed by** button, change how long its drawer waits from a menu, and untick **In sidebar** to hide it from the sidebar. Each row has **Rename**, **↑** and **↓** to reorder, and **Delete**, which still asks first. **Add area** and **Day-one setup** are buttons above the table. On a phone each area is a stacked card, and the page never scrolls sideways.
+- **A compact sender card.** The card has the sender's name and address, then one row of short actions: **Images**, **VIP**, **Block**, **Contact** and **More** (**⋯**). Below it is the area, with **Change area**, then what learned sorting has learned. It fits a 768-pixel-tall screen without scrolling inside itself. **Move all from … to…** and **Create a rule from this message…** are under **More**, along with the address the message was sent to and why it was ranked where it was.
+
+### Fixes
+
+- **The sender card's menus are never cut off.** On a small phone the **Move all** menu could open partly below the screen. The card's menus (**Change area**, **More** and **Move all**) now open along the bottom of the screen, fully visible and scrollable.
+
+### Upgrading
+
+Nothing to do. If you keep bookmarks to parts of Settings, they still work.
+
+## [1.105.0-beta.1] — 2026-12-03
+
+**v1.105 beta 1: one name for each thing, a sidebar door to Unread, In-tray and Snoozed, and toolbars that stay on one line at any width.** Nothing here changes what your mail does; it changes what things are called and where the controls sit, so you can find them without hunting and so none of them ends up on a second line you cannot see.
+
+### What's new: for you
+
+- **The in-tray has one name.** The flag that was "Star" in the message list and "the tray" on the desk is the **In-tray** everywhere: buttons, menus, the undo messages, the rule action, the shortcut list and the screen-reader labels. The star icon stays, and is labelled **In-tray**. Searching with `is:starred` still works, and `is:intray` finds the same mail.
+- **One queue for mail that needs sorting.** "Needs a category" and "Needs sorting" were two names for the same place. It is now **Needs sorting** in the sidebar, the command palette and the shortcut list (`g` then `n`). The questions Mailroom asks about groups of messages are inside it, and `-` marks a message as not needing sorting.
+- **A Views group in the sidebar.** A folded **Views** heading holds **Unread**, **In-tray** and **Snoozed**. It is closed until you open it, and Mailroom remembers that on each device.
+- **"Release" and "Release anyway".** A held attachment now uses the same two words on the attachment and in the viewer.
+- **"Match system"** is the name of the theme option that follows your device, on the sign-in page and in Settings.
+- **The shortcut list is grouped** as **Moving around**, **Acting on mail**, **Writing** and **The desk**, the same as the guide. The `-` key's line now says it works in the Needs sorting queue.
+- **Account health in Settings.** Settings → **Accounts** shows the same health cards as the account switcher. When an account needs attention (it is failing, needs reconnecting, or is paused with changes waiting) a status dot appears on the account switcher.
+
+### The message toolbar
+
+- **The same five actions, always.** **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all** are on the bar in that order at every width. When there is not room for their words they become icons with the same names and a tooltip, instead of moving into **More**.
+- **More holds the same things every time**, starting with **Mute conversation**. Reply all and Mute no longer move in and out as you resize the window.
+- **On a phone** the bar docked to the bottom shows four actions and **More**: **Archive**, **In-tray**, **Snooze** and **Reply**, the same four at every phone width. **Reply all** is the first item in **More** there.
+
+### The composer
+
+- **The formatting toolbar is always one row.** It was up to thirty lines tall on a narrow window. It now has **Text style** (font and size together), **Bold**, **Italic**, **Underline**, bulleted and numbered lists, quote and link, then **More**. **More** holds strikethrough, code, subscript, superscript, picture, **Insert table**, **Clear formatting**, undo and redo, text and highlight colours, indent and outdent, and code block.
+- **Table tools appear only inside a table.** While your cursor is in a table, a **Table** section appears in **More** with the row, column, header and delete tools.
+- **Controls that do not fit move into More**, starting from the right, rather than onto a second line. The toolbar's arrow-key navigation and every keyboard shortcut work as before.
+- **The Send row stays on one line**, down to a 320 px screen. **Send later**, **Send & archive**, signature and template buttons become icons with the same names when space is short, the save status shortens ("Saved", "Not saved"), and **Discard** keeps its place.
+
+### Safety and behaviour
+
+- **The desk's selection toolbar no longer wraps.** It showed on two lines at an ordinary laptop width and four on a phone. Archive, In-tray and Re-file stay on the bar, with **Mark read**, **Mark unread**, **Mark as important** and **Label** in a **More** menu. If even those do not fit, the rightmost move into **More** too, and Re-file lists your areas there.
+
+### Under the hood
+
+- The accessibility test lane now fails if any toolbar (the composer's formatting bar and Send row, the message toolbar, the desk's selection toolbar, or the top bar) is on more than one line, or runs past its edge, at five widths from 1440 down to 320 px, and it proves the check can fail by injecting a wide control.
+- Each release is now built on its own branch and reaches the main branch only when it is
+  finished. Betas are published from the release branch; a final release can only be published
+  from the main branch.
+
 ## [1.104.0] — 2026-12-04
 
 **v1.104 makes learned sorting file mail for more of your senders, and shows you what it learned.** It now acts after a single move, it follows a recent habit over an old one, and it can file mail from a sender you trust when it can't verify them. On a sender's card you can see what it learned about them, make it forget, or trust them. Every new kind of placement is counted separately and held back by the same safety brake as before, which pauses an area whose recent placements you keep correcting. This release also measures learned sorting on your own mailbox, so changes are chosen from your numbers rather than guessed. If you are upgrading from v1.103, read "How to see it and undo it" first: learned sorting moves the mail it files without asking.

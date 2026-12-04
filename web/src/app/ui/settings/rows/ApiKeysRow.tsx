@@ -20,6 +20,7 @@
 // Keys are not JMAP-synced objects (ADR-042 §1): the list is read when the row
 // opens and again after every change made here.
 
+import { SettingsLink } from "../SettingsLink";
 import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 
@@ -119,15 +120,15 @@ export function ApiKeysBody({
       return (
         <div className="apikeys-page">
           <p>{t("apiKeys.detail.missing")}</p>
-          <button type="button" className="link-button" onClick={() => openKey(null)}>
-            {t("apiKeys.detail.back")}
-          </button>
+          <SettingsLink to={{ page: "settings", section: "api-keys" }}>
+            ‹ {t("apiKeys.detail.back")}
+          </SettingsLink>
         </div>
       );
     }
     return (
       <div className="apikeys-page">
-        <KeyDetail keyItem={k} api={api} accountNames={names} origin={origin} onChanged={reload} onBack={() => openKey(null)} />
+        <KeyDetail keyItem={k} api={api} accountNames={names} origin={origin} onChanged={reload} />
       </div>
     );
   }
@@ -139,15 +140,18 @@ export function ApiKeysBody({
   const revokedApps = apps.filter((k) => k.revokedAt);
 
   return (
-    <div className="apikeys-page">
-      <h4>{t("apiKeys.pending.heading")}</h4>
+    <div className="apikeys-page setting-blocks">
+      <section className="setting-block" aria-labelledby="apikeys-pending-h">
+      <h4 id="apikeys-pending-h">{t("apiKeys.pending.heading")}</h4>
       {waiting === null ? (
         <p className="field-hint">{t("apiKeys.pending.asking")}</p>
       ) : (
         <PendingList waiting={waiting} api={api} onDecided={refreshPending} />
       )}
+      </section>
 
-      <h4>{t("apiKeys.list.heading")}</h4>
+      <section className="setting-block" aria-labelledby="apikeys-list-h">
+      <h4 id="apikeys-list-h">{t("apiKeys.list.heading")}</h4>
       <p className="setting-done" role="status">
         {done}
       </p>
@@ -163,17 +167,20 @@ export function ApiKeysBody({
         </button>
       </div>
       {revoked.length > 0 ? (
-        <details className="apikey-revoked">
-          <summary>{tCount("apiKeys.list.revoked", revoked.length)}</summary>
+        // ON SCREEN, WITH ITS COUNT (v1.105 beta 4): these were behind a <details>.
+        <div className="apikey-revoked">
+          <h5 className="apikey-revoked-heading">{tCount("apiKeys.list.revoked", revoked.length)}</h5>
           <ul className="own-key-list apikey-list">
             {revoked.map((k) => (
               <KeyItem key={k.id} k={k} names={names} onOpen={() => openKey(k.id)} />
             ))}
           </ul>
-        </details>
+        </div>
       ) : null}
+      </section>
 
-      <h4>{t("apiKeys.apps.heading")}</h4>
+      <section className="setting-block" aria-labelledby="apikeys-apps-h">
+      <h4 id="apikeys-apps-h">{t("apiKeys.apps.heading")}</h4>
       <p className="field-hint">{t("apiKeys.apps.intro")}</p>
       {liveApps.length === 0 ? <p className="field-hint">{t("apiKeys.apps.none")}</p> : null}
       <ul className="own-key-list apikey-list apikey-app-list">
@@ -182,20 +189,25 @@ export function ApiKeysBody({
         ))}
       </ul>
       {revokedApps.length > 0 ? (
-        <details className="apikey-revoked">
-          <summary>{tCount("apiKeys.apps.revoked", revokedApps.length)}</summary>
+        <div className="apikey-revoked">
+          <h5 className="apikey-revoked-heading">{tCount("apiKeys.apps.revoked", revokedApps.length)}</h5>
           <ul className="own-key-list apikey-list apikey-app-list">
             {revokedApps.map((k) => (
               <AppItem key={k.id} k={k} names={names} onOpen={() => openKey(k.id)} />
             ))}
           </ul>
-        </details>
+        </div>
       ) : null}
+      </section>
 
+      <section className="setting-block">
       <ManualClients api={api} />
+      </section>
 
-      <h4>{t("apiKeys.setup.heading")}</h4>
+      <section className="setting-block setting-span" aria-labelledby="apikeys-setup-h">
+      <h4 id="apikeys-setup-h">{t("apiKeys.setup.heading")}</h4>
       <SetupGuide origin={origin} token={null} scopes={null} />
+      </section>
 
       {creating ? (
         <CreateKeyDialog

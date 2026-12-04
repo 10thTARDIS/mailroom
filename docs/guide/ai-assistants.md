@@ -18,7 +18,7 @@ Whatever it files does not teach Mailroom's own sorting; your habits stay yours.
 
 ## Create a key for a tool
 
-1. Go to Settings → **API keys and AI tools**.
+1. Go to Settings → **Privacy and security** → **AI tools**.
 2. Choose **Create a key…**.
 3. Give it a **Name** that says which tool uses it.
 4. Under **What it can do**, pick a preset:
@@ -55,7 +55,7 @@ Some tools sign in through your browser instead of using a key. When one asks, y
 
 ## See what happened
 
-Settings → **Activity** lists what happened to your mail and access, newest first: what **AI tools** did or were refused, **Decryptions**, permanent **Deletes**, **Sign-ins** and **Bulk changes**. Tick the kinds you want under **Show**, and set **From** and **To** dates. A refused request gives the reason, such as "it needs your approval first" or "it has used its daily allowance". A key's own page has its activity, too.
+Settings → **Privacy and security** → **Activity** lists (the **AI tools** section links to it) what happened to your mail and access, newest first: what **AI tools** did or were refused, **Decryptions**, permanent **Deletes**, **Sign-ins** and **Bulk changes**. Tick the kinds you want under **Show**, and set **From** and **To** dates. A refused request gives the reason, such as "it needs your approval first" or "it has used its daily allowance". A key's own page has its activity, too.
 
 ## Suspend or revoke access
 

@@ -21,70 +21,91 @@ import { useEffect, useRef } from "react";
 import type { JSX } from "react";
 
 import { t } from "../i18n";
+import type { MessageKey } from "../i18n";
 
-const KEYS: [string, Parameters<typeof t>[0]][] = [
-  // The list is a `role="grid"` now (#447): while focus is in it the arrows, the
-  // ends and the page keys are its own, and `j`/`k` keep working from anywhere on
-  // the surface.
-  ["j / k / ↑ / ↓", "shortcuts.navigate"],
-  ["Home / End", "shortcuts.listEnds"],
-  ["PageUp / PageDown", "shortcuts.listPage"],
-  ["Enter / o", "shortcuts.open"],
-  ["u / Esc", "shortcuts.back"],
-  ["e", "shortcuts.archive"],
-  ["#", "shortcuts.trash"],
-  ["s", "shortcuts.star"],
-  ["p", "shortcuts.pin"],
-  ["b", "shortcuts.snooze"],
-  ["!", "shortcuts.important"],
-  ["m", "shortcuts.mute"],
-  ["Shift+I / Shift+U", "shortcuts.read"],
-  ["x / Space", "shortcuts.select"],
-  ["Shift+click", "shortcuts.selectRange"],
-  ["Ctrl+click / ⌘+click", "shortcuts.selectOne"],
-  ["l", "action.label"],
-  ["l then 1–9", "shortcuts.labelFast"],
-  ["-", "queue.dismissOne"],
-  ["r", "shortcuts.reply"],
-  // Reply all (#646), everywhere `r` reply works. `a` is free on every surface —
-  // it does not collide with `g a` (Archive), a two-key sequence Shell consumes
-  // entirely before a bare `a` ever reaches a list's own handler (ui/goto.ts).
-  ["a", "shortcuts.replyAll"],
-  // Forward (#582), everywhere `r` reply works — #624 §1 fixed the desk and the
-  // in-tray, where it used to share a case with the tray toggle and could never
-  // fire (see DeskRoute.tsx/TrayRoute.tsx's own comments at that case).
-  ["f", "shortcuts.forward"],
-  ["c", "shortcuts.compose"],
-  ["Ctrl/⌘+Enter", "shortcuts.sendCompose"],
-  // #648. Free everywhere Ctrl/⌘+Enter runs (Shell's own shortcuts already bail
-  // out on any Ctrl/Cmd-held keydown — ui/Shell.tsx), and only does anything
-  // on a reply/reply-all/forward (./compose/sendArchive.ts offersSendAndArchive).
-  ["Ctrl/⌘+Shift+Enter", "shortcuts.sendArchiveCompose"],
-  ["/", "shortcuts.search"],
-  ["Ctrl/⌘+K", "shortcuts.palette"],
-  // #375 increment 6. Deliberately NOT printed on the toast's own button: the
-  // sheet is the one place a shortcut is written down, and a key legend on a
-  // control that is on screen for eight seconds is a legend nobody reads.
-  ["Ctrl/⌘+Z", "shortcuts.undo"],
-  // #447: the same offer, reached rather than run — for a reader who wants to hear
-  // the sentence before deciding. Focusing it also stops the countdown.
-  ["g then u", "shortcuts.undoToast"],
-  ["1–9", "shortcuts.refile"],
-  // #375 increment 7 / #464. The desk only: they are a statement about where a
-  // message belongs on THIS partition, and there is no line in the message list
-  // to cross.
-  ["Shift+↑", "shortcuts.toSurface"],
-  ["Shift+↓", "shortcuts.toDrawer"],
-  // ⚠ NOT Tab any more (#447). Tab was swallowed while focus was inside the list,
-  // which meant it could never reach the controls INSIDE the list — a section's
-  // fold, a drawer's Open, the line's stricter/looser — and a keyboard user could
-  // not leave the list at all. The halves are a real tablist now, so the arrows
-  // move between them with the standard keys and Tab is Tab again.
-  ["← / →", "shortcuts.deskTabs"],
-  ["g then i/p/n/s/b/e/d/t/a", "shortcuts.goto"],
-  ["g then g", "shortcuts.switcher"],
-  ["g then 0–9", "shortcuts.scope"],
-  ["?", "shortcuts.help"],
+type Row = [string, MessageKey];
+
+/** The four groups the sheet is printed in. The same four, in the same order, as
+ * docs/guide/keyboard-shortcuts.md — a vitest (ShortcutsHelp.test.tsx) holds the
+ * grouping so a key cannot be added without choosing where it lives. */
+export const SHORTCUT_GROUPS: { id: string; heading: MessageKey; keys: Row[] }[] = [
+  {
+    id: "moving",
+    heading: "shortcuts.group.moving",
+    keys: [
+      // The list is a `role="grid"` now (#447): while focus is in it the arrows, the
+      // ends and the page keys are its own, and `j`/`k` keep working from anywhere on
+      // the surface.
+      ["j / k / ↑ / ↓", "shortcuts.navigate"],
+      ["Home / End", "shortcuts.listEnds"],
+      ["PageUp / PageDown", "shortcuts.listPage"],
+      ["Enter / o", "shortcuts.open"],
+      ["u / Esc", "shortcuts.back"],
+      ["g then i/p/n/s/b/e/d/t/a", "shortcuts.goto"],
+      ["g then g", "shortcuts.switcher"],
+      ["g then 0–9", "shortcuts.scope"],
+      ["/", "shortcuts.search"],
+      ["Ctrl/⌘+K", "shortcuts.palette"],
+      ["?", "shortcuts.help"],
+    ],
+  },
+  {
+    id: "acting",
+    heading: "shortcuts.group.acting",
+    keys: [
+      ["e", "shortcuts.archive"],
+      ["#", "shortcuts.trash"],
+      ["s", "shortcuts.star"],
+      ["p", "shortcuts.pin"],
+      ["b", "shortcuts.snooze"],
+      ["!", "shortcuts.important"],
+      ["m", "shortcuts.mute"],
+      ["Shift+I / Shift+U", "shortcuts.read"],
+      ["l", "action.label"],
+      ["l then 1–9", "shortcuts.labelFast"],
+      // The Needs sorting queue's own key (core/needsCategory, ListRoute).
+      ["-", "shortcuts.dismiss"],
+      ["x / Space", "shortcuts.select"],
+      ["Shift+click", "shortcuts.selectRange"],
+      ["Ctrl/⌘+click", "shortcuts.selectOne"],
+      // #375 increment 6. Deliberately NOT printed on the toast's own button: the
+      // sheet is the one place a shortcut is written down.
+      ["Ctrl/⌘+Z", "shortcuts.undo"],
+      // #447: the same offer, reached rather than run — for a reader who wants to hear
+      // the sentence before deciding. Focusing it also stops the countdown.
+      ["g then u", "shortcuts.undoToast"],
+    ],
+  },
+  {
+    id: "writing",
+    heading: "shortcuts.group.writing",
+    keys: [
+      ["c", "shortcuts.compose"],
+      ["r", "shortcuts.reply"],
+      // Reply all (#646): `a` is free on every surface — it does not collide with
+      // `g a` (Archive), a two-key sequence Shell consumes before a bare `a`.
+      ["a", "shortcuts.replyAll"],
+      ["f", "shortcuts.forward"],
+      ["Ctrl/⌘+Enter", "shortcuts.sendCompose"],
+      // #648. Only does anything on a reply/reply-all/forward.
+      ["Ctrl/⌘+Shift+Enter", "shortcuts.sendArchiveCompose"],
+    ],
+  },
+  {
+    id: "desk",
+    heading: "shortcuts.group.desk",
+    keys: [
+      ["1–9", "shortcuts.refile"],
+      // #375 increment 7 / #464. The desk only: there is no line in the message list
+      // to cross.
+      ["Shift+↑", "shortcuts.toSurface"],
+      ["Shift+↓", "shortcuts.toDrawer"],
+      // `[` and `]` (#151) work from anywhere on the desk and stop at the ends.
+      ["[ / ]", "shortcuts.deskTabStep"],
+      // Not Tab (#447): the tabs are a real tablist, so the arrows move between them.
+      ["← / →", "shortcuts.deskTabs"],
+    ],
+  },
 ];
 
 export function ShortcutsHelp({ onClose }: { onClose: () => void }): JSX.Element {
@@ -99,16 +120,23 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }): JSX.Element
           ✕
         </button>
       </header>
-      <dl className="shortcut-list">
-        {KEYS.map(([key, label]) => (
-          <div className="shortcut" key={key}>
-            <dt>
-              <kbd>{key}</kbd>
-            </dt>
-            <dd>{t(label)}</dd>
-          </div>
-        ))}
-      </dl>
+      {SHORTCUT_GROUPS.map((g) => (
+        <section key={g.id} className="shortcut-group" aria-labelledby={`shortcut-group-${g.id}`}>
+          <h3 id={`shortcut-group-${g.id}`} className="shortcut-group-heading">
+            {t(g.heading)}
+          </h3>
+          <dl className="shortcut-list">
+            {g.keys.map(([key, label]) => (
+              <div className="shortcut" key={key}>
+                <dt>
+                  <kbd>{key}</kbd>
+                </dt>
+                <dd>{t(label)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
     </div>
   );
 }

@@ -23,7 +23,7 @@ import type { PendingAction } from "../../../../core/jmap/types";
 import type { ApiKeysApi, Decision } from "./api";
 import { axeViolations } from "./axe.testdata";
 import { HELD_DELETE, HOSTILE_SEND, NO_APPS, RLO } from "./fixtures.testdata";
-import { PendingList, RECIPIENTS_SHOWN } from "./PendingList";
+import { PendingList } from "./PendingList";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -140,15 +140,13 @@ describe("a held send, from structured fields only", () => {
 });
 
 describe("every recipient, never silently cut", () => {
-  it("shows the first few with 'Show all N', and then all of them", () => {
+  it("lists every one of them at once, with the count, and offers no Show all", () => {
     const many = Array.from({ length: 30 }, (_, i) => `r${i}@example.com`);
     render([{ ...HOSTILE_SEND, to: many, cc: [], bcc: [], recipients: many }]);
-    expect(listed("To")).toHaveLength(RECIPIENTS_SHOWN);
-    const more = [...host.querySelectorAll("button")].find((b) => b.textContent === "Show all 30")!;
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    expect(q(".pending-fields dt").textContent).toContain("(30)");
-    click(more);
     expect(listed("To")).toEqual(many);
+    expect(q(".pending-fields dt").textContent).toContain("(30)");
+    expect([...host.querySelectorAll("button")].some((b) => /show (all|fewer)/i.test(b.textContent ?? ""))).toBe(false);
+    expect(host.querySelector("[aria-expanded]")).toBeNull();
   });
 });
 

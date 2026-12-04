@@ -9,11 +9,10 @@
 //     (app/i18n.ts). "Archived 1 messages" is the kind of thing that ships;
 //     a named function with the ternary inside it is the kind of thing a
 //     reviewer can check once.
-//   * THE FLAG HAS TWO NAMES. `$flagged` is "the tray" on the desk and "starred"
-//     in the message list — the same keyword, two vocabularies the user learned
-//     from two surfaces — so the verb that toggles it has to be told which
-//     surface is speaking rather than picking one and renaming things as the
-//     user moves around the app.
+//   * THE FLAG HAS ONE NAME NOW (#162): "in-tray", on the desk and in the message
+//     list alike. The two `FlagWord`s remain because the keys remain (and a surface
+//     is still told which one it speaks), but their English is the same sentence;
+//     a test (ui/inTrayNaming.source.test.ts) holds the catalog to it.
 //
 // Pure: strings in, string out, no store and no React. The `t()` catalog is the
 // only dependency, exactly as ui/desk/format.ts is.

@@ -42,7 +42,11 @@
   /* The composer IS the third column, and the list keeps the 320–420px track
      `.content` gives it beside a thread. */
   .app[data-compose="pane"] .workspace {
-    grid-template-columns: var(--nav-w) minmax(320px, 420px) minmax(0, 1fr);
+    /* THE COMPOSER KEEPS 320 PX (#162). It used to be `minmax(0, 1fr)` beside a list
+       that held 320 to 420: at 768 px the list took its 420 and left the composer
+       about 100 px, so its toolbar and Send row could not be on one line at any
+       price. The list gives way instead, down to 200 px. */
+    grid-template-columns: var(--nav-w) minmax(200px, 420px) minmax(320px, 1fr);
   }
   .app[data-compose="pane"] .content {
     grid-area: 1 / 2;
@@ -501,9 +505,15 @@
 /* ---- the footer -------------------------------------------------------- */
 
 .compose-actions {
-  flex-wrap: wrap;
+  /* NEVER WRAPS (#162). When the buttons do not fit, ui/Compose.tsx drops their
+     words (`is-icons`) and shortens the status; nothing moves to a second line. */
+  flex-wrap: nowrap;
   align-items: center;
 }
+.compose-actions .button { flex: none; white-space: nowrap; }
+.compose-actions .button.is-icon { min-width: 2.4286rem; padding-inline: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.compose-actions.is-icons { gap: 4px; }
+.compose-actions.is-icons .compose-save-state { min-width: 0; }
 
 /* The autosave state is a FACT, not a control, so it sits in the row of controls
    as muted text and pushes Discard to the far end — where a destructive action
@@ -529,13 +539,6 @@
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-@media (max-width: 480px) {
-  .compose-save-state {
-    flex: 1 0 100%;
-    order: 2;
-    text-align: start;
-  }
 }
 
 /* ---- the Outbox -------------------------------------------------------- */

@@ -53,6 +53,7 @@ import type { ContactsFilter, ContactsSort } from "./contacts";
 export type SettingsSection =
   | "accounts"
   | "areas"
+  | "learned"
   | "line"
   | "tray"
   | "rules"
@@ -85,6 +86,7 @@ export type SettingsRowId = Exclude<SettingsSection, "shortcuts">;
 export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "accounts",
   "areas",
+  "learned",
   "line",
   "tray",
   "rules",
@@ -136,9 +138,21 @@ function settingsSectionOf(raw: string | undefined): SettingsSection | null {
   return LEGACY_SECTIONS[raw] ?? null;
 }
 
-/** The two halves of the inbox the desk splits it into (#375): what wants a
- * decision, and what does not. Neither is a category tab — see views.ts. */
-export type InboxTab = "review" | "rest";
+/**
+ * WHICH TAB OF THE DESK a link opens (#151, v1.105 beta 2): `"all"`, an area's
+ * id, or `"unsorted"` for Needs sorting. A string rather than a union because
+ * an area id is data, not a name this file knows; the desk turns one it cannot
+ * find (a deleted area, a stale link) into All rather than into an error.
+ *
+ * It used to be `"review" | "rest"`, the desk's two halves. Those two names
+ * still PARSE (parseRoute) — as All, since every link someone saved to either
+ * half should still open the desk — and are never produced. Neither is a
+ * category tab; see views.ts.
+ */
+export type InboxTab = string;
+
+/** The tab that shows every area at once. */
+export const DESK_ALL = "all";
 
 /**
  * A composer that can be named by a URL.
@@ -377,11 +391,14 @@ export function parseRoute(hash: string): Route {
       return { page: "inbox", tab: null, ...shared };
 
     case "inbox": {
-      // `#/inbox/<anything else>` is the plain inbox, which is also what
-      // viewFromHash does with a tail it does not recognise.
+      // `#/inbox/<tab>` names a desk tab: `all`, an area's id, or `unsorted`.
+      // One the desk does not know opens All rather than failing (DeskRoute).
       const sub = segs[1];
       if (sub === "sort") return { page: "inbox", tab: null, sort: true, ...shared };
-      if (sub === "review" || sub === "rest") return { page: "inbox", tab: sub, ...shared };
+      // The two halves this desk had before tabs, kept readable: a saved link
+      // to either opens the desk, on its All tab.
+      if (sub === "review" || sub === "rest") return { page: "inbox", tab: DESK_ALL, ...shared };
+      if (sub !== undefined) return { page: "inbox", tab: sub, ...shared };
       return { page: "inbox", tab: null, ...shared };
     }
 
@@ -622,10 +639,9 @@ export function viewForRoute(r: Route, ctx: RouteContext = {}): View {
       // both, and a queue that silently rendered as a mail list would be the
       // more confusing of the two answers.
       if (r.sort) return scoped({ kind: "needsCategory" });
-      // `review` is the priority inbox (#154): the same mail, important first.
-      if (r.tab === "review") return scoped({ kind: "priority" });
-      // `rest` and the bare inbox are the inbox itself. They differ on the desk
-      // (#375), which splits the list; underneath they are one query.
+      // Every desk tab is the inbox itself: they differ on the desk (#375),
+      // which draws one area at a time; underneath they are one query. (The
+      // priority view is reached by its own route, `#/priority`.)
       return scoped({ kind: "role", role: "inbox" });
 
     case "tray":
@@ -714,12 +730,19 @@ export function withCompose(r: Route, compose: ComposeRef | null): Route {
   return (compose ? { ...rest, compose } : rest) as Route;
 }
 
+/** What the caller knows that the route does not. */
+export interface EscapeOptions {
+  /** The narrow layout, where Settings shows its list of sections as a screen of
+   * its own (ui/settings/phone.ts). Absent means the wide layout. */
+  phone?: boolean;
+}
+
 /**
  * WHAT ESCAPE BACKS OUT TO, or null when there is nothing to back out of.
  *
  * One layer per press, outermost first, so Escape peels rather than jumping:
  * the composer, then the open message, then a settings DETAIL (one account, one
- * area), then the settings section it is inside, then settings itself, then one
+ * area), then — on the phone only — the settings section it is inside, then settings itself, then one
  * step of the day-one wizard, then the sort queue. `previous` is the list to
  * return to from settings or the wizard; with none supplied it is the inbox,
  * because Escape must always be able to leave both.
@@ -729,7 +752,7 @@ export function withCompose(r: Route, compose: ComposeRef | null): Route {
  * list of accounts — not two layers out on the bare settings page, which is what
  * it did when the segment was parsed but nothing rendered it.
  */
-export function escapeTarget(r: Route, previous?: Route): Route | null {
+export function escapeTarget(r: Route, previous?: Route, opts?: EscapeOptions): Route | null {
   if (r.compose) return withCompose(r, null);
   if (r.m) return withM(r, null);
   if (r.page === "settings") {
@@ -740,7 +763,17 @@ export function escapeTarget(r: Route, previous?: Route): Route | null {
         ...(r.acct ? { acct: r.acct } : {}),
       };
     }
-    if (r.section) return { page: "settings", section: null, ...(r.acct ? { acct: r.acct } : {}) };
+    // ONE ESCAPE LEAVES SETTINGS WHERE THE SECTION LIST IS ALWAYS ON SCREEN
+    // (v1.105 beta 4). Settings is a place beside the sidebar now, and on a laptop
+    // or desktop the list of sections never goes away: "section null" draws the
+    // first section next to it, so peeling a section to null changed nothing the
+    // reader could see and the first Escape looked broken. Only the phone has a
+    // screen that IS the list of sections, so only there is it a layer to peel.
+    // The caller says which it is (the layout is a viewport question and core
+    // reads no viewport).
+    if (r.section && opts?.phone === true) {
+      return { page: "settings", section: null, ...(r.acct ? { acct: r.acct } : {}) };
+    }
     return listRouteOf(r, previous);
   }
   if (r.page === "setup") {

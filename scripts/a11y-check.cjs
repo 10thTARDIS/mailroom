@@ -133,6 +133,19 @@
 //                                 visible label, an account's form not named
 //                                 by its account, no status line, or the in-run
 //                                 negative control staying green
+//    39  SERVERFILTERS <what>   — Settings › Rules and filters › Server filters
+//                                 (#29): an account's block not a region named
+//                                 by its account, a control whose computed name
+//                                 is empty or lacks its visible text, no
+//                                 header-name field for Another header, Move to
+//                                 folder not ticking Stop, the generated script
+//                                 not on screen and focusable, a details or
+//                                 disclosure control, the plain statements
+//                                 about what filters cannot do missing, Save
+//                                 giving neither a saved line nor an alerted
+//                                 refusal, or the in-run negative control
+//                                 staying green. The lane has no ManageSieve
+//                                 server, so the refusal path is the one run.
 //    27  FOLDED <what>          — a folded message in the reading pane (#759):
 //                                 no folded button where the fixture made one,
 //                                 a computed name that does not contain the
@@ -193,6 +206,11 @@
 //                                 Escape closing the token dialog, the banner
 //                                 not a polite live region, or the cleanup
 //                                 unable to deny the requests
+//    37  WRAP <toolbar>     — a toolbar (the composer's formatting bar or Send row,
+//                             the reading toolbar, the desk's selection toolbar, the
+//                             top bar) is on more than one line, or runs past its own
+//                             edge, at 1440/1024/768/390/320 px; or one of the
+//                             guard's own negative controls stayed green
 //    32  PHONEMENUS <menu>      — at 320 or 390 px wide, portrait or rotated, a
 //                                 pop-up menu (the desk's Re-file with two
 //                                 rows selected, the list's Move to area, the
@@ -293,9 +311,12 @@ const tally = {
   invite: 0,
   followUp: 0,
   oof: 0,
+  serverFilters: 0,
   folded: 0,
   phoneWidth: 0,
   phoneMenus: 0,
+  wrapGuard: 0,
+  settingsFit: 0,
   composerEditor: 0,
   quote: 0,
   keys: 0,
@@ -1112,7 +1133,7 @@ async function chooseTheme(page, theme) {
       page.evaluate((want) => document.documentElement.dataset["theme"] === want, theme.expect),
     13,
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
   const applied = await page.evaluate(() => document.documentElement.dataset["theme"]);
   if (applied !== theme.expect) {
@@ -1144,23 +1165,23 @@ async function chooseRowLayout(page, value) {
   await until("row layout " + value, 20000, () =>
     page.evaluate((want) => document.documentElement.dataset["rowLayout"] === want, value),
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
-/** The five-step control's POINTER half — the word buttons, not the slider,
+/** The five-step control (a radio group), clicked
  *  because a click is what puppeteer can do without inventing a drag. The
  *  slider's own keyboard behaviour is unit-tested (web/src/app/
  *  prefs.readingComfort.test.ts); what this lane is for is the RESULT. */
 async function chooseTextSize(page, size) {
   await gotoHash(page, "#/settings/appearance");
-  const sel = '#setting-body-appearance button.text-size-step[data-size="' + size + '"]';
+  const sel = '#setting-body-appearance input[name="textSize"][value="' + size + '"]';
   await waitForSelectorD(page, sel, { timeout: 30000 });
   await clickAndSave(page, sel, "textSize", size);
   await until("text size " + size, 20000, () =>
     page.evaluate((want) => document.documentElement.dataset["textSize"] === want, size),
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
@@ -1180,7 +1201,7 @@ async function chooseMessageOpens(page, value) {
     11,
     describePaneLayout(page),
   );
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
@@ -1221,26 +1242,34 @@ const SURFACES = [
     },
   },
   {
-    name: "desk-review",
+    // THE ALL TAB (#151): every area's mail under non-interactive labels, one
+    // line, then every drawer.
+    name: "desk-all",
     async open(page) {
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
     },
   },
   {
-    name: "desk-rest-drawer-open",
+    // THE TAB ROW ON ITS OWN (#151): All selected, the row focused, so axe
+    // lints the tablist, its tabs' names and the dimmed tab (an area with
+    // nothing above the line and an empty drawer) in every theme.
+    name: "desk-tabs",
     async open(page) {
-      await load(page, "#/inbox/rest");
-      const sel = await focusFixtureDrawerButton(page);
-      await page.click(sel);
-      await until("a drawer opened", 30000, () =>
-        page.evaluate(
-          () => document.querySelectorAll('.desk-drawer button[aria-expanded="true"]').length > 0,
-        ),
-      );
-      await until("the open drawer has rows", 30000, () =>
-        page.evaluate(() => document.querySelectorAll("#desk-grid li.desk-item-row").length > 0),
-      );
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await waitForSelectorD(page, '.desk-tabs[role="tablist"] [role="tab"][aria-selected="true"]', {
+        timeout: 30000,
+      });
+      await page.evaluate(() => document.querySelector('.desk-tabs [role="tab"][aria-selected="true"]').focus());
+    },
+  },
+  {
+    // AN AREA'S TAB SHOWING THE LINE AND ITS DRAWER (#151): the fixture's drawer
+    // area, whose rows are drawn BELOW the line in the same grid.
+    name: "desk-area-line-drawer",
+    async open(page) {
+      await openFixtureDrawerTab(page);
     },
   },
   {
@@ -1264,7 +1293,7 @@ const SURFACES = [
     name: "settings",
     async open(page) {
       await load(page, "#/settings");
-      await waitForSelectorD(page, '.settings-page[role="dialog"]', { timeout: 30000 });
+      await waitForSelectorD(page, '.settings-page', { timeout: 30000 });
     },
   },
   {
@@ -1276,10 +1305,58 @@ const SURFACES = [
       });
     },
   },
+  // THE SETTINGS PAGE'S SECTIONS (v1.105 beta 3, #30): one section from each of the
+  // five groups, each audited in all three themes. This (`settings`) is the page
+  // with its default section and the section column; `settings-section-open`
+  // (Appearance) is the "This device" group; the four below are Sorting (the Areas
+  // table, and Rules and filters with its two tabs), Accounts, Privacy and
+  // security, and Data.
+  {
+    name: "settings-areas",
+    async open(page) {
+      await load(page, "#/settings/areas");
+      await waitForSelectorD(page, ".settings-page .areas-table tbody tr", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-rules",
+    async open(page) {
+      await load(page, "#/settings/rules");
+      await waitForSelectorD(page, '.settings-page .rules-and-filters', { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-server-filters",
+    async open(page) {
+      await serverFiltersFill(page);
+    },
+  },
+  {
+    name: "settings-identities",
+    async open(page) {
+      await load(page, "#/settings/identities");
+      await waitForSelectorD(page, ".settings-page #setting-body-identities", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-senders-section",
+    async open(page) {
+      await load(page, "#/settings/senders");
+      await waitForSelectorD(page, ".settings-page #setting-body-senders", { timeout: 30000 });
+      await waitForSelectorD(page, ".settings-page #setting-body-reading", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-cleanup-section",
+    async open(page) {
+      await load(page, "#/settings/cleanup");
+      await waitForSelectorD(page, ".settings-page #setting-body-cleanup", { timeout: 30000 });
+    },
+  },
   {
     name: "compose",
     async open(page) {
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
       // `c` — the key, not the URL, so the shell's own chain is what opens it.
       await page.keyboard.press("c");
@@ -1297,7 +1374,7 @@ const SURFACES = [
     name: "compose-text-colour-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await page.click('section.compose button[aria-label="Text colour"]');
+        await composerClick(page, "Text colour");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -1306,17 +1383,28 @@ const SURFACES = [
     name: "compose-highlight-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await page.click('section.compose button[aria-label="Highlight colour"]');
+        await composerClick(page, "Highlight colour");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
   },
   {
-    name: "compose-font-select-focused",
+    // THE TEXT STYLE MENU, open: font and size in one menu (#162). The menu is a
+    // role=menu of radios, which axe judges only while it is on screen.
+    name: "compose-text-style-menu",
     async open(page) {
       await openComposeWith(page, async () => {
-        await page.focus('section.compose select[aria-label="Font"]');
-        await waitForSelectorD(page, 'section.compose select[aria-label="Font"]:focus', { timeout: 30000 });
+        await page.click('section.compose .editor-toolbar button[data-tool="textStyle"]');
+        await waitForSelectorD(page, 'section.compose .editor-toolbar [role="menu"] [role="menuitemradio"]', { timeout: 30000 });
+      });
+    },
+  },
+  {
+    // THE MORE MENU, open (#162): strike, code, picture, table, clear formatting ...
+    name: "compose-more-menu",
+    async open(page) {
+      await openComposeWith(page, async () => {
+        await composerMoreOpen(page);
       });
     },
   },
@@ -1343,7 +1431,7 @@ const SURFACES = [
     // is checked by quotedReplyCarry, last.
     name: "compose-reply-quoted-newsletter",
     async open(page) {
-      await load(page, "#/inbox/review?compose=reply:" + FIX.newsletter.id);
+      await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
       await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
       await waitForEditor(page);
       await waitForQuote(page);
@@ -1366,7 +1454,7 @@ const SURFACES = [
     // real composer matches, so this wait IS the assertion.
     name: "compose-cold-forward",
     async open(page) {
-      await load(page, "#/inbox/review?compose=forward:" + FIX.attachment.id);
+      await load(page, "#/inbox/all?compose=forward:" + FIX.attachment.id);
       await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
       await waitForEditor(page);
     },
@@ -1545,56 +1633,40 @@ const SURFACES = [
 ];
 
 /**
- * Open the ONE drawer the fixture put mail in, by NAME.
+ * Open the tab of the ONE area whose drawer the fixture put mail in, and wait
+ * for that drawer's rows to be drawn BELOW THE LINE (#151).
  *
- * ⚠ NOT "the first closed drawer". Everything else lists one drawer per area, and
- * most of them are empty — a drawer with nothing in it opens, says
- * `aria-expanded="true"`, and produces no rows, which would make "rows appeared
- * beneath it" fail for a reason that has nothing to do with disclosure. The
- * fixture manifest names the drawer that has a count, so this asks for that one.
+ * ⚠ NOT "the first area's tab". Most areas have an empty drawer — a tab for one
+ * of them shows the line and nothing under it, which would make "rows appeared
+ * below the line" fail for a reason that has nothing to do with the layout. The
+ * fixture manifest names the area that has a drawer count, so this asks for that
+ * one, and says plainly when the count it measured is not what the server's
+ * summary promised.
  */
-async function openFixtureDrawer(page) {
-  await waitForSelectorD(page, ".desk-drawer button[aria-expanded]", { timeout: 30000 });
-  const found = await page.evaluate((name) => {
-    const drawers = Array.from(document.querySelectorAll(".desk-drawer"));
-    const hit = drawers.find((d) => {
-      const n = d.querySelector(".desk-drawer-name");
-      return !!n && n.textContent.trim() === name;
-    });
-    if (!hit) return { err: "no drawer row called " + name };
-    const btn = hit.querySelector("button[aria-expanded]");
-    if (!btn) return { err: "the " + name + " drawer has no disclosure button" };
-    const count = Number((hit.querySelector(".desk-drawer-count") || {}).textContent || "0");
-    return { count, expanded: btn.getAttribute("aria-expanded"), label: btn.getAttribute("aria-label") };
-  }, FIX.drawerArea.name);
-  if (found.err) throw new Fail(14, "NOFIXTURE " + found.err);
-  if (!(found.count > 0)) {
-    throw new Fail(
-      14,
-      "NOFIXTURE the " + FIX.drawerArea.name + " drawer shows " + found.count + " messages",
-    );
+async function openFixtureDrawerTab(page) {
+  await load(page, "#/inbox/" + FIX.drawerArea.id);
+  await waitForDesk(page);
+  await waitForSelectorD(page, '#desk-grid li.desk-item-line', { timeout: 30000 });
+  const found = await until(
+    "the " + FIX.drawerArea.name + " drawer's rows are drawn below the line",
+    30000,
+    () =>
+      page.evaluate(() => {
+        const line = document.querySelector("#desk-grid li.desk-item-line");
+        if (!line) return false;
+        const at = Number(line.getAttribute("aria-rowindex") || "0");
+        const below = [...document.querySelectorAll("#desk-grid li.desk-item-row")].filter(
+          (li) => Number(li.getAttribute("aria-rowindex") || "0") > at,
+        );
+        return below.length > 0 ? { below: below.length, quiet: below.filter((li) => li.classList.contains("is-quiet")).length } : false;
+      }),
+    20,
+    () => page.evaluate(() => "NOFIXTURE no row below the line; rows=" + document.querySelectorAll("#desk-grid li.desk-item-row").length),
+  );
+  if (found.quiet !== found.below) {
+    throw new Fail(14, "NOFIXTURE " + found.below + " row(s) below the line but only " + found.quiet + " drawn quiet");
   }
   return found;
-}
-
-/** Focus the fixture drawer's disclosure button, and return the node's own
- * selector so callers can read it back out of the AX tree. */
-async function focusFixtureDrawerButton(page) {
-  await openFixtureDrawer(page);
-  const ok = await page.evaluate((name) => {
-    const drawers = Array.from(document.querySelectorAll(".desk-drawer"));
-    const hit = drawers.find((d) => {
-      const n = d.querySelector(".desk-drawer-name");
-      return !!n && n.textContent.trim() === name;
-    });
-    const btn = hit && hit.querySelector("button[aria-expanded]");
-    if (!btn) return false;
-    btn.id = "a11y-drawer-disclosure";
-    btn.focus();
-    return document.activeElement === btn;
-  }, FIX.drawerArea.name);
-  if (!ok) throw new Fail(14, "NOFIXTURE could not focus the " + FIX.drawerArea.name + " drawer button");
-  return "#a11y-drawer-disclosure";
 }
 
 /** The desk with the fixture's ATTACHMENT message open — the one message that can
@@ -1707,7 +1779,7 @@ async function discardComposer(page) {
   await until("the composer has closed", 30000, () => page.evaluate(() => !document.querySelector("section.compose")));
 }
 
-async function openTheAttachmentMessage(page, list = "inbox/review") {
+async function openTheAttachmentMessage(page, list = "inbox/all") {
   await load(page, "#/" + list + "?m=" + FIX.attachment.id);
   await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
   await until("the open message is the fixture's", 30000, () =>
@@ -2213,7 +2285,7 @@ async function scrollAwayFromCursor(page) {
 async function paneClosesInOneStep(page) {
   const results = [];
   for (const how of ["Escape", "close button"]) {
-    await load(page, "#/inbox/review");
+    await load(page, "#/inbox/all");
     await waitForDesk(page);
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll("#desk-grid li.desk-item-row")].slice(0, 3).map((li) => li.id),
@@ -2405,6 +2477,11 @@ async function moveToAreaSurfaces(page) {
             (n) => /^Move all from .* to…/.test((n.textContent || "").trim()) && !n.disabled,
           );
           if (b) b.click();
+          else {
+            // Move all lives behind the compact card's More (⋯) button (v1.105 beta 3).
+            const more = document.querySelector(pop + ' button[aria-label="More actions"]');
+            if (more && more.getAttribute("aria-expanded") !== "true") more.click();
+          }
           return null;
         }
         const it = items.find((n) => !n.disabled);
@@ -3004,8 +3081,27 @@ async function followUpGroupProblems(page, cdp) {
 }
 
 async function followUpSurfaces(page, cdp) {
-  await load(page, "#/inbox/review");
+  // THE DESK'S STRIP only COUNTS the nudges and links to the in-tray page (#151);
+  // the list, with Done and Snooze, is on that page. Both halves are checked.
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
+  await until(
+    "follow-up: the desk's strip counts the nudge",
+    45000,
+    () => page.evaluate(() => !!document.querySelector("nav.desk-strip a.desk-strip-followup")),
+    25,
+    () => page.evaluate(() => "NOFIXTURE no Follow up link on the strip: " + ((document.querySelector("nav.desk-strip") || {}).textContent || "no strip")),
+  );
+  const stripLinks = await page.evaluate(() => ({
+    hrefs: [...document.querySelectorAll("nav.desk-strip a")].map((a) => a.getAttribute("href")),
+    expanders: document.querySelectorAll("nav.desk-strip [aria-expanded], nav.desk-strip button").length,
+    text: (document.querySelector("nav.desk-strip") || {}).textContent,
+  }));
+  if (stripLinks.expanders !== 0 || !stripLinks.hrefs.every((h) => /^#\/tray/.test(h || ""))) {
+    throw new Fail(25, "FOLLOWUP strip: " + JSON.stringify(stripLinks) + " — want links to the in-tray page and nothing that expands");
+  }
+  await page.click("nav.desk-strip a.desk-strip-followup");
+  await waitForSelectorD(page, "#tray-grid[role=grid]", { timeout: 30000 });
   await until(
     "follow-up: the strip is drawn",
     45000,
@@ -3037,8 +3133,8 @@ async function followUpSurfaces(page, cdp) {
   console.log("control followup-group-name tripped=yes");
 
   // Done: gone now, and still gone after a reload (stored, not hidden).
-  await load(page, "#/inbox/review");
-  await waitForDesk(page);
+  await load(page, "#/tray");
+  await waitForSelectorD(page, "#tray-grid[role=grid]", { timeout: 30000 });
   await until(
     "follow-up: the strip is back after the control's reload",
     45000,
@@ -3058,8 +3154,8 @@ async function followUpSurfaces(page, cdp) {
     () => page.evaluate((n) => document.querySelectorAll("li.desk-followup-item").length === n - 1, before),
     25,
   );
-  await load(page, "#/inbox/review");
-  await waitForDesk(page);
+  await load(page, "#/tray");
+  await waitForSelectorD(page, "#tray-grid[role=grid]", { timeout: 30000 });
   // Give FollowUp/get its turn before counting: the strip is drawn after it.
   await new Promise((r) => setTimeout(r, 3000));
   const after = await page.evaluate(() => document.querySelectorAll("li.desk-followup-item").length);
@@ -3163,6 +3259,202 @@ async function outOfOfficeSurfaces(page, cdp) {
   console.log(
     "out-of-office     " + ok.forms + " account form(s) named by their accounts, each with a status line; " +
       ok.controls + " controls named by their labels; form-name control tripped",
+  );
+}
+
+/**
+ * SETTINGS › RULES AND FILTERS › SERVER FILTERS (#29, ADR-057) — exit 39.
+ *
+ * serverFiltersFill() opens the section and builds one filter THROUGH THE PAGE
+ * (Add filter, another header, Move to folder, a folder), so axe and the checks
+ * below see an editor card with its header-name field, its folder select and
+ * its generated-script block, not the empty list a fresh fixture shows. It is
+ * also the `open` of the settings-server-filters surface, so axe runs on it in
+ * all three themes.
+ *
+ * What axe cannot see, asserted here: each account's block is a region NAMED
+ * BY ITS ACCOUNT; every input, select and button has a computed accessible
+ * name that CONTAINS its visible text; Move to folder ticks Stop; the
+ * header-name field exists only for "Another header"; the generated script is
+ * on screen and focusable; no details or disclosure control. Then Save is
+ * pressed and one of its two outcomes (saved, or a refusal in an alert) must
+ * arrive: the lane has NO ManageSieve server, so a real save cannot succeed
+ * and the refusal path is what is exercised. An in-run negative control strips
+ * a control's name and requires the name check to go red.
+ */
+async function serverFiltersFill(page) {
+  await load(page, "#/settings/rules");
+  await until(
+    "server filters: an account block is drawn",
+    30000,
+    () => page.evaluate(() => document.querySelectorAll(".sf-account").length > 0),
+    14,
+    () => page.evaluate(() => (document.querySelector(".settings-page") || {}).textContent || "no settings page"),
+  );
+  const state = await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter");
+    if (!addBtn) return { ok: false, why: "no Add filter button in the first account block (is the account unsupported?)" };
+    return { ok: true };
+  });
+  if (!state.ok) throw new Fail(39, "SERVERFILTERS NOFIXTURE " + state.why);
+  const set = (fn, arg) => page.evaluate(fn, arg);
+  // Add a filter, point its first condition at another header, tick Move.
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter").click();
+  });
+  await sleep(200);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const sel = card.querySelector(".sf-condition select");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(sel, "header");
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await sleep(200);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const val = (el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const texts = [...card.querySelectorAll(".sf-condition input[type=text]")];
+    if (texts[0]) val(texts[0], "X-Example-Header");
+    if (texts[1]) val(texts[1], "billing@example.com");
+    const move = [...card.querySelectorAll(".sf-actions label")].find((l) => /^Move to folder/.test(l.textContent || ""));
+    move.querySelector("input").click();
+  });
+  await sleep(250);
+  await set(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const folder = card.querySelector(".sf-move select");
+    const opt = [...folder.options].find((o) => o.value !== "");
+    if (opt) {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(folder, opt.value);
+      folder.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const nm = card.querySelector(".sf-head input[type=text]");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(nm, "Lane filter");
+    nm.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await sleep(250);
+}
+
+async function serverFiltersProblems(page, cdp) {
+  const found = await page.evaluate(() => {
+    let n = 0;
+    return [...document.querySelectorAll(".sf-account")].map((a) => {
+      if (!a.id) a.id = "a11y-sf-acct-" + n++;
+      const h = a.querySelector(".sf-subheading");
+      const controls = [...a.querySelectorAll("input, select, button")].map((c) => {
+        if (!c.id) c.id = "a11y-sf-c-" + n++;
+        const wrap = c.closest("label");
+        const pointed = c.id && document.querySelector('label[for="' + c.id + '"]');
+        let visible = "";
+        if (c.tagName === "BUTTON") visible = (c.textContent || "").trim();
+        else if (pointed) visible = (pointed.textContent || "").trim();
+        else if (wrap) visible = [...wrap.childNodes].filter((k) => k !== c).map((k) => (k.textContent || "").trim()).join(" ").trim();
+        return { id: c.id, visible, tag: c.tagName };
+      });
+      return { id: a.id, account: h ? (h.textContent || "").trim() : "", controls };
+    });
+  });
+  const bad = [];
+  let controls = 0;
+  for (const a of found) {
+    const ax = await axCDP(cdp, "#" + a.id);
+    if (!ax || ax.role !== "region" || !a.account || !ax.name || ax.name.indexOf(a.account) < 0) {
+      bad.push({ account: a.id, name: a.account, ax: ax && { role: ax.role, name: ax.name } });
+    }
+    for (const c of a.controls) {
+      controls += 1;
+      const cax = await axCDP(cdp, "#" + c.id);
+      const name = ((cax && cax.name) || "").trim();
+      if (name === "" || (c.visible && name.toLowerCase().indexOf(c.visible.toLowerCase().slice(0, 12)) < 0)) {
+        bad.push({ id: c.id, visible: c.visible, name });
+      }
+    }
+  }
+  return { accounts: found.length, controls, bad };
+}
+
+async function serverFiltersSurfaces(page, cdp) {
+  await serverFiltersFill(page);
+  await injectAxe(page);
+  await axeAA(page, "settings-server-filters", "light");
+  const facts = await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    const card = [...acct.querySelectorAll(".sf-filter")].pop();
+    const pre = acct.querySelector("pre.sf-script");
+    const r = pre ? pre.getBoundingClientRect() : { width: 0, height: 0 };
+    return {
+      headerField: !!card.querySelector('.sf-condition input[type=text]'),
+      stopTicked: [...card.querySelectorAll(".sf-actions label")].some(
+        (l) => /^Stop/.test(l.textContent || "") && l.querySelector("input").checked,
+      ),
+      moveHasFolder: !!(card.querySelector(".sf-move select") || {}).value,
+      scriptShown: !!pre && r.width > 0 && r.height > 0,
+      scriptFocusable: !!pre && pre.tabIndex === 0,
+      hidden: document.querySelectorAll(".sf-body details, .sf-body [aria-expanded]").length,
+      semantics: (document.querySelector(".sf-semantics") || {}).textContent || "",
+      safety: (document.querySelector(".sf-body") || {}).textContent || "",
+    };
+  });
+  if (!facts.headerField) throw new Fail(39, "SERVERFILTERS: choosing Another header showed no header-name field");
+  if (!facts.stopTicked) throw new Fail(39, "SERVERFILTERS: ticking Move to folder did not tick Stop");
+  if (!facts.scriptShown || !facts.scriptFocusable) throw new Fail(39, "SERVERFILTERS: the generated script is not on screen and focusable: " + JSON.stringify(facts));
+  if (facts.hidden) throw new Fail(39, "SERVERFILTERS: " + facts.hidden + " details/disclosure control(s) in the part");
+  if (!/cannot delete or forward/.test(facts.safety) || !/out-of-office reply always runs first/.test(facts.semantics)) {
+    throw new Fail(39, "SERVERFILTERS: the plain statements about what filters can and cannot do are missing");
+  }
+  const ok = await serverFiltersProblems(page, cdp);
+  if (ok.accounts < 1 || ok.controls < 14) {
+    throw new Fail(39, "SERVERFILTERS " + ok.accounts + " account(s), " + ok.controls + " controls, want >= 1 and >= 14");
+  }
+  if (ok.bad.length > 0) throw new Fail(39, "SERVERFILTERS name: " + JSON.stringify(ok.bad));
+
+  // Save, and require ONE of its outcomes: a lane with no ManageSieve server
+  // refuses, and the refusal must be shown beside Save, in an alert.
+  await page.evaluate(() => {
+    const acct = document.querySelector(".sf-account");
+    [...acct.querySelectorAll("button")].find((b) => /^Save filters/.test((b.textContent || "").trim())).click();
+  });
+  let outcome = null;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30000 && !outcome) {
+    outcome = await page.evaluate(() => {
+      const acct = document.querySelector(".sf-account");
+      const err = acct.querySelector(".sf-error");
+      if (err) return { kind: "refused", text: (err.textContent || "").trim().slice(0, 160), alert: err.getAttribute("role") === "alert" };
+      const st = [...acct.querySelectorAll('[role="status"]')].find((e) => /^Saved/.test((e.textContent || "").trim()));
+      if (st) return { kind: "saved", text: (st.textContent || "").trim().slice(0, 160), alert: true };
+      return null;
+    });
+    if (!outcome) await sleep(300);
+  }
+  if (!outcome) throw new Fail(39, "SERVERFILTERS: Save produced neither a saved line nor a refusal within 30s");
+  if (!outcome.alert) throw new Fail(39, "SERVERFILTERS: the refusal is not an alert: " + JSON.stringify(outcome));
+
+  // The in-run negative control: a control with no name must be seen.
+  await page.evaluate(() => {
+    const sel = document.querySelector(".sf-account .sf-condition select");
+    sel.removeAttribute("aria-label");
+  });
+  const broken = await serverFiltersProblems(page, cdp);
+  tally.controlsRun += 1;
+  if (!broken.bad.some((b) => b.id)) {
+    throw new Fail(39, "SERVERFILTERS CONTROLPASSED control-name — a select with no name went unseen");
+  }
+  tally.controlsTripped += 1;
+  console.log("control server-filters-name tripped=yes");
+  tally.serverFilters = 1;
+  console.log(
+    "server-filters    " + ok.accounts + " account block(s) named by their accounts; " + ok.controls +
+      " controls named; header field, Move-ticks-Stop, script on screen, nothing hidden; Save outcome: " +
+      outcome.kind + " (" + outcome.text + "); name control tripped",
   );
 }
 
@@ -3580,7 +3872,7 @@ async function apiKeysSurfaces(page, cdp) {
     }
 
     // ---- the desk with the banner -----------------------------------------
-    await load(page, "#/inbox/review");
+    await load(page, "#/inbox/all");
     await waitForDesk(page);
     await until("apikeys: the banner says two are waiting", 30000, () =>
       page.evaluate(() => /2 actions waiting for your approval/.test((document.querySelector(".pending-banner") || {}).textContent || "")),
@@ -3642,7 +3934,7 @@ async function apiKeysSurfaces(page, cdp) {
       await openTokenDialog(page, "Phone token " + theme.name);
       await shoot(page, "phone-" + theme.name + "-token");
       await page.click(".apikey-token-done");
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await waitForDesk(page);
       await page.screenshot({ path: "/tmp/shots/phone-" + theme.name + "-banner.png" });
       console.log("shot phone-" + theme.name + "-banner");
@@ -3775,7 +4067,7 @@ async function keysSurfaces(page, cdp) {
         !document.querySelector('.key-revoke[role="dialog"]') &&
         document.activeElement &&
         document.activeElement.getAttribute("data-a11y-opener") === "1" &&
-        !!document.querySelector('.settings-page[role="dialog"]'),
+        !!document.querySelector('.settings-page'),
     ),
     29,
     () =>
@@ -3812,7 +4104,7 @@ async function keysSurfaces(page, cdp) {
 
   // ---- the desk's expiry banner -------------------------------------------
   await page.evaluate(() => localStorage.removeItem("mailroom.keyWarnings.dismissed"));
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   await until("keys: the desk warns about the ten-day key", 30000, () =>
     page.evaluate(() => {
@@ -3833,7 +4125,7 @@ async function keysSurfaces(page, cdp) {
   // Dismissed stays dismissed across a reload (localStorage).
   await page.evaluate(() => [...document.querySelectorAll(".key-expiry-banner button")].find((b) => (b.textContent || "").trim() === "Dismiss").click());
   await until("keys: Dismiss took the banner away", 10000, () => page.evaluate(() => !document.querySelector(".key-expiry-banner")), 29);
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   await sleep(1500);
   if (await page.$(".key-expiry-banner")) throw new Fail(29, "KEYS a dismissed warning came back on reload");
@@ -3959,22 +4251,14 @@ async function dialogTrapProblems(page, sel) {
 async function openKeysPage(page) {
   await load(page, "#/settings/keys");
   await waitForSelectorD(page, ".keys-page .own-key", { timeout: 30000 });
-  await waitForSelectorD(page, ".correspondent-keys .key-history-toggle", { timeout: 30000 });
+  await waitForSelectorD(page, ".correspondent-keys .key-history-heading", { timeout: 30000 });
 }
 
-/** Both History sections open, and the first correspondent key's history
- * shown: the state the phone-width check and the screenshots measure. */
+/** Both History sections and the first correspondent key's history, which are all on
+ * screen without asking (v1.105 beta 4: nothing in Settings is folded away): the
+ * state the phone-width check and the screenshots measure. */
 async function openKeyHistories(page) {
   await openKeysPage(page);
-  await page.evaluate(() => {
-    for (const b of document.querySelectorAll(".keys-page .key-history-toggle")) {
-      if (b.getAttribute("aria-expanded") === "false") b.click();
-    }
-  });
-  await page.evaluate(() => {
-    const b = document.querySelector(".correspondent-keys .correspondent-key .key-history-show");
-    if (b && b.getAttribute("aria-expanded") === "false") b.click();
-  });
   await waitForSelectorD(page, ".correspondent-keys .key-events li", { timeout: 15000 });
 }
 
@@ -4019,42 +4303,44 @@ async function keyLifecycleSurfaces(page, cdp) {
     throw new Fail(29, "KEYS could not remove bob's key: " + JSON.stringify(removed));
   }
 
-  // ---- the History disclosures, by keyboard --------------------------------
+  // ---- History is a plain section on screen, with nothing to open ---------------
   await openKeysPage(page);
-  for (const [which, sel] of [
-    ["yours", ".own-keys .key-history-toggle"],
-    ["correspondents'", ".correspondent-keys .key-history-toggle"],
-  ]) {
-    const closed = await disclosureState(cdp, sel);
-    if (!closed.found || closed.role !== "button" || !/History/.test(closed.name || "") || closed.expanded !== false) {
-      throw new Fail(29, "KEYS the " + which + " History is not a collapsed, named button: " + JSON.stringify(closed));
-    }
-    await page.focus(sel);
-    await page.keyboard.press("Enter");
-    await until("keys: Enter opened the " + which + " History", 5000, async () => (await disclosureState(cdp, sel)).expanded === true, 29);
-    const region = await page.evaluate((sel) => {
-      const r = document.getElementById(document.querySelector(sel).getAttribute("aria-controls"));
-      return !!r && !r.hidden && r.getAttribute("role") === "region" && r.offsetParent !== null;
-    }, sel);
-    if (!region) throw new Fail(29, "KEYS the " + which + " History opened no visible region");
-    await page.keyboard.press("Space");
-    await until("keys: Space closed the " + which + " History", 5000, async () => (await disclosureState(cdp, sel)).expanded === false, 29);
-    await page.keyboard.press("Enter");
-    await until("keys: Enter opened the " + which + " History again", 5000, async () => (await disclosureState(cdp, sel)).expanded === true, 29);
-  }
-  await control("keys-history-expanded", async () => {
-    await page.evaluate(() => document.querySelector(".own-keys .key-history-toggle").removeAttribute("aria-expanded"));
-    const s = await disclosureState(cdp, ".own-keys .key-history-toggle");
-    return !(s.expanded === true || s.expanded === false);
+  const historyProblems = () =>
+    page.evaluate(() => {
+      const bad = [];
+      const heads = [...document.querySelectorAll(".keys-page .key-history-heading")];
+      if (heads.length < 2) bad.push("only " + heads.length + " History headings");
+      for (const h of heads) {
+        const r = h.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0) || !/History/.test(h.textContent || "")) bad.push("History heading not shown: " + (h.textContent || ""));
+      }
+      for (const b of document.querySelectorAll(".keys-page .key-history-toggle, .keys-page .key-history-show, .keys-page [aria-expanded]")) {
+        bad.push("a toggle: " + (b.textContent || "").trim().slice(0, 30));
+      }
+      for (const body of document.querySelectorAll(".keys-page .key-history-body")) {
+        if (body.hidden || body.offsetParent === null) bad.push("a History body is not visible");
+      }
+      return bad;
+    });
+  const shownBad = await historyProblems();
+  if (shownBad.length) throw new Fail(29, "KEYS History is not a plain section on screen: " + shownBad.join("; "));
+  await control("keys-history-plain", async () => {
+    await page.evaluate(() => {
+      const b = document.createElement("button");
+      b.className = "key-history-toggle";
+      b.setAttribute("aria-expanded", "false");
+      b.textContent = "History";
+      document.querySelector(".keys-page").appendChild(b);
+    });
+    const bad = await historyProblems();
+    await page.evaluate(() => document.querySelector(".keys-page .key-history-toggle").remove());
+    return bad.length > 0;
   });
 
   // ---- a correspondent key's history, and a refresh ------------------------
   await openKeyHistories(page);
   const events = await page.evaluate(() => document.querySelectorAll(".correspondent-keys .key-events li").length);
-  const showState = await disclosureState(cdp, ".correspondent-keys .correspondent-key .key-history-show");
-  if (showState.expanded !== true || !/Show history of|Hide history of/.test(showState.name || "")) {
-    throw new Fail(29, "KEYS Show history is not an expanded, named button once open: " + JSON.stringify(showState));
-  }
+  if (events < 1) throw new Fail(29, "KEYS a correspondent key's history lists no events on screen");
   await page.click(".correspondent-keys .correspondent-key .key-refresh");
   await until("keys: the refresh said what it found", 30000, () =>
     page.evaluate(() => {
@@ -4328,11 +4614,73 @@ async function contactsSurfaces(page, cdp) {
   return ids;
 }
 
+/**
+ * THE TAB PANEL IS NAMED BY ITS TAB (#151). axe has no rule that a `tabpanel`
+ * has a name (it is not in WCAG's text and axe's rule set leaves it out), so this
+ * lane asserts it itself, the way it does for the follow-up groups: the panel's
+ * computed role and name are read from Chromium's accessibility tree, the name
+ * must be the selected tab's, and every tab must control the panel that exists.
+ * The in-run negative control strips the label and requires this to go red.
+ */
+async function tabPanelProblems(page, cdp) {
+  const facts = await page.evaluate(() => {
+    const sel = document.querySelector('.desk-tabs [role="tab"][aria-selected="true"]');
+    const tabs = [...document.querySelectorAll('.desk-tabs [role="tab"]')];
+    return {
+      selected: sel ? sel.getAttribute("aria-label") : null,
+      panel: !!document.querySelector('#desk-panel[role="tabpanel"]'),
+      controls: tabs.every((t) => t.getAttribute("aria-controls") === "desk-panel"),
+      count: tabs.length,
+    };
+  });
+  const bad = [];
+  if (!facts.panel) bad.push("no #desk-panel with role=tabpanel");
+  if (!facts.controls) bad.push("a tab's aria-controls does not name #desk-panel");
+  if (facts.count < 2) bad.push("only " + facts.count + " tab(s)");
+  const ax = await axCDP(cdp, "#desk-panel");
+  if (!ax || ax.role !== "tabpanel" || !ax.name || (facts.selected && ax.name !== facts.selected)) {
+    bad.push("the panel is role=" + (ax && ax.role) + " name=" + JSON.stringify(ax && ax.name) + ", want a tabpanel named " + JSON.stringify(facts.selected));
+  }
+  return bad;
+}
+
+/**
+ * `j` and `k` move across THE LINE inside a tab (#151): the drawer's rows are in
+ * the same grid as the mail above it, so the cursor walks into them. Starts on
+ * the last row above the line (reached with Home and the arrows, which open
+ * nothing) and reports where it went.
+ */
+async function crossTheLineByKeyboard(page, cdp, tabName) {
+  const lineIndex = await page.evaluate(() => Number(document.querySelector("#desk-grid li.desk-item-line").getAttribute("aria-rowindex")));
+  const above = await page.evaluate(
+    (at) => [...document.querySelectorAll("#desk-grid li.desk-item-row")].filter((li) => Number(li.getAttribute("aria-rowindex")) < at).length,
+    lineIndex,
+  );
+  await page.evaluate(() => document.querySelector("#desk-grid").focus());
+  await page.keyboard.press("Home");
+  for (let i = 0; i < above - 1; i += 1) await page.keyboard.press("ArrowDown");
+  const from = await until("cross: the cursor is on the last row above the line", 10000, async () => {
+    const r = await readActiveRow(page, cdp);
+    return !r.err && r.rowindex < lineIndex ? r : false;
+  }, 9);
+  await page.keyboard.press("j");
+  const into = await until("cross: j moved the cursor below the line", 10000, async () => {
+    const r = await readActiveRow(page, cdp);
+    return !r.err && r.rowindex > lineIndex ? r : false;
+  }, 9);
+  await page.keyboard.press("k");
+  const back = await until("cross: k moved the cursor back above the line", 10000, async () => {
+    const r = await readActiveRow(page, cdp);
+    return !r.err && r.rowindex < lineIndex ? r : false;
+  }, 9);
+  return tabName + ":" + from.rowindex + "->" + into.rowindex + "->" + back.rowindex + " (line at " + lineIndex + ")";
+}
+
 async function announcementScript(page, cdp) {
   console.log("--- the announcement script (light theme; this is about the tree, not colour)");
 
   // ---- 1. open ------------------------------------------------------------
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
   // The skip link's target, then the grid — the two tab stops a keyboard user
   // actually crosses to get here.
@@ -4574,8 +4922,10 @@ async function announcementScript(page, cdp) {
   );
 
   // ---- 6. the line --------------------------------------------------------
-  // It is the LAST item of a virtualised list, so it has to be scrolled to
-  // before it is in the document at all.
+  // Since v1.105 beta 2 the line sits BETWEEN the mail and the drawer, not at the
+  // end of the list, so "scrolled to the bottom" no longer brings it into view —
+  // it is the LAST ROW (the drawer's) that proves the window follows the scroll,
+  // and the pane is scrolled back to the top afterwards to reach the line.
   //
   // ⚠ AT A SHORT VIEWPORT, SO THIS SCROLL IS LOAD-BEARING (#673). At 1100px the
   // whole list fits in the first window and the scroll below moved nothing, which
@@ -4600,7 +4950,7 @@ async function announcementScript(page, cdp) {
   // The window can lag a resize by a frame, so wait for it to be the short one.
   const shortBefore = await until("scroll: the window is shorter than the list", 15000, async () => {
     const d = await drawnRows();
-    return d.count > 0 && d.max < d.count && !d.hasLine ? d : false;
+    return d.count > 0 && d.max < d.count ? d : false;
   }).catch(async () => {
     const d = await drawnRows();
     throw new Fail(
@@ -4643,6 +4993,11 @@ async function announcementScript(page, cdp) {
       shortAfter.count +
       " at a 360px viewport",
   );
+  // Back to the top, where the line (mid-list now) is inside the window.
+  await page.evaluate(() => {
+    const pane = document.querySelector(".desk-pane");
+    if (pane) pane.scrollTop = 0;
+  });
   await waitForSelectorD(page, "#desk-line-slider", { timeout: 20000 });
   await page.evaluate(() => document.querySelector("#desk-line-slider").focus());
   const sliderBefore = await axSnapshot(page, "#desk-line-slider");
@@ -4723,64 +5078,94 @@ async function announcementScript(page, cdp) {
   // Back to the fixed viewport the rest of the run (and every axe pass) assumes.
   await page.setViewport(FULL_VIEWPORT);
 
-  // ---- 7. the other half, and a drawer ------------------------------------
-  await page.evaluate(() => document.querySelector("#desk-tab-review").focus());
+  // ---- 7. the tabs, the line, and a drawer below it -----------------------
+  // The arrow keys move between the tabs and SELECT as they go (automatic
+  // activation): from All, ArrowRight is the first area's tab.
+  await page.evaluate(() => document.querySelector("#desk-tab-all").focus());
   await page.keyboard.press("ArrowRight");
-  await until("tabs: Everything else is selected", 20000, () =>
+  const first = await until("tabs: the first area's tab is selected", 20000, () =>
     page.evaluate(() => {
-      const rest = document.querySelector("#desk-tab-rest");
+      const sel = document.querySelector('.desk-tabs [role="tab"][aria-selected="true"]');
       const grid = document.querySelector("#desk-grid");
-      return (
-        !!rest &&
-        rest.getAttribute("aria-selected") === "true" &&
-        !!grid &&
-        grid.getAttribute("aria-labelledby") === "desk-tab-rest"
-      );
+      const panel = document.querySelector("#desk-panel");
+      return sel && sel.id !== "desk-tab-all" && !!grid && !!panel &&
+        grid.getAttribute("aria-labelledby") === sel.id &&
+        panel.getAttribute("aria-labelledby") === sel.id &&
+        location.hash.indexOf("#/inbox/" + sel.id.replace("desk-tab-", "")) === 0 &&
+        document.activeElement === sel
+        ? { id: sel.id }
+        : false;
     }),
   );
-  const restTab = await axSnapshot(page, "#desk-tab-rest");
+  const firstTab = await axSnapshot(page, "#" + first.id);
   console.log(
-    'announce tabs     role=' +
-      (restTab && restTab.role) +
-      ' name="' +
-      (restTab && restTab.name) +
-      '" selected=' +
-      String(restTab && restTab.selected) +
-      " grid_labelled_by=desk-tab-rest",
+    'announce tabs     role=' + (firstTab && firstTab.role) + ' name="' + (firstTab && firstTab.name) +
+      '" selected=' + String(firstTab && firstTab.selected) + " panel_and_grid_labelled_by=" + first.id,
   );
   tally.announcements += 1;
-  const drawerSel = await focusFixtureDrawerButton(page);
-  const drawerBtn = await axCDP(cdp, drawerSel);
-  if (!drawerBtn || !/ drawer, \d+ message/.test(String(drawerBtn.name))) {
-    throw new Fail(
-      7,
-      "NONAME drawer: the disclosure is called " +
-        JSON.stringify(drawerBtn && drawerBtn.name) +
-        ' — want "<area> drawer, N messages, <sweep>"',
-    );
+  const panelOk = await tabPanelProblems(page, cdp);
+  if (panelOk.length) throw new Fail(7, "NONAME tab panel: " + JSON.stringify(panelOk));
+  // The in-run negative control: a tab panel that lost its label must be seen.
+  await page.evaluate(() => document.querySelector("#desk-panel").removeAttribute("aria-labelledby"));
+  const panelBroken = await tabPanelProblems(page, cdp);
+  tally.controlsRun += 1;
+  if (panelBroken.length === 0) {
+    throw new Fail(10, "CONTROLPASSED tab-panel-name — a tab panel with no name went unseen");
   }
-  const rowsBefore = await page.evaluate(
-    () => document.querySelectorAll("#desk-grid li.desk-item-row").length,
-  );
-  await page.keyboard.press("Enter");
-  await until("drawer: it says it is expanded", 20000, () =>
-    page.evaluate(
-      () => document.querySelectorAll('.desk-drawer button[aria-expanded="true"]').length > 0,
-    ),
-  );
-  const rowsAfter = await until("drawer: rows appeared beneath it", 30000, async () => {
-    const n = await page.evaluate(
-      () => document.querySelectorAll("#desk-grid li.desk-item-row").length,
-    );
-    return n > rowsBefore ? n : false;
+  tally.controlsTripped += 1;
+  console.log("control tab-panel-name tripped=yes");
+
+  // The fixture's drawer area: its tab shows its mail, THE LINE, and its drawer
+  // below it, all in the one grid.
+  await openFixtureDrawerTab(page);
+  const shape = await page.evaluate(() => {
+    const g = document.querySelector("#desk-grid");
+    const items = [...g.querySelectorAll(":scope > li.desk-item")].map((li) => ({
+      kind: li.className.replace(/.*desk-item-(\w+).*/, "$1"),
+      quiet: li.classList.contains("is-quiet"),
+      index: Number(li.getAttribute("aria-rowindex") || "0"),
+    }));
+    const line = items.find((i) => i.kind === "line");
+    const lineLi = g.querySelector("li.desk-item-line");
+    return {
+      grids: document.querySelectorAll("[role=grid]").length,
+      line: lineLi ? lineLi.textContent : null,
+      above: items.filter((i) => i.kind === "row" && line && i.index < line.index).length,
+      below: items.filter((i) => i.kind === "row" && line && i.index > line.index).length,
+      expanders: g.querySelectorAll("[aria-expanded]").length,
+      selectedName: ((document.querySelector('.desk-tabs [aria-selected="true"]') || {}).firstChild || {}).textContent,
+    };
   });
-  announce("drawer", drawerBtn, await liveText(page));
+  if (
+    shape.grids !== 1 || !shape.line || shape.line.indexOf("the line") < 0 || shape.line.indexOf("in the drawer") < 0 ||
+    shape.below < 1 || shape.expanders !== 0 || shape.selectedName !== FIX.drawerArea.name
+  ) {
+    throw new Fail(7, "NOSTEP tabs: the " + FIX.drawerArea.name + " tab is not mail / the line / its drawer in one grid: " + JSON.stringify(shape));
+  }
+  // The keyboard crosses the line inside the tab: with the cursor on the last row
+  // above it, `j` lands on the first row below it (and `k` comes back) — on this
+  // area's tab where it has mail above the line, and on All, which always does.
+  const crossings = [];
+  if (shape.above > 0) crossings.push(await crossTheLineByKeyboard(page, cdp, FIX.drawerArea.name));
+  await gotoHash(page, "#/inbox/all");
+  await waitForDesk(page);
+  await until("tabs: All has rows below its line", 30000, () =>
+    page.evaluate(() => {
+      const line = document.querySelector("#desk-grid li.desk-item-line");
+      const at = line ? Number(line.getAttribute("aria-rowindex")) : 0;
+      return [...document.querySelectorAll("#desk-grid li.desk-item-row")].some((li) => Number(li.getAttribute("aria-rowindex")) > at);
+    }),
+  );
+  crossings.push(await crossTheLineByKeyboard(page, cdp, "All"));
+  announce("tabs-line-drawer", firstTab, await liveText(page));
+  console.log("announce crossing  " + crossings.join("; "));
   console.log(
-    "announce drawer   aria-expanded=true rows " + rowsBefore + " -> " + rowsAfter,
+    "announce drawer   tab=" + shape.selectedName + " rows_above_line=" + shape.above + " rows_below_line=" + shape.below +
+      ' line="' + String(shape.line).replace(/\s+/g, " ").slice(0, 100) + '"',
   );
 
   // ---- 8. a fault replaces the header sentence ----------------------------
-  await gotoHash(page, "#/inbox/review");
+  await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
   const okSentence = await liveText(page);
   await page.setOfflineMode(true);
@@ -4979,7 +5364,7 @@ async function control(name, run) {
  * the only form that is a reload whatever the current URL is.
  */
 async function reloadDesk(page) {
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
 }
 
@@ -5541,8 +5926,9 @@ async function oauthSurfaces(page, cdp) {
  *     focusable and named (#896). That is the reading pane's failure, which a
  *     clip-only test would excuse, since the pane "clipped" its own overflow by
  *     scrolling;
- *   * the reading pane's phone row shows its labels whole (four buttons and
- *     More; a truncated label means a button was squeezed in);
+ *   * the reading pane's phone row carries all five actions as named icons,
+ *     Reply all included, and More's word is whole (v1.105: Reply all no longer
+ *     moves into More on a phone or a narrow window);
  *   * in the reading view the DOCUMENT is what scrolls, the pane is not a
  *     scroller, and the action row and bottom bar stay on screen after
  *     scrolling. Safari collapses its toolbars only on document scroll, the
@@ -5666,8 +6052,9 @@ function phoneWidthProbe(limit) {
   //     non-empty aria-label): a screen-reader user must know what the block is
   //     before they reach it.
   // The OUTSIDE check is NOT waived: the box itself must still fit the screen.
-  //   * A TOOLBAR (role="toolbar", the composer's formatting bar, ADR-051) is the
-  //     one other shape: it scrolls sideways at a phone's width on purpose, and its
+  //   * A TABLIST (the desk's tab row and the category tab strip) is a third
+  //     shape, below. A TOOLBAR (role="toolbar", the composer's formatting bar,
+  //     ADR-051) is the other: it scrolls sideways at a phone's width on purpose, and its
   //     keyboard route is its own items, not a tab stop of the container (which
   //     would be a second stop in front of the roving one). So instead of its own
   //     tabindex it must hold the roving stop (a descendant with tabindex 0), and
@@ -5675,7 +6062,12 @@ function phoneWidthProbe(limit) {
   const intentionalScroller = (el) => {
     if (el.getAttribute("data-scroll-x") !== "intentional") return false;
     const toolbar = el.getAttribute("role") === "toolbar" && !!el.querySelector('[tabindex="0"]');
-    if (!(el.tabIndex >= 0) && !toolbar) return false;
+    // A TABLIST (#151) is the same shape: the desk's tab row scrolls sideways when
+    // the areas do not fit, and the way a keyboard user reaches the off-screen tabs
+    // is its own tabs (the selected one is the tab stop; the arrows move along), not
+    // a second stop on the container. It must hold a reachable tab, and be named.
+    const tablist = el.getAttribute("role") === "tablist" && !!el.querySelector('[role="tab"]:not([tabindex="-1"])');
+    if (!(el.tabIndex >= 0) && !toolbar && !tablist) return false;
     const labelledby = el.getAttribute("aria-labelledby");
     if (labelledby) {
       const named = labelledby
@@ -5848,7 +6240,7 @@ async function quotedReplyCarry(page) {
     });
   });
   try {
-    await load(page, "#/inbox/review?compose=reply:" + FIX.newsletter.id);
+    await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
     await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
     await waitForEditor(page);
     await waitForQuote(page);
@@ -6026,11 +6418,48 @@ async function quotedReplyCarry(page) {
   }
 }
 
+/** THE COMPOSER'S TOOLBAR IS ONE ROW WITH A MORE MENU (#162), so a control is either
+ * on the bar or inside More. These two helpers name a control and find it either way,
+ * so a surface or a step does not depend on where the width put it. */
+async function composerMoreOpen(page) {
+  if (await page.$('section.compose .editor-toolbar [role="menu"]')) return;
+  await page.click('section.compose .editor-toolbar button[data-tool="more"]');
+  await waitForSelectorD(page, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
+}
+async function composerMenuClose(page) {
+  if (!(await page.$('section.compose .editor-toolbar [role="menu"]'))) return;
+  await page.keyboard.press("Escape");
+  await until("the toolbar menu closed", 10000, () => page.evaluate(() => !document.querySelector('section.compose .editor-toolbar [role="menu"]')), 33);
+}
+/** The selector of a composer toolbar control, wherever it is: on the bar, or in
+ * More's menu (opened here if it is not). */
+async function composerControl(page, name) {
+  const onBar = 'section.compose .editor-toolbar > button[aria-label="' + name + '"]';
+  if (await page.$(onBar)) return onBar;
+  await composerMoreOpen(page);
+  return 'section.compose .editor-toolbar [role^="menuitem"][aria-label="' + name + '"]';
+}
+async function composerClick(page, name) {
+  await page.click(await composerControl(page, name));
+}
+/** Picks a font or size from the Text style menu: `group` is fontFamily or fontSize. */
+async function composerStyle(page, group, value) {
+  await page.click('section.compose .editor-toolbar button[data-tool="textStyle"]');
+  await waitForSelectorD(page, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
+  const ok = await page.evaluate((g, v) => {
+    const el = [...document.querySelectorAll('section.compose .editor-toolbar [role="menu"] [data-group]')].find((e) => e.dataset.group === g && e.dataset.value === v);
+    if (!el) return false;
+    el.click();
+    return true;
+  }, group, value);
+  if (!ok) throw new Fail(33, "COMPOSER the Text style menu has no " + group + " " + JSON.stringify(value));
+}
+
 /** Opens the composer the way the "compose" surface does, then runs `use` (opens
  * a palette, focuses a select). One place, so the beta-2 surfaces cannot drift from
  * the surface they extend. */
 async function openComposeWith(page, use) {
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   await page.keyboard.press("c");
   await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
@@ -6043,7 +6472,7 @@ async function openComposeWith(page, use) {
  * editor), the arrow keys are. Used by the table surfaces. */
 async function insertTableWithText(page, rows) {
   await page.click("section.compose .editor-surface");
-  await page.click('section.compose button[aria-label="Insert table"]');
+  await composerClick(page, "Insert table");
   await waitForSelectorD(page, "section.compose .editor-surface table th", { timeout: 30000 });
   for (let r = 0; r < rows.length; r++) {
     for (let c = 0; c < rows[r].length; c++) {
@@ -6158,7 +6587,7 @@ async function composerEditorSurfaces(page, cdp) {
   };
   const openDraft = async () => {
     const id = await makeDraft();
-    await load(page, "#/inbox/review?compose=draft:" + id);
+    await load(page, "#/inbox/all?compose=draft:" + id);
     await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
     await waitForEditor(page);
     await until("the draft's text is in the editor", 30000, () =>
@@ -6297,14 +6726,14 @@ async function composerEditorSurfaces(page, cdp) {
   await page.keyboard.down("Control");
   await page.keyboard.press("a");
   await page.keyboard.up("Control");
-  await page.click('section.compose button[aria-label="Text colour"]');
+  await composerClick(page, "Text colour");
   await waitForSelectorD(page, 'section.compose .editor-palette button[aria-label="Red"]', { timeout: 10000 });
   await page.click('section.compose .editor-palette button[aria-label="Red"]');
   await until("the palette closed and focus returned to the body", 10000, () =>
     page.evaluate(() => !document.querySelector("section.compose .editor-palette") && document.activeElement && document.activeElement.classList.contains("editor-surface")),
   33);
-  await page.select('section.compose select[aria-label="Font size"]', "18px");
-  await page.select('section.compose select[aria-label="Font"]', "Georgia, 'Times New Roman', serif");
+  await composerStyle(page, "fontSize", "18px");
+  await composerStyle(page, "fontFamily", "Georgia, 'Times New Roman', serif");
   const toolbarApplied = await page.evaluate(() => {
     const root = document.querySelector("section.compose .editor-surface");
     return [...root.querySelectorAll("span[style]")].map((e) => e.getAttribute("style"));
@@ -6321,30 +6750,47 @@ async function composerEditorSurfaces(page, cdp) {
   // has no layout), Tab leaving from the last cell without adding a row, and the
   // style attributes exactly as the editor writes them (jsdom re-serialises them).
   const TABLE_ONLY = ["Add row above", "Add row below", "Add column left", "Add column right", "Delete row", "Delete column", "Header row", "Delete table"];
+  // THE TABLE TOOLS ARE IN MORE, under a Table heading, ONLY WHILE THE CURSOR IS IN A
+  // TABLE (#162). Outside one they are not offered at all; inside they are menu
+  // items of a menu, not unavailable buttons. The state of each is read from the
+  // accessibility tree with More open.
   const controlState = async () => {
+    await composerMoreOpen(page);
     const out = {};
     for (const name of ["Insert table"].concat(TABLE_ONLY)) {
-      const snap = await axSnapshot(page, 'section.compose button[aria-label="' + name + '"]');
+      const snap = await axSnapshot(page, 'section.compose .editor-toolbar [role^="menuitem"][aria-label="' + name + '"]');
       out[name] = snap ? { role: snap.role, name: snap.name, disabled: !!snap.disabled } : null;
     }
+    out["__heading"] = await page.evaluate(() => [...document.querySelectorAll("section.compose .editor-toolbar [role=menu] .editor-menu-heading")].map((h) => h.textContent).includes("Table"));
+    await composerMenuClose(page);
+    // Closing the menu returns focus to More; the steps that follow type into the
+    // body, so put focus back where the caret already is.
+    await page.evaluate(() => document.querySelector("section.compose .editor-surface").focus());
     return out;
   };
-  const expectControls = (state, insertDisabled, tableDisabled, where) => {
+  const expectControls = (state, insertDisabled, tableAvailable, where) => {
     for (const [name, st] of Object.entries(state)) {
-      if (!st || st.role !== "button" || st.name !== name) fail(where + ": the control " + JSON.stringify(name) + " is not a button of that name in the accessibility tree: " + JSON.stringify(st));
-      const want = name === "Insert table" ? insertDisabled : tableDisabled;
-      if (st.disabled !== want) fail(where + ": " + JSON.stringify(name) + " should " + (want ? "" : "not ") + "be announced as unavailable: " + JSON.stringify(st));
+      if (name === "__heading") continue;
+      const isInsert = name === "Insert table";
+      if (!isInsert && !tableAvailable) {
+        if (st) fail(where + ": the table tool " + JSON.stringify(name) + " is offered outside a table: " + JSON.stringify(st));
+        continue;
+      }
+      if (!st || !/^menuitem/.test(st.role) || st.name !== name) fail(where + ": the control " + JSON.stringify(name) + " is not a menu item of that name in the accessibility tree: " + JSON.stringify(st));
+      if (isInsert && st.disabled !== insertDisabled) fail(where + ": " + JSON.stringify(name) + " should " + (insertDisabled ? "" : "not ") + "be announced as unavailable: " + JSON.stringify(st));
+      if (!isInsert && st.disabled) fail(where + ": " + JSON.stringify(name) + " is announced as unavailable inside a table: " + JSON.stringify(st));
     }
+    if (state["__heading"] !== tableAvailable) fail(where + ": the Table heading should " + (tableAvailable ? "" : "not ") + "be in More");
   };
   await page.evaluate(() => document.querySelector("section.compose .editor-surface").focus());
   await page.keyboard.down("Control");
   await page.keyboard.press("End");
   await page.keyboard.up("Control");
-  expectControls(await controlState(), false, true, "outside a table");
+  expectControls(await controlState(), false, false, "outside a table");
 
-  await page.click('section.compose button[aria-label="Insert table"]');
+  await composerClick(page, "Insert table");
   await waitForSelectorD(page, "section.compose .editor-surface table th", { timeout: 10000 });
-  expectControls(await controlState(), true, false, "inside a table");
+  expectControls(await controlState(), true, true, "inside a table");
 
   // (Tiptap writes a style as the browser's own "prop: value;" text, so the fixed
   // #999 reads back as rgb(153, 153, 153): the same colour. Compared declaration by
@@ -6415,16 +6861,18 @@ async function composerEditorSurfaces(page, cdp) {
 
   // The toolbar acts in the real browser: add a row and a column, then delete the table.
   await page.click("section.compose .editor-surface table tr:nth-child(2) td:nth-child(2)");
-  await page.click('section.compose button[aria-label="Add row below"]');
-  await page.click('section.compose button[aria-label="Add column right"]');
+  await composerClick(page, "Add row below");
+  await page.click("section.compose .editor-surface table tr:nth-child(2) td:nth-child(2)");
+  await composerClick(page, "Add column right");
   const grown = await page.evaluate(() => {
     const t = document.querySelector("section.compose .editor-surface table");
     return [t.rows.length, t.rows[0].cells.length];
   });
   if (grown.join() !== "4,4") fail("Add row below / Add column right made a " + grown.join("x") + " table, not 4x4");
-  await page.click('section.compose button[aria-label="Delete table"]');
+  await page.click("section.compose .editor-surface table tr:nth-child(2) td:nth-child(2)");
+  await composerClick(page, "Delete table");
   await until("the table is gone", 10000, () => page.evaluate(() => !document.querySelector("section.compose .editor-surface table")), 33);
-  expectControls(await controlState(), false, true, "after Delete table");
+  expectControls(await controlState(), false, false, "after Delete table");
   const afterTables = await page.evaluate(() => window.__cspViolations.slice());
   if (afterTables.length) fail("CSP violations while using tables: " + JSON.stringify(afterTables));
   if (requested.length) fail("tables caused requests to " + PAYLOAD_HOST + ": " + requested.join(", "));
@@ -6433,9 +6881,20 @@ async function composerEditorSurfaces(page, cdp) {
   // unavailable, or a Tab that does not leave, would be seen (the same functions
   // on a page that has been made to misbehave).
   await control("composer-table-state-check", async () => {
-    await page.evaluate(() => document.querySelector('section.compose button[aria-label="Delete table"]').removeAttribute("aria-disabled"));
-    const st = await controlState();
-    return st["Delete table"] && st["Delete table"].disabled === false;
+    // Back into a table, where Insert table must be announced unavailable; then
+    // remove that announcement and the same reading must see the difference.
+    await page.click("section.compose .editor-surface");
+    await composerClick(page, "Insert table");
+    await waitForSelectorD(page, "section.compose .editor-surface table th", { timeout: 10000 });
+    await composerMoreOpen(page);
+    const sel = 'section.compose .editor-toolbar [role^="menuitem"][aria-label="Insert table"]';
+    // Announced unavailable first (the mechanism is there) ...
+    const before = await axSnapshot(page, sel);
+    await page.evaluate((q) => document.querySelector(q).removeAttribute("aria-disabled"), sel);
+    // ... and no longer once the attribute is gone: the same reading sees the difference.
+    const after = await axSnapshot(page, sel);
+    await composerMenuClose(page);
+    return !!before && !!after && before.disabled === true && !after.disabled;
   });
   await page.evaluate(() => { window.__cspViolations.length = 0; });
 
@@ -6620,7 +7079,7 @@ async function composerEditorSurfaces(page, cdp) {
   // recipient field, so the field could not be clicked), and Send must be
   // reachable by scrolling the form.
   await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
-  await load(page, "#/inbox/review?compose=new");
+  await load(page, "#/inbox/all?compose=new");
   await waitForSelectorD(page, 'section.compose[role="dialog"] input.compose-chip-text', { timeout: 30000 });
   await waitForEditor(page);
   const landscape = await page.evaluate(() => {
@@ -6643,7 +7102,7 @@ async function composerEditorSurfaces(page, cdp) {
     fail("at 844x390 a composer field or Send is covered: " + JSON.stringify(landscape));
   }
   await page.setViewport({ width: 1680, height: 1100 });
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
 
   // The control for the layout half: with the body's own scrolling taken away the
@@ -6686,7 +7145,7 @@ async function composerEditorSurfaces(page, cdp) {
     // explicitly, as the landscape check does, so nothing races the next surface.
     await discardOpenDraft();
     await page.setViewport(viewport);
-    await load(page, "#/inbox/review");
+    await load(page, "#/inbox/all");
     await waitForDesk(page);
     return spread.actions > 1;
   });
@@ -6721,7 +7180,7 @@ async function phoneWidthSurfaces(page, contactIds) {
     );
   };
   const VIEWS = [
-    { name: "desk", hash: "#/inbox/review", ready: (p) => waitForDesk(p) },
+    { name: "desk", hash: "#/inbox/all", ready: (p) => waitForDesk(p) },
     {
       name: "all-mail",
       hash: "#/all",
@@ -6757,14 +7216,14 @@ async function phoneWidthSurfaces(page, contactIds) {
     },
     {
       name: "compose",
-      hash: "#/inbox/review?compose=new",
+      hash: "#/inbox/all?compose=new",
       ready: (p) => waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 }),
     },
     // A reply quoting the wide newsletter (ADR-051 beta 5): the quote is the
     // newsletter flattened to paragraphs, so it must fit the phone like any text.
     {
       name: "compose-reply-newsletter",
-      hash: "#/inbox/review?compose=reply:" + FIX.newsletter.id,
+      hash: "#/inbox/all?compose=reply:" + FIX.newsletter.id,
       ready: async (p) => {
         await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
         await waitForEditor(p);
@@ -6777,7 +7236,7 @@ async function phoneWidthSurfaces(page, contactIds) {
     // not.
     {
       name: "compose-wide-table",
-      hash: "#/inbox/review?compose=new",
+      hash: "#/inbox/all?compose=new",
       ready: async (p) => {
         await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
         await waitForEditor(p);
@@ -6793,7 +7252,18 @@ async function phoneWidthSurfaces(page, contactIds) {
     {
       name: "settings",
       hash: "#/settings",
-      ready: (p) => waitForSelectorD(p, '.settings-page[role="dialog"]', { timeout: 30000 }),
+      ready: (p) => waitForSelectorD(p, '.settings-page', { timeout: 30000 }),
+    },
+    // The Areas table at phone width: stacked, never scrolling the page sideways.
+    {
+      name: "settings-areas",
+      hash: "#/settings/areas",
+      ready: (p) => waitForSelectorD(p, ".settings-page .areas-table tbody tr", { timeout: 30000 }),
+    },
+    {
+      name: "settings-rules",
+      hash: "#/settings/rules",
+      ready: (p) => waitForSelectorD(p, '.settings-page .rules-and-filters', { timeout: 30000 }),
     },
     // Settings › Keys with the two keys keysSurfaces made, its revoke dialog,
     // and the desk carrying the key-expiry banner (#796, #795).
@@ -6876,10 +7346,10 @@ async function phoneWidthSurfaces(page, contactIds) {
     },
     {
       name: "desk-key-banner",
-      hash: "#/inbox/review",
+      hash: "#/inbox/all",
       ready: async (p) => {
         await p.evaluate(() => localStorage.removeItem("mailroom.keyWarnings.dismissed"));
-        await load(p, "#/inbox/review");
+        await load(p, "#/inbox/all");
         await waitForDesk(p);
         await waitForSelectorD(p, ".key-expiry-banner", { timeout: 30000 });
       },
@@ -6904,7 +7374,7 @@ async function phoneWidthSurfaces(page, contactIds) {
       const controls = [
         {
           name: "topbar-640",
-          hash: "#/inbox/review",
+          hash: "#/inbox/all",
           ready: (p) => waitForDesk(p),
           // CSSOM, not a <style> tag, so the app's CSP cannot quietly refuse it.
           fault: () => document.querySelector(".topbar").style.setProperty("min-width", "640px"),
@@ -7098,6 +7568,14 @@ async function phoneWidthSurfaces(page, contactIds) {
           // truncate rather than overflow, so words cut there are the design, and the
           // overflow checks above still hold.
           if (size.width >= 360) for (const c of cut) bad.push("TRUNCATED the phone's action row cuts " + c);
+          // REPLY ALL IS ON THE PHONE'S ROW (v1.105 review): a narrow window is a
+          // phone to the app, and Reply all once vanished into More there.
+          const replyAllShown = await page.evaluate(() =>
+            [...document.querySelectorAll(".thread-toolbar > .button")].some(
+              (b) => b.offsetParent !== null && b.getAttribute("aria-label") === "Reply all",
+            ),
+          );
+          if (!replyAllShown) bad.push("NO-REPLY-ALL the phone's action row has no visible Reply all button");
         }
         // Every view and both sizes are measured before failing, so one run
         // prints the whole list rather than the first offender only.
@@ -7127,7 +7605,7 @@ async function phoneWidthSurfaces(page, contactIds) {
           paneClient: pane.clientWidth,
           rowScroll: row.scrollWidth,
           rowClient: row.clientWidth,
-          buttons: [...row.querySelectorAll(":scope > .button, :scope > .pane-more > .button")].map((b) => b.textContent.trim()),
+          buttons: [...row.querySelectorAll(":scope > .button, :scope > .pane-more > .button")].map((b) => b.getAttribute("aria-label") || b.textContent.trim()),
         };
       });
     {
@@ -7194,7 +7672,11 @@ async function phoneWidthSurfaces(page, contactIds) {
       // Reply all still on a row that overflows is the squeeze not happening; the
       // overflow check above names it, and this names the cause (measured on the
       // unfixed code: the row needed 574 px of 493, with Reply all on it).
-      if (r.rowScroll > r.rowClient + 1 && r.buttons.includes("Reply all")) bad.push("ROW-NOT-SQUEEZED Reply all is on a " + r.rowClient + "px row that needs " + r.rowScroll + "px " + JSON.stringify(r.buttons));
+      // THE FIXED SET (#162): Archive, In-tray, Snooze, Reply and Reply all are on the
+      // bar at every width, in that order — words when there is room, icons with the
+      // same names when there is not. (An icon's name is its aria-label.)
+      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Remove from in-tray$/, "In-tray"));
+      if (fixed.join("|") !== "Archive|In-tray|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
       if (bad.length) {
         failures.push(
           "PHONEWIDTH " + v.name + " at " + DESKTOP_SIZE.width + "x" + DESKTOP_SIZE.height + ": " + bad.length + " offender(s)\n  " + bad.join("\n  "),
@@ -7345,7 +7827,7 @@ async function phoneMenusSurfaces(page) {
   const plain = FIX.messages.find((m) => m.subject === "Lunch on Thursday?") || FIX.messages[0];
 
   // ---- seed: areas enough to overflow a 320 px tall screen -----------------
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   const create = {};
   for (let i = 1; i <= EXTRA_AREAS; i += 1) create["pm" + i] = { name: "Phone menu area " + String(i).padStart(2, "0") };
   const made = await phoneMenusJmap(page, [["Area/set", { create }, "mk"]]);
@@ -7368,8 +7850,12 @@ async function phoneMenusSurfaces(page) {
     await until("phone-menus: the selection toolbar shows 2 selected", 15000, () =>
       p.evaluate(() => /2 selected|^2/.test((document.querySelector(".desk-toolbar-count") || {}).textContent || "")),
     );
+    // Re-file is on the bar when there is room for it and listed inside More when
+    // there is not (#162, the one-row selection toolbar): either way the menu that
+    // opens holds every area, and is held to the same fit.
     await p.evaluate(() => {
-      [...document.querySelectorAll(".desk-toolbar button")].find((b) => /^Re-file/.test((b.textContent || "").trim())).click();
+      const re = [...document.querySelectorAll(".desk-toolbar button")].find((b) => /^Re-file/.test((b.textContent || "").trim()));
+      (re || document.querySelector(".desk-toolbar .desk-toolbar-more > button")).click();
     });
     await waitForSelectorD(p, '.desk-toolbar [role="menu"]', { timeout: 10000 });
   };
@@ -7377,7 +7863,7 @@ async function phoneMenusSurfaces(page) {
   const MENUS = [
     {
       name: "desk-refile-2-selected",
-      hash: "#/inbox/review",
+      hash: "#/inbox/all",
       sel: '.desk-toolbar [role="menu"]',
       minItems: EXTRA_AREAS,
       open: openRefileDesk,
@@ -7397,6 +7883,37 @@ async function phoneMenusSurfaces(page) {
           [...document.querySelectorAll(".list-toolbar button")].find((n) => /^Move to area/.test((n.textContent || "").trim())).click();
         });
         await waitForSelectorD(p, '.list-toolbar [role="menu"]', { timeout: 10000 });
+      },
+    },
+    {
+      // The composer's More menu (#162): strike, code, picture, table, clear
+      // formatting, undo and redo, colours, indent... a long menu hung from a bar
+      // near the top of a short screen.
+      name: "composer-more",
+      hash: "#/inbox/all",
+      sel: 'section.compose .editor-toolbar [role="menu"]',
+      minItems: 10,
+      open: async (p) => {
+        await waitForDesk(p);
+        await p.keyboard.press("c");
+        await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
+        await waitForEditor(p);
+        await p.click('section.compose .editor-toolbar button[data-tool="more"]');
+        await waitForSelectorD(p, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
+      },
+    },
+    {
+      name: "composer-text-style",
+      hash: "#/inbox/all",
+      sel: 'section.compose .editor-toolbar [role="menu"]',
+      minItems: 8,
+      open: async (p) => {
+        await waitForDesk(p);
+        await p.keyboard.press("c");
+        await waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 });
+        await waitForEditor(p);
+        await p.click('section.compose .editor-toolbar button[data-tool="textStyle"]');
+        await waitForSelectorD(p, 'section.compose .editor-toolbar [role="menu"]', { timeout: 10000 });
       },
     },
     {
@@ -7432,11 +7949,49 @@ async function phoneMenusSurfaces(page) {
                 (n) => /^Move all from .* to…/.test((n.textContent || "").trim()) && !n.disabled,
               );
               if (b) b.click();
+              else {
+                // Behind the compact card's More (⋯) button (v1.105 beta 3, #179).
+                const more = document.querySelector('.sender-popover[role="dialog"] button[aria-label="More actions"]');
+                if (more && more.getAttribute("aria-expanded") !== "true") more.click();
+              }
             });
             return false;
           },
           32,
         );
+      },
+    },
+    {
+      // The compact card's More panel (#151, #179): Move all and Create a rule. On a
+      // phone it is a bottom panel fixed to the screen; the check is that every
+      // button in it is on screen, reachable and not covered, at all four sizes.
+      name: "sender-card-more",
+      hash: "#/all?m=" + FIX.attachment.id,
+      sel: ".sender-popover .sender-more",
+      minItems: 2,
+      open: async (p) => {
+        await waitForSelectorD(p, "button.message-from-button", { timeout: 30000 });
+        await p.click("button.message-from-button");
+        await waitForSelectorD(p, '.sender-popover[role="dialog"]', { timeout: 30000 });
+        await waitForSelectorD(p, '.sender-popover[role="dialog"] button[aria-label="More actions"]', { timeout: 30000 });
+        await p.click('.sender-popover[role="dialog"] button[aria-label="More actions"]');
+        await waitForSelectorD(p, ".sender-popover .sender-more", { timeout: 10000 });
+      },
+    },
+    {
+      // The card's Change area menu: as long as the areas the check seeded, so a
+      // short menu fitting says nothing about a long one.
+      name: "sender-card-change-area",
+      hash: "#/all?m=" + FIX.attachment.id,
+      sel: '.sender-popover .sender-area [role="menu"]',
+      minItems: EXTRA_AREAS,
+      open: async (p) => {
+        await waitForSelectorD(p, "button.message-from-button", { timeout: 30000 });
+        await p.click("button.message-from-button");
+        await waitForSelectorD(p, '.sender-popover[role="dialog"]', { timeout: 30000 });
+        await waitForSelectorD(p, ".sender-popover .sender-area button", { timeout: 30000 });
+        await p.click(".sender-popover .sender-area button");
+        await waitForSelectorD(p, '.sender-popover .sender-area [role="menu"]', { timeout: 10000 });
       },
     },
     {
@@ -7466,7 +8021,7 @@ async function phoneMenusSurfaces(page) {
     },
     {
       name: "compose-recipient-suggestions",
-      hash: "#/inbox/review?compose=new",
+      hash: "#/inbox/all?compose=new",
       sel: "ul.recipient-suggestions",
       minItems: 1,
       open: async (p) => {
@@ -7502,7 +8057,7 @@ async function phoneMenusSurfaces(page) {
     ];
     for (const c of controls) {
       tally.controlsRun += 1;
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await openRefileDesk(page);
       await page.evaluate(c.fault);
       await sleep(200);
@@ -7541,7 +8096,7 @@ async function phoneMenusSurfaces(page) {
   } finally {
     await page.setViewport({ width: 1680, height: 1100 });
     if (createdIds.length) {
-      await load(page, "#/inbox/review");
+      await load(page, "#/inbox/all");
       await phoneMenusJmap(page, [["Area/set", { destroy: createdIds }, "rm"]]);
     }
   }
@@ -7557,6 +8112,436 @@ async function phoneMenusSurfaces(page) {
   console.log(
     "phone-menus       " + rows.length + " menu checks (" + MENUS.length + " menus x " + MENU_SIZES.length +
       " sizes, portrait and landscape) on screen, scrollable to the last item, not covered; 2 probe controls tripped",
+  );
+}
+
+
+// ---------------------------------------------------------------------------
+// THE WRAP GUARD (#162/#151). Exit 37, WRAP.
+// ---------------------------------------------------------------------------
+//
+// No toolbar wraps. The survey that preceded v1.105 found the composer's formatting
+// bar on thirty lines at 760 px, the Send row on three, the desk's selection bar on
+// two at an ordinary laptop's width — and nothing in the suite noticed, because
+// axe judges names and contrast and the phone pass judges the PAGE's width. A bar
+// that wraps hides its controls on a line nobody looks at; one that overflows
+// sideways hides them off the edge.
+//
+// WHAT IT MEASURES. At 1440, 1024, 768, 390 and 320 px, for each toolbar — the
+// composer's formatting bar, its Send row (new message, and a reply, which has
+// Send & archive), the reading toolbar, the desk's selection toolbar and the top
+// bar — the controls' vertical centres are clustered: more than one cluster is a
+// second line. And the row's own scrollWidth against its clientWidth: a row that
+// stayed on one line by running past its edge fails too.
+//
+// ⚠ IN-RUN NEGATIVE CONTROLS, because a guard that has never gone red is a claim:
+//   (1) a wide dummy control is added to each toolbar with wrapping switched on —
+//       the measure must name a second line;
+//   (2) a dummy 3000 px wide control is added to the reading toolbar with wrapping
+//       off — the measure must name the overflow.
+// If either stays clean, the run fails with CONTROLPASSED.
+const WRAP_SIZES = [
+  { width: 1440, height: 900, mobile: false },
+  { width: 1024, height: 768, mobile: false },
+  { width: 768, height: 1024, mobile: false },
+  { width: 390, height: 844, mobile: true },
+  { width: 320, height: 568, mobile: true },
+];
+
+/** Runs in the page. `sel` names the toolbar; the verdict says how many lines its
+ * controls are on and how far it overflows. Controls inside a menu or a listbox are
+ * not part of the row (they are laid out where they open). */
+function oneLineProbe(sel) {
+  const c = document.querySelector(sel);
+  if (!c) return { missing: true, sel };
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  const items = [...c.querySelectorAll("button, select, input, a[href], [role=status], .brand, .desk-toolbar-count, .compose-save-state")].filter(
+    (el) => visible(el) && !el.closest('[role="menu"], [role="listbox"], .search-suggestions, .editor-palette'),
+  );
+  const lines = [];
+  for (const el of items) {
+    const r = el.getBoundingClientRect();
+    const mid = r.top + r.height / 2;
+    const line = lines.find((l) => Math.abs(l.mid - mid) <= Math.min(l.h, r.height) / 2);
+    if (line) line.n += 1;
+    else lines.push({ mid, h: r.height, n: 1 });
+  }
+  const box = c.getBoundingClientRect();
+  return {
+    sel,
+    items: items.length,
+    lines: lines.length,
+    overflowX: Math.round(c.scrollWidth - c.clientWidth),
+    width: Math.round(box.width),
+    pageOverflow: Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  };
+}
+
+/**
+ * THE DESK'S PICTURES (#151), only when A11Y_SHOT_DIR asked for screenshots: the
+ * All tab and an area's tab showing its line and its drawer, at 1440 and 390 px,
+ * light and dark — plus the 1680 px All tab the README and the guide show
+ * (docs/images/desk-light.png, desk-dark.png). They are taken from the lane's own
+ * fixture, so a picture in the documentation is a picture of this desk and not
+ * of a mock-up.
+ */
+async function deskShots(page) {
+  if (!SHOTS) return;
+  const sizes = [
+    { name: "1440", width: 1440, height: 900, mobile: false },
+    { name: "390", width: 390, height: 844, mobile: true },
+  ];
+  const views = [
+    { name: "all", open: async () => { await load(page, "#/inbox/all"); await waitForDesk(page); } },
+    { name: "area-line-drawer", open: async () => { await openFixtureDrawerTab(page); } },
+  ];
+  try {
+    for (const theme of [THEMES[0], THEMES[1]]) {
+      await chooseTheme(page, theme);
+      for (const size of sizes) {
+        await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+        for (const view of views) {
+          await view.open();
+          await sleep(600);
+          await page.screenshot({ path: "/tmp/shots/desk-" + view.name + "-" + size.name + "-" + theme.name + ".png" });
+          console.log("shot desk-" + view.name + "-" + size.name + "-" + theme.name);
+        }
+      }
+      await page.setViewport({ width: 1680, height: 1100 });
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await sleep(600);
+      await page.screenshot({ path: "/tmp/shots/docs-desk-" + theme.name + ".png" });
+      console.log("shot docs-desk-" + theme.name);
+    }
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100 });
+    await chooseTheme(page, THEMES[0]);
+  }
+}
+
+/** Runs in the page. For a COLUMN of links (the Settings section list): the column
+ * has no row to count lines on, so the question is whether any LABEL breaks onto a
+ * second line, and whether the column or the page runs past its edge. `items` is
+ * the number of links measured, the denominator a verdict is worth. */
+function columnProbe(sel) {
+  const c = document.querySelector(sel);
+  if (!c) return { missing: true, sel };
+  const links = [...c.querySelectorAll("a[href]")].filter((a) => a.getClientRects().length > 0);
+  const wrapped = [];
+  for (const a of links) {
+    const r = a.getBoundingClientRect();
+    const lh = parseFloat(getComputedStyle(a).lineHeight) || parseFloat(getComputedStyle(a).fontSize) * 1.3;
+    const pad = parseFloat(getComputedStyle(a).paddingTop) + parseFloat(getComputedStyle(a).paddingBottom);
+    if (r.height - pad > lh * 1.6) wrapped.push((a.textContent || "").trim());
+  }
+  return {
+    sel,
+    items: links.length,
+    wrapped,
+    overflowX: Math.round(c.scrollWidth - c.clientWidth),
+    pageOverflow: Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  };
+}
+
+/** Runs in the page. The pinned sender card must fit the screen WITHOUT scrolling
+ * inside itself: all of it on screen, and nothing in it past its own bottom edge. */
+function cardFitProbe() {
+  const c = document.querySelector('.sender-popover[role="dialog"]');
+  if (!c) return { missing: true };
+  const r = c.getBoundingClientRect();
+  return {
+    scrollH: c.scrollHeight,
+    clientH: c.clientHeight,
+    top: Math.round(r.top),
+    bottom: Math.round(r.bottom),
+    ih: window.innerHeight,
+  };
+}
+
+/** The ways the pinned card can fail to fit, from `cardFitProbe`. */
+function cardFitProblems(f) {
+  if (f.missing) return ["the card is not open, so nothing was measured"];
+  const bad = [];
+  if (f.scrollH > f.clientH + 1) bad.push("it scrolls inside itself (" + f.scrollH + "px of content in " + f.clientH + "px)");
+  if (f.top < -1) bad.push("it starts " + -f.top + "px above the screen");
+  if (f.bottom > f.ih + 1) bad.push("it ends " + (f.bottom - f.ih) + "px below the screen");
+  return bad;
+}
+
+async function wrapGuardSurfaces(page) {
+  const plain = FIX.messages.find((m) => m.subject === "Lunch on Thursday?") || FIX.messages[0];
+  const failures = [];
+  let measured = 0;
+  // `scrolls` is for a row that is MEANT to run past its edge: the desk's tab row
+  // scrolls sideways when the areas do not fit (#151). It still must not wrap, and
+  // it still must not push the PAGE sideways — what is not asked of it is that
+  // every tab be visible at once.
+  const judge = (size, name, v, scrolls = false) => {
+    measured += 1;
+    if (v.missing) return failures.push("WRAP " + name + " at " + size.width + "px: no `" + v.sel + "` on the page, so nothing was measured");
+    if (v.items < 2) return failures.push("WRAP " + name + " at " + size.width + "px: only " + v.items + " control(s) found in `" + v.sel + "` — a verdict from that proves little");
+    if (v.lines > 1) failures.push("WRAP " + name + " at " + size.width + "px is on " + v.lines + " lines (" + v.items + " controls, " + v.width + "px wide)");
+    if (scrolls) {
+      if (v.pageOverflow > 1) failures.push("WRAP " + name + " at " + size.width + "px pushes the page " + v.pageOverflow + "px wider than the screen");
+    } else if (v.overflowX > 1) {
+      failures.push("WRAP " + name + " at " + size.width + "px overflows its own width by " + v.overflowX + "px");
+    }
+  };
+  const waitPane = async () => {
+    await waitForSelectorD(page, "aside.thread-pane .thread-toolbar", { timeout: 30000 });
+    await until("wrap guard: the open message is " + JSON.stringify(plain.subject), 30000, () =>
+      page.evaluate((subj) => {
+        const h = document.querySelector("h1.thread-subject");
+        return !!h && h.textContent.indexOf(subj) >= 0;
+      }, plain.subject),
+    );
+  };
+
+  /** The negative controls, on one toolbar. */
+  const controlOn = async (size, name, sel, mode) => {
+    tally.controlsRun += 1;
+    await page.evaluate((s, m) => {
+      const c = document.querySelector(s);
+      if (m === "wrap") {
+        c.setAttribute("data-wrap-control", "1");
+        c.style.setProperty("flex-wrap", "wrap");
+      }
+      for (let i = 0; i < (m === "wrap" ? 3 : 1); i += 1) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "button";
+        b.setAttribute("data-wrap-dummy", "1");
+        b.textContent = "dummy control";
+        b.style.cssText = m === "wrap" ? "flex:none;width:70%;" : "flex:none;width:3000px;";
+        c.appendChild(b);
+      }
+    }, sel, mode);
+    await sleep(300);
+    const v = await page.evaluate(oneLineProbe, sel);
+    await page.evaluate((s) => {
+      const c = document.querySelector(s);
+      for (const d of c.querySelectorAll("[data-wrap-dummy]")) d.remove();
+      if (c.hasAttribute("data-wrap-control")) {
+        c.removeAttribute("data-wrap-control");
+        c.style.removeProperty("flex-wrap");
+      }
+    }, sel);
+    const named = mode === "wrap" ? v.lines > 1 : v.overflowX > 1;
+    if (!named) {
+      throw new Fail(
+        10,
+        "CONTROLPASSED wrap-guard/" + name + "/" + mode + " at " + size.width + "px: a wide control added to `" + sel + "` was not reported (" + JSON.stringify(v) +
+          ") — a clean verdict from the guard would mean nothing",
+      );
+    }
+    tally.controlsTripped += 1;
+  };
+
+  try {
+    for (const size of WRAP_SIZES) {
+      await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 3 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+      const control = size.width === 1024;
+
+      // ---- the desk: the top bar, and the selection toolbar with two rows picked
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await sleep(300);
+      judge(size, "top bar", await page.evaluate(oneLineProbe, ".topbar"));
+      if (control) await controlOn(size, "top-bar", ".topbar", "wrap");
+      // THE DESK'S TAB ROW (#151): one line at every width, scrolling sideways
+      // rather than wrapping when the areas do not fit, with the selected tab
+      // kept in view.
+      judge(size, "desk tab row", await page.evaluate(oneLineProbe, ".desk-tabs"), true);
+      const inView = await page.evaluate(() => {
+        const row = document.querySelector(".desk-tabs");
+        const sel = row && row.querySelector('[aria-selected="true"]');
+        if (!row || !sel) return false;
+        const r = row.getBoundingClientRect();
+        const t = sel.getBoundingClientRect();
+        return t.left >= r.left - 1 && t.right <= r.right + 1;
+      });
+      measured += 1;
+      if (!inView) failures.push("WRAP desk tab row at " + size.width + "px: the selected tab is not inside the visible part of the row");
+      if (control) await controlOn(size, "desk-tabs", ".desk-tabs", "wrap");
+      // ...and the LAST tab, which at the narrow widths starts off-screen: selecting it
+      // must bring it into view, and the row must still be one line.
+      await page.evaluate(() => {
+        const tabs = [...document.querySelectorAll('.desk-tabs [role="tab"]')];
+        tabs[tabs.length - 1].click();
+      });
+      await sleep(500);
+      const lastInView = await page.evaluate(() => {
+        const row = document.querySelector(".desk-tabs");
+        const tabs = [...row.querySelectorAll('[role="tab"]')];
+        const last = tabs[tabs.length - 1];
+        const r = row.getBoundingClientRect();
+        const t = last.getBoundingClientRect();
+        return { selected: last.getAttribute("aria-selected") === "true", inView: t.left >= r.left - 1 && t.right <= r.right + 1, scrolled: Math.round(row.scrollLeft) };
+      });
+      judge(size, "desk tab row (last tab selected)", await page.evaluate(oneLineProbe, ".desk-tabs"), true);
+      if (!lastInView.selected || !lastInView.inView) {
+        failures.push("WRAP desk tab row at " + size.width + "px: the last tab, once selected, is not inside the visible part of the row " + JSON.stringify(lastInView));
+      }
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await sleep(300);
+      await until("wrap guard: two desk rows can be selected", 30000, () =>
+        page.evaluate(() => document.querySelectorAll("button.desk-sender").length >= 2),
+      );
+      await page.evaluate(() => {
+        const b = document.querySelectorAll("button.desk-sender");
+        b[0].click();
+        b[1].click();
+      });
+      await until("wrap guard: the selection toolbar shows 2 selected", 15000, () =>
+        page.evaluate(() => /2 selected|^2/.test((document.querySelector(".desk-toolbar-count") || {}).textContent || "")),
+      );
+      await sleep(300);
+      judge(size, "desk selection toolbar", await page.evaluate(oneLineProbe, ".desk-toolbar"));
+      if (control) await controlOn(size, "desk-selection", ".desk-toolbar", "wrap");
+
+      // ---- the reading toolbar
+      await load(page, "#/all?m=" + plain.id);
+      await waitPane();
+      await sleep(400);
+      judge(size, "reading toolbar", await page.evaluate(oneLineProbe, ".thread-toolbar"));
+      if (control) {
+        await controlOn(size, "reading", ".thread-toolbar", "wrap");
+        await controlOn(size, "reading", ".thread-toolbar", "overflow");
+      }
+
+      // ---- the sender card's action row, and (on a desktop) the whole card ------
+      // The compact card (#151): its one row of short actions must stay one row at
+      // every width, and on a desktop screen the card must show whole, with no
+      // scrolling inside it. 1024 x 768 is the size the design named.
+      await page.click("button.message-from-button");
+      await waitForSelectorD(page, '.sender-popover[role="dialog"]', { timeout: 30000 });
+      await until("wrap guard: the sender card's action row has its buttons", 30000, () =>
+        page.evaluate(() => document.querySelectorAll(".sender-popover .sender-actions-row > *").length >= 4),
+      );
+      await sleep(500);
+      judge(size, "sender card action row", await page.evaluate(oneLineProbe, ".sender-popover .sender-actions-row"));
+      if (control) await controlOn(size, "sender-card-row", ".sender-popover .sender-actions-row", "wrap");
+      if (size.width >= 760) {
+        measured += 1;
+        const fit = await page.evaluate(cardFitProbe);
+        const bad = cardFitProblems(fit);
+        if (bad.length) failures.push("SENDERCARD at " + size.width + "x" + size.height + ": " + bad.join("; "));
+        if (control) {
+          // The card made taller than the screen must be named, or the check says nothing.
+          tally.controlsRun += 1;
+          await page.evaluate(() => {
+            const d = document.createElement("div");
+            d.setAttribute("data-card-dummy", "1");
+            d.style.cssText = "height:900px;flex:none";
+            document.querySelector('.sender-popover[role="dialog"]').appendChild(d);
+          });
+          await sleep(300);
+          const grown = cardFitProblems(await page.evaluate(cardFitProbe));
+          await page.evaluate(() => document.querySelector("[data-card-dummy]").remove());
+          if (grown.length === 0) {
+            throw new Fail(
+              10,
+              "CONTROLPASSED wrap-guard/sender-card-fit at " + size.width + "x" + size.height +
+                ": a card 900px taller was not reported — a clean verdict from the check would mean nothing",
+            );
+          }
+          tally.controlsTripped += 1;
+        }
+      }
+      await page.keyboard.press("Escape");
+      await until("wrap guard: the sender card closed", 10000, () =>
+        page.evaluate(() => !document.querySelector('.sender-popover[role="dialog"]')),
+      );
+
+      // ---- the Settings section column -----------------------------------------
+      // A column, not a row: what must hold is that no label breaks onto a second
+      // line and nothing runs past the column's or the page's edge. (On a phone the
+      // column is the first screen, so it is measured there too.)
+      await load(page, "#/settings");
+      await waitForSelectorD(page, ".settings-nav .settings-nav-link", { timeout: 30000 });
+      await sleep(300);
+      {
+        measured += 1;
+        const v = await page.evaluate(columnProbe, ".settings-nav");
+        if (v.missing) failures.push("WRAP settings section column at " + size.width + "px: no `.settings-nav`");
+        else {
+          if (v.items < 10) failures.push("WRAP settings section column at " + size.width + "px: only " + v.items + " links measured");
+          if (v.wrapped.length) failures.push("WRAP settings section column at " + size.width + "px: labels on two lines: " + v.wrapped.join(", "));
+          if (v.overflowX > 1) failures.push("WRAP settings section column at " + size.width + "px overflows by " + v.overflowX + "px");
+          if (v.pageOverflow > 1) failures.push("WRAP settings page at " + size.width + "px scrolls sideways by " + v.pageOverflow + "px");
+        }
+        if (control) {
+          // A label squeezed into a narrow link must be named as wrapped, and one
+          // too wide to fit must be named as overflowing.
+          for (const mode of ["wrap", "overflow"]) {
+            tally.controlsRun += 1;
+            await page.evaluate((m) => {
+              const a = document.createElement("a");
+              a.href = "#/settings/areas";
+              a.className = "settings-nav-link";
+              a.setAttribute("data-wrap-dummy", "1");
+              a.textContent = "Dummy label that is far too long to fit on one line of this column";
+              if (m === "overflow") a.style.cssText = "white-space:nowrap;width:3000px";
+              document.querySelector(".settings-nav ul").appendChild(a);
+            }, mode);
+            await sleep(300);
+            const got = await page.evaluate(columnProbe, ".settings-nav");
+            await page.evaluate(() => document.querySelector(".settings-nav [data-wrap-dummy]").remove());
+            const named = mode === "wrap" ? got.wrapped.length > 0 : got.overflowX > 1;
+            if (!named) {
+              throw new Fail(
+                10,
+                "CONTROLPASSED wrap-guard/settings-column/" + mode + " at " + size.width + "px: a dummy link was not reported (" + JSON.stringify(got) +
+                  ") — a clean verdict from the guard would mean nothing",
+              );
+            }
+            tally.controlsTripped += 1;
+          }
+        }
+      }
+
+      // ---- the composer: a new message, and a reply (which also has Send & archive)
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await page.keyboard.press("c");
+      await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
+      await waitForEditor(page);
+      await sleep(400);
+      judge(size, "composer formatting bar", await page.evaluate(oneLineProbe, "section.compose .editor-toolbar"));
+      judge(size, "composer Send row", await page.evaluate(oneLineProbe, "section.compose .compose-actions"));
+      if (control) {
+        await controlOn(size, "composer-format", "section.compose .editor-toolbar", "wrap");
+        await controlOn(size, "composer-send", "section.compose .compose-actions", "wrap");
+      }
+      await discardComposer(page);
+
+      await load(page, "#/all?m=" + plain.id);
+      await waitPane();
+      await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+      await page.keyboard.press("r");
+      await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
+      await waitForEditor(page);
+      await sleep(400);
+      judge(size, "reply composer formatting bar", await page.evaluate(oneLineProbe, "section.compose .editor-toolbar"));
+      judge(size, "reply composer Send row", await page.evaluate(oneLineProbe, "section.compose .compose-actions"));
+      await discardComposer(page);
+    }
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100 });
+  }
+  if (failures.length) {
+    throw new Fail(37, failures.join("\n") + "\nWRAP " + failures.length + " problem(s) in " + measured + " measurements");
+  }
+  tally.wrapGuard = 1;
+  console.log(
+    "wrap-guard        " + measured + " toolbar measurements (" + WRAP_SIZES.map((x) => x.width).join(", ") +
+      " px): every toolbar on one line, none overflowing; the injected wide controls were reported",
   );
 }
 
@@ -8147,7 +9132,7 @@ async function kcMakeDraft(page, name) {
 
 async function kcOpenComposer(page, name) {
   const id = await kcMakeDraft(page, name);
-  await load(page, "#/inbox/review?compose=draft:" + id);
+  await load(page, "#/inbox/all?compose=draft:" + id);
   await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
   // The switch is drawn once the recipient's key has been looked up.
   await until("the " + name + " encrypt switch is drawn", 45000, () =>
@@ -8339,7 +9324,7 @@ async function keyChangeSurfaces(page, cdp) {
   await kcCloseComposer(page);
 
   if (!own.already) await kcBindOwnKey(page, false, own.keyId);
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   tally.keyChange = 1;
   console.log(
@@ -8705,7 +9690,9 @@ async function lsStatusProblems(page) {
 }
 
 async function lsOpenStatus(page) {
-  await load(page, "#/settings/areas");
+  // Learned sorting is its own Settings section since v1.105 beta 3 (it was inside
+  // Areas and drawers).
+  await load(page, "#/settings/learned");
   await waitForSelectorD(page, '.learned-status[role="group"]', { timeout: 45000 });
 }
 
@@ -8868,7 +9855,7 @@ async function learnedSenderSurfaces(page, cdp) {
   if (q0.length) lsFail("control precondition: the untouched Forget question already fails: " + q0.join("; "));
   await control("learned-escape-closes-card", async () => {
     await page.evaluate((card) => {
-      const b = document.querySelector(card + " .sender-popover-actions button");
+      const b = document.querySelector(card + " .sender-actions-row button");
       if (b) b.focus();
     }, LS_CARD);
     return (await lsEscapeProblems(page)).length > 0;
@@ -8884,7 +9871,7 @@ async function learnedSenderSurfaces(page, cdp) {
     return (await lsStatusProblems(page)).bad.length > 0;
   });
 
-  await load(page, "#/inbox/review");
+  await load(page, "#/inbox/all");
   await waitForDesk(page);
   tally.learned = 1;
   console.log(
@@ -8892,6 +9879,543 @@ async function learnedSenderSurfaces(page, cdp) {
       " themes: exact sentences, section name, switch role and name, the Forget question's focus and Escape asserted before axe, then axe AA, AAA contrast and target size; status block against the server (" + statusLine + "); 6 controls tripped",
   );
   for (const s of seen) console.log("learned sender    " + s);
+}
+
+// ---------------------------------------------------------------------------
+// SETTINGS AS PART OF THE APP (v1.105 beta 4): beside the sidebar, using the width,
+// nothing hidden
+// ---------------------------------------------------------------------------
+//
+// Three claims, each with a measurement and each with its own negative control:
+//   1. Settings sits in the content area BESIDE the app sidebar (phone: under the
+//      app's own header and bottom bar), marks itself the current place, and has a
+//      visible way out.
+//   2. At 1920 px and wider the panels span at least 70% of the Settings page. Today's
+//      layout (a 820px column on a full-window page) measured 21% at 3840 px.
+//   3. Nothing is behind a disclosure: no <details>, no aria-expanded toggle that is
+//      not a menu, no control called More / Show / Advanced / Expand.
+
+/** The sizes the operator uses, from a phone to an ultrawide. */
+const SETTINGS_SIZES = [
+  { name: "phone-390", width: 390, height: 844, mobile: true },
+  { name: "phone-320", width: 320, height: 568, mobile: true },
+  { name: "laptop-1366", width: 1366, height: 768, mobile: false },
+  { name: "laptop-1440", width: 1440, height: 900, mobile: false },
+  { name: "desktop-1920", width: 1920, height: 1080, mobile: false },
+  { name: "4k-150pct-2560", width: 2560, height: 1440, mobile: false },
+  { name: "ultrawide-3440", width: 3440, height: 1440, mobile: false },
+  { name: "4k-3840", width: 3840, height: 2160, mobile: false },
+];
+
+/** The sections measured for width use: a table, many-panel sections, a two-panel
+ * section, and plain ones. */
+const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "senders", "appearance", "cleanup", "rules", "accounts"];
+
+/** In the page. How much of the Settings page the panels use, and what is around it. */
+function settingsFitProbe() {
+  const root = document.querySelector(".settings-page");
+  if (!root) return { missing: true };
+  const vis = (el) => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  const rr = root.getBoundingClientRect();
+  const panels = [...root.querySelectorAll(".setting")].filter(vis);
+  let left = Infinity;
+  let right = -Infinity;
+  const lefts = new Set();
+  for (const p of panels) {
+    const r = p.getBoundingClientRect();
+    left = Math.min(left, r.left);
+    right = Math.max(right, r.right);
+    lefts.add(Math.round(r.left / 8));
+  }
+  const sidebar = document.querySelector(".sidebar");
+  let sidebarHit = false;
+  if (vis(sidebar)) {
+    const sr = sidebar.getBoundingClientRect();
+    const hit = document.elementFromPoint(sr.left + sr.width / 2, Math.min(sr.top + 60, window.innerHeight - 5));
+    sidebarHit = !!hit && sidebar.contains(hit);
+  }
+  const current = document.querySelector('.sidebar [aria-current="page"]');
+  const back = [...root.querySelectorAll("a,button")].find((b) => /back to mail/i.test(b.textContent || ""));
+  return {
+    missing: false,
+    pageW: Math.round(rr.width),
+    pageLeft: Math.round(rr.left),
+    panels: panels.length,
+    columns: lefts.size,
+    span: panels.length ? Math.round(right - left) : 0,
+    ratio: panels.length ? (right - left) / rr.width : 0,
+    sidebarVisible: vis(sidebar),
+    sidebarHit,
+    sidebarCurrent: current ? (current.textContent || "").trim() : null,
+    backVisible: vis(back),
+    docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+    topbar: vis(document.querySelector(".topbar .nav-toggle")),
+    bottomBar: vis(document.querySelector(".bottom-bar")),
+  };
+}
+
+/** In the page. Everything inside Settings that hides something. */
+function settingsHiddenProbe() {
+  const root = document.querySelector(".settings-page");
+  if (!root) return { missing: true, found: [] };
+  const found = [];
+  for (const d of root.querySelectorAll("details")) found.push("details: " + (d.textContent || "").trim().slice(0, 40));
+  for (const el of root.querySelectorAll("button, a, [role=button], summary")) {
+    const name = (el.getAttribute("aria-label") || el.textContent || "").trim();
+    if (/more|show|advanced|expand/i.test(name)) found.push("button: " + name.slice(0, 60));
+  }
+  for (const el of root.querySelectorAll("[aria-expanded]")) {
+    if (el.getAttribute("aria-haspopup") || el.getAttribute("role") === "combobox") continue;
+    found.push("aria-expanded: " + (el.textContent || "").trim().slice(0, 40));
+  }
+  return { missing: false, found };
+}
+
+/**
+ * In the page. THE STYLE GUIDE, MECHANICALLY (web/STYLE.md): the three rules a screenshot
+ * cannot enforce. Every panel has a title; text in Settings is set in one of the six
+ * sizes of the type scale and no other; no button's label breaks over two lines.
+ * Returns the offenders, so a failure names them.
+ */
+function settingsStyleProbe() {
+  const root = document.querySelector(".settings-page");
+  if (!root) return { missing: true, untitled: [], sizes: [], wrapped: [] };
+  const vis = (el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const SCALE = [1.2857, 1.1429, 1.0714, 1, 0.9286, 0.8571];
+  const untitled = [];
+  for (const p of root.querySelectorAll(".setting")) {
+    const h = p.querySelector(":scope > h3");
+    if (!h || !(h.textContent || "").trim()) untitled.push((p.id || p.className || "panel") + ": " + ((p.querySelector(".setting-body") || {}).id || "?"));
+  }
+  const sizes = new Map();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!(n.nodeValue || "").trim()) continue;
+    const el = n.parentElement;
+    if (!el || !vis(el) || el.closest("script,style,.visually-hidden")) continue;
+    const ratio = parseFloat(getComputedStyle(el).fontSize) / rootPx;
+    if (!SCALE.some((v) => Math.abs(v - ratio) < 0.02)) {
+      const key = ratio.toFixed(3) + "rem on " + el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/)[0] : "");
+      sizes.set(key, (sizes.get(key) || 0) + 1);
+    }
+  }
+  const wrapped = [];
+  for (const b of root.querySelectorAll("button, a.button, .button")) {
+    if (!vis(b) || !(b.textContent || "").trim()) continue;
+    // Per TEXT NODE: a dot or an icon beside the words sits at its own height and is not a second line.
+    const tops = new Set();
+    const tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!(n.nodeValue || "").trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top / 4));
+    }
+    if (tops.size > 1) wrapped.push((b.textContent || "").trim().slice(0, 40));
+  }
+  return { missing: false, untitled, sizes: [...sizes.entries()].map(([k, v]) => k + " x" + v), wrapped };
+}
+
+async function settingsIntegratedSurfaces(page) {
+  const failures = [];
+  const lines = [];
+  let measured = 0;
+  try {
+    for (const size of SETTINGS_SIZES) {
+      await page.setViewport({
+        width: size.width,
+        height: size.height,
+        deviceScaleFactor: size.mobile ? 2 : 1,
+        isMobile: size.mobile,
+        hasTouch: size.mobile,
+      });
+      const phone = size.width < 760;
+      await load(page, "#/settings/areas");
+      await waitForSelectorD(page, ".settings-page .areas-table tbody tr", { timeout: 30000 });
+      await sleep(400);
+      measured += 1;
+      const v = await page.evaluate(settingsFitProbe);
+      if (v.missing) {
+        failures.push("SETTINGSFIT " + size.name + ": no .settings-page");
+        continue;
+      }
+      if (v.docOverflow > 1) failures.push("SETTINGSFIT " + size.name + ": the page scrolls sideways by " + v.docOverflow + "px");
+      if (!v.backVisible) failures.push("SETTINGSFIT " + size.name + ": no visible Back to mail control");
+      if (phone) {
+        // The app's own phone chrome stays: the header with its rail button and the bottom bar.
+        if (!v.topbar) failures.push("SETTINGSFIT " + size.name + ": the header's rail button is not on screen");
+        if (!v.bottomBar) failures.push("SETTINGSFIT " + size.name + ": the bottom bar is not on screen");
+      } else {
+        if (!v.sidebarVisible) failures.push("SETTINGSFIT " + size.name + ": the app sidebar is not visible beside Settings");
+        else if (!v.sidebarHit) failures.push("SETTINGSFIT " + size.name + ": the sidebar is covered by something");
+        if (v.sidebarCurrent === null || !/settings/i.test(v.sidebarCurrent)) {
+          failures.push("SETTINGSFIT " + size.name + ": the sidebar does not mark Settings as the current place (" + JSON.stringify(v.sidebarCurrent) + ")");
+        }
+      }
+      const nums = [];
+      if (size.width >= 1920) {
+        for (const id of SETTINGS_WIDTH_SECTIONS) {
+          await gotoHash(page, "#/settings/" + id);
+          await sleep(700);
+          measured += 1;
+          const w = await page.evaluate(settingsFitProbe);
+          nums.push(id + "=" + (w.ratio * 100).toFixed(0) + "%/" + w.columns + "col");
+          if (w.ratio < 0.7) {
+            failures.push(
+              "WIDTHUSE " + size.name + " " + id + ": the panels span " + w.span + "px of a " + w.pageW + "px page (" +
+                (w.ratio * 100).toFixed(0) + "%, want at least 70%)",
+            );
+          }
+        }
+      }
+      lines.push(
+        "settings-fit      " + size.name + " page=" + v.pageW + "px panels=" + v.panels + " columns=" + v.columns +
+          " sidebar=" + (v.sidebarVisible ? "yes" : "no") + (nums.length ? " width-use: " + nums.join(" ") : ""),
+      );
+    }
+    if (process.env.A11Y_SETTINGS_ONLY === "1" && failures.length) {
+      // Report-only run against a build that is expected to fail (the probe of the check).
+      for (const l of lines) console.log(l);
+      throw new Fail(38, failures.join("\n") + "\nSETTINGSFIT " + failures.length + " problem(s) in " + measured + " measurements");
+    }
+
+    // ---- nothing hidden: every section, one laptop width, plus the control ----
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+    await load(page, "#/settings/areas");
+    await waitForSelectorD(page, ".settings-nav .settings-nav-link", { timeout: 30000 });
+    const ids = await page.evaluate(() =>
+      [...document.querySelectorAll(".settings-nav .settings-nav-link")].map((a) => a.getAttribute("href").replace(/^#\/settings\//, "")),
+    );
+    if (ids.length < 15) failures.push("NOTHINGHIDDEN: only " + ids.length + " sections found in the column");
+    for (const id of ids) {
+      await gotoHash(page, "#/settings/" + id);
+      await sleep(900);
+      measured += 1;
+      const h = await page.evaluate(settingsHiddenProbe);
+      if (h.missing) failures.push("NOTHINGHIDDEN " + id + ": no .settings-page");
+      else if (h.found.length) failures.push("NOTHINGHIDDEN " + id + ": " + h.found.join("; "));
+    }
+    // ---- the style guide: titles, the type scale, labels on one line (laptop width) ----
+    const styleSeen = { panels: 0 };
+    for (const id of ids) {
+      await gotoHash(page, "#/settings/" + id);
+      await sleep(900);
+      measured += 1;
+      const st = await page.evaluate(settingsStyleProbe);
+      styleSeen.panels += await page.evaluate(() => document.querySelectorAll(".settings-page .setting").length);
+      if (st.missing) failures.push("SETTINGSSTYLE " + id + ": no .settings-page");
+      if (st.untitled.length) failures.push("SETTINGSSTYLE " + id + ": panel without a title: " + st.untitled.join("; "));
+      if (st.sizes.length) failures.push("SETTINGSSTYLE " + id + ": text outside the type scale: " + st.sizes.join("; "));
+      if (st.wrapped.length) failures.push("SETTINGSSTYLE " + id + ": a button's label wraps: " + st.wrapped.join("; "));
+    }
+    lines.push("settings-style    " + ids.length + " sections, " + styleSeen.panels + " panels: every panel titled, text only in the six sizes of the scale, no button label wraps");
+    // The control: the same probe must name a planted untitled panel, an off-scale size and a wrapped label.
+    tally.controlsRun += 1;
+    await gotoHash(page, "#/settings/appearance");
+    await sleep(600);
+    await page.evaluate(() => {
+      const main = document.querySelector(".settings-panels");
+      const d = document.createElement("section");
+      d.className = "setting setting-static";
+      d.setAttribute("data-style-dummy", "1");
+      const p = document.createElement("p");
+      p.style.fontSize = "0.7rem";
+      p.textContent = "Tiny words";
+      d.appendChild(p);
+      const b = document.createElement("button");
+      b.className = "button";
+      b.style.width = "40px";
+      b.style.whiteSpace = "normal";
+      b.textContent = "A label that cannot fit";
+      d.appendChild(b);
+      main.appendChild(d);
+    });
+    const plantedStyle = await page.evaluate(settingsStyleProbe);
+    await page.evaluate(() => document.querySelectorAll("[data-style-dummy]").forEach((n) => n.remove()));
+    const styleMissed = [
+      plantedStyle.untitled.length ? null : "an untitled panel",
+      plantedStyle.sizes.some((x) => x.startsWith("0.700")) ? null : "an off-scale size",
+      plantedStyle.wrapped.length ? null : "a wrapped button label",
+    ].filter(Boolean);
+    if (styleMissed.length) {
+      throw new Fail(10, "CONTROLPASSED settings-style: the probe did not name " + styleMissed.join(", ") + " (" + JSON.stringify(plantedStyle) + ")");
+    }
+    tally.controlsTripped += 1;
+    lines.push("settings-style    control: a planted untitled panel, a 0.7rem text and a wrapped button label were all named");
+    lines.push("nothing-hidden    " + ids.length + " sections: no details, no aria-expanded disclosure, no control named more/show/advanced/expand");
+    // The control: the same probe must name a planted disclosure, a planted More and a planted toggle.
+    tally.controlsRun += 1;
+    await gotoHash(page, "#/settings/appearance");
+    await sleep(600);
+    await page.evaluate(() => {
+      const root = document.querySelector(".settings-page");
+      const d = document.createElement("details");
+      d.setAttribute("data-hidden-dummy", "1");
+      const s = document.createElement("summary");
+      s.textContent = "Dummy";
+      d.appendChild(s);
+      const b = document.createElement("button");
+      b.setAttribute("data-hidden-dummy", "1");
+      b.textContent = "More options";
+      const e = document.createElement("button");
+      e.setAttribute("data-hidden-dummy", "1");
+      e.setAttribute("aria-expanded", "false");
+      e.textContent = "Dummy fold";
+      root.appendChild(d);
+      root.appendChild(b);
+      root.appendChild(e);
+    });
+    const planted = await page.evaluate(settingsHiddenProbe);
+    await page.evaluate(() => document.querySelectorAll("[data-hidden-dummy]").forEach((n) => n.remove()));
+    const kinds = ["details:", "button: More options", "aria-expanded:"];
+    const missed = kinds.filter((k) => !planted.found.some((f) => f.startsWith(k)));
+    if (missed.length) {
+      throw new Fail(10, "CONTROLPASSED settings-nothing-hidden: the probe did not name " + missed.join(", ") + " (" + JSON.stringify(planted.found) + ")");
+    }
+    tally.controlsTripped += 1;
+    // And the width check: panels squeezed into 700px must be reported.
+    tally.controlsRun += 1;
+    await page.setViewport({ width: 1920, height: 1080 });
+    await load(page, "#/settings/identities");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await sleep(500);
+    await page.evaluate(() => {
+      const r = document.querySelector(".settings-page");
+      for (const el of r.querySelectorAll(".setting")) el.style.setProperty("max-width", "700px", "important");
+      for (const el of r.querySelectorAll(".settings-panels")) el.style.setProperty("display", "block", "important");
+    });
+    const squeezed = await page.evaluate(settingsFitProbe);
+    if (!(squeezed.ratio < 0.7)) {
+      throw new Fail(10, "CONTROLPASSED settings-width-use: panels squeezed to 700px still measured " + (squeezed.ratio * 100).toFixed(0) + "% of the page");
+    }
+    tally.controlsTripped += 1;
+    lines.push("settings-fit      controls: planted details/More/aria-expanded named; panels squeezed to 700px measured " + (squeezed.ratio * 100).toFixed(0) + "%");
+
+    // ---- the way out: one Escape on a laptop, and Back to mail ----------------
+    await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+    await load(page, "#/settings/identities");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await page.keyboard.press("Escape");
+    const left = await until("one Escape leaves Settings", 8000, () => page.evaluate(() => !document.querySelector(".settings-page")), 38).then(
+      () => true,
+      () => false,
+    );
+    if (!left) failures.push("ESCAPE one press of Escape on a laptop did not leave Settings: " + (await page.evaluate(() => location.hash)));
+    await load(page, "#/settings/areas");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await page.evaluate(() => {
+      const b = [...document.querySelectorAll(".settings-page a, .settings-page button")].find((x) => /back to mail/i.test(x.textContent || ""));
+      if (b) b.click();
+    });
+    const out = await until("Back to mail leaves Settings", 8000, () => page.evaluate(() => !document.querySelector(".settings-page")), 38).then(
+      () => true,
+      () => false,
+    );
+    if (!out) failures.push("BACKTOMAIL the Back to mail control did not leave Settings");
+    // On a phone: Escape from a section lands on the list of sections, the next one leaves.
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await load(page, "#/settings/identities");
+    await waitForSelectorD(page, ".settings-page .setting", { timeout: 30000 });
+    await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await page.keyboard.press("Escape");
+    const toList = await until("phone Escape returns to the section list", 8000, () =>
+      page.evaluate(() => !!document.querySelector(".settings-page .settings-nav") && !document.querySelector(".settings-page .setting")), 38,
+    ).then(() => true, () => false);
+    if (!toList) failures.push("ESCAPE on a phone, Escape from a section did not return to the list of sections");
+    await page.keyboard.press("Escape");
+    const phoneOut = await until("second phone Escape leaves", 8000, () => page.evaluate(() => !document.querySelector(".settings-page")), 38).then(
+      () => true,
+      () => false,
+    );
+    if (!phoneOut) failures.push("ESCAPE on a phone, the second Escape did not leave Settings");
+    lines.push("settings-exit     laptop: one Escape and Back to mail leave; phone: section -> list -> out");
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+  }
+  if (failures.length) {
+    throw new Fail(38, failures.join("\n") + "\nSETTINGSFIT " + failures.length + " problem(s) in " + measured + " measurements");
+  }
+  tally.settingsFit = 1;
+  for (const l of lines) console.log(l);
+}
+
+/**
+ * DESIGN SHOTS (v1.105 beta 4): Settings at every size the operator uses, in the
+ * light and dark themes, saved to /tmp/shots as
+ * design-<theme>-<size>-<section>.png. Only with A11Y_SHOTS=1; the one thing it
+ * asserts is nothing (the checks are settingsIntegratedSurfaces), so it can never
+ * make a run green or red. Each shot also prints how much of the page the panels
+ * span, so the pictures and the numbers come from the same moment.
+ */
+async function designShots(page) {
+  const sections = [
+    ["settings-top", "#/settings"],
+    ["sorting-areas", "#/settings/areas"],
+    ["sorting-rules", "#/settings/rules"],
+    // The same page with one server filter built through it (header field, Move, a folder).
+    ["sorting-server-filters", "#/settings/rules", serverFiltersFill],
+    ["accounts-identities", "#/settings/identities"],
+    ["privacy-senders", "#/settings/senders"],
+    ["privacy-keys", "#/settings/keys"],
+    ["data-cleanup", "#/settings/cleanup"],
+    ["device-appearance", "#/settings/appearance"],
+  ];
+  const only = process.env.A11Y_SHOT_SIZES ? process.env.A11Y_SHOT_SIZES.split(",") : null;
+  // A11Y_SHOT_ALL=1: every one of the 18 sections (and the phone's list screen), each
+  // picture as tall as its content, so a long section is not cut at the window's edge.
+  const all = process.env.A11Y_SHOT_ALL === "1";
+  if (all) {
+    sections.length = 0;
+    sections.push(["00-top", "#/settings"]);
+    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance"]) {
+      sections.push([id, "#/settings/" + id]);
+      // The Rules page again with one server filter built through it.
+      if (id === "rules") sections.push(["rules-filled", "#/settings/rules", serverFiltersFill]);
+    }
+    // A11Y_SHOT_SECTIONS=areas,rules,... keeps only those pictures.
+    const keep = process.env.A11Y_SHOT_SECTIONS ? process.env.A11Y_SHOT_SECTIONS.split(",") : null;
+    if (keep) {
+      const kept = sections.filter(([n]) => keep.includes(n));
+      sections.length = 0;
+      sections.push(...kept);
+    }
+  }
+  // What failed on the way to a picture: a request that never completed, or an HTTP
+  // error, with its path. A picture of "Could not load your rules" is only evidence
+  // of the page if nothing the page asked for was refused.
+  const shotNet = [];
+  const callNames = (r) => {
+    try {
+      return (JSON.parse(r.postData() || "{}").methodCalls || []).map((c) => c[0]).join(",");
+    } catch (e) {
+      return "";
+    }
+  };
+  const onFailed = (r) =>
+    shotNet.push("requestfailed " + r.method() + " " + new URL(r.url()).pathname + " [" + callNames(r) + "] " + ((r.failure() || {}).errorText || ""));
+  const onResponse = (r) => {
+    if (r.status() >= 400) shotNet.push("http " + r.status() + " " + r.request().method() + " " + new URL(r.url()).pathname);
+  };
+  page.on("requestfailed", onFailed);
+  page.on("response", onResponse);
+  // A11Y_SHOT_DIAG=1: record, in the page, every /jmap fetch that rejects, with its error
+  // and when (the answer to "which request failed, and why").
+  if (process.env.A11Y_SHOT_DIAG === "1") {
+    await page.evaluateOnNewDocument(() => {
+      const orig = window.fetch;
+      window.__jf = [];
+      window.fetch = function (input, init) {
+        const url = typeof input === "string" ? input : input && input.url;
+        const p = orig.call(this, input, init);
+        if (url && url.indexOf("/jmap") >= 0 && init && typeof init.body === "string") {
+          let names = "";
+          try {
+            names = JSON.parse(init.body).methodCalls.map((c) => c[0]).join(",");
+          } catch (e) {
+            names = "?";
+          }
+          const t0 = Math.round(performance.now());
+          p.then(
+            (r) => {
+              if (!r.ok) window.__jf.push(names + " HTTP " + r.status + " @" + t0);
+            },
+            (e) => window.__jf.push(names + " REJECTED " + String(e) + " @" + t0 + "+" + (Math.round(performance.now()) - t0) + " aborted=" + !!(init.signal && init.signal.aborted)),
+          );
+        }
+        return p;
+      };
+    });
+  }
+  try {
+    for (const theme of THEMES.slice(0, 2)) {
+      await chooseTheme(page, theme);
+      for (const size of SETTINGS_SIZES) {
+        if (only && !only.includes(String(size.width))) continue;
+        await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+        for (const [name, hash, fill] of sections) {
+          if (fill) await fill(page);
+          else await load(page, hash);
+          await sleep(1500);
+          // A rules list that failed to load once reads as the page's own state in a
+          // picture; ask again, and wait longer, before taking it.
+          if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+            const timing = await page.evaluate(() =>
+              "navs=" + performance.getEntriesByType("navigation").length + " now=" + Math.round(performance.now()) +
+              " jmap: " + performance.getEntriesByType("resource").filter((e) => /\/jmap/.test(e.name)).map((e) =>
+                new URL(e.name).pathname + "@" + Math.round(e.startTime) + "+" + Math.round(e.duration) + "=" + (e.responseStatus || 0)).join(" "),
+            );
+            console.log("design-shot-diag  timing " + timing);
+            console.log("design-shot-diag  rejected fetches: " + JSON.stringify(await page.evaluate(() => window.__jf || "(no hook)")));
+            const diag = await page.evaluate(async () => {
+              try {
+                const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+                const acc = Object.keys(sess.accounts)[0];
+                const r = await fetch(sess.apiUrl, {
+                  method: "POST",
+                  credentials: "include",
+                  headers: { "Content-Type": "application/json", Accept: "application/json" },
+                  body: JSON.stringify({ using: Object.keys(sess.capabilities), methodCalls: [["Rule/query", { accountId: acc }, "a"]] }),
+                });
+                return "direct Rule/query: HTTP " + r.status + " " + (await r.text()).slice(0, 200);
+              } catch (e) {
+                return "direct Rule/query threw " + String(e);
+              }
+            });
+            console.log("design-shot-diag  " + hash + " first load failed; " + diag);
+            if (fill) await fill(page);
+            else await load(page, hash);
+            await sleep(4000);
+          }
+          if (shotNet.length) {
+            console.log("design-shot-net   " + theme.name + " " + size.name + " " + name + ": " + shotNet.splice(0).join(" | "));
+          }
+          const fit = await page.evaluate(settingsFitProbe);
+          console.log(
+            "design-shot       " + theme.name + " " + size.name + " " + name + " page=" + fit.pageW + "px span=" + fit.span + "px (" +
+              (fit.ratio * 100).toFixed(0) + "%) columns=" + fit.columns + " sidebar=" + (fit.sidebarHit ? "usable" : fit.sidebarVisible ? "covered" : "none"),
+          );
+          if (all) {
+            const extra = await page.evaluate(() => {
+              const m = document.querySelector(".settings-main") || document.querySelector(".settings-side");
+              return m ? Math.max(0, m.scrollHeight - m.clientHeight) : 0;
+            });
+            if (extra > 0) {
+              await page.setViewport({ width: size.width, height: Math.min(size.height + extra, 7000), deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+              await sleep(500);
+            }
+          }
+          await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.name + "-" + name + ".png" });
+          if (all) {
+            await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: size.mobile ? 2 : 1, isMobile: size.mobile, hasTouch: size.mobile });
+          }
+        }
+        if (!all && (size.width === 390 || size.width === 1440)) {
+          await load(page, "#/all?m=" + FIX.attachment.id);
+          await waitForSelectorD(page, "button.message-from-button", { timeout: 30000 });
+          await page.click("button.message-from-button");
+          await waitForSelectorD(page, '.sender-popover[role="dialog"]', { timeout: 30000 });
+          await sleep(2500);
+          await page.screenshot({ path: "/tmp/shots/design-" + theme.name + "-" + size.name + "-sender-card.png" });
+        }
+      }
+    }
+  } finally {
+    await page.setViewport({ width: 1680, height: 1100, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+  }
+  page.off("requestfailed", onFailed);
+  page.off("response", onResponse);
+  console.log("design-shots      saved");
 }
 
 async function main() {
@@ -8967,7 +10491,7 @@ async function main() {
     await cdp.send("DOM.enable");
     await cdp.send("Accessibility.enable");
 
-    await settled(page, "first load", () => page.goto(BASE + "/#/inbox/review", { waitUntil: "networkidle2", timeout: 60000 }));
+    await settled(page, "first load", () => page.goto(BASE + "/#/inbox/all", { waitUntil: "networkidle2", timeout: 60000 }));
     await waitForDesk(page);
 
     // The sender card's Learned sorting section and Settings' status block (#167).
@@ -8975,6 +10499,18 @@ async function main() {
     // confirmed, and nothing is trusted or untrusted), it needs no other step's
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
+    if (SHOTS) await designShots(page);
+    // A11Y_SETTINGS_ONLY=1 runs the Settings layout check alone (to probe it against a build).
+    if (process.env.A11Y_SETTINGS_ONLY === "1") {
+      await settingsIntegratedSurfaces(page);
+      console.log("A11Y_SETTINGS_ONLY: stopping after the Settings layout check");
+      process.exit(0);
+    }
+    // A11Y_SHOTS_ONLY=1 stops here (set by hand when only the pictures are wanted).
+    if (process.env.A11Y_SHOTS_ONLY === "1") {
+      console.log("A11Y_SHOTS_ONLY: stopping after the design shots");
+      process.exit(0);
+    }
 
     // ---- axe, every surface, every theme --------------------------------
     for (const theme of THEMES) {
@@ -9024,6 +10560,7 @@ async function main() {
     // the settings overlay tripping label-content-name-mismatch — is fixed
     // (#759), and the folded pane is now linted on purpose by foldedSurfaces.
     await outOfOfficeSurfaces(page, cdp);
+    await serverFiltersSurfaces(page, cdp);
     await foldedSurfaces(page, cdp);
     // The v1.103 hardening (ADR-056): the risky-file question, then the re-check
     // on open against the real clamd. Both before anything else that could open
@@ -9056,6 +10593,12 @@ async function main() {
     // Every pop-up menu on a phone (#880), after the API-key requests are denied
     // so no banner shifts the layout it measures.
     await phoneMenusSurfaces(page);
+    // The desk's pictures, when screenshots were asked for (A11Y_SHOT_DIR).
+    await deskShots(page);
+    // No toolbar wraps, at five widths (#162); with its own negative controls.
+    await wrapGuardSurfaces(page);
+    // Settings beside the sidebar, using the width, nothing hidden (exit 38).
+    await settingsIntegratedSurfaces(page);
 
     // ---- the negative controls ------------------------------------------
     await negativeControls(page, cdp);
@@ -9132,12 +10675,18 @@ async function main() {
         (tally.followUp ? "ok" : "NOT-RUN") +
         " out_of_office=" +
         (tally.oof ? "ok" : "NOT-RUN") +
+        " server_filters=" +
+        (tally.serverFilters ? "ok" : "NOT-RUN") +
         " folded=" +
         (tally.folded ? "ok" : "NOT-RUN") +
         " phone_width=" +
         (tally.phoneWidth ? "ok" : "NOT-RUN") +
         " phone_menus=" +
         (tally.phoneMenus ? "ok" : "NOT-RUN") +
+        " wrap_guard=" +
+        (tally.wrapGuard ? "ok" : "NOT-RUN") +
+        " settings_fit=" +
+        (tally.settingsFit ? "ok" : "NOT-RUN") +
         " keys=" +
         (tally.keys ? "ok" : "NOT-RUN") +
         " contacts=" +

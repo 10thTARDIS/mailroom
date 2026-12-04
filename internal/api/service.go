@@ -255,6 +255,11 @@ const (
 	// and /check, one object per MAIL account, written to the provider over
 	// ManageSieve (internal/outofoffice).
 	capOutOfOffice = "urn:mailroom:outofoffice"
+	// capServerFilters is the server-side filter list (#29, ADR-057):
+	// ServerFilters/get, /set and /check, one object per MAIL account, compiled
+	// into the one Sieve script the out-of-office reply shares. Its own URN: a
+	// client that edits filters is not necessarily one that edits the reply.
+	capServerFilters = "urn:mailroom:serverfilters"
 	// capPGP is #448/#374 increment 1: UserKey/get (the login's OWN keys, public
 	// facts only — spec §9, #48) and — riding on capContacts, not gated by
 	// this URN — the Contact.keys property and Contact/query's hasKey filter
@@ -438,6 +443,10 @@ type API struct {
 	// outOfOffice is the out-of-office reply service (#50). Nil means the
 	// OutOfOffice methods answer serverFail ("not configured").
 	outOfOffice OutOfOfficeService
+	// serverFilters is the server-filter service (#29): the SAME manager as
+	// outOfOffice in production, because both write one script. Nil means the
+	// ServerFilters methods answer serverFail ("not configured").
+	serverFilters ServerFiltersService
 
 	// decrypter opens PGP/MIME encrypted mail on open (#47 6b, ADR-037). Nil
 	// means encrypted mail is shown as stored, marked encrypted and not
@@ -747,6 +756,9 @@ func New(st *store.Store, opts ...Option) *API {
 		"OutOfOffice/get":              a.outOfOfficeGet,
 		"OutOfOffice/set":              a.outOfOfficeSet,
 		"OutOfOffice/check":            a.outOfOfficeCheck,
+		"ServerFilters/get":            a.serverFiltersGet,
+		"ServerFilters/set":            a.serverFiltersSet,
+		"ServerFilters/check":          a.serverFiltersCheck,
 		"ApiKey/get":                   a.apiKeyGet,
 		"ApiKey/set":                   a.apiKeySet,
 		"ApiKey/getEvents":             a.apiKeyGetEvents,

@@ -21,6 +21,7 @@ export function AreaMenu({
   areas,
   onPick,
   disabled = false,
+  onOpenChange,
 }: {
   /** The button's visible text, without the ▾ (which is decoration). */
   buttonText: string;
@@ -29,6 +30,9 @@ export function AreaMenu({
   areas: RefileTarget[];
   onPick: (areaId: string) => void;
   disabled?: boolean;
+  /** Told whenever the menu opens or closes, for a parent that has to re-measure
+   * itself around it (the sender card places itself from its own height). */
+  onOpenChange?: (open: boolean) => void;
 }): JSX.Element {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement | null>(null);
@@ -41,6 +45,12 @@ export function AreaMenu({
   // leaves focus on the button makes every area a Tab stop away.
   useEffect(() => {
     if (open) items()[0]?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    onOpenChange?.(open);
+    // A parent's callback is a fresh closure each render; the effect is about `open`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {

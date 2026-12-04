@@ -42,7 +42,9 @@ import { LearnedPlacementToggle } from "./LearnedPlacementToggle";
 import type { Area, CategoryTab, DeskPreferences, Id, Label, Rule } from "../../../../core/jmap/types";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { feedPatch, labelsInNoArea, movedByOne, rulesForArea } from "../areaFeeds";
+import type { FeedChange } from "../areaFeeds";
 import { useKeepScope } from "../nav";
+import { SettingsLink } from "../SettingsLink";
 import { useAccounts } from "../../useAccounts";
 import {
   DRAWER_DEFAULT_DAYS,
@@ -59,19 +61,6 @@ const TABS: readonly CategoryTab[] = ["primary", "social", "promotions", "update
 
 function tabLabel(tab: CategoryTab): string {
   return t(`tabs.${tab}` as MessageKey);
-}
-
-/** Which OTHER area already holds a tab as a feed, or null. A feed is exclusive
- * server-side; this is a hint from the client's own copy, not a substitute for the
- * refusal (see the comment at the checkbox). */
-function tabHolder(tab: CategoryTab, others: readonly Area[]): Area | null {
-  return others.find((a) => a.tabs.includes(tab)) ?? null;
-}
-
-/** The same for a label — which counts an area's OWN label as held, because it is
- * a feed row for that area and adding it here is refused just the same. */
-function labelHolder(labelId: Id, others: readonly Area[]): Area | null {
-  return others.find((a) => a.labelId === labelId || a.labelIds.includes(labelId)) ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -187,8 +176,20 @@ function LoginDefault({ prefs }: { prefs: DeskPreferences | null }): JSX.Element
 }
 
 // ---------------------------------------------------------------------------
-// One area's card
+// One area's row in the table (v1.105 beta 3, #30)
 // ---------------------------------------------------------------------------
+//
+// THE PER-AREA FORM BECAME ONE TABLE ROW. Columns: Area · Fed by · Drawer clears
+// after · In sidebar, and the row's actions (rename, earlier, later, delete). Every
+// control the old card had is still reachable: the card's own-label line sits under
+// the name; the five category tabs and the labels are both in the Fed by picker; the
+// drawer period keeps its presets, "default" and "custom"; "Hide from the rail" is
+// the In sidebar checkbox turned the right way round; the rules that place mail
+// here are a line under the name; delete keeps its confirmation.
+//
+// THE REFUSAL STAYS ON THE ROW. A write's refusal ("the promotions tab already
+// feeds Shopping") names the thing in the way and is an answer about the control
+// still on screen, so it renders in the Area cell of the row it belongs to.
 
 /** The option a select shows for one drawer period, as a plain string key. The
  * union is flattened for the `<select value>` and expanded again on change, which
@@ -199,12 +200,168 @@ function periodKey(period: DrawerPeriod): string {
   return DRAWER_PERIOD_PRESETS.includes(period.days) ? String(period.days) : "custom";
 }
 
-function AreaCard({
+/**
+ * FED BY, READ-ONLY: one short line saying what feeds the area (tabs, then labels),
+ * or "only its own label". The choosing happens in ONE place, the grid under the
+ * table (FeedGrid): a tab or a label feeds exactly one area, so a grid with one row
+ * per tab and per label and one control choosing its area cannot express the
+ * "already feeds X" conflict that five rows of checkboxes could, and each area's row
+ * stays one line tall instead of twenty.
+ */
+function FeedSummary({ area, labels }: { area: Area; labels: Label[] }): JSX.Element {
+  const feedLabels = labels.filter((l) => l.id !== area.labelId);
+  const names = [
+    ...TABS.filter((tab) => area.tabs.includes(tab)).map(tabLabel),
+    ...feedLabels.filter((l) => area.labelIds.includes(l.id)).map((l) => l.name),
+  ];
+  const summary = names.length === 0 ? t("settings.areas.fedByNone") : names.join(", ");
+  return (
+    <p className="areas-feeds-summary" id={`area-feeds-${area.id}`}>
+      {summary}
+    </p>
+  );
+}
+
+/**
+ * WHAT FEEDS EACH AREA: one grid, one row per category tab and per label, each with a
+ * single control choosing the area it feeds (or none).
+ *
+ * EXCLUSIVITY BY CONSTRUCTION. The server refuses a feed another area holds
+ * (store.ErrFeedTaken). A select that names ONE area cannot select two, so choosing
+ * a new area for a feed first takes it from the area that held it (an Area/set
+ * removing it, with the complete arrays, see areaFeeds.ts) and then gives it to the
+ * new one. If the second write is refused the first is put back, so a refusal never
+ * leaves a feed fed by nobody. Every write is the same `updateArea` the checkboxes
+ * made, with the same `feedPatch` arrays; only the way of asking changed.
+ *
+ * AN AREA'S OWN LABEL IS NOT A ROW: it is immutable and always feeds its own area
+ * (the server refuses it anywhere else), so a row would offer a write that cannot
+ * succeed. They are named once, in the sentence above the grid.
+ */
+function FeedGrid({ areas, labels }: { areas: Area[]; labels: Label[] }): JSX.Element | null {
+  const { actions } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  if (areas.length === 0) return null;
+
+  const ownLabelIds = new Set(areas.map((a) => a.labelId));
+  const feedLabels = labels.filter((l) => !ownLabelIds.has(l.id));
+  const holderOfTab = (tab: CategoryTab): Area | null => areas.find((a) => a.tabs.includes(tab)) ?? null;
+  const holderOfLabel = (id: Id): Area | null => areas.find((a) => a.labelIds.includes(id)) ?? null;
+
+  /** Takes the feed from `from`, gives it to `to`; either may be null. */
+  const move = (
+    from: Area | null,
+    to: Area | null,
+    take: FeedChange,
+    give: FeedChange,
+  ): void => {
+    if ((from?.id ?? null) === (to?.id ?? null)) return;
+    setBusy(true);
+    setRefusal(null);
+    void (async () => {
+      let failure: string | null = null;
+      if (from !== null) {
+        const r = await actions.updateArea(from.id, { ...feedPatch(from, take) });
+        if (!r.ok) failure = r.refusal;
+      }
+      if (failure === null && to !== null) {
+        const r = await actions.updateArea(to.id, { ...feedPatch(to, give) });
+        if (!r.ok) {
+          failure = r.refusal;
+          // Put it back where it was: a refused move must not leave the feed with nobody.
+          // The ORIGINAL arrays, not a toggle: `from` is the area as it was before the
+          // removal, so toggling it again would take the feed away a second time.
+          if (from !== null) {
+            await actions.updateArea(from.id, {
+              tabs: [...from.tabs],
+              labelIds: from.labelIds.filter((id) => id !== from.labelId),
+            });
+          }
+        }
+      }
+      setBusy(false);
+      setRefusal(failure);
+    })();
+  };
+
+  const select = (name: string, value: string, holder: Area | null, onPick: (to: Area | null) => void): JSX.Element => (
+    <label className="feed-row">
+      <span className="feed-row-name">{name}</span>
+      <select
+        className="select"
+        value={holder?.id ?? ""}
+        disabled={busy}
+        aria-label={t("settings.areas.feedGrid.select", { name })}
+        onChange={(e) => onPick(areas.find((a) => a.id === e.target.value) ?? null)}
+      >
+        <option value="">{t("settings.areas.feedGrid.none")}</option>
+        {areas.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  return (
+    <div className="feed-grid" role="group" aria-labelledby="feed-grid-heading">
+      <h4 id="feed-grid-heading" className="sheet-section">
+        {t("settings.areas.feedGrid.title")}
+      </h4>
+      <p className="field-hint">{t("settings.areas.feedGrid.hint")}</p>
+      {refusal === null ? null : (
+        <p className="banner banner-warn" role="alert">
+          {refusal}
+        </p>
+      )}
+      <div className="feed-grid-cols">
+        <fieldset className="menu-group">
+          <legend>{t("settings.areas.feedTabs")}</legend>
+          {TABS.map((tab) => {
+            const holder = holderOfTab(tab);
+            return (
+              <div key={tab}>
+                {select(tabLabel(tab), "", holder, (to) =>
+                  move(holder, to, { kind: "toggleTab", tab }, { kind: "toggleTab", tab }),
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
+        <fieldset className="menu-group">
+          <legend>{t("settings.areas.feedLabels")}</legend>
+          {feedLabels.length === 0 ? (
+            <p className="field-hint">{t("settings.areas.noOtherLabels")}</p>
+          ) : (
+            feedLabels.map((label) => {
+              const holder = holderOfLabel(label.id);
+              return (
+                <div key={label.id}>
+                  {select(label.name, "", holder, (to) =>
+                    move(
+                      holder,
+                      to,
+                      { kind: "removeLabel", labelId: label.id },
+                      { kind: "addLabel", labelId: label.id },
+                    ),
+                  )}
+                </div>
+              );
+            })
+          )}
+        </fieldset>
+      </div>
+    </div>
+  );
+}
+
+function AreaTableRow({
   area,
   prefs,
   labels,
   rules,
-  otherAreas,
   archived,
   first,
   last,
@@ -215,41 +372,36 @@ function AreaCard({
   prefs: DeskPreferences | null;
   labels: Label[];
   rules: Rule[] | null;
-  /** Every OTHER area, for the "already feeds X" hint beside a claimed feed. */
-  otherAreas: Area[];
   /** `archivedByDrawer` from the desk summary, or null when no summary is loaded —
    * in which case the count is OMITTED rather than printed as 0. */
   archived: number | null;
   first: boolean;
   last: boolean;
-  /** This is the card `#/settings/areas/<id>` named — scrolled to, and marked. */
+  /** This is the row `#/settings/areas/<id>` named — scrolled to, and marked. */
   current: boolean;
-  /** Move this card by one place. The ROW owns it, because a swap is a fact about
-   * the whole list and a card cannot see its neighbour. */
+  /** Move this row by one place. The TABLE owns it, because a swap is a fact about
+   * the whole list and a row cannot see its neighbour. */
   onMove: (delta: -1 | 1) => void;
 }): JSX.Element {
   const { actions } = useApp();
-  const go = useKeepScope();
-  const cardRef = useRef<HTMLDivElement | null>(null);
+  const rowRef = useRef<HTMLTableRowElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
-  const [moreOpen, setMoreOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  // Only when it BECOMES current, so a card the user has scrolled away from is not
-  // dragged back under them on every re-render of the row.
+  // Only when it BECOMES current, so a row the user has scrolled away from is not
+  // dragged back under them on every re-render of the table.
   useEffect(() => {
-    if (current) cardRef.current?.scrollIntoView({ block: "nearest" });
+    if (current) rowRef.current?.scrollIntoView({ block: "nearest" });
   }, [current]);
 
   const period = drawerPeriodChoice(area);
   const sweepOn = prefs?.drawerSweepEnabled ?? false;
   const ownLabel = labels.find((l) => l.id === area.labelId);
-  const feedLabels = labels.filter((l) => l.id !== area.labelId);
 
-  /** One write, with the refusal kept on the card. Every control on the card goes
+  /** One write, with the refusal kept on the row. Every control on the row goes
    * through this, so there is exactly one place that decides what a refusal does. */
   const write = (patch: Record<string, unknown>): void => {
     setBusy(true);
@@ -262,35 +414,27 @@ function AreaCard({
   };
 
   const setPeriod = (next: DrawerPeriod): void => write({ ...drawerPeriodPatch(next) });
+  const here = rules === null ? null : rulesForArea(rules, area, ownLabel);
 
   return (
-    <div
-      className={current ? "setting-area-card is-current" : "setting-area-card"}
-      ref={cardRef}
+    <tr
+      ref={rowRef}
+      className={current ? "areas-row is-current" : "areas-row"}
       aria-current={current ? "true" : undefined}
+      id={`area-row-${area.id}`}
     >
-      {/* The refusal, at the top of the card it belongs to. `role="alert"` because
-          it appears in response to something the user just did and they may not be
-          looking at this corner of the card. */}
-      {refusal === null ? null : (
-        <p className="banner banner-warn" role="alert">
-          {refusal}
-        </p>
-      )}
-
-      <div className="setting-area-head">
+      {/* ---- area ---- */}
+      <th scope="row" className="areas-cell areas-cell-name" data-label={t("settings.areas.col.area")}>
+        {/* The refusal, in the row it belongs to. `role="alert"` because it appears
+            in response to something the user just did and they may not be looking
+            at this corner of the table. */}
+        {refusal === null ? null : (
+          <p className="banner banner-warn" role="alert">
+            {refusal}
+          </p>
+        )}
         {renaming === null ? (
-          <>
-            <span className="setting-area-name">{area.name}</span>
-            <button
-              type="button"
-              className="link-button"
-              disabled={busy}
-              onClick={() => setRenaming(area.name)}
-            >
-              {t("settings.areas.rename")}
-            </button>
-          </>
+          <span className="setting-area-name">{area.name}</span>
         ) : (
           <form
             className="field-inline"
@@ -313,7 +457,7 @@ function AreaCard({
               type="text"
               value={renaming}
               disabled={busy}
-              aria-label={t("settings.areas.rename")}
+              aria-label={t("settings.areas.renameNamed", { name: area.name })}
               onChange={(e) => setRenaming(e.target.value)}
               autoFocus
             />
@@ -330,120 +474,41 @@ function AreaCard({
             </button>
           </form>
         )}
-        {/* ↑ ↓ rather than a drag handle: this is a list of at most a handful of
-            rows, the keyboard gets the same control as the mouse for free, and
-            `position` is an integer the server orders on. The ends are disabled
-            rather than absent, so the two buttons do not move between cards.
-            ⚠ THEY SWAP, THEY DO NOT DECREMENT. `position` has no uniqueness
-            constraint and the store orders by `position, id`, so writing one area's
-            position down to match its neighbour's leaves them TIED and the tie
-            breaks on creation order — the arrow would move the card sometimes and
-            not others. core/actions.ts reorderAreas renumbers the list instead. */}
-        <button
-          type="button"
-          className="icon-button"
-          disabled={busy || first}
-          aria-label={t("settings.areas.moveUp", { name: area.name })}
-          onClick={() => onMove(-1)}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          disabled={busy || last}
-          aria-label={t("settings.areas.moveDown", { name: area.name })}
-          onClick={() => onMove(1)}
-        >
-          ↓
-        </button>
-      </div>
-
-      {/* ---- fed by ---- */}
-      <fieldset className="menu-group">
-        <legend>{t("settings.areas.fedBy")}</legend>
-        {/* The OWN label first, and not as a control: it is immutable and placing a
-            message in this area IS applying it, so a removable-looking checkbox
-            beside it would offer a write the server refuses. */}
-        <p className="menu-note">
+        {/* The OWN label, not as a control: it is immutable and placing a message in
+            this area IS applying it, so a removable-looking checkbox beside it would
+            offer a write the server refuses. */}
+        <span className="areas-note">
           {ownLabel
             ? t("settings.areas.ownLabel", { name: ownLabel.name })
             : t("settings.areas.ownLabelUnread")}
-        </p>
-        {/* ⚠ A FEED ANOTHER AREA HOLDS IS ANNOTATED, NOT DISABLED, and the split is
-            deliberate. The annotation is a READ of this client's own areas — the same
-            data the server's refusal would name — so it is a hint rather than a
-            second opinion, and it saves clicking through a refusal per label on a
-            desk with six areas. Disabling would be different: it would make the
-            client's copy load-bearing, and a client one poll behind would then
-            forbid a feed the server would have accepted. So the box stays clickable
-            and the server stays the authority. */}
-        <div className="setting-feed-tabs">
-          {TABS.map((tab) => {
-            const held = area.tabs.includes(tab) ? null : tabHolder(tab, otherAreas);
-            return (
-              <label className="checkbox" key={tab}>
-                <input
-                  type="checkbox"
-                  checked={area.tabs.includes(tab)}
-                  disabled={busy}
-                  onChange={() => write({ ...feedPatch(area, { kind: "toggleTab", tab }) })}
-                />
-                {tabLabel(tab)}
-                {held === null ? null : (
-                  <span className="remote-allow-kind">
-                    {t("settings.areas.feedsOther", { name: held.name })}
-                  </span>
-                )}
-              </label>
-            );
-          })}
-        </div>
-        {feedLabels.length === 0 ? (
-          <p className="field-hint">{t("settings.areas.noOtherLabels")}</p>
-        ) : (
-          <div className="setting-feed-labels">
-            {feedLabels.map((label) => {
-              const on = area.labelIds.includes(label.id);
-              const held = on ? null : labelHolder(label.id, otherAreas);
-              return (
-                <label className="checkbox" key={label.id}>
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    disabled={busy}
-                    onChange={() =>
-                      write({
-                        ...feedPatch(area, {
-                          kind: on ? "removeLabel" : "addLabel",
-                          labelId: label.id,
-                        }),
-                      })
-                    }
-                  />
-                  {label.name}
-                  {held === null ? null : (
-                    <span className="remote-allow-kind">
-                      {t("settings.areas.feedsOther", { name: held.name })}
-                    </span>
-                  )}
-                </label>
-              );
-            })}
-          </div>
-        )}
-        <p className="field-hint">{t("settings.areas.feedExclusive")}</p>
-      </fieldset>
+        </span>
+        {/* DERIVED, not stored: nothing on a Rule says "feeds this area". The area's
+            own label IS the placement, so a rule whose addLabel names that label
+            puts mail here (settings/areaFeeds.ts rulesForArea matches all three
+            forms the target can take). The names are in the line so they are read. */}
+        {here !== null && here.length > 0 ? (
+          <span className="areas-note">
+            {t("settings.areas.rulesHereLine", { rules: here.map((r) => r.name).join(", ") })}{" "}
+            <SettingsLink to={{ page: "settings", section: "rules" }}>
+              {t("settings.account.rules.open")}
+            </SettingsLink>
+          </span>
+        ) : null}
+      </th>
 
-      {/* ---- auto-archives after ---- */}
-      <fieldset className="menu-group">
-        <legend>{t("settings.areas.drawer")}</legend>
+      {/* ---- fed by ---- */}
+      <td className="areas-cell" data-label={t("settings.areas.col.fedBy")}>
+        <FeedSummary area={area} labels={labels} />
+      </td>
+
+      {/* ---- drawer clears after ---- */}
+      <td className="areas-cell" data-label={t("settings.areas.col.drawer")}>
         <div className="field-inline">
           <select
             className="select"
             value={periodKey(period)}
             disabled={busy}
-            aria-label={t("settings.areas.drawer")}
+            aria-label={t("settings.areas.drawerFor", { name: area.name })}
             onChange={(e) => {
               const v = e.target.value;
               if (v === "never") return setPeriod({ kind: "never" });
@@ -463,8 +528,7 @@ function AreaCard({
             ))}
             {/* The DEFAULT option is not the same as picking its number: this one
                 follows the login default and moves when it moves, and choosing "30"
-                pins 30 forever. Labelled with the number when it is known, without
-                one when it is not. */}
+                pins 30 forever. */}
             <option value="default">
               {prefs === null
                 ? t("settings.areas.defaultOptionUnread")
@@ -473,10 +537,9 @@ function AreaCard({
             <option value="custom">{t("settings.areas.custom")}</option>
           </select>
           {/* ⚠ THE NUMBER IS SHOWN WHENEVER THE PERIOD IS NOT A PRESET, not only
-              while the user is editing it. An area pinned at 21 days selects
-              "Custom…" in the list above, and without this it would be the only
-              state on this page where the current value cannot be READ — the whole
-              point of stating the value before the options. */}
+              while the user is editing it: an area pinned at 21 days selects
+              "Custom…" above, and without this it would be the one state on the page
+              where the current value cannot be READ. */}
           {periodKey(period) === "custom" || custom !== "" ? (
             <>
               <input
@@ -485,7 +548,7 @@ function AreaCard({
                 min={1}
                 value={custom === "" ? String(period.kind === "days" ? period.days : "") : custom}
                 disabled={busy}
-                aria-label={t("settings.areas.custom")}
+                aria-label={t("settings.areas.customFor", { name: area.name })}
                 onChange={(e) => setCustom(e.target.value)}
               />
               <button
@@ -511,129 +574,115 @@ function AreaCard({
               </button>
             </>
           ) : null}
-          {period.kind === "default" ? null : (
-            <button
-              type="button"
-              className="link-button"
-              disabled={busy}
-              onClick={() => setPeriod({ kind: "default" })}
-            >
-              {t("settings.areas.resetToDefault")}
-            </button>
-          )}
         </div>
-        {/* ⚠ THE SWEEP-OFF CLAUSE IS FIRST when it applies, because it makes every
-            other word in this fieldset conditional: an area set to auto-archive
-            after 30 days under a switch that is off archives nothing, ever. */}
-        {sweepOn ? null : (
-          <p className="menu-note setting-sweep-off">{t("desk.drawer.sweepOff")}</p>
+        {period.kind === "default" ? null : (
+          <button
+            type="button"
+            className="link-button"
+            disabled={busy}
+            onClick={() => setPeriod({ kind: "default" })}
+          >
+            {t("settings.areas.resetToDefault")}
+          </button>
         )}
-        <p className="field-hint">
-          {archived === null
-            ? // Omitted, not zeroed: no desk summary means nobody has counted, and
-              // "archived 0 so far" is the #176 shape — a claim about an unread
-              // number that reads exactly like a real finding.
-              t("settings.areas.drawerPromise")
-            : t("settings.areas.drawerPromiseCounted", {
-                counted: tCount("settings.areas.archivedSoFar", archived),
-              })}
-        </p>
-      </fieldset>
+        {/* ⚠ THE SWEEP-OFF CLAUSE COMES FIRST when it applies, because it makes the
+            period conditional: an area set to auto-archive after 30 days under a
+            switch that is off archives nothing, ever. */}
+        {sweepOn ? null : <span className="areas-sweep-off setting-sweep-off">{t("desk.drawer.sweepOff")}</span>}
+        {/* Omitted, not zeroed: no desk summary means nobody has counted, and
+            "archived 0 so far" is the #176 shape. */}
+        {archived === null ? null : (
+          <span className="areas-note">
+            {t("settings.areas.drawerPromiseCounted", {
+              counted: tCount("settings.areas.archivedSoFar", archived),
+            })}
+          </span>
+        )}
+      </td>
 
-      <label className="checkbox">
+      {/* ---- in sidebar ---- */}
+      <td className="areas-cell areas-cell-check" data-label={t("settings.areas.col.sidebar")}>
         <input
           type="checkbox"
-          checked={area.hiddenFromRail}
+          checked={!area.hiddenFromRail}
           disabled={busy}
+          aria-label={t("settings.areas.inSidebarFor", { name: area.name })}
           onChange={() => write({ hiddenFromRail: !area.hiddenFromRail })}
         />
-        {t("settings.areas.hideFromRail")}
-      </label>
-      <p className="field-hint">{t("settings.areas.hideFromRail.explain")}</p>
+      </td>
 
-      <div className="setting-more">
+      {/* ---- actions ---- */}
+      <td className="areas-cell areas-cell-actions" data-label={t("settings.areas.col.actions")}>
         <button
           type="button"
-          className="link-button setting-more-button"
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((v) => !v)}
+          className="link-button"
+          disabled={busy || renaming !== null}
+          aria-label={t("settings.areas.renameNamed", { name: area.name })}
+          onClick={() => setRenaming(area.name)}
         >
-          {moreOpen ? t("settings.less") : t("settings.more")}
+          {t("settings.areas.rename")}
         </button>
-        {moreOpen ? (
-          <div className="setting-more-body">
-            <fieldset className="menu-group">
-              <legend>{t("settings.areas.rulesHere")}</legend>
-              {/* DERIVED, not stored: nothing on a Rule says "feeds this area". The
-                  area's own label IS the placement, so a rule whose addLabel names
-                  that label puts mail here — settings/areaFeeds.ts rulesForArea
-                  matches all three forms the target can take. */}
-              {rules === null ? (
-                <p className="field-hint">{t("settings.areas.rulesUnread")}</p>
-              ) : (
-                (() => {
-                  const here = rulesForArea(rules, area, ownLabel);
-                  if (here.length === 0) {
-                    return <p className="field-hint">{t("settings.areas.rulesNone")}</p>;
-                  }
-                  return (
-                    <ul className="remote-allow-list">
-                      {here.map((rule) => (
-                        <li key={rule.id} className="remote-allow">
-                          <span>{rule.name}</span>
-                          {rule.enabled ? null : (
-                            <span className="remote-allow-kind is-warn">
-                              {t("settings.areas.ruleDisabled")}
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  );
-                })()
-              )}
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => go({ page: "settings", section: "rules" })}
-              >
-                {t("settings.account.rules.open")}
-              </button>
-            </fieldset>
-
-            <button
-              type="button"
-              className="button button-danger menu-action"
-              onClick={() => setConfirming(true)}
-            >
-              {t("settings.areas.delete")}
-            </button>
-          </div>
+        {/* ↑ ↓ rather than a drag handle: this is a list of at most a handful of
+            rows, the keyboard gets the same control as the mouse for free, and
+            `position` is an integer the server orders on. The ends are disabled
+            rather than absent, so the two buttons do not move between rows.
+            ⚠ THEY SWAP, THEY DO NOT DECREMENT. `position` has no uniqueness
+            constraint and the store orders by `position, id`, so writing one area's
+            position down to match its neighbour's leaves them TIED and the tie
+            breaks on creation order — the arrow would move the row sometimes and
+            not others. core/actions.ts reorderAreas renumbers the list instead. */}
+        <button
+          type="button"
+          className="icon-button"
+          disabled={busy || first}
+          aria-label={t("settings.areas.moveUp", { name: area.name })}
+          onClick={() => onMove(-1)}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          disabled={busy || last}
+          aria-label={t("settings.areas.moveDown", { name: area.name })}
+          onClick={() => onMove(1)}
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          className="button button-quiet button-danger areas-delete"
+          aria-label={t("settings.areas.deleteNamed", { name: area.name })}
+          onClick={() => setConfirming(true)}
+        >
+          {t("settings.areas.deleteShort")}
+        </button>
+        {confirming ? (
+          <ConfirmDialog
+            title={t("settings.areas.delete.title", { name: area.name })}
+            // The SERVER's semantics: the area's own label is immutable and survives
+            // the destroy on every message that carries it (core/jmap/types.ts Area.
+            // labelId). So this deletes a region of the desk and no mail and no label.
+            body={t("settings.areas.delete.body")}
+            confirmLabel={t("settings.areas.delete.confirm")}
+            busy={busy}
+            onConfirm={() => {
+              setBusy(true);
+              void (async () => {
+                const res = await actions.destroyArea(area.id);
+                setBusy(false);
+                if (res.ok) setConfirming(false);
+                else {
+                  setConfirming(false);
+                  setRefusal(res.refusal);
+                }
+              })();
+            }}
+            onCancel={() => setConfirming(false)}
+          />
         ) : null}
-      </div>
-
-      {confirming ? (
-        <ConfirmDialog
-          title={t("settings.areas.delete.title", { name: area.name })}
-          // The SERVER's semantics: the area's own label is immutable and survives
-          // the destroy on every message that carries it (core/jmap/types.ts Area.
-          // labelId). So this deletes a region of the desk and no mail and no label.
-          body={t("settings.areas.delete.body")}
-          confirmLabel={t("settings.areas.delete.confirm")}
-          busy={busy}
-          onConfirm={() => {
-            setBusy(true);
-            void (async () => {
-              const res = await actions.destroyArea(area.id);
-              setBusy(false);
-              if (res.ok) setConfirming(false);
-              else setRefusal(res.refusal);
-            })();
-          }}
-          onCancel={() => setConfirming(false)}
-        />
-      ) : null}
-    </div>
+      </td>
+    </tr>
   );
 }
 
@@ -649,7 +698,7 @@ function NewArea(): JSX.Element {
 
   return (
     <form
-      className="setting-new-area"
+      className="setting-new-area menu-group"
       onSubmit={(e) => {
         e.preventDefault();
         if (name.trim() === "") return;
@@ -663,6 +712,7 @@ function NewArea(): JSX.Element {
         })();
       }}
     >
+      <h4 className="areas-tool-heading">{t("settings.areas.new")}</h4>
       {refusal === null ? null : (
         <p className="banner banner-warn" role="alert">
           {refusal}
@@ -834,13 +884,7 @@ function DayOneEntry(): JSX.Element {
           </button>
         </div>
       )}
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => go({ page: "setup", step: 1 })}
-      >
-        {t("settings.areas.runSetup")}
-      </button>
+      <SettingsLink to={{ page: "setup", step: 1 }}>{t("settings.areas.runSetup")}</SettingsLink>
     </fieldset>
   );
 }
@@ -867,7 +911,6 @@ export function AreasBody({
   areaId: Id | null;
 }): JSX.Element {
   const { actions } = useApp();
-  const go = useKeepScope();
   const state = useMailState();
   const prefs = state.deskPreferences;
   // The same total order the desk and the rail use (core/desk.ts deskSections,
@@ -883,43 +926,67 @@ export function AreasBody({
 
   return (
     <>
-      <LoginDefault prefs={prefs} />
-      <LearnedPlacementToggle />
+      {/* THE THREE GROUPS ABOVE THE TABLE side by side: the login-wide default period,
+          Add area, and Day-one setup. Beta 3 made the last two buttons that each
+          opened their form; the forms are small and are the answer to "how do I get
+          another area", so they are simply here. */}
+      <div className="areas-tools">
+        <LoginDefault prefs={prefs} />
+        <NewArea />
+        <DayOneEntry />
+      </div>
 
       {/* The row's own sweep-off line, said ONCE at the top as well as on each
-          card: a reader who never opens a card still has to know that none of the
-          periods below them do anything yet. */}
+          row: a reader who never looks at a period still has to know that none of
+          them do anything yet. */}
       {prefs !== null && !prefs.drawerSweepEnabled ? (
-        <p className="menu-note setting-sweep-off">{t("settings.areas.sweepOffRow")}</p>
+        <p className="banner banner-warn setting-sweep-off">{t("settings.areas.sweepOffRow")}</p>
       ) : null}
 
       {areas.length === 0 ? (
         // NOT "you have no areas": the areas are reference data loaded with the
         // session (core/sync.ts), so an empty map before that lands is a load in
-        // progress. A fresh login genuinely has none, and the New area form below
-        // is the answer to both.
+        // progress. A fresh login genuinely has none, and Add area is the answer to
+        // both.
         <p className="field-hint">{t("settings.areas.noneYet")}</p>
       ) : (
-        areas.map((area, i) => (
-          <AreaCard
-            key={area.id}
-            area={area}
-            prefs={prefs}
-            labels={labels}
-            rules={rules}
-            otherAreas={areas.filter((a) => a.id !== area.id)}
-            archived={summary?.rows.find((r) => r.areaId === area.id)?.archivedByDrawer ?? null}
-            first={i === 0}
-            last={i === areas.length - 1}
-            current={area.id === areaId}
-            onMove={(delta) =>
-              void actions.reorderAreas(movedByOne(areas, i, delta).map((a) => a.id))
-            }
-          />
-        ))
+        <table className="areas-table">
+          <caption className="visually-hidden">{t("settings.areas.tableCaption")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("settings.areas.col.area")}</th>
+              <th scope="col">{t("settings.areas.col.fedBy")}</th>
+              <th scope="col">{t("settings.areas.col.drawer")}</th>
+              <th scope="col">{t("settings.areas.col.sidebar")}</th>
+              <th scope="col">
+                <span className="visually-hidden">{t("settings.areas.col.actions")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {areas.map((area, i) => (
+              <AreaTableRow
+                key={area.id}
+                area={area}
+                prefs={prefs}
+                labels={labels}
+                rules={rules}
+                archived={summary?.rows.find((r) => r.areaId === area.id)?.archivedByDrawer ?? null}
+                first={i === 0}
+                last={i === areas.length - 1}
+                current={area.id === areaId}
+                onMove={(delta) =>
+                  void actions.reorderAreas(movedByOne(areas, i, delta).map((a) => a.id))
+                }
+              />
+            ))}
+          </tbody>
+        </table>
       )}
 
-      <NewArea />
+      <FeedGrid areas={areas} labels={labels} />
+
+      <div className="areas-tools">
       <HomelessLabels labels={labels} areas={areas} />
 
       {/* NEEDS SORTING — the summary's null row, which is mail no area claims. The
@@ -934,18 +1001,30 @@ export function AreasBody({
               unsorted.surface + unsorted.drawer + unsorted.unscored,
             )}
           </p>
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => go({ page: "inbox", tab: null, sort: true })}
-          >
+          <SettingsLink to={{ page: "inbox", tab: null, sort: true }}>
             {t("settings.areas.sortNow")}
-          </button>
+          </SettingsLink>
         </fieldset>
       )}
-
-      {/* LAST on the row, because it is the only thing here that leaves it. */}
-      <DayOneEntry />
+      </div>
     </>
   );
+}
+
+/**
+ * LEARNED SORTING, ITS OWN SECTION (v1.105 beta 3). It used to sit inside Areas and
+ * drawers, one of the things that decides which area a message lands in; it is a
+ * setting about how mail is sorted, not about an area, so it has a section of its
+ * own under Sorting. The switch, the last-30-days status and the senders it is not
+ * learning are unchanged (rows/LearnedPlacementToggle.tsx).
+ *
+ * Against a server that does not send the field the toggle draws nothing — and the
+ * section would then be blank, which reads as a failure; so it says why instead.
+ */
+export function LearnedBody(): JSX.Element {
+  const prefs = useMailState().deskPreferences;
+  if (prefs !== null && typeof prefs.learnedPlacementEnabled !== "boolean") {
+    return <p className="field-hint">{t("settings.learned.unavailable")}</p>;
+  }
+  return <LearnedPlacementToggle />;
 }

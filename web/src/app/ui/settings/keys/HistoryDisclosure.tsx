@@ -20,10 +20,15 @@ export function HistoryDisclosure({
   onToggle,
   count,
   label,
+  shown = false,
   children,
 }: {
   open: boolean;
   onToggle: (open: boolean) => void;
+  /** Settings (v1.105 beta 4): nothing in Settings is folded away, so there it is a
+   * plain headed section, always on screen, and `open`/`onToggle` are not used. The
+   * Contacts page keeps the collapsed form. */
+  shown?: boolean;
   /** How many entries it holds, said on the button (null: not known). */
   count: number | null;
   /** Whose history it is ("your keys"), after the visible words in the name. */
@@ -32,6 +37,17 @@ export function HistoryDisclosure({
 }): JSX.Element {
   const regionId = useId();
   const buttonId = useId();
+  if (shown) {
+    return (
+      <section className="key-history" aria-labelledby={buttonId}>
+        <h5 id={buttonId} className="key-history-heading">
+          {t("keys.history.heading")}
+          {count !== null ? <span className="key-history-count"> ({count})</span> : null}
+        </h5>
+        <div className="key-history-body">{children}</div>
+      </section>
+    );
+  }
   return (
     <div className="key-history">
       <h5 className="key-history-heading">

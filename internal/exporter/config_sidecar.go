@@ -5,8 +5,12 @@ package exporter
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
+	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/serverfilter"
 	"mailroom/internal/store"
 )
 
@@ -169,6 +173,31 @@ type sidecarFollowUp struct {
 	InboundDays int  `json:"inbound_days"`
 }
 
+// sidecarServerFilter is one server-side filter (#29), by account and folder
+// NAME: ids would be dangling pointers into a database the importing side does
+// not have.
+type sidecarServerFilter struct {
+	Account    string                   `json:"account"`
+	Name       string                   `json:"name"`
+	Enabled    bool                     `json:"enabled"`
+	Match      string                   `json:"match"`
+	Conditions []sidecarFilterCondition `json:"conditions"`
+	Actions    []sidecarFilterAction    `json:"actions"`
+}
+
+type sidecarFilterCondition struct {
+	Field  string `json:"field"`
+	Header string `json:"header,omitempty"`
+	Op     string `json:"op"`
+	Value  string `json:"value"`
+}
+
+type sidecarFilterAction struct {
+	Kind string `json:"kind"`
+	// Folder is the server's name for a move's target as of the last save.
+	Folder string `json:"folder,omitempty"`
+}
+
 // sidecarOutOfOffice is one account's out-of-office reply (#50).
 type sidecarOutOfOffice struct {
 	Account      string     `json:"account"`
@@ -272,6 +301,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		deskPrefs   store.DeskPreferences
 		clientPrefs []store.ClientPreferences
 		oof         []store.OutOfOffice
+		sfilters    map[ulid.ULID][]serverfilter.Filter
 		acctName    map[string]string
 	)
 
@@ -360,6 +390,9 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 			clientPrefs = append(clientPrefs, p)
 		}
 		if oof, e = tx.ListOutOfOffice(ctx); e != nil {
+			return e
+		}
+		if sfilters, e = tx.ListAllServerFilters(ctx); e != nil {
 			return e
 		}
 		accts, e := tx.ListAccounts(ctx)
@@ -521,6 +554,29 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 	}
 	counts["out_of_office.json"] = len(outOOF)
 
+	// server_filters.json (#29): the user's filter list per account, in
+	// evaluation order, by account NAME and folder NAME. The script on the
+	// provider's server does not travel; an importing side installs it itself.
+	outFilters := make([]sidecarServerFilter, 0)
+	for _, aid := range sortedULIDKeys(sfilters) {
+		for _, f := range sfilters[aid] {
+			o := sidecarServerFilter{Account: acctName[aid.String()], Name: f.Name, Enabled: f.Enabled,
+				Match: string(f.Match), Conditions: []sidecarFilterCondition{}, Actions: []sidecarFilterAction{}}
+			for _, c := range f.Conditions {
+				o.Conditions = append(o.Conditions, sidecarFilterCondition{
+					Field: string(c.Field), Header: c.Header, Op: string(c.Op), Value: c.Value})
+			}
+			for _, a := range f.Actions {
+				o.Actions = append(o.Actions, sidecarFilterAction{Kind: string(a.Kind), Folder: a.FolderName})
+			}
+			outFilters = append(outFilters, o)
+		}
+	}
+	if err := writeJSON(opt.OutDir, "server_filters.json", outFilters); err != nil {
+		return nil, "", err
+	}
+	counts["server_filters.json"] = len(outFilters)
+
 	outAllows := make([]sidecarRemoteAllow, 0, len(allows))
 	for _, a := range allows {
 		outAllows = append(outAllows, sidecarRemoteAllow{Kind: string(a.Kind), Value: a.Value})
@@ -588,4 +644,13 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 	counts["submissions.json"] = len(outSubs)
 
 	return counts, account.Email, nil
+}
+
+func sortedULIDKeys[V any](m map[ulid.ULID]V) []ulid.ULID {
+	out := make([]ulid.ULID, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Compare(out[j]) < 0 })
+	return out
 }

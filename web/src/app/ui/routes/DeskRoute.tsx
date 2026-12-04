@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE DESK (#375 increment 3): what `#/inbox` is now.
+// THE DESK (#375 increment 3, tabs since #151): what `#/inbox` is now.
 //
 // The message list answers "what arrived". The desk answers "what is waiting on
 // me" — the same mail, partitioned the way the user arranged it: every message
-// in exactly one AREA and on exactly one side of the LINE, with the in-tray
-// (things you said you would come back to) stated permanently above it and the
-// drawers (what the line kept rather than showed) one tab across.
+// in exactly one AREA and on exactly one side of the LINE. One tab per area
+// (and All), and inside a tab the mail that needs you, then the line, then that
+// area's drawer — what the line kept rather than showed. The in-tray (things
+// you said you would come back to) and the follow-ups are one slim strip above
+// the tabs that links to the in-tray page.
 //
 // WHAT THIS ROUTE IS, AND WHAT IT IS NOT. It is composition and state: which
 // tab, which scope, what is selected, where the cursor is, and the wiring of
@@ -43,15 +45,9 @@ import type { Area, Id } from "../../../core/jmap/types";
 import { PAGE_SIZE } from "../../../core/sync";
 import { invertChanges, refileChanges } from "../../../core/refile";
 import { offerRuleSuggestion } from "../ruleSuggestion";
-import { withCompose } from "../../../core/routes";
+import { formatRoute, withCompose } from "../../../core/routes";
 import type { Route } from "../../../core/routes";
 import { navigate, useListRoute } from "../../routing";
-import {
-  loadCollapsedSections,
-  loadTrayOpen,
-  saveCollapsedSections,
-  saveTrayOpen,
-} from "../../prefs";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 import { ThreadPane } from "../ThreadPane";
@@ -73,23 +69,22 @@ import { ConfirmDialog } from "../desk/ConfirmDialog";
 import { DeskHeader } from "../desk/DeskHeader";
 import { DeskRow } from "../desk/DeskRow";
 import type { RowAccount } from "../desk/DeskRow";
-import { DESK_GRID_ID, DeskTabs, deskTabId } from "../desk/DeskTabs";
-import { DrawerRow } from "../desk/DrawerRow";
+import { DESK_GRID_ID, DESK_PANEL_ID, DeskTabs, deskTabId } from "../desk/DeskTabs";
+import { AreaLabel } from "../desk/AreaLabel";
+import { ArchiveAll, DrawerRow } from "../desk/DrawerRow";
+import { DeskStrip } from "../desk/DeskStrip";
+import { UNSORTED } from "../desk/flatten";
+import { buildTabs, resolveTab, stepTab } from "../desk/tabModel";
 import { ShadowBanners } from "../desk/ShadowBanner";
 import { KeyExpiryBanners, useOwnKeysForBanner } from "../desk/KeyExpiryBanner";
-import { SectionHeading } from "../desk/SectionHeading";
 import { SelectionToolbar } from "../desk/SelectionToolbar";
 import type { RefileTarget } from "../desk/SelectionToolbar";
 import { LINE_STEP, TheLine } from "../desk/TheLine";
-import { TRAY_PREVIEW_ROWS, TrayStrip } from "../desk/TrayStrip";
-import { FollowUpStrip } from "../desk/FollowUpStrip";
 import { useFollowUps } from "../desk/useFollowUps";
-import type { FollowUpItem } from "../../../core/jmap/types";
 import { VirtualList } from "../desk/VirtualList";
 import type { GridKeys, RowAria } from "../desk/VirtualList";
 import { rowNameFor } from "../desk/rowName";
 import {
-  collapseKey,
   cursorAfterRemoval,
   flatten,
   nextRowId,
@@ -99,7 +94,7 @@ import {
 } from "../desk/flatten";
 import type { DeskItem, DrawerView, SectionView } from "../desk/flatten";
 import type { SwipeAction } from "../desk/swipe";
-import { moreText } from "../desk/format";
+import { lineSummaryText, moreText } from "../desk/format";
 
 /** How often the header sentence re-states how long ago the last sync was. Ten
  * seconds is the granularity the sentence itself has ("just now" below that),
@@ -119,21 +114,23 @@ export function DeskRoute(): JSX.Element {
   const { actions, sync, store, pushToast, offerUndo, client } = useApp();
   const state = useMailState();
   const shell = useShell();
-  // FOLLOW UP (#58): the nudges due now, under the tray strip.
+  // FOLLOW UP (#58): the nudges due now — counted in the strip; the list, with
+  // its Done and Snooze, is on the in-tray page.
   const followUps = useFollowUps(
     client,
     state.accountId,
     state.deskPreferences?.followUp,
     state.lastSyncAt,
   );
-  const [followUpSnooze, setFollowUpSnooze] = useState<FollowUpItem | null>(null);
   // The LIST route, not the current one: settings sits on top of the desk
   // rather than replacing it (core/routes.ts listRouteOf).
   const listRoute: Route = useListRoute();
 
-  /** The tab is the URL's. A bare `#/inbox` is Review first: the half that asks
-   * for a decision is the half worth opening on. */
-  const tab: DeskTab = listRoute.page === "inbox" && listRoute.tab === "rest" ? "rest" : "review";
+  /** WHAT THE ENGINE LOADS. Always the Review-first plan: it fetches every
+   * area's above-the-line section and the counts in one pass, and a tab is
+   * only a window onto that. (The data layer's other plan, "rest", is the
+   * in-tray page's — core/sync.ts loadDesk.) */
+  const tab: DeskTab = "review";
   const scope: Id | null = listRoute.acct ?? null;
   const openId: Id | null = listRoute.m ?? null;
 
@@ -149,12 +146,6 @@ export function DeskRoute(): JSX.Element {
   // `refileOpen` above, and this is the one the pane's More menu opens.
   const [refilePickerOpen, setRefilePickerOpen] = useState(false);
   const [snoozeIds, setSnoozeIds] = useState<Id[] | null>(null);
-  const [trayOpen, setTrayOpen] = useState<boolean>(() => loadTrayOpen());
-  /** The sections folded to their headings (#375 increment 7) — remembered per
-   * device, because folding is what makes a dozen areas fit a phone and would
-   * be an odd thing to inflict on the monitor that had room for them. */
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => loadCollapsedSections());
-  const [openDrawers, setOpenDrawers] = useState<Set<Id>>(new Set());
   const [confirm, setConfirm] = useState<{ areaId: Id; name: string; count: number } | null>(null);
   const [archiving, setArchiving] = useState(false);
   // The line being considered, and what the server says it would show. Nothing
@@ -242,42 +233,73 @@ export function DeskRoute(): JSX.Element {
   const tray = useMemo(() => trayStats(trayRows, now), [trayRows, now]);
   const trayTotal = traySection?.total ?? 0;
 
+  /**
+   * THE TAB ON SCREEN. It is the URL's (`#/inbox/<tab>`), made real: a tab the
+   * desk does not know — a deleted area, a link from another account, one of
+   * the two halves this desk had before tabs — is All (ui/desk/tabModel.ts).
+   * The areas are "ready" once the reference data has landed
+   * (`cursor.Area`), which is the same signal the loading effect below waits
+   * for.
+   */
+  const areasReady = state.cursor.Area !== null;
+  const requestedTab = listRoute.page === "inbox" ? listRoute.tab : null;
+  const view = resolveTab(requestedTab, areas, areasReady);
+
+  const tabs = useMemo(
+    () =>
+      buildTabs(
+        areas,
+        summaryRows,
+        { all: t("desk.tab.all"), unsorted: t("desk.section.needsSorting") },
+        view,
+      ),
+    [areas, summaryRows, view],
+  );
+
   const sections: SectionView[] = useMemo(() => {
-    if (tab !== "review") return [];
-    return deskSections("review", areas).map((section) => {
-      const key = sectionKey(section.kind, section.areaId, scope);
-      const stored = state.sections[key];
-      return {
-        key,
-        areaId: section.areaId,
-        ids: sectionIds(state, key, { move: "inbox" }),
-        total: stored?.total ?? 0,
-        // The heading prints what the SUMMARY says the area holds, never the
-        // number of rows fetched.
-        count: areaCounts(summaryRows, section.areaId).review,
-        error: stored?.error ?? null,
-      };
-    });
-  }, [tab, areas, scope, state, summaryRows]);
+    return deskSections("review", areas)
+      .filter((section) => {
+        if (view === "all") return true;
+        if (view === UNSORTED) return section.areaId === null;
+        return section.areaId === view;
+      })
+      .map((section) => {
+        const key = sectionKey(section.kind, section.areaId, scope);
+        const stored = state.sections[key];
+        return {
+          key,
+          areaId: section.areaId,
+          ids: sectionIds(state, key, { move: "inbox" }),
+          total: stored?.total ?? 0,
+          // The label prints what the SUMMARY says the area holds, never the
+          // number of rows fetched.
+          count: areaCounts(summaryRows, section.areaId).review,
+          error: stored?.error ?? null,
+        };
+      });
+  }, [view, areas, scope, state, summaryRows]);
 
+  /** The drawers the tab shows. Their rows are fetched when the tab is opened
+   * (the effect below) and kept fresh by the engine from then on. */
   const drawers: DrawerView[] = useMemo(() => {
-    if (tab !== "rest") return [];
-    return areas.map((area) => {
-      const key = sectionKey("drawer", area.id, scope);
-      const stored = state.sections[key];
-      const open = openDrawers.has(area.id);
-      return {
-        areaId: area.id,
-        key,
-        open,
-        ids: open ? sectionIds(state, key, { move: "inbox" }) : [],
-        total: stored?.total ?? 0,
-        error: stored?.error ?? null,
-      };
-    });
-  }, [tab, areas, scope, state, openDrawers]);
+    if (view === UNSORTED) return [];
+    return areas
+      .filter((area) => view === "all" || area.id === view)
+      .map((area) => {
+        const key = sectionKey("drawer", area.id, scope);
+        const stored = state.sections[key];
+        return {
+          areaId: area.id,
+          key,
+          count: areaCounts(summaryRows, area.id).drawer,
+          ids: sectionIds(state, key, { move: "inbox" }),
+          total: stored?.total ?? 0,
+          error: stored?.error ?? null,
+        };
+      });
+  }, [view, areas, scope, state, summaryRows]);
 
-  /** key → area, so a "show more" on the rest tab knows which drawer to grow. */
+  /** key → area, so a "show more" below the line knows which drawer to grow. */
   const drawerByKey = useMemo(() => {
     const out = new Map<string, Id>();
     for (const drawer of drawers) out.set(drawer.key, drawer.areaId);
@@ -285,8 +307,8 @@ export function DeskRoute(): JSX.Element {
   }, [drawers]);
 
   const items: DeskItem[] = useMemo(
-    () => flatten({ tab, sections, drawers, trayCount: trayIds.length, collapsed }),
-    [tab, sections, drawers, trayIds.length, collapsed],
+    () => flatten({ view, sections, drawers }),
+    [view, sections, drawers],
   );
   /** The rows, flattened across every section — what `j`/`k` walk and what the
    * reading pane advances through. */
@@ -353,8 +375,30 @@ export function DeskRoute(): JSX.Element {
     setAnchor(null);
     setCursor(null);
     setRefileOpen(false);
-    setOpenDrawers(new Set());
-  }, [tab, scope]);
+  }, [view, scope]);
+
+  /**
+   * THE DRAWERS OF THE TAB ON SCREEN ARE FETCHED WHEN IT IS OPENED.
+   *
+   * Their rows are drawn below the line, so there is no longer a button to open
+   * them; the tab is the opening. Only what the summary says is there is asked
+   * for (a drawer counting 0 costs no query), and only once: a section that is
+   * loading, loaded or failed is left alone — a failed one is retried by
+   * `retry`, not by this effect, or a server having a bad minute would be asked
+   * again on every render. Once fetched, a drawer is kept fresh by the engine
+   * (core/sync.ts refreshDesk).
+   */
+  useEffect(() => {
+    if (!state.accountId || !areasReady) return;
+    const current = sync.currentDesk;
+    if (!current || current.scope !== scope) return;
+    for (const drawer of drawers) {
+      if (drawer.count === 0) continue;
+      const stored = state.sections[drawer.key];
+      if (stored && (stored.loadedAt != null || stored.loading || stored.error !== null)) continue;
+      void sync.loadDrawer(drawer.areaId);
+    }
+  }, [drawers, state.sections, state.accountId, areasReady, scope, sync]);
 
   // Keep the cursor pointing at a row that still exists — and when its row
   // leaves, on the row that took its place rather than the first one, or
@@ -524,7 +568,7 @@ export function DeskRoute(): JSX.Element {
   // -- navigation -------------------------------------------------------------
 
   const goToTab = useCallback(
-    (next: DeskTab) => {
+    (next: string) => {
       navigate({ page: "inbox", tab: next, ...(scope ? { acct: scope } : {}) });
     },
     [scope],
@@ -533,44 +577,6 @@ export function DeskRoute(): JSX.Element {
   const openTray = useCallback(() => {
     navigate({ page: "tray", ...(scope ? { acct: scope } : {}) });
   }, [scope]);
-
-  const toggleTray = useCallback(() => {
-    setTrayOpen((v) => {
-      saveTrayOpen(!v);
-      return !v;
-    });
-  }, []);
-
-  /** Fold or unfold one section, and remember it on this device. The write is
-   * inside the updater so the stored value is always the one that was actually
-   * applied rather than a second computation of it. */
-  const toggleSection = useCallback((areaId: Id | null) => {
-    const key = collapseKey(areaId);
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      saveCollapsedSections(next);
-      return next;
-    });
-  }, []);
-
-  const toggleDrawer = useCallback(
-    (areaId: Id) => {
-      setOpenDrawers((prev) => {
-        const next = new Set(prev);
-        if (next.has(areaId)) {
-          next.delete(areaId);
-          return next;
-        }
-        next.add(areaId);
-        // Opening is what fetches it — nothing is queried for a closed drawer.
-        void sync.loadDrawer(areaId);
-        return next;
-      });
-    },
-    [sync],
-  );
 
   const loadMore = useCallback(
     (sectionKeyName: string) => {
@@ -699,8 +705,15 @@ export function DeskRoute(): JSX.Element {
     void (async () => {
       await sync.poll();
       await sync.refreshDesk();
+      // A drawer that failed is not asked again by the effect that first asked
+      // for it (that would loop on a server having a bad minute), so asking
+      // again is this button's job.
+      const st = store.getState();
+      for (const drawer of drawers) {
+        if (st.sections[drawer.key]?.error != null) await sync.loadDrawer(drawer.areaId);
+      }
     })();
-  }, [sync]);
+  }, [sync, store, drawers]);
 
   /**
    * Opens the account switcher — which is TWO affordances answered by one
@@ -935,6 +948,15 @@ export function DeskRoute(): JSX.Element {
           ev.preventDefault();
           moveCursor(-1);
           return true;
+        // `[` and `]` step to the previous and next TAB (#151) — from anywhere on
+        // the desk, as `j`/`k` do, and clamped at the ends rather than wrapping.
+        // Neither is bound anywhere else outside the composer's editor, which
+        // owns them for outdent/indent and never reaches this chain.
+        case "[":
+        case "]":
+          ev.preventDefault();
+          goToTab(stepTab(tabs, view, ev.key === "]" ? 1 : -1));
+          return true;
         case "Enter":
         case "o":
           if (cursor) {
@@ -1043,6 +1065,9 @@ export function DeskRoute(): JSX.Element {
       open,
       state,
       areas,
+      tabs,
+      view,
+      goToTab,
       moveCursor,
       openMessage,
       replyTo,
@@ -1092,10 +1117,6 @@ export function DeskRoute(): JSX.Element {
           setSnoozeIds(null);
           return true;
         }
-        if (followUpSnooze) {
-          setFollowUpSnooze(null);
-          return true;
-        }
         return false;
       },
       clearSelection: () => {
@@ -1103,7 +1124,7 @@ export function DeskRoute(): JSX.Element {
         clearSelection();
         return true;
       },
-      blocksVerbs: () => paletteOpen || snoozeIds !== null || followUpSnooze !== null || confirm !== null,
+      blocksVerbs: () => paletteOpen || snoozeIds !== null || confirm !== null,
       handleVerb,
     };
     return () => {
@@ -1178,12 +1199,10 @@ export function DeskRoute(): JSX.Element {
     switch (item.kind) {
       case "heading":
         return (
-          <SectionHeading
+          <AreaLabel
             name={areaName(item.areaId)}
             count={item.count}
             needsSorting={item.areaId === null}
-            collapsed={item.collapsed}
-            onToggle={() => toggleSection(item.areaId)}
           />
         );
       case "row":
@@ -1207,9 +1226,27 @@ export function DeskRoute(): JSX.Element {
         return (
           <p className="desk-section-error">{t("desk.section.error", { error: item.message })}</p>
         );
-      case "line":
+      case "line": {
+        // On an area's tab the line summarises THAT area's drawer and says what
+        // the drawer does on its own; everywhere else it says the total.
+        const area = item.areaId ? state.areas[item.areaId] : undefined;
+        const sweepEnabled = state.deskPreferences?.drawerSweepEnabled ?? false;
+        const drawerCount = area ? areaCounts(summaryRows, area.id).drawer : counts.drawers;
         return (
           <TheLine
+            summary={lineSummaryText(
+              drawerCount,
+              area ? { periodDays: drawerPeriodDays(area, state.deskPreferences), sweepEnabled } : null,
+            )}
+            trailing={
+              area ? (
+                <ArchiveAll
+                  area={area.name}
+                  busy={archiving || drawerCount === 0}
+                  onArchiveAll={() => askArchiveDrawer(area.id)}
+                />
+              ) : null
+            }
             reviewCount={counts.review}
             drawerCount={counts.drawers}
             threshold={threshold}
@@ -1223,6 +1260,7 @@ export function DeskRoute(): JSX.Element {
             busy={lineBusy || lineUnknown}
           />
         );
+      }
       case "drawer": {
         const area = state.areas[item.areaId];
         if (!area) return null;
@@ -1236,15 +1274,21 @@ export function DeskRoute(): JSX.Element {
             // to off (#443). The row consults it here so it never promises an
             // archive that nothing performs.
             sweepEnabled={state.deskPreferences?.drawerSweepEnabled ?? false}
-            open={item.open}
             busy={archiving}
-            onToggle={() => toggleDrawer(item.areaId)}
             onArchiveAll={() => askArchiveDrawer(item.areaId)}
           />
         );
       }
       case "empty":
-        return <p className="desk-nothing">{t("desk.empty", { n: counts.drawers })}</p>;
+        return (
+          <p className="desk-nothing">
+            {item.view === "all"
+              ? t("desk.empty.all", { n: counts.drawers })
+              : t("desk.empty.area", {
+                  area: item.view === UNSORTED ? t("desk.section.needsSorting") : areaName(item.view),
+                })}
+          </p>
+        );
     }
   };
 
@@ -1292,6 +1336,9 @@ export function DeskRoute(): JSX.Element {
           selected: selected.has(item.id),
           current: openId === item.id,
           cell: "own",
+          // BELOW THE LINE: the drawer's mail, in the same grid and one step
+          // quieter (desk.css `.is-quiet`).
+          ...(item.below ? { quiet: true } : {}),
         };
       }
       case "heading":
@@ -1356,10 +1403,8 @@ export function DeskRoute(): JSX.Element {
             />
             <ShadowBanners notices={shadowNotices} />
             <KeyExpiryBanners keys={ownKeys} />
-            <TrayStrip
-              phone={phone}
-              open={trayOpen}
-              onToggle={toggleTray}
+            <DeskStrip
+              trayHref={formatRoute({ page: "tray", ...(scope ? { acct: scope } : {}) })}
               onOpenTray={openTray}
               count={trayIds.length}
               total={trayTotal}
@@ -1371,42 +1416,9 @@ export function DeskRoute(): JSX.Element {
               asOfSeconds={
                 header.kind === "offline" ? syncedAgoSeconds(state.lastSyncAt, now) : undefined
               }
-            >
-              {/* The phone's strip is one tappable line and shows no preview
-                  rows at all, so building them there would be five rows of
-                  work for a branch that never renders them. */}
-              {phone
-                ? null
-                : trayIds.slice(0, TRAY_PREVIEW_ROWS).map((id) => (
-                    <div className="desk-tray-row" key={`tray-${id}`}>
-                      {renderRow(id)}
-                    </div>
-                  ))}
-            </TrayStrip>
-            <FollowUpStrip
-              items={followUps.items}
-              now={now}
-              pending={followUps.pending}
-              onOpen={(item) => {
-                // A nudge is often for mail the desk has not loaded (a sent
-                // message, ten days old), so its conversation is fetched as it
-                // opens; the pane appears when the message lands.
-                if (item.threadId) void sync.loadThread(item.threadId, item.emailId, { open: true });
-                openMessage(item.emailId);
-              }}
-              onDone={(item) => {
-                void followUps.dismiss(item).then((ok) => {
-                  if (!ok) pushToast({ kind: "error", message: t("followUp.doneFailed") });
-                });
-              }}
-              onSnooze={(item) => setFollowUpSnooze(item)}
+              followUpCount={followUps.items.length}
             />
-            <DeskTabs
-              tab={tab}
-              reviewCount={counts.review}
-              restCount={counts.drawers}
-              onSelect={goToTab}
-            />
+            <DeskTabs tabs={tabs} selected={view} onSelect={goToTab} />
             {selected.size > 0 ? (
               <SelectionToolbar
                 count={selected.size}
@@ -1428,23 +1440,34 @@ export function DeskRoute(): JSX.Element {
             ) : null}
           </div>
 
-          <VirtualList
-            items={items}
-            scrollRef={paneRef}
-            chromeRef={chromeRef}
-            cursorIndex={rowIndexOf(items, cursor)}
-            renderItem={renderItem}
-            itemKey={itemKey}
-            rowAria={rowAriaOf}
-            keys={gridKeys}
-            gridId={DESK_GRID_ID}
-            // NAMED BY THE SELECTED TAB, which is also the tab that points its
-            // `aria-controls` back here (ui/desk/DeskTabs.tsx). A grid cannot also
-            // be a `tabpanel`, so the grid takes the panel's place and its name:
-            // "Review first 6" says which half you are in, which a fixed label
-            // for the list could not.
-            labelledBy={deskTabId(tab)}
-          />
+          {/* THE TAB PANEL, named by its tab (ui/desk/DeskTabs.tsx). The grid
+              sits inside it: a `role="grid"` cannot also be a `tabpanel`, and
+              the panel is what each tab's `aria-controls` names. */}
+          <div
+            role="tabpanel"
+            id={DESK_PANEL_ID}
+            {...(tabs.some((entry) => entry.id === view)
+              ? { "aria-labelledby": deskTabId(view) }
+              : {})}
+          >
+            <VirtualList
+              items={items}
+              scrollRef={paneRef}
+              chromeRef={chromeRef}
+              cursorIndex={rowIndexOf(items, cursor)}
+              renderItem={renderItem}
+              itemKey={itemKey}
+              rowAria={rowAriaOf}
+              keys={gridKeys}
+              gridId={DESK_GRID_ID}
+              // NAMED BY THE SELECTED TAB, as the panel around it is: "Bills, 4
+              // to review" says which area you are in, which a fixed label for
+              // the list could not.
+              {...(tabs.some((entry) => entry.id === view)
+                ? { labelledBy: deskTabId(view) }
+                : { label: t("desk.pane") })}
+            />
+          </div>
         </section>
 
         {open ? (
@@ -1508,15 +1531,6 @@ export function DeskRoute(): JSX.Element {
           // reading pane advances — the callback closes over THIS render's
           // list, which is the pre-action one advancePastOpen needs.
           onSnoozed={() => afterRemoval(snoozeIds)}
-        />
-      ) : null}
-      {followUpSnooze ? (
-        <SnoozeMenu
-          ids={[followUpSnooze.emailId]}
-          onClose={() => setFollowUpSnooze(null)}
-          // A snoozed message is not a candidate until it wakes (the server
-          // leaves it out), so its row leaves the strip now.
-          onSnoozed={() => followUps.remove(followUpSnooze.emailId)}
         />
       ) : null}
       {paletteOpen ? (

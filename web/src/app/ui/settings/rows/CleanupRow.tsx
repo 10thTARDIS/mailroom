@@ -145,10 +145,11 @@ export function CleanupBody(): JSX.Element {
   return (
     <>
       <form className="menu-group cleanup-controls" aria-label={t("cleanup.controls")} onSubmit={(e) => e.preventDefault()}>
-        <fieldset className="segmented">
+        <fieldset className="menu-group">
           <legend>{t("cleanup.groupBy")}</legend>
+          <div className="choice-row">
           {(["address", "domain", "list"] as const).map((g) => (
-            <label key={g} className="segmented-option">
+            <label key={g} className="radio">
               <input
                 type="radio"
                 name="cleanup-group"
@@ -161,15 +162,18 @@ export function CleanupBody(): JSX.Element {
               {t(`cleanup.groupBy.${g}`)}
             </label>
           ))}
+          </div>
         </fieldset>
-        <fieldset className="segmented">
+        <fieldset className="menu-group">
           <legend>{t("cleanup.sort")}</legend>
+          <div className="choice-row">
           {(["volume", "neglect"] as const).map((s) => (
-            <label key={s} className="segmented-option">
+            <label key={s} className="radio">
               <input type="radio" name="cleanup-sort" checked={sort === s} onChange={() => setSort(s)} />
               {t(`cleanup.sort.${s}`)}
             </label>
           ))}
+          </div>
         </fieldset>
         <label className="field">
           <span className="field-label">{t("cleanup.window")}</span>
@@ -338,7 +342,7 @@ function CleanupItem({
         // stays exactly its visible words (WCAG 2.5.3).
         <div className="cleanup-actions" role="group" aria-labelledby={nameId}>
           {stat.unsubscribeEmailId ? (
-            <button type="button" className="button button-quiet" aria-expanded={unsubOpen} onClick={openUnsub}>
+            <button type="button" className="button button-quiet" onClick={openUnsub}>
               {t("cleanup.unsubscribe")}
             </button>
           ) : null}
@@ -369,7 +373,6 @@ function CleanupItem({
             <button
               type="button"
               className="button button-quiet"
-              aria-expanded={blockForm !== null}
               disabled={busy || bulk.state !== null}
               onClick={() =>
                 setBlockForm((f) =>
@@ -442,6 +445,9 @@ function CleanupItem({
               <label key={d} className="radio">
                 <input
                   type="radio"
+                  // The form was just opened by a button; put the reader inside it
+                  // (this button no longer says it is expanded, so focus is the signal).
+                  autoFocus={d === "junk" && !isGroup}
                   name={`cleanup-block-${groupBy}-${stat.key}`}
                   checked={blockForm.dest === d}
                   onChange={() => setBlockForm({ ...blockForm, dest: d })}

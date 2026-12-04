@@ -3,11 +3,17 @@
 
 What Mailroom does to protect you when you open a message, and what you can decide yourself.
 
-**On this page:** [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [Attachments](#attachments) · [View the source](#view-the-source)
+**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [The sender card](#the-sender-card) · [Attachments](#attachments) · [View the source](#view-the-source)
 
 ![Reading a message in the dark theme, with a warning that the sender claims your own domain](../images/reading-dark.png)
 
 Message HTML is cleaned on the server and shown in a sandbox, so a message cannot run code on your device.
+
+## The toolbar
+
+Above an open message, the toolbar always shows the same five actions in the same order: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. When the pane is too narrow for their words, they turn into icons with the same names (hold the pointer over one to see its name) instead of moving anywhere else. **More** holds the same items every time: **Mute conversation**, **Forward**, **Delete**, **Pin**, **Important**, **Label**, **Re-file** (when you have areas), **Create rule**, **Print** and **View source…**, plus **Does not need sorting** on a message Mailroom still has a question about.
+
+On a phone, or a window 740 px wide or less, the toolbar is docked to the bottom with the same five actions as icons, followed by **More**: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. Each icon carries its name for screen readers, and shows it as a tooltip when you hover over it with a mouse.
 
 ## Remote images
 
@@ -15,7 +21,7 @@ Many emails load pictures from the internet. Doing so tells the sender you opene
 
 - Choose **Show remote content** to load them for this message. They load through your own server, so the sender learns that you opened it but not where you are.
 - Choose **Always allow this sender** to load images from that sender from now on. **Always allow anyone at** the domain is broader, so it also covers senders you have not seen yet.
-- To undo, choose **Stop allowing** on the message, or go to Settings → **Reading and safety**, where **Senders whose images load** lists everything you have allowed.
+- To undo, choose **Stop allowing** on the message, or go to Settings → **Privacy and security** → **Senders**, under **Reading and safety**, where **Senders whose images load** lists everything you have allowed. The sender card's **Images** button does the same for one sender (see [The sender card](#the-sender-card)).
 
 ## Tracking pixels
 
@@ -37,6 +43,22 @@ Mailroom checks whether a message really came from who it claims. A warning appe
 
 Messages with a warning are never sorted into an area by [learned sorting](sorting.md#learned-sorting).
 
+## The sender card
+
+Click or tap a sender's name to open their card. It is a small card that fits on one screen, even a short one, and has four parts:
+
+1. **The sender**: their name (a link to their contact page if you have saved them) and their address.
+2. **One row of short actions**:
+   - **Images** always loads pictures from this address (press it again to stop).
+   - **VIP** marks them as important.
+   - **Block** asks where their new mail should go (Junk or Trash) and whether to move what is already here. It becomes **Unblock** once blocked.
+   - **Contact** adds them to your contacts, or opens their page if they are already saved.
+   - **More** (**⋯**) holds **Move all from … to…**, **Create a rule from this message…**, the address of yours they write to and why the message was ranked where it was.
+3. **Area**: where this sender's mail goes and who put it there (for example "Primary, by learned sorting"), with **Change area** to file this message elsewhere.
+4. **Learned sorting**: what Mailroom has learned about the sender, with **Forget this sender** and the trust switch. See [Learned sorting](sorting.md#learned-sorting).
+
+On a phone the card is a sheet that slides up from the bottom, and the menus it opens appear along the bottom of the screen so they are never cut off. Press `Esc`, or drag the sheet down, to close it.
+
 ## Attachments
 
 Every attachment is scanned for viruses before you can open it. Attachments on old mail are checked again, against today's virus database, when you open the message or download a file. If the scanner is unavailable the earlier result is used and the check retries later.
@@ -45,7 +67,7 @@ Every attachment is scanned for viruses before you can open it. Attachments on o
 
 A file the scanner flagged, or could not check (often because it is password-protected or encrypted), is **Withheld**. You see why: "The scanner flagged this file as malware" or "The scanner could not check this file". It cannot be opened, saved or forwarded.
 
-If you are certain what it is, choose **Release** and then **Release anyway**. Releasing applies to every copy of the same file, now and later.
+If you are certain what it is, choose **Release**; for a flagged file Mailroom asks once more, and you choose **Release anyway**. The same two words are on the attachment and in the viewer. Releasing applies to every copy of the same file, now and later.
 
 > **Important:** A flagged file is a real risk to the device that opens it. Release only files you know and trust.
 

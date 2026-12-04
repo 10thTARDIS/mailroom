@@ -1212,9 +1212,16 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
     setRules(rs);
   }, [actions]);
 
+  // NOT BEFORE THE SESSION HAS LANDED. Opened cold (a reload on `#/settings/rules`), this
+  // mounted before the JMAP client had fetched its session, so `listRules` threw
+  // "not connected" - a transport error - and the page said "Could not load your rules:
+  // the server is unreachable" about a server that had not been asked. The account id
+  // is what says the session is in; the Settings route waits for it the same way.
+  const sessionAccountId = state.accountId;
   useEffect(() => {
+    if (!sessionAccountId) return;
     void reload();
-  }, [reload]);
+  }, [reload, sessionAccountId]);
 
   const remove = async (rule: Rule): Promise<void> => {
     if (!window.confirm(t("rules.deleteConfirm", { name: rule.name }))) return;
@@ -1343,7 +1350,6 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
                           <button
                             type="button"
                             className="link-button"
-                            aria-expanded={applying === r.id}
                             onClick={() => {
                               setTightening(null);
                               setApplying(applying === r.id ? null : r.id);
@@ -1358,7 +1364,6 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
                           <button
                             type="button"
                             className="link-button"
-                            aria-expanded={tightening === r.id}
                             onClick={() => {
                               setApplying(null);
                               setTightening(tightening === r.id ? null : r.id);
@@ -1384,7 +1389,7 @@ export function RulesBody({ initialDraft }: { initialDraft?: RuleDraft }): JSX.E
                         >
                           {t("rules.edit")}
                         </button>
-                        <button type="button" className="link-button" onClick={() => void remove(r)}>
+                        <button type="button" className="link-button button-danger" onClick={() => void remove(r)}>
                           {t("rules.delete")}
                         </button>
                       </span>

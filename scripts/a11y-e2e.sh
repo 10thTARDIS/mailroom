@@ -160,6 +160,28 @@
 #                                 suggestions) is off the screen, cut off,
 #                                 not scrollable to its last item, or covered
 #                                 (#880; axe cannot see this class of defect)
+#    37  WRAP                   — a toolbar wraps onto a second line or runs past its
+#                                 edge at 1440/1024/768/390/320 px (composer
+#                                 formatting bar and Send row, reading toolbar, desk
+#                                 selection toolbar, top bar), or the guard's own
+#                                 injected wide control was not reported (#162)
+#    38  SETTINGSFIT            — Settings (v1.105 beta 4): not beside the app's
+#                                 sidebar (or the phone's header and bottom bar),
+#                                 the sidebar not marking it current, no visible
+#                                 "Back to mail", the page scrolling sideways, the
+#                                 panels spanning under 70% of the page at 1920 px
+#                                 and wider (WIDTHUSE), a <details> / aria-expanded
+#                                 toggle / control named More, Show, Advanced or
+#                                 Expand anywhere in it (NOTHINGHIDDEN), one Escape
+#                                 not leaving it on a laptop, or an in-run control
+#                                 staying green
+#    39  SERVERFILTERS           — Settings › Rules and filters › Server filters
+#                                 (#29): a block not named by its account, an
+#                                 unnamed control, no header-name field for
+#                                 Another header, Move not ticking Stop, the
+#                                 generated script off screen, a disclosure, or
+#                                 Save with no visible outcome. The lane has no
+#                                 ManageSieve server: only the refusal is run.
 #    34  RISKY                  — the risky-file question (ADR-056): a risky
 #                                 file downloaded without the alertdialog, Cancel
 #                                 or Escape downloaded anyway, "Download anyway"
@@ -189,6 +211,11 @@
 # Usage:  scripts/a11y-e2e.sh
 #         MAILROOM_IMAGE=mailroom:test scripts/a11y-e2e.sh
 #         A11Y_SHOT_DIR=/tmp/shots scripts/a11y-e2e.sh     # also save API-key screenshots
+#         A11Y_SHOT_DIR=/tmp/shots A11Y_SHOTS_ONLY=1 scripts/a11y-e2e.sh   # only the design pictures
+#         A11Y_SHOT_DIR=/tmp/shots A11Y_SHOTS_ONLY=1 A11Y_SHOT_SIZES=1920,3840 scripts/a11y-e2e.sh   # only some sizes
+#         A11Y_SHOT_ALL=1 ...                           # the design pictures cover all 18 Settings sections, full height
+#         A11Y_UNIQ_PREFIX=me- scripts/a11y-e2e.sh      # every docker object this run makes carries the prefix
+#         A11Y_SETTINGS_ONLY=1 scripts/a11y-e2e.sh      # only the Settings layout check (exit 38)
 #         A11Y_CONTRAST_REPORT=1 scripts/a11y-e2e.sh    # measure AAA, gate nothing
 #
 # A11Y_CONTRAST_REPORT=1 is how scripts/a11y-contrast.allow is (re)written: it
@@ -209,8 +236,8 @@ MSYS_NO_PATHCONV=1; export MSYS_NO_PATHCONV
 # design. Every Docker object name (and the built image tag) carries $UNIQ so
 # cleanup can only ever touch this run's own objects (#502; same idiom as
 # scripts/integration-test.sh).
-UNIQ="$$-$(od -An -N4 -tu4 < /dev/urandom 2>/dev/null | tr -dc '0-9' || date +%s)"
-[ -n "${UNIQ#*-}" ] || UNIQ="$$-$(date +%s)"
+UNIQ="${A11Y_UNIQ_PREFIX:-}$$-$(od -An -N4 -tu4 < /dev/urandom 2>/dev/null | tr -dc '0-9' || date +%s)"
+[ -n "${UNIQ#*-}" ] || UNIQ="${A11Y_UNIQ_PREFIX:-}$$-$(date +%s)"
 
 IMAGE="${MAILROOM_IMAGE:-mailroom:a11y-e2e-$UNIQ}"
 PG_IMAGE="${PG_IMAGE:-postgres:18}"
@@ -1639,7 +1666,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     newsletter: { id: newsletter.id, subject: newsletter.subject },
     risky,
     rescan,
-    drawerArea: { name: drawers[0].areaName, count: drawers[0].drawer },
+    drawerArea: { id: drawers[0].areaId, name: drawers[0].areaName, count: drawers[0].drawer },
     messages: mail.map((m) => ({
       id: m.id,
       subject: m.subject,
@@ -2291,6 +2318,12 @@ CHKC=$(docker create --network "$NET" --shm-size=1g \
   -e A11Y_CONTRAST_REPORT="${A11Y_CONTRAST_REPORT:-0}" \
   -e A11Y_PREFS_SET_DELAY_MS="${A11Y_PREFS_SET_DELAY_MS:-1500}" \
   -e A11Y_SHOTS="$([ -n "${A11Y_SHOT_DIR:-}" ] && echo 1 || echo 0)" \
+  -e A11Y_SHOTS_ONLY="${A11Y_SHOTS_ONLY:-0}" \
+  -e A11Y_SETTINGS_ONLY="${A11Y_SETTINGS_ONLY:-0}" \
+  -e A11Y_SHOT_SIZES="${A11Y_SHOT_SIZES:-}" \
+  -e A11Y_SHOT_ALL="${A11Y_SHOT_ALL:-0}" \
+  -e A11Y_SHOT_SECTIONS="${A11Y_SHOT_SECTIONS:-}" \
+  -e A11Y_SHOT_DIAG="${A11Y_SHOT_DIAG:-0}" \
   --entrypoint node "$CHROME_IMAGE" /tmp/a11y-check.cjs)
 docker cp "$REPO_HOST/scripts/a11y-check.cjs" "$CHKC:/tmp/a11y-check.cjs" >/dev/null
 docker cp "$REPO_HOST/scripts/a11y-contrast.allow" "$CHKC:/tmp/a11y-contrast.allow" >/dev/null

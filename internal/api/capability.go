@@ -45,6 +45,7 @@ func capabilityObjects() map[string]any {
 		capDesk:            deskCapability(),
 		capCalendar:        calendarCapability(),
 		capOutOfOffice:     map[string]any{},
+		capServerFilters:   serverFiltersCapability(),
 		capAPIKeys:         apiKeysCapability(),
 		capDevices:         map[string]any{},
 		capActivity:        activityCapability(),
@@ -264,6 +265,9 @@ var methodCapabilities = map[string]string{
 	"OutOfOffice/get":         capOutOfOffice,
 	"OutOfOffice/set":         capOutOfOffice,
 	"OutOfOffice/check":       capOutOfOffice,
+	"ServerFilters/get":       capServerFilters,
+	"ServerFilters/set":       capServerFilters,
+	"ServerFilters/check":     capServerFilters,
 	"DeskPreferences/changes": capDesk,
 	"DeskPreferences/set":     capDesk,
 

@@ -1,25 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE DESK AS ONE FLAT LIST (#375 increment 3).
+// THE DESK AS ONE FLAT LIST (#375 increment 3, reshaped by #151 into tabs).
 //
-// The desk draws several lists at once — an area per section, Needs sorting,
-// the line, a drawer per area — and it has to virtualise them, because a drawer
-// legitimately holds months of mail (the sweep is what keeps it from growing
-// without bound, and the sweep defaults to off). Virtualising N nested lists is
-// N scroll containers, N sets of arithmetic and N places for the keyboard
-// cursor to fall between; virtualising ONE list of equal-height items is the
-// arithmetic already written and tested in core/desk.ts (virtualWindow).
+// The desk draws several lists at once — an area's mail above the line, then
+// the line, then the drawers below it — and it has to virtualise them, because
+// a drawer legitimately holds months of mail (the sweep is what keeps it from
+// growing without bound, and the sweep defaults to off). Virtualising N nested
+// lists is N scroll containers, N sets of arithmetic and N places for the
+// keyboard cursor to fall between; virtualising ONE list of equal-height items
+// is the arithmetic already written and tested in core/desk.ts (virtualWindow).
 //
 // So the whole tab becomes a single `DeskItem[]` in display order, every item
 // one row tall (`--desk-row-h`), and everything downstream — the window, the
-// cursor, `j`/`k` walking ACROSS section boundaries and into an open drawer —
-// is an index into that one array. This module is that translation, and it is
-// pure: it takes what the store already decided (which ids are visible, what
-// the server counted) and returns the order they are drawn in. No React, no
-// measurement, nothing that knows a pixel.
+// cursor, `j`/`k` walking ACROSS the line and into the drawer — is an index
+// into that one array. This module is that translation, and it is pure: it
+// takes what the store already decided (which ids are visible, what the server
+// counted) and returns the order they are drawn in. No React, no measurement,
+// nothing that knows a pixel.
 
 import type { Id } from "../../../core/jmap/types";
-import type { DeskTab } from "../../../core/desk";
 
 /**
  * One drawn row of the desk, whatever kind of thing it is.
@@ -32,30 +31,30 @@ import type { DeskTab } from "../../../core/desk";
  * items, not a taller one.
  */
 export type DeskItem =
-  /** An area's heading. `count` is what the SUMMARY says the area holds (the
-   * number the heading prints); `total` is what the SECTION's own query said,
-   * which is what "Show 50 more of 218" is a bound on. They are two different
-   * measurements and are deliberately not collapsed. */
-  | {
-      kind: "heading";
-      section: string;
-      areaId: Id | null;
-      count: number;
-      total: number;
-      /** Folded to its heading (#375 increment 7). Carried on the ITEM rather
-       * than looked up again by the renderer, so what `aria-expanded` says and
-       * what the list actually emitted are the same decision. */
-      collapsed: boolean;
-    }
-  | { kind: "row"; id: Id; section: string }
+  /** A NON-INTERACTIVE label on the All tab: which area the rows under it are
+   * in. `count` is what the SUMMARY says the area holds (the number the label
+   * prints); `total` is what the SECTION's own query said, which is what "Show
+   * 50 more of 218" is a bound on. They are two different measurements and are
+   * deliberately not collapsed. There is no fold: the tabs are how the desk is
+   * narrowed now (#151). */
+  | { kind: "heading"; section: string; areaId: Id | null; count: number; total: number }
+  /** `below` is true for a drawer's mail — the rows under the line, drawn
+   * quieter in the same grid. */
+  | { kind: "row"; id: Id; section: string; below: boolean }
   | { kind: "more"; section: string; remaining: number }
   /** A section whose query failed, IN PLACE OF ITS ROWS. An errored section
    * must never render as an empty one: "this area has no mail" and "we could
    * not ask" are different facts, and only one of them is good news. */
   | { kind: "error"; section: string; message: string }
-  | { kind: "line" }
-  | { kind: "drawer"; areaId: Id; open: boolean }
-  | { kind: "empty" };
+  /** THE LINE. `areaId` is the area whose drawer it summarises on an area's
+   * own tab, and null where the summary is the whole desk's (All, and Needs
+   * sorting, which has no drawer). */
+  | { kind: "line"; areaId: Id | null }
+  /** A drawer's sub-label on the All tab, where several drawers share the
+   * space below the one line. Not a control that opens anything: the rows are
+   * there already. */
+  | { kind: "drawer"; areaId: Id }
+  | { kind: "empty"; view: string };
 
 /** One surface section — an area's, or Needs sorting's (`areaId: null`) — as
  * the store currently has it. */
@@ -68,64 +67,42 @@ export interface SectionView {
   ids: Id[];
   /** What the server's own `calculateTotal` said this section holds. */
   total: number;
-  /** What the heading prints (Area/getSummary through desk.areaCounts). */
+  /** What the label prints (Area/getSummary through desk.areaCounts). */
   count: number;
   error: string | null;
 }
 
-/** One drawer on Everything else. Closed drawers carry no ids — nothing has
- * been fetched for them, and their count comes from the summary. */
+/** One area's drawer. Its rows are fetched when the tab that shows it is
+ * opened, so before that `ids` is empty while `count` (from the summary) is
+ * not. */
 export interface DrawerView {
   areaId: Id;
   key: string;
-  open: boolean;
+  /** What the summary says the drawer holds. */
+  count: number;
   ids: Id[];
   total: number;
   error: string | null;
 }
 
-/**
- * What Needs sorting is called in the collapsed set.
- *
- * Its `areaId` is null — that is what "no area claims this mail" means — and
- * null is not a key. A literal string is, it survives the JSON-free
- * localStorage round trip in app/prefs.ts unchanged, and it cannot collide with
- * a ULID (ADR-007: Crockford base32, uppercase, 26 characters).
- */
+/** What Needs sorting is called as a tab id and in a link. Its `areaId` is null
+ * — that is what "no area claims this mail" means — and null is not something
+ * a URL can carry. A literal string is, and it cannot collide with a ULID
+ * (ADR-007: Crockford base32, uppercase, 26 characters). */
 export const UNSORTED = "unsorted";
 
-/** The collapsed-set key for a section, which is its area or the sentinel. */
-export function collapseKey(areaId: Id | null): Id | typeof UNSORTED {
-  return areaId ?? UNSORTED;
-}
-
 export interface DeskModel {
-  tab: DeskTab;
-  /** Review first: every area in draw order, Needs sorting last
-   * (desk.deskSections). */
+  /** The tab on screen: `all`, an area's id, or `unsorted`. */
+  view: string;
+  /** The surface sections the tab shows, in draw order — every area and Needs
+   * sorting on All, the one section on any other tab. */
   sections: SectionView[];
-  /** Everything else: one per area, position order. */
+  /** The drawers the tab shows, in area order. Empty on Needs sorting. */
   drawers: DrawerView[];
-  /** How many rows the in-tray strip currently has. The strip is not part of
-   * the virtualised list — it is chrome above it — but "is this desk empty"
-   * is a question about the tray as well as the sections. */
-  trayCount: number;
-  /**
-   * The sections folded to their headings (#375 increment 7), by area id —
-   * with `"unsorted"` standing for Needs sorting, which has no area to be
-   * named by.
-   *
-   * A SET RATHER THAN A FLAG ON EACH SECTION, because this is a per-DEVICE
-   * memory (app/prefs.ts) about a list the server knows nothing about: the
-   * sections are rebuilt from the store on every render, and a flag inside
-   * them would have to be re-applied at every rebuild. Optional so every
-   * existing caller — and every existing test — means "nothing is folded".
-   */
-  collapsed?: ReadonlySet<Id | typeof UNSORTED>;
 }
 
 /**
- * Whether Review first has genuinely nothing to show.
+ * Whether the part ABOVE the line has genuinely nothing to show.
  *
  * A section with an ERROR is not empty, it is UNKNOWN. Counting it as empty
  * would put "Nothing to review" over a query that failed — the same wrong
@@ -133,68 +110,52 @@ export interface DeskModel {
  * thing a mail client must never do (core/sync.ts says so where the desk's
  * per-section errors are set).
  */
-function reviewIsEmpty(model: DeskModel): boolean {
-  if (model.trayCount > 0) return false;
+function surfaceIsEmpty(model: DeskModel): boolean {
   return model.sections.every((s) => s.ids.length === 0 && s.error === null);
 }
 
 /**
- * The tab, flattened, in display order.
+ * The tab, flattened, in display order:
  *
- * Review first:  section heading, its rows, its "show more" — for every area,
- *                including the ones holding NOTHING (an empty area still shows
- *                its heading with 0, because the user has to be able to see
- *                that the partition is whole) — then THE LINE, last, because on
- *                this tab the line is the floor: everything above it is what
- *                you are being shown, and the drawers are on the other side.
+ *   the mail above the line   (per area, under a label, on All only)
+ *   THE LINE
+ *   the mail below it         (per drawer, under a label, on All only)
  *
- * Everything else: THE LINE first — here it is the ceiling, with the drawers
- *                hanging below it — then one closed row per drawer, with its
- *                rows underneath only when it is open. A closed drawer
- *                contributes exactly one item, which is what lets the first
- *                paint of this tab happen without waiting for any drawer's
- *                contents.
+ * On All the labels are what tells the areas apart; on an area's own tab the
+ * tab IS the label and the rows have nothing above them. An area with nothing
+ * to show is left out of All rather than printed as a label over nothing — the
+ * tab row is where every area stays visible, so the partition is still whole.
  *
- * THE EMPTY STATE REPLACES THE SECTIONS, it does not sit above them. With
- * nothing in the tray and nothing in any area, a column of a dozen headings
- * each saying `0` states the same fact twelve times; the one sentence
- * ("Nothing in the tray. Nothing to review. N in drawers.") says it once and
- * says the third part, which the headings cannot. The tabs and the line remain
- * either way — they are how you get to the mail that IS there.
+ * THE EMPTY STATE REPLACES THE ROWS ABOVE THE LINE, it does not sit above
+ * them: with nothing to review one sentence says so, and the line and the
+ * drawer under it stay, because they are how you get to the mail that IS there.
  */
 export function flatten(model: DeskModel): DeskItem[] {
   const items: DeskItem[] = [];
+  const labelled = model.view === "all";
 
-  if (model.tab === "review") {
-    if (reviewIsEmpty(model)) {
-      items.push({ kind: "empty" });
-      items.push({ kind: "line" });
-      return items;
-    }
+  if (surfaceIsEmpty(model)) {
+    items.push({ kind: "empty", view: model.view });
+  } else {
     for (const section of model.sections) {
-      const collapsed = model.collapsed?.has(collapseKey(section.areaId)) ?? false;
-      items.push({
-        kind: "heading",
-        section: section.key,
-        areaId: section.areaId,
-        count: section.count,
-        total: section.total,
-        collapsed,
-      });
-      // FOLDED: THE HEADING AND NOTHING ELSE (#375 increment 7). Not the rows,
-      // not the "show more", and not the section's error either — which is the
-      // one exception worth stating out loud, because "an errored section must
-      // never render as an empty one" is the rule two comments up. It does not
-      // render as an empty one: it renders as a FOLDED one, with the summary's
-      // count still printed beside its name and the fold one tap from being
-      // undone, and the connection state is on the header sentence above
-      // regardless. What the user hid stays hidden until they ask for it back.
-      if (collapsed) continue;
+      const has = section.ids.length > 0 || section.error !== null;
+      if (labelled && !has) continue;
+      if (labelled) {
+        items.push({
+          kind: "heading",
+          section: section.key,
+          areaId: section.areaId,
+          count: section.count,
+          total: section.total,
+        });
+      }
       if (section.error !== null) {
         items.push({ kind: "error", section: section.key, message: section.error });
         continue;
       }
-      for (const id of section.ids) items.push({ kind: "row", id, section: section.key });
+      for (const id of section.ids) {
+        items.push({ kind: "row", id, section: section.key, below: false });
+      }
       // A BOUND, REPORTED. `ids.length < total` means the window is a slice of
       // the section and not the section, so the button says how much is
       // missing rather than the list quietly ending (CLAUDE.md: a bounded
@@ -207,25 +168,22 @@ export function flatten(model: DeskModel): DeskItem[] {
         });
       }
     }
-    items.push({ kind: "line" });
-    return items;
   }
 
-  items.push({ kind: "line" });
-  if (model.drawers.length === 0) {
-    // No areas at all: there are no drawers to draw and no sections either, so
-    // the tab would otherwise be a line over nothing.
-    items.push({ kind: "empty" });
-    return items;
-  }
+  const single = !labelled && model.drawers.length === 1 ? (model.drawers[0] as DrawerView) : null;
+  items.push({ kind: "line", areaId: single ? single.areaId : null });
+
   for (const drawer of model.drawers) {
-    items.push({ kind: "drawer", areaId: drawer.areaId, open: drawer.open });
-    if (!drawer.open) continue;
+    const has = drawer.ids.length > 0 || drawer.error !== null || drawer.count > 0;
+    if (!has) continue;
+    if (labelled) items.push({ kind: "drawer", areaId: drawer.areaId });
     if (drawer.error !== null) {
       items.push({ kind: "error", section: drawer.key, message: drawer.error });
       continue;
     }
-    for (const id of drawer.ids) items.push({ kind: "row", id, section: drawer.key });
+    for (const id of drawer.ids) {
+      items.push({ kind: "row", id, section: drawer.key, below: true });
+    }
     if (drawer.ids.length < drawer.total) {
       items.push({
         kind: "more",

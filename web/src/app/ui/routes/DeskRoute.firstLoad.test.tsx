@@ -59,7 +59,7 @@ vi.mock("../useMediaQuery", async (orig) => ({
 }));
 vi.mock("../desk/DeskHeader", () => ({ DeskHeader: () => null }));
 vi.mock("../desk/ShadowBanner", () => ({ ShadowBanners: () => null }));
-vi.mock("../desk/TrayStrip", async (orig) => ({ ...(await orig<object>()), TrayStrip: () => null }));
+vi.mock("../desk/DeskStrip", async (orig) => ({ ...(await orig<object>()), DeskStrip: () => null }));
 vi.mock("../PaneSplitter", () => ({ PaneSplitter: () => null }));
 vi.mock("../ThreadPane", () => ({ ThreadPane: () => null }));
 
@@ -219,7 +219,7 @@ describe("the first desk load before the areas are known (#673)", () => {
   });
 
   it("puts the cursor on the top of the desk, not on Needs sorting", async () => {
-    navigate({ page: "inbox", tab: "review" }, { replace: true });
+    navigate({ page: "inbox", tab: null }, { replace: true });
     flushSync(() => root.render(<DeskRoute />));
     // The boot sequence, as App does it: connect, reference data, then a view.
     const started = engine.start({ kind: "role", role: "inbox" });

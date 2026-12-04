@@ -8,8 +8,9 @@
 // rewritten by the agent it is asking about.
 //
 // RECIPIENTS FIRST, because "who receives this" is the decision. To, Cc and Bcc
-// are separate lists, each shown in full or with a "Show all N" control — never
-// cut short silently. Anyone the envelope delivers to who is not in the headers
+// are separate lists, each shown IN FULL with its count beside the name — never cut
+// short, and (since v1.105 beta 4) never behind a "Show all" either: a decision about
+// who receives a message is exactly where a folded list is a dark pattern. Anyone the envelope delivers to who is not in the headers
 // gets a list of their own, in the warning tone: they would receive the message
 // without appearing on it.
 //
@@ -43,10 +44,6 @@ import {
 import type { PendingView } from "./model";
 import { Untrusted } from "./Untrusted";
 
-/** Addresses shown before "Show all". */
-export const RECIPIENTS_SHOWN = 8;
-/** Subjects / names shown before "Show all". */
-const ITEMS_SHOWN = 5;
 
 /** "12 Nov 2026, 09:30" — a scheduled send's due time. */
 export function sendAtText(iso: string): string {
@@ -219,8 +216,6 @@ export function PendingDetails({ view, api }: { view: PendingView; api: ApiKeysA
 }
 
 function AddressRow({ label, list, warn = false }: { label: string; list: readonly string[]; warn?: boolean }): JSX.Element {
-  const [all, setAll] = useState(false);
-  const shown = all ? list : list.slice(0, RECIPIENTS_SHOWN);
   return (
     <>
       <dt className={warn ? "is-warn" : undefined}>
@@ -228,43 +223,31 @@ function AddressRow({ label, list, warn = false }: { label: string; list: readon
       </dt>
       <dd className={warn ? "is-warn" : undefined}>
         <ul className="pending-addresses">
-          {shown.map((a, i) => (
+          {list.map((a, i) => (
             <li key={`${i}-${a}`}>
               <Untrusted text={a} />
             </li>
           ))}
         </ul>
-        {list.length > RECIPIENTS_SHOWN ? (
-          <button type="button" className="link-button" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-            {all ? t("apiKeys.pending.showFewer") : t("apiKeys.pending.showAll", { count: list.length })}
-          </button>
-        ) : null}
       </dd>
     </>
   );
 }
 
-/** Names or subjects, each its own isolated item; "Show all" past five. When
- * the server stored fewer than the total (it keeps at most 20 names and 5
- * subjects), the list says how many it holds. */
+/** Names or subjects, each its own isolated item, all of them. When the server
+ * stored fewer than the total (it keeps at most 20 names and 5 subjects), the list
+ * says how many it holds. */
 function ItemList({ items, total }: { items: readonly string[]; total: number }): JSX.Element | null {
-  const [all, setAll] = useState(false);
   if (items.length === 0) return null;
-  const shown = all ? items : items.slice(0, ITEMS_SHOWN);
   return (
     <>
       <ul className="pending-items">
-        {shown.map((s, i) => (
+        {items.map((s, i) => (
           <li key={`${i}-${s}`}>
             <Untrusted text={s} />
           </li>
         ))}
       </ul>
-      {items.length > ITEMS_SHOWN ? (
-        <button type="button" className="link-button" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-          {all ? t("apiKeys.pending.showFewer") : t("apiKeys.pending.showAll", { count: items.length })}
-        </button>
-      ) : null}
       {total > items.length ? (
         <p className="field-hint">{t("apiKeys.pending.namesBound", { shown: items.length, total })}</p>
       ) : null}

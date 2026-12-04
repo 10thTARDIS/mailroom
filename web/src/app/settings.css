@@ -18,187 +18,401 @@
 
 /* ---- the page ----------------------------------------------------------- */
 
-/* Wider and taller than the ordinary .sheet: twelve rows, each with three lines
-   of chrome, do not fit in 640×70vh, and a settings page that scrolled in a
-   narrow column would hide the row a search just found. Still an OVERLAY — the
-   list underneath keeps its scroll position and its selection, so this is never a
-   full-screen cover. */
-.settings-page {
-  width: min(760px, calc(100vw - 32px));
-  max-height: 84vh;
-  top: 6vh;
+/* THE PAGE (v1.105 beta 4, #30). A PLACE IN THE APP, not a card over it: it fills the
+   content area BESIDE the sidebar (ui/App.tsx renders it as the Shell's child, in a
+   `<main class="content settings-content">`), under the app's own top bar and, on a
+   phone, above its bottom bar. Beta 3 was `position: fixed; inset: 0` over the whole
+   window, which is why the sidebar vanished and why leaving it took a hunt for a ✕.
+
+   ITS HEIGHT COMES FROM THE GRID IT IS A CHILD OF (`.content` stretches to the
+   workspace row), and it scrolls INSIDE: the section column and the open section each
+   scroll on their own, so a short window never hides the last section and a long
+   section never scrolls the column away. `overflow: hidden` on the content element is
+   what lets a grid item be smaller than its content (the automatic minimum size). */
+.settings-content {
+  overflow: hidden;
 }
 
-.settings-header-actions {
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* The raised face, which is what the sheet was and what every muted word in the
+     page's allowlist was measured on (5.9:1). --bg is the grey behind the desk
+     (5.3:1). */
+  background: var(--bg-raised);
+  color: var(--fg);
+}
+
+.settings-header {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-/* The search field spans the page: it filters all twelve rows, and a control that
-   sat in a column would look like it belonged to the row beside it. */
-.settings-search {
-  padding: 12px 16px 4px;
+  flex: none;
+  padding: 8px 16px;
+  background: var(--bg-sunken);
   border-bottom: 1px solid var(--border);
 }
 
+.settings-header h1 {
+  margin: 0;
+  font-size: 1.1429rem;
+}
+
+/* THE WAY OUT: first in the header, a real button with words in it. */
+.settings-exit {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* THE TWO COLUMNS: the section list, and the open section taking EVERYTHING that is
+   left. The list is a fixed readable width; the section is not capped, because what
+   is capped is a line of prose inside a panel (`.setting-body p` below), never the
+   page. On a 4K or an ultrawide screen the extra width goes to more columns of
+   panels. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* THE SECTION COLUMN. It scrolls on its own, so a short window never pushes the
+   last section out of reach, and the search sits above it. */
+.settings-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+
+/* ONE SECTION, AT FULL HEIGHT: this is the only thing that scrolls on the right. */
+.settings-main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px 32px;
+}
+
+.settings-main > section {
+  max-width: none;
+}
+
+/* THE PANELS: a grid of cards that fills the width it is given.
+
+   `auto-fit` (not `auto-fill`) is the point: empty tracks COLLAPSE, so a section with
+   one panel gives it the whole row, a section with two gives each half of it, and a
+   wide window shows as many columns as there are panels to put in them, up to what
+   fits at 26rem each. `min(100%, 26rem)` is what lets a 320 px phone have one column
+   without a horizontal scrollbar. The same structure at every size; only the number
+   of columns changes. A table or a long list opts into a whole row (`.is-wide`). */
+.settings-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.settings-section-heading {
+  margin: 0;
+  font-size: 1.2857rem;
+  font-weight: 600;
+  line-height: 1.3;
+  /* The heading takes focus when a section opens; its ring hugs the words
+     rather than drawing a box across the whole page. */
+  width: fit-content;
+}
+
+.settings-section-heading:focus {
+  outline: none;
+}
+
+/* A heading that takes focus (a section just opened by keyboard) is marked by a
+   2px accent underline beneath its words, not a box round them: it is a place to
+   start reading, not a control (web/STYLE.md, "Focus"). */
+.settings-section-heading:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.settings-nav {
+  padding: 4px 8px 16px;
+}
+
+.settings-nav-group {
+  margin-top: 16px;
+}
+
+.settings-nav-group-name {
+  margin: 0 8px 4px;
+  font-size: 0.8571rem;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.settings-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.settings-nav-link {
+  display: block;
+  padding: 8px;
+  border-radius: var(--radius);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.settings-nav-link:hover {
+  background: var(--bg-hover);
+}
+
+/* The open section: the leading-edge bar the page has always used for "this one",
+   AND a heavier weight, so it is not colour alone (WCAG 1.4.1). */
+.settings-nav-link[aria-current="page"] {
+  background: var(--bg-selected, var(--bg-hover));
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.settings-nav-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.settings-back {
+  margin: 0 0 8px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.setting-activity-link,
+.setting-shortcuts-entry {
+  margin: 12px 0 0;
+}
+
+.settings-search {
+  padding: 16px 16px 0;
+}
+
 .settings-search .field {
-  margin-bottom: 8px;
+  margin: 0;
 }
 
 .settings-search .text-input {
   width: 100%;
 }
 
-.settings-rows {
-  padding: 4px 0 0;
+/* A PANEL IS A CARD (v1.105 beta 4): a border and a radius, so the grid reads as
+   separate things rather than one long column with rules between.
+
+   PANEL ANATOMY (web/STYLE.md): title, optional one-line description, the scope and
+   state lines, then the body. 16px inside, 4px between the lines of the head, 12px
+   from the head to the controls. */
+.setting-static {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
 }
 
-/* ---- one row ------------------------------------------------------------ */
-
-.setting {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border);
+.setting-static.is-wide {
+  grid-column: 1 / -1;
 }
 
-.setting:last-child {
-  border-bottom: 0;
+/* A panel that is one column of prose and a few controls does not stretch into an
+   empty card on a wide screen (SettingsRoute decides which: a section of one panel
+   that is neither wide nor in blocks). */
+.setting-static.is-narrow {
+  max-width: 46rem;
 }
 
-/* An open row is marked on its leading edge rather than by a fill, so the row's
-   own facts keep the same background they had while it was closed — the state line
-   must not appear to change meaning when the row opens. */
-.setting.is-open {
-  background: var(--bg-sunken);
-  box-shadow: inset 3px 0 0 var(--accent);
+.setting-static > * {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
-.setting-heading {
-  margin: 0;
-  font-size: 1rem;
+.setting-static > * + * {
+  margin-top: 4px;
 }
 
-.setting-heading-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
+.setting-static > .setting-body {
+  margin-top: 12px;
+}
+
+.setting-static .setting-heading {
+  font-size: 1.0714rem;
   font-weight: 600;
-  text-align: left;
-  cursor: pointer;
+  line-height: 1.3;
 }
 
-.setting-heading-button:hover .setting-name {
-  text-decoration: underline;
-}
-
-.setting-heading-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.setting-caret {
-  flex: 0 0 auto;
-  width: 10px;
-  font-size: 0.7143rem;
-  color: var(--fg-muted);
-}
-
-/* ---- the scope words and the state line --------------------------------- */
-
-/* Both sit under the heading and both are muted, but they are NOT the same line:
-   the scope says who a setting applies to and never changes, the state line says
-   what it currently is and changes constantly. Two lines, so a reader learns
-   which is which once. */
+/* THE HEAD'S HELP LINES: the description, who it applies to, what state it is in.
+   One style: help text. */
+.setting-desc,
 .setting-scope,
 .setting-state {
-  margin: 2px 0 0;
-  padding-left: 18px;
   font-size: 0.8571rem;
   line-height: 1.4;
   color: var(--fg-muted);
+  max-width: 70ch;
+}
+
+/* The scope sentence is read, not skimmed past: full-strength text (it clears the
+   enhanced contrast bar the muted colour does not). */
+.setting-scope-explain {
+  color: var(--fg);
 }
 
 .setting-scope {
-  letter-spacing: 0.04em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
-.setting-scope-word {
-  /* A dotted underline, because there is a sentence behind each word (its title).
-     Not a link colour: it does not navigate. */
-  border-bottom: 1px dotted var(--border-strong);
-  cursor: help;
+.setting-scope-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .setting-sep {
   color: var(--border-strong);
 }
 
-/* A fact that is a PROBLEM. A tone on top of words that already say so, never
-   instead of them. */
+/* A fact that is a PROBLEM is a warning chip: a tone on top of words that already say
+   so, never instead of them. */
 .setting-fact.is-warn {
   color: var(--warn-fg);
   background: var(--warn-bg);
-  padding: 1px 5px;
-  border-radius: 3px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-weight: 600;
 }
 
-/* ---- the body ----------------------------------------------------------- */
-
-.setting-body {
-  padding: 8px 0 4px 18px;
+/* PROSE IS CAPPED INSIDE A PANEL, NEVER THE PAGE: a line of explanation stays about 70
+   characters wide however wide the card is, and the controls and tables around it use
+   the whole card. */
+.setting-body :is(p, .field-hint, .menu-note, .hint) {
+  max-width: 70ch;
 }
 
-/* `hidden` on a collapsed row: belt and braces. The component renders no children
-   while collapsed, so this only matters for the frame itself — but a body that
-   could be reached by a find-in-page while its row is folded would be a second way
-   to see controls the user has not opened. */
-.setting-body[hidden] {
-  display: none;
+/* THE RHYTHM OF A BODY: groups are 16px apart, the rows inside a group 8px. */
+.setting-body > * {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
-.setting-more {
+.setting-body > * + * {
+  margin-top: 16px;
+}
+
+/* A panel whose body is several independent groups (a theme, a density, a text size)
+   lays them out as a grid of their own inside the card, so a wide card is not one
+   narrow stack on its left. */
+.setting-blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.setting-blocks > * + * {
+  margin-top: 0;
+}
+
+.setting-blocks > .setting-block,
+.setting-blocks > fieldset {
+  min-width: 0;
+  margin: 0;
+}
+
+.setting-blocks > .setting-done,
+.setting-blocks > .setting-span,
+.setting-blocks > p {
+  grid-column: 1 / -1;
+}
+
+/* Two parts of one panel (Mailroom rules, Server filters): side by side when there is
+   room, stacked when there is not. The rules editor gets the larger share. */
+.rules-and-filters {
+  display: grid;
+  /* Side by side only when each part gets 40rem or more: the filter editor's condition
+     rows need the width, and a laptop shows the two stacked. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 40rem), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.rules-part {
+  min-width: 0;
+}
+
+.rules-part .sheet-section {
+  margin-top: 0;
+}
+
+/* The Areas tools: Add area and Day-one setup, side by side above the table. */
+.areas-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.areas-tools > .menu-group,
+.areas-tools > form {
+  min-width: 0;
+}
+
+.areas-tools {
+  max-width: 84rem;
+}
+
+.settings-page .areas-tools .field-inline > .text-input {
+  flex: 1 1 10rem;
+  width: auto;
+  max-width: 22rem;
+}
+
+
+.apikey-revoked {
   margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
 }
 
-.setting-more-body {
-  margin-top: 8px;
+
+/* Your keys and correspondents' keys: two columns where there is room for two. */
+.keys-page {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: 16px 32px;
+  align-items: start;
 }
 
-/* The footer sentence under Appearance: the scope, spelled out in full. Quiet,
-   because it says the same thing every time it appears. */
-.setting-footer {
-  margin: 12px 0 0;
-  font-size: 0.8571rem;
-  line-height: 1.4;
-  color: var(--fg-muted);
+.keys-page > .setting-done {
+  grid-column: 1 / -1;
 }
 
-/* `changed` + its reset, inside the control's own legend. Small caps-ish and
-   muted: it is an annotation on the control, not a control of its own — the reset
-   beside it is the control. */
-.setting-changed {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-left: 8px;
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.setting-changed-word {
-  font-size: 0.7857rem;
-  color: var(--warn-fg);
-  background: var(--warn-bg);
-  padding: 0 5px;
-  border-radius: 3px;
+.keys-page > section {
+  min-width: 0;
 }
 
 /* ---- identities as a precedence ----------------------------------------- */
@@ -562,32 +776,6 @@
 
 /* ---- areas and drawers (#374 increment 3) -------------------------------- */
 
-/* One card per area, boxed — because a card holds five controls and a refusal
-   banner, and without an edge it is impossible to tell which area a control
-   belongs to. */
-.setting-area-card {
-  margin: 10px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-}
-
-/* The card a deep link named (`#/settings/areas/<id>`). The same leading-edge mark
-   an open row carries, for the same reason: it says "this one" without changing the
-   card's background, so nothing on it appears to mean something different. */
-.setting-area-card.is-current {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.setting-area-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
 .setting-area-name {
   font-weight: 600;
 }
@@ -595,13 +783,6 @@
 /* The tabs and the labels are two rows of checkboxes, wrapped: five tabs fit on a
    line and a label list does not, and forcing either into a column would make the
    commonest edit a scroll. */
-.setting-feed-tabs,
-.setting-feed-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 2px 0 4px;
-}
 
 /* `sweep off` — a fact that makes every period beside it conditional, so it takes
    the same warn tone the state line's version does. */
@@ -624,7 +805,7 @@
 
 /* ⚠ `.select` IS width:100% BY DEFAULT (styles.css says so). Dropped into these
    inline rows it would push its neighbours off the line. */
-.setting-area-card .select,
+.areas-table .select,
 .setting-body .field-inline .select,
 .remote-allow .select {
   width: auto;
@@ -633,117 +814,98 @@
 
 /* ---- narrow screens ----------------------------------------------------- */
 
-/* The page fills the screen on a phone rather than floating: at this width a
-   centred card with margins is mostly margin, and the rows are already one column. */
-@media (max-width: 560px) {
-  .settings-page {
-    top: 0;
-    left: 0;
-    transform: none;
-    width: 100vw;
-    max-height: 100dvh;
-    border: 0;
-    border-radius: 0;
+/* THE AREAS TABLE (v1.105 beta 3, #30). Fixed layout so a long label list can never
+   widen it past the pane; every cell wraps. */
+.areas-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+
+.areas-table th,
+.areas-table td {
+  padding: 8px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.areas-table thead th {
+  font-size: 0.8571rem;
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+
+
+.areas-table tbody th {
+  font-weight: normal;
+}
+
+.areas-row.is-current {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.areas-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8571rem;
+  color: var(--fg-muted);
+}
+
+.areas-note.setting-sweep-off {
+  color: var(--warn-fg);
+}
+
+.areas-cell-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+.areas-cell-check {
+  text-align: center;
+}
+
+.areas-feeds-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The checkboxes flow in rows, so a row of the table is a few lines tall rather
+   than one line per category and label. */
+
+/* ---- narrow screens ----------------------------------------------------- */
+
+/* 899 px AND BELOW: the section list is the first screen, and a section opens on its
+   own with a back control. The same number as SETTINGS_PHONE_QUERY in
+   ui/settings/phone.ts, written twice because CSS cannot read a constant. */
+@media (max-width: 899px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-side {
+    border-right: 0;
+  }
+
+  .settings-main {
+    padding: 12px 14px 32px;
+  }
+
+  /* Rows of the section list are finger-sized. */
+  .settings-nav-link {
+    padding: 12px 8px;
   }
 }
 
 /* ---- text size and rows (#514) ------------------------------------------ */
 
-/* THE SLIDER IS A TRACK WITH FIVE MARKS AND NO THUMB TO DRAG, and that is the
-   honest drawing of what it is: a five-stop range whose stops are named words
-   sitting directly underneath it. It carries the keyboard (one tab stop,
-   arrows, Home/End) and the announcement (`aria-valuetext` says "Large", not
-   "4"); the words below carry the pointer.
-
-   NOTHING HERE IS FIXED-SIZE. The whole control is in `em`, so it grows with
-   the setting it sets — which is the clearest possible confirmation that the
-   click took: the control you just used is now bigger. */
-.text-size-slider {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  width: 100%;
-  height: 1.6em;
-  padding: 0 0.4em;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-sunken);
-  cursor: pointer;
-}
-
-.text-size-slider:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* One mark per step, evenly spaced, growing left to right so the direction of
-   the range is visible without reading the words — the same fact the words say,
-   in a second channel. */
-.text-size-tick {
-  flex: 1 1 0;
-  height: 0.25em;
-  margin: 0 0.15em;
-  border-radius: 999px;
-  background: var(--border-strong);
-}
-
-.text-size-tick:nth-child(2) { height: 0.35em; }
-.text-size-tick:nth-child(3) { height: 0.45em; }
-.text-size-tick:nth-child(4) { height: 0.55em; }
-.text-size-tick:nth-child(5) { height: 0.65em; }
-
-.text-size-tick.is-current {
-  background: var(--accent);
-}
-
-.text-size-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-/* Each word is drawn at the size it SETS. The control is the specimen: you can
-   see what "Largest" means before choosing it, which is the one thing a row of
-   equal-sized words cannot tell you. Capped well below the biggest step so the
-   five buttons still fit a line on a settings sheet. */
-.text-size-step[data-size="xs"] { font-size: 0.8571rem; }
-.text-size-step[data-size="s"] { font-size: 0.9286rem; }
-.text-size-step[data-size="m"] { font-size: 1rem; }
-.text-size-step[data-size="l"] { font-size: 1.1429rem; }
-.text-size-step[data-size="xl"] { font-size: 1.2857rem; }
-
-/* The chosen one. `--bg-selected` with `--fg` on it rather than the accent fill
-   a primary button uses: that pair is one tokens.css already promises and
-   checks in both themes (@contrast fg/bg-selected), and it is the same "this is
-   the current one" colour every selected row in this app already uses. The
-   border is the second channel — never colour alone. */
-.text-size-step.is-current {
-  background: var(--bg-selected);
-  border-color: var(--accent);
-  font-weight: 600;
-}
-
-/* Two options that are one choice, so they are drawn as one object. Still a
-   radio group underneath (AppearanceRow.tsx says why); this is only the look. */
-.segmented {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.segmented-option {
-  padding: 0.2em 0.6em;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-raised);
-}
-
-.segmented-option:has(input:checked) {
-  background: var(--bg-selected);
-  border-color: var(--accent);
-  font-weight: 600;
-}
+/* The text size and the row layout are radio groups like every other choice on the
+   page (.choice-row in the style layer below); beta 5 removed the slider track and
+   the segmented look that used to be drawn here. */
 
 /* Quiet hours (#59): two time fields side by side where there is room, the
    days as a wrapping row of checkboxes, everything stacking at phone width. */
@@ -788,11 +950,9 @@
 .cleanup-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 16px;
+  align-items: flex-start;
+  gap: 16px 32px;
 }
-.cleanup-controls fieldset { border: 0; margin: 0; padding: 0; }
-.cleanup-controls legend { padding: 0; margin-bottom: 2px; }
 .cleanup-item { flex-direction: row; }
 .cleanup-facts { flex-basis: 100%; }
 .cleanup-actions {
@@ -1025,6 +1185,21 @@
   gap: 8px;
   margin: 4px 0;
 }
+/* The setup guide is a long run of short groups: it uses the width as columns rather
+   than as one 70-character strip on the left of a wide card. */
+.apikeys-page .setup-guide {
+  column-width: 30rem;
+  column-gap: 32px;
+}
+
+.apikeys-page .setup-guide > * {
+  break-inside: avoid;
+}
+
+.apikeys-page .setup-guide :is(h4, h5) {
+  break-after: avoid;
+}
+
 .apikey-both {
   margin: 10px 0 0;
 }
@@ -1104,4 +1279,962 @@
   border-radius: 4px;
   font-size: 0.8571rem;
   white-space: nowrap;
+}
+
+
+/* ======================================================================== */
+/* THE STYLE LAYER (v1.105 beta 5, web/STYLE.md)                             */
+/* ======================================================================== */
+
+/* Everything below is the one vocabulary Settings is drawn in: five text styles, one
+   spacing scale (4 8 12 16 24 32), one button system, one choice style, three
+   chips. It is written against `.settings-page` so it can restyle the shared classes
+   the rows were built from (.link-button, .menu-group, .field-hint, .sheet-section,
+   .remote-allow-kind, ...) without changing how the desk's sheets draw them.
+   Colours are tokens only.
+
+   THE TEXT STYLES, and the only font sizes this page uses:
+     section heading  1.2857rem  600  (the h2)
+     panel title      1.0714rem  600  (the h3)
+     group label      0.9286rem  600  (legends, h4/h5, table heads)
+     body             1rem            (everything you read and press)
+     help             0.8571rem  muted (hints, notes, state, scope, chips)
+   plus the page title (1.1429rem, the h1) and monospace at help size. */
+
+/* ---- group labels ------------------------------------------------------- */
+
+.settings-page .menu-group > legend,
+.settings-page .field-set > legend,
+.settings-page .sheet-section,
+.settings-page .setting-body :is(h4, h5),
+.settings-page .oof-account h3,
+.settings-page .setting-group-name,
+.settings-page .areas-tool-heading,
+.settings-page .own-key-heading,
+.settings-page .key-history-heading,
+.settings-page .apikey-revoked-heading,
+.settings-page .areas-table thead th,
+.settings-page .setting-operator-title,
+.settings-page .quiet-hours legend,
+.settings-page .cleanup-controls legend,
+.settings-page .activity-sources legend,
+.settings-page fieldset > legend,
+.settings-page .rule-form h3,
+.settings-page .rule-tighten h4 {
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 0.9286rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg);
+}
+
+.settings-page .menu-group,
+.settings-page .field-set {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-page .menu-group > * + *,
+.settings-page .setting-block > * + * {
+  margin-top: 8px;
+}
+
+/* A group label that follows something is set off from it by one group gap. */
+.settings-page .setting-body * + :is(h4, h5, .sheet-section) {
+  margin-top: 16px;
+}
+
+.settings-page .menu-group > legend {
+  float: left;
+  width: 100%;
+}
+
+.settings-page .menu-group > legend + * {
+  clear: both;
+}
+
+/* ---- help text ---------------------------------------------------------- */
+
+.settings-page :is(.field-hint, .menu-note, .hint, .setting-footer, .apikey-hint, .apikey-scope-id, .areas-note, .key-uids, .setting-done:empty + .field-hint) {
+  margin: 0;
+  font-size: 0.8571rem;
+  line-height: 1.4;
+  color: var(--fg-muted);
+}
+
+.settings-page .setting-body :is(.field-hint, .menu-note, .hint, .areas-note) {
+  margin-top: 4px;
+}
+
+.settings-page .areas-note {
+  display: block;
+}
+
+.settings-page .setting-done {
+  margin: 0 0 8px;
+  font-size: 0.9286rem;
+  font-weight: 600;
+}
+
+/* ---- links -------------------------------------------------------------- */
+
+/* NAVIGATION IS A LINK: the accent colour and an underline, in every place, in the
+   body's size. (The section column and the rail are navigation too, and are drawn as
+   lists of places rather than as links in a sentence.) */
+.settings-page a:not(.settings-nav-link),
+.settings-page .link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.settings-page a:not(.settings-nav-link):hover {
+  text-decoration-thickness: 2px;
+}
+
+.settings-page ul.senders-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-page .setting-back {
+  display: inline-block;
+  margin: 0 0 12px;
+}
+
+/* ---- buttons ------------------------------------------------------------ */
+
+/* ONE BUTTON SYSTEM: one height, one radius, one padding, a label that never wraps.
+     .button                    secondary: the ordinary action
+     .button .button-primary    primary: the one commit a panel is for
+     .button .button-quiet      the same shape with a lighter border, for the actions
+                                that repeat down a list or a table (Rename, Reset)
+     .button .button-danger     destructive: Delete, Remove, Revoke
+     .icon-button               a glyph with an accessible name (up, down), square
+   `.link-button` is what older rows were built with: here it IS a quiet button, so no
+   action is drawn as an underlined link (links go places; see above). */
+.settings-page :is(.button, .button-quiet, .link-button, .icon-button, .primary-button, .secondary-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 2.5714rem;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings-page :is(.button, .button-quiet, .link-button, .icon-button, .primary-button, .secondary-button):hover {
+  background: var(--bg-hover);
+}
+
+.settings-page :is(.button-quiet, .link-button, .secondary-button) {
+  border-color: var(--border);
+}
+
+.settings-page :is(.button-primary, .primary-button),
+.settings-page :is(.button-primary, .primary-button):hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.settings-page .button-danger,
+.settings-page .button-quiet.button-danger,
+.settings-page .link-button.button-danger {
+  border-color: var(--danger);
+  background: var(--bg-raised);
+  color: var(--danger);
+}
+
+.settings-page .button-danger:hover {
+  background: var(--warn-bg);
+}
+
+.settings-page .icon-button {
+  min-width: 2.5714rem;
+  padding: 0;
+}
+
+.settings-page :is(.button, .button-quiet, .link-button, .icon-button):disabled {
+  border-color: var(--border);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+  cursor: not-allowed;
+}
+
+.settings-page .menu-action {
+  width: auto;
+  margin-top: 0;
+}
+
+/* Rows of buttons: one line where it fits, wrapping between buttons (never inside
+   one) where it does not. */
+.settings-page :is(.sheet-actions, .own-key-actions, .own-key-publish, .pending-actions, .setting-oauth-buttons, .setting-signin-actions, .cleanup-actions, .rule-row-actions, .rule-group-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+/* ---- form controls ------------------------------------------------------ */
+
+.settings-page :is(.text-input, .select, .textarea) {
+  min-height: 2.5714rem;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.settings-page .textarea {
+  min-height: 5rem;
+}
+
+.settings-page .field {
+  margin: 0;
+}
+
+.settings-page .field + .field,
+.settings-page .field + .field-inline {
+  margin-top: 12px;
+}
+
+.settings-page .field-label {
+  margin: 0 0 4px;
+  font-size: 0.9286rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* A control with its button or its unit beside it, on one line, centred on each
+   other, wrapping as a unit. */
+.settings-page .field-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-page .field-inline .field-label {
+  margin: 0;
+  font-weight: 400;
+  color: var(--fg);
+}
+
+/* CHOICES: a radio or a checkbox is the box and its words, on one line, in the body's
+   size, with a 28px row and the whole label as the target. One style for both. A
+   short list of choices sits in a row (.choice-row), a longer one in a column. */
+.settings-page :is(.checkbox, .radio) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 1.9286rem;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+.settings-page :is(.checkbox, .radio) input {
+  flex: none;
+  width: 1.1429rem;
+  height: 1.1429rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.settings-page .choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.settings-page .menu-group > :is(.checkbox, .radio) + :is(.checkbox, .radio) {
+  margin-top: 0;
+}
+
+/* ---- chips: one shape, three meanings ----------------------------------- */
+
+/* info (grey outline): a fact about a thing — who a setting applies to, "this
+   device", where an entry came from.
+   warning (warn colours): something is wrong or is not doing what it says.
+   changed (selected fill, accent outline): this control is not at its default. */
+.settings-page :is(.chip, .remote-allow-kind, .device-tag, .activity-tag) {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.8571rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.settings-page :is(.chip-warn, .areas-sweep-off, .own-key-facts .is-warn, .remote-allow-kind.is-warn) {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0 8px;
+  border: 1px solid var(--warn-fg);
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 0.8571rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.settings-page .chip-changed {
+  border-color: var(--accent);
+  background: var(--bg-selected);
+  color: var(--fg);
+}
+
+/* `changed` and its Reset, after a control's group label, on the label's line. */
+.settings-page .setting-changed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.settings-page .setting-changed .button {
+  min-height: 1.7143rem;
+  padding: 0 10px;
+  font-size: 0.8571rem;
+}
+
+/* ---- notices: one shape for a sentence that needs attention -------------- */
+
+.settings-page .banner {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.settings-page .banner-warn {
+  border-color: var(--warn-fg);
+}
+
+.settings-page .banner-error {
+  border-color: var(--error-fg);
+}
+
+.settings-page :is(.oof-status.warn, .oof-error, .hint.warn) {
+  display: block;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--warn-fg);
+  border-radius: var(--radius);
+  font-size: 1rem;
+}
+
+/* ---- lists and rows ----------------------------------------------------- */
+
+.settings-page :is(.remote-allow-list, .senders-list, .own-key-list, .correspondent-key-list, .pending-list, .setting-account-list) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-page .remote-allow {
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.settings-page .remote-allow-list > .remote-allow:first-child {
+  border-top: 0;
+}
+
+.settings-page .senders-list > li {
+  padding: 8px 0;
+}
+
+.settings-page .setting-account {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  align-items: center;
+}
+
+.settings-page .setting-account-list > .setting-account:first-child {
+  border-top: 0;
+}
+
+.settings-page :is(.own-key, .correspondent-key) {
+  padding: 12px 0;
+}
+
+.settings-page :is(.pending-card, .setting-subform, .key-fieldset) {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.settings-page .apikey-activity,
+.settings-page .apikey-event,
+.settings-page .key-uids,
+.settings-page .areas-note,
+.settings-page .pending-heading {
+  font-size: 0.8571rem;
+}
+
+.settings-page .apikey-event {
+  padding: 6px 4px;
+}
+
+.settings-page .setting-fingerprint,
+.settings-page .setup-code,
+.settings-page .setup-inline,
+.settings-page .apikey-token-value {
+  font-size: 0.8571rem;
+}
+
+/* The rules editor's own padding came from the sheet it was built for; inside a panel
+   the panel's 16px is the padding. */
+.settings-page .rule-list-header,
+.settings-page .rule-form {
+  padding: 0;
+}
+
+.settings-page .rule-list {
+  padding: 0;
+}
+
+/* The category tabs panel: rows stay a readable length instead of running the width
+   of a 2560px section, with the status text and the arrows next to the name. */
+.settings-page .tab-settings-list {
+  max-width: 44rem;
+}
+
+.settings-page .tab-setting {
+  gap: 12px;
+}
+
+.settings-page .tab-setting-label {
+  flex: 0 0 10rem;
+}
+
+.settings-page .tab-setting-note {
+  flex: 1 1 12rem;
+  font-size: 0.8571rem;
+  color: var(--fg-muted);
+}
+
+.settings-page .tab-setting .select {
+  flex: 0 1 15rem;
+}
+
+.settings-page .tab-setting-move .button-quiet {
+  min-height: 2.5714rem;
+  padding: 0 14px;
+}
+
+/* ---- the table of areas -------------------------------------------------- */
+
+.settings-page .areas-table {
+  margin: 0;
+  /* A table of short cells does not stretch across a 2560px section: the columns keep
+     the widths their content wants and the actions stay next to it. */
+  max-width: 84rem;
+}
+
+.settings-page .areas-table thead th {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.settings-page .areas-table :is(th, td) {
+  padding: 12px;
+  font-size: 1rem;
+}
+
+.settings-page .areas-table tbody th {
+  font-weight: 400;
+}
+
+/* Column widths: the two small columns and the actions are as wide as their content
+   needs; the rest is shared by the three that hold sentences. */
+.settings-page .areas-table thead th:nth-child(1) { width: 24%; }
+.settings-page .areas-table thead th:nth-child(2) { width: 24%; }
+.settings-page .areas-table thead th:nth-child(3) { width: 14rem; }
+.settings-page .areas-table thead th:nth-child(4) { width: 5.5rem; text-align: center; }
+.settings-page .areas-table thead th:nth-child(5) { width: 17.5rem; }
+
+.settings-page .areas-cell-actions {
+  display: table-cell;
+  white-space: nowrap;
+}
+
+.settings-page .areas-cell-actions > * {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.settings-page .areas-cell-actions > :last-child {
+  margin-right: 0;
+}
+
+.settings-page .areas-cell-check input {
+  width: 1.1429rem;
+  height: 1.1429rem;
+  accent-color: var(--accent);
+}
+
+.settings-page .areas-feeds-summary {
+  margin: 0;
+}
+
+/* WHAT FEEDS EACH AREA: tabs and labels as two short lists, a name and a select per
+   row, selects at a natural width beside their names rather than at the far edge. */
+.feed-grid > * + * {
+  margin-top: 8px;
+}
+
+.feed-grid-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 28rem));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.settings-page .feed-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 14rem);
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.settings-page .feed-row .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.feed-row-name {
+  overflow-wrap: anywhere;
+}
+
+.settings-page .areas-row .field-inline > .select {
+  width: auto;
+  min-width: 9.5rem;
+  flex: 0 1 auto;
+}
+
+.settings-page .areas-row td > .button {
+  margin-top: 8px;
+}
+
+/* A table too narrow for five columns stacks into one block per area. That is decided
+   by the width of the SECTION, not of the window: the sidebar and the column of
+   sections take 500px or more of a laptop screen. */
+.settings-main {
+  container-type: inline-size;
+  container-name: settings-main;
+}
+
+/* ---- phone --------------------------------------------------------------- */
+
+@media (max-width: 899px) {
+  .settings-page :is(.button, .button-quiet, .link-button, .icon-button, .text-input, .select, .primary-button, .secondary-button) {
+    min-height: max(44px, 2.5714rem);
+  }
+
+  .settings-page .icon-button {
+    min-width: max(44px, 2.5714rem);
+  }
+
+  .settings-page :is(.checkbox, .radio) {
+    min-height: max(44px, 1.9286rem);
+  }
+
+  .settings-page .setting-changed .button {
+    min-height: max(44px, 1.7143rem);
+  }
+
+  .settings-static {
+    padding: 16px 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* A long label may wrap on a very narrow screen rather than push the page
+     sideways; at every other width a button's label is one line. */
+  .settings-page :is(.button, .link-button) {
+    white-space: normal;
+  }
+}
+
+/* THE AREAS TABLE STACKS when the SECTION is narrow (below 52rem): one block per area,
+   each cell a label over its control. It never scrolls the page sideways. */
+@container settings-main (max-width: 52rem) {
+  /* The areas table becomes a stacked list per area: each row a block, each cell a
+     label and its control. It never scrolls the page sideways. */
+  .settings-page .areas-table,
+  .settings-page .areas-table tbody,
+  .settings-page .areas-table tr,
+  .settings-page .areas-table th,
+  .settings-page .areas-table td {
+    display: block;
+    width: auto;
+  }
+
+  .settings-page .areas-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .settings-page .areas-table tr.areas-row {
+    margin: 10px 0;
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .settings-page .areas-table td,
+  .settings-page .areas-table th {
+    border-bottom: 0;
+    padding: 6px 0;
+  }
+
+  .settings-page .areas-table td[data-label]::before {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.9286rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+    content: attr(data-label);
+  }
+
+  .settings-page .areas-table td.areas-cell-actions::before {
+    display: none;
+  }
+
+  .settings-page .areas-cell-check {
+    text-align: left;
+  }
+
+  .settings-page .areas-table .select {
+    max-width: 100%;
+  }
+
+  .settings-page .areas-table td.areas-cell-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .settings-page .areas-table td.areas-cell-actions > * {
+    margin-right: 0;
+  }
+
+  /* The checkbox cell is a label and a box on one line, not a block of its own. */
+  .settings-page .areas-table td.areas-cell-check {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+
+  .settings-page .areas-table td.areas-cell-check::before {
+    margin: 0;
+  }
+
+  .settings-page .areas-table td[data-label]::before {
+    margin-bottom: 4px;
+    font-size: 0.9286rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--fg);
+  }
+}
+
+/* ---- server filters (#29), drawn to web/STYLE.md ------------------------- */
+
+/* One card per mail account, side by side when the part is wide enough. Each card is
+   titled with the account's name (a group label) and holds that account's filters. */
+.sf-accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin: 16px 0 0;
+}
+
+.sf-account {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.sf-account > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.settings-page .sf-subheading {
+  margin: 0;
+  font-size: 0.9286rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
+}
+
+.settings-page .sf-account-title {
+  font-size: 1.0714rem;
+}
+
+.sf-semantics .sf-subheading {
+  margin-top: 16px;
+}
+
+.sf-list,
+.sf-conditions,
+.sf-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sf-notes {
+  list-style: disc;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8571rem;
+  color: var(--fg);
+}
+
+.sf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A filter: a bordered card, its title a group label, rows aligned on one left edge. */
+.sf-card {
+  margin: 0;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sf-card > legend,
+.sf-actions > legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 0.9286rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sf-card > legend + * {
+  clear: both;
+}
+
+.sf-head,
+.sf-match,
+.sf-move,
+.sf-toolbar,
+.sf-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sf-head label:not(.checkbox),
+.sf-match label {
+  flex: 0 0 8rem;
+  font-size: 0.9286rem;
+  font-weight: 600;
+}
+
+.sf-head .text-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.sf-head .checkbox {
+  flex: none;
+}
+
+.sf-match .select {
+  width: auto;
+  min-width: 12rem;
+}
+
+/* Condition rows share one grid: field, (header name), comparison, value, remove. */
+.sf-condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sf-conditions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sf-condition > .select {
+  flex: 0 0 11rem;
+  width: 11rem;
+  max-width: 100%;
+}
+
+.sf-condition > .text-input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.sf-condition > .button {
+  flex: none;
+}
+
+.sf-actions {
+  margin: 0;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-move .select {
+  width: auto;
+  min-width: 12rem;
+}
+
+.sf-order {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sf-order > .button-danger {
+  margin-left: auto;
+}
+
+.sf-toolbar {
+  gap: 8px;
+}
+
+/* The generated script is a code block: monospace at help size, scrolling sideways in
+   its own box (never wrapped, so what is shown is what is installed). */
+.sf-script {
+  margin: 0;
+  padding: 12px;
+  max-height: 24rem;
+  overflow: auto;
+  font-family: ui-monospace, "SFMono-Regular", "Consolas", monospace;
+  font-size: 0.8571rem;
+  line-height: 1.5;
+  white-space: pre;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+}
+
+/* Status, a missing folder and unsaved changes are chips; an error is a notice. */
+.sf-status.warn,
+.sf-needs {
+  width: fit-content;
+}
+
+.settings-page p.sf-status.warn {
+  padding: 0 8px;
+  border: 1px solid var(--warn-fg);
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-weight: 600;
+}
+
+.sf-error {
+  padding: 8px 12px;
+  border: 1px solid var(--warn-fg);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 1rem;
+}
+
+.sf-dirty {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-selected);
+  color: var(--fg);
+}
+
+
+/* On very wide screens a filter's fields stay at a readable width instead of
+   stretching across the panel: the name and each condition's text fields have
+   a ceiling, and the controls keep their order and alignment. */
+.sf-head .text-input {
+  max-width: 32rem;
+}
+
+.sf-condition > .text-input {
+  max-width: 24rem;
+}
+
+/* The quote-marks hint sits on its own line under the condition's fields. */
+.sf-condition > .sf-quote-hint {
+  flex-basis: 100%;
+  margin: 0;
 }

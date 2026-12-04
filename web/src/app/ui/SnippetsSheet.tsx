@@ -138,7 +138,7 @@ export function SnippetsBody(): JSX.Element {
                 </button>
                 <button
                   type="button"
-                  className="button-quiet"
+                  className="button-quiet button-danger"
                   onClick={() => {
                     // Confirmed because there is no undo and no trash for a snippet —
                     // the text is gone and has to be retyped.

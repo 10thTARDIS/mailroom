@@ -24,6 +24,13 @@ declare module "*.tsx?raw" {
   export default source;
 }
 
+// And plain TypeScript, for the i18n catalogue's encoding check
+// (app/i18n.encoding.test.ts).
+declare module "*.ts?raw" {
+  const source: string;
+  export default source;
+}
+
 // And for a DOCUMENT (#49): settings/apikeys/setupDocs.test.ts reads
 // docs/mcp.md and asserts the setup snippets and the tool table the Settings
 // page shows are the document's, so the two cannot drift apart.
