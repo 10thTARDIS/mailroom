@@ -101,7 +101,6 @@ type fakeMsg struct {
 type fakePart struct {
 	store.TextPart
 	state, reason string
-	text          string
 	sealed        []byte
 }
 
@@ -215,15 +214,13 @@ func (r *rawByHash) Raw(_ context.Context, _ ulid.ULID, hash []byte) ([]byte, er
 }
 
 type rig struct {
-	t        *testing.T
-	led      *fakeLedger
-	raw      *rawByHash
-	w        *Worker
-	calls    int
-	user     ulid.ULID
-	blocked  map[string]string // part path -> state ("unknown"/"flagged")
-	rescans  int
-	extracts []string
+	t       *testing.T
+	led     *fakeLedger
+	raw     *rawByHash
+	w       *Worker
+	calls   int
+	user    ulid.ULID
+	blocked map[string]string // part path -> state ("unknown"/"flagged")
 }
 
 func newRig(t *testing.T, cfg Config) *rig {

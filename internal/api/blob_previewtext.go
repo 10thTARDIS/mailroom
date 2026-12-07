@@ -49,15 +49,6 @@ type previewRefusal struct {
 	Message string `json:"message"`
 }
 
-// The gate reasons, beside officetext's own. They are attachtext's, which owns
-// the sequence (ADR-058 §9): the preview and the search worker share it.
-const (
-	previewQuarantined = attachtext.ReasonQuarantined
-	previewRisky       = attachtext.ReasonRisky
-	previewUnavailable = attachtext.ReasonUnavailable
-	previewBusy        = attachtext.ReasonBusy
-)
-
 // officeSlotWait bounds how long a request waits for an extraction slot. The
 // server sets no per-request deadline, so without this a wait ended only when the
 // client went away.

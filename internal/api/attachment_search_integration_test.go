@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -37,6 +38,7 @@ type asRig struct {
 	w       *attachtext.Worker
 	ix      *search.Indexer
 	content *search.BlobContent
+	n       int
 }
 
 type blobRaw struct{ h *composeHarness }
@@ -73,8 +75,13 @@ func newASRig(t *testing.T, h *composeHarness, f apiFixture) *asRig {
 	return r
 }
 
+// seed stores raw as a new message. Every call gets its own bytes (a header no
+// parser cares about), because the blob store is content-addressed and two
+// messages with identical bytes would be one blob.
 func (r *asRig) seed(raw []byte, scan map[string]string) ulid.ULID {
 	r.t.Helper()
+	r.n++
+	raw = append([]byte(fmt.Sprintf("X-Seed: %d\r\n", r.n)), raw...)
 	id := seedRawMessage(r.t, r.h, r.f, raw)
 	seedAttachmentRows(r.t, r.h, r.f.UserID, id, raw, scan)
 	return id

@@ -2237,7 +2237,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	// attachments. B has an Office attachment; A's status must count none of it and
 	// B's own must count it (the control that proves the probe can see the row).
 	"AttachmentSearch/getStatus": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
-		raw := rawWithOffice(docxBytes(t, "B-private-figures"), "report.docx", docxMIME)
+		raw := rawWithOffice(docxBytes(t, "B-attachment-search-words"), "report.docx", docxMIME)
 		msgID := seedRawMessage(t, h.composeHarness, b.apiFixture, raw)
 		seedAttachmentRows(t, h.composeHarness, b.UserID, msgID, raw, nil)
 		res, mErr := invokeAs(t, h, "AttachmentSearch/getStatus", a.UserID, map[string]any{})
