@@ -2,7 +2,9 @@
 
 **Status:** Accepted (operator plan for v1.107). Extends ADR-027 and ADR-056 (the
 quarantine and risky-type gates stay in front), applies ADR-006 (no CGO) and spec
-§11 (hostile content). Search is a later increment that reuses the same extractor.
+§11 (hostile content). Search reuses the same extractor: see section 9, which also
+records the one place it deviates from the spec (on by default, operator decision
+Q108).
 
 ## Context
 
@@ -165,9 +167,8 @@ As **data in a JMAP response**, not through the inline preview route:
   follow ADR-027's coverage policy exactly as a download does: no row is not a
   block, and `attachment-report` measures that gap. A part of an encrypted
   (decrypted-on-demand) message is not offered.
-- **Nothing new is cached.** The text is computed per request. The plain-text
-  preview caches nothing either. `app.attachments.extracted_text_hash` stays
-  unwritten until the search increment.
+- **Nothing new is cached by the preview.** The text is computed per request. The
+  plain-text preview caches nothing either. Search stores its own copy; see section 9.
 
 ### 7. Refusal reasons
 
@@ -191,9 +192,133 @@ As **data in a JMAP response**, not through the inline preview route:
 
 ### 8. One extractor, two consumers
 
-Search (a later increment) feeds the same `Result.Text` to the index and writes
-`extracted_text_hash`. It must run under the same limits and the same gates; it
-must not call `archive/zip` itself.
+Search feeds the same `Result.Text` to the index and writes
+`extracted_text_hash` (section 9). It runs under the same limits and the same
+gates; it does not call `archive/zip` itself.
+
+### 9. Search (amendment, operator decision Q108, 2026-12-07)
+
+**Deviation from the spec, stated plainly.** Spec §7 says attachment text is
+indexed "opt-in, size-capped", and §5 says its extraction is "async and
+rate-limited". The size cap and the rate limit stand. Q108 turns *opt-in* into
+**on by default, including mail that was stored before the feature existed**, with
+a per-user switch (Settings → Privacy and security → Search, "Search inside
+attachments") that turns it off. This section is the ADR the spec's rule requires
+for that deviation.
+
+**9.1 Where the text is stored, and why.** The text is stored, sealed, in a new
+table, `app.attachment_text` (migration 00106), and is also in the search index.
+Index-only was the first choice and does not work, for a reason about the indexer
+and not about the extractor: the index **replaces a message's whole document**
+every time anything about the message changes (a read flag is enough), so the
+words have to be somewhere the indexer can fetch them again. Extracting on every
+re-index is a document parse per flag change; and rebuilding the index
+(schema bumps, a lost index directory) would mean repeating the whole multi-hour
+backfill. So the text lives in the database, the index is still a disposable cache,
+and a rebuild reads the text back instead of re-extracting it.
+
+The choice between an encrypted blob and a database row came down to what each
+costs to get wrong. The blob store is content-addressed and reference-guarded
+(`blobreclaim.go`): five call sites reclaim blobs when a message is purged,
+collapsed, or an account is deleted, each from a hash it already holds, so a text
+blob would have needed a sixth referent in the guard and a change to every
+caller's reclaim list, and a missed one leaves an orphaned file nobody counts. A
+row in a table that cascades from `app.attachments` and `app.messages` cannot be
+orphaned by any of them. The row is sealed (XChaCha20-Poly1305 under the user's
+mail key, user id and attachment id as associated data, compressed first), so the
+database does not hold the words in the clear. (The index does, as it does for
+bodies, and the existing at-rest-encryption requirement on the index volume
+covers it.)
+
+`app.attachments.extracted_text_hash` is the SHA-256 of the extracted text. It is
+**not** a blob reference and `blobreclaim.go`'s attachments clause stays unarmed:
+the text is not a blob.
+
+**9.2 What is read.** The same extractor under the same limits (section 3), with
+no search-specific raising of `officetext.Limits`: a document over the 1,000,000
+character output cap is refused as `tooLong`, recorded, counted, and **not
+searched**, rather than indexed in part and presented as the whole. In the index
+the text is further bounded at 1 MiB a document and 2 MiB a message, so that
+a mailbox of large spreadsheets cannot grow the index without limit; for Latin
+text that is at least the extractor's cap, for CJK text it clips at about a third
+of a million characters, which is the one place a document can be indexed in part
+(the report cannot see it, which is why the number is written down here).
+**Hidden spreadsheet sheets are indexed** (the preview labels them "(hidden)"; a
+search should find a word wherever it is in the file). Held, unknown, risky and
+macro-enabled files, and every part of an encrypted message, are never extracted.
+
+**9.3 One gate, two callers.** The order in section 6 is now one function,
+`attachtext.Gate.Run`, which `Blob/previewText` and the search worker both call:
+decrypted part, re-scan of old mail, the quarantine gate, an extraction slot (taken
+before the bytes are read), the risky-type check, then the extractor. A worker has
+no request context to remember the list for it, which is the reason it is in one
+place. The extraction slots are the same four the previews use, so a burst of
+either cannot hold more than four decoders in memory in total.
+
+The worker adds one check the preview cannot make: **the message is encrypted**
+(an RFC 3156 `multipart/encrypted`, a bare OpenPGP part, S/MIME enveloped data
+anywhere in its structure), in which case every part is refused as `unavailable`
+before any gate or the extractor sees it (ADR-037: decrypted content is never
+persisted, and the index is a persistence). The check is deliberately broad: it
+costs an unsearchable file when it is wrong in one direction, and a decrypted
+document in a store when it is wrong in the other.
+
+**9.4 The job, and its throttle.** Two durable job kinds (both in
+`jobPayloadKeys`: a message id, and nothing):
+
+| Kind | Payload | Queued by | Does |
+|---|---|---|---|
+| `attachment_extract` | `message_id` | ingest, in the arrival transaction, for a message with a part whose declared type or name could be Office/ODF; not for imported archives | one message's pending parts |
+| `attachment_backfill` | none | boot (per user), and switching the setting on | a tick of the rate-limited stream |
+
+A backfill tick visits at most **10 messages**, newest first by received time, for
+at most **20 seconds**, and schedules the next tick **one minute** later; it
+schedules none when nothing is left or the switch is off, so the chain ends by
+itself. There is no cursor: a part leaves the work set when it is visited (the
+partial index `attachments_user_text_pending` holds only unvisited candidates), so
+"what is left" costs the work left, not the size of the mailbox. The dispatcher
+runs one handler at a time, so at most one extraction is in flight from the worker
+whatever the number of users, and a tick is bounded by its budget: live sync,
+sends and snoozes wait at worst one message's extraction (5 s, section 3) plus the
+tick's remaining budget. Both numbers are constants, not settings: a knob would be
+a way to starve the queue those jobs share.
+
+Every outcome is **recorded per attachment** (`text_state`: `extracted`,
+`refused` with a `text_reason`, or `failed`), so a refusal is neither retried for
+ever nor invisible. A recorded state is final. A transient fault (the blob store,
+the key) is counted (`text_attempts`), returns an error so the dispatcher backs
+off, and becomes `failed` after three. A refusal because the attachment was held
+is final too: releasing it later does not queue it again; switching the setting
+off and on does (documented in the guide, and an open question for review).
+
+**9.5 The change log.** Storing a text appends one Email `updated` row per message
+(not per attachment) in the same transaction as the write and `extracted_text_hash`;
+a refusal appends none, because nothing the index holds changed. Switching the
+setting off deletes every text and appends one row per message that had one, in the
+transaction that flips the switch. The write takes a share lock on the preferences
+row, so a switch-off racing an extraction either commits first (the extraction
+writes nothing) or waits (and its purge then deletes what was written).
+
+**9.6 The index.** A new analyzed field, `attachtext` (schema version 4), not
+stored, so a match in an attachment has no snippet of its own. Free text and
+`body:` read it at half a body match's weight (subject 3, participants 2, body 1,
+attachment 0.5); a new `attachment:` operator reads it alone. Schema 4 is rebuilt
+the usual way. While a user's index is still on schema 3, free text and `body:`
+are answered without the new branch (`ExpandFor`) and only `attachment:` answers
+`ErrIndexUpgrading`, so nothing that worked stops working during the upgrade.
+
+**9.7 Report first.** `mailroom-admin attachment-text-report --user-id` is
+read-only and prints eligible attachments by format, extracted, refused by reason,
+pending and failed, the backfill's position and rate, and the time left at that
+rate. Counts and format names only. Settings shows the same progress in words.
+
+**9.8 What would be observed if this were broken.** A feature that "ran and
+changed nothing" is the failure the project has paid for before, so each claim has
+an observable: a held, risky, macro or encrypted attachment leaves the extractor's
+call counter at zero beside a control that moves it; a stored text without its
+change row, or the reverse, fails the same-transaction test; the ranking test is
+built so that a tie would put the attachment first; switching off leaves no row
+and no hit; and the report's pending count falls as ticks run.
 
 ## Consequences
 

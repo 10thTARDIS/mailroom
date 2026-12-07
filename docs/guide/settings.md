@@ -36,6 +36,7 @@ Each section shows what it applies to: your whole **login**, one **account**, on
 | Section | What it is for | Guide |
 |---|---|---|
 | **Senders** | VIPs and blocked senders, and under **Reading and safety**, **Senders whose images load** | [Contacts](contacts-and-calendar.md#vips-and-blocking), [Reading safely](reading.md#remote-images) |
+| **Search** | One switch, **Search inside attachments** (on by default, for every device), what is never searched, and a progress line such as "1,240 of 3,500 attachments searched so far" | [Search](search.md#searching-inside-attachments) |
 | **Keys** | Your PGP keys and your correspondents' keys | [Encryption](encryption.md) |
 | **AI tools** | API keys, connected apps and approvals, with a link to **Activity** | [AI assistants](ai-assistants.md) |
 | **Activity** | What happened to your mail and access | [AI assistants](ai-assistants.md#see-what-happened) |

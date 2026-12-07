@@ -76,6 +76,7 @@ import type {
   AreaRuleSuggestion,
   LearnedSender,
   LearnedSortingStatus,
+  AttachmentSearchStatus,
   LearningStatus,
   RulePreview,
   RuleTightenResult,
@@ -806,6 +807,10 @@ export class JmapClient {
   /** urn:mailroom:desk: learned placement's 30-day status and unlearned senders. Read-only. */
   learnedPlacementGetStatus(args: { accountId: string }): Promise<LearningStatus> {
     return this.call("LearnedPlacement/getStatus", args as unknown as Record<string, unknown>) as Promise<LearningStatus>;
+  }
+  /** urn:mailroom:desk: how far search inside attachments has got. Read-only, counts only. */
+  attachmentSearchGetStatus(args: { accountId: string }): Promise<AttachmentSearchStatus> {
+    return this.call("AttachmentSearch/getStatus", args as unknown as Record<string, unknown>) as Promise<AttachmentSearchStatus>;
   }
   /** urn:mailroom:desk: what learned sorting knows about each sender (1 to 50 addresses). Read-only. */
   learnedSenderGet(args: { accountId: string; senders: string[]; messageId?: string }): Promise<{ list: LearnedSender[]; notFound: string[] }> {

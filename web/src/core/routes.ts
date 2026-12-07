@@ -63,6 +63,7 @@ export type SettingsSection =
   | "out-of-office"
   | "cleanup"
   | "reading"
+  | "search"
   | "keys"
   | "api-keys"
   | "devices"
@@ -97,6 +98,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "out-of-office",
   "cleanup",
   "reading",
+  "search",
   "keys",
   "api-keys",
   "devices",

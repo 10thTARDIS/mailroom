@@ -309,6 +309,12 @@ func TestSwitchingSearchOffRemovesTextAndOnRequeues(t *testing.T) {
 		t.Fatal("CONTROL FAILED: no text stored before switching off")
 	}
 	seq := stateOf(t, ctx, s, uid, ObjectEmail)
+	// One change row per message that has text: this one, and the fixture user's own
+	// seeded message (seedUser stores an opaque text for it).
+	var withText int
+	if err := h.super.QueryRow(ctx, `SELECT count(DISTINCT message_id) FROM app.attachment_text WHERE user_id=$1`, a.ID).Scan(&withText); err != nil || withText != 2 {
+		t.Fatalf("messages with text = %d (%v), want 2", withText, err)
+	}
 	off := false
 	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
 		return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{AttachmentSearchEnabled: &off})
@@ -318,8 +324,8 @@ func TestSwitchingSearchOffRemovesTextAndOnRequeues(t *testing.T) {
 	if texts() != 0 {
 		t.Error("switching off left stored text behind")
 	}
-	if got := changeRowsSince(t, ctx, h, a.ID, ObjectEmail, seq); got != 1 {
-		t.Errorf("switching off appended %d Email change rows, want 1 (the one message that had text)", got)
+	if got := changeRowsSince(t, ctx, h, a.ID, ObjectEmail, seq); got != withText {
+		t.Errorf("switching off appended %d Email change rows, want %d (one per message that had text)", got, withText)
 	}
 	var st *string
 	var hash []byte
