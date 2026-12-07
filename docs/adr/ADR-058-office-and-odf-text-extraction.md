@@ -302,7 +302,11 @@ writes nothing) or waits (and its purge then deletes what was written).
 **9.6 The index.** A new analyzed field, `attachtext` (schema version 4), not
 stored, so a match in an attachment has no snippet of its own. Free text and
 `body:` read it at half a body match's weight (subject 3, participants 2, body 1,
-attachment 0.5); a new `attachment:` operator reads it alone. Schema 4 is rebuilt
+attachment 0.5), so on a comparable match it ranks below; a new `attachment:`
+operator reads it alone. (A weight is a prior, not an ordering: BM25's length
+normalisation still applies inside each field, so a short attachment can outscore
+a long mail body that mentions the word once. The ranking test equalises the
+lengths to isolate the weights, on the real engine.) Schema 4 is rebuilt
 the usual way. While a user's index is still on schema 3, free text and `body:`
 are answered without the new branch (`ExpandFor`) and only `attachment:` answers
 `ErrIndexUpgrading`, so nothing that worked stops working during the upgrade.

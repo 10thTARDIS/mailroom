@@ -49,7 +49,7 @@ An unknown value, such as `is:bananas`, finds nothing rather than being ignored.
 
 ## Searching inside attachments
 
-Words inside Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and OpenDocument (`.odt`, `.ods`, `.odp`) attachments are searchable. A plain search such as `budget` and `body:budget` find a message whose attachment contains the word, and `attachment:budget` finds only those. A match in an attachment ranks below a match in the subject or the message itself.
+Words inside Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and OpenDocument (`.odt`, `.ods`, `.odp`) attachments are searchable. A plain search such as `budget` and `body:budget` find a message whose attachment contains the word, and `attachment:budget` finds only those. A match in an attachment counts for less than a match in the subject or the message itself, so it tends to come lower in the results.
 
 - It is **on by default**, for all your mail, including mail from before the feature existed. Older mail is read slowly in the background, newest first, so syncing and sending are never held up. Settings → **Privacy and security** → **Search** shows how far it has got ("1,240 of 3,500 attachments searched so far").
 - The words are kept encrypted, like the rest of your mail. Switching **Search inside attachments** off in the same place stops it, and removes the attachment words from your search at once. Switching it on again starts over from your newest mail.

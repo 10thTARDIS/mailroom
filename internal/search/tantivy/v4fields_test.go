@@ -37,13 +37,16 @@ func TestTantivyV4AttachmentText(t *testing.T) {
 	}
 	defer func() { _ = b.Close() }()
 	at := time.Date(2026, 7, 12, 9, 0, 0, 0, time.UTC)
-	big := strings.Repeat("filler ", search.MaxAttachTextBytes/7-100) + " needleattheend"
+	// Every document has the same number of tokens in every field, so BM25's
+	// length normalisation cannot decide the order: only the field weights can.
+	const filler = "alpha beta gamma delta epsilon zeta eta theta iota"
 	docs := []search.Document{
-		{ID: v4id(1, "ATT"), Subject: "Report", Body: "see attached", AttachText: "The zeppelin budgets are approved for the third quarter", ReceivedAt: at},
-		{ID: v4id(2, "SUB"), Subject: "Zeppelin schedule", Body: "x", ReceivedAt: at},
-		{ID: v4id(3, "BOD"), Subject: "Notes", Body: "the zeppelin hangar is open", ReceivedAt: at},
-		{ID: v4id(4, "BIG"), Subject: "Large", AttachText: big, ReceivedAt: at},
-		{ID: v4id(5, "NON"), Subject: "Nothing", Body: "nothing here", ReceivedAt: at},
+		{ID: v4id(1, "ATT"), Subject: "one two three", Body: filler, ReceivedAt: at,
+			AttachText: "the zeppelin budgets are approved for the third quarter"},
+		{ID: v4id(2, "SUB"), Subject: "zeppelin schedule today", Body: filler, ReceivedAt: at, AttachText: filler},
+		{ID: v4id(3, "BOD"), Subject: "four five six", ReceivedAt: at, AttachText: filler,
+			Body: "the zeppelin hangar is open for business today"},
+		{ID: v4id(5, "NON"), Subject: "seven eight nine", Body: filler, ReceivedAt: at, AttachText: filler},
 	}
 	if err := b.Upsert(ctx, docs); err != nil {
 		t.Fatal(err)
@@ -59,14 +62,6 @@ func TestTantivyV4AttachmentText(t *testing.T) {
 		}
 		return out
 	}
-	has := func(got []ulid.ULID, id ulid.ULID) bool {
-		for _, g := range got {
-			if g == id {
-				return true
-			}
-		}
-		return false
-	}
 	// Stemming: "budget" finds "budgets", through the bare word, body: and attachment:.
 	for _, q := range []string{"budget", "body:budget", "attachment:budget", `attachment:"third quarter"`, "attachment:budg*"} {
 		if got := ids(q); len(got) != 1 || got[0] != docs[0].ID {
@@ -77,17 +72,42 @@ func TestTantivyV4AttachmentText(t *testing.T) {
 	if got := ids("attachment:hangar"); len(got) != 0 {
 		t.Errorf("attachment:hangar matched mail body text: %v", got)
 	}
-	// Ranking: a subject match, then a body match, then the attachment-only match.
+	// Ranking, with the lengths equal: a subject match, then a body match, then the
+	// attachment-only match (weights 3, 1 and 0.5).
 	got := ids("zeppelin")
 	if len(got) != 3 || got[0] != docs[1].ID || got[1] != docs[2].ID || got[2] != docs[0].ID {
 		t.Errorf("zeppelin ranked %v, want subject, body, attachment", got)
 	}
-	// A big attachment is analysed to its end (the analyser limit is the cap).
-	if got := ids("attachment:needleattheend"); len(got) != 1 || got[0] != docs[3].ID {
-		t.Errorf("text near the cap was not indexed: %v", got)
+	has := func(got []ulid.ULID, id ulid.ULID) bool {
+		for _, g := range got {
+			if g == id {
+				return true
+			}
+		}
+		return false
 	}
-	if !has(ids("-attachment:budget"), docs[4].ID) {
+	if !has(ids("-attachment:budget"), docs[3].ID) {
 		t.Error("-attachment:budget lost an unrelated message")
+	}
+}
+
+// The analyser takes a whole capped attachment text: a word at the end of the
+// largest text the index accepts is found.
+func TestTantivyV4TextNearTheCapIsAnalysedToItsEnd(t *testing.T) {
+	ctx := context.Background()
+	b, err := Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Close() }()
+	big := strings.Repeat("filler ", (search.MaxAttachTextBytes-200)/7) + " needleattheend"
+	d := search.Document{ID: v4id(4, "BIG"), Subject: "Large", AttachText: big, ReceivedAt: time.Now()}
+	if err := b.Upsert(ctx, []search.Document{d}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := b.Search(ctx, search.Query{Root: search.Parse("attachment:needleattheend", search.ParseOptions{}).Root, Limit: 5})
+	if err != nil || len(res.Hits) != 1 {
+		t.Errorf("text near the cap was not indexed: hits=%d err=%v", len(res.Hits), err)
 	}
 }
 
@@ -113,7 +133,9 @@ func TestSchemaV3IndexIsServedThenRebuiltWithAttachmentText(t *testing.T) {
 	writeOldIndex(t, live, 3, src.msg.ID, map[string]string{
 		string(search.FieldID):      src.msg.ID.String(),
 		string(search.FieldSubject): src.msg.Subject,
+		string(search.FieldBody):    "the invoice is attached",
 		string(search.FieldPeople):  src.msg.FromAddress,
+		string(search.FieldFlag):    search.FlagUnread,
 	})
 	old, err := Open(ctx, live)
 	if err != nil {
