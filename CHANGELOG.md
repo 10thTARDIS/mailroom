@@ -11,6 +11,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 **v1.107 (in progress).**
 
+### Safety
+
+- **The server refuses arguments it does not understand.** Running the server program with anything other than `--version` (for example `/mailroom healthcheck`, or an admin command typed against the wrong program) used to start a second copy of the server against the live database. It now stops at once with a message pointing at `/mailroom-admin` and the `/readyz` health check.
+
 ### For the person running Mailroom
 
 - **A check you can run against a real Gmail account before Gmail sync is

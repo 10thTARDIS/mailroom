@@ -138,24 +138,47 @@ const blobPathInfo = "mailroom-blob-path-v1"
 const syncStopTimeout = 15 * time.Second
 
 func main() {
-	// The server is configured entirely from the environment and takes no
-	// arguments, so --version is the one thing worth parsing: it lets an
-	// operator read a built image's version without booting it, reaching a
-	// database, or grepping logs — `docker run --rm <image> --version` (the
-	// image's ENTRYPOINT is already /mailroom, so the binary must not be named
-	// again) (#134). Anything else is still rejected by falling through to run(),
-	// which ignores argv, so this stays additive.
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "--version", "-version", "version":
-			fmt.Println(version)
-			return
-		}
+	showVersion, err := checkArgs(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mailroom: "+err.Error())
+		os.Exit(2)
+	}
+	if showVersion {
+		fmt.Println(version)
+		return
 	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "mailroom: "+err.Error())
 		os.Exit(1)
 	}
+}
+
+// checkArgs decides what the server binary does with its arguments. The server
+// is configured entirely from the environment and takes no arguments; --version
+// is the one thing worth parsing: it lets an operator read a built image's
+// version without booting it, reaching a database, or grepping logs —
+// `docker run --rm <image> --version` (the image's ENTRYPOINT is already
+// /mailroom, so the binary must not be named again) (#134).
+//
+// ANYTHING ELSE IS REFUSED, BEFORE CONFIG IS LOADED. run() used to ignore argv,
+// so `/mailroom healthcheck` or `/mailroom placement-report` — an operator
+// reaching for an admin command or a health probe — silently started a SECOND
+// server against the live database and its mailboxes. That happened on a real
+// deployment more than once. A typo must cost a usage message, never a second
+// sync engine.
+func checkArgs(args []string) (showVersion bool, err error) {
+	if len(args) == 0 {
+		return false, nil
+	}
+	switch args[0] {
+	case "--version", "-version", "version":
+		if len(args) == 1 {
+			return true, nil
+		}
+	}
+	return false, fmt.Errorf("the server takes no arguments (got %q). Admin commands are a separate "+
+		"binary, /mailroom-admin (run it with --entrypoint /mailroom-admin); health is "+
+		"GET /readyz on the listen address; --version prints the version", strings.Join(args, " "))
 }
 
 func run() error {
