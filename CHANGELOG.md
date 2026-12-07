@@ -9,7 +9,9 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**v1.107 (in progress).**
+## [1.107.0-beta.1] — 2026-12-07
+
+**v1.107 beta 1: read Office and OpenDocument attachments in Mailroom.** Word, Excel, PowerPoint and OpenDocument attachments now open as a text preview, safely, without downloading them. Also: the server refuses arguments it does not understand, and a probe for checking Gmail's behaviour before Gmail sync is switched on.
 
 ### Preview Word, Excel, PowerPoint and OpenDocument files
 
