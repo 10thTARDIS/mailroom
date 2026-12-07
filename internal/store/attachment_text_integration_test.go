@@ -667,3 +667,153 @@ func TestCensusCountsAttachmentsClippedByTheIndex(t *testing.T) {
 		t.Errorf("clipped = %d (%v), want 1: exactly at the cap is not clipped", c.ClippedByIndex, err)
 	}
 }
+
+// A part that BECOMES held after it was read stops being searchable: a flagging
+// verdict (a re-scan) and a revoked release both take the text away, with a change
+// row so the indexer drops the words. Controls: a clean verdict leaves the text; a
+// part that is still released keeps it.
+func TestHeldAfterIndexingRemovesTheText(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	uid := mustULID(t, a.ID)
+	s := h.appStore()
+	msg := seedTextMessage(t, h, uid, "held", time.Now(), officeRows()[:2])
+	p := pendingParts(t, h, uid, msg)
+	ph := [][]byte{[]byte("0123456789abcdef0123456789abcdef"), []byte("fedcba9876543210fedcba9876543210")}
+	for i := range p {
+		if _, err := h.super.Exec(ctx, `UPDATE app.attachments SET part_hash=$2, scan_status='clean' WHERE id=$1`, p[i].AttachmentID.String(), ph[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, err := tx.RecordTextOutcomes(ctx, msg, []TextOutcome{extracted(p[0].AttachmentID, "one"), extracted(p[1].AttachmentID, "two")})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	texts := func() map[string]bool {
+		out := map[string]bool{}
+		rows, err := h.super.Query(ctx, `SELECT attachment_id FROM app.attachment_text WHERE message_id=$1`, msg.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			_ = rows.Scan(&id)
+			out[id] = true
+		}
+		return out
+	}
+	verdict := func(i int, status string) {
+		if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+			return tx.SetScanVerdicts(ctx, msg, []ScanVerdict{{PartPath: p[i].PartPath, Status: status, PartHash: ph[i]}}, nil)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// CONTROL: a clean re-scan changes nothing.
+	verdict(0, "clean")
+	if len(texts()) != 2 {
+		t.Fatal("CONTROL FAILED: a clean verdict removed text")
+	}
+	seq := stateOf(t, ctx, s, uid, ObjectEmail)
+	verdict(0, "flagged")
+	got := texts()
+	if got[p[0].AttachmentID.String()] || !got[p[1].AttachmentID.String()] {
+		t.Errorf("after flagging part 0 the texts are %v: only part 0's should be gone", got)
+	}
+	var st, why string
+	var hash []byte
+	if err := h.super.QueryRow(ctx, `SELECT text_state, text_reason, extracted_text_hash FROM app.attachments WHERE id=$1`, p[0].AttachmentID.String()).Scan(&st, &why, &hash); err != nil || st != TextRefused || why != "quarantined" || hash != nil {
+		t.Errorf("flagged part recorded %q/%q hash %x (%v)", st, why, hash, err)
+	}
+	if changeRowsSince(t, ctx, h, a.ID, ObjectEmail, seq) < 1 {
+		t.Error("no change row told the indexer to drop the words")
+	}
+
+	// Revoked release: part 1 is released while held, read, then the release is revoked.
+	verdict(1, "flagged") // held (and its text dropped)
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, _, err := tx.ReleaseAttachment(ctx, msg, p[1].PartPath)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, err := tx.RecordTextOutcomes(ctx, msg, []TextOutcome{extracted(p[1].AttachmentID, "two again")})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !texts()[p[1].AttachmentID.String()] {
+		t.Fatal("CONTROL FAILED: a released part's text was not stored")
+	}
+	seq = stateOf(t, ctx, s, uid, ObjectEmail)
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, err := tx.RevokeAttachmentRelease(ctx, ph[1])
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if texts()[p[1].AttachmentID.String()] {
+		t.Error("revoking the release left the text searchable")
+	}
+	if changeRowsSince(t, ctx, h, a.ID, ObjectEmail, seq) < 1 {
+		t.Error("revoke appended no change row")
+	}
+}
+
+// The switch-off race when the user has NO desk_preferences row: FOR SHARE on a
+// missing row locks nothing, so the write must materialise the row first. Two
+// connections: an extraction holds its transaction open while a switch-off starts;
+// the switch-off must wait for it, and its purge must then remove what was written.
+func TestSwitchOffWaitsForAnInFlightExtractionEvenWithNoPreferencesRow(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	uid := mustULID(t, a.ID)
+	s := h.appStore()
+	msg := seedTextMessage(t, h, uid, "race", time.Now(), officeRows()[:1])
+	p := pendingParts(t, h, uid, msg)
+	if _, err := h.super.Exec(ctx, `DELETE FROM app.desk_preferences WHERE user_id=$1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	recorded, release := make(chan struct{}), make(chan struct{})
+	extractDone := make(chan error, 1)
+	go func() {
+		extractDone <- s.UserTx(ctx, uid, func(tx *UserTx) error {
+			if _, err := tx.RecordTextOutcomes(ctx, msg, []TextOutcome{extracted(p[0].AttachmentID, "raced")}); err != nil {
+				return err
+			}
+			close(recorded)
+			<-release
+			return nil
+		})
+	}()
+	<-recorded
+	off := false
+	offDone := make(chan error, 1)
+	go func() {
+		offDone <- s.UserTx(ctx, uid, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{AttachmentSearchEnabled: &off})
+		})
+	}()
+	select {
+	case err := <-offDone:
+		t.Fatalf("the switch-off did not wait for the extraction in flight (%v): its purge could run before the text exists", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+	close(release)
+	if err := <-extractDone; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-offDone; err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := h.super.QueryRow(ctx, `SELECT count(*) FROM app.attachment_text WHERE message_id=$1`, msg.String()).Scan(&n); err != nil || n != 0 {
+		t.Errorf("%d texts survive the switch-off (%v)", n, err)
+	}
+}

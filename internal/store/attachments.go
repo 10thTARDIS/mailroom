@@ -374,6 +374,15 @@ func (tx *UserTx) writeVerdicts(ctx context.Context, messageID ulid.ULID, verdic
 			if err := tx.appendEmailChanges(ctx, others); err != nil {
 				return err
 			}
+			if err := tx.dropBlockedText(ctx, others); err != nil {
+				return err
+			}
+		}
+	}
+	// Anything this message was read for before one of its parts was held.
+	if moved {
+		if err := tx.dropBlockedText(ctx, []ulid.ULID{messageID}); err != nil {
+			return err
 		}
 	}
 	if moved {

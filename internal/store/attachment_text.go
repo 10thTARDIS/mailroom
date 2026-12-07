@@ -86,15 +86,21 @@ func (tx *UserTx) AttachmentSearchEnabled(ctx context.Context) (bool, error) {
 // for this transaction instead of interleaving with it: either the write below
 // commits first and the purge deletes it, or the switch commits first and this
 // transaction sees it off and writes nothing.
+//
+// THE ROW IS MATERIALISED FIRST (GetDeskPreferences, which also appends the
+// DeskPreferences created change row, as every first read does). FOR SHARE on a
+// row that does not exist locks nothing, so a user who had never opened Settings
+// had no lock for a switch-off to wait on, and an extraction could commit text
+// after the purge had run. With the row there, the two serialise.
 func (tx *UserTx) attachmentSearchEnabledForShare(ctx context.Context) (bool, error) {
+	if _, err := tx.GetDeskPreferences(ctx); err != nil {
+		return false, err
+	}
 	var on bool
 	err := tx.tx.QueryRow(ctx, `
 		SELECT attachment_search_enabled FROM app.desk_preferences
 		 WHERE user_id = $1 FOR SHARE`,
 		tx.userID.String()).Scan(&on)
-	if isNoRows(err) {
-		return true, nil // no row yet: the default, on
-	}
 	if err != nil {
 		return false, fmt.Errorf("store: attachment search enabled (share): %w", err)
 	}
@@ -559,4 +565,62 @@ func (tx *UserTx) requeueReleasedText(ctx context.Context, partHash []byte) erro
 		}
 	}
 	return nil
+}
+
+// dropBlockedText takes the extracted text away from attachments that are NOW held
+// (a verdict moved to flagged or unknown, or a release was revoked) and are not
+// released: the text is deleted, the part is recorded as refused because held, and
+// an Email change row per message makes the indexer drop the words. A held file is
+// never searchable, including one that was clean when it was read. In the caller's
+// transaction, restricted to the messages whose parts just changed.
+func (tx *UserTx) dropBlockedText(ctx context.Context, messageIDs []ulid.ULID) error {
+	if len(messageIDs) == 0 {
+		return nil
+	}
+	rows, err := tx.tx.Query(ctx, `
+		UPDATE app.attachments a
+		   SET text_state = 'refused', text_reason = 'quarantined', text_at = now(),
+		       extracted_text_hash = NULL
+		 WHERE a.user_id = $1 AND a.message_id = ANY($2::text[])
+		   AND a.text_state = 'extracted'
+		   AND a.scan_status IN ('flagged', 'unknown')
+		   AND NOT EXISTS (SELECT 1 FROM app.attachment_releases r
+		                    WHERE r.user_id = a.user_id AND r.part_hash = a.part_hash)
+		RETURNING a.id, a.message_id`,
+		tx.userID.String(), ulidStrings(messageIDs))
+	if err != nil {
+		return fmt.Errorf("store: drop text of held attachments: %w", err)
+	}
+	var ids []string
+	seen := map[ulid.ULID]bool{}
+	var msgs []ulid.ULID
+	for rows.Next() {
+		var id, m string
+		if err := rows.Scan(&id, &m); err != nil {
+			rows.Close()
+			return fmt.Errorf("store: scan dropped text: %w", err)
+		}
+		ids = append(ids, id)
+		u, perr := ulid.Parse(m)
+		if perr != nil {
+			rows.Close()
+			return perr
+		}
+		if !seen[u] {
+			seen[u] = true
+			msgs = append(msgs, u)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if _, err := tx.tx.Exec(ctx, `DELETE FROM app.attachment_text WHERE user_id = $1 AND attachment_id = ANY($2::text[])`,
+		tx.userID.String(), ids); err != nil {
+		return fmt.Errorf("store: delete text of held attachments: %w", err)
+	}
+	return tx.AppendChanges(ctx, ObjectEmail, msgs, OpUpdated)
 }

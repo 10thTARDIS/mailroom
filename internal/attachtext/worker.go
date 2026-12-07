@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
+	"sync"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -33,6 +35,19 @@ const (
 	// DefaultTickBudget stops a tick early: the dispatcher runs one handler at a
 	// time, so a tick that held it for minutes would hold up every other job.
 	DefaultTickBudget = 20 * time.Second
+	// DefaultGlobalGap is the least time between the END of one user's backfill
+	// tick and the START of any other's, process-wide. The dispatcher claims every
+	// due job in file order and runs them one after another, so U users' ticks all
+	// due together would otherwise run back to back (U x 20 s) ahead of a send or a
+	// snooze that is due in the same pass. With the gap, one tick does work per
+	// pass and the rest put themselves off without reading anything.
+	DefaultGlobalGap = 10 * time.Second
+	// DefaultMessageBudget bounds one message's visit (and so one extract job):
+	// the time after which the remaining parts are left pending, not read.
+	DefaultMessageBudget = 30 * time.Second
+	// DefaultMaxPartsPerVisit bounds how many parts of one message a visit reads;
+	// a message built of hundreds of documents is read in slices over several ticks.
+	DefaultMaxPartsPerVisit = 20
 	// DefaultSlotWait is how long the worker waits for an extraction slot (the
 	// same four the previews use) before giving the message back to retry. A
 	// preview holds a slot for at most one extraction (5 s), so this is three of
@@ -51,7 +66,7 @@ type RawReader interface {
 
 // DEKFunc resolves a user's mail key (the one the message blobs are sealed with).
 // The caller owns key policy; this package borrows the bytes and zeroes them.
-type DEKFunc func(ctx context.Context, userID ulid.ULID) ([]byte, error)
+type DEKFunc func(ctx context.Context, userID ulid.ULID) (dek []byte, scheme ulid.ULID, err error)
 
 // Config tunes the worker. Zero values take the defaults above.
 type Config struct {
@@ -60,6 +75,10 @@ type Config struct {
 	TickBudget time.Duration
 	SlotWait   time.Duration
 	Now        func() time.Time
+	// GlobalGap, MessageBudget and MaxPartsPerVisit: see their Default constants.
+	GlobalGap        time.Duration
+	MessageBudget    time.Duration
+	MaxPartsPerVisit int
 }
 
 func (c Config) withDefaults() Config {
@@ -77,6 +96,15 @@ func (c Config) withDefaults() Config {
 	}
 	if c.Now == nil {
 		c.Now = time.Now
+	}
+	if c.GlobalGap <= 0 {
+		c.GlobalGap = DefaultGlobalGap
+	}
+	if c.MessageBudget <= 0 {
+		c.MessageBudget = DefaultMessageBudget
+	}
+	if c.MaxPartsPerVisit <= 0 {
+		c.MaxPartsPerVisit = DefaultMaxPartsPerVisit
 	}
 	return c
 }
@@ -161,6 +189,10 @@ type Worker struct {
 	gate *Gate
 	cfg  Config
 	log  *slog.Logger
+
+	// tickMu guards lastTickEnd: the process-wide spacing of backfill ticks.
+	tickMu      sync.Mutex
+	lastTickEnd time.Time
 }
 
 // NewWorker builds the worker. gate carries the store, the optional re-scanner
@@ -185,12 +217,16 @@ type MessageResult struct {
 	Extracted int
 	Refused   int
 	Transient int
+	// Left is how many parts were NOT visited because the message's budget or the
+	// per-visit part cap ran out. They stay pending.
+	Left int
 }
 
 func (r *MessageResult) add(o MessageResult) {
 	r.Extracted += o.Extracted
 	r.Refused += o.Refused
 	r.Transient += o.Transient
+	r.Left += o.Left
 }
 
 // HandleExtract is the attachment_extract handler: one message, queued at arrival.
@@ -209,9 +245,20 @@ func (w *Worker) HandleExtract(ctx context.Context, job store.Job) error {
 	if err != nil {
 		return fmt.Errorf("attachtext: bad message id: %w", err)
 	}
-	res, err := w.ExtractMessage(ctx, *job.UserID, messageID)
+	// The job is bounded in time as a whole: the dispatcher runs one handler at a
+	// time and a job that held it for minutes would hold up every send and snooze.
+	jctx, cancel := context.WithTimeout(ctx, 2*w.cfg.MessageBudget)
+	defer cancel()
+	res, err := w.ExtractMessage(jctx, *job.UserID, messageID)
 	if err != nil {
 		return err
+	}
+	if res.Left > 0 {
+		// Parts left pending by the budget or the cap: the backfill reads them,
+		// so make sure one is on its way (a no-op when one is queued).
+		if rerr := w.led.Reschedule(ctx, *job.UserID, w.cfg.Now().UTC().Add(w.cfg.Interval), ulid.ULID{}); rerr != nil {
+			return rerr
+		}
 	}
 	if res.Transient > 0 {
 		return fmt.Errorf("attachtext: %d part(s) could not be read this time", res.Transient)
@@ -228,6 +275,18 @@ func (w *Worker) HandleBackfill(ctx context.Context, job store.Job) error {
 		return errors.New("attachtext: backfill job has no user")
 	}
 	userID := *job.UserID
+	// PROCESS-WIDE SPACING. Every user's tick is a job on the one dispatcher, which
+	// claims whatever is due and runs it in order; without this, N users' ticks due
+	// together run N x TickBudget ahead of a send or snooze due in the same pass.
+	// A tick that finds another ran lately puts itself off, WITHOUT reading
+	// anything, by a minute plus a random half-minute so the users do not queue up
+	// in step again.
+	if !w.claimTick() {
+		jitter := time.Duration(rand.Int64N(int64(w.cfg.Interval/2) + 1))
+		return w.led.Reschedule(ctx, userID, w.cfg.Now().UTC().Add(w.cfg.Interval+jitter), job.ID)
+	}
+	defer w.releaseTick()
+
 	on, msgs, err := w.led.NextMessages(ctx, userID, w.cfg.PerMinute)
 	if err != nil {
 		return err
@@ -236,12 +295,16 @@ func (w *Worker) HandleBackfill(ctx context.Context, job store.Job) error {
 		return nil // nothing to do, or switched off: the chain ends here
 	}
 
+	// The tick is bounded by a real deadline, not only by a check between messages:
+	// a single message can hold many parts.
+	ctx, cancelTick := context.WithTimeout(ctx, w.cfg.TickBudget)
+	defer cancelTick()
 	deadline := w.cfg.Now().Add(w.cfg.TickBudget)
 	var total MessageResult
 	visited := 0
 	for _, m := range msgs {
 		if ctx.Err() != nil {
-			return nil
+			break
 		}
 		if visited > 0 && w.cfg.Now().After(deadline) {
 			break
@@ -260,7 +323,30 @@ func (w *Worker) HandleBackfill(ctx context.Context, job store.Job) error {
 		"user_id", userID.String(), "messages", visited,
 		"extracted", total.Extracted, "refused", total.Refused, "transient", total.Transient)
 
-	return w.led.Reschedule(ctx, userID, w.cfg.Now().UTC().Add(w.cfg.Interval), job.ID)
+	// The tick's own deadline has passed by now (that is its job); rescheduling
+	// is not under it, or a tick that used its whole budget would never be queued
+	// again.
+	return w.led.Reschedule(context.WithoutCancel(ctx), userID, w.cfg.Now().UTC().Add(w.cfg.Interval), job.ID)
+}
+
+// claimTick reports whether a backfill tick may do work now: no other tick ended
+// less than GlobalGap ago. The slot is held (lastTickEnd pushed far out) until
+// releaseTick, so two ticks can never overlap either.
+func (w *Worker) claimTick() bool {
+	w.tickMu.Lock()
+	defer w.tickMu.Unlock()
+	now := w.cfg.Now()
+	if now.Before(w.lastTickEnd.Add(w.cfg.GlobalGap)) {
+		return false
+	}
+	w.lastTickEnd = now.Add(24 * time.Hour)
+	return true
+}
+
+func (w *Worker) releaseTick() {
+	w.tickMu.Lock()
+	w.lastTickEnd = w.cfg.Now()
+	w.tickMu.Unlock()
 }
 
 // ExtractMessage visits one message's pending Office/ODF attachments and records
@@ -293,10 +379,18 @@ func (w *Worker) ExtractMessage(ctx context.Context, userID, messageID ulid.ULID
 		}
 	}
 
+	// A message built of hundreds of documents is read in slices: the rest stay
+	// pending and are visited by a later tick.
+	if len(todo) > w.cfg.MaxPartsPerVisit {
+		res.Left += len(todo) - w.cfg.MaxPartsPerVisit
+		todo = todo[:w.cfg.MaxPartsPerVisit]
+	}
 	var runErr error
 	if len(todo) > 0 {
 		var more []store.TextOutcome
-		more, runErr = w.visit(ctx, userID, messageID, hash, todo)
+		var left int
+		more, left, runErr = w.visit(ctx, userID, messageID, hash, todo)
+		res.Left += left
 		outcomes = append(outcomes, more...)
 	}
 
@@ -310,7 +404,11 @@ func (w *Worker) ExtractMessage(ctx context.Context, userID, messageID ulid.ULID
 			res.Transient++
 		}
 	}
-	if _, err := w.led.Record(ctx, userID, messageID, outcomes); err != nil {
+	// Written under its own short deadline, not the caller's: a tick or job that ran
+	// out of time must still record what it did read.
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	if _, err := w.led.Record(rctx, userID, messageID, outcomes); err != nil {
 		return res, err
 	}
 	return res, runErr
@@ -328,7 +426,7 @@ func transientOutcome(id ulid.ULID, reason string) store.TextOutcome {
 // extraction slot for the whole message, taken BEFORE the raw message is read
 // (the dispatcher runs one handler at a time, so this is the only message in
 // memory on this side; the previews share the same four slots).
-func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []byte, todo []store.TextPart) ([]store.TextOutcome, error) {
+func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []byte, todo []store.TextPart) ([]store.TextOutcome, int, error) {
 	transient := func(reason string) []store.TextOutcome {
 		out := make([]store.TextOutcome, 0, len(todo))
 		for _, p := range todo {
@@ -341,13 +439,13 @@ func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []
 	if !ok {
 		// Nothing is recorded: a full house of previews says nothing about these
 		// documents, and must not use up their attempts.
-		return nil, ErrNoSlot
+		return nil, 0, ErrNoSlot
 	}
 	defer release()
 
 	raw, err := w.raw.Raw(ctx, userID, hash)
 	if err != nil {
-		return transient("readError"), fmt.Errorf("attachtext: read message: %w", err)
+		return transient("readError"), 0, fmt.Errorf("attachtext: read message: %w", err)
 	}
 	parsed, _ := mime.ParseBytes(raw)
 	if parsed == nil || parsed.Structure == nil {
@@ -355,7 +453,7 @@ func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []
 		for _, p := range todo {
 			out = append(out, refusedOutcome(p.AttachmentID, "malformed"))
 		}
-		return out, nil
+		return out, 0, nil
 	}
 	nodes := map[string]*mime.Structure{}
 	for _, ap := range parsed.AttachmentParts() {
@@ -366,13 +464,24 @@ func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []
 	// whole, before any gate or extractor sees them.
 	encrypted := messageIsEncrypted(raw, parsed.Structure)
 
-	var dek []byte
+	var (
+		dek    []byte
+		scheme ulid.ULID
+		err2   error
+	)
 	defer func() { crypto.Zero(dek) }()
 
 	// The gate's own slot logic is bypassed (SlotHeld): this function holds it.
 	gate := *w.gate
 	var outcomes []store.TextOutcome
-	for _, p := range todo {
+	// The message's own clock: the parts after it runs out are NOT read and not
+	// recorded, so they stay pending for a later visit. Checked before every part,
+	// because each part can cost up to the extractor's own 5 s.
+	deadline := w.cfg.Now().Add(w.cfg.MessageBudget)
+	for i, p := range todo {
+		if ctx.Err() != nil || w.cfg.Now().After(deadline) {
+			return outcomes, len(todo) - i, nil
+		}
 		node, found := nodes[p.PartPath]
 		if !found && !encrypted {
 			outcomes = append(outcomes, refusedOutcome(p.AttachmentID, "missing"))
@@ -394,13 +503,13 @@ func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []
 			outcomes = append(outcomes, refusedOutcome(p.AttachmentID, out.Refusal.Reason))
 		default:
 			if dek == nil {
-				if dek, err = w.dek(ctx, userID); err != nil {
+				if dek, scheme, err2 = w.dek(ctx, userID); err2 != nil {
 					outcomes = append(outcomes, transientOutcome(p.AttachmentID, "keyError"))
 					dek = nil
 					continue
 				}
 			}
-			sealed, serr := Seal(dek, userID, p.AttachmentID, out.Result.Text)
+			sealed, serr := Seal(dek, scheme, userID, p.AttachmentID, out.Result.Text)
 			if serr != nil {
 				outcomes = append(outcomes, transientOutcome(p.AttachmentID, "sealError"))
 				continue
@@ -411,7 +520,7 @@ func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []
 			})
 		}
 	}
-	return outcomes, nil
+	return outcomes, 0, nil
 }
 
 // messageIsEncrypted reports whether any node of the message is encrypted content
@@ -445,7 +554,11 @@ func messageIsEncrypted(raw []byte, root *mime.Structure) bool {
 // switch is on and no tick is outstanding. Idempotent across restarts. A user who
 // has switched the feature off gets none, and a user with nothing left to read
 // gets a tick that finds nothing and ends.
+//
+// fireAt is spread by up to a minute at random, so a restart does not make every
+// user's first tick due in the same instant.
 func EnsureScheduled(ctx context.Context, st *store.Store, userID ulid.ULID, fireAt time.Time) (bool, error) {
+	fireAt = fireAt.Add(time.Duration(rand.Int64N(int64(DefaultInterval) + 1)))
 	var scheduled bool
 	err := st.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		on, e := tx.AttachmentSearchEnabled(ctx)

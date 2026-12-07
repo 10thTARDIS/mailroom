@@ -137,6 +137,10 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 	}
 }
 
+// RunOnce runs a single pass (claim a batch, run each job in order), as Run does
+// on every tick. For tests that need to observe the order work happens in.
+func (d *Dispatcher) RunOnce(ctx context.Context) { d.runOnce(ctx) }
+
 // runOnce claims one batch of due jobs and processes each. A dequeue error is
 // logged and the pass ends (the next tick retries); per-job errors never abort
 // the pass.

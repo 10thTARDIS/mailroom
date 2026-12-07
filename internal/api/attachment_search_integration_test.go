@@ -58,13 +58,14 @@ func (b blobRaw) Raw(ctx context.Context, userID ulid.ULID, hash []byte) ([]byte
 func newASRig(t *testing.T, h *composeHarness, f apiFixture) *asRig {
 	t.Helper()
 	r := &asRig{t: t, h: h, f: f}
-	dekFn := func(ctx context.Context, u ulid.ULID) ([]byte, error) {
+	dekFn := func(ctx context.Context, u ulid.ULID) ([]byte, ulid.ULID, error) { return fakeKeys{}.MailDEK(ctx, u) }
+	rawDEK := func(ctx context.Context, u ulid.ULID) ([]byte, error) {
 		dek, _, err := fakeKeys{}.MailDEK(ctx, u)
 		return dek, err
 	}
 	r.gate = &attachtext.Gate{Store: h.api.store, Extract: countingExtract(&r.calls)}
 	r.w = attachtext.NewWorker(h.api.store, blobRaw{h}, dekFn, r.gate, attachtext.Config{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	r.content = search.NewBlobContent(h.blobs, dekFn)
+	r.content = search.NewBlobContent(h.blobs, rawDEK)
 	ix, err := search.NewIndexer(t.TempDir(), search.MemoryFactory, search.NewStoreSource(h.api.store), r.content,
 		search.WithAttachmentTexts(attachtext.NewIndexSource(h.api.store, dekFn, nil)))
 	if err != nil {
@@ -349,10 +350,7 @@ func TestOneUserCannotSeeOrTriggerAnothersAttachmentText(t *testing.T) {
 		t.Errorf("B's status counts A's attachments: %v", st)
 	}
 	// B's indexer source returns nothing for A's message even when asked by id.
-	dekFn := func(ctx context.Context, u ulid.ULID) ([]byte, error) {
-		d, _, e := fakeKeys{}.MailDEK(ctx, u)
-		return d, e
-	}
+	dekFn := func(ctx context.Context, u ulid.ULID) ([]byte, ulid.ULID, error) { return fakeKeys{}.MailDEK(ctx, u) }
 	got, err := attachtext.NewIndexSource(h.api.store, dekFn, nil).Texts(ctx, b.UserID, []ulid.ULID{msg})
 	if err != nil || len(got) != 0 {
 		t.Errorf("B's text source returned A's text: %v %v", got, err)

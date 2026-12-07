@@ -225,7 +225,8 @@ blob would have needed a sixth referent in the guard and a change to every
 caller's reclaim list, and a missed one leaves an orphaned file nobody counts. A
 row in a table that cascades from `app.attachments` and `app.messages` cannot be
 orphaned by any of them. The row is sealed (XChaCha20-Poly1305 under the user's
-mail key, user id and attachment id as associated data, compressed first), so the
+mail key, the key scheme id as the envelope's key id, user id and attachment id as
+associated data, compressed first), so the
 database does not hold the words in the clear. (The index does, as it does for
 bodies, and the existing at-rest-encryption requirement on the index volume
 covers it.)
@@ -242,7 +243,7 @@ the text is further bounded at 1 MiB a document and 2 MiB a message, so that
 a mailbox of large spreadsheets cannot grow the index without limit; for Latin
 text that is at least the extractor's cap, for CJK text it clips at about a third
 of a million characters, which is the one place a document can be indexed in part
-(the report cannot see it, which is why the number is written down here).
+(the report counts the attachments the cap clips, so the bound is reported).
 **Hidden spreadsheet sheets are indexed** (the preview labels them "(hidden)"; a
 search should find a word wherever it is in the file). Held, unknown, risky and
 macro-enabled files, and every part of an encrypted message, are never extracted.
@@ -272,31 +273,53 @@ document in a store when it is wrong in the other.
 | `attachment_backfill` | none | boot (per user), and switching the setting on | a tick of the rate-limited stream |
 
 A backfill tick visits at most **10 messages**, newest first by received time, for
-at most **20 seconds**, and schedules the next tick **one minute** later; it
-schedules none when nothing is left or the switch is off, so the chain ends by
-itself. There is no cursor: a part leaves the work set when it is visited (the
-partial index `attachments_user_text_pending` holds only unvisited candidates), so
-"what is left" costs the work left, not the size of the mailbox. The dispatcher
-runs one handler at a time, so at most one extraction is in flight from the worker
-whatever the number of users, and a tick is bounded by its budget: live sync,
-sends and snoozes wait at worst one message's extraction (5 s, section 3) plus the
-tick's remaining budget. Both numbers are constants, not settings: a knob would be
-a way to starve the queue those jobs share.
+at most **20 seconds** (a real deadline on the tick, not only a check between
+messages), and schedules the next tick **one minute** later; it schedules none when
+nothing is left or the switch is off, so the chain ends by itself. There is no
+cursor: a part leaves the work set when it is visited (the partial index
+`attachments_user_text_pending` holds only unvisited candidates), so "what is
+left" costs the work left, not the size of the mailbox.
+
+The dispatcher runs one handler at a time and claims every due job in file order,
+so the limits that matter are the aggregate ones, and there are three:
+
+- **One tick works at a time, process-wide.** A tick may start only when no other
+  ended less than **10 seconds** ago; a tick that finds that put itself off by a
+  minute plus up to half a minute of random, without reading anything. So N users'
+  ticks due together cost the dispatcher one tick's work and N-1 cheap
+  reschedules, not N x 20 s, and a send or snooze due in the same pass waits for at
+  most one tick. Boot seeds are spread over the first minute for the same reason.
+- **A message is bounded.** One visit (so one `attachment_extract` job) reads at
+  most **20 parts** and stops starting new ones after **30 seconds**; the rest
+  are left pending, unrecorded, and a backfill tick is queued to take them. A job
+  as a whole has a deadline of twice that. A message built of a hundred documents
+  is therefore read over several minutes and never holds the dispatcher for one.
+- **The extractor is bounded** as before (5 s a document, four slots shared with
+  the previews; the worker waits 15 s for one and otherwise gives the message back
+  without recording anything against it).
+
+Both numbers of the first kind are constants, not settings: a knob would be a way
+to starve the queue sends and snoozes share. A tick that does work can still hold
+the dispatcher for its budget (20 s) plus one document (5 s); that, and not the
+number of users, is the worst case a send waits.
 
 Every outcome is **recorded per attachment** (`text_state`: `extracted`,
 `refused` with a `text_reason`, or `failed`), so a refusal is neither retried for
-ever nor invisible. A recorded state is final. A transient fault (the blob store,
+ever nor invisible. A recorded state is final, with two exceptions that follow the user's own
+decisions about the file: **releasing** a held attachment clears its refusal and queues
+its message in the release's transaction (only while the setting is on), and
+**holding** a part that was already read (a re-scan that flags it, or a revoked
+release) deletes its text, records it as refused because held, and appends the
+change row, in the same transaction, so a held file is never searchable. A transient fault (the blob store,
 the key) is counted (`text_attempts`), returns an error so the dispatcher backs
-off, and becomes `failed` after three. A refusal because the attachment was held
-is final too: releasing it later does not queue it again; switching the setting
-off and on does (documented in the guide, and an open question for review).
+off, and becomes `failed` after three. 
 
 **9.5 The change log.** Storing a text appends one Email `updated` row per message
 (not per attachment) in the same transaction as the write and `extracted_text_hash`;
 a refusal appends none, because nothing the index holds changed. Switching the
 setting off deletes every text and appends one row per message that had one, in the
-transaction that flips the switch. The write takes a share lock on the preferences
-row, so a switch-off racing an extraction either commits first (the extraction
+transaction that flips the switch. The write materialises the preferences row if the user has none (a lock on a
+missing row locks nothing) and takes a share lock on it, so a switch-off racing an extraction either commits first (the extraction
 writes nothing) or waits (and its purge then deletes what was written).
 
 **9.6 The index.** A new analyzed field, `attachtext` (schema version 4), not

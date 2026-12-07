@@ -19,6 +19,8 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/crypto"
+	"mailroom/internal/jobs"
 	"mailroom/internal/officetext"
 	"mailroom/internal/store"
 )
@@ -221,6 +223,7 @@ type rig struct {
 	calls   int
 	user    ulid.ULID
 	blocked map[string]string // part path -> state ("unknown"/"flagged")
+	gate    *Gate
 }
 
 func newRig(t *testing.T, cfg Config) *rig {
@@ -236,8 +239,11 @@ func newRig(t *testing.T, cfg Config) *rig {
 			return officetext.Extract(rd, size, ct, name)
 		},
 	}
+	r.gate = gate
 	dek := bytes.Repeat([]byte{7}, 32)
-	r.w = NewWorkerWithLedger(r.led, r.raw, func(context.Context, ulid.ULID) ([]byte, error) { return append([]byte(nil), dek...), nil },
+	r.w = NewWorkerWithLedger(r.led, r.raw, func(context.Context, ulid.ULID) ([]byte, ulid.ULID, error) {
+		return append([]byte(nil), dek...), testScheme, nil
+	},
 		gate, cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return r
 }
@@ -252,12 +258,14 @@ func (r *rig) put(received time.Time, root string, atts ...attSpec) ulid.ULID {
 func (r *rig) opened(id ulid.ULID, i int) string {
 	r.t.Helper()
 	p := r.led.part(id, i)
-	text, err := Open(bytes.Repeat([]byte{7}, 32), r.user, p.AttachmentID, p.sealed)
+	text, err := Open(KeyForScheme(bytes.Repeat([]byte{7}, 32), testScheme), r.user, p.AttachmentID, p.sealed)
 	if err != nil {
 		r.t.Fatalf("open stored text: %v", err)
 	}
 	return text
 }
+
+var testScheme = ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAV")
 
 var t0 = time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 
@@ -418,6 +426,7 @@ func TestBackfillOrderAndRate(t *testing.T) {
 
 	var visited []int
 	tick := func() {
+		now = now.Add(DefaultGlobalGap + time.Second) // ticks are a gap apart, as the process-wide spacing requires
 		before := len(r.led.recorded)
 		if err := r.w.HandleBackfill(context.Background(), job); err != nil {
 			t.Fatal(err)
@@ -543,8 +552,9 @@ func TestNoSlotRecordsNothing(t *testing.T) {
 func TestSealOpenBindsUserAndAttachment(t *testing.T) {
 	dek := bytes.Repeat([]byte{9}, 32)
 	u, a := store.NewULID(), store.NewULID()
+	keyFor := KeyForScheme(dek, testScheme)
 	text := strings.Repeat("quarterly figures é 数据 ", 5000)
-	sealed, err := Seal(dek, u, a, text)
+	sealed, err := Seal(dek, testScheme, u, a, text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,22 +564,28 @@ func TestSealOpenBindsUserAndAttachment(t *testing.T) {
 	if len(sealed) > len(text)/2 {
 		t.Errorf("sealed %d bytes for %d of text: it is not being compressed", len(sealed), len(text))
 	}
-	got, err := Open(dek, u, a, sealed)
+	if id, err := crypto.KeyID(sealed); err != nil || !bytes.Equal(id, testScheme[:]) {
+		t.Errorf("the envelope's key id is %x (%v), want the mail key scheme", id, err)
+	}
+	got, err := Open(keyFor, u, a, sealed)
 	if err != nil || got != text {
 		t.Fatalf("round trip failed: %v", err)
 	}
-	if _, err := Open(dek, u, store.NewULID(), sealed); err == nil {
+	if _, err := Open(KeyForScheme(dek, store.NewULID()), u, a, sealed); err == nil {
+		t.Error("a row sealed under one key scheme opened under another")
+	}
+	if _, err := Open(keyFor, u, store.NewULID(), sealed); err == nil {
 		t.Error("another attachment's id opened it")
 	}
-	if _, err := Open(dek, store.NewULID(), a, sealed); err == nil {
+	if _, err := Open(keyFor, store.NewULID(), a, sealed); err == nil {
 		t.Error("another user's id opened it")
 	}
-	if _, err := Open(bytes.Repeat([]byte{1}, 32), u, a, sealed); err == nil {
+	if _, err := Open(KeyForScheme(bytes.Repeat([]byte{1}, 32), testScheme), u, a, sealed); err == nil {
 		t.Error("another key opened it")
 	}
 	tampered := append([]byte(nil), sealed...)
 	tampered[len(tampered)-1] ^= 1
-	if _, err := Open(dek, u, a, tampered); err == nil {
+	if _, err := Open(keyFor, u, a, tampered); err == nil {
 		t.Error("a tampered row opened")
 	}
 	if h := Hash("abc"); len(h) != 32 || fmt.Sprintf("%x", h)[:8] != "ba7816bf" {
@@ -604,5 +620,149 @@ func TestStatusClassifiesByClaimsAndCountsPerState(t *testing.T) {
 	}
 	if s.EstimatedMinutes != 3 { // 25 messages at 10 a minute
 		t.Errorf("estimate %d minutes, want 3", s.EstimatedMinutes)
+	}
+}
+
+// ---- the dispatcher is shared: bounded aggregate and per-message work --------
+
+type fakeQueue struct {
+	jobs []store.Job
+	done int
+}
+
+func (q *fakeQueue) DequeueDue(context.Context, string, int) ([]store.Job, error) {
+	j := q.jobs
+	q.jobs = nil
+	return j, nil
+}
+func (q *fakeQueue) Complete(context.Context, ulid.ULID, string) (bool, error) {
+	q.done++
+	return true, nil
+}
+func (q *fakeQueue) Fail(context.Context, ulid.ULID, string, string, time.Time) (store.JobState, error) {
+	return store.JobPending, nil
+}
+func (q *fakeQueue) CountDue(context.Context) (int64, error) { return 0, nil }
+
+// Several users' backfill ticks are due in the same dispatcher pass as a send.
+// At most ONE of them may do work before the send runs; the rest put themselves
+// off without reading anything. (Before the process-wide gate they ran in file
+// order, each up to its whole budget, ahead of the send.)
+func TestManyDueTicksDoNotHoldUpASend(t *testing.T) {
+	r := newRig(t, Config{})
+	clock := t0
+	r.w.cfg.Now = func() time.Time { return clock }
+	for i := 0; i < 5; i++ {
+		r.put(t0.Add(time.Duration(i)*time.Hour), "multipart/mixed", attSpec{"a.docx", docxMIME, docx(t, "w", nil)})
+	}
+	var events []string
+	led := &countingLedger{fakeLedger: r.led, onNext: func() { events = append(events, "tick-work") }}
+	r.w.led = led
+
+	var due []store.Job
+	for i := 0; i < 4; i++ {
+		u := store.NewULID()
+		due = append(due, store.Job{ID: store.NewULID(), UserID: &u, Kind: store.AttachmentBackfillJobKind})
+	}
+	send := store.Job{ID: store.NewULID(), Kind: "submit"}
+	due = append(due, send) // due in the same pass, behind the four ticks
+	q := &fakeQueue{jobs: due}
+	d := jobs.New(q, jobs.Config{})
+	d.Register(store.AttachmentBackfillJobKind, r.w.HandleBackfill)
+	d.Register("submit", func(context.Context, store.Job) error { events = append(events, "SEND"); return nil })
+	d.RunOnce(context.Background())
+
+	work := 0
+	for _, e := range events {
+		if e == "SEND" {
+			break
+		}
+		if e == "tick-work" {
+			work++
+		}
+	}
+	if work != 1 {
+		t.Fatalf("%d ticks did work before the send (events %v), want exactly 1", work, events)
+	}
+	if got := len(r.led.reschedule); got != 4 {
+		t.Errorf("%d ticks were rescheduled, want all 4 (one after its work, three put off)", got)
+	}
+	// CONTROL: once the gap has passed another tick may work.
+	clock = clock.Add(DefaultGlobalGap + time.Second)
+	events = nil
+	u := store.NewULID()
+	if err := r.w.HandleBackfill(context.Background(), store.Job{ID: store.NewULID(), UserID: &u}); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 {
+		t.Errorf("CONTROL FAILED: after the gap a tick did not work (%v)", events)
+	}
+}
+
+type countingLedger struct {
+	*fakeLedger
+	onNext func()
+}
+
+func (c *countingLedger) NextMessages(ctx context.Context, u ulid.ULID, n int) (bool, []ulid.ULID, error) {
+	c.onNext()
+	return c.fakeLedger.NextMessages(ctx, u, n)
+}
+
+// One message with many slow parts does not hold the dispatcher: the visit stops
+// at its budget, the rest stay pending (not recorded, not failed), and a backfill
+// is queued to read them.
+func TestSlowPartsStopAtTheMessageBudget(t *testing.T) {
+	r := newRig(t, Config{MessageBudget: 30 * time.Second})
+	clock := t0
+	r.w.cfg.Now = func() time.Time { return clock }
+	r.gate.Extract = func(rd io.ReaderAt, size int64, ct, name string) (officetext.Result, error) {
+		r.calls++
+		clock = clock.Add(10 * time.Second) // each part "takes" 10 s
+		return officetext.Extract(rd, size, ct, name)
+	}
+	var atts []attSpec
+	for i := 0; i < 12; i++ {
+		atts = append(atts, attSpec{fmt.Sprintf("d%d.docx", i), docxMIME, docx(t, fmt.Sprintf("w%d", i), nil)})
+	}
+	id := r.put(t0, "multipart/mixed", atts...)
+	u := r.user
+	err := r.w.HandleExtract(context.Background(), store.Job{ID: store.NewULID(), UserID: &u,
+		Payload: []byte(`{"message_id":"` + id.String() + `"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, pending := 0, 0
+	for _, p := range r.led.msgs[id].parts {
+		if p.state == "" {
+			pending++
+		} else {
+			done++
+		}
+	}
+	if done < 1 || done > 4 || pending != 12-done {
+		t.Fatalf("done %d pending %d: the visit should stop near 30 s (3-4 parts at 10 s) and leave the rest pending", done, pending)
+	}
+	if len(r.led.reschedule) != 1 {
+		t.Errorf("no backfill was queued for the parts left (%d reschedules)", len(r.led.reschedule))
+	}
+}
+
+// A message of hundreds of parts is read a slice at a time.
+func TestPartsPerVisitAreCapped(t *testing.T) {
+	r := newRig(t, Config{MaxPartsPerVisit: 5})
+	var atts []attSpec
+	for i := 0; i < 12; i++ {
+		atts = append(atts, attSpec{fmt.Sprintf("d%d.docx", i), docxMIME, docx(t, fmt.Sprintf("w%d", i), nil)})
+	}
+	id := r.put(t0, "multipart/mixed", atts...)
+	res, err := r.w.ExtractMessage(context.Background(), r.user, id)
+	if err != nil || res.Extracted != 5 || res.Left != 7 || r.calls != 5 {
+		t.Fatalf("got %+v, calls %d, err %v; want 5 read and 7 left", res, r.calls, err)
+	}
+	// The next visit takes the next slice.
+	res, _ = r.w.ExtractMessage(context.Background(), r.user, id)
+	if res.Extracted != 5 || res.Left != 2 {
+		t.Errorf("second visit %+v, want 5 more and 2 left", res)
 	}
 }

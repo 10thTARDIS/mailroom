@@ -4,6 +4,7 @@ package search
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -247,4 +248,43 @@ func TestAttachmentOperatorParses(t *testing.T) {
 	if q := Parse(`attachment:"zeppelin budget"`, ParseOptions{}); q.Root.(Term).Match != MatchPhrase {
 		t.Errorf("a quoted attachment: value must be a phrase, got %#v", q.Root)
 	}
+}
+
+// A fault in the text source (the store, the key) is not a verdict on the
+// messages: the page is retried, not indexed without its text for good. Before
+// this the indexer logged and carried on, and those messages were never re-read.
+func TestTextSourceFaultRetriesThePage(t *testing.T) {
+	ctx := context.Background()
+	user := testUser(t)
+	fs := newFakeStore()
+	m := withAttachments(msg(t, 1, "Plan", "see attached"))
+	fs.put(user, m, "created")
+	flaky := &flakyTexts{fail: true, text: "zeppelin"}
+	ix := newAttachIndexer(t, fs, flaky)
+	if _, err := ix.Sync(ctx, user); err == nil {
+		t.Fatal("a failing text source did not fail the pass")
+	}
+	flaky.fail = false
+	if _, err := ix.Sync(ctx, user); err != nil {
+		t.Fatal(err)
+	}
+	if got := hitIDs(t, ix, user, "zeppelin"); len(got) != 1 {
+		t.Errorf("after the fault cleared the message is not searchable by its attachment: %v", got)
+	}
+}
+
+type flakyTexts struct {
+	fail bool
+	text string
+}
+
+func (f *flakyTexts) Texts(_ context.Context, _ ulid.ULID, ids []ulid.ULID) (map[ulid.ULID]string, error) {
+	if f.fail {
+		return nil, errors.New("store unavailable")
+	}
+	out := map[ulid.ULID]string{}
+	for _, id := range ids {
+		out[id] = f.text
+	}
+	return out, nil
 }

@@ -435,10 +435,7 @@ func (ix *Indexer) documents(ctx context.Context, userID ulid.ULID, ids []ulid.U
 		return nil, 0, fmt.Errorf("search: load messages: %w", err)
 	}
 	bodiesMissing := 0
-	// The extracted text of attachments, one read for the whole page. A failure
-	// degrades the same way an unreadable body does: index what we have. The
-	// message is re-indexed when its text changes (the Email change row the store
-	// writes with it), so a transient fault here is not permanent.
+	// The extracted text of attachments, one read for the whole page.
 	var attachText map[ulid.ULID]string
 	if ix.attach != nil {
 		var withAtt []ulid.ULID
@@ -450,9 +447,12 @@ func (ix *Indexer) documents(ctx context.Context, userID ulid.ULID, ids []ulid.U
 		if len(withAtt) > 0 {
 			var terr error
 			if attachText, terr = ix.attach.Texts(ctx, userID, withAtt); terr != nil {
-				ix.log.Warn("search: attachment text unavailable; indexing without it",
-					"user_id", userID.String(), "messages", len(withAtt), "err", terr)
-				attachText = nil
+				// Returned, NOT degraded: indexing the page without its attachment
+				// text would be permanent (nothing would change those messages
+				// again), whereas an error leaves the cursor where it is and the
+				// page is retried on the next pass. (An unopenable single row is
+				// the source's business to skip.)
+				return nil, 0, fmt.Errorf("search: load attachment text: %w", terr)
 			}
 		}
 	}

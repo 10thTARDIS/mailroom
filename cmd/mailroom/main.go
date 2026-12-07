@@ -2503,10 +2503,7 @@ func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 			gate.Rescan = rescan.NewOpenRescan(st, writebackBlobs{composer}, scanner, logger, openRescanObserver(m))
 		}
 		kr := &keyResolver{keys: keys}
-		aw := attachtext.NewWorker(st, writebackBlobs{composer}, func(ctx context.Context, userID ulid.ULID) ([]byte, error) {
-			dek, _, err := kr.MailDEK(ctx, userID)
-			return dek, err
-		}, gate, attachtext.Config{}, logger)
+		aw := attachtext.NewWorker(st, writebackBlobs{composer}, kr.MailDEK, gate, attachtext.Config{}, logger)
 		d.Register(store.AttachmentExtractJobKind, aw.HandleExtract)
 		d.Register(store.AttachmentBackfillJobKind, aw.HandleBackfill)
 	} else {
@@ -2744,10 +2741,7 @@ func openSearch(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys
 	})
 	// The extracted text of Office and OpenDocument attachments (ADR-058 §9),
 	// opened with the same mail key the message blobs are.
-	attachTexts := attachtext.NewIndexSource(st, func(ctx context.Context, userID ulid.ULID) ([]byte, error) {
-		dek, _, err := kr.MailDEK(ctx, userID)
-		return dek, err
-	}, logger)
+	attachTexts := attachtext.NewIndexSource(st, kr.MailDEK, logger)
 
 	// mailroom_index_cursor_lag_seconds is a single global gauge while indexing
 	// is per-user, so the tracker keeps each user's lag and publishes the WORST

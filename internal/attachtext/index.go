@@ -34,10 +34,11 @@ func NewIndexSource(st *store.Store, dek DEKFunc, log *slog.Logger) *IndexSource
 var _ search.AttachmentTexts = (*IndexSource)(nil)
 
 // Texts returns, per message, its attachments' texts joined by a blank line, each
-// clipped to search.MaxAttachmentTextBytes. A row that will not open (a key
-// problem, a tampered row) is skipped and counted in the log, never fatal: one
-// bad row must not wedge a user's whole index, and the document is rebuilt the
-// next time its text changes.
+// clipped to search.MaxAttachmentTextBytes. A store or key failure is RETURNED, so
+// the indexer retries the page rather than indexing every message without its
+// text for good. A single row that will not open (tampered, or sealed under another
+// scheme) is skipped and counted in the log: one bad row must not wedge a user's
+// whole index, and the document is rebuilt the next time its text changes.
 func (s *IndexSource) Texts(ctx context.Context, userID ulid.ULID, messageIDs []ulid.ULID) (map[ulid.ULID]string, error) {
 	var rows []store.SealedText
 	if err := s.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
@@ -50,16 +51,17 @@ func (s *IndexSource) Texts(ctx context.Context, userID ulid.ULID, messageIDs []
 	if len(rows) == 0 {
 		return nil, nil
 	}
-	dek, err := s.dek(ctx, userID)
+	dek, scheme, err := s.dek(ctx, userID)
 	if err != nil {
-		return nil, err
+		return nil, err // a fault of ours, not of one row: the indexer retries the page
 	}
 	defer crypto.Zero(dek)
+	keyFor := KeyForScheme(dek, scheme)
 
 	parts := map[ulid.ULID][]string{}
 	skipped := 0
 	for _, r := range rows {
-		text, err := Open(dek, userID, r.AttachmentID, r.Sealed)
+		text, err := Open(keyFor, userID, r.AttachmentID, r.Sealed)
 		if err != nil {
 			skipped++
 			continue

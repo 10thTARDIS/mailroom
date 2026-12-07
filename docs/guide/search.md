@@ -54,7 +54,7 @@ Words inside Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and OpenDocum
 - It is **on by default**, for all your mail, including mail from before the feature existed. Older mail is read slowly in the background, newest first, so syncing and sending are never held up. Settings → **Privacy and security** → **Search** shows how far it has got ("1,240 of 3,500 attachments searched so far").
 - The words are kept encrypted, like the rest of your mail. Switching **Search inside attachments** off in the same place stops it, and removes the attachment words from your search at once. Switching it on again starts over from your newest mail.
 - Never searched: held or risky files, files with macros, and encrypted mail. A password-protected file, an older binary `.doc`, `.xls` or `.ppt`, a file that is damaged, and one with an enormous amount of text are skipped too, and counted on the Settings line as "could not be searched".
-- A file you release from the held list later is not picked up by itself. Switch the setting off and on to read it.
+- A file you release from the held list is read shortly afterwards and becomes searchable. If a file is held again (a later scan flags it, or you take the release back), its words stop being searchable at once.
 - Sheets that are hidden in a spreadsheet are searched too. Only text is read: formulas, comments, headers and footers, speaker notes and pictures are not.
 
 ## OR and brackets
