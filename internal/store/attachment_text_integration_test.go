@@ -817,3 +817,115 @@ func TestSwitchOffWaitsForAnInFlightExtractionEvenWithNoPreferencesRow(t *testin
 		t.Errorf("%d texts survive the switch-off (%v)", n, err)
 	}
 }
+
+// The verdict flips to flagged AFTER the gate passed and BEFORE the text is
+// written (the extraction takes seconds): the write itself must refuse. Mirror: a
+// release is revoked in that window. Controls: with the verdict still clean, the
+// same write stores the text.
+func TestHeldBetweenTheGateAndTheWriteStoresNoText(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	uid := mustULID(t, a.ID)
+	s := h.appStore()
+	msg := seedTextMessage(t, h, uid, "toctou", time.Now(), officeRows()[:2])
+	p := pendingParts(t, h, uid, msg)
+	ph := [][]byte{[]byte("0123456789abcdef0123456789abcdef"), []byte("fedcba9876543210fedcba9876543210")}
+	for i := range p {
+		if _, err := h.super.Exec(ctx, `UPDATE app.attachments SET part_hash=$2, scan_status='clean' WHERE id=$1`, p[i].AttachmentID.String(), ph[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record := func(i int) {
+		if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+			_, err := tx.RecordTextOutcomes(ctx, msg, []TextOutcome{extracted(p[i].AttachmentID, "words")})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func(i int) (string, string, int) {
+		var st, why *string
+		var n int
+		if err := h.super.QueryRow(ctx, `SELECT text_state, text_reason, (SELECT count(*) FROM app.attachment_text WHERE attachment_id=$1) FROM app.attachments WHERE id=$1`,
+			p[i].AttachmentID.String()).Scan(&st, &why, &n); err != nil {
+			t.Fatal(err)
+		}
+		g := func(x *string) string {
+			if x == nil {
+				return ""
+			}
+			return *x
+		}
+		return g(st), g(why), n
+	}
+	// CONTROL: still clean at the write, the text is stored.
+	record(0)
+	if st, _, n := state(0); st != TextExtracted || n != 1 {
+		t.Fatalf("CONTROL FAILED: a clean part's text was not stored (%q, %d)", st, n)
+	}
+	// The verdict flips after the gate (nothing recorded yet), then the write lands.
+	if _, err := h.super.Exec(ctx, `UPDATE app.attachments SET scan_status='flagged' WHERE id=$1`, p[1].AttachmentID.String()); err != nil {
+		t.Fatal(err)
+	}
+	seq := stateOf(t, ctx, s, uid, ObjectEmail)
+	record(1)
+	if st, why, n := state(1); st != TextRefused || why != "quarantined" || n != 0 {
+		t.Errorf("a part flagged before the write: state %q/%q with %d text rows, want refused/quarantined and none", st, why, n)
+	}
+	if got := changeRowsSince(t, ctx, h, a.ID, ObjectEmail, seq); got != 0 {
+		t.Errorf("a refused write appended %d change rows", got)
+	}
+	// And the indexer's read would not return held text even if a row existed.
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.attachment_text (attachment_id, user_id, message_id, sealed, chars) VALUES ($1,$2,$3,'\x00',0)`,
+		p[1].AttachmentID.String(), a.ID, msg.String()); err != nil {
+		t.Fatal(err)
+	}
+	var got []SealedText
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		var e error
+		got, e = tx.AttachmentTexts(ctx, []ulid.ULID{msg})
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range got {
+		if g.AttachmentID == p[1].AttachmentID {
+			t.Error("the indexer's read returned the text of a held part")
+		}
+	}
+
+	// Mirror: released, then the release is revoked between the gate and the write.
+	if _, err := h.super.Exec(ctx, `UPDATE app.attachments SET text_state=NULL, text_reason=NULL WHERE id=$1`, p[1].AttachmentID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.super.Exec(ctx, `DELETE FROM app.attachment_text WHERE attachment_id=$1`, p[1].AttachmentID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, _, err := tx.ReleaseAttachment(ctx, msg, p[1].PartPath)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	record(1) // CONTROL: released, so a flagged part's text is stored
+	if st, _, n := state(1); st != TextExtracted || n != 1 {
+		t.Fatalf("CONTROL FAILED: a released part's text was not stored (%q, %d)", st, n)
+	}
+	if _, err := h.super.Exec(ctx, `UPDATE app.attachments SET text_state=NULL, extracted_text_hash=NULL WHERE id=$1`, p[1].AttachmentID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.super.Exec(ctx, `DELETE FROM app.attachment_text WHERE attachment_id=$1`, p[1].AttachmentID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, err := tx.RevokeAttachmentRelease(ctx, ph[1])
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	record(1)
+	if st, why, n := state(1); st != TextRefused || why != "quarantined" || n != 0 {
+		t.Errorf("a release revoked before the write: state %q/%q with %d text rows, want refused/quarantined and none", st, why, n)
+	}
+}

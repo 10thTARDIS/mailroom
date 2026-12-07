@@ -283,6 +283,39 @@ func (tx *UserTx) RecordTextOutcomes(ctx context.Context, messageID ulid.ULID, o
 	for _, o := range outcomes {
 		switch {
 		case o.State == TextExtracted:
+			// THE HELD STATE IS ENFORCED WHERE THE TEXT IS WRITTEN. The worker's gate
+			// read the verdict seconds ago, before the extraction; a re-scan that
+			// flagged the part (or a revoked release) since then has already run its
+			// drop, which only sees rows that are already 'extracted'. So the row is
+			// locked here (FOR UPDATE, serialising with writeVerdicts and the revoke)
+			// and the verdict re-read: a part that is held now is recorded refused,
+			// with no text and no change row.
+			var status string
+			var released bool
+			err := tx.tx.QueryRow(ctx, `
+				SELECT a.scan_status,
+				       EXISTS (SELECT 1 FROM app.attachment_releases r
+				                WHERE r.user_id = a.user_id AND r.part_hash = a.part_hash)
+				  FROM app.attachments a
+				 WHERE a.user_id = $1 AND a.message_id = $2 AND a.id = $3 AND a.text_state IS NULL
+				   FOR UPDATE OF a`,
+				tx.userID.String(), messageID.String(), o.AttachmentID.String()).Scan(&status, &released)
+			if isNoRows(err) {
+				continue // already has a state, or is not this message's
+			}
+			if err != nil {
+				return false, fmt.Errorf("store: lock attachment for text: %w", err)
+			}
+			if (status == ScanFlagged || status == "unknown") && !released {
+				if _, err := tx.tx.Exec(ctx, `
+					UPDATE app.attachments
+					   SET text_state = 'refused', text_reason = 'quarantined', text_at = now()
+					 WHERE user_id = $1 AND id = $2`,
+					tx.userID.String(), o.AttachmentID.String()); err != nil {
+					return false, fmt.Errorf("store: record held at write: %w", err)
+				}
+				continue
+			}
 			tag, err := tx.tx.Exec(ctx, `
 				UPDATE app.attachments
 				   SET text_state = 'extracted', text_reason = NULL, text_at = now(),
@@ -352,6 +385,11 @@ func (tx *UserTx) AttachmentTexts(ctx context.Context, messageIDs []ulid.ULID) (
 		  FROM app.attachment_text t
 		  JOIN app.attachments a ON a.id = t.attachment_id AND a.user_id = t.user_id
 		 WHERE t.user_id = $1 AND t.message_id = ANY($2::text[])
+		   -- defence in depth: a part that is held and not released is never handed
+		   -- to the indexer, whatever its text row says.
+		   AND (a.scan_status NOT IN ('flagged', 'unknown')
+		        OR EXISTS (SELECT 1 FROM app.attachment_releases r
+		                    WHERE r.user_id = a.user_id AND r.part_hash = a.part_hash))
 		 ORDER BY t.message_id, a.part_path`,
 		tx.userID.String(), ulidStrings(messageIDs))
 	if err != nil {
