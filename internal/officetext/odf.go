@@ -3,10 +3,12 @@
 package officetext
 
 import (
+	"bytes"
 	"encoding/xml"
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -181,7 +183,13 @@ func (r *run) odf(format Format) error {
 						col += cellN
 						return false, nil
 					}
+					if cellN > 1 && cellN > r.sk.remaining()/(utf8.RuneCountInString(txt)+1) {
+						return false, refuse(ReasonTooLong, "a repeated cell would exceed the %d character cap", r.sk.max)
+					}
 					for k := 0; k < cellN; k++ {
+						if err := r.checkTime(); err != nil {
+							return false, err
+						}
 						if err := rw.put(r.sk, col+k, txt); err != nil {
 							return false, err
 						}
@@ -197,9 +205,22 @@ func (r *run) odf(format Format) error {
 				if err := rw.end(r.sk); err != nil {
 					return false, err
 				}
+				if err := r.checkTime(); err != nil {
+					return false, err
+				}
 				if wrote && rowRep > 1 {
-					seg := strings.TrimLeft(r.sk.buf.String()[rowAt:], "\n")
+					// Copy only this row's text, once, and decide up front whether
+					// the repeats can fit in what is left of the output budget: a
+					// repeat of a billion is refused in O(1), not looped over.
+					seg := string(bytes.TrimLeft(r.sk.buf.Bytes()[rowAt:], "\n"))
+					cost := utf8.RuneCountInString(seg) + 1
+					if (rowRep - 1) > r.sk.remaining()/cost {
+						return false, refuse(ReasonTooLong, "a repeated row would exceed the %d character cap", r.sk.max)
+					}
 					for k := 1; k < rowRep; k++ {
+						if err := r.checkTime(); err != nil {
+							return false, err
+						}
 						if err := r.sk.ensureNewline(); err != nil {
 							return false, err
 						}

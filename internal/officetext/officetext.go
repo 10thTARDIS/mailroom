@@ -243,39 +243,129 @@ func ExtractWithLimits(r io.ReaderAt, size int64, declaredType, filename string,
 	return Result{Format: format, Text: text, Characters: utf8.RuneCountInString(text), BytesRead: run.total}, nil
 }
 
-// peekEntryCount reads the entry count out of the end-of-central-directory
-// record WITHOUT parsing the directory, so a zip claiming a million entries is
-// refused before archive/zip allocates a File for each. It finds the record the
-// way archive/zip does (the last signature whose comment fits), so the two cannot
-// disagree about which record is the real one.
-func peekEntryCount(r io.ReaderAt, size int64) (int, error) {
-	const eocdLen = 22
-	if size < eocdLen {
-		return 0, refuse(ReasonMalformed, "too short to be a zip")
+const (
+	eocdLen = 22
+	// minDirRecord is the smallest central directory header.
+	minDirRecord = 46
+	// maxDirBytesPerEntry bounds the directory's size per allowed entry: room for
+	// a long name and an extra field on each, far above any real package.
+	maxDirBytesPerEntry = 256
+)
+
+// directory is what the end-of-central-directory record claims.
+type directory struct {
+	count    int
+	size     int64
+	offset   int64
+	eocdPos  int64
+	fileSize int64
+}
+
+// cdEnd is where the declared directory ends.
+func (d directory) cdEnd() int64 { return d.offset + d.size }
+
+func (d directory) virtualSize() int64 { return d.cdEnd() + (d.fileSize - d.eocdPos) }
+
+// reader presents archive/zip with the file as [0, end of declared directory)
+// followed immediately by the end record, hiding anything in between, so the
+// directory walk stops where the directory is declared to stop.
+func (d directory) reader(src io.ReaderAt) io.ReaderAt { return &spliced{src: src, d: d} }
+
+type spliced struct {
+	src io.ReaderAt
+	d   directory
+}
+
+func (s *spliced) ReadAt(p []byte, off int64) (int, error) {
+	if off < 0 {
+		return 0, errors.New("officetext: negative offset")
 	}
-	n := size
-	if n > eocdLen+0xFFFF {
-		n = eocdLen + 0xFFFF
-	}
-	buf := make([]byte, n)
-	if _, err := r.ReadAt(buf, size-n); err != nil && !errors.Is(err, io.EOF) {
-		return 0, refuse(ReasonMalformed, "read: %v", err)
-	}
-	for i := len(buf) - eocdLen; i >= 0; i-- {
-		if buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 5 && buf[i+3] == 6 {
-			comment := int(binary.LittleEndian.Uint16(buf[i+20:]))
-			if comment+eocdLen+i > len(buf) {
-				continue
+	total := 0
+	for len(p) > 0 {
+		end := s.d.virtualSize()
+		if off >= end {
+			return total, io.EOF
+		}
+		srcOff, limit := off, s.d.cdEnd()
+		if off >= s.d.cdEnd() {
+			srcOff, limit = s.d.eocdPos+(off-s.d.cdEnd()), end
+		}
+		chunk := p
+		if int64(len(chunk)) > limit-off {
+			chunk = chunk[:limit-off]
+		}
+		n, err := s.src.ReadAt(chunk, srcOff)
+		total += n
+		p, off = p[n:], off+int64(n)
+		if n < len(chunk) {
+			if err == nil {
+				err = io.ErrUnexpectedEOF
 			}
-			total := int(binary.LittleEndian.Uint16(buf[i+10:]))
-			if total == 0xFFFF {
-				// zip64: the real count lives elsewhere and is at least 65535.
-				return total, nil
-			}
-			return total, nil
+			return total, err
 		}
 	}
-	return 0, refuse(ReasonMalformed, "no zip directory")
+	return total, nil
+}
+
+// peekDirectory reads the end-of-central-directory record WITHOUT parsing the
+// directory. It finds the record the way archive/zip does (the last signature
+// whose comment fits), so the two cannot disagree about which record is real.
+// ZIP64 (any sentinel field) is refused: nothing under the attachment cap needs it.
+func peekDirectory(r io.ReaderAt, size int64) (directory, error) {
+	if size < eocdLen {
+		return directory{}, refuse(ReasonMalformed, "too short to be a zip")
+	}
+	// Like archive/zip: the last 1 KiB first, the full 64 KiB comment window only
+	// if the record is not there, so an ordinary package reads almost nothing of
+	// its directory here.
+	for _, n := range []int64{1024, eocdLen + 0xFFFF} {
+		if n > size {
+			n = size
+		}
+		buf := make([]byte, n)
+		if _, err := r.ReadAt(buf, size-n); err != nil && !errors.Is(err, io.EOF) {
+			return directory{}, refuse(ReasonMalformed, "read: %v", err)
+		}
+		if d, ok, err := parseEOCD(buf, size); ok || err != nil {
+			return d, err
+		}
+		if n == size {
+			break
+		}
+	}
+	return directory{}, refuse(ReasonMalformed, "no zip directory")
+}
+
+// parseEOCD finds the end record in the tail of the file (the last signature
+// whose comment fits, as archive/zip does).
+func parseEOCD(buf []byte, size int64) (directory, bool, error) {
+	n := int64(len(buf))
+	for i := len(buf) - eocdLen; i >= 0; i-- {
+		if buf[i] != 'P' || buf[i+1] != 'K' || buf[i+2] != 5 || buf[i+3] != 6 {
+			continue
+		}
+		if int(binary.LittleEndian.Uint16(buf[i+20:]))+eocdLen+i > len(buf) {
+			continue
+		}
+		d := directory{
+			count:    int(binary.LittleEndian.Uint16(buf[i+10:])),
+			size:     int64(binary.LittleEndian.Uint32(buf[i+12:])),
+			offset:   int64(binary.LittleEndian.Uint32(buf[i+16:])),
+			eocdPos:  size - n + int64(i),
+			fileSize: size,
+		}
+		if d.count == 0xFFFF {
+			return d, true, refuse(ReasonTooManyEntries, "ZIP64 entry count")
+		}
+		if d.size == 0xFFFFFFFF || d.offset == 0xFFFFFFFF {
+			return d, true, refuse(ReasonMalformed, "ZIP64 directory is not accepted")
+		}
+		if d.cdEnd() > d.eocdPos {
+			return d, true, refuse(ReasonMalformed, "central directory runs past its end record")
+		}
+		return d, true, nil
+	}
+	return directory{}, false, nil
 }
 
 // safeEntryName reports whether an entry name is one we would ever consider. A

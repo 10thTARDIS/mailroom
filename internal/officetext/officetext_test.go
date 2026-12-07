@@ -5,8 +5,10 @@ package officetext
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"runtime"
 	"strings"
 	"testing"
@@ -575,5 +577,188 @@ func TestEveryReasonHasAMessage(t *testing.T) {
 	var ref *Refusal
 	if err := error(refuse(ReasonMacroEnabled, "x")); !errors.As(err, &ref) || ref.Message() != ReasonMacroEnabled.Message() {
 		t.Errorf("Refusal.Message")
+	}
+}
+
+// ---- directory bound (before archive/zip parses it) ------------------------
+
+// tracker is a ReaderAt that records which byte ranges were read.
+type tracker struct {
+	b      []byte
+	ranges [][2]int64
+}
+
+func (tr *tracker) ReadAt(p []byte, off int64) (int, error) {
+	tr.ranges = append(tr.ranges, [2]int64{off, off + int64(len(p))})
+	if off >= int64(len(tr.b)) {
+		return 0, io.EOF
+	}
+	n := copy(p, tr.b[off:])
+	if n < len(p) {
+		return n, io.EOF
+	}
+	return n, nil
+}
+
+// readIn reports how many bytes were requested inside [lo, hi).
+func (tr *tracker) readIn(lo, hi int64) int64 {
+	var n int64
+	for _, r := range tr.ranges {
+		a, b := r[0], r[1]
+		if a < lo {
+			a = lo
+		}
+		if b > hi {
+			b = hi
+		}
+		if b > a {
+			n += b - a
+		}
+	}
+	return n
+}
+
+// manyEntries is a docx with n extra empty entries; it returns the bytes and the
+// offsets of its end record and central directory.
+func manyEntries(t *testing.T, n int) (b []byte, cdOff, cdSize, eocd int) {
+	t.Helper()
+	ents := []ent{{"[Content_Types].xml", contentTypes("")},
+		{"word/document.xml", xmlHead + `<w:document ` + nsW + `><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>`}}
+	for i := 0; i < n; i++ {
+		ents = append(ents, ent{fmt.Sprintf("media/image%05d.png", i), ""})
+	}
+	b = zipOf(t, ents...)
+	eocd = len(b) - 22
+	if string(b[eocd:eocd+4]) != "PK\x05\x06" {
+		t.Fatal("no end record where expected")
+	}
+	cdSize = int(binary.LittleEndian.Uint32(b[eocd+12:]))
+	cdOff = int(binary.LittleEndian.Uint32(b[eocd+16:]))
+	return
+}
+
+func TestDirectoryIsBoundedBeforeItIsParsed(t *testing.T) {
+	lim := Limits{MaxEntries: 20}
+	b, cdOff, _, eocd := manyEntries(t, 2000)
+
+	// (The last 1 KiB is the end-record probe, so it is excluded.)
+	// The end record says 3 entries; the directory really holds 2002.
+	lie := append([]byte(nil), b...)
+	binary.LittleEndian.PutUint16(lie[eocd+8:], 3)
+	binary.LittleEndian.PutUint16(lie[eocd+10:], 3)
+	tr := &tracker{b: lie}
+	_, err := ExtractWithLimits(tr, int64(len(lie)), mimeDOCX, "a.docx", lim.withDefaults())
+	wantRefusal(t, err, ReasonTooManyEntries)
+	if n := tr.readIn(int64(cdOff), int64(len(lie)-1024)); n != 0 {
+		t.Errorf("read %d bytes of the central directory of a package whose directory cannot fit the cap", n)
+	}
+	// Allocation stays small too: no File was built for the 2002 headers.
+	allocs := testing.AllocsPerRun(3, func() {
+		_, _ = extractLim(lie, mimeDOCX, "a.docx", lim)
+	})
+	if allocs > 200 {
+		t.Errorf("%v allocations for a refused directory; headers are being parsed", allocs)
+	}
+
+	// Control: the same package, honest end record, under a cap that fits.
+	if _, err := extractLim(b, mimeDOCX, "a.docx", Limits{MaxEntries: 5000}); err != nil {
+		t.Errorf("control: %v", err)
+	}
+}
+
+func TestDirectoryWalkStopsWhereTheDirectoryIsDeclaredToStop(t *testing.T) {
+	// The end record declares a directory of only the first 3 records (a size
+	// that passes the bound), but records for 400 more follow it.
+	b, cdOff, _, eocd := manyEntries(t, 400)
+	pos := cdOff
+	for i := 0; i < 3; i++ {
+		n := int(binary.LittleEndian.Uint16(b[pos+28:]))
+		m := int(binary.LittleEndian.Uint16(b[pos+30:]))
+		k := int(binary.LittleEndian.Uint16(b[pos+32:]))
+		pos += 46 + n + m + k
+	}
+	short := append([]byte(nil), b...)
+	binary.LittleEndian.PutUint16(short[eocd+8:], 3)
+	binary.LittleEndian.PutUint16(short[eocd+10:], 3)
+	binary.LittleEndian.PutUint32(short[eocd+12:], uint32(pos-cdOff))
+	tr := &tracker{b: short}
+	res, err := ExtractWithLimits(tr, int64(len(short)), mimeDOCX, "a.docx", Limits{}.withDefaults())
+	if err != nil || res.Text != "hi" {
+		t.Fatalf("declared-short directory: %v %q", err, res.Text)
+	}
+	if n := tr.readIn(int64(pos), int64(len(short)-1024)); n != 0 {
+		t.Errorf("read %d bytes of directory records past the declared end ", n)
+	}
+}
+
+func TestZip64SentinelsAreRefused(t *testing.T) {
+	b, _, _, eocd := manyEntries(t, 5)
+	count := append([]byte(nil), b...)
+	binary.LittleEndian.PutUint16(count[eocd+10:], 0xFFFF)
+	_, err := extractBytes(count, mimeDOCX, "a.docx")
+	wantRefusal(t, err, ReasonTooManyEntries)
+	size := append([]byte(nil), b...)
+	binary.LittleEndian.PutUint32(size[eocd+12:], 0xFFFFFFFF)
+	_, err = extractBytes(size, mimeDOCX, "a.docx")
+	wantRefusal(t, err, ReasonMalformed)
+	if _, err := extractBytes(b, mimeDOCX, "a.docx"); err != nil {
+		t.Errorf("control: %v", err)
+	}
+}
+
+// ---- ODS repeats ------------------------------------------------------------
+
+func odsWith(t *testing.T, tableBody string) []byte {
+	content := xmlHead + `<office:document-content ` + odfNS + `><office:body><office:spreadsheet><table:table table:name="T">` +
+		tableBody + `</table:table></office:spreadsheet></office:body></office:document-content>`
+	return odfZip(t, mimeODS, odfManifest(""), ent{"content.xml", content})
+}
+
+func TestODSRowRepeatIsBoundedByTheOutputCap(t *testing.T) {
+	row := func(rep string) string {
+		return `<table:table-row table:number-rows-repeated="` + rep + `"><table:table-cell><text:p>x</text:p></table:table-cell></table:table-row>`
+	}
+	start := time.Now()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := extractBytes(odsWith(t, row("1000000000")), mimeODS, "a.ods")
+	runtime.ReadMemStats(&after)
+	wantRefusal(t, err, ReasonTooLong)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %s", d)
+	}
+	if grew := after.TotalAlloc - before.TotalAlloc; grew > 16<<20 {
+		t.Errorf("allocated %d MiB", grew>>20)
+	}
+	// Control: a modest repeat renders that many rows.
+	res := mustExtract(t, odsWith(t, row("3")), mimeODS, "a.ods")
+	if res.Text != "Sheet: T\nx\nx\nx" {
+		t.Errorf("control: %q", res.Text)
+	}
+	// A repeated NON-EMPTY cell is bounded the same way.
+	cell := `<table:table-row><table:table-cell table:number-columns-repeated="1000000000"><text:p>x</text:p></table:table-cell></table:table-row>`
+	_, err = extractBytes(odsWith(t, cell), mimeODS, "a.ods")
+	wantRefusal(t, err, ReasonTooLong)
+}
+
+// Many rows, each repeated once: the cost of a repeated row must not grow with
+// the output already written (it once copied the whole buffer per row).
+func TestODSRepeatedRowsAreNotQuadratic(t *testing.T) {
+	var body strings.Builder
+	line := strings.Repeat("y", 100)
+	for i := 0; i < 3000; i++ {
+		body.WriteString(`<table:table-row table:number-rows-repeated="2"><table:table-cell><text:p>` + line + `</text:p></table:table-cell></table:table-row>`)
+	}
+	b := odsWith(t, body.String())
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	res := mustExtract(t, b, mimeODS, "a.ods")
+	runtime.ReadMemStats(&after)
+	if strings.Count(res.Text, line) != 6000 {
+		t.Fatalf("rows = %d, want 6000", strings.Count(res.Text, line))
+	}
+	if grew := after.TotalAlloc - before.TotalAlloc; grew > 100<<20 {
+		t.Errorf("allocated %d MiB for a 600 KB output: repeated rows copy the whole buffer", grew>>20)
 	}
 }

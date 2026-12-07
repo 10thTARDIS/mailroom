@@ -28,6 +28,15 @@ type run struct {
 
 func (r *run) timedOut() bool { return r.lim.now().After(r.deadline) }
 
+// checkTime is the time budget as an error, for loops that do work without
+// reading from an entry.
+func (r *run) checkTime() error {
+	if r.timedOut() {
+		return refuse(ReasonTimeout, "time budget %s spent", r.lim.Timeout)
+	}
+	return nil
+}
+
 // declaredKind is what the sender's claims say a file is.
 type declaredKind int
 
@@ -163,19 +172,25 @@ func (r *run) open(src io.ReaderAt, size int64, declaredType, filename string) (
 		return "", refuse(ReasonTypeMismatch, "not a zip package")
 	}
 
-	count, err := peekEntryCount(src, size)
+	// The central directory is bounded BEFORE archive/zip parses it: it would
+	// otherwise read records until the signature stops matching, whatever count
+	// the end record claims, allocating a File for each.
+	dir, err := peekDirectory(src, size)
 	if err != nil {
 		return "", err
 	}
-	if count > r.lim.MaxEntries {
-		return "", refuse(ReasonTooManyEntries, "%d entries, cap %d", count, r.lim.MaxEntries)
+	if dir.count > r.lim.MaxEntries {
+		return "", refuse(ReasonTooManyEntries, "%d entries, cap %d", dir.count, r.lim.MaxEntries)
 	}
-	zr, err := zip.NewReader(src, size)
+	if dir.size > int64(r.lim.MaxEntries)*maxDirBytesPerEntry || int64(dir.count)*minDirRecord > dir.size {
+		return "", refuse(ReasonTooManyEntries, "central directory of %d bytes does not fit %d entries", dir.size, dir.count)
+	}
+	zr, err := zip.NewReader(dir.reader(src), dir.virtualSize())
 	if err != nil && !errors.Is(err, zip.ErrInsecurePath) {
 		return "", refuse(ReasonMalformed, "zip directory: %v", err)
 	}
-	if len(zr.File) > r.lim.MaxEntries {
-		return "", refuse(ReasonTooManyEntries, "%d entries, cap %d", len(zr.File), r.lim.MaxEntries)
+	if len(zr.File) != dir.count || len(zr.File) > r.lim.MaxEntries {
+		return "", refuse(ReasonTooManyEntries, "directory holds %d entries, end record says %d", len(zr.File), dir.count)
 	}
 
 	r.files = make(map[string]*zip.File, len(zr.File))

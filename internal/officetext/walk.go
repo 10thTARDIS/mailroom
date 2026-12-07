@@ -124,6 +124,9 @@ type sink struct {
 
 func (s *sink) String() string { return s.buf.String() }
 
+// remaining is how many more characters the output cap allows.
+func (s *sink) remaining() int { return s.max - s.runes }
+
 func (s *sink) charge(n int) error {
 	if s.runes+n > s.max {
 		return refuse(ReasonTooLong, "more than %d characters of text", s.max)
