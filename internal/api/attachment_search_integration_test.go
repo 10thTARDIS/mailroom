@@ -58,7 +58,7 @@ func (b blobRaw) Raw(ctx context.Context, userID ulid.ULID, hash []byte) ([]byte
 func newASRig(t *testing.T, h *composeHarness, f apiFixture) *asRig {
 	t.Helper()
 	r := &asRig{t: t, h: h, f: f}
-	dekFn := func(ctx context.Context, u ulid.ULID) ([]byte, ulid.ULID, error) { return fakeKeys{}.MailDEK(ctx, u) }
+	dekFn := mailDEKFixedScheme
 	rawDEK := func(ctx context.Context, u ulid.ULID) ([]byte, error) {
 		dek, _, err := fakeKeys{}.MailDEK(ctx, u)
 		return dek, err
@@ -350,7 +350,7 @@ func TestOneUserCannotSeeOrTriggerAnothersAttachmentText(t *testing.T) {
 		t.Errorf("B's status counts A's attachments: %v", st)
 	}
 	// B's indexer source returns nothing for A's message even when asked by id.
-	dekFn := func(ctx context.Context, u ulid.ULID) ([]byte, ulid.ULID, error) { return fakeKeys{}.MailDEK(ctx, u) }
+	dekFn := mailDEKFixedScheme
 	got, err := attachtext.NewIndexSource(h.api.store, dekFn, nil).Texts(ctx, b.UserID, []ulid.ULID{msg})
 	if err != nil || len(got) != 0 {
 		t.Errorf("B's text source returned A's text: %v %v", got, err)
@@ -429,4 +429,12 @@ func TestReleasingAHeldAttachmentMakesItSearchable(t *testing.T) {
 	if jobs() != before {
 		t.Error("a release queued extraction while the setting is off")
 	}
+}
+
+// mailDEKFixedScheme is fakeKeys.MailDEK with the constant key-scheme id the real
+// resolver returns (syncrunner.MailBlobSchemeV1): fakeKeys mints a fresh id on
+// every call, and a sealed row's key id is meant to identify the scheme.
+func mailDEKFixedScheme(ctx context.Context, u ulid.ULID) ([]byte, ulid.ULID, error) {
+	dek, _, err := fakeKeys{}.MailDEK(ctx, u)
+	return dek, ulid.MustParse("01ARZ3NDEKTSV4RRFFQ69G5FAV"), err
 }
