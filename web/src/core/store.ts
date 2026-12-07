@@ -325,6 +325,26 @@ export interface MailState {
    * (#610, #612). In memory only: it is what lets things holding a draft's id
    * follow it across a save, and a reload re-reads the newest id from the URL. */
   draftSuccessors: Successors;
+  /** True while what is on screen was restored from this device's offline
+   * reading cache (ADR-059) because the server could not be reached on load.
+   * Cleared when a real load replaces it. */
+  servedFromCache: boolean;
+}
+
+/** What the offline reading cache restores into the store (ADR-059). */
+export interface RestoredMail {
+  session: JmapSession;
+  accountId: string;
+  savedAt: number;
+  mailboxes: Mailbox[];
+  labels: Label[];
+  identities: Identity[];
+  areas: Area[];
+  deskPreferences: DeskPreferences | null;
+  deskSummary: MailState["deskSummary"];
+  sections: SectionState[];
+  emails: Email[];
+  threads: Thread[];
 }
 
 const OVERLAY_KEY = "mailroom.overlay.v1";
@@ -379,6 +399,7 @@ export function initialState(): MailState {
     syncError: null,
     syncErrorKind: null,
     draftSuccessors: {},
+    servedFromCache: false,
   };
 }
 
@@ -430,6 +451,62 @@ export class MailStore {
 
   setConn(conn: ConnState, fatal: string | null = null): void {
     this.set({ conn, fatal });
+  }
+
+  setServedFromCache(on: boolean): void {
+    if (this.state.servedFromCache !== on) this.set({ servedFromCache: on });
+  }
+
+  /**
+   * Fills the store from the offline reading cache (ADR-059). Used only when the
+   * server could not be reached on load. It sets NO cursor: nothing restored
+   * here has been checked against `/changes`, so the change loop must not
+   * believe it has. Server data that is already present wins over the cache.
+   */
+  hydrateFromCache(r: RestoredMail): void {
+    const byId = <T extends { id: string }>(cur: Record<string, T>, list: T[]): Record<string, T> => {
+      const out: Record<string, T> = {};
+      for (const x of list) out[x.id] = x;
+      return { ...out, ...cur };
+    };
+    const sections = { ...this.state.sections };
+    for (const sec of r.sections) if (!sections[sec.key]) sections[sec.key] = sec;
+    this.set({
+      session: this.state.session ?? r.session,
+      accountId: this.state.accountId || r.accountId,
+      mailboxes: byId(this.state.mailboxes, r.mailboxes),
+      labels: byId(this.state.labels, r.labels),
+      identities: byId(this.state.identities, r.identities),
+      areas: byId(this.state.areas, r.areas),
+      deskPreferences: this.state.deskPreferences ?? r.deskPreferences,
+      deskSummary: this.state.deskSummary ?? r.deskSummary,
+      sections,
+      emails: byId(this.state.emails, r.emails),
+      threads: byId(this.state.threads, r.threads),
+      lastSyncAt: this.state.lastSyncAt ?? r.savedAt,
+      servedFromCache: true,
+    });
+  }
+
+  /** Forgets everything restored from the cache (a different person signed in). */
+  dropRestored(): void {
+    const fresh = initialState();
+    this.set({
+      session: null,
+      accountId: "",
+      cursor: fresh.cursor,
+      mailboxes: {},
+      labels: {},
+      identities: {},
+      areas: {},
+      deskPreferences: null,
+      deskSummary: null,
+      sections: {},
+      emails: {},
+      threads: {},
+      lastSyncAt: null,
+      servedFromCache: false,
+    });
   }
 
   setSession(session: JmapSession, accountId: string): void {

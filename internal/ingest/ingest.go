@@ -869,6 +869,18 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	if err := tx.ReplaceAttachments(ctx, msgID, proj.Attachments); err != nil {
 		return err
 	}
+	// SEARCH INSIDE ATTACHMENTS (ADR-058 §9): a message that just ARRIVED, with a
+	// part that could be an Office or OpenDocument file, gets one extraction job,
+	// in this same transaction. Not an imported archive (localMailbox set): a
+	// bulk import of years of mail would queue a job per message in one burst, and
+	// the rate-limited backfill is what reads history. The job runs after this
+	// commits, through the same gates as a preview; a missing job costs nothing
+	// but time, because the parts are stored pending and the backfill finds them.
+	if localMailbox == nil {
+		if _, err := tx.EnqueueAttachmentExtract(ctx, msgID, proj.Attachments); err != nil {
+			return err
+		}
+	}
 	// AND ITS VERDICTS (#394, ADR-027 §4), in that same transaction. The scan
 	// itself ran before the transaction opened — clamd latency must never be
 	// held inside a Postgres transaction — but the row and the judgement about

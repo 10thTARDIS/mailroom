@@ -64,6 +64,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/api"
+	"mailroom/internal/attachtext"
 	"mailroom/internal/auth"
 	"mailroom/internal/blob"
 	"mailroom/internal/changelog"
@@ -138,24 +139,47 @@ const blobPathInfo = "mailroom-blob-path-v1"
 const syncStopTimeout = 15 * time.Second
 
 func main() {
-	// The server is configured entirely from the environment and takes no
-	// arguments, so --version is the one thing worth parsing: it lets an
-	// operator read a built image's version without booting it, reaching a
-	// database, or grepping logs — `docker run --rm <image> --version` (the
-	// image's ENTRYPOINT is already /mailroom, so the binary must not be named
-	// again) (#134). Anything else is still rejected by falling through to run(),
-	// which ignores argv, so this stays additive.
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "--version", "-version", "version":
-			fmt.Println(version)
-			return
-		}
+	showVersion, err := checkArgs(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mailroom: "+err.Error())
+		os.Exit(2)
+	}
+	if showVersion {
+		fmt.Println(version)
+		return
 	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "mailroom: "+err.Error())
 		os.Exit(1)
 	}
+}
+
+// checkArgs decides what the server binary does with its arguments. The server
+// is configured entirely from the environment and takes no arguments; --version
+// is the one thing worth parsing: it lets an operator read a built image's
+// version without booting it, reaching a database, or grepping logs —
+// `docker run --rm <image> --version` (the image's ENTRYPOINT is already
+// /mailroom, so the binary must not be named again) (#134).
+//
+// ANYTHING ELSE IS REFUSED, BEFORE CONFIG IS LOADED. run() used to ignore argv,
+// so `/mailroom healthcheck` or `/mailroom placement-report` — an operator
+// reaching for an admin command or a health probe — silently started a SECOND
+// server against the live database and its mailboxes. That happened on a real
+// deployment more than once. A typo must cost a usage message, never a second
+// sync engine.
+func checkArgs(args []string) (showVersion bool, err error) {
+	if len(args) == 0 {
+		return false, nil
+	}
+	switch args[0] {
+	case "--version", "-version", "version":
+		if len(args) == 1 {
+			return true, nil
+		}
+	}
+	return false, fmt.Errorf("the server takes no arguments (got %q). Admin commands are a separate "+
+		"binary, /mailroom-admin (run it with --entrypoint /mailroom-admin); health is "+
+		"GET /readyz on the listen address; --version prints the version", strings.Join(args, " "))
 }
 
 func run() error {
@@ -330,7 +354,7 @@ func run() error {
 	// they wait for the account's next pass. The runner it nudges is built by
 	// startUserFanout below, after the dispatcher is already running.
 	sentNudge := &writebackNudgeHook{}
-	jobsDone := startDispatcher(ctx, st, blobs, keys, composer, submissionSender(cfg), scanner, blobErr == nil, cfg.PurgeInterval, cfg.ChangeLogRetention, sentNudge, oof, oa, apiSvc, m, logger)
+	jobsDone := startDispatcher(ctx, st, blobs, keys, composer, submissionSender(cfg), scanner, blobErr == nil, cfg.PurgeInterval, cfg.ChangeLogRetention, sentNudge, oof, oa, apiSvc, indexer != nil, m, logger)
 
 	// --- Per-user fan-out: sync + indexer + Trash-purge seeding --------------
 	// One supervisor off the main context drives EVERY provisioned, enabled user
@@ -2208,6 +2232,23 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 			}
 		},
 	}
+	if indexer != nil && composer != nil {
+		// ATTACHMENT TEXT BACKFILL SEED (ADR-058 §9) — one-shot per user
+		// appearance, idempotent across restarts. This is what makes "on by
+		// default, including existing mail" true: the first tick after the upgrade
+		// starts the newest-first, rate-limited walk over mail stored before the
+		// feature. A user who has switched it off gets nothing queued.
+		tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
+			if scheduled, err := attachtext.EnsureScheduled(ctx, st, userID, time.Now()); err != nil {
+				if ctx.Err() == nil {
+					logger.Error("could not seed the attachment text backfill; older attachments will not become searchable until the next successful schedule",
+						"user_id", userID.String(), "err", err)
+				}
+			} else if scheduled {
+				logger.Info("attachment text backfill scheduled", "user_id", userID.String())
+			}
+		})
+	}
 	if scanner != nil {
 		// ATTACHMENT RE-SCAN SEED (#395, ADR-027 §5c) — one-shot per user
 		// appearance, idempotent across restarts, seeded only when a scanner
@@ -2395,7 +2436,7 @@ func submissionSender(cfg *config.Config) provider.Sender {
 	return provider.SMTPSender{AllowPrivateHosts: cfg.AllowPrivateAccountHosts}
 }
 
-func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys crypto.KeyProvider, composer *compose.Composer, sender provider.Sender, scanner *clamd.Client, haveBlobs bool, purgeInterval, changeLogRetention time.Duration, sentNudge *writebackNudgeHook, oof *outofoffice.Manager, oa oauthWiring, apiSvc *api.API, m *metrics.Metrics, logger *slog.Logger) <-chan struct{} {
+func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys crypto.KeyProvider, composer *compose.Composer, sender provider.Sender, scanner *clamd.Client, haveBlobs bool, purgeInterval, changeLogRetention time.Duration, sentNudge *writebackNudgeHook, oof *outofoffice.Manager, oa oauthWiring, apiSvc *api.API, searchOn bool, m *metrics.Metrics, logger *slog.Logger) <-chan struct{} {
 	done := make(chan struct{})
 	if !haveBlobs {
 		logger.Error("job dispatcher disabled: blob store unavailable, so scheduled sends cannot read their message bytes and Trash cannot be purged")
@@ -2449,6 +2490,30 @@ func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 		// The job a body fetch of old mail enqueues (ADR-056): one message, bounded.
 		d.Register(store.OpenRescanJobKind,
 			rescan.NewOpenRescan(st, writebackBlobs{composer}, scanner, logger, openRescanObserver(m)).Handle)
+	}
+	// SEARCH INSIDE OFFICE AND OPENDOCUMENT ATTACHMENTS (ADR-058 §9). Registered
+	// only when there is an index to feed and a composer to read message bytes
+	// through (the one key path, as for re-scan). Mail ingested while either was
+	// absent keeps its parts pending and is read by the backfill once both are
+	// there; a job queued before a restart that turned search off completes as a
+	// no-op when its handler finds nothing to feed.
+	if searchOn && composer != nil {
+		gate := &attachtext.Gate{Store: st}
+		if scanner != nil {
+			gate.Rescan = rescan.NewOpenRescan(st, writebackBlobs{composer}, scanner, logger, openRescanObserver(m))
+		}
+		kr := &keyResolver{keys: keys}
+		aw := attachtext.NewWorker(st, writebackBlobs{composer}, kr.MailDEK, gate, attachtext.Config{}, logger)
+		d.Register(store.AttachmentExtractJobKind, aw.HandleExtract)
+		d.Register(store.AttachmentBackfillJobKind, aw.HandleBackfill)
+	} else {
+		// Search is off (or has no key path) on this instance: ingest still queues
+		// an extraction job for a message with an Office attachment, and a job with
+		// no handler would retry into the dead-letter queue. They complete as
+		// "nothing to do" instead; the parts stay pending for the day it is on.
+		none := func(context.Context, store.Job) error { return nil }
+		d.Register(store.AttachmentExtractJobKind, none)
+		d.Register(store.AttachmentBackfillJobKind, none)
 	}
 	d.Register(compose.SubmitJobKind, worker.Handle)
 	d.Register(purge.JobKind, purgeWorker.Handle)
@@ -2674,6 +2739,9 @@ func openSearch(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys
 		dek, _, err := kr.MailDEK(ctx, userID)
 		return dek, err
 	})
+	// The extracted text of Office and OpenDocument attachments (ADR-058 §9),
+	// opened with the same mail key the message blobs are.
+	attachTexts := attachtext.NewIndexSource(st, kr.MailDEK, logger)
 
 	// mailroom_index_cursor_lag_seconds is a single global gauge while indexing
 	// is per-user, so the tracker keeps each user's lag and publishes the WORST
@@ -2682,6 +2750,7 @@ func openSearch(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys
 	lag := &indexLagTracker{m: m, byUser: map[ulid.ULID]float64{}}
 	ix, err := search.NewIndexer(cfg.SearchRoot, open, search.NewStoreSource(st), content,
 		search.WithLogger(logger), search.WithInterval(cfg.IndexInterval),
+		search.WithAttachmentTexts(attachTexts),
 		search.WithSyncSink(func(userID ulid.ULID, p search.Progress) {
 			var seconds float64
 			if err := st.UserTx(ctx, userID, func(tx *store.UserTx) error {

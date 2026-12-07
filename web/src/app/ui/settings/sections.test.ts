@@ -38,9 +38,9 @@ describe("the section mapping", () => {
     const ids = (g: string): string[] => (SETTINGS_GROUPS.find((x) => x.id === g)?.sections ?? []).map((s) => s.id);
     expect(ids("sorting")).toEqual(["areas", "line", "learned", "rules", "saved-searches", "tray"]);
     expect(ids("accounts")).toEqual(["accounts", "identities", "out-of-office", "notifications"]);
-    expect(ids("privacy")).toEqual(["senders", "keys", "api-keys", "activity", "devices"]);
+    expect(ids("privacy")).toEqual(["senders", "search", "keys", "api-keys", "activity", "devices"]);
     expect(ids("data")).toEqual(["cleanup", "data"]);
-    expect(ids("device")).toEqual(["appearance"]);
+    expect(ids("device")).toEqual(["appearance", "offline"]);
   });
 
   it("puts the rows that moved where their section is", () => {

@@ -72,7 +72,13 @@ const metaFile = "mailroom-index.json"
 // the attachment families (has:pdf, …). Until a user's index is rebuilt, a query
 // that needs any of them gets ErrIndexUpgrading (RequiredSchemaVersion) while
 // every older kind of query keeps being served by the old index.
-const schemaVersion = 3
+//
+// v4 (ADR-058 §9) added attachtext, the extracted text of Office and OpenDocument
+// attachments (attachment:, and free text and body: at half a body match's
+// weight). Until a user's index is rebuilt, attachment: gets ErrIndexUpgrading
+// and every other query (free text and body: included) is answered without the
+// field, so nothing that worked before stops working during the upgrade.
+const schemaVersion = 4
 
 // Default indexer tuning.
 const (
@@ -152,7 +158,9 @@ type Indexer struct {
 	open    BackendFactory
 	src     Source
 	content Content
-	log     *slog.Logger
+	// attach, when set, supplies the extracted text of attachments (ADR-058 §9).
+	attach AttachmentTexts
+	log    *slog.Logger
 	// syncSink, when set, receives each catch-up pass Progress (see WithSyncSink).
 	syncSink func(userID ulid.ULID, p Progress)
 	batch    int
@@ -172,6 +180,22 @@ func WithLogger(l *slog.Logger) Option {
 			ix.log = l
 		}
 	}
+}
+
+// AttachmentTexts supplies the extracted text of the attachments of the given
+// messages, one string per message that has any (already opened, already bounded
+// per attachment). A message absent from the map has none. Implemented by
+// internal/attachtext over the sealed rows in Postgres.
+//
+// Optional: an Indexer without one indexes no attachment text, which is also what
+// a message owned by a user who switched the feature off gets (its rows are gone).
+type AttachmentTexts interface {
+	Texts(ctx context.Context, userID ulid.ULID, messageIDs []ulid.ULID) (map[ulid.ULID]string, error)
+}
+
+// WithAttachmentTexts installs the attachment text source (ADR-058 §9).
+func WithAttachmentTexts(a AttachmentTexts) Option {
+	return func(ix *Indexer) { ix.attach = a }
 }
 
 // WithBatch sets how many changes/messages are processed per round trip.
@@ -411,8 +435,30 @@ func (ix *Indexer) documents(ctx context.Context, userID ulid.ULID, ids []ulid.U
 		return nil, 0, fmt.Errorf("search: load messages: %w", err)
 	}
 	bodiesMissing := 0
+	// The extracted text of attachments, one read for the whole page.
+	var attachText map[ulid.ULID]string
+	if ix.attach != nil {
+		var withAtt []ulid.ULID
+		for _, m := range msgs {
+			if m.HasAttachment {
+				withAtt = append(withAtt, m.ID)
+			}
+		}
+		if len(withAtt) > 0 {
+			var terr error
+			if attachText, terr = ix.attach.Texts(ctx, userID, withAtt); terr != nil {
+				// Returned, NOT degraded: indexing the page without its attachment
+				// text would be permanent (nothing would change those messages
+				// again), whereas an error leaves the cursor where it is and the
+				// page is retried on the next pass. (An unopenable single row is
+				// the source's business to skip.)
+				return nil, 0, fmt.Errorf("search: load attachment text: %w", terr)
+			}
+		}
+	}
 	docs := make([]Document, 0, len(msgs))
 	for _, m := range msgs {
+		m.AttachmentText = attachText[m.ID]
 		var raw []byte
 		if ix.content != nil && len(m.ContentHash) > 0 {
 			raw, err = ix.content.Raw(ctx, userID, m.ContentHash)

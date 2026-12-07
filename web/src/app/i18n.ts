@@ -12,6 +12,52 @@ const en = {
   "app.signedInAs": "Signed in as {email}",
   "app.skipToContent": "Skip to message list",
 
+  // Offline reading (ADR-059, #44). The banner is the one thing on the desk that
+  // says the mail on screen came from this device and not from the server.
+  "offline.banner": "Offline: showing mail saved on this device",
+  "thread.encryption.offlineStub":
+    "This message is encrypted. It is not saved on this device, so it cannot be read offline. Open it when you are online.",
+  "settings.offline": "Offline reading",
+  "settings.panel.offline": "Mail kept on this device",
+  "settings.offline.toggle": "Keep recently read mail on this device for offline reading",
+  "settings.offline.explain":
+    "Mailroom keeps a copy of the last 200 messages you opened and of up to 200 messages that arrived in the last 14 days, so a reload with no network still shows them and you can queue actions against them. Anyone who can open this browser profile can read what is saved. Switching this off removes it at once, and it is also removed when you sign out or this device is signed out from the signed-in devices list.",
+  "settings.offline.excluded":
+    "Encrypted messages are never saved readable, and attachments and remote images are never saved.",
+  "settings.offline.order":
+    "New mail is saved most important first: VIPs and mail that needs you before promotions.",
+  "settings.offline.state.on": "on",
+  "settings.offline.state.off": "off",
+  "settings.offline.stored.one": "1 message stored: {opened} recently opened, {fresh} new. About {size}.",
+  "settings.offline.stored.other":
+    "{count} messages stored: {opened} recently opened, {fresh} new. About {size}.",
+  "settings.offline.stored.none": "Nothing is stored on this device yet.",
+  "settings.offline.stored.off": "Nothing is stored. The setting is off.",
+  "settings.offline.unavailable":
+    "This browser does not let Mailroom save mail here (a private window, for example), so it works without it.",
+  "settings.offline.size.kb": "{n} KB",
+  "settings.offline.size.mb": "{n} MB",
+  // Search inside attachments (ADR-058 §9, #21): one switch, what is never read,
+  // and how far the first pass has got. Plain words, nothing folded away.
+  "settings.search": "Search",
+  "settings.panel.search": "Search inside attachments",
+  "settings.search.toggle": "Search inside attachments",
+  "settings.search.explain":
+    "Mailroom reads the text of Word, Excel, PowerPoint and OpenDocument files, so a search finds the words inside them. The text is kept encrypted, and this applies to all your devices. Older mail is read slowly in the background, newest first, so syncing and sending are never held up.",
+  "settings.search.never":
+    "Never searched: held or risky files, files with macros, and encrypted mail.",
+  "settings.search.state.on": "searching inside attachments",
+  "settings.search.state.off": "attachments are not searched",
+  "settings.search.off": "Off. Attachments are not read, and no attachment text is kept. Switching this on starts the search again from your newest mail.",
+  "settings.search.progress": "{done} of {total} attachments searched so far",
+  "settings.search.progress.none": "You have no Word, Excel, PowerPoint or OpenDocument attachments yet.",
+  "settings.search.skipped.one": "1 could not be searched (held, risky, with macros, too large, or damaged).",
+  "settings.search.skipped.other": "{count} could not be searched (held, risky, with macros, too large, or damaged).",
+  "settings.search.left.minutes": "About {n} minutes left.",
+  "settings.search.left.hours": "About {n} hours left.",
+  "settings.search.left.days": "About {n} days left.",
+  "settings.search.unavailable": "Progress is not available right now.",
+  "settings.search.failed": "Could not change attachment search",
   "conn.offline": "Offline — changes are queued and will be sent when the server is reachable.",
   "conn.error": "Cannot reach the server: {error}",
   "conn.pending": "{count} pending",
@@ -75,7 +121,7 @@ const en = {
   "search.unavailable":
     "This view needs the search index, and this server has none (or it is disabled).",
   "search.help":
-    "Operators: from: to: cc: alias: subject: body: label: area: list: is: has: in: filename: larger: smaller: account: before: after: on: date: newer_than: older_than: — prefix any with “-” to exclude; combine with OR and (brackets).",
+    "Operators: from: to: cc: alias: subject: body: label: area: list: is: has: in: filename: attachment: larger: smaller: account: before: after: on: date: newer_than: older_than: — prefix any with “-” to exclude; combine with OR and (brackets).",
   // #57. The suggestion list is now the real documentation for the operators; the
   // tooltip above stays for anyone who never opens it.
   "search.suggestions": "Search suggestions",
@@ -574,6 +620,31 @@ const en = {
     "Blocked: this attachment was not scanned because the scanner could not check it.",
   "attachment.fetchFailed": "This attachment could not be fetched right now.",
   "attachment.tooBig": "Too large to preview — download it instead.",
+  "attachment.officeTextOnly":
+    "Text only: formatting, images and embedded objects are not shown.",
+  // Why an Office or OpenDocument file has no text preview (ADR-058). Each begins
+  // "Can't preview" so the meaning does not depend on colour or position.
+  "attachment.office.tooLarge": "Can't preview: this document is too large to preview safely.",
+  "attachment.office.tooManyEntries": "Can't preview: this document is made of too many parts.",
+  "attachment.office.tooDeep": "Can't preview: this document is nested too deeply.",
+  "attachment.office.tooLong": "Can't preview: this document has too much text to preview.",
+  "attachment.office.timeout": "Can't preview: reading this document took too long.",
+  "attachment.office.macroEnabled": "Can't preview: this document contains macros.",
+  "attachment.office.legacyFormat":
+    "Can't preview: this is an older binary Office format. Download it to open it.",
+  "attachment.office.encrypted": "Can't preview: this document is password-protected.",
+  "attachment.office.typeMismatch":
+    "Can't preview: this file is not the kind of document its name says it is.",
+  "attachment.office.malformed": "Can't preview: this document is damaged or not valid.",
+  "attachment.office.unsupported": "Can't preview: this kind of document is not supported.",
+  "attachment.office.quarantined":
+    "Can't preview: this attachment is held. Release it first to preview it.",
+  "attachment.office.risky":
+    "Can't preview: this file looks like a program or is not what its name says it is.",
+  "attachment.office.unavailable":
+    "Can't preview: this attachment is part of an encrypted message. Download it to open it.",
+  "attachment.office.busy":
+    "Can't preview: Mailroom is busy previewing other documents; try again in a moment.",
   "attachment.truncated": "Preview shortened — download the file to see all of it.",
 
   // The malware-quarantine chip (#396/#412). A withheld part is NEITHER a

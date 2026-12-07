@@ -35,6 +35,7 @@ import { viewKey } from "../core/views";
 import { viewForRoute, viewRoute } from "../core/routes";
 import { navigate, useListRoute, useRoute } from "./routing";
 import { SESSION_URL, redirectToLogin } from "./auth";
+import { offlineMirror } from "./offline";
 
 export interface Toast {
   id: number;
@@ -195,7 +196,9 @@ export function AppProvider({ children }: { children: ReactNode }): JSX.Element 
     const client = new JmapClient({ sessionUrl: SESSION_URL });
     const store = new MailStore(window.localStorage);
     const queue = new StorageActionQueue(window.localStorage);
-    const sync = new SyncEngine(client, store);
+    // Offline reading (ADR-059): a bounded, per-user copy of recently read and
+    // newly arrived mail, so a reload with no network still shows it.
+    const sync = new SyncEngine(client, store, { offline: offlineMirror(store) });
     const actions = new MailActions(client, store, queue, sync, {
       onError: (m) => toastRef.current.pushToast({ kind: "error", message: m }),
       onInfo: (m) => toastRef.current.pushToast({ kind: "info", message: m }),
@@ -273,8 +276,9 @@ export function AppProvider({ children }: { children: ReactNode }): JSX.Element 
   useEffect(() => {
     const wake = (): void => {
       if (document.visibilityState !== "visible") return;
-      void core.sync.poll();
-      void core.actions.drain();
+      // In that order: after an offline load the poll is what reconnects, and
+      // a queued action cannot be sent before there is a session.
+      void core.sync.poll().then(() => core.actions.drain());
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);

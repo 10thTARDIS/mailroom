@@ -1886,6 +1886,9 @@ export interface Email {
    * server, on this request, never stored). `false`: it could not be decrypted
    * — no reason is given, by design. `null`: no decryption was attempted. */
   decrypted?: boolean | null;
+  /** CLIENT-SIDE ONLY (ADR-059): set on the offline cache's copy of an
+   * encrypted message, which holds no body at all. Never sent by a server. */
+  offlineStub?: boolean;
   /** urn:mailroom:pgp (#47, ADR-039): the verdict on a PGP/MIME signature - on the
    * message, or inside its decrypted entity - or null when unsigned. Body-only. */
   pgpSignature?: PgpSignature | null;
@@ -2341,6 +2344,12 @@ export interface DeskPreferences {
    * off here stops it for every client. Optional because a server before #714
    * does not send it; absent reads as "not available", never as on. */
   learnedPlacementEnabled?: boolean;
+  /** SEARCH INSIDE ATTACHMENTS (ADR-058 §9, #21), default TRUE: the server reads
+   * the text of Office and OpenDocument attachments so a search finds the words
+   * inside them. SERVER-enforced; off also deletes the stored text. Optional
+   * because a server before this feature does not send it; absent reads as "not
+   * available", never as on. */
+  attachmentSearchEnabled?: boolean;
   /** QUIET HOURS (#59), per login and server-enforced: while in force only VIP
    * pushes go through (and only with `allowVip`). Optional for a server before
    * #59 — absent means the setting does not exist there. */
@@ -3015,6 +3024,25 @@ export interface LearningStatus {
   senders: LearningStatusSender[];
   moreSenders: number;
   sendersTruncated: boolean;
+}
+
+/**
+ * AttachmentSearch/getStatus: how far search inside attachments has got. Counts
+ * only. `searched` is attachments already visited (read, or decided against);
+ * `total` is every Office or OpenDocument attachment; `refused` and `failed` are
+ * the ones that could not be read.
+ */
+export interface AttachmentSearchStatus {
+  enabled: boolean;
+  total: number;
+  searched: number;
+  extracted: number;
+  refused: number;
+  failed: number;
+  pending: number;
+  refusedByReason: Record<string, number>;
+  /** At the backfill's rate; 0 when nothing is waiting. */
+  estimatedMinutes: number;
 }
 
 /** One key's learned-sorting evidence (LearnedSender/get): the address or its domain. */

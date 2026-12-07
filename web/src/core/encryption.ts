@@ -15,15 +15,19 @@
 import { isExpiringSoon } from "./userKeys";
 import type { RecipientKeyInfo } from "./jmap/types";
 
-export type EncryptionNotice = { kind: "decrypted" } | { kind: "failed" };
+export type EncryptionNotice = { kind: "decrypted" } | { kind: "failed" } | { kind: "offlineStub" };
 
 /** The notice for one message, or null when there is nothing to say (not
  * encrypted, or the body was not asked for so nothing was attempted). */
 export function encryptionNotice(email: {
   encrypted?: boolean;
   decrypted?: boolean | null;
+  offlineStub?: boolean;
 }): EncryptionNotice | null {
   if (email.encrypted !== true) return null;
+  // The offline cache keeps NO body for encrypted mail (ADR-059, ADR-037):
+  // say so, rather than show an empty message.
+  if (email.offlineStub === true) return { kind: "offlineStub" };
   if (email.decrypted === false) return { kind: "failed" };
   if (email.decrypted !== true) return null;
   return { kind: "decrypted" };

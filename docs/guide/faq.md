@@ -54,6 +54,10 @@ Open **Account health** from the account switcher, or look under Settings → **
 It could not reach the server. If **Retry** does not help, reload the page. If you have to sign
 in again, your sign-in had expired; Mailroom takes you there by itself when it can tell.
 
+## Can I read my mail without a connection?
+
+Yes, mail Mailroom saved on this device. It keeps your last 200 opened messages and up to 200 messages that arrived in the last 14 days, most important first (VIPs and mail that needs you before promotions), so you can reload the page with no network and still read them and queue actions on them. The page says "Offline: showing mail saved on this device". Encrypted messages are never saved readable, and attachments and remote images are never saved. Anyone who can open your browser profile can read what is saved: turn it off in Settings → **This device** → **Offline reading** (that removes it at once), or sign out. See [Settings](settings.md#this-device).
+
 ## Why am I not getting notifications?
 
 Notifications are per device: turn them on in Settings → **Accounts** → **Notifications** on each one. Check the choice under **This device notifies you about**, any **Quiet hours**, and that the account is ticked under **Accounts that notify**. On iPhone, install Mailroom to the Home Screen first.

@@ -1035,6 +1035,13 @@ function SenderWarningLines({
 function EncryptionLine({ email }: { email: EffectiveEmail }): JSX.Element | null {
   const notice = encryptionNotice(email);
   if (!notice) return null;
+  if (notice.kind === "offlineStub") {
+    return (
+      <p className="encryption-line" role="status">
+        {t("thread.encryption.offlineStub")}
+      </p>
+    );
+  }
   if (notice.kind === "failed") {
     return (
       <p className="encryption-line encryption-line-failed" role="status">

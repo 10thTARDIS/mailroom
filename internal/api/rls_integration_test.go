@@ -27,6 +27,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -2232,6 +2233,31 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// AttachmentSearch/getStatus (ADR-058 §9): counts of the caller's own
+	// attachments. B has an Office attachment; A's status must count none of it and
+	// B's own must count it (the control that proves the probe can see the row).
+	"AttachmentSearch/getStatus": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		raw := rawWithOffice(docxBytes(t, "B-attachment-search-words"), "report.docx", docxMIME)
+		msgID := seedRawMessage(t, h.composeHarness, b.apiFixture, raw)
+		seedAttachmentRows(t, h.composeHarness, b.UserID, msgID, raw, nil)
+		res, mErr := invokeAs(t, h, "AttachmentSearch/getStatus", a.UserID, map[string]any{})
+		if mErr != nil {
+			t.Fatalf("AttachmentSearch/getStatus: %+v", mErr)
+		}
+		assertNoBLeak(t, "AttachmentSearch/getStatus", res, b)
+		if res["total"] != float64(0) {
+			t.Errorf("AttachmentSearch/getStatus counted B's attachment for A: %v", res)
+		}
+		own, mErr := invokeAs(t, h, "AttachmentSearch/getStatus", b.UserID, map[string]any{})
+		if mErr != nil || own["total"] != float64(1) || own["pending"] != float64(1) {
+			t.Errorf("AttachmentSearch/getStatus for B = %v, %+v, want total=1 pending=1", own, mErr)
+		}
+		if _, mErr := invokeAs(t, h, "AttachmentSearch/getStatus", a.UserID, map[string]any{
+			"accountId": b.UserID.String()}); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Fatalf("AttachmentSearch/getStatus naming B's account: got %+v, want accountNotFound", mErr)
+		}
+	},
+
 	// LearnedPlacement/getStatus: the counts are the caller's own. B has a
 	// learned placement in B's area; A's status must not count it, and B's own
 	// status must (the control that proves the probe can see the row).
@@ -2363,6 +2389,27 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		assertNoBLeak(t, "OutOfOffice/get (all)", res, b)
 		if len(asArr(res["list"])) == 0 {
 			t.Errorf("OutOfOffice/get (all) returned nothing for A: the probe would pass vacuously")
+		}
+	},
+	// Blob/previewText (ADR-058): B owns a real .docx attachment. A names B's part
+	// blobId and must get exactly what a blob that does not exist gets, with none
+	// of B's text. The CONTROL is B's own call, which must extract: without it the
+	// refusal could be a fixture that never worked.
+	"Blob/previewText": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		raw := rawWithOffice(docxBytes(t, "B-private-figures"), "report.docx", docxMIME)
+		msgID := seedRawMessage(t, h.composeHarness, b.apiFixture, raw)
+		_, byName := partBlobIDs(t, h.composeHarness, b.apiFixture, msgID)
+		blobID := byName["report.docx"]
+		own, mErr := invokeAs(t, h, "Blob/previewText", b.UserID, map[string]any{"blobId": blobID})
+		if mErr != nil || own["available"] != true || !strings.Contains(fmt.Sprint(own["text"]), "B-private-figures") {
+			t.Fatalf("CONTROL FAILED: B cannot extract B's own attachment (%v, %v): the probe would pass vacuously", own, mErr)
+		}
+		res, mErr := invokeAs(t, h, "Blob/previewText", a.UserID, map[string]any{"blobId": blobID})
+		if mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("A extracting B's blob: result %v, error %+v, want notFound", res, mErr)
+		}
+		if strings.Contains(fmt.Sprint(res, mErr), "B-private-figures") {
+			t.Errorf("A saw B's document text")
 		}
 	},
 	"OutOfOffice/check": probeGetFindsNothing("OutOfOffice/check", "ids",

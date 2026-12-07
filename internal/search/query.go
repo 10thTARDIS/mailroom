@@ -63,6 +63,12 @@ const (
 	FieldSize     Field = "size"     // size-prefix token (see sizerange.go)
 	FieldFilename Field = "filename" // ANALYZED attachment file names (name words and extension)
 
+	// FieldAttachText is the extracted TEXT of Office and OpenDocument
+	// attachments (schema v4, ADR-058 §9): analyzed, positional, not stored (so a
+	// match in an attachment has no snippet of its own). Free text and body: reach
+	// it at half a body match's weight; attachment: reaches it alone.
+	FieldAttachText Field = "attachtext"
+
 	// FieldDeliveredTo / FieldDeliveredToDomain are the address the message was
 	// delivered to (app.messages.addressed_address — the alias it reached the
 	// user at) and its domain view, exactly as FieldFrom / FieldFromDomain are
@@ -76,6 +82,17 @@ const (
 // backends use this list, so "invoice" means the same thing everywhere.
 func TextFields() []Field { return []Field{FieldSubject, FieldPeople, FieldBody} }
 
+// FreeTextFields is the expansion of FieldAny: TextFields plus the extracted text
+// of attachments, last because it earns the least. TextFields itself stays the
+// set a snippet is cut from, since attachment text is not stored.
+func FreeTextFields() []Field {
+	return []Field{FieldSubject, FieldPeople, FieldBody, FieldAttachText}
+}
+
+// schemaCurrent is the newest index schema version this build writes (see
+// Indexer's schemaVersion). Expansion drops the fields an older index lacks.
+const schemaCurrent = schemaVersion
+
 // textFieldBoost is the relevance weight of a free-text match per field: a hit
 // in the subject or on a participant is worth more than a hit buried in a body.
 func textFieldBoost(f Field) float64 {
@@ -84,6 +101,8 @@ func textFieldBoost(f Field) float64 {
 		return 3
 	case FieldPeople:
 		return 2
+	case FieldAttachText:
+		return 0.5 // below a body match: the words were in a file, not in the mail
 	default:
 		return 1
 	}
@@ -158,6 +177,8 @@ func FieldSchemaVersion(f Field) int {
 		return 2 // #712
 	case FieldList, FieldSize, FieldFilename, FieldDeliveredTo, FieldDeliveredToDomain:
 		return 3 // #722/#723
+	case FieldAttachText:
+		return 4 // ADR-058 §9
 	}
 	return 1
 }
@@ -354,6 +375,12 @@ const MaxLimit = 5000
 // the same query.
 func Expand(q Query) Node { return expand(q.Root, q.Fuzzy) }
 
+// ExpandFor is Expand for a backend still serving an index written under an
+// older schema (it is being rebuilt, see Indexer.Reindex): the branches that
+// would read a field the old index does not have are left out, so a plain
+// search keeps working during the upgrade instead of failing on the new field.
+func ExpandFor(q Query, schemaVersion int) Node { return expandV(q.Root, q.Fuzzy, schemaVersion) }
+
 // ExactValue normalizes v for an exact (unanalyzed) field exactly as the index
 // normalized it when the document was written. Backends MUST route every exact
 // term value through it; it is the whole reason `from:Alice@Example.COM` finds
@@ -420,8 +447,15 @@ func IDTerm(f Field, id ulid.ULID) Term {
 // property the user reached for the quotes to get. (This is not hypothetical:
 // the Tantivy backend did exactly that until this guard existed.)
 func TextNode(value string, m Match, fuzzy bool) Node {
-	branches := make([]Node, 0, len(TextFields())+1)
-	for _, f := range TextFields() {
+	return textNodeV(value, m, fuzzy, schemaCurrent)
+}
+
+func textNodeV(value string, m Match, fuzzy bool, version int) Node {
+	branches := make([]Node, 0, len(FreeTextFields())+1)
+	for _, f := range FreeTextFields() {
+		if FieldSchemaVersion(f) > version {
+			continue
+		}
 		branches = append(branches, Term{Field: f, Value: value, Match: m, Boost: textFieldBoost(f)})
 	}
 	if fuzzy && m == MatchToken {
@@ -438,23 +472,33 @@ func TextNode(value string, m Match, fuzzy bool) Node {
 // DateRanges become the OR over calendar-bucket terms (dateRangeNode). What is
 // left is And/Or/Not/Term/All/None — nothing else. Backends call it once before
 // compiling, which is what keeps two backends semantically identical.
-func expand(n Node, fuzzy bool) Node {
+func expand(n Node, fuzzy bool) Node { return expandV(n, fuzzy, schemaCurrent) }
+
+// expandV is expand for an index of the given schema version. A body: term also
+// reads the attachment text where the index has it (ADR-058 §9): the words a
+// person means by "in the message" include the documents attached to it.
+func expandV(n Node, fuzzy bool, version int) Node {
 	switch v := n.(type) {
 	case nil:
 		return All{}
 	case And:
-		return And{Nodes: expandAll(v.Nodes, fuzzy)}
+		return And{Nodes: expandAll(v.Nodes, fuzzy, version)}
 	case Or:
-		return Or{Nodes: expandAll(v.Nodes, fuzzy)}
+		return Or{Nodes: expandAll(v.Nodes, fuzzy, version)}
 	case Not:
-		return Not{Node: expand(v.Node, fuzzy)}
+		return Not{Node: expandV(v.Node, fuzzy, version)}
 	case DateRange:
 		return dateRangeNode(v)
 	case SizeRange:
 		return sizeRangeNode(v)
 	case Term:
 		if v.Field == FieldAny {
-			return TextNode(v.Value, v.Match, fuzzy)
+			return textNodeV(v.Value, v.Match, fuzzy, version)
+		}
+		if v.Field == FieldBody && version >= FieldSchemaVersion(FieldAttachText) {
+			att := v
+			att.Field, att.Boost = FieldAttachText, textFieldBoost(FieldAttachText)*v.Boost
+			return Or{Nodes: []Node{v, att}}
 		}
 		return v
 	default:
@@ -462,10 +506,10 @@ func expand(n Node, fuzzy bool) Node {
 	}
 }
 
-func expandAll(ns []Node, fuzzy bool) []Node {
+func expandAll(ns []Node, fuzzy bool, version int) []Node {
 	out := make([]Node, 0, len(ns))
 	for _, n := range ns {
-		out = append(out, expand(n, fuzzy))
+		out = append(out, expandV(n, fuzzy, version))
 	}
 	return out
 }

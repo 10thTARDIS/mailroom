@@ -720,6 +720,11 @@ export function Shell({
             {t("conn.offline")}
           </div>
         ) : null}
+        {state.servedFromCache ? (
+          <div className="banner banner-warn offline-cache-banner" role="status">
+            {t("offline.banner")}
+          </div>
+        ) : null}
         {state.conn === "error" && state.fatal ? (
           <div className="banner banner-error" role="alert">
             {t("conn.error", { error: state.fatal })}

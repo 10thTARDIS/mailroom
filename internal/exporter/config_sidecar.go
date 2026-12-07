@@ -158,6 +158,10 @@ type sidecarDeskPreferences struct {
 	// migration 00060), default true: a user who switched it off must not
 	// find it back on after a migration.
 	LearnedPlacementEnabled bool `json:"learned_placement_enabled"`
+	// AttachmentSearchEnabled is "Search inside attachments" (migration 00106,
+	// ADR-058 §9), default true: a user who switched it off must not find it
+	// back on after a migration.
+	AttachmentSearchEnabled bool `json:"attachment_search_enabled"`
 	// QuietHours (#59, migration 00061): the user's own setting, exported for
 	// learned_placement_enabled's reason — a migrated user must not find
 	// their nights noisy again.
@@ -511,6 +515,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		LineThreshold: deskPrefs.LineThreshold, DrawerDefaultDays: deskPrefs.DrawerDefaultDays,
 		TrayNagDays: deskPrefs.TrayNagDays, DrawerSweepEnabled: deskPrefs.DrawerSweepEnabled,
 		LearnedPlacementEnabled: deskPrefs.LearnedPlacementEnabled,
+		AttachmentSearchEnabled: deskPrefs.AttachmentSearchEnabled,
 		QuietHours: sidecarQuietHours{
 			Enabled: deskPrefs.QuietHours.Enabled, Start: deskPrefs.QuietHours.Start, End: deskPrefs.QuietHours.End,
 			Days: deskPrefs.QuietHours.Days, Timezone: deskPrefs.QuietHours.Timezone, AllowVIP: deskPrefs.QuietHours.AllowVIP,

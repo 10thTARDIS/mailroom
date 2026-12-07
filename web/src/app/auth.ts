@@ -25,6 +25,8 @@
 // The session cookie is HttpOnly, so there is nothing for JS to read: the only
 // authentication signal available to the client is "did /jmap/session answer".
 
+import { clearOfflineCacheNow } from "./offline";
+
 /** The sign-in page. A real page — see the note above. */
 export const LOGIN_PATH = "/auth/login";
 export const LOGOUT_PATH = "/auth/logout";
@@ -42,6 +44,22 @@ export function redirectToLogin(): void {
   window.location.assign(url.toString());
 }
 
+/**
+ * Signs out. The offline reading cache (ADR-059) is emptied FIRST and the
+ * redirect waits for it, bounded: mail saved on this device for offline reading
+ * must not outlive the session that was allowed to read it. If clearing hangs
+ * the sign-out still happens.
+ */
 export function logout(): void {
-  window.location.assign(LOGOUT_PATH);
+  void logoutWith((url) => window.location.assign(url));
+}
+
+/** The body of `logout`, with the navigation passed in so a test can observe
+ * the ORDER: the cache is cleared, and only then does the browser leave. */
+export async function logoutWith(navigate: (url: string) => void, timeoutMs?: number): Promise<void> {
+  try {
+    await clearOfflineCacheNow(timeoutMs);
+  } finally {
+    navigate(LOGOUT_PATH);
+  }
 }

@@ -326,10 +326,9 @@ export function Viewer({
             />
           ) : null
         ) : mode === "nopreview" ? (
-          // Office and ODF documents land here, and so does everything else with
-          // no renderer — including every type blob.go downgrades to
-          // application/octet-stream because it is a scripting context. Rendering
-          // those is #199 (a document viewer), which is why this says "yet".
+          // Everything with no renderer lands here — including every type blob.go downgrades to
+          // application/octet-stream because it is a scripting context. (Office and
+          // ODF documents have a text preview, ADR-058: mode "office".)
           <FilePanel
             title={t("viewer.noPreview")}
             note={t("viewer.noPreviewNote")}

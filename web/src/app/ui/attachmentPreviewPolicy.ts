@@ -86,7 +86,52 @@ export const PREVIEW_TEXT_TYPES: ReadonlySet<string> = new Set(["text/plain"]);
 
 export const PREVIEW_PDF_TYPES: ReadonlySet<string> = new Set(["application/pdf"]);
 
-export type PreviewKind = "image" | "text" | "pdf";
+/** Office (OOXML) and OpenDocument types whose TEXT the server extracts (ADR-058).
+ *
+ * This is the one set here that is allowed to be the sender's DECLARED type, and
+ * that is safe for a reason the others lack: nothing is fetched as a file. The
+ * server (Blob/previewText) re-checks the declaration against the bytes, refuses a
+ * mismatch, and returns text it built itself, which this client renders as text
+ * nodes. A lying declaration earns a button and then a refusal sentence. */
+export const PREVIEW_OFFICE_TYPES: ReadonlySet<string> = new Set([
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.oasis.opendocument.text",
+  "application/vnd.oasis.opendocument.spreadsheet",
+  "application/vnd.oasis.opendocument.presentation",
+]);
+
+/** Types that are Office documents the server REFUSES, on purpose: macro-enabled
+ * and legacy binary formats. They are offered the viewer so the person reads WHY
+ * ("this document contains macros") instead of a generic "no preview". */
+export const PREVIEW_OFFICE_REFUSED_TYPES: ReadonlySet<string> = new Set([
+  "application/msword",
+  "application/vnd.ms-excel",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.ms-word.document.macroenabled.12",
+  "application/vnd.ms-excel.sheet.macroenabled.12",
+  "application/vnd.ms-powerpoint.presentation.macroenabled.12",
+]);
+
+/** Extensions that decide for a part declared with a generic type (a mail client
+ * that sends .docx as application/octet-stream or application/zip). The server
+ * decides again, from the bytes. */
+export const PREVIEW_OFFICE_EXTENSIONS: ReadonlySet<string> = new Set([
+  "docx", "xlsx", "pptx", "odt", "ods", "odp", // read
+  "docm", "xlsm", "pptm", "doc", "xls", "ppt", // refused with a reason
+]);
+
+/** Generic declared types an extension may stand in for. application/octet-stream
+ * is on this list ONLY in combination with an Office extension: on its own it stays
+ * unpreviewable (see MUST_NEVER_RENDER in the tests). */
+const GENERIC_OFFICE_CARRIERS: ReadonlySet<string> = new Set([
+  "application/octet-stream",
+  "application/zip",
+  "application/x-zip-compressed",
+]);
+
+export type PreviewKind = "image" | "text" | "pdf" | "office";
 
 /** Which renderer, if any, would handle this part — from its DECLARED type,
  * because that is all we have before fetching anything.
@@ -96,8 +141,17 @@ export type PreviewKind = "image" | "text" | "pdf";
  * serves, checked after the fetch (client.ts fetchPart). A part lying about being
  * a PDF earns a button, then either fails that gate or fails to parse — inside the
  * sandbox, having been served as the type we asked for and not as HTML. */
-export function previewKind(declaredType: string | null | undefined): PreviewKind | null {
+export function previewKind(
+  declaredType: string | null | undefined,
+  name?: string | null,
+): PreviewKind | null {
   const t = (declaredType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  if (PREVIEW_OFFICE_TYPES.has(t) || PREVIEW_OFFICE_REFUSED_TYPES.has(t)) return "office";
+  if (GENERIC_OFFICE_CARRIERS.has(t) && name) {
+    const dot = name.lastIndexOf(".");
+    const ext = dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
+    if (PREVIEW_OFFICE_EXTENSIONS.has(ext)) return "office";
+  }
   if (PREVIEW_IMAGE_TYPES.has(t)) return "image";
   if (PREVIEW_TEXT_TYPES.has(t)) return "text";
   if (PREVIEW_PDF_TYPES.has(t)) return "pdf";
@@ -120,10 +174,10 @@ export function previewKind(declaredType: string | null | undefined): PreviewKin
  * reading pane promises: a part in this set opens the viewer onto a rendered file, a
  * part outside it is a download link and says so. One helper for that, so a chip
  * cannot claim a preview the viewer would not produce. */
-export function previewableParts<T extends { blobId: string | null; type: string }>(
-  parts: readonly T[],
-): T[] {
-  return parts.filter((p) => p.blobId !== null && previewKind(p.type) !== null);
+export function previewableParts<
+  T extends { blobId: string | null; type: string; name?: string | null },
+>(parts: readonly T[]): T[] {
+  return parts.filter((p) => p.blobId !== null && previewKind(p.type, p.name) !== null);
 }
 
 /** The gate and the bound that belong together, so a call site cannot pair a
@@ -139,5 +193,9 @@ export function rulesFor(kind: PreviewKind): {
       return { allowed: PREVIEW_TEXT_TYPES, maxBytes: PREVIEW_TEXT_MAX_BYTES };
     case "pdf":
       return { allowed: PREVIEW_PDF_TYPES, maxBytes: PREVIEW_MAX_BYTES };
+    case "office":
+      // `allowed` is not used to gate a fetch for this kind (nothing is fetched as
+      // a file); it names what the declaration may be.
+      return { allowed: PREVIEW_OFFICE_TYPES, maxBytes: PREVIEW_MAX_BYTES };
   }
 }

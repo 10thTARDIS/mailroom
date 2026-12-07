@@ -67,6 +67,7 @@ irreversible), `quarantine --release/--revoke`, `placement-report --reset-gate` 
 | `provision-identity --user-id U (--domain D \| --address A) [--account-id --display-name --apply]` | Add a sending identity. |
 | `consolidate-folders --user-id U --account-id A --from PATTERN --into FOLDER [--delete-empty PATTERN] [--max-folders N] [--apply] [--despite-ingest-only]` | Move mail between folders and delete emptied ones **on the provider**. |
 | `gmail-census --user-id U --account-id A [--limit N --top N --budget-mb N --skip-dedup]` | Read-only preview of a Gmail import. |
+| `gmail-probe --user-id U --account-id A [--write --i-own-this-throwaway-account --alias ADDR --skip-smtp]` | Answers the open Gmail questions against a **throwaway** Gmail account (does a label change bump MODSEQ, what label create/rename/delete answer, what MOVE to Trash keeps, whether SMTP rewrites a From). Read-only unless `--write` **and** `--i-own-this-throwaway-account`. Prints answer, evidence and bound per question. See [OAuth providers](../oauth-providers.md). |
 | `mailbox-roles [--user U] [--verbose]` | Which special folders the provider advertises. Exits non-zero if drafts or sent is missing. |
 | `sieve-report --user-id U [--account NAME] [--show-active]` | What the provider's ManageSieve holds. Read-only. |
 | `provider-report --user-id U` | Per account: profile, its preset, and what the preset changes against the behaviour before presets. Profile names and counts only. Read-only. |
@@ -175,6 +176,54 @@ Read-only, and it changes nothing about where mail goes. It prints counts and yo
 
 `--split-days` (default 45) sets the split day D, printed in the report, and `--window-days`
 (default 365) how far back sections 4 and 5 read.
+
+## `attachment-text-report`
+
+Search inside Office and OpenDocument attachments (ADR-058 §9, #21). **Read-only; there is no `--apply`.** The setting is the user's own (Settings → Privacy and security → Search) and the backfill runs by itself, so this report exists to be read first: it tells "the backfill ran and found nothing" apart from "there was nothing to do".
+
+```
+mailroom-admin attachment-text-report --user-id 01J...
+```
+
+It prints, for one user:
+
+- the setting (on or off);
+- the eligible attachments by format (`docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`, and the three groups refused on their claims alone: `macro-enabled`, `older binary format`, `mismatched type`) with, per format and in total, how many are extracted, refused, pending and failed;
+- the refusals by reason (`quarantined` held or flagged, `risky` a program or disguised file, `macroEnabled`, `legacyFormat`, `encrypted` a password-protected file, `unavailable` a part of an encrypted message, `tooLarge`, `tooLong`, `tooManyEntries`, `tooDeep`, `timeout`, `typeMismatch`, `malformed`, `unsupported`, `missing`);
+- the backfill: attachments searched so far, its rate (10 messages a minute per user), the position (how many messages are still waiting and the received date of the newest of them, since it goes newest first), the time left at that rate, and whether the job is queued.
+
+Counts and format names only: no file name, no message id, no text. Example, with synthetic numbers:
+
+```
+Search inside attachments
+  setting: on
+
+Eligible attachments (by declared type and name), and what became of them
+  format                  eligible  extracted  refused  pending  failed
+  docx                        1900       1010       90      800       0
+  ods                           60         10        0       50       0
+  xlsx                         900        420       30      450       0
+  older binary format          220          0      220        0       0
+  macro-enabled                 40          0       40        0       0
+  total                       3120       1440      380     1300       0
+
+Refused, by reason
+  legacyFormat       220
+  macroEnabled       40
+  quarantined        18
+  encrypted          9
+  tooLong            2
+  risky              1
+
+Backfill (newest mail first)
+  searched so far:   1820 of 3120 attachments
+  rate:              10 messages a minute, per user
+  position:          980 messages still waiting; the newest of them was received 2026-08-14
+  time left:         about 1.6 hours at this rate
+  job:               queued
+```
+
+If **job** says "NOT queued although work is waiting", the server has not been restarted since the feature was installed: the backfill is seeded at start-up.
 
 ## Other commands
 

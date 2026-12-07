@@ -15,6 +15,10 @@ Above an open message, the toolbar always shows the same five actions in the sam
 
 On a phone, or a window 740 px wide or less, the toolbar is docked to the bottom with the same five actions as icons, followed by **More**: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. Each icon carries its name for screen readers, and shows it as a tooltip when you hover over it with a mouse.
 
+## Reading offline
+
+Mail you opened recently, and mail that arrived while Mailroom was open, is kept on this device so it can be read after a reload with no connection. The page says "Offline: showing mail saved on this device"; what you do meanwhile is queued and sent when you are back. An encrypted message is not kept readable: it says to open it online. See [Settings](settings.md#this-device).
+
 ## Remote images
 
 Many emails load pictures from the internet. Doing so tells the sender you opened the message. Mailroom blocks them and shows "Remote images in this message were blocked."
@@ -77,7 +81,9 @@ Some files can run programs: programs, scripts, installers, documents with macro
 
 ### The viewer
 
-Choose an attachment to open it in the built-in viewer. It previews images and PDFs, with **Download**, **Open in a tab**, **Forward** and the arrows to step through the files on the message. Types it cannot preview say "No preview for this type yet": download them instead.
+Choose an attachment to open it in the built-in viewer. It previews images, PDFs, plain text, and the text of Word, Excel and PowerPoint documents (`.docx`, `.xlsx`, `.pptx`) and their OpenDocument equivalents (`.odt`, `.ods`, `.odp`), with **Download**, **Open in a tab**, **Forward** and the arrows to step through the files on the message. Types it cannot preview say "No preview for this type yet": download them instead.
+
+A document preview shows **text only**. Formatting, images and embedded objects are not shown, and a spreadsheet lists each sheet by name with its cell text as stored. Mailroom never opens the document itself in a program, so macros never run. Some documents cannot be previewed, and the viewer says why in plain words: the document contains macros, is password-protected, is an older binary format (`.doc`, `.xls`, `.ppt`), is not the kind of file its name says, is damaged, or is too large or has too much text. Download is still available for each of those, except a held attachment, which must be released first.
 
 ## View the source
 

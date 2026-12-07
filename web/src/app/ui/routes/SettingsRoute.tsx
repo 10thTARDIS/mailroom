@@ -124,6 +124,9 @@ import { AreasBody, LearnedBody } from "../settings/rows/AreasRow";
 import { RulesAndFilters } from "../settings/rows/RulesAndFilters";
 import { LineBody } from "../settings/rows/LineRow";
 import { TrayBody } from "../settings/rows/TrayRow";
+import { OfflineBody, useOfflineEnabled } from "../settings/rows/OfflineRow";
+import { AttachmentSearchBody, searchStateKey } from "../settings/rows/AttachmentSearchRow";
+import { offlineMirror } from "../../offline";
 
 export { SETTINGS_PHONE_QUERY };
 
@@ -397,10 +400,11 @@ function ShortcutsSheet({ route }: { route: SettingsRouteValue }): JSX.Element {
 function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const listRoute = useListRoute();
   const shell = useShell();
-  const { actions, client, pushToast } = useApp();
+  const { actions, client, pushToast, store } = useApp();
   const state = useMailState();
   const accounts = useAccounts();
   const appearance = useAppearance();
+  const offlineOn = useOfflineEnabled(offlineMirror(store));
   const push = usePushStatus();
   const senders = useMarkedSenders();
   const oof = useOutOfOffice();
@@ -672,6 +676,21 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       ),
       body: <RemoteAllowsBody />,
     }),
+    // Search inside attachments (ADR-058 §9, #21). The state line comes from the
+    // setting alone; the progress is in the body, asked for when the row is open.
+    search: row({
+      id: "search",
+      title: t("settings.panel.search"),
+      name: t("settings.search"),
+      scopes: ["login"],
+      facts: (() => {
+        const k = searchStateKey(state.deskPreferences?.attachmentSearchEnabled);
+        return k === null ? [] : [fact(t(k))];
+      })(),
+      // The words a person would type to find it.
+      values: [t("settings.search.toggle"), "attachments", "word", "excel", "powerpoint", "documents", "index"],
+      body: <AttachmentSearchBody />,
+    }),
     keys: row({
       id: "keys",
       title: t("settings.panel.keys"),
@@ -819,6 +838,15 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         </>
       ),
       extra: <AppearanceMore />,
+    }),
+    offline: row({
+      id: "offline",
+      title: t("settings.panel.offline"),
+      name: t("settings.offline"),
+      scopes: ["web"],
+      facts: [fact(t(offlineOn ? "settings.offline.state.on" : "settings.offline.state.off"))],
+      values: [t("settings.offline.toggle"), "cache", "offline", "storage"],
+      body: <OfflineBody />,
     }),
     data: row({
       id: "data",

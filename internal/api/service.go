@@ -458,6 +458,10 @@ type API struct {
 	// openRescan re-scans stale attachments of mail older than six months when it
 	// is opened (ADR-056). Nil means no scanner: nothing is re-scanned.
 	openRescan OpenRescanner
+
+	// extractOffice reads Office and OpenDocument text for Blob/previewText
+	// (ADR-058). Nil means officetext.Extract; tests install a counting stub.
+	extractOffice extractFunc
 	// onDemandObserve counts each on-demand verdict (WithOnDemandObserver).
 	onDemandObserve func(verdict string)
 	// keyFetcher looks up recipients' keys over WKD for RecipientKey/lookup
@@ -648,6 +652,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"Email/set":                    a.emailSet,
 		"Email/dismissCategory":        a.emailDismissCategory,
 		"Email/releaseAttachment":      a.emailReleaseAttachment,
+		"Blob/previewText":             a.blobPreviewText,
 		"Email/replyToInvite":          a.emailReplyToInvite,
 		"Mailbox/get":                  a.mailboxGet,
 		"Mailbox/query":                a.mailboxQuery,
@@ -737,6 +742,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"Area/ruleSuggestion":          a.areaRuleSuggestion,
 		"Area/dismissRuleSuggestion":   a.areaDismissRuleSuggestion,
 		"LearnedPlacement/getStatus":   a.learnedPlacementGetStatus,
+		"AttachmentSearch/getStatus":   a.attachmentSearchGetStatus,
 		"LearnedSender/get":            a.learnedSenderGet,
 		"LearnedSender/forget":         a.learnedSenderForget,
 		"LearnedSender/trust":          a.learnedSenderTrust,

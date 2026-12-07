@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
 import {
   PREVIEW_IMAGE_TYPES,
   PREVIEW_MAX_BYTES,
+  PREVIEW_OFFICE_REFUSED_TYPES,
+  PREVIEW_OFFICE_TYPES,
   PREVIEW_PDF_TYPES,
   PREVIEW_TEXT_MAX_BYTES,
   PREVIEW_TEXT_TYPES,
@@ -63,11 +65,55 @@ describe("previewKind", () => {
 
   it("never claims a type no set contains", () => {
     expect(previewKind("application/zip")).toBeNull();
-    expect(previewKind("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBeNull();
     // text/csv and text/markdown are deliberately absent: the server does not name
     // them, so they arrive as octet-stream. See the module comment.
     expect(previewKind("text/csv")).toBeNull();
     expect(previewKind("text/markdown")).toBeNull();
+  });
+});
+
+describe("Office and ODF (ADR-058)", () => {
+  const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  it("offers the six readable types and the refused ones, so a reason can be shown", () => {
+    for (const t of [...PREVIEW_OFFICE_TYPES, ...PREVIEW_OFFICE_REFUSED_TYPES]) {
+      expect(previewKind(t), t).toBe("office");
+    }
+    expect(previewKind(`${DOCX.toUpperCase()}; name=a.docx`)).toBe("office");
+    expect(previewKind("application/vnd.ms-word.document.macroEnabled.12")).toBe("office");
+  });
+
+  it("lets an extension decide only for a generic carrier type", () => {
+    expect(previewKind("application/octet-stream", "Report.DOCX")).toBe("office");
+    expect(previewKind("application/zip", "sheet.ods")).toBe("office");
+    expect(previewKind("application/x-zip-compressed", "macro.xlsm")).toBe("office");
+    // The extension is never enough for a type that names something else.
+    expect(previewKind("text/html", "a.docx")).toBeNull();
+    expect(previewKind("image/svg+xml", "a.docx")).toBeNull();
+    // And octet-stream alone, or with another extension, stays unpreviewable.
+    expect(previewKind("application/octet-stream")).toBeNull();
+    expect(previewKind("application/octet-stream", "a.exe")).toBeNull();
+    expect(previewKind("application/octet-stream", "docx")).toBeNull();
+    expect(previewKind("application/octet-stream", null)).toBeNull();
+  });
+
+  it("keeps every scripting context and octet-stream out of the Office sets", () => {
+    for (const set of [PREVIEW_OFFICE_TYPES, PREVIEW_OFFICE_REFUSED_TYPES]) {
+      for (const type of MUST_NEVER_RENDER) expect(set.has(type), type).toBe(false);
+    }
+  });
+
+  it("has a rule for the kind, bounded like a PDF", () => {
+    expect(rulesFor("office").maxBytes).toBe(PREVIEW_MAX_BYTES);
+  });
+
+  it("counts an Office part by name as previewable for the chip", () => {
+    const parts = [
+      { blobId: "a", type: "application/octet-stream", name: "a.docx" },
+      { blobId: "b", type: "application/octet-stream", name: "b.bin" },
+      { blobId: null, type: DOCX, name: "c.docx" },
+    ];
+    expect(previewableParts(parts).map((p) => p.blobId)).toEqual(["a"]);
   });
 });
 

@@ -193,6 +193,11 @@ func (tx *UserTx) ReleaseAttachment(ctx context.Context, messageID ulid.ULID, pa
 	if err := tx.appendEmailChanges(ctx, affected); err != nil {
 		return nil, nil, err
 	}
+	// A released attachment becomes searchable (ADR-058 §9): its refusal as held is
+	// cleared and its message queued, in this transaction.
+	if err := tx.requeueReleasedText(ctx, st.PartHash); err != nil {
+		return nil, nil, err
+	}
 	return st.PartHash, affected, nil
 }
 
@@ -213,7 +218,12 @@ func (tx *UserTx) RevokeAttachmentRelease(ctx context.Context, partHash []byte) 
 	if err != nil {
 		return nil, err
 	}
-	return affected, tx.appendEmailChanges(ctx, affected)
+	if err := tx.appendEmailChanges(ctx, affected); err != nil {
+		return nil, err
+	}
+	// The gate is shut again for this content: whatever was read from it while it
+	// was open stops being searchable (ADR-058 §9).
+	return affected, tx.dropBlockedText(ctx, affected)
 }
 
 // messagesCarrying lists every message of this user holding a part with the

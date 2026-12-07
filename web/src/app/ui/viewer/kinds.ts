@@ -41,12 +41,13 @@ export type ViewerMode =
   | "image"
   | "pdf"
   | "text"
+  | "office"
   | "nopreview"
   | "held-unscanned"
   | "held-flagged";
 
 /**
- * Which of those six this part is.
+ * Which of those seven this part is.
  *
  * ⚠ THE WITHHELD CHECK COMES FIRST AND IS EXCLUSIVE OF THE REST. A held part
  * must never reach a renderer: the download and preview routes both answer 403
@@ -76,7 +77,8 @@ export function viewerMode(
   // No blobId means no bytes to ask the server for (a multipart container); it is
   // not renderable and it is not held, so it is the same dead end as an .xlsx.
   if (!part.blobId) return "nopreview";
-  const kind = previewKind(part.type);
+  const kind = previewKind(part.type, part.name);
+  if (kind === "office") return "office";
   if (kind === "image") return "image";
   if (kind === "pdf") return "pdf";
   if (kind === "text") return "text";

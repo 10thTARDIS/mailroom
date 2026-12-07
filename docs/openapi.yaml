@@ -1554,9 +1554,16 @@ components:
         `placed`, `corrected` and correction `gate` (`acting`, `stopped` or
         `not_judged`). Read-only. Closed to API keys.
 
+        **AttachmentSearch/getStatus** — how far search inside Office and
+        OpenDocument attachments has got: `{enabled, total, searched,
+        extracted, refused, failed, pending, refusedByReason,
+        estimatedMinutes}`. Counts only, the caller's own attachments. Read-only.
+        Closed to API keys.
+
         **DeskPreferences** — the desk-wide settings SINGLETON:
         `{id, lineThreshold, drawerDefaultDays, trayNagDays,
-        drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled}`,
+        drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled,
+        attachmentSearchEnabled}`,
         where `id` is the user's own id (there is
         exactly one record). `lineThreshold` is the Surface/Drawer score
         cutoff Area/getSummary defaults to. `drawerSweepEnabled` is
@@ -1564,7 +1571,11 @@ components:
         the sweep is seeded at boot and areas default to `autoArchive: true`,
         so this is what keeps mail from moving before the operator has read
         `mailroom-admin drawer-report`. `learnedPlacementEnabled` (ADR-032) is learned placement's off switch, default `true`, enforced
-        by the server at ingest. DeskPreferences/set accepts only
+        by the server at ingest. `attachmentSearchEnabled` (ADR-058 §9) is "Search
+        inside attachments", default `true`, enforced by the extraction job and
+        by ingest; setting it `false` deletes every stored attachment text in the
+        same transaction, and `true` queues the backfill again.
+        DeskPreferences/set accepts only
         `update`; create and destroy are `forbidden` — the record cannot be
         created or removed, only changed.
 

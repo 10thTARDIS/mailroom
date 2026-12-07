@@ -78,6 +78,7 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [
   { op: "has:", detail: "attachment, pdf, image, unsubscribe…" },
   { op: "in:", detail: "trash, junk, or anywhere" },
   { op: "filename:", detail: "an attachment's name or extension" },
+  { op: "attachment:", detail: "words inside Word, Excel, PowerPoint and OpenDocument files" },
   { op: "larger:", detail: "bigger than a size, e.g. 5M" },
   { op: "smaller:", detail: "smaller than a size, e.g. 100K" },
   { op: "account:", detail: "which account" },

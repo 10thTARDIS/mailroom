@@ -118,6 +118,10 @@ type Config struct {
 	// Resolver is the DNS seam for that guard; nil means the system resolver.
 	// Tests inject a scripted one to make rebinding observable without DNS.
 	Resolver egress.Resolver
+
+	// wire, when set, counts the bytes read from the connection (see
+	// WireCounter). Unexported: only WithWireCounter sets it.
+	wire *WireCounter
 }
 
 // Validate checks that cfg is usable, without performing any I/O.

@@ -9,6 +9,204 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.107.0] — 2026-12-07
+
+**v1.107 lets you read Office and OpenDocument attachments inside Mailroom, find the words in them, and keep your mail readable offline.** Word, Excel, PowerPoint and OpenDocument attachments open as a safe text preview, and a search finds words inside them, for new mail and gradually for the mail you already have. Recent mail, and new mail you haven't opened yet, stays readable on your device after a reload with no connection.
+
+### What's new: Office and OpenDocument attachments
+
+- **Text previews for six kinds of document:** Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and their OpenDocument equivalents (`.odt`, `.ods`, `.odp`). How the text is laid out:
+  - each paragraph and each table cell starts a new line;
+  - a spreadsheet lists every sheet by name, followed by its cell text;
+  - a presentation lists its slides in order.
+
+  Every preview says "Text only: formatting, images and embedded objects are not shown."
+- **Search inside them.** Search for a word you remember from a document and the message carrying it comes up, even if the word is nowhere in the message itself.
+  - `attachment:` searches inside files only, for example `attachment:budget`.
+  - A match inside a file ranks below a match in the subject or the message.
+  - Hidden sheets in a spreadsheet are searched too.
+- **On by default, for all your mail.** New mail is read as it arrives. Older mail is read slowly in the background, newest first, so syncing and sending carry on as before. Settings → Privacy and security → **Search** shows how far it has got ("1,240 of 3,500 attachments searched so far"), how many could not be searched, and about how long is left.
+- **A switch you control.** **Search inside attachments** turns it off on all your devices. The stored text is deleted and the words leave your search straight away. Turning it back on starts again from your newest mail.
+
+### What's new: read your mail offline
+
+- **Your recent mail stays readable with no connection,** including mail that arrived while Mailroom was open and you never opened. A reload shows the desk and your saved mail under "Offline: showing mail saved on this device". Anything you do meanwhile is queued and sent when you're back.
+- **What's kept:** the last 200 messages you opened, plus up to 200 new messages from the last 14 days. New mail is kept most important first:
+  1. mail from your VIP contacts and mail marked important;
+  2. your starred mail;
+  3. mail above the line in each area;
+  4. Primary mail;
+  5. everything else;
+  6. promotions and mail below the line, which go first when space runs short.
+- **When you reconnect,** Mailroom catches up on what changed elsewhere: deleted mail disappears, and flags and folders update.
+- **Your control:** Settings → This device → **Offline reading**. It is on by default, applies to that browser only, and turning it off removes everything saved at once. It also shows how many messages are saved and roughly how much space they take.
+
+### Safety and behaviour
+
+- **Documents are never opened as documents.** Only their text is read, so macros and embedded objects never run.
+- **Some files are refused, with a reason you can read.** These are:
+  - files with macros, including ones hidden under another name;
+  - password-protected files;
+  - older binary `.doc`, `.xls` and `.ppt` files;
+  - damaged files, or files that aren't what their name says;
+  - files too large, or with too much text.
+
+  The viewer gives the reason, a refused file is never half shown, and you can still download it.
+- **Held and risky files are never read**, for preview or search. Encrypted mail is never searched either. A file you release becomes searchable shortly afterwards, and a file held again stops being searchable at once.
+- **Every file is read within strict limits**: on size, on the number of parts, on how much is unpacked, on how deeply it nests, on how much text comes out, and on time. Nothing is ever written to disk. The extractor and the search worker each passed an independent security review.
+- **Attachment text is stored encrypted** under your own key. As with message bodies, your search index holds it in the clear, so the volume the index lives on should be encrypted.
+- **Saved offline mail can be read by anyone who can open that browser profile.** That is the trade for offline reading, so it is limited, visible and removable.
+  - Encrypted (PGP) messages are never saved readable.
+  - Attachments, remote images and drafts are never saved.
+  - Signing out removes the saved mail first. If a clear can't finish, it completes before anything is shown on the next start.
+  - A device that is offline when it is signed out elsewhere keeps its saved mail until it reconnects, you sign out there, or you turn the switch off.
+- **The server refuses arguments it doesn't understand.** Running the server program with anything other than `--version` used to start a second copy of the server against the live database. It now stops at once and points to `/mailroom-admin` and the `/readyz` health check.
+
+### For the person running Mailroom
+
+- **`mailroom-admin attachment-text-report --user-id …`** is read-only. It shows:
+  - eligible attachments by format;
+  - how many have been read, how many were refused (and why), and how many are pending or failed;
+  - how far the background pass has got, and the time left at its rate.
+
+  It prints counts and format names only.
+- **`mailroom-admin gmail-probe`** checks a throwaway Gmail account before Gmail sync is switched on. It answers, with the server's own replies as evidence:
+  - whether label changes are reported;
+  - what creating, renaming and deleting a label does;
+  - whether Trash keeps a message's identity;
+  - which system labels Gmail shows;
+  - whether Gmail rewrites a From address.
+
+  On its own it only reads. With `--write --i-own-this-throwaway-account` it touches only a message and labels it creates itself, never expunges, and always cleans up.
+
+### Upgrading
+
+- One database migration (`00106`) adds columns on attachments, a table for the stored text and one setting. It is applied automatically on start.
+- The search index rebuilds once after upgrading. Plain searches keep working meanwhile; only `attachment:` waits for the rebuild.
+- The background pass then reads existing attachments at a few messages a minute. Your open Mailroom tabs quietly refresh those messages as it goes.
+
+## [1.107.0-beta.3] — 2026-12-07
+
+**v1.107 beta 3: search inside attachments.** A search now finds the words inside Word, Excel, PowerPoint and OpenDocument attachments, for new mail and, gradually, for the mail you already have.
+
+### Search inside attachments
+
+Mailroom can now find the words inside the Word, Excel, PowerPoint and OpenDocument files attached to your mail. Type a word you remember from a document and the message that carries it comes up, even when the word is nowhere in the message itself.
+
+- **On by default, for all your mail.** Mail that arrives is read as it arrives. Older mail is read slowly in the background, newest first, at a few messages a minute, so syncing, sending and everything else carry on as before. Settings -> Privacy and security -> **Search** shows how far it has got, in plain words ("1,240 of 3,500 attachments searched so far"), how many could not be searched, and about how long is left.
+- **What finds it.** A plain search, a `body:` search and the new `attachment:` operator (`attachment:budget` finds only words inside files). A match inside a file ranks below a match in the subject or the message itself. Sheets that are hidden in a spreadsheet are searched too.
+- **A switch you control.** **Search inside attachments** in Settings turns it off for all your devices. Turning it off stops the reading and removes the attachment words from your search straight away, and the stored text is deleted. Turning it back on starts again from your newest mail.
+- **What is never searched.** Held or risky files, files with macros, and encrypted mail are never read. Password-protected files, older binary `.doc`, `.xls` and `.ppt` files, damaged files and files with an enormous amount of text are skipped and counted on the Settings line. Only text is read: pictures, formulas, comments, headers and footers and speaker notes are not.
+- **Kept encrypted.** The words are stored encrypted under your own key, like the rest of your mail. Your search index holds them in the clear, as it already does for message bodies, so the volume it lives on should be encrypted.
+
+### Safety and behaviour
+
+- Reading a file for search goes through exactly the same checks as previewing one (held, risky, macro-enabled and encrypted-mail files are refused first); the checks are now one piece of code used by both.
+- A file you release from the held list becomes searchable shortly afterwards; a file that is held again stops being searchable at once.
+
+### For administrators
+
+- New read-only command `mailroom-admin attachment-text-report --user-id ...`: eligible attachments by format, how many are extracted, refused (by reason), pending and failed, the backfill's position and the time left at its rate. Counts and format names only.
+- The search index is rebuilt once after upgrading (a new field). Plain searches keep working while it is; only `attachment:` waits for the rebuild.
+
+### Upgrading
+
+- One database migration (`00106`): new columns on attachments, a new table for the stored text, and one new setting. Nothing is backfilled by the migration; the background pass starts when the server starts.
+
+## [1.107.0-beta.2] — 2026-12-07
+
+**v1.107 beta 2: read your mail offline.** Mailroom now keeps your recent mail, including new mail you have not opened yet, on the device, so it stays readable after a reload with no connection.
+
+### Read your mail offline
+
+Mailroom now keeps a copy of your recent mail on the device you are using, so you can reload the page with no connection and still read it. That includes mail that arrived while Mailroom was open, even if you never opened it: get an email, lose your connection, and it is still there to read. Anything you do in the meantime, such as archiving or flagging, is queued and sent when you are back online.
+
+**What you will notice**
+
+- With no connection, a reload shows the desk's first screen and the mail you have saved, under a banner that says "Offline: showing mail saved on this device". The header says when it was last up to date.
+- When the connection returns, Mailroom checks what changed while you were away. A message that was deleted somewhere else disappears, and flags and folders catch up, before the page reloads its lists.
+- The last 200 messages you opened are kept, newest first.
+- New mail is kept separately, so a flood of newsletters cannot push out what you read, and reading cannot crowd out new mail. Up to 200 messages from the last 14 days are saved, most important first: mail from your VIP contacts and mail marked important, then your starred mail, then mail above the line in an area, then Primary mail, then everything else, with promotions and mail below the line last. When space runs short, promotions go first.
+- Your VIP contacts are read from your Contacts, so marking someone as a VIP there changes what is saved first. If your VIPs cannot be read, new mail is simply ranked without them.
+- New mail is fetched quietly in the background: in small batches, only while the app is online, never when your browser asks to save data, and not after the tab has been hidden for a long time.
+
+**Your control**
+
+- Settings, This device, Offline reading has one switch, "Keep recently read mail on this device for offline reading". It is on by default and applies to this browser only. Turning it off removes everything saved at once.
+- Under it you can see how many messages are stored, how many were opened and how many are new, and roughly how much space they take.
+
+**Privacy and safety**
+
+- Saved mail can be read by anyone who can open this browser profile. That is the trade for offline reading, so it is bounded, visible and removable. Full-disk encryption is still the right protection for a shared or portable computer.
+- Encrypted (PGP) messages are never saved readable. Offline they show a short note saying to open them when you are online, and Mailroom never asks the server to decrypt one just to save it.
+- Attachments and remote images are never saved.
+- Signing out removes the saved mail first, and the sign-out waits for it. If your session is ended from the signed-in devices list on another device, this device clears its saved mail the next time it connects; a device that is offline at that moment keeps it until it is back online, you sign out, or you turn the switch off.
+- If clearing ever cannot finish, for example because the browser is slow, Mailroom remembers that and finishes the job before it shows anything saved on the next start.
+- Two people signing in on one browser profile never see each other's saved mail: the second sign-in removes the first's.
+- In a private window, or if the browser has no room, Mailroom simply works without saving anything.
+
+**Under the hood**
+
+- The saved copy lives in the browser's own database, separate from the offline queue of your changes, and is bounded by a total size cap as well as the counts above.
+
+## [1.107.0-beta.1] — 2026-12-07
+
+**v1.107 beta 1: read Office and OpenDocument attachments in Mailroom.** Word, Excel, PowerPoint and OpenDocument attachments now open as a text preview, safely, without downloading them. Also: the server refuses arguments it does not understand, and a probe for checking Gmail's behaviour before Gmail sync is switched on.
+
+### Preview Word, Excel, PowerPoint and OpenDocument files
+
+You can now read the text of an Office or OpenDocument attachment without leaving Mailroom. Open it in the viewer and you see what it says, as plain text, with no need to download it and open it in a program on your device.
+
+**What's new**
+
+- **Text previews for six kinds of document.** Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and their OpenDocument equivalents (`.odt`, `.ods`, `.odp`). Paragraphs and table cells each start a new line, a spreadsheet lists every sheet by name followed by its cell text, and a presentation lists its slides in order.
+- **A clear note about what you are seeing.** Every preview says "Text only: formatting, images and embedded objects are not shown."
+
+**Safety and behaviour**
+
+- **The document is never opened as a document.** Mailroom reads only the text out of it, so macros and embedded objects never run and are never shown.
+- **Some files are refused, with a reason you can read.** The viewer says "Can't preview: this document contains macros", or that it is password-protected, an older binary format (`.doc`, `.xls`, `.ppt`), damaged, not the kind of file its name says, too large, or has too much text. A refused document is never half shown, and you can still download it.
+- **Held attachments stay held.** An attachment the virus scanner flagged or could not check is never read for a preview until you release it. Files that look like programs are never opened either.
+- **Macro-enabled documents are refused, not cleaned.** A `.docm`, `.xlsm` or `.pptm`, or a file that carries macros under another name, is not previewed.
+
+**Under the hood**
+
+- A new bounded text extractor, written in Go with no new dependency, limits attachment size, the number of parts, how much it unpacks, how deeply the document nests, how much text it produces and how long it runs. It never writes anything to disk.
+- The text travels as data in a normal response and is shown as text, never as markup.
+
+### Safety
+
+- **The server refuses arguments it does not understand.** Running the server program with anything other than `--version` (for example `/mailroom healthcheck`, or an admin command typed against the wrong program) used to start a second copy of the server against the live database. It now stops at once with a message pointing at `/mailroom-admin` and the `/readyz` health check.
+
+### For the person running Mailroom
+
+- **A check you can run against a real Gmail account before Gmail sync is
+  switched on.** `mailroom-admin gmail-probe` connects to a throwaway Gmail
+  account you have already connected in Settings and answers, with the
+  server's own replies as evidence, the questions Mailroom's Gmail support was
+  waiting on: whether Gmail reports a change when a label is added or removed,
+  what Gmail does when a label is created, renamed or deleted (and whether the
+  mail survives a label being deleted), whether moving a message to Trash and
+  back keeps its identity and labels, which system labels Gmail shows over IMAP,
+  and whether Gmail rewrites a From address that is not one of the account's
+  own aliases. Each answer says what it proves and what it does not.
+- **Safe by default.** Run on its own it only reads: it reports the account's
+  capabilities, system labels and a count of user labels (never their names).
+  The questions that need changes only run with `--write` together with
+  `--i-own-this-throwaway-account`, and then it touches only a message and
+  labels it creates itself, checks the message's Gmail id before every change,
+  never expunges, and always cleans up, telling you exactly what it removed and
+  what is left. It works while Gmail sync is still switched off.
+- It reports how many bytes it downloaded. The daily download limit itself is
+  reported as "not measured", because measuring it would risk getting the
+  account's IMAP suspended.
+
+### Under the hood
+
+- The Gmail test server used in tests learned APPEND, RENAME and DELETE of a
+  label and records which message every change reached, so tests can prove no
+  other message was ever touched.
+
 ## [1.106.0] — 2026-12-07
 
 **v1.106: Mailroom knows your mail provider.** Mailroom now keeps what it knows about each mail provider in one place, recognises Fastmail, and sets a new account up for its provider without being told. Nothing changes for the accounts you already have.

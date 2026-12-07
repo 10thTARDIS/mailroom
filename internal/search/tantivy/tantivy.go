@@ -39,9 +39,10 @@ const (
 )
 
 // textLimit caps how many bytes of a text field the analyzer will tokenize.
-// Generous: the caller already caps the body at search.MaxBodyBytes, and a
+// Generous: the caller already caps the body at search.MaxBodyBytes and the
+// attachment text at search.MaxAttachTextBytes (the larger, so it is the limit), and a
 // silently dropped tail would be a silently unsearchable message.
-const textLimit = search.MaxBodyBytes
+const textLimit = search.MaxAttachTextBytes
 
 // noneToken is the value a "match nothing" clause looks for in the id field. No
 // document can carry it: ids are 26-character Crockford base32 (ADR-007).
@@ -143,7 +144,7 @@ func Open(_ context.Context, dir string) (search.SearchBackend, error) {
 // schemaCurrent is the schema version buildSchema builds for a new index. It
 // tracks search's own index schema version (search.FieldSchemaVersion names the
 // version each field arrived in).
-const schemaCurrent = 3
+const schemaCurrent = 4
 
 // buildSchema declares the index schema at a version. Bump search's
 // schemaVersion whenever it changes: every user's index is then rebuilt in the
@@ -151,7 +152,8 @@ const schemaCurrent = 3
 //
 // Each version is the previous one plus the fields search.FieldSchemaVersion
 // assigns to it: v2 (#712) the from_domain / to_domain fields, v3 (#722/#723)
-// list, size, deliveredto, deliveredto_domain and filename. Versions below
+// list, size, deliveredto, deliveredto_domain and filename, v4 (ADR-058 §9)
+// attachtext. Versions below
 // schemaCurrent are kept only to open an index written before a bump.
 func buildSchema(version int) (*tantivy.Schema, error) {
 	sb, err := tantivy.NewSchemaBuilder()
@@ -210,6 +212,14 @@ func buildSchema(version int) (*tantivy.Schema, error) {
 			return nil, fmt.Errorf("search/tantivy: add field filename: %w", err)
 		}
 	}
+	if version >= 4 {
+		// The extracted text of Office and OpenDocument attachments (ADR-058 §9).
+		// Analyzed like the body, so stemming and phrases behave the same; not
+		// stored, so it is never highlighted and costs no stored-field bytes.
+		if err := text(string(search.FieldAttachText), false); err != nil {
+			return nil, fmt.Errorf("search/tantivy: add field attachtext: %w", err)
+		}
+	}
 	if err := text(string(search.FieldSubject), true); err != nil {
 		return nil, fmt.Errorf("search/tantivy: add field subject: %w", err)
 	}
@@ -254,6 +264,7 @@ var indexedFields = []search.Field{
 	search.FieldFlag, search.FieldKeyword, search.FieldDate,
 	search.FieldList, search.FieldSize, search.FieldDeliveredTo, search.FieldDeliveredToDomain,
 	search.FieldSubject, search.FieldBody, search.FieldPeople, search.FieldFuzzy, search.FieldFilename,
+	search.FieldAttachText,
 }
 
 // Upsert indexes documents idempotently: BatchAddAndDeleteDocumentsWithOpstamp
@@ -368,7 +379,12 @@ func (b *backend) Close() error {
 
 // Search compiles Mailroom's AST into Tantivy's query JSON and runs it.
 func (b *backend) Search(_ context.Context, q search.Query) (search.Result, error) {
-	if b.version < schemaCurrent && search.RequiredSchemaVersion(search.Expand(q)) > b.version {
+	// Expanded FOR THIS INDEX'S SCHEMA: an index still on an older schema is
+	// asked only the questions it can answer (free text and body: simply leave out
+	// the attachment-text branch), and refuses with ErrIndexUpgrading the ones it
+	// cannot (attachment:).
+	root := search.ExpandFor(q, b.version)
+	if b.version < schemaCurrent && search.RequiredSchemaVersion(root) > b.version {
 		// The old index has no such field — or, for a newer flag atom, has
 		// the field but never wrote the atom. Either way its answer would be
 		// "nothing matched", which is not the truth (#712).
@@ -380,7 +396,7 @@ func (b *backend) Search(_ context.Context, q search.Query) (search.Result, erro
 	// single MustNot clause and no positive one — which matches NOTHING in a
 	// Lucene-family engine, turning "everything except trash" into "nothing".
 	// addGroup injects the AllQuery to subtract from.
-	addGroup(qb, []search.Node{search.Expand(q)}, tantivy.Must)
+	addGroup(qb, []search.Node{root}, tantivy.Must)
 	final := qb.Build()
 
 	sctx := tantivy.NewSearchContextBuilder().

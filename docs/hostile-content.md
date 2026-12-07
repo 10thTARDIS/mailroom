@@ -456,6 +456,47 @@ vulnerabilities. It is not ours, it runs in the browser's process sandbox, and i
 is strictly less exposed than the desktop viewer it replaces. That is the argument
 for it. The argument is *not* that PDF parsing is safe.
 
+### 2.4b Office and OpenDocument text preview (ADR-058)
+
+A `.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods` or `.odp` previews as **extracted text**.
+This is not a fourth door for the attachment's bytes: they are never served inline
+and never reach the browser. `internal/officetext` reads them **in the API
+process** and the JMAP method `Blob/previewText` returns **text we built** as data;
+the client renders it as text nodes in a `<pre>`. The threat is the parser, so the
+defence is its bounds, and every one **fails closed** with a plain-English reason
+(never a silently shortened document):
+
+- **Order.** Ownership under RLS, then the quarantine gate and the re-scan of old
+  mail (§2.4's single enforcement point, ADR-027/056), then the risky-type check,
+  and only then the extractor. A held or flagged attachment is never extracted.
+- **Search is a second caller, not a second path (ADR-058 §9).** A background job
+  extracts the same text for search, through the **same function** (the gate
+  sequence is `attachtext.Gate.Run`, used by the preview and the job), under the same
+  bounds and the same four extraction slots. A held, flagged, risky or
+  macro-enabled file is never extracted, and no part of an encrypted message is ever
+  read (decrypted content is never persisted, ADR-037, and the index is a
+  persistence). The text is stored sealed under the user's key, never beside the
+  attachment's bytes.
+- **Zip bombs.** 25 MiB attachment, 2,000 entries (read from the end record and
+  the directory bounded *before* `archive/zip` parses it, ZIP64 refused), 16 MiB
+  per entry and 48 MiB per package of **bytes actually decompressed** (a header's
+  claimed size is never trusted), 5 s wall clock, 4 extractions at once.
+- **XML expansion.** Nesting depth 128, 1,000,000 characters of output charged
+  before each write (a shared string used a million times, or a repeated row, is
+  refused up front). `<!DOCTYPE>` is refused outright, no entity table is
+  installed, and `encoding/xml` never fetches a DTD or external entity.
+- **Names.** An entry name is only compared with the parts we look for, never used
+  as a path; `..`, absolute, backslash and NUL names are ignored. Nothing is
+  written to disk.
+- **Macros and embedded objects** are never executed, read or extracted. A package
+  with `vbaProject.bin`, macro sheets or ODF `Basic/`/`Scripts/`, or a type that
+  says macro-enabled, is **refused, not stripped**. Legacy binary formats and
+  password-protected packages are refused with their own reasons.
+- **Text.** Bidi override and control characters are replaced by U+FFFD so the
+  text cannot read differently from how it is stored.
+
+Why in-process is acceptable, and what would change that, is ADR-058 §5.
+
 ### 2.5 The app shell (threats 1, 4)
 
 `cmd/mailroom/main.go` (`appCSP`, `secureHeaders`). Served on **every** response

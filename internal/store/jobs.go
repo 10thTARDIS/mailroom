@@ -93,6 +93,13 @@ var jobPayloadKeys = map[string]map[string]bool{
 	// the message id and nothing else. The worker re-reads the message under the
 	// target user's identity, so no filename or verdict crosses the definer.
 	"attachment_rescan_open": {"message_id": true},
+	// Search inside Office/ODF attachments (ADR-058 §9): one message's extraction
+	// carries the message id and nothing else; the backfill tick carries nothing
+	// (what is left to do is read from the attachments table). The worker
+	// re-reads the message under the target user's identity, so no file name,
+	// text or verdict crosses the definer.
+	"attachment_extract":  {"message_id": true},
+	"attachment_backfill": {},
 }
 
 // PayloadKeysOutsideAllowlist reports the payload keys a job of this kind must

@@ -309,6 +309,10 @@ func parseToken(t token, opts ParseOptions, last bool, now time.Time) (Node, err
 		return textFieldTerm(FieldBody, t), nil
 	case "filename":
 		return filenameNode(t), nil
+	case "attachment":
+		// The words INSIDE Office and OpenDocument attachments, and only those
+		// (ADR-058 §9). Free text and body: reach them too, below a body match.
+		return textFieldTerm(FieldAttachText, t), nil
 	case "label":
 		// Value is a NAME; Service.Resolve rewrites it to an id term.
 		return Term{Field: FieldLabel, Value: t.value, Match: MatchExact, Boost: 1}, nil
@@ -671,7 +675,7 @@ func tokenize(q string) []item {
 // client's vocabulary test read it).
 var operatorNames = []string{
 	"from", "to", "cc", "recipient", "alias", "deliveredto",
-	"subject", "body", "filename",
+	"subject", "body", "filename", "attachment",
 	"label", "account", "area", "list",
 	"is", "has", "in", "keyword",
 	"after", "since", "before", "until", "on", "date", "newer_than", "older_than",

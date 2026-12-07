@@ -63,12 +63,14 @@ export type SettingsSection =
   | "out-of-office"
   | "cleanup"
   | "reading"
+  | "search"
   | "keys"
   | "api-keys"
   | "devices"
   | "activity"
   | "saved-searches"
   | "appearance"
+  | "offline"
   | "data"
   | "shortcuts";
 
@@ -96,12 +98,14 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "out-of-office",
   "cleanup",
   "reading",
+  "search",
   "keys",
   "api-keys",
   "devices",
   "activity",
   "saved-searches",
   "appearance",
+  "offline",
   "data",
 ];
 

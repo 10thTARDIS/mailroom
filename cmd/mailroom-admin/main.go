@@ -51,6 +51,18 @@
 //	              mapping, years, days at the daily budget, dedup preview. No
 //	              body is downloaded and no label folder is selected; it runs
 //	              while the Gmail sync hold stands.)
+//	gmail-probe   --user-id --account-id [--write --i-own-this-throwaway-account]
+//	              [--alias ADDR] [--skip-smtp]
+//	              (#3, #37, ADR-047: answers the open Gmail questions against a REAL
+//	              THROWAWAY Gmail account — does a label change bump MODSEQ, what do
+//	              STORE of an unknown label and CREATE/RENAME/DELETE of a label do,
+//	              what does MOVE to Trash keep, does SMTP rewrite a From that is not
+//	              an alias. READ-ONLY by default: capabilities, LIST, All Mail
+//	              HIGHESTMODSEQ, counts. --write needs the second flag and touches
+//	              only objects it creates (one message, MailroomProbe-<id> labels),
+//	              cleans up on every exit, never EXPUNGEs. Prints ANSWER, EVIDENCE
+//	              and BOUND per question and a machine-readable summary. It runs
+//	              while the Gmail sync hold stands.)
 //	resnippet     --user-id [--apply] [--batch N]
 //	rescore       --user-id [--apply] [--batch N]   (mailroom#157 signals + scores)
 //	train-labels  --user-id [--apply]               (mailroom#169 per-label classifier report)
@@ -222,6 +234,12 @@
 //	                   per shape, how often learned placement acted on them and the reading
 //	                   pane showed an auth notice or a trusted DMARC pass. Counts and
 //	                   message ids only; read-only.)
+//	attachment-text-report --user-id
+//	                   (ADR-058 §9, #21: search inside Office and OpenDocument attachments.
+//	                   Eligible attachments by format; extracted, refused by reason, pending
+//	                   and failed; the newest-first backfill's position, rate and the time
+//	                   left at that rate. Read-only; counts and format names only, never a
+//	                   file name or any text.)
 //	nudge-report       --user-id [--since 180d] [--examples]
 //	                   (mailroom#58: how accurate follow-up nudges would be on the
 //	                   user's own history — per-rule precision with its Wilson lower
@@ -424,6 +442,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"set-account-credentials":      runSetAccountCredentials,
 	"sync-once":                    runSyncOnce,
 	"gmail-census":                 runGmailCensus,
+	"gmail-probe":                  runGmailProbe,
 	"resnippet":                    runResnippet,
 	"rescore":                      runRescore,
 	"train-labels":                 runTrainLabels,
@@ -473,6 +492,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"export-report":                runExportReport,
 	"mailbox-roles":                runMailboxRoles,
 	"attachment-report":            runAttachmentReport,
+	"attachment-text-report":       runAttachmentTextReport,
 	"backfill-attachments":         runBackfillAttachments,
 	"backfill-recipients":          runBackfillRecipients,
 	"quarantine":                   runQuarantine,

@@ -115,7 +115,8 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Search highlighting | | shipped (v1.0.0) |
 | As-you-type / prefix search | Results update after a short pause in typing, with the word being typed treated as a prefix; an explicit trailing `*` also works | **shipped (v1.88.0)** |
 | Reindex-from-store | **[v0.4]** First-class op; index = disposable cache (spec §7) | shipped (v1.0.0) |
-| Attachment-content search | Opt-in extraction. Schema column exists (`app.attachments.extracted_text_hash`) but nothing writes it yet | v1.x — #21 |
+| Attachment-content search | Word, Excel, PowerPoint and OpenDocument text is searchable: bare words, `body:` and `attachment:` find it, ranked below subject and body matches. **On by default, including existing mail** (operator decision; the spec said opt-in, ADR-058 §9), per-user switch in Settings. New mail is read when it arrives; older mail by a newest-first backfill at 10 messages a minute per user, sharing the preview's four extraction slots. Same bounds and gates as the preview; held, risky, macro-enabled and encrypted-mail attachments are never read. The text is stored sealed under the user's mail key and `extracted_text_hash` is written; turning the switch off deletes it. Report first: `mailroom-admin attachment-text-report` | v1.107.0 — #21 |
+| Office and OpenDocument text preview | docx, xlsx, pptx, odt, ods, odp as extracted text (formatting, images and embedded objects not shown), by a bounded pure-Go extractor in-process; macro-enabled, legacy binary and password-protected files are refused with a reason; runs after the quarantine and risky-type gates; ADR-058 | v1.107.0 — #21 |
 | Saved searches / smart folders | | shipped (v1.20.0) |
 | Semantic ("about X") search | Static embeddings | v2 — #8 |
 | Natural-language search | T2 optional | v2 — #4 |
@@ -199,7 +200,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Feature | Notes | Target |
 |---|---|---|
 | Cross-device sync (server-authoritative) | Change-log driven (spec §13/§14) | shipped (v1.0.0) |
-| Offline read (web/PWA cache) | Partial: the service worker caches the app shell only, never `/jmap`; the client's persistent store (`localStorage`, not IndexedDB) holds only the offline action queue, optimistic overlay, prefs and search history — no mail. The app opens offline and mail already loaded in an open tab stays readable, but nothing of the mailbox survives a reload while offline | v1.0 (partial) — #44 |
+| Offline read (web/PWA cache) | Shipped (v1.107, ADR-059): a bounded per-user IndexedDB cache (last 200 opened; newest 200 received in 14 days, prefetched most important first; one 48 MiB cap), default on with a per-device switch; the desk's first screen and saved mail render after a reload with no network, marked offline; decrypted PGP content is never stored; cleared on sign-out, revocation and switch-off; reconciled with `/changes`. The service worker still caches the app shell only | shipped — #44 |
 | Offline compose + queued send | Ships already, ahead of its v1.x matrix target | shipped |
 | Offline mail/search/label sync (native) | | v2 — #5 |
 | Offline (desktop thick client) | | v3 — #13 |

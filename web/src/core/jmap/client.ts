@@ -76,6 +76,7 @@ import type {
   AreaRuleSuggestion,
   LearnedSender,
   LearnedSortingStatus,
+  AttachmentSearchStatus,
   LearningStatus,
   RulePreview,
   RuleTightenResult,
@@ -117,7 +118,7 @@ import {
   uploadBlob,
   uploadUrl,
 } from "./blobs";
-import type { BlobBlocked, BlobFetch, BlobProbe } from "./blobs";
+import type { BlobBlocked, BlobFetch, BlobPreviewText, BlobProbe } from "./blobs";
 import { sameOriginSession, type JmapSession } from "../session";
 
 /** The session was rejected: the caller must re-authenticate (401/403). */
@@ -312,6 +313,19 @@ export class JmapClient {
     const id = primary ?? Object.keys(s.accounts)[0];
     if (!id) throw new JmapTransportError("session has no accounts");
     return id;
+  }
+
+  /**
+   * Adopts a session saved on this device (the offline reading cache, ADR-059)
+   * when the server could not be reached on load, and ONLY then: it never
+   * replaces a session `connect()` fetched. It makes the client answer the
+   * questions the UI asks of it (`accountId`, `hasCapability`, URL templates)
+   * while the requests themselves still fail with a transport error until
+   * `connect()` succeeds. Without it, restored state with an account id would
+   * send the UI's effects into "not connected" and unmount the whole app.
+   */
+  adoptSession(session: JmapSession): void {
+    if (this.session === null) this.session = sameOriginSession(session);
   }
 
   /** Fetches (and caches) the RFC 8620 §2 Session resource. */
@@ -695,6 +709,17 @@ export class JmapClient {
       affectedEmailIds: string[];
     }>;
   }
+  /** The text of an Office or OpenDocument attachment, extracted by the server
+   * (ADR-058). The answer is DATA the server built, never the attachment's bytes:
+   * either `available` with `text`, or a `refusal` with a reason code and a
+   * plain-English sentence. A refusal is a normal result; a rejection (not yours,
+   * not found) throws like any method error. */
+  blobPreviewText(blobId: string): Promise<BlobPreviewText> {
+    return this.call("Blob/previewText", {
+      accountId: this.accountId,
+      blobId,
+    }) as Promise<BlobPreviewText>;
+  }
   /** urn:mailroom:organize (#51). Update-only — threads are derived from message
    * membership, so the server refuses create/destroy. */
   threadSet(args: SetArgs): Promise<SetResult<Thread>> {
@@ -782,6 +807,10 @@ export class JmapClient {
   /** urn:mailroom:desk: learned placement's 30-day status and unlearned senders. Read-only. */
   learnedPlacementGetStatus(args: { accountId: string }): Promise<LearningStatus> {
     return this.call("LearnedPlacement/getStatus", args as unknown as Record<string, unknown>) as Promise<LearningStatus>;
+  }
+  /** urn:mailroom:desk: how far search inside attachments has got. Read-only, counts only. */
+  attachmentSearchGetStatus(args: { accountId: string }): Promise<AttachmentSearchStatus> {
+    return this.call("AttachmentSearch/getStatus", args as unknown as Record<string, unknown>) as Promise<AttachmentSearchStatus>;
   }
   /** urn:mailroom:desk: what learned sorting knows about each sender (1 to 50 addresses). Read-only. */
   learnedSenderGet(args: { accountId: string; senders: string[]; messageId?: string }): Promise<{ list: LearnedSender[]; notFound: string[] }> {
@@ -1918,7 +1947,24 @@ export class JmapClient {
   /** Contact/set (#59): the user's markers only — isVip, isBlocked,
    * blockDestination. */
   contactSet(args: SetArgs): Promise<SetResult<Contact>> {
-    return this.call("Contact/set", args as unknown as Record<string, unknown>);
+    return this.call<SetResult<Contact>>("Contact/set", args as unknown as Record<string, unknown>).then((res) => {
+      for (const fn of this.contactListeners) {
+        try {
+          fn();
+        } catch {
+          /* a listener must not fail the write */
+        }
+      }
+      return res;
+    });
+  }
+
+  private readonly contactListeners = new Set<() => void>();
+
+  /** Called after every successful Contact/set: the offline cache re-reads the
+   * VIP list so its ranking follows a change made on the Contacts page. */
+  onContactsChanged(fn: () => void): void {
+    this.contactListeners.add(fn);
   }
 
   /**

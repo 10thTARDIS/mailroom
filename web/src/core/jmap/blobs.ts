@@ -166,3 +166,14 @@ export function blockedFromResponse(res: Pick<Response, "status" | "headers">): 
   const sig = res.headers.get("X-Mailroom-Attachment-Signature");
   return { verdict, signature: verdict === "flagged" && sig ? sig : null };
 }
+
+/** What Blob/previewText answers (ADR-058): extracted text, or why there is none.
+ *
+ * `reason` is one of the server's codes (tooLarge, tooManyEntries, tooDeep,
+ * tooLong, timeout, macroEnabled, legacyFormat, encrypted, typeMismatch,
+ * malformed, unsupported) or one of the gate's (quarantined, risky, unavailable).
+ * `message` is the server's plain-English sentence; the client keeps its own
+ * wording per code (i18n) and falls back to this one for a code it does not know. */
+export type BlobPreviewText =
+  | { available: true; format: string; text: string; characters: number }
+  | { available: false; refusal: { reason: string; message: string } };
