@@ -9,7 +9,9 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**v1.107 (in progress).**
+## [1.107.0-beta.2] — 2026-12-07
+
+**v1.107 beta 2: read your mail offline.** Mailroom now keeps your recent mail, including new mail you have not opened yet, on the device, so it stays readable after a reload with no connection.
 
 ### Read your mail offline
 
