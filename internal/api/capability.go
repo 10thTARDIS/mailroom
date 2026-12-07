@@ -136,6 +136,9 @@ var methodCapabilities = map[string]string{
 	// quarantine's own URN rather than capMail: a client that has never heard of
 	// the quarantine has no business overriding one.
 	"Email/releaseAttachment": capAttachmentScan,
+	// The text of an Office or OpenDocument attachment (ADR-058): read-only, and
+	// part of the mail surface a reading client already has.
+	"Blob/previewText": capMail,
 	// Answering a calendar invitation (#725). Gated on the calendar URN, not
 	// capMail: it SENDS mail, and a client that has never heard of invitations
 	// has no business producing an iTIP REPLY.

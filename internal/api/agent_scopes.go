@@ -230,6 +230,7 @@ var keyPolicies = map[string]keyPolicy{
 	"ServerFilters/set":       sessionOnly("server filters run at delivery, on the mail server, outside Mailroom's own safeguards; a person decides them"),
 	"ServerFilters/get":       notForKeys(whyNotOpened),
 	"ServerFilters/check":     notForKeys(whyNotOpened),
+	"Blob/previewText":        notForKeys(whyNotOpened),
 	"Email/releaseAttachment": sessionOnly("releasing a quarantined attachment is a person's decision"),
 	"Mailbox/set":             sessionOnly("folders are created and deleted by a person; a folder delete can take its mail with it"),
 	"WebPushSubscription/get": sessionOnly("push devices are registered by a browser"),
