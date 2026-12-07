@@ -34,8 +34,10 @@ const (
 	// time, so a tick that held it for minutes would hold up every other job.
 	DefaultTickBudget = 20 * time.Second
 	// DefaultSlotWait is how long the worker waits for an extraction slot (the
-	// same four the previews use) before giving the message back to retry.
-	DefaultSlotWait = 60 * time.Second
+	// same four the previews use) before giving the message back to retry. A
+	// preview holds a slot for at most one extraction (5 s), so this is three of
+	// them, and short enough that a busy minute cannot hold the dispatcher.
+	DefaultSlotWait = 15 * time.Second
 )
 
 // ErrNoSlot is returned when no extraction slot came free: a transient fault
