@@ -321,6 +321,9 @@ setting off deletes every text and appends one row per message that had one, in 
 transaction that flips the switch. The write materialises the preferences row if the user has none (a lock on a
 missing row locks nothing) and takes a share lock on it, so a switch-off racing an extraction either commits first (the extraction
 writes nothing) or waits (and its purge then deletes what was written).
+The purge runs inside the request that flips the switch, so on a very large mailbox that
+request takes a few seconds and holds the locks extractions wait on; that is accepted, since
+switching search off is rare and nothing else waits on it.
 
 **9.6 The index.** A new analyzed field, `attachtext` (schema version 4), not
 stored, so a match in an attachment has no snippet of its own. Free text and
