@@ -173,11 +173,11 @@ func (l *fakeLedger) Record(_ context.Context, _, id ulid.ULID, outcomes []store
 			if p.AttachmentID != o.AttachmentID || p.state != "" {
 				continue
 			}
-			switch {
-			case o.State == store.TextExtracted:
+			switch o.State {
+			case store.TextExtracted:
 				p.state, p.sealed = store.TextExtracted, o.Sealed
 				stored = true
-			case o.State == store.TextRefused:
+			case store.TextRefused:
 				p.state, p.reason = store.TextRefused, o.Reason
 			}
 		}
