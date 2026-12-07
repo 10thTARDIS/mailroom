@@ -574,6 +574,29 @@ const en = {
     "Blocked: this attachment was not scanned because the scanner could not check it.",
   "attachment.fetchFailed": "This attachment could not be fetched right now.",
   "attachment.tooBig": "Too large to preview — download it instead.",
+  "attachment.officeTextOnly":
+    "Text only: formatting, images and embedded objects are not shown.",
+  // Why an Office or OpenDocument file has no text preview (ADR-058). Each begins
+  // "Can't preview" so the meaning does not depend on colour or position.
+  "attachment.office.tooLarge": "Can't preview: this document is too large to preview safely.",
+  "attachment.office.tooManyEntries": "Can't preview: this document is made of too many parts.",
+  "attachment.office.tooDeep": "Can't preview: this document is nested too deeply.",
+  "attachment.office.tooLong": "Can't preview: this document has too much text to preview.",
+  "attachment.office.timeout": "Can't preview: reading this document took too long.",
+  "attachment.office.macroEnabled": "Can't preview: this document contains macros.",
+  "attachment.office.legacyFormat":
+    "Can't preview: this is an older binary Office format. Download it to open it.",
+  "attachment.office.encrypted": "Can't preview: this document is password-protected.",
+  "attachment.office.typeMismatch":
+    "Can't preview: this file is not the kind of document its name says it is.",
+  "attachment.office.malformed": "Can't preview: this document is damaged or not valid.",
+  "attachment.office.unsupported": "Can't preview: this kind of document is not supported.",
+  "attachment.office.quarantined":
+    "Can't preview: this attachment is held. Release it first to preview it.",
+  "attachment.office.risky":
+    "Can't preview: this file looks like a program or is not what its name says it is.",
+  "attachment.office.unavailable":
+    "Can't preview: this attachment is part of an encrypted message. Download it to open it.",
   "attachment.truncated": "Preview shortened — download the file to see all of it.",
 
   // The malware-quarantine chip (#396/#412). A withheld part is NEITHER a

@@ -117,7 +117,7 @@ import {
   uploadBlob,
   uploadUrl,
 } from "./blobs";
-import type { BlobBlocked, BlobFetch, BlobProbe } from "./blobs";
+import type { BlobBlocked, BlobFetch, BlobPreviewText, BlobProbe } from "./blobs";
 import { sameOriginSession, type JmapSession } from "../session";
 
 /** The session was rejected: the caller must re-authenticate (401/403). */
@@ -694,6 +694,17 @@ export class JmapClient {
       released: boolean;
       affectedEmailIds: string[];
     }>;
+  }
+  /** The text of an Office or OpenDocument attachment, extracted by the server
+   * (ADR-058). The answer is DATA the server built, never the attachment's bytes:
+   * either `available` with `text`, or a `refusal` with a reason code and a
+   * plain-English sentence. A refusal is a normal result; a rejection (not yours,
+   * not found) throws like any method error. */
+  blobPreviewText(blobId: string): Promise<BlobPreviewText> {
+    return this.call("Blob/previewText", {
+      accountId: this.accountId,
+      blobId,
+    }) as Promise<BlobPreviewText>;
   }
   /** urn:mailroom:organize (#51). Update-only — threads are derived from message
    * membership, so the server refuses create/destroy. */
