@@ -67,6 +67,7 @@ irreversible), `quarantine --release/--revoke`, `placement-report --reset-gate` 
 | `provision-identity --user-id U (--domain D \| --address A) [--account-id --display-name --apply]` | Add a sending identity. |
 | `consolidate-folders --user-id U --account-id A --from PATTERN --into FOLDER [--delete-empty PATTERN] [--max-folders N] [--apply] [--despite-ingest-only]` | Move mail between folders and delete emptied ones **on the provider**. |
 | `gmail-census --user-id U --account-id A [--limit N --top N --budget-mb N --skip-dedup]` | Read-only preview of a Gmail import. |
+| `gmail-probe --user-id U --account-id A [--write --i-own-this-throwaway-account --alias ADDR --skip-smtp]` | Answers the open Gmail questions against a **throwaway** Gmail account (does a label change bump MODSEQ, what label create/rename/delete answer, what MOVE to Trash keeps, whether SMTP rewrites a From). Read-only unless `--write` **and** `--i-own-this-throwaway-account`. Prints answer, evidence and bound per question. See [OAuth providers](../oauth-providers.md). |
 | `mailbox-roles [--user U] [--verbose]` | Which special folders the provider advertises. Exits non-zero if drafts or sent is missing. |
 | `sieve-report --user-id U [--account NAME] [--show-active]` | What the provider's ManageSieve holds. Read-only. |
 | `provider-report --user-id U` | Per account: profile, its preset, and what the preset changes against the behaviour before presets. Profile names and counts only. Read-only. |

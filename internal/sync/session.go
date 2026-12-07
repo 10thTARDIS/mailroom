@@ -362,6 +362,9 @@ func dialClient(ctx context.Context, cfg Config, options *imapclient.Options) (*
 		}
 		return nil, err
 	}
+	if cfg.wire != nil {
+		conn = &countingConn{Conn: conn, w: cfg.wire}
+	}
 
 	switch cfg.TLS {
 	case TLSImplicit:

@@ -51,6 +51,18 @@
 //	              mapping, years, days at the daily budget, dedup preview. No
 //	              body is downloaded and no label folder is selected; it runs
 //	              while the Gmail sync hold stands.)
+//	gmail-probe   --user-id --account-id [--write --i-own-this-throwaway-account]
+//	              [--alias ADDR] [--skip-smtp]
+//	              (#3, #37, ADR-047: answers the open Gmail questions against a REAL
+//	              THROWAWAY Gmail account — does a label change bump MODSEQ, what do
+//	              STORE of an unknown label and CREATE/RENAME/DELETE of a label do,
+//	              what does MOVE to Trash keep, does SMTP rewrite a From that is not
+//	              an alias. READ-ONLY by default: capabilities, LIST, All Mail
+//	              HIGHESTMODSEQ, counts. --write needs the second flag and touches
+//	              only objects it creates (one message, MailroomProbe-<id> labels),
+//	              cleans up on every exit, never EXPUNGEs. Prints ANSWER, EVIDENCE
+//	              and BOUND per question and a machine-readable summary. It runs
+//	              while the Gmail sync hold stands.)
 //	resnippet     --user-id [--apply] [--batch N]
 //	rescore       --user-id [--apply] [--batch N]   (mailroom#157 signals + scores)
 //	train-labels  --user-id [--apply]               (mailroom#169 per-label classifier report)
@@ -424,6 +436,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"set-account-credentials":      runSetAccountCredentials,
 	"sync-once":                    runSyncOnce,
 	"gmail-census":                 runGmailCensus,
+	"gmail-probe":                  runGmailProbe,
 	"resnippet":                    runResnippet,
 	"rescore":                      runRescore,
 	"train-labels":                 runTrainLabels,
