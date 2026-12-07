@@ -41,6 +41,19 @@ function scan(parts: Record<string, AttachmentScanPart>, quarantined: string[]):
   return { parts, quarantined };
 }
 
+describe("viewerMode for Office and ODF", () => {
+  const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  it("renders a document as text, by declared type or by extension", () => {
+    expect(viewerMode(part({ type: DOCX, name: "a.docx" }), null)).toBe("office");
+    expect(viewerMode(part({ type: "application/octet-stream", name: "a.odt" }), null)).toBe("office");
+    expect(viewerMode(part({ type: "application/vnd.ms-word.document.macroEnabled.12", name: "a.docm" }), null)).toBe("office");
+  });
+  it("never reaches the extractor for a held part", () => {
+    const flagged = scan({ "2": { state: "flagged" } as AttachmentScanPart }, ["2"]);
+    expect(viewerMode(part({ type: DOCX, name: "a.docx" }), flagged)).toBe("held-flagged");
+  });
+});
+
 describe("viewerMode", () => {
   it("names the renderer for a part nothing is withholding", () => {
     expect(viewerMode(part(), null)).toBe("image");

@@ -73,6 +73,7 @@ import type { EmailBodyPart } from "../../core/jmap/types";
 import { useApp } from "../state";
 import { t } from "../i18n";
 import { blockedMessage } from "./blobGuard";
+import { officeRefusalText } from "./officeRefusal";
 import { blobToDataUrl } from "./inlineImages";
 import {
   PREVIEW_TEXT_MAX_CHARS,
@@ -85,6 +86,10 @@ type State =
   | { phase: "image"; src: string }
   | { phase: "text"; text: string; truncated: boolean }
   | { phase: "pdf"; src: string }
+  // Office/ODF: TEXT THE SERVER BUILT (ADR-058), shown as text nodes.
+  | { phase: "office"; text: string; truncated: boolean }
+  // The server would not extract it, with the reason in plain English.
+  | { phase: "refused"; reason: string; message: string }
   | { phase: "unavailable"; reason: "tooBig" | "noPreview" }
   // The server refused the part (scanner verdict); say so instead of an empty frame.
   | { phase: "blocked"; blocked: BlobBlocked };
@@ -156,7 +161,7 @@ export function PreviewBody({
   // after their component is gone.
   useEffect(() => {
     let cancelled = false;
-    const kind = previewKind(part.type);
+    const kind = previewKind(part.type, part.name);
     const blobId = part.blobId;
     if (!kind || !blobId) {
       setState({ phase: "unavailable", reason: "noPreview" });
@@ -166,6 +171,34 @@ export function PreviewBody({
     if (part.size > maxBytes) {
       setState({ phase: "unavailable", reason: "tooBig" });
       return;
+    }
+
+    // OFFICE AND ODF ARE NOT FETCHED AS FILES EITHER. The server extracts their
+    // TEXT (Blob/previewText, ADR-058) after the quarantine and risky-type gates,
+    // and answers with data it built: this renders it as text nodes, never markup.
+    // The attachment's own bytes never reach this tab.
+    if (kind === "office") {
+      void (async () => {
+        try {
+          const res = await client.blobPreviewText(blobId);
+          if (cancelled) return;
+          if (!res.available) {
+            setState({ phase: "refused", reason: res.refusal.reason, message: res.refusal.message });
+            return;
+          }
+          const truncated = res.text.length > PREVIEW_TEXT_MAX_CHARS;
+          setState({
+            phase: "office",
+            text: truncated ? res.text.slice(0, PREVIEW_TEXT_MAX_CHARS) : res.text,
+            truncated,
+          });
+        } catch {
+          if (!cancelled) setState({ phase: "unavailable", reason: "noPreview" });
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
 
     // A PDF IS NOT FETCHED. It is framed straight from the server's preview route
@@ -291,6 +324,16 @@ export function PreviewBody({
           {state.truncated ? <p className="viewer-note">{t("attachment.truncated")}</p> : null}
         </>
       );
+    case "office":
+      return (
+        <>
+          <p className="viewer-note">{t("attachment.officeTextOnly")}</p>
+          <pre className="viewer-text">{state.text}</pre>
+          {state.truncated ? <p className="viewer-note">{t("attachment.truncated")}</p> : null}
+        </>
+      );
+    case "refused":
+      return <FilePanel title={officeRefusalText(state.reason, state.message)} actions={actions} />;
     case "pdf":
       // NO `sandbox` ATTRIBUTE, DELIBERATELY. A sandboxed frame is an opaque origin
       // to the server too, and the preview response's

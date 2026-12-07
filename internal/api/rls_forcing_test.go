@@ -38,6 +38,8 @@ var crossUserProbedMethods = map[string]bool{
 	// user's open questions, and must not report having done so.
 	"Email/dismissCategory":   true,
 	"Email/releaseAttachment": true,
+	// ADR-058: extracting text from a blob must not reach another user's.
+	"Blob/previewText": true,
 	// #725: A naming B's invitation must not send a reply as anyone.
 	"Email/replyToInvite": true,
 

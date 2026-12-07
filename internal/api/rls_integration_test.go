@@ -27,6 +27,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -2363,6 +2364,27 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		assertNoBLeak(t, "OutOfOffice/get (all)", res, b)
 		if len(asArr(res["list"])) == 0 {
 			t.Errorf("OutOfOffice/get (all) returned nothing for A: the probe would pass vacuously")
+		}
+	},
+	// Blob/previewText (ADR-058): B owns a real .docx attachment. A names B's part
+	// blobId and must get exactly what a blob that does not exist gets, with none
+	// of B's text. The CONTROL is B's own call, which must extract: without it the
+	// refusal could be a fixture that never worked.
+	"Blob/previewText": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		raw := rawWithOffice(docxBytes(t, "B-private-figures"), "report.docx", docxMIME)
+		msgID := seedRawMessage(t, h.composeHarness, b.apiFixture, raw)
+		_, byName := partBlobIDs(t, h.composeHarness, b.apiFixture, msgID)
+		blobID := byName["report.docx"]
+		own, mErr := invokeAs(t, h, "Blob/previewText", b.UserID, map[string]any{"blobId": blobID})
+		if mErr != nil || own["available"] != true || !strings.Contains(fmt.Sprint(own["text"]), "B-private-figures") {
+			t.Fatalf("CONTROL FAILED: B cannot extract B's own attachment (%v, %v): the probe would pass vacuously", own, mErr)
+		}
+		res, mErr := invokeAs(t, h, "Blob/previewText", a.UserID, map[string]any{"blobId": blobID})
+		if mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("A extracting B's blob: result %v, error %+v, want notFound", res, mErr)
+		}
+		if strings.Contains(fmt.Sprint(res, mErr), "B-private-figures") {
+			t.Errorf("A saw B's document text")
 		}
 	},
 	"OutOfOffice/check": probeGetFindsNothing("OutOfOffice/check", "ids",

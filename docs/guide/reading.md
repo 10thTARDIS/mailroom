@@ -77,7 +77,9 @@ Some files can run programs: programs, scripts, installers, documents with macro
 
 ### The viewer
 
-Choose an attachment to open it in the built-in viewer. It previews images and PDFs, with **Download**, **Open in a tab**, **Forward** and the arrows to step through the files on the message. Types it cannot preview say "No preview for this type yet": download them instead.
+Choose an attachment to open it in the built-in viewer. It previews images, PDFs, plain text, and the text of Word, Excel and PowerPoint documents (`.docx`, `.xlsx`, `.pptx`) and their OpenDocument equivalents (`.odt`, `.ods`, `.odp`), with **Download**, **Open in a tab**, **Forward** and the arrows to step through the files on the message. Types it cannot preview say "No preview for this type yet": download them instead.
+
+A document preview shows **text only**. Formatting, images and embedded objects are not shown, and a spreadsheet lists each sheet by name with its cell text as stored. Mailroom never opens the document itself in a program, so macros never run. Some documents cannot be previewed, and the viewer says why in plain words: the document contains macros, is password-protected, is an older binary format (`.doc`, `.xls`, `.ppt`), is not the kind of file its name says, is damaged, or is too large or has too much text. Download is still available for each of those, except a held attachment, which must be released first.
 
 ## View the source
 

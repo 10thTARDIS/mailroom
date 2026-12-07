@@ -11,6 +11,27 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 **v1.107 (in progress).**
 
+### Preview Word, Excel, PowerPoint and OpenDocument files
+
+You can now read the text of an Office or OpenDocument attachment without leaving Mailroom. Open it in the viewer and you see what it says, as plain text, with no need to download it and open it in a program on your device.
+
+**What's new**
+
+- **Text previews for six kinds of document.** Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and their OpenDocument equivalents (`.odt`, `.ods`, `.odp`). Paragraphs and table cells each start a new line, a spreadsheet lists every sheet by name followed by its cell text, and a presentation lists its slides in order.
+- **A clear note about what you are seeing.** Every preview says "Text only: formatting, images and embedded objects are not shown."
+
+**Safety and behaviour**
+
+- **The document is never opened as a document.** Mailroom reads only the text out of it, so macros and embedded objects never run and are never shown.
+- **Some files are refused, with a reason you can read.** The viewer says "Can't preview: this document contains macros", or that it is password-protected, an older binary format (`.doc`, `.xls`, `.ppt`), damaged, not the kind of file its name says, too large, or has too much text. A refused document is never half shown, and you can still download it.
+- **Held attachments stay held.** An attachment the virus scanner flagged or could not check is never read for a preview until you release it. Files that look like programs are never opened either.
+- **Macro-enabled documents are refused, not cleaned.** A `.docm`, `.xlsm` or `.pptm`, or a file that carries macros under another name, is not previewed.
+
+**Under the hood**
+
+- A new bounded text extractor, written in Go with no new dependency, limits attachment size, the number of parts, how much it unpacks, how deeply the document nests, how much text it produces and how long it runs. It never writes anything to disk.
+- The text travels as data in a normal response and is shown as text, never as markup.
+
 ### Safety
 
 - **The server refuses arguments it does not understand.** Running the server program with anything other than `--version` (for example `/mailroom healthcheck`, or an admin command typed against the wrong program) used to start a second copy of the server against the live database. It now stops at once with a message pointing at `/mailroom-admin` and the `/readyz` health check.

@@ -115,7 +115,8 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Search highlighting | | shipped (v1.0.0) |
 | As-you-type / prefix search | Results update after a short pause in typing, with the word being typed treated as a prefix; an explicit trailing `*` also works | **shipped (v1.88.0)** |
 | Reindex-from-store | **[v0.4]** First-class op; index = disposable cache (spec §7) | shipped (v1.0.0) |
-| Attachment-content search | Opt-in extraction. Schema column exists (`app.attachments.extracted_text_hash`) but nothing writes it yet | v1.x — #21 |
+| Attachment-content search | Opt-in extraction. Schema column exists (`app.attachments.extracted_text_hash`) but nothing writes it yet. The bounded extractor it will reuse ships with the Office/ODF text preview (ADR-058, below) | v1.x — #21 |
+| Office and OpenDocument text preview | docx, xlsx, pptx, odt, ods, odp as extracted text (formatting, images and embedded objects not shown), by a bounded pure-Go extractor in-process; macro-enabled, legacy binary and password-protected files are refused with a reason; runs after the quarantine and risky-type gates; ADR-058 | v1.107.0 — #21 |
 | Saved searches / smart folders | | shipped (v1.20.0) |
 | Semantic ("about X") search | Static embeddings | v2 — #8 |
 | Natural-language search | T2 optional | v2 — #4 |
