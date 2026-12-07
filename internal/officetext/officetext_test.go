@@ -268,10 +268,6 @@ func TestMacroEnabledIsRefusedNotStripped(t *testing.T) {
 
 // ---- bounds, each with a negative control -----------------------------------
 
-func bigDocx(t *testing.T, textBytes int) []byte {
-	return docxPackage(t, strings.Repeat("a", textBytes))
-}
-
 func TestZipBombIsRefusedAndMemoryStaysBounded(t *testing.T) {
 	// ~96 MiB of 'a' inside one <w:t>: deflates to ~100 KB.
 	const decompressed = 96 << 20

@@ -88,3 +88,8 @@ registry.npmjs.org
 # The W3C SVG namespace URI: an XML namespace name, never fetched. It appears in
 # test bodies that prove the image proxy refuses SVG (internal/api/proxy_sniff_test.go).
 www.w3.org
+
+# The Office Open XML namespace and relationship URIs: XML namespace NAMES, never
+# fetched. They appear in the synthetic .docx/.xlsx/.pptx packages the Office text
+# extractor's tests build (internal/officetext/fixtures_test.go, ADR-058).
+schemas.openxmlformats.org
