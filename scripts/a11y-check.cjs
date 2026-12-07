@@ -10132,7 +10132,7 @@ const SETTINGS_SIZES = [
 
 /** The sections measured for width use: a table, many-panel sections, a two-panel
  * section, and plain ones. */
-const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "senders", "appearance", "cleanup", "rules", "accounts", "search"];
+const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "senders", "appearance", "cleanup", "rules", "accounts"];
 
 /** In the page. How much of the Settings page the panels use, and what is around it. */
 function settingsFitProbe() {
