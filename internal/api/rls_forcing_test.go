@@ -216,6 +216,8 @@ var crossUserProbedMethods = map[string]bool{
 	"Area/dismissRuleSuggestion": true,
 	// Learned placement's status: counts and sender list are the caller's own.
 	"LearnedPlacement/getStatus": true,
+	// Search inside attachments' progress (ADR-058 §9): counts of the caller's own.
+	"AttachmentSearch/getStatus": true,
 	"LearnedSender/get":          true,
 	"LearnedSender/forget":       true,
 	"LearnedSender/trust":        true,

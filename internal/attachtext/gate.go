@@ -104,6 +104,9 @@ type Gate struct {
 	Acquire func(ctx context.Context) (release func(), ok bool)
 	// Extract is the extractor. nil means officetext.Extract.
 	Extract ExtractFunc
+	// Quarantine reads the stored verdict. nil means QuarantineGate over Store;
+	// tests replace it to drive the gate with no database.
+	Quarantine func(ctx context.Context, userID, messageID ulid.ULID, partPath string) (blocked bool, state string, err error)
 }
 
 // Request names one part.
@@ -158,7 +161,13 @@ func (g *Gate) Run(ctx context.Context, req Request) (Outcome, error) {
 	if g.Rescan != nil {
 		g.Rescan.BeforeServe(ctx, req.UserID, req.MessageID, req.PartPath)
 	}
-	blocked, state, err := QuarantineGate(ctx, g.Store, req.UserID, req.MessageID, req.PartPath)
+	quarantine := g.Quarantine
+	if quarantine == nil {
+		quarantine = func(ctx context.Context, userID, messageID ulid.ULID, partPath string) (bool, string, error) {
+			return QuarantineGate(ctx, g.Store, userID, messageID, partPath)
+		}
+	}
+	blocked, state, err := quarantine(ctx, req.UserID, req.MessageID, req.PartPath)
 	if err != nil {
 		return Outcome{}, fmt.Errorf("attachtext: quarantine gate: %w", err)
 	}

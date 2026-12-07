@@ -79,10 +79,81 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
+// Ledger is the store surface the worker needs, so the worker's decisions (what
+// it reads, what it refuses, what it records, how fast it goes) are testable with
+// no database. StoreLedger is the production implementation, every method one
+// RLS-scoped transaction under the user's own identity.
+type Ledger interface {
+	// Pending reports the user's switch and, for one message, the parts still to
+	// visit and the message's content hash. found=false: the message is gone.
+	Pending(ctx context.Context, userID, messageID ulid.ULID) (enabled bool, parts []store.TextPart, contentHash []byte, found bool, err error)
+	// NextMessages reports the switch and the next backfill batch, newest first.
+	NextMessages(ctx context.Context, userID ulid.ULID, limit int) (enabled bool, ids []ulid.ULID, err error)
+	// Record writes a message's outcomes in one transaction (and, when any text
+	// was stored, the Email change row), reporting whether text was stored.
+	Record(ctx context.Context, userID, messageID ulid.ULID, outcomes []store.TextOutcome) (stored bool, err error)
+	// Reschedule queues the user's next backfill tick, unless one is queued.
+	Reschedule(ctx context.Context, userID ulid.ULID, at time.Time, excludeJob ulid.ULID) error
+}
+
+// StoreLedger is the Ledger over the store.
+type StoreLedger struct{ St *store.Store }
+
+var _ Ledger = StoreLedger{}
+
+func (l StoreLedger) Pending(ctx context.Context, userID, messageID ulid.ULID) (on bool, parts []store.TextPart, hash []byte, found bool, err error) {
+	found = true
+	err = l.St.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		var e error
+		if on, e = tx.AttachmentSearchEnabled(ctx); e != nil || !on {
+			return e
+		}
+		if parts, e = tx.PendingTextParts(ctx, messageID); e != nil || len(parts) == 0 {
+			return e
+		}
+		ref, e := tx.MessageRef(ctx, messageID)
+		if errors.Is(e, store.ErrMessageNotFound) {
+			found = false
+			return nil
+		}
+		hash = ref.ContentHash
+		return e
+	})
+	return on, parts, hash, found, err
+}
+
+func (l StoreLedger) NextMessages(ctx context.Context, userID ulid.ULID, limit int) (on bool, ids []ulid.ULID, err error) {
+	err = l.St.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		var e error
+		if on, e = tx.AttachmentSearchEnabled(ctx); e != nil || !on {
+			return e
+		}
+		ids, e = tx.PendingTextMessages(ctx, limit)
+		return e
+	})
+	return on, ids, err
+}
+
+func (l StoreLedger) Record(ctx context.Context, userID, messageID ulid.ULID, outcomes []store.TextOutcome) (stored bool, err error) {
+	err = l.St.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		var e error
+		stored, e = tx.RecordTextOutcomes(ctx, messageID, outcomes)
+		return e
+	})
+	return stored, err
+}
+
+func (l StoreLedger) Reschedule(ctx context.Context, userID ulid.ULID, at time.Time, excludeJob ulid.ULID) error {
+	return l.St.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		_, e := tx.EnsureAttachmentBackfill(ctx, at, excludeJob)
+		return e
+	})
+}
+
 // Worker runs the two job kinds: attachment_extract (one message, queued by
 // ingest) and attachment_backfill (a rate-limited stream over older mail).
 type Worker struct {
-	st   *store.Store
+	led  Ledger
 	raw  RawReader
 	dek  DEKFunc
 	gate *Gate
@@ -93,10 +164,15 @@ type Worker struct {
 // NewWorker builds the worker. gate carries the store, the optional re-scanner
 // and the extractor; the worker supplies the slot itself.
 func NewWorker(st *store.Store, raw RawReader, dek DEKFunc, gate *Gate, cfg Config, log *slog.Logger) *Worker {
+	return NewWorkerWithLedger(StoreLedger{St: st}, raw, dek, gate, cfg, log)
+}
+
+// NewWorkerWithLedger is NewWorker over any Ledger (tests supply a fake).
+func NewWorkerWithLedger(led Ledger, raw RawReader, dek DEKFunc, gate *Gate, cfg Config, log *slog.Logger) *Worker {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Worker{st: st, raw: raw, dek: dek, gate: gate, cfg: cfg.withDefaults(), log: log}
+	return &Worker{led: led, raw: raw, dek: dek, gate: gate, cfg: cfg.withDefaults(), log: log}
 }
 
 // PerMinute is the backfill rate, for the report's estimate.
@@ -150,18 +226,8 @@ func (w *Worker) HandleBackfill(ctx context.Context, job store.Job) error {
 		return errors.New("attachtext: backfill job has no user")
 	}
 	userID := *job.UserID
-	var (
-		on   bool
-		msgs []ulid.ULID
-	)
-	if err := w.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		var e error
-		if on, e = tx.AttachmentSearchEnabled(ctx); e != nil || !on {
-			return e
-		}
-		msgs, e = tx.PendingTextMessages(ctx, w.cfg.PerMinute)
-		return e
-	}); err != nil {
+	on, msgs, err := w.led.NextMessages(ctx, userID, w.cfg.PerMinute)
+	if err != nil {
 		return err
 	}
 	if !on || len(msgs) == 0 {
@@ -192,42 +258,19 @@ func (w *Worker) HandleBackfill(ctx context.Context, job store.Job) error {
 		"user_id", userID.String(), "messages", visited,
 		"extracted", total.Extracted, "refused", total.Refused, "transient", total.Transient)
 
-	return w.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		_, e := tx.EnsureAttachmentBackfill(ctx, w.cfg.Now().UTC().Add(w.cfg.Interval), job.ID)
-		return e
-	})
+	return w.led.Reschedule(ctx, userID, w.cfg.Now().UTC().Add(w.cfg.Interval), job.ID)
 }
 
 // ExtractMessage visits one message's pending Office/ODF attachments and records
 // what became of each, in one transaction. It is the single path both job kinds
 // take, so ingest-time and backfill extraction cannot differ.
 func (w *Worker) ExtractMessage(ctx context.Context, userID, messageID ulid.ULID) (MessageResult, error) {
-	var (
-		res     MessageResult
-		parts   []store.TextPart
-		hash    []byte
-		on      bool
-		missing bool
-	)
-	if err := w.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		var e error
-		if on, e = tx.AttachmentSearchEnabled(ctx); e != nil || !on {
-			return e
-		}
-		if parts, e = tx.PendingTextParts(ctx, messageID); e != nil || len(parts) == 0 {
-			return e
-		}
-		ref, e := tx.MessageRef(ctx, messageID)
-		if errors.Is(e, store.ErrMessageNotFound) {
-			missing = true
-			return nil
-		}
-		hash = ref.ContentHash
-		return e
-	}); err != nil {
+	var res MessageResult
+	on, parts, hash, found, err := w.led.Pending(ctx, userID, messageID)
+	if err != nil {
 		return res, err
 	}
-	if !on || len(parts) == 0 || missing {
+	if !on || len(parts) == 0 || !found {
 		return res, nil
 	}
 
@@ -265,10 +308,7 @@ func (w *Worker) ExtractMessage(ctx context.Context, userID, messageID ulid.ULID
 			res.Transient++
 		}
 	}
-	if err := w.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		_, e := tx.RecordTextOutcomes(ctx, messageID, outcomes)
-		return e
-	}); err != nil {
+	if _, err := w.led.Record(ctx, userID, messageID, outcomes); err != nil {
 		return res, err
 	}
 	return res, runErr

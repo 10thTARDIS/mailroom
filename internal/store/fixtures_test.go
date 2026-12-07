@@ -41,7 +41,7 @@ var appTables = []string{
 	"users", "change_seq", "change_log", "change_floor",
 	"accounts", "identities", "mailboxes",
 	"blobs", "messages", "threads", "message_provenance", "attachments",
-	"attachment_releases",
+	"attachment_releases", "attachment_text",
 	"labels", "message_labels", "label_keyword_map", "category_tabs",
 	"areas", "area_feeds", "desk_preferences", "client_preferences", "drawer_archives",
 	"setup_runs", "setup_journal",
@@ -195,9 +195,15 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	// the isolation assertions ambiguous: "B can see this release row" and "B
 	// has an identical row of their own" look the same from the outside.
 	partHash := sha256.Sum256([]byte("attachment-" + tag))
+	attachmentID := NewULID().String()
 	exec(`INSERT INTO app.attachments (id, user_id, message_id, part_path, size_bytes, part_hash)
 	      VALUES ($1, $2, $3, '2', 42, $4)`,
-		NewULID().String(), u.ID, u.MessageID, partHash[:])
+		attachmentID, u.ID, u.MessageID, partHash[:])
+	// The sealed text of an Office attachment (migration 00106, ADR-058 §9): an
+	// opaque row here, because isolation is about whose it is, not what it says.
+	exec(`INSERT INTO app.attachment_text (attachment_id, user_id, message_id, sealed, chars)
+	      VALUES ($1, $2, $3, $4, 12)`,
+		attachmentID, u.ID, u.MessageID, []byte("sealed-"+tag))
 	exec(`INSERT INTO app.attachment_releases (user_id, part_hash, released_from_message_id, released_from_part)
 	      VALUES ($1, $2, $3, '2')`,
 		u.ID, partHash[:], u.MessageID)
