@@ -9,6 +9,32 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.107 (in progress).**
+
+### Search inside attachments
+
+Mailroom can now find the words inside the Word, Excel, PowerPoint and OpenDocument files attached to your mail. Type a word you remember from a document and the message that carries it comes up, even when the word is nowhere in the message itself.
+
+- **On by default, for all your mail.** Mail that arrives is read as it arrives. Older mail is read slowly in the background, newest first, at a few messages a minute, so syncing, sending and everything else carry on as before. Settings -> Privacy and security -> **Search** shows how far it has got, in plain words ("1,240 of 3,500 attachments searched so far"), how many could not be searched, and about how long is left.
+- **What finds it.** A plain search, a `body:` search and the new `attachment:` operator (`attachment:budget` finds only words inside files). A match inside a file ranks below a match in the subject or the message itself. Sheets that are hidden in a spreadsheet are searched too.
+- **A switch you control.** **Search inside attachments** in Settings turns it off for all your devices. Turning it off stops the reading and removes the attachment words from your search straight away, and the stored text is deleted. Turning it back on starts again from your newest mail.
+- **What is never searched.** Held or risky files, files with macros, and encrypted mail are never read. Password-protected files, older binary `.doc`, `.xls` and `.ppt` files, damaged files and files with an enormous amount of text are skipped and counted on the Settings line. Only text is read: pictures, formulas, comments, headers and footers and speaker notes are not.
+- **Kept encrypted.** The words are stored encrypted under your own key, like the rest of your mail. Your search index holds them in the clear, as it already does for message bodies, so the volume it lives on should be encrypted.
+
+### Safety and behaviour
+
+- Reading a file for search goes through exactly the same checks as previewing one (held, risky, macro-enabled and encrypted-mail files are refused first); the checks are now one piece of code used by both.
+- A file you release from the held list becomes searchable shortly afterwards; a file that is held again stops being searchable at once.
+
+### For administrators
+
+- New read-only command `mailroom-admin attachment-text-report --user-id ...`: eligible attachments by format, how many are extracted, refused (by reason), pending and failed, the backfill's position and the time left at its rate. Counts and format names only.
+- The search index is rebuilt once after upgrading (a new field). Plain searches keep working while it is; only `attachment:` waits for the rebuild.
+
+### Upgrading
+
+- One database migration (`00106`): new columns on attachments, a new table for the stored text, and one new setting. Nothing is backfilled by the migration; the background pass starts when the server starts.
+
 ## [1.107.0-beta.2] — 2026-12-07
 
 **v1.107 beta 2: read your mail offline.** Mailroom now keeps your recent mail, including new mail you have not opened yet, on the device, so it stays readable after a reload with no connection.

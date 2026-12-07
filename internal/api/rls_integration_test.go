@@ -2233,6 +2233,31 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// AttachmentSearch/getStatus (ADR-058 §9): counts of the caller's own
+	// attachments. B has an Office attachment; A's status must count none of it and
+	// B's own must count it (the control that proves the probe can see the row).
+	"AttachmentSearch/getStatus": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		raw := rawWithOffice(docxBytes(t, "B-attachment-search-words"), "report.docx", docxMIME)
+		msgID := seedRawMessage(t, h.composeHarness, b.apiFixture, raw)
+		seedAttachmentRows(t, h.composeHarness, b.UserID, msgID, raw, nil)
+		res, mErr := invokeAs(t, h, "AttachmentSearch/getStatus", a.UserID, map[string]any{})
+		if mErr != nil {
+			t.Fatalf("AttachmentSearch/getStatus: %+v", mErr)
+		}
+		assertNoBLeak(t, "AttachmentSearch/getStatus", res, b)
+		if res["total"] != float64(0) {
+			t.Errorf("AttachmentSearch/getStatus counted B's attachment for A: %v", res)
+		}
+		own, mErr := invokeAs(t, h, "AttachmentSearch/getStatus", b.UserID, map[string]any{})
+		if mErr != nil || own["total"] != float64(1) || own["pending"] != float64(1) {
+			t.Errorf("AttachmentSearch/getStatus for B = %v, %+v, want total=1 pending=1", own, mErr)
+		}
+		if _, mErr := invokeAs(t, h, "AttachmentSearch/getStatus", a.UserID, map[string]any{
+			"accountId": b.UserID.String()}); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Fatalf("AttachmentSearch/getStatus naming B's account: got %+v, want accountNotFound", mErr)
+		}
+	},
+
 	// LearnedPlacement/getStatus: the counts are the caller's own. B has a
 	// learned placement in B's area; A's status must not count it, and B's own
 	// status must (the control that proves the probe can see the row).

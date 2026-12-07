@@ -69,6 +69,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
     name: "settings.group.privacy",
     sections: [
       { id: "senders", name: "settings.senders", rows: ["senders", "reading"] },
+      { id: "search", name: "settings.search", rows: ["search"] },
       { id: "keys", name: "settings.keys", rows: ["keys"] },
       { id: "api-keys", name: "settings.aiTools", rows: ["api-keys"] },
       { id: "activity", name: "settings.activity", rows: ["activity"] },

@@ -37,6 +37,27 @@ const en = {
     "This browser does not let Mailroom save mail here (a private window, for example), so it works without it.",
   "settings.offline.size.kb": "{n} KB",
   "settings.offline.size.mb": "{n} MB",
+  // Search inside attachments (ADR-058 §9, #21): one switch, what is never read,
+  // and how far the first pass has got. Plain words, nothing folded away.
+  "settings.search": "Search",
+  "settings.panel.search": "Search inside attachments",
+  "settings.search.toggle": "Search inside attachments",
+  "settings.search.explain":
+    "Mailroom reads the text of Word, Excel, PowerPoint and OpenDocument files, so a search finds the words inside them. The text is kept encrypted, and this applies to all your devices. Older mail is read slowly in the background, newest first, so syncing and sending are never held up.",
+  "settings.search.never":
+    "Never searched: held or risky files, files with macros, and encrypted mail.",
+  "settings.search.state.on": "searching inside attachments",
+  "settings.search.state.off": "attachments are not searched",
+  "settings.search.off": "Off. Attachments are not read, and no attachment text is kept. Switching this on starts the search again from your newest mail.",
+  "settings.search.progress": "{done} of {total} attachments searched so far",
+  "settings.search.progress.none": "You have no Word, Excel, PowerPoint or OpenDocument attachments yet.",
+  "settings.search.skipped.one": "1 could not be searched (held, risky, with macros, too large, or damaged).",
+  "settings.search.skipped.other": "{count} could not be searched (held, risky, with macros, too large, or damaged).",
+  "settings.search.left.minutes": "About {n} minutes left.",
+  "settings.search.left.hours": "About {n} hours left.",
+  "settings.search.left.days": "About {n} days left.",
+  "settings.search.unavailable": "Progress is not available right now.",
+  "settings.search.failed": "Could not change attachment search",
   "conn.offline": "Offline — changes are queued and will be sent when the server is reachable.",
   "conn.error": "Cannot reach the server: {error}",
   "conn.pending": "{count} pending",
@@ -100,7 +121,7 @@ const en = {
   "search.unavailable":
     "This view needs the search index, and this server has none (or it is disabled).",
   "search.help":
-    "Operators: from: to: cc: alias: subject: body: label: area: list: is: has: in: filename: larger: smaller: account: before: after: on: date: newer_than: older_than: — prefix any with “-” to exclude; combine with OR and (brackets).",
+    "Operators: from: to: cc: alias: subject: body: label: area: list: is: has: in: filename: attachment: larger: smaller: account: before: after: on: date: newer_than: older_than: — prefix any with “-” to exclude; combine with OR and (brackets).",
   // #57. The suggestion list is now the real documentation for the operators; the
   // tooltip above stays for anyone who never opens it.
   "search.suggestions": "Search suggestions",

@@ -57,6 +57,12 @@ type Message struct {
 	ListUnsubscribe  string
 	AddressedAddress string
 	Attachments      []Attachment
+
+	// AttachmentText is the extracted text of the message's Office and
+	// OpenDocument attachments (schema v4, ADR-058 §9). It is not in Postgres in
+	// the clear and not in the blob: the indexer fetches it through
+	// AttachmentTexts, which opens the sealed rows.
+	AttachmentText string
 }
 
 // buildDocument projects a canonical message (plus, when available, its raw
@@ -87,6 +93,7 @@ func buildDocument(m Message, raw []byte) Document {
 		Unsubscribe:   strings.TrimSpace(m.ListUnsubscribe) != "",
 		DeliveredTo:   m.AddressedAddress,
 		Attachments:   m.Attachments,
+		AttachText:    m.AttachmentText,
 	}
 	d.Flags = Flags(m.Seen, m.Flagged, m.Answered, m.Draft, m.Junk, m.Trashed, m.HasAttachment)
 
@@ -130,9 +137,9 @@ func buildDocument(m Message, raw []byte) Document {
 // Nested message/rfc822 parts contribute their text too — a forwarded message is
 // exactly the thing people search for.
 //
-// Attachment text is NOT extracted here: spec §7 makes it opt-in and size-capped,
-// and matrix §5 targets it at v1.x. app.attachments already carries the
-// extracted_text_hash column it will use.
+// Attachment text is NOT extracted here. Extraction is a background job
+// (internal/attachtext, ADR-058 §9) and its output reaches the index through
+// Message.AttachmentText, so the body of a message never waits on a document.
 func bodyText(m *mime.Message) string {
 	var b strings.Builder
 	var walk func(msg *mime.Message, depth int)

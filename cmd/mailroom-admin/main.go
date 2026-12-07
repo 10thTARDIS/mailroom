@@ -234,6 +234,12 @@
 //	                   per shape, how often learned placement acted on them and the reading
 //	                   pane showed an auth notice or a trusted DMARC pass. Counts and
 //	                   message ids only; read-only.)
+//	attachment-text-report --user-id
+//	                   (ADR-058 §9, #21: search inside Office and OpenDocument attachments.
+//	                   Eligible attachments by format; extracted, refused by reason, pending
+//	                   and failed; the newest-first backfill's position, rate and the time
+//	                   left at that rate. Read-only; counts and format names only, never a
+//	                   file name or any text.)
 //	nudge-report       --user-id [--since 180d] [--examples]
 //	                   (mailroom#58: how accurate follow-up nudges would be on the
 //	                   user's own history — per-rule precision with its Wilson lower
@@ -486,6 +492,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"export-report":                runExportReport,
 	"mailbox-roles":                runMailboxRoles,
 	"attachment-report":            runAttachmentReport,
+	"attachment-text-report":       runAttachmentTextReport,
 	"backfill-attachments":         runBackfillAttachments,
 	"backfill-recipients":          runBackfillRecipients,
 	"quarantine":                   runQuarantine,

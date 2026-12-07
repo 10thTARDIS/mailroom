@@ -49,6 +49,7 @@ import type {
   AreaRuleSuggestion,
   LearnedSender,
   LearnedSortingStatus,
+  AttachmentSearchStatus,
   LearningStatus,
   RulePreview,
   RuleTightenResult,
@@ -2515,6 +2516,19 @@ export class MailActions {
     const accountId = this.store.getState().accountId;
     try {
       return await this.client.learnedPlacementGetStatus({ accountId });
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * How far search inside attachments has got (AttachmentSearch/getStatus).
+   * Null on any failure: it is a status line, never an error toast.
+   */
+  async attachmentSearchStatus(): Promise<AttachmentSearchStatus | null> {
+    const accountId = this.store.getState().accountId;
+    try {
+      return await this.client.attachmentSearchGetStatus({ accountId });
     } catch {
       return null;
     }

@@ -15,6 +15,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/attachscan"
+	"mailroom/internal/attachtext"
 	"mailroom/internal/clamd"
 	"mailroom/internal/compose"
 	"mailroom/internal/mime"
@@ -199,25 +200,9 @@ func (a *API) DownloadHandler(w http.ResponseWriter, r *http.Request) {
 // before the projection existed. Refusing those would turn a coverage gap into
 // a broken mailbox, and the coverage gap is what `attachment-report` measures.
 func (a *API) quarantineGate(ctx context.Context, userID, messageID ulid.ULID, partPath string) (blocked bool, state string, err error) {
-	if messageID.Compare(ulid.ULID{}) == 0 {
-		// An uploaded blob the client has not attached to a message: nothing
-		// has ever scanned it and no row describes it.
-		return false, "", nil
-	}
-	var st store.PartScanState
-	var found bool
-	err = a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		var terr error
-		st, found, terr = tx.AttachmentScanState(ctx, messageID, partPath)
-		return terr
-	})
-	if err != nil {
-		return false, "", err
-	}
-	if !found {
-		return false, "", nil
-	}
-	return attachscan.Blocked(st.Status, st.Released), st.Status, nil
+	// The gate itself lives in attachtext so the search worker reads the verdict
+	// through the very same function (ADR-058 §9).
+	return attachtext.QuarantineGate(ctx, a.store, userID, messageID, partPath)
 }
 
 // blobQuarantined is the refusal. 403 rather than 404: the part exists, the user

@@ -125,6 +125,7 @@ import { RulesAndFilters } from "../settings/rows/RulesAndFilters";
 import { LineBody } from "../settings/rows/LineRow";
 import { TrayBody } from "../settings/rows/TrayRow";
 import { OfflineBody, useOfflineEnabled } from "../settings/rows/OfflineRow";
+import { AttachmentSearchBody, searchStateKey } from "../settings/rows/AttachmentSearchRow";
 import { offlineMirror } from "../../offline";
 
 export { SETTINGS_PHONE_QUERY };
@@ -674,6 +675,21 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         a.kind === "domain" ? t("remoteAllows.anyoneAt", { domain: a.value }) : a.value,
       ),
       body: <RemoteAllowsBody />,
+    }),
+    // Search inside attachments (ADR-058 §9, #21). The state line comes from the
+    // setting alone; the progress is in the body, asked for when the row is open.
+    search: row({
+      id: "search",
+      title: t("settings.panel.search"),
+      name: t("settings.search"),
+      scopes: ["login"],
+      facts: (() => {
+        const k = searchStateKey(state.deskPreferences?.attachmentSearchEnabled);
+        return k === null ? [] : [fact(t(k))];
+      })(),
+      // The words a person would type to find it.
+      values: [t("settings.search.toggle"), "attachments", "word", "excel", "powerpoint", "documents", "index"],
+      body: <AttachmentSearchBody />,
     }),
     keys: row({
       id: "keys",

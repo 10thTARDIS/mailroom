@@ -3,17 +3,14 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/oklog/ulid/v2"
 
-	"mailroom/internal/attachrisk"
-	"mailroom/internal/officetext"
+	"mailroom/internal/attachtext"
 )
 
 // Blob/previewText: the TEXT of an Office or OpenDocument attachment, as data
@@ -52,14 +49,6 @@ type previewRefusal struct {
 	Message string `json:"message"`
 }
 
-// The gate reasons, beside officetext's own.
-const (
-	previewQuarantined = "quarantined"
-	previewRisky       = "risky"
-	previewUnavailable = "unavailable"
-	previewBusy        = "busy"
-)
-
 // officeSlotWait bounds how long a request waits for an extraction slot. The
 // server sets no per-request deadline, so without this a wait ended only when the
 // client went away.
@@ -68,24 +57,19 @@ var officeSlotWait = 10 * time.Second
 // acquireOfficeSlot takes one extraction slot, waiting at most officeSlotWait (and
 // never past ctx). The release func must be called exactly once.
 func acquireOfficeSlot(ctx context.Context) (release func(), ok bool) {
-	wctx, cancel := context.WithTimeout(ctx, officeSlotWait)
-	defer cancel()
-	select {
-	case officeExtractSlots <- struct{}{}:
-		return func() { <-officeExtractSlots }, true
-	case <-wctx.Done():
-		return nil, false
-	}
+	return attachtext.AcquireSlot(ctx, officeSlotWait)
 }
 
 // officeExtractSlots bounds how many extractions run at once, so a burst of
 // previews cannot hold more than a few documents' decoders in memory together.
-// A request waits for a slot only as long as its own context allows.
-var officeExtractSlots = make(chan struct{}, 4)
+// It is the SAME channel the search worker takes its slots from (attachtext), so
+// previews and background extraction share the cap of four rather than each
+// having one.
+var officeExtractSlots = attachtext.ExtractSlots
 
 // extractFunc is officetext.Extract's shape; API.extractOffice can replace it so
 // the quarantine test can prove the extractor was never called.
-type extractFunc func(r io.ReaderAt, size int64, declaredType, filename string) (officetext.Result, error)
+type extractFunc = attachtext.ExtractFunc
 
 func (a *API) blobPreviewText(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
 	var args previewTextArgs
@@ -126,59 +110,29 @@ func (a *API) blobPreviewText(ctx context.Context, userID ulid.ULID, rawArgs jso
 		return result(map[string]any{"available": false, "refusal": previewRefusal{Reason: reason, Message: message}}), nil
 	}
 
-	// A part of a decrypted message is re-derived and scanned on demand and has
-	// no stored bytes to read here (ADR-037): not offered, with a reason.
-	if ref.decrypted {
-		return refused(previewUnavailable, "Can't preview: this attachment is part of an encrypted message. Download it to open it.")
-	}
-
+	// THE GATE SEQUENCE IS attachtext.Gate.Run, shared with the search worker:
+	// decrypted part, re-scan, quarantine, slot, bytes, risky type, extractor. The
+	// order is the control and lives in one place.
+	gate := &attachtext.Gate{Store: a.store, Acquire: acquireOfficeSlot, Extract: a.extractOffice}
 	if a.openRescan != nil {
-		a.openRescan.BeforeServe(ctx, userID, messageID, ref.part)
+		gate.Rescan = a.openRescan
 	}
-	blocked, state, err := a.quarantineGate(ctx, userID, messageID, ref.part)
-	if err != nil {
-		return nil, &MethodError{Type: errServerFail, Description: "cannot resolve the blob"}
-	}
-	if blocked {
-		msg := "Can't preview: this attachment is held because it could not be checked. Release it to preview it."
-		if state == "flagged" {
-			msg = "Can't preview: this attachment is held because the scanner flagged it."
-		}
-		return refused(previewQuarantined, msg)
-	}
-
-	// THE SLOT IS TAKEN BEFORE THE PART IS READ. Reading the raw message and
-	// decoding the part is the other big allocation, so waiting for a slot after it
-	// would let any number of requests hold a decoded attachment while queueing.
-	release, ok := acquireOfficeSlot(ctx)
-	if !ok {
-		return refused(previewBusy, "Can't preview: Mailroom is busy previewing other documents; try again in a moment.")
-	}
-	defer release()
-
-	data, contentType, name, err := a.blobBytes(ctx, userID, ref)
-	if err != nil {
+	out, err := gate.Run(ctx, attachtext.Request{
+		UserID: userID, MessageID: messageID, PartPath: ref.part, Decrypted: ref.decrypted,
+		Load: func(ctx context.Context) (attachtext.Part, error) {
+			data, contentType, name, err := a.blobBytes(ctx, userID, ref)
+			return attachtext.Part{Data: data, ContentType: contentType, Name: name}, err
+		},
+	})
+	switch {
+	case errors.Is(err, attachtext.ErrLoad):
 		return nil, &MethodError{Type: errNotFound, Description: "no such blob"}
+	case err != nil:
+		return nil, &MethodError{Type: errServerFail, Description: "cannot resolve the blob"}
+	case out.Refusal != nil:
+		return refused(out.Refusal.Reason, out.Refusal.Message)
 	}
-
-	// A macro-enabled document is refused by the extractor with its own reason;
-	// every other risky type is never opened at all.
-	if rr := attachrisk.Classify(name, contentType, data); rr.Risky && rr.Reason != attachrisk.MacroDocument {
-		return refused(previewRisky, "Can't preview: this file looks like a program or is not what its name says it is.")
-	}
-
-	extract := a.extractOffice
-	if extract == nil {
-		extract = officetext.Extract
-	}
-	res, err := extract(bytes.NewReader(data), int64(len(data)), contentType, name)
-	if err != nil {
-		var refusal *officetext.Refusal
-		if errors.As(err, &refusal) {
-			return refused(string(refusal.Reason), refusal.Message())
-		}
-		return nil, &MethodError{Type: errServerFail, Description: "extraction failed"}
-	}
+	res := out.Result
 	return result(map[string]any{
 		"available":  true,
 		"format":     string(res.Format),

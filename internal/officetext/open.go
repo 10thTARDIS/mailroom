@@ -424,3 +424,24 @@ func (r *run) odfNotEncrypted() error {
 	}
 	return nil
 }
+
+// Candidate reports what a part's CLAIMS (declared media type and file name) say
+// about it, without reading a byte: the format it names, or the reason it will be
+// refused before parsing (macro-enabled, legacy binary, type and extension that
+// disagree). ok is false when the claims name no Office or OpenDocument format at
+// all (a PDF, an image, a plain zip): such a part is not a candidate for
+// extraction and nothing is ever recorded about it.
+//
+// It is the one definition of "is this attachment one we would read", shared by
+// search's enqueue, backfill and report so they cannot disagree with Extract's own
+// reading of the same two claims (ADR-058 §9).
+func Candidate(declaredType, filename string) (format Format, refused Reason, ok bool) {
+	f, ref := declare(declaredType, filename)
+	if ref == nil {
+		return f, "", true
+	}
+	if ref.Reason == ReasonUnsupported {
+		return "", "", false
+	}
+	return "", ref.Reason, true
+}

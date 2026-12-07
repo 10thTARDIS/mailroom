@@ -44,6 +44,14 @@ func TestPayloadKeysOutsideAllowlist(t *testing.T) {
 		{"prefetch smuggling an image url", ProxyPrefetchJobKind,
 			[]string{"message_id", "url"}, []string{"url"}, true},
 
+		// Search inside attachments (ADR-058 §9): the extract job carries a message
+		// id and the backfill tick nothing. A file name or any text in either would
+		// put attachment content on a table the dispatcher reads across users.
+		{"attachment extract carries its message id", AttachmentExtractJobKind, []string{"message_id"}, nil, true},
+		{"attachment extract smuggling a file name", AttachmentExtractJobKind,
+			[]string{"message_id", "filename"}, []string{"filename"}, true},
+		{"attachment backfill carries nothing", AttachmentBackfillJobKind, []string{"before"}, []string{"before"}, true},
+
 		// An undescribed kind is rejected wholesale rather than waved through:
 		// "not in the map" must not read as "nothing to check".
 		{"an undeclared kind", "exfiltrate", []string{"anything"}, []string{"anything"}, false},
@@ -77,7 +85,7 @@ func TestJobPayloadKeysCoversEveryLiveKind(t *testing.T) {
 	// changelog, outofoffice and oauthmail. They are literals here for the same reason the map is —
 	// importing those packages from the store would invert the dependency
 	// direction.
-	live := []string{"submit", "snooze_wake", "purge_trash", "ml_train", "drawer_sweep", "setup_import", "change_log_compact", "out_of_office_sync", "oauth_reauth_notify", ProxyPrefetchJobKind, OpenRescanJobKind}
+	live := []string{"submit", "snooze_wake", "purge_trash", "ml_train", "drawer_sweep", "setup_import", "change_log_compact", "out_of_office_sync", "oauth_reauth_notify", ProxyPrefetchJobKind, OpenRescanJobKind, AttachmentExtractJobKind, AttachmentBackfillJobKind}
 	for _, k := range live {
 		if _, ok := jobPayloadKeys[k]; !ok {
 			t.Errorf("job kind %q is enqueued by the codebase but jobPayloadKeys does not "+

@@ -43,6 +43,10 @@ func deskPreferencesObject(userID ulid.ULID, p store.DeskPreferences) map[string
 		// learnedPlacementEnabled (#714): learned placement's off switch,
 		// enforced by the store at ingest, default true.
 		"learnedPlacementEnabled": p.LearnedPlacementEnabled,
+		// attachmentSearchEnabled (ADR-058 §9): "Search inside attachments",
+		// enforced by the extraction job and by ingest, default true. Turning it
+		// off deletes the stored text in the same transaction.
+		"attachmentSearchEnabled": p.AttachmentSearchEnabled,
 		// quietHours (#59): off by default. See quietHoursObject.
 		"quietHours": quietHoursObject(p.QuietHours),
 		// followUp (#58): the follow-up nudges. See followUpObject.
@@ -263,6 +267,14 @@ func updateDeskPreferences(ctx context.Context, tx *store.UserTx, raw json.RawMe
 					Properties:  []string{"learnedPlacementEnabled"}}
 			}
 			p.LearnedPlacementEnabled = &b
+		case "attachmentSearchEnabled":
+			var b bool
+			if err := json.Unmarshal(val, &b); err != nil {
+				return &SetError{Type: setInvalidProps,
+					Description: "attachmentSearchEnabled must be a boolean",
+					Properties:  []string{"attachmentSearchEnabled"}}
+			}
+			p.AttachmentSearchEnabled = &b
 		case "quietHours":
 			q, serr := parseQuietHours(val)
 			if serr != nil {

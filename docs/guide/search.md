@@ -27,7 +27,7 @@ Type an operator, a colon and a value, with no space after the colon.
 | `cc:` | The same as `to:` | `cc:bob@example.com` |
 | `alias:` | Mail delivered to one of your addresses | `alias:me@example.com` |
 | `subject:` | Words in the subject only | `subject:invoice` |
-| `body:` | Words in the message text only | `body:refund` |
+| `body:` | Words in the message text, and in its Office and OpenDocument attachments | `body:refund` |
 | `label:` | Mail with a label, by name | `label:Work`, `label:"Client Work"` |
 | `area:` | Mail in an area, by name | `area:Updates` |
 | `list:` | Mail from a mailing list | `list:lists.example.org` |
@@ -36,6 +36,7 @@ Type an operator, a colon and a value, with no space after the colon.
 | `has:` | Has `attachment`, `pdf`, `image`, `document`, `spreadsheet`, `presentation` or `unsubscribe` | `has:pdf` |
 | `in:` | Where: `trash`, `junk`, or `anywhere` to include both | `in:anywhere` |
 | `filename:` | An attachment's name or extension | `filename:report.pdf` |
+| `attachment:` | Words inside Word, Excel, PowerPoint and OpenDocument attachments | `attachment:budget` |
 | `larger:` / `smaller:` | Size, with `K`, `M` or `G` | `larger:5M` |
 | `after:` / `before:` | Received on or after, or before, a day | `after:2026-01-01` |
 | `on:` | Received on one day | `on:2026-07-12` |
@@ -45,6 +46,16 @@ Type an operator, a colon and a value, with no space after the colon.
 Put `-` in front of any operator to exclude it: `-is:read`, `-label:Noise`.
 
 An unknown value, such as `is:bananas`, finds nothing rather than being ignored. A colon that is not an operator (a web address, say) is searched as ordinary text.
+
+## Searching inside attachments
+
+Words inside Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and OpenDocument (`.odt`, `.ods`, `.odp`) attachments are searchable. A plain search such as `budget` and `body:budget` find a message whose attachment contains the word, and `attachment:budget` finds only those. A match in an attachment counts for less than a match in the subject or the message itself, so it tends to come lower in the results.
+
+- It is **on by default**, for all your mail, including mail from before the feature existed. Older mail is read slowly in the background, newest first, so syncing and sending are never held up. Settings → **Privacy and security** → **Search** shows how far it has got ("1,240 of 3,500 attachments searched so far").
+- The words are kept encrypted, like the rest of your mail. Switching **Search inside attachments** off in the same place stops it, and removes the attachment words from your search at once. Switching it on again starts over from your newest mail.
+- Never searched: held or risky files, files with macros, and encrypted mail. A password-protected file, an older binary `.doc`, `.xls` or `.ppt`, a file that is damaged, and one with an enormous amount of text are skipped too, and counted on the Settings line as "could not be searched".
+- A file you release from the held list is read shortly afterwards and becomes searchable. If a file is held again (a later scan flags it, or you take the release back), its words stop being searchable at once.
+- Sheets that are hidden in a spreadsheet are searched too. Only text is read: formulas, comments, headers and footers, speaker notes and pictures are not.
 
 ## OR and brackets
 

@@ -469,6 +469,14 @@ defence is its bounds, and every one **fails closed** with a plain-English reaso
 - **Order.** Ownership under RLS, then the quarantine gate and the re-scan of old
   mail (§2.4's single enforcement point, ADR-027/056), then the risky-type check,
   and only then the extractor. A held or flagged attachment is never extracted.
+- **Search is a second caller, not a second path (ADR-058 §9).** A background job
+  extracts the same text for search, through the **same function** (the gate
+  sequence is `attachtext.Gate.Run`, used by the preview and the job), under the same
+  bounds and the same four extraction slots. A held, flagged, risky or
+  macro-enabled file is never extracted, and no part of an encrypted message is ever
+  read (decrypted content is never persisted, ADR-037, and the index is a
+  persistence). The text is stored sealed under the user's key, never beside the
+  attachment's bytes.
 - **Zip bombs.** 25 MiB attachment, 2,000 entries (read from the end record and
   the directory bounded *before* `archive/zip` parses it, ZIP64 refused), 16 MiB
   per entry and 48 MiB per package of **bytes actually decompressed** (a header's

@@ -257,6 +257,8 @@ var methodCapabilities = map[string]string{
 	"Area/ruleSuggestion":        capDesk,
 	"Area/dismissRuleSuggestion": capDesk,
 	"LearnedPlacement/getStatus": capDesk,
+	// Search inside attachments: the progress line (ADR-058 §9).
+	"AttachmentSearch/getStatus": capDesk,
 	// Learned sorting (#167, #169): what it knows about a sender, Forget, and
 	// trust; and its status.
 	"LearnedSender/get":     capDesk,

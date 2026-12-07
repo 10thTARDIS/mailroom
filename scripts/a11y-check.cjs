@@ -1320,6 +1320,23 @@ const SURFACES = [
       );
     },
   },
+  // SEARCH INSIDE ATTACHMENTS (ADR-058 §9): the switch, what it does, what is never
+  // searched and the progress line, in all three themes. The progress line is the
+  // server's answer to AttachmentSearch/getStatus, so waiting for it proves the
+  // method is declared and answered, not only that the box draws.
+  {
+    name: "settings-search",
+    async open(page) {
+      await load(page, "#/settings/search");
+      await waitForSelectorD(page, "#setting-body-search input[type=checkbox]", { timeout: 30000 });
+      await until("settings-search: the progress line has been read", 30000, () =>
+        page.evaluate(() => {
+          const el = document.querySelector("[data-testid=attachment-search-progress]");
+          return !!el && el.textContent.trim() !== "";
+        }),
+      );
+    },
+  },
   // THE SETTINGS PAGE'S SECTIONS (v1.105 beta 3, #30): one section from each of the
   // five groups, each audited in all three themes. This (`settings`) is the page
   // with its default section and the section column; `settings-section-open`
