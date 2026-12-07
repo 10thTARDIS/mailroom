@@ -69,6 +69,7 @@ irreversible), `quarantine --release/--revoke`, `placement-report --reset-gate` 
 | `gmail-census --user-id U --account-id A [--limit N --top N --budget-mb N --skip-dedup]` | Read-only preview of a Gmail import. |
 | `mailbox-roles [--user U] [--verbose]` | Which special folders the provider advertises. Exits non-zero if drafts or sent is missing. |
 | `sieve-report --user-id U [--account NAME] [--show-active]` | What the provider's ManageSieve holds. Read-only. |
+| `provider-report --user-id U` | Per account: profile, its preset, and what the preset changes against the behaviour before presets. Profile names and counts only. Read-only. |
 
 See [accounts](accounts.md).
 

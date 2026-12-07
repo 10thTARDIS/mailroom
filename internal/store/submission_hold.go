@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/provider"
 )
 
 // HELD SUBMISSIONS (#52, ADR-046 §11): outgoing mail that waits, rather than
@@ -35,11 +37,8 @@ func HeldProviderReason(profile string) string {
 
 // ProviderDisplayName names an OAuth account's provider from its profile.
 func ProviderDisplayName(profile string) string {
-	switch profile {
-	case "gmail":
-		return "Google"
-	case "microsoft":
-		return "Microsoft"
+	if v := provider.OAuthVendor(profile); v != "" {
+		return v
 	}
 	return "your provider"
 }

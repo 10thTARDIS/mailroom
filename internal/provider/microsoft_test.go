@@ -146,7 +146,7 @@ func TestMicrosoftProfileTables(t *testing.T) {
 	if !NonMailFolder(ProfileMicrosoft, "Calendar/Birthdays", '/') || NonMailFolder(ProfileMicrosoft, "Inbox", '/') {
 		t.Error("NonMailFolder misclassifies")
 	}
-	if OutboundDailyQuota(ProfileMicrosoft) != 100 || OutboundDailyQuota("generic") != 0 {
+	if OutboundDailyQuota(ProfileMicrosoft) != 100 || OutboundDailyQuota("generic") != 100 {
 		t.Error("outbound quota table")
 	}
 	if !strings.Contains(IMAPAccessHint(ProfileMicrosoft), "Forwarding and IMAP") {

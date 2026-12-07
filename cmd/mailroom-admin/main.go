@@ -203,6 +203,12 @@
 //	                   script with its size and which is active, and a STRUCTURAL summary
 //	                   of the active one. Never prints a body unless --show-active. The
 //	                   client can only send read verbs; there is no --apply.)
+//	provider-report    --user-id
+//	                   (#46, report first: per account, the profile, the preset it maps
+//	                   to, and every field where the preset differs from what the code did
+//	                   before presets; also hosts that identify another known provider and
+//	                   stored send caps that differ from the preset. Profile names and
+//	                   counts only; read-only, there is no --apply.)
 //	plaintext-report   [--user-id U] [--limit N]
 //	                   (#35, report first: of the messages shown as plain text, how many
 //	                   are format=flowed, how many have no marker but look hard-wrapped at
@@ -501,6 +507,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"compact-changelog":            runCompactChangelog,
 	"consolidate-folders":          runConsolidateFolders,
 	"sieve-report":                 runSieveReport,
+	"provider-report":              runProviderReport,
 }
 
 // subcommandList renders the vocabulary for the usage line and the
@@ -651,7 +658,7 @@ func runAddAccount(ctx context.Context, args []string) error {
 		smtpUser     = fs.String("smtp-user", "", "SMTP username (default: --imap-user)")
 		smtpPass     = fs.String("smtp-pass", "", "SMTP password (default: IMAP password)")
 		smtpPassFile = fs.String("smtp-pass-file", "", "file holding the SMTP password")
-		profile      = fs.String("provider-profile", "generic", "provider profile (generic|migadu|gmail|...)")
+		profile      = fs.String("provider-profile", "", "provider profile (generic|gmail|microsoft|fastmail|migadu); default: detected from the IMAP/SMTP hosts, else generic")
 		ingestOnly   = fs.Bool("ingest-only", false, "create the account already shadowed (ADR-028): it syncs normally but Mailroom never mutates its remote mailbox")
 	)
 	if err := fs.Parse(args); err != nil {
