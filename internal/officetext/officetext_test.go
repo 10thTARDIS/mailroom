@@ -762,3 +762,41 @@ func TestODSRepeatedRowsAreNotQuadratic(t *testing.T) {
 		t.Errorf("allocated %d MiB for a 600 KB output: repeated rows copy the whole buffer", grew>>20)
 	}
 }
+
+// Every value archive/zip treats as a ZIP64 trigger, and a ZIP64 locator in
+// either place it looks, is refused WITH a ZIP64 reason (a bare "refused" could be
+// some other check), and an ordinary package is not.
+func TestEveryZip64TriggerIsRefused(t *testing.T) {
+	b, cdOff, cdSize, eocd := manyEntries(t, 5)
+	if _, err := extractBytes(b, mimeDOCX, "a.docx"); err != nil {
+		t.Fatalf("control: %v", err)
+	}
+	patch := func(f func(p []byte)) []byte {
+		p := append([]byte(nil), b...)
+		f(p)
+		return p
+	}
+	cases := map[string][]byte{
+		"count 0xFFFF":      patch(func(p []byte) { binary.LittleEndian.PutUint16(p[eocd+10:], 0xFFFF) }),
+		"size 0xFFFF":       patch(func(p []byte) { binary.LittleEndian.PutUint32(p[eocd+12:], 0xFFFF) }),
+		"size 0xFFFFFFFF":   patch(func(p []byte) { binary.LittleEndian.PutUint32(p[eocd+12:], 0xFFFFFFFF) }),
+		"offset 0xFFFFFFFF": patch(func(p []byte) { binary.LittleEndian.PutUint32(p[eocd+16:], 0xFFFFFFFF) }),
+		// A locator in the file, 20 bytes before the end record.
+		"locator before the end record": func() []byte {
+			p := append([]byte(nil), b[:eocd]...)
+			loc := make([]byte, 20)
+			copy(loc, "PK\x06\x07")
+			return append(append(p, loc...), b[eocd:]...)
+		}(),
+		// A locator signature inside the last 20 bytes of the declared directory,
+		// where archive/zip looks in the view it is given.
+		"locator at the view's position": patch(func(p []byte) { copy(p[cdOff+cdSize-20:], "PK\x06\x07") }),
+	}
+	for name, p := range cases {
+		_, err := extractBytes(p, mimeDOCX, "a.docx")
+		var ref *Refusal
+		if !errors.As(err, &ref) || !strings.Contains(ref.Detail, "ZIP64") {
+			t.Errorf("%s: err = %v, want a ZIP64 refusal", name, err)
+		}
+	}
+}

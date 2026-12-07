@@ -20,6 +20,7 @@
 package officetext
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -327,6 +328,9 @@ func peekDirectory(r io.ReaderAt, size int64) (directory, error) {
 			return directory{}, refuse(ReasonMalformed, "read: %v", err)
 		}
 		if d, ok, err := parseEOCD(buf, size); ok || err != nil {
+			if err == nil {
+				err = refuseZip64Locator(r, d)
+			}
 			return d, err
 		}
 		if n == size {
@@ -334,6 +338,24 @@ func peekDirectory(r io.ReaderAt, size int64) (directory, error) {
 		}
 	}
 	return directory{}, refuse(ReasonMalformed, "no zip directory")
+}
+
+var zip64LocatorSig = []byte("PK\x06\x07")
+
+// refuseZip64Locator refuses a package with a ZIP64 end-of-central-directory
+// locator 20 bytes before the end record, in the file OR at the same place in the
+// view archive/zip is given (the last 20 bytes of the declared directory).
+func refuseZip64Locator(r io.ReaderAt, d directory) error {
+	for _, at := range []int64{d.eocdPos - 20, d.cdEnd() - 20} {
+		if at < 0 {
+			continue
+		}
+		var sig [4]byte
+		if _, err := r.ReadAt(sig[:], at); err == nil && bytes.Equal(sig[:], zip64LocatorSig) {
+			return refuse(ReasonMalformed, "ZIP64 locator present")
+		}
+	}
+	return nil
 }
 
 // parseEOCD finds the end record in the tail of the file (the last signature
@@ -354,10 +376,13 @@ func parseEOCD(buf []byte, size int64) (directory, bool, error) {
 			eocdPos:  size - n + int64(i),
 			fileSize: size,
 		}
+		// Every value archive/zip treats as a ZIP64 trigger (it also switches on
+		// size == 0xFFFF) is refused, so it can never find a directory other than
+		// the one these bounds were computed from.
 		if d.count == 0xFFFF {
 			return d, true, refuse(ReasonTooManyEntries, "ZIP64 entry count")
 		}
-		if d.size == 0xFFFFFFFF || d.offset == 0xFFFFFFFF {
+		if d.size == 0xFFFFFFFF || d.size == 0xFFFF || d.offset == 0xFFFFFFFF {
 			return d, true, refuse(ReasonMalformed, "ZIP64 directory is not accepted")
 		}
 		if d.cdEnd() > d.eocdPos {
