@@ -69,6 +69,7 @@ export type SettingsSection =
   | "activity"
   | "saved-searches"
   | "appearance"
+  | "offline"
   | "data"
   | "shortcuts";
 
@@ -102,6 +103,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "activity",
   "saved-searches",
   "appearance",
+  "offline",
   "data",
 ];
 

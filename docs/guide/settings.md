@@ -53,6 +53,9 @@ Each section shows what it applies to: your whole **login**, one **account**, on
 | Section | What it is for | Guide |
 |---|---|---|
 | **Appearance and shortcuts** | **Theme**, **Density**, **Text size**, **Rows**, **Reading pane**, **Message opens**, and the **Keyboard shortcuts** button | [Getting started](getting-started.md#choose-a-theme), [Keyboard shortcuts](keyboard-shortcuts.md) |
+| **Offline reading** | One switch, **Keep recently read mail on this device for offline reading** (on by default, for this browser only), and a line saying how many messages are stored and about how much space they take | [FAQ](faq.md#can-i-read-my-mail-without-a-connection) |
+
+**Offline reading** keeps the last 200 messages you opened and up to 200 that arrived in the last 14 days, so a reload with no network still shows them. New mail is saved most important first: VIPs and mail that needs you before promotions. Encrypted messages are never saved readable, and attachments and remote images are never saved. Anyone who can open this browser profile can read what is saved. Turning the switch off removes it at once; signing out, or being signed out from **Signed-in devices**, removes it too.
 
 Links from before this page was redesigned still work: **Reading and safety** is now inside **Senders**, and the old `remote-content`, `snippets` and `category-tabs` links open **Senders**, **Identities and signatures** and **Areas and drawers**.
 

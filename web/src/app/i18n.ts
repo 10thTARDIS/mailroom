@@ -12,6 +12,31 @@ const en = {
   "app.signedInAs": "Signed in as {email}",
   "app.skipToContent": "Skip to message list",
 
+  // Offline reading (ADR-059, #44). The banner is the one thing on the desk that
+  // says the mail on screen came from this device and not from the server.
+  "offline.banner": "Offline: showing mail saved on this device",
+  "thread.encryption.offlineStub":
+    "This message is encrypted. It is not saved on this device, so it cannot be read offline. Open it when you are online.",
+  "settings.offline": "Offline reading",
+  "settings.panel.offline": "Mail kept on this device",
+  "settings.offline.toggle": "Keep recently read mail on this device for offline reading",
+  "settings.offline.explain":
+    "Mailroom keeps a copy of the last 200 messages you opened and of up to 200 messages that arrived in the last 14 days, so a reload with no network still shows them and you can queue actions against them. Anyone who can open this browser profile can read what is saved. Switching this off removes it at once, and it is also removed when you sign out or this device is signed out from the signed-in devices list.",
+  "settings.offline.excluded":
+    "Encrypted messages are never saved readable, and attachments and remote images are never saved.",
+  "settings.offline.order":
+    "New mail is saved most important first: VIPs and mail that needs you before promotions.",
+  "settings.offline.state.on": "on",
+  "settings.offline.state.off": "off",
+  "settings.offline.stored.one": "1 message stored: {opened} recently opened, {fresh} new. About {size}.",
+  "settings.offline.stored.other":
+    "{count} messages stored: {opened} recently opened, {fresh} new. About {size}.",
+  "settings.offline.stored.none": "Nothing is stored on this device yet.",
+  "settings.offline.stored.off": "Nothing is stored. The setting is off.",
+  "settings.offline.unavailable":
+    "This browser does not let Mailroom save mail here (a private window, for example), so it works without it.",
+  "settings.offline.size.kb": "{n} KB",
+  "settings.offline.size.mb": "{n} MB",
   "conn.offline": "Offline — changes are queued and will be sent when the server is reachable.",
   "conn.error": "Cannot reach the server: {error}",
   "conn.pending": "{count} pending",

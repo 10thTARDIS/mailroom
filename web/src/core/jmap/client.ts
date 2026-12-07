@@ -314,6 +314,19 @@ export class JmapClient {
     return id;
   }
 
+  /**
+   * Adopts a session saved on this device (the offline reading cache, ADR-059)
+   * when the server could not be reached on load, and ONLY then: it never
+   * replaces a session `connect()` fetched. It makes the client answer the
+   * questions the UI asks of it (`accountId`, `hasCapability`, URL templates)
+   * while the requests themselves still fail with a transport error until
+   * `connect()` succeeds. Without it, restored state with an account id would
+   * send the UI's effects into "not connected" and unmount the whole app.
+   */
+  adoptSession(session: JmapSession): void {
+    if (this.session === null) this.session = sameOriginSession(session);
+  }
+
   /** Fetches (and caches) the RFC 8620 §2 Session resource. */
   async connect(): Promise<JmapSession> {
     let res: Response;
@@ -1929,7 +1942,24 @@ export class JmapClient {
   /** Contact/set (#59): the user's markers only — isVip, isBlocked,
    * blockDestination. */
   contactSet(args: SetArgs): Promise<SetResult<Contact>> {
-    return this.call("Contact/set", args as unknown as Record<string, unknown>);
+    return this.call<SetResult<Contact>>("Contact/set", args as unknown as Record<string, unknown>).then((res) => {
+      for (const fn of this.contactListeners) {
+        try {
+          fn();
+        } catch {
+          /* a listener must not fail the write */
+        }
+      }
+      return res;
+    });
+  }
+
+  private readonly contactListeners = new Set<() => void>();
+
+  /** Called after every successful Contact/set: the offline cache re-reads the
+   * VIP list so its ranking follows a change made on the Contacts page. */
+  onContactsChanged(fn: () => void): void {
+    this.contactListeners.add(fn);
   }
 
   /**

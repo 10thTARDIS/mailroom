@@ -61,8 +61,9 @@ import {
   MAX_BODY_VALUE_BYTES,
 } from "./jmap/types";
 import type { MailState, MailStore, SectionState, SyncErrorKind } from "./store";
-import type { ChangeType, SyncCursor } from "./session";
+import type { ChangeType, JmapSession, SyncCursor } from "./session";
 import { CHANGE_TYPES, PUSH_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet } from "./session";
+import type { OfflineMirror } from "./offlineMirror";
 import type { View } from "./views";
 import { planFor, snippetFilter, viewKey } from "./views";
 import type { DeskSection, DeskTab } from "./desk";
@@ -200,6 +201,9 @@ export interface SyncOptions {
   clearTimer?: (handle: unknown) => void;
   /** Injectable push channel. `null` disables push entirely (pure polling). */
   push?: PushFactory | null;
+  /** The offline reading cache (ADR-059), when the app has one. Optional: the
+   * engine works exactly as before without it. */
+  offline?: OfflineMirror | null;
 }
 
 /** The `searchLimit` Email/query is given when enumerating every match for a bulk
@@ -259,6 +263,13 @@ export class SyncEngine {
    */
   private listGen = 0;
   private listAbort: AbortController | null = null;
+  /** The offline reading cache, or null (ADR-059). */
+  private readonly offline: OfflineMirror | null;
+  /** True while what is on screen came from that cache and no server has been
+   * reached since; the next successful connect replaces it (`recover`). */
+  private restored = false;
+  private recovering: Promise<void> | null = null;
+  private recoverTimer: unknown = null;
 
   constructor(client: JmapClient, store: MailStore, opts: SyncOptions = {}) {
     this.client = client;
@@ -267,6 +278,7 @@ export class SyncEngine {
     this.setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
     this.clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
     this.pushFactory = opts.push === undefined ? defaultPushFactory : opts.push;
+    this.offline = opts.offline ?? null;
   }
 
   get currentView(): View {
@@ -289,7 +301,7 @@ export class SyncEngine {
   /** Connects, loads the reference data (mailboxes/labels/identities), loads the
    * initial view, and subscribes to the change stream (falling back to the timer
    * if push is unavailable). */
-  async start(view: View): Promise<void> {
+  async start(view: View, opts: { sessionReported?: boolean } = {}): Promise<void> {
     this.view = view;
     this.store.setConn("connecting");
     try {
@@ -297,13 +309,99 @@ export class SyncEngine {
       this.store.setSession(session, this.client.accountId);
       this.store.setConn("online");
     } catch (err) {
+      // THE SERVER COULD NOT BE REACHED (not "it said no"): show what this device
+      // saved, if it saved anything, and keep trying to get back (ADR-059).
+      if (err instanceof JmapTransportError && this.offline && !this.restored) {
+        let ok = false;
+        try {
+          ok = await this.offline.restore((saved) => this.client.adoptSession(saved));
+        } catch {
+          ok = false;
+        }
+        if (ok) {
+          this.restored = true;
+          this.scheduleRecover();
+        }
+      }
       this.handleFatal(err);
       return;
     }
+    // THE CACHE'S OWN SESSION WORK RUNS ALONGSIDE THE FIRST LOAD, never in front of
+    // it. It opens the database, removes other users' mail and reconciles with
+    // /changes; none of that is a reason to hold up the mailbox, and a lane run
+    // showed what holding it up does: the composer, opened cold on a reply, drew its
+    // quote before the reference data had arrived. Nothing is cached until it has
+    // finished (no cursor, no writes), so the order costs nothing in correctness.
+    let cacheReady: Promise<unknown> = Promise.resolve();
+    if (this.offline && !opts.sessionReported) {
+      cacheReady = this.offline
+        .sessionStarted(this.client.currentSession as JmapSession, this.client, this.client.accountId)
+        .catch(() => undefined);
+    }
     await this.loadReferenceData();
     await this.loadView(view);
+    await cacheReady;
     this.running = true;
     this.subscribe();
+  }
+
+  /** Whether what is on screen is the offline cache's (ADR-059). */
+  get servedFromCache(): boolean {
+    return this.restored;
+  }
+
+  private scheduleRecover(): void {
+    if (!this.restored || this.recoverTimer !== null) return;
+    this.recoverTimer = this.setTimer(() => {
+      this.recoverTimer = null;
+      void this.recover();
+    }, this.pollMs);
+  }
+
+  /**
+   * Back online after a load that had to use the cache. Connects, reconciles the
+   * cache with `/changes` BEFORE anything is reloaded (so a message destroyed
+   * while this device was away is removed from what is on screen), and then runs
+   * the ordinary start.
+   */
+  recover(): Promise<void> {
+    if (!this.restored) return Promise.resolve();
+    if (this.recovering) return this.recovering;
+    this.recovering = (async () => {
+      try {
+        let session: JmapSession;
+        try {
+          session = await this.client.connect();
+        } catch (err) {
+          if (err instanceof JmapAuthError) this.handleFatal(err);
+          else this.scheduleRecover();
+          return;
+        }
+        const offline = this.offline;
+        if (offline) {
+          const who = offline.restoredFor();
+          if (who !== null && who !== session.username) {
+            // Someone else is signed in now: nothing restored is theirs.
+            await offline.discardRestored();
+          } else {
+            this.store.setSession(session, this.client.accountId);
+            // Reconciles with /changes on the way in; what it found is applied
+            // to the restored store BEFORE anything is reloaded.
+            const r = await offline.sessionStarted(session, this.client, this.client.accountId);
+            if (r) {
+              if (r.destroyed.length > 0) this.store.removeEmails(r.destroyed);
+              if (r.updated.length > 0) this.store.putEmails(r.updated);
+            }
+          }
+        }
+        this.restored = false;
+        this.store.setServedFromCache(false);
+        await this.start(this.view, { sessionReported: true });
+      } finally {
+        this.recovering = null;
+      }
+    })();
+    return this.recovering;
   }
 
   stop(): void {
@@ -413,6 +511,7 @@ export class SyncEngine {
    * than one round trip. Requests during one poll collapse into ONE re-run.
    */
   async poll(): Promise<void> {
+    if (this.restored) return this.recover();
     if (this.inFlight) {
       this.pollAgain = true;
       return this.inFlight;
@@ -1473,6 +1572,10 @@ export class SyncEngine {
    * identical by ids alone.
    */
   async refreshDesk(): Promise<void> {
+    if (this.restored) {
+      await this.recover();
+      return;
+    }
     const desk = this.desk;
     if (!desk) return;
     await this.loadDesk(desk.tab, desk.scope);
@@ -1706,16 +1809,23 @@ export class SyncEngine {
         },
       ]);
       const got = new Set<Id>();
+      const openedEmails: Email[] = [];
+      const openedThreads: Thread[] = [];
       for (const r of results) {
         if (r.error || !r.value) continue;
         if (r.name === "Thread/get") {
-          this.store.putThreads((r.value as unknown as GetResult<Thread>).list ?? []);
+          const threads = (r.value as unknown as GetResult<Thread>).list ?? [];
+          openedThreads.push(...threads);
+          this.store.putThreads(threads);
         } else {
           const list = (r.value as unknown as GetResult<Email>).list ?? [];
           for (const e of list) got.add(e.id);
+          openedEmails.push(...list);
           this.store.putEmails(list);
         }
       }
+      // The reading pane has what it needs; keep a copy for offline (ADR-059).
+      this.offline?.noteOpened(openedEmails, openedThreads);
       return got;
     } catch (err) {
       if (err instanceof JmapAuthError) this.handleFatal(err);
@@ -1780,6 +1890,7 @@ export class SyncEngine {
           : {}),
       });
       this.store.putEmails(res.list ?? []);
+      if (opts.body) this.offline?.noteOpened(res.list ?? [], []);
       return { notFound: res.notFound ?? [], failed: false };
     } catch (err) {
       if (err instanceof JmapAuthError) this.handleFatal(err);

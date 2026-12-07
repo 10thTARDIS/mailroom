@@ -9,6 +9,40 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.107 (in progress).**
+
+### Read your mail offline
+
+Mailroom now keeps a copy of your recent mail on the device you are using, so you can reload the page with no connection and still read it. That includes mail that arrived while Mailroom was open, even if you never opened it: get an email, lose your connection, and it is still there to read. Anything you do in the meantime, such as archiving or flagging, is queued and sent when you are back online.
+
+**What you will notice**
+
+- With no connection, a reload shows the desk's first screen and the mail you have saved, under a banner that says "Offline: showing mail saved on this device". The header says when it was last up to date.
+- When the connection returns, Mailroom checks what changed while you were away. A message that was deleted somewhere else disappears, and flags and folders catch up, before the page reloads its lists.
+- The last 200 messages you opened are kept, newest first.
+- New mail is kept separately, so a flood of newsletters cannot push out what you read, and reading cannot crowd out new mail. Up to 200 messages from the last 14 days are saved, most important first: mail from your VIP contacts and mail marked important, then your starred mail, then mail above the line in an area, then Primary mail, then everything else, with promotions and mail below the line last. When space runs short, promotions go first.
+- Your VIP contacts are read from your Contacts, so marking someone as a VIP there changes what is saved first. If your VIPs cannot be read, new mail is simply ranked without them.
+- New mail is fetched quietly in the background: in small batches, only while the app is online, never when your browser asks to save data, and not after the tab has been hidden for a long time.
+
+**Your control**
+
+- Settings, This device, Offline reading has one switch, "Keep recently read mail on this device for offline reading". It is on by default and applies to this browser only. Turning it off removes everything saved at once.
+- Under it you can see how many messages are stored, how many were opened and how many are new, and roughly how much space they take.
+
+**Privacy and safety**
+
+- Saved mail can be read by anyone who can open this browser profile. That is the trade for offline reading, so it is bounded, visible and removable. Full-disk encryption is still the right protection for a shared or portable computer.
+- Encrypted (PGP) messages are never saved readable. Offline they show a short note saying to open them when you are online, and Mailroom never asks the server to decrypt one just to save it.
+- Attachments and remote images are never saved.
+- Signing out removes the saved mail first, and the sign-out waits for it. If your session is ended from the signed-in devices list on another device, this device clears its saved mail the next time it connects; a device that is offline at that moment keeps it until it is back online, you sign out, or you turn the switch off.
+- If clearing ever cannot finish, for example because the browser is slow, Mailroom remembers that and finishes the job before it shows anything saved on the next start.
+- Two people signing in on one browser profile never see each other's saved mail: the second sign-in removes the first's.
+- In a private window, or if the browser has no room, Mailroom simply works without saving anything.
+
+**Under the hood**
+
+- The saved copy lives in the browser's own database, separate from the offline queue of your changes, and is bounded by a total size cap as well as the counts above.
+
 ## [1.107.0-beta.1] — 2026-12-07
 
 **v1.107 beta 1: read Office and OpenDocument attachments in Mailroom.** Word, Excel, PowerPoint and OpenDocument attachments now open as a text preview, safely, without downloading them. Also: the server refuses arguments it does not understand, and a probe for checking Gmail's behaviour before Gmail sync is switched on.
