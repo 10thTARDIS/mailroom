@@ -75,7 +75,9 @@ type Message struct {
 	FlagFault string
 	// MessageID is the Message-ID the ENVELOPE reports ("" = NIL).
 	MessageID string
-	Body      []byte
+	// From is the From address the ENVELOPE reports ("" = NIL).
+	From string
+	Body []byte
 	// Size overrides RFC822.SIZE (0 = len(Body)).
 	Size   int64
 	ModSeq uint64
@@ -134,6 +136,16 @@ type Server struct {
 	// can exercise each world: LabelStoreCreates (the default, ""),
 	// LabelStoreNO or LabelStoreIgnores.
 	LabelCreate string
+	// OnCommand, when set, is called with every command line (tag stripped)
+	// BEFORE the fake handles it, with no lock held, so a test can change
+	// the server's state mid-run (it may call the Server's own methods).
+	OnCommand func(cmd string)
+	// LabelRename is how RENAME of a label behaves: "" (the default) renames
+	// it and the label on every message carrying it; LabelRenameNO answers NO.
+	LabelRename string
+	// NoStoreModSeqBump makes a STORE of X-GM-LABELS leave the message's
+	// MODSEQ alone (the "label changes are invisible to CONDSTORE" world).
+	NoStoreModSeqBump bool
 	// NoMove withholds the MOVE capability.
 	NoMove bool
 	// NoUIDPlus withholds UIDPLUS (UID EXPUNGE).
@@ -142,6 +154,9 @@ type Server struct {
 	// source copy goes and nothing arrives — what a COPY Gmail treated as a
 	// no-op would do (#911 review F2).
 	MoveDrops bool
+
+	nextMsgID uint64
+	touched   []Touch
 
 	bodyBytes  int64
 	bodyCount  int
@@ -406,10 +421,20 @@ func (c *conn) handle(tag, cmd, args string) bool {
 	s := c.s
 	s.mu.Lock()
 	s.commands = append(s.commands, strings.TrimSpace(cmd+" "+args))
+	hook := s.OnCommand
 	s.mu.Unlock()
+	if hook != nil {
+		hook(strings.TrimSpace(cmd + " " + args))
+	}
 	switch cmd {
 	case "CREATE":
 		c.create(tag, args)
+	case "APPEND":
+		c.appendCmd(tag, args)
+	case "RENAME":
+		c.rename(tag, args)
+	case "DELETE":
+		c.deleteLabel(tag, args)
 	case "EXPUNGE":
 		c.expunge(tag, "")
 	case "CAPABILITY":
@@ -433,7 +458,14 @@ func (c *conn) handle(tag, cmd, args string) bool {
 		c.put("%s OK Success", tag)
 	case "LIST":
 		s.mu.Lock()
+		pattern := "*"
+		if _, rest := unquoteArg(args); rest != "" {
+			pattern, _ = unquoteArg(rest)
+		}
 		for _, mb := range s.mailboxes {
+			if !globMatch(pattern, mb.Name) {
+				continue
+			}
 			c.put(`* LIST (%s) "/" %s`, strings.Join(mb.Attrs, " "), quote(encodeMUTF7(mb.Name)))
 		}
 		s.mu.Unlock()
@@ -604,7 +636,11 @@ func (c *conn) uidFetch(tag, args string) bool {
 			if m.MessageID != "" {
 				mid = quote(m.MessageID)
 			}
-			parts = append(parts, "ENVELOPE (NIL NIL NIL NIL NIL NIL NIL NIL NIL "+mid+")")
+			from := "NIL"
+			if mbox, host, ok := strings.Cut(m.From, "@"); ok {
+				from = "((NIL NIL " + quote(mbox) + " " + quote(host) + "))"
+			}
+			parts = append(parts, "ENVELOPE (NIL NIL "+from+" NIL NIL NIL NIL NIL NIL "+mid+")")
 		}
 		if want["MODSEQ"] || changedSince > 0 {
 			parts = append(parts, fmt.Sprintf("MODSEQ (%d)", m.ModSeq))

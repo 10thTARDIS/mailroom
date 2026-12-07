@@ -275,6 +275,61 @@ mailbox; the report says it is a sample), `--top N` (how many labels to list),
 `--skip-dedup`, and `--budget-mb N` (try a different daily budget). It also
 proves the connection works. It needs the same environment as the server.
 
+### Checking how Gmail behaves: `mailroom-admin gmail-probe`
+
+Gmail sync and writing labels back to Gmail stay switched off until a few
+questions about Gmail itself are answered by a real account: whether Gmail
+bumps a message's change counter when a label changes, what Gmail does when a
+label is created, renamed or deleted, and what moving a message to Trash
+keeps. `gmail-probe` asks Gmail those questions and prints what it saw, so the
+answer is recorded rather than assumed. **Run it against a throwaway Gmail
+account, never one that holds mail you care about.**
+
+1. Connect the throwaway account in Settings, Accounts, as any user would. It
+   stays held (sync off); the probe works while it is.
+2. Run the read-only form first. It changes nothing: it reports whether Gmail
+   advertises change tracking, which system labels IMAP shows, how many user
+   labels there are (a count, never their names), and a small sample of whether
+   Sent and Drafts mail also appears in All Mail. It lists the questions it
+   could not answer without writing.
+
+   ```sh
+   mailroom-admin gmail-probe --user-id <user ULID> --account-id <account ULID>
+   ```
+
+3. To answer the rest, add both flags. The second is deliberate: it says the
+   account is a throwaway you own.
+
+   ```sh
+   mailroom-admin gmail-probe --user-id <user ULID> --account-id <account ULID> \
+     --write --i-own-this-throwaway-account
+   ```
+
+   With `--write` the probe touches **only what it creates itself**: one
+   synthetic message added to the Inbox (subject "Mailroom probe", then an id),
+   labels named `MailroomProbe-<id>`, and one email sent to the account's own
+   address. It never changes, moves, deletes or expunges any other message. It
+   addresses its own message by Gmail's message id and checks that id before
+   each change, and stops if the message is not the one it created. On every
+   exit, including a failure, it deletes its labels and moves its message to
+   Trash (Gmail empties Trash after 30 days; the probe never expunges). It
+   prints exactly what it cleaned up and what it left behind. The test email is
+   always left behind: delete the two copies (Inbox and Sent) by hand.
+
+   Options: `--alias ADDR` is the From the test email claims (default: the
+   account's address with a `+probe` tag, which Gmail delivers to the same
+   mailbox but does not treat as a configured alias); `--skip-smtp` leaves the
+   email out.
+
+Each question prints an **ANSWER**, the **EVIDENCE** (the server's replies and
+values) and a **BOUND** (what the result does not prove), then a block of
+`gmail_probe.*=value` lines to paste into the design record. The download limit
+is reported as "not measured" on purpose: finding it means downloading until
+Google suspends IMAP. The report also gives the bytes the probe itself
+downloaded. The probe needs the same environment as the server; it is not
+covered by an automated test against Gmail itself, so check its first real
+report by eye.
+
 ## 6. Troubleshooting
 
 After signing in at the provider, the person is returned to Settings with a

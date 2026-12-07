@@ -9,6 +9,37 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.107 (in progress).**
+
+### For the person running Mailroom
+
+- **A check you can run against a real Gmail account before Gmail sync is
+  switched on.** `mailroom-admin gmail-probe` connects to a throwaway Gmail
+  account you have already connected in Settings and answers, with the
+  server's own replies as evidence, the questions Mailroom's Gmail support was
+  waiting on: whether Gmail reports a change when a label is added or removed,
+  what Gmail does when a label is created, renamed or deleted (and whether the
+  mail survives a label being deleted), whether moving a message to Trash and
+  back keeps its identity and labels, which system labels Gmail shows over IMAP,
+  and whether Gmail rewrites a From address that is not one of the account's
+  own aliases. Each answer says what it proves and what it does not.
+- **Safe by default.** Run on its own it only reads: it reports the account's
+  capabilities, system labels and a count of user labels (never their names).
+  The questions that need changes only run with `--write` together with
+  `--i-own-this-throwaway-account`, and then it touches only a message and
+  labels it creates itself, checks the message's Gmail id before every change,
+  never expunges, and always cleans up, telling you exactly what it removed and
+  what is left. It works while Gmail sync is still switched off.
+- It reports how many bytes it downloaded. The daily download limit itself is
+  reported as "not measured", because measuring it would risk getting the
+  account's IMAP suspended.
+
+### Under the hood
+
+- The Gmail test server used in tests learned APPEND, RENAME and DELETE of a
+  label and records which message every change reached, so tests can prove no
+  other message was ever touched.
+
 ## [1.106.0] — 2026-12-07
 
 **v1.106: Mailroom knows your mail provider.** Mailroom now keeps what it knows about each mail provider in one place, recognises Fastmail, and sets a new account up for its provider without being told. Nothing changes for the accounts you already have.

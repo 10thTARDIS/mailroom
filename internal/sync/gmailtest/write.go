@@ -224,10 +224,10 @@ func (s *Server) gmailMove(src *Mailbox, m *Message, to string, remove bool) uin
 		back.Labels = append([]string(nil), m.Labels...)
 		switch {
 		case strings.EqualFold(dst.Name, "INBOX"):
-			back.Labels = append(back.Labels, `\Inbox`)
+			back.Labels = applySet(back.Labels, []string{`\Inbox`}, '+', true)
 		case dst == all:
 		default:
-			back.Labels = append(back.Labels, dst.Name)
+			back.Labels = applySet(back.Labels, []string{dst.Name}, '+', true)
 		}
 		if remove {
 			s.removeUID(src, m.UID)
@@ -392,8 +392,11 @@ func (c *conn) uidStore(tag, args string) {
 				}
 			}
 		}
-		s.modseq++
-		m.ModSeq = s.modseq
+		s.touch("UID STORE", c.selected, m)
+		if item == "FLAGS" || !s.NoStoreModSeqBump {
+			s.modseq++
+			m.ModSeq = s.modseq
+		}
 		if silent {
 			continue
 		}
@@ -479,6 +482,7 @@ func (c *conn) uidMoveCopy(tag, verb, args string) {
 				seq = i + 1
 			}
 		}
+		s.touch("UID "+verb, c.selected, m)
 		s.gmailMove(c.selected, m, decoded, verb == "MOVE")
 		if verb == "MOVE" && seq > 0 && !containsMsg(c.selected, m) {
 			c.put("* %d EXPUNGE", seq)
@@ -514,6 +518,7 @@ func (c *conn) expunge(tag, setStr string) {
 			}
 		}
 		if deleted && (setStr == "" || inSet(strings.TrimSpace(setStr), m.UID, mb.UIDNext)) {
+			s.touch("EXPUNGE", mb, m)
 			mb.Messages = append(mb.Messages[:i], mb.Messages[i+1:]...)
 			s.expunged = append(s.expunged, fmt.Sprintf("%s %d", mb.Name, m.UID))
 			s.modseq++
