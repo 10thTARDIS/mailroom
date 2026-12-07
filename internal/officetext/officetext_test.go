@@ -486,6 +486,11 @@ func TestPathTraversalNamesAreIgnoredAndNeverOpened(t *testing.T) {
 	if res.Text != "real" {
 		t.Errorf("text = %q: a hostile entry name must never stand in for a real part", res.Text)
 	}
+	// Hostile names are ignored, so two of the same name are not a duplicate.
+	twice := zipOf(t, ent{"../x", "1"}, ent{"../x", "2"}, ent{"[Content_Types].xml", contentTypes("")}, ent{"word/document.xml", doc})
+	if res := mustExtract(t, twice, mimeDOCX, "a.docx"); res.Text != "real" {
+		t.Errorf("duplicate hostile names: %q", res.Text)
+	}
 	// And a package whose ONLY document part has a hostile name has no document.
 	only := zipOf(t, ent{"[Content_Types].xml", contentTypes("")}, ent{"../word/document.xml", evil})
 	_, err := extractBytes(only, mimeDOCX, "a.docx")
@@ -520,6 +525,15 @@ func TestDTDAndEntitiesAreRefusedNotExpanded(t *testing.T) {
 	// An entity reference with NO declaration is a syntax error, never an expansion.
 	_, err = extractBytes(mk("", "&x;"), mimeDOCX, "a.docx")
 	wantRefusal(t, err, ReasonMalformed)
+	// A DTD that declares an entity and never uses it, and a bare DOCTYPE: nothing
+	// to expand, still refused (so this fails if only the entity error stood guard).
+	_, err = extractBytes(mk(`<!DOCTYPE d [<!ENTITY unused "x">]>`, "plain"), mimeDOCX, "a.docx")
+	wantRefusal(t, err, ReasonMalformed)
+	_, err = extractBytes(mk(`<!DOCTYPE d>`, "plain"), mimeDOCX, "a.docx")
+	wantRefusal(t, err, ReasonMalformed)
+	if res := mustExtract(t, mk("", "plain"), mimeDOCX, "a.docx"); res.Text != "plain" {
+		t.Errorf("control: %q", res.Text)
+	}
 	// Control: the same document without the DTD, with the predefined entities.
 	res := mustExtract(t, mk("", "a &amp; b &lt;c&gt; &#65;"), mimeDOCX, "a.docx")
 	if res.Text != "a & b <c> A" {
