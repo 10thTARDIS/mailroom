@@ -327,6 +327,12 @@ var plan = map[string]Entry{
 	"superseded_content":  {Dropped, "", "draft-replacement bookkeeping (#268); internal"},
 	"proxy_image_cache":   {Dropped, "", "a cache of remote images; refetchable, and not the user's data"},
 	"proxy_image_refs":    {Dropped, "", "which messages keep a cached remote image alive (#922); internal"},
+	// Search inside attachments (migration 00106, ADR-058 §9): the extracted text of
+	// Office and OpenDocument attachments. Derived from the attachment's own bytes,
+	// which ARE exported (maildir/), by an extractor the importing instance runs
+	// itself, so carrying it would only ship a second, sealed copy under a key the
+	// importing instance does not have.
+	"attachment_text": {Dropped, "", "searchable text re-derived from the attachment; sealed under this instance's key"},
 
 	// ---- send history ----------------------------------------------------
 	//

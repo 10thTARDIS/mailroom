@@ -2509,6 +2509,14 @@ func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 		}, gate, attachtext.Config{}, logger)
 		d.Register(store.AttachmentExtractJobKind, aw.HandleExtract)
 		d.Register(store.AttachmentBackfillJobKind, aw.HandleBackfill)
+	} else {
+		// Search is off (or has no key path) on this instance: ingest still queues
+		// an extraction job for a message with an Office attachment, and a job with
+		// no handler would retry into the dead-letter queue. They complete as
+		// "nothing to do" instead; the parts stay pending for the day it is on.
+		none := func(context.Context, store.Job) error { return nil }
+		d.Register(store.AttachmentExtractJobKind, none)
+		d.Register(store.AttachmentBackfillJobKind, none)
 	}
 	d.Register(compose.SubmitJobKind, worker.Handle)
 	d.Register(purge.JobKind, purgeWorker.Handle)
