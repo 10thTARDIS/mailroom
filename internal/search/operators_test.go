@@ -539,14 +539,25 @@ func TestRequiredSchemaVersion(t *testing.T) {
 		"alias:x.example":          3,
 		"lunch OR has:pdf":         3,
 		"newer_than:3d":            1,
+		// ADR-058 §9: free text and body: reach attachment text where the index has
+		// it, so an index without it answers them as it always did; only the
+		// operator that needs the field refuses.
+		"body:invoice":    1,
+		"attachment:plan": 4,
+		"-attachment:x":   4,
 	}
+	// Expanded FOR THE OLD INDEX, which is how a backend still serving v3 asks.
 	for q, want := range tests {
-		if got := RequiredSchemaVersion(Expand(Parse(q, ParseOptions{}))); got != want {
-			t.Errorf("RequiredSchemaVersion(%q) = %d, want %d", q, got, want)
+		if got := RequiredSchemaVersion(ExpandFor(Parse(q, ParseOptions{}), 3)); got != want {
+			t.Errorf("RequiredSchemaVersion(%q) for a v3 index = %d, want %d", q, got, want)
 		}
 	}
-	if schemaVersion != 3 {
-		t.Errorf("schemaVersion = %d; the v3 fields need the bump to 3 or no index is ever rebuilt with them", schemaVersion)
+	// And expanded for the current schema, a plain word DOES read the new field.
+	if got := RequiredSchemaVersion(Expand(Parse("invoice", ParseOptions{}))); got != 4 {
+		t.Errorf("a plain word on a v4 index requires %d, want 4 (it must read attachtext)", got)
+	}
+	if schemaVersion != 4 {
+		t.Errorf("schemaVersion = %d; the v4 field needs the bump to 4 or no index is ever rebuilt with it", schemaVersion)
 	}
 }
 

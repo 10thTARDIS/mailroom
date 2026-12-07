@@ -55,8 +55,12 @@ type DeskPreferences struct {
 	// this is the one per-user settings record the server has.
 	QuietHours QuietHours
 	// FollowUp is the follow-up nudge settings (#58, migration 00064).
-	FollowUp  FollowUpSettings
-	UpdatedAt time.Time
+	FollowUp FollowUpSettings
+	// AttachmentSearchEnabled is "Search inside attachments" (migration 00106,
+	// ADR-058 §9), default true. The extraction job and ingest read it from the
+	// row themselves (AttachmentSearchEnabled), so off is enforced by the server.
+	AttachmentSearchEnabled bool
+	UpdatedAt               time.Time
 }
 
 // FollowUpSettings mirrors the desk_preferences nudge_* columns: "no one
@@ -108,6 +112,10 @@ type DeskPreferencesPatch struct {
 	QuietHours *QuietHours
 	// FollowUp replaces the follow-up nudge settings when non-nil (#58).
 	FollowUp *FollowUpSettings
+	// AttachmentSearchEnabled switches search inside attachments on or off
+	// (ADR-058 §9). Off deletes every stored attachment text in the same
+	// transaction; on queues the backfill.
+	AttachmentSearchEnabled *bool
 }
 
 // ErrDeskPreferencesInvalid wraps a CHECK-constraint failure on desk
@@ -117,7 +125,7 @@ var ErrDeskPreferencesInvalid = errors.New("store: invalid desk preferences")
 
 const deskPreferencesColumns = `line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at, learned_placement_enabled, ` +
 	`quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days, quiet_hours_timezone, quiet_hours_allow_vip, ` +
-	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, updated_at`
+	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, updated_at`
 
 // deskPreferencesDest is the Scan destination list matching
 // deskPreferencesColumns, in one place so the two reads cannot drift.
@@ -127,6 +135,7 @@ func deskPreferencesDest(p *DeskPreferences) []any {
 		&p.QuietHours.Enabled, &p.QuietHours.Start, &p.QuietHours.End, &p.QuietHours.Days,
 		&p.QuietHours.Timezone, &p.QuietHours.AllowVIP,
 		&p.FollowUp.Outbound, &p.FollowUp.Inbound, &p.FollowUp.InboundDays,
+		&p.AttachmentSearchEnabled,
 		&p.UpdatedAt}
 }
 
@@ -207,6 +216,10 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 	if patch.FollowUp != nil {
 		nFollow = *patch.FollowUp
 	}
+	nAttach := current.AttachmentSearchEnabled
+	if patch.AttachmentSearchEnabled != nil {
+		nAttach = *patch.AttachmentSearchEnabled
+	}
 	nSetupDone := current.SetupCompletedAt
 	if patch.SetSetupCompletedAt {
 		nSetupDone = patch.SetupCompletedAt
@@ -249,20 +262,22 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		       quiet_hours_enabled = $8, quiet_hours_start = $9, quiet_hours_end = $10,
 		       quiet_hours_days = $11, quiet_hours_timezone = $12, quiet_hours_allow_vip = $13,
 		       nudge_outbound_enabled = $14, nudge_inbound_enabled = $15, nudge_inbound_days = $16,
+		       attachment_search_enabled = $17,
 		       updated_at = now()
 		 WHERE user_id = $1
 		   AND (line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at,
 		        learned_placement_enabled,
 		        quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days,
 		        quiet_hours_timezone, quiet_hours_allow_vip,
-		        nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days)
+		        nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days,
+		        attachment_search_enabled)
 		       IS DISTINCT FROM ($2, $3, $4, $5, $6::timestamptz, $7,
 		        $8::boolean, $9::smallint, $10::smallint, $11::smallint, $12::text, $13::boolean,
-		        $14::boolean, $15::boolean, $16::smallint)
+		        $14::boolean, $15::boolean, $16::smallint, $17::boolean)
 		RETURNING user_id`,
 		tx.userID.String(), nThreshold, nDrawer, nNag, nSweep, setupArg, nLearned,
 		nQuiet.Enabled, nQuiet.Start, nQuiet.End, nQuiet.Days, nQuiet.Timezone, nQuiet.AllowVIP,
-		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays).Scan(&touched)
+		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			// A true no-op: no SQL error occurred, so RELEASE rather than ROLLBACK.
@@ -282,6 +297,19 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 	}
 	if _, err := tx.AppendChange(ctx, ObjectDeskPreferences, tx.userID, OpUpdated); err != nil {
 		return err
+	}
+	// "Search inside attachments" changed (ADR-058 §9), and what that means
+	// happens in THIS transaction, so the switch and its consequence cannot be
+	// seen apart: off deletes every stored text (and tells the indexer to drop it,
+	// one Email change row per message that had some); on queues the backfill.
+	if nAttach != current.AttachmentSearchEnabled {
+		if !nAttach {
+			if err := tx.purgeAttachmentText(ctx); err != nil {
+				return err
+			}
+		} else if _, err := tx.EnsureAttachmentBackfill(ctx, time.Now().UTC(), ulid.ULID{}); err != nil {
+			return err
+		}
 	}
 	return nil
 }

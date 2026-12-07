@@ -38,6 +38,7 @@ export const OPERATOR_NAMES = [
   "subject",
   "body",
   "filename",
+  "attachment",
   "label",
   "account",
   "area",

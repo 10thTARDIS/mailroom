@@ -97,6 +97,12 @@ type Document struct {
 	Unsubscribe bool         // a List-Unsubscribe header is present
 	DeliveredTo string       // the address it was delivered to (addressed_address)
 	Attachments []Attachment // attachment parts: names and declared types
+
+	// AttachText is the extracted text of the message's Office and OpenDocument
+	// attachments (schema v4, ADR-058 §9), already bounded by the caller and by
+	// MaxAttachTextBytes here. Empty for mail with none, and for every message
+	// whose owner switched "Search inside attachments" off.
+	AttachText string
 }
 
 // The is:/has: atoms a document carries. These are Mailroom's vocabulary, not
@@ -136,6 +142,19 @@ func flagSchemaVersion(atom string) int {
 // them whole buys almost no recall and costs index size linearly. 256 KiB of
 // text is far past the point where a human is still reading.
 const MaxBodyBytes = 256 << 10
+
+// MaxAttachmentTextBytes caps one attachment's text in the index, and
+// MaxAttachTextBytes the whole message's. The extractor already refuses a
+// document over 1,000,000 characters (ADR-058 §3), so one attachment is at most
+// that many characters: 1 MiB covers it for Latin text (one byte a character) and
+// clips the rare multi-byte document at about a third of a million characters,
+// which is more than a person reads. Index size grows with these, and a mailbox
+// of spreadsheets is the case the caps are for: they are a floor under cost, not
+// a feature, and the report counts what the extractor refused for size.
+const (
+	MaxAttachmentTextBytes = 1 << 20
+	MaxAttachTextBytes     = 2 << 20
+)
 
 // Values returns the normalized index-time values of field f for this document.
 // It is the SINGLE source of truth for how a Document maps onto index fields, so
@@ -210,6 +229,8 @@ func (d Document) Values(f Field) []string {
 		return nonEmpty(d.Subject)
 	case FieldBody:
 		return nonEmpty(clipUTF8(d.Body, MaxBodyBytes))
+	case FieldAttachText:
+		return nonEmpty(clipUTF8(d.AttachText, MaxAttachTextBytes))
 	case FieldPeople:
 		return nonEmpty(d.peopleText())
 	case FieldFuzzy:

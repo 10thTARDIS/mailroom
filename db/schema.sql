@@ -1349,6 +1349,14 @@ CREATE TABLE app.attachments (
   -- `messages=50` every thirty seconds. See store/rescan.go's rescanDueSQL.
   attempted_at           timestamptz,
   attempted_db_version   integer,
+  -- SEARCH-INSIDE-ATTACHMENTS RECORD (migration 00106, ADR-058 §9): what became
+  -- of this part's text extraction. NULL text_state = pending; 'extracted';
+  -- 'refused' (text_reason says why); 'failed' (transient faults exhausted).
+  -- Declared LAST (ADD COLUMN append order; migrate-check diffs it).
+  text_state             text,
+  text_reason            text,
+  text_attempts          smallint NOT NULL DEFAULT 0,
+  text_at                timestamptz,
   UNIQUE (message_id, part_path)
 );
 ALTER TABLE app.attachments ENABLE ROW LEVEL SECURITY;
@@ -1369,6 +1377,15 @@ CREATE INDEX attachments_user_part_hash ON app.attachments (user_id, part_hash)
 -- tried this row at this signature version". Not partial — the IS NULL arm is
 -- the one that matches every row no pass has ever visited.
 CREATE INDEX attachments_user_attempted_version ON app.attachments (user_id, attempted_db_version);
+-- The extraction queue: only parts that could be an Office or OpenDocument file
+-- AND have not been visited. Small by construction (it empties as the backfill
+-- runs), so "what is left to do" costs the work left and not the mailbox. The
+-- predicate is repeated verbatim by store.textCandidateSQL; the planner matches
+-- them structurally, so change both or neither.
+CREATE INDEX attachments_user_text_pending ON app.attachments (user_id, message_id)
+  WHERE text_state IS NULL
+    AND (filename ~* '\.(docx|xlsx|pptx|odt|ods|odp|docm|dotm|xlsm|xltm|xlam|pptm|potm|ppsm|ppam|sldm|doc|dot|xls|xlt|xla|ppt|pps|pot|xlsb)$'
+         OR content_type ~* 'opendocument|openxmlformats|macroenabled|msword|ms-excel|ms-powerpoint');
 
 -- A human's override of a quarantine, keyed on CONTENT (migration 00044, #396,
 -- ADR-027 §8). ⚠ THIS IS WHERE §5'S FIFTH STATE MOVED: `released` was modelled
@@ -3968,7 +3985,11 @@ CREATE TABLE app.desk_preferences (
   -- Declared LAST (ADD COLUMN append order; migrate-check).
   nudge_outbound_enabled boolean  NOT NULL DEFAULT true,
   nudge_inbound_enabled  boolean  NOT NULL DEFAULT false,
-  nudge_inbound_days     smallint NOT NULL DEFAULT 3 CHECK (nudge_inbound_days >= 1 AND nudge_inbound_days <= 14)
+  nudge_inbound_days     smallint NOT NULL DEFAULT 3 CHECK (nudge_inbound_days >= 1 AND nudge_inbound_days <= 14),
+  -- SEARCH INSIDE ATTACHMENTS' off switch (migration 00106, ADR-058 §9). Default
+  -- ON (operator decision). Off stops extraction and deletes the stored text.
+  -- Declared LAST (ADD COLUMN append order; migrate-check).
+  attachment_search_enabled boolean NOT NULL DEFAULT true
 );
 ALTER TABLE app.desk_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.desk_preferences FORCE ROW LEVEL SECURITY;
@@ -4363,6 +4384,28 @@ CREATE INDEX learned_sender_events_by_user ON app.learned_sender_events (user_id
 ALTER TABLE app.learned_sender_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.learned_sender_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY learned_sender_events_isolation ON app.learned_sender_events
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+-- THE EXTRACTED TEXT OF OFFICE AND ODF ATTACHMENTS (migration 00106, ADR-058 §9),
+-- sealed under the user's mail key. The search index replaces a message's whole
+-- document on every change, so the text has to be somewhere it can be put back
+-- from. Cascades with its attachment and message; deleted when the setting goes
+-- off. Not a JMAP-visible object: the Email change row is written by the code
+-- that writes this row.
+CREATE TABLE app.attachment_text (
+  attachment_id app.ulid PRIMARY KEY REFERENCES app.attachments(id) ON DELETE CASCADE,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  message_id    app.ulid NOT NULL REFERENCES app.messages(id) ON DELETE CASCADE,
+  sealed        bytea NOT NULL,
+  chars         integer NOT NULL CHECK (chars >= 0),
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX attachment_text_user_message ON app.attachment_text (user_id, message_id);
+ALTER TABLE app.attachment_text ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.attachment_text FORCE ROW LEVEL SECURITY;
+CREATE POLICY attachment_text_isolation ON app.attachment_text
   FOR ALL TO mailroom_app
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
@@ -4788,6 +4831,10 @@ GRANT SELECT, INSERT, UPDATE ON app.learned_sender_forgotten TO mailroom_app;
 
 -- Learned-sorting activity events (migration 00104): written once, never changed.
 GRANT SELECT, INSERT ON app.learned_sender_events TO mailroom_app;
+
+-- Extracted attachment text (migration 00106): replaced when re-extracted, deleted
+-- when the setting goes off.
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.attachment_text TO mailroom_app;
 
 -- Local DKIM verdicts (#776): written once with the message, gone with it; no UPDATE.
 GRANT SELECT, INSERT, DELETE ON app.message_local_auth TO mailroom_app;
