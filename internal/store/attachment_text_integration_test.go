@@ -593,3 +593,77 @@ func TestTextCensus(t *testing.T) {
 		t.Error("enabled = false for a user who never touched the setting: the default is on")
 	}
 }
+
+// A release re-queues exactly the parts that were refused as held, for that
+// content, and only while the setting is on; other refusals stand.
+func TestReleaseRequeuesOnlyHeldRefusals(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	uid := mustULID(t, a.ID)
+	s := h.appStore()
+	msg := seedTextMessage(t, h, uid, "rel", time.Now(), officeRows()[:2])
+	p := pendingParts(t, h, uid, msg)
+	hash1, hash2 := sha256.Sum256([]byte("c1")), sha256.Sum256([]byte("c2"))
+	for i, hh := range [][32]byte{hash1, hash2} {
+		if _, err := h.super.Exec(ctx, `UPDATE app.attachments SET part_hash=$2 WHERE id=$1`, p[i].AttachmentID.String(), hh[:]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, err := tx.RecordTextOutcomes(ctx, msg, []TextOutcome{
+			{AttachmentID: p[0].AttachmentID, State: TextRefused, Reason: "quarantined"},
+			{AttachmentID: p[1].AttachmentID, State: TextRefused, Reason: "quarantined"}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UserTx(ctx, uid, func(tx *UserTx) error {
+		_, _, err := tx.ReleaseAttachment(ctx, msg, p[0].PartPath)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	state := func(i int) *string {
+		var st *string
+		if err := h.super.QueryRow(ctx, `SELECT text_state FROM app.attachments WHERE id=$1`, p[i].AttachmentID.String()).Scan(&st); err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	if state(0) != nil {
+		t.Error("the released part is not pending again")
+	}
+	if st := state(1); st == nil || *st != TextRefused {
+		t.Error("a part with different content was reset by the release")
+	}
+	if jobsOfKind(t, h, a.ID, AttachmentExtractJobKind) != 1 {
+		t.Error("the release did not queue one extraction job")
+	}
+}
+
+// The report's clipped count: only text over the per-attachment index cap.
+func TestCensusCountsAttachmentsClippedByTheIndex(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	uid := mustULID(t, a.ID)
+	msg := seedTextMessage(t, h, uid, "clip", time.Now(), officeRows()[:2])
+	p := pendingParts(t, h, uid, msg)
+	if err := h.appStore().UserTx(ctx, uid, func(tx *UserTx) error {
+		small, big := extracted(p[0].AttachmentID, "x"), extracted(p[1].AttachmentID, "y")
+		small.Bytes, big.Bytes = IndexClipBytes, IndexClipBytes+1
+		_, err := tx.RecordTextOutcomes(ctx, msg, []TextOutcome{small, big})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var c TextCensus
+	if err := h.appStore().UserTx(ctx, uid, func(tx *UserTx) error {
+		var e error
+		c, e = tx.TextCensus(ctx)
+		return e
+	}); err != nil || c.ClippedByIndex != 1 {
+		t.Errorf("clipped = %d (%v), want 1: exactly at the cap is not clipped", c.ClippedByIndex, err)
+	}
+}

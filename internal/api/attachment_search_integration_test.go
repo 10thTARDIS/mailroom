@@ -361,3 +361,74 @@ func TestOneUserCannotSeeOrTriggerAnothersAttachmentText(t *testing.T) {
 		t.Errorf("CONTROL FAILED: A's own text source: %v %v", own, err)
 	}
 }
+
+// Releasing a held attachment makes its words searchable: the refusal as held is
+// cleared and the message queued in the release's transaction, and the job then
+// extracts it. Controls: before the release it is refused and not found; with the
+// setting off the release queues nothing.
+func TestReleasingAHeldAttachmentMakesItSearchable(t *testing.T) {
+	h := newComposeHarness(t)
+	a, _ := seedTwo(t, h.super)
+	r := newASRig(t, h, a)
+	ctx := context.Background()
+	msg := r.seed(rawWithOffice(docxBytes(t, "released-zeppelin-words"), "plan.docx", docxMIME), map[string]string{"2": "flagged"})
+	if _, err := r.w.ExtractMessage(ctx, a.UserID, msg); err != nil {
+		t.Fatal(err)
+	}
+	if state, reason, _ := r.state(msg); state != "refused" || reason != "quarantined" {
+		t.Fatalf("CONTROL FAILED: held attachment recorded %q/%q", state, reason)
+	}
+	if got := r.found("released-zeppelin-words"); len(got) != 0 {
+		t.Fatalf("CONTROL FAILED: found while held: %v", got)
+	}
+	jobs := func() int {
+		var n int
+		if err := h.super.QueryRow(ctx, `SELECT count(*) FROM app.jobs WHERE user_id=$1 AND kind=$2 AND state='pending'`,
+			a.UserID.String(), store.AttachmentExtractJobKind).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := jobs()
+	release := func() {
+		if err := h.api.store.UserTx(ctx, a.UserID, func(tx *store.UserTx) error {
+			_, _, err := tx.ReleaseAttachment(ctx, msg, "2")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	release()
+	if state, _, _ := r.state(msg); state != "" {
+		t.Errorf("after release the part is %q, want pending", state)
+	}
+	if jobs() != before+1 {
+		t.Fatalf("release queued %d extract jobs, want 1", jobs()-before)
+	}
+	uid := a.UserID
+	if err := r.w.HandleExtract(ctx, store.Job{UserID: &uid, Payload: []byte(`{"message_id":"` + msg.String() + `"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.found("released-zeppelin-words"); len(got) != 1 || got[0] != msg {
+		t.Errorf("after release and extraction: %v", got)
+	}
+
+	// Setting off: a release of another held attachment resets and queues nothing.
+	off := false
+	if err := h.api.store.UserTx(ctx, a.UserID, func(tx *store.UserTx) error {
+		return tx.UpdateDeskPreferences(ctx, store.DeskPreferencesPatch{AttachmentSearchEnabled: &off})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	msg2 := r.seed(rawWithOffice(docxBytes(t, "second-held-words"), "plan.docx", docxMIME), map[string]string{"2": "flagged"})
+	before = jobs()
+	if err := h.api.store.UserTx(ctx, a.UserID, func(tx *store.UserTx) error {
+		_, _, err := tx.ReleaseAttachment(ctx, msg2, "2")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if jobs() != before {
+		t.Error("a release queued extraction while the setting is off")
+	}
+}

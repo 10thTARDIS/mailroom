@@ -47,6 +47,11 @@ const (
 	TextFailed    = "failed"
 )
 
+// IndexClipBytes is the most text of ONE attachment the search index takes
+// (search.MaxAttachmentTextBytes is defined as this). A stored text longer than
+// this is indexed in part, and the report counts those.
+const IndexClipBytes = 1 << 20
+
 // MaxTextAttempts is how many transient faults one attachment is given before it
 // is recorded as failed and left alone.
 const MaxTextAttempts = 3
@@ -247,6 +252,7 @@ type TextOutcome struct {
 	// of the text (the value of extracted_text_hash).
 	Sealed   []byte
 	Chars    int
+	Bytes    int
 	TextHash []byte
 }
 
@@ -284,11 +290,11 @@ func (tx *UserTx) RecordTextOutcomes(ctx context.Context, messageID ulid.ULID, o
 				continue
 			}
 			if _, err := tx.tx.Exec(ctx, `
-				INSERT INTO app.attachment_text (attachment_id, user_id, message_id, sealed, chars)
-				VALUES ($1, $2, $3, $4, $5)
+				INSERT INTO app.attachment_text (attachment_id, user_id, message_id, sealed, chars, bytes)
+				VALUES ($1, $2, $3, $4, $5, $6)
 				ON CONFLICT (attachment_id) DO UPDATE
-				   SET sealed = EXCLUDED.sealed, chars = EXCLUDED.chars, created_at = now()`,
-				o.AttachmentID.String(), tx.userID.String(), messageID.String(), o.Sealed, o.Chars); err != nil {
+				   SET sealed = EXCLUDED.sealed, chars = EXCLUDED.chars, bytes = EXCLUDED.bytes, created_at = now()`,
+				o.AttachmentID.String(), tx.userID.String(), messageID.String(), o.Sealed, o.Chars, o.Bytes); err != nil {
 				return false, fmt.Errorf("store: write attachment text: %w", err)
 			}
 			stored = true
@@ -431,6 +437,10 @@ type TextCensus struct {
 	// NewestPending is when the newest such message was received: the position
 	// the newest-first backfill has reached ("nil" when nothing is pending).
 	NewestPending *time.Time
+	// ClippedByIndex is how many extracted attachments have more text than the
+	// index takes per attachment (IndexClipBytes): indexed in part. The per-message
+	// total cap can clip further and is not counted here.
+	ClippedByIndex int64
 	// Enabled is the user's switch.
 	Enabled bool
 	// BackfillQueued reports whether a backfill job is outstanding.
@@ -482,10 +492,71 @@ func (tx *UserTx) TextCensus(ctx context.Context) (TextCensus, error) {
 		return c, fmt.Errorf("store: text census position: %w", err)
 	}
 	if err := tx.tx.QueryRow(ctx, `
+		SELECT count(*) FROM app.attachment_text WHERE user_id = $1 AND bytes > $2`,
+		tx.userID.String(), IndexClipBytes).Scan(&c.ClippedByIndex); err != nil {
+		return c, fmt.Errorf("store: text census clipped: %w", err)
+	}
+	if err := tx.tx.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM app.jobs
 		                WHERE user_id = $1 AND kind = $2 AND state IN ('pending', 'running'))`,
 		tx.userID.String(), AttachmentBackfillJobKind).Scan(&c.BackfillQueued); err != nil {
 		return c, fmt.Errorf("store: text census job: %w", err)
 	}
 	return c, nil
+}
+
+// requeueReleasedText puts back to "not yet visited" every attachment carrying
+// the released content whose text was refused BECAUSE IT WAS HELD, and queues one
+// extraction job per message, in the release's own transaction, but only when the
+// user's switch is on (off leaves nothing recorded to reset). A release is the
+// user saying the bytes are fine: the words inside should then be searchable.
+// The job still runs the whole gate sequence, so a release of other content, or
+// a re-flag, changes nothing about what it may read.
+func (tx *UserTx) requeueReleasedText(ctx context.Context, partHash []byte) error {
+	on, err := tx.AttachmentSearchEnabled(ctx)
+	if err != nil || !on {
+		return err
+	}
+	rows, err := tx.tx.Query(ctx, `
+		UPDATE app.attachments
+		   SET text_state = NULL, text_reason = NULL, text_attempts = 0, text_at = NULL
+		 WHERE user_id = $1 AND part_hash = $2
+		   AND text_state = 'refused' AND text_reason = 'quarantined'
+		RETURNING message_id`, tx.userID.String(), partHash)
+	if err != nil {
+		return fmt.Errorf("store: requeue released text: %w", err)
+	}
+	seen := map[string]bool{}
+	var msgs []string
+	for rows.Next() {
+		var m string
+		if err := rows.Scan(&m); err != nil {
+			rows.Close()
+			return fmt.Errorf("store: scan released message: %w", err)
+		}
+		if !seen[m] {
+			seen[m] = true
+			msgs = append(msgs, m)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("store: requeue released text: %w", err)
+	}
+	for _, m := range msgs {
+		payload, err := json.Marshal(AttachmentExtractPayload{MessageID: m})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.tx.Exec(ctx, `
+			INSERT INTO app.jobs (id, user_id, kind, fire_at, payload, idempotency_key)
+			VALUES ($1, $2, $3, now(), $4, $5)
+			ON CONFLICT (idempotency_key) WHERE state IN ('pending', 'running')
+			DO NOTHING`,
+			NewULID().String(), tx.userID.String(), AttachmentExtractJobKind, payload,
+			AttachmentExtractJobKind+":"+m); err != nil {
+			return fmt.Errorf("store: enqueue released text: %w", err)
+		}
+	}
+	return nil
 }

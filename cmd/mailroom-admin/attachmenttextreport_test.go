@@ -23,7 +23,7 @@ func TestAttachmentTextReportPrintsCountsAndNoNames(t *testing.T) {
 			{Format: "macro-enabled", Eligible: 9, Refused: 9},
 			{Format: "xlsx", Eligible: 31, Extracted: 15, Refused: 0, Pending: 15, Failed: 1},
 		},
-		PendingMessages: 42, NewestPending: &newest, BackfillQueued: true, PerMinute: 10, EstimatedMinutes: 5,
+		ClippedByIndex: 4, PendingMessages: 42, NewestPending: &newest, BackfillQueued: true, PerMinute: 10, EstimatedMinutes: 5,
 	}
 	var b bytes.Buffer
 	printAttachmentTextReport(&b, st)
@@ -39,6 +39,7 @@ func TestAttachmentTextReportPrintsCountsAndNoNames(t *testing.T) {
 		"received 2026-08-14",
 		"about 5 minutes",
 		"job:               queued",
+		"indexed only as far as it: 4",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("report lacks %q:\n%s", want, out)

@@ -4400,6 +4400,8 @@ CREATE TABLE app.attachment_text (
   message_id    app.ulid NOT NULL REFERENCES app.messages(id) ON DELETE CASCADE,
   sealed        bytea NOT NULL,
   chars         integer NOT NULL CHECK (chars >= 0),
+  -- UTF-8 size of the text: what the index's per-attachment cap clips (the report counts it).
+  bytes         integer NOT NULL DEFAULT 0 CHECK (bytes >= 0),
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX attachment_text_user_message ON app.attachment_text (user_id, message_id);

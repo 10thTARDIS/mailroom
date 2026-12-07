@@ -407,7 +407,7 @@ func (w *Worker) visit(ctx context.Context, userID, messageID ulid.ULID, hash []
 			}
 			outcomes = append(outcomes, store.TextOutcome{
 				AttachmentID: p.AttachmentID, State: store.TextExtracted,
-				Sealed: sealed, Chars: out.Result.Characters, TextHash: Hash(out.Result.Text),
+				Sealed: sealed, Chars: out.Result.Characters, Bytes: len(out.Result.Text), TextHash: Hash(out.Result.Text),
 			})
 		}
 	}

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/store"
 )
 
 // SearchBackend is the engine seam (spec §7, ADR-006): "embedded Tantivy behind
@@ -152,7 +154,7 @@ const MaxBodyBytes = 256 << 10
 // of spreadsheets is the case the caps are for: they are a floor under cost, not
 // a feature, and the report counts what the extractor refused for size.
 const (
-	MaxAttachmentTextBytes = 1 << 20
+	MaxAttachmentTextBytes = store.IndexClipBytes
 	MaxAttachTextBytes     = 2 << 20
 )
 

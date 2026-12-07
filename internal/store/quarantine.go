@@ -193,6 +193,11 @@ func (tx *UserTx) ReleaseAttachment(ctx context.Context, messageID ulid.ULID, pa
 	if err := tx.appendEmailChanges(ctx, affected); err != nil {
 		return nil, nil, err
 	}
+	// A released attachment becomes searchable (ADR-058 §9): its refusal as held is
+	// cleared and its message queued, in this transaction.
+	if err := tx.requeueReleasedText(ctx, st.PartHash); err != nil {
+		return nil, nil, err
+	}
 	return st.PartHash, affected, nil
 }
 

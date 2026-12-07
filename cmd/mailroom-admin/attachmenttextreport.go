@@ -93,6 +93,9 @@ func printAttachmentTextReport(w io.Writer, st attachtext.Status) {
 		p("  %-18s %d\n", r, st.RefusedByReason[r])
 	}
 
+	p("\nIndexed in part\n")
+	p("  attachments over the per-attachment index cap (1 MiB of text), indexed only as far as it: %d\n", st.ClippedByIndex)
+
 	p("\nBackfill (newest mail first)\n")
 	p("  searched so far:   %d of %d attachments\n", st.Searched, st.Candidates)
 	p("  rate:              %d messages a minute, per user\n", st.PerMinute)

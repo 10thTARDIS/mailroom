@@ -51,6 +51,9 @@ type Status struct {
 	// NewestPending is the received time of the newest message still waiting: the
 	// backfill goes newest first, so everything newer than this is done.
 	NewestPending *time.Time
+	// ClippedByIndex is how many extracted attachments the index takes only in
+	// part (their text exceeds the per-attachment cap).
+	ClippedByIndex int64
 	// BackfillQueued reports whether the backfill job is outstanding.
 	BackfillQueued bool
 	// PerMinute is the backfill's rate in messages per minute, and
@@ -98,7 +101,7 @@ func statusFrom(c store.TextCensus, perMinute int) Status {
 	s := Status{
 		Enabled: c.Enabled, RefusedByReason: map[string]int64{},
 		PendingMessages: c.PendingMessages, NewestPending: c.NewestPending,
-		BackfillQueued: c.BackfillQueued, PerMinute: perMinute,
+		BackfillQueued: c.BackfillQueued, PerMinute: perMinute, ClippedByIndex: c.ClippedByIndex,
 	}
 	by := map[string]*FormatCounts{}
 	for _, r := range c.Rows {
