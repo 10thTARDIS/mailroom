@@ -15,6 +15,10 @@ Above an open message, the toolbar always shows the same five actions in the sam
 
 On a phone, or a window 740 px wide or less, the toolbar is docked to the bottom with the same five actions as icons, followed by **More**: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. Each icon carries its name for screen readers, and shows it as a tooltip when you hover over it with a mouse.
 
+## Reading offline
+
+Mail you opened recently, and mail that arrived while Mailroom was open, is kept on this device so it can be read after a reload with no connection. The page says "Offline: showing mail saved on this device"; what you do meanwhile is queued and sent when you are back. An encrypted message is not kept readable: it says to open it online. See [Settings](settings.md#this-device).
+
 ## Remote images
 
 Many emails load pictures from the internet. Doing so tells the sender you opened the message. Mailroom blocks them and shows "Remote images in this message were blocked."

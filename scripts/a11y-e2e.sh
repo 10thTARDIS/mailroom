@@ -216,6 +216,7 @@
 #         A11Y_SHOT_ALL=1 ...                           # the design pictures cover all 18 Settings sections, full height
 #         A11Y_UNIQ_PREFIX=me- scripts/a11y-e2e.sh      # every docker object this run makes carries the prefix
 #         A11Y_SETTINGS_ONLY=1 scripts/a11y-e2e.sh      # only the Settings layout check (exit 38)
+#         A11Y_OFFLINE_ONLY=1 scripts/a11y-e2e.sh       # only the offline reading step (exit 11)
 #         A11Y_CONTRAST_REPORT=1 scripts/a11y-e2e.sh    # measure AAA, gate nothing
 #
 # A11Y_CONTRAST_REPORT=1 is how scripts/a11y-contrast.allow is (re)written: it
@@ -2320,6 +2321,7 @@ CHKC=$(docker create --network "$NET" --shm-size=1g \
   -e A11Y_SHOTS="$([ -n "${A11Y_SHOT_DIR:-}" ] && echo 1 || echo 0)" \
   -e A11Y_SHOTS_ONLY="${A11Y_SHOTS_ONLY:-0}" \
   -e A11Y_SETTINGS_ONLY="${A11Y_SETTINGS_ONLY:-0}" \
+  -e A11Y_OFFLINE_ONLY="${A11Y_OFFLINE_ONLY:-0}" \
   -e A11Y_SHOT_SIZES="${A11Y_SHOT_SIZES:-}" \
   -e A11Y_SHOT_ALL="${A11Y_SHOT_ALL:-0}" \
   -e A11Y_SHOT_SECTIONS="${A11Y_SHOT_SECTIONS:-}" \

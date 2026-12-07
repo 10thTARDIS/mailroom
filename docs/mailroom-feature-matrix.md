@@ -200,7 +200,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Feature | Notes | Target |
 |---|---|---|
 | Cross-device sync (server-authoritative) | Change-log driven (spec §13/§14) | shipped (v1.0.0) |
-| Offline read (web/PWA cache) | Partial: the service worker caches the app shell only, never `/jmap`; the client's persistent store (`localStorage`, not IndexedDB) holds only the offline action queue, optimistic overlay, prefs and search history — no mail. The app opens offline and mail already loaded in an open tab stays readable, but nothing of the mailbox survives a reload while offline | v1.0 (partial) — #44 |
+| Offline read (web/PWA cache) | Shipped (v1.107, ADR-059): a bounded per-user IndexedDB cache (last 200 opened; newest 200 received in 14 days, prefetched most important first; one 48 MiB cap), default on with a per-device switch; the desk's first screen and saved mail render after a reload with no network, marked offline; decrypted PGP content is never stored; cleared on sign-out, revocation and switch-off; reconciled with `/changes`. The service worker still caches the app shell only | shipped — #44 |
 | Offline compose + queued send | Ships already, ahead of its v1.x matrix target | shipped |
 | Offline mail/search/label sync (native) | | v2 — #5 |
 | Offline (desktop thick client) | | v3 — #13 |

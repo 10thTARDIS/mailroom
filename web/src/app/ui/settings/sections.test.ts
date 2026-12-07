@@ -40,7 +40,7 @@ describe("the section mapping", () => {
     expect(ids("accounts")).toEqual(["accounts", "identities", "out-of-office", "notifications"]);
     expect(ids("privacy")).toEqual(["senders", "keys", "api-keys", "activity", "devices"]);
     expect(ids("data")).toEqual(["cleanup", "data"]);
-    expect(ids("device")).toEqual(["appearance"]);
+    expect(ids("device")).toEqual(["appearance", "offline"]);
   });
 
   it("puts the rows that moved where their section is", () => {

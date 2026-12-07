@@ -1886,6 +1886,9 @@ export interface Email {
    * server, on this request, never stored). `false`: it could not be decrypted
    * — no reason is given, by design. `null`: no decryption was attempted. */
   decrypted?: boolean | null;
+  /** CLIENT-SIDE ONLY (ADR-059): set on the offline cache's copy of an
+   * encrypted message, which holds no body at all. Never sent by a server. */
+  offlineStub?: boolean;
   /** urn:mailroom:pgp (#47, ADR-039): the verdict on a PGP/MIME signature - on the
    * message, or inside its decrypted entity - or null when unsigned. Body-only. */
   pgpSignature?: PgpSignature | null;

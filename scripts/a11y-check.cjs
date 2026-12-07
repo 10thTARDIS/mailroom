@@ -1305,6 +1305,21 @@ const SURFACES = [
       });
     },
   },
+  // OFFLINE READING (ADR-059): the switch, its explanation and the stored-count
+  // line, in all three themes.
+  {
+    name: "settings-offline",
+    async open(page) {
+      await load(page, "#/settings/offline");
+      await waitForSelectorD(page, "#setting-body-offline input[type=checkbox]", { timeout: 30000 });
+      await until("settings-offline: the stored line has been read", 30000, () =>
+        page.evaluate(() => {
+          const el = document.querySelector("[data-testid=offline-stored]");
+          return !!el && el.textContent.trim() !== "";
+        }),
+      );
+    },
+  },
   // THE SETTINGS PAGE'S SECTIONS (v1.105 beta 3, #30): one section from each of the
   // five groups, each audited in all three themes. This (`settings`) is the page
   // with its default section and the section column; `settings-section-open`
@@ -5194,6 +5209,197 @@ async function announcementScript(page, cdp) {
   }, 8);
   announce("fault-recovered", await axCDP(cdp, "p.desk-header"), recovered);
   console.log('announce fault    ok_sentence_before="' + okSentence + '"');
+
+  await offlineReadingStep(page);
+}
+
+/**
+ * THE SERVER UNREACHABLE, as the page sees it: every /jmap and /.well-known
+ * request is refused at the network level, while the app shell and its assets
+ * still load.
+ *
+ * ⚠ WHY NOT `setOfflineMode`. This lane serves the app over plain HTTP at a
+ * hostname that is not localhost, which is not a secure context: the browser does
+ * not register the service worker here, so with the whole network down a reload has
+ * no app shell to load and lands on chrome-error. That is the SERVICE WORKER's
+ * contract (ADR-016, unchanged), not this feature's. What this feature adds is what
+ * the app does when it loads and cannot reach the server, and that is exactly what
+ * refusing /jmap reproduces: `client.connect()` fails with a transport error.
+ */
+async function serverUnreachable(page, on) {
+  if (on) {
+    const handler = (req) => {
+      const p = new URL(req.url()).pathname;
+      if (p.startsWith("/jmap") || p.startsWith("/.well-known")) req.abort("internetdisconnected").catch(() => {});
+      else req.continue().catch(() => {});
+    };
+    page.__unreachable = handler;
+    await page.setRequestInterception(true);
+    page.on("request", handler);
+  } else {
+    if (page.__unreachable) page.off("request", page.__unreachable);
+    page.__unreachable = null;
+    await page.setRequestInterception(false);
+  }
+}
+
+/** What the offline cache holds, by kind, read straight from IndexedDB (null: no database). */
+async function offlineCacheKinds(page) {
+  return page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const r = indexedDB.open("mailroom-offline-v1");
+        r.onerror = () => resolve(null);
+        r.onsuccess = () => {
+          const db = r.result;
+          try {
+            const q = db.transaction("meta").objectStore("meta").getAll();
+            q.onsuccess = () => {
+              const o = {};
+              for (const m of q.result) o[m.kind] = (o[m.kind] || 0) + 1;
+              db.close();
+              resolve(o);
+            };
+            q.onerror = () => resolve(null);
+          } catch (e) {
+            resolve(null);
+          }
+        };
+      }),
+  );
+}
+
+/**
+ * ---- 9. OFFLINE READING (ADR-059, #44) --------------------------------------
+ *
+ * Load the desk, open a message, go offline, RELOAD, and read it: the banner, the
+ * message and the desk's rows all come from this device. Then the NEGATIVE CONTROL,
+ * in the same run: with the cache emptied the same offline reload shows nothing, so
+ * "the message was visible" cannot be the service worker or a leftover tab. Then
+ * back online: the banner goes and the live app returns.
+ *
+ * ⚠ WHAT IT DOES NOT COVER, and why: the NEW-mail path (mail that arrives and is
+ * never opened) is proven in core/offlineMirror.test.ts. The fixture's mail is
+ * dated in September and the cache only prefetches mail from the last 14 days, so
+ * nothing in this mailbox is "new" to it; asserting prefetch here would assert
+ * about an empty set.
+ */
+async function offlineReadingStep(page) {
+  console.log("--- offline reading (ADR-059)");
+  const plain = FIX.messages.find((m) => m.subject === "Lunch on Thursday?") || FIX.messages[0];
+  const fail = (what) => new Fail(11, "NOSTEP offline: " + what);
+
+  await gotoHash(page, "#/inbox/all");
+  await waitForDesk(page);
+  const deskRows = await page.evaluate(() => document.querySelectorAll("#desk-grid li.desk-item-row").length);
+  if (deskRows < 1) throw fail("the online desk has no rows to compare against");
+  await until("offline: the desk snapshot is on disk", 45000, async () => {
+    const k = await offlineCacheKinds(page);
+    return !!k && (k.snap || 0) >= 2 && (k.desk || 0) >= 1;
+  }, 10);
+
+  await gotoHash(page, "#/all?m=" + plain.id);
+  await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
+  await until("offline: the open message is " + JSON.stringify(plain.subject), 30000, () =>
+    page.evaluate((s) => {
+      const h = document.querySelector("h1.thread-subject");
+      return !!h && h.textContent.indexOf(s) >= 0;
+    }, plain.subject),
+  );
+  await until("offline: the opened message is on disk", 30000, async () => {
+    const k = await offlineCacheKinds(page);
+    return !!k && (k.msg || 0) >= 1;
+  }, 10);
+  const paneText = () => page.evaluate(() => (document.querySelector("aside.thread-pane") || {}).innerText || "");
+  const onlineLines = (await paneText()).split("\n").map((l) => l.trim()).filter((l) => l.length >= 12);
+  if (onlineLines.length < 2) throw fail("the online pane has too little text to compare: " + JSON.stringify(onlineLines));
+  const onlineBanner = await page.evaluate(() => !!document.querySelector(".offline-cache-banner"));
+  if (onlineBanner) throw fail("the offline banner is showing while online");
+
+  // ---- go offline and reload ----------------------------------------------
+  await serverUnreachable(page, true);
+  try {
+    await settled(page, "offline reload", () => page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }));
+  } catch (e) {
+    const probe = await page.evaluate(() => ({
+      onLine: navigator.onLine,
+      sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
+    })).catch(() => ({ unreadable: true }));
+    throw fail("the page did not load offline (" + String(e.message).slice(0, 100) + ") " + JSON.stringify(probe));
+  }
+  try {
+    await until("offline: the banner says the mail is from this device", 45000, () =>
+      page.evaluate(() => {
+        const b = document.querySelector(".offline-cache-banner");
+        return !!b && b.textContent.trim() === "Offline: showing mail saved on this device";
+      }),
+    );
+  } catch (e) {
+    // SAY WHAT THE PAGE HAD: a missing banner is one of four different worlds.
+    const diag = await page.evaluate(() => ({
+      user: window.localStorage.getItem("mailroom.offlineReading.user"),
+      wipe: window.localStorage.getItem("mailroom.offlineReading.wipe"),
+      enabled: window.localStorage.getItem("mailroom.offlineReading.v1"),
+      hash: window.location.hash,
+      body: (document.body.innerText || "").replace(/\s+/g, " ").slice(0, 400),
+    }));
+    diag.kinds = await offlineCacheKinds(page);
+    throw fail(String(e.message).slice(0, 80) + " :: " + JSON.stringify(diag) + " :: issues=" + JSON.stringify(recentPageIssues.filter((x) => x.indexOf("ERR_INTERNET_DISCONNECTED") < 0).slice(-12).map((x) => x.slice(0, 600))));
+  }
+  await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
+  await until("offline: the saved message is on screen", 30000, () =>
+    page.evaluate((s) => {
+      const h = document.querySelector("h1.thread-subject");
+      return !!h && h.textContent.indexOf(s) >= 0;
+    }, plain.subject),
+  );
+  const offlineText = await paneText();
+  const missing = onlineLines.filter((l) => offlineText.indexOf(l) < 0);
+  if (missing.length > Math.floor(onlineLines.length / 2)) {
+    throw fail("the offline pane lost the message text: missing " + JSON.stringify(missing.slice(0, 4)));
+  }
+  if (SHOTS) await page.screenshot({ path: "/tmp/shots/offline-message.png" });
+  console.log("offline reload    banner=yes subject=yes lines_kept=" + (onlineLines.length - missing.length) + "/" + onlineLines.length);
+
+  // The desk's first screen, from the cache.
+  await gotoHash(page, "#/inbox/all");
+  await waitForDesk(page);
+  const offlineRows = await page.evaluate(() => document.querySelectorAll("#desk-grid li.desk-item-row").length);
+  if (offlineRows < 1) throw fail("the desk shows no saved rows offline");
+  if (SHOTS) await page.screenshot({ path: "/tmp/shots/offline-desk.png" });
+  console.log("offline desk      rows=" + offlineRows + " (online " + deskRows + ")");
+
+  // ---- NEGATIVE CONTROL: empty the cache, reload offline, and see nothing ---
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.localStorage.removeItem("mailroom.offlineReading.user");
+        const r = indexedDB.deleteDatabase("mailroom-offline-v1");
+        r.onsuccess = r.onerror = r.onblocked = () => resolve(true);
+      }),
+  );
+  await gotoHash(page, "#/all?m=" + plain.id);
+  await settled(page, "offline reload (cache emptied)", () => page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }));
+  await sleep(4000);
+  const control = await page.evaluate((s) => {
+    const h = document.querySelector("h1.thread-subject");
+    return {
+      banner: !!document.querySelector(".offline-cache-banner"),
+      subject: !!h && h.textContent.indexOf(s) >= 0,
+    };
+  }, plain.subject);
+  if (control.banner || control.subject) {
+    throw new Fail(10, "CONTROLPASSED offline: with the cache emptied the offline reload still showed " + JSON.stringify(control));
+  }
+
+  // ---- back online ----------------------------------------------------------
+  await serverUnreachable(page, false);
+  await gotoHash(page, "#/inbox/all");
+  await settled(page, "back online", () => page.reload({ waitUntil: "networkidle2", timeout: 60000 }));
+  await waitForDesk(page);
+  const stillBanner = await page.evaluate(() => !!document.querySelector(".offline-cache-banner"));
+  if (stillBanner) throw fail("the offline banner stayed after the network came back");
+  console.log("offline control   emptied cache shows nothing; back online banner=no");
 }
 
 /**
@@ -10278,7 +10484,7 @@ async function designShots(page) {
   if (all) {
     sections.length = 0;
     sections.push(["00-top", "#/settings"]);
-    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance"]) {
+    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance", "offline"]) {
       sections.push([id, "#/settings/" + id]);
       // The Rules page again with one server filter built through it.
       if (id === "rules") sections.push(["rules-filled", "#/settings/rules", serverFiltersFill]);
@@ -10501,6 +10707,12 @@ async function main() {
     await learnedSenderSurfaces(page, cdp);
     if (SHOTS) await designShots(page);
     // A11Y_SETTINGS_ONLY=1 runs the Settings layout check alone (to probe it against a build).
+    // A11Y_OFFLINE_ONLY=1 runs the offline reading step alone.
+    if (process.env.A11Y_OFFLINE_ONLY === "1") {
+      await offlineReadingStep(page);
+      console.log("A11Y_OFFLINE_ONLY: stopping after the offline reading step");
+      process.exit(0);
+    }
     if (process.env.A11Y_SETTINGS_ONLY === "1") {
       await settingsIntegratedSurfaces(page);
       console.log("A11Y_SETTINGS_ONLY: stopping after the Settings layout check");

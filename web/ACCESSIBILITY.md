@@ -431,3 +431,31 @@ The sender card's short actions keep their long names ("Always show images from 
 because a visible word has to be found in the name as a WORD (axe's
 label-content-name-mismatch). The card's menus open in flow on a desktop and fixed to
 the bottom of the screen on a phone, so none is cut off.
+
+## Offline reading (v1.107, ADR-059)
+
+Two surfaces were added, and both follow rules already in this file.
+
+**The offline banner.** When a load could not reach the server and the page was
+restored from this device's saved mail, a `role="status"` banner in the shell reads
+"Offline: showing mail saved on this device", beside the existing offline banner and in
+the same place. It is a banner, not a toast, so it does not time out and is not a second
+live region competing for the one in the header (it appears with the page, and is read
+once by being first in the reading order, not announced). It is present exactly while the
+page shows saved mail; the lane asserts both that it is there after the offline reload and
+that it is absent in the same session online.
+
+**Settings, This device, Offline reading.** A section like the others: an `h2`, one
+`fieldset` with a `legend`, and one checkbox whose accessible name is its visible text
+("Keep recently read mail on this device for offline reading": the `label` wraps the
+input, WCAG 2.5.3). The explanation, the exclusions (encrypted messages, attachments, remote
+images), the ranking sentence and the stored-count line are printed in the page, not behind
+a disclosure (the Settings nothing-hidden rule). The count line is plain text, not a live
+region: it changes as mail arrives, and an announcement per message would be noise.
+
+An encrypted message offline shows a `role="status"` line in place of its body saying it is
+not saved on this device, so the pane is never silently empty.
+
+The lane (`scripts/a11y-e2e.sh`) adds this section to the Settings walk (axe, SETTINGSFIT and
+SETTINGSSTYLE apply as to every section) and an OFFLINE step: load, open a message, switch
+the browser offline, reload, and read the message, the banner and the desk's saved rows.
