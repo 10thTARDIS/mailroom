@@ -9,7 +9,9 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**v1.107 (in progress).**
+## [1.107.0-beta.3] — 2026-12-07
+
+**v1.107 beta 3: search inside attachments.** A search now finds the words inside Word, Excel, PowerPoint and OpenDocument attachments, for new mail and, gradually, for the mail you already have.
 
 ### Search inside attachments
 
