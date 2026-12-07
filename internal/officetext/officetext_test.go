@@ -271,9 +271,12 @@ func TestMacroEnabledIsRefusedNotStripped(t *testing.T) {
 func TestZipBombIsRefusedAndMemoryStaysBounded(t *testing.T) {
 	// ~96 MiB of 'a' inside one <w:t>: deflates to ~100 KB.
 	const decompressed = 96 << 20
-	doc := xmlHead + `<w:document ` + nsW + `><w:body><w:p><w:r><w:t>` + strings.Repeat("a", decompressed) + `</w:t></w:r></w:p></w:body></w:document>`
-	b := rawZip(t, "word/document.xml", []byte(doc), uint64(len(doc)), ent{"[Content_Types].xml", contentTypes("")})
-	doc = ""
+	// Built in a closure so the 96 MiB string is unreachable (collectable) before
+	// the memory measurement below.
+	b := func() []byte {
+		doc := xmlHead + `<w:document ` + nsW + `><w:body><w:p><w:r><w:t>` + strings.Repeat("a", decompressed) + `</w:t></w:r></w:p></w:body></w:document>`
+		return rawZip(t, "word/document.xml", []byte(doc), uint64(len(doc)), ent{"[Content_Types].xml", contentTypes("")})
+	}()
 	if len(b) > 1<<20 {
 		t.Fatalf("fixture is %d bytes compressed; it is not a bomb", len(b))
 	}
