@@ -104,6 +104,7 @@ describe("an Office or ODF preview", () => {
     ["encrypted", "Can't preview: this document is password-protected."],
     ["legacyFormat", "Can't preview: this is an older binary Office format. Download it to open it."],
     ["quarantined", "Can't preview: this attachment is held. Release it first to preview it."],
+    ["busy", "Can't preview: Mailroom is busy previewing other documents; try again in a moment."],
   ])("explains a %s refusal in plain English and shows no text", async (reason, sentence) => {
     client.blobPreviewText.mockResolvedValue({
       available: false,

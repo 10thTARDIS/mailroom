@@ -127,6 +127,12 @@ func (r *run) odf(format Format) error {
 				if n > 1000 {
 					n = 1000
 				}
+				if inCell {
+					// A cell's text is flattened to one line, which collapses a run
+					// of spaces to one. Writing the run into the cell first would
+					// let a short element cost a thousand bytes of memory.
+					n = 1
+				}
 				return false, emit(strings.Repeat(" ", n))
 			case t.Name.Space == nsDraw && t.Name.Local == "page" && format == FormatODP:
 				slide++

@@ -597,6 +597,8 @@ const en = {
     "Can't preview: this file looks like a program or is not what its name says it is.",
   "attachment.office.unavailable":
     "Can't preview: this attachment is part of an encrypted message. Download it to open it.",
+  "attachment.office.busy":
+    "Can't preview: Mailroom is busy previewing other documents; try again in a moment.",
   "attachment.truncated": "Preview shortened — download the file to see all of it.",
 
   // The malware-quarantine chip (#396/#412). A withheld part is NEITHER a

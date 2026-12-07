@@ -26,6 +26,7 @@ const CODES = [
   "quarantined",
   "risky",
   "unavailable",
+  "busy",
 ] as const;
 
 export function officeRefusalText(reason: string, serverMessage: string): string {

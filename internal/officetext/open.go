@@ -362,7 +362,11 @@ func (r *run) ooxmlNotMacro() error {
 	err := r.walk(f, func(w *walker, tok xml.Token) (bool, error) {
 		if se, ok := tok.(xml.StartElement); ok {
 			for _, a := range se.Attr {
-				if a.Name.Local == "ContentType" && strings.Contains(strings.ToLower(a.Value), "macroenabled") {
+				v := strings.ToLower(a.Value)
+				if a.Name.Local == "ContentType" && (strings.Contains(v, "macroenabled") || strings.Contains(v, "vbaproject")) {
+					macro = true
+				}
+				if a.Name.Local == "PartName" && strings.Contains(v, "vbaproject") {
 					macro = true
 				}
 			}
@@ -374,6 +378,27 @@ func (r *run) ooxmlNotMacro() error {
 	}
 	if macro {
 		return refuse(ReasonMacroEnabled, "content types declare a macro-enabled part")
+	}
+	// A relationship to a VBA project, whatever its target part is called.
+	for name, f := range r.files {
+		if !strings.HasSuffix(name, ".rels") {
+			continue
+		}
+		err := r.walk(f, func(w *walker, tok xml.Token) (bool, error) {
+			if se, ok := tok.(xml.StartElement); ok && se.Name.Local == "Relationship" {
+				typ, _ := attr(se, "", "Type")
+				if lt := strings.ToLower(typ); strings.HasSuffix(lt, "/vbaproject") || strings.HasSuffix(lt, "/vbaprojectsignature") {
+					macro = true
+				}
+			}
+			return false, nil
+		})
+		if err != nil {
+			return err
+		}
+		if macro {
+			return refuse(ReasonMacroEnabled, "a relationship points at a VBA project")
+		}
 	}
 	return nil
 }

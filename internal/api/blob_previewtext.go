@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
@@ -56,7 +57,26 @@ const (
 	previewQuarantined = "quarantined"
 	previewRisky       = "risky"
 	previewUnavailable = "unavailable"
+	previewBusy        = "busy"
 )
+
+// officeSlotWait bounds how long a request waits for an extraction slot. The
+// server sets no per-request deadline, so without this a wait ended only when the
+// client went away.
+var officeSlotWait = 10 * time.Second
+
+// acquireOfficeSlot takes one extraction slot, waiting at most officeSlotWait (and
+// never past ctx). The release func must be called exactly once.
+func acquireOfficeSlot(ctx context.Context) (release func(), ok bool) {
+	wctx, cancel := context.WithTimeout(ctx, officeSlotWait)
+	defer cancel()
+	select {
+	case officeExtractSlots <- struct{}{}:
+		return func() { <-officeExtractSlots }, true
+	case <-wctx.Done():
+		return nil, false
+	}
+}
 
 // officeExtractSlots bounds how many extractions run at once, so a burst of
 // previews cannot hold more than a few documents' decoders in memory together.
@@ -127,6 +147,15 @@ func (a *API) blobPreviewText(ctx context.Context, userID ulid.ULID, rawArgs jso
 		return refused(previewQuarantined, msg)
 	}
 
+	// THE SLOT IS TAKEN BEFORE THE PART IS READ. Reading the raw message and
+	// decoding the part is the other big allocation, so waiting for a slot after it
+	// would let any number of requests hold a decoded attachment while queueing.
+	release, ok := acquireOfficeSlot(ctx)
+	if !ok {
+		return refused(previewBusy, "Can't preview: Mailroom is busy previewing other documents; try again in a moment.")
+	}
+	defer release()
+
 	data, contentType, name, err := a.blobBytes(ctx, userID, ref)
 	if err != nil {
 		return nil, &MethodError{Type: errNotFound, Description: "no such blob"}
@@ -138,12 +167,6 @@ func (a *API) blobPreviewText(ctx context.Context, userID ulid.ULID, rawArgs jso
 		return refused(previewRisky, "Can't preview: this file looks like a program or is not what its name says it is.")
 	}
 
-	select {
-	case officeExtractSlots <- struct{}{}:
-		defer func() { <-officeExtractSlots }()
-	case <-ctx.Done():
-		return nil, &MethodError{Type: errServerFail, Description: "request cancelled"}
-	}
 	extract := a.extractOffice
 	if extract == nil {
 		extract = officetext.Extract

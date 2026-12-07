@@ -810,3 +810,151 @@ func TestEveryZip64TriggerIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// ---- amplification found in review -----------------------------------------
+
+// measure runs one extraction and reports wall time and bytes allocated.
+func measure(b []byte, mime, name string) (Result, time.Duration, uint64, error) {
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	start := time.Now()
+	res, err := extractLim(b, mime, name, Limits{Timeout: time.Minute})
+	d := time.Since(start)
+	runtime.ReadMemStats(&after)
+	return res, d, after.TotalAlloc - before.TotalAlloc, err
+}
+
+const relsNS = `xmlns="http://schemas.openxmlformats.org/package/2006/relationships"`
+
+func TestRepeatedSheetAndSlideIdsAreRefused(t *testing.T) {
+	sheetPkg := func(sheets string) []byte {
+		return zipOf(t,
+			ent{"[Content_Types].xml", contentTypes("")},
+			ent{"xl/workbook.xml", xmlHead + `<workbook ` + nsS + ` ` + nsR + `><sheets>` + sheets + `</sheets></workbook>`},
+			ent{"xl/_rels/workbook.xml.rels", xmlHead + `<Relationships ` + relsNS + `><Relationship Id="rId1" Type="x/worksheet" Target="worksheets/s.xml"/></Relationships>`},
+			ent{"xl/worksheets/s.xml", xmlHead + `<worksheet ` + nsS + `><sheetData><row><c><v>1</v></c></row></sheetData></worksheet>`})
+	}
+	// 100,000 sheets naming one worksheet: it was re-parsed 100,000 times.
+	bad := sheetPkg(strings.Repeat(`<sheet name="S" r:id="rId1"/>`, 100_000))
+	_, d, alloc, err := measure(bad, mimeXLSX, "a.xlsx")
+	wantRefusal(t, err, ReasonMalformed)
+	if d > 20*time.Second || alloc > 64<<20 {
+		t.Errorf("xlsx repeated ids: %s, %d MiB: still re-parsed", d, alloc>>20)
+	}
+	// Control: one sheet extracts.
+	if res := mustExtract(t, sheetPkg(`<sheet name="S" r:id="rId1"/>`), mimeXLSX, "a.xlsx"); !strings.Contains(res.Text, "Sheet: S") {
+		t.Errorf("control: %q", res.Text)
+	}
+
+	slidePkg := func(ids string) []byte {
+		return zipOf(t,
+			ent{"[Content_Types].xml", contentTypes("")},
+			ent{"ppt/presentation.xml", xmlHead + `<p:presentation ` + nsP + ` ` + nsR + `><p:sldIdLst>` + ids + `</p:sldIdLst></p:presentation>`},
+			ent{"ppt/_rels/presentation.xml.rels", xmlHead + `<Relationships ` + relsNS + `><Relationship Id="rId1" Type="x/slide" Target="slides/slide1.xml"/></Relationships>`},
+			ent{"ppt/slides/slide1.xml", xmlHead + `<p:sld ` + nsP + ` ` + nsA + `><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>x</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`})
+	}
+	var ids strings.Builder
+	for i := 0; i < 100_000; i++ {
+		fmt.Fprintf(&ids, `<p:sldId id="%d" r:id="rId1"/>`, 256+i)
+	}
+	_, d, alloc, err = measure(slidePkg(ids.String()), mimePPTX, "a.pptx")
+	wantRefusal(t, err, ReasonMalformed)
+	if d > 20*time.Second || alloc > 64<<20 {
+		t.Errorf("pptx repeated ids: %s, %d MiB", d, alloc>>20)
+	}
+	if res := mustExtract(t, slidePkg(`<p:sldId id="256" r:id="rId1"/>`), mimePPTX, "a.pptx"); !strings.Contains(res.Text, "Slide 1") {
+		t.Errorf("control: %q", res.Text)
+	}
+	// More sheets than the package has entries is refused even with distinct ids.
+	var many strings.Builder
+	for i := 0; i < 50; i++ {
+		fmt.Fprintf(&many, `<sheet name="S" r:id="rX%d"/>`, i)
+	}
+	_, err = extractBytes(sheetPkg(many.String()), mimeXLSX, "a.xlsx")
+	wantRefusal(t, err, ReasonMalformed)
+}
+
+func TestODSSpaceRunsInCellsAreNotAmplified(t *testing.T) {
+	cell := `<table:table-cell><text:p>` + strings.Repeat(`<text:s text:c="1000"/>`, 16_000) + `</text:p></table:table-cell>`
+	b := odsWith(t, `<table:table-row>`+strings.Repeat(cell, 40)+`<table:table-cell><text:p>end</text:p></table:table-cell></table:table-row>`)
+	res, d, alloc, err := measure(b, mimeODS, "a.ods")
+	if err != nil || !strings.Contains(res.Text, "end") {
+		t.Fatalf("err = %v, text %q", err, res.Text)
+	}
+	if d > 30*time.Second || alloc > 256<<20 {
+		t.Errorf("%s, %d MiB: a space run is written to the cell at its claimed width", d, alloc>>20)
+	}
+	// Control: outside a cell the run is still honoured (and charged).
+	odt := odtPackage(t)
+	_ = odt
+	content := xmlHead + `<office:document-content ` + odfNS + `><office:body><office:text><text:p>a<text:s text:c="3"/>b</text:p></office:text></office:body></office:document-content>`
+	res = mustExtract(t, odfZip(t, mimeODT, odfManifest(""), ent{"content.xml", content}), mimeODT, "a.odt")
+	if res.Text != "a   b" {
+		t.Errorf("odt spaces: %q", res.Text)
+	}
+}
+
+func TestSharedStringsAreBounded(t *testing.T) {
+	pkg := func(n int) []byte {
+		return zipOf(t,
+			ent{"[Content_Types].xml", contentTypes("")},
+			ent{"xl/workbook.xml", xmlHead + `<workbook ` + nsS + ` ` + nsR + `><sheets><sheet name="S" r:id="rId1"/></sheets></workbook>`},
+			ent{"xl/_rels/workbook.xml.rels", xmlHead + `<Relationships ` + relsNS + `><Relationship Id="rId1" Type="x/worksheet" Target="worksheets/s.xml"/></Relationships>`},
+			ent{"xl/sharedStrings.xml", xmlHead + `<sst ` + nsS + `>` + strings.Repeat(`<si/>`, n) + `</sst>`},
+			ent{"xl/worksheets/s.xml", xmlHead + `<worksheet ` + nsS + `><sheetData><row><c t="s"><v>0</v></c></row></sheetData></worksheet>`})
+	}
+	_, _, alloc, err := measure(pkg(3_000_000), mimeXLSX, "a.xlsx")
+	wantRefusal(t, err, ReasonTooLarge)
+	if alloc > 400<<20 {
+		t.Errorf("%d MiB allocated before refusing", alloc>>20)
+	}
+	if _, err := extractBytes(pkg(1000), mimeXLSX, "a.xlsx"); err != nil {
+		t.Errorf("control: %v", err)
+	}
+}
+
+func TestVBAProjectIsRefusedWhateverTheEntryIsCalled(t *testing.T) {
+	doc := xmlHead + `<w:document ` + nsW + `><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>`
+	mk := func(ct, rels string) []byte {
+		return zipOf(t,
+			ent{"[Content_Types].xml", contentTypes(ct)},
+			ent{"_rels/.rels", xmlHead + `<Relationships ` + relsNS + `>` + rels + `</Relationships>`},
+			ent{"word/document.xml", doc},
+			ent{"word/innocent.dat", "MACROS"})
+	}
+	okRel := `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>`
+	if _, err := extractBytes(mk("", okRel), mimeDOCX, "a.docx"); err != nil {
+		t.Fatalf("control: %v", err)
+	}
+	_, err := extractBytes(mk(`<Override PartName="/word/innocent.dat" ContentType="application/vnd.ms-office.vbaProject"/>`, okRel), mimeDOCX, "a.docx")
+	wantRefusal(t, err, ReasonMacroEnabled)
+	_, err = extractBytes(mk("", okRel+`<Relationship Id="rId9" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="word/innocent.dat"/>`), mimeDOCX, "a.docx")
+	wantRefusal(t, err, ReasonMacroEnabled)
+}
+
+func FuzzExtract(f *testing.F) {
+	t := &testing.T{}
+	f.Add(docxPackage(t, "hello"), uint8(0))
+	f.Add(xlsxPackage(t), uint8(1))
+	f.Add(pptxPackage(t), uint8(2))
+	f.Add(odtPackage(t), uint8(3))
+	f.Add(odsPackage(t), uint8(4))
+	f.Add(odpPackage(t), uint8(5))
+	types := []string{mimeDOCX, mimeXLSX, mimePPTX, mimeODT, mimeODS, mimeODP}
+	exts := []string{"a.docx", "a.xlsx", "a.pptx", "a.odt", "a.ods", "a.odp"}
+	f.Fuzz(func(t *testing.T, b []byte, k uint8) {
+		i := int(k) % len(types)
+		res, err := ExtractWithLimits(bytes.NewReader(b), int64(len(b)), types[i], exts[i],
+			Limits{MaxOutputChars: 1 << 20, MaxTotalBytes: 8 << 20, MaxEntryBytes: 4 << 20, Timeout: 2 * time.Second})
+		if err != nil {
+			if _, ok := ReasonOf(err); !ok {
+				t.Fatalf("non-refusal error: %v", err)
+			}
+			return
+		}
+		if res.Characters > 1<<20 {
+			t.Fatalf("output cap exceeded: %d", res.Characters)
+		}
+	})
+}

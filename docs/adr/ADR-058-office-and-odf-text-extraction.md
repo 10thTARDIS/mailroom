@@ -87,8 +87,11 @@ header is tested).
 | Decompressed bytes, whole package | 48 MiB | Three full-size parts; stops a package of many individually-small parts. |
 | XML nesting depth | 128 | Real documents nest to a few dozen (nested tables are the deepest case); a flat cap stops a deep-nesting expansion at negligible cost. |
 | Extracted text | 1,000,000 characters (runes) | About 200 pages. Charged before each write. This is what bounds shared-string and repeated-row/cell expansion (a short package that expands to a huge output): a repeat is refused up front when it cannot fit in the remaining budget, in O(1), not looped over. |
-| Wall-clock time | 5 s | Decompress plus parse of the maximum 48 MiB runs in about a second; 5 s is generous for a loaded host and short enough that a stall is not a denial of service. Checked on every read and in the repeat loops. |
-| Concurrent extractions | 4 | Memory is bounded per extraction; this bounds the sum. A request waits for a slot only as long as its own context allows. |
+| Distinct sheet and slide ids | each `r:id` once; no more sheets or slides than the package has parts | A repeated id made the same part be parsed again for every repeat (a measured 8 KB workbook naming one sheet 100,000 times cost 3.2 s of CPU and 774 MiB of allocation). Now refused as `malformed` while the list is read, before any part is parsed. |
+| Shared strings | 1,048,576 items, and 16 bytes plus the text of each charged against the 16 MiB entry budget | An empty `<si/>` costs five bytes of XML and a slice slot; 3 million of them (23 KB compressed) once built a 172 MiB live table. Over the cap is `tooLarge`. |
+| ODS space runs | one space per `text:s` inside a cell, whatever `text:c` says | A cell's text is flattened to one line, so a run collapses to one space anyway; writing the claimed width first let a 37 KB file allocate 2.7 GiB. Outside a cell the run is honoured and charged to the output cap. |
+| Wall-clock time | 5 s | Measured parse speed is about 15 MiB/s of XML, so the maximum 48 MiB takes about 3 s on an idle host; 5 s leaves headroom for a loaded one and is short enough that a stall is not a denial of service. Checked on every read and in the repeat loops. |
+| Concurrent extractions | 4, and a 10 s wait for a slot | Memory is bounded per extraction; this bounds the sum. The slot is taken **before** the raw message is read and the part decoded (that is the other large allocation), and the wait is bounded by its own 10 s timeout because the server sets no per-request deadline. A request that cannot get a slot is answered with the `busy` result, not an error. |
 
 The web client additionally shows at most 200,000 characters and says so when it
 has cut the text, as for plain text today.
@@ -108,8 +111,10 @@ has cut the text, as for plain text today.
 - **Macros and embedded objects are never executed or extracted, and a
   macro-enabled document is refused, not stripped.** A package is refused when any
   entry is `vbaProject.bin`, a macro sheet (`macrosheets/`), or, for ODF, under
-  `Basic/` or `Scripts/`; when `[Content_Types].xml` declares a macro-enabled part
-  (a `.docm` renamed `.docx`); or when its type or extension says so. Stripping
+  `Basic/` or `Scripts/`; when `[Content_Types].xml` declares a macro-enabled part or a
+  `vbaProject` content type or part name (a `.docm` renamed `.docx`); when any
+  `.rels` part has a relationship whose type ends in `/vbaProject`, whatever the
+  target entry is called; or when its type or extension says so. Stripping
   would mean writing a modified document, which is a promise we cannot keep.
 - Hyperlinks, relationships with an external target, and embedded OLE payloads
   are never followed or opened.
@@ -155,7 +160,10 @@ As **data in a JMAP response**, not through the inline preview route:
   **quarantine gate** reads the verdict (ADR-027 §8); then the **risky-type
   check** (ADR-056) runs; only then are the bytes given to the extractor. A held,
   flagged or unreadable attachment is never extracted, and a program, script or
-  disguised file is never opened by the extractor. A part of an encrypted
+  disguised file is never opened by the extractor. An unattached upload and an
+  attachment with no scan row yet (mail ingested before the projection existed)
+  follow ADR-027's coverage policy exactly as a download does: no row is not a
+  block, and `attachment-report` measures that gap. A part of an encrypted
   (decrypted-on-demand) message is not offered.
 - **Nothing new is cached.** The text is computed per request. The plain-text
   preview caches nothing either. `app.attachments.extracted_text_hash` stays
@@ -179,6 +187,7 @@ As **data in a JMAP response**, not through the inline preview route:
 | `quarantined` | Can't preview: this attachment is held. Release it first to preview it. | the gate |
 | `risky` | Can't preview: this file looks like a program or is not what its name says it is. | ADR-056 |
 | `unavailable` | Can't preview: this attachment is part of an encrypted message. Download it to open it. | decrypted message part |
+| `busy` | Can't preview: Mailroom is busy previewing other documents; try again in a moment. | no extraction slot within 10 s |
 
 ### 8. One extractor, two consumers
 

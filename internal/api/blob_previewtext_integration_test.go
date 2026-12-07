@@ -23,6 +23,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
@@ -222,5 +223,47 @@ func TestBlobPreviewTextRefusalsAreResultsWithReasons(t *testing.T) {
 		if res["available"] != false || refusal["reason"] != c.reason || !strings.HasPrefix(fmt.Sprint(refusal["message"]), "Can't preview") {
 			t.Errorf("%s: result = %v, want reason %s", c.name, res, c.reason)
 		}
+	}
+}
+
+// With every extraction slot taken the method answers "busy" as a result (never
+// waiting for ever), and it has not read or extracted anything: the slot is taken
+// before the part is read.
+func TestBlobPreviewTextWhenAllSlotsAreBusy(t *testing.T) {
+	h := newComposeHarness(t)
+	a, _ := seedTwo(t, h.super)
+	var calls atomic.Int32
+	h.api.extractOffice = countingExtract(&calls)
+	msgID := seedRawMessage(t, h, a, rawWithOffice(docxBytes(t, "busy test"), "report.docx", docxMIME))
+	_, byName := partBlobIDs(t, h, a, msgID)
+
+	oldWait := officeSlotWait
+	officeSlotWait = 100 * time.Millisecond
+	defer func() { officeSlotWait = oldWait }()
+	var releases []func()
+	for i := 0; i < cap(officeExtractSlots); i++ {
+		rel, ok := acquireOfficeSlot(context.Background())
+		if !ok {
+			t.Fatal("could not take a slot")
+		}
+		releases = append(releases, rel)
+	}
+	res, mErr := previewText(t, h, a.UserID, byName["report.docx"])
+	for _, r := range releases {
+		r()
+	}
+	if mErr != nil {
+		t.Fatalf("method error %+v", mErr)
+	}
+	refusal, _ := res["refusal"].(map[string]any)
+	if res["available"] != false || refusal["reason"] != "busy" {
+		t.Errorf("result = %v, want available=false reason=busy", res)
+	}
+	if calls.Load() != 0 {
+		t.Errorf("the extractor ran while every slot was taken")
+	}
+	// Control: with the slots free the same call extracts.
+	if res, mErr := previewText(t, h, a.UserID, byName["report.docx"]); mErr != nil || res["available"] != true {
+		t.Errorf("CONTROL FAILED: %v %+v", res, mErr)
 	}
 }

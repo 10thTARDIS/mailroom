@@ -132,10 +132,21 @@ func (r *run) pptx() error {
 		return refuse(ReasonMalformed, "no ppt/presentation.xml")
 	}
 	var order []string
+	seenIDs := map[string]bool{}
 	err := r.walk(pres, func(w *walker, tok xml.Token) (bool, error) {
 		if se, ok := tok.(xml.StartElement); ok && se.Name.Local == "sldId" {
 			for _, a := range se.Attr {
 				if a.Name.Local == "id" && a.Name.Space != "" {
+					// A slide is named once. A repeated id would make the same part
+					// be parsed again for every repeat, and a list longer than the
+					// package has entries cannot be made of distinct parts.
+					if seenIDs[a.Value] {
+						return false, refuse(ReasonMalformed, "slide relationship %q is listed twice", a.Value)
+					}
+					seenIDs[a.Value] = true
+					if len(order) >= len(r.files) {
+						return false, refuse(ReasonMalformed, "more slides than the package has parts")
+					}
 					order = append(order, a.Value)
 				}
 			}
@@ -178,6 +189,9 @@ func (r *run) pptx() error {
 	return nil
 }
 
+// maxSharedStrings bounds the shared string table.
+const maxSharedStrings = 1 << 20
+
 // maxColumns is Excel's column limit; a cell reference beyond it is not a cell.
 const maxColumns = 16384
 
@@ -212,6 +226,9 @@ func (r *run) sharedStrings() ([]string, error) {
 	var out []string
 	var cur strings.Builder
 	inT := 0
+	// Every item is charged its header plus its text against the entry budget, and
+	// the count is capped, so millions of empty items cannot build a huge slice.
+	var charged int64
 	err := r.walk(f, func(w *walker, tok xml.Token) (bool, error) {
 		switch t := tok.(type) {
 		case xml.StartElement:
@@ -226,6 +243,10 @@ func (r *run) sharedStrings() ([]string, error) {
 		case xml.EndElement:
 			switch t.Name.Local {
 			case "si":
+				charged += 16 + int64(cur.Len())
+				if len(out) >= maxSharedStrings || charged > r.lim.MaxEntryBytes {
+					return false, refuse(ReasonTooLarge, "too many shared strings")
+				}
 				out = append(out, cur.String())
 			case "t":
 				if inT > 0 {
@@ -253,6 +274,7 @@ func (r *run) xlsx() error {
 		return refuse(ReasonMalformed, "no xl/workbook.xml")
 	}
 	var sheets []sheetRef
+	seenIDs := map[string]bool{}
 	err := r.walk(wb, func(w *walker, tok xml.Token) (bool, error) {
 		if se, ok := tok.(xml.StartElement); ok && se.Name.Local == "sheet" {
 			var s sheetRef
@@ -262,6 +284,14 @@ func (r *run) xlsx() error {
 				if a.Name.Local == "id" && a.Name.Space != "" {
 					s.rid = a.Value
 				}
+			}
+			// Same two rules as slides: each sheet names its own part, once.
+			if seenIDs[s.rid] {
+				return false, refuse(ReasonMalformed, "sheet relationship %q is listed twice", s.rid)
+			}
+			seenIDs[s.rid] = true
+			if len(sheets) >= len(r.files) {
+				return false, refuse(ReasonMalformed, "more sheets than the package has parts")
 			}
 			sheets = append(sheets, s)
 		}
