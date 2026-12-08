@@ -981,6 +981,15 @@ const en = {
   // It says what the address REVEALS, not "are you sure": the operator invented
   // this scheme on purpose, and the useful fact is that per-correspondent
   // addresses make the rest of them guessable.
+  // GMAIL WILL NOT SEND AS AN ADDRESS IT HAS NOT VERIFIED (ADR-047 section 8).
+  // Gmail rewrites a From that is not one of the account's "Send mail as"
+  // addresses to the account's own address, so the recipient sees a different
+  // sender than the one chosen here. Mailroom cannot read Gmail's list, so it
+  // says this for every different address, and says how to make it go away.
+  "compose.sendAs.warning":
+    "Gmail will send this from {account}, because {alias} is not set up as a 'Send mail as' address in Gmail.",
+  "compose.sendAs.fix":
+    "If you have added it in Gmail under Settings, Accounts, Send mail as, Gmail will send from it and you can ignore this.",
   "compose.aliasDisclosure.one":
     "{who} has not seen {alias} before — it shows how your addresses are made.",
   "compose.aliasDisclosure.other":
@@ -1140,6 +1149,8 @@ const en = {
   "health.stuck.op.-kw": "Remove a label",
   "health.stuck.op.append": "Save a copy to a folder",
   "health.stuck.op.expunge": "Delete a message for good",
+  "health.stuck.op.label-rename": "Rename a label in Gmail",
+  "health.stuck.op.label-delete": "Delete a label in Gmail",
   "health.stuck.op.other": "A change",
   "health.sendQuota": "Sends today",
   "health.sendQuotaMeter": "{sent} of {limit} sends used today",

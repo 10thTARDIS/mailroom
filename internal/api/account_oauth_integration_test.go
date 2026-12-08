@@ -387,8 +387,8 @@ func TestAccountDestroyRevokesOAuthGrant(t *testing.T) {
 
 // THE GMAIL SYNC HOLD IS LIFTED (v1.108, #3): a Gmail OAuth account reports no
 // syncHold in Account/getHealth and syncEnabled:true is accepted, as for a
-// Microsoft account. Writeback is a separate hold and stays: writebackEnabled
-// :true is still refused for Gmail. The Gmail "Show in IMAP" state the sync
+// Microsoft account. Writeback is a separate switch, also on now: writebackEnabled
+// :true is accepted for Gmail too since the writeback hold was lifted. The Gmail "Show in IMAP" state the sync
 // recorded (gmail_setup) is reported with its plain-English message, a
 // blocking code first, and clears when the row does.
 func TestGmailSyncNotHeld(t *testing.T) {
@@ -436,11 +436,10 @@ func TestGmailSyncNotHeld(t *testing.T) {
 	if up, _ := res["updated"].(map[string]any); !mapHas(up, gmail.String()) || !syncOn(gmail) {
 		t.Fatalf("syncEnabled:true on a Gmail account = %v (sync %v)", res, syncOn(gmail))
 	}
-	// ...but writeback is a separate hold and is still refused.
+	// ...and so is switching writeback on (the Gmail writeback hold is lifted).
 	res = call("Account/set", map[string]any{"update": map[string]any{gmail.String(): map[string]any{"writebackEnabled": true}}})
-	nu, _ := res["notUpdated"].(map[string]any)
-	if e, _ := nu[gmail.String()].(map[string]any); e == nil || e["type"] != setInvalidProps {
-		t.Errorf("writebackEnabled:true on a Gmail account = %v, want it refused", res)
+	if up, _ := res["updated"].(map[string]any); !mapHas(up, gmail.String()) {
+		t.Errorf("writebackEnabled:true on a Gmail account = %v, want it accepted", res)
 	}
 
 	// "Show in IMAP": what the last pass recorded is reported, blocking first.

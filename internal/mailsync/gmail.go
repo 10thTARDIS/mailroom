@@ -84,8 +84,8 @@ import (
 //     is a move, found with the Trash copy in the same pass, never a deletion
 //     while a Trash copy is held.
 //
-// Writeback is OFF for Gmail (ADR-028 ingest-only, forced in the store:
-// store.EnqueueIntent; GmailWritebackReady stays false). Nothing here writes to the server: every
+// Nothing in THIS package writes to the server (writeback is internal/writeback,
+// behind store.GmailWritebackReady and each account's own switch): every
 // SELECT is an EXAMINE and every body fetch is BODY.PEEK[].
 
 // ErrGmailAllMailHidden is a Gmail account whose LIST has no \All mailbox:

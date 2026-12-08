@@ -239,7 +239,7 @@ func (c *conn) rename(tag, args string) {
 	to, _ = decodeMUTF7(to)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	mb := s.find(from)
+	mb := s.findFold(from)
 	switch {
 	case s.LabelRename == LabelRenameNO:
 		c.put("%s NO [CANNOT] Rename refused (Failure)", tag)
@@ -247,7 +247,7 @@ func (c *conn) rename(tag, args string) {
 		c.put("%s NO [NONEXISTENT] Unknown Mailbox: %s (Failure)", tag, from)
 	case isSystemName(mb):
 		c.put("%s NO [CANNOT] System label (Failure)", tag)
-	case s.find(to) != nil:
+	case s.findFold(to) != nil && s.findFold(to) != mb:
 		c.put("%s NO [ALREADYEXISTS] Duplicate folder name %s (Failure)", tag, to)
 	default:
 		mb.Name = to
@@ -262,13 +262,14 @@ func (c *conn) deleteLabel(tag, args string) {
 	name, _ = decodeMUTF7(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	mb := s.find(name)
+	mb := s.findFold(name)
 	switch {
 	case mb == nil:
 		c.put("%s NO [NONEXISTENT] Unknown Mailbox: %s (Failure)", tag, name)
 	case isSystemName(mb):
 		c.put("%s NO [CANNOT] System label (Failure)", tag)
 	default:
+		name = mb.Name
 		kept := s.mailboxes[:0]
 		for _, x := range s.mailboxes {
 			if x != mb {

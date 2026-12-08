@@ -35,6 +35,15 @@ const (
 	IntentMove          IntentOp = "move"
 	IntentAppend        IntentOp = "append"
 	IntentExpunge       IntentOp = "expunge"
+
+	// IntentRenameLabel and IntentDeleteLabel are Gmail's label-level
+	// writeback (#37, ADR-047 section 3): a RENAME or DELETE of the label's
+	// mailbox, one command each, with no message addressed. They carry the
+	// label NAME in the payload (never a label id, which is gone by the time a
+	// delete drains) and are enqueued only for a Gmail OAuth account whose
+	// writeback is live (gmail_writeback.go).
+	IntentRenameLabel IntentOp = "label-rename"
+	IntentDeleteLabel IntentOp = "label-delete"
 )
 
 // IntentState mirrors the app.intent_state enum.
@@ -634,6 +643,7 @@ func (tx *UserTx) ReplaySuppressedIntents(ctx context.Context, accountID ulid.UL
 			  FROM ledger l
 			 WHERE w.id = l.id AND w.user_id = $1
 			   AND w.state = 'suppressed'
+			   AND w.op NOT IN ('label-rename', 'label-delete')
 			   AND NOT l.stale AND NOT l.superseded
 			RETURNING w.id
 		)

@@ -150,3 +150,31 @@ func (w *Writer) CreateMailbox(ctx context.Context, name string) error {
 	}
 	return g.CreateMailbox(ctx, name)
 }
+
+// ListLabels delegates to the session's GmailLabelSession: LIST of every
+// mailbox (on Gmail, every label Gmail shows over IMAP).
+func (w *Writer) ListLabels(ctx context.Context) ([]Mailbox, error) {
+	g, ok := w.Session.(GmailLabelSession)
+	if !ok {
+		return nil, errNoGmailWrite
+	}
+	return g.ListPattern(ctx, "*")
+}
+
+// RenameLabel delegates to the session's GmailLabelSession.
+func (w *Writer) RenameLabel(ctx context.Context, from, to string) error {
+	g, ok := w.Session.(GmailLabelSession)
+	if !ok {
+		return errNoGmailWrite
+	}
+	return g.RenameMailbox(ctx, from, to)
+}
+
+// DeleteLabel delegates to the session's GmailLabelSession.
+func (w *Writer) DeleteLabel(ctx context.Context, name string) error {
+	g, ok := w.Session.(GmailLabelSession)
+	if !ok {
+		return errNoGmailWrite
+	}
+	return g.DeleteMailbox(ctx, name)
+}

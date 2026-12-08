@@ -529,6 +529,8 @@ var emailUpdateFieldScopes = map[string]string{
 // requires every field to be in exactly one of the two maps.
 var keyRefusedEmailUpdateFields = map[string]string{
 	"Draft": "whether a message is a draft decides what a destroy erases for good and what a send sends",
+	// An internal switch DeleteLabel sets to spare per-message Gmail work; not a JMAP property.
+	"SkipLabelWritebackAccounts": "set by the store when a label is deleted, never by a client",
 }
 
 // emailUpdateScopes is the set of scopes an EmailUpdate needs, or ok=false when

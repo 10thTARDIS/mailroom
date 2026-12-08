@@ -28,17 +28,14 @@ func TestGmailImportProgressEstimate(t *testing.T) {
 	}
 }
 
-// The effective writeback of a Gmail OAuth account is OFF while the Gmail
-// writeback hold stands, whatever its column says.
+// With the Gmail writeback switch on (v1.108) the provider hold is not in
+// force for a Gmail OAuth account, so its effective writeback is its own
+// column's; the hold's machinery still answers for the switch if it is off.
 func TestGmailWritebackHeldInHealth(t *testing.T) {
-	if oauthmail.GmailWritebackReady {
-		t.Fatal("Gmail writeback stays held until a live test flips the switch")
+	if !oauthmail.GmailWritebackReady {
+		t.Fatal("this release ships Gmail writeback")
 	}
-	if !writebackHeld(store.Account{AuthKind: "oauth2", ProviderProfile: "gmail", WritebackEnabled: true}) {
-		t.Error("a Gmail OAuth account's writeback is not held")
-	}
-	if writebackHeld(store.Account{AuthKind: "password", ProviderProfile: "gmail"}) ||
-		writebackHeld(store.Account{AuthKind: "oauth2", ProviderProfile: "microsoft"}) {
-		t.Error("the hold reached an account it does not govern")
+	if writebackHeld(store.Account{AuthKind: "oauth2", ProviderProfile: "gmail", WritebackEnabled: true}) {
+		t.Error("a Gmail OAuth account's writeback is held although the switch is on")
 	}
 }

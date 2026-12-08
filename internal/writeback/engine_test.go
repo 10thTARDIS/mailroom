@@ -194,6 +194,18 @@ type fakeStore struct {
 	recordErr error
 	// gmailRecorded is every RecordGmailLabels call, in order (#52).
 	gmailRecorded []recordedFlags
+	// The Gmail label operations' store surface (gmail_labels.go):
+	// foldCounts is how many Mailroom labels share a name ignoring case
+	// (keyed by the lower-cased name; absent means 0), and the Record calls
+	// are logged as "from>to" / "name".
+	foldCounts map[string]int
+	// labelNow maps a carried label name to what GmailLabelNameNow resolves
+	// it to ("" means gone); a name not in the map resolves to itself.
+	labelNow map[string]string
+	// renameSuperseded lists rename targets a later applied op overtook.
+	renameSuperseded map[string]bool
+	labelRenamed     []string
+	labelDeleted     []string
 }
 
 // recordedFlags is one RecordStoredFlags call on the fake store.
@@ -1516,5 +1528,34 @@ func (s *fakeStore) RecordGmailLabels(_ context.Context, prov ulid.ULID, add, re
 func (s *fakeStore) WithdrawIntent(_ context.Context, id ulid.ULID) error {
 	s.withdrawn = append(s.withdrawn, id)
 	delete(s.intents, id)
+	return nil
+}
+
+// GmailLabelNameNow is the resolution the test configured.
+func (s *fakeStore) GmailLabelNameNow(_ context.Context, _, _ ulid.ULID, _, carried string) (string, bool, error) {
+	if n, ok := s.labelNow[carried]; ok {
+		return n, n == "", nil
+	}
+	return carried, false, nil
+}
+
+// GmailLabelRenameSuperseded is the supersession the test configured.
+func (s *fakeStore) GmailLabelRenameSuperseded(_ context.Context, _, _ ulid.ULID, to string) (bool, error) {
+	return s.renameSuperseded[to], nil
+}
+
+// LabelNameFoldCount is the case-rule count the test configured.
+func (s *fakeStore) LabelNameFoldCount(_ context.Context, name string) (int, error) {
+	return s.foldCounts[strings.ToLower(name)], nil
+}
+
+// RecordGmailLabelRenamed and RecordGmailLabelDeleted log the baseline moves.
+func (s *fakeStore) RecordGmailLabelRenamed(_ context.Context, _ ulid.ULID, from, to string) error {
+	s.labelRenamed = append(s.labelRenamed, from+">"+to)
+	return nil
+}
+
+func (s *fakeStore) RecordGmailLabelDeleted(_ context.Context, _ ulid.ULID, name string) error {
+	s.labelDeleted = append(s.labelDeleted, name)
 	return nil
 }

@@ -192,10 +192,11 @@ forced ingest-only (ADR-028).
   applies. A generic account's `\All` is not used (it is a virtual folder on
   some servers).
 - **Area labels stay local** (ADR-031): they have no keyword mapping, so no
-  intent exists to write. Renaming or deleting a Mailroom label is not
-  written back to Gmail yet (a Gmail label rename is a mailbox RENAME, and a
-  deleted label's messages keep it in Gmail).
-- **The switch is a sibling of the sync switch, and stays FALSE.**
+  intent exists to write. Renaming or deleting a Mailroom label is written
+  back as of v1.108 (§9, "Label rename and delete"): a Gmail label rename is a
+  mailbox RENAME, and a delete is a mailbox DELETE.
+- **The switch is a sibling of the sync switch** (FALSE when 5b was built;
+  TRUE since v1.108, §9).
   `oauthmail.GmailWritebackReady`, mirrored by `store.GmailWritebackReady`
   (a test checks they agree), holds every Gmail OAuth account ingest-only:
   intents are born `suppressed`, Account/set refuses `writebackEnabled`, and
@@ -450,10 +451,10 @@ The UNVERIFIED points above were settled against a real consumer Gmail account o
 
 The probe's machine-readable summary is kept with the operator's notes. It contains no message content.
 
-### 9. Going live: sync on, writeback still held (v1.108, #3)
+### 9. Going live: sync on (v1.108, #3), then writeback on (v1.108, #3 and #37)
 
 `oauthmail.GmailSyncReady` is `true`. `GmailWritebackReady` (and its mirror in
-the store) stays `false`, so a Gmail account syncs and is ingest-only: intents
+the store) stays `false` in beta 1 (lifted in §9a), so a Gmail account syncs and is ingest-only: intents
 are born suppressed and Account/set refuses `writebackEnabled`. The hold's
 machinery stays behind the one switch (`SyncHold`, `ErrSyncHeld`,
 `WithSyncHold`), answering "not held" for every account.
@@ -503,6 +504,154 @@ machinery stays behind the one switch (`SyncHold`, `ErrSyncHeld`,
   it now requires a floor on every mailbox. The generic engine's expunge
   detection without QRESYNC is the reaper's UID observation, as §8 says;
   Gmail rides it unchanged.
+
+#### 9a. Writeback on
+
+`oauthmail.GmailWritebackReady` and `store.GmailWritebackReady` are `true`. The
+opening paragraph of this section describes beta 1, where writeback was still
+held; from this change on a Gmail OAuth account follows its own
+`writeback_enabled` column. The connect callback still creates it with the
+column off, so a person turns **Ingest only** off when they want Mailroom to
+write to their Gmail; Account/set accepts that, and intents are born pending.
+The hold's machinery (`GmailWritebackHeld`, `gmailWritebackHeldSQL`,
+`WritebackHold`, `WithGmailWritebackHold`) stays behind the one switch.
+
+- **Hold-period intents are not replayed.** Rows born `suppressed` while the
+  hold stood stay `suppressed`. Nothing promotes them blindly: the drain does
+  not claim a suppressed row; `EnqueueIntent`'s upgrade arm needs a new request
+  for the same key, and the one caller that makes one (the purge sweep
+  re-enqueueing `purge-expunge:<msg>:<acct>`) re-decides eligibility first, and
+  the engine asks again at apply (`PurgeExpungeStillEligible`), expunging only
+  in Trash; and `writeback-ledger --apply` is an explicit
+  operator action that reports first. Only changes made after the person turns
+  Ingest only off are written. Proven end to end: a suppressed row beside a new
+  one stays suppressed through a live drain, and no command is sent for it.
+- **Each op was run against the fake, which models §8**: flags, label add and
+  remove, archive (`-X-GM-LABELS (\Inbox)`), move to Inbox, Trash, Spam, not
+  Spam and restore from Trash. The negative control is on the wire: the fake
+  records every EXPUNGE command with the mailbox that was selected, whether or
+  not it removed anything, and the whole-surface test fails on any EXPUNGE that
+  did not arrive in Trash or Spam.
+
+#### Label rename and delete (#37)
+
+Two new `writeback_intents.op` values, still free text (no migration):
+`label-rename` (payload `label_from`, `label_to`) and `label-delete` (payload
+`label`), with no message. They carry the label NAME, never its id, because a
+deleted label has no row to look up by the time the intent drains.
+
+- **Enqueue.** Renaming a mirrored Mailroom label (before and after) enqueues one
+  `label-rename` per Gmail OAuth account of the user whose writeback is on;
+  deleting a mirrored label enqueues one `label-delete` per such account. An
+  account with writeback off gets nothing, not a suppressed row: replaying a
+  weeks-old rename or delete would act on a label that has since changed meaning
+  (`ReplaySuppressedIntents` also leaves these two ops alone). A local-only label
+  (area labels, ADR-031) enqueues nothing. Each request has its own idempotency
+  key, so A to B then B to C both run.
+- **Apply.** `label-rename` is one `RENAME`; `label-delete` is one `DELETE`.
+  Neither SELECTs, STOREs, MOVEs or EXPUNGEs, and neither addresses a message,
+  because Gmail updates the messages itself and DELETE never deletes one (§8).
+  A delete spares the account its per-message `-kw` removals
+  (`EmailUpdate.SkipLabelWritebackAccounts`): for a label on thousands of
+  messages they would be thousands of STOREs, each behind a rate-limited
+  SEARCH, for what Gmail does in one command.
+- **Guards, all dead-lettering before a command is sent**, each with a reason the
+  person reads in the stuck-changes panel: only a user label (a valid name, not
+  a system name in any case, not under `[Gmail]/` or `[Google Mail]/`, no
+  wildcard characters, not a mailbox the account lists with a special use, and
+  `gmailKindOf` must say label); the label must have no nested labels in
+  Gmail's LIST (IMAP RENAME moves inferiors and what DELETE does to them was not
+  measured); a RENAME onto a name Gmail already has (`ALREADYEXISTS`) is refused,
+  not merged.
+- **Already done is done.** `NONEXISTENT` on either command is success: the
+  label is already gone (or no message ever carried it, so Gmail never had it).
+  A label hidden from IMAP is indistinguishable from an absent one over IMAP, so
+  its rename or delete counts as done too; that is a limit, not a decision.
+- **Echo suppression.** After a confirmed RENAME or DELETE the account's copies'
+  `gm_labels` baselines move too (`RecordGmailLabelRenamed` / `Deleted`);
+  otherwise the next reading would report Mailroom's own rename as a label
+  change made in Gmail, and a label created again under the old name would be
+  stripped from messages. Proven with a negative control.
+- **Ordering: a queued label write uses the label's name now.** Intents
+  drain in `(created_at, id)` order, so a `+kw` enqueued before a rename
+  normally runs first, under the old name, and the rename carries it. But a
+  write can be re-pended by a transient failure and run on a later pass, or
+  dead-lettered and retried much later, after the rename or delete has reached
+  Gmail. Replaying the carried name then re-creates the label the person
+  renamed or deleted, and echo suppression hides it from both sides (review
+  finding; an earlier draft wrongly called this a one-pass window). So at
+  apply time the engine resolves the name (`GmailLabelNameNow`): the carried
+  name is followed through every later label rename or delete on the account
+  that has been **applied**; the walk stops at the first later one not yet
+  applied, because that one runs after the write and carries the label with
+  it. An applied delete, or a keyword atom no longer backed by any Mailroom
+  label, means the label is gone: an add dead-letters ("no longer exists"), a
+  removal is already true. A rename whose target name a later applied op has
+  since renamed or deleted is not replayed either
+  (`GmailLabelRenameSuperseded`), which covers a dead rename retried from
+  Settings → Accounts.
+- **Under the instance switch a label delete is not enqueued.** It would be
+  born suppressed, and the ledger replay deliberately skips label ops, so
+  lifting the switch would leave the label on every message in Gmail. Instead
+  the per-message removals go to the ledger as before, and an operator's
+  `writeback-ledger --apply` takes the label off each message. A rename made
+  under the switch is still not replayed (known limit): Gmail keeps the old
+  name until the person renames the label again or renames it in Gmail.
+
+#### Label names (decided)
+
+- **Case.** Gmail's label names are case-insensitive; Mailroom's are not. Two
+  Mailroom labels that differ only in case are **refused, not merged**: no
+  write is made for either, for message label writes and for rename and delete
+  alike, and each dead-letters with a reason naming the clash. Merging looked
+  friendlier and is not safe: removing "work" from a message in Mailroom would
+  remove the one Gmail label "Work" from it while the Mailroom "Work" label
+  still says it is there, and the next reading would put the label back as a
+  Gmail change. The check counts the user's labels that have a keyword atom,
+  by lower-cased name (`LabelNameFoldCount`), so a label that was never
+  mirrored never collides. It counts the atom, not the mirroring switch: a
+  label keeps its atom when mirroring is turned off and its adds and removes
+  are still written by name (review finding). Gmail
+  sync creates a Mailroom label per exact spelling, so a user with a Mailroom
+  "work" and a Gmail "Work" lands here too: both stay, neither writes, and
+  renaming one resolves it.
+- **Slash.** A `/` is Gmail's hierarchy and is **written as it is**. Gmail's own
+  nested labels reach Mailroom with their slashes, so refusing slashes would
+  stop writing back the labels people already have. The consequences are
+  handled where they bite: a rename or delete of a label that Gmail lists
+  children under is refused, and a new Mailroom label `a/b` is a nested label
+  in Gmail.
+- **Create.** `STORE +X-GM-LABELS` still creates a missing label (§8), so names
+  come only from Mailroom's own label table. When a STORE does not stick, the
+  engine CREATEs and retries once; `ALREADYEXISTS` is treated as success when the
+  label is the one wanted.
+- **Hidden from IMAP.** If CREATE answers `ALREADYEXISTS` and the retried STORE
+  still does not stick, Gmail has the label but will not apply it over IMAP
+  ("Show in IMAP" is off for it). That dead-letters at once as a stuck change that
+  names the setting, and creates nothing. How real Gmail answers a STORE for a
+  hidden label was not measured; the fake models the hardest case (accepted, not
+  applied) and the engine is safe in the others (applied; refused).
+
+#### Trash
+
+A message in Trash carries no user labels (§8), so a label add is never sent to
+a copy in Trash: the intent dead-letters with "restore the message, then add the
+label", and a label removal is applied as done (nothing to remove). This is one
+filter in front of the per-copy loop; a message with another copy outside Trash
+is written there as usual. It is the write-side twin of the read-side guard
+above (a Trash copy read without labels removes none).
+
+#### Send-as warning
+
+Compose warns before Send when the From is not the Gmail account's own address:
+"Gmail will send this from <account>, because <alias> is not set up as a 'Send
+mail as' address in Gmail" (§8: Gmail rewrites a From it has not verified).
+Gmail's verified list is not readable over IMAP or SMTP, so the warning is shown
+for **every** different address, with a second sentence saying that if the alias
+is set up under Settings, Accounts, Send mail as in Gmail, it can be ignored.
+That errs toward warning once too often, not toward a silent rewrite. It is a
+visible line above the action row, not behind a toggle, and applies only to a
+Gmail OAuth account whose address is known.
 
 ## Consequences
 

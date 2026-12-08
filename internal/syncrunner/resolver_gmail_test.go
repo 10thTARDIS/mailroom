@@ -51,8 +51,8 @@ func TestResolverGmailHoldAndModel(t *testing.T) {
 	if !oauthmail.GmailSyncReady {
 		t.Fatal("this release ships Gmail sync (GmailSyncReady=true)")
 	}
-	if oauthmail.GmailWritebackReady || store.GmailWritebackReady {
-		t.Fatal("Gmail sync is live but writeback must stay held (GmailWritebackReady=false in oauthmail and store)")
+	if !oauthmail.GmailWritebackReady || !store.GmailWritebackReady {
+		t.Fatal("this release ships Gmail writeback (GmailWritebackReady=true in oauthmail and store)")
 	}
 	master := testMasterKey()
 	userID := ulid.Make()

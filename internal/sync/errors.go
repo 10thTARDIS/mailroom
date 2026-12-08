@@ -314,3 +314,24 @@ func IsSelectFailure(err error) bool {
 	var oe *Error
 	return errors.As(err, &oe) && oe.Op == "select"
 }
+
+// IsAlreadyExists reports whether err is the server's [ALREADYEXISTS]
+// refusal (RFC 5530): a CREATE or RENAME naming a mailbox that is already
+// there. On Gmail it is the answer to CREATE of an existing label, in any
+// capitalisation (ADR-047 section 8), and is not a failure when the label is
+// the one that was wanted.
+func IsAlreadyExists(err error) bool {
+	return hasResponseCode(err, imap.ResponseCodeAlreadyExists)
+}
+
+// IsNonExistent reports whether err is the server's [NONEXISTENT] refusal
+// (RFC 5530): the command named a mailbox that is not there. For a label
+// DELETE it means the label is already gone.
+func IsNonExistent(err error) bool {
+	return hasResponseCode(err, imap.ResponseCodeNonExistent)
+}
+
+func hasResponseCode(err error, code imap.ResponseCode) bool {
+	var imapErr *imap.Error
+	return errors.As(err, &imapErr) && imapErr.Code == code
+}

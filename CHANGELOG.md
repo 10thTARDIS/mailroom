@@ -9,6 +9,22 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### What's new
+
+- **Gmail accounts now write back.** With **Ingest only** turned off for a Gmail account (a new Gmail account starts in Ingest only mode, so nothing is written until you turn it off), what you do in Mailroom is sent to Gmail: adding and removing labels, archiving (Gmail's Inbox label comes off), moving to Trash or Spam and restoring from them, stars and read state.
+- **Renaming a label in Mailroom renames it in Gmail, and deleting a label deletes it in Gmail.** Each is one change at Gmail's end and Gmail updates every message that carries the label at once. Deleting a label takes it off your messages in Gmail and never deletes a message. Mailroom only does this to your own labels, never to Inbox, Trash, Spam, All Mail, Sent, Drafts or anything under `[Gmail]/`, and it leaves a label alone while Gmail shows labels nested under it.
+- When you write from an address other than the Gmail account's own, the composer now says so before you send: "Gmail will send this from your account address, because the address you chose is not set up as a 'Send mail as' address in Gmail." Gmail replaces a sender it does not know with the account's own address, and Mailroom cannot read Gmail's list, so the line appears for every different address and says how to make it go away.
+
+### Safety and behaviour
+
+- **Changes that were held while Gmail writeback was off are not sent.** They stay in the held list. Sending weeks-old stars, reads and labels would overwrite what you have done in Gmail since, so only changes you make after you turn Ingest only off are written back.
+- Mailroom never erases a message from Gmail except one that is already in Trash or Spam, and then only inside Trash or Spam. Deleting a label, renaming one, archiving and every other change never do.
+- Two labels that differ only in capital letters ("Work" and "work") are one label to Gmail. Mailroom writes neither to Gmail and shows a stuck change saying why, so removing one can never strip the other.
+- A message in Gmail's Trash has no labels, so Mailroom does not add labels to it (the change is held as stuck and says to restore the message first) and does not read the missing labels as you removing them.
+- If a label of yours is hidden from IMAP in Gmail (**Show in IMAP** off), adding it to a message shows as a stuck change naming the setting to turn on, instead of quietly creating a second label.
+- A change waiting to reach Gmail always uses the label's current name. If you rename or delete a label while a change for it is still waiting (for example after a connection problem), Mailroom never puts the old label back in Gmail.
+- A label name with a `/` is written as Gmail's nested label. A label that is already gone from Gmail counts as deleted, and renaming a label onto a name Gmail already has is refused rather than merging the two.
+
 ## [1.108.0-beta.2] — 2026-12-08
 
 **v1.108 beta 2: stuck changes can be retried or dismissed.** Changes that could not be applied to your mail server are listed with how long ago they failed, and each can be retried or dismissed from the account health panel.

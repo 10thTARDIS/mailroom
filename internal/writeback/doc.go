@@ -130,8 +130,10 @@
 // labels via STORE ±X-GM-LABELS, MOVE only into and out of Trash and Spam,
 // EXPUNGE only there — never the generic folder ops above. The runner turns
 // the mode on from the account row (WithGmail); gmail.go has the translation
-// table and the rules that keep it safe. While store.GmailWritebackReady is
-// false such an account is ingest-only and the runner never dials it.
+// table and the rules that keep it safe. store.GmailWritebackReady is true
+// (v1.108): such an account writes back when its writeback_enabled column is on
+// (a new one starts off). The same mode applies a label's RENAME and DELETE
+// (gmail_labels.go, #37), which address no message.
 //
 // A third, optional seam — BlobReader — lets the engine resolve an APPEND
 // intent's bytes by content hash instead of requiring them inline in the

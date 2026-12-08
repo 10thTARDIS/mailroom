@@ -421,15 +421,16 @@ func TestConnectGoogleHappyPath(t *testing.T) {
 	}
 	// The Gmail sync hold is lifted (v1.108): a connected Gmail account syncs
 	// from the moment it connects (its first pass reads its size before it
-	// downloads anything), and nothing holds it. Writeback is still off.
+	// downloads anything), and nothing holds it. Writeback is ready too
+	// (v1.108), but a new account starts with it off (Ingest only).
 	if !syncOn {
 		t.Error("a connected Gmail account has sync off although the Gmail sync hold is lifted")
 	}
 	if code, _, held := SyncHold(kind, profile); held {
 		t.Errorf("SyncHold(%s, %s) = %q: held although Gmail sync is ready", kind, profile, code)
 	}
-	if _, _, held := WritebackHold(kind, profile); !held {
-		t.Error("a connected Gmail account is not under the writeback hold")
+	if code, _, held := WritebackHold(kind, profile); held {
+		t.Errorf("WritebackHold(%s, %s) = %q: held although Gmail writeback is ready", kind, profile, code)
 	}
 	var subject string
 	var scopes []string
