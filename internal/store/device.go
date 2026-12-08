@@ -12,7 +12,7 @@ import (
 	"github.com/oklog/ulid/v2"
 )
 
-// First-party app devices (migration 00108, ADR-061).
+// First-party app devices (migration 00110, ADR-061).
 //
 // A device is a row in app.sessions with kind 'app', created when an
 // authorization code is REDEEMED (never at consent), whose credential is a pair

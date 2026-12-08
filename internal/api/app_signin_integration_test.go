@@ -223,7 +223,8 @@ func newAppHarness(t *testing.T, o appOpts) *appHarness {
 	mux.Handle("POST /oauth/revoke", h.os.Revoke())
 	mux.Handle("GET /auth/logout", session(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "logged out") })))
 	mux.Handle("/mcp", MCPChallengeWith(gate.Wrap(apiH, apiSession), auth.DefaultSessionCookieName, h.os.Challenge()))
-	for _, p := range []string{"/jmap", "/jmap/session", "/.well-known/jmap", "/jmap/eventsource/", "/jmap/download/", "/jmap/upload/"} {
+	for _, p := range []string{"/jmap", "/jmap/session", "/.well-known/jmap", "/jmap/eventsource/", "/jmap/download/", "/jmap/upload/",
+		"/jmap/preview/", "/jmap/proxy/"} {
 		mux.Handle(p, gate.Wrap(apiH, apiSession))
 	}
 	srv.Config.Handler = mux
@@ -448,6 +449,31 @@ func (h *appHarness) bearer(t *testing.T, method, path, token, body string) (int
 func (h *appHarness) jmap(t *testing.T, token string, calls string) (int, string) {
 	return h.bearer(t, http.MethodPost, "/jmap", token,
 		`{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","`+methodCapabilities["ApiKey/get"]+`","`+methodCapabilities["AppDevice/get"]+`"],"methodCalls":[`+calls+`]}`)
+}
+
+// agentAccessToken runs ADR-050's flow for an AGENT client and returns its mra_ token.
+func (h *appHarness) agentAccessToken(t *testing.T, user ulid.ULID) string {
+	t.Helper()
+	verifier, challenge := pkce()
+	resp, body := h.authorize(t, user, h.authorizeURL(appAgent, challenge, url.Values{"resource": {h.issuer + "/mcp"}, "scope": {"mail:read"}}))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("agent authorize: %d %.200s", resp.StatusCode, body)
+	}
+	form := url.Values{"request": {requestID(t, body)}, "action": {"approve"}, "scope": {"mail:read"}, "accounts_mode": {"all"},
+		"rate": {"60"}, "budget": {"500"}, "suspend": {"1"}}
+	req, _ := http.NewRequest(http.MethodPost, h.srv.URL+"/oauth/consent", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: auth.DefaultSessionCookieName, Value: "u:" + user.String()})
+	resp, body = h.do(t, req)
+	loc, _ := url.Parse(resp.Header.Get("Location"))
+	if resp.StatusCode != http.StatusSeeOther || loc.Query().Get("code") == "" {
+		t.Fatalf("agent approve: %d %.200s", resp.StatusCode, body)
+	}
+	st, out := h.exchange(t, loc.Query().Get("code"), verifier, appAgent, appCB)
+	if st != 200 || !strings.HasPrefix(fmt.Sprint(out["access_token"]), "mra_") {
+		t.Fatalf("agent token: %d %v", st, out)
+	}
+	return out["access_token"].(string)
 }
 
 func (h *appHarness) sessionRows(t *testing.T, user ulid.ULID, kind string) int {
@@ -1266,8 +1292,23 @@ func TestDeviceTokenAcceptedOnlyWhereItShould(t *testing.T) {
 	if st != 200 || !strings.Contains(b, "forbidden") || strings.Contains(b, "Test phone") {
 		t.Errorf("AppDevice/get by a key: %d %.300s, want forbidden", st, b)
 	}
-	if st, _ := h.bearer(t, http.MethodGet, "/jmap/download/a/b/c", keyTok, ""); st != 403 && st != 401 {
-		t.Errorf("a key on download: %d, want 403 or 401", st)
+	// An agent token (an API key, and an OAuth grant's mra_ token) still gets 403 or
+	// 401 on every route that was opened to devices (download, upload, preview,
+	// proxy, the event stream), now that those routes exist for them.
+	agentAccess := h.agentAccessToken(t, user)
+	for name, tk := range map[string]string{"an API key": keyTok, "an OAuth agent token": agentAccess} {
+		for _, rt := range []struct{ method, path string }{
+			{"GET", "/jmap/download/a/b/c"}, {"POST", "/jmap/upload/a/"}, {"GET", "/jmap/preview/a/b/c"},
+			{"GET", "/jmap/proxy/a/b/t"}, {"GET", "/jmap/eventsource/?types=Email&ping=0"}} {
+			if st, _ := h.bearer(t, rt.method, rt.path, tk, ""); st != 403 && st != 401 {
+				t.Errorf("%s on %s %s: %d, want 403 or 401", name, rt.method, rt.path, st)
+			}
+		}
+		// ...and, as before, only keys reach /mcp (and an OAuth token only there).
+		_, b := h.jmap(t, tk, `["AppDevice/get",{},"0"]`)
+		if strings.Contains(b, "Test phone") {
+			t.Errorf("%s read an app device: %.200s", name, b)
+		}
 	}
 	var refused int
 	_ = h.super.QueryRow(context.Background(), `SELECT count(*) FROM app.api_key_events WHERE user_id=$1 AND method='AppDevice/get' AND outcome='denied'`, user.String()).Scan(&refused)

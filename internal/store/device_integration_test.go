@@ -4,7 +4,7 @@
 
 package store
 
-// First-party app devices at the store (migration 00108, ADR-061): the
+// First-party app devices at the store (migration 00110, ADR-061): the
 // per-request lookup, the one-transaction refresh with idempotent retry, the
 // verify-before-burn code redemption, revocation and the narrow owner policies.
 

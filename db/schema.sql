@@ -3063,7 +3063,7 @@ CREATE TABLE app.oauth_requests (
   expires_at    timestamptz NOT NULL,
   decided_at    timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
-  -- ADR-061 (migration 00108): the client class, the device the app named, and
+  -- ADR-061 (migration 00110): the client class, the device the app named, and
   -- the device's own sealed provider tokens from its provider round trip.
   client_class  text NOT NULL DEFAULT 'agent',
   device_name   text,
@@ -3108,7 +3108,7 @@ CREATE TABLE app.oauth_codes (
   expires_at    timestamptz NOT NULL,
   used_at       timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
-  -- ADR-061 (migration 00108): a code of class 'app' has no API key; it names the
+  -- ADR-061 (migration 00110): a code of class 'app' has no API key; it names the
   -- request it came from, and (once redeemed) the device it created.
   client_class  text NOT NULL DEFAULT 'agent',
   request_id    app.ulid,
@@ -4766,7 +4766,7 @@ CREATE POLICY oauth_flows_isolation ON app.oauth_flows
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 
--- Server-side sessions (#937, ADR-048, migration 00082; ADR-061, migration 00108).
+-- Server-side sessions (#937, ADR-048, migration 00082; ADR-061, migration 00110).
 -- One row per signed-in browser, or per signed-in app (kind 'app', no cookie
 -- hash, its credential is a pair in app.device_tokens); the cookie's secret is kept only as its SHA-256, the
 -- refresh and ID tokens only sealed (key derived per user from the master key,
@@ -4922,13 +4922,13 @@ REVOKE ALL ON FUNCTION app.sweep_sessions(timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.sweep_sessions(timestamptz) TO mailroom_app;
 ALTER FUNCTION app.sweep_sessions(timestamptz) OWNER TO mailroom_owner;
 
--- First-party app sign-in (ADR-061, migration 00108). A code remembers the device
+-- First-party app sign-in (ADR-061, migration 00110). A code remembers the device
 -- its redemption created (a replay revokes it); the column is added here because
 -- it references app.sessions, which is defined after the OAuth tables.
 ALTER TABLE app.oauth_codes
   ADD COLUMN session_id app.ulid REFERENCES app.sessions(id) ON DELETE SET NULL;
 
--- The device tokens (ADR-061, migration 00108).
+-- The device tokens (ADR-061, migration 00110).
 CREATE TABLE app.device_tokens (
   id          app.ulid PRIMARY KEY,
   user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
@@ -4996,7 +4996,7 @@ CREATE POLICY device_tokens_sweep_delete ON app.device_tokens
   USING (expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days');
 GRANT SELECT, UPDATE, DELETE ON app.device_tokens TO mailroom_owner;
 
--- The device definers (ADR-061, migration 00108).
+-- The device definers (ADR-061, migration 00110).
 
 -- Bearer authentication for an mrd_ access token (ADR-061 section 3): the
 -- api_key_for_token shape. Before any identity exists, the SHA-256 of a
