@@ -179,8 +179,21 @@ func TestEveryDefinerPinsPgTempLast(t *testing.T) {
 	// and stamp inside it. The redeem pair match only app.current_user_id()'s own
 	// rows. oauth_code_consume and oauth_refresh_consume remain, uncalled, until a
 	// contract step.
-	if seen != 30 {
-		t.Errorf("schema app has %d SECURITY DEFINER functions, want 30. If a definer was "+
+	// Migration 00110 (ADR-061) adds the 31st to 38th, for first-party app
+	// devices. device_access_for_token is the bearer lookup of an mrd_ token (the
+	// api_key_for_token shape: three values, a live app session only).
+	// device_presented_user names the owner of a presented device token (ids and
+	// a kind, read-only). device_refresh_lock and device_refresh_stamp are the
+	// two halves of the refresh grant: the lock classifies the caller's own refresh
+	// token WITHOUT stamping it, the stamp runs only after the new pair was issued
+	// in the same transaction. device_code_redeem is oauth_code_redeem for class
+	// 'app' (verify before burn), and device_code_attach records which device a
+	// redemption created. device_request_orphans and device_request_clear are the
+	// sweep's two halves for requests nobody redeemed: list, then erase once the
+	// provider token has been revoked. Each matches only app.current_user_id()'s
+	// own rows, or (the orphans pair, the lookups) is bounded by an owner policy.
+	if seen != 38 {
+		t.Errorf("schema app has %d SECURITY DEFINER functions, want 38. If a definer was "+
 			"added deliberately, bump this number in the same commit that argues for the new "+
 			"cross-user surface", seen)
 	}

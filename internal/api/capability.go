@@ -236,6 +236,7 @@ var methodCapabilities = map[string]string{
 	"WebPushSubscription/set": capPush,
 
 	// Signed-in devices (#937, ADR-048 section 6): the user's own browser sessions.
+	"AppDevice/get":      capDevices,
 	"SignedInDevice/get": capDevices,
 	"SignedInDevice/set": capDevices,
 

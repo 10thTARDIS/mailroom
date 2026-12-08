@@ -133,6 +133,10 @@ type refreshCandidate struct {
 }
 
 func (a *API) contactKeyRefresh(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "ContactKey/refresh"); mErr != nil {
+		return nil, mErr
+	}
 	var args contactKeyRefreshArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}

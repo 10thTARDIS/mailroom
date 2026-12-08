@@ -22,10 +22,13 @@ import (
 // every route below answers 404 and /mcp behaves exactly as it did, keys only.
 
 // buildOAuthServer returns nil when the OAuth surface is off.
-func buildOAuthServer(st *store.Store, cfg *config.Config, svc *api.API, logger *slog.Logger) (*oauthserver.Server, error) {
+func buildOAuthServer(st *store.Store, cfg *config.Config, svc *api.API, logger *slog.Logger, revoker *providerRevoker) (*oauthserver.Server, error) {
 	issuer := cfg.OAuthIssuer()
 	if st == nil {
 		return nil, nil // no database: nothing to issue tokens from
+	}
+	if cfg.OAuthDisabled && len(cfg.AppClients) > 0 {
+		logger.Warn("first-party app sign-in is off: it needs the OAuth surface, and "+config.EnvOAuth+" is off", "env", config.EnvOAuth)
 	}
 	if cfg.OAuthDisabled {
 		logger.Info("OAuth for AI tools is off: "+config.EnvOAuth+" is set to off; /mcp accepts API keys only, "+
@@ -40,10 +43,17 @@ func buildOAuthServer(st *store.Store, cfg *config.Config, svc *api.API, logger 
 		}
 		return nil, nil
 	}
+	// First-party app sign-in (ADR-061): the zero value, which is OFF, unless the
+	// operator listed an app build in MAILROOM_APP_CLIENTS.
+	app, err := appSigninConfig(cfg, st, revoker, logger)
+	if err != nil {
+		return nil, err
+	}
 	s, err := oauthserver.New(oauthserver.Config{
 		Issuer: issuer, Store: st, Policy: api.OAuthPolicy(), Approve: api.ApproveOAuthGrant,
 		Alert:                   svc.AlertOAuthRefreshReuse,
 		AllowPrivateClientHosts: cfg.OAuthAllowPrivateClientHosts, DCR: cfg.OAuthDCR, Logger: logger,
+		App: app,
 	})
 	if err != nil {
 		return nil, err

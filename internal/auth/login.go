@@ -21,11 +21,19 @@ import (
 // doc's "Login-state storage" section for why this is a cookie rather than
 // a server-side map.
 type flowState struct {
-	State    string    `json:"state"`
-	Nonce    string    `json:"nonce"`
-	Verifier string    `json:"verifier"`
-	ReturnTo string    `json:"return_to,omitempty"`
-	Expiry   time.Time `json:"exp"`
+	// Kind is "" for a login and "device" for a first-party app's own provider
+	// round trip (device.go). A device state also carries the request it belongs
+	// to and the user who owns it; the callback takes a separate branch that never
+	// touches a browser session.
+	Kind       string    `json:"kind,omitempty"`
+	UserID     string    `json:"uid,omitempty"`
+	RequestID  string    `json:"rid,omitempty"`
+	RawRequest string    `json:"req,omitempty"`
+	State      string    `json:"state"`
+	Nonce      string    `json:"nonce"`
+	Verifier   string    `json:"verifier"`
+	ReturnTo   string    `json:"return_to,omitempty"`
+	Expiry     time.Time `json:"exp"`
 }
 
 // LoginHandler starts the Authorization Code + PKCE flow: it generates a

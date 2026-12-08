@@ -84,6 +84,9 @@ func (a *API) accountOAuthStart(ctx context.Context, userID ulid.ULID, rawArgs j
 	if principalFrom(ctx) != nil {
 		return nil, forbidden("connecting a mailbox is for a person, never an API key")
 	}
+	if mErr := deviceGuard(ctx, "Account/oauthStart"); mErr != nil {
+		return nil, mErr
+	}
 	var args oauthStartArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -133,6 +136,9 @@ type oauthDisconnectResult struct {
 func (a *API) accountOAuthDisconnect(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
 	if principalFrom(ctx) != nil {
 		return nil, forbidden("disconnecting a mailbox is for a person, never an API key")
+	}
+	if mErr := deviceGuard(ctx, "Account/oauthDisconnect"); mErr != nil {
+		return nil, mErr
 	}
 	var args oauthDisconnectArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {

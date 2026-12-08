@@ -151,7 +151,7 @@ func oauthClientObject(c store.OAuthClient) map[string]any {
 }
 
 func (a *API) oauthClientGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "OAuthClient/get"); mErr != nil {
 		return nil, mErr
 	}
 	var args struct {
@@ -181,7 +181,7 @@ func (a *API) oauthClientGet(ctx context.Context, userID ulid.ULID, rawArgs json
 }
 
 func (a *API) oauthClientSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "OAuthClient/set"); mErr != nil {
 		return nil, mErr
 	}
 	var args emailSetArgs
@@ -262,7 +262,7 @@ func (a *API) oauthClientSet(ctx context.Context, userID ulid.ULID, rawArgs json
 // device that connected, without ending the grant. It takes effect on the next
 // request, because every access token is checked against its row each time.
 func (a *API) oauthFamilySet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "OAuthFamily/set"); mErr != nil {
 		return nil, mErr
 	}
 	var args emailSetArgs

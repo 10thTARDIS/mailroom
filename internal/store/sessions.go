@@ -35,6 +35,17 @@ const (
 	SessionRevokedReplaced           = "replaced"
 	SessionRevokedRefused            = "refused"
 	SessionRevokedExpired            = "expired"
+	// ADR-061: a used device refresh token was presented again, and a used
+	// authorization code was presented again after a successful redemption.
+	SessionRevokedRefreshReuse = "refresh_reuse"
+	SessionRevokedCodeReplay   = "code_replay"
+)
+
+// Session kinds (app.sessions.kind): a browser holds a cookie; an app holds a
+// pair of device tokens (ADR-061).
+const (
+	SessionKindBrowser = "browser"
+	SessionKindApp     = "app"
 )
 
 // SessionRef is what the per-request lookup yields.
@@ -168,6 +179,9 @@ func (tx *UserTx) revokeSessionRow(ctx context.Context, id ulid.ULID, reason str
 	if _, err := tx.deleteSessionPush(ctx, []ulid.ULID{id}); err != nil {
 		return false, err
 	}
+	if err := tx.revokeDeviceTokens(ctx, []ulid.ULID{id}); err != nil {
+		return false, err
+	}
 	return tag.RowsAffected() == 1, nil
 }
 
@@ -216,24 +230,38 @@ func (tx *UserTx) SessionRefreshToken(ctx context.Context, id ulid.ULID) ([]byte
 
 // SessionRow is one live session as the signed-in devices list shows it. The
 // raw user agent stays here: the API layer reduces it to a description and
-// never returns the string.
+// never returns the string. An app row (Kind SessionKindApp) names its client
+// and device instead (ADR-061 section 5); Expired is an app row whose newest
+// refresh token has expired or been revoked.
 type SessionRow struct {
 	ID            ulid.ULID
+	Kind          string
 	CreatedAt     time.Time
 	LastSeenAt    time.Time
 	LastCheckedAt time.Time
 	UserAgent     string
 	LastAddr      string
+	ClientName    string
+	ClientHost    string
+	DeviceName    string
+	Platform      string
+	Expired       bool
 }
 
 // ListLiveSessions returns the caller's sessions that are not revoked, newest
 // use first. A revoked row is never listed (ADR-048 section 7).
 func (tx *UserTx) ListLiveSessions(ctx context.Context) ([]SessionRow, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, created_at, last_seen_at, last_checked_at, user_agent, last_addr
-		  FROM app.sessions
-		 WHERE user_id = $1 AND revoked_at IS NULL
-		 ORDER BY last_seen_at DESC, id DESC`, tx.userID.String())
+		SELECT s.id, s.kind, s.created_at, s.last_seen_at, s.last_checked_at, s.user_agent, s.last_addr,
+		       COALESCE(s.client_name, ''), COALESCE(s.client_host, ''), COALESCE(s.device_name, ''),
+		       COALESCE(s.platform, ''),
+		       (s.kind = 'app' AND NOT EXISTS (
+		          SELECT 1 FROM app.device_tokens t
+		           WHERE t.user_id = s.user_id AND t.session_id = s.id AND t.kind = 'refresh'
+		             AND t.revoked_at IS NULL AND t.expires_at > now()))
+		  FROM app.sessions s
+		 WHERE s.user_id = $1 AND s.revoked_at IS NULL
+		 ORDER BY s.last_seen_at DESC, s.id DESC`, tx.userID.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list sessions: %w", err)
 	}
@@ -244,7 +272,8 @@ func (tx *UserTx) ListLiveSessions(ctx context.Context) ([]SessionRow, error) {
 			r  SessionRow
 			id string
 		)
-		if err := rows.Scan(&id, &r.CreatedAt, &r.LastSeenAt, &r.LastCheckedAt, &r.UserAgent, &r.LastAddr); err != nil {
+		if err := rows.Scan(&id, &r.Kind, &r.CreatedAt, &r.LastSeenAt, &r.LastCheckedAt, &r.UserAgent, &r.LastAddr,
+			&r.ClientName, &r.ClientHost, &r.DeviceName, &r.Platform, &r.Expired); err != nil {
 			return nil, fmt.Errorf("store: scan session: %w", err)
 		}
 		if r.ID, err = ulid.Parse(id); err != nil {
@@ -323,6 +352,9 @@ func (tx *UserTx) revokeSessionsWhere(ctx context.Context, reason, cond string, 
 	if out.PushDeleted, err = tx.deleteSessionPush(ctx, out.IDs); err != nil {
 		return RevokedSessions{}, err
 	}
+	if err := tx.revokeDeviceTokens(ctx, out.IDs); err != nil {
+		return RevokedSessions{}, err
+	}
 	return out, nil
 }
 
@@ -338,7 +370,11 @@ func (tx *UserTx) SessionLive(ctx context.Context, id ulid.ULID, allowance time.
 		  FROM app.sessions s
 		  JOIN app.users u ON u.id = s.user_id
 		 WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL
-		   AND u.disabled_at IS NULL AND u.deleted_at IS NULL`,
+		   AND u.disabled_at IS NULL AND u.deleted_at IS NULL
+		   AND (s.kind <> 'app' OR EXISTS (
+		          SELECT 1 FROM app.device_tokens t
+		           WHERE t.user_id = s.user_id AND t.session_id = s.id AND t.kind = 'refresh'
+		             AND t.revoked_at IS NULL AND t.expires_at > now()))`,
 		id.String(), tx.userID.String()).Scan(&checked)
 	if err != nil {
 		if isNoRows(err) {
@@ -354,7 +390,7 @@ func (tx *UserTx) SessionLive(ctx context.Context, id ulid.ULID, allowance time.
 // push subscriptions deleted with them, counted apart: "push_unseen" (of an unseen
 // session) and "push_revoked" (a leftover of a session revoked before sign-out
 // deleted its subscriptions).
-var SweepReasons = []string{"expired", "push_revoked", "push_unseen", "refused", "replaced", "signed_out", "signed_out_elsewhere", "unseen"}
+var SweepReasons = []string{"code_replay", "expired", "push_revoked", "push_unseen", "refresh_reuse", "refused", "replaced", "signed_out", "signed_out_elsewhere", "unseen"}
 
 // SweepSessions deletes revoked sessions older than 7 days and live ones unseen
 // for 45 (ADR-048 section 7), and the push subscriptions of those sessions,

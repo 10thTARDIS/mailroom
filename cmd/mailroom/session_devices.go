@@ -99,6 +99,31 @@ func (p *providerRevoker) revoke(userID, sessionID ulid.ULID, sealed []byte) {
 	}()
 }
 
+// revokeSync revokes a sealed provider refresh token now and reports whether it
+// is certain the provider no longer honours it (or there is nothing to revoke).
+// The device request sweep uses it: it erases the ciphertext only on true.
+func (p *providerRevoker) revokeSync(ctx context.Context, userID, ownerID ulid.ULID, sealed []byte) bool {
+	if len(sealed) == 0 {
+		return true
+	}
+	authn := p.authn.Load()
+	if authn == nil {
+		return false // nothing can revoke it yet; keep it for the next run
+	}
+	token, err := p.sessions.openRefresh(ctx, userID, ownerID, sealed)
+	if err != nil {
+		p.log.WarnContext(ctx, "device request sweep: could not open a sealed provider token", "request", ownerID.String(), "err", err)
+		return false
+	}
+	rctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	if err := authn.RevokeRefreshToken(rctx, token); err != nil {
+		p.log.WarnContext(ctx, "device request sweep: revoking a provider token failed; kept for the next run", "request", ownerID.String(), "err", err)
+		return false
+	}
+	return true
+}
+
 // revokeNow opens the sealed token and revokes it at the provider.
 func (p *providerRevoker) revokeNow(ctx context.Context, authn *auth.Authenticator, userID, sessionID ulid.ULID, sealed []byte) {
 	token, err := p.sessions.openRefresh(ctx, userID, sessionID, sealed)
