@@ -209,7 +209,7 @@ func (tx *UserTx) remoteAllowByValue(ctx context.Context, kind RemoteAllowKind, 
 // RemoteAllowsMatch reports whether `from`'s remote content would load WITHOUT
 // asking, given this user's remembered grants (#202).
 //
-// ⚠ THE AUTHORITY FOR THIS PREDICATE IS web/src/core/remoteAllows.ts, NOT THIS
+// ⚠ THE AUTHORITY FOR THIS PREDICATE IS packages/client-core/src/remoteAllows.ts, NOT THIS
 // FUNCTION. Nothing on the server branches on a grant: sanitize.go parks every
 // remote URL unconditionally, precisely so a sanitizer never has a preference to
 // get wrong (docs/hostile-content.md §2.3). The decision to un-park is the
@@ -268,14 +268,14 @@ func MatchingRemoteAllow(from string, allows []RemoteAllow) *RemoteAllow {
 	return nil
 }
 
-// clientNormalizeAddress mirrors normalizeAddress in web/src/core/remoteAllows.ts:
+// clientNormalizeAddress mirrors normalizeAddress in packages/client-core/src/remoteAllows.ts:
 // trim and lowercase, and NOTHING else. It does not strip <> — see the note on
 // RemoteAllowsMatch.
 func clientNormalizeAddress(addr string) string {
 	return strings.ToLower(strings.TrimSpace(addr))
 }
 
-// clientAddressDomain mirrors addressDomain in web/src/core/remoteAllows.ts: the
+// clientAddressDomain mirrors addressDomain in packages/client-core/src/remoteAllows.ts: the
 // text after the LAST "@", lowercased, or "" when there is none or it is last.
 // It does NOT refuse addresses with several "@" the way AddressDomain does.
 func clientAddressDomain(address string) string {

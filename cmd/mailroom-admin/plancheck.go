@@ -100,7 +100,7 @@ const (
 	// planCheckStatementTimeout is the safety net on every statement: the point
 	// of the command is to force the worse plan, which can be a slow one.
 	planCheckStatementTimeout = 30 * time.Second
-	// planCheckPageSize is the web client's list page (web/src/core/sync.ts
+	// planCheckPageSize is the web client's list page (packages/client-core/src/sync.ts
 	// PAGE_SIZE), which is also Area/getDesk's default section window.
 	planCheckPageSize = 50
 	// A path is a candidate when the generic median is at least this many times

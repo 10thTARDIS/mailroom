@@ -339,7 +339,7 @@ and two of the ways are mechanical rather than rhetorical:
 
 **The defence is two halves, and neither is sufficient alone.**
 
-1. **Strip, before render.** `web/src/core/hostileText.ts` removes the scoping bidi
+1. **Strip, before render.** `packages/client-core/src/hostileText.ts` removes the scoping bidi
    controls from every sender-authored string this client renders in its own DOM.
    `U+200E`/`U+200F` (LRM/RLM) are deliberately **kept**: they are single-character
    hints with no scope, they cannot reorder a following run, and they appear in
@@ -625,7 +625,7 @@ values is `&#34;`, so ` src="cid:` occurs only in an `<img>` src the server wrot
 
 Everything above is about HTML arriving from outside. Markdown compose adds the one
 place where **we** build an HTML document from user input
-(`web/src/core/markdown.ts`), so it needs its own paragraph — not because it is
+(`packages/client-core/src/markdown.ts`), so it needs its own paragraph — not because it is
 exposed to an attacker, but because the next person will reasonably ask.
 
 Three facts bound it:
@@ -875,13 +875,13 @@ document.
 | The preview response carries the `sandbox` directive, `frame-ancestors 'self'`, `nosniff` and an inline disposition — and grants the sandbox no escape tokens | `TestPreviewResponseHeaders` |
 | An inline disposition cannot be used to forge a header either | `TestInlineDispositionIsInlineAndCannotForgeHeaders` |
 | The preview door runs the **same RLS ownership check** — another user's part is a 404, not a 415 | `internal/api/rls_integration_test.go` `TestRLSCrossUserPreview` |
-| The client renders only types the **server** named, refuses `application/octet-stream`, and bounds every renderer | `web/src/app/ui/attachmentPreviewPolicy.test.ts`, `web/src/core/jmap/fetchPart.test.ts` |
+| The client renders only types the **server** named, refuses `application/octet-stream`, and bounds every renderer | `web/src/app/ui/attachmentPreviewPolicy.test.ts`, `packages/client-core/src/jmap/fetchPart.test.ts` |
 | A remembered remote-content allow **cannot be widened** into a wildcard, a suffix match, or an unknown kind — and a refused value is not stored | `internal/store/remote_allows_integration_test.go` `TestRemoteAllowRefusesAnythingWiderThanOneSenderOrDomain` |
 | Every grant is listable and **revocable**, and both writes append a `change_log` row (re-granting the same thing does not) | `TestRemoteAllowRoundTripAndRevoke`, `TestRemoteAllowAppendsChangeRows` |
-| The client's matcher **fails closed** — no grants, no sender, a malformed address, an unknown kind, a domain suffix or subdomain all resolve to "keep blocking" | `web/src/core/remoteAllows.test.ts` |
+| The client's matcher **fails closed** — no grants, no sender, a malformed address, an unknown kind, a domain suffix or subdomain all resolve to "keep blocking" | `packages/client-core/src/remoteAllows.test.ts` |
 | A grant is **per user**: naming another user's allow neither reads nor revokes it | `internal/api/rls_integration_test.go` `RemoteAllow/*` probes |
 | A **real PDF actually reaches the browser's viewer**, and the same route serving hostile HTML executes nothing, fetches nothing, and is opaque to the embedder | `scripts/hostile-content-e2e.sh` §6 (preview cases) |
-| The Markdown renderer escapes inline HTML rather than passing it, emits no attribute but `href`, and **refuses every scheme outside http/https/mailto** — including case- and entity-obfuscated ones — while still linking the three it allows | `web/src/core/markdown.test.ts` "what it refuses to emit" |
+| The Markdown renderer escapes inline HTML rather than passing it, emits no attribute but `href`, and **refuses every scheme outside http/https/mailto** — including case- and entity-obfuscated ones — while still linking the three it allows | `packages/client-core/src/markdown.test.ts` "what it refuses to emit" |
 | A `List-Unsubscribe` target is refused unless it is `https` with a host and no userinfo, or a `mailto` with an address — `javascript:`, `data:`, `file:`, `ftp:`, plain `http:` and schemeless all yield no affordance, and a refused link does not cost the message its mailto | `internal/api/unsubscribe_test.go` `TestParseListUnsubscribeRefusesUnsafeTargets` (each refusal negative-controlled) |
 | The `unsubscribe` property survives the whole chain to `Email/get` — and an unsafe target yields `null` **there**, on a real row, not just in the parser | `internal/api/unsubscribe_integration_test.go` |
 | `unsubscribe` is **not** a default Email property, so a sender-controlled string never enters the list view | `TestUnsubscribeIsNotADefaultEmailProperty` (with a positive control) |
@@ -896,7 +896,7 @@ document.
 | …and the `<iframe>` **actually receives it**: the only frame in `web/src` outside the attachment preview carries `sandbox={MESSAGE_SANDBOX}` **verbatim** — no concatenation, no template literal, no overriding spread — and the frame count is pinned so the assertion cannot go vacuous | `cmd/mailroom/security_test.go` `TestEveryIframeCarriesTheMessageSandbox` (probed against deletion **and** against `+ " allow-same-origin"`, both of which leave the constant test green) |
 | Event handlers are stripped by their **own** rule, not only by the attribute allowlist — asserted with `onclick` temporarily *on* the allowlist, so the backstop cannot be what removes it | `internal/api/sanitize_test.go` `TestEventHandlersAreStrippedByTheirOwnRule` |
 | No key on the attribute allowlist begins with `on` | `TestNoEventHandlerIsOnTheAttributeAllowlist` |
-| Every scoping bidi control (`U+202A`–`U+202E`, `U+2066`–`U+2069`) is removed from sender-authored chrome text, LRM/RLM are **kept**, and a confusable display name makes the list row show the real address | `web/src/core/hostileText.test.ts` (including the assertion that a no-`@` lookalike is **not** caught, so widening the rule is a decision) |
+| Every scoping bidi control (`U+202A`–`U+202E`, `U+2066`–`U+2069`) is removed from sender-authored chrome text, LRM/RLM are **kept**, and a confusable display name makes the list row show the real address | `packages/client-core/src/hostileText.test.ts` (including the assertion that a no-`@` lookalike is **not** caught, so widening the rule is a decision) |
 | The one message script that runs is the height reporter; a hostile body still executes nothing and fetches nothing remote **with `allow-scripts` on**, and a normal message auto-sizes to its content | `scripts/hostile-content-e2e.sh` §6 |
 | The accounts file cannot disable TLS verification | `TestAccountsFileCannotDisableTLSVerification` |
 | **No production file anywhere** turns off TLS | `TestNoProductionCodeDisablesTLS` |

@@ -48,7 +48,7 @@ func TestClassifyFromEveryShape(t *testing.T) {
 	}
 }
 
-// The notice column restates web/src/core/senderAuth.ts senderAuthNotice over
+// The notice column restates packages/client-core/src/senderAuth.ts senderAuthNotice over
 // what the server sends; these are that function's own cases.
 func TestAuthNoticeShownMirrorsTheClientRule(t *testing.T) {
 	trusted := []string{"mx.example.test"}

@@ -157,7 +157,9 @@ jobs:
     # The web client is a SHIPPED artifact (the Dockerfile's `web` stage builds
     # it into /srv/web), so it is held to the same bar as the Go code:
     # `npm run build` = `tsc --noEmit && vite build`, and a type error is a red
-    # build. `npm ci` needs web/package-lock.json, which is committed.
+    # build. `npm ci` runs at the repository root (an npm workspace of web/ and
+    # packages/client-core, ADR-060) and needs the root package-lock.json, which
+    # is committed. There is no lockfile under web/ any more.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -166,7 +168,6 @@ jobs:
           node-version: "24"
       - name: Install
         run: npm ci
-        working-directory: web
       # The JS half of the dependency-vulnerability gate (#351). Go has had
       # govulncheck as a required job since early on; the web client — a SHIPPED
       # artifact, built into /srv/web by the Dockerfile — had no equivalent, so
@@ -196,13 +197,11 @@ jobs:
       # people to ignore it before it has ever said anything true.
       - name: Dependency advisories (report)
         run: npm audit || true
-        working-directory: web
       # Production dependencies may carry no high or critical advisory; build and
-      # test tools may only through a dated, reasoned entry in web/audit-allow.json
+      # test tools may only through a dated, reasoned entry in audit-allow.json
       # (scripts/npm-audit-gate.cjs). The self-test proves the rules first.
       - name: Dependency advisories (gate — high and critical)
-        run: node ../scripts/npm-audit-gate.cjs --self-test && node ../scripts/npm-audit-gate.cjs
-        working-directory: web
+        run: node scripts/npm-audit-gate.cjs --self-test && node scripts/npm-audit-gate.cjs
       # #376: npm run build runs check:tokens first now, so token drift fails here too.
       - name: Typecheck + build
         run: npm run build
@@ -213,6 +212,16 @@ jobs:
       # exercised any of it, and the numbers those modules produce are shown to
       # the user as facts about their mailbox.
       - name: Unit tests (client-core)
+        run: npm test
+        working-directory: packages/client-core
+      # The package compiles WITHOUT the DOM lib (packages/client-core/
+      # tsconfig.json), so a browser global in it is a type error: that is the
+      # enforcement of "DOM-free" (ADR-060). Its tests are checked against the
+      # DOM lib separately, since they build fake fetches and storages.
+      - name: Typecheck (client-core, no DOM)
+        run: npm run typecheck
+        working-directory: packages/client-core
+      - name: Unit tests (web app)
         run: npm test
         working-directory: web
 
@@ -691,7 +700,7 @@ jobs:
       # setup-node + `npm ci` BEFORE the script, the same shape the `web` job
       # uses, because the lane's LINTER is a devDependency: axe-core, exact-pinned
       # in web/package.json and imported by nothing in web/src. The script
-      # `docker cp`s web/node_modules/axe-core/axe.min.js into the browser
+      # `docker cp`s node_modules/axe-core/axe.min.js into the browser
       # container and FAILS if it is not there — a lint lane that skips when its
       # linter is absent goes green in exactly the situation it exists to catch
       # (#263's rule, #159's reason). The dependency gate in the `web`
@@ -701,7 +710,6 @@ jobs:
           node-version: "24"
       - name: Install (axe-core lives here)
         run: npm ci
-        working-directory: web
       # The automated half of #447 (spec §12). web/ACCESSIBILITY.md records a
       # model — the desk's list is a `role="grid"` whose current row is named by
       # `aria-activedescendant`, a row's name is an assembled sentence, the line

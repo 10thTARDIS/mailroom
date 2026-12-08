@@ -22,8 +22,10 @@ updates:
       go-modules:
         patterns: ["*"]
 
+  # One npm workspace (ADR-060): the root holds the single lockfile and lists
+  # web/ and packages/client-core, so Dependabot reads the root, not web/.
   - package-ecosystem: npm
-    directory: /web
+    directory: /
     schedule: *weekly
     open-pull-requests-limit: 5
     labels: [dependencies]

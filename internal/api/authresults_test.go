@@ -305,7 +305,7 @@ func TestAuthResultsUnsetAuthservIDsIsSilentByDesign(t *testing.T) {
 
 	// trustedAuthservIDs unset. The property must be ABSENT (null), not an
 	// object with present:false: the web client renders present:false as the
-	// "unauthenticated" notice (web/src/core/senderAuth.ts), so an empty parse
+	// "unauthenticated" notice (packages/client-core/src/senderAuth.ts), so an empty parse
 	// would put that notice on every remote message the moment an operator
 	// has not configured the setting. Null is the client's "say nothing".
 	if got := authResultsViaEmailObject(t, raw, nil); got != nil {

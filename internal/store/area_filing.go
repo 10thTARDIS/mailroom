@@ -24,7 +24,7 @@ import (
 // "changed 40" and nothing on the desk moved.
 //
 // So an area-filing backfill is a SWAP, the same one the client's Re-file
-// makes (web/src/core/refile.ts), with one difference that is the point of
+// makes (packages/client-core/src/refile.ts), with one difference that is the point of
 // this file: a backfill acts on the user's BEHALF, not at their hand, so it
 // may only take off labels an AUTOMATION put there.
 //

@@ -70,7 +70,7 @@ func (f *fixture) lpIngest(t *testing.T, from string, extra ...string) ulid.ULID
 	return res.MessageID
 }
 
-// lpRefile is the client's Re-file (web/src/core/refile.ts) through the
+// lpRefile is the client's Re-file (packages/client-core/src/refile.ts) through the
 // store's Email/set write: remove every OTHER area's own label the message
 // carries, add the target's, attributed to the user.
 func (f *fixture) lpRefile(t *testing.T, msgID ulid.ULID, areas map[string]store.AreaView, target string) {

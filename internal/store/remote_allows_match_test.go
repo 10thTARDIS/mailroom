@@ -5,7 +5,7 @@ package store
 import "testing"
 
 // RemoteAllowsMatch is a Go copy of a rule whose authority is TypeScript
-// (web/src/core/remoteAllows.ts). These cases mirror that file's own suite, so a
+// (packages/client-core/src/remoteAllows.ts). These cases mirror that file's own suite, so a
 // change on either side that is not made on both shows up here rather than as a
 // quietly wrong number in a corpus report.
 

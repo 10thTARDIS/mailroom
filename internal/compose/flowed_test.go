@@ -7,8 +7,8 @@ package compose
 // The oracle is unflowRFC3676 below, written from RFC 3676 §4 for this test and
 // deliberately sharing nothing with the encoder: a round trip through a decoder
 // that mirrors the encoder's own assumptions would pass whatever the encoder
-// did. The TypeScript reader (web/src/core/flowed.ts) is the production
-// decoder; web/src/core/flowedWire.test.ts feeds it this encoder's output.
+// did. The TypeScript reader (packages/client-core/src/flowed.ts) is the production
+// decoder; packages/client-core/src/flowedWire.test.ts feeds it this encoder's output.
 
 import (
 	"bytes"
@@ -392,11 +392,11 @@ func TestSignedFlowedPartSignsTheBytesSent(t *testing.T) {
 }
 
 // flowedWireFixturePath holds {original, wire} pairs shared with the web suite
-// (web/src/core/flowedWire.test.ts), which feeds each wire form to the
+// (packages/client-core/src/flowedWire.test.ts), which feeds each wire form to the
 // production reader. This test fails when the encoder's output drifts from the
 // committed file, so the two suites cannot disagree silently; regenerate with
 // UPDATE_FLOWED_FIXTURE=1.
-const flowedWireFixturePath = "../../web/src/core/flowedWire.fixture.json"
+const flowedWireFixturePath = "../../packages/client-core/src/flowedWire.fixture.json"
 
 func TestFlowedWireFixtureMatchesEncoder(t *testing.T) {
 	long := strings.TrimSpace(strings.Repeat("The quick brown fox jumps over the lazy dog. ", 8))
@@ -432,7 +432,7 @@ func TestFlowedWireFixtureMatchesEncoder(t *testing.T) {
 		t.Fatalf("read fixture: %v", err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Error("the encoder's output no longer matches web/src/core/flowedWire.fixture.json; " +
+		t.Error("the encoder's output no longer matches packages/client-core/src/flowedWire.fixture.json; " +
 			"regenerate it with UPDATE_FLOWED_FIXTURE=1 and re-run the web tests")
 	}
 }

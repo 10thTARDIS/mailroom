@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Under the hood
+
+- **The web app's client code is now its own package.** The code that talks to the server, keeps mail in sync, queues changes while you are offline and decides how hostile or doubtful mail is shown moved out of the web app into a package of its own, `@mailroom/client-core`, which the web app imports like any other client would. It is built so it cannot touch the browser's page, which is what lets a phone app share it later. Nothing changes for you: the app looks and behaves as before.
+
 ## [1.107.0] — 2026-12-07
 
 **v1.107 lets you read Office and OpenDocument attachments inside Mailroom, find the words in them, and keep your mail readable offline.** Word, Excel, PowerPoint and OpenDocument attachments open as a safe text preview, and a search finds words inside them, for new mail and gradually for the mail you already have. Recent mail, and new mail you haven't opened yet, stays readable on your device after a reload with no connection.

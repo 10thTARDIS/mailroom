@@ -13,7 +13,7 @@ import (
 )
 
 // TestDeskSectionQueryIsTheClientsFilter pins Area/getDesk's sections to the
-// Email/query the web client sent before #665 (web/src/core/desk.ts
+// Email/query the web client sent before #665 (packages/client-core/src/desk.ts
 // sectionFilter, sorted by DEFAULT_SORT, collapseThreads, one page), parsed
 // by the SAME parser Email/query uses. store.DeskSnapshot builds each
 // section from store.DeskSectionQuery; if that ever stopped being what the

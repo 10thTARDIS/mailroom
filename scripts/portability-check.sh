@@ -639,7 +639,7 @@ fail=0
 # Files to scan: every tracked file, minus generated lockfiles (npm rewrites
 # hundreds of registry URLs there and no human authors them) and binaries,
 # which `git grep -I` already skips.
-EXCLUDES=":(exclude)web/package-lock.json"
+EXCLUDES=":(exclude)package-lock.json"
 
 echo "== Layer 1: operator denylist (out-of-band) =="
 if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
