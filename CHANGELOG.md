@@ -9,7 +9,9 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**v1.108 (in progress).**
+## [1.108.0-beta.2] — 2026-12-08
+
+**v1.108 beta 2: stuck changes can be retried or dismissed.** Changes that could not be applied to your mail server are listed with how long ago they failed, and each can be retried or dismissed from the account health panel.
 
 ### Fixes
 
