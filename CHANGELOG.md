@@ -3,9 +3,10 @@
 All notable changes to Mailroom are recorded here. The format loosely follows
 [Keep a Changelog](https://keepachangelog.com/). Versioning is semantic (spec
 §16): `1.0.0` marked the MVP milestone. From there on, MINOR bumps carry
-additive features, PATCH bumps carry fixes, and a MAJOR bump is reserved for a
-breaking change. (Before 1.0.0, each delivered feature **wave** bumped the MINOR
-version.) `[Unreleased]` accumulates changes since the last tag.
+additive features and PATCH bumps carry fixes. A breaking change requires a MAJOR
+bump; a MAJOR may also mark a new product line, as 2.0.0 marks the API declared
+stable and versioned (ADR-060). (Before 1.0.0, each delivered feature **wave**
+bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
