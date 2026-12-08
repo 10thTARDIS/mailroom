@@ -1312,8 +1312,8 @@ func TestDeviceTokenAcceptedOnlyWhereItShould(t *testing.T) {
 	}
 	var refused int
 	_ = h.super.QueryRow(context.Background(), `SELECT count(*) FROM app.api_key_events WHERE user_id=$1 AND method='AppDevice/get' AND outcome='denied'`, user.String()).Scan(&refused)
-	if refused != 1 {
-		t.Errorf("the key's refused deviceOnly call left %d audit rows, want 1", refused)
+	if refused != 2 { // the call above and the one in the agent-token loop
+		t.Errorf("the key's refused deviceOnly calls left %d audit rows, want 2", refused)
 	}
 	// A browser session calling the deviceOnly method is refused.
 	req, _ = http.NewRequest(http.MethodPost, h.srv.URL+"/jmap", strings.NewReader(
