@@ -146,6 +146,11 @@ type Server struct {
 	// NoStoreModSeqBump makes a STORE of X-GM-LABELS leave the message's
 	// MODSEQ alone (the "label changes are invisible to CONDSTORE" world).
 	NoStoreModSeqBump bool
+	// RefuseSelect names a mailbox whose SELECT/EXAMINE the fake answers
+	// `NO [UNAVAILABLE]` (a provider outage on one folder). As the RFC says, a
+	// failed SELECT leaves the connection with NO mailbox selected, so a
+	// following UID STORE/MOVE/COPY is answered `BAD [CLIENTBUG]`.
+	RefuseSelect string
 	// NoMove withholds the MOVE capability.
 	NoMove bool
 	// NoUIDPlus withholds UIDPLUS (UID EXPUNGE).
@@ -513,6 +518,12 @@ func (c *conn) selectMailbox(tag, cmd, args string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.selects = append(s.selects, decoded)
+	// A failed SELECT/EXAMINE deselects whatever was selected (RFC 9051 §6.3.2).
+	c.selected = nil
+	if s.RefuseSelect != "" && decoded == s.RefuseSelect {
+		c.put("%s NO [UNAVAILABLE] Temporary failure, please retry (Failure)", tag)
+		return
+	}
 	mb := s.find(decoded)
 	if mb == nil {
 		c.put("%s NO [NONEXISTENT] Unknown Mailbox: %s (Failure)", tag, name)
