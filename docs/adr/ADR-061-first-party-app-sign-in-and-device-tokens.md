@@ -632,6 +632,76 @@ server. Dev-auth stays the documented insecure path it already is.
 Separately, outside this ADR's increments: an issue to give ADR-050's token
 endpoint the same verify-before-burn code grant and one-transaction refresh.
 
+## Implementation notes (increment 1)
+
+Where the first increment's code differs from, or settles, what the text above
+leaves open. The behaviour the ADR decides is unchanged.
+
+- **The device table is a separate map.** `devicePolicies` (`internal/api/device_policy.go`)
+  holds one decision, with a reason, for every `sessionOnly` and `notForKeys`
+  line, not a field on each scope-table line. A key-reachable line carries no
+  device decision and is allowed to a device; a test pins that the methods with
+  no entry are exactly the key-reachable and `deviceOnly` ones, so a method can
+  never be allowed by omission. A `sessionOnly` or `notForKeys` method with no
+  entry is denied. The `notForKeys` lines the allow list in section 6a does not
+  name were decided explicitly: reads and the app's own organisation and
+  preferences are allowed; `RemoteAllow/set` and `ContactKey/refresh` are
+  denied. `Contact/set` stays allowed except for `isBlocked`, `blockDestination`
+  and `isVip`, which are denied to a device as they are to a key (a block to
+  Trash is a delete by proxy that would outlive the device).
+- **Owner policies as built.** `mailroom_owner` owns the tables, so a column
+  grant cannot narrow it; the narrowness is row policies, one per definer:
+  the live-access lookup, the unrevoked refresh token (SELECT and UPDATE), and
+  the sweep (SELECT and DELETE). There is no owner INSERT policy and no owner
+  revocation policy: the application role inserts the pair under its own
+  isolation policy (which requires one of its own `app` sessions) and revokes
+  under it too, because every revocation runs inside the user's transaction. A
+  definer that revokes (the sweep aside) does not exist. Three definers beyond
+  the ones named in section 3 exist: `device_presented_user` (names the owner of
+  a presented token), and `device_request_orphans` and `device_request_clear`
+  (the unredeemed request's provider token).
+- **A second enforcement layer per handler.** Every method denied to a device
+  that changes state or reads a credential (identities, filters, auto-reply,
+  keys, quarantine release, setup, push registration, correspondent keys,
+  accounts) also calls `deviceGuard` in its own handler, so `invoke` is not the
+  only layer. The grep test now also finds a handler used as a method value or
+  reached through the methods map outside the reviewed places; the one place
+  that runs a method as another principal, the approved-hold path, goes through
+  `runKeyCall` under the key's own principal, which re-applies the key's whole
+  policy.
+- **The consent page is rendered in the callback response.** After the device's
+  provider round trip the callback hands the verified tokens to the
+  authorization server, which writes the consent page in that same response; it
+  does not redirect, so the single-use request id never appears in a URL.
+- **`attempt_id` is required** on a device refresh (16 to 128 URL-safe
+  characters). Without one a retry could not be recognised, so the request is
+  `invalid_request`.
+- **Revoking an access token revokes that token only.** `POST /oauth/revoke`
+  with an `mrd_` token revokes that one token (RFC 7009); with an `mrdr_` token
+  it signs the device out.
+- **A refresh does not touch the device.** `last_seen_at` records use of the API
+  (the access path touches, at most once a minute). A refresh is the app keeping
+  its credential alive, not use, and the 30-day refresh-token expiry is the
+  idle limit, so a refresh writes only the new pair. This is a choice; touching
+  on refresh would also make an app that only ever refreshes look in use.
+- **A replayed code revokes the device (known and accepted).** A second
+  presentation of a redeemed code revokes the device that redemption created
+  whoever presents it and with whatever verifier, as OAuth 2.1 section 4.1.3
+  and RFC 6749 section 4.1.2 direct for a code used twice. Someone who has seen
+  the code can therefore sign the device out. They cannot sign it in, and the
+  user signs in again; the alternative (ignore a replay) would let a stolen code
+  stand.
+- **Deadlock between a refusal and a refresh.** A refresh holds its token's row
+  locked across the provider re-check, and a re-check that refuses the user
+  revokes the device in another transaction. That revocation skips locked token
+  rows (`FOR UPDATE SKIP LOCKED`): the session row is the authority and refuses
+  its tokens, so a skipped row is dead already. Waiting for it would hold both
+  transactions until the re-check's ceiling.
+- **Change detection survives a restart.** The last document seen for a listed
+  client is remembered in the document cache under `<client_id>#last` (a
+  client_id never contains `#`) for 30 days, and the comparison is seeded from
+  it, so a change made while a process was down is still reported.
+
 ## Consequences
 
 - A native app signs in once through the deployment's own sign-in and stays

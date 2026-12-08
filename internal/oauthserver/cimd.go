@@ -111,41 +111,52 @@ type cimdDocument struct {
 
 // fetchCIMD fetches and validates the document at clientID.
 func (s *Server) fetchCIMD(ctx context.Context, clientID string) (cimdDocument, time.Duration, error) {
-	u, err := validCIMDURL(clientID)
+	body, ttl, err := s.fetchCIMDBody(ctx, clientID)
 	if err != nil {
 		return cimdDocument{}, 0, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, s.cimdTTO)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return cimdDocument{}, 0, err
-	}
-	req.Header.Set("Accept", "application/json")
-	resp, err := s.cimd.Do(req)
-	if err != nil {
-		return cimdDocument{}, 0, fmt.Errorf("could not fetch the client metadata: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return cimdDocument{}, 0, fmt.Errorf("the client metadata URL answered %d", resp.StatusCode)
-	}
-	if mt, _, perr := mime.ParseMediaType(resp.Header.Get("Content-Type")); perr != nil ||
-		(mt != "application/json" && !strings.HasSuffix(mt, "+json")) {
-		return cimdDocument{}, 0, errors.New("the client metadata is not JSON")
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, cimdMaxBytes+1))
-	if err != nil {
-		return cimdDocument{}, 0, fmt.Errorf("could not read the client metadata: %w", err)
-	}
-	if len(body) > cimdMaxBytes {
-		return cimdDocument{}, 0, errors.New("the client metadata is too large")
 	}
 	doc, err := parseCIMD(clientID, body)
 	if err != nil {
 		return cimdDocument{}, 0, err
 	}
-	return doc, cacheTTL(resp.Header.Get("Cache-Control")), nil
+	return doc, ttl, nil
+}
+
+// fetchCIMDBody fetches the raw document at clientID: through the guarded egress
+// client (which verifies TLS certificates; there is no override), 5 s, 16 KiB,
+// JSON only. The caller parses it for its own class of client.
+func (s *Server) fetchCIMDBody(ctx context.Context, clientID string) ([]byte, time.Duration, error) {
+	u, err := validCIMDURL(clientID)
+	if err != nil {
+		return nil, 0, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.cimdTTO)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := s.cimd.Do(req)
+	if err != nil {
+		return nil, 0, fmt.Errorf("could not fetch the client metadata: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, 0, fmt.Errorf("the client metadata URL answered %d", resp.StatusCode)
+	}
+	if mt, _, perr := mime.ParseMediaType(resp.Header.Get("Content-Type")); perr != nil ||
+		(mt != "application/json" && !strings.HasSuffix(mt, "+json")) {
+		return nil, 0, errors.New("the client metadata is not JSON")
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, cimdMaxBytes+1))
+	if err != nil {
+		return nil, 0, fmt.Errorf("could not read the client metadata: %w", err)
+	}
+	if len(body) > cimdMaxBytes {
+		return nil, 0, errors.New("the client metadata is too large")
+	}
+	return body, cacheTTL(resp.Header.Get("Cache-Control")), nil
 }
 
 // parseCIMD validates a document against its client_id.

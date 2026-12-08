@@ -46,10 +46,23 @@ const SessionCookieLifetime = 30 * 24 * time.Hour
 
 var secretEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
+// SessionKind says what a session's credential is (ADR-061): a cookie, or a
+// first-party app's token pair. The zero value is a browser, so every existing
+// construction of a SessionRef means what it always meant.
+type SessionKind uint8
+
+const (
+	SessionKindBrowser SessionKind = iota
+	SessionKindApp
+)
+
 // SessionRef identifies a live server-side session.
 type SessionRef struct {
 	ID     ulid.ULID
 	UserID ulid.ULID
+	// Kind is SessionKindApp only for a request authenticated with a device
+	// token (BearerGate); the cookie middleware only ever resolves browsers.
+	Kind SessionKind
 	// LastCheckedAt is the last time the session was confirmed with the
 	// provider. At sign-in it is the sign-in time.
 	LastCheckedAt time.Time
@@ -353,8 +366,9 @@ func UserIDFromContext(ctx context.Context) (ulid.ULID, bool) {
 	return userID, ok
 }
 
-// SessionFromContext returns the browser session Middleware authenticated the
-// request with. ok is false for dev-auth and API-key requests, which have no
+// SessionFromContext returns the session the request was authenticated with: a
+// browser session (Middleware) or an app device (BearerGate, Kind
+// SessionKindApp). ok is false for dev-auth and API-key requests, which have no
 // session.
 func SessionFromContext(ctx context.Context) (SessionRef, bool) {
 	ref, ok := ctx.Value(sessionContextKey).(SessionRef)

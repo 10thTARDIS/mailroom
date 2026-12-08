@@ -1135,7 +1135,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	revoker := newProviderRevoker(ctx, newSessionStore(st, keys), logger)
 	opts = append(opts,
 		api.WithSessionRevoker(revoker.revoke),
-		api.WithSessionLive(sessionLiveCheck(st, auth.DefaultOutageAllowance)))
+		api.WithSessionLive(sessionLiveCheck(st, streamLiveAllowance(cfg))))
 	svc := api.New(st, opts...)
 	// Registers the search-aware Email/query and SearchSnippet/get. A nil service
 	// is a no-op: the API then answers every structured filter and rejects a text
@@ -1149,9 +1149,13 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 		svc.SetScanner(scanner)
 	}
 
-	oauthSrv, err := buildOAuthServer(st, cfg, svc, logger)
+	oauthSrv, err := buildOAuthServer(st, cfg, svc, logger, revoker)
 	if err != nil {
 		return nil, nil, err
+	}
+	if oauthSrv.AppEnabled() {
+		// Orphaned provider tokens and the listed apps' documents (ADR-061).
+		go runDeviceMaintenance(ctx, st, oauthSrv, revoker, logger)
 	}
 	if oauthSrv != nil {
 		// An OAuth token whose tool call is refused for a missing scope is answered
@@ -1215,6 +1219,15 @@ func mountApp(ctx context.Context, st *store.Store, cfg *config.Config, operator
 		bearerGate.Challenge = oauthSrv.Challenge()
 		mcpChallenge = oauthSrv.Challenge()
 		oauthSrv.UseLimiter(bearerGate.Limiter)
+	}
+	// First-party app devices (ADR-061): a device access token ("mrd_") resolves
+	// through its own table and is accepted only on the device route list, never on
+	// /mcp. Only when the operator listed an app build; otherwise such a token is an
+	// unknown credential, exactly as before.
+	if oauthSrv.AppEnabled() {
+		if err := wireDeviceGate(bearerGate, st, cfg, logger, revoker, oauthSrv); err != nil {
+			return nil, err
+		}
 	}
 	// CSRF defence in depth (#860) for the session path only: the guard sits
 	// INSIDE the session gate (an anonymous request still gets its 401) and

@@ -37,7 +37,8 @@ func DevAuth(next http.Handler, userID ulid.ULID) http.Handler {
 		})
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(contextWithUserID(r.Context(), userID)))
+		ctx := contextWithPrincipal(contextWithUserID(r.Context(), userID), Principal{Kind: PrincipalSession, UserID: userID})
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

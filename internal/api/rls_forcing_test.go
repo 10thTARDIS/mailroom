@@ -173,6 +173,9 @@ var crossUserProbedMethods = map[string]bool{
 	// addresses, and — the sharp one — signing them out.
 	"SignedInDevice/get": true,
 	"SignedInDevice/set": true,
+	// First-party app devices (ADR-061): an app's own device row, never another
+	// user's.
+	"AppDevice/get": true,
 
 	// Agent access (#49): another user's keys, their audit and their approval
 	// queue.

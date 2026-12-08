@@ -71,6 +71,12 @@ func (s *Server) Authorize() http.Handler {
 			errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
 			return
 		}
+		if client.Class == store.OAuthClassApp {
+			// A first-party client takes the app branch, decided before anything is
+			// stored (ADR-061 section 1 step 3). Its redirect rules are its own.
+			s.authorizeApp(w, r, userID, key, client, refuse)
+			return
+		}
 		if client.Kind == store.OAuthClientManual && (client.OwnerID == nil || *client.OwnerID != userID) {
 			refuse(http.StatusBadRequest, "This application is registered to a different account.")
 			return

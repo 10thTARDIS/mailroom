@@ -98,6 +98,10 @@ type keyPolicy struct {
 
 	sessionOnly bool
 	notForKeys  bool
+	// deviceOnly: only a first-party app's device token reaches it (ADR-061
+	// section 6a). Keys and OAuth agent tokens are refused (no key line), and a
+	// browser session is refused too.
+	deviceOnly bool
 	// why is said in the refusal and in the docs.
 	why string
 }
@@ -111,6 +115,9 @@ func readRestricted(scopes ...string) keyPolicy {
 func sessionOnly(why string) keyPolicy { return keyPolicy{sessionOnly: true, why: why} }
 
 func notForKeys(why string) keyPolicy { return keyPolicy{notForKeys: true, why: why} }
+
+// deviceOnlyMethod is a method only an app's device may call.
+func deviceOnlyMethod(why string) keyPolicy { return keyPolicy{deviceOnly: true, why: why} }
 
 const (
 	whyKeyManagement = "key management is session-only: a key can never create, widen or approve keys"
@@ -235,6 +242,7 @@ var keyPolicies = map[string]keyPolicy{
 	"Mailbox/set":             sessionOnly("folders are created and deleted by a person; a folder delete can take its mail with it"),
 	"WebPushSubscription/get": sessionOnly("push devices are registered by a browser"),
 	"WebPushSubscription/set": sessionOnly("push devices are registered by a browser"),
+	"AppDevice/get":           deviceOnlyMethod("it describes the calling app's own device; an app is the only caller"),
 	"SignedInDevice/get":      sessionOnly(whySessions),
 	"SignedInDevice/set":      sessionOnly(whySessions),
 	"Rule/set":                sessionOnly("a rule acts on future mail without asking; a person writes it"),
@@ -298,7 +306,7 @@ var keyPolicies = map[string]keyPolicy{
 }
 
 // keyReachable reports whether the table lets a key call the method at all.
-func (p keyPolicy) keyReachable() bool { return !p.sessionOnly && !p.notForKeys }
+func (p keyPolicy) keyReachable() bool { return !p.sessionOnly && !p.notForKeys && !p.deviceOnly }
 
 // staticNeeds is the needs of a method with fixed scopes.
 func (p keyPolicy) staticNeeds(name string, args json.RawMessage) keyNeeds {

@@ -1997,6 +1997,28 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// ---- AppDevice/get (ADR-061): only the calling device ---------------------
+	"AppDevice/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		_, actx := makeDeviceWith(t, h.apiHarness, a.UserID, "Phone A", nil)
+		bdev, _ := makeDeviceWith(t, h.apiHarness, b.UserID, "B-secret-phone", nil)
+		raw, mErr := h.api.appDeviceGet(actx, a.UserID, mustJSON(t, map[string]any{}))
+		if mErr != nil {
+			t.Fatalf("AppDevice/get: %+v", mErr)
+		}
+		for _, leak := range []string{bdev.String(), "B-secret-phone"} {
+			if strings.Contains(string(raw), leak) {
+				t.Errorf("A's device describes B's %q: %s", leak, raw)
+			}
+		}
+		if !strings.Contains(string(raw), "Phone A") {
+			t.Errorf("A's own device is missing (the probe proves nothing without it): %s", raw)
+		}
+		// A's device token naming B's JMAP account is accountNotFound.
+		if _, mErr := h.api.appDeviceGet(actx, a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String()})); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Errorf("AppDevice/get naming B's account: got %+v, want accountNotFound", mErr)
+		}
+	},
+
 	// ---- SearchSnippet/get: the id may be echoed, the CONTENT never ---------
 	"SearchSnippet/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		res, mErr := invokeAs(t, h, "SearchSnippet/get", a.UserID, map[string]any{

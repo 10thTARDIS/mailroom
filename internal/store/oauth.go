@@ -39,6 +39,28 @@ const (
 	OAuthTokenRefresh = "refresh"
 )
 
+// OAuth client classes (ADR-061): the class of a client is fixed when its
+// request is stored and copied onto the code. A first-party app is OAuthClassApp
+// only because the operator's list says so.
+const (
+	OAuthClassAgent = "agent"
+	OAuthClassApp   = "app"
+)
+
+func classOrAgent(c string) string {
+	if c == "" {
+		return OAuthClassAgent
+	}
+	return c
+}
+
+func nullIfEmptyStr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 // OAuth client kinds, on a grant and on a request.
 const (
 	OAuthClientCIMD       = "cimd"
@@ -296,6 +318,15 @@ type OAuthRequest struct {
 	State         string
 	ExpiresAt     time.Time
 	DecidedAt     *time.Time
+	// ClientClass is OAuthClassAgent or OAuthClassApp (ADR-061): fixed when the
+	// request is stored, copied onto the code.
+	ClientClass string
+	// DeviceName and Platform are what a first-party app named (cleaned).
+	DeviceName string
+	Platform   string
+	// ProviderCheckedAt is when the device's own provider round trip completed
+	// (ADR-061 section 1 step 4); nil until it has.
+	ProviderCheckedAt *time.Time
 }
 
 // NewOAuthRequest is a request to store. Hash is SHA-256 of the unguessable id
@@ -313,6 +344,11 @@ type NewOAuthRequest struct {
 	Resource      string
 	Scopes        []string
 	State         string
+	// ClientClass is "" (agent) or OAuthClassApp; DeviceName and Platform apply
+	// to the latter only.
+	ClientClass string
+	DeviceName  string
+	Platform    string
 }
 
 // CreateOAuthRequest stores a validated authorization request for the caller.
@@ -334,17 +370,21 @@ func (tx *UserTx) CreateOAuthRequest(ctx context.Context, n NewOAuthRequest) err
 	}
 	if _, err := tx.tx.Exec(ctx, `
 		INSERT INTO app.oauth_requests (id, request_hash, user_id, client_id, client_name, client_kind,
-		       redirect_uri, redirect_host, all_loopback, code_challenge, resource, scopes, state, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now() + interval '10 minutes')`,
+		       redirect_uri, redirect_host, all_loopback, code_challenge, resource, scopes, state, expires_at,
+		       client_class, device_name, platform)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now() + interval '10 minutes',
+		        $14, $15, $16)`,
 		n.ID.String(), n.Hash[:], tx.userID.String(), n.ClientID, n.ClientName, n.ClientKind, n.RedirectURI,
-		n.RedirectHost, n.AllLoopback, n.CodeChallenge, n.Resource, nonNilStrings(n.Scopes), state); err != nil {
+		n.RedirectHost, n.AllLoopback, n.CodeChallenge, n.Resource, nonNilStrings(n.Scopes), state,
+		classOrAgent(n.ClientClass), nullIfEmptyStr(n.DeviceName), nullIfEmptyStr(n.Platform)); err != nil {
 		return fmt.Errorf("store: create OAuth request: %w", err)
 	}
 	return nil
 }
 
 const oauthRequestColumns = `id, user_id, client_id, client_name, client_kind, redirect_uri, redirect_host,
-	all_loopback, code_challenge, resource, scopes, COALESCE(state, ''), expires_at, decided_at`
+	all_loopback, code_challenge, resource, scopes, COALESCE(state, ''), expires_at, decided_at,
+	client_class, COALESCE(device_name, ''), COALESCE(platform, ''), provider_checked_at`
 
 func scanOAuthRequest(row interface{ Scan(...any) error }) (OAuthRequest, error) {
 	var (
@@ -352,7 +392,8 @@ func scanOAuthRequest(row interface{ Scan(...any) error }) (OAuthRequest, error)
 		id, user string
 	)
 	if err := row.Scan(&id, &user, &r.ClientID, &r.ClientName, &r.ClientKind, &r.RedirectURI, &r.RedirectHost,
-		&r.AllLoopback, &r.CodeChallenge, &r.Resource, &r.Scopes, &r.State, &r.ExpiresAt, &r.DecidedAt); err != nil {
+		&r.AllLoopback, &r.CodeChallenge, &r.Resource, &r.Scopes, &r.State, &r.ExpiresAt, &r.DecidedAt,
+		&r.ClientClass, &r.DeviceName, &r.Platform, &r.ProviderCheckedAt); err != nil {
 		return OAuthRequest{}, err
 	}
 	var err error
@@ -515,16 +556,30 @@ type NewOAuthCode struct {
 	Resource      string
 	Scopes        []string
 	TTL           time.Duration
+	// ClientClass is "" (agent: APIKeyID names the grant) or OAuthClassApp (no
+	// API key; RequestID names the request the code came from).
+	ClientClass string
+	RequestID   ulid.ULID
 }
 
-// InsertOAuthCode stores an authorization code for the caller's grant.
+// InsertOAuthCode stores an authorization code for the caller's grant (agent
+// class) or for a first-party app's request (app class).
 func (tx *UserTx) InsertOAuthCode(ctx context.Context, n NewOAuthCode) error {
+	var key, req *string
+	if n.APIKeyID != (ulid.ULID{}) {
+		k := n.APIKeyID.String()
+		key = &k
+	}
+	if n.RequestID != (ulid.ULID{}) {
+		r := n.RequestID.String()
+		req = &r
+	}
 	if _, err := tx.tx.Exec(ctx, `
 		INSERT INTO app.oauth_codes (id, user_id, api_key_id, code_hash, client_id, redirect_uri,
-		                             code_challenge, resource, scopes, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10::float8))`,
-		n.ID.String(), tx.userID.String(), n.APIKeyID.String(), n.Hash[:], n.ClientID, n.RedirectURI,
-		n.CodeChallenge, n.Resource, nonNilStrings(n.Scopes), n.TTL.Seconds()); err != nil {
+		                             code_challenge, resource, scopes, expires_at, client_class, request_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10::float8), $11, $12)`,
+		n.ID.String(), tx.userID.String(), key, n.Hash[:], n.ClientID, n.RedirectURI,
+		n.CodeChallenge, n.Resource, nonNilStrings(n.Scopes), n.TTL.Seconds(), classOrAgent(n.ClientClass), req); err != nil {
 		return fmt.Errorf("store: insert OAuth code: %w", err)
 	}
 	return nil
@@ -774,7 +829,7 @@ func (s *Store) RevokeOAuthToken(ctx context.Context, hash [32]byte) (rev OAuthR
 // ---- sweep -----------------------------------------------------------------
 
 // OAuthSweepKinds is every key SweepOAuth reports, in order.
-var OAuthSweepKinds = []string{"cimd", "clients", "codes", "requests", "tokens"}
+var OAuthSweepKinds = []string{"cimd", "clients", "codes", "device_retry", "device_tokens", "requests", "tokens"}
 
 // DefaultOAuthSweepBatch bounds one call's deletes per kind.
 const DefaultOAuthSweepBatch = 5000

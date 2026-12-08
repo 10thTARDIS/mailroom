@@ -125,6 +125,17 @@ func (a *Authenticator) CallbackHandler(w http.ResponseWriter, r *http.Request) 
 		Groups:            extra.Groups,
 	}
 
+	if fs.Kind == flowKindDevice {
+		// A first-party app's own provider round trip: a separate branch, which
+		// never creates, replaces or revokes a browser session (device.go).
+		a.completeDeviceFlow(w, r, fs, claims, token, rawIDToken)
+		return
+	}
+	if fs.Kind != flowKindLogin {
+		a.failLogin(w, r, ErrorFailed, http.StatusBadRequest, "auth: unknown login state kind")
+		return
+	}
+
 	userID, err := a.resolveUser(ctx, claims)
 	if err != nil {
 		if errors.Is(err, ErrCannotProvision) {

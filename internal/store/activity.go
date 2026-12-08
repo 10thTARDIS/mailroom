@@ -283,12 +283,15 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 			b.timeCond(f, kind, "a.created_at", "a.id", true) + `
 		  ORDER BY a.created_at DESC, a.id DESC LIMIT ` + n + `)`
 	case ActivityKindSignIn:
+		// BROWSER sessions only. A first-party app device (ADR-061) is not a
+		// browser: its sign-in, reuse and refusal are recorded in app.audit_log
+		// (AuditDevice) and get their own Activity entries in increment 2.
 		return `(SELECT s.created_at AS at, 'sign_in' AS kind, s.id::text AS id, NULL::text AS outcome,
 			NULL::text AS key_name, NULL::text AS method, NULL::text AS reason,
 			NULL::text AS purpose, NULL::text AS fingerprint, s.user_agent::text AS user_agent, NULL::int AS cnt,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM app.sessions s
-		  WHERE s.user_id = $1` +
+		  WHERE s.user_id = $1 AND s.kind = 'browser'` +
 			b.timeCond(f, kind, "s.created_at", "s.id", false) + `
 		  ORDER BY s.created_at DESC, s.id DESC LIMIT ` + n + `)`
 	case ActivityKindSignOut:
@@ -298,7 +301,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 			NULL::text AS purpose, NULL::text AS fingerprint, s.user_agent::text AS user_agent, NULL::int AS cnt,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM app.sessions s
-		  WHERE s.user_id = $1 AND s.revoked_at IS NOT NULL AND s.revoked_reason <> 'replaced'` +
+		  WHERE s.user_id = $1 AND s.kind = 'browser' AND s.revoked_at IS NOT NULL AND s.revoked_reason <> 'replaced'` +
 			b.timeCond(f, kind, "s.revoked_at", "s.id", false) + `
 		  ORDER BY s.revoked_at DESC, s.id DESC LIMIT ` + n + `)`
 	case ActivityKindPlacement:

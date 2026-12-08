@@ -58,7 +58,7 @@ type activityEntry struct {
 }
 
 func (a *API) activityList(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "Activity/list"); mErr != nil {
 		return nil, mErr
 	}
 	var args struct {

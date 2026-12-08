@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### For the person running Mailroom
+
+- **First-party app sign-in exists as a beta, and is off by default.** A Mailroom mobile or desktop app can now sign in as you with its own sign-in on each device, instead of borrowing a browser's session or an API key. It stays off until you list the app builds you trust in `MAILROOM_APP_CLIENTS`, and with the list empty nothing about sign-in, the API or the AI-tool connections changes. A signed-in app is a device in Settings, Security, Signed-in devices, and signing it out refuses its very next request. An app has less authority than a browser: it cannot manage keys or app connections, approve what an AI tool is holding, change identities or mail accounts, or set up forwarding or auto-replies, and it never reaches the AI-tool endpoint. See the configuration guide for the three new settings and what listing an app build trusts.
+
 ### Under the hood
 
 - **The web app's client code is now its own package.** The code that talks to the server, keeps mail in sync, queues changes while you are offline and decides how hostile or doubtful mail is shown moved out of the web app into a package of its own, `@mailroom/client-core`, which the web app imports like any other client would. It is built so it cannot touch the browser's page, which is what lets a phone app share it later. Nothing changes for you: the app looks and behaves as before.
