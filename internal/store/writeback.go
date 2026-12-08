@@ -153,7 +153,7 @@ type Intent struct {
 	// branch that destroys mail.
 	Source string
 	// FailedAt is when a dead intent gave up (ListDeadIntents only; zero
-	// elsewhere). For rows that died before migration 00108 it is the last
+	// elsewhere). For rows that died before migration 00109 it is the last
 	// attempt, or failing that the creation time.
 	FailedAt time.Time
 }

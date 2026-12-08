@@ -41,7 +41,7 @@ const (
 	StuckNotFound = "notFound"
 )
 
-// DiscardedBy values (migration 00108).
+// DiscardedBy values (migration 00109).
 const (
 	DiscardedByUser       = "user"
 	DiscardedByRetryCheck = "retry_check"

@@ -1594,7 +1594,7 @@ CREATE TABLE app.writeback_intents (
   -- better is a DRIFT failure whose diff is one line moving. (claimed_at held
   -- this spot until 00057; the warning moved down with the new last column.)
   source        text,
-  -- STUCK CHANGES (migration 00108, #216). failed_at: when the intent gave up
+  -- STUCK CHANGES (migration 00109, #216). failed_at: when the intent gave up
   -- (NULL on rows that died earlier; read as COALESCE(failed_at, claimed_at,
   -- created_at)). discarded_at / discarded_by: a person dismissed it from the
   -- account health panel ('user'), or a retry found it already done
