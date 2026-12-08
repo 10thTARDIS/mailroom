@@ -92,6 +92,20 @@ record. Disabling a user ends their sessions on the next request.
 - Settings → Privacy and security → Signed-in devices lists signed-in devices. Behind a proxy, set `MAILROOM_TRUSTED_PROXIES`
   so it shows real addresses.
 
+### First-party apps (beta)
+
+With `MAILROOM_APP_CLIENTS` set (see the [configuration](configuration.md) guide), a Mailroom
+app listed there can sign in as a user. The user approves the app in their browser, which sends
+them through the sign-in provider once more for that device, and the app then holds its own pair
+of tokens. It is a **device**: it appears under Signed-in devices, is checked with the provider
+every 15 minutes of use exactly like a browser session (so the provider must issue refresh
+tokens, or the device lasts 12 hours), and signing it out, disabling the user, or the provider
+refusing the user ends it on its very next request. A device has less authority than a browser:
+it cannot manage API keys or app connections, approve what an AI tool is holding, change
+identities or mail accounts, or set up forwards, auto-replies or filters. Reusing a refresh token
+signs the whole device out. Under dev-auth the provider step is skipped and a device is never
+re-checked.
+
 ## What an anonymous visitor reaches
 
 | Route | Anonymous request gets |
