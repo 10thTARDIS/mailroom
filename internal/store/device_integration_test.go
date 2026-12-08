@@ -235,6 +235,39 @@ func TestDeviceRefreshOneTransactionAndRetry(t *testing.T) {
 	}
 }
 
+// A refresh token that is NOT revoked on a session that IS (a revocation that
+// skipped a locked row, ADR-061 section 4) is "revoked", not a fault: the session
+// row is the authority.
+func TestDeviceRefreshOfARevokedSessionIsRevokedNotAFault(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	s := h.appStore()
+	au := mustULID(t, a.ID)
+	sid := mkDevice(t, s, au, "rv")
+	if _, err := h.super.Exec(ctx, `UPDATE app.sessions SET revoked_at = now(), revoked_reason = 'refused' WHERE id = $1`, sid.String()); err != nil {
+		t.Fatal(err)
+	}
+	st, found, err := s.RedeemDeviceRefresh(ctx, oaSum("mrdr_rv"), "attempt-revoked-0001", func(tx *UserTx, st DeviceRefreshState) error { return nil })
+	if err != nil || !found || st.Status != DeviceRefreshRevoked {
+		t.Fatalf("a revoked session's unrevoked refresh token: %+v found=%v err=%v, want status revoked", st, found, err)
+	}
+	// ...and the stamp refuses it too, whatever the caller thinks.
+	if err := s.UserTx(ctx, au, func(tx *UserTx) error {
+		var tid string
+		if err := tx.tx.QueryRow(ctx, `SELECT id FROM app.device_tokens WHERE token_hash = $1`, sha(oaSum("mrdr_rv"))).Scan(&tid); err != nil {
+			return err
+		}
+		ok, err := tx.StampDeviceRefresh(ctx, mustULID(t, tid), "attempt-revoked-0001", "", nil, NewULID())
+		if err == nil && ok {
+			t.Error("a refresh token of a revoked session was stamped")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Two concurrent refreshes of one token with different attempt ids: exactly one
 // is live, the other is reuse (ADR-061 section 4's documented single-flight
 // requirement); with the same attempt id both get the same pair.

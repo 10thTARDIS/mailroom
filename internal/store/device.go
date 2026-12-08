@@ -172,9 +172,19 @@ func (tx *UserTx) revokeDeviceTokens(ctx context.Context, sessionIDs []ulid.ULID
 	if len(sessionIDs) == 0 {
 		return nil
 	}
+	// SKIP LOCKED: a refresh grant holds its token's row FOR UPDATE across its
+	// provider re-check (ADR-061 section 4), and that re-check may REFUSE the user
+	// and revoke the device through here, in another transaction. Waiting for the
+	// row would deadlock the two (the grant waits for the re-check, the re-check for
+	// the row). The device session row is the authority: a revoked session refuses
+	// its tokens (app.device_access_for_token, app.device_refresh_lock and
+	// app.device_refresh_stamp all require it live), so a token row skipped here is
+	// dead already.
 	if _, err := tx.tx.Exec(ctx, `
 		UPDATE app.device_tokens SET revoked_at = now(), retry_ct = NULL
-		 WHERE user_id = $1 AND session_id = ANY($2) AND (revoked_at IS NULL OR retry_ct IS NOT NULL)`,
+		 WHERE id IN (SELECT id FROM app.device_tokens
+		               WHERE user_id = $1 AND session_id = ANY($2) AND (revoked_at IS NULL OR retry_ct IS NOT NULL)
+		                 FOR UPDATE SKIP LOCKED)`,
 		tx.userID.String(), ulidStrings(sessionIDs)); err != nil {
 		return fmt.Errorf("store: revoke device tokens: %w", err)
 	}

@@ -310,8 +310,9 @@ BEGIN
   ELSE
     v_status := 'live';
   END IF;
+  -- A session that is not visible (revoked) has no last_checked_at: say "never".
   RETURN QUERY SELECT r.id, r.user_id, r.session_id, r.expires_at, r.used_at, r.used_addr, v_retry,
-                      s.last_checked_at, v_status;
+                      COALESCE(s.last_checked_at, 'epoch'::timestamptz), v_status;
 END
 $$;
 -- +goose StatementEnd
