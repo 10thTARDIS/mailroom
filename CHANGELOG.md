@@ -9,7 +9,9 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
-**v1.108 (in progress).**
+## [1.108.0-beta.1] — 2026-12-08
+
+**v1.108 beta 1: Gmail accounts sync.** A Gmail account connected with Sign in with Google now syncs: Mailroom checks its size first, then imports newest first within Gmail's download limits. Changes you make in Mailroom are not sent back to Gmail yet.
 
 ### What's new
 
