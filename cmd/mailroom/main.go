@@ -2748,8 +2748,11 @@ func openSearch(ctx context.Context, st *store.Store, blobs blob.BlobStore, keys
 	// of them — "is the search index keeping up" is answered by the user it is
 	// furthest behind for, not by an average that a healthy user would flatter.
 	lag := &indexLagTracker{m: m, byUser: map[ulid.ULID]float64{}}
+	state := metrics.NewIndexStateTracker(m)
 	ix, err := search.NewIndexer(cfg.SearchRoot, open, search.NewStoreSource(st), content,
-		search.WithLogger(logger), search.WithInterval(cfg.IndexInterval),
+		search.WithLogger(logger), search.WithIndexStateSink(func(userID ulid.ULID, s search.IndexState) {
+			state.Set(userID.String(), s.SchemaVersion, s.Rebuilding)
+		}), search.WithInterval(cfg.IndexInterval),
 		search.WithAttachmentTexts(attachTexts),
 		search.WithSyncSink(func(userID ulid.ULID, p search.Progress) {
 			var seconds float64

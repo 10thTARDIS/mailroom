@@ -61,6 +61,19 @@ type Metrics struct {
 	// behind the change log, across all users.
 	IndexCursorLagSeconds prometheus.Gauge
 
+	// SearchIndexRebuilding is how many users' search indexes are being rebuilt
+	// from the store right now (schema-version bump, discarded index, or an
+	// interrupted earlier rebuild). It is the signal the cursor-lag gauge cannot
+	// give: lag shows catching up, not that the whole index is being replaced.
+	// Instance-wide: no user id in any label (#207).
+	SearchIndexRebuilding prometheus.Gauge
+
+	// SearchIndexSchemaVersion is the search index schema version across users,
+	// as {bound="min"} and {bound="max"}. They differ while a version bump is
+	// rolling through; equal means every index is on one version. 0 means no
+	// user has reported an index yet. No user id in any label (#207).
+	SearchIndexSchemaVersion *prometheus.GaugeVec // labels: bound
+
 	// JobQueueDepth is the BACKLOG of the durable job table (spec §16 "Durable
 	// job model"): jobs that are pending and already due, across all users.
 	//
@@ -262,6 +275,18 @@ func New() *Metrics {
 			Name:      "index_cursor_lag_seconds",
 			Help:      "Seconds by which the search index consumer lags behind the change log.",
 		}),
+
+		SearchIndexRebuilding: factory.NewGauge(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "search_index_rebuilding",
+			Help:      "Number of users whose search index is being rebuilt right now.",
+		}),
+
+		SearchIndexSchemaVersion: factory.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: namespace,
+			Name:      "search_index_schema_version",
+			Help:      "Search index schema version across users; bound is min or max.",
+		}, []string{"bound"}),
 
 		JobQueueDepth: factory.NewGauge(prometheus.GaugeOpts{
 			Namespace: namespace,

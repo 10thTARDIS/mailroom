@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### For the person running Mailroom
+
+- **You can now see a search index rebuild start, finish or fail.** The log records when a user's index starts rebuilding and, when it ends, which schema version it moved between, how many documents it wrote and how long it took; a rebuild that fails or is cancelled logs a warning. Two new metrics, `mailroom_search_index_rebuilding` and `mailroom_search_index_schema_version` (lowest and highest version across users), show a rebuild in progress and the version reached. Neither names a user.
+
 ## [1.107.0] — 2026-12-07
 
 **v1.107 lets you read Office and OpenDocument attachments inside Mailroom, find the words in them, and keep your mail readable offline.** Word, Excel, PowerPoint and OpenDocument attachments open as a safe text preview, and a search finds words inside them, for new mail and gradually for the mail you already have. Recent mail, and new mail you haven't opened yet, stays readable on your device after a reload with no connection.
