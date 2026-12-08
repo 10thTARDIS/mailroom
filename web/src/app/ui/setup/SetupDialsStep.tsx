@@ -25,7 +25,7 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import { headerCounts, sectionKey } from "../../../core/desk";
+import { headerCounts, sectionKey } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 import { useRoute } from "../../routing";

@@ -12,7 +12,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { ApiKey, OAuthClient } from "../../../../core/jmap/types";
+import type { ApiKey, OAuthClient } from "@mailroom/client-core/jmap";
 import { ApiKeysBody } from "../rows/ApiKeysRow";
 import type { ApiKeysApi } from "./api";
 import { axeViolations } from "./axe.testdata";

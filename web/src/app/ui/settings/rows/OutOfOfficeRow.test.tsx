@@ -14,7 +14,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { OutOfOffice, OutOfOfficeUpdate } from "../../../../core/jmap/types";
+import type { OutOfOffice, OutOfOfficeUpdate } from "@mailroom/client-core/jmap";
 
 function obj(over: Partial<OutOfOffice> = {}): OutOfOffice {
   return {

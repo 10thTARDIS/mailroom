@@ -27,7 +27,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import type { Area, FolderCensus, Id } from "../../../core/jmap/types";
+import type { Area, FolderCensus, Id } from "@mailroom/client-core/jmap";
 import { useMailState, useApp } from "../../state";
 import { t } from "../../i18n";
 import { useAccounts } from "../useAccounts";

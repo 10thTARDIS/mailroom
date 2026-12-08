@@ -11,9 +11,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { DeskPreferences, FollowUpSettings as Settings } from "../../../../core/jmap/types";
-import { MailStore } from "../../../../core/store";
-import type { MailState } from "../../../../core/store";
+import type { DeskPreferences, FollowUpSettings as Settings } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
+import type { MailState } from "@mailroom/client-core/sync";
 
 let state: MailState;
 const updateDeskPreferences = vi.fn(async () => true);

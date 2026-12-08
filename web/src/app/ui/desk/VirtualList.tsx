@@ -57,7 +57,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { ReactNode, RefObject } from "react";
 import type { JSX } from "react";
 
-import { pinnedWindow, virtualWindow } from "../../../core/desk";
+import { pinnedWindow, virtualWindow } from "@mailroom/client-core/mail";
 import { gridKeyIntent } from "./gridKeys";
 
 interface Metrics {

@@ -26,7 +26,7 @@
 
 import type { JSX } from "react";
 
-import type { HeaderState } from "../../../core/headerState";
+import type { HeaderState } from "@mailroom/client-core/mail";
 import { HeaderSentence } from "./HeaderSentence";
 
 export function ScopeLine({

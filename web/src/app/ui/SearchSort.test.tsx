@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { View } from "../../core/views";
+import type { View } from "@mailroom/client-core/sync";
 import { listCountExplain, listCountText } from "./listCount";
 import { SearchSort } from "./SearchSort";
 

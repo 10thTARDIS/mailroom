@@ -22,7 +22,7 @@
 
 import type { JSX } from "react";
 
-import type { AttachmentScanPart } from "../../../core/jmap/types";
+import type { AttachmentScanPart } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { GuardedBlobLink } from "../blobGuard";
 import type { BlobGuard } from "../blobGuard";

@@ -4,9 +4,9 @@
 // refusal the server documents, the status chips and the sources. One table
 // each, so a new code is a type error here rather than a raw string on screen.
 
-import type { KeyEventSource, KeyHistoryLine, RefreshOutcome } from "../../../../core/keyLifecycle";
-import { keyDateLong } from "../../../../core/userKeys";
-import type { ContactKeySource, KeyActionError, KeyChip, PublishBlock } from "../../../../core/userKeys";
+import type { KeyEventSource, KeyHistoryLine, RefreshOutcome } from "@mailroom/client-core/mail";
+import { keyDateLong } from "@mailroom/client-core/mail";
+import type { ContactKeySource, KeyActionError, KeyChip, PublishBlock } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 

@@ -37,7 +37,7 @@
 // statistic exists in the API), so no row prints one. The design asked for none
 // rather than a fabricated one.
 
-import type { Identity } from "../../../core/jmap/types";
+import type { Identity } from "@mailroom/client-core/jmap";
 import type { MessageKey } from "../../i18n";
 
 /** What a From row says about itself, as an i18n key. One word each: the rows

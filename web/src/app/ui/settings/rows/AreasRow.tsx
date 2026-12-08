@@ -39,7 +39,7 @@ import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 import { LearnedPlacementToggle } from "./LearnedPlacementToggle";
-import type { Area, CategoryTab, DeskPreferences, Id, Label, Rule } from "../../../../core/jmap/types";
+import type { Area, CategoryTab, DeskPreferences, Id, Label, Rule } from "@mailroom/client-core/jmap";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { feedPatch, labelsInNoArea, movedByOne, rulesForArea } from "../areaFeeds";
 import type { FeedChange } from "../areaFeeds";

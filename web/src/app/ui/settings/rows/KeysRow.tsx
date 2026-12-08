@@ -37,9 +37,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import { isPastKey } from "../../../../core/keyLifecycle";
-import { fixedIdentities, isExpiringSoon, keyDateShort } from "../../../../core/userKeys";
-import type { Id, Identity, UserKey } from "../../../../core/jmap/types";
+import { isPastKey } from "@mailroom/client-core/mail";
+import { fixedIdentities, isExpiringSoon, keyDateShort } from "@mailroom/client-core/mail";
+import type { Id, Identity, UserKey } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 import type { StateFact } from "../SettingsRow";

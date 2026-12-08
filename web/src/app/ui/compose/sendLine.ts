@@ -42,7 +42,7 @@
 // ("would send as plain text to all N") is the actionable one either way.
 
 import type { MessageKey } from "../../i18n";
-import type { Identity } from "../../../core/jmap/types";
+import type { Identity } from "@mailroom/client-core/jmap";
 import type { ChipKeyFact } from "./chips";
 
 /**

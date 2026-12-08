@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { checkLock, MIN_TIPTAP } from "./checkLock";
 import type { Lockfile, PackageJson } from "./checkLock";
-import lockText from "../../../package-lock.json?raw";
+import lockText from "../../../../package-lock.json?raw";
 import pkgText from "../../../package.json?raw";
 
 const lock = JSON.parse(lockText) as Lockfile;
@@ -79,6 +79,29 @@ describe("violations are found (negative controls)", () => {
   it("a package resolved from a git URL, or from nowhere", () => {
     expect(checkLock(withPackage("node_modules/a", { version: "1.0.0", resolved: "git+https://example.com/a.git" }), goodPkg)).toHaveLength(1);
     expect(checkLock(withPackage("node_modules/b", { version: "1.0.0" }), goodPkg)).toHaveLength(1);
+  });
+
+  it("the repository's own workspace members and their links are accepted", () => {
+    const ws: Lockfile = {
+      packages: {
+        ...good.packages,
+        "": { workspaces: ["packages/client-core", "web"] },
+        "packages/client-core": { version: "2.0.0" },
+        "node_modules/@mailroom/client-core": { link: true, resolved: "packages/client-core" },
+      },
+    };
+    expect(checkLock(ws, goodPkg)).toEqual([]);
+  });
+
+  it("a link to something that is NOT a workspace member still fails, workspaces or not", () => {
+    const ws: Lockfile = {
+      packages: {
+        ...good.packages,
+        "": { workspaces: ["packages/client-core", "web"] },
+        "node_modules/c": { link: true, resolved: "../c" },
+      },
+    };
+    expect(checkLock(ws, goodPkg).join("\n")).toContain("link");
   });
 
   it("a link dependency", () => {

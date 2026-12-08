@@ -24,8 +24,8 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { FolderCensus, InducedRule, Rule, RuleInduceResult } from "../../../core/jmap/types";
-import { autoRuleName, findDuplicateRule } from "../../../core/ruleIdentity";
+import type { FolderCensus, InducedRule, Rule, RuleInduceResult } from "@mailroom/client-core/jmap";
+import { autoRuleName, findDuplicateRule } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 import { resolveTarget } from "../RuleEditor";

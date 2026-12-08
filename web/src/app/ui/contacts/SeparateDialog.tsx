@@ -11,8 +11,8 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { cleanContactText, contactLabel, separateAllowed } from "../../../core/contacts";
-import type { Contact, ContactSeparateResult, Id } from "../../../core/jmap/types";
+import { cleanContactText, contactLabel, separateAllowed } from "@mailroom/client-core/mail";
+import type { Contact, ContactSeparateResult, Id } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { KeyDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi } from "./api";

@@ -34,7 +34,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { FolderCensus, SetupAction, SetupCounts, SetupRun } from "../../../core/jmap/types";
+import type { FolderCensus, SetupAction, SetupCounts, SetupRun } from "@mailroom/client-core/jmap";
 import { navigate } from "../../routing";
 import { useApp } from "../../state";
 import { t } from "../../i18n";

@@ -8,9 +8,9 @@
 
 import { useMemo } from "react";
 
-import type { Id } from "../../core/jmap/types";
-import { shadowNotices } from "../../core/writebackBanner";
-import type { ShadowAccount, ShadowNotice } from "../../core/writebackBanner";
+import type { Id } from "@mailroom/client-core/jmap";
+import { shadowNotices } from "@mailroom/client-core/mail";
+import type { ShadowAccount, ShadowNotice } from "@mailroom/client-core/mail";
 import { useAccounts } from "./useAccounts";
 
 export function useShadowNotices(scope: Id | null): ShadowNotice[] {

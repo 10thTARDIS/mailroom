@@ -24,8 +24,8 @@
 // sign error is a sentence that is exactly backwards while looking perfectly
 // reasonable.
 
-import { headerCounts } from "../../../core/desk";
-import type { AreaSummaryRow } from "../../../core/jmap/types";
+import { headerCounts } from "@mailroom/client-core/mail";
+import type { AreaSummaryRow } from "@mailroom/client-core/jmap";
 
 /** A day in milliseconds. */
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -4,7 +4,7 @@
 // table, so a new refusal is a type error here rather than a raw string on
 // screen.
 
-import type { ContactError, KeptField, SeparateOutcome } from "../../../core/contacts";
+import type { ContactError, KeptField, SeparateOutcome } from "@mailroom/client-core/mail";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 

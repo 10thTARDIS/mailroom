@@ -17,10 +17,10 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { LabelChange } from "../../core/actions";
+import type { LabelChange } from "@mailroom/client-core/sync";
 import { DRAG_MIME, canDrop, encodeDrag } from "../../core/dragDrop";
-import type { Area, Email, Id, Label } from "../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../core/store";
+import type { Area, Email, Id, Label } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
 
 const store = new MailStore(null);
 const relabel = vi.fn(async (changes: LabelChange[]) => {

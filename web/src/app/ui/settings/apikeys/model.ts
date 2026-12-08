@@ -29,7 +29,7 @@ import type {
   OAuthClientInfo,
   PendingAction,
   SuppressedRefusal,
-} from "../../../../core/jmap/types";
+} from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { bytesText, durationText } from "../../desk/format";

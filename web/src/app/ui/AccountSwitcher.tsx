@@ -26,7 +26,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { Id } from "../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 import { withAcct } from "../../core/routes";
 import type { Route } from "../../core/routes";
 import { navigate, setRememberedAccount, useListRoute } from "../routing";

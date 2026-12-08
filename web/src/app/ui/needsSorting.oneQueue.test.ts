@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import { viewForRoute } from "../../core/routes";
-import { viewKey } from "../../core/views";
+import { viewKey } from "@mailroom/client-core/sync";
 import { GOTO_VIEWS } from "./goto";
 import { t } from "../i18n";
 

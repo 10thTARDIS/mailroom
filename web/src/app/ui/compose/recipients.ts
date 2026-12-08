@@ -19,7 +19,7 @@
 // them — and, worse, keep an alias the user was deliberately not using on the
 // thread.
 
-import type { EmailAddress, Identity } from "../../../core/jmap/types";
+import type { EmailAddress, Identity } from "@mailroom/client-core/jmap";
 import type { Chip } from "./chips";
 
 /** The two kinds of reply. */

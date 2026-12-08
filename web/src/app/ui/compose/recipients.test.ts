@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isOwnAddress, replyRecipients, type ReplyParent } from "./recipients";
-import type { EmailAddress, Identity } from "../../../core/jmap/types";
+import type { EmailAddress, Identity } from "@mailroom/client-core/jmap";
 
 const ACC = "01JBQZ3K7WX2N4Y6P8R0S1T2A0";
 

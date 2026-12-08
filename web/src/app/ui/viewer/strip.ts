@@ -21,8 +21,8 @@
 // Pure, and tested, for the reason kinds.ts gives: no jsdom in this repo, so the
 // facts worth pinning have to be reachable without a renderer.
 
-import type { AttachmentScan, EmailBodyPart } from "../../../core/jmap/types";
-import { stripBidiControls } from "../../../core/hostileText";
+import type { AttachmentScan, EmailBodyPart } from "@mailroom/client-core/jmap";
+import { stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../../i18n";
 import { isWithheld } from "../attachmentScanPolicy";
 import { kindGlyph } from "./kinds";

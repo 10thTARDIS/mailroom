@@ -34,7 +34,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { undoSecondsLeft } from "../../core/undo";
+import { undoSecondsLeft } from "@mailroom/client-core/sync";
 import { closeFocusTarget, focusMessageListSoon } from "./focusTrap";
 import type { Toast } from "../state";
 import { useApp } from "../state";

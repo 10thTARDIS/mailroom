@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
-import type { ServerFilters, ServerFiltersCapability } from "../../../../core/jmap/types";
+import type { ServerFilters, ServerFiltersCapability } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 import {

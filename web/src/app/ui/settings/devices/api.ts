@@ -6,7 +6,7 @@
 
 import { useMemo } from "react";
 
-import type { SignedInDevice } from "../../../../core/jmap/types";
+import type { SignedInDevice } from "@mailroom/client-core/jmap";
 import { logout } from "../../../auth";
 import { useApp } from "../../../state";
 

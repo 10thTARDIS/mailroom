@@ -56,16 +56,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { BlockDestination, Contact } from "../../../core/jmap/types";
+import type { BlockDestination, Contact } from "@mailroom/client-core/jmap";
 import { SenderBulkPanel, useSenderBulk } from "../SenderBulk";
 
-import { senderIdentity } from "../../../core/hostileText";
-import { senderAuthNotice } from "../../../core/senderAuth";
-import { matchingRemoteAllow } from "../../../core/remoteAllows";
-import type { EffectiveEmail } from "../../../core/store";
-import { areasInDeskOrder, refileChanges } from "../../../core/refile";
-import type { Id } from "../../../core/jmap/types";
-import { JmapMethodError } from "../../../core/jmap/client";
+import { senderIdentity } from "@mailroom/client-core/mail";
+import { senderAuthNotice } from "@mailroom/client-core/mail";
+import { matchingRemoteAllow } from "@mailroom/client-core/mail";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import { areasInDeskOrder, refileChanges } from "@mailroom/client-core/mail";
+import type { Id } from "@mailroom/client-core/jmap";
+import { JmapMethodError } from "@mailroom/client-core/jmap";
 import { formatRoute } from "../../../core/routes";
 import { navigate } from "../../routing";
 import { AreaMenu } from "../AreaMenu";

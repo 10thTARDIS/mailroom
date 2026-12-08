@@ -8,10 +8,10 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { stripBidiControls } from "../../../core/hostileText";
-import { signatureNotice } from "../../../core/pgpSignature";
-import { keyDateLong } from "../../../core/userKeys";
-import type { PgpSignature } from "../../../core/jmap/types";
+import { stripBidiControls } from "@mailroom/client-core/mail";
+import { signatureNotice } from "@mailroom/client-core/mail";
+import { keyDateLong } from "@mailroom/client-core/mail";
+import type { PgpSignature } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { useApp } from "../../state";
 import { ImportKeyDialog } from "../ImportKeyDialog";

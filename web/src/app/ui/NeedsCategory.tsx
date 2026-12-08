@@ -20,9 +20,9 @@
 
 import type { JSX } from "react";
 
-import type { QueueGroup } from "../../core/needsCategory";
-import type { EffectiveEmail } from "../../core/store";
-import type { Id, Label, PriorityReason, SuggestedLabel } from "../../core/jmap/types";
+import type { QueueGroup } from "@mailroom/client-core/mail";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { Id, Label, PriorityReason, SuggestedLabel } from "@mailroom/client-core/jmap";
 import { t } from "../i18n";
 
 /** A confidence as a percentage. Whole numbers: the model's calibration does not

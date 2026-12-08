@@ -19,7 +19,7 @@ import {
   replyIdentity,
   resumedIdentity,
 } from "./from";
-import type { Identity } from "../../../core/jmap/types";
+import type { Identity } from "@mailroom/client-core/jmap";
 
 const ACC = "01JBQZ3K7WX2N4Y6P8R0S1T2A0";
 

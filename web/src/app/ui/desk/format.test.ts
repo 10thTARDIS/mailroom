@@ -31,7 +31,7 @@ import {
   thresholdText,
   waitText,
 } from "./format";
-import type { HeaderState } from "../../../core/headerState";
+import type { HeaderState } from "@mailroom/client-core/mail";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;

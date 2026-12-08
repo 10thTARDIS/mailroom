@@ -81,8 +81,8 @@
 // a later `sendAt` than one going out in ten seconds, and sorting on it would put
 // next week at the top of a list about what is happening now.
 
-import type { EmailSubmission, Id, Identity } from "../../core/jmap/types";
-import type { Email } from "../../core/jmap/types";
+import type { EmailSubmission, Id, Identity } from "@mailroom/client-core/jmap";
+import type { Email } from "@mailroom/client-core/jmap";
 import { addressLabel } from "./addressLabel";
 
 /** How close to `sendAt` a submission has to be for its row to read as the undo

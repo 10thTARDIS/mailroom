@@ -46,3 +46,6 @@ recovery-key*
 
 # Local tool state
 .claude/
+
+# npm workspace installs (root and packages/*); web/.gitignore covers web/
+node_modules/

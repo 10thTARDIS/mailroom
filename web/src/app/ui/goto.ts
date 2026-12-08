@@ -19,8 +19,8 @@
 // and behaviour that lives inside a keydown closure cannot be asserted without
 // a DOM.
 
-import type { Id } from "../../core/jmap/types";
-import type { View } from "../../core/views";
+import type { Id } from "@mailroom/client-core/jmap";
+import type { View } from "@mailroom/client-core/sync";
 
 /** The letter destinations. A table rather than a switch so the help sheet's
  * claim — "g then i/p/n/s/b/e/d/t/a" — is one list that can be read at a

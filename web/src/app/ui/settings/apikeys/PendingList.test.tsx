@@ -19,7 +19,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { PendingAction } from "../../../../core/jmap/types";
+import type { PendingAction } from "@mailroom/client-core/jmap";
 import type { ApiKeysApi, Decision } from "./api";
 import { axeViolations } from "./axe.testdata";
 import { HELD_DELETE, HOSTILE_SEND, NO_APPS, RLO } from "./fixtures.testdata";

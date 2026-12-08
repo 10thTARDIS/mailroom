@@ -300,28 +300,6 @@ export function generateExpiryDays(choice: "1y" | "2y" | "5y" | "never"): number
   }
 }
 
-/**
- * Save the wrapped key as a file, and leave nothing behind: the object URL is
- * revoked straight after the click, and the caller drops the text. `doc` is
- * injectable for tests.
- */
-export function downloadArmoredKey(armored: string, fileName: string, doc: Document = document): void {
-  const blob = new Blob([armored], { type: "application/pgp-keys" });
-  const url = URL.createObjectURL(blob);
-  try {
-    const a = doc.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.rel = "noopener";
-    a.style.display = "none";
-    doc.body.appendChild(a);
-    a.click();
-    a.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Correspondents' keys
 // ---------------------------------------------------------------------------

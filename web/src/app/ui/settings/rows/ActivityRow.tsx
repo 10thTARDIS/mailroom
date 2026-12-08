@@ -22,9 +22,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { ActivityEntry, ActivityPage, ActivitySource } from "../../../../core/jmap/types";
+import type { ActivityEntry, ActivityPage, ActivitySource } from "@mailroom/client-core/jmap";
 import { formatRoute } from "../../../../core/routes";
-import { keyDateLong } from "../../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
 import { clockText } from "../../desk/format";
 import { Untrusted } from "../apikeys/Untrusted";

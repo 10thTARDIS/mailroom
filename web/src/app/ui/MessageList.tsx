@@ -13,11 +13,11 @@ import type { ReactNode, Ref } from "react";
 import { Fragment, useMemo, useRef } from "react";
 import type { JSX } from "react";
 
-import { effectiveEmail } from "../../core/store";
-import { formatWake } from "../../core/snooze";
-import { senderIdentity, stripBidiControls } from "../../core/hostileText";
-import type { QueueGroup, QueueLayout } from "../../core/needsCategory";
-import type { Id } from "../../core/jmap/types";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import { formatWake } from "@mailroom/client-core/mail";
+import { senderIdentity, stripBidiControls } from "@mailroom/client-core/mail";
+import type { QueueGroup, QueueLayout } from "@mailroom/client-core/mail";
+import type { Id } from "@mailroom/client-core/jmap";
 import { useMailState } from "../state";
 import { t } from "../i18n";
 import { listCountExplain, listCountText } from "./listCount";

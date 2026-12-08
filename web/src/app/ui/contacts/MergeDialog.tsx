@@ -20,8 +20,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { contactIdentity, contactLabel, mergePreview } from "../../../core/contacts";
-import type { Contact, ContactMergeResult } from "../../../core/jmap/types";
+import { contactIdentity, contactLabel, mergePreview } from "@mailroom/client-core/mail";
+import type { Contact, ContactMergeResult } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../i18n";
 import { looksLikeAddress } from "../compose/chips";
 import { KeyDialog } from "../settings/keys/KeyDialog";

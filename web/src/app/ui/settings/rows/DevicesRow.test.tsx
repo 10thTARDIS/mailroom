@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { SignedInDevice } from "../../../../core/jmap/types";
+import type { SignedInDevice } from "@mailroom/client-core/jmap";
 import type { DevicesApi } from "../devices/api";
 import { axeViolations } from "../apikeys/axe.testdata";
 import { DevicesBody, devicesFacts } from "./DevicesRow";

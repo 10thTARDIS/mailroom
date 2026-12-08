@@ -67,9 +67,9 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { JSX } from "react";
 
-import { isDecryptedPartUrl } from "../../core/jmap/blobs";
-import type { BlobBlocked } from "../../core/jmap/blobs";
-import type { EmailBodyPart } from "../../core/jmap/types";
+import { isDecryptedPartUrl } from "@mailroom/client-core/jmap";
+import type { BlobBlocked } from "@mailroom/client-core/jmap";
+import type { EmailBodyPart } from "@mailroom/client-core/jmap";
 import { useApp } from "../state";
 import { t } from "../i18n";
 import { blockedMessage } from "./blobGuard";

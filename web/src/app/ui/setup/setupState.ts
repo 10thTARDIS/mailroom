@@ -33,8 +33,8 @@ import type {
   SetupAction,
   SetupFolderChoice,
   SetupPlan,
-} from "../../../core/jmap/types";
-import type { KeyValueStorage } from "../../../core/storage";
+} from "@mailroom/client-core/jmap";
+import type { KeyValueStorage } from "@mailroom/client-core/host";
 import { setupStateKey } from "./setupStorage";
 
 /** The window day-one defaults to, and the four the wizard offers.

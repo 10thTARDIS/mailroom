@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { Contact } from "../../../../core/jmap/types";
+import type { Contact } from "@mailroom/client-core/jmap";
 import { formatRoute } from "../../../../core/routes";
 import { t } from "../../../i18n";
 import { navigate } from "../../../routing";

@@ -13,9 +13,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Area, DeskPreferences, Label } from "../../../../core/jmap/types";
-import { MailStore } from "../../../../core/store";
-import type { MailState } from "../../../../core/store";
+import type { Area, DeskPreferences, Label } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
+import type { MailState } from "@mailroom/client-core/sync";
 import settingsCss from "../../../settings.css?raw";
 
 let state: MailState;

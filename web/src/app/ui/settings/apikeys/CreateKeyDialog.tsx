@@ -26,7 +26,7 @@
 import { useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { ApiKey, ApiKeysCapability, Id } from "../../../../core/jmap/types";
+import type { ApiKey, ApiKeysCapability, Id } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { KeyDialog } from "../keys/KeyDialog";

@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { JSX } from "react";
 
-import type { ClientPreferences, Id } from "../../core/jmap/types";
+import type { ClientPreferences, Id } from "@mailroom/client-core/jmap";
 import { viewRoute, withAcct, withCompose, withM } from "../../core/routes";
 import type { Route } from "../../core/routes";
 import {

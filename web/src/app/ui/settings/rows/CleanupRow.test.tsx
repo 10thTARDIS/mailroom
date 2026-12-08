@@ -17,9 +17,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Email, Id, Mailbox, SenderStat, SenderStatsResult } from "../../../../core/jmap/types";
-import { MailStore } from "../../../../core/store";
-import type { View } from "../../../../core/views";
+import type { Email, Id, Mailbox, SenderStat, SenderStatsResult } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
 
 const store = new MailStore(null);
 let ranking: SenderStatsResult;

@@ -2,15 +2,15 @@
 
 import { describe, expect, it } from "vitest";
 
-import { t } from "../app/i18n";
-import { encryptionNotice, recipientKeyNotices } from "./encryption";
+import { t } from "../i18n";
+import { encryptionNotice, recipientKeyNotices } from "@mailroom/client-core/mail";
 import {
   CAPTURED_AT,
   LOOKUP_ALICE_SOON,
   LOOKUP_CAROL_EXPIRED,
   LOOKUP_NO_KEY,
-} from "./keyFixtures.testdata";
-import { shortFingerprint } from "./pgpSignature";
+} from "../../../../packages/client-core/src/keyFixtures.testdata";
+import { shortFingerprint } from "@mailroom/client-core/mail";
 
 describe("encryptionNotice (#47 6b)", () => {
   it("says nothing about mail that is not encrypted", () => {

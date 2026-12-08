@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { OutOfOffice } from "../../../../core/jmap/types";
+import type { OutOfOffice } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 import { contactsLine, formFrom, statusLine, updateFrom } from "../outOfOffice";

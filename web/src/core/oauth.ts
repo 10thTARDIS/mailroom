@@ -10,7 +10,7 @@
 // reload does not show the message again (ui/oauthReturn.ts does the browser
 // half).
 
-import type { Account, Id } from "./jmap/types";
+import type { Account, Id } from "@mailroom/client-core/jmap";
 
 /** The eighteen result codes, exactly as ADR-046 §10 lists them. Anything
  * else in `?oauth=` did not come from this server's callback and is ignored. */

@@ -35,7 +35,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import type { ReactNode } from "react";
 import type { JSX } from "react";
 
-import type { FolderCensus, Id, SetupCensusResult } from "../../../core/jmap/types";
+import type { FolderCensus, Id, SetupCensusResult } from "@mailroom/client-core/jmap";
 import type { SetupStep } from "../../../core/routes";
 import { navigate, useRoute } from "../../routing";
 import { useApp, useMailState } from "../../state";

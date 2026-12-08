@@ -26,9 +26,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { stripBidiControls } from "../../core/hostileText";
-import type { BlobFetch } from "../../core/jmap/blobs";
-import { decodeAll, decodeSource, parseHeaderRowsCapped } from "../../core/messageSource";
+import { stripBidiControls } from "@mailroom/client-core/mail";
+import type { BlobFetch } from "@mailroom/client-core/jmap";
+import { decodeAll, decodeSource, parseHeaderRowsCapped } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 import { closeFocusTarget, trapTab } from "./focusTrap";
 

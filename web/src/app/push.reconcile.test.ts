@@ -8,7 +8,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { JmapClient } from "../core/jmap/client";
+import type { JmapClient } from "@mailroom/client-core/jmap";
 import { reconcilePush, resetPushReconcileForTests } from "./push";
 
 const SUB_ID_KEY = "mailroom.push.subscriptionId";

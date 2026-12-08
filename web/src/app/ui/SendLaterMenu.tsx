@@ -20,7 +20,7 @@
 
 import { useMemo } from "react";
 
-import { formatWake, snoozePresets } from "../../core/snooze";
+import { formatWake, snoozePresets } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 

@@ -36,13 +36,13 @@ import {
   notesLength,
   separateOutcome,
   userNameLength,
-} from "../../../core/contacts";
-import type { ContactError } from "../../../core/contacts";
-import type { BlockDestination, Contact, Id } from "../../../core/jmap/types";
+} from "@mailroom/client-core/mail";
+import type { ContactError } from "@mailroom/client-core/mail";
+import type { BlockDestination, Contact, Id } from "@mailroom/client-core/jmap";
 import { contactsListOf, formatRoute, viewRoute, withM } from "../../../core/routes";
 import type { ContactsRoute } from "../../../core/routes";
-import { senderIdentity } from "../../../core/hostileText";
-import { keyDateLong } from "../../../core/userKeys";
+import { senderIdentity } from "@mailroom/client-core/mail";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { leaveTo, navigate } from "../../routing";
 import { useMailState } from "../../state";
 import { t, tCount } from "../../i18n";

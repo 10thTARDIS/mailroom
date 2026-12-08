@@ -23,10 +23,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { stripBidiControls } from "../../core/hostileText";
-import { MAX_KEY_BYTES, keyFileToText } from "../../core/keyImport";
-import type { ImportKeyError, ImportKeyOutcome } from "../../core/keyImport";
-import { groupFingerprint } from "../../core/pgpSignature";
+import { stripBidiControls } from "@mailroom/client-core/mail";
+import { MAX_KEY_BYTES, keyFileToText } from "@mailroom/client-core/mail";
+import type { ImportKeyError, ImportKeyOutcome } from "@mailroom/client-core/mail";
+import { groupFingerprint } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { trapTab } from "./focusTrap";

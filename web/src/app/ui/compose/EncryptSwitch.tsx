@@ -19,12 +19,12 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { recipientKeyNotices } from "../../../core/encryption";
-import type { RecipientKeyNotice } from "../../../core/encryption";
-import type { RecipientKeyInfo } from "../../../core/jmap/types";
-import { isVouched } from "../../../core/pgpSignature";
-import type { ComposeRefreshResult } from "../../../core/keyLifecycle";
-import { keyDateShort } from "../../../core/userKeys";
+import { recipientKeyNotices } from "@mailroom/client-core/mail";
+import type { RecipientKeyNotice } from "@mailroom/client-core/mail";
+import type { RecipientKeyInfo } from "@mailroom/client-core/jmap";
+import { isVouched } from "@mailroom/client-core/mail";
+import type { ComposeRefreshResult } from "@mailroom/client-core/mail";
+import { keyDateShort } from "@mailroom/client-core/mail";
 import { t } from "../../i18n";
 import { KeyChangeDecision } from "../KeyChangeDecision";
 import { PinVoucherWarning } from "../PinVoucherWarning";

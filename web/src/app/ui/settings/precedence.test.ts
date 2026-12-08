@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 
 import { identityPrecedence } from "./precedence";
-import type { Identity } from "../../../core/jmap/types";
+import type { Identity } from "@mailroom/client-core/jmap";
 
 const ACC_A = "01JBQZ3K7WX2N4Y6P8R0S1T2A0";
 const ACC_B = "01JBQZ3K7WX2N4Y6P8R0S1T2B0";

@@ -11,7 +11,7 @@
 // waiting on them. Both are rounded DOWN (a nag that overstates itself is
 // one people learn to discount — desk/format.ts waitText).
 
-import type { FollowUpItem } from "../../../core/jmap/types";
+import type { FollowUpItem } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../i18n";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

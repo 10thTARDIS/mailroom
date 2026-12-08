@@ -16,7 +16,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { Contact } from "../../../core/jmap/types";
+import type { Contact } from "@mailroom/client-core/jmap";
 import { formatRoute, withCompose } from "../../../core/routes";
 import type { Route } from "../../../core/routes";
 import { navigate, useRoute } from "../../routing";

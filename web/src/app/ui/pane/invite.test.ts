@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { CalendarInvite, CalendarTime } from "../../../core/jmap/types";
+import type { CalendarInvite, CalendarTime } from "@mailroom/client-core/jmap";
 import { formatWhen, inviteState, personLabel, repeatsText, replySummary, responseText } from "./invite";
 
 const utc = (s: string): CalendarTime => ({ kind: "utc", utc: s, date: null, local: null, timeZone: null });

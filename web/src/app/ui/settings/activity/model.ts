@@ -4,9 +4,9 @@
 // it gets, and the filter arithmetic. No message content is ever involved: an
 // entry names a message by id, and the link opens it where the viewer shows it.
 
-import type { ActivityEntry, ActivityPage, ActivitySource } from "../../../../core/jmap/types";
+import type { ActivityEntry, ActivityPage, ActivitySource } from "@mailroom/client-core/jmap";
 import type { Route } from "../../../../core/routes";
-import { keyDateLong } from "../../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
 
 /** The five filter groups, in display order. */

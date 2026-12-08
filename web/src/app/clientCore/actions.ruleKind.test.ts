@@ -6,16 +6,16 @@
 
 import { describe, expect, it } from "vitest";
 
-import { MailActions } from "./actions";
-import type { ActionEvents } from "./actions";
-import type { JmapClient } from "./jmap/client";
-import type { OfflineActionQueue } from "./queue";
-import type { MailStore } from "./store";
-import type { SyncEngine } from "./sync";
-import { MESSAGE_KINDS } from "./jmap/types";
-import type { Rule, SetArgs, SetResult } from "./jmap/types";
-import { t } from "../app/i18n";
-import type { MessageKey } from "../app/i18n";
+import { MailActions } from "@mailroom/client-core/sync";
+import type { ActionEvents } from "@mailroom/client-core/sync";
+import type { JmapClient } from "@mailroom/client-core/jmap";
+import type { OfflineActionQueue } from "@mailroom/client-core/sync";
+import type { MailStore } from "@mailroom/client-core/sync";
+import type { SyncEngine } from "@mailroom/client-core/sync";
+import { MESSAGE_KINDS } from "@mailroom/client-core/jmap";
+import type { Rule, SetArgs, SetResult } from "@mailroom/client-core/jmap";
+import { t } from "../i18n";
+import type { MessageKey } from "../i18n";
 
 function harness(): { actions: MailActions; sent: SetArgs[] } {
   const sent: SetArgs[] = [];
