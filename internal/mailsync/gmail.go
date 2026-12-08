@@ -14,6 +14,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/gmaillabel"
+	"mailroom/internal/gmailsync"
 	"mailroom/internal/ingest"
 	"mailroom/internal/sync"
 )
@@ -73,8 +74,7 @@ import (
 // ErrGmailAllMailHidden is a Gmail account whose LIST has no \All mailbox:
 // the user has hidden All Mail from IMAP. Syncing the label folders instead
 // would download every message once per label (ADR-047), so it is refused.
-var ErrGmailAllMailHidden = errors.New("mailsync: this Gmail account does not show All Mail to IMAP; " +
-	"in Gmail's settings (Labels), turn on \"Show in IMAP\" for All Mail")
+var ErrGmailAllMailHidden = errors.New("mailsync: " + gmaillabel.SetupMessage(gmaillabel.SetupAllMailHidden))
 
 // ErrGmailNoExtension is a server synced as Gmail that does not advertise
 // X-GM-EXT-1.
@@ -117,8 +117,117 @@ type GmailSync struct {
 	// download for this account. <= 0 disables the budget (tests only).
 	DailyBudgetBytes int64
 	// LabelSweepInterval is how often the label sweep runs per mailbox; 0
-	// disables it (for when CONDSTORE is known to report label changes).
+	// disables it. Label changes arrive through CONDSTORE (verified live,
+	// ADR-047 §8); the sweep is the safety net behind it.
 	LabelSweepInterval time.Duration
+	// CensusFirst makes an account's first pass — one whose All Mail has never
+	// been synced and which has no recorded census — read its size (messages,
+	// bytes, days at the budget; no body), record it for Account/getHealth,
+	// and import NOTHING that pass, so the numbers are visible before the first
+	// byte is downloaded. The import starts on the next pass. A census that
+	// fails does not hold the import back (the budget still bounds it); the
+	// failure is reported. The syncrunner resolver turns it on for every
+	// Gmail account; it is a field so the engine's own tests can run a
+	// first-pass import directly.
+	CensusFirst bool
+}
+
+// gmailCensusSampleLimit bounds the census-first read: at most this many of
+// the newest messages of each mailbox are examined (about 100 bytes each), and
+// a larger mailbox is reported as SAMPLED with extrapolated bytes. The exact
+// operator report is mailroom-admin gmail-census.
+const gmailCensusSampleLimit = 100_000
+
+// GmailSetupRecorder is the optional store surface that records the "Show in
+// IMAP" state for Account/getHealth. A store without it still syncs; the state
+// is then only in the pass's Summary and the error.
+type GmailSetupRecorder interface {
+	RecordGmailSetup(ctx context.Context, userID, accountID ulid.ULID, codes []string, at time.Time) error
+}
+
+// GmailCensusRecorder is the optional store surface the census-first gate
+// needs. Without it the gate is skipped (there would be nowhere to show the
+// result, and no way to know it ran).
+type GmailCensusRecorder interface {
+	// GmailCensusTaken reports whether a census has ever been recorded.
+	GmailCensusTaken(ctx context.Context, userID, accountID ulid.ULID) (bool, error)
+	RecordGmailCensus(ctx context.Context, userID, accountID ulid.ULID, report gmailsync.CensusSummary, at time.Time) error
+}
+
+// gmailSystemSpecialUse reports whether a stored SPECIAL-USE attribute is one
+// of the three system mailboxes the model syncs.
+func gmailSystemSpecialUse(su string) bool {
+	switch sync.MailboxAttr(su) {
+	case sync.MailboxAttrAll, sync.MailboxAttrJunk, sync.MailboxAttrTrash:
+		return true
+	}
+	return false
+}
+
+// nopCensusStore answers the census's two store questions with "nothing":
+// the census-first read neither previews labels nor deduplicates.
+type nopCensusStore struct{}
+
+func (nopCensusStore) ExistingLabels(context.Context, []string) (map[string]bool, error) {
+	return map[string]bool{}, nil
+}
+func (nopCensusStore) CountMessageIDsElsewhere(context.Context, []string) (int, error) {
+	return 0, nil
+}
+
+// gmailCensusFirst is the census-first gate (see GmailSync.CensusFirst). It
+// reports done=true when this pass was spent on the census and must end here.
+func (e *Engine) gmailCensusFirst(ctx context.Context, req AccountSync, sess sync.ReadSession, g *gmailPass, mailboxes []sync.Mailbox, summary *Summary) (done bool) {
+	rec, ok := e.store.(GmailCensusRecorder)
+	if !ok {
+		return false
+	}
+	var all *sync.Mailbox
+	for i := range mailboxes {
+		if mailboxes[i].HasAttr(sync.MailboxAttrAll) && selectable(mailboxes[i]) {
+			all = &mailboxes[i]
+			break
+		}
+	}
+	if all == nil {
+		return false // startGmailPass refused such an account already
+	}
+	stored, err := e.store.UpsertMailbox(ctx, req.UserID, MailboxRecord{
+		AccountID: req.AccountID, IMAPName: all.Name,
+		DisplayName: displayName(all.Name, all.Delimiter), SpecialUse: mailboxSpecialUse(req, *all),
+	})
+	if err != nil {
+		summary.addError(all.Name, fmt.Errorf("mailsync: census first: %w", err))
+		return false
+	}
+	if stored.UIDValidity != 0 {
+		return false // All Mail has been synced: this is not a first import
+	}
+	taken, err := rec.GmailCensusTaken(ctx, req.UserID, req.AccountID)
+	if err != nil {
+		summary.addError("", fmt.Errorf("mailsync: census first: %w", err))
+		return false
+	}
+	if taken {
+		return false // shown before; the import is on
+	}
+	rep, err := gmailsync.Census(ctx, sess, nopCensusStore{}, gmailsync.CensusOptions{
+		Limit: gmailCensusSampleLimit, SkipDedup: true, DailyBudgetBytes: g.cfg.DailyBudgetBytes,
+	})
+	if err != nil {
+		// Fail OPEN, loudly: a census that cannot be read must not keep a
+		// person's mail from ever arriving, and the daily budget still bounds
+		// the import. The failure is reported on this pass.
+		summary.addError("", fmt.Errorf("mailsync: census before the first import failed (importing without it): %w", err))
+		return false
+	}
+	sum := rep.Summary()
+	if err := rec.RecordGmailCensus(ctx, req.UserID, req.AccountID, sum, g.now); err != nil {
+		summary.addError("", fmt.Errorf("mailsync: record census (importing without it): %w", err))
+		return false
+	}
+	summary.GmailCensus = &sum
+	return true
 }
 
 // GmailStore is the store surface only the Gmail model needs. StoreAdapter
@@ -207,7 +316,7 @@ func gmailMailboxSynced(m sync.Mailbox) bool {
 // startGmailPass checks the account really is Gmail with All Mail visible,
 // and reads today's meter. Any failure fails the whole pass: syncing a Gmail
 // account any other way is the thing ADR-047 exists to prevent.
-func (e *Engine) startGmailPass(ctx context.Context, req AccountSync, sess sync.ReadSession, mailboxes []sync.Mailbox) (*gmailPass, error) {
+func (e *Engine) startGmailPass(ctx context.Context, req AccountSync, sess sync.ReadSession, mailboxes []sync.Mailbox, summary *Summary) (*gmailPass, error) {
 	gs, ok := e.store.(GmailStore)
 	if !ok {
 		return nil, errors.New("mailsync: this store cannot sync Gmail (no GmailStore)")
@@ -215,13 +324,26 @@ func (e *Engine) startGmailPass(ctx context.Context, req AccountSync, sess sync.
 	if !sess.Supports(sync.CapabilityGmailExt) {
 		return nil, ErrGmailNoExtension
 	}
-	all := false
+	var haveAll, haveTrash, haveJunk bool
 	for _, m := range mailboxes {
-		if m.HasAttr(sync.MailboxAttrAll) && selectable(m) {
-			all = true
+		if !selectable(m) {
+			continue
+		}
+		haveAll = haveAll || m.HasAttr(sync.MailboxAttrAll)
+		haveTrash = haveTrash || m.HasAttr(sync.MailboxAttrTrash)
+		haveJunk = haveJunk || m.HasAttr(sync.MailboxAttrJunk)
+	}
+	// "SHOW IN IMAP" (ADR-047 §8): which system mailboxes did Gmail list? The
+	// state is recorded EVERY pass (it clears itself when the person fixes
+	// the setting) and BEFORE a blocking one ends the pass, so the health
+	// panel can say what to change.
+	summary.GmailSetup = gmaillabel.SetupCodes(haveAll, haveTrash, haveJunk)
+	if sr, ok := e.store.(GmailSetupRecorder); ok {
+		if err := sr.RecordGmailSetup(ctx, req.UserID, req.AccountID, summary.GmailSetup, e.now()); err != nil {
+			summary.addError("", fmt.Errorf("mailsync: record Gmail setup state: %w", err))
 		}
 	}
-	if !all {
+	if !haveAll {
 		return nil, ErrGmailAllMailHidden
 	}
 	g := &gmailPass{cfg: *req.Gmail, store: gs, now: e.now(), clock: e.now}

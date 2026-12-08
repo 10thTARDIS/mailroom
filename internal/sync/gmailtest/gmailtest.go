@@ -73,6 +73,11 @@ type Message struct {
 	//   - LabelsTruncated: the response stops before FLAGS and the connection
 	//                      is dropped.
 	FlagFault string
+	// StashedLabels are the labels a message carried when it was moved into
+	// Trash. Gmail keeps them aside: while the message is in Trash it carries
+	// NO labels (Labels is empty), and untrashing it puts them back
+	// (ADR-047 §8, verified live). Set by the fake's MOVE into Trash.
+	StashedLabels []string
 	// MessageID is the Message-ID the ENVELOPE reports ("" = NIL).
 	MessageID string
 	// From is the From address the ENVELOPE reports ("" = NIL).
@@ -117,8 +122,9 @@ type Server struct {
 	// CondStore advertises CONDSTORE and serves MODSEQ / HIGHESTMODSEQ.
 	CondStore bool
 	// LabelChangeBumpsModSeq makes SetLabels bump the message's MODSEQ —
-	// the UNVERIFIED Gmail behaviour ADR-047 §4 depends on, switchable so a
-	// test can exercise both worlds.
+	// Gmail's behaviour, verified live (ADR-047 §8) and ADR-047 §4's primary
+	// change detection; switchable so a test can exercise the world where it
+	// does not (the label sweep is the safety net then).
 	LabelChangeBumpsModSeq bool
 
 	mu        gosync.Mutex
