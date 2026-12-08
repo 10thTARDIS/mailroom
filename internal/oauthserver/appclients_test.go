@@ -3,8 +3,11 @@
 package oauthserver
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	"mailroom/internal/store"
 )
 
 func TestParseAppClients(t *testing.T) {
@@ -205,5 +208,24 @@ func TestAppReturnDisplay(t *testing.T) {
 	}
 	if got := appReturnDisplay("com.example.apps:/oauth/cb", "https://apps.example.com/m.json"); got != "com.example.apps:" {
 		t.Errorf("private-use: %q", got)
+	}
+}
+
+func TestNewRefusesAppSignInWithoutASealer(t *testing.T) {
+	clients, err := ParseAppClients([]string{"https://apps.example.com/m.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Issuer: "https://mail.example.com", Store: new(store.Store),
+		Approve: func(context.Context, *store.UserTx, GrantApproval) (store.APIKey, string, error) {
+			return store.APIKey{}, "", nil
+		},
+		App: AppConfig{Clients: clients}}
+	if _, err := New(cfg); err == nil {
+		t.Error("app sign-in was built with no sealer")
+	}
+	cfg.App = AppConfig{}
+	if s, err := New(cfg); err != nil || s.AppEnabled() {
+		t.Errorf("the zero App config: enabled=%v err=%v, want off", s != nil && s.AppEnabled(), err)
 	}
 }

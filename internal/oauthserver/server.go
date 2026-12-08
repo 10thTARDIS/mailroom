@@ -246,6 +246,11 @@ func New(c Config) (*Server, error) {
 	}
 	s.authLimiter = auth.NewFailureLimiter(30, 2*time.Second)
 	if len(c.App.Clients) > 0 {
+		// The device's provider tokens and a refresh token's retry pair are sealed;
+		// without a sealer the app branch could only fail late, in a transaction.
+		if c.App.Device.Seal == nil || c.App.Device.Open == nil {
+			return nil, errors.New("oauthserver: app sign-in needs a sealer for the device's provider tokens")
+		}
 		s.apps = newAppClients(c.App.Clients, c.App.CustomSchemeClients)
 		s.appOff, s.dev, s.appChanged = c.App.SignInOff, c.App.Device, c.App.ClientChanged
 		if s.dev.RecheckInterval <= 0 {
