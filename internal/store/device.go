@@ -401,6 +401,40 @@ func (tx *UserTx) GetOAuthRequestByID(ctx context.Context, id ulid.ULID) (OAuthR
 	return r, true, nil
 }
 
+// DeviceRequestProviderTokens reads the sealed provider tokens a request holds and
+// when its provider round trip completed (nil: it has not). Ciphertext only.
+func (tx *UserTx) DeviceRequestProviderTokens(ctx context.Context, id ulid.ULID) (refreshCT, idTokenCT []byte, checkedAt *time.Time, err error) {
+	err = tx.tx.QueryRow(ctx, `
+		SELECT provider_refresh_ct, provider_id_token_ct, provider_checked_at
+		  FROM app.oauth_requests WHERE user_id = $1 AND id = $2 AND client_class = 'app'`,
+		tx.userID.String(), id.String()).Scan(&refreshCT, &idTokenCT, &checkedAt)
+	if err != nil {
+		if isNoRows(err) {
+			return nil, nil, nil, nil
+		}
+		return nil, nil, nil, fmt.Errorf("store: read device request tokens: %w", err)
+	}
+	return refreshCT, idTokenCT, checkedAt, nil
+}
+
+// DeviceClientID is the client_id of one of the caller's app sessions ("" when it
+// is not one of theirs): a refresh must come from the client that was signed in.
+func (tx *UserTx) DeviceClientID(ctx context.Context, sessionID ulid.ULID) (string, error) {
+	var id *string
+	err := tx.tx.QueryRow(ctx, `SELECT client_id FROM app.sessions WHERE id = $1 AND user_id = $2 AND kind = 'app'`,
+		sessionID.String(), tx.userID.String()).Scan(&id)
+	if err != nil {
+		if isNoRows(err) {
+			return "", nil
+		}
+		return "", fmt.Errorf("store: read device client: %w", err)
+	}
+	if id == nil {
+		return "", nil
+	}
+	return *id, nil
+}
+
 // SetDeviceRequestProvider records the completed device round trip on the
 // caller's own undecided request: the device's sealed provider tokens (sealed by
 // the caller under the request id) and provider_checked_at. It reports false

@@ -152,6 +152,30 @@ func (s *sessionStore) openRefresh(ctx context.Context, userID, sessionID ulid.U
 	return xoauth2.Secret(tok), nil
 }
 
+// sealFor and openFor are the app sign-in's sealing (ADR-061): the device's own
+// provider tokens while they sit on an authorization request (bound to the
+// request id) and again once they belong to the device (bound to its session
+// id), and a refresh token's sealed retry pair (bound to the token id). Same key
+// derivation and associated-data layout as a session's own tokens, so a
+// ciphertext moved to another user, owner or purpose does not open.
+func (s *sessionStore) sealFor(ctx context.Context, userID, ownerID ulid.ULID, purpose, plaintext string) ([]byte, error) {
+	master, err := s.keys.MasterKey(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("main: session master key: %w", err)
+	}
+	defer crypto.Zero(master)
+	return sealSessionToken(master, userID, ownerID, purpose, plaintext)
+}
+
+func (s *sessionStore) openFor(ctx context.Context, userID, ownerID ulid.ULID, purpose string, ct []byte) (string, error) {
+	master, err := s.keys.MasterKey(ctx)
+	if err != nil {
+		return "", fmt.Errorf("main: session master key: %w", err)
+	}
+	defer crypto.Zero(master)
+	return openSessionToken(master, userID, ownerID, purpose, ct)
+}
+
 // sessionAAD binds a sealed token to its user, its session and what it is.
 func sessionAAD(userID, sessionID ulid.ULID, purpose string) []byte {
 	aad := make([]byte, 0, 32+1+len(purpose))

@@ -31,6 +31,10 @@ import (
 // MCPResourcePath is the resource the tokens are issued for.
 const MCPResourcePath = "/mcp"
 
+// JMAPResourcePath is the resource a first-party app's tokens are issued for
+// (ADR-061 section 1): the JMAP API, never /mcp.
+const JMAPResourcePath = "/jmap"
+
 // Token lifetimes (ADR-050 section 3, section 5).
 const (
 	AccessTokenTTL  = time.Hour
@@ -100,23 +104,108 @@ type Config struct {
 	Now     func() time.Time
 	Limiter *auth.FailureLimiter
 	Logger  *slog.Logger
+
+	// App is first-party app sign-in (ADR-061). The zero value is OFF: no client
+	// is first-party, no route behaves differently, and a device token is just an
+	// unknown credential.
+	App AppConfig
+}
+
+// AppConfig is first-party app sign-in's configuration (ADR-061 section 2).
+type AppConfig struct {
+	// Clients is the operator's list (MAILROOM_APP_CLIENTS). Empty means app
+	// sign-in is off entirely.
+	Clients []AppClient
+	// CustomSchemeClients are the client ids (document URLs) the operator opted in
+	// to private-use redirect schemes (MAILROOM_APP_CLIENTS_ALLOW_CUSTOM_SCHEME).
+	CustomSchemeClients []string
+	// SignInOff is MAILROOM_APP_SIGNIN=off: the authorize and consent branch and
+	// the code grant refuse as for an unknown client; existing devices keep
+	// working (refresh, revoke) until revoked.
+	SignInOff bool
+	// Device connects the branch to the provider, the key custody and the alerts.
+	Device DeviceDeps
+	// ClientChanged is told when a listed document's redirect_uris, client_name or
+	// application_type changed (the operator-visible Activity entry is increment
+	// 2; it is logged at WARN regardless). Optional.
+	ClientChanged func(ctx context.Context, c AppClientChange)
+}
+
+// RecheckResult is how a provider re-check of a device ended.
+type RecheckResult int
+
+const (
+	// RecheckOK: the device is confirmed, or inside the outage allowance.
+	RecheckOK RecheckResult = iota
+	// RecheckRefused: the provider (or the resolver) refused the user; the device
+	// has been revoked.
+	RecheckRefused
+	// RecheckUnavailable: the provider could not be reached and the outage
+	// allowance has passed. Nothing is committed: the refresh token stays usable.
+	RecheckUnavailable
+)
+
+// DeviceEvent is a security-relevant event of a device (ADR-061 section 5).
+type DeviceEvent struct {
+	// Kind is one of the store.DeviceAudit* actions.
+	Kind      string
+	UserID    ulid.ULID
+	SessionID ulid.ULID
+	Client    string
+	Device    string
+	// Cause splits a refresh reuse: "same_address_recent" (likely a client bug or
+	// a lost response) or "other" (likely theft).
+	Cause string
+}
+
+// DeviceDeps is everything the app branch needs from cmd/mailroom. A nil
+// RoundTrip means there is no provider (dev-auth, ADR-061 section 9).
+type DeviceDeps struct {
+	// RoundTrip sends the browser through the provider for one request (the
+	// device flow state, internal/auth). Nil under dev-auth.
+	RoundTrip func(w http.ResponseWriter, r *http.Request, userID, requestID ulid.ULID, rawRequest string) error
+	// Seal and Open protect the device's provider tokens and the sealed retry pair
+	// under the user's key. ownerID binds the ciphertext to a request or a
+	// session or a token, purpose to what it is.
+	Seal func(ctx context.Context, userID, ownerID ulid.ULID, purpose, plaintext string) ([]byte, error)
+	Open func(ctx context.Context, userID, ownerID ulid.ULID, purpose string, ct []byte) (string, error)
+	// Recheck runs the provider re-check (ADR-048 sections 4 and 4a) of a device
+	// whose last confirmation is stale, before a refresh is served. Nil under
+	// dev-auth: a device there is never renewed.
+	Recheck func(ctx context.Context, ref auth.SessionRef) RecheckResult
+	// RevokeProvider revokes a sealed provider refresh token at the provider
+	// (RFC 7009), after commit. Nil means none.
+	RevokeProvider func(userID, ownerID ulid.ULID, sealedRefresh []byte)
+	// Event is told of a new device, a refresh reuse, a code replay, a sign-out.
+	// Optional: push and email delivery are increment 2.
+	Event func(ctx context.Context, e DeviceEvent)
+	// RecheckInterval is how stale a confirmation may be before a refresh
+	// re-checks the provider (ADR-048: 15 minutes).
+	RecheckInterval time.Duration
 }
 
 // Server is the authorization server.
 type Server struct {
-	issuer    string
-	resource  string
-	st        *store.Store
-	policy    Policy
-	approve   ApproveFunc
-	alert     func(ulid.ULID, store.APIKey)
-	cimd      Doer
-	cimdTTO   time.Duration
-	limiter   *auth.FailureLimiter
-	dcr       bool
-	maxUnused int
-	regSem    chan struct{}
-	regLimit  *regLimiter
+	issuer   string
+	resource string
+	// jmapResource is the resource a first-party app's tokens are issued for.
+	jmapResource string
+	// apps is the first-party list, nil when app sign-in is off.
+	apps       *appClients
+	appOff     bool
+	dev        DeviceDeps
+	appChanged func(context.Context, AppClientChange)
+	st         *store.Store
+	policy     Policy
+	approve    ApproveFunc
+	alert      func(ulid.ULID, store.APIKey)
+	cimd       Doer
+	cimdTTO    time.Duration
+	limiter    *auth.FailureLimiter
+	dcr        bool
+	maxUnused  int
+	regSem     chan struct{}
+	regLimit   *regLimiter
 	// authLimiter is charged on every authorization request: the endpoint is
 	// reachable by anyone and may cause one outbound metadata fetch.
 	authLimiter *auth.FailureLimiter
@@ -132,7 +221,8 @@ func New(c Config) (*Server, error) {
 	if c.Store == nil || c.Approve == nil {
 		return nil, errors.New("oauthserver: a store and a grant writer are required")
 	}
-	s := &Server{issuer: c.Issuer, resource: c.Issuer + MCPResourcePath, st: c.Store, policy: c.Policy,
+	s := &Server{issuer: c.Issuer, resource: c.Issuer + MCPResourcePath, jmapResource: c.Issuer + JMAPResourcePath,
+		st: c.Store, policy: c.Policy,
 		approve: c.Approve, alert: c.Alert, cimd: c.CIMD, limiter: c.Limiter, log: c.Logger,
 		dcr: c.DCR, regLimit: newRegLimiter(), regSem: make(chan struct{}, registrationConcurrency), maxUnused: c.MaxUnusedRegistrations}
 	if s.maxUnused <= 0 {
@@ -155,6 +245,13 @@ func New(c Config) (*Server, error) {
 		s.log = slog.Default()
 	}
 	s.authLimiter = auth.NewFailureLimiter(30, 2*time.Second)
+	if len(c.App.Clients) > 0 {
+		s.apps = newAppClients(c.App.Clients, c.App.CustomSchemeClients)
+		s.appOff, s.dev, s.appChanged = c.App.SignInOff, c.App.Device, c.App.ClientChanged
+		if s.dev.RecheckInterval <= 0 {
+			s.dev.RecheckInterval = auth.DefaultRenewInterval
+		}
+	}
 	return s, nil
 }
 
@@ -166,6 +263,11 @@ func (s *Server) UseLimiter(l *auth.FailureLimiter) {
 		s.limiter = l
 	}
 }
+
+// AppEnabled reports whether first-party app sign-in is configured at all (the
+// operator listed at least one client). Devices already signed in resolve and
+// refresh whenever it is true, even with MAILROOM_APP_SIGNIN=off.
+func (s *Server) AppEnabled() bool { return s != nil && s.apps != nil }
 
 // Resource is the canonical resource indicator.
 func (s *Server) Resource() string { return s.resource }
@@ -191,8 +293,12 @@ func NotFound() http.Handler {
 // Client is a resolved OAuth client.
 type Client struct {
 	ID, Name, Kind string
-	RedirectURIs   []string
-	OwnerID        *ulid.ULID
+	// Class is store.OAuthClassApp for a client on the operator's first-party
+	// list and store.OAuthClassAgent (the zero value read as such) for every
+	// other client (ADR-061 section 2).
+	Class        string
+	RedirectURIs []string
+	OwnerID      *ulid.ULID
 }
 
 // errClient is a client that cannot be used; its text is safe to show.
@@ -204,6 +310,13 @@ func (e errClient) Error() string { return e.msg }
 // client and is never looked up among registered clients; a minted id
 // (mc_/rc_ plus 32 hex) is looked up only there; anything else is unknown.
 func (s *Server) resolveClient(ctx context.Context, id string, allowFetch func() bool) (Client, error) {
+	if entry, listed := s.apps.listed(id); listed {
+		// A listed client resolves ONLY as first-party, whatever else it could be.
+		if s.appOff {
+			return Client{}, errClient{"This application is not registered."}
+		}
+		return s.resolveApp(ctx, entry, allowFetch)
+	}
 	switch {
 	case id == "":
 		return Client{}, errClient{"The application did not say who it is (client_id is missing)."}
@@ -277,6 +390,17 @@ func hashOf(secret string) [32]byte { return sha256.Sum256([]byte(secret)) }
 // normalizeResource folds scheme and host case and ignores a trailing slash; a
 // missing resource means the canonical one.
 func (s *Server) resourceMatches(presented string) bool {
+	return resourceIs(presented, s.resource)
+}
+
+// jmapResourceMatches is resourceMatches for a first-party app (ADR-061 section
+// 1): the resource is <issuer>/jmap, and an app that asks for /mcp is
+// invalid_target, exactly as an agent client that asks for /jmap is.
+func (s *Server) jmapResourceMatches(presented string) bool {
+	return resourceIs(presented, s.jmapResource)
+}
+
+func resourceIs(presented, canonical string) bool {
 	if presented == "" {
 		return true
 	}
@@ -285,8 +409,7 @@ func (s *Server) resourceMatches(presented string) bool {
 		return false
 	}
 	got := strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host) + strings.TrimSuffix(u.EscapedPath(), "/")
-	want := strings.ToLower(s.resource)
-	return got == want
+	return got == strings.ToLower(canonical)
 }
 
 func clientIP(r *http.Request) string {

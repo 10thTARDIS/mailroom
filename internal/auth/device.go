@@ -64,6 +64,50 @@ func WithDeviceHooks(h DeviceHooks) Option {
 	return func(a *Authenticator) { a.device = h }
 }
 
+// SetDeviceHooks installs the hooks after construction, for a wiring that builds
+// the Authenticator before the authorization server (cmd/mailroom). Call it
+// before the handlers serve.
+func (a *Authenticator) SetDeviceHooks(h DeviceHooks) { a.device = h }
+
+// DeviceRecheck is how a provider re-check of a device ended.
+type DeviceRecheck int
+
+const (
+	// DeviceRecheckOK: the device is confirmed, or still inside the outage allowance.
+	DeviceRecheckOK DeviceRecheck = iota
+	// DeviceRecheckRefused: the provider refused the user; the device is revoked.
+	DeviceRecheckRefused
+	// DeviceRecheckUnavailable: the provider could not confirm the user and the
+	// outage allowance has passed. Nothing is revoked or written.
+	DeviceRecheckUnavailable
+)
+
+// RecheckDevice is the provider re-check a refresh grant runs before it issues a
+// new pair (ADR-061 section 4): renewal when the last confirmation is older than
+// RenewInterval (ADR-048 sections 4 and 4a), under the same single-flight and
+// advisory lock as the access path. It never touches the device's last-seen time
+// and never revokes for age: a provider that cannot be reached past the allowance
+// is DeviceRecheckUnavailable, so the refresh token stays redeemable.
+func (a *Authenticator) RecheckDevice(ctx context.Context, ref SessionRef) DeviceRecheck {
+	now := a.clock()
+	if now.Sub(ref.LastCheckedAt) > a.cfg.RenewInterval {
+		res := a.renew(ctx, ref)
+		switch res.kind {
+		case renewConfirmed:
+			return DeviceRecheckOK
+		case renewRefused:
+			if a.device.Refused != nil {
+				a.device.Refused(context.WithoutCancel(ctx), ref)
+			}
+			return DeviceRecheckRefused
+		}
+	}
+	if now.Sub(ref.LastCheckedAt) > a.cfg.OutageAllowance {
+		return DeviceRecheckUnavailable
+	}
+	return DeviceRecheckOK
+}
+
 // StartDeviceRoundTrip sends the browser through the provider for one device
 // request (ADR-061 section 1 step 4). userID is the signed-in user the request
 // belongs to. It writes the redirect; nothing about the browser's session is

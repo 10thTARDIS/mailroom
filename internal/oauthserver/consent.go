@@ -411,6 +411,7 @@ func (s *Server) Consent() http.Handler {
 			redirect string
 			refusal  string
 			gone     bool
+			deniedCT []byte
 		)
 		err := s.st.UserTx(r.Context(), userID, func(tx *store.UserTx) error {
 			var found bool
@@ -422,6 +423,17 @@ func (s *Server) Consent() http.Handler {
 			if !found || req.DecidedAt != nil {
 				gone = true
 				return errRefused
+			}
+			if req.ClientClass == store.OAuthClassApp {
+				// A first-party app's request has no scopes to choose and no grant:
+				// its own decision (ADR-061 section 1 steps 5 and 6).
+				if s.apps == nil || s.appOff {
+					gone = true
+					return errRefused
+				}
+				rd, aerr := s.appDecision(r.Context(), tx, userID, req, action, &refusal, &gone, &deniedCT)
+				redirect = rd
+				return aerr
 			}
 			if action == "deny" {
 				if decided, err := tx.DecideOAuthRequest(r.Context(), req.ID); err != nil || !decided {
@@ -469,6 +481,11 @@ func (s *Server) Consent() http.Handler {
 		})
 		switch {
 		case err == nil:
+		case errors.Is(err, errRefused) && gone && refusal != "":
+			// A request whose provider round trip never completed (app branch): it
+			// cannot be approved, and the message says why.
+			errorPage(w, http.StatusBadRequest, refusal)
+			return
 		case errors.Is(err, errRefused) && gone:
 			errorPage(w, http.StatusBadRequest, "This approval has expired or was already used. Start again from the app.")
 			return
@@ -494,6 +511,9 @@ func (s *Server) Consent() http.Handler {
 			return
 		}
 		if redirect == "deny" {
+			if len(deniedCT) > 0 && s.dev.RevokeProvider != nil {
+				s.dev.RevokeProvider(userID, req.ID, deniedCT)
+			}
 			s.redirectError(w, r, req.RedirectURI, req.State, "access_denied", "the user denied the request")
 			return
 		}
