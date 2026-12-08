@@ -163,8 +163,11 @@ type Indexer struct {
 	log    *slog.Logger
 	// syncSink, when set, receives each catch-up pass Progress (see WithSyncSink).
 	syncSink func(userID ulid.ULID, p Progress)
-	batch    int
-	interval time.Duration
+	// stateSink, when set, receives each user's index schema version and whether
+	// it is being rebuilt (see WithIndexStateSink).
+	stateSink func(userID ulid.ULID, s IndexState)
+	batch     int
+	interval  time.Duration
 
 	mu    sync.Mutex
 	users map[ulid.ULID]*userIndex
@@ -340,11 +343,9 @@ func (ix *Indexer) Sync(ctx context.Context, userID ulid.ULID) (Progress, error)
 	ui.mu.RUnlock()
 
 	if m.SchemaVersion != schemaVersion || m.Rebuilding {
-		ix.log.Info("search: rebuilding index",
-			"user_id", userID.String(), "reason", rebuildReason(m),
-			"have_version", m.SchemaVersion, "want_version", schemaVersion)
 		return ix.Reindex(ctx, userID)
 	}
+	ix.reportIndexState(userID, IndexState{SchemaVersion: m.SchemaVersion})
 
 	var prog Progress
 	prog.Cursor = m.Cursor
@@ -392,6 +393,8 @@ func rebuildReason(m meta) string {
 		return "previous rebuild was interrupted"
 	case m.SchemaVersion == 0:
 		return "no index metadata (new or discarded index)"
+	case m.SchemaVersion == schemaVersion:
+		return "reindex requested (or change-log cursor too old)"
 	default:
 		return "index schema version bump"
 	}
@@ -500,10 +503,38 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 		return Progress{}, err
 	}
 
+	ui.mu.RLock()
+	have := ui.meta
+	ui.mu.RUnlock()
+
+	// The start line and its matching end line (or WARN) are written HERE, around
+	// the whole operation, so a rebuild is never visible only at its beginning:
+	// an index that is quietly being rebuilt, or quietly abandoned, is the thing
+	// this makes observable (#207).
+	ix.log.Info("search: rebuilding index",
+		"user_id", userID.String(), "reason", rebuildReason(have),
+		"have_version", have.SchemaVersion, "want_version", schemaVersion)
+	ix.reportIndexState(userID, IndexState{SchemaVersion: have.SchemaVersion, Rebuilding: true})
 	start := time.Now()
+
+	prog, swapped, err := ix.reindex(ctx, ui, userID, have.SchemaVersion, start)
+	if err != nil && !swapped {
+		ix.log.Warn("search: index rebuild abandoned; the previous index keeps serving and the rebuild is retried on the next pass",
+			"user_id", userID.String(), "have_version", have.SchemaVersion,
+			"want_version", schemaVersion, "documents", prog.Indexed,
+			"took", time.Since(start).String(), "err", err)
+		ix.reportIndexState(userID, IndexState{SchemaVersion: have.SchemaVersion})
+	}
+	return prog, err
+}
+
+// reindex is Reindex's body. swapped reports whether the rebuilt index was
+// installed, which is what separates "abandoned" from "rebuilt, but the tail
+// catch-up failed" (the latter is a Sync error, not a lost rebuild).
+func (ix *Indexer) reindex(ctx context.Context, ui *userIndex, userID ulid.ULID, fromVersion int, start time.Time) (prog Progress, swapped bool, err error) {
 	head, err := ix.src.EmailState(ctx, userID) // (1)
 	if err != nil {
-		return Progress{}, fmt.Errorf("search: read email state: %w", err)
+		return Progress{}, false, fmt.Errorf("search: read email state: %w", err)
 	}
 
 	// Mark the live index as rebuilding, so a crash mid-rebuild is never mistaken
@@ -513,14 +544,14 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 	m.Rebuilding = true
 	if err := writeMeta(ui.dir, m); err != nil {
 		ui.mu.Unlock()
-		return Progress{}, err
+		return Progress{}, false, err
 	}
 	ui.meta = m
 	ui.mu.Unlock()
 
 	buildDir := filepath.Join(ix.userRoot(userID), "build-"+buildID())
 	if err := mkdirSecure(buildDir); err != nil {
-		return Progress{}, err
+		return Progress{}, false, err
 	}
 	// A failed build leaves nothing behind. (On success the directory has already
 	// been renamed into place, so this is a no-op — hence best-effort.)
@@ -528,20 +559,20 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 
 	fresh, err := ix.open(ctx, buildDir) // (2)
 	if err != nil {
-		return Progress{}, fmt.Errorf("search: open rebuild index: %w", err)
+		return Progress{}, false, fmt.Errorf("search: open rebuild index: %w", err)
 	}
 
-	prog := Progress{Rebuilt: true, Cursor: head}
+	prog = Progress{Rebuilt: true, Cursor: head}
 	var after ulid.ULID
 	for {
 		if err := ctx.Err(); err != nil {
 			_ = fresh.Close()
-			return prog, err
+			return prog, false, err
 		}
 		ids, err := ix.src.MessageIDsAfter(ctx, userID, after, ix.batch)
 		if err != nil {
 			_ = fresh.Close()
-			return prog, fmt.Errorf("search: walk messages: %w", err)
+			return prog, false, fmt.Errorf("search: walk messages: %w", err)
 		}
 		if len(ids) == 0 {
 			break
@@ -549,12 +580,12 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 		docs, missing, err := ix.documents(ctx, userID, ids)
 		if err != nil {
 			_ = fresh.Close()
-			return prog, err
+			return prog, false, err
 		}
 		if len(docs) > 0 {
 			if err := fresh.Upsert(ctx, docs); err != nil {
 				_ = fresh.Close()
-				return prog, fmt.Errorf("search: rebuild upsert: %w", err)
+				return prog, false, fmt.Errorf("search: rebuild upsert: %w", err)
 			}
 			prog.Indexed += len(docs)
 		}
@@ -566,20 +597,22 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 		SchemaVersion: schemaVersion, Cursor: head, UpdatedAt: time.Now().UTC(),
 	}); err != nil {
 		_ = fresh.Close()
-		return prog, err
+		return prog, false, err
 	}
 
 	if err := ix.swap(ctx, ui, buildDir, fresh, head); err != nil { // (4) closes fresh on error
-		return prog, err
+		return prog, false, err
 	}
 
 	ix.log.Info("search: index rebuilt",
-		"user_id", userID.String(), "documents", prog.Indexed,
+		"user_id", userID.String(), "from_version", fromVersion,
+		"to_version", schemaVersion, "documents", prog.Indexed,
 		"cursor", head, "took", time.Since(start).String())
+	ix.reportIndexState(userID, IndexState{SchemaVersion: schemaVersion})
 
 	catchUp, err := ix.Sync(ctx, userID) // (5)
 	if err != nil {
-		return prog, err
+		return prog, true, err
 	}
 	prog.Indexed += catchUp.Indexed
 	prog.Deleted += catchUp.Deleted
@@ -587,7 +620,7 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 	// body lost in the window between the scan and the swap would go unreported.
 	prog.BodiesMissing += catchUp.BodiesMissing
 	prog.Cursor = catchUp.Cursor
-	return prog, nil
+	return prog, true, nil
 }
 
 // PathBound is implemented by a backend whose open handle is tied to the
@@ -913,5 +946,31 @@ func WithSyncSink(f func(userID ulid.ULID, p Progress)) Option {
 func (ix *Indexer) reportSync(userID ulid.ULID, p Progress) {
 	if ix.syncSink != nil {
 		ix.syncSink(userID, p)
+	}
+}
+
+// IndexState is what the index state sink is told about one user's index.
+type IndexState struct {
+	// SchemaVersion is the schema version of the index now serving the user: the
+	// OLD version while a rebuild runs, the new one once it has been swapped in,
+	// and 0 for an index that does not exist yet.
+	SchemaVersion int
+	// Rebuilding is true from the start of a full rebuild until it finishes or
+	// is abandoned.
+	Rebuilding bool
+}
+
+// WithIndexStateSink installs a callback invoked whenever a user's index
+// version or rebuild state is established: at the start and end of a rebuild
+// (or its abandonment) and on every healthy catch-up pass. It lets cmd/mailroom
+// turn that into instance-wide gauges, with no user id in any label, without
+// this package learning what a Prometheus gauge is (#207). It must not block.
+func WithIndexStateSink(f func(userID ulid.ULID, s IndexState)) Option {
+	return func(ix *Indexer) { ix.stateSink = f }
+}
+
+func (ix *Indexer) reportIndexState(userID ulid.ULID, s IndexState) {
+	if ix.stateSink != nil {
+		ix.stateSink(userID, s)
 	}
 }

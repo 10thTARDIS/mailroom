@@ -403,6 +403,38 @@ deletes like any key.
    one real client that uses CIMD and one that uses DCR. The operator does the
    live test.
 
+### 11. Amendment: verify before stamping, and stamp with the issue (#210)
+
+Two ordering flaws in the token endpoint, both fixed by migration 00107.
+
+- **A wrong proof no longer uses a code up.** The code was stamped used on its
+  first presentation, before the client, redirect URI and PKCE verifier were
+  compared, so a leaked code presented with a wrong verifier burned it and the
+  real client's redemption read as a replay and revoked its family. Now the code
+  row is locked, the client, redirect URI and PKCE challenge (the S256 of the
+  presented verifier, compared in SQL) are checked, and only then is `used_at`
+  set. A failed check charges the limiter and leaves the code live. "Replay"
+  means a presentation after a successful redemption.
+- **A refresh is one transaction.** The refresh token was stamped used in one
+  transaction and the new pair issued in a second, so a fault between them made
+  the retry look like reuse. Now the token is locked and stamped in the user's
+  own transaction, the same one that inserts the new pair (and for a code, the
+  same one that issues the first pair). A fault, or a refusal such as a widened
+  scope, commits nothing and the secret stays redeemable. A token already used
+  is still reuse and still revokes the family.
+
+The token endpoint has no user until it has looked the secret up, so the
+lookup is its own step: `app.oauth_presented_user(kind, hash)` returns the
+owner of a presented code or refresh token (one user id, nothing else), and the
+endpoint opens that user's transaction. `app.oauth_code_redeem` and
+`app.oauth_refresh_redeem` run inside it and match only rows of
+`app.current_user_id()`, so another user's transaction, or none, finds nothing.
+They are new SECURITY DEFINER functions (three, so 30 in all) because the
+application role may not write `used_at`. `oauth_code_consume` and
+`oauth_refresh_consume` are no longer called but remain, so an older binary
+still running during a rolling deploy keeps working; a later contract step
+drops them.
+
 ## Consequences
 
 - An AI client that speaks MCP OAuth connects by URL alone: the user approves it

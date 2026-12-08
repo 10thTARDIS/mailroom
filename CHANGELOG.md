@@ -14,6 +14,28 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **The web app's client code is now its own package.** The code that talks to the server, keeps mail in sync, queues changes while you are offline and decides how hostile or doubtful mail is shown moved out of the web app into a package of its own, `@mailroom/client-core`, which the web app imports like any other client would. It is built so it cannot touch the browser's page, which is what lets a phone app share it later. Nothing changes for you: the app looks and behaves as before.
 
+## [1.107.2] — 2026-12-08
+
+**v1.107.2: AI-tool sign-in is sturdier.** Two rough edges in how an AI tool signs in and stays signed in are fixed, so a hiccup no longer ends a working connection.
+
+### Fixes
+
+- An AI tool's sign-in no longer breaks if someone else presents a stolen sign-in code. A code that is presented with the wrong proof is refused and stays usable by the real tool.
+- A refresh that fails on the server can be retried safely. The tool's refresh token is only used up when its replacement is issued, so a retry after a fault works instead of looking like a stolen token and ending the connection.
+- A sign-in code or refresh token that really is presented a second time after it worked is still refused, and still ends that connection.
+
+### Under the hood
+
+- The sign-in code and refresh checks now run in a single database step with the token issue, and the database gains three narrow functions for it. Upgrading needs only the usual migration.
+
+## [1.107.1] — 2026-12-08
+
+**v1.107.1: the search index says when a rebuild has finished.** A small fix for the person running Mailroom; nothing changes for people reading mail.
+
+### For the person running Mailroom
+
+- **You can now see a search index rebuild start, finish or fail.** The log records when a user's index starts rebuilding and, when it ends, which schema version it moved between, how many documents it wrote and how long it took; a rebuild that fails or is cancelled logs a warning. Two new metrics, `mailroom_search_index_rebuilding` and `mailroom_search_index_schema_version` (lowest and highest version across users), show a rebuild in progress and the version reached. Neither names a user.
+
 ## [1.107.0] — 2026-12-07
 
 **v1.107 lets you read Office and OpenDocument attachments inside Mailroom, find the words in them, and keep your mail readable offline.** Word, Excel, PowerPoint and OpenDocument attachments open as a safe text preview, and a search finds words inside them, for new mail and gradually for the mail you already have. Recent mail, and new mail you haven't opened yet, stays readable on your device after a reload with no connection.
