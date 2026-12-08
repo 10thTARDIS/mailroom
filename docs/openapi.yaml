@@ -27,6 +27,10 @@ info:
     path or request body (spec §10). An unauthenticated request to any JMAP route
     is answered `401 Unauthorized`.
 
+    A first-party app (ADR-061, beta, off unless the operator lists the app
+    build) authenticates with a device access token instead of the cookie: see
+    the `appDevice` scheme.
+
     There is exactly one JMAP account per user, and its `accountId` IS the user's
     ULID. A request naming any other account is `accountNotFound` (method calls)
     or `404` (blob endpoints) — a foreign account is never distinguishable from a
@@ -39,6 +43,7 @@ servers:
 security:
   - sessionCookie: []
   - apiKey: []
+  - appDevice: []
 
 tags:
   - name: session
@@ -472,6 +477,33 @@ components:
         `/set` costs 1 per object. A key submits only drafts it wrote, and
         cannot change or cancel a submission.
 
+    appDevice:
+      type: http
+      scheme: bearer
+      description: |
+        A first-party app's DEVICE access token (ADR-061, beta):
+        `Authorization: Bearer mrd_…`, issued by the OAuth token endpoint
+        (`POST /oauth/token`, authorization code with PKCE, then a rotating
+        refresh token with an `attempt_id`) after the user approves the app on a
+        consent page. It is accepted ONLY on `POST /jmap`, `GET /jmap/session`,
+        `GET /.well-known/jmap`, `GET /jmap/download/…`, `POST /jmap/upload/…`,
+        `GET /jmap/preview/…`, `GET /jmap/proxy/…` and `GET /jmap/eventsource/…`
+        (never on `/mcp` or any browser route), and the token goes in the
+        header, never in a query string. A device is a signed-in device in
+        `SignedInDevice/get`; signing it out refuses its very next request.
+        Unlike a session it does NOT have a person's whole authority: every
+        method that API keys are denied by design is also denied to a device
+        unless the server's device table allows it (increment 1: reads the app
+        needs, organising and replying to mail, rules, the Activity list, and an
+        app signing ITSELF out), and a denied method answers the method error
+        `browserRequired` ("Do this in Mailroom in a browser"). The app-only
+        method `AppDevice/get` is refused to browsers and keys.
+
+        Every failure — malformed, unknown, revoked or expired token, a
+        refresh token used as a bearer, a token on a route outside the list, a
+        request carrying BOTH a cookie and the token — is the same `401` as for
+        an API key.
+
   responses:
     Unauthorized:
       description: No authenticated session.
@@ -888,7 +920,7 @@ components:
               type: integer
               description: Objects one budget unit reads (50). A /get costs ceil(ids/50), a /query ceil(limit/50); a read whose size its arguments do not state costs 1 and is topped up from the size of its answer.
         urn:mailroom:push: { $ref: "#/components/schemas/PushCapability" }
-        urn:mailroom:devices: { type: object, description: 'Signed-in devices (ADR-048 section 6): SignedInDevice/get {ids: null} → {list, state, notFound}, each {id, description ("Firefox on Linux"; the raw user agent is never returned), createdAt, lastSeenAt, lastAddr, isCurrent}; any other ids are notFound. There is no /changes; re-fetch. SignedInDevice/set supports only destroy: a list of ids and/or the literal "*others*" (every session but this one) ends those sessions, deletes the push subscriptions registered from them and revokes their provider refresh token; destroying the current session equals signing out here (the next request is 401). create and update are forbidden. SESSION ONLY: an API key is refused both methods. No capability properties.' }
+        urn:mailroom:devices: { type: object, description: 'Signed-in devices (ADR-048 section 6): SignedInDevice/get {ids: null} → {list, state, notFound}, each {id, description ("Firefox on Linux"; the raw user agent is never returned), createdAt, lastSeenAt, lastAddr, isCurrent, kind}; any other ids are notFound. There is no /changes; re-fetch. SignedInDevice/set supports only destroy: a list of ids and/or the literal "*others*" (every session but this one) ends those sessions, deletes the push subscriptions registered from them and revokes their provider refresh token; destroying the current session equals signing out here (the next request is 401). create and update are forbidden. SESSION ONLY: an API key is refused both methods. A first-party app (ADR-061) appears in the list as kind "app" (browsers are kind "browser") with expired (its newest refresh token has expired), clientName, clientHost (the verified document host), deviceName (text the app supplied, shown as given by the app) and platform; a device may destroy only ITSELF (any other id, and "*others*", is notDestroyed/forbidden). The app-only AppDevice/get {accountId} → {accountId, device} describes the calling device (a browser or an API key is refused). No capability properties.' }
         urn:mailroom:activity: { type: object, description: 'The merged Activity list (ADR-053): Activity/list {sources?, since?, until?, before?, limit? (1-100, default 50)} → {list, next, limit, covers}. One newest-first list read from the records that already exist: AI-tool actions and refusals (not routine reads) and key lifecycle (sources ai_tool), decryptions (decryption), purges (purge), sign-ins and sign-outs (session), rule and learned-placement bulk actions (bulk). sources filters by group (unknown is invalidArguments); since is inclusive and until exclusive (UTCDate). Each entry is {id, kind, source, at, outcome, keyName, method, reason, purpose, fingerprint, device, count, object: {type, id, exists} | null}: never message content, subjects, or the raw user agent; object.exists is false once the message, key or rule is gone, and the entry stays. Pagination is keyset on (time, kind, id): pass `next` back as `before`; next is null at the end. There is NO total: covers is, per source, the time of the oldest record that source still holds (sessions are swept a week after they end), so the list can say how far back it can go. There is no /changes and no state. SESSION ONLY: an API key (and an OAuth grant) is refused. Capability properties: sources, defaultLimit, maxLimit.' }
         urn:mailroom:pgp:
           type: object

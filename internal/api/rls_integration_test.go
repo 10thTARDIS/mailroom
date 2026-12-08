@@ -1999,8 +1999,8 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 
 	// ---- AppDevice/get (ADR-061): only the calling device ---------------------
 	"AppDevice/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
-		_, actx := makeDevice(t, h.apiHarness, a.UserID, "Phone A")
-		bdev, _ := makeDevice(t, h.apiHarness, b.UserID, "B-secret-phone")
+		_, actx := makeDeviceWith(t, h.apiHarness, a.UserID, "Phone A", nil)
+		bdev, _ := makeDeviceWith(t, h.apiHarness, b.UserID, "B-secret-phone", nil)
 		raw, mErr := h.api.appDeviceGet(actx, a.UserID, mustJSON(t, map[string]any{}))
 		if mErr != nil {
 			t.Fatalf("AppDevice/get: %+v", mErr)

@@ -24,13 +24,19 @@ import (
 // makeDevice creates an app session with a token pair and returns its id and the
 // context BearerGate would give a request authenticated with it.
 func makeDevice(t *testing.T, h *apiHarness, user ulid.ULID, deviceName string) (ulid.ULID, context.Context) {
+	return makeDeviceWith(t, h, user, deviceName, []byte("sealed-device"))
+}
+
+// makeDeviceWith is makeDevice with the device's sealed provider token chosen (nil:
+// the device has none, so signing it out calls no provider revocation).
+func makeDeviceWith(t *testing.T, h *apiHarness, user ulid.ULID, deviceName string, sealed []byte) (ulid.ULID, context.Context) {
 	t.Helper()
 	ctx := context.Background()
 	id := store.NewULID()
 	if err := h.store.UserTx(ctx, user, func(tx *store.UserTx) error {
 		if err := tx.CreateDeviceSession(ctx, store.NewDevice{ID: id, ClientID: "https://apps.example.com/m.json",
 			ClientName: "Mailroom app", ClientHost: "apps.example.com", DeviceName: deviceName, Platform: "ios",
-			RefreshCT: []byte("sealed-device")}); err != nil {
+			RefreshCT: sealed}); err != nil {
 			return err
 		}
 		sum := func(s string) [32]byte { var b [32]byte; copy(b[:], s+id.String()); return b }
