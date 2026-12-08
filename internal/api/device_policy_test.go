@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
@@ -549,6 +550,172 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 	for f, n := range reviewed {
 		if got[f] != n {
 			t.Errorf("%s: reviewed %d principalFrom call(s) but found %d", f, n, got[f])
+		}
+	}
+}
+
+func TestDeviceBucketsAreFreed(t *testing.T) {
+	rl := NewRateLimiter(RateLimitConfig{PerSecond: 1, Burst: 3})
+	now := time.Now()
+	rl.now = func() time.Time { return now }
+	user := ulid.Make()
+	signedOut, idle, live := ulid.Make(), ulid.Make(), ulid.Make()
+	for _, d := range []ulid.ULID{signedOut, idle, live} {
+		rl.AllowDevice(user, d)
+	}
+	rl.Allow(user) // the session bucket is never a device bucket
+	if len(rl.buckets) != 4 {
+		t.Fatalf("buckets = %d", len(rl.buckets))
+	}
+	rl.ForgetDevice(user, signedOut)
+	if len(rl.buckets) != 3 {
+		t.Errorf("ForgetDevice left %d buckets, want 3", len(rl.buckets))
+	}
+	// An hour later only one device is used; the idle one is evicted, the session
+	// bucket stays.
+	now = now.Add(2 * time.Hour)
+	rl.AllowDevice(user, live)
+	if _, ok := rl.buckets[bucketKey{user: user, device: idle}]; ok {
+		t.Error("an idle device bucket was kept")
+	}
+	if _, ok := rl.buckets[bucketKey{user: user, device: live}]; !ok {
+		t.Error("the live device's bucket was evicted")
+	}
+	if _, ok := rl.buckets[bucketKey{user: user}]; !ok {
+		t.Error("the session bucket was evicted")
+	}
+}
+
+// The grep above sees a direct CALL. This sees the two other ways to reach a
+// handler without invoke: a method VALUE (a.apiKeyGet passed around or stored)
+// and dispatch through the methods map. Each use outside the registration is
+// listed; the one place that runs a method as another principal, the
+// approved-hold path, does so through runKeyCall under the key's own principal,
+// which re-applies the key's whole policy (a device is never that principal).
+func TestMethodsAreReachedOnlyThroughInvoke(t *testing.T) {
+	src, err := os.ReadFile("service.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := regexp.MustCompile(`"[A-Za-z]+/[A-Za-z]+":\s+a\.([A-Za-z0-9_]+),`)
+	handlers := map[string]bool{}
+	for _, m := range reg.FindAllStringSubmatch(string(src), -1) {
+		handlers[m[1]] = true
+	}
+	valueRe := map[string]*regexp.Regexp{}
+	for h := range handlers {
+		valueRe[h] = regexp.MustCompile(`\ba\.` + h + `\b`)
+	}
+	files, _ := filepath.Glob("*.go")
+	mapUse := map[string]int{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, _ := os.ReadFile(f)
+		lines := strings.Split(string(b), "\n")
+		for i, line := range lines {
+			trim := strings.TrimSpace(line)
+			if strings.HasPrefix(trim, "//") || strings.HasPrefix(trim, "func ") || reg.MatchString(line) {
+				continue
+			}
+			for h := range handlers {
+				if valueRe[h].MatchString(line) {
+					t.Errorf("%s:%d uses handler %s outside its registration (a method value or a call): %s", f, i+1, h, trim)
+				}
+			}
+			if strings.Contains(line, "a.methods[") {
+				mapUse[f]++
+				if f == "agent_pending.go" {
+					// The approved-hold path: the very next statements run the method
+					// through runKeyCall under the key's principal.
+					rest := strings.Join(lines[i:min(i+30, len(lines))], "\n")
+					if !strings.Contains(rest, "a.runKeyCall(") {
+						t.Errorf("agent_pending.go:%d dispatches through the methods map without runKeyCall nearby", i+1)
+					}
+				}
+			}
+		}
+	}
+	want := map[string]int{"request.go": 2, "agent_pending.go": 1, "search.go": 2}
+	for f, n := range mapUse {
+		if want[f] != n {
+			t.Errorf("%s uses a.methods[...] %d time(s), reviewed %d: dispatch must go through invoke (or runKeyCall under a key's principal); update this list deliberately", f, n, want[f])
+		}
+	}
+	for f, n := range want {
+		if mapUse[f] != n {
+			t.Errorf("%s: reviewed %d use(s) of a.methods[...], found %d", f, n, mapUse[f])
+		}
+	}
+}
+
+// Every method denied to a device that carries state (credentials, forwards,
+// identities, keys, quarantine, push registrations) refuses a device in its OWN
+// handler, so removing invoke's decision alone does not open it. The handler is
+// called directly, as a path that skipped invoke would.
+func TestDeniedMethodsRefuseADeviceInTheirOwnHandler(t *testing.T) {
+	a := New(nil)
+	user := ulid.Make()
+	dev := deviceCtx(user)
+	for _, name := range []string{"Identity/set", "ServerFilters/set", "OutOfOffice/set", "UserKey/generate", "UserKey/import",
+		"UserKey/set", "UserKey/extend", "UserKey/revoke", "UserKey/export", "UserKey/replace", "Email/releaseAttachment",
+		"Setup/apply", "Setup/undo", "WebPushSubscription/get", "WebPushSubscription/set", "ContactKey/decide",
+		"ContactKey/import", "ContactKey/set", "ContactKey/refresh", "Account/set", "RemoteAllow/set"} {
+		if ok, _ := deviceMayCall(name); ok {
+			t.Errorf("%s is not denied to a device", name)
+		}
+		fn, ok := a.methods[name]
+		if !ok {
+			t.Errorf("%s is not registered", name)
+			continue
+		}
+		if _, mErr := fn(dev, user, []byte(`{}`)); mErr == nil || mErr.Type != errBrowserRequired {
+			t.Errorf("%s: its handler gave a device %+v, want browserRequired", name, mErr)
+		}
+	}
+}
+
+// A device may not set the three Contact/set markers a key may not (blocking is a
+// delete by proxy that outlives the device); the rest of a contact stays editable.
+// The check runs before any store access, so a nil transaction proves it.
+func TestDeviceMayNotSetContactMarkers(t *testing.T) {
+	dev := deviceCtx(ulid.Make())
+	for _, key := range []string{"isBlocked", "blockDestination", "isVip"} {
+		serr := updateContactMarkers(dev, nil, "01J00000000000000000000001", []byte(`{"`+key+`":true}`))
+		if serr == nil || serr.Type != setForbidden || len(serr.Properties) != 1 || serr.Properties[0] != key {
+			t.Errorf("%s by a device: %+v, want forbidden", key, serr)
+		}
+	}
+	// Control: the guard is about the principal. A session reaches the store (and
+	// here a nil transaction), so it is not stopped at the guard.
+	defer func() {
+		if recover() == nil {
+			t.Error("a session was stopped at the device guard (it should have reached the store)")
+		}
+	}()
+	browser := auth.ContextWithPrincipalForTest(context.Background(), auth.Principal{Kind: auth.PrincipalSession})
+	updateContactMarkers(browser, nil, "01J00000000000000000000001", []byte(`{"isBlocked":true}`))
+}
+
+// The implicit decisions are exactly the key-reachable (and deviceOnly) lines:
+// the methods with NO line in devicePolicies are those and only those, so a
+// method that is sessionOnly or notForKeys can never be allowed by omission.
+func TestImplicitDeviceAllowIsExactlyTheKeyReachableSet(t *testing.T) {
+	implicit := map[string]bool{}
+	for name := range allMethodNames() {
+		if _, ok := devicePolicies[name]; !ok {
+			implicit[name] = true
+		}
+	}
+	for name := range allMethodNames() {
+		pol := keyPolicies[name]
+		want := pol.keyReachable() || pol.deviceOnly
+		if implicit[name] != want {
+			t.Errorf("%s: implicitly decided = %v, key-reachable or deviceOnly = %v", name, implicit[name], want)
+		}
+		if allowed, _ := deviceMayCall(name); implicit[name] && !allowed {
+			t.Errorf("%s: an implicit method is denied to a device", name)
 		}
 	}
 }

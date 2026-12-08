@@ -195,6 +195,10 @@ type identityCreate struct {
 }
 
 func (a *API) identitySet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "Identity/set"); mErr != nil {
+		return nil, mErr
+	}
 	var args emailSetArgs // the shared {accountId, ifInState, create, update, destroy} shape
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}

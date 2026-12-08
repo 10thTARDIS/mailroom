@@ -9,6 +9,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/auth"
 	"mailroom/internal/store"
 )
 
@@ -431,6 +432,13 @@ func updateContactMarkers(ctx context.Context, tx *store.UserTx, id string, raw 
 		if principalFrom(ctx) != nil && (key == "isVip" || key == "isBlocked" || key == "blockDestination") {
 			return &SetError{Type: setForbidden, Properties: []string{key},
 				Description: key + " is set by a person, not an API key: it decides whose mail is blocked or wakes you"}
+		}
+		// The same decision for an app's device (ADR-061 section 6a): blockDestination
+		// "trash" is a delete by proxy that would outlive a stolen phone.
+		if (key == "isVip" || key == "isBlocked" || key == "blockDestination") &&
+			auth.PrincipalFromContext(ctx).Kind == auth.PrincipalAppDevice {
+			return &SetError{Type: setForbidden, Properties: []string{key},
+				Description: key + " is set in Mailroom in a browser: it decides whose mail is blocked or wakes you"}
 		}
 		switch key {
 		case "isVip", "isBlocked":

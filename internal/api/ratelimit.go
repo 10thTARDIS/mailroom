@@ -55,7 +55,18 @@ type RateLimiter struct {
 
 	mu      sync.Mutex
 	buckets map[bucketKey]*tokenBucket
+	// lastPrune is when idle device buckets were last evicted (devicePrune).
+	lastPrune time.Time
 }
+
+// A device's bucket is dropped when its device is signed out (ForgetDevice) and,
+// for every other way a device ends (reuse, a provider refusal, expiry, the
+// sweep), once it has sat idle for deviceBucketIdle: an idle bucket has refilled
+// to full, so evicting it changes nothing a client can observe.
+const (
+	deviceBucketIdle = time.Hour
+	devicePruneEvery = 5 * time.Minute
+)
 
 // bucketKey is whose bucket a request spends: the user's own (a session), or
 // one of the user's API keys (#49 review). A key has a bucket of its OWN, so a
@@ -116,6 +127,30 @@ func (rl *RateLimiter) AllowDevice(user, sessionID ulid.ULID) (ok bool, retryAft
 	return rl.allow(bucketKey{user: user, device: sessionID})
 }
 
+// ForgetDevice drops a device's bucket (it was signed out; nothing will spend it
+// again).
+func (rl *RateLimiter) ForgetDevice(user, sessionID ulid.ULID) {
+	if rl == nil {
+		return
+	}
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	delete(rl.buckets, bucketKey{user: user, device: sessionID})
+}
+
+// devicePrune evicts device buckets idle for deviceBucketIdle. Callers hold rl.mu.
+func (rl *RateLimiter) devicePrune(now time.Time) {
+	if now.Sub(rl.lastPrune) < devicePruneEvery {
+		return
+	}
+	rl.lastPrune = now
+	for k, b := range rl.buckets {
+		if k.device != (ulid.ULID{}) && now.Sub(b.last) >= deviceBucketIdle {
+			delete(rl.buckets, k)
+		}
+	}
+}
+
 // ForgetKey drops a key's own bucket (it is revoked; nothing will spend it
 // again). The user's aggregate bucket is kept: it belongs to the other keys.
 func (rl *RateLimiter) ForgetKey(user, keyID ulid.ULID) {
@@ -136,6 +171,7 @@ func (rl *RateLimiter) allow(ks ...bucketKey) (ok bool, retryAfter time.Duration
 	defer rl.mu.Unlock()
 
 	now := rl.now()
+	rl.devicePrune(now)
 	bs := make([]*tokenBucket, 0, len(ks))
 	var wait float64
 	for _, k := range ks {

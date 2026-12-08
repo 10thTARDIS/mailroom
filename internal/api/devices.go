@@ -313,6 +313,7 @@ func (a *API) signedInDeviceSet(ctx context.Context, userID ulid.ULID, rawArgs j
 		}
 		seen[id] = true
 		res.Destroyed = append(res.Destroyed, id.String())
+		a.limiter.ForgetDevice(userID, id) // a browser's id matches no bucket: harmless
 		if ct := sealed[id]; len(ct) > 0 && a.sessionRevoker != nil {
 			a.sessionRevoker(userID, id, ct)
 		}

@@ -1470,3 +1470,106 @@ func TestAppCodeIsBoundToItsUser(t *testing.T) {
 		t.Errorf("B has %d devices after A's sign-in", n)
 	}
 }
+
+// ADR-061 section 1: an app asks for resource=<issuer>/jmap at every step, the
+// refresh included; /mcp is refused for a device and /jmap for an agent grant.
+func TestAppRefreshResourceIsTheJMAPResource(t *testing.T) {
+	h := newAppHarness(t, appOpts{})
+	user := h.a.UserID
+	tok := h.signIn(t, user, appIOS)
+	form := func(refresh, resource string) url.Values {
+		f := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}, "client_id": {appIOS}, "attempt_id": {attempt1}}
+		if resource != "" {
+			f.Set("resource", resource)
+		}
+		return f
+	}
+	if st, out, _ := h.token(t, form(tok.refresh, h.issuer+"/mcp")); st != 400 || out["error"] != "invalid_target" {
+		t.Errorf("a device refresh naming /mcp: %d %v, want invalid_target", st, out)
+	}
+	st, out, _ := h.token(t, form(tok.refresh, h.issuer+"/jmap"))
+	if st != 200 {
+		t.Fatalf("a device refresh naming /jmap (what ADR-061 tells an app to send): %d %v", st, out)
+	}
+	// An agent client's refresh still names /mcp.
+	agent := h.agentRefreshToken(t, h.a.UserID)
+	f := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {agent}, "client_id": {appAgent}, "resource": {h.issuer + "/jmap"}}
+	if st, out, _ := h.token(t, f); st != 400 || out["error"] != "invalid_target" {
+		t.Errorf("an agent refresh naming /jmap: %d %v, want invalid_target", st, out)
+	}
+}
+
+// agentRefreshToken runs ADR-050's flow for the agent client and returns its mrr_ token.
+func (h *appHarness) agentRefreshToken(t *testing.T, user ulid.ULID) string {
+	t.Helper()
+	verifier, challenge := pkce()
+	_, body := h.authorize(t, user, h.authorizeURL(appAgent, challenge, url.Values{"resource": {h.issuer + "/mcp"}, "scope": {"mail:read"}}))
+	form := url.Values{"request": {requestID(t, body)}, "action": {"approve"}, "scope": {"mail:read"}, "accounts_mode": {"all"},
+		"rate": {"60"}, "budget": {"500"}, "suspend": {"1"}}
+	req, _ := http.NewRequest(http.MethodPost, h.srv.URL+"/oauth/consent", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: auth.DefaultSessionCookieName, Value: "u:" + user.String()})
+	resp, _ := h.do(t, req)
+	loc, _ := url.Parse(resp.Header.Get("Location"))
+	st, out := h.exchange(t, loc.Query().Get("code"), verifier, appAgent, appCB)
+	if st != 200 {
+		t.Fatalf("agent token: %d %v", st, out)
+	}
+	return out["refresh_token"].(string)
+}
+
+// The idempotent retry hands back a sealed pair, so it meets the client checks a
+// live refresh does: another listed client cannot collect it.
+func TestAppRefreshRetryChecksTheClient(t *testing.T) {
+	h := newAppHarness(t, appOpts{})
+	tok := h.signIn(t, h.a.UserID, appIOS)
+	if st, out := h.refresh(t, tok.refresh, appIOS, attempt1); st != 200 {
+		t.Fatalf("refresh: %d %v", st, out)
+	}
+	if st, out := h.refresh(t, tok.refresh, appDev, attempt1); st != 400 || out["error"] != "invalid_grant" {
+		t.Errorf("the retry presented by ANOTHER first-party client: %d %v, want invalid_grant (not the sealed pair)", st, out)
+	}
+	if n := h.countRevoked(t, h.a.UserID, "refresh_reuse"); n != 0 {
+		t.Errorf("a wrong-client retry revoked the device (%d)", n)
+	}
+	if st, _ := h.refresh(t, tok.refresh, appIOS, attempt1); st != 200 {
+		t.Errorf("the rightful retry after the wrong-client attempt: %d", st)
+	}
+}
+
+// A change to a listed document made while a process was down is noticed after the
+// restart: the comparison is seeded from the last document ANY process saw.
+func TestListedDocumentChangeAcrossARestartIsReported(t *testing.T) {
+	h := newAppHarness(t, appOpts{})
+	_, challenge := pkce()
+	user := h.a.UserID
+	if resp, _ := h.authorize(t, user, h.authorizeURL(appIOS, challenge, nil)); resp.StatusCode != 200 {
+		t.Fatalf("first fetch: %d", resp.StatusCode)
+	}
+	// "Restart": a new server over the same database, the document changed while
+	// down, and the document cache expired (only the remembered last copy stays).
+	h.docMu.Lock()
+	h.docs["/ios.json"] = map[string]any{"redirect_uris": []string{appCB, "https://apps.example.com/new"}}
+	h.docMu.Unlock()
+	if _, err := h.super.Exec(context.Background(), `DELETE FROM app.oauth_cimd_cache WHERE client_id NOT LIKE '%#last'`); err != nil {
+		t.Fatal(err)
+	}
+	var changes []oauthserver.AppClientChange
+	clients, _ := oauthserver.ParseAppClients([]string{appIOS})
+	os2, err := oauthserver.New(oauthserver.Config{Issuer: h.issuer, Store: h.store, Policy: OAuthPolicy(), Approve: ApproveOAuthGrant,
+		CIMD: rewriteDoer{c: h.cimd.Client(), host: h.cimd.Listener.Addr().String()}, Limiter: auth.NewFailureLimiter(1000, time.Millisecond),
+		App: oauthserver.AppConfig{Clients: clients, Device: oauthserver.DeviceDeps{Seal: h.seal, Open: h.open},
+			ClientChanged: func(_ context.Context, c oauthserver.AppClientChange) { changes = append(changes, c) }}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, h.authorizeURL(appIOS, challenge, url.Values{"redirect_uri": {"https://apps.example.com/new"}}), nil)
+	w := httptest.NewRecorder()
+	auth.DevAuth(os2.Authorize(), user).ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("authorize after the restart: %d %.200s", w.Code, w.Body.String())
+	}
+	if len(changes) != 1 || len(changes[0].Old.RedirectURIs) != 1 || len(changes[0].New.RedirectURIs) != 2 {
+		t.Errorf("the change across the restart was not reported: %+v", changes)
+	}
+}

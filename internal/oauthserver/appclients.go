@@ -159,6 +159,28 @@ func (a *appClients) ids() []string {
 	return out
 }
 
+const (
+	// lastSuffix names the cache entry holding the last document seen for a listed
+	// client, for change detection across restarts and processes.
+	lastSuffix = "#last"
+	lastDocTTL = 30 * 24 * time.Hour
+)
+
+func (a *appClients) has(id string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	_, ok := a.last[id]
+	return ok
+}
+
+func (a *appClients) seed(id string, d appDocument) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, ok := a.last[id]; !ok {
+		a.last[id] = d
+	}
+}
+
 // note records the document just fetched for id and returns what it replaced,
 // when that differs in a way worth alerting on.
 func (a *appClients) note(id string, d appDocument) (old appDocument, changed bool) {
@@ -337,6 +359,17 @@ func (s *Server) fetchApp(ctx context.Context, entry AppClient, allowCustom bool
 		s.log.InfoContext(ctx, "oauth: first-party client metadata refused", "client_id_host", hostOf(entry.ID), "err", err)
 		return Client{}, errClient{"This application's identity could not be verified, so it cannot be approved."}
 	}
+	// Seed the comparison from the last document seen by ANY process (the cache,
+	// under "<client_id>#last": a client_id never contains '#'), so a change made
+	// while this process was down is still noticed after a restart.
+	if !s.apps.has(entry.ID) {
+		if raw, _, found, gerr := s.st.GetCIMDDocument(ctx, entry.ID+lastSuffix); gerr == nil && found {
+			var prev appDocument
+			if json.Unmarshal(raw, &prev) == nil && prev.Name != "" {
+				s.apps.seed(entry.ID, prev)
+			}
+		}
+	}
 	// The change alert is about what the OPERATOR delegated, so it runs before the
 	// pin decides: a document that no longer matches its pin is refused AND reported.
 	if old, changed := s.apps.note(entry.ID, d); changed {
@@ -346,6 +379,11 @@ func (s *Server) fetchApp(ctx context.Context, entry AppClient, allowCustom bool
 			"old_redirect_uris", old.RedirectURIs, "new_redirect_uris", d.RedirectURIs)
 		if s.appChanged != nil {
 			s.appChanged(context.WithoutCancel(ctx), AppClientChange{ClientID: entry.ID, Old: old.summary(), New: d.summary()})
+		}
+	}
+	if raw, merr := json.Marshal(d); merr == nil {
+		if _, perr := s.st.PutCIMDDocument(ctx, entry.ID+lastSuffix, raw, time.Now().Add(lastDocTTL)); perr != nil {
+			s.log.WarnContext(ctx, "oauth: could not remember the first-party document for change detection", "err", perr)
 		}
 	}
 	c, cerr := check(d)

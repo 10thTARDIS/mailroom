@@ -540,6 +540,21 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 	)
 	st, found, err := s.st.RedeemDeviceRefresh(ctx, hashOf(token), attempt, func(tx *store.UserTx, st store.DeviceRefreshState) error {
 		out, gerr, reuse = nil, nil, false
+		// It must be the client that was signed in, and one still on the list, BEFORE
+		// anything is returned or issued: a retry hands back a sealed pair, so it
+		// meets the same checks a live refresh does.
+		if st.Status == store.DeviceRefreshRetry || st.Status == store.DeviceRefreshLive {
+			if cid, err := tx.DeviceClientID(ctx, st.SessionID); err != nil {
+				return err
+			} else if cid != clientID {
+				gerr = badGrant("the refresh token is not valid")
+				return store.ErrOAuthRedeemRefused
+			}
+			if _, listed := s.apps.listed(clientID); !listed {
+				gerr = badGrant("the refresh token is not valid")
+				return store.ErrOAuthRedeemRefused
+			}
+		}
 		switch st.Status {
 		case store.DeviceRefreshRetry:
 			// The same attempt_id within 60 s, the pair it produced still unused: the
@@ -575,17 +590,7 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 			gerr = badGrant("the refresh token is not valid")
 			return nil
 		}
-		// Live. It must be the client that was signed in.
-		if cid, err := tx.DeviceClientID(ctx, st.SessionID); err != nil {
-			return err
-		} else if cid != clientID {
-			gerr = badGrant("the refresh token is not valid")
-			return store.ErrOAuthRedeemRefused
-		}
-		if _, listed := s.apps.listed(clientID); !listed {
-			gerr = badGrant("the refresh token is not valid")
-			return store.ErrOAuthRedeemRefused
-		}
+		// Live (the client was checked above).
 		// Provider re-check when the device's last confirmation is stale (ADR-048
 		// sections 4 and 4a), BEFORE anything is stamped. A refusal revoked the
 		// device already; a provider that cannot be reached past the allowance

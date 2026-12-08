@@ -242,9 +242,6 @@ func (s *Server) refreshGrant(r *http.Request) (map[string]any, *oauthError) {
 	if clientID == "" {
 		return nil, badRequest("client_id is required")
 	}
-	if res := f.Get("resource"); res != "" && !s.resourceMatches(res) {
-		return nil, &oauthError{http.StatusBadRequest, "invalid_target", "the resource must be " + s.resource}
-	}
 	// A first-party client's refresh token (mrdr_) and a first-party client_id go
 	// together, and only together (ADR-061 section 6): an mrr_ token with a
 	// first-party client_id, and an mrdr_ token with any other, are invalid_grant.
@@ -256,8 +253,13 @@ func (s *Server) refreshGrant(r *http.Request) (map[string]any, *oauthError) {
 			return nil, badGrant("the refresh token is not valid")
 		}
 		if listed {
+			// The app's resource is <issuer>/jmap, checked in its own branch.
 			return s.appRefreshGrant(r)
 		}
+	}
+	// The agent's resource is <issuer>/mcp.
+	if res := f.Get("resource"); res != "" && !s.resourceMatches(res) {
+		return nil, &oauthError{http.StatusBadRequest, "invalid_target", "the resource must be " + s.resource}
 	}
 	// Only a well-formed refresh token reaches the database.
 	if !auth.WellFormedOAuthToken(token, auth.OAuthRefreshPrefix) {
