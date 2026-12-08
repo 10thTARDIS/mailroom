@@ -847,8 +847,8 @@ func TestDisconnectAndReconnect(t *testing.T) {
 	if r := h.callback(a, ProviderGoogle, url.Values{"code": {code}, "state": {state}}); r.Get("oauth") != ResultWrongAccount {
 		t.Fatalf("reconnect as another subject = %v", r)
 	}
-	// Reconnect as the same subject: re-attached; a Gmail account stays held
-	// with sync off (the Gmail sync hold), whatever it was before.
+	// Reconnect as the same subject: re-attached, and a Gmail account syncs
+	// again (the Gmail sync hold is lifted, as for Microsoft).
 	code, state = h.idp.authorize(t, ProviderGoogle, h.start(a, ProviderGoogle, &acct), alice)
 	if r := h.callback(a, ProviderGoogle, url.Values{"code": {code}, "state": {state}}); r.Get("oauth") != ResultReconnected {
 		t.Fatalf("reconnect = %v", r)
@@ -856,8 +856,8 @@ func TestDisconnectAndReconnect(t *testing.T) {
 	_ = h.super.QueryRow(h.ctx, `SELECT sync_enabled FROM app.accounts WHERE id = $1`, acct.String()).Scan(&syncOn)
 	var gen int64
 	_ = h.super.QueryRow(h.ctx, `SELECT generation FROM app.oauth_grants WHERE account_id = $1`, acct.String()).Scan(&gen)
-	if syncOn || gen < 1<<32 {
-		t.Errorf("after reconnect: sync %v (want off: Gmail sync hold) generation %d", syncOn, gen)
+	if !syncOn || gen < 1<<32 {
+		t.Errorf("after reconnect: sync %v (want on: the Gmail sync hold is lifted) generation %d", syncOn, gen)
 	}
 
 	// Microsoft: no programmatic revocation; a reconnect switches sync back on.

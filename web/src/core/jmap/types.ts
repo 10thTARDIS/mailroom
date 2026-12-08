@@ -3350,6 +3350,28 @@ export interface AccountGmailImport {
   dailyBudgetBytes: number;
   remainingEstimateBytes: number | null;
   etaDays: number | null;
+  /** The size read before the first message was downloaded; null before it ran. */
+  census?: AccountGmailCensus | null;
+}
+
+/** What the server read of a Gmail account before importing it (#3): the server's own message count, the size, and the pace at Google's daily limit. */
+export interface AccountGmailCensus {
+  messages: number;
+  estimatedBytes: number;
+  /** True when the size is extrapolated from the newest messages of a very large mailbox. */
+  sampled: boolean;
+  dailyBudgetBytes: number;
+  daysAtBudget: number;
+  takenAt?: string;
+}
+
+/** A Gmail "Show in IMAP" problem found by the last sync (#3). `blocking` means nothing is imported until it is fixed. */
+export interface AccountGmailSetup {
+  code: string;
+  blocking: boolean;
+  /** Plain English, naming the Gmail setting to change. */
+  message: string;
+  checkedAt?: string;
 }
 
 /** One account's full health entry (`Account/getHealth`). */
@@ -3370,6 +3392,8 @@ export interface AccountHealth {
   auth?: AccountAuthHealth;
   /** Absent unless this is a syncing Gmail account (#914). */
   gmailImport?: AccountGmailImport;
+  /** Absent unless the last Gmail sync found a system label hidden from IMAP (#3). Clears by itself. */
+  gmailSetup?: AccountGmailSetup[];
 }
 
 /** A provider refusing this server's sign-in client (operator_error), shown

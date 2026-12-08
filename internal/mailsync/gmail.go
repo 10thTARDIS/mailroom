@@ -61,14 +61,31 @@ import (
 //         it at once, unpaced, which is the exact thing the budget exists to
 //         prevent.
 //
-//  4. LABEL CHANGES. A label changed in Gmail's own apps arrives two ways:
-//     through CONDSTORE (the flag pass asks for X-GM-LABELS too) IF Gmail
-//     bumps MODSEQ on a label change — UNVERIFIED, which is why there is also
-//     a periodic LABEL SWEEP (UID FETCH floor:lastSeen (FLAGS X-GM-LABELS),
-//     about 50–100 bytes a message, on GmailSync.LabelSweepInterval).
+//  4. LABEL CHANGES. A label changed in Gmail's own apps bumps the message's
+//     MODSEQ (verified against a real account, ADR-047 §8), so it arrives
+//     through CONDSTORE: the flag pass asks CHANGEDSINCE for X-GM-LABELS too.
+//     Gmail has no QRESYNC, so a message that LEFT All Mail is found by
+//     comparing the UIDs the server lists with the ones held (the reaper's
+//     observation), not reported. A periodic LABEL SWEEP (UID FETCH
+//     floor:lastSeen (FLAGS X-GM-LABELS), about 50–100 bytes a message, on
+//     GmailSync.LabelSweepInterval) stays as a safety net behind CONDSTORE.
 //
-// Writeback is OFF for Gmail until increment 5b (ADR-028 ingest-only, forced
-// in the store: store.EnqueueIntent). Nothing here writes to the server: every
+//  5. THE GATES BEFORE ANY DOWNLOAD (v1.108). After authentication and before
+//     a byte is fetched, the pass checks which system mailboxes Gmail lists
+//     ("Show in IMAP"): no \All refuses the pass (ErrGmailAllMailHidden); no
+//     \Trash or \Junk is a warning. And a never-imported account first reads
+//     its size and records it (GmailSync.CensusFirst) instead of importing.
+//
+//  6. TRASH. While a message is in Gmail's Trash it carries no labels and is
+//     not in All Mail; restoring it brings both back (ADR-047 §8). Nothing here
+//     reads that as the user's act: labels are diffed per COPY, a Trash copy's
+//     first reading has no baseline to diff, and a Trash copy never removes
+//     labels (store.applyGmailObservation); All Mail's loss of the message
+//     is a move, found with the Trash copy in the same pass, never a deletion
+//     while a Trash copy is held.
+//
+// Writeback is OFF for Gmail (ADR-028 ingest-only, forced in the store:
+// store.EnqueueIntent; GmailWritebackReady stays false). Nothing here writes to the server: every
 // SELECT is an EXAMINE and every body fetch is BODY.PEEK[].
 
 // ErrGmailAllMailHidden is a Gmail account whose LIST has no \All mailbox:

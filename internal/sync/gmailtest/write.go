@@ -124,6 +124,21 @@ func (s *Server) HasMailbox(name string) bool {
 	return s.find(name) != nil
 }
 
+// RemoveMailbox makes a mailbox stop being listed, as Gmail does when the person
+// turns off "Show in IMAP" for a system label (its messages stay in Gmail).
+// It panics on an unknown mailbox.
+func (s *Server) RemoveMailbox(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, mb := range s.mailboxes {
+		if mb.Name == name {
+			s.mailboxes = append(s.mailboxes[:i], s.mailboxes[i+1:]...)
+			return
+		}
+	}
+	panic("gmailtest: no mailbox " + name)
+}
+
 // MoveMessage moves a message between mailboxes the way Gmail's own apps
 // would (for a test simulating "trashed in Gmail, then restored"), giving it
 // a new UID in the destination.
