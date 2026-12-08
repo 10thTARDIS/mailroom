@@ -581,7 +581,10 @@ OLD_HEAD=""; FIXTURE_MIGRATE="up"
 FIXTURE_SRC="$HOSTDIR"
 if [ "$MIGRATE_FWD" -eq 1 ]; then
   [ "$FIXTURE" -eq 1 ] || { echo "restore-drill: --migrate-forward is fixture-only (do not pass --artifact)" >&2; exit 2; }
-  OLD_HEAD=$((CODE_HEAD - 1))
+  # The previous head is the highest migration number present below the new one,
+  # not CODE_HEAD - 1: a release line may skip numbers reserved for another line.
+  OLD_HEAD="$(ls "$DIR/db/migrations" | sed -n 's/^0*\([0-9][0-9]*\)_.*\.sql$/\1/p' | sort -n | uniq | awk -v h="$CODE_HEAD" '$1 < h' | tail -1)"
+  OLD_HEAD="${OLD_HEAD:-0}"
   [ "$OLD_HEAD" -ge 1 ] || { echo "restore-drill: --migrate-forward needs at least two migrations (head=$CODE_HEAD)" >&2; exit 2; }
   FIXTURE_MIGRATE="up-to $OLD_HEAD"      # the fixture is captured at head $OLD_HEAD
   EXPECT_SCHEMA="$OLD_HEAD"              # so the older artifact passes the equality guard

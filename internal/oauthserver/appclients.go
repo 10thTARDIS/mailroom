@@ -230,14 +230,14 @@ func ValidateAppRedirectURI(raw, docHost string, allowCustom bool) error {
 	if err != nil || u.User != nil || u.Fragment != "" {
 		return ErrAppRedirectURI
 	}
-	switch {
-	case u.Scheme == "https":
+	switch u.Scheme {
+	case "https":
 		// A claimed link: the host is the document's host, matched exactly.
 		if u.Host == "" || !strings.EqualFold(u.Host, docHost) || u.Opaque != "" || u.Path == "" || u.Path == "/" {
 			return ErrAppRedirectURI
 		}
 		return nil
-	case u.Scheme == "http" || u.Scheme == "":
+	case "http", "":
 		return ErrAppRedirectURI // loopback and everything cleartext is refused
 	default:
 		// The private-use form (RFC 8252 section 7.1), opted in per client only.
