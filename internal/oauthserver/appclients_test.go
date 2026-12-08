@@ -133,7 +133,7 @@ func TestParseAppDocument(t *testing.T) {
 		"no application_type":      mutate(`"application_type":"native",`, ""),
 		"a confidential client":    mutate(`"none"`, `"client_secret_basic"`),
 		"no name":                  mutate(`"client_name":"Mailroom"`, `"client_name":""`),
-		"a bidirectional name":     mutate(`"Mailroom"`, `"Mail‮room"`),
+		"a bidirectional name":     mutate(`"Mailroom"`, `"Mail\u202eroom"`),
 		"no redirect URIs":         mutate(`["https://apps.example.com/cb"]`, `[]`),
 		"another host":             mutate(`https://apps.example.com/cb`, `https://evil.example.com/cb`),
 		"loopback":                 mutate(`https://apps.example.com/cb`, `http://127.0.0.1/cb`),
@@ -151,13 +151,13 @@ func TestParseAppDocument(t *testing.T) {
 
 func TestCleanDeviceNameAndPlatform(t *testing.T) {
 	for in, want := range map[string]string{
-		"Test phone":           "Test phone",
-		"":                       "Unnamed device",
-		"   ":                    "Unnamed device",
-		"a‮b​c\x00d\x1be":        "abcde",
-		"<script>x</script>":     "<script>x</script>", // text: escaped when rendered, never interpreted
-		strings.Repeat("é", 150): strings.Repeat("é", 100),
-		"bad\xffutf8":            "badutf8",
+		"Test phone":              "Test phone",
+		"":                          "Unnamed device",
+		"   ":                       "Unnamed device",
+		"a\u202eb\u200bc\x00d\x1be": "abcde",
+		"<script>x</script>":        "<script>x</script>", // text: escaped when rendered, never interpreted
+		strings.Repeat("é", 150):    strings.Repeat("é", 100),
+		"bad\xffutf8":               "badutf8",
 	} {
 		if got := cleanDeviceName(in); got != want {
 			t.Errorf("cleanDeviceName(%q) = %q, want %q", in, got, want)

@@ -61,14 +61,13 @@ func TestPrincipalFromContext(t *testing.T) {
 type gateRig struct {
 	gate                   *BearerGate
 	apiLookups, devLookups atomic.Int32
-	devToken, devHash      string
+	devToken               string
 	keyToken               string
 	reached                *http.Request
 	next, session          http.Handler
 	user                   ulid.ULID
 	checked                atomic.Int32
 	checkOutcome           DeviceOutcome
-	devPathOK              func(*http.Request) bool
 }
 
 func newGateRig(t *testing.T) *gateRig {

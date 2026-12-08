@@ -875,13 +875,13 @@ func TestAppPKCEAndRequestRules(t *testing.T) {
 	// Client and device names carrying markup, controls and bidirectional marks are
 	// cleaned and rendered as text.
 	_, body = h.authorize(t, user, h.authorizeURL(appIOS, challenge, url.Values{
-		"device_name": {"<script>alert(1)</script>‮\x00evil​" + strings.Repeat("x", 300)}, "platform": {"<b>"}}))
-	if strings.Contains(body, "<script>") || strings.Contains(body, "‮") || strings.Contains(body, "​") {
+		"device_name": {"<script>alert(1)</script>\u202e\x00evil\u200b" + strings.Repeat("x", 300)}, "platform": {"<b>"}}))
+	if strings.Contains(body, "<script>") || strings.Contains(body, "\u202e") || strings.Contains(body, "\u200b") {
 		t.Errorf("an unclean device name reached the page: %.600s", body)
 	}
 	var dn, pf string
 	_ = h.super.QueryRow(context.Background(), `SELECT device_name, platform FROM app.oauth_requests WHERE user_id=$1 AND client_class='app' ORDER BY created_at DESC LIMIT 1`, user.String()).Scan(&dn, &pf)
-	if len([]rune(dn)) > 100 || strings.ContainsAny(dn, "‮\x00​") || pf != "other" {
+	if len([]rune(dn)) > 100 || strings.ContainsAny(dn, "\u202e\x00\u200b") || pf != "other" {
 		t.Errorf("stored device name/platform = %q / %q", dn, pf)
 	}
 }

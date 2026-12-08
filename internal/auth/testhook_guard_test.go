@@ -105,3 +105,20 @@ func TestTestOnlySessionHookIsNeverUsedByProductionCode(t *testing.T) {
 		t.Fatalf("scan of a tree with a production use found %v, want exactly internal/x/prod.go (and not the _test.go file)", hits)
 	}
 }
+
+// The same guard for the principal's test hooks (ADR-061): each builds a request
+// context WITHOUT going through the bearer gate or the middleware, so a production
+// file that used one could mint a device or key principal out of thin air.
+func TestTestOnlyPrincipalHooksAreNeverUsedByProductionCode(t *testing.T) {
+	root := moduleRoot(t)
+	const definingFile = "internal/auth/principal.go"
+	for _, name := range []string{"ContextWithDeviceForTest", "ContextWithPrincipalForTest", "ContextWithKeyForTest"} {
+		if hits := filesMentioning(t, root, name, map[string]bool{definingFile: true}); len(hits) != 0 {
+			t.Errorf("%s is a test-only hook but non-test files mention it: %v", name, hits)
+		}
+		// Negative control: the scan sees the defining file.
+		if hits := filesMentioning(t, root, name, nil); len(hits) != 1 || hits[0] != definingFile {
+			t.Errorf("scan for %s found %v, want exactly %s", name, hits, definingFile)
+		}
+	}
+}

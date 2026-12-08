@@ -58,15 +58,10 @@ type DeviceHooks struct {
 	Refused func(ctx context.Context, ref SessionRef)
 }
 
-// WithDeviceHooks turns first-party app sign-in on for this Authenticator. Without
-// it a flow state of kind "device" is refused.
-func WithDeviceHooks(h DeviceHooks) Option {
-	return func(a *Authenticator) { a.device = h }
-}
-
-// SetDeviceHooks installs the hooks after construction, for a wiring that builds
-// the Authenticator before the authorization server (cmd/mailroom). Call it
-// before the handlers serve.
+// SetDeviceHooks turns first-party app sign-in on for this Authenticator. It is
+// called after construction, because cmd/mailroom builds the Authenticator before
+// the authorization server whose hooks these are; call it before the handlers
+// serve. Without it a flow state of kind "device" is refused.
 func (a *Authenticator) SetDeviceHooks(h DeviceHooks) { a.device = h }
 
 // DeviceRecheck is how a provider re-check of a device ended.
