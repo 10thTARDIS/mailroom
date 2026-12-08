@@ -820,14 +820,14 @@ func (tx *UserTx) GmailImportProgress(ctx context.Context, accountID ulid.ULID, 
 	)
 	err := tx.tx.QueryRow(ctx, `
 		WITH mb AS (
-			SELECT id, poll_messages, backfill_floor_uid
+			SELECT id, poll_messages, backfill_floor_uid, sync_scope
 			  FROM app.mailboxes
 			 WHERE user_id = $1 AND account_id = $2
 			   AND special_use IN ('\All', '\Junk', '\Trash')
 		)
 		SELECT (SELECT count(*) FROM mb),
 		       (SELECT sum(poll_messages) FROM mb),
-		       (SELECT count(*) FROM mb WHERE backfill_floor_uid IS NULL OR backfill_floor_uid > 1),
+		       (SELECT count(*) FROM mb WHERE sync_scope <> 'off' AND (backfill_floor_uid IS NULL OR backfill_floor_uid > 1)),
 		       COALESCE((SELECT count(*) FROM app.message_provenance p
 		                  WHERE p.user_id = $1 AND p.state = 'live'
 		                    AND p.mailbox_id IN (SELECT id FROM mb)), 0),
