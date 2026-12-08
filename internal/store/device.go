@@ -547,9 +547,10 @@ type RevokedDevice struct {
 	PushDeleted int64
 }
 
-// RevokeDeviceByToken ends the device a presented mrd_ or mrdr_ token belongs
-// to (RFC 7009 on /oauth/revoke: revoking a refresh token signs the device out;
-// an access token too, since a device is its pair). No row for an unknown token.
+// RevokeDeviceByToken handles /oauth/revoke for a presented mrd_ or mrdr_ token
+// (RFC 7009): a refresh token signs its device out (the row, every token, the push
+// registrations); an access token revokes only itself. Found is false for an
+// unknown token.
 func (s *Store) RevokeDeviceByToken(ctx context.Context, hash [32]byte, reason string) (RevokedDevice, error) {
 	user, sid, kind, found, err := s.presentedDevice(ctx, hash)
 	if err != nil || !found {
@@ -557,6 +558,17 @@ func (s *Store) RevokeDeviceByToken(ctx context.Context, hash [32]byte, reason s
 	}
 	out := RevokedDevice{Found: true, UserID: user, SessionID: sid, Kind: kind}
 	err = s.UserTx(ctx, user, func(tx *UserTx) error {
+		if kind == DeviceTokenAccess {
+			// RFC 7009: revoking an access token revokes that token. The device is
+			// signed out by revoking its REFRESH token (the app's own "Sign out").
+			_, err := tx.tx.Exec(ctx, `UPDATE app.device_tokens SET revoked_at = now()
+				WHERE user_id = $1 AND token_hash = $2 AND kind = 'access' AND revoked_at IS NULL`,
+				tx.userID.String(), hash[:])
+			if err != nil {
+				return fmt.Errorf("store: revoke device access token: %w", err)
+			}
+			return nil
+		}
 		r, err := tx.RevokeDevice(ctx, sid, reason)
 		if err != nil {
 			return err
