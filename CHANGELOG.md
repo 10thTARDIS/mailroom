@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.108.0-beta.3] — 2026-12-08
+
+**v1.108 beta 3: what you do in Mailroom now reaches Gmail.** With Ingest only turned off for a Gmail account, labels, archiving, Trash, Spam, stars and read state are written back to Gmail, and renaming or deleting a label in Mailroom renames or deletes it in Gmail. Mailroom never erases a message from Gmail outside Trash or Spam.
+
 ### What's new
 
 - **Gmail accounts now write back.** With **Ingest only** turned off for a Gmail account (a new Gmail account starts in Ingest only mode, so nothing is written until you turn it off), what you do in Mailroom is sent to Gmail: adding and removing labels, archiving (Gmail's Inbox label comes off), moving to Trash or Spam and restoring from them, stars and read state.
