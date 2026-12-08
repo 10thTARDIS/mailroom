@@ -1,6 +1,7 @@
 # ADR-060: client-core becomes a package, and the API it speaks becomes a stable, versioned contract
 
-**Status:** Proposed (v2.0; #96). Prerequisite for the native apps (#5).
+**Status:** Accepted (v2.0; operator decision Q113, 2026-12-08:
+every recommendation below accepted; #96). Prerequisite for the native apps (#5).
 Companion to ADR-061 (how an app signs in). Builds on ADR-002 (RFC 8620/8621
 semantics, extensions as capability URNs) and ADR-012 (client state lives in the
 DOM-free client-core). The choices marked as the operator's are listed at the
@@ -492,7 +493,10 @@ Each ships on its own and leaves the web app working.
   but it changes the ordering guarantees of the store and queue across about
   7,500 lines. Deferred until #5 shows it is needed.
 
-## Decisions for the operator
+## Decisions for the operator (decided: Q113, 2026-12-08)
+
+The operator accepted all 5 recommendations below as written. Each item records the
+choice made; the alternatives are kept for the record.
 
 1. **Is 2.0 a MAJOR bump?** Recommendation: yes, 2.0.0, as the release that
    declares the API stable and versioned and brings first-party app sign-in;

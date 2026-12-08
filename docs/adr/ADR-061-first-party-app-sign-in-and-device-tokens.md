@@ -1,6 +1,7 @@
 # ADR-061: First-party app sign-in — a device is a session whose credential is a rotating token pair
 
-**Status:** Proposed (v2.0; #94). Prerequisite for the native apps (#5).
+**Status:** Accepted (v2.0; operator decision Q114, 2026-12-08:
+every recommendation below accepted; #94). Prerequisite for the native apps (#5).
 Security-critical: it adds the first bearer credential with a person's
 authority. Builds on ADR-048 (server-side sessions, renewal, signed-in devices)
 and ADR-050 (Mailroom's own OAuth authorization server), and widens neither
@@ -681,7 +682,10 @@ endpoint the same verify-before-burn code grant and one-transaction refresh.
 - **Custom-scheme redirects for published builds by default.** Rejected: any app
   can claim the scheme and complete the flow as the official app.
 
-## Decisions for the operator
+## Decisions for the operator (decided: Q114, 2026-12-08)
+
+The operator accepted all 6 recommendations below as written. Each item records the
+choice made; the alternatives are kept for the record.
 
 1. **The default first-party list, and whether self-hosters must register their
    own app builds.** Recommendation: ship the official apps' client metadata
