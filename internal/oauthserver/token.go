@@ -5,7 +5,6 @@ package oauthserver
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"mime"
@@ -147,52 +146,55 @@ func (s *Server) codeGrant(r *http.Request) (map[string]any, *oauthError) {
 	if res := f.Get("resource"); res != "" && !s.resourceMatches(res) {
 		return nil, &oauthError{http.StatusBadRequest, "invalid_target", "the resource must be " + s.resource}
 	}
-	c, found, err := s.st.ConsumeOAuthCode(ctx, hashOf(code))
-	if err != nil {
-		s.log.ErrorContext(ctx, "oauth: consume code", "err", err)
-		return nil, serverFault()
-	}
-	if !found {
-		return nil, badGrant("the code is not valid")
-	}
-	if c.Replay {
-		// OAuth 2.1 4.1.3: a code presented twice revokes what it produced.
-		s.revokeFamilyAnomaly(ctx, c.UserID, c.APIKeyID, c.ID, store.AnomalyCodeReplay, "oauth.code_replay", clientIP(r))
-		return nil, badGrant("the code was already used")
-	}
-	switch {
-	case !c.ExpiresAt.After(time.Now()):
-		return nil, badGrant("the code has expired")
-	case !c.UserOK:
-		return nil, badGrant("the code is not valid")
-	case c.ClientID != clientID:
-		return nil, badGrant("the code was issued to a different client")
-	case c.RedirectURI != redirectURI:
-		return nil, badGrant("the redirect_uri does not match the authorization request")
-	case !validVerifier(verifier):
+	if !validVerifier(verifier) {
 		return nil, badGrant("the code_verifier is not valid")
-	case subtle.ConstantTimeCompare([]byte(s256(verifier)), []byte(c.CodeChallenge)) != 1:
-		return nil, badGrant("the code_verifier does not match")
 	}
+	// Verify, stamp and issue in ONE transaction (ADR-050 section 11): a code is
+	// used up only when the client, redirect URI and PKCE verifier all match, and
+	// a fault while issuing rolls the stamp back so the client can retry.
 	var out map[string]any
 	var gerr *oauthError
-	err = s.st.UserTx(ctx, c.UserID, func(tx *store.UserTx) error {
-		k, ok, err := tx.GetAPIKey(ctx, c.APIKeyID)
-		if err != nil {
+	red, err := s.st.RedeemOAuthCode(ctx, hashOf(code), clientID, redirectURI, s256(verifier),
+		func(tx *store.UserTx, c store.OAuthCode) error {
+			k, ok, err := tx.GetAPIKey(ctx, c.APIKeyID)
+			if err != nil {
+				return err
+			}
+			if !ok || !k.Active() || k.Kind != store.KeyKindOAuth || k.OAuthClientID != clientID {
+				gerr = badGrant("the grant is no longer active")
+				return store.ErrOAuthRedeemRefused
+			}
+			out, err = s.issue(ctx, tx, k, c.ID, c.Resource, k.Scopes)
 			return err
-		}
-		if !ok || !k.Active() || k.Kind != store.KeyKindOAuth || k.OAuthClientID != clientID {
-			gerr = badGrant("the grant is no longer active")
-			return nil
-		}
-		out, err = s.issue(ctx, tx, k, c.ID, c.Resource, k.Scopes)
-		return err
-	})
+		})
 	if err != nil {
-		s.log.ErrorContext(ctx, "oauth: issue tokens", "err", err)
+		s.log.ErrorContext(ctx, "oauth: redeem code", "err", err)
 		return nil, serverFault()
 	}
-	return out, gerr
+	if !red.Found {
+		return nil, badGrant("the code is not valid")
+	}
+	switch red.Status {
+	case store.OAuthCodeRedeemed:
+		return out, nil
+	case store.OAuthRedeemRefused:
+		return nil, gerr
+	case store.OAuthCodeReplay:
+		// OAuth 2.1 4.1.3: a code presented again AFTER a successful redemption
+		// revokes what it produced.
+		c := red.Code
+		s.revokeFamilyAnomaly(ctx, c.UserID, c.APIKeyID, c.ID, store.AnomalyCodeReplay, "oauth.code_replay", clientIP(r))
+		return nil, badGrant("the code was already used")
+	case store.OAuthCodeExpired:
+		return nil, badGrant("the code has expired")
+	case store.OAuthCodeClient:
+		return nil, badGrant("the code was issued to a different client")
+	case store.OAuthCodeRedirect:
+		return nil, badGrant("the redirect_uri does not match the authorization request")
+	case store.OAuthCodeVerifier:
+		return nil, badGrant("the code_verifier does not match")
+	}
+	return nil, badGrant("the code is not valid")
 }
 
 // issue mints an access and a refresh token for the grant in the family.
@@ -236,32 +238,19 @@ func (s *Server) refreshGrant(r *http.Request) (map[string]any, *oauthError) {
 	if !auth.WellFormedOAuthToken(token, auth.OAuthRefreshPrefix) {
 		return nil, badGrant("the refresh token is not valid")
 	}
-	rt, found, err := s.st.ConsumeOAuthRefresh(ctx, hashOf(token))
-	if err != nil {
-		s.log.ErrorContext(ctx, "oauth: consume refresh token", "err", err)
-		return nil, serverFault()
-	}
-	switch {
-	case !found || rt.Revoked:
-		return nil, badGrant("the refresh token is not valid")
-	case rt.Reuse:
-		// Rotation: a token already used is presented again. Whoever holds the
-		// other copy, both sessions end; the grant stays (ADR-050 section 3).
-		s.revokeFamilyAnomaly(ctx, rt.UserID, rt.APIKeyID, rt.FamilyID, store.AnomalyRefreshReuse, "oauth.refresh_reuse", clientIP(r))
-		return nil, badGrant("the refresh token was already used")
-	case !rt.ExpiresAt.After(time.Now()) || !rt.UserOK:
-		return nil, badGrant("the refresh token is not valid")
-	}
+	// Lock, check, stamp and issue in ONE transaction (ADR-050 section 11): a
+	// fault anywhere commits nothing, so the token stays redeemable and the
+	// client's retry is a first use and not a reuse.
 	var out map[string]any
 	var gerr *oauthError
-	err = s.st.UserTx(ctx, rt.UserID, func(tx *store.UserTx) error {
+	red, err := s.st.RotateOAuthRefresh(ctx, hashOf(token), func(tx *store.UserTx, rt store.OAuthRefresh) error {
 		k, ok, err := tx.GetAPIKey(ctx, rt.APIKeyID)
 		if err != nil {
 			return err
 		}
 		if !ok || !k.Active() || k.Kind != store.KeyKindOAuth || k.OAuthClientID != clientID {
 			gerr = badGrant("the grant is no longer active")
-			return nil
+			return store.ErrOAuthRedeemRefused
 		}
 		// The scope may never be widened: naming a scope the grant does not hold
 		// is refused. A narrower request is ignored, and the response says so:
@@ -271,18 +260,31 @@ func (s *Server) refreshGrant(r *http.Request) (map[string]any, *oauthError) {
 		for _, x := range strings.Fields(f.Get("scope")) {
 			if !slices.Contains(k.Scopes, x) {
 				gerr = &oauthError{http.StatusBadRequest, "invalid_scope", "a refresh cannot widen the scope"}
-				return nil
+				return store.ErrOAuthRedeemRefused
 			}
 		}
-		scopes := k.Scopes
-		out, err = s.issue(ctx, tx, k, rt.FamilyID, rt.Resource, scopes)
+		out, err = s.issue(ctx, tx, k, rt.FamilyID, rt.Resource, k.Scopes)
 		return err
 	})
 	if err != nil {
 		s.log.ErrorContext(ctx, "oauth: refresh", "err", err)
 		return nil, serverFault()
 	}
-	return out, gerr
+	rt := red.Token
+	switch {
+	case !red.Found || rt.Revoked:
+		return nil, badGrant("the refresh token is not valid")
+	case red.Refused:
+		return nil, gerr
+	case rt.Reuse:
+		// Rotation: a token already used is presented again. Whoever holds the
+		// other copy, both sessions end; the grant stays (ADR-050 section 3).
+		s.revokeFamilyAnomaly(ctx, rt.UserID, rt.APIKeyID, rt.FamilyID, store.AnomalyRefreshReuse, "oauth.refresh_reuse", clientIP(r))
+		return nil, badGrant("the refresh token was already used")
+	case !red.Stamped:
+		return nil, badGrant("the refresh token is not valid")
+	}
+	return out, nil
 }
 
 // revokeFamilyAnomaly ends a family (every access and refresh token from one

@@ -9,6 +9,20 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.107.2] — 2026-12-08
+
+**v1.107.2: AI-tool sign-in is sturdier.** Two rough edges in how an AI tool signs in and stays signed in are fixed, so a hiccup no longer ends a working connection.
+
+### Fixes
+
+- An AI tool's sign-in no longer breaks if someone else presents a stolen sign-in code. A code that is presented with the wrong proof is refused and stays usable by the real tool.
+- A refresh that fails on the server can be retried safely. The tool's refresh token is only used up when its replacement is issued, so a retry after a fault works instead of looking like a stolen token and ending the connection.
+- A sign-in code or refresh token that really is presented a second time after it worked is still refused, and still ends that connection.
+
+### Under the hood
+
+- The sign-in code and refresh checks now run in a single database step with the token issue, and the database gains three narrow functions for it. Upgrading needs only the usual migration.
+
 ## [1.107.1] — 2026-12-08
 
 **v1.107.1: the search index says when a rebuild has finished.** A small fix for the person running Mailroom; nothing changes for people reading mail.

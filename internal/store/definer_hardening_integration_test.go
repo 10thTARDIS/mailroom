@@ -172,8 +172,15 @@ func TestEveryDefinerPinsPgTempLast(t *testing.T) {
 	// mailroom-admin connects as the application role (mailroom_admin is
 	// NOLOGIN). What keeps it off the API is that nothing but mailroom-admin
 	// calls it, and TestSetUserDisabledHasNoAPICaller pins that.
-	if seen != 27 {
-		t.Errorf("schema app has %d SECURITY DEFINER functions, want 27. If a definer was "+
+	// Migration 00107 adds the 28th to 30th, for the token endpoint's redemption
+	// (#210): oauth_presented_user names the owner of a presented code or refresh
+	// token (a read of one user id, so the endpoint can open that user's own
+	// transaction), and oauth_code_redeem and oauth_refresh_redeem lock, verify
+	// and stamp inside it. The redeem pair match only app.current_user_id()'s own
+	// rows. oauth_code_consume and oauth_refresh_consume remain, uncalled, until a
+	// contract step.
+	if seen != 30 {
+		t.Errorf("schema app has %d SECURITY DEFINER functions, want 30. If a definer was "+
 			"added deliberately, bump this number in the same commit that argues for the new "+
 			"cross-user surface", seen)
 	}
