@@ -25,15 +25,17 @@ import (
 // cmd/mailroom's dispatcher_metrics_test.go for the job counters, and
 // internal/jobs' dispatcher_test.go for depth-not-batch.
 var wiredBy = map[string]string{
-	"SyncLagSeconds":         "cmd/mailroom, via syncrunner.WithSyncLagSink — sampled at pass START, where the lag is non-zero",
-	"IdleConnState":          "cmd/mailroom, via syncrunner.WithIdleStateSink",
-	"ActionQueueDepth":       "cmd/mailroom's writeback drain, via store.CountOutstandingIntents",
-	"WritebackFailuresTotal": "cmd/mailroom's writeback drain, from writeback.Result.Retried + DeadLettered",
-	"IndexCursorLagSeconds":  "cmd/mailroom's indexLagTracker, via search.WithSyncSink + store.OldestUnconsumedEmailChangeAt",
-	"JobQueueDepth":          "cmd/mailroom's dispatcherMetrics.ObserveQueueDepth, via app.count_due_jobs",
-	"JobDeadLettersTotal":    "cmd/mailroom's dispatcherMetrics.DeadLettered",
-	"OutboundLedgerLevel":    "cmd/mailroom's writeback drain, via store.OutboundSentToday",
-	"SyncDisabledAccounts":   "cmd/mailroom, via syncrunner.WithDisabledAccountsSink",
+	"SyncLagSeconds":           "cmd/mailroom, via syncrunner.WithSyncLagSink — sampled at pass START, where the lag is non-zero",
+	"IdleConnState":            "cmd/mailroom, via syncrunner.WithIdleStateSink",
+	"ActionQueueDepth":         "cmd/mailroom's writeback drain, via store.CountOutstandingIntents",
+	"WritebackFailuresTotal":   "cmd/mailroom's writeback drain, from writeback.Result.Retried + DeadLettered",
+	"SearchIndexRebuilding":    "cmd/mailroom, via metrics.IndexStateTracker and search.WithIndexStateSink",
+	"SearchIndexSchemaVersion": "cmd/mailroom, via metrics.IndexStateTracker and search.WithIndexStateSink",
+	"IndexCursorLagSeconds":    "cmd/mailroom's indexLagTracker, via search.WithSyncSink + store.OldestUnconsumedEmailChangeAt",
+	"JobQueueDepth":            "cmd/mailroom's dispatcherMetrics.ObserveQueueDepth, via app.count_due_jobs",
+	"JobDeadLettersTotal":      "cmd/mailroom's dispatcherMetrics.DeadLettered",
+	"OutboundLedgerLevel":      "cmd/mailroom's writeback drain, via store.OutboundSentToday",
+	"SyncDisabledAccounts":     "cmd/mailroom, via syncrunner.WithDisabledAccountsSink",
 	"ScannerSignaturePublishedTimestamp": "internal/rescan.Worker.Handle, every time it reads the scanner's " +
 		"VERSION (per-user re-scan pass: immediately at boot, then daily when idle or every 30s while " +
 		"a backlog drains)",
@@ -87,8 +89,8 @@ func TestEveryDeclaredMetricIsSetSomewhere(t *testing.T) {
 	// ⚠ A COUNT ASSERTION, so this cannot pass vacuously. Reflection over a
 	// renamed or emptied struct would otherwise iterate nothing and report
 	// success, which is the failure mode this whole issue is about.
-	if len(declared) != 28 {
-		t.Errorf("Metrics declares %d metrics, want 28. If one was added or removed "+
+	if len(declared) != 30 {
+		t.Errorf("Metrics declares %d metrics, want 30. If one was added or removed "+
 			"deliberately, bump this number in the same commit", len(declared))
 	}
 }
