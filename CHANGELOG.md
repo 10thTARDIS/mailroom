@@ -9,6 +9,8 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.107.2] — 2026-12-08
+
 **v1.107.2: AI-tool sign-in is sturdier.** Two rough edges in how an AI tool signs in and stays signed in are fixed, so a hiccup no longer ends a working connection.
 
 ### Fixes
