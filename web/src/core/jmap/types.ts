@@ -3288,6 +3288,40 @@ export interface AccountDeliveryFailures {
 export interface AccountDeadLetters {
   count: number;
   reasons: string[];
+  /** The stuck changes themselves, newest failure first, bounded by the server
+   * (`count` is the full total). Absent from a server that predates retry and
+   * dismiss (#216). */
+  items?: StuckChange[];
+}
+
+/** One writeback change that gave up (#216): what `Account/retryStuckChanges`
+ * and `Account/dismissStuckChanges` act on. */
+export interface StuckChange {
+  id: Id;
+  /** The writeback op: "move", "+flag", "-flag", "+kw", "-kw", "expunge", "append". */
+  op: string;
+  /** Why it gave up. */
+  reason: string;
+  /** When it gave up, as a UTC JMAP date. */
+  failedAt: string;
+  attempts: number;
+}
+
+/** One change's answer to a retry or dismiss. */
+export interface StuckChangeResult {
+  id: Id;
+  outcome: "requeued" | "resolved" | "refused" | "dismissed" | "notFound";
+  /** Plain-English why, for refused and notFound. */
+  reason?: string;
+}
+
+export interface StuckChangesResponse {
+  results: StuckChangeResult[];
+  requeued: number;
+  resolved: number;
+  refused: number;
+  dismissed: number;
+  notFound: number;
 }
 
 /** Today's outbound spend vs. the provider's per-account daily cap. */
