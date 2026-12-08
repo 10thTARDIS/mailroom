@@ -3063,8 +3063,17 @@ CREATE TABLE app.oauth_requests (
   expires_at    timestamptz NOT NULL,
   decided_at    timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
+  -- ADR-061 (migration 00108): the client class, the device the app named, and
+  -- the device's own sealed provider tokens from its provider round trip.
+  client_class  text NOT NULL DEFAULT 'agent',
+  device_name   text,
+  platform      text,
+  provider_checked_at   timestamptz,
+  provider_refresh_ct   bytea,
+  provider_id_token_ct  bytea,
   CONSTRAINT oauth_requests_hash_is_sha256 CHECK (octet_length(request_hash) = 32),
-  CONSTRAINT oauth_requests_state_bounded CHECK (state IS NULL OR char_length(state) <= 2048)
+  CONSTRAINT oauth_requests_state_bounded CHECK (state IS NULL OR char_length(state) <= 2048),
+  CONSTRAINT oauth_requests_class_valid CHECK (client_class IN ('agent', 'app'))
 );
 CREATE INDEX oauth_requests_by_user ON app.oauth_requests (user_id, expires_at);
 CREATE INDEX oauth_requests_by_expiry ON app.oauth_requests (expires_at);
@@ -3079,6 +3088,8 @@ CREATE POLICY oauth_requests_owner ON app.oauth_requests
   USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, DELETE ON app.oauth_requests TO mailroom_app;
 GRANT UPDATE (decided_at) ON app.oauth_requests TO mailroom_app;
+GRANT UPDATE (provider_checked_at, provider_refresh_ct, provider_id_token_ct)
+  ON app.oauth_requests TO mailroom_app;
 
 -- An authorization code (ADR-050 sections 5 and 6): hashed, bound to the client,
 -- redirect URI, PKCE challenge, resource, grant and user, valid 60 seconds,
@@ -3087,7 +3098,7 @@ GRANT UPDATE (decided_at) ON app.oauth_requests TO mailroom_app;
 CREATE TABLE app.oauth_codes (
   id            app.ulid PRIMARY KEY,
   user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
-  api_key_id    app.ulid NOT NULL REFERENCES app.api_keys(id) ON DELETE CASCADE,
+  api_key_id    app.ulid REFERENCES app.api_keys(id) ON DELETE CASCADE,
   code_hash     bytea NOT NULL UNIQUE,
   client_id     text NOT NULL,
   redirect_uri  text NOT NULL,
@@ -3097,7 +3108,13 @@ CREATE TABLE app.oauth_codes (
   expires_at    timestamptz NOT NULL,
   used_at       timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT oauth_codes_hash_is_sha256 CHECK (octet_length(code_hash) = 32)
+  -- ADR-061 (migration 00108): a code of class 'app' has no API key; it names the
+  -- request it came from, and (once redeemed) the device it created.
+  client_class  text NOT NULL DEFAULT 'agent',
+  request_id    app.ulid,
+  CONSTRAINT oauth_codes_hash_is_sha256 CHECK (octet_length(code_hash) = 32),
+  CONSTRAINT oauth_codes_class_valid CHECK (client_class IN ('agent', 'app')),
+  CONSTRAINT oauth_codes_key_by_class CHECK ((client_class = 'agent') = (api_key_id IS NOT NULL))
 );
 CREATE INDEX oauth_codes_by_grant ON app.oauth_codes (user_id, api_key_id);
 CREATE INDEX oauth_codes_by_expiry ON app.oauth_codes (expires_at);
@@ -3395,7 +3412,7 @@ DECLARE
   v_status text;
 BEGIN
   SELECT * INTO r FROM app.oauth_codes c
-   WHERE c.code_hash = p_hash AND c.user_id = app.current_user_id() FOR UPDATE;
+   WHERE c.code_hash = p_hash AND c.user_id = app.current_user_id() AND c.client_class = 'agent' FOR UPDATE;
   IF NOT FOUND THEN
     RETURN;
   END IF;
@@ -3495,6 +3512,8 @@ DECLARE
   v_requests bigint;
   v_cimd     bigint;
   v_clients  bigint;
+  v_device   bigint;
+  v_retry    bigint;
 BEGIN
   WITH gone AS (
     DELETE FROM app.oauth_tokens t
@@ -3503,6 +3522,22 @@ BEGIN
                      LIMIT p_limit FOR UPDATE SKIP LOCKED)
     RETURNING 1)
   SELECT count(*) INTO v_tokens FROM gone;
+
+  WITH gone AS (
+    DELETE FROM app.device_tokens t
+     WHERE t.id IN (SELECT x.id FROM app.device_tokens x
+                     WHERE x.expires_at < p_now - p_grace OR x.revoked_at < p_now - p_grace
+                     LIMIT p_limit)
+    RETURNING 1)
+  SELECT count(*) INTO v_device FROM gone;
+
+  WITH erased AS (
+    UPDATE app.device_tokens t SET retry_ct = NULL
+     WHERE t.id IN (SELECT x.id FROM app.device_tokens x
+                     WHERE x.retry_ct IS NOT NULL AND x.used_at < p_now - interval '60 seconds'
+                     LIMIT p_limit)
+    RETURNING 1)
+  SELECT count(*) INTO v_retry FROM erased;
 
   WITH gone AS (
     DELETE FROM app.oauth_codes c
@@ -3543,7 +3578,8 @@ BEGIN
 
   RETURN QUERY VALUES ('tokens'::text, v_tokens), ('codes'::text, v_codes),
                       ('requests'::text, v_requests), ('cimd'::text, v_cimd),
-                      ('clients'::text, v_clients);
+                      ('clients'::text, v_clients), ('device_tokens'::text, v_device),
+                      ('device_retry'::text, v_retry);
 END
 $$;
 REVOKE ALL ON FUNCTION app.sweep_oauth(timestamptz, interval, int) FROM PUBLIC;
@@ -4730,14 +4766,15 @@ CREATE POLICY oauth_flows_isolation ON app.oauth_flows
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 
--- Server-side browser sessions (#937, ADR-048, migration 00082). One row per
--- signed-in browser; the cookie's secret is kept only as its SHA-256, the
+-- Server-side sessions (#937, ADR-048, migration 00082; ADR-061, migration 00108).
+-- One row per signed-in browser, or per signed-in app (kind 'app', no cookie
+-- hash, its credential is a pair in app.device_tokens); the cookie's secret is kept only as its SHA-256, the
 -- refresh and ID tokens only sealed (key derived per user from the master key,
 -- so there is no per-row DEK). No change_log rows: not a JMAP-visible object.
 CREATE TABLE app.sessions (
   id              app.ulid PRIMARY KEY,
   user_id         app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
-  token_hash      bytea NOT NULL UNIQUE CHECK (octet_length(token_hash) = 32),
+  token_hash      bytea UNIQUE CHECK (octet_length(token_hash) = 32),
   refresh_ct      bytea,
   id_token_ct     bytea,
   generation      bigint NOT NULL DEFAULT 0,
@@ -4747,9 +4784,26 @@ CREATE TABLE app.sessions (
   user_agent      text NOT NULL DEFAULT '' CHECK (octet_length(user_agent) <= 512),
   last_addr       text NOT NULL DEFAULT '',
   revoked_at      timestamptz,
-  revoked_reason  text CHECK (revoked_reason IN
-                    ('signed_out', 'signed_out_elsewhere', 'replaced', 'refused', 'expired')),
-  CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL))
+  revoked_reason  text,
+  kind            text NOT NULL DEFAULT 'browser',
+  client_id       text,
+  client_name     text,
+  client_host     text,
+  device_name     text,
+  platform        text,
+  CONSTRAINT sessions_revoked_reason_check CHECK (revoked_reason IN
+    ('signed_out', 'signed_out_elsewhere', 'replaced', 'refused', 'expired', 'refresh_reuse', 'code_replay')),
+  CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL)),
+  CONSTRAINT sessions_kind_valid CHECK (kind IN ('browser', 'app')),
+  CONSTRAINT sessions_cookie_by_kind CHECK ((kind = 'browser') = (token_hash IS NOT NULL)),
+  CONSTRAINT sessions_app_columns CHECK (
+    (kind = 'browser' AND client_id IS NULL AND client_name IS NULL AND client_host IS NULL
+       AND device_name IS NULL AND platform IS NULL)
+    OR (kind = 'app' AND client_id IS NOT NULL AND client_name IS NOT NULL AND client_host IS NOT NULL
+       AND device_name IS NOT NULL AND platform IS NOT NULL
+       AND char_length(client_id) <= 2048 AND char_length(client_name) <= 200
+       AND char_length(client_host) <= 255 AND char_length(device_name) <= 100
+       AND platform IN ('ios', 'android', 'macos', 'windows', 'linux', 'other')))
 );
 CREATE INDEX sessions_user_created ON app.sessions (user_id, created_at);
 ALTER TABLE app.sessions ENABLE ROW LEVEL SECURITY;
@@ -4775,6 +4829,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
     FROM app.sessions s
     JOIN app.users u ON u.id = s.user_id
    WHERE s.token_hash = p_hash
+     AND s.kind = 'browser'
      AND s.revoked_at IS NULL
      AND u.disabled_at IS NULL
      AND u.deleted_at IS NULL
@@ -4855,7 +4910,7 @@ BEGIN
   )
   SELECT k.why, count(g.why)::bigint
     FROM (VALUES ('signed_out'), ('signed_out_elsewhere'), ('replaced'),
-                 ('refused'), ('expired'), ('unseen')) AS k(why)
+                 ('refused'), ('expired'), ('refresh_reuse'), ('code_replay'), ('unseen')) AS k(why)
     LEFT JOIN gone g ON g.why = k.why
    GROUP BY k.why
   UNION ALL SELECT 'push_unseen', v_push_unseen
@@ -4866,6 +4921,313 @@ $$;
 REVOKE ALL ON FUNCTION app.sweep_sessions(timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.sweep_sessions(timestamptz) TO mailroom_app;
 ALTER FUNCTION app.sweep_sessions(timestamptz) OWNER TO mailroom_owner;
+
+-- First-party app sign-in (ADR-061, migration 00108). A code remembers the device
+-- its redemption created (a replay revokes it); the column is added here because
+-- it references app.sessions, which is defined after the OAuth tables.
+ALTER TABLE app.oauth_codes
+  ADD COLUMN session_id app.ulid REFERENCES app.sessions(id) ON DELETE SET NULL;
+
+-- The device tokens (ADR-061, migration 00108).
+CREATE TABLE app.device_tokens (
+  id          app.ulid PRIMARY KEY,
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  session_id  app.ulid NOT NULL REFERENCES app.sessions(id) ON DELETE CASCADE,
+  kind        text NOT NULL CHECK (kind IN ('access', 'refresh')),
+  token_hash  bytea NOT NULL UNIQUE,
+  expires_at  timestamptz NOT NULL,
+  -- Refresh tokens only: when and from where it was used, the client's
+  -- attempt_id, the new pair sealed for an idempotent retry (60 s, erased as
+  -- soon as the successor is used), and the refresh token it was exchanged for.
+  used_at      timestamptz,
+  used_addr    text,
+  attempt_id   text,
+  retry_ct     bytea,
+  successor_id app.ulid,
+  revoked_at   timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT device_tokens_hash_is_sha256 CHECK (octet_length(token_hash) = 32),
+  CONSTRAINT device_tokens_attempt_bounded CHECK (attempt_id IS NULL OR char_length(attempt_id) BETWEEN 16 AND 128),
+  CONSTRAINT device_tokens_use_is_refresh CHECK (kind = 'refresh'
+    OR (used_at IS NULL AND used_addr IS NULL AND attempt_id IS NULL AND retry_ct IS NULL AND successor_id IS NULL))
+);
+CREATE INDEX device_tokens_by_session ON app.device_tokens (user_id, session_id, kind, expires_at);
+-- The sweep scans by age across users; it is not a request-path query.
+CREATE INDEX device_tokens_by_expiry ON app.device_tokens (expires_at);
+ALTER TABLE app.device_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.device_tokens FORCE ROW LEVEL SECURITY;
+-- The application role: its own rows, and a new row only for one of its own
+-- device (kind = 'app') sessions.
+CREATE POLICY device_tokens_isolation ON app.device_tokens
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id()
+    AND EXISTS (SELECT 1 FROM app.sessions s
+                 WHERE s.id = device_tokens.session_id AND s.user_id = device_tokens.user_id AND s.kind = 'app'));
+GRANT SELECT, INSERT ON app.device_tokens TO mailroom_app;
+GRANT UPDATE (revoked_at, retry_ct) ON app.device_tokens TO mailroom_app;
+-- The definers run as mailroom_owner, which FORCE binds too. Each policy below
+-- is the row set ONE definer may touch, and no wider (the api_keys_token_lookup
+-- pattern; ADR-050's USING (true) is deliberately not copied):
+--   access lookup  device_access_for_token: a live access token of a live app row
+--   refresh        device_refresh_lock / _stamp / the sweep's retry erasure: an
+--                  unrevoked refresh token, SELECT and UPDATE
+--   sweep          sweep_oauth: tokens past their grace, SELECT and DELETE (the
+--                  SELECT policy is what lets the DELETE see any row)
+-- There is no INSERT policy for the owner: the pair is inserted by the
+-- application role, under its own isolation policy.
+CREATE POLICY device_tokens_access_lookup ON app.device_tokens
+  FOR SELECT TO mailroom_owner
+  USING (kind = 'access' AND revoked_at IS NULL AND expires_at > now()
+         AND EXISTS (SELECT 1 FROM app.sessions s
+                      WHERE s.id = device_tokens.session_id AND s.kind = 'app' AND s.revoked_at IS NULL));
+CREATE POLICY device_tokens_refresh_select ON app.device_tokens
+  FOR SELECT TO mailroom_owner
+  USING (kind = 'refresh' AND revoked_at IS NULL);
+CREATE POLICY device_tokens_refresh_update ON app.device_tokens
+  FOR UPDATE TO mailroom_owner
+  USING (kind = 'refresh' AND revoked_at IS NULL)
+  WITH CHECK (kind = 'refresh' AND revoked_at IS NULL);
+CREATE POLICY device_tokens_sweep_select ON app.device_tokens
+  FOR SELECT TO mailroom_owner
+  USING (expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days');
+CREATE POLICY device_tokens_sweep_delete ON app.device_tokens
+  FOR DELETE TO mailroom_owner
+  USING (expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days');
+GRANT SELECT, UPDATE, DELETE ON app.device_tokens TO mailroom_owner;
+
+-- The device definers (ADR-061, migration 00108).
+
+-- Bearer authentication for an mrd_ access token (ADR-061 section 3): the
+-- api_key_for_token shape. Before any identity exists, the SHA-256 of a
+-- presented token maps to (session_id, user_id, last_checked_at) for an access
+-- token that is unrevoked and unexpired, whose session is an APP session that is
+-- unrevoked and not expired (an unrevoked, unexpired refresh token exists: "the
+-- newest refresh token is expired or revoked" means the device is over), and
+-- whose user can still sign in. Nothing else leaves.
+CREATE FUNCTION app.device_access_for_token(p_hash bytea)
+RETURNS TABLE (session_id app.ulid, user_id app.ulid, last_checked_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+  SELECT s.id, s.user_id, s.last_checked_at
+    FROM app.device_tokens t
+    JOIN app.sessions s ON s.id = t.session_id AND s.user_id = t.user_id
+    JOIN app.users u ON u.id = t.user_id
+   WHERE t.token_hash = p_hash
+     AND t.kind = 'access'
+     AND t.revoked_at IS NULL
+     AND t.expires_at > now()
+     AND s.kind = 'app'
+     AND s.revoked_at IS NULL
+     AND u.disabled_at IS NULL
+     AND u.deleted_at IS NULL
+     AND EXISTS (SELECT 1 FROM app.device_tokens r
+                  WHERE r.session_id = s.id AND r.user_id = s.user_id AND r.kind = 'refresh'
+                    AND r.revoked_at IS NULL AND r.expires_at > now())
+$$;
+REVOKE ALL ON FUNCTION app.device_access_for_token(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_access_for_token(bytea) TO mailroom_app;
+ALTER FUNCTION app.device_access_for_token(bytea) OWNER TO mailroom_owner;
+
+-- Names the owner (and device) of a presented live device token, either kind,
+-- so /oauth/revoke and the refresh grant can open the user's own transaction.
+-- Read-only; ids and the token's kind, nothing else.
+CREATE FUNCTION app.device_presented_user(p_hash bytea)
+RETURNS TABLE (user_id app.ulid, session_id app.ulid, kind text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+  SELECT t.user_id, t.session_id, t.kind
+    FROM app.device_tokens t
+   WHERE t.token_hash = p_hash
+$$;
+REVOKE ALL ON FUNCTION app.device_presented_user(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_presented_user(bytea) TO mailroom_app;
+ALTER FUNCTION app.device_presented_user(bytea) OWNER TO mailroom_owner;
+
+-- Locks one of the CALLER'S refresh tokens FOR UPDATE and classifies it,
+-- WITHOUT stamping it (ADR-061 section 4): the caller checks the provider
+-- first, and stamps with device_refresh_stamp in the same transaction. Status:
+--   live     unused, unexpired, device and user fine
+--   retry    used, but presented again with the SAME attempt_id within 60 seconds
+--            while the pair it produced is still unused: the caller returns the
+--            sealed pair (retry_ct)
+--   reuse    used, anything else: the caller revokes the whole device
+--   expired  past its 30 days
+--   revoked  the device is not a live app session
+--   user     the user can no longer sign in
+-- Only unrevoked refresh tokens are visible (the policy), so an unknown and a
+-- revoked token are both "no row".
+CREATE FUNCTION app.device_refresh_lock(p_hash bytea, p_attempt text)
+RETURNS TABLE (token_id app.ulid, user_id app.ulid, session_id app.ulid, expires_at timestamptz,
+               used_at timestamptz, used_addr text, retry_ct bytea, last_checked_at timestamptz, status text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE
+  r app.device_tokens%ROWTYPE;
+  s app.sessions%ROWTYPE;
+  v_ok boolean;
+  v_status text;
+  v_retry bytea;
+BEGIN
+  SELECT * INTO r FROM app.device_tokens t
+   WHERE t.token_hash = p_hash AND t.kind = 'refresh' AND t.user_id = app.current_user_id() FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  SELECT * INTO s FROM app.sessions x WHERE x.id = r.session_id AND x.user_id = r.user_id AND x.kind = 'app';
+  SELECT (u.disabled_at IS NULL AND u.deleted_at IS NULL) INTO v_ok FROM app.users u WHERE u.id = r.user_id;
+  IF s.id IS NULL OR s.revoked_at IS NOT NULL THEN
+    v_status := 'revoked';
+  ELSIF NOT COALESCE(v_ok, false) THEN
+    v_status := 'user';
+  ELSIF r.used_at IS NOT NULL THEN
+    IF p_attempt IS NOT NULL AND r.attempt_id = p_attempt
+       AND r.used_at > now() - interval '60 seconds' AND r.retry_ct IS NOT NULL
+       AND EXISTS (SELECT 1 FROM app.device_tokens n
+                    WHERE n.id = r.successor_id AND n.user_id = r.user_id AND n.used_at IS NULL AND n.revoked_at IS NULL) THEN
+      v_status := 'retry';
+      v_retry := r.retry_ct;
+    ELSE
+      v_status := 'reuse';
+    END IF;
+  ELSIF r.expires_at <= now() THEN
+    v_status := 'expired';
+  ELSE
+    v_status := 'live';
+  END IF;
+  RETURN QUERY SELECT r.id, r.user_id, r.session_id, r.expires_at, r.used_at, r.used_addr, v_retry,
+                      s.last_checked_at, v_status;
+END
+$$;
+REVOKE ALL ON FUNCTION app.device_refresh_lock(bytea, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_refresh_lock(bytea, text) TO mailroom_app;
+ALTER FUNCTION app.device_refresh_lock(bytea, text) OWNER TO mailroom_owner;
+
+-- Stamps the refresh token device_refresh_lock returned as 'live', in the same
+-- transaction that issued its successor pair: used_at, the client's attempt_id,
+-- the address, the sealed pair for a retry and the successor's id. It also erases
+-- the predecessor's retry_ct, which is no longer redeemable once its successor is
+-- used. Returns false (and writes nothing) unless the token is still the
+-- caller's, unrevoked, unused and unexpired, on a live app session.
+CREATE FUNCTION app.device_refresh_stamp(p_id app.ulid, p_attempt text, p_addr text, p_retry_ct bytea, p_successor app.ulid)
+RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE
+  v_n bigint;
+BEGIN
+  UPDATE app.device_tokens t
+     SET used_at = now(), attempt_id = p_attempt, used_addr = p_addr, retry_ct = p_retry_ct, successor_id = p_successor
+   WHERE t.id = p_id AND t.user_id = app.current_user_id() AND t.kind = 'refresh'
+     AND t.used_at IS NULL AND t.revoked_at IS NULL AND t.expires_at > now()
+     AND EXISTS (SELECT 1 FROM app.sessions s
+                  WHERE s.id = t.session_id AND s.user_id = t.user_id AND s.kind = 'app' AND s.revoked_at IS NULL);
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n <> 1 THEN
+    RETURN false;
+  END IF;
+  UPDATE app.device_tokens p SET retry_ct = NULL
+   WHERE p.user_id = app.current_user_id() AND p.successor_id = p_id AND p.retry_ct IS NOT NULL;
+  RETURN true;
+END
+$$;
+REVOKE ALL ON FUNCTION app.device_refresh_stamp(app.ulid, text, text, bytea, app.ulid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_refresh_stamp(app.ulid, text, text, bytea, app.ulid) TO mailroom_app;
+ALTER FUNCTION app.device_refresh_stamp(app.ulid, text, text, bytea, app.ulid) OWNER TO mailroom_owner;
+
+-- Redeems a code of class 'app', verify-before-burn (ADR-050 section 11, ADR-061
+-- section 4): the same checks and statuses as oauth_code_redeem, stamped only
+-- when every one passed, matching only the caller's own class-'app' codes. A
+-- replay also returns the device the first redemption created, so the caller can
+-- revoke it.
+CREATE FUNCTION app.device_code_redeem(p_hash bytea, p_client_id text, p_redirect_uri text, p_challenge text)
+RETURNS TABLE (id app.ulid, user_id app.ulid, request_id app.ulid, session_id app.ulid, resource text, status text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE
+  r app.oauth_codes%ROWTYPE;
+  v_ok boolean;
+  v_status text;
+BEGIN
+  SELECT * INTO r FROM app.oauth_codes c
+   WHERE c.code_hash = p_hash AND c.user_id = app.current_user_id() AND c.client_class = 'app' FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  SELECT (u.disabled_at IS NULL AND u.deleted_at IS NULL) INTO v_ok FROM app.users u WHERE u.id = r.user_id;
+  IF r.used_at IS NOT NULL THEN
+    v_status := 'replay';
+  ELSIF r.expires_at <= now() THEN
+    v_status := 'expired';
+  ELSIF NOT COALESCE(v_ok, false) THEN
+    v_status := 'user';
+  ELSIF r.client_id <> p_client_id THEN
+    v_status := 'client';
+  ELSIF r.redirect_uri <> p_redirect_uri THEN
+    v_status := 'redirect';
+  ELSIF r.code_challenge <> p_challenge THEN
+    v_status := 'verifier';
+  ELSE
+    UPDATE app.oauth_codes c SET used_at = now() WHERE c.id = r.id;
+    v_status := 'redeemed';
+  END IF;
+  RETURN QUERY SELECT r.id, r.user_id, r.request_id, r.session_id, r.resource, v_status;
+END
+$$;
+REVOKE ALL ON FUNCTION app.device_code_redeem(bytea, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_code_redeem(bytea, text, text, text) TO mailroom_app;
+ALTER FUNCTION app.device_code_redeem(bytea, text, text, text) OWNER TO mailroom_owner;
+
+-- Records which device a redeemed code created, so a replay can end it. Only the
+-- caller's own class-'app' code, already used, not yet attached.
+CREATE FUNCTION app.device_code_attach(p_code app.ulid, p_session app.ulid)
+RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE
+  v_n bigint;
+BEGIN
+  UPDATE app.oauth_codes c SET session_id = p_session
+   WHERE c.id = p_code AND c.user_id = app.current_user_id() AND c.client_class = 'app'
+     AND c.used_at IS NOT NULL AND c.session_id IS NULL;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN v_n = 1;
+END
+$$;
+REVOKE ALL ON FUNCTION app.device_code_attach(app.ulid, app.ulid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_code_attach(app.ulid, app.ulid) TO mailroom_app;
+ALTER FUNCTION app.device_code_attach(app.ulid, app.ulid) OWNER TO mailroom_owner;
+
+-- Authorization requests of class 'app' that were never redeemed but still hold
+-- the device's sealed provider refresh token (ADR-061 section 1 step 8): expired
+-- more than five minutes ago (a code lives 60 seconds past the request, so a
+-- redeemable one is never listed). The sweep revokes each at the provider
+-- (RFC 7009), then clears it with device_request_clear. Ids and ciphertext.
+CREATE FUNCTION app.device_request_orphans(p_now timestamptz, p_limit int)
+RETURNS TABLE (request_id app.ulid, user_id app.ulid, refresh_ct bytea)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+  SELECT q.id, q.user_id, q.provider_refresh_ct
+    FROM app.oauth_requests q
+   WHERE q.client_class = 'app' AND q.provider_refresh_ct IS NOT NULL
+     AND q.expires_at < p_now - interval '5 minutes'
+     AND q.expires_at < now() - interval '5 minutes'
+   ORDER BY q.expires_at
+   LIMIT p_limit
+$$;
+REVOKE ALL ON FUNCTION app.device_request_orphans(timestamptz, int) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_request_orphans(timestamptz, int) TO mailroom_app;
+ALTER FUNCTION app.device_request_orphans(timestamptz, int) OWNER TO mailroom_owner;
+
+CREATE FUNCTION app.device_request_clear(p_request app.ulid)
+RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE
+  v_n bigint;
+BEGIN
+  UPDATE app.oauth_requests q SET provider_refresh_ct = NULL, provider_id_token_ct = NULL
+   WHERE q.id = p_request AND q.client_class = 'app' AND q.expires_at < now() - interval '5 minutes';
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  RETURN v_n = 1;
+END
+$$;
+REVOKE ALL ON FUNCTION app.device_request_clear(app.ulid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.device_request_clear(app.ulid) TO mailroom_app;
+ALTER FUNCTION app.device_request_clear(app.ulid) OWNER TO mailroom_owner;
+
 
 -- ----------------------------------------------------------------------------
 -- 13. Grants
