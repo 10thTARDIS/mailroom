@@ -626,3 +626,45 @@ func TestDeviceRequestOrphans(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A device session is not a cookie session. The table's CHECK keeps an app row
+// from carrying a cookie hash at all; app.session_for_token's own `kind = 'browser'`
+// is the second control, and it is probed here with the CHECK out of the way (in a
+// transaction that is rolled back, so nothing persists).
+func TestSessionForTokenIgnoresAppRows(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	hash := oaSum("v20as-cookie-on-an-app-row")
+
+	// 1. The CHECK: an app row with a cookie hash is refused.
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.sessions (id, user_id, token_hash, kind, client_id, client_name, client_host, device_name, platform)
+		VALUES ($1, $2, $3, 'app', 'c', 'C', 'h', 'd', 'ios')`, NewULID().String(), a.ID, sha(hash)); err == nil {
+		t.Fatal("an app session row was inserted with a cookie hash")
+	}
+	// 2. The function's own kind filter, with the constraints dropped.
+	tx, err := h.super.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `ALTER TABLE app.sessions DROP CONSTRAINT sessions_cookie_by_kind, DROP CONSTRAINT sessions_app_columns`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO app.sessions (id, user_id, token_hash, kind) VALUES ($1, $2, $3, 'app')`,
+		NewULID().String(), a.ID, sha(hash)); err != nil {
+		t.Fatal(err)
+	}
+	// Positive control: a browser row with a hash IS found by the same function.
+	bh := oaSum("v20as-browser-cookie")
+	if _, err := tx.Exec(ctx, `INSERT INTO app.sessions (id, user_id, token_hash) VALUES ($1, $2, $3)`, NewULID().String(), a.ID, sha(bh)); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM app.session_for_token($1)`, sha(bh)).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("the browser row is not found by session_for_token (%d, %v): the probe proves nothing", n, err)
+	}
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM app.session_for_token($1)`, sha(hash)).Scan(&n); err != nil || n != 0 {
+		t.Errorf("session_for_token returned %d rows for an APP row's hash (%v): a device session can be presented as a cookie", n, err)
+	}
+}
