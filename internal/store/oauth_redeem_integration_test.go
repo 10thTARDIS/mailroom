@@ -188,7 +188,9 @@ func TestOAuthRedeemDefinersAreOwnerBound(t *testing.T) {
 	}
 	// Neither was used by the foreign attempts.
 	var u int
-	_ = h.super.QueryRow(ctx, `SELECT (SELECT count(*) FROM app.oauth_codes WHERE used_at IS NOT NULL) + (SELECT count(*) FROM app.oauth_tokens WHERE used_at IS NOT NULL)`).Scan(&u)
+	_ = h.super.QueryRow(ctx, `SELECT (SELECT count(*) FROM app.oauth_codes WHERE used_at IS NOT NULL AND code_hash=$1)
+		+ (SELECT count(*) FROM app.oauth_tokens WHERE used_at IS NOT NULL AND token_hash=$2)`,
+		sha(oaSum("v1072-xcode")), sha(oaSum("v1072-xrefresh"))).Scan(&u)
 	if u != 0 {
 		t.Errorf("%d secrets were stamped by foreign callers", u)
 	}
