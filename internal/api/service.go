@@ -732,6 +732,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"EmailSubmission/getSendQuota": a.submissionSendQuota,
 		"WebPushSubscription/get":      a.pushGet,
 		"WebPushSubscription/set":      a.pushSet,
+		"AppDevice/get":                a.appDeviceGet,
 		"SignedInDevice/get":           a.signedInDeviceGet,
 		"SignedInDevice/set":           a.signedInDeviceSet,
 		"Area/get":                     a.areaGet,
@@ -804,7 +805,11 @@ func (a *API) Handler() http.Handler {
 	// Per-user rate limiting wraps the whole surface, inside nosniff so even a 429
 	// carries the hardening headers. It sits here (behind the auth middleware that
 	// mounts this handler) so it reads the authenticated user id, never a param.
-	return nosniff(a.limiter.middleware(a.keyPolicyGate(mux)))
+	//
+	// The principal gate (ADR-061 section 6) is outermost: a request whose
+	// principal contradicts itself, or a device off its route list, is refused
+	// before the limiter spends anything on it.
+	return nosniff(a.principalGate(a.limiter.middleware(a.keyPolicyGate(mux))))
 }
 
 // nosniff puts X-Content-Type-Options on EVERY response the JMAP surface makes,

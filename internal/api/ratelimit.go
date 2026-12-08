@@ -69,6 +69,10 @@ type bucketKey struct {
 	user    ulid.ULID
 	key     ulid.ULID // zero for a session and for the aggregate
 	allKeys bool      // the user's shared bucket for all key traffic
+	// device is a first-party app device's session id (ADR-061 section 6): its
+	// own bucket, sized as a session's, so one device cannot exhaust the
+	// allowance of the user's browser or of their other devices.
+	device ulid.ULID
 }
 
 type tokenBucket struct {
@@ -104,6 +108,12 @@ func (rl *RateLimiter) Allow(user ulid.ULID) (ok bool, retryAfter time.Duration)
 // nothing from the other.
 func (rl *RateLimiter) AllowKey(user, keyID ulid.ULID) (ok bool, retryAfter time.Duration) {
 	return rl.allow(bucketKey{user: user, key: keyID}, bucketKey{user: user, allKeys: true})
+}
+
+// AllowDevice is Allow for a request authenticated with the device token of
+// session sessionID of user: it spends that device's own bucket and nothing else.
+func (rl *RateLimiter) AllowDevice(user, sessionID ulid.ULID) (ok bool, retryAfter time.Duration) {
+	return rl.allow(bucketKey{user: user, device: sessionID})
 }
 
 // ForgetKey drops a key's own bucket (it is revoked; nothing will spend it
@@ -171,6 +181,8 @@ func (rl *RateLimiter) middleware(next http.Handler) http.Handler {
 		var retry time.Duration
 		if keyID, isKey := auth.APIKeyIDFromContext(r.Context()); isKey {
 			allowed, retry = rl.AllowKey(userID, keyID)
+		} else if pr := auth.PrincipalFromContext(r.Context()); pr.Kind == auth.PrincipalAppDevice {
+			allowed, retry = rl.AllowDevice(userID, pr.Session.ID)
 		} else {
 			allowed, retry = rl.Allow(userID)
 		}

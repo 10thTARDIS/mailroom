@@ -117,6 +117,59 @@ func WellFormedOAuthToken(s, prefix string) bool {
 	return true
 }
 
+// Device tokens (ADR-061): the same 256 random bits in the same lowercase base32,
+// with prefixes distinct from "mr_", "mra_" and "mrr_" and from each other, so a
+// scanner can tell what leaked and the gate can tell which table to ask. "mrd_"
+// is a first-party app's ACCESS token (a bearer credential, accepted only on the
+// device route list, never on /mcp); "mrdr_" its REFRESH token (never a bearer
+// credential; accepted only at the token endpoint).
+const (
+	DeviceAccessPrefix  = "mrd_"
+	DeviceRefreshPrefix = "mrdr_"
+)
+
+// NewDeviceToken mints a device access or refresh token, by prefix. It returns
+// the token (handed to the app once and never stored) and its SHA-256.
+func NewDeviceToken(prefix string) (token string, hash [32]byte, err error) {
+	if prefix != DeviceAccessPrefix && prefix != DeviceRefreshPrefix {
+		return "", [32]byte{}, fmt.Errorf("auth: unknown device token prefix %q", prefix)
+	}
+	buf := make([]byte, apiTokenBytes)
+	if _, err := rand.Read(buf); err != nil {
+		return "", [32]byte{}, fmt.Errorf("auth: read random bytes: %w", err)
+	}
+	token = prefix + strings.ToLower(tokenEncoding.EncodeToString(buf))
+	return token, HashAPIToken(token), nil
+}
+
+// WellFormedDeviceToken reports whether s has the shape NewDeviceToken produces
+// for prefix.
+func WellFormedDeviceToken(s, prefix string) bool { return WellFormedOAuthToken(s, prefix) }
+
+// ResolveDevice maps the hash of a presented device access token to its live
+// device (a session of kind app). ok is false for anything that must be refused.
+type ResolveDevice func(ctx context.Context, hash [32]byte) (ref SessionRef, ok bool, err error)
+
+// DeviceOutcome is how a device's per-request check ended.
+type DeviceOutcome int
+
+const (
+	// DeviceOK: the device is live and was used.
+	DeviceOK DeviceOutcome = iota
+	// DeviceRefused: the provider (or the resolver) refused the user, or the
+	// device went stale past the outage allowance. The request is a 401.
+	DeviceRefused
+	// DeviceStoreError: the check itself could not be made. A 503, never a 401
+	// (a 401 is what a client reads as "signed out").
+	DeviceStoreError
+)
+
+// CheckDevice is the per-request check of a device after its token resolved:
+// renewal against the provider when the last confirmation is stale, the outage
+// allowance, and a rate-limited touch (ADR-061 sections 4 and 5). It returns the
+// ref with its confirmation time as of now.
+type CheckDevice func(r *http.Request, ref SessionRef) (SessionRef, DeviceOutcome)
+
 // ResolveAPIKey maps the hash of a presented token to its user and key. ok is
 // false for anything that must be refused (unknown, revoked, suspended, a user
 // who cannot sign in). Like ResolveUser it is injected: the store implements it.
@@ -256,6 +309,17 @@ type BearerGate struct {
 	ResolveOAuth ResolveAPIKey
 	// OAuthPath is the one path an access token is valid on ("/mcp").
 	OAuthPath string
+	// ResolveDevice resolves a device ACCESS token ("mrd_", ADR-061). Nil means
+	// app sign-in is off: such a token is then just an unknown credential. A
+	// device token is accepted ONLY where DevicePathAllowed says so, which must
+	// never include /mcp; nil DevicePathAllowed refuses every route (fail
+	// closed). On any other route it is the same uniform 401, after the same
+	// single database lookup, whatever its validity.
+	ResolveDevice     ResolveDevice
+	DevicePathAllowed func(*http.Request) bool
+	// CheckDevice runs after a device token resolved (renewal, allowance, touch).
+	// Nil means no check beyond the resolution.
+	CheckDevice CheckDevice
 	// ChallengePath and Challenge: a refusal on ChallengePath carries Challenge
 	// as its WWW-Authenticate value (the MCP resource-metadata challenge,
 	// ADR-050 section 2) instead of the plain `Bearer realm="mailroom"`. Still
@@ -301,22 +365,40 @@ func (g *BearerGate) Wrap(next, sessionGated http.Handler) http.Handler {
 		_, cookieErr := r.Cookie(cookie)
 		both := cookieErr == nil
 
-		// An OAuth access token is told by its prefix and resolved through its
-		// own table; anything else is looked up as an API key. Exactly ONE
-		// lookup runs for EVERY presented credential, well-formed or not: a
-		// request refused on shape before the database would answer faster than
-		// one refused after it, and that difference is a signal.
+		// An OAuth access token or a device access token is told by its prefix and
+		// resolved through its own table; anything else is looked up as an API
+		// key. Exactly ONE lookup runs for EVERY presented credential,
+		// well-formed or not: a request refused on shape before the database
+		// would answer faster than one refused after it, and that difference is
+		// a signal.
 		resolve, shapeOK, audienceOK := g.Resolve, WellFormedAPIToken(token), true
-		if g.ResolveOAuth != nil && strings.HasPrefix(token, OAuthAccessPrefix) {
+		isDevice := false
+		switch {
+		case g.ResolveDevice != nil && strings.HasPrefix(token, DeviceAccessPrefix):
+			isDevice = true
+			shapeOK = WellFormedDeviceToken(token, DeviceAccessPrefix)
+			audienceOK = g.DevicePathAllowed != nil && g.DevicePathAllowed(r)
+		case g.ResolveOAuth != nil && strings.HasPrefix(token, OAuthAccessPrefix):
 			resolve, shapeOK = g.ResolveOAuth, WellFormedOAuthToken(token, OAuthAccessPrefix)
 			audienceOK = r.URL.Path == g.OAuthPath
 		}
 		// A refresh token is never a bearer credential, whatever any table
 		// says about its hash.
-		if strings.HasPrefix(token, OAuthRefreshPrefix) {
+		if strings.HasPrefix(token, OAuthRefreshPrefix) || strings.HasPrefix(token, DeviceRefreshPrefix) {
 			shapeOK = false
 		}
-		userID, keyID, ok, err := resolve(r.Context(), HashAPIToken(token))
+		var (
+			userID, keyID ulid.ULID
+			devRef        SessionRef
+			ok            bool
+			err           error
+		)
+		if isDevice {
+			devRef, ok, err = g.ResolveDevice(r.Context(), HashAPIToken(token))
+			userID = devRef.UserID
+		} else {
+			userID, keyID, ok, err = resolve(r.Context(), HashAPIToken(token))
+		}
 		if err != nil {
 			// Never the token: only that a lookup failed, and from where.
 			log.ErrorContext(r.Context(), "API key lookup failed", "client", addr, "err", err)
@@ -339,7 +421,28 @@ func (g *BearerGate) Wrap(next, sessionGated http.Handler) http.Handler {
 			g.refuse(w, r)
 			return
 		}
+		if isDevice {
+			devRef.Kind = SessionKindApp
+			if g.CheckDevice != nil {
+				var outcome DeviceOutcome
+				if devRef, outcome = g.CheckDevice(r, devRef); outcome == DeviceStoreError {
+					http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+					return
+				} else if outcome != DeviceOK {
+					// A provider refusal is the device's answer, not a guess at a
+					// token: no failure is charged to the address.
+					g.refuse(w, r)
+					return
+				}
+				devRef.Kind = SessionKindApp
+			}
+			ctx := contextWithSession(contextWithUserID(r.Context(), userID), devRef)
+			ctx = contextWithPrincipal(ctx, Principal{Kind: PrincipalAppDevice, UserID: userID, Session: devRef})
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
 		ctx := context.WithValue(contextWithUserID(r.Context(), userID), apiKeyIDContextKey, keyID)
+		ctx = contextWithPrincipal(ctx, Principal{Kind: PrincipalAPIKey, UserID: userID, KeyID: keyID})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
