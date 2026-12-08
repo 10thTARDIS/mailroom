@@ -348,6 +348,19 @@ func TestCallbackDeviceBranch(t *testing.T) {
 		}
 	})
 
+	t.Run("the provider authenticated another person than the request's and the browser's user", func(t *testing.T) {
+		h, rec, _, fs := setup(t)
+		// The request and the approving browser are the SAME user (other); the
+		// provider, though, signed in someone else (h.resolveID). Only the check of
+		// the ID token's subject against the request's owner can refuse this.
+		other := ulid.Make()
+		browser := signIn(t, h.a, other, "")
+		fs.UserID = other.String()
+		if rr := h.run(fs, browser); len(rec.calls) != 0 || rr.Code == http.StatusOK {
+			t.Errorf("a round trip authenticating a different person completed: %d", rr.Code)
+		}
+	})
+
 	t.Run("no browser session is refused", func(t *testing.T) {
 		h, rec, _, fs := setup(t)
 		if rr := h.run(fs, nil); len(rec.calls) != 0 || rr.Code == http.StatusOK {
@@ -466,4 +479,66 @@ func TestDeviceTouchOnly(t *testing.T) {
 	if fakeOf(a).touchCalls != 1 {
 		t.Errorf("touches = %d, want 1", fakeOf(a).touchCalls)
 	}
+}
+
+// A device is renewed against the provider exactly as a browser session is, on
+// the access path (CheckDevice) and at a refresh (RecheckDevice): a confirmation
+// stamps it, and a provider refusal revokes it and is reported.
+func TestDeviceRenewalAgainstTheProvider(t *testing.T) {
+	var refused []SessionRef
+	hooks := DeviceHooks{Refused: func(_ context.Context, ref SessionRef) { refused = append(refused, ref) }}
+	deviceRef := func(h *renewHarness) SessionRef {
+		ref := h.row().ref
+		ref.Kind = SessionKindApp
+		return ref
+	}
+	req := httptest.NewRequest(http.MethodGet, "/jmap/session", nil)
+
+	t.Run("a stale device is confirmed by a renewal on the access path", func(t *testing.T) {
+		h := newRenewHarness(t)
+		h.a.SetDeviceHooks(hooks)
+		h.age(time.Hour)
+		ref, outcome := h.a.CheckDevice(req, deviceRef(h))
+		if outcome != DeviceOK || h.tokenHits() != 1 || time.Since(ref.LastCheckedAt) > time.Minute {
+			t.Fatalf("outcome %v, provider hits %d, last checked %s ago", outcome, h.tokenHits(), time.Since(ref.LastCheckedAt))
+		}
+		// A fresh one makes no provider call.
+		h.age(time.Minute)
+		if _, outcome := h.a.CheckDevice(req, deviceRef(h)); outcome != DeviceOK || h.tokenHits() != 1 {
+			t.Errorf("a fresh device: %v, provider hits %d", outcome, h.tokenHits())
+		}
+	})
+	t.Run("a provider refusal revokes the device on the access path", func(t *testing.T) {
+		h := newRenewHarness(t)
+		refused = nil
+		h.a.SetDeviceHooks(hooks)
+		h.answer = oauthError(http.StatusBadRequest, "invalid_grant", "the user is gone")
+		h.age(time.Hour)
+		if _, outcome := h.a.CheckDevice(req, deviceRef(h)); outcome != DeviceRefused {
+			t.Fatalf("outcome %v, want refused", outcome)
+		}
+		if h.row().revokedAs != revokeRefused || len(refused) != 1 {
+			t.Errorf("revoked as %q, refusals reported %d, want refused and 1", h.row().revokedAs, len(refused))
+		}
+	})
+	t.Run("a provider refusal revokes the device at a refresh too", func(t *testing.T) {
+		h := newRenewHarness(t)
+		refused = nil
+		h.a.SetDeviceHooks(hooks)
+		h.answer = oauthError(http.StatusBadRequest, "invalid_grant", "the user is gone")
+		h.age(time.Hour)
+		if got := h.a.RecheckDevice(context.Background(), deviceRef(h)); got != DeviceRecheckRefused {
+			t.Fatalf("RecheckDevice = %v, want refused", got)
+		}
+		if h.row().revokedAs != revokeRefused || len(refused) != 1 {
+			t.Errorf("revoked as %q, refusals reported %d", h.row().revokedAs, len(refused))
+		}
+	})
+	t.Run("a refresh confirms a stale device", func(t *testing.T) {
+		h := newRenewHarness(t)
+		h.age(time.Hour)
+		if got := h.a.RecheckDevice(context.Background(), deviceRef(h)); got != DeviceRecheckOK || h.tokenHits() != 1 {
+			t.Errorf("RecheckDevice = %v with %d provider hits", got, h.tokenHits())
+		}
+	})
 }

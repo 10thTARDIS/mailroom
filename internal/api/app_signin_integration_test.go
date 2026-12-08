@@ -717,9 +717,10 @@ func TestAClientIsInExactlyOneClass(t *testing.T) {
 	}
 	agentRefresh := "mrr_" + strings.Repeat("a", 52)
 	for name, c := range map[string]struct{ token, client string }{
-		"mrr_ with a first-party client_id": {agentRefresh, appIOS},
-		"mrdr_ with an agent client_id":     {tok.refresh, appAgent},
-		"mrdr_ with an unknown client_id":   {tok.refresh, "https://nobody.example.com/x.json"},
+		"mrr_ with a first-party client_id":        {agentRefresh, appIOS},
+		"mrdr_ with an agent client_id":            {tok.refresh, appAgent},
+		"mrdr_ with an unknown client_id":          {tok.refresh, "https://nobody.example.com/x.json"},
+		"mrdr_ with ANOTHER first-party client_id": {tok.refresh, appDev},
 	} {
 		st, out := h.refresh(t, c.token, c.client, attempt1)
 		if st != 400 || out["error"] != "invalid_grant" {
