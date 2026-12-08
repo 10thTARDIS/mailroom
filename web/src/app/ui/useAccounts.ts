@@ -34,8 +34,8 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import type { Account, AccountHealth, Id, OperatorNotice } from "../../core/jmap/types";
-import type { JmapClient } from "../../core/jmap/client";
+import type { Account, AccountHealth, Id, OperatorNotice } from "@mailroom/client-core/jmap";
+import type { JmapClient } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import type { AccountTone } from "./desk/DeskRow";
 import { accountColorOrToken } from "./settings/accountColor";

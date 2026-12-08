@@ -30,8 +30,8 @@
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
 
-import { canDisable, labelsPerTab, moveTab, stripOrder } from "../../core/categoryTabs";
-import type { CategoryTab, Id } from "../../core/jmap/types";
+import { canDisable, labelsPerTab, moveTab, stripOrder } from "@mailroom/client-core/mail";
+import type { CategoryTab, Id } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 

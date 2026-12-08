@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 
 import { stepIndex, stripItems } from "./strip";
-import type { AttachmentScan, EmailBodyPart } from "../../../core/jmap/types";
+import type { AttachmentScan, EmailBodyPart } from "@mailroom/client-core/jmap";
 
 function part(over: Partial<EmailBodyPart> = {}): EmailBodyPart {
   return {

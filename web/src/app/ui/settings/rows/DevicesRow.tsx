@@ -20,8 +20,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { SignedInDevice } from "../../../../core/jmap/types";
-import { keyDateLong } from "../../../../core/userKeys";
+import type { SignedInDevice } from "@mailroom/client-core/jmap";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
 import type { StateFact } from "../SettingsRow";
 import type { DevicesApi } from "../devices/api";

@@ -14,12 +14,12 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { LabelChange } from "../../../core/actions";
-import type { Area, Email, Id, Label } from "../../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../../core/store";
-import type { EffectiveEmail } from "../../../core/store";
-import type { View } from "../../../core/views";
-import { JmapMethodError } from "../../../core/jmap/client";
+import type { LabelChange } from "@mailroom/client-core/sync";
+import type { Area, Email, Id, Label } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
+import { JmapMethodError } from "@mailroom/client-core/jmap";
 
 const store = new MailStore(null);
 const ADDRESS = "news@example.com";

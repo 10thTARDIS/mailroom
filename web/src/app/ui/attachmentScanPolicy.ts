@@ -7,7 +7,7 @@
 // load-bearing decisions have to live somewhere a test can reach them without a
 // renderer. AttachmentList in ThreadPane.tsx just prints whatever this returns.
 
-import type { AttachmentScan, AttachmentScanPart } from "../../core/jmap/types";
+import type { AttachmentScan, AttachmentScanPart } from "@mailroom/client-core/jmap";
 import type { MessageKey } from "../i18n";
 
 /** The scan record for one part, or null when this message carries no

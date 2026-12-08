@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { Account } from "./jmap/types";
+import type { Account } from "@mailroom/client-core/jmap";
 import {
   OAUTH_RESULT_CODES,
   accountsNeedingReconnect,

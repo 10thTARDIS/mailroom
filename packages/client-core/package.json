@@ -1,0 +1,36 @@
+{
+  "name": "@mailroom/client-core",
+  "version": "2.0.0-dev",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Mailroom client-core: the DOM-free JMAP client, sync engine, store, action queue and product rules shared by the web app and native apps (ADR-060).",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./jmap": {
+      "types": "./src/entries/jmap.ts",
+      "default": "./src/entries/jmap.ts"
+    },
+    "./sync": {
+      "types": "./src/entries/sync.ts",
+      "default": "./src/entries/sync.ts"
+    },
+    "./host": {
+      "types": "./src/entries/host.ts",
+      "default": "./src/entries/host.ts"
+    },
+    "./mail": {
+      "types": "./src/entries/mail.ts",
+      "default": "./src/entries/mail.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  }
+}

@@ -12,7 +12,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { ServerFilter, ServerFilters } from "../../../../core/jmap/types";
+import type { ServerFilter, ServerFilters } from "@mailroom/client-core/jmap";
 
 function filter(over: Partial<ServerFilter> = {}): ServerFilter {
   return {

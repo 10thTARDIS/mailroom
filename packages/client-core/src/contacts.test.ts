@@ -42,7 +42,6 @@ import {
   SEPARATE_RESULT_PARTIAL,
   SET_VIP_AND_UNSAVE,
 } from "./contactsFixtures.testdata";
-import { formatRoute, parseRoute, escapeTarget, isListRoute } from "./routes";
 
 const refusal = (r: { notUpdated?: Record<string, unknown> | null }) =>
   Object.values(r.notUpdated ?? {})[0] as { type: string; properties?: string[] };
@@ -235,30 +234,5 @@ describe("refusals are named, never printed as codes", () => {
     expect(contactMethodErrorOf(ERR_SEPARATE_ALL)).toBe("invalid");
     expect(contactMethodErrorOf({ type: "notesTooLong" })).toBe("notesTooLong");
     expect(contactMethodErrorOf(new Error("socket"))).toBe("failed");
-  });
-});
-
-describe("the contacts routes", () => {
-  it("round-trip the list's filter, sort and text, on the list and on a contact", () => {
-    for (const hash of [
-      "#/contacts",
-      "#/contacts?filter=vip",
-      "#/contacts?filter=blocked&sort=last&q=ada",
-      "#/contacts/01M5GYA96GBQWF3MN8Q7PR9T1M?filter=key",
-    ]) {
-      expect(formatRoute(parseRoute(hash))).toBe(hash);
-    }
-    expect(parseRoute("#/contacts?filter=saved")).toEqual({ page: "contacts" });
-    expect(parseRoute("#/contacts?filter=nonsense")).toEqual({ page: "contacts" });
-  });
-
-  it("Escape on a contact returns to the list it came from; on the list it does nothing", () => {
-    const r = parseRoute("#/contacts/01M5GYA96GBQWF3MN8Q7PR9T1M?filter=blocked&q=the");
-    expect(escapeTarget(r)).toEqual({ page: "contacts", filter: "blocked", q: "the" });
-    expect(escapeTarget(parseRoute("#/contacts"))).toBeNull();
-  });
-
-  it("is not a message list, so the mail list underneath is kept", () => {
-    expect(isListRoute(parseRoute("#/contacts"))).toBe(false);
   });
 });

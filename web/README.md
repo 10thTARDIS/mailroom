@@ -1,7 +1,9 @@
 # Mailroom web
 
-The web app + shared TS client-core for Mailroom (spec `docs/mailroom-spec.md`
-§12), and the daily-driver UI. It is a separate toolchain
+The web app for Mailroom (spec `docs/mailroom-spec.md` §12), and the daily-driver
+UI. The shared TS client-core is its own workspace package,
+[`packages/client-core`](../packages/client-core/README.md) (ADR-060); the web app
+imports it as `@mailroom/client-core`. It is a separate toolchain
 from the Go core — no Go code is touched from here — but it is a **shipped
 artifact**: the `web` stage of the repo-root `Dockerfile` builds it and the
 runtime image serves it from `/srv/web` (`config.DefaultWebRoot`), so a type
@@ -16,23 +18,13 @@ comment.
 ## Layout
 
 ```
-web/
+web/                 # an npm workspace member; the lockfile is at the repository root
 ├── src/
-│   ├── core/            # the shared client-core — framework-agnostic, DOM-FREE.
-│   │   │                # A future native app (React Native / Capacitor / Tauri,
-│   │   │                # spec §12) imports this unmodified.
-│   │   ├── jmap/
-│   │   │   ├── types.ts   # the wire shapes internal/api ACTUALLY emits
-│   │   │   └── client.ts  # JmapClient: real transport, batched calls, result refs
-│   │   ├── session.ts   # the RFC 8620 Session object + the per-type /changes cursors
-│   │   ├── storage.ts   # KeyValueStorage — the one host primitive core needs
-│   │   ├── store.ts     # normalized cache + the OPTIMISTIC OVERLAY (see below)
-│   │   ├── queue.ts     # the durable offline action queue (intent deltas)
-│   │   ├── sync.ts      # initial load, view queries, the Foo/changes loop
-│   │   ├── actions.ts   # every mutation: instant local apply → queue → reconcile
-│   │   ├── views.ts     # the view model → JMAP filters
-│   │   └── routes.ts    # every surface as a value: parse/format the hash, and the
-│   │                    # one table from a route to a View
+│   ├── core/            # the web-only half of what used to be core/: routes.ts (hash
+│   │   │                # routing, the one table from a route to a View), oauth.ts, dragDrop.ts,
+│   │   │                # and the build checks (tokens/, supplyChain/, bundle/). The client-core
+│   │   │                # itself (jmap/, session, store, queue, sync, actions, views, ...) is
+│   │   │                # packages/client-core/src.
 │   └── app/             # the web app — React, and the ONLY place DOM code lives
 │       ├── main.tsx     # entry point
 │       ├── auth.ts      # login/logout redirects (the session cookie does the rest)
@@ -88,8 +80,8 @@ and the folder is re-synced.
 No local Node is assumed.
 
 ```sh
+npm ci             # at the repository root: one lockfile for web/ and packages/client-core
 cd web
-npm ci
 npm run dev        # Vite dev server (proxies /jmap + /auth to MAILROOM_API,
                    # default http://127.0.0.1:8080)
 npm run build      # tsc --noEmit && vite build  ->  web/dist
@@ -98,7 +90,7 @@ npm run build      # tsc --noEmit && vite build  ->  web/dist
 ### Building in Docker (no local Node required)
 
 ```sh
-docker run --rm -v "$(pwd)/web:/w" -w /w node:22-alpine sh -c "npm ci && npm run build"
+docker run --rm -v "$(pwd):/w" -w /w node:22-alpine sh -c "npm ci && npm run build -w web"
 ```
 
 On Windows/Git Bash prefix with `MSYS_NO_PATHCONV=1`.
@@ -127,11 +119,11 @@ On Windows/Git Bash prefix with `MSYS_NO_PATHCONV=1`.
 
 | Area | Status |
 |---|---|
-| `core/jmap/client.ts` | **Real** — batched `POST /jmap`, result references, typed errors |
-| `core/sync.ts` | **Real** — session, initial load, view queries, `Foo/changes` cursors |
-| `core/store.ts` | **Real** — normalized cache + optimistic overlay + reconciliation |
-| `core/queue.ts` | **Real** — durable (localStorage) action queue, retry/backoff/rollback |
-| `core/actions.ts` | **Real** — read/star/archive/trash/label, compose, send, Undo Send |
+| `packages/client-core/src/jmap/client.ts` | **Real** — batched `POST /jmap`, result references, typed errors |
+| `packages/client-core/src/sync.ts` | **Real** — session, initial load, view queries, `Foo/changes` cursors |
+| `packages/client-core/src/store.ts` | **Real** — normalized cache + optimistic overlay + reconciliation |
+| `packages/client-core/src/queue.ts` | **Real** — durable (localStorage) action queue, retry/backoff/rollback |
+| `packages/client-core/src/actions.ts` | **Real** — read/star/archive/trash/label, compose, send, Undo Send |
 | Unified + per-account views, per-mailbox views, starred, unread, label views | **Real** |
 | Multi-select, shift-range, select-all-matching-search, bulk actions | **Real** |
 | Search box → `filter.query` + `SearchSnippet/get` highlighting | **Real** |
@@ -167,5 +159,6 @@ is the code, and what is missing is in the project's issues.
 
 ## CI
 
-`.github/workflows/ci.yml` has a `web` job (`npm ci && npm run build`), and the
-Dockerfile's `web` stage runs the same command — a type error fails the image.
+`.github/workflows/ci.yml` has a `web` job (`npm ci` at the root, then `npm run build` in
+`web/`, plus the client-core's no-DOM typecheck and tests), and the
+Dockerfile's `web` stage runs the same build — a type error fails the image.

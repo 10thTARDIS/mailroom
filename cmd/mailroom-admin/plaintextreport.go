@@ -27,7 +27,7 @@ import (
 //
 // Plain-text mail is shown with every line break kept, so mail hard-wrapped at
 // about 72 columns wraps a second time on a narrow screen. format=flowed mail is
-// already rejoined (web/src/core/flowed.ts). The open question is mail that is
+// already rejoined (packages/client-core/src/flowed.ts). The open question is mail that is
 // hard-wrapped and NOT marked: a rule could rejoin it when it looks wrapped. This
 // command measures, on the real corpus, how big that population is and how many
 // messages the rule would touch, so the decision is made on numbers.

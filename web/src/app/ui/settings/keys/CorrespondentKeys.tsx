@@ -25,10 +25,10 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
-import { decideAddress, splitRemoved } from "../../../../core/keyLifecycle";
-import { correspondentRows } from "../../../../core/userKeys";
-import type { CorrespondentKeyRow, KeyActionError } from "../../../../core/userKeys";
-import type { Contact, Id } from "../../../../core/jmap/types";
+import { decideAddress, splitRemoved } from "@mailroom/client-core/mail";
+import { correspondentRows } from "@mailroom/client-core/mail";
+import type { CorrespondentKeyRow, KeyActionError } from "@mailroom/client-core/mail";
+import type { Contact, Id } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import { ImportKeyDialog } from "../../ImportKeyDialog";
 import type { KeysApi } from "./api";

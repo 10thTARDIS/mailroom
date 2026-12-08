@@ -9,7 +9,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import { viewKey } from "../../core/views";
+import { viewKey } from "@mailroom/client-core/sync";
 import type { Route } from "../../core/routes";
 import { SidebarViews } from "./SidebarViews";
 

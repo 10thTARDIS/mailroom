@@ -25,7 +25,7 @@
 //     label. The fallback alone never worked for an area's own label, which is
 //     local-only (ADR-031) and so has no keyword to look up.
 
-import type { Area, Id, Label, LabelProvenance } from "../../../core/jmap/types";
+import type { Area, Id, Label, LabelProvenance } from "@mailroom/client-core/jmap";
 import type { MessageKey } from "../../i18n";
 
 /** The message shape this needs — deliberately structural, so a test can build

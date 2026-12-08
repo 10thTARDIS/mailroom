@@ -16,8 +16,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import { MailStore } from "../../../core/store";
-import type { Contact, ContactSeparateResult, HeldContactKey, Id } from "../../../core/jmap/types";
+import { MailStore } from "@mailroom/client-core/sync";
+import type { Contact, ContactSeparateResult, HeldContactKey, Id } from "@mailroom/client-core/jmap";
 import type { ContactsRoute } from "../../../core/routes";
 import {
   ADA_MERGED,
@@ -33,12 +33,12 @@ import {
   SEPARATE_RESULT,
   SEPARATE_RESULT_KEPT_NOTES,
   SEPARATE_RESULT_PARTIAL,
-} from "../../../core/contactsFixtures.testdata";
+} from "../../../../../packages/client-core/src/contactsFixtures.testdata";
 import {
   C1_CONTACT_KEY_ALICE,
   C1_CONTACT_KEY_BOB_REMOVED,
   C1_CONTACT_KEY_CAROL,
-} from "../../../core/keyHistoryFixtures.testdata";
+} from "../../../../../packages/client-core/src/keyHistoryFixtures.testdata";
 import type { ContactOutcome, ContactPatch, ContactsApi, ContactsPage, RecentMail } from "./api";
 
 const store = new MailStore(null);

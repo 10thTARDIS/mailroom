@@ -17,8 +17,8 @@
 // behind it. It is never dropped — the row of tabs is how the user can see the
 // partition is whole.
 
-import type { Area, AreaSummaryRow, Id } from "../../../core/jmap/types";
-import { areaCounts, headerCounts } from "../../../core/desk";
+import type { Area, AreaSummaryRow, Id } from "@mailroom/client-core/jmap";
+import { areaCounts, headerCounts } from "@mailroom/client-core/mail";
 import { DESK_ALL } from "../../../core/routes";
 import { UNSORTED } from "./flatten";
 

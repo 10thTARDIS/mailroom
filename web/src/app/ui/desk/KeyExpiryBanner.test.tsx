@@ -18,9 +18,9 @@ vi.mock("../../state", () => ({
   useMailState: () => ({ identities: { [IDENTITY_READER.id]: IDENTITY_READER } }),
 }));
 
-import { CAPTURED_AT, IDENTITY_READER, USER_KEY_BOUND, USER_KEY_TEN_DAYS } from "../../../core/keyFixtures.testdata";
-import { DISMISSED_KEY_WARNINGS } from "../../../core/keyWarnings";
-import type { UserKey } from "../../../core/jmap/types";
+import { CAPTURED_AT, IDENTITY_READER, USER_KEY_BOUND, USER_KEY_TEN_DAYS } from "../../../../../packages/client-core/src/keyFixtures.testdata";
+import { DISMISSED_KEY_WARNINGS } from "@mailroom/client-core/mail";
+import type { UserKey } from "@mailroom/client-core/jmap";
 import { KeyExpiryBanners } from "./KeyExpiryBanner";
 
 let host: HTMLDivElement;

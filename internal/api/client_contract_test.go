@@ -28,10 +28,10 @@ import (
 // So the contract is checked here, across the language boundary: every JMAP
 // method the client can put on the wire must have its capability in the set the
 // client declares. Only client.ts is scanned because it is the single transport
-// — every method literal elsewhere in web/src is prose in a comment.
+// — every method literal elsewhere in the client is prose in a comment.
 const (
-	webTypesTS  = "../../web/src/core/jmap/types.ts"
-	webClientTS = "../../web/src/core/jmap/client.ts"
+	webTypesTS  = "../../packages/client-core/src/jmap/types.ts"
+	webClientTS = "../../packages/client-core/src/jmap/client.ts"
 )
 
 var (

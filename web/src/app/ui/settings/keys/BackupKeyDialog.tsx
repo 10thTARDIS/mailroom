@@ -6,14 +6,15 @@
 // ⚠ NOTHING OUTLIVES THE DOWNLOAD. The passphrase lives in this dialog's state
 // only while the dialog is open and is cleared the moment it is sent; the
 // wrapped key comes back in the response, goes straight into a Blob whose URL
-// is revoked right after the click (core/userKeys.ts downloadArmoredKey), and
+// is revoked right after the click (downloadArmoredKey.ts), and
 // is never put in state at all. Closing the dialog drops whatever was typed.
 
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { MIN_BACKUP_PASSPHRASE, backupPassphraseProblem, downloadArmoredKey } from "../../../../core/userKeys";
-import type { KeyActionError } from "../../../../core/userKeys";
+import { MIN_BACKUP_PASSPHRASE, backupPassphraseProblem } from "@mailroom/client-core/mail";
+import { downloadArmoredKey } from "./downloadArmoredKey";
+import type { KeyActionError } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 import { KeyDialog } from "./KeyDialog";
 import { keyErrorText } from "./text";

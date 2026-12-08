@@ -33,9 +33,9 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
-import type { BlockDestination, Id, SenderGroupBy, SenderSortBy, SenderStat, SenderStatsResult } from "../../../../core/jmap/types";
-import { effectiveEmail } from "../../../../core/store";
-import { areasInDeskOrder } from "../../../../core/refile";
+import type { BlockDestination, Id, SenderGroupBy, SenderSortBy, SenderStat, SenderStatsResult } from "@mailroom/client-core/jmap";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import { areasInDeskOrder } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 import { AreaMenu } from "../../AreaMenu";

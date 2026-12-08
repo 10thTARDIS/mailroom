@@ -7,14 +7,14 @@ import (
 	"testing"
 )
 
-// TestSearchQueryTokenizerKnowsEveryOperator pins web/src/core/searchQuery.ts's
+// TestSearchQueryTokenizerKnowsEveryOperator pins packages/client-core/src/searchQuery.ts's
 // OPERATOR_NAMES to the parser's own list, IN BOTH DIRECTIONS (#724). That list
 // is how the web client decides whether `name:value` is an operator — for the
 // search-options form, which lifts operators into fields and leaves everything
 // else in "Has the words", and for completion. A name missing there would read
 // a real operator as words; an extra one would lift words into a field.
 func TestSearchQueryTokenizerKnowsEveryOperator(t *testing.T) {
-	const path = "../../web/src/core/searchQuery.ts"
+	const path = "../../packages/client-core/src/searchQuery.ts"
 	src, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)

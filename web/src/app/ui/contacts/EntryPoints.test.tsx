@@ -17,11 +17,11 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Contact, Email, Id, Mailbox } from "../../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../../core/store";
-import type { EffectiveEmail } from "../../../core/store";
-import type { View } from "../../../core/views";
-import { ADA_MERGED, ADA_NAMED, NEWS_BLOCKED, RECENT_QUERY } from "../../../core/contactsFixtures.testdata";
+import type { Contact, Email, Id, Mailbox } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
+import { ADA_MERGED, ADA_NAMED, NEWS_BLOCKED, RECENT_QUERY } from "../../../../../packages/client-core/src/contactsFixtures.testdata";
 
 const store = new MailStore(null);
 let contact: Contact | null | undefined;
@@ -56,7 +56,7 @@ import { RecipientChips } from "../compose/RecipientChips";
 import { SendersBody } from "../settings/rows/SendersRow";
 import { CorrespondentKeys } from "../settings/keys/CorrespondentKeys";
 import type { KeysApi } from "../settings/keys/api";
-import { C1_CONTACT_KEY_ALICE } from "../../../core/keyHistoryFixtures.testdata";
+import { C1_CONTACT_KEY_ALICE } from "../../../../../packages/client-core/src/keyHistoryFixtures.testdata";
 import { formatRoute } from "../../../core/routes";
 import { useContactsApi } from "./api";
 import type { ContactsApi } from "./api";

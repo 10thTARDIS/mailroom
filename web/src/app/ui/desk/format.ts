@@ -11,8 +11,8 @@
 // Pure, and dependency-free apart from the message catalog: no React, no store,
 // no `Date.now()` of its own. Every function that needs the time takes it.
 
-import { syncedAgoSeconds } from "../../../core/desk";
-import type { HeaderState } from "../../../core/headerState";
+import { syncedAgoSeconds } from "@mailroom/client-core/mail";
+import type { HeaderState } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../i18n";
 
 const MINUTE_S = 60;

@@ -9,7 +9,7 @@
 // so "last day: Friday" replies all of Friday. An empty first day means
 // "from now", an empty last day means "until I turn it off".
 
-import type { OutOfOffice, OutOfOfficeUpdate } from "../../../core/jmap/types";
+import type { OutOfOffice, OutOfOfficeUpdate } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 
 /** The editable half of the object, as the form holds it. */

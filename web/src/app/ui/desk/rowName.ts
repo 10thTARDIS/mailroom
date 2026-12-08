@@ -36,10 +36,10 @@
 // directory is: this repo's web tests have no renderer (ui/attachmentPreviewPolicy
 // .ts's note), so a name built inside JSX is a name no test can read.
 
-import { senderIdentity, senderText, stripBidiControls } from "../../../core/hostileText";
-import { senderWarningsList } from "../../../core/senderWarnings";
-import type { SenderWarning } from "../../../core/senderWarnings";
-import type { AttachmentScan, EmailAddress, SenderWarningRaw } from "../../../core/jmap/types";
+import { senderIdentity, senderText, stripBidiControls } from "@mailroom/client-core/mail";
+import { senderWarningsList } from "@mailroom/client-core/mail";
+import type { SenderWarning } from "@mailroom/client-core/mail";
+import type { AttachmentScan, EmailAddress, SenderWarningRaw } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { aliasOf, rowTime } from "./format";
 

@@ -29,11 +29,11 @@
 
 import { moveToArea } from "./moveToArea";
 import type { MoveDeps, MoveOutcome } from "./moveToArea";
-import type { MailActions } from "../../core/actions";
-import type { Id, Mailbox } from "../../core/jmap/types";
-import type { MailStore } from "../../core/store";
-import { effectiveEmail } from "../../core/store";
-import type { SyncEngine } from "../../core/sync";
+import type { MailActions } from "@mailroom/client-core/sync";
+import type { Id, Mailbox } from "@mailroom/client-core/jmap";
+import type { MailStore } from "@mailroom/client-core/sync";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import type { SyncEngine } from "@mailroom/client-core/sync";
 import { t } from "../i18n";
 import type { Toast } from "../state";
 

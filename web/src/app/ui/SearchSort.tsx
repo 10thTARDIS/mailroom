@@ -14,7 +14,7 @@
 
 import type { JSX } from "react";
 
-import type { View } from "../../core/views";
+import type { View } from "@mailroom/client-core/sync";
 import { t } from "../i18n";
 
 type SearchView = Extract<View, { kind: "search" }>;

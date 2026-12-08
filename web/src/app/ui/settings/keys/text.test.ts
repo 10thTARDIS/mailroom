@@ -7,12 +7,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import { METHOD_ERRORS, SET_ERRORS } from "../../../../core/keyFixtures.testdata";
-import { keyErrorOf, keySetErrorOf } from "../../../../core/userKeys";
-import type { KeyActionError } from "../../../../core/userKeys";
-import { JmapMethodError } from "../../../../core/jmap/client";
+import { METHOD_ERRORS, SET_ERRORS } from "../../../../../../packages/client-core/src/keyFixtures.testdata";
+import { keyErrorOf, keySetErrorOf } from "@mailroom/client-core/mail";
+import type { KeyActionError } from "@mailroom/client-core/mail";
+import { JmapMethodError } from "@mailroom/client-core/jmap";
 import { KEY_ERROR_TEXT, keyErrorText, keyEventText, refreshText } from "./text";
-import { keyHistoryLines, refreshOutcome } from "../../../../core/keyLifecycle";
+import { keyHistoryLines, refreshOutcome } from "@mailroom/client-core/mail";
 import {
   C1_HISTORY_BOB,
   C1_METHOD_ERRORS,
@@ -21,7 +21,7 @@ import {
   C1_REFRESH_ALICE_UNCHANGED,
   C1_REFRESH_ALICE_UNREACHABLE,
   C1_REFRESH_CAROL_RENEWED,
-} from "../../../../core/keyHistoryFixtures.testdata";
+} from "../../../../../../packages/client-core/src/keyHistoryFixtures.testdata";
 
 const CODES = Object.keys(KEY_ERROR_TEXT) as KeyActionError[];
 

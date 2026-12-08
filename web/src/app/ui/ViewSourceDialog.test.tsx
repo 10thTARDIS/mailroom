@@ -9,8 +9,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { BlobFetch } from "../../core/jmap/blobs";
-import { MAX_SOURCE_DISPLAY_BYTES } from "../../core/messageSource";
+import type { BlobFetch } from "@mailroom/client-core/jmap";
+import { MAX_SOURCE_DISPLAY_BYTES } from "@mailroom/client-core/mail";
 import { ViewSourceDialog } from "./ViewSourceDialog";
 
 const HOSTILE =

@@ -18,7 +18,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import type { FollowUpSettings as Settings } from "../../../../core/jmap/types";
+import type { FollowUpSettings as Settings } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 

@@ -6,7 +6,7 @@
 
 import { useMemo } from "react";
 
-import type { ActivityPage, ActivitySource } from "../../../../core/jmap/types";
+import type { ActivityPage, ActivitySource } from "@mailroom/client-core/jmap";
 import { useApp } from "../../../state";
 
 export interface ActivityQuery {

@@ -15,14 +15,28 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import { dismissWarning, loadDismissedWarnings, ownKeyWarnings, visibleWarnings } from "../../../core/keyWarnings";
-import type { KeyExpiryWarning } from "../../../core/keyWarnings";
-import { keyDateShort } from "../../../core/userKeys";
-import { groupFingerprint } from "../../../core/pgpSignature";
-import type { UserKey } from "../../../core/jmap/types";
+import { dismissWarning, loadDismissedWarnings, ownKeyWarnings, visibleWarnings } from "@mailroom/client-core/mail";
+import type { KeyExpiryWarning } from "@mailroom/client-core/mail";
+import { keyDateShort } from "@mailroom/client-core/mail";
+import { groupFingerprint } from "@mailroom/client-core/mail";
+import type { UserKey } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { navigate, useRoute } from "../../routing";
 import { useApp, useMailState } from "../../state";
+
+/**
+ * The page's own storage for the dismissals. The client-core takes its storage
+ * as a parameter and never reaches for `localStorage`; a browser with storage
+ * disabled gets an empty one here, so it loses the memory and never the app.
+ */
+function browserStorage(): Pick<Storage, "getItem" | "setItem"> {
+  try {
+    if (typeof localStorage !== "undefined") return localStorage;
+  } catch {
+    /* denied: fall through to the empty one */
+  }
+  return { getItem: () => null, setItem: () => undefined };
+}
 
 /** The words for one warning. */
 export function keyWarningText(w: KeyExpiryWarning, now: Date): string {
@@ -47,7 +61,7 @@ export function KeyExpiryBanners({
 }): JSX.Element | null {
   const { client } = useApp();
   const state = useMailState();
-  const [dismissed, setDismissed] = useState<Set<string>>(() => loadDismissedWarnings());
+  const [dismissed, setDismissed] = useState<Set<string>>(() => loadDismissedWarnings(browserStorage()));
   if (keys === null) return null;
   const warnings = ownKeyWarnings(keys, Object.values(state.identities), client.pgpKeyExpiryWarningDays(), now);
   const shown = visibleWarnings(warnings, dismissed);
@@ -69,7 +83,7 @@ export function KeyExpiryBanners({
               type="button"
               className="link-button"
               aria-label={t("keyWarning.dismissFor", { who: w.address ?? groupFingerprint(w.fingerprint).slice(-9) })}
-              onClick={() => setDismissed(dismissWarning(w, warnings))}
+              onClick={() => setDismissed(dismissWarning(w, warnings, browserStorage()))}
             >
               {t("keyWarning.dismiss")}
             </button>

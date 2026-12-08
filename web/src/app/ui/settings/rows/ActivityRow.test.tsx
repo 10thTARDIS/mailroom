@@ -13,7 +13,7 @@ import type { Root } from "react-dom/client";
 import { useState } from "react";
 import type { JSX } from "react";
 
-import type { ActivityEntry, ActivityPage } from "../../../../core/jmap/types";
+import type { ActivityEntry, ActivityPage } from "@mailroom/client-core/jmap";
 import type { ActivityApi, ActivityQuery } from "../activity/api";
 import { dateRange, entryLink, entryWords, rangeIsBackwards } from "../activity/model";
 import { axeViolations } from "../apikeys/axe.testdata";

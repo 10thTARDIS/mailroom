@@ -44,7 +44,10 @@ export default defineConfig({
     // "Denied ID". Only those directories are allowed, not the repository
     // root, so the dev server cannot serve anything else outside web/ (setting
     // `allow` replaces vite's default, hence "." for web/ itself).
-    fs: { allow: [".", "../docs", "../internal/oauthserver/testdata", "../cmd/mailroom"] },
+    // The workspace's own packages and its lockfile are read the same way: the
+    // client-core's source (symlinked into node_modules, resolved to its real
+    // path) and the root lockfile that supplyChain/checkLock.test.ts checks.
+    fs: { allow: [".", "../docs", "../internal/oauthserver/testdata", "../cmd/mailroom", "../packages", "../package-lock.json"] },
     proxy: {
       "/jmap": { target, changeOrigin: false },
       "/.well-known/jmap": { target, changeOrigin: false },

@@ -18,12 +18,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { CONTACTS_FILTERS, CONTACTS_PAGE, contactIdentity, contactLabel, contactsQueryArgs, hasSavedSurface } from "../../../core/contacts";
-import type { ContactError, ContactsFilter } from "../../../core/contacts";
-import type { Contact } from "../../../core/jmap/types";
+import { CONTACTS_FILTERS, CONTACTS_PAGE, contactIdentity, contactLabel, contactsQueryArgs, hasSavedSurface } from "@mailroom/client-core/mail";
+import type { ContactError, ContactsFilter } from "@mailroom/client-core/mail";
+import type { Contact } from "@mailroom/client-core/jmap";
 import { contactsListOf, formatRoute } from "../../../core/routes";
 import type { ContactsRoute } from "../../../core/routes";
-import { keyDateLong } from "../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { looksLikeAddress } from "../compose/chips";
 import { loadPosition, navigate, savePosition } from "../../routing";
 import { t, tCount } from "../../i18n";

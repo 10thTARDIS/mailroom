@@ -31,12 +31,12 @@ import {
   refreshOutcome,
   titleUserIds,
   userIdText,
-} from "../../../../core/keyLifecycle";
-import type { KeyHistoryLine, RefreshOutcome } from "../../../../core/keyLifecycle";
-import { contactKeySource, keyDateLong } from "../../../../core/userKeys";
-import type { CorrespondentKeyRow, KeyActionError } from "../../../../core/userKeys";
-import { groupFingerprint } from "../../../../core/pgpSignature";
-import { stripBidiControls } from "../../../../core/hostileText";
+} from "@mailroom/client-core/mail";
+import type { KeyHistoryLine, RefreshOutcome } from "@mailroom/client-core/mail";
+import { contactKeySource, keyDateLong } from "@mailroom/client-core/mail";
+import type { CorrespondentKeyRow, KeyActionError } from "@mailroom/client-core/mail";
+import { groupFingerprint } from "@mailroom/client-core/mail";
+import { stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 import { KeyChangeDecision } from "../../KeyChangeDecision";
 import type { KeysApi } from "./api";

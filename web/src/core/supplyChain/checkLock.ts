@@ -88,9 +88,18 @@ export interface LockPackage {
   resolved?: string;
   link?: boolean;
   inBundle?: boolean;
+  /** On the root entry only: the workspace member directories. */
+  workspaces?: string[];
 }
 export interface Lockfile {
   packages?: Record<string, LockPackage>;
+}
+
+/** The workspace member directories the root entry declares (ADR-060), e.g.
+ * "web" and "packages/client-core". Those are this repository's own packages:
+ * they have no registry URL and are linked into node_modules, by design. */
+function workspaceDirs(lock: Lockfile): ReadonlySet<string> {
+  return new Set(lock.packages?.[""]?.workspaces ?? []);
 }
 export interface PackageJson {
   dependencies?: Record<string, string>;
@@ -118,8 +127,13 @@ function nameOf(path: string): string {
 export function checkLock(lock: Lockfile, pkg: PackageJson): string[] {
   const findings: string[] = [];
   const allowed = new Set([...ALLOWED_TIPTAP, ...ALLOWED_PROSEMIRROR]);
+  const workspaces = workspaceDirs(lock);
   for (const [path, p] of Object.entries(lock.packages ?? {})) {
     if (path === "") continue; // the root project
+    // A workspace member, or the node_modules link to one, is our own code. A
+    // link to anything ELSE still fails below.
+    if (workspaces.has(path)) continue;
+    if (p.link && p.resolved !== undefined && workspaces.has(p.resolved)) continue;
     const name = nameOf(path);
     if (name.startsWith("@tiptap-pro/") || name.startsWith("@tiptap-pro")) {
       findings.push(`${path}: a @tiptap-pro package (Pro packages need a private registry and are not open source)`);

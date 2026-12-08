@@ -25,11 +25,11 @@
 // the same View, which is what routes.test.ts asserts differentially rather
 // than by re-listing the vocabulary here.
 
-import type { Id } from "./jmap/types";
-import type { View } from "./views";
-import { accountOf, viewFromHash, viewToHash, withAccount } from "./views";
-import { isContactsFilter } from "./contacts";
-import type { ContactsFilter, ContactsSort } from "./contacts";
+import type { Id } from "@mailroom/client-core/jmap";
+import type { View } from "@mailroom/client-core/sync";
+import { accountOf, viewFromHash, viewToHash, withAccount } from "@mailroom/client-core/sync";
+import { isContactsFilter } from "@mailroom/client-core/mail";
+import type { ContactsFilter, ContactsSort } from "@mailroom/client-core/mail";
 
 /**
  * The settings sections: THE TWELVE ROWS OF THE SETTINGS PAGE, plus

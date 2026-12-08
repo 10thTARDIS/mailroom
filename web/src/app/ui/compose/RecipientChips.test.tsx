@@ -12,12 +12,12 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Contact, RecipientKeyInfo } from "../../../core/jmap/types";
+import type { Contact, RecipientKeyInfo } from "@mailroom/client-core/jmap";
 import {
   LOOKUP_ALICE_SOON,
   LOOKUP_CAROL_EXPIRED,
   LOOKUP_NO_KEY,
-} from "../../../core/keyFixtures.testdata";
+} from "../../../../../packages/client-core/src/keyFixtures.testdata";
 import { RecipientChips } from "./RecipientChips";
 import { chipKeyFact, chipKeyFactFromLookup } from "./chips";
 import { sendLine } from "./sendLine";

@@ -15,7 +15,7 @@ import type {
   ServerFilterField,
   ServerFilterOp,
   ServerFilters,
-} from "../../../core/jmap/types";
+} from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 
 export interface ConditionDraft {

@@ -8,8 +8,8 @@
 // three is a place where being casually wrong writes a rule that then files
 // somebody's mail forever.
 
-import type { InducedRule, RuleCondition, RuleField, RuleOp } from "../../../core/jmap/types";
-import { conditionKey } from "../../../core/ruleIdentity";
+import type { InducedRule, RuleCondition, RuleField, RuleOp } from "@mailroom/client-core/jmap";
+import { conditionKey } from "@mailroom/client-core/mail";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { countText } from "./sentences";

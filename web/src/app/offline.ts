@@ -7,10 +7,10 @@
 // ONE MIRROR FOR THE APP. State, sign-out and Settings all need the same one:
 // a second instance would have its own idea of whether it is enabled.
 
-import { OfflineCache } from "../core/offlineCache";
-import { OFFLINE_WIPE_KEY, OfflineMirror, beginWipe } from "../core/offlineMirror";
-import type { MirrorEnv } from "../core/offlineMirror";
-import type { MailStore } from "../core/store";
+import { OfflineCache } from "@mailroom/client-core/host";
+import { OFFLINE_WIPE_KEY, OfflineMirror, beginWipe } from "@mailroom/client-core/host";
+import type { MirrorEnv } from "@mailroom/client-core/host";
+import type { MailStore } from "@mailroom/client-core/sync";
 
 let hiddenSince: number | null = null;
 

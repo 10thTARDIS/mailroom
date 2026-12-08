@@ -12,8 +12,8 @@
 // path, so its text/plain parts are escaped and made newline-preserving here
 // rather than being interpreted as markup.
 
-import { unflow } from "../../core/flowed";
-import type { EmailBodyPart } from "../../core/jmap/types";
+import { unflow } from "@mailroom/client-core/mail";
+import type { EmailBodyPart } from "@mailroom/client-core/jmap";
 
 interface BodySource {
   textBody?: EmailBodyPart[];

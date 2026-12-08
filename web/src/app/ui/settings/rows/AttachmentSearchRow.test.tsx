@@ -13,9 +13,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { AttachmentSearchStatus, DeskPreferences } from "../../../../core/jmap/types";
-import { MailStore } from "../../../../core/store";
-import type { MailState } from "../../../../core/store";
+import type { AttachmentSearchStatus, DeskPreferences } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
+import type { MailState } from "@mailroom/client-core/sync";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

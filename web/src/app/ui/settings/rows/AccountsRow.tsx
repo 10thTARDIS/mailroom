@@ -50,7 +50,7 @@ import type { JSX } from "react";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
-import type { Account, AccountGmailImport, AccountHealth, Id, Rule } from "../../../../core/jmap/types";
+import type { Account, AccountGmailImport, AccountHealth, Id, Rule } from "@mailroom/client-core/jmap";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { syncedAgoText } from "../../desk/format";
 import { AccountHealthContent } from "../../AccountHealthPanel";

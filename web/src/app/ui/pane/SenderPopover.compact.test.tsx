@@ -17,9 +17,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Contact, Email, Label, Area } from "../../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../../core/store";
-import type { EffectiveEmail } from "../../../core/store";
+import type { Contact, Email, Label, Area } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import stylesCss from "../../styles.css?raw";
 import deskCss from "../../desk.css?raw";
 

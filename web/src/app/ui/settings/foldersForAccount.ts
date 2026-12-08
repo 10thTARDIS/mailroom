@@ -11,7 +11,7 @@
 // INBOX, a Sent, an Archive — and a folder that legitimately belongs to this
 // account must never be dropped just because nothing else matched it.
 
-import type { Id, Mailbox } from "../../../core/jmap/types";
+import type { Id, Mailbox } from "@mailroom/client-core/jmap";
 
 /**
  * The non-roled folders belonging to one account, sorted by name — the same

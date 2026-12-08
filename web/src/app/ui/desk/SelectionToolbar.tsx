@@ -32,7 +32,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
 import { t } from "../../i18n";
-import type { Id } from "../../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 import { fitCount } from "../overflow";
 import { ToolbarMenu } from "../ToolbarMenu";
 import type { MenuEntry } from "../ToolbarMenu";

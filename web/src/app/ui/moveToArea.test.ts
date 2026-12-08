@@ -9,9 +9,9 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import type { LabelChange } from "../../core/actions";
-import type { Area, Email, Id, Label } from "../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../core/store";
+import type { LabelChange } from "@mailroom/client-core/sync";
+import type { Area, Email, Id, Label } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
 import { moveToArea } from "./moveToArea";
 
 function label(id: string): Label {

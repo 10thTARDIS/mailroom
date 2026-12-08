@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { ImportKeyOutcome } from "../../core/keyImport";
+import type { ImportKeyOutcome } from "@mailroom/client-core/mail";
 import { ImportKeyDialog } from "./ImportKeyDialog";
 
 const FPR = "0123456789ABCDEF0123456789ABCDEF01234567";

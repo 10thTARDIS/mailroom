@@ -10,8 +10,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import type { Email, Id, Mailbox } from "../../core/jmap/types";
-import { MailStore } from "../../core/store";
+import type { Email, Id, Mailbox } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
 import { bulkText, moveSenderMail, restStart } from "./senderBulk";
 
 function mailbox(id: string, role: Mailbox["role"]): Mailbox {

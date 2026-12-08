@@ -37,7 +37,7 @@ import { useEffect } from "react";
 import type { JSX } from "react";
 
 import { t, tCount } from "../i18n";
-import type { AccountHealth } from "../../core/jmap/types";
+import type { AccountHealth } from "@mailroom/client-core/jmap";
 import { useAccounts } from "./useAccounts";
 import "./accountHealth.css";
 

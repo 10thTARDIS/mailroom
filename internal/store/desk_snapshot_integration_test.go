@@ -116,7 +116,7 @@ func deskAgreementExtras(t *testing.T, d *deskScale) map[string]int64 {
 }
 
 // sectionByHand is the Email/query the web client sends for a Review-first
-// section (web/src/core/desk.ts sectionFilter, DEFAULT_SORT returnedAt desc,
+// section (packages/client-core/src/desk.ts sectionFilter, DEFAULT_SORT returnedAt desc,
 // collapseThreads), written out independently of DeskSectionQuery.
 func sectionByHand(areaID *ulid.ULID, account *ulid.ULID, threshold float32, position, limit int) EmailQuery {
 	yes, no := true, false

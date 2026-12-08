@@ -20,10 +20,10 @@
 import { useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { fingerprintTail, revokeConfirmMatches } from "../../../../core/userKeys";
-import type { KeyActionError } from "../../../../core/userKeys";
-import { groupFingerprint } from "../../../../core/pgpSignature";
-import type { UserKey } from "../../../../core/jmap/types";
+import { fingerprintTail, revokeConfirmMatches } from "@mailroom/client-core/mail";
+import type { KeyActionError } from "@mailroom/client-core/mail";
+import { groupFingerprint } from "@mailroom/client-core/mail";
+import type { UserKey } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import type { RevokeReason } from "./api";

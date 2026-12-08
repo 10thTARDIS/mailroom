@@ -23,7 +23,7 @@
 
 import type { ComposeRef } from "../../../core/routes";
 import { composeParam } from "../../../core/routes";
-import type { Id } from "../../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 
 export function composerKey(ref: ComposeRef, adopted: ReadonlyMap<Id, string>): string {
   if (typeof ref === "object" && "draft" in ref) {

@@ -14,7 +14,7 @@
 // order: the server cannot encrypt at all > you have no key of your own > a Bcc
 // recipient > somebody's key changed > somebody has no key > still asking.
 
-import type { RecipientKeyInfo } from "../../../core/jmap/types";
+import type { RecipientKeyInfo } from "@mailroom/client-core/jmap";
 
 export type EncryptWhy =
   | "ok"

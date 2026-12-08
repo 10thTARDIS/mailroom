@@ -11,8 +11,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { PgpSignature } from "../../../core/jmap/types";
-import { SIGNATURE_KEY_EXPIRED } from "../../../core/keyFixtures.testdata";
+import type { PgpSignature } from "@mailroom/client-core/jmap";
+import { SIGNATURE_KEY_EXPIRED } from "../../../../../packages/client-core/src/keyFixtures.testdata";
 
 const decideContactKey = vi.fn(async (..._args: unknown[]) => true);
 const importContactKey = vi.fn(async (..._args: unknown[]) => ({ ok: true as const, fingerprint: "AB".repeat(20), userId: "Alice <alice@example.com>" }));

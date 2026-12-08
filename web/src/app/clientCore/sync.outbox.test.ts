@@ -15,12 +15,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { Call, CallResult, JmapClient } from "./jmap/client";
-import { JmapMethodError } from "./jmap/client";
-import type { EmailSubmission } from "./jmap/types";
-import { MailStore } from "./store";
-import { SyncEngine } from "./sync";
-import { outboxCount } from "../app/ui/outbox";
+import type { Call, CallResult, JmapClient } from "@mailroom/client-core/jmap";
+import { JmapMethodError } from "@mailroom/client-core/jmap";
+import type { EmailSubmission } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
+import { SyncEngine } from "@mailroom/client-core/sync";
+import { outboxCount } from "../ui/outbox";
 
 const ACCOUNT = "U1";
 const SESSION = { capabilities: { "urn:ietf:params:jmap:core": { maxCallsInRequest: 64 } } };

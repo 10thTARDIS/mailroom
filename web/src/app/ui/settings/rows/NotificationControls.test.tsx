@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { QuietHours } from "../../../../core/jmap/types";
+import type { QuietHours } from "@mailroom/client-core/jmap";
 
 vi.mock("../../../state", () => ({ useApp: () => ({}), useMailState: () => ({}) }));
 

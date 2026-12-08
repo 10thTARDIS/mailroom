@@ -28,7 +28,7 @@
 // answered") and it is what makes the fact useful: most first-time recipients
 // have no Contact row at all.
 
-import type { Contact, RecipientKeyInfo } from "../../../core/jmap/types";
+import type { Contact, RecipientKeyInfo } from "@mailroom/client-core/jmap";
 
 export type ChipKeyFact = "held" | "none" | "unknown" | "expired" | "revoked";
 

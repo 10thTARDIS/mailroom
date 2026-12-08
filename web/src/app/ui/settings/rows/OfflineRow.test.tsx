@@ -10,9 +10,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import { makeFakeIndexedDB } from "../../../../core/idbShim.testdata";
-import type { FakeIndexedDB } from "../../../../core/idbShim.testdata";
-import { MailStore } from "../../../../core/store";
+import { makeFakeIndexedDB } from "../../../../../../packages/client-core/src/idbShim.testdata";
+import type { FakeIndexedDB } from "../../../../../../packages/client-core/src/idbShim.testdata";
+import { MailStore } from "@mailroom/client-core/sync";
 
 let store: MailStore;
 vi.mock("../../../state", () => ({

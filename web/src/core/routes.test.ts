@@ -16,8 +16,8 @@ import {
   viewRoute,
 } from "./routes";
 import type { Route } from "./routes";
-import { viewFromHash } from "./views";
-import type { View } from "./views";
+import { viewFromHash } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
 
 // The route table (#373). What is worth pinning here is not that a string is
 // built — it is that the URL is now the single statement of what is on screen,

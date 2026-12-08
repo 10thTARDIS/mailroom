@@ -15,12 +15,14 @@
 //
 // DISMISSAL IS PER KEY PER STATE. Dismissing "expires on 2 Nov" stores
 // `<keyId>:expiring`; when the key then expires the warning is `<keyId>:expired`
-// and comes back, because it is a new fact. Stored in localStorage (a device
-// preference, like the tray's open state), in try/catch: a browser with storage
-// disabled loses the memory, never the app.
+// and comes back, because it is a new fact. Stored in the host's key-value
+// storage (a device preference, like the tray's open state), which the CALLER
+// passes: this module never reaches for a global. In try/catch: a host whose
+// storage is denied loses the memory, never the app.
 
 import { isExpiringSoon } from "./userKeys";
 import type { Id, Identity, UserKey } from "./jmap/types";
+import type { KeyValueStorage } from "./storage";
 
 export interface KeyExpiryWarning {
   keyId: Id;
@@ -75,20 +77,11 @@ export function visibleWarnings(
   return warnings.filter((w) => !dismissed.has(warningKey(w)));
 }
 
-type StorageLike = Pick<Storage, "getItem" | "setItem">;
+type StorageLike = Pick<KeyValueStorage, "getItem" | "setItem">;
 
-function storageOrNull(storage?: StorageLike): StorageLike | null {
-  if (storage) return storage;
+export function loadDismissedWarnings(storage: StorageLike): Set<string> {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-export function loadDismissedWarnings(storage?: StorageLike): Set<string> {
-  try {
-    const raw = storageOrNull(storage)?.getItem(DISMISSED_KEY_WARNINGS);
+    const raw = storage.getItem(DISMISSED_KEY_WARNINGS);
     if (!raw) return new Set();
     const parsed: unknown = JSON.parse(raw);
     return new Set(Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === "string") : []);
@@ -105,13 +98,13 @@ export function loadDismissedWarnings(storage?: StorageLike): Set<string> {
 export function dismissWarning(
   w: Pick<KeyExpiryWarning, "keyId" | "state">,
   current: readonly KeyExpiryWarning[],
-  storage?: StorageLike,
+  storage: StorageLike,
 ): Set<string> {
   const live = new Set(current.map(warningKey));
   const next = new Set([...loadDismissedWarnings(storage)].filter((k) => live.has(k)));
   next.add(warningKey(w));
   try {
-    storageOrNull(storage)?.setItem(DISMISSED_KEY_WARNINGS, JSON.stringify([...next]));
+    storage.setItem(DISMISSED_KEY_WARNINGS, JSON.stringify([...next]));
   } catch {
     /* see the header: the memory is lost, the app is not */
   }

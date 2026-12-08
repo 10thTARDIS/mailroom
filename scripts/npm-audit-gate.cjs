@@ -3,14 +3,14 @@
 //
 // The web job's dependency gate.
 //
-//   node scripts/npm-audit-gate.cjs              (run in web/; calls npm audit twice)
+//   node scripts/npm-audit-gate.cjs              (run at the repository root, the npm workspace root; calls npm audit twice)
 //   node scripts/npm-audit-gate.cjs --self-test  (no npm; exercises the rules)
 //
 // Rules:
 //   1. What ships (production dependencies) may carry NO high or critical
 //      advisory. Nothing can be allowlisted here.
 //   2. The full tree (build and test tools included) may carry a high or
-//      critical advisory only if web/audit-allow.json lists its GHSA id with a
+//      critical advisory only if audit-allow.json lists its GHSA id with a
 //      reason and an expiry date no more than 90 days away. Past the date the
 //      gate fails again, so an exception is always visible and temporary.
 //   3. An entry that matches nothing current is reported so it can be removed;

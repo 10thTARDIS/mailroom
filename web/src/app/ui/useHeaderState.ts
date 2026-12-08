@@ -21,8 +21,8 @@
 
 import { useMemo } from "react";
 
-import { headerState } from "../../core/headerState";
-import type { HeaderAccount, HeaderState } from "../../core/headerState";
+import { headerState } from "@mailroom/client-core/mail";
+import type { HeaderAccount, HeaderState } from "@mailroom/client-core/mail";
 import { useMailState } from "../state";
 import { useAccounts } from "./useAccounts";
 

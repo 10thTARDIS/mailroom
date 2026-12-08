@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { censusSentence, countText, desklineSentence, shapeSentence, wouldSentence } from "./sentences";
-import type { FolderCensus, SetupCounts } from "../../../core/jmap/types";
+import type { FolderCensus, SetupCounts } from "@mailroom/client-core/jmap";
 
 // Every sentence day-one says is a claim about thousands of somebody's messages,
 // made immediately before a bulk write. Two properties are asserted for each: a

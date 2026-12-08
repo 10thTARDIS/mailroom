@@ -7,7 +7,7 @@
 
 import sources from "./testdata/quote-sources.json";
 import received from "./testdata/quote-received.json";
-import type { BlobId } from "../../../core/jmap/types";
+import type { BlobId } from "@mailroom/client-core/jmap";
 import { formatQuote } from "./quote";
 import type { Quote, QuotePart } from "./quote";
 

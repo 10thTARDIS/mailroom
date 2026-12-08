@@ -21,7 +21,7 @@
 //                   have to be narrowed to something that cannot carry a
 //                   sentence, a direction change or a lie.
 
-import type { AttachmentScan, AttachmentScanPart, EmailBodyPart } from "../../../core/jmap/types";
+import type { AttachmentScan, AttachmentScanPart, EmailBodyPart } from "@mailroom/client-core/jmap";
 import type { MessageKey } from "../../i18n";
 import { t } from "../../i18n";
 import { previewKind } from "../attachmentPreviewPolicy";

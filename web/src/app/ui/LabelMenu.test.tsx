@@ -10,10 +10,10 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { LabelChange } from "../../core/actions";
-import type { Area, Email, Label } from "../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../core/store";
-import type { MailState } from "../../core/store";
+import type { LabelChange } from "@mailroom/client-core/sync";
+import type { Area, Email, Label } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
+import type { MailState } from "@mailroom/client-core/sync";
 
 let state: MailState;
 let liveStore: MailStore;

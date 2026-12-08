@@ -24,9 +24,9 @@ import { SettingsLink } from "../SettingsLink";
 import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { ApiKey, Id, PendingAction } from "../../../../core/jmap/types";
+import type { ApiKey, Id, PendingAction } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
-import { keyDateLong } from "../../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import type { StateFact } from "../SettingsRow";
 import type { ApiKeysApi } from "../apikeys/api";
 import { CreateKeyDialog } from "../apikeys/CreateKeyDialog";

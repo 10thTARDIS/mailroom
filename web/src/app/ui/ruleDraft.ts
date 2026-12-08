@@ -6,8 +6,8 @@
 // desk as it is on the list, and two copies of this function would be two
 // different rules from the same message.
 
-import type { EffectiveEmail } from "../../core/store";
-import { suggestionsFor } from "../../core/ruleFromMessage";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import { suggestionsFor } from "@mailroom/client-core/mail";
 import type { RuleDraft } from "./RuleEditor";
 
 /**

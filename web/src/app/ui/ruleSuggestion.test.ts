@@ -9,12 +9,12 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import type { LabelChange } from "../../core/actions";
-import type { AreaRuleSuggestion, Area, Email, Id, Label } from "../../core/jmap/types";
-import { MailStore } from "../../core/store";
+import type { LabelChange } from "@mailroom/client-core/sync";
+import type { AreaRuleSuggestion, Area, Email, Id, Label } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
 import type { Toast } from "../state";
 import { movableSenderAddress, offerRuleSuggestion } from "./ruleSuggestion";
-import { UNDO_TTL_MS } from "../../core/undo";
+import { UNDO_TTL_MS } from "@mailroom/client-core/sync";
 
 function label(id: string): Label {
   return { id, name: id, color: null, parentId: null, mirrorToImap: false, keyword: null, tab: null };

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { Area, Label } from "../../../core/jmap/types";
+import type { Area, Label } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { areaProvenanceKey, labelColor, messageLabels } from "./labels";
 import type { LabelledMessage } from "./labels";

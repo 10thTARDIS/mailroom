@@ -2,7 +2,7 @@
 
 // Approval-request fixtures for the API keys tests (#49).
 
-import type { ApiKey, OAuthClient, PendingAction } from "../../../../core/jmap/types";
+import type { ApiKey, OAuthClient, PendingAction } from "@mailroom/client-core/jmap";
 
 // A HOSTILE request: the subject tries to close the summary's quotes and invent
 // clauses, carries a right-to-left override, and a fake "(+0 more)"; one

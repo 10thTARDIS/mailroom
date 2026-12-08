@@ -23,7 +23,7 @@
 // remote tracking. That is the whole reason we rehydrate to `data:` rather than
 // pointing the sandboxed (opaque-origin) iframe at the download URL directly.
 
-import type { AttachmentScan, EmailBodyPart } from "../../core/jmap/types";
+import type { AttachmentScan, EmailBodyPart } from "@mailroom/client-core/jmap";
 import { isWithheld } from "./attachmentScanPolicy";
 
 /** One inline part: the normalized Content-ID, the blobId that names its

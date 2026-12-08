@@ -16,7 +16,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
 import type { Route } from "../../core/routes";
-import { MailStore } from "../../core/store";
+import { MailStore } from "@mailroom/client-core/sync";
 
 const store = new MailStore(null);
 let current: Route = { page: "settings", section: null };

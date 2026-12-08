@@ -59,7 +59,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { EffectiveEmail } from "../../core/store";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import type {
   BlobId,
   ComposeSnippet,
@@ -68,11 +68,11 @@ import type {
   EmailAddress,
   Id,
   Identity,
-} from "../../core/jmap/types";
-import { CAP_PGP } from "../../core/jmap/types";
-import { formatWake } from "../../core/snooze";
-import { markdownToHtml } from "../../core/markdown";
-import { automaticSignatureBody } from "../../core/snippets";
+} from "@mailroom/client-core/jmap";
+import { CAP_PGP } from "@mailroom/client-core/jmap";
+import { formatWake } from "@mailroom/client-core/mail";
+import { markdownToHtml } from "@mailroom/client-core/mail";
+import { automaticSignatureBody } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../state";
 import { htmlBodyTruncated, htmlToRender, plainBody } from "./bodyChoice";
 import { ImportKeyDialog } from "./ImportKeyDialog";
@@ -97,10 +97,10 @@ import { SendStatusLine } from "./compose/SendStatusLine";
 import { willNotSignReason, willSign } from "./compose/sendLine";
 import { EncryptSwitch } from "./compose/EncryptSwitch";
 import { addressesToLookUp, encryptOffer } from "./compose/encryptOffer";
-import type { RecipientKeyInfo } from "../../core/jmap/types";
-import { heldKeyForAddress, refreshOutcome } from "../../core/keyLifecycle";
-import type { ComposeRefreshResult } from "../../core/keyLifecycle";
-import { keyOutcome } from "../../core/userKeys";
+import type { RecipientKeyInfo } from "@mailroom/client-core/jmap";
+import { heldKeyForAddress, refreshOutcome } from "@mailroom/client-core/mail";
+import type { ComposeRefreshResult } from "@mailroom/client-core/mail";
+import { keyOutcome } from "@mailroom/client-core/mail";
 import { chipKeyFact, chipKeyFactFromLookup, chipLabel } from "./compose/chips";
 import type { Chip, ChipKeyFact } from "./compose/chips";
 import {

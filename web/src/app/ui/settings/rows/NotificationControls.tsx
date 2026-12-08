@@ -21,7 +21,7 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { PushMode, QuietHours } from "../../../../core/jmap/types";
+import type { PushMode, QuietHours } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import { readDeviceMode, setDeviceMode } from "../../../push";
 import type { PushStatus } from "../../../push";

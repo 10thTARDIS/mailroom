@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Mailroom web app (PWA) + shared TS client-core (spec docs/mailroom-spec.md §12).",
+  "description": "Mailroom web app (PWA); consumes @mailroom/client-core (spec docs/mailroom-spec.md §12, ADR-060).",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
+    "@mailroom/client-core": "*",
     "@tiptap/core": "3.33.0",
     "@tiptap/extension-file-handler": "3.33.0",
     "@tiptap/extension-image": "3.33.0",

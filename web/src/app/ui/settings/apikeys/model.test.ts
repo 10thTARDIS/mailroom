@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { ApiKeysCapability } from "../../../../core/jmap/types";
+import type { ApiKeysCapability } from "@mailroom/client-core/jmap";
 import { APP_MANUAL, APP_UNVERIFIED, APP_VERIFIED, HOSTILE_SEND, KEY, RLO } from "./fixtures.testdata";
 import {
   appIdentity,
