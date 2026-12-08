@@ -219,6 +219,10 @@ var keyPolicies = map[string]keyPolicy{
 	"Account/changes":   sessionOnly(whyCredentials),
 	"Account/set":       sessionOnly(whyCredentials),
 	"Account/getHealth": sessionOnly(whyCredentials),
+	"Account/retryStuckChanges": sessionOnly("clearing or retrying the changes the panel " +
+		"warns about is a person's decision, never a key's"),
+	"Account/dismissStuckChanges": sessionOnly("clearing or retrying the changes the panel " +
+		"warns about is a person's decision, never a key's"),
 	"Account/oauthStart": sessionOnly("connecting a mailbox grants this server full control of it; " +
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),

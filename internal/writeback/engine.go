@@ -574,10 +574,18 @@ func (e *Engine) applyOne(ctx context.Context, in store.Intent, w IMAPWriter, st
 // the user's copies.
 func (e *Engine) applyToEveryCopy(ctx context.Context, in store.Intent, p intentPayload, targets []store.ProvenanceTarget, w IMAPWriter, st *pass) error {
 	var failures []error
+	attempted := 0
 	for _, t := range targets {
+		attempted++
 		destroyed, err := e.applyToTarget(ctx, in.Op, p, t, w)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s uid %d: %w", t.IMAPName, t.UID, err))
+			if imapsync.IsSelectFailure(err) {
+				// A refused or dropped SELECT leaves the connection with no
+				// mailbox selected: end this attempt here, before any further
+				// command goes down it. The retry starts fresh.
+				break
+			}
 			continue
 		}
 		// THE SERVER NOW HOLDS WHAT WE STORED, SO OUR RECORD OF THE COPY MUST SAY
@@ -606,8 +614,8 @@ func (e *Engine) applyToEveryCopy(ctx context.Context, in store.Intent, p intent
 		// operator reading a dead_reason whether mail is half-mirrored, and a
 		// single joined error string cannot say how many copies there were.
 		return e.failTransient(ctx, in, st, fmt.Errorf(
-			"applied to %d of %d live copies in this account, %d failed: %w",
-			len(targets)-len(failures), len(targets), len(failures), errors.Join(failures...)))
+			"applied to %d of %d live copies in this account, %d failed, %d not attempted: %w",
+			attempted-len(failures), len(targets), len(failures), len(targets)-attempted, errors.Join(failures...)))
 	}
 	return e.markApplied(ctx, in, st)
 }

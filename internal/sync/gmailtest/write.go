@@ -344,7 +344,7 @@ func (c *conn) create(tag, args string) {
 func (c *conn) uidStore(tag, args string) {
 	s := c.s
 	if c.selected == nil {
-		c.put("%s BAD No mailbox selected", tag)
+		c.put("%s BAD [CLIENTBUG] This command is only valid in the selected state", tag)
 		return
 	}
 	setStr, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
@@ -480,7 +480,7 @@ func applySet(cur, values []string, op byte, _ bool) []string {
 func (c *conn) uidMoveCopy(tag, verb, args string) {
 	s := c.s
 	if c.selected == nil {
-		c.put("%s BAD No mailbox selected", tag)
+		c.put("%s BAD [CLIENTBUG] This command is only valid in the selected state", tag)
 		return
 	}
 	if verb == "MOVE" && s.NoMove {
@@ -533,7 +533,7 @@ func containsMsg(mb *Mailbox, m *Message) bool {
 func (c *conn) expunge(tag, setStr string) {
 	s := c.s
 	if c.selected == nil {
-		c.put("%s BAD No mailbox selected", tag)
+		c.put("%s BAD [CLIENTBUG] This command is only valid in the selected state", tag)
 		return
 	}
 	s.mu.Lock()

@@ -5840,7 +5840,16 @@ async function installOAuthFixture(page) {
     const health = [
       {
         id: fx.reauthId, name: "Work (Outlook)", syncStatus: status(), deliveryFailures: { count: 0, recent: [] },
-        deadLetters: { count: 0, reasons: [] }, sendQuota: { sent: 0, limit: 300 }, writeback: { enabled: true, suppressedIntents: 0 },
+        // STUCK CHANGES (#216): two changes that gave up, one ten weeks ago, so the panel's
+        // per-change Retry and Dismiss, Retry all and Dismiss all are all on the page.
+        deadLetters: {
+          count: 2,
+          reasons: ["gave up after 5 attempts: NO [UNAVAILABLE] Temporary failure, please retry", "gave up after 5 attempts: connection reset"],
+          items: [
+            { id: "01JB0000000000000000STCK02", op: "+flag", reason: "gave up after 5 attempts: connection reset", failedAt: new Date(Date.now() - 2 * 86400000).toISOString(), attempts: 5 },
+            { id: "01JB0000000000000000STCK01", op: "move", reason: "gave up after 5 attempts: NO [UNAVAILABLE] Temporary failure, please retry", failedAt: new Date(Date.now() - 70 * 86400000).toISOString(), attempts: 5 },
+          ],
+        }, sendQuota: { sent: 0, limit: 300 }, writeback: { enabled: true, suppressedIntents: 0 },
         auth: { kind: "oauth2", provider: "microsoft", state: "needs_reauth", reason: "invalid_grant", stateChangedAt: "2026-10-27T08:00:00Z", lastRefreshAt: "2026-10-27T07:00:00Z" },
       },
       {
@@ -5933,11 +5942,12 @@ async function openOAuthAccount(page, id) {
 /** Every button in scope is named by (at least) its visible words (WCAG 2.5.3). */
 async function oauthButtonNameProblems(page, cdp, scope) {
   const ids = await page.evaluate((s) => {
-    let n = 0;
+    // One counter for the page: a per-call counter handed the same id to buttons of two scopes.
+    window.__a11yOauthN = window.__a11yOauthN || 0;
     return [...document.querySelectorAll(s + " button")]
       .filter((b) => b.offsetParent !== null)
       .map((b) => {
-        if (!b.id) b.id = "a11y-oauth-b-" + n++;
+        if (!b.id) b.id = "a11y-oauth-b-" + window.__a11yOauthN++;
         return { id: b.id, text: (b.textContent || "").trim() };
       });
   }, scope);
@@ -5990,6 +6000,47 @@ async function oauthSurfaces(page, cdp) {
         if (names.count !== 2 || names.bad.length) problems.push("Connect buttons: " + JSON.stringify(names));
         const bnames = await oauthButtonNameProblems(page, cdp, ".reconnect-banner");
         if (bnames.count !== 2 || bnames.bad.length) problems.push("banner buttons: " + JSON.stringify(bnames));
+
+        // ---- stuck changes (#216): the list, its actions, and that nothing is hidden ----
+        const stuck = await page.evaluate(() => {
+          const card = [...document.querySelectorAll(".health-card")].find((c) => /Work \(Outlook\)/.test(c.textContent));
+          const items = card ? [...card.querySelectorAll(".health-stuck-item")] : [];
+          return {
+            found: !!card,
+            items: items.length,
+            ages: items.map((i) => (i.textContent.match(/Failed ([^(]*)\(/) || [])[1] || ""),
+            hidden: card ? card.querySelectorAll("details, [aria-expanded]").length : -1,
+            buttons: card ? [...card.querySelectorAll(".health-stuck-actions button")].map((b) => b.textContent) : [],
+            warn: card ? /Needs attention/.test(card.textContent) : false,
+          };
+        });
+        if (!stuck.found || stuck.items !== 2) problems.push("stuck changes: expected two listed on the Work (Outlook) card: " + JSON.stringify(stuck));
+        else {
+          if (!/10 weeks ago/.test(stuck.ages[1] || "")) problems.push("stuck changes: the old change does not say how long ago it failed: " + JSON.stringify(stuck.ages));
+          if (stuck.hidden !== 0) problems.push("stuck changes: a disclosure hides part of the card (" + stuck.hidden + ")");
+          if (stuck.buttons.join("|") !== "Retry|Dismiss|Retry|Dismiss|Retry all|Dismiss all") problems.push("stuck changes: buttons " + JSON.stringify(stuck.buttons));
+          if (!stuck.warn) problems.push("stuck changes: the card does not say Needs attention while changes are stuck");
+          const snames = await oauthButtonNameProblems(page, cdp, ".health-stuck-actions");
+          if (snames.count !== 6 || snames.bad.length) problems.push("stuck-change buttons: " + JSON.stringify(snames));
+        }
+        // At phone width every change and button stays inside the page.
+        const phone = { width: 375, height: 800 };
+        const wide = page.viewport();
+        await page.setViewport(Object.assign({}, wide, phone));
+        try {
+          const fit = await page.evaluate(() => {
+            const bad = [];
+            const vw = document.documentElement.clientWidth;
+            for (const el of document.querySelectorAll(".health-stuck-item, .health-stuck-actions button")) {
+              const r = el.getBoundingClientRect();
+              if (r.right > vw + 1 || r.left < -1) bad.push((el.textContent || "").trim().slice(0, 30));
+            }
+            return { bad, overflow: document.documentElement.scrollWidth - vw };
+          });
+          if (fit.bad.length || fit.overflow > 1) problems.push("stuck changes at 375px: " + JSON.stringify(fit));
+        } finally {
+          await page.setViewport(wide);
+        }
       }
 
       // ---- the honesty interstitial -----------------------------------------

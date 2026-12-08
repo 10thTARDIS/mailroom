@@ -34,7 +34,13 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import type { Account, AccountHealth, Id, OperatorNotice } from "../../core/jmap/types";
+import type {
+  Account,
+  AccountHealth,
+  Id,
+  OperatorNotice,
+  StuckChangesResponse,
+} from "../../core/jmap/types";
 import type { JmapClient } from "../../core/jmap/client";
 import { useApp, useMailState } from "../state";
 import type { AccountTone } from "./desk/DeskRow";
@@ -127,6 +133,17 @@ export interface AccountsSnapshot {
    * before this is called, but not a general "read-after-write" guarantee.
    */
   reload: () => Promise<void>;
+  /**
+   * Retry or dismiss stuck changes of one mail account (#216), then re-read the
+   * health so the list and "Needs attention" reflect what the server now says.
+   * Resolves to the server's per-change answers (a refusal carries its reason);
+   * rejects only when the call itself failed.
+   */
+  resolveStuck: (
+    action: "retry" | "dismiss",
+    mailAccountId: string,
+    ids: string[] | "all",
+  ) => Promise<StuckChangesResponse>;
 }
 
 // -- the module-level cache --------------------------------------------------
@@ -295,6 +312,21 @@ export function useAccounts(): AccountsSnapshot {
     await loadAccounts(client, accountId);
   }, [client, accountId]);
 
+  const resolveStuck = useCallback(
+    async (action: "retry" | "dismiss", mailAccountId: string, ids: string[] | "all") => {
+      const res =
+        action === "retry"
+          ? await client.accountRetryStuckChanges(mailAccountId, ids)
+          : await client.accountDismissStuckChanges(mailAccountId, ids);
+      // A read already in flight is joined, not repeated (loadAccounts), and its
+      // answer may predate this write: let it finish, then ask again.
+      if (inFlight) await inFlight;
+      await loadAccounts(client, accountId ?? "");
+      return res;
+    },
+    [client, accountId],
+  );
+
   return useMemo(() => {
     const names = identityNames(state.identities);
     const ids = [...new Set([...names.keys(), ...Object.keys(remote.accounts ?? {})])].sort(
@@ -345,6 +377,7 @@ export function useAccounts(): AccountsSnapshot {
       searchStalenessSeconds: remote.searchStalenessSeconds,
       operatorNotices: remote.operatorNotices,
       reload,
+      resolveStuck,
     };
-  }, [state.identities, remote, reload]);
+  }, [state.identities, remote, reload, resolveStuck]);
 }

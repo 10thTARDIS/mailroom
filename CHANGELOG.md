@@ -9,6 +9,13 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.108 (in progress).**
+
+### Fixes
+
+- **Changes that could not be applied to your mail server can now be retried or dismissed.** In the account health panel, each stuck change now says how long ago it failed (for example "10 weeks ago") and has its own Retry and Dismiss buttons, with Retry all and Dismiss all for the account. Retry checks that the message is still there and that the change still makes sense (a move to a folder the message is already in is simply cleared), then tries it again; if it cannot be retried, it says why. Retry never overrides a switch that stops Mailroom writing to your mail server. Dismissing gives up on the change for good, and once nothing is stuck the account no longer shows "Needs attention".
+- When a mail server refused to open a folder, Mailroom could still send the next change down that connection and get a confusing "only valid in the selected state" error. A refused folder now ends that attempt cleanly, and the retry starts fresh.
+
 ## [1.108.0-beta.1] — 2026-12-08
 
 **v1.108 beta 1: Gmail accounts sync.** A Gmail account connected with Sign in with Google now syncs: Mailroom checks its size first, then imports newest first within Gmail's download limits. Changes you make in Mailroom are not sent back to Gmail yet.
