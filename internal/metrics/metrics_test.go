@@ -34,6 +34,9 @@ func TestMetricsAreGatherableAfterObservation(t *testing.T) {
 	m.ActionQueueDepth.WithLabelValues("account-1").Set(3)
 	m.WritebackFailuresTotal.WithLabelValues("account-1").Inc()
 	m.IndexCursorLagSeconds.Set(1.5)
+	m.SearchIndexRebuilding.Set(1)
+	m.SearchIndexSchemaVersion.WithLabelValues("min").Set(3)
+	m.SearchIndexSchemaVersion.WithLabelValues("max").Set(4)
 	m.JobQueueDepth.Set(7)
 	m.JobDeadLettersTotal.WithLabelValues("snooze").Inc()
 	m.OutboundLedgerLevel.WithLabelValues("account-1").Set(0.5)
@@ -57,6 +60,8 @@ func TestMetricsAreGatherableAfterObservation(t *testing.T) {
 		"mailroom_action_queue_depth",
 		"mailroom_writeback_failures_total",
 		"mailroom_index_cursor_lag_seconds",
+		"mailroom_search_index_rebuilding",
+		"mailroom_search_index_schema_version",
 		"mailroom_job_queue_depth",
 		"mailroom_job_dead_letters_total",
 		"mailroom_outbound_ledger_level",

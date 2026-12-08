@@ -35,6 +35,8 @@ The proxy or firewall is the only thing that scopes it.
 | `mailroom_sync_disabled_accounts{user}` | Above 0: mail is not arriving for an account (failed validation or paused). |
 | `mailroom_action_queue_depth`, `mailroom_writeback_failures_total` | Changes owed to the provider; repeated failures. |
 | `mailroom_index_cursor_lag_seconds` | Search index behind. |
+| `mailroom_search_index_rebuilding` | Users whose search index is being rebuilt from the store right now. Non-zero for a while after an upgrade that changes the index schema; searches keep using the old index until the new one is swapped in. Stuck above 0 means a rebuild is not finishing: look for `search: index rebuild abandoned`. |
+| `mailroom_search_index_schema_version{bound="min"\|"max"}` | Lowest and highest index schema version across users. They differ while an upgrade's rebuilds are rolling through; equal means every index is on one version. Absent until the first index reports. Carries no user id. |
 | `mailroom_job_queue_depth`, `mailroom_job_dead_letters_total{kind}` | Backlog; jobs that exhausted retries. |
 | `mailroom_outbound_ledger_level{account}` | Sends drawn from today's budget (UTC). |
 | `mailroom_scanner_signature_published_timestamp_seconds` | Alert on `time() - x > 259200` (3 days). Zero means unknown, treated as stale. Read within seconds of boot, then every 10 minutes. |
@@ -106,6 +108,14 @@ docker compose -f deploy/compose.yml logs mailroom | grep 'sync pass complete'
 
 A WARN naming a disabled account, a scanner that is unreachable, or `PGP ROOT MISMATCH` (ERROR) is
 not benign. See [troubleshooting](troubleshooting.md).
+
+### Search index rebuild log lines
+
+A rebuild writes a start and an end line, both with the user id:
+
+- `search: rebuilding index` (INFO) with `reason`, `have_version` and `want_version`.
+- `search: index rebuilt` (INFO) with `from_version`, `to_version`, `documents` written and `took`.
+- `search: index rebuild abandoned` (WARN) with the error, when a rebuild fails or is cancelled. The previous index keeps serving and the rebuild is retried on the next pass.
 
 ## Find slow queries
 
