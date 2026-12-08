@@ -304,3 +304,13 @@ func RetryAfterOf(err error) time.Duration {
 	}
 	return 0
 }
+
+// IsSelectFailure reports that err is a SELECT or EXAMINE that failed (a NO or
+// BAD reply, or the connection dropping during it). Such a failure leaves the
+// connection with no mailbox selected, so a caller applying a change must end
+// that attempt rather than send another command on the same connection: the
+// retry starts fresh.
+func IsSelectFailure(err error) bool {
+	var oe *Error
+	return errors.As(err, &oe) && oe.Op == "select"
+}

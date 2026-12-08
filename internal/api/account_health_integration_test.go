@@ -236,3 +236,113 @@ func TestAccountGetHealthPendingIntentCount(t *testing.T) {
 		t.Errorf("other user's pendingIntentCount = %v, want 2", got)
 	}
 }
+
+// #216: the stuck changes Account/getHealth lists can be retried or dismissed,
+// and the account stops reporting them once none is left.
+func TestAccountStuckChangesRetryAndDismiss(t *testing.T) {
+	h := newAPIHarness(t)
+	ctx := context.Background()
+	f := seedAPIUser(t, h.super, "stuck-"+store.NewULID().String())
+
+	seed := func(op, payload string, ago string) string {
+		t.Helper()
+		id := store.NewULID().String()
+		if _, err := h.super.Exec(ctx, `
+			INSERT INTO app.writeback_intents (id, user_id, message_id, account_id, op, payload,
+			        idempotency_key, state, attempts, dead_reason, failed_at)
+			VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,'dead',5,'gave up after 5 attempts: NO [UNAVAILABLE]',
+			        now() - $8::interval)`,
+			id, f.UserID.String(), f.MessageID.String(), f.AccountID.String(), op, payload,
+			"stuck-"+id, ago); err != nil {
+			t.Fatalf("seed: %v", err)
+		}
+		return id
+	}
+	health := func() map[string]any {
+		t.Helper()
+		res := call(t, h.api.accountGetHealth, f.UserID, map[string]any{})
+		return res["list"].([]any)[0].(map[string]any)["deadLetters"].(map[string]any)
+	}
+	args := func(extra map[string]any) map[string]any {
+		m := map[string]any{"mailAccountId": f.AccountID.String()}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+
+	old := seed("+flag", `{"flag":"\\Seen"}`, "70 days")
+	recent := seed("+flag", `{"flag":"\\Flagged"}`, "1 day")
+	vanishing := seed("+kw", `{"keyword":"$Later"}`, "2 days")
+
+	dl := health()
+	items := dl["items"].([]any)
+	if dl["count"].(float64) != 3 || len(items) != 3 {
+		t.Fatalf("deadLetters = %v, want 3 items", dl)
+	}
+	first := items[0].(map[string]any)
+	if first["id"] != recent && first["id"] != vanishing || first["failedAt"] == "" {
+		t.Errorf("items are not newest-failure first: %v", items)
+	}
+	if last := items[2].(map[string]any); last["id"] != old {
+		t.Errorf("the oldest failure (%s) should come last, got %v", old, last["id"])
+	}
+
+	// Neither method takes an argument-less call (an omitted ids must never mean all).
+	for _, m := range []methodFn{h.api.accountRetryStuckChanges, h.api.accountDismissStuckChanges} {
+		if _, mErr := m(ctx, f.UserID, mustJSON(t, args(nil))); mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("a call naming neither ids nor all = %+v, want invalidArguments", mErr)
+		}
+	}
+	// An API key may not call them.
+	keyCtx := withPrincipal(ctx, &keyPrincipal{key: store.APIKey{Name: "agent"}})
+	if _, mErr := h.api.accountDismissStuckChanges(keyCtx, f.UserID, mustJSON(t, args(map[string]any{"all": true}))); mErr == nil ||
+		mErr.Type != errForbidden {
+		t.Errorf("dismiss as an API key = %+v, want forbidden", mErr)
+	}
+
+	// Retry one; the message vanishes for another, which is refused with a reason.
+	var mailboxID string
+	if err := h.super.QueryRow(ctx,
+		`SELECT mailbox_id FROM app.message_provenance WHERE message_id = $1 LIMIT 1`, f.MessageID.String()).Scan(&mailboxID); err != nil {
+		t.Fatalf("fixture message has no provenance: %v", err)
+	}
+	if _, err := h.super.Exec(ctx, `DELETE FROM app.message_provenance WHERE message_id = $1`, f.MessageID.String()); err != nil {
+		t.Fatal(err)
+	}
+	res := call(t, h.api.accountRetryStuckChanges, f.UserID, args(map[string]any{"ids": []string{old}}))
+	r := res["results"].([]any)[0].(map[string]any)
+	if r["outcome"] != "refused" || r["reason"] == "" || res["refused"].(float64) != 1 {
+		t.Errorf("retry of a vanished message = %v, want refused with a reason", res)
+	}
+	if got := health()["count"].(float64); got != 3 {
+		t.Errorf("a refused retry changed the stuck count to %v", got)
+	}
+
+	// Restore the message's copy; retry now requeues and the change leaves the panel.
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.message_provenance (id, user_id, message_id, account_id,
+	        mailbox_id, uid, uidvalidity) VALUES ($1,$2,$3,$4,$5,9,1)`,
+		store.NewULID().String(), f.UserID.String(), f.MessageID.String(), f.AccountID.String(), mailboxID); err != nil {
+		t.Fatal(err)
+	}
+	res = call(t, h.api.accountRetryStuckChanges, f.UserID, args(map[string]any{"ids": []string{old}}))
+	if res["requeued"].(float64) != 1 {
+		t.Fatalf("retry = %v, want 1 requeued", res)
+	}
+	if got := health()["count"].(float64); got != 2 {
+		t.Errorf("stuck count after one retry = %v, want 2", got)
+	}
+
+	// Dismiss one, then dismiss all: the panel and "Needs attention" are clear.
+	res = call(t, h.api.accountDismissStuckChanges, f.UserID, args(map[string]any{"ids": []string{recent}}))
+	if res["dismissed"].(float64) != 1 {
+		t.Fatalf("dismiss = %v", res)
+	}
+	res = call(t, h.api.accountDismissStuckChanges, f.UserID, args(map[string]any{"all": true}))
+	if res["dismissed"].(float64) != 1 {
+		t.Fatalf("dismiss all = %v, want the one remaining", res)
+	}
+	if dl := health(); dl["count"].(float64) != 0 || len(dl["items"].([]any)) != 0 {
+		t.Errorf("deadLetters after dismissing everything = %v, want empty", dl)
+	}
+}

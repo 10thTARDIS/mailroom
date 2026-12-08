@@ -212,7 +212,9 @@ func gmailReservedLabelName(name string) bool {
 // write translated to Gmail's primitive (applyGmailToTarget).
 func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p intentPayload, targets []store.ProvenanceTarget, w IMAPWriter, g GmailWriter, st *pass) error {
 	var failures []error
+	attempted := 0
 	for _, t := range targets {
+		attempted++
 		res, err := e.applyGmailToTarget(ctx, in.Op, p, t, w, g, st)
 		if err != nil {
 			var dead deadError
@@ -222,6 +224,9 @@ func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p i
 				return e.deadLetter(ctx, in, st, "", dead.reason)
 			}
 			failures = append(failures, fmt.Errorf("%s uid %d: %w", t.IMAPName, t.UID, err))
+			if imapsync.IsSelectFailure(err) {
+				break // no mailbox is selected any more: end this attempt (see applyToEveryCopy)
+			}
 			continue
 		}
 		if res.flagsAdd != nil || res.flagsRemove != nil {
@@ -242,8 +247,8 @@ func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p i
 	}
 	if len(failures) > 0 {
 		return e.failTransient(ctx, in, st, fmt.Errorf(
-			"applied to %d of %d live copies in this account, %d failed: %w",
-			len(targets)-len(failures), len(targets), len(failures), errors.Join(failures...)))
+			"applied to %d of %d live copies in this account, %d failed, %d not attempted: %w",
+			attempted-len(failures), len(targets), len(failures), len(targets)-attempted, errors.Join(failures...)))
 	}
 	return e.markApplied(ctx, in, st)
 }

@@ -1602,7 +1602,17 @@ CREATE TABLE app.writeback_intents (
   -- better is a DRIFT failure whose diff is one line moving. (claimed_at held
   -- this spot until 00057; the warning moved down with the new last column.)
   source        text,
+  -- STUCK CHANGES (migration 00109, #216). failed_at: when the intent gave up
+  -- (NULL on rows that died earlier; read as COALESCE(failed_at, claimed_at,
+  -- created_at)). discarded_at / discarded_by: a person dismissed it from the
+  -- account health panel ('user'), or a retry found it already done
+  -- ('retry_check'). NULL on every other row.
+  failed_at     timestamptz,
+  discarded_at  timestamptz,
+  discarded_by  text,
   UNIQUE (user_id, idempotency_key),
+  CONSTRAINT writeback_intents_discarded_by_known CHECK (
+    discarded_by IS NULL OR discarded_by IN ('user', 'retry_check')),
   CONSTRAINT writeback_intents_source_known CHECK (
     source IS NULL OR source IN
       ('user', 'rule', 'ml', 'agent', 'desk', 'setup', 'purge', 'draft'))
