@@ -5942,11 +5942,12 @@ async function openOAuthAccount(page, id) {
 /** Every button in scope is named by (at least) its visible words (WCAG 2.5.3). */
 async function oauthButtonNameProblems(page, cdp, scope) {
   const ids = await page.evaluate((s) => {
-    let n = 0;
+    // One counter for the page: a per-call counter handed the same id to buttons of two scopes.
+    window.__a11yOauthN = window.__a11yOauthN || 0;
     return [...document.querySelectorAll(s + " button")]
       .filter((b) => b.offsetParent !== null)
       .map((b) => {
-        if (!b.id) b.id = "a11y-oauth-b-" + n++;
+        if (!b.id) b.id = "a11y-oauth-b-" + window.__a11yOauthN++;
         return { id: b.id, text: (b.textContent || "").trim() };
       });
   }, scope);
