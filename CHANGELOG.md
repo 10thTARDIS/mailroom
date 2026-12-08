@@ -9,6 +9,8 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.107.1] — 2026-12-08
+
 **v1.107.1: the search index says when a rebuild has finished.** A small fix for the person running Mailroom; nothing changes for people reading mail.
 
 ### For the person running Mailroom
