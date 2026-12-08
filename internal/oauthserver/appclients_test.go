@@ -154,7 +154,7 @@ func TestParseAppDocument(t *testing.T) {
 
 func TestCleanDeviceNameAndPlatform(t *testing.T) {
 	for in, want := range map[string]string{
-		"Test phone":              "Test phone",
+		"Test phone":                "Test phone",
 		"":                          "Unnamed device",
 		"   ":                       "Unnamed device",
 		"a\u202eb\u200bc\x00d\x1be": "abcde",
