@@ -53,6 +53,8 @@ const (
 	healthMaxRecentFailures = 10
 	// healthMaxDeadReasons bounds the distinct dead-letter reasons per account.
 	healthMaxDeadReasons = 10
+	// healthMaxStuckItems bounds the stuck changes listed individually.
+	healthMaxStuckItems = 50
 	// scannerHealthTimeout caps the live VERSION call this endpoint makes. A
 	// health panel that hangs because a sidecar is slow has become the outage it
 	// was built to report.
@@ -87,6 +89,21 @@ type healthDeliveryFailures struct {
 type healthDeadLetters struct {
 	Count   int      `json:"count"`
 	Reasons []string `json:"reasons"`
+	// Items are the stuck changes themselves, newest failure first, so the panel
+	// can offer Retry and Dismiss on each (Account/retryStuckChanges,
+	// Account/dismissStuckChanges). Bounded at healthMaxStuckItems; Count is
+	// always the full total, and "all" acts on every one of them.
+	Items []healthStuckItem `json:"items"`
+}
+
+// healthStuckItem is one stuck change. Op is the writeback op ("move", "+flag",
+// ...); Reason is why it gave up; FailedAt is when.
+type healthStuckItem struct {
+	ID       string `json:"id"`
+	Op       string `json:"op"`
+	Reason   string `json:"reason"`
+	FailedAt string `json:"failedAt"`
+	Attempts int    `json:"attempts"`
 }
 
 type healthSendQuota struct {
@@ -535,7 +552,7 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 			if err != nil {
 				return &MethodError{Type: errServerFail, Description: err.Error()}
 			}
-			dl := healthDeadLetters{Count: len(dead), Reasons: []string{}}
+			dl := healthDeadLetters{Count: len(dead), Reasons: []string{}, Items: stuckItemsOf(dead)}
 			seen := make(map[string]bool, len(dead))
 			for _, in := range dead {
 				if in.DeadReason == "" || seen[in.DeadReason] {

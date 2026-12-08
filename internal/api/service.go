@@ -695,6 +695,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"Account/changes":              a.accountChanges,
 		"Account/set":                  a.accountSet,
 		"Account/getHealth":            a.accountGetHealth,
+		"Account/retryStuckChanges":    a.accountRetryStuckChanges,
+		"Account/dismissStuckChanges":  a.accountDismissStuckChanges,
 		"Account/oauthStart":           a.accountOAuthStart,
 		"Account/oauthDisconnect":      a.accountOAuthDisconnect,
 		"Identity/get":                 a.identityGet,

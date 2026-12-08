@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
@@ -151,6 +152,10 @@ type Intent struct {
 	// silently sweeps every pre-00057 row into the purge branch, which is the
 	// branch that destroys mail.
 	Source string
+	// FailedAt is when a dead intent gave up (ListDeadIntents only; zero
+	// elsewhere). For rows that died before migration 00108 it is the last
+	// attempt, or failing that the creation time.
+	FailedAt time.Time
 }
 
 // ProvenanceTarget is where a message physically lives in an account right
@@ -737,7 +742,7 @@ func (tx *UserTx) MarkIntentFailed(ctx context.Context, id ulid.ULID, errMsg, de
 	if deadReason != "" {
 		tag, err := tx.tx.Exec(ctx, `
 			UPDATE app.writeback_intents
-			   SET state = 'dead', last_error = $3, dead_reason = $4
+			   SET state = 'dead', last_error = $3, dead_reason = $4, failed_at = now()
 			 WHERE user_id = $1 AND id = $2 AND state = 'inflight'`,
 			tx.userID.String(), id.String(), nullStr(errMsg), deadReason)
 		if err != nil {
@@ -867,7 +872,8 @@ func (tx *UserTx) MessageProvenanceTargetsForAccount(ctx context.Context, messag
 func (tx *UserTx) ListDeadIntents(ctx context.Context, accountID ulid.ULID) ([]Intent, error) {
 	rows, err := tx.tx.Query(ctx, `
 		SELECT id, message_id, account_id, op, payload, idempotency_key,
-		       state, attempts, COALESCE(last_error, ''), COALESCE(dead_reason, '')
+		       state, attempts, COALESCE(last_error, ''), COALESCE(dead_reason, ''),
+		       COALESCE(failed_at, claimed_at, created_at)
 		  FROM app.writeback_intents
 		 WHERE user_id = $1 AND account_id = $2 AND state = 'dead'
 		 ORDER BY created_at`,
@@ -888,7 +894,7 @@ func (tx *UserTx) ListDeadIntents(ctx context.Context, accountID ulid.ULID) ([]I
 			state     string
 		)
 		if err := rows.Scan(&id, &messageID, &acct, &op, &in.Payload,
-			&in.IdempotencyKey, &state, &in.Attempts, &in.LastError, &in.DeadReason); err != nil {
+			&in.IdempotencyKey, &state, &in.Attempts, &in.LastError, &in.DeadReason, &in.FailedAt); err != nil {
 			return nil, fmt.Errorf("writeback: scan dead intent: %w", err)
 		}
 		if in.ID, err = ulid.Parse(id); err != nil {
