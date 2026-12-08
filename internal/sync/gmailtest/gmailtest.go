@@ -109,6 +109,12 @@ type Mailbox struct {
 	UIDValidity uint32
 	UIDNext     uint32
 	Messages    []*Message // ascending UID
+	// Hidden is a user label whose "Show in IMAP" is off: it exists (so
+	// CREATE of its name answers ALREADYEXISTS) but LIST does not show it and
+	// a STORE +X-GM-LABELS naming it answers OK without applying it. How real
+	// Gmail answers a STORE for such a label was not measured (ADR-047
+	// section 8); this is the hardest case, so the engine is proven against it.
+	Hidden bool
 }
 
 // Server is the fake. All exported fields may be set before the first
@@ -137,6 +143,9 @@ type Server struct {
 	// (tag stripped), and every message an EXPUNGE removed.
 	commands []string
 	expunged []string
+	// expungeCmds is every EXPUNGE / UID EXPUNGE command with the mailbox that
+	// was selected when it arrived (ExpungeCommands).
+	expungeCmds []string
 	// LabelCreate is how a STORE +X-GM-LABELS naming a user label that does
 	// not exist yet behaves — UNVERIFIED on real Gmail (ADR-047), so a test
 	// can exercise each world: LabelStoreCreates (the default, ""),
@@ -474,7 +483,7 @@ func (c *conn) handle(tag, cmd, args string) bool {
 			pattern, _ = unquoteArg(rest)
 		}
 		for _, mb := range s.mailboxes {
-			if !globMatch(pattern, mb.Name) {
+			if mb.Hidden || !globMatch(pattern, mb.Name) {
 				continue
 			}
 			c.put(`* LIST (%s) "/" %s`, strings.Join(mb.Attrs, " "), quote(encodeMUTF7(mb.Name)))

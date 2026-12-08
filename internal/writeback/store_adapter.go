@@ -115,3 +115,56 @@ func (s *StoreIntents) RecordStoredFlags(ctx context.Context, provenanceID ulid.
 		return err
 	})
 }
+
+var _ GmailLabelStore = (*StoreIntents)(nil)
+
+// LabelNameFoldCount counts the user's mirrored labels sharing a name ignoring
+// case (the case rule, gmail_labels.go).
+func (s *StoreIntents) LabelNameFoldCount(ctx context.Context, name string) (int, error) {
+	var n int
+	err := s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		var err error
+		n, err = tx.LabelNameFoldCount(ctx, name)
+		return err
+	})
+	return n, err
+}
+
+// RecordGmailLabelRenamed moves the account's gm_labels baselines after a
+// confirmed label RENAME.
+func (s *StoreIntents) RecordGmailLabelRenamed(ctx context.Context, accountID ulid.ULID, from, to string) error {
+	return s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		_, err := tx.RecordGmailLabelRenamed(ctx, accountID, from, to)
+		return err
+	})
+}
+
+// RecordGmailLabelDeleted takes a label out of the account's gm_labels
+// baselines after a confirmed (or already-done) label DELETE.
+func (s *StoreIntents) RecordGmailLabelDeleted(ctx context.Context, accountID ulid.ULID, name string) error {
+	return s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		_, err := tx.RecordGmailLabelDeleted(ctx, accountID, name)
+		return err
+	})
+}
+
+// GmailLabelNameNow resolves a queued label write's current Gmail name.
+func (s *StoreIntents) GmailLabelNameNow(ctx context.Context, accountID, after ulid.ULID, atom, carried string) (name string, gone bool, err error) {
+	err = s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		var terr error
+		name, gone, terr = tx.GmailLabelNameNow(ctx, accountID, after, atom, carried)
+		return terr
+	})
+	return name, gone, err
+}
+
+// GmailLabelRenameSuperseded reports whether a later label op overtook a rename.
+func (s *StoreIntents) GmailLabelRenameSuperseded(ctx context.Context, accountID, after ulid.ULID, to string) (bool, error) {
+	var yes bool
+	err := s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		var terr error
+		yes, terr = tx.GmailLabelRenameSuperseded(ctx, accountID, after, to)
+		return terr
+	})
+	return yes, err
+}

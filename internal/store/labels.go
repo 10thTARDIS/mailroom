@@ -295,6 +295,15 @@ func (tx *UserTx) UpdateLabel(ctx context.Context, id ulid.ULID, patch LabelPatc
 		}
 	}
 
+	// A mirrored label's rename is one RENAME of its Gmail label too (#37,
+	// ADR-047 section 3). Only when it was mirrored before AND after: a label
+	// that was local-only has no Gmail label to rename.
+	if nName != name && mirror && nMirror {
+		if err := tx.enqueueGmailLabelRename(ctx, name, nName); err != nil {
+			return false, err
+		}
+	}
+
 	if _, err := tx.AppendChange(ctx, ObjectLabel, id, OpUpdated); err != nil {
 		return false, err
 	}
@@ -388,10 +397,20 @@ func (tx *UserTx) DeleteLabel(ctx context.Context, id ulid.ULID) (found bool, er
 		return false, fmt.Errorf("store: delete label (attached set): %w", err)
 	}
 
+	// A mirrored label's delete is ONE DELETE of its Gmail label (#37): Gmail
+	// removes the label from its messages and never deletes a message
+	// (ADR-047 section 8). The accounts that got that intent do not also get a
+	// per-message removal below.
+	skip, err := tx.enqueueGmailLabelDeleteFor(ctx, id)
+	if err != nil {
+		return false, err
+	}
+
 	for _, mid := range attached {
 		if _, _, err := tx.ApplyEmailUpdate(ctx, mid, EmailUpdate{
-			RemoveLabelIDs: []ulid.ULID{id},
-			RemovalIsUndo:  true,
+			RemoveLabelIDs:             []ulid.ULID{id},
+			RemovalIsUndo:              true,
+			SkipLabelWritebackAccounts: skip,
 		}); err != nil {
 			return false, fmt.Errorf("store: delete label (detach %s): %w", mid, err)
 		}

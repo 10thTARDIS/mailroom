@@ -36,6 +36,10 @@ import (
 //	expunge (hard delete)          refused (dead-lettered)         EXPUNGE there
 //	draft retirement (by header)   Drafts view only: must be an unsent draft; MOVE → Trash,
 //	                               found there by X-GM-MSGID, then EXPUNGE there
+////	label add/remove on a copy     refused (add) / applied as done (remove): a message in
+//	  in Trash                     Trash has no user labels (ADR-047 §8)
+//	label rename / delete          one RENAME / one DELETE of the label, no message
+//	  (no message, #37)            addressed, never an EXPUNGE (gmail_labels.go)
 //
 // Every MOVE out of Trash or Spam is checked: the message must then be found
 // by X-GM-MSGID exactly once in the destination, or the intent dead-letters.
@@ -211,6 +215,62 @@ func gmailReservedLabelName(name string) bool {
 // every-copy loop and the same all-or-retry rule (#296), with each copy's
 // write translated to Gmail's primitive (applyGmailToTarget).
 func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p intentPayload, targets []store.ProvenanceTarget, w IMAPWriter, g GmailWriter, st *pass) error {
+	if (in.Op == store.IntentAddKeyword || in.Op == store.IntentRemoveKeyword) && p.Label != "" {
+		// THE NAME IS RESOLVED NOW, NOT REPLAYED. A rename or delete of this
+		// label queued after the write may already have reached Gmail (a
+		// transient failure re-pends the write for a later pass; a dead one
+		// can be retried much later). Writing the carried name would put back
+		// a label the user renamed or deleted, and echo suppression would hide
+		// it from both sides.
+		ls, ok := e.store.(GmailLabelStore)
+		if !ok {
+			return e.failTransient(ctx, in, st, fmt.Errorf("gmail: the store cannot resolve label names; nothing was written"))
+		}
+		name, gone, err := ls.GmailLabelNameNow(ctx, in.AccountID, in.ID, p.Keyword, p.Label)
+		if err != nil {
+			return e.failTransient(ctx, in, st, err)
+		}
+		if gone {
+			if in.Op == store.IntentRemoveKeyword {
+				return e.markApplied(ctx, in, st) // the label is gone from Gmail, so it is off the message
+			}
+			return e.deadLetter(ctx, in, st, "", fmt.Sprintf(
+				"gmail: the label %q no longer exists, so it was not added", p.Label))
+		}
+		p.Label = name
+		// TWO MAILROOM LABELS DIFFERING ONLY IN CASE ARE ONE GMAIL LABEL
+		// (ADR-047 section 8, gmail_labels.go): refuse rather than let one's
+		// removal strip the other from Gmail.
+		coll, err := e.gmailNameCollision(ctx, p.Label, 1, st)
+		if err != nil {
+			return e.failTransient(ctx, in, st, err)
+		}
+		if coll {
+			return e.deadLetter(ctx, in, st, "", collisionReason(p.Label))
+		}
+		// A MESSAGE IN TRASH HAS NO USER LABELS (verified live, ADR-047
+		// section 8): Gmail keeps them aside and restores them on untrash.
+		// So a label is never written to a copy in Trash, and a label
+		// REMOVAL there is already true. Neither is the person's change to
+		// Gmail's label state (sync reads a Trash copy as having none).
+		var inTrash int
+		live := make([]store.ProvenanceTarget, 0, len(targets))
+		for _, t := range targets {
+			if e.gmailKindOf(t.IMAPName) == gmailTrash {
+				inTrash++
+				continue
+			}
+			live = append(live, t)
+		}
+		if len(live) == 0 && inTrash > 0 {
+			if in.Op == store.IntentAddKeyword {
+				return e.deadLetter(ctx, in, st, "", fmt.Sprintf(
+					"gmail: the message is in Gmail's Trash, where Gmail keeps no labels on a message, so %q was not added. Restore the message, then add the label", p.Label))
+			}
+			return e.markApplied(ctx, in, st)
+		}
+		targets = live
+	}
 	var failures []error
 	attempted := 0
 	for _, t := range targets {
@@ -521,7 +581,10 @@ func (p *pass) forgetGmail(mailbox string, msgID uint64) {
 // stick CREATEs its user labels and is retried once, because whether STORE
 // creates a missing label is UNVERIFIED.
 func (e *Engine) gmailStoreLabels(ctx context.Context, g GmailWriter, mailbox string, uid imapsync.UID, add, remove []string, st *pass) ([]string, error) {
-	var lastErr error
+	var (
+		lastErr     error
+		lastMissing []string
+	)
 	for attempt := 0; attempt < 2; attempt++ {
 		labels, echoed, err := g.StoreGmailLabels(ctx, mailbox, uid, add, remove)
 		if err == nil && !echoed {
@@ -546,7 +609,7 @@ func (e *Engine) gmailStoreLabels(ctx context.Context, g GmailWriter, mailbox st
 		} else {
 			missing = add
 		}
-		lastErr = err
+		lastErr, lastMissing = err, missing
 		toCreate := userLabels(missing)
 		if attempt > 0 || len(toCreate) == 0 {
 			break
@@ -555,15 +618,33 @@ func (e *Engine) gmailStoreLabels(ctx context.Context, g GmailWriter, mailbox st
 			if st.gmailCreated[l] {
 				continue
 			}
-			// The CREATE's own answer is not decisive: "already exists" is a
-			// NO on most servers, and the retried STORE is what is checked.
-			if cerr := g.CreateMailbox(ctx, l); cerr == nil {
+			// ALREADYEXISTS is success when the label is the one wanted
+			// (verified live, ADR-047 section 8: CREATE of an existing label,
+			// in any capitalisation, answers NO [ALREADYEXISTS]). The retried
+			// STORE is what is checked either way.
+			switch cerr := g.CreateMailbox(ctx, l); {
+			case cerr == nil:
 				st.res.LabelsCreated++
+			case imapsync.IsAlreadyExists(cerr):
+				if st.gmailExists == nil {
+					st.gmailExists = map[string]bool{}
+				}
+				st.gmailExists[l] = true
 			}
 			if st.gmailCreated == nil {
 				st.gmailCreated = map[string]bool{}
 			}
 			st.gmailCreated[l] = true
+		}
+	}
+	// HIDDEN FROM IMAP. Gmail says the label exists (CREATE: ALREADYEXISTS) and
+	// still would not apply it: "Show in IMAP" is off for it. That is not
+	// retried into a second, differently spelled label and not left as a
+	// vague failure: it is a stuck change that says what to switch on.
+	for _, l := range userLabels(lastMissing) {
+		if st.gmailExists[l] {
+			return nil, deadError{fmt.Sprintf(
+				"gmail: Gmail has a label named %q but would not apply it to this message. The usual cause is that the label is hidden from IMAP in Gmail (Settings, Labels, Show in IMAP); turn that on for it and retry. Mailroom did not create a second label", l)}
 		}
 	}
 	return nil, lastErr

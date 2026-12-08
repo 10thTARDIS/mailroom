@@ -41,29 +41,34 @@ package oauthmail
 // GmailSyncReady says whether Gmail accounts may sync. True since v1.108.
 const GmailSyncReady = true
 
-// THE GMAIL WRITEBACK HOLD (#52, ADR-047 §3, ADR-028). Increment 5a brought
-// the Gmail READ path; increment 5b BUILT Mailroom's Gmail writeback
+// THE GMAIL WRITEBACK SWITCH (#52, ADR-047 §3 and §9, ADR-028). Increment 5a
+// brought the Gmail READ path; increment 5b BUILT Mailroom's Gmail writeback
 // (internal/writeback/gmail.go: STORE ±X-GM-LABELS, MOVE to and from Trash
-// and Spam, no EXPUNGE outside them) and left this switch FALSE on purpose:
-// what Gmail does with a STORE naming a label that does not exist, a MOVE
-// into All Mail and an EXPUNGE in Drafts is UNVERIFIED until a
-// live test. While it is false a Gmail OAuth account is INGEST-ONLY, and that
-// is forced, not defaulted: the connect callback creates it with writeback
-// off, Account/set refuses writebackEnabled:true for it
-// (internal/api/account.go), the store suppresses every intent for it
-// whatever the column says (store.EnqueueIntent; store.gmailWritebackHeldSQL),
-// and the writeback runner refuses to dial it even for a row that is somehow
-// pending (writeback.Runner.DrainAccount; store.GmailWritebackHeld).
+// and Spam, no EXPUNGE outside them) and held it behind this switch until a
+// live test settled what Gmail does with a STORE naming a label that does not
+// exist, a MOVE into All Mail and an EXPUNGE in Drafts. That test ran (§8) and
+// the switch is TRUE since v1.108: a Gmail OAuth account follows its own
+// writeback_enabled column like any other account. The connect callback still
+// creates it with writeback off, so a person chooses when Mailroom writes to
+// their Gmail.
 //
-// It is a SIBLING of GmailSyncReady, not the same switch, deliberately: the
-// operator can lift sync first and run the account ingest-only (ADR-028's
-// safe mode) while the read path's open questions are settled, and only then
-// let Mailroom write to the person's Gmail.
+// The hold's machinery stays behind the one switch, so lowering it again is a
+// one-line change: while it is false Account/set refuses writebackEnabled for
+// a Gmail OAuth account (internal/api/account.go), the store suppresses every
+// intent for it (store.EnqueueIntent; store.gmailWritebackHeldSQL), and the
+// runner refuses to dial it (writeback.Runner.DrainAccount;
+// store.GmailWritebackHeld).
+//
+// Rows born 'suppressed' while the hold stood are NOT replayed by lifting it
+// (ADR-047 §9): nothing promotes them, because weeks-old stars, reads and
+// labels would overwrite what the person has done in Gmail since.
+//
+// It is a SIBLING of GmailSyncReady, not the same switch, deliberately.
 
 // GmailWritebackReady says whether Mailroom may write to Gmail OAuth
-// accounts. Flip it together with store.GmailWritebackReady (a test checks
-// they agree), after a live test.
-const GmailWritebackReady = false
+// accounts. True since v1.108. Flip it together with store.GmailWritebackReady
+// (a test checks they agree).
+const GmailWritebackReady = true
 
 // The writeback hold's stable reason.
 const (

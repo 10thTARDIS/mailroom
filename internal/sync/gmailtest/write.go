@@ -80,6 +80,25 @@ func (s *Server) Expunged() []string {
 	return append([]string(nil), s.expunged...)
 }
 
+// ExpungeCommands returns, for every EXPUNGE or UID EXPUNGE command the fake
+// received, the mailbox that was selected when it arrived, whether or not it
+// removed anything. It is the wire-level record the "no EXPUNGE outside Trash
+// and Spam" negative control reads: Expunged() lists only what was destroyed,
+// and a stray EXPUNGE in a mailbox holding no \Deleted message destroys
+// nothing, so it would not show there.
+func (s *Server) ExpungeCommands() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.expungeCmds...)
+}
+
+// AddHiddenLabel adds a user label whose "Show in IMAP" is off (Mailbox.Hidden).
+func (s *Server) AddHiddenLabel(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mailboxes = append(s.mailboxes, &Mailbox{Name: name, Attrs: []string{`\HasNoChildren`}, UIDValidity: 1, UIDNext: 1, Hidden: true})
+}
+
 // Message returns a copy of the message at uid in mailbox (nil if none).
 func (s *Server) Message(mailbox string, uid uint32) *Message {
 	s.mu.Lock()
@@ -333,7 +352,10 @@ func (c *conn) create(tag, args string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.find(decoded) != nil {
+	// Gmail's label names are case-insensitive (ADR-047 section 8): CREATE of
+	// "work" when "Work" exists is ALREADYEXISTS, and so is CREATE of a label
+	// hidden from IMAP.
+	if s.findFold(decoded) != nil {
 		c.put("%s NO [ALREADYEXISTS] Duplicate folder name %s (Failure)", tag, name)
 		return
 	}
@@ -402,9 +424,12 @@ func (c *conn) uidStore(tag, args string) {
 				apply = nil
 				for _, v := range values {
 					known := s.find(v) != nil && s.LabelCreate != LabelStoreNever
+					if mb := s.findFold(v); mb != nil && mb.Hidden { // names fold case (ADR-047 section 8)
+						continue // exists, but IMAP cannot apply it
+					}
 					if strings.HasPrefix(v, `\`) || known || s.LabelCreate == LabelStoreCreates {
 						apply = append(apply, v)
-						if !strings.HasPrefix(v, `\`) && s.find(v) == nil {
+						if !strings.HasPrefix(v, `\`) && s.findFold(v) == nil {
 							s.mailboxes = append(s.mailboxes, &Mailbox{Name: v, Attrs: []string{`\HasNoChildren`}, UIDValidity: 1, UIDNext: 1})
 						}
 					}
@@ -532,6 +557,13 @@ func containsMsg(mb *Mailbox, m *Message) bool {
 
 func (c *conn) expunge(tag, setStr string) {
 	s := c.s
+	s.mu.Lock()
+	where := "(nothing selected)"
+	if c.selected != nil {
+		where = c.selected.Name
+	}
+	s.expungeCmds = append(s.expungeCmds, where)
+	s.mu.Unlock()
 	if c.selected == nil {
 		c.put("%s BAD [CLIENTBUG] This command is only valid in the selected state", tag)
 		return

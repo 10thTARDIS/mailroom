@@ -30,17 +30,18 @@ func TestGmailWritebackSwitchesAgree(t *testing.T) {
 	}
 }
 
-// THE SHIPPED SWITCHES (#3, v1.108): Gmail SYNC is on, Gmail WRITEBACK is
-// still held. Pinned together so lifting one cannot lift the other by accident.
+// THE SHIPPED SWITCHES (#3, v1.108): Gmail SYNC and Gmail WRITEBACK are both
+// on. Pinned together so one cannot be lowered by accident, and the hold's
+// answer follows the switch: nothing is held while it is on.
 func TestGmailSwitchesAsShipped(t *testing.T) {
 	if !GmailSyncReady {
 		t.Error("GmailSyncReady is false; v1.108 ships Gmail sync")
 	}
-	if GmailWritebackReady {
-		t.Error("GmailWritebackReady is true; Gmail writeback stays held until its own release")
+	if !GmailWritebackReady {
+		t.Error("GmailWritebackReady is false; v1.108 ships Gmail writeback")
 	}
-	if code, _, held := WritebackHold("oauth2", "gmail"); !held || code != WritebackHoldGmailPending {
-		t.Errorf("the writeback hold is not in force for a Gmail OAuth account: %q held=%v", code, held)
+	if code, _, held := WritebackHold("oauth2", "gmail"); held || code != "" {
+		t.Errorf("the writeback hold is still in force for a Gmail OAuth account: %q held=%v", code, held)
 	}
 }
 
