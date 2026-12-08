@@ -9,10 +9,28 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.108 (in progress).**
+
 ### Fixes
 
 - **Changes that could not be applied to your mail server can now be retried or dismissed.** In the account health panel, each stuck change now says how long ago it failed (for example "10 weeks ago") and has its own Retry and Dismiss buttons, with Retry all and Dismiss all for the account. Retry checks that the message is still there and that the change still makes sense (a move to a folder the message is already in is simply cleared), then tries it again; if it cannot be retried, it says why. Retry never overrides a switch that stops Mailroom writing to your mail server. Dismissing gives up on the change for good, and once nothing is stuck the account no longer shows "Needs attention".
 - When a mail server refused to open a folder, Mailroom could still send the next change down that connection and get a confusing "only valid in the selected state" error. A refused folder now ends that attempt cleanly, and the retry starts fresh.
+
+## [1.108.0-beta.1] — 2026-12-08
+
+**v1.108 beta 1: Gmail accounts sync.** A Gmail account connected with Sign in with Google now syncs: Mailroom checks its size first, then imports newest first within Gmail's download limits. Changes you make in Mailroom are not sent back to Gmail yet.
+
+### What's new
+
+- Gmail accounts connected with Sign in with Google now sync. Mailroom reads Gmail's All Mail once (plus Spam and Trash), keeps your Gmail labels as Mailroom labels, and keeps Inbox, Sent and Drafts positions. This first release of Gmail sync is read-only: what you do in Mailroom is not sent back to Gmail yet.
+- A new Gmail account is checked before anything is downloaded. Settings shows how many messages it holds, about how big that is, and how many days the import will take within Google's daily download limit. The import then starts a few minutes later, newest mail first; pause the account to stop it.
+- Gmail has to share All Mail with Mailroom. In Gmail on the web, open Settings → See all settings → Labels → System labels and tick **Show in IMAP** for All Mail, Sent, Drafts, Spam and Trash (a new Gmail account usually has these off). If All Mail is hidden Mailroom refuses to sync and says exactly this in the account's settings; it starts by itself a few minutes after you turn the setting on. A hidden Trash or Spam only shows a warning.
+- Moving a message to Gmail's Trash and back is handled the way Gmail does it: while it is in Trash Gmail takes its labels off, and Mailroom keeps them instead of treating that as you removing them, never counts the message as deleted, and puts it back where it was when you restore it. If you turn Trash off for IMAP later, what is in it stays in Mailroom.
+- Label changes made in Gmail now arrive on the next sync, and a message deleted for good in Gmail is noticed. The slower label re-read stays as a safety net.
+
+### Under the hood
+
+- How Gmail behaves over IMAP has now been checked against a real account and written into the Gmail design record: which changes it reports, what renaming, deleting and moving to Trash do to labels, and that it rewrites a sender address that is not set up in Gmail.
 
 ## [1.107.2] — 2026-12-08
 

@@ -41,3 +41,32 @@ func TestGmailCensusCommandSeam(t *testing.T) {
 		t.Errorf("the census command downloaded %d bodies", n)
 	}
 }
+
+// A Gmail whose All Mail is hidden from IMAP: the command fails, and says first,
+// in plain English, which Gmail setting to change; a hidden Trash is a warning
+// printed beside the report.
+func TestGmailCensusSaysWhichGmailSettingToChange(t *testing.T) {
+	hidden := gmailtest.New(t)
+	hidden.AddMailbox(&gmailtest.Mailbox{Name: "INBOX"})
+	var out bytes.Buffer
+	err := gmailCensus(context.Background(), &out, sync.DialRead, hidden.Listen(sync.TLSInsecure), nopCensusStore{}, gmailsync.CensusOptions{})
+	if err == nil {
+		t.Fatal("a census of a Gmail with All Mail hidden succeeded")
+	}
+	for _, want := range []string{"BLOCKED (gmail_all_mail_hidden)", "Show in IMAP for All Mail"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output lacks %q:\n%s", want, out.String())
+		}
+	}
+
+	noTrash := gmailtest.New(t)
+	noTrash.AddMailbox(&gmailtest.Mailbox{Name: "INBOX"})
+	noTrash.AddMailbox(&gmailtest.Mailbox{Name: "[Gmail]/All Mail", Attrs: []string{`\All`}})
+	out.Reset()
+	if err := gmailCensus(context.Background(), &out, sync.DialRead, noTrash.Listen(sync.TLSInsecure), nopCensusStore{}, gmailsync.CensusOptions{}); err != nil {
+		t.Fatalf("census: %v", err)
+	}
+	if !strings.Contains(out.String(), "WARNING (gmail_trash_hidden)") || strings.Contains(out.String(), "BLOCKED") {
+		t.Errorf("a hidden Trash should warn and not block:\n%s", out.String())
+	}
+}

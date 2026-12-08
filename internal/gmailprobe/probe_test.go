@@ -275,7 +275,7 @@ func TestWriteRunFull(t *testing.T) {
 		"delete.message_survives":                 "yes",
 		"delete.removes_label_from_message":       "yes",
 		"move.to_trash.keeps_msgid":               "yes",
-		"move.to_trash.keeps_labels":              "yes",
+		"move.to_trash.keeps_labels":              "no", // the fake models §8: no labels while in Trash
 		"move.to_trash.still_in_all_mail":         "no",
 		"move.from_trash.keeps_msgid":             "yes",
 		"move.from_trash.keeps_labels":            "yes",

@@ -255,9 +255,8 @@ forced ingest-only (ADR-028).
 
 ### 4. Change detection
 
-CONDSTORE MODSEQ on All Mail **if** a label change bumps it (UNVERIFIED;
-probed with a real account before relying on it). Otherwise a periodic label
-sweep, `UID FETCH 1:* (X-GM-LABELS)`, at roughly 50 bytes per message (about
+CONDSTORE MODSEQ on All Mail: a label change bumps it (verified live, §8). A periodic label
+sweep stays as a safety net, `UID FETCH 1:* (X-GM-LABELS)`, at roughly 50 bytes per message (about
 5 MB per 100k messages).
 
 ### 5. The go-imap fork
@@ -428,6 +427,82 @@ lifts the hold. Gmail writeback has its own hold
 while it is false every intent for a Gmail OAuth account is born `suppressed`
 whatever its `writeback_enabled` column says, and switching writeback on is
 refused. 5b built the writeback (§3a) and left that switch false too.
+
+
+### 8. Live verification (`mailroom-admin gmail-probe`, v1.107; recorded for v1.108)
+
+The UNVERIFIED points above were settled against a real consumer Gmail account over XOAUTH2. The probe used `--write`, touching only a message and labels it created itself. What it found:
+
+| Question | Finding | Consequence for this model |
+|---|---|---|
+| CONDSTORE after authentication | advertised; **QRESYNC is not** | §4: MODSEQ change detection is available. Expunges (a message leaving All Mail) are not reported by VANISHED, so they are found by comparing UIDs, as the generic engine already does without QRESYNC. |
+| Does adding or removing a label bump the message's MODSEQ and All Mail's HIGHESTMODSEQ? | **yes, both, for add and for remove** | §4: label changes are picked up incrementally with `CHANGEDSINCE`. The periodic full label sweep is a safety net, not the primary path. |
+| `STORE +X-GM-LABELS` naming a label that does not exist | **accepted; Gmail creates the label** | §3: writeback can add a label without a prior CREATE. A typo in a label name creates a label, so names come from Mailroom's own label table, never from free text. |
+| Name normalisation | **case-insensitive** (a differently cased name is the same label, listed with the first spelling); **`/` is hierarchy** (the parent is listed with `\HasChildren`) | §2: two Mailroom labels that differ only by case must map to one Gmail label, or be refused. A `/` in a Mailroom label name creates a nested Gmail label. |
+| `CREATE` | new: OK; existing: `NO [ALREADYEXISTS]` | Treat ALREADYEXISTS as success when the label is the one wanted. |
+| `RENAME` of a label on a message | OK; the message's `X-GM-LABELS` shows the new name at once | #37: a rename is one `RENAME`; no per-message work. |
+| `DELETE` of a label on a message | OK; **the message survives in All Mail** and no longer carries the label | #37: a delete is one `DELETE`, which never expunges a message. Not measured: a label holding thousands of messages, where Gmail's delete may be slow and asynchronous. |
+| `MOVE` to Trash | keeps `X-GM-MSGID`; **while in Trash the message carries no user labels and is not in All Mail**; moving it back restores both | §3 and the reaper: a message vanishing from All Mail into Trash is not a deletion and not a label removal. Sync must not write the label loss back as "the user removed these labels". |
+| Sent mail | present in All Mail (5 of 5 sampled) | §1: Sent is covered by All Mail, as assumed. |
+| SMTP with a From that is not a configured send-as alias | **Gmail rewrites the From to the account address** | Compose: warn before sending from an identity that Gmail has not verified as send-as, because the recipient will see a different address. |
+| "Show in IMAP" | **per system label, and it can be off**: on the first run of a fresh account, LIST showed only INBOX and Important | Before the import starts, Mailroom requires `\All` (and checks `\Trash` and `\Junk`) after authentication. If they are missing, it refuses to start and tells the user exactly which Gmail setting to change. It never syncs an empty view silently. |
+| Consumer daily download limit | **not measured**, by design: measuring it means being suspended | §6's 2,500 MB/day budget (verified for Workspace) stands. |
+
+The probe's machine-readable summary is kept with the operator's notes. It contains no message content.
+
+### 9. Going live: sync on, writeback still held (v1.108, #3)
+
+`oauthmail.GmailSyncReady` is `true`. `GmailWritebackReady` (and its mirror in
+the store) stays `false`, so a Gmail account syncs and is ingest-only: intents
+are born suppressed and Account/set refuses `writebackEnabled`. The hold's
+machinery stays behind the one switch (`SyncHold`, `ErrSyncHeld`,
+`WithSyncHold`), answering "not held" for every account.
+
+- **The Show in IMAP requirement is enforced after authentication on every
+  pass.** No `\All` mailbox refuses the pass before anything is fetched. The
+  state is a set of codes (`gmail_all_mail_hidden`, blocking;
+  `gmail_trash_hidden`, `gmail_spam_hidden`, warnings) in
+  `app.account_sync_status.gmail_setup`, rewritten on every pass, so it clears
+  by itself once the label is listed. It is reported by `Account/getHealth`
+  (`gmailSetup`), the Settings account panel and `gmail-census`. A hidden Trash
+  or Spam is a warning because nothing in the model needs the mailbox to exist:
+  a message trashed in Gmail then leaves All Mail with nowhere visible to go,
+  and is treated as deleted (recoverable, ADR-009), and a restored one returns.
+- **A system mailbox that stops being listed is hidden, not deleted.** The
+  folder-deletion reconciler (#87) read an unlisted mailbox as a deleted
+  folder, which would have dropped its provenance and soft-deleted what lived
+  only there because of a settings toggle. It now skips a Gmail account's
+  `\All`, `\Junk` and `\Trash` mailboxes.
+- **Trash.** Verified behaviour (§8): in Trash a message has no labels and is
+  not in All Mail; restoring brings both back. No new mechanism was needed for
+  the common case, which the model already handled by construction: labels are
+  diffed per physical copy, so a Trash copy's first reading (no baseline)
+  removes nothing; the All Mail copy is retired by the reaper's UID comparison
+  in the same pass that ingests the Trash copy (phase 2 follows phase 1), so
+  the message is never without a live copy; and the restore is a new All Mail
+  copy whose first reading re-adds the labels and the INBOX placement. One
+  guard was added for the case that is not by construction: a Trash copy that
+  was read with labels and is later read without them does not remove them.
+  Proven with the fake Gmail modelling §8 exactly, against PostgreSQL.
+- **Change detection** is as §4 says: CONDSTORE `CHANGEDSINCE` on All Mail
+  carries label changes, there is no QRESYNC so expunges are found by comparing
+  UIDs, and the sweep stays as a safety net.
+- **Census first.** A Gmail account whose All Mail has never been synced and
+  that has no recorded census spends its first pass reading its size (the same
+  read-only census as `gmail-census`, sampled above 100,000 messages per
+  mailbox, no body) and recording it in `gmail_census`. That pass imports
+  nothing; the import starts on the next pass. `Account/getHealth` reports it
+  as `gmailImport.census` and Settings shows the count, size and days at the
+  budget until the first messages arrive. A census that fails does not block
+  the import (the budget still bounds it); the failure is reported.
+- **Corrections to this ADR found on the way.** §7 said the hold stays until
+  writeback exists; the two switches are siblings, as §3a already said. The
+  import progress reported a Gmail account whose mailboxes had never been
+  synced as "history complete" (no mailbox had a backfill floor above 1), so
+  "fully imported" would have shown between the census and the first import;
+  it now requires a floor on every mailbox. The generic engine's expunge
+  detection without QRESYNC is the reaper's UID observation, as §8 says;
+  Gmail rides it unchanged.
 
 ## Consequences
 

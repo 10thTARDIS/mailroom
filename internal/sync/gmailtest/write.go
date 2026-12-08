@@ -18,6 +18,8 @@ package gmailtest
 //     leaves All Mail and every view (one message, many labels); out of Trash
 //     or Spam into INBOX, All Mail or a label view it comes back to All Mail
 //     at a NEW UID (with \Inbox or the label added). The X-GM-MSGID stays.
+//     A message in TRASH carries no labels (Message.StashedLabels keeps them
+//     aside) and untrashing restores them: verified live, ADR-047 §8.
 //   - UID EXPUNGE / EXPUNGE remove only messages flagged \Deleted, and every
 //     removal is recorded with its mailbox (Expunged).
 //   - CREATE adds a label view.
@@ -122,6 +124,21 @@ func (s *Server) HasMailbox(name string) bool {
 	return s.find(name) != nil
 }
 
+// RemoveMailbox makes a mailbox stop being listed, as Gmail does when the person
+// turns off "Show in IMAP" for a system label (its messages stay in Gmail).
+// It panics on an unknown mailbox.
+func (s *Server) RemoveMailbox(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, mb := range s.mailboxes {
+		if mb.Name == name {
+			s.mailboxes = append(s.mailboxes[:i], s.mailboxes[i+1:]...)
+			return
+		}
+	}
+	panic("gmailtest: no mailbox " + name)
+}
+
 // MoveMessage moves a message between mailboxes the way Gmail's own apps
 // would (for a test simulating "trashed in Gmail, then restored"), giving it
 // a new UID in the destination.
@@ -212,6 +229,14 @@ func (s *Server) gmailMove(src *Mailbox, m *Message, to string, remove bool) uin
 		// Out of All Mail and every view, into Trash/Spam. (A copy already
 		// in the destination is left alone, so a test can plant a stray.)
 		moved := *m
+		if hasAttr(dst, `\Trash`) {
+			// ADR-047 §8 (verified live): while a message is in Trash it
+			// carries no labels and is in no view; the labels are kept aside
+			// and come back with it. Spam is not modelled this way (not measured).
+			moved.StashedLabels = append([]string(nil), m.Labels...)
+			moved.Labels = nil
+			moved.WireLabels = ""
+		}
 		s.removeMsgID(m.MsgID, dst)
 		if remove {
 			s.removeUID(src, m.UID)
@@ -222,6 +247,11 @@ func (s *Server) gmailMove(src *Mailbox, m *Message, to string, remove bool) uin
 		// into that view (INBOX or the label) too.
 		back := *m
 		back.Labels = append([]string(nil), m.Labels...)
+		if hasAttr(src, `\Trash`) {
+			// Untrash restores the labels the message carried before.
+			back.Labels = append([]string(nil), m.StashedLabels...)
+			back.StashedLabels = nil
+		}
 		switch {
 		case strings.EqualFold(dst.Name, "INBOX"):
 			back.Labels = applySet(back.Labels, []string{`\Inbox`}, '+', true)

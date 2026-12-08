@@ -1722,6 +1722,23 @@ const en = {
     "About {days} more days, paced to stay within Google's daily download limit.",
   "settings.account.gmailImport.etaSoon": "Should finish within a day.",
   "settings.account.gmailImport.done": "Your Gmail history is fully imported.",
+  // The size Mailroom reads BEFORE it downloads anything from a newly connected
+  // Gmail account (#3), shown until the first messages arrive.
+  "settings.account.gmailImport.census":
+    "Mailroom has checked your Gmail before importing it: {count} messages, about {size}.",
+  "settings.account.gmailImport.censusSampled":
+    "Mailroom has checked your Gmail before importing it: {count} messages, roughly {size} (estimated from the newest messages).",
+  "settings.account.gmailImport.censusPace":
+    "Importing starts in a few minutes, newest first, paced to stay within Google's daily download limit: about {days} days. Pause sync to stop it.",
+  "settings.account.gmailImport.censusPaceOneDay":
+    "Importing starts in a few minutes, newest first, and should finish within a day. Pause sync to stop it.",
+  "settings.account.gmailImport.sizeGb": "{n} GB",
+  "settings.account.gmailImport.sizeMb": "{n} MB",
+  // A Gmail account whose system labels are hidden from IMAP (Gmail's "Show in
+  // IMAP" setting). The server's own sentence names the exact setting; these
+  // only head it.
+  "settings.account.gmailSetup.blocking": "Gmail is not sharing All Mail with Mailroom",
+  "settings.account.gmailSetup.warning": "Gmail setting to check",
 
   // Ingest-only mode (ADR-028, #521). The status line reads the EFFECTIVE
   // flag from health, not the checkbox's own column — the two can disagree

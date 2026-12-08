@@ -238,7 +238,14 @@ func (tx *UserTx) applyGmailObservation(ctx context.Context, msgID ulid.ULID, ob
 		}
 		res.LabelsAdded = int(tag.RowsAffected())
 	}
-	if len(removed) > 0 {
+	// ⚠ A TRASH COPY'S LABELS ARE NEVER THE USER'S REMOVALS (ADR-047 §8). Gmail
+	// strips a message's user labels while it is in Trash and puts them back
+	// when it is restored (verified live), so a reading from a \Trash copy that
+	// is missing labels says nothing about what the person filed. The usual
+	// case never reaches here (a Trash copy's first reading has no prior
+	// baseline to diff against); this is the guard for a copy that was read
+	// WITH labels and is then read without them.
+	if len(removed) > 0 && specialUse != `\Trash` {
 		tag, err := tx.tx.Exec(ctx, `
 			DELETE FROM app.message_labels ml
 			 USING app.labels l
@@ -813,14 +820,14 @@ func (tx *UserTx) GmailImportProgress(ctx context.Context, accountID ulid.ULID, 
 	)
 	err := tx.tx.QueryRow(ctx, `
 		WITH mb AS (
-			SELECT id, poll_messages, backfill_floor_uid
+			SELECT id, poll_messages, backfill_floor_uid, sync_scope
 			  FROM app.mailboxes
 			 WHERE user_id = $1 AND account_id = $2
 			   AND special_use IN ('\All', '\Junk', '\Trash')
 		)
 		SELECT (SELECT count(*) FROM mb),
 		       (SELECT sum(poll_messages) FROM mb),
-		       (SELECT count(*) FROM mb WHERE backfill_floor_uid > 1),
+		       (SELECT count(*) FROM mb WHERE sync_scope <> 'off' AND (backfill_floor_uid IS NULL OR backfill_floor_uid > 1)),
 		       COALESCE((SELECT count(*) FROM app.message_provenance p
 		                  WHERE p.user_id = $1 AND p.state = 'live'
 		                    AND p.mailbox_id IN (SELECT id FROM mb)), 0),

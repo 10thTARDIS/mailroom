@@ -1990,7 +1990,7 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 		syncrunner.WithSearchRate(cfg.IMAPSearchRate),
 		syncrunner.WithAllowPrivateHosts(cfg.AllowPrivateAccountHosts),
 		// The Gmail sync model's daily download budget and label sweep (#52,
-		// ADR-047). Inert while the Gmail sync hold stands (GmailSyncReady).
+		// ADR-047). Applies to every Gmail OAuth account (the sync hold is lifted).
 		syncrunner.WithGmailSync(int64(cfg.GmailDailyDownloadMB)*1000*1000, cfg.GmailLabelSweepInterval),
 	}
 	// OAuth accounts (#52, ADR-046) get XOAUTH2 with tokens from the shared

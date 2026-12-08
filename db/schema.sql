@@ -701,7 +701,15 @@ CREATE TABLE app.account_sync_status (
   -- 5.7.139) and since when; NULL = it can send. Declared last to match the
   -- column order migration 00080 produces.
   send_blocked_code    text,
-  send_blocked_at      timestamptz
+  send_blocked_at      timestamptz,
+  -- Gmail sync setup and the census-first result (#3, migration 00108): the
+  -- system mailboxes Gmail did not list on the last pass (stable codes, rewritten
+  -- every pass) and the size report taken before the first import. Declared
+  -- last to match the column order migration 00108 produces.
+  gmail_setup          text[] NOT NULL DEFAULT '{}',
+  gmail_setup_at       timestamptz,
+  gmail_census         jsonb,
+  gmail_census_at      timestamptz
 );
 ALTER TABLE app.account_sync_status ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.account_sync_status FORCE ROW LEVEL SECURITY;

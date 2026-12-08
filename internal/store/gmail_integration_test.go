@@ -398,6 +398,20 @@ func TestGmailMeterFloorProgressAndDedup(t *testing.T) {
 		p, err = tx.GmailImportProgress(ctx, f.gmail, d2)
 		return err
 	})
+	// A mailbox that has never been synced has NO floor yet, and is not a
+	// finished history: with Spam and Trash still unsynced the import is not
+	// complete (the census-first window reported "fully imported" before any
+	// body had been downloaded, v1.108).
+	if p.HistoryComplete {
+		t.Errorf("Spam and Trash have never been synced (no floor); the history is not complete: %+v", p)
+	}
+	run(func(tx *UserTx) error { return tx.SetBackfillFloor(ctx, f.spam, 1) })
+	run(func(tx *UserTx) error { return tx.SetBackfillFloor(ctx, f.trash, 1) })
+	run(func(tx *UserTx) error {
+		var err error
+		p, err = tx.GmailImportProgress(ctx, f.gmail, d2)
+		return err
+	})
 	if !p.HistoryComplete {
 		t.Errorf("floor at 1 everywhere is a complete history: %+v", p)
 	}

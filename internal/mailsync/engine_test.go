@@ -232,6 +232,8 @@ type storedRow struct {
 	// owed; acceptsKeywords is the recorded PERMANENTFLAGS \* probe.
 	pendingWriteback map[int64]bool
 	acceptsKeywords  bool
+	// specialUse is the SPECIAL-USE attribute the last upsert recorded.
+	specialUse string
 }
 
 // fakeStore satisfies MailboxStore in memory, keyed by IMAP name.
@@ -299,6 +301,7 @@ func (f *fakeStore) UpsertMailbox(_ context.Context, _ ulid.ULID, rec MailboxRec
 		r = &storedRow{id: newULID(), syncScope: "full", prov: map[int64]bool{}}
 		f.rows[rec.IMAPName] = r
 	}
+	r.specialUse = rec.SpecialUse
 	return StoredMailbox{
 		ID:            r.id,
 		Created:       !ok,
@@ -401,7 +404,7 @@ func (f *fakeStore) ListAccountMailboxes(_ context.Context, _, _ ulid.ULID) ([]s
 	}
 	out := make([]store.AccountMailbox, 0, len(f.rows))
 	for name, r := range f.rows {
-		out = append(out, store.AccountMailbox{ID: r.id, IMAPName: name})
+		out = append(out, store.AccountMailbox{ID: r.id, IMAPName: name, SpecialUse: r.specialUse})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].IMAPName < out[j].IMAPName })
 	return out, nil
