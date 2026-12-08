@@ -117,6 +117,9 @@ func gmailCensus(ctx context.Context, w io.Writer, dial mailsync.SessionFactory,
 	}()
 	r, err := gmailsync.Census(ctx, sess, st, opt)
 	if err != nil {
+		// A hidden All Mail comes back with the report that says which
+		// Gmail setting to change; print it before the error.
+		r.WriteSetup(w)
 		return fmt.Errorf("gmail-census: %w", err)
 	}
 	r.Write(w)

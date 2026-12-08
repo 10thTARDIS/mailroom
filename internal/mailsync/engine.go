@@ -13,6 +13,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/gmailsync"
 	"mailroom/internal/ingest"
 	"mailroom/internal/provider"
 	"mailroom/internal/store"
@@ -380,6 +381,14 @@ type Summary struct {
 	GmailLabelChanges int
 	// GmailLabelSweeps counts mailboxes whose labels the sweep re-read.
 	GmailLabelSweeps int
+	// GmailSetup are the "Show in IMAP" problems this pass found (gmaillabel
+	// setup codes; empty when All Mail, Trash and Spam were all listed). A
+	// blocking one ends the pass with an error before anything is fetched.
+	GmailSetup []string
+	// GmailCensus is the size report a newly enabled Gmail account's first pass
+	// took INSTEAD of importing (GmailSync.CensusFirst); nil on every other
+	// pass. A pass that sets it downloaded no message body.
+	GmailCensus *gmailsync.CensusSummary
 
 	// --- reading FLAGS correctly (#909) and without CONDSTORE (ADR-046 §12) ---
 	// FlagsAbsent counts FETCH responses that lacked the FLAGS item they were
@@ -627,7 +636,7 @@ func (e *Engine) syncAccountWith(ctx context.Context, req AccountSync, sess sync
 
 	var gm *gmailPass
 	if req.Gmail != nil {
-		if gm, err = e.startGmailPass(ctx, req, sess, mailboxes); err != nil {
+		if gm, err = e.startGmailPass(ctx, req, sess, mailboxes, &summary); err != nil {
 			summary.addError("", err)
 			return summary, err
 		}
@@ -652,6 +661,14 @@ func (e *Engine) syncAccountWith(ctx context.Context, req AccountSync, sess sync
 					summary.addError(mb.Name, fmt.Errorf("mailsync: mark Gmail label view not synced: %w", serr))
 				}
 			}
+		}
+	}
+
+	// CENSUS FIRST (#3, ADR-047 §6): a Gmail account that has never imported
+	// reads its size before it downloads a byte, and shows it.
+	if gm != nil && req.Gmail.CensusFirst {
+		if done := e.gmailCensusFirst(ctx, req, sess, gm, mailboxes, &summary); done {
+			return summary, nil
 		}
 	}
 
@@ -1820,6 +1837,16 @@ func (e *Engine) reconcileDeletedMailboxes(ctx context.Context, req AccountSync,
 	for _, sm := range stored {
 		if _, ok := present[sm.IMAPName]; ok {
 			continue // still on the server
+		}
+		if req.Gmail != nil && gmailSystemSpecialUse(sm.SpecialUse) {
+			// A GMAIL SYSTEM MAILBOX THAT IS NOT LISTED IS HIDDEN, NOT DELETED
+			// (ADR-047 §8). Gmail cannot delete All Mail, Spam or Trash; it can
+			// only stop showing them to IMAP ("Show in IMAP"). Reading that as a
+			// deleted folder would drop every provenance row in it and soft-delete
+			// the messages that live only there, because of a settings toggle.
+			// The pass says so (Summary.GmailSetup, Account/getHealth) and the
+			// mailbox is left exactly as it is until it is listed again.
+			continue
 		}
 		res, err := e.store.ReconcileDeletedMailbox(ctx, req.UserID, sm.ID)
 		if err != nil {

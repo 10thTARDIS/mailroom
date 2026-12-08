@@ -11,6 +11,14 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 **v1.108 (in progress).**
 
+### What's new
+
+- Gmail accounts connected with Sign in with Google now sync. Mailroom reads Gmail's All Mail once (plus Spam and Trash), keeps your Gmail labels as Mailroom labels, and keeps Inbox, Sent and Drafts positions. This first release of Gmail sync is read-only: what you do in Mailroom is not sent back to Gmail yet.
+- A new Gmail account is checked before anything is downloaded. Settings shows how many messages it holds, about how big that is, and how many days the import will take within Google's daily download limit. The import then starts a few minutes later, newest mail first; pause the account to stop it.
+- Gmail has to share All Mail with Mailroom. In Gmail on the web, open Settings → See all settings → Labels → System labels and tick **Show in IMAP** for All Mail, Sent, Drafts, Spam and Trash (a new Gmail account usually has these off). If All Mail is hidden Mailroom refuses to sync and says exactly this in the account's settings; it starts by itself a few minutes after you turn the setting on. A hidden Trash or Spam only shows a warning.
+- Moving a message to Gmail's Trash and back is handled the way Gmail does it: while it is in Trash Gmail takes its labels off, and Mailroom keeps them instead of treating that as you removing them, never counts the message as deleted, and puts it back where it was when you restore it. If you turn Trash off for IMAP later, what is in it stays in Mailroom.
+- Label changes made in Gmail now arrive on the next sync, and a message deleted for good in Gmail is noticed. The slower label re-read stays as a safety net.
+
 ### Under the hood
 
 - How Gmail behaves over IMAP has now been checked against a real account and written into the Gmail design record: which changes it reports, what renaming, deleting and moving to Trash do to labels, and that it rewrites a sender address that is not set up in Gmail.

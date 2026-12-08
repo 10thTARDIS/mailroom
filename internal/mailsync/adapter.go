@@ -8,6 +8,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/gmailsync"
 	"mailroom/internal/store"
 )
 
@@ -297,4 +298,38 @@ func (a *StoreAdapter) AddDownloadBytes(ctx context.Context, userID, accountID u
 		return err
 	})
 	return total, err
+}
+
+// --- the Gmail setup state and the census-first result (#3; GmailSetupRecorder,
+// GmailCensusRecorder) ---
+
+var (
+	_ GmailSetupRecorder  = (*StoreAdapter)(nil)
+	_ GmailCensusRecorder = (*StoreAdapter)(nil)
+)
+
+// RecordGmailSetup runs UserTx.SetGmailSetup.
+func (a *StoreAdapter) RecordGmailSetup(ctx context.Context, userID, accountID ulid.ULID, codes []string, at time.Time) error {
+	return a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		_, err := tx.SetGmailSetup(ctx, accountID, codes, at)
+		return err
+	})
+}
+
+// GmailCensusTaken runs UserTx.GmailCensusTaken.
+func (a *StoreAdapter) GmailCensusTaken(ctx context.Context, userID, accountID ulid.ULID) (bool, error) {
+	var taken bool
+	err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		var err error
+		taken, err = tx.GmailCensusTaken(ctx, accountID)
+		return err
+	})
+	return taken, err
+}
+
+// RecordGmailCensus runs UserTx.SetGmailCensus.
+func (a *StoreAdapter) RecordGmailCensus(ctx context.Context, userID, accountID ulid.ULID, report gmailsync.CensusSummary, at time.Time) error {
+	return a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		return tx.SetGmailCensus(ctx, accountID, report, at)
+	})
 }

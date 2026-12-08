@@ -98,12 +98,24 @@ func buildOAuth(st *store.Store, keys crypto.KeyProvider, cfg *config.Config, lo
 		}
 		logger.Info("mail-provider sign-in (OAuth) enabled; register this exact redirect URI with the provider", attrs...)
 	}
-	if _, ok := reg.Lookup(oauthmail.ProviderGoogle); ok && !oauthmail.GmailSyncReady {
-		// Said once at boot so "why does my Gmail not sync?" is answerable
-		// from the log (oauthmail/synchold.go, ADR-047).
-		logger.Info("Google sign-in is enabled; connected Gmail accounts are held with sync off until "+
-			"Mailroom's Gmail sync model lands (they connect, but cannot be switched on yet)",
-			"provider", oauthmail.ProviderGoogle, "sync_hold", oauthmail.SyncHoldGmailPending)
+	if _, ok := reg.Lookup(oauthmail.ProviderGoogle); ok {
+		// Said once at boot so "why does my Gmail not sync?" and "why is my
+		// Gmail read-only?" are answerable from the log (oauthmail/synchold.go,
+		// ADR-047).
+		switch {
+		case !oauthmail.GmailSyncReady:
+			logger.Info("Google sign-in is enabled; connected Gmail accounts are held with sync off "+
+				"(they connect, but cannot be switched on in this version)",
+				"provider", oauthmail.ProviderGoogle, "sync_hold", oauthmail.SyncHoldGmailPending)
+		case !oauthmail.GmailWritebackReady:
+			logger.Info("Google sign-in is enabled; connected Gmail accounts sync into Mailroom "+
+				"(size read first, then imported newest first under a daily download budget) but are read-only: "+
+				"changes made in Mailroom are not sent back to Gmail yet",
+				"provider", oauthmail.ProviderGoogle, "writeback_hold", oauthmail.WritebackHoldGmailPending)
+		default:
+			logger.Info("Google sign-in is enabled; connected Gmail accounts sync and write back",
+				"provider", oauthmail.ProviderGoogle)
+		}
 	}
 	return oauthWiring{tokens: mgr, connector: conn, ops: mgr}, nil
 }

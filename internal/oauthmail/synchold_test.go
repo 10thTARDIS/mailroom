@@ -30,24 +30,31 @@ func TestGmailWritebackSwitchesAgree(t *testing.T) {
 	}
 }
 
-// While GmailSyncReady is false, exactly the Gmail OAuth accounts are held.
-func TestSyncHold(t *testing.T) {
-	if GmailSyncReady {
-		t.Skip("the Gmail sync model has landed; nothing is held")
+// THE SHIPPED SWITCHES (#3, v1.108): Gmail SYNC is on, Gmail WRITEBACK is
+// still held. Pinned together so lifting one cannot lift the other by accident.
+func TestGmailSwitchesAsShipped(t *testing.T) {
+	if !GmailSyncReady {
+		t.Error("GmailSyncReady is false; v1.108 ships Gmail sync")
 	}
-	for _, tc := range []struct {
-		kind, profile string
-		held          bool
-	}{
-		{"oauth2", "gmail", true},
-		{"oauth2", "microsoft", false},
-		{"password", "gmail", false}, // an app-password Gmail account is the user's own choice
-		{"password", "generic", false},
+	if GmailWritebackReady {
+		t.Error("GmailWritebackReady is true; Gmail writeback stays held until its own release")
+	}
+	if code, _, held := WritebackHold("oauth2", "gmail"); !held || code != WritebackHoldGmailPending {
+		t.Errorf("the writeback hold is not in force for a Gmail OAuth account: %q held=%v", code, held)
+	}
+}
+
+// The sync hold answers from the switch: with Gmail sync ready nothing is held;
+// the reasons it would give are unchanged (they are what an injected hold uses).
+func TestSyncHold(t *testing.T) {
+	for _, tc := range []struct{ kind, profile string }{
+		{"oauth2", "gmail"}, {"oauth2", "microsoft"}, {"password", "gmail"}, {"password", "generic"},
 	} {
 		code, msg, held := SyncHold(tc.kind, tc.profile)
-		if held != tc.held || (held && (code != SyncHoldGmailPending || msg != SyncHoldGmailPendingMessage)) ||
+		wantHeld := !GmailSyncReady && tc.kind == "oauth2" && tc.profile == "gmail"
+		if held != wantHeld || (held && (code != SyncHoldGmailPending || msg != SyncHoldGmailPendingMessage)) ||
 			(!held && (code != "" || msg != "")) {
-			t.Errorf("SyncHold(%s, %s) = %q, %q, %v; want held=%v", tc.kind, tc.profile, code, msg, held, tc.held)
+			t.Errorf("SyncHold(%s, %s) = %q, %q, %v; want held=%v", tc.kind, tc.profile, code, msg, held, wantHeld)
 		}
 	}
 }

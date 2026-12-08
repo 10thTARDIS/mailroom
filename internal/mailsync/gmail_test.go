@@ -16,6 +16,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/gmaillabel"
+	"mailroom/internal/gmailsync"
 	"mailroom/internal/ingest"
 	"mailroom/internal/sync"
 	"mailroom/internal/sync/gmailtest"
@@ -40,6 +41,11 @@ type gmailStore struct {
 	sweepNext map[ulid.ULID]int64
 	charges   []charge // every metered charge, in order
 	scopeOff  map[ulid.ULID]bool
+
+	// The Gmail setup state and the census-first result (gmail_live_test.go).
+	setups    [][]string // every RecordGmailSetup, in order
+	census    *gmailsync.CensusSummary
+	censusErr error // RecordGmailCensus fails with this
 }
 
 type charge struct {
