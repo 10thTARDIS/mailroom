@@ -9,6 +9,12 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+**v1.108 (in progress).**
+
+### Under the hood
+
+- How Gmail behaves over IMAP has now been checked against a real account and written into the Gmail design record: which changes it reports, what renaming, deleting and moving to Trash do to labels, and that it rewrites a sender address that is not set up in Gmail.
+
 ## [1.107.2] — 2026-12-08
 
 **v1.107.2: AI-tool sign-in is sturdier.** Two rough edges in how an AI tool signs in and stays signed in are fixed, so a hiccup no longer ends a working connection.

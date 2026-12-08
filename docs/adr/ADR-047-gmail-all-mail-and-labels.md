@@ -255,9 +255,8 @@ forced ingest-only (ADR-028).
 
 ### 4. Change detection
 
-CONDSTORE MODSEQ on All Mail **if** a label change bumps it (UNVERIFIED;
-probed with a real account before relying on it). Otherwise a periodic label
-sweep, `UID FETCH 1:* (X-GM-LABELS)`, at roughly 50 bytes per message (about
+CONDSTORE MODSEQ on All Mail: a label change bumps it (verified live, §8). A periodic label
+sweep stays as a safety net, `UID FETCH 1:* (X-GM-LABELS)`, at roughly 50 bytes per message (about
 5 MB per 100k messages).
 
 ### 5. The go-imap fork
@@ -428,6 +427,28 @@ lifts the hold. Gmail writeback has its own hold
 while it is false every intent for a Gmail OAuth account is born `suppressed`
 whatever its `writeback_enabled` column says, and switching writeback on is
 refused. 5b built the writeback (§3a) and left that switch false too.
+
+
+### 8. Live verification (`mailroom-admin gmail-probe`, v1.107; recorded for v1.108)
+
+The UNVERIFIED points above were settled against a real consumer Gmail account over XOAUTH2. The probe used `--write`, touching only a message and labels it created itself. What it found:
+
+| Question | Finding | Consequence for this model |
+|---|---|---|
+| CONDSTORE after authentication | advertised; **QRESYNC is not** | §4: MODSEQ change detection is available. Expunges (a message leaving All Mail) are not reported by VANISHED, so they are found by comparing UIDs, as the generic engine already does without QRESYNC. |
+| Does adding or removing a label bump the message's MODSEQ and All Mail's HIGHESTMODSEQ? | **yes, both, for add and for remove** | §4: label changes are picked up incrementally with `CHANGEDSINCE`. The periodic full label sweep is a safety net, not the primary path. |
+| `STORE +X-GM-LABELS` naming a label that does not exist | **accepted; Gmail creates the label** | §3: writeback can add a label without a prior CREATE. A typo in a label name creates a label, so names come from Mailroom's own label table, never from free text. |
+| Name normalisation | **case-insensitive** (a differently cased name is the same label, listed with the first spelling); **`/` is hierarchy** (the parent is listed with `\HasChildren`) | §2: two Mailroom labels that differ only by case must map to one Gmail label, or be refused. A `/` in a Mailroom label name creates a nested Gmail label. |
+| `CREATE` | new: OK; existing: `NO [ALREADYEXISTS]` | Treat ALREADYEXISTS as success when the label is the one wanted. |
+| `RENAME` of a label on a message | OK; the message's `X-GM-LABELS` shows the new name at once | #37: a rename is one `RENAME`; no per-message work. |
+| `DELETE` of a label on a message | OK; **the message survives in All Mail** and no longer carries the label | #37: a delete is one `DELETE`, which never expunges a message. Not measured: a label holding thousands of messages, where Gmail's delete may be slow and asynchronous. |
+| `MOVE` to Trash | keeps `X-GM-MSGID`; **while in Trash the message carries no user labels and is not in All Mail**; moving it back restores both | §3 and the reaper: a message vanishing from All Mail into Trash is not a deletion and not a label removal. Sync must not write the label loss back as "the user removed these labels". |
+| Sent mail | present in All Mail (5 of 5 sampled) | §1: Sent is covered by All Mail, as assumed. |
+| SMTP with a From that is not a configured send-as alias | **Gmail rewrites the From to the account address** | Compose: warn before sending from an identity that Gmail has not verified as send-as, because the recipient will see a different address. |
+| "Show in IMAP" | **per system label, and it can be off**: on the first run of a fresh account, LIST showed only INBOX and Important | Before the import starts, Mailroom requires `\All` (and checks `\Trash` and `\Junk`) after authentication. If they are missing, it refuses to start and tells the user exactly which Gmail setting to change. It never syncs an empty view silently. |
+| Consumer daily download limit | **not measured**, by design: measuring it means being suspended | §6's 2,500 MB/day budget (verified for Workspace) stands. |
+
+The probe's machine-readable summary is kept with the operator's notes. It contains no message content.
 
 ## Consequences
 
