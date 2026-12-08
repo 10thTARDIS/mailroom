@@ -374,7 +374,9 @@ Recorded where the build made a choice the sections above leave open.
   health signal owes no change_log row. Increment 5a flips
   `oauthmail.GmailSyncReady` to true, the one line that lifts the hold.
   Password (app-password) Gmail accounts are not held: they are the user's
-  explicit choice through the ordinary form, as before.
+  explicit choice through the ordinary form, as before. **Lifted in v1.108**
+  (ADR-047 §9): `GmailSyncReady` is true, a connected Gmail account syncs from
+  the moment it connects, and the writeback hold (a sibling switch) stays.
 - **Nothing is revoked on a refused connect.** Revoking a Google token revokes
   the whole grant for this client and user, which would kill an existing
   connection of the same Google account (the duplicate and wrong-account
