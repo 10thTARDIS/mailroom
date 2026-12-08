@@ -3363,6 +3363,95 @@ REVOKE ALL ON FUNCTION app.oauth_refresh_consume(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.oauth_refresh_consume(bytea) TO mailroom_app;
 ALTER FUNCTION app.oauth_refresh_consume(bytea) OWNER TO mailroom_owner;
 
+-- The token endpoint's redemption (migration 00107, ADR-050 section 11). The
+-- lookup and the stamp are separate: oauth_presented_user names the owner of a
+-- presented code or refresh token, and the two redeem functions then run INSIDE
+-- that user's transaction (they match only rows of app.current_user_id()), in
+-- the same transaction that issues the new tokens. oauth_code_redeem stamps a
+-- code only after the client, redirect URI and PKCE challenge all matched, so a
+-- wrong verifier leaves the code live; oauth_refresh_redeem stamps a live refresh
+-- token, and a fault later in the transaction rolls the stamp back with it.
+-- oauth_code_consume and oauth_refresh_consume above are no longer called and
+-- stay until a later contract step (an older binary may still run mid-deploy).
+
+CREATE FUNCTION app.oauth_presented_user(p_kind text, p_hash bytea)
+RETURNS app.ulid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+  SELECT c.user_id FROM app.oauth_codes c WHERE p_kind = 'code' AND c.code_hash = p_hash
+  UNION ALL
+  SELECT t.user_id FROM app.oauth_tokens t WHERE p_kind = 'refresh' AND t.kind = 'refresh' AND t.token_hash = p_hash
+  LIMIT 1
+$$;
+REVOKE ALL ON FUNCTION app.oauth_presented_user(text, bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.oauth_presented_user(text, bytea) TO mailroom_app;
+ALTER FUNCTION app.oauth_presented_user(text, bytea) OWNER TO mailroom_owner;
+
+CREATE FUNCTION app.oauth_code_redeem(p_hash bytea, p_client_id text, p_redirect_uri text, p_challenge text)
+RETURNS TABLE (id app.ulid, user_id app.ulid, api_key_id app.ulid, resource text, scopes text[], status text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE
+  r app.oauth_codes%ROWTYPE;
+  v_ok boolean;
+  v_status text;
+BEGIN
+  SELECT * INTO r FROM app.oauth_codes c
+   WHERE c.code_hash = p_hash AND c.user_id = app.current_user_id() FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  SELECT (u.disabled_at IS NULL AND u.deleted_at IS NULL) INTO v_ok FROM app.users u WHERE u.id = r.user_id;
+  IF r.used_at IS NOT NULL THEN
+    v_status := 'replay';
+  ELSIF r.expires_at <= now() THEN
+    v_status := 'expired';
+  ELSIF NOT COALESCE(v_ok, false) THEN
+    v_status := 'user';
+  ELSIF r.client_id <> p_client_id THEN
+    v_status := 'client';
+  ELSIF r.redirect_uri <> p_redirect_uri THEN
+    v_status := 'redirect';
+  ELSIF r.code_challenge <> p_challenge THEN
+    v_status := 'verifier';
+  ELSE
+    -- Every check passed: only now is the code used up.
+    UPDATE app.oauth_codes c SET used_at = now() WHERE c.id = r.id;
+    v_status := 'redeemed';
+  END IF;
+  RETURN QUERY SELECT r.id, r.user_id, r.api_key_id, r.resource, r.scopes, v_status;
+END
+$$;
+REVOKE ALL ON FUNCTION app.oauth_code_redeem(bytea, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.oauth_code_redeem(bytea, text, text, text) TO mailroom_app;
+ALTER FUNCTION app.oauth_code_redeem(bytea, text, text, text) OWNER TO mailroom_owner;
+
+CREATE FUNCTION app.oauth_refresh_redeem(p_hash bytea)
+RETURNS TABLE (id app.ulid, user_id app.ulid, api_key_id app.ulid, family_id app.ulid, resource text,
+               scopes text[], expires_at timestamptz, revoked boolean, reuse boolean, user_ok boolean,
+               stamped boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, pg_temp AS $$
+DECLARE
+  r app.oauth_tokens%ROWTYPE;
+  v_ok boolean;
+  v_stamp boolean;
+BEGIN
+  SELECT * INTO r FROM app.oauth_tokens t
+   WHERE t.token_hash = p_hash AND t.kind = 'refresh' AND t.user_id = app.current_user_id() FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  SELECT (u.disabled_at IS NULL AND u.deleted_at IS NULL) INTO v_ok FROM app.users u WHERE u.id = r.user_id;
+  v_stamp := COALESCE(v_ok, false) AND r.revoked_at IS NULL AND r.used_at IS NULL AND r.expires_at > now();
+  IF v_stamp THEN
+    UPDATE app.oauth_tokens t SET used_at = now() WHERE t.id = r.id;
+  END IF;
+  RETURN QUERY SELECT r.id, r.user_id, r.api_key_id, r.family_id, r.resource, r.scopes, r.expires_at,
+                      r.revoked_at IS NOT NULL, r.used_at IS NOT NULL, COALESCE(v_ok, false), v_stamp;
+END
+$$;
+REVOKE ALL ON FUNCTION app.oauth_refresh_redeem(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.oauth_refresh_redeem(bytea) TO mailroom_app;
+ALTER FUNCTION app.oauth_refresh_redeem(bytea) OWNER TO mailroom_owner;
+
 -- RFC 7009 revocation by the token itself, with no user: a refresh token revokes
 -- its whole family, an access token only itself. Returns who and what was
 -- revoked so the caller can audit it in that user's own transaction; no row for
