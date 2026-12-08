@@ -598,9 +598,15 @@ DROP FUNCTION IF EXISTS app.device_refresh_lock(bytea, text);
 DROP FUNCTION IF EXISTS app.device_presented_user(bytea);
 DROP FUNCTION IF EXISTS app.device_access_for_token(bytea);
 DROP TABLE IF EXISTS app.device_tokens;
+ALTER TABLE app.sessions NO FORCE ROW LEVEL SECURITY;
 DELETE FROM app.sessions WHERE kind = 'app';
+ALTER TABLE app.sessions FORCE ROW LEVEL SECURITY;
+ALTER TABLE app.oauth_codes NO FORCE ROW LEVEL SECURITY;
 DELETE FROM app.oauth_codes WHERE client_class = 'app';
+ALTER TABLE app.oauth_codes FORCE ROW LEVEL SECURITY;
+ALTER TABLE app.oauth_requests NO FORCE ROW LEVEL SECURITY;
 DELETE FROM app.oauth_requests WHERE client_class = 'app';
+ALTER TABLE app.oauth_requests FORCE ROW LEVEL SECURITY;
 ALTER TABLE app.oauth_codes DROP CONSTRAINT IF EXISTS oauth_codes_key_by_class,
   DROP CONSTRAINT IF EXISTS oauth_codes_class_valid,
   DROP COLUMN IF EXISTS session_id, DROP COLUMN IF EXISTS request_id, DROP COLUMN IF EXISTS client_class;

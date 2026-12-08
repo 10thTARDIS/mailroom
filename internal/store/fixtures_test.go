@@ -67,7 +67,7 @@ var appTables = []string{
 	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions",
 	"audit_log", "ai_providers",
 	"oauth_grants", "oauth_flows",
-	"sessions",
+	"sessions", "device_tokens",
 	"oauth_tokens", "oauth_requests", "oauth_codes", "oauth_clients",
 }
 
@@ -564,6 +564,20 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.sessions (id, user_id, token_hash, user_agent)
 	      VALUES ($1, $2, $3, 'Seed Browser')`,
 		NewULID().String(), u.ID, sessionHash[:])
+
+	// A first-party app device (migration 00108, ADR-061): an app session and its
+	// token pair. A leak would tell one user which apps are signed in as them and
+	// authenticate as them.
+	deviceID := NewULID().String()
+	exec(`INSERT INTO app.sessions (id, user_id, token_hash, kind, client_id, client_name, client_host, device_name, platform)
+	      VALUES ($1, $2, NULL, 'app', 'https://apps.example.com/seed.json', 'Seed app', 'apps.example.com', 'Seed phone', 'ios')`,
+		deviceID, u.ID)
+	for _, k := range []string{"access", "refresh"} {
+		h := sha256.Sum256([]byte("device-" + k + "-" + tag))
+		exec(`INSERT INTO app.device_tokens (id, user_id, session_id, kind, token_hash, expires_at)
+		      VALUES ($1, $2, $3, $4, $5, now() + interval '1 hour')`,
+			NewULID().String(), u.ID, deviceID, k, h[:])
+	}
 
 	// OAuth (migration 00087, ADR-050): a manual client, a grant with a token
 	// family, a pending authorization request and an issued code. A leak would
