@@ -719,3 +719,25 @@ func TestImplicitDeviceAllowIsExactlyTheKeyReachableSet(t *testing.T) {
 		}
 	}
 }
+
+// A device may not merge or separate contacts: either can carry a block or VIP
+// marker onto another address, which TestDeviceMayNotSetContactMarkers refuses
+// when set directly (automated review finding on the merge/separate side door).
+func TestDeviceMayNotMergeOrSeparateContacts(t *testing.T) {
+	dev := deviceCtx(ulid.Make())
+	a := &API{}
+	for _, tc := range []struct {
+		method string
+		call   func() *MethodError
+	}{
+		{"Contact/merge", func() *MethodError { _, e := a.contactMerge(dev, ulid.Make(), []byte(`{}`)); return e }},
+		{"Contact/separate", func() *MethodError { _, e := a.contactSeparate(dev, ulid.Make(), []byte(`{}`)); return e }},
+	} {
+		if ok, _ := deviceMayCall(tc.method); ok {
+			t.Errorf("%s: the device policy allows it", tc.method)
+		}
+		if e := tc.call(); e == nil || e.Type != browserRequired(tc.method).Type {
+			t.Errorf("%s in its own handler: %+v, want browserRequired", tc.method, e)
+		}
+	}
+}

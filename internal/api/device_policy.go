@@ -69,6 +69,7 @@ const (
 	whyDevHold    = "approving an agent's held send or delete is for a person in a browser: a thief could release it"
 	whyDevTrust   = "trusting or refusing a correspondent's key is a person's decision in a browser"
 	whyDevPrivacy = "loosening remote-content protection outlives the device"
+	whyDevMarkers = "merging or separating contacts can carry a block or VIP marker to another address, which a device may not set directly"
 )
 
 // devicePolicies is the device table: one line for EVERY method whose key line
@@ -145,8 +146,8 @@ var devicePolicies = map[string]deviceDecision{
 	"ServerFilters/check":        deviceAllow(whyDevRead),
 	"Email/dismissCategory":      deviceAllow(whyDevOrg),
 	"Thread/set":                 deviceAllow(whyDevOrg),
-	"Contact/merge":              deviceAllow(whyDevOrg),
-	"Contact/separate":           deviceAllow(whyDevOrg),
+	"Contact/merge":              deviceDeny(whyDevMarkers),
+	"Contact/separate":           deviceDeny(whyDevMarkers),
 	"SenderStats/get":            deviceAllow(whyDevRead),
 	"SenderStats/emailIds":       deviceAllow(whyDevRead),
 	"FollowUp/get":               deviceAllow(whyDevRead),
