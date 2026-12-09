@@ -13,6 +13,7 @@ import (
 	"context"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 )
@@ -55,15 +56,27 @@ func TestIngestFailuresLedger(t *testing.T) {
 		return out
 	}
 
-	// Attempts 1 and 2: retrying, and still gaps (the gap check retries them).
-	if a := record(10, 11); len(a) != 0 {
+	backdate := func() {
+		t.Helper()
+		if _, err := h.super.Exec(ctx, `UPDATE app.ingest_failures SET last_failed_at = now() - interval '2 hours'
+			WHERE user_id = $1`, u.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Attempts 1 and 2: retrying. Within the retry spacing of the last attempt
+	// they are not gaps; after it they are (the gap check retries them).
+	if a := record(10, 11, 10); len(a) != 0 { // a UID named twice is one attempt
 		t.Errorf("first attempt set aside %v", a)
+	}
+	if g := gaps(); !reflect.DeepEqual(g, []int64{12}) {
+		t.Errorf("gaps just after a failure = %v, want only [12] (the spacing)", g)
+	}
+	backdate()
+	if g := gaps(); !reflect.DeepEqual(g, []int64{10, 11, 12}) {
+		t.Errorf("gaps after the spacing = %v, want all three", g)
 	}
 	if a := record(10); len(a) != 0 {
 		t.Errorf("second attempt set aside %v", a)
-	}
-	if g := gaps(); !reflect.DeepEqual(g, []int64{10, 11, 12}) {
-		t.Errorf("gaps while retrying = %v, want all three", g)
 	}
 	// Attempt 3: set aside, and no longer a gap.
 	if a := record(10); !reflect.DeepEqual(a, []int64{10}) {
@@ -80,6 +93,16 @@ func TestIngestFailuresLedger(t *testing.T) {
 	}
 	if stored != "store: create thread: refused by the database" {
 		t.Errorf("stored error = %q", stored)
+	}
+
+	// A previous generation's row is gone after a record in the new one.
+	var oldGen int
+	if err := h.super.QueryRow(ctx, `SELECT count(*) FROM app.ingest_failures WHERE user_id = $1 AND uidvalidity <> $2`,
+		u.ID, gen).Scan(&oldGen); err != nil {
+		t.Fatal(err)
+	}
+	if oldGen != 0 {
+		t.Errorf("%d rows of an old generation survived", oldGen)
 	}
 
 	// Health: counts and the list (current generation only).
@@ -104,7 +127,12 @@ func TestIngestFailuresLedger(t *testing.T) {
 		return nil
 	})
 
-	// Retry: back to retrying with no attempts, and a gap again.
+	// Retry: back to retrying with no attempts, a gap again at once (no
+	// spacing for a person's Retry), and the mailbox is due for observation.
+	if _, err := h.super.Exec(ctx, `UPDATE app.mailboxes SET last_reaped_at = now(), last_observed_full_at = now()
+		WHERE id = $1`, u.MailboxID); err != nil {
+		t.Fatal(err)
+	}
 	tx(func(tx *UserTx) error {
 		n, err := tx.RetryIngestFailures(ctx, acct, []IngestFailureRef{{MailboxID: mbox, UIDValidity: gen, UID: 10}})
 		if err == nil && n != 1 {
@@ -112,14 +140,23 @@ func TestIngestFailuresLedger(t *testing.T) {
 		}
 		return err
 	})
+	backdate() // uid 11's own spacing, so only the Retry is under test for 10
 	if g := gaps(); !reflect.DeepEqual(g, []int64{10, 11, 12}) {
 		t.Errorf("gaps after retry = %v", g)
+	}
+	var reaped, observed *time.Time
+	if err := h.super.QueryRow(ctx, `SELECT last_reaped_at, last_observed_full_at FROM app.mailboxes WHERE id = $1`,
+		u.MailboxID).Scan(&reaped, &observed); err != nil {
+		t.Fatal(err)
+	}
+	if reaped != nil || observed != nil {
+		t.Errorf("after Retry the mailbox is not due: last_reaped_at %v, last_observed_full_at %v", reaped, observed)
 	}
 	// Dismiss all: nothing is a gap any more except the one never recorded.
 	tx(func(tx *UserTx) error {
 		n, err := tx.DismissIngestFailures(ctx, acct, nil)
-		if err == nil && n != 3 { // 10, 11 and the fixture's own row
-			t.Errorf("dismiss all changed %d, want 3", n)
+		if err == nil && n != 2 { // the fixture's own row (another generation) went with the first record
+			t.Errorf("dismiss all changed %d, want 2", n)
 		}
 		return err
 	})

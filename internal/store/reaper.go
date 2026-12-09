@@ -806,19 +806,21 @@ func (tx *UserTx) MissingUIDs(ctx context.Context, obs GapObservation) ([]int64,
 		          AND p.state = 'live')
 		   -- A message set aside after repeated ingest failures, or dismissed,
 		   -- is known and listed in account health; asking for it again every
-		   -- pass is exactly the loop #228 ended. A RETRYING one stays a gap:
-		   -- the gap backfill is what retries it.
+		   -- pass is exactly the loop #228 ended. A RETRYING one stays a gap
+		   -- (the gap backfill is what retries it), but not within the retry
+		   -- spacing of its last attempt, unless a person just asked (attempts 0).
 		   AND NOT EXISTS (
 		       SELECT 1 FROM app.ingest_failures f
 		        WHERE f.user_id = $1
 		          AND f.mailbox_id = $2
 		          AND f.uidvalidity = $3
 		          AND f.uid = observed.uid
-		          AND f.state IN ('set_aside', 'dismissed'))
+		          AND (f.state IN ('set_aside', 'dismissed')
+		               OR (f.attempts > 0 AND f.last_failed_at > now() - make_interval(secs => $7))))
 		 ORDER BY observed.uid
 		 LIMIT $6`,
 		tx.userID.String(), obs.MailboxID.String(), obs.UIDValidity,
-		observed, obs.UIDBound, obs.Limit)
+		observed, obs.UIDBound, obs.Limit, IngestFailureRetrySpacing.Seconds())
 	if err != nil {
 		return nil, fmt.Errorf("store: missing uids %s: %w", obs.MailboxID, err)
 	}

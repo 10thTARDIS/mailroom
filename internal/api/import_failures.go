@@ -130,9 +130,11 @@ func (a *API) importFailures(ctx context.Context, userID ulid.ULID, rawArgs json
 	if args.IDs != nil {
 		refs = []store.IngestFailureRef{}
 		for _, raw := range *args.IDs {
-			if r, ok := parseImportFailureID(raw); ok {
-				refs = append(refs, r)
+			r, ok := parseImportFailureID(raw)
+			if !ok {
+				return nil, &MethodError{Type: errInvalidArguments, Description: fmt.Sprintf("%q is not a message-not-imported id", raw)}
 			}
+			refs = append(refs, r)
 		}
 	}
 	var changed int64

@@ -2137,17 +2137,21 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 	}
 	var failed []store.FailedUID
 	var cleared []int64
-	stepOver := func(uid sync.UID, cause error) error {
-		if fs == nil || ctx.Err() != nil || errors.Is(cause, ingest.ErrScannerUnavailable) {
+	// stepOver records a failure ONLY when the error is positively about this
+	// one message (perMessage): fail closed. Anything else — the scanner or the
+	// quota pausing the account, a database or blob store that is down, a
+	// timeout, an error nobody classified — fails the command exactly as
+	// before, so an outage can never set healthy mail aside (#228 review).
+	// maxUID is not moved here: only once the failures are recorded, after the
+	// command, so a command that dies leaves the cursor short of them.
+	stepOver := func(uid sync.UID, cause error, perMessage bool) error {
+		if fs == nil || ctx.Err() != nil || !perMessage {
 			return cause
 		}
 		failed = append(failed, store.FailedUID{UID: int64(uid), Err: cause.Error()})
 		if failuresSystemic(len(failed), len(b.seen)) {
 			return fmt.Errorf("mailsync: %q: %d of %d messages in one fetch failed to ingest; stopping without setting any aside (a broken component, not bad mail): %w",
 				name, len(failed), len(b.seen), cause)
-		}
-		if int64(uid) > b.maxUID {
-			b.maxUID = int64(uid) // the cursor moves past it; the gap check retries it
 		}
 		return nil
 	}
@@ -2161,7 +2165,7 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 	// the COMMAND; streaming is still what bounds memory.
 	err := sess.FetchByUID(ctx, uids, items, func(m sync.Message) error {
 		if m.Body == nil {
-			return stepOver(m.UID, fmt.Errorf("mailsync: fetch %q uid %d: server returned no body", name, m.UID))
+			return stepOver(m.UID, fmt.Errorf("mailsync: fetch %q uid %d: server returned no body", name, m.UID), true)
 		}
 		// COUNTED ON RECEIPT, BEFORE INGEST (#52 review H2). The bytes were
 		// downloaded whether or not ingest then accepts them, and the Gmail
@@ -2197,7 +2201,8 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 		}
 		res, err := e.ingest.Ingest(ctx, req.UserID, req.DEK, req.DEKID, m.Body, prov)
 		if err != nil {
-			return stepOver(m.UID, fmt.Errorf("mailsync: ingest %q uid %d: %w", name, m.UID, err))
+			return stepOver(m.UID, fmt.Errorf("mailsync: ingest %q uid %d: %w", name, m.UID, err),
+				store.IsPerMessageIngestError(err))
 		}
 		if known[int64(m.UID)] != "" {
 			cleared = append(cleared, int64(m.UID))
@@ -2252,6 +2257,9 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 		b.failedIn = mailboxID
 		for _, f := range failed {
 			b.failedUIDs = append(b.failedUIDs, f.UID)
+			if f.UID > b.maxUID {
+				b.maxUID = f.UID // recorded: the cursor may move past it, the gap check retries it
+			}
 		}
 	}
 	if len(cleared) > 0 {

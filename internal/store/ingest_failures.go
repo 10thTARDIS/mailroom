@@ -13,16 +13,23 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/oklog/ulid/v2"
 )
 
 // IngestFailureMaxAttempts is how many failed attempts set a message aside.
 const IngestFailureMaxAttempts = 3
+
+// IngestFailureRetrySpacing is the least time between two attempts at one
+// message (#228 review): the gap check leaves a retrying message alone until
+// then, so three attempts span hours, not three five-minute passes.
+const IngestFailureRetrySpacing = time.Hour
 
 // ingestFailureErrMax clips the stored error text.
 const ingestFailureErrMax = 500
@@ -74,10 +81,24 @@ func (tx *UserTx) RecordIngestFailures(ctx context.Context, accountID, mailboxID
 	if len(failed) == 0 {
 		return nil, nil
 	}
-	uids := make([]int64, len(failed))
-	errs := make([]string, len(failed))
-	for i, f := range failed {
-		uids[i], errs[i] = f.UID, clipIngestError(f.Err)
+	// One row per UID: ON CONFLICT DO UPDATE cannot touch a row twice in one
+	// statement, so a UID named twice would fail the whole record.
+	seen := make(map[int64]bool, len(failed))
+	uids := make([]int64, 0, len(failed))
+	errs := make([]string, 0, len(failed))
+	for _, f := range failed {
+		if seen[f.UID] {
+			continue
+		}
+		seen[f.UID] = true
+		uids, errs = append(uids, f.UID), append(errs, clipIngestError(f.Err))
+	}
+	// A previous generation's rows name UIDs that no longer mean anything.
+	if _, err := tx.tx.Exec(ctx, `
+		DELETE FROM app.ingest_failures
+		 WHERE user_id = $1 AND mailbox_id = $2 AND uidvalidity <> $3`,
+		tx.userID.String(), mailboxID.String(), uidValidity); err != nil {
+		return nil, fmt.Errorf("store: record ingest failures (old generations): %w", err)
 	}
 	rows, err := tx.tx.Query(ctx, `
 		INSERT INTO app.ingest_failures AS f (user_id, account_id, mailbox_id, uidvalidity, uid, last_error, state)
@@ -206,8 +227,26 @@ type IngestFailureRef struct {
 // RetryIngestFailures puts set-aside failures of the account back to retrying
 // with no attempts counted, so the next gap check fetches them again. refs nil
 // means every set-aside failure of the account. It returns how many changed.
+//
+// The mailboxes involved are made due for observation at once (their reap
+// stamp and observation baseline cleared), so the gap check runs on the next
+// pass instead of up to a day later (#228 review). That is sync bookkeeping,
+// not a JMAP-visible change.
 func (tx *UserTx) RetryIngestFailures(ctx context.Context, accountID ulid.ULID, refs []IngestFailureRef) (int64, error) {
-	return tx.moveIngestFailures(ctx, accountID, refs, "state = 'retrying', attempts = 0", "f.state = 'set_aside'")
+	n, err := tx.moveIngestFailures(ctx, accountID, refs, "state = 'retrying', attempts = 0", "f.state = 'set_aside'")
+	if err != nil || n == 0 {
+		return n, err
+	}
+	if _, err := tx.tx.Exec(ctx, `
+		UPDATE app.mailboxes m SET last_reaped_at = NULL, last_observed_full_at = NULL
+		 WHERE m.user_id = $1 AND m.account_id = $2
+		   AND EXISTS (SELECT 1 FROM app.ingest_failures f
+		                WHERE f.user_id = m.user_id AND f.mailbox_id = m.id
+		                  AND f.state = 'retrying' AND f.attempts = 0)`,
+		tx.userID.String(), accountID.String()); err != nil {
+		return 0, fmt.Errorf("store: retry ingest failures (make due): %w", err)
+	}
+	return n, nil
 }
 
 // DismissIngestFailures stops set-aside or retrying failures of the account
@@ -241,4 +280,23 @@ func (tx *UserTx) moveIngestFailures(ctx context.Context, accountID ulid.ULID, r
 		return 0, fmt.Errorf("store: update ingest failures: %w", err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+// IsPerMessageIngestError reports whether an ingest error is about the one
+// message being stored, so stepping over it and retrying it later is right
+// (#228). Fail closed: only PostgreSQL refusing the row's DATA counts — class
+// 22 (data exception, such as an invalid byte sequence), 23 (integrity
+// constraint) and 54 (program limit exceeded, such as an index row too
+// large). Everything else — a connection, a timeout, the quota or scanner
+// pausing the account, the blob store — is an outage and fails the fetch.
+func IsPerMessageIngestError(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(pgErr.Code, "22"), strings.HasPrefix(pgErr.Code, "23"), strings.HasPrefix(pgErr.Code, "54"):
+		return true
+	}
+	return false
 }

@@ -571,7 +571,10 @@ func (e *Engine) syncGmailMailbox(ctx context.Context, req AccountSync, sess syn
 				var b ingestBatch
 				b, err = e.fetchBudgeted(ctx, req, sess, g, stored.ID, status, name, take, items)
 				summary.addBatch(b)
-				if b.maxUID > newLastSeen {
+				if err == nil && b.maxUID > newLastSeen {
+					// Only a completed fetch moves the cursor (as in the
+					// generic walk): a failed one's batch may hold UIDs it
+					// stepped over and never recorded (#228 review).
 					newLastSeen = b.maxUID
 				}
 				if err == nil && len(take) < len(cands) {

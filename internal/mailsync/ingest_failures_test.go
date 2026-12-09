@@ -4,6 +4,7 @@ package mailsync
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -331,4 +332,55 @@ func TestWithoutTheLedgerTheFirstFailureFailsTheFetch(t *testing.T) {
 		t.Error("without the ledger a failed ingest must fail the mailbox")
 	}
 
+}
+
+// THE QUOTA PAUSE AND ANY UNCLASSIFIED ERROR ARE OUTAGES (#228 review): only
+// PostgreSQL refusing the row's data is a per-message failure. Neither records
+// anything nor moves the cursor; set-aside would otherwise swallow every
+// arriving message while the account is over quota.
+func TestOnlyDataErrorsAreSteppedOver(t *testing.T) {
+	for name, cause := range map[string]error{
+		"quota":        &ingest.QuotaExhaustedError{},
+		"unclassified": errors.New("blob store: connection refused"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			sess := failingInbox("a", "b")
+			st, ing := newFailStore(), newFakeIngester()
+			ing.err = cause
+			ing.st = st.fakeStore
+			sum, err := New(st, ing, factoryFor(sess)).SyncAccount(context.Background(), testReq())
+			if err == nil && len(sum.Errors) == 0 {
+				t.Error("an outage reported nothing")
+			}
+			if st.records != 0 || len(st.state) != 0 {
+				t.Errorf("an outage recorded %d messages as failed", len(st.state))
+			}
+			if c, ok := st.cursorCalls[st.rows["INBOX"].id]; ok && c.LastSeenUID != 0 {
+				t.Errorf("cursor moved to %d on an outage", c.LastSeenUID)
+			}
+		})
+	}
+}
+
+// A GMAIL FETCH THAT DIES AFTER STEPPING OVER A MESSAGE DOES NOT MOVE THE
+// CURSOR PAST IT (#228 review): the stepped-over message was not recorded
+// (the command did not finish), so the cursor must stay below it.
+func TestGmailFailedFetchKeepsTheCursorBelowASteppedOverMessage(t *testing.T) {
+	r := newGmailRig(t, 100000, 0)
+	fs := &gmailFailStore{gmailStore: r.st, failLedger: newFailLedger()}
+	r.e = New(fs, r.ing, sync.DialRead, WithClock(func() time.Time { return r.clock }), WithFetchChunk(10))
+	r.add(2, 100, nil)
+	r.primeAllMail()
+	r.pass()           // the first two arrive; the cursor is at 2
+	r.add(4, 100, nil) // uids 3-6
+	r.ing.poison[3] = true
+	r.ing.outage[5] = true
+	_, _ = r.passErr()
+	row := r.st.rows[allMail]
+	if row.lastSeenUID > 2 {
+		t.Errorf("cursor = %d after a failed fetch that stepped over uid 3, want 2", row.lastSeenUID)
+	}
+	if len(fs.state) != 0 {
+		t.Errorf("a failed fetch recorded %v", fs.state)
+	}
 }

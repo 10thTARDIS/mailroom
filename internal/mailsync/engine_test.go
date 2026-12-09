@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/ingest"
@@ -500,7 +501,8 @@ func (f *fakeIngester) Ingest(_ context.Context, _ ulid.ULID, _ []byte, _ ulid.U
 		return ingest.Result{}, f.err
 	}
 	if f.failBodies[string(raw)] {
-		return ingest.Result{}, errors.New("fake: the store refused this message")
+		// What PostgreSQL says about a row it will not store (a per-message error).
+		return ingest.Result{}, fmt.Errorf("store: create thread: %w", &pgconn.PgError{Code: "22021", Message: "invalid byte sequence"})
 	}
 	f.calls = append(f.calls, prov)
 	if f.st != nil {
