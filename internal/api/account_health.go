@@ -149,7 +149,10 @@ type accountHealth struct {
 	SyncStatus       healthSyncStatus       `json:"syncStatus"`
 	DeliveryFailures healthDeliveryFailures `json:"deliveryFailures"`
 	DeadLetters      healthDeadLetters      `json:"deadLetters"`
-	SendQuota        healthSendQuota        `json:"sendQuota"`
+	// ImportFailures are messages sync could not import (#228): retried
+	// alone by sync, set aside after the third failure. Always present.
+	ImportFailures healthImportFailures `json:"importFailures"`
+	SendQuota      healthSendQuota      `json:"sendQuota"`
 	// Writeback is genuinely per-account (unlike searchStalenessSeconds and
 	// attachmentScanner below, which are per-USER and live on the envelope):
 	// two accounts on the same user can be in different modes.
@@ -288,6 +291,12 @@ type healthGmailImport struct {
 	// Census is the size read before the first body was downloaded; null
 	// before it ran (and for an account that predates it).
 	Census *healthGmailCensus `json:"census"`
+	// PausedForBudget is true while history is incomplete and the last 24
+	// hours' downloads have used the import's share of the daily budget
+	// (#228): the import is waiting, not stuck. ResumesAt is when the
+	// rolling window next has room, or null when it is not paused.
+	PausedForBudget bool    `json:"pausedForBudget"`
+	ResumesAt       *string `json:"resumesAt"`
 }
 
 // WithGmailDailyBudget sets the budget Account/getHealth's Gmail import
@@ -590,6 +599,16 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 				}
 				entry.GmailImport = gmailImportOf(p, budget)
 				entry.GmailImport.Census = gmailCensusOf(healthByID[ac.ID])
+				if !p.HistoryComplete {
+					at, err := tx.DownloadResumesAt(ctx, ac.ID, now, budget*9/10) // history's share
+					if err != nil {
+						return &MethodError{Type: errServerFail, Description: err.Error()}
+					}
+					if at != nil {
+						s := jmapDate(*at)
+						entry.GmailImport.PausedForBudget, entry.GmailImport.ResumesAt = true, &s
+					}
+				}
 				entry.GmailSetup = gmailSetupOf(healthByID[ac.ID])
 			}
 			var grant *store.OAuthGrant
@@ -637,6 +656,11 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 				}
 			}
 			entry.DeadLetters = dl
+
+			// Messages sync could not import (#228).
+			if entry.ImportFailures, err = importFailuresOf(ctx, tx, ac.ID); err != nil {
+				return &MethodError{Type: errServerFail, Description: err.Error()}
+			}
 
 			// Today's outbound spend vs. the provider cap.
 			sent, limit, err := tx.OutboundUsage(ctx, ac.ID)

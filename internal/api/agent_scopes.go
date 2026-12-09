@@ -223,6 +223,10 @@ var keyPolicies = map[string]keyPolicy{
 		"warns about is a person's decision, never a key's"),
 	"Account/dismissStuckChanges": sessionOnly("clearing or retrying the changes the panel " +
 		"warns about is a person's decision, never a key's"),
+	"Account/retryImportFailures": sessionOnly("retrying or dismissing the messages the panel " +
+		"lists as not imported is a person's decision, never a key's"),
+	"Account/dismissImportFailures": sessionOnly("retrying or dismissing the messages the panel " +
+		"lists as not imported is a person's decision, never a key's"),
 	"Account/oauthStart": sessionOnly("connecting a mailbox grants this server full control of it; " +
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),

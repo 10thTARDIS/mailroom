@@ -254,6 +254,13 @@ function gmailImportSentence(progress: AccountGmailImport): string {
           done,
           total: progress.messagesOnServer.toLocaleString(),
         });
+  if (progress.pausedForBudget && progress.resumesAt) {
+    const at = Date.parse(progress.resumesAt);
+    if (!Number.isNaN(at)) {
+      const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      return `${sentence} ${t("settings.account.gmailImport.paused", { time })}`;
+    }
+  }
   if (progress.etaDays === null) return sentence;
   const eta =
     progress.etaDays <= 1

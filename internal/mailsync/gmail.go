@@ -730,6 +730,9 @@ func (s *Summary) addBatch(b ingestBatch) {
 	s.CopiesAwaitingExpunge += b.awaiting
 	s.GmailLabelChanges += b.labelChanges
 	s.FlagsAbsent += len(b.flagsAbsent)
+	s.IngestFailed += b.failed
+	s.IngestSetAside += b.setAside
+	s.noteFailures(b)
 }
 
 // gapFloorFilter keeps the observed UIDs at or above floor: on a Gmail

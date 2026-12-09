@@ -333,3 +333,34 @@ func (a *StoreAdapter) RecordGmailCensus(ctx context.Context, userID, accountID 
 		return tx.SetGmailCensus(ctx, accountID, report, at)
 	})
 }
+
+// IngestFailureStates runs UserTx.IngestFailureStates (#228).
+func (a *StoreAdapter) IngestFailureStates(ctx context.Context, userID, mailboxID ulid.ULID, uidValidity, lo, hi int64) (map[int64]string, error) {
+	var out map[int64]string
+	err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		var err error
+		out, err = tx.IngestFailureStates(ctx, mailboxID, uidValidity, lo, hi)
+		return err
+	})
+	return out, err
+}
+
+// RecordIngestFailures runs UserTx.RecordIngestFailures (#228).
+func (a *StoreAdapter) RecordIngestFailures(ctx context.Context, userID, accountID, mailboxID ulid.ULID, uidValidity int64, failed []store.FailedUID) ([]int64, error) {
+	var aside []int64
+	err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		var err error
+		aside, err = tx.RecordIngestFailures(ctx, accountID, mailboxID, uidValidity, failed)
+		return err
+	})
+	return aside, err
+}
+
+// ClearIngestFailures runs UserTx.ClearIngestFailures (#228).
+func (a *StoreAdapter) ClearIngestFailures(ctx context.Context, userID, mailboxID ulid.ULID, uidValidity int64, uids []int64) error {
+	return a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		return tx.ClearIngestFailures(ctx, mailboxID, uidValidity, uids)
+	})
+}
+
+var _ IngestFailureStore = (*StoreAdapter)(nil)

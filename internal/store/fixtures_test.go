@@ -57,7 +57,7 @@ var appTables = []string{
 	"contact_key_pins",
 	"contact_key_events",
 	"contact_merges",
-	"writeback_intents", "jobs",
+	"writeback_intents", "ingest_failures", "jobs",
 	"submissions", "outbound_ledger", "dsn_events", "account_sync_status",
 	"triage_scores", "feedback_events", "ml_models", "rules", "label_suggestions",
 	"category_dismissals", "rule_corrections", "remote_allows", "compose_snippets",
@@ -262,6 +262,12 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	        payload, idempotency_key)
 	      VALUES ($1, $2, $3, $4, '+flag', '{"flag":"\\Seen"}'::jsonb, $5)`,
 		NewULID().String(), u.ID, u.MessageID, u.AccountID, "wb-"+tag)
+
+	// A message sync could not ingest (#228), set aside.
+	exec(`INSERT INTO app.ingest_failures (user_id, account_id, mailbox_id, uidvalidity, uid,
+	        state, attempts, last_error)
+	      VALUES ($1, $2, $3, 1, 999999, 'set_aside', 3, 'fixture failure')`,
+		u.ID, u.AccountID, u.MailboxID)
 
 	// Fixture job fires far in the future so dequeue tests never claim it.
 	exec(`INSERT INTO app.jobs (id, user_id, kind, fire_at, payload, idempotency_key)

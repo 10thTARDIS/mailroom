@@ -1700,6 +1700,10 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	"Account/retryStuckChanges":   stuckChangesProbe("Account/retryStuckChanges"),
 	"Account/dismissStuckChanges": stuckChangesProbe("Account/dismissStuckChanges"),
 
+	// ---- #228: A can neither retry nor dismiss B's messages not imported ------
+	"Account/retryImportFailures":   importFailuresProbe("Account/retryImportFailures"),
+	"Account/dismissImportFailures": importFailuresProbe("Account/dismissImportFailures"),
+
 	// ---- Account/getHealth: a health panel that must never show B's account --
 	"Account/getHealth": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		// (1) Naming B's JMAP account id is rejected by resolveAccount BEFORE any
@@ -3173,6 +3177,65 @@ func stuckChangesProbe(method string) func(t *testing.T, h *rlsHarness, a, b rls
 		}
 		if state != "dead" || attempts != 5 {
 			t.Errorf("%s changed B's stuck change: state=%s attempts=%d", method, state, attempts)
+		}
+	}
+}
+
+// importFailuresProbe is the cross-user probe for Account/retryImportFailures
+// and Account/dismissImportFailures (#228): A names B's mail account and B's
+// set-aside message, by id and by "all". Nothing changes, B's row is untouched
+// and nothing of B's appears in the answer. The positive control: A's own
+// set-aside message, named the same way, does change.
+func importFailuresProbe(method string) func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+	return func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		ctx := context.Background()
+		seed := func(u rlsUser) string {
+			if _, err := h.super.Exec(ctx, `
+				INSERT INTO app.ingest_failures (user_id, account_id, mailbox_id, uidvalidity, uid, state, attempts, last_error)
+				VALUES ($1, $2, $3, 7, 41, 'set_aside', 3, 'refused')
+				ON CONFLICT (user_id, mailbox_id, uidvalidity, uid) DO UPDATE SET state = 'set_aside', attempts = 3`,
+				u.UserID.String(), u.AccountID.String(), u.InboxID.String()); err != nil {
+				t.Fatalf("seed a set-aside message: %v", err)
+			}
+			return fmt.Sprintf("%s.7.41", u.InboxID)
+		}
+		bID := seed(b)
+		for _, args := range []map[string]any{
+			{"mailAccountId": b.AccountID.String(), "ids": []string{bID}},
+			{"mailAccountId": b.AccountID.String(), "all": true},
+		} {
+			res, mErr := invokeAs(t, h, method, a.UserID, args)
+			if mErr != nil {
+				t.Fatalf("%s %v: %+v", method, args, mErr)
+			}
+			if n, _ := res["changed"].(float64); n != 0 {
+				t.Errorf("%s %v changed %v of B's rows", method, args, res["changed"])
+			}
+			assertNoBLeak(t, method, res, b)
+		}
+		if _, mErr := invokeAs(t, h, method, a.UserID, map[string]any{
+			"accountId": b.UserID.String(), "mailAccountId": b.AccountID.String(), "all": true}); mErr == nil ||
+			mErr.Type != errAccountNotFound {
+			t.Errorf("%s naming B's account: %+v, want accountNotFound", method, mErr)
+		}
+		var state string
+		var attempts int
+		if err := h.super.QueryRow(ctx, `SELECT state, attempts FROM app.ingest_failures
+			WHERE user_id = $1 AND uid = 41`, b.UserID.String()).Scan(&state, &attempts); err != nil {
+			t.Fatal(err)
+		}
+		if state != "set_aside" || attempts != 3 {
+			t.Errorf("%s changed B's row: state=%s attempts=%d", method, state, attempts)
+		}
+		// Control: the same call on A's own row does act.
+		aID := seed(a)
+		res, mErr := invokeAs(t, h, method, a.UserID, map[string]any{
+			"mailAccountId": a.AccountID.String(), "ids": []string{aID}})
+		if mErr != nil {
+			t.Fatalf("%s own: %+v", method, mErr)
+		}
+		if n, _ := res["changed"].(float64); n != 1 {
+			t.Errorf("control: %s on A's own row changed %v, want 1", method, res["changed"])
 		}
 	}
 }

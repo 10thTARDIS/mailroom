@@ -25,6 +25,7 @@
 import type {
   Account,
   StuckChangesResponse,
+  ImportFailuresResponse,
   ApiKey,
   ApiKeyEvent,
   ApiKeySettings,
@@ -789,6 +790,22 @@ export class JmapClient {
   /** `Account/dismissStuckChanges` (#216): give up on stuck changes for good. */
   accountDismissStuckChanges(mailAccountId: Id, ids: Id[] | "all"): Promise<StuckChangesResponse> {
     return this.call("Account/dismissStuckChanges", {
+      accountId: this.accountId,
+      mailAccountId,
+      ...(ids === "all" ? { all: true } : { ids }),
+    });
+  }
+  /** `Account/retryImportFailures` (#228): try set-aside messages again on the next sync. */
+  accountRetryImportFailures(mailAccountId: Id, ids: string[] | "all"): Promise<ImportFailuresResponse> {
+    return this.call("Account/retryImportFailures", {
+      accountId: this.accountId,
+      mailAccountId,
+      ...(ids === "all" ? { all: true } : { ids }),
+    });
+  }
+  /** `Account/dismissImportFailures` (#228): stop asking for those messages. */
+  accountDismissImportFailures(mailAccountId: Id, ids: string[] | "all"): Promise<ImportFailuresResponse> {
+    return this.call("Account/dismissImportFailures", {
       accountId: this.accountId,
       mailAccountId,
       ...(ids === "all" ? { all: true } : { ids }),

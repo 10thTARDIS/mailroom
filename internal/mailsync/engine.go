@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -301,6 +302,16 @@ type Summary struct {
 	// and that nothing would ever have asked for again. It should be zero. That it
 	// is not is the only thing that makes the loss recoverable.
 	GapsDetected int
+	// IngestFailed is how many messages this pass could not ingest and stepped
+	// over (#228); each is recorded and retried by the gap check.
+	// IngestSetAside is how many of those reached the attempt limit and are
+	// now set aside, listed in account health.
+	IngestFailed   int
+	IngestSetAside int
+	// failedThisPass is, per mailbox, the UIDs this pass already failed to
+	// ingest: the gap check leaves them for a later pass, so one message is
+	// tried once a pass (noteFailures).
+	failedThisPass map[ulid.ULID]map[int64]bool
 	// GapsBackfilled is how many of those this pass re-fetched and ingested. A
 	// shortfall is not fatal (a UID can be expunged between the SEARCH and the
 	// FETCH) but it does leave the mailbox unverified, unreaped and due.
@@ -954,6 +965,9 @@ func (e *Engine) syncMailbox(ctx context.Context, req AccountSync, sess sync.Rea
 			summary.BodyBytesFetched += fb.bodyBytes
 			summary.CopiesAwaitingExpunge += fb.awaiting
 			summary.FlagsAbsent += len(fb.flagsAbsent)
+			summary.IngestFailed += fb.failed
+			summary.IngestSetAside += fb.setAside
+			summary.noteFailures(fb)
 			e.recordRecovered("flag_fallback", fb)
 		}
 	}
@@ -991,6 +1005,9 @@ func (e *Engine) syncMailbox(ctx context.Context, req AccountSync, sess sync.Rea
 			summary.BodyBytesFetched += b.bodyBytes
 			summary.CopiesAwaitingExpunge += b.awaiting
 			summary.FlagsAbsent += len(b.flagsAbsent)
+			summary.IngestFailed += b.failed
+			summary.IngestSetAside += b.setAside
+			summary.noteFailures(b)
 			if err != nil {
 				return mailboxSync{}, e.recordPartialPoll(ctx, req, stored.ID, name, cursorStatus, rolled, lastSeen, newLastSeen, err)
 			}
@@ -1192,7 +1209,7 @@ func (e *Engine) verifyAccount(ctx context.Context, req AccountSync, sess sync.R
 			// below it. A throttled pass is a paced pass, not a degraded one, and
 			// burying the count in 600 identical per-mailbox WARNs is what made a
 			// genuinely broken mailbox invisible.
-			if errors.Is(err, errAwaitingExpunge) || errors.Is(err, errBudgetSpent) {
+			if errors.Is(err, errAwaitingExpunge) || errors.Is(err, errIngestFailuresPending) || errors.Is(err, errBudgetSpent) {
 				// Unverified and due again, exactly like a failed observation —
 				// but the cause is ours and already known, so it is not a WARN.
 				continue
@@ -1295,6 +1312,24 @@ func (e *Engine) verifyMailbox(ctx context.Context, req AccountSync, sess sync.R
 	// go and get the message. Re-fetching a UID we turn out to have anyway is a
 	// harmless no-op (ingest dedups on content hash, ADR D1).
 	summary.GapsDetected += len(gaps)
+	// A UID this pass already failed to ingest is left for the next pass's
+	// gap check (#228): one attempt a pass, not two. Its absence is accounted
+	// for by the ledger, so the mailbox is unverified without an error.
+	deferred := 0
+	if done := summary.failedThisPass[t.id]; len(done) > 0 {
+		kept := gaps[:0:0]
+		for _, u := range gaps {
+			if done[u] {
+				deferred++
+				continue
+			}
+			kept = append(kept, u)
+		}
+		gaps = kept
+		if len(gaps) == 0 {
+			return verifiedMailbox{}, errIngestFailuresPending
+		}
+	}
 	var (
 		b         ingestBatch
 		ferr      error
@@ -1327,6 +1362,8 @@ func (e *Engine) verifyMailbox(ctx context.Context, req AccountSync, sess sync.R
 	summary.BodyBytesFetched += b.bodyBytes
 	summary.CopiesAwaitingExpunge += b.awaiting
 	summary.FlagsAbsent += len(b.flagsAbsent)
+	summary.IngestFailed += b.failed
+	summary.IngestSetAside += b.setAside
 	e.recordRecovered("gap", b)
 	if ferr != nil {
 		return verifiedMailbox{}, fmt.Errorf("mailsync: backfill %q: %w", t.name, ferr)
@@ -1339,7 +1376,7 @@ func (e *Engine) verifyMailbox(ctx context.Context, req AccountSync, sess sync.R
 	// The cursor is NOT advanced by any of this: every UID here is below it by
 	// construction. What the backfill changes is provenance, and nothing else.
 
-	if b.count+b.awaiting < len(gaps) || len(gaps) == maxGapBackfill {
+	if b.count+b.awaiting+b.failed < len(gaps) || len(gaps) == maxGapBackfill {
 		// Either the FETCH did not return everything we asked for — which is benign
 		// if the UID was expunged between the SEARCH and the FETCH, and is the #93
 		// fault itself if it was not — or the batch was full and there is more. Both
@@ -1354,6 +1391,14 @@ func (e *Engine) verifyMailbox(ctx context.Context, req AccountSync, sess sync.R
 				"and re-fetching them brought back %d; our view of this mailbox is INCOMPLETE, so nothing is "+
 				"reaped from it and it is re-checked next pass",
 			t.name, len(gaps), b.count)
+	}
+
+	if b.failed > 0 || deferred > 0 {
+		// EVERY GAP IS ACCOUNTED FOR, BUT SOME COULD NOT BE INGESTED (#228). They
+		// are recorded, retried by a later pass and set aside after the third
+		// failure; the mailbox is not verified (not reaped, due again) but this
+		// is not the #93 fault, so no error is recorded for it.
+		return verifiedMailbox{}, errIngestFailuresPending
 	}
 
 	if b.awaiting > 0 {
@@ -1379,6 +1424,11 @@ var errNonMailFolder = errors.New("mailsync: non-mail folder set not synced")
 // draft expunge is about to remove" (#686). verifyAccount treats it as an
 // unverified mailbox that is due again, and records no error for it.
 var errAwaitingExpunge = errors.New("mailsync: mailbox holds copies a queued draft expunge is about to remove")
+
+// errIngestFailuresPending is verifyMailbox's "complete except for messages
+// that could not be ingested and are recorded as failures" (#228). Like
+// errAwaitingExpunge it leaves the mailbox unverified and due, with no error.
+var errIngestFailuresPending = errors.New("mailsync: mailbox holds messages recorded as failed to ingest")
 
 // gapBound is the exclusive top of the UID space a gap can live in:
 // min(what the server's observation covers, what our poll claims to have covered).
@@ -2044,13 +2094,63 @@ type ingestBatch struct {
 	// flagsAbsent are the UIDs whose response carried a body but no FLAGS
 	// (#909); fetchAndIngest re-reads their flags after the command.
 	flagsAbsent []int64
+	// failed counts the messages this batch could not ingest and recorded
+	// as failed (#228); setAside counts those that reached the attempt limit
+	// with this failure.
+	failed   int
+	setAside int
+	// failedUIDs are those messages' UIDs and failedIn their mailbox, so
+	// the same pass's gap check does not retry them at once (noteFailures).
+	failedUIDs []int64
+	failedIn   ulid.ULID
 }
 
 // fetchAndIngest fetches the requested UIDs and ingests each message, attaching
-// provenance (account/mailbox/uid/uidvalidity/flags/internaldate). It fails on
-// the first ingest error so the caller leaves the cursors unadvanced.
+// provenance (account/mailbox/uid/uidvalidity/flags/internaldate).
+//
+// A MESSAGE THAT CANNOT BE INGESTED IS STEPPED OVER, NOT FATAL (#228). It used to
+// fail the whole command, so the caller left the cursor where it was and the
+// next pass fetched the same batch and failed on the same message, for ever; on
+// Gmail every one of those passes re-downloaded the batch and the import's share
+// of the daily budget was gone within hours. Now the failure is recorded
+// (store/ingest_failures.go), the rest of the command is ingested, and the
+// cursor moves past it. The gap check finds it again and retries it alone, and
+// after the third failure it is set aside and listed in account health.
+//
+// What still fails the command, recording nothing: a cancelled context, the
+// malware scanner being unreachable (an outage, ADR-027 §11), a store without
+// IngestFailureStore, a failure to record, and a command in which most messages
+// fail (failuresSystemic) — that is a broken component, not bad mail, and
+// setting healthy messages aside for it would be the wrong lesson.
 func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.ReadSession, mailboxID ulid.ULID, status *sync.MailboxStatus, name string, uids sync.UIDSet, items sync.FetchItems) (ingestBatch, error) {
 	var b ingestBatch
+	fs, _ := e.store.(IngestFailureStore)
+	var known map[int64]string
+	if fs != nil && status.UIDValidity != 0 {
+		lo, hi := uidSetBounds(uids)
+		var err error
+		if known, err = fs.IngestFailureStates(ctx, req.UserID, mailboxID, int64(status.UIDValidity), lo, hi); err != nil {
+			return b, fmt.Errorf("mailsync: %q: read ingest failures: %w", name, err)
+		}
+	} else {
+		fs = nil
+	}
+	var failed []store.FailedUID
+	var cleared []int64
+	stepOver := func(uid sync.UID, cause error) error {
+		if fs == nil || ctx.Err() != nil || errors.Is(cause, ingest.ErrScannerUnavailable) {
+			return cause
+		}
+		failed = append(failed, store.FailedUID{UID: int64(uid), Err: cause.Error()})
+		if failuresSystemic(len(failed), len(b.seen)) {
+			return fmt.Errorf("mailsync: %q: %d of %d messages in one fetch failed to ingest; stopping without setting any aside (a broken component, not bad mail): %w",
+				name, len(failed), len(b.seen), cause)
+		}
+		if int64(uid) > b.maxUID {
+			b.maxUID = int64(uid) // the cursor moves past it; the gap check retries it
+		}
+		return nil
+	}
 	// Each message is ingested AS IT ARRIVES rather than after the whole range
 	// has been read (#351). The range here was once an entire mailbox — a first
 	// sync, or any UIDVALIDITY roll, rewinds the cursor to 0 — so buffering it
@@ -2061,7 +2161,7 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 	// the COMMAND; streaming is still what bounds memory.
 	err := sess.FetchByUID(ctx, uids, items, func(m sync.Message) error {
 		if m.Body == nil {
-			return fmt.Errorf("mailsync: fetch %q uid %d: server returned no body", name, m.UID)
+			return stepOver(m.UID, fmt.Errorf("mailsync: fetch %q uid %d: server returned no body", name, m.UID))
 		}
 		// COUNTED ON RECEIPT, BEFORE INGEST (#52 review H2). The bytes were
 		// downloaded whether or not ingest then accepts them, and the Gmail
@@ -2086,9 +2186,21 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 			InternalDate: m.InternalDate,
 		}
 		withGmail(&prov, items, m.MessageMeta)
+		if st := known[int64(m.UID)]; st == store.IngestFailureSetAside || st == store.IngestFailureDismissed {
+			// Set aside or dismissed: a range fetch can still carry it (a
+			// command that stopped short is fetched again). Not ingested, not
+			// counted again; the cursor moves past it.
+			if int64(m.UID) > b.maxUID {
+				b.maxUID = int64(m.UID)
+			}
+			return nil
+		}
 		res, err := e.ingest.Ingest(ctx, req.UserID, req.DEK, req.DEKID, m.Body, prov)
 		if err != nil {
-			return fmt.Errorf("mailsync: ingest %q uid %d: %w", name, m.UID, err)
+			return stepOver(m.UID, fmt.Errorf("mailsync: ingest %q uid %d: %w", name, m.UID, err))
+		}
+		if known[int64(m.UID)] != "" {
+			cleared = append(cleared, int64(m.UID))
 		}
 		// The cursor still moves past it (maxUID below): the poll will not ask
 		// for it again, and the observation finds it as a gap if it outlives its
@@ -2123,11 +2235,29 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 	}
 	if err != nil {
 		// A callback error is already wrapped and named; only a transport-level
-		// failure needs the fetch context added.
+		// failure needs the fetch context added. Failures stepped over so far
+		// are not recorded: the command did not finish, the caller does not
+		// advance past it, and they are fetched again.
 		if strings.HasPrefix(err.Error(), "mailsync: ") {
 			return b, err
 		}
 		return b, fmt.Errorf("mailsync: fetch %q: %w", name, err)
+	}
+	if len(failed) > 0 {
+		aside, rerr := fs.RecordIngestFailures(ctx, req.UserID, req.AccountID, mailboxID, int64(status.UIDValidity), failed)
+		if rerr != nil {
+			return b, fmt.Errorf("mailsync: %q: record ingest failures: %w", name, rerr)
+		}
+		b.failed, b.setAside = len(failed), len(aside)
+		b.failedIn = mailboxID
+		for _, f := range failed {
+			b.failedUIDs = append(b.failedUIDs, f.UID)
+		}
+	}
+	if len(cleared) > 0 {
+		if cerr := fs.ClearIngestFailures(ctx, req.UserID, mailboxID, int64(status.UIDValidity), cleared); cerr != nil {
+			return b, fmt.Errorf("mailsync: %q: clear ingest failures: %w", name, cerr)
+		}
 	}
 	if len(b.flagsAbsent) > 0 {
 		if rerr := e.rereadAbsentFlags(ctx, req, sess, mailboxID, status, name, b.flagsAbsent); rerr != nil {
@@ -2174,6 +2304,12 @@ func (b *ingestBatch) add(o ingestBatch) {
 	b.bodyBytes += o.bodyBytes
 	b.awaiting += o.awaiting
 	b.labelChanges += o.labelChanges
+	b.failed += o.failed
+	b.setAside += o.setAside
+	b.failedUIDs = append(b.failedUIDs, o.failedUIDs...)
+	if o.failedIn != (ulid.ULID{}) {
+		b.failedIn = o.failedIn
+	}
 	if o.maxUID > b.maxUID {
 		b.maxUID = o.maxUID
 	}
@@ -2324,4 +2460,52 @@ func flagStrings(flags []sync.Flag) []string {
 		out[i] = string(f)
 	}
 	return out
+}
+
+// failuresSystemic reports whether a command's ingest failures look like a
+// broken component rather than bad mail (#228): five or more, and most of what
+// the command has delivered so far.
+func failuresSystemic(failed, seen int) bool {
+	return failed >= 5 && failed*2 > seen
+}
+
+// uidSetBounds is the lowest and highest UID a set names; an open end ("*",
+// Stop 0) is the largest UID there is.
+func uidSetBounds(set sync.UIDSet) (lo, hi int64) {
+	lo, hi = math.MaxInt64, 0
+	for _, r := range set {
+		if int64(r.Start) < lo {
+			lo = int64(r.Start)
+		}
+		stop := int64(r.Stop)
+		if r.Stop == 0 {
+			stop = math.MaxInt64
+		}
+		if stop > hi {
+			hi = stop
+		}
+	}
+	if lo > hi {
+		return 0, 0
+	}
+	return lo, hi
+}
+
+// noteFailures remembers the UIDs a batch failed to ingest, for the gap check
+// later in the same pass.
+func (s *Summary) noteFailures(b ingestBatch) {
+	if len(b.failedUIDs) == 0 {
+		return
+	}
+	if s.failedThisPass == nil {
+		s.failedThisPass = map[ulid.ULID]map[int64]bool{}
+	}
+	m := s.failedThisPass[b.failedIn]
+	if m == nil {
+		m = map[int64]bool{}
+		s.failedThisPass[b.failedIn] = m
+	}
+	for _, u := range b.failedUIDs {
+		m[u] = true
+	}
 }

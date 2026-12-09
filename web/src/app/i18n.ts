@@ -1114,6 +1114,25 @@ const en = {
   "health.delivery": "Delivery failures",
   "health.deliveryNone": "No recent delivery failures.",
   "health.deliveryCount": "{count} recent delivery failures:",
+  "health.importFailures": "Messages not imported",
+  "health.importFailuresNone": "Every message has been imported.",
+  "health.importFailures.setAside.one": "1 message could not be imported and has been set aside:",
+  "health.importFailures.setAside.other": "{count} messages could not be imported and have been set aside:",
+  "health.importFailures.retrying.one": "1 message could not be imported yet. Mailroom will try it again on its own.",
+  "health.importFailures.retrying.other": "{count} messages could not be imported yet. Mailroom will try them again on its own.",
+  "health.importFailures.item": "A message in {mailbox}",
+  "health.importFailures.itemRetrying": "A message in {mailbox} (trying again)",
+  "health.importFailures.failed": "Last tried {ago} ({date}), {attempts} attempts",
+  "health.importFailures.retryLabel": "Try importing this message again: {what}",
+  "health.importFailures.dismissLabel": "Stop trying to import this message: {what}",
+  "health.importFailures.explain":
+    "The rest of the mailbox was imported around these. Retry tries again on the next sync, which helps after an update to Mailroom. Dismiss stops Mailroom asking for the message; it stays on your mail server.",
+  "health.importFailures.bounded": "Showing {shown} of {count}. Retry all and Dismiss all cover every one.",
+  "health.importFailures.summary.retry.one": "1 message will be tried again on the next sync.",
+  "health.importFailures.summary.retry.other": "{count} messages will be tried again on the next sync.",
+  "health.importFailures.summary.dismiss.one": "1 message dismissed.",
+  "health.importFailures.summary.dismiss.other": "{count} messages dismissed.",
+  "health.importFailures.summary.none": "Nothing needed changing.",
   "health.deadLetters": "Stuck changes",
   "health.deadLettersNone": "No stuck changes.",
   "health.deadLettersCount": "{count} changes could not be applied to the server:",
@@ -1732,6 +1751,8 @@ const en = {
   "settings.account.gmailImport.eta":
     "About {days} more days, paced to stay within Google's daily download limit.",
   "settings.account.gmailImport.etaSoon": "Should finish within a day.",
+  "settings.account.gmailImport.paused":
+    "Paused for today: the import has used its share of Gmail's daily download allowance. It carries on around {time}.",
   "settings.account.gmailImport.done": "Your Gmail history is fully imported.",
   // The size Mailroom reads BEFORE it downloads anything from a newly connected
   // Gmail account (#3), shown until the first messages arrive.

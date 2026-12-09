@@ -488,6 +488,9 @@ type fakeIngester struct {
 	// blockedBodies are bodies the fake reports as arrivals from a blocked
 	// sender (Result.Blocked) the first time it creates them (#908).
 	blockedBodies map[string]bool
+	// failBodies are bodies whose ingest fails (#228), standing in for a
+	// message the store refuses.
+	failBodies map[string]bool
 }
 
 func newFakeIngester() *fakeIngester { return &fakeIngester{seen: map[[32]byte]bool{}} }
@@ -495,6 +498,9 @@ func newFakeIngester() *fakeIngester { return &fakeIngester{seen: map[[32]byte]b
 func (f *fakeIngester) Ingest(_ context.Context, _ ulid.ULID, _ []byte, _ ulid.ULID, raw []byte, prov ingest.Provenance) (ingest.Result, error) {
 	if f.err != nil {
 		return ingest.Result{}, f.err
+	}
+	if f.failBodies[string(raw)] {
+		return ingest.Result{}, errors.New("fake: the store refused this message")
 	}
 	f.calls = append(f.calls, prov)
 	if f.st != nil {
