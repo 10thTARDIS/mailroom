@@ -613,7 +613,12 @@ if [ "$MIGRATE_FWD" -eq 1 ]; then
     git_at rev-parse --git-dir >&2 2>&1 || true
     exit 1
   }
-  ADD_COMMIT="$(git_at log --diff-filter=A --format=%H -1 -- "db/migrations/$HEAD_MIG" 2>/dev/null || true)"
+  # --follow: an UNRELEASED migration may be renumbered once (a number another
+  # release line had to take first), and the commit that renamed it is not the
+  # one that added it. Following the rename finds the original add, whose
+  # parent is the schema the migration was written against. The oldest add
+  # wins (tail -1): git log lists newest first.
+  ADD_COMMIT="$(git_at log --follow --diff-filter=A --format=%H -- "db/migrations/$HEAD_MIG" 2>/dev/null | tail -1 || true)"
   [ -n "$ADD_COMMIT" ] || {
     echo "restore-drill: cannot find the commit that added db/migrations/$HEAD_MIG." >&2
     echo "  A SHALLOW CLONE is the usual cause — CI must check out with fetch-depth: 0." >&2
