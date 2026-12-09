@@ -9,14 +9,17 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Fixes
+
+- **One message that cannot be imported no longer holds up the rest.** Mailroom now skips it, imports everything around it and tries it again on its own later. After three failed tries it is set aside and listed under **Messages not imported** in the account's health panel, with the reason, and the account shows **Needs attention**. **Retry** tries it again on the next sync (useful after an update), and **Dismiss** stops Mailroom asking for it; the message stays on your mail server either way. Before, the same message was fetched again on every sync, and for Gmail each attempt re-downloaded a batch of mail until the day's download allowance was gone.
+- **A Gmail import that has used its daily download allowance now says so.** Settings shows that the import is paused for today and roughly when it carries on, instead of looking as if nothing is happening.
+
 ## [1.108.0-beta.4] — 2026-12-09
 
 **v1.108 beta 4: an import no longer stops at a message with a stray zero byte.** Some old mail carries a zero byte in its subject, sender name or text; Mailroom now removes it as the message is read, so the import carries on instead of retrying that message on every pass.
 
 ### Fixes
 
-- **One message that cannot be imported no longer holds up the rest.** Mailroom now skips it, imports everything around it and tries it again on its own later. After three failed tries it is set aside and listed under **Messages not imported** in the account's health panel, with the reason, and the account shows **Needs attention**. **Retry** tries it again on the next sync (useful after an update), and **Dismiss** stops Mailroom asking for it; the message stays on your mail server either way. Before, the same message was fetched again on every sync, and for Gmail each attempt re-downloaded a batch of mail until the day's download allowance was gone.
-- **A Gmail import that has used its daily download allowance now says so.** Settings shows that the import is paused for today and roughly when it carries on, instead of looking as if nothing is happening.
 - **An import no longer stops at a message with a stray zero byte in it.** Some old mail has a zero byte in its subject, sender name or text. Mailroom could not store such a message, so the import retried it on every pass and went no further, using up the day's Gmail download allowance as it did. Those bytes are now removed as the message is read, and the import carries on.
 
 ## [1.108.0-beta.3] — 2026-12-08
