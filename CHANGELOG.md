@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.108.0-beta.5] — 2026-12-09
+
+**v1.108 beta 5: one message that cannot be imported no longer holds up the rest.** Mailroom skips it, imports everything around it, tries it again on its own and, after three failed tries, lists it under Messages not imported with Retry and Dismiss. A Gmail import that has used its daily download allowance now says when it carries on.
+
 ### Fixes
 
 - **One message that cannot be imported no longer holds up the rest.** Mailroom now skips it, imports everything around it and tries it again on its own later. After three failed tries it is set aside and listed under **Messages not imported** in the account's health panel, with the reason, and the account shows **Needs attention**. **Retry** tries it again on the next sync (useful after an update), and **Dismiss** stops Mailroom asking for it; the message stays on your mail server either way. Before, the same message was fetched again on every sync, and for Gmail each attempt re-downloaded a batch of mail until the day's download allowance was gone.
