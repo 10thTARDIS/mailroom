@@ -602,8 +602,10 @@ func TestImportResumesWithoutDuplicating(t *testing.T) {
 
 // TestBadMessagesAreSkippedNotFatal is the "message 400,000 is garbage" case. The
 // archive here contains an oversized message, an empty one, a message whose MIME is
-// a lie, and one carrying a NUL byte in a header — which PostgreSQL itself refuses
-// to store (SQLSTATE 22021). Every one of them must be counted and stepped over.
+// a lie, one carrying a NUL byte in a header (once refused by PostgreSQL, SQLSTATE
+// 22021; internal/mime now drops the byte, so it imports), and one the database
+// refuses (a test-only CHECK constraint stands in for whatever real input next
+// makes PostgreSQL refuse a row). Every bad one must be counted and stepped over.
 func TestBadMessagesAreSkippedNotFatal(t *testing.T) {
 	f := newFixture(t)
 	dir := t.TempDir()
@@ -623,10 +625,15 @@ func TestBadMessagesAreSkippedNotFatal(t *testing.T) {
 		"Message-ID: <charset@example.com>\r\n" +
 		"Content-Type: text/plain; charset=x-not-a-charset\r\n\r\n" +
 		"\xff\xfe binary soup \x01\x02\r\n\r\n")
-	// A NUL byte in a header value: Postgres will not store it in a text column.
+	// A NUL byte in a header value: the parser drops it, so the message imports.
 	b.WriteString("From x@example.com Mon Jul 12 10:00:00 2021\r\n" +
 		"Subject: NUL\x00byte\r\n" +
 		"Message-ID: <nul@example.com>\r\n\r\n" +
+		"body\r\n\r\n")
+	// The database refuses this one (the constraint added below).
+	b.WriteString("From x@example.com Mon Jul 12 10:00:00 2021\r\n" +
+		"Subject: Refused by the database\r\n" +
+		"Message-ID: <refused@example.com>\r\n\r\n" +
 		"body\r\n\r\n")
 	// Truncated: headers, then nothing.
 	b.WriteString("From x@example.com Mon Jul 12 10:00:00 2021\r\n" +
@@ -637,6 +644,14 @@ func TestBadMessagesAreSkippedNotFatal(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	ctx := context.Background()
+	if _, err := f.super.Exec(ctx, `ALTER TABLE app.messages ADD CONSTRAINT test_refuse_one
+		CHECK (subject IS DISTINCT FROM 'Refused by the database') NOT VALID`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = f.super.Exec(context.Background(), `ALTER TABLE app.messages DROP CONSTRAINT IF EXISTS test_refuse_one`)
+	})
 	stats, err := f.runErr(t, archive, f.options(t, filepath.Join(dir, "state.json")))
 	if err != nil {
 		t.Fatalf("a garbage message ENDED the import: %v", err)
@@ -652,14 +667,20 @@ func TestBadMessagesAreSkippedNotFatal(t *testing.T) {
 		f.userID.String()); got != 1 {
 		t.Error("the message after the garbage was not imported — one bad message killed the run")
 	}
-	// And the NUL-byte message is the one Postgres rejected: proof that a SQL error
-	// on one message did not poison the transaction of the next.
+	// The NUL-byte message imports, without the byte.
+	if got := f.scalar(t,
+		`SELECT count(*) FROM app.messages WHERE user_id=$1 AND subject = 'NULbyte'`,
+		f.userID.String()); got != 1 {
+		t.Error("the NUL-byte message was not imported with the byte dropped")
+	}
+	// And the refused message is the one PostgreSQL rejected: proof that a SQL
+	// error on one message did not poison the transaction of the next.
 	if got := f.scalar(t, `SELECT count(*) FROM app.messages WHERE user_id=$1`,
-		f.userID.String()); got < 4 {
-		t.Errorf("messages = %d, want at least 4 (2 good + the lenient-parse ones)", got)
+		f.userID.String()); got < 5 {
+		t.Errorf("messages = %d, want at least 5 (2 good, the NUL one, the lenient-parse ones)", got)
 	}
 	if stats.Failed != 1 {
-		t.Errorf("failed = %d, want exactly 1 (the NUL-byte header Postgres refuses)", stats.Failed)
+		t.Errorf("failed = %d, want exactly 1 (the message the database refuses)", stats.Failed)
 	}
 }
 
