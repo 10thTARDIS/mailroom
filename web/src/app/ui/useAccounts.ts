@@ -38,6 +38,7 @@ import type {
   Account,
   AccountHealth,
   Id,
+  ImportFailuresResponse,
   OperatorNotice,
   StuckChangesResponse,
 } from "../../core/jmap/types";
@@ -144,6 +145,12 @@ export interface AccountsSnapshot {
     mailAccountId: string,
     ids: string[] | "all",
   ) => Promise<StuckChangesResponse>;
+  /** Retry or dismiss messages not imported (#228), then re-read the health. */
+  resolveImportFailures: (
+    action: "retry" | "dismiss",
+    mailAccountId: string,
+    ids: string[] | "all",
+  ) => Promise<ImportFailuresResponse>;
 }
 
 // -- the module-level cache --------------------------------------------------
@@ -327,6 +334,19 @@ export function useAccounts(): AccountsSnapshot {
     [client, accountId],
   );
 
+  const resolveImportFailures = useCallback(
+    async (action: "retry" | "dismiss", mailAccountId: string, ids: string[] | "all") => {
+      const res =
+        action === "retry"
+          ? await client.accountRetryImportFailures(mailAccountId, ids)
+          : await client.accountDismissImportFailures(mailAccountId, ids);
+      if (inFlight) await inFlight;
+      await loadAccounts(client, accountId ?? "");
+      return res;
+    },
+    [client, accountId],
+  );
+
   return useMemo(() => {
     const names = identityNames(state.identities);
     const ids = [...new Set([...names.keys(), ...Object.keys(remote.accounts ?? {})])].sort(
@@ -378,6 +398,7 @@ export function useAccounts(): AccountsSnapshot {
       operatorNotices: remote.operatorNotices,
       reload,
       resolveStuck,
+      resolveImportFailures,
     };
-  }, [state.identities, remote, reload, resolveStuck]);
+  }, [state.identities, remote, reload, resolveStuck, resolveImportFailures]);
 }

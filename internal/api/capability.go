@@ -190,8 +190,10 @@ var methodCapabilities = map[string]string{
 	// the same accounts capability the Account object lives under.
 	"Account/getHealth": capAccounts,
 	// Retry or dismiss the stuck changes getHealth lists (#216).
-	"Account/retryStuckChanges":   capAccounts,
-	"Account/dismissStuckChanges": capAccounts,
+	"Account/retryStuckChanges":     capAccounts,
+	"Account/dismissStuckChanges":   capAccounts,
+	"Account/retryImportFailures":   capAccounts,
+	"Account/dismissImportFailures": capAccounts,
 	// Connecting a mailbox by signing in at its provider (#52, ADR-046).
 	"Account/oauthStart":      capAccounts,
 	"Account/oauthDisconnect": capAccounts,

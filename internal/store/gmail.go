@@ -753,6 +753,39 @@ func (tx *UserTx) DownloadedLast24h(ctx context.Context, accountID ulid.ULID, at
 	return ringSum(advanceRing(ring, last, hourOf(at))), nil
 }
 
+// DownloadResumesAt says when the rolling window will next hold less than
+// limit bytes, if it holds limit or more at at (#228: the account health panel
+// says when a paused import resumes). nil means it is under limit now. The
+// answer is the start of the first hour whose window falls under limit, the
+// same whole-hour window the engine meters against.
+func (tx *UserTx) DownloadResumesAt(ctx context.Context, accountID ulid.ULID, at time.Time, limit int64) (*time.Time, error) {
+	ring, last, err := tx.readMeter(ctx, accountID, false)
+	if err != nil || ring == nil {
+		return nil, err
+	}
+	h, ok := ringResumeHour(ring, last, hourOf(at), limit)
+	if !ok {
+		return nil, nil
+	}
+	t := time.Unix(h*3600, 0).UTC()
+	return &t, nil
+}
+
+// ringResumeHour is the first hour, at or after now, whose 24-hour window
+// holds less than limit; ok is false when now's already does.
+func ringResumeHour(ring []int64, last, now, limit int64) (hour int64, ok bool) {
+	cur := advanceRing(ring, last, now)
+	if ringSum(cur) < limit {
+		return 0, false
+	}
+	for k := int64(1); k <= meterHours; k++ {
+		if ringSum(advanceRing(cur, now, now+k)) < limit {
+			return now + k, true
+		}
+	}
+	return now + meterHours, true
+}
+
 // AddDownloadBytes meters n bytes at time at and returns the rolling window's
 // total after it (24 hours, conservative by up to one: see meterHours). Sync
 // bookkeeping: no change_log row.

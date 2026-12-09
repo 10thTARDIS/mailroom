@@ -193,6 +193,30 @@ describe("an OAuth account's settings", () => {
     expect(host.textContent).toContain("Should finish within a day.");
   });
 
+  it("an import paused for the daily allowance says so and when it carries on, instead of an ETA", async () => {
+    records = [{ ...GM, syncEnabled: true }];
+    const at = new Date(Date.now() + 5 * 3_600_000);
+    health = [healthFor(GM.id, {
+      gmailImport: {
+        messagesOnServer: 12000,
+        messagesImported: 3000,
+        bytesImported: 1,
+        historyComplete: false,
+        bytesDownloadedLast24h: 1,
+        dailyBudgetBytes: 2,
+        remainingEstimateBytes: 5,
+        etaDays: 4,
+        pausedForBudget: true,
+        resumesAt: at.toISOString(),
+      },
+    })];
+    await mount(GM.id);
+    const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    expect(host.textContent).toContain(`Paused for today`);
+    expect(host.textContent).toContain(`It carries on around ${time}.`);
+    expect(host.textContent).not.toContain("About 4 more days");
+  });
+
   it("a Gmail account with All Mail hidden says which Gmail setting to change, as an alert", async () => {
     records = [{ ...GM, syncEnabled: true }];
     const message =

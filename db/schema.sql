@@ -1633,6 +1633,35 @@ CREATE INDEX writeback_dead ON app.writeback_intents (user_id, created_at)
 CREATE INDEX writeback_suppressed ON app.writeback_intents (user_id, account_id)
   WHERE state = 'suppressed';
 
+-- Messages a sync could not ingest (#228, migration 00110): stepped over so the
+-- rest of the mailbox imports, retried by the gap check, set aside after the
+-- third failure and listed in account health. Keyed by the copy's server
+-- coordinates: there is no message row, because the message could not be stored.
+CREATE TABLE app.ingest_failures (
+  user_id         app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  account_id      app.ulid NOT NULL REFERENCES app.accounts(id) ON DELETE CASCADE,
+  mailbox_id      app.ulid NOT NULL REFERENCES app.mailboxes(id) ON DELETE CASCADE,
+  uidvalidity     bigint NOT NULL CHECK (uidvalidity > 0),
+  uid             bigint NOT NULL CHECK (uid > 0),
+  state           text NOT NULL DEFAULT 'retrying'
+                    CONSTRAINT ingest_failures_state_known
+                    CHECK (state IN ('retrying', 'set_aside', 'dismissed')),
+  attempts        integer NOT NULL DEFAULT 1 CHECK (attempts >= 0),
+  last_error      text NOT NULL,
+  first_failed_at timestamptz NOT NULL DEFAULT now(),
+  last_failed_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, mailbox_id, uidvalidity, uid)
+);
+CREATE INDEX ingest_failures_by_account ON app.ingest_failures (user_id, account_id)
+  WHERE state <> 'dismissed';
+ALTER TABLE app.ingest_failures ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.ingest_failures FORCE ROW LEVEL SECURITY;
+CREATE POLICY ingest_failures_isolation ON app.ingest_failures
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.ingest_failures TO mailroom_app;
+
 -- One durable job table for every timer in the product (spec §16):
 -- snooze wake-ups, delayed submission (Undo Send / send-later), trash purge,
 -- DEK lazy re-encryption, model snapshots, change-log compaction.

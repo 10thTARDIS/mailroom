@@ -653,6 +653,56 @@ That errs toward warning once too often, not toward a silent rewrite. It is a
 visible line above the action row, not behind a toggle, and applies only to a
 Gmail OAuth account whose address is known.
 
+#### A message that keeps failing (#228)
+
+Found on the first real import: one message the store could not take (a NUL
+byte in its Subject, since dropped by the parser) failed its whole fetch
+command on every pass. The cursor stayed put, so each pass fetched the same
+history chunk again and failed on the same message, re-downloading the chunk
+each time. Within hours the history share of the budget was gone and the
+import stopped with no error to show, because nothing was left to spend.
+
+Decided, for every account (generic IMAP too, where the same loop stalled a
+mailbox's new mail):
+
+- **A failed message is stepped over, not fatal.** It is recorded
+  (`app.ingest_failures`, migration 00110), the rest of the command is
+  ingested, and the cursor or backfill floor moves past it. Nothing is
+  downloaded twice.
+- **Only a refused row is bad mail.** A failure is stepped over only when
+  PostgreSQL refused the row's data (SQLSTATE class 22, 23 or 54,
+  `store.IsPerMessageIngestError`), or the server sent no body. Everything
+  else fails the command and records nothing: fail closed. (An independent
+  review found the first draft stepped over the storage-quota pause and any
+  unclassified error, which would have set every arriving message aside while
+  an account was over quota.)
+- **The gap check is the retry.** The stepped-over UID has no provenance below
+  the cursor, so `MissingUIDs` lists it and the gap backfill fetches it alone
+  (sized and budgeted on Gmail). Not in the same pass that failed it, and not
+  within an hour of its last attempt, so three attempts span hours. A mailbox
+  whose only gaps are recorded failures is unverified (not reaped, due again)
+  but reports no error. The cursor moves past a stepped-over UID only once its
+  failure is recorded: a command that dies part-way leaves the cursor short of
+  it.
+- **Three failed attempts set it aside.** `MissingUIDs` then skips it, and so
+  does a range fetch that carries it again. Account health lists set-aside and
+  retrying messages, with the reason, and the card says "Needs attention".
+  Retry (`Account/retryImportFailures`) puts a set-aside message back with no
+  attempts counted and makes its mailbox due for observation, so the next pass
+  tries it; Dismiss stops it being shown or retried. Neither touches
+  the server or a JMAP object.
+- **An outage is not bad mail.** Beyond the classification above, a cancelled
+  pass, a failure to record, and a command in which most messages fail (five or
+  more, and over half of what it delivered) fail the command as before and
+  record nothing. Healthy messages are never set aside because the database
+  or blob store was down.
+- **A paused import says so.** Account health reports `pausedForBudget` and
+  `resumesAt` (the first hour the rolling window has room again) while history
+  is incomplete and the share is spent, so it no longer looks idle.
+
+A store without the ledger keeps the old rule (the first failure fails the
+command); the engine's tests pin both.
+
 ## Consequences
 
 - One download per message, labels that round-trip with Gmail's own apps, and

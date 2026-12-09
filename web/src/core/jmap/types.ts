@@ -3386,6 +3386,35 @@ export interface AccountGmailImport {
   etaDays: number | null;
   /** The size read before the first message was downloaded; null before it ran. */
   census?: AccountGmailCensus | null;
+  /** True while the import waits for Gmail's daily download allowance (#228). */
+  pausedForBudget?: boolean;
+  /** When the paused import carries on; null when it is not paused. */
+  resumesAt?: string | null;
+}
+
+/** One message sync could not import (#228, internal/api/import_failures.go). */
+export interface AccountImportFailure {
+  id: string;
+  mailbox: string;
+  state: "retrying" | "set_aside";
+  attempts: number;
+  /** Why, as the import reported it; never the message's content. */
+  error: string;
+  firstFailedAt: string;
+  lastFailedAt: string;
+}
+
+/** Messages sync could not import (#228): set aside after three attempts, or still being retried. */
+export interface AccountImportFailures {
+  setAside: number;
+  retrying: number;
+  items: AccountImportFailure[];
+}
+
+/** The answer to `Account/retryImportFailures` and `Account/dismissImportFailures`. */
+export interface ImportFailuresResponse {
+  accountId: Id;
+  changed: number;
 }
 
 /** What the server read of a Gmail account before importing it (#3): the server's own message count, the size, and the pace at Google's daily limit. */
@@ -3415,6 +3444,8 @@ export interface AccountHealth {
   syncStatus: AccountSyncStatus;
   deliveryFailures: AccountDeliveryFailures;
   deadLetters: AccountDeadLetters;
+  /** Absent from a server before v1.108. */
+  importFailures?: AccountImportFailures;
   sendQuota: AccountSendQuota;
   writeback: AccountWriteback;
   /** Changes queued to apply to the mailbox (pending or in flight). Absent from
