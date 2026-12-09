@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.108.0-beta.4] — 2026-12-09
+
+**v1.108 beta 4: an import no longer stops at a message with a stray zero byte.** Some old mail carries a zero byte in its subject, sender name or text; Mailroom now removes it as the message is read, so the import carries on instead of retrying that message on every pass.
+
 ### Fixes
 
 - **An import no longer stops at a message with a stray zero byte in it.** Some old mail has a zero byte in its subject, sender name or text. Mailroom could not store such a message, so the import retried it on every pass and went no further, using up the day's Gmail download allowance as it did. Those bytes are now removed as the message is read, and the import carries on.
