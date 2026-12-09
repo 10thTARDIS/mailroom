@@ -565,7 +565,7 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	      VALUES ($1, $2, $3, 'Seed Browser')`,
 		NewULID().String(), u.ID, sessionHash[:])
 
-	// A first-party app device (migration 00110, ADR-061): an app session and its
+	// A first-party app device (migration 00111, ADR-061): an app session and its
 	// token pair. A leak would tell one user which apps are signed in as them and
 	// authenticate as them.
 	deviceID := NewULID().String()

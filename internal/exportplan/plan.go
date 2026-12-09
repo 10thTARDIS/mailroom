@@ -438,7 +438,7 @@ var plan = map[string]Entry{
 		"signed-in browsers of this instance (a hashed cookie secret and a sealed sign-in " +
 			"provider token); credentials that are useless elsewhere. Everyone signs in again " +
 			"after a move"},
-	// First-party app devices (migration 00110, ADR-061). A device is a session row
+	// First-party app devices (migration 00111, ADR-061). A device is a session row
 	// (withheld above); its credential is this pair of hashed tokens, useless
 	// elsewhere.
 	"device_tokens": {Withheld, "",

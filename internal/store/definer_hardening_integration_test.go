@@ -179,7 +179,7 @@ func TestEveryDefinerPinsPgTempLast(t *testing.T) {
 	// and stamp inside it. The redeem pair match only app.current_user_id()'s own
 	// rows. oauth_code_consume and oauth_refresh_consume remain, uncalled, until a
 	// contract step.
-	// Migration 00110 (ADR-061) adds the 31st to 38th, for first-party app
+	// Migration 00111 (ADR-061) adds the 31st to 38th, for first-party app
 	// devices. device_access_for_token is the bearer lookup of an mrd_ token (the
 	// api_key_for_token shape: three values, a live app session only).
 	// device_presented_user names the owner of a presented device token (ids and
