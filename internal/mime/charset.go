@@ -64,11 +64,24 @@ func replaceNonASCII(data []byte) string {
 // sanitizeText enforces the "unencoded 8-bit bytes" policy on an
 // already-materialized string: valid UTF-8 passes through unchanged,
 // anything else is permissively reinterpreted as Windows-1252.
+//
+// It also drops NUL bytes. RFC 5322 forbids NUL in a header, yet real mail
+// carries it, and PostgreSQL cannot store NUL in a text value at all: one
+// subject with a NUL in it stopped a mailbox's import on every pass, because
+// the thread insert was refused and the cursor never advanced.
 func sanitizeText(s string) string {
-	if utf8.ValidString(s) {
+	if !utf8.ValidString(s) {
+		s = decodeWindows1252([]byte(s))
+	}
+	return stripNUL(s)
+}
+
+// stripNUL removes NUL bytes, which no text column can hold.
+func stripNUL(s string) string {
+	if strings.IndexByte(s, 0) < 0 {
 		return s
 	}
-	return decodeWindows1252([]byte(s))
+	return strings.ReplaceAll(s, "\x00", "")
 }
 
 // decodeLeafText decodes a leaf text/* part's transfer-decoded body bytes
@@ -77,6 +90,11 @@ func sanitizeText(s string) string {
 // problem reports (per part) whether one was — the signal JMAP surfaces as
 // EmailBodyValue.isEncodingProblem (RFC 8621 §4.1.4).
 func decodeLeafText(data []byte, ctParams map[string]string, msg *Message) (text string, problem bool) {
+	text, problem = decodeLeafTextBytes(data, ctParams, msg)
+	return stripNUL(text), problem // a body's text feeds the snippet and search, both text columns
+}
+
+func decodeLeafTextBytes(data []byte, ctParams map[string]string, msg *Message) (text string, problem bool) {
 	charsetLabel := strings.ToLower(strings.TrimSpace(ctParams["charset"]))
 	switch charsetLabel {
 	case "", "utf-8", "utf8", "us-ascii", "ascii":

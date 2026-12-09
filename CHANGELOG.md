@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Fixes
+
+- **An import no longer stops at a message with a stray zero byte in it.** Some old mail has a zero byte in its subject, sender name or text. Mailroom could not store such a message, so the import retried it on every pass and went no further, using up the day's Gmail download allowance as it did. Those bytes are now removed as the message is read, and the import carries on.
+
 ## [1.108.0-beta.3] — 2026-12-08
 
 **v1.108 beta 3: what you do in Mailroom now reaches Gmail.** With Ingest only turned off for a Gmail account, labels, archiving, Trash, Spam, stars and read state are written back to Gmail, and renaming or deleting a label in Mailroom renames or deletes it in Gmail. Mailroom never erases a message from Gmail outside Trash or Spam.
