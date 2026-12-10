@@ -64,6 +64,70 @@ func capabilityObjects() map[string]any {
 		// overwrites this entry with the live value (session.go). The empty object
 		// here keeps the `using` validator and per-account map in agreement.
 		capPush: map[string]any{},
+		// The server's version is instance state, filled in by the session
+		// builder (session.go).
+		capServer: map[string]any{},
+	}
+}
+
+// capServer is the server-wide version capability (ADR-060 section 3.2):
+// {"version": "2.3.0"}, for display and bug reports only. Clients must not
+// branch on it; they read each capability's revision instead. A property of
+// the server, like core, so not advertised per account.
+const capServer = "urn:mailroom:server"
+
+// capabilityStability is every Mailroom capability's stability tier (ADR-060
+// section 3.3; the classification rule decided in Q113): "stable" for what the
+// web app has relied on for at least one MINOR release, "experimental" for
+// what is still changing shape. A stable capability changes only additively
+// (its revision rises) and a breaking change is a new URN; an experimental one
+// may change incompatibly in a MINOR release, with a changelog entry. A
+// capability graduates to stable in a MINOR release, never back.
+//
+// Every urn:mailroom:* capability in capabilityObjects must be listed here
+// (TestEveryMailroomCapabilityIsClassified), so none ships unclassified.
+var capabilityStability = map[string]string{
+	capLabels: "stable", capRules: "stable", capCompose: "stable", capAccounts: "stable",
+	capContacts: "stable", capTriage: "stable", capPush: "stable", capOrganize: "stable",
+	capRemoteContent: "stable", capComposeSnippets: "stable", capUnsubscribe: "stable",
+	capSenderAuth: "stable", capSavedSearches: "stable", capCategoryTabs: "stable",
+	capAttachmentScan: "stable", capSearch: "stable", capCalendar: "stable",
+	capOutOfOffice: "stable", capPGP: "stable", capAPIKeys: "stable", capDevices: "stable",
+	capActivity: "stable",
+	// Two releases old and still growing (v1.105).
+	capServerFilters: "experimental",
+	// The desk is to be reworked in the v2.5 milestone; marking it stable now
+	// would push every change of that rework onto a new URN.
+	capDesk:   "experimental",
+	capServer: "stable",
+}
+
+// capabilityRevision is each capability's additive revision (ADR-060 section
+// 3.2): 1 for every capability at 2.0.0, raised by every additive change and
+// listed in the extensions reference. A capability not named here is at 1.
+var capabilityRevision = map[string]int{}
+
+// versionCapabilities adds revision and stability to every Mailroom capability
+// object in caps, in place. It runs on the session's maps after the live values
+// are filled in (session.go), so an overwritten object is versioned too. The
+// IETF capabilities are left exactly as the RFCs define them.
+func versionCapabilities(caps map[string]any) {
+	for urn, obj := range caps {
+		stability, ours := capabilityStability[urn]
+		if !ours {
+			continue
+		}
+		in, _ := obj.(map[string]any)
+		out := make(map[string]any, len(in)+2)
+		for k, v := range in {
+			out[k] = v
+		}
+		rev := capabilityRevision[urn]
+		if rev == 0 {
+			rev = 1
+		}
+		out["revision"], out["stability"] = rev, stability
+		caps[urn] = out
 	}
 }
 
@@ -73,6 +137,7 @@ func capabilityObjects() map[string]any {
 func accountCapabilityObjects() map[string]any {
 	caps := capabilityObjects()
 	delete(caps, capCore)
+	delete(caps, capServer)
 	return caps
 }
 
@@ -417,4 +482,7 @@ var capabilitiesGatingNoMethod = map[string]bool{
 	capSearch:      true,
 	capUnsubscribe: true,
 	capSenderAuth:  true,
+	// urn:mailroom:server (ADR-060 section 3.2) only states the server's
+	// version, for display and bug reports; there is nothing to call.
+	capServer: true,
 }

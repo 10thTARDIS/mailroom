@@ -319,6 +319,8 @@ const maxUploadBytes = 50 << 20 // 50 MiB
 // of it to that user.
 type API struct {
 	store *store.Store
+	// serverVersion is what urn:mailroom:server reports (WithServerVersion).
+	serverVersion string
 	// appChanges reports changed first-party app documents to admins (ADR-061).
 	appChanges AppClientChangeStatus
 	// trustedAuthservIDs gates the auth half of the selfSpoof warning (#414).
