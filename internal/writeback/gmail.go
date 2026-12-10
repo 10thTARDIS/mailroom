@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/oklog/ulid/v2"
+
 	"mailroom/internal/store"
 	imapsync "mailroom/internal/sync"
 )
@@ -215,6 +217,14 @@ func gmailReservedLabelName(name string) bool {
 // every-copy loop and the same all-or-retry rule (#296), with each copy's
 // write translated to Gmail's primitive (applyGmailToTarget).
 func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p intentPayload, targets []store.ProvenanceTarget, w IMAPWriter, g GmailWriter, st *pass) error {
+	// WHERE EACH COPY IS NOW, before anything else reads t.IMAPName (#252):
+	// a copy the person moved moments ago is still recorded where it was
+	// until a sync catches up, and the Trash rule below must see where the
+	// message really is.
+	targets, relocated, err := e.gmailLocate(ctx, targets, g, st)
+	if err != nil {
+		return e.failTransient(ctx, in, st, err)
+	}
 	if (in.Op == store.IntentAddKeyword || in.Op == store.IntentRemoveKeyword) && p.Label != "" {
 		// THE NAME IS RESOLVED NOW, NOT REPLAYED. A rename or delete of this
 		// label queued after the write may already have reached Gmail (a
@@ -287,6 +297,12 @@ func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p i
 			if imapsync.IsSelectFailure(err) {
 				break // no mailbox is selected any more: end this attempt (see applyToEveryCopy)
 			}
+			continue
+		}
+		if relocated[t.ProvenanceID] {
+			// The provenance row names the copy's OLD place: recording a
+			// baseline on it would describe a copy that is not there. The
+			// next sync records the copy where it is, from Gmail's reading.
 			continue
 		}
 		if res.flagsAdd != nil || res.flagsRemove != nil {
@@ -568,6 +584,105 @@ func (e *Engine) gmailResolve(ctx context.Context, t store.ProvenanceTarget, g G
 	}
 	st.gmailUIDs[key] = uids[0]
 	return uids[0], nil
+}
+
+// gmailLocate finds where each Gmail copy is NOW (#252). A copy still in its
+// recorded mailbox is left as it is (and its UID cached for gmailResolve). A
+// copy that has left it is looked for by X-GM-MSGID in the other synced
+// mailboxes (All Mail, Trash, Spam: a Gmail message is in exactly one of
+// them); found in exactly one, exactly once, the target is rewritten to that
+// place and reported in relocated, keyed by provenance id. Not found anywhere,
+// it is left as recorded, and gmailResolve's "no longer in" retry applies.
+//
+// Two targets naming one X-GM-MSGID are one Gmail message (a stale row and the
+// row for where it went, before a sync reaps the stale one): only the first is
+// kept, so a change is never written twice.
+func (e *Engine) gmailLocate(ctx context.Context, targets []store.ProvenanceTarget, g GmailWriter, st *pass) ([]store.ProvenanceTarget, map[ulid.ULID]bool, error) {
+	out := make([]store.ProvenanceTarget, 0, len(targets))
+	relocated := map[ulid.ULID]bool{}
+	seen := map[uint64]bool{}
+	for _, t := range targets {
+		if t.GmMsgID == 0 {
+			out = append(out, t)
+			continue
+		}
+		if seen[t.GmMsgID] {
+			continue
+		}
+		seen[t.GmMsgID] = true
+		key := gmailKey{mailbox: t.IMAPName, msgID: t.GmMsgID}
+		if _, ok := st.gmailUIDs[key]; ok {
+			out = append(out, t)
+			continue
+		}
+		uids, err := g.SearchGmailMsgID(ctx, t.IMAPName, t.GmMsgID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("gmail: resolve X-GM-MSGID %d in %q: %w", t.GmMsgID, t.IMAPName, err)
+		}
+		if len(uids) > 0 {
+			// Still here (once, or ambiguously: gmailResolve decides).
+			if len(uids) == 1 {
+				st.cacheGmail(t.IMAPName, t.GmMsgID, uids[0])
+				if uids[0] != imapsync.UID(t.UID) {
+					st.res.Reresolved++
+				}
+			}
+			out = append(out, t)
+			continue
+		}
+		where, uid, found, err := e.gmailFindElsewhere(ctx, t.IMAPName, t.GmMsgID, g)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !found {
+			out = append(out, t)
+			continue
+		}
+		t.IMAPName, t.UID = where, int64(uid)
+		st.cacheGmail(where, t.GmMsgID, uid)
+		st.res.Relocated++
+		relocated[t.ProvenanceID] = true
+		out = append(out, t)
+	}
+	return out, relocated, nil
+}
+
+// gmailFindElsewhere looks for a message by X-GM-MSGID in every synced Gmail
+// mailbox other than from. It reports a place only when exactly one mailbox
+// holds exactly one copy; anything else is "not found", never a guess.
+func (e *Engine) gmailFindElsewhere(ctx context.Context, from string, msgID uint64, g GmailWriter) (string, imapsync.UID, bool, error) {
+	var (
+		where string
+		uid   imapsync.UID
+		hits  int
+	)
+	tried := map[string]bool{from: true}
+	for _, mb := range []string{e.folders.All, e.folders.Trash, e.folders.Spam} {
+		if mb == "" || tried[mb] {
+			continue
+		}
+		tried[mb] = true
+		uids, err := g.SearchGmailMsgID(ctx, mb, msgID)
+		if err != nil {
+			return "", 0, false, fmt.Errorf("gmail: look for X-GM-MSGID %d in %q: %w", msgID, mb, err)
+		}
+		hits += len(uids)
+		if len(uids) == 1 {
+			where, uid = mb, uids[0]
+		}
+	}
+	if hits != 1 || where == "" {
+		return "", 0, false, nil
+	}
+	return where, uid, true, nil
+}
+
+// cacheGmail remembers a copy's resolved UID for the rest of the pass.
+func (p *pass) cacheGmail(mailbox string, msgID uint64, uid imapsync.UID) {
+	if p.gmailUIDs == nil {
+		p.gmailUIDs = map[gmailKey]imapsync.UID{}
+	}
+	p.gmailUIDs[gmailKey{mailbox: mailbox, msgID: msgID}] = uid
 }
 
 // forgetGmail drops a cached resolution after the message left the mailbox.

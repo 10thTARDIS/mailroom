@@ -720,6 +720,9 @@ func (tx *UserTx) DiscardSuppressedIntents(ctx context.Context, accountID ulid.U
 // no goroutine left to call this. It would NOT hold for two server processes
 // sharing one database — that deployment would need a locked_by column.
 //
+// last_error is cleared: an applied intent carrying an earlier attempt's error
+// reads as a success with a failure attached (#252).
+//
 // It reports whether a row actually moved (#691). false means the intent was no
 // longer inflight — most often because it is gone: deleting a message cascades
 // its intents away, and that can land between the claim and this mark. The
@@ -728,7 +731,7 @@ func (tx *UserTx) DiscardSuppressedIntents(ctx context.Context, accountID ulid.U
 func (tx *UserTx) MarkIntentApplied(ctx context.Context, id ulid.ULID) (bool, error) {
 	tag, err := tx.tx.Exec(ctx, `
 		UPDATE app.writeback_intents
-		   SET state = 'applied', applied_at = now()
+		   SET state = 'applied', applied_at = now(), last_error = NULL
 		 WHERE user_id = $1 AND id = $2 AND state = 'inflight'`,
 		tx.userID.String(), id.String())
 	if err != nil {
