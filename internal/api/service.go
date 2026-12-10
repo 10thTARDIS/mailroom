@@ -429,6 +429,9 @@ type API struct {
 	// immediately and does the work on its own goroutines under the runner's
 	// per-account gate; see syncrunner.NudgeWriteback.
 	writebackNudge func(userID ulid.ULID)
+	// syncNow asks the sync runner for a provider check now (#251); nil
+	// leaves Account/syncNow unavailable. See SetSyncNow.
+	syncNow func(userID ulid.ULID, only *ulid.ULID) ([]SyncNowOutcome, error)
 
 	// followUps caches parsed message headers for FollowUp/get (#58):
 	// follow_up.go explains why a parse is paid once per message.
@@ -695,6 +698,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"Account/changes":               a.accountChanges,
 		"Account/set":                   a.accountSet,
 		"Account/getHealth":             a.accountGetHealth,
+		"Account/syncNow":               a.accountSyncNow,
 		"Account/retryStuckChanges":     a.accountRetryStuckChanges,
 		"Account/dismissStuckChanges":   a.accountDismissStuckChanges,
 		"Account/retryImportFailures":   a.accountRetryImportFailures,

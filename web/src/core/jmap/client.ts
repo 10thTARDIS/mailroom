@@ -25,6 +25,7 @@
 import type {
   Account,
   StuckChangesResponse,
+  SyncNowResponse,
   ImportFailuresResponse,
   ApiKey,
   ApiKeyEvent,
@@ -776,6 +777,14 @@ export class JmapClient {
     const args: Record<string, unknown> = { accountId: this.accountId, provider };
     if (id) args["id"] = id;
     return this.call("Account/oauthStart", args);
+  }
+  /** `Account/syncNow` (#251): ask the server to check the provider now, for
+   * every mail account or the one named. Each account takes at most one such
+   * check a minute; a request inside that gap comes back in `notBefore`. */
+  accountSyncNow(mailAccountId?: Id): Promise<SyncNowResponse> {
+    const args: Record<string, unknown> = { accountId: this.accountId };
+    if (mailAccountId) args["mailAccountId"] = mailAccountId;
+    return this.call("Account/syncNow", args);
   }
   /** `Account/retryStuckChanges` (#216): re-check and re-queue stuck changes of
    * one mail account. `ids` names changes; "all" names every one. A refusal is a

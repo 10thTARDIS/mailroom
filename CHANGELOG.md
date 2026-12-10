@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### What's new
+
+- **The refresh button now checks for new mail.** Pressing ⟳ in the top bar asks the server to check your mail accounts with their providers straight away, instead of only showing what the server already had. Before, new Gmail could take up to five minutes to appear whatever you pressed. Each account can be checked this way once a minute; press again sooner and Mailroom tells you when the next check is allowed. Scheduled checks carry on as before.
+
 ### Fixes
 
 - **A change made right after moving a Gmail message now reaches Gmail at once.** Restoring a message moments after moving it to Trash, or labelling one just after restoring it, used to wait several minutes for Mailroom's next check of Gmail, and could have ended as a stuck change although nothing was wrong. Mailroom now finds the message wherever it is in Gmail and makes the change there straight away, and never writes the same change twice.
