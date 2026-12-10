@@ -743,6 +743,32 @@ leaves open. The behaviour the ADR decides is unchanged.
   `<client_id>#changed` for 30 days, so it outlives a restart; Settings shows
   admins the app, when, and what changed (name, where sign-ins return).
 
+## Implementation notes (increment 3)
+
+- **`createDeviceAuth`** (`@mailroom/client-core/host`, `deviceAuth.ts`) is the
+  bearer-mode AuthProvider an app passes to JmapClient. It keeps the pair in a
+  `DeviceTokenStore` the app supplies (the platform's secure store: synchronous,
+  durable when `save` returns, since a lost rotation leaves the device holding
+  a used refresh token).
+- **Single-flight in-process**: every caller that needs a token while a refresh
+  runs waits for that refresh. The access token is refreshed 60 seconds before
+  it expires, and after any 401 from a resource.
+- **One attempt id per refresh, reused on its retry**: a network failure is
+  retried once with the same request body, so a lost response is recovered by
+  the server's 60-second hand-back rather than read as reuse. The next refresh
+  gets a new id.
+- **Only `invalid_grant` signs the device out**: the tokens are cleared and the
+  app's `onSignedOut` runs (ADR-059's terminal wipe). A 5xx,
+  `temporarily_unavailable`, a rate limit, any other 400 or a network failure
+  rejects the request with `DeviceRefreshUnavailable` and keeps the tokens.
+- **The app's own sign-out** posts the refresh token to `/oauth/revoke` (best
+  effort) and then wipes either way.
+- **Token and revoke requests stay on the server's origin**, with the same check
+  as every bearer request (ADR-060 increment 2).
+- **The compatibility job** (ADR-060 increment 5, `client-core-compat`) runs the
+  package against the real server with device tokens from its first version, so
+  there is no dev-auth stage to switch over.
+
 ## Consequences
 
 - A native app signs in once through the deployment's own sign-in and stays
