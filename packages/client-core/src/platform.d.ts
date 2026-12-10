@@ -13,9 +13,10 @@
 // web app compiles the package source against the real DOM lib instead, and does
 // not load this file, so there is one definition of each name in each program.
 //
-// A later increment turns the larger ones (fetch, the event stream, the reading
-// cache's backend) into named host interfaces an app implements (ADR-060 section
-// 2, `host`); until then they are declared here.
+// The larger ones (fetch, the reading cache's backend) are reached through the
+// named host interfaces an app implements (host.ts: HttpTransport, AuthProvider,
+// ServerOrigin, Random; and KeyValueStorage, OfflineCacheBackend, MirrorEnv). The
+// declarations here are the types those interfaces are written in terms of.
 
 // --- Timers and scheduling ---------------------------------------------------
 declare function setTimeout(handler: () => void, ms?: number): unknown;
@@ -27,7 +28,7 @@ declare class TextEncoder {
 }
 declare class TextDecoder {
   constructor(label?: string, options?: { fatal?: boolean });
-  decode(input?: Uint8Array): string;
+  decode(input?: Uint8Array, options?: { stream?: boolean }): string;
 }
 declare function btoa(data: string): string;
 
@@ -39,6 +40,9 @@ declare class Blob {
   readonly size: number;
   readonly type: string;
 }
+
+// --- Diagnostics -------------------------------------------------------------
+declare const console: { warn(...args: unknown[]): void };
 
 // --- Cancellation ------------------------------------------------------------
 interface AbortSignal {
@@ -67,6 +71,13 @@ interface Response {
   readonly headers: Headers;
   json(): Promise<unknown>;
   arrayBuffer(): Promise<ArrayBuffer>;
+  /** The streamed body, for runtimes whose fetch can stream (fetchEventStream). */
+  readonly body: {
+    getReader(): {
+      read(): Promise<{ done: boolean; value?: Uint8Array }>;
+      cancel(): Promise<void>;
+    };
+  } | null;
 }
 interface RequestInit {
   method?: string;

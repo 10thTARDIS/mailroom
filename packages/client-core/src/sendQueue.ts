@@ -44,6 +44,7 @@
 // envelope below.
 
 import type { Id, PatchObject } from "./jmap/types";
+import type { Random } from "./host";
 
 /**
  * A send waiting to be replayed. Stored as the `payload` of a queued action whose
@@ -101,7 +102,8 @@ export const KEY_MAX = 200;
  * practice; the alternative — refusing to queue the send at all — would lose the
  * message for certain rather than probably.
  */
-export function newIdempotencyKey(): string {
+export function newIdempotencyKey(random?: Random): string {
+  if (random) return `send-${random.uuid()}`;
   const c: Crypto | undefined = globalThis.crypto;
   if (typeof c?.randomUUID === "function") return `send-${c.randomUUID()}`;
   if (typeof c?.getRandomValues === "function") {
@@ -110,7 +112,25 @@ export function newIdempotencyKey(): string {
     for (const b of bytes) hex += b.toString(16).padStart(2, "0");
     return `send-${hex}`;
   }
+  warnWeakKeysOnce();
   return `send-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+let warnedWeakKeys = false;
+
+/** Said once per process, when the host gave no `Random` and the runtime has no
+ * CSPRNG either, so a key is drawn from `Math.random` (ADR-060 section 2). */
+function warnWeakKeysOnce(): void {
+  if (warnedWeakKeys) return;
+  warnedWeakKeys = true;
+  console.warn(
+    "mailroom: no Random was supplied and this runtime has no crypto; idempotency keys are weaker than usual. Pass a Random (uuid()) to the actions.",
+  );
+}
+
+/** @internal Test hook: lets the once-per-process warning be observed again. */
+export function resetWeakKeyWarning(): void {
+  warnedWeakKeys = false;
 }
 
 /** True when `key` is one the server will accept. */

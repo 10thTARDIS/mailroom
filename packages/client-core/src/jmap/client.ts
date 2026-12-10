@@ -18,9 +18,10 @@
 //     what the shell turns into a login redirect; `JmapMethodError` carries the
 //     RFC 8620 §3.6.2 method error; `JmapTransportError` is a network/HTTP
 //     failure, which is what makes an action queue retry instead of roll back.
-//   - The session cookie does the authenticating (same-origin deployment), so
-//     every request goes out with `credentials: "include"` and no bearer token
-//     is threaded anywhere.
+//   - Authentication is the host's AuthProvider (ADR-060). The web default is
+//     cookie mode: every request goes out with `credentials: "include"` and no
+//     Authorization header. Bearer mode sends the provider's headers instead,
+//     and retries once after a refresh on a 401.
 
 import type {
   Account,
@@ -95,7 +96,7 @@ import type {
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_DEVICES, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_SERVER_FILTERS, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SERVER_FILTERS, CAP_TRIAGE, MAILROOM_USING } from "./types";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
   ContactMergeResult,
@@ -119,7 +120,16 @@ import {
   uploadUrl,
 } from "./blobs";
 import type { BlobBlocked, BlobFetch, BlobPreviewText, BlobProbe } from "./blobs";
-import { sameOriginSession, type JmapSession } from "../session";
+import { sameOriginSession, originBoundSession, type JmapSession } from "../session";
+import {
+  authorizedFetch,
+  cookieAuth,
+  fetchTransport,
+  resolveAgainst,
+  type AuthProvider,
+  type HttpTransport,
+  type ServerOrigin,
+} from "../host";
 
 /** The session was rejected: the caller must re-authenticate (401/403). */
 /**
@@ -179,9 +189,65 @@ export interface JmapClientConfig {
   /** The JMAP session resource. Same-origin: `/jmap/session` (the server also
    * serves the RFC 8620 well-known alias `/.well-known/jmap`). */
   sessionUrl?: string;
-  /** Injectable fetch (tests, non-browser hosts). */
+  /** Injectable fetch (tests). Shorthand for `transport: fetchTransport(fetch)`;
+   * `transport` wins when both are given. */
   fetch?: typeof fetch;
+  /** Every request goes through this (ADR-060). Default: `globalThis.fetch`. */
+  transport?: HttpTransport;
+  /** How requests authenticate. Default: cookie mode (`credentials: "include"`,
+   * no Authorization header), which is what the web app has always done. */
+  auth?: AuthProvider;
+  /** The absolute origin URLs resolve against. Default `""`: the page's own
+   * origin, relative URLs, as always. Required in bearer mode, where a session
+   * naming any other origin is refused. */
+  origin?: ServerOrigin;
 }
+
+/** A method (or capability) this server does not advertise, refused BEFORE any
+ * request is made rather than failing at call time on the server. */
+export class JmapUnsupportedError extends Error {
+  readonly urn: string;
+  readonly method: string | null;
+  constructor(urn: string, method: string | null = null) {
+    super(
+      method !== null
+        ? `${method} needs ${urn}, which this server does not advertise`
+        : `${urn} is not advertised by this server`,
+    );
+    this.name = "JmapUnsupportedError";
+    this.urn = urn;
+    this.method = method;
+  }
+}
+
+/** The capability a method needs, by the object type before the slash, for the
+ * groups whose capability is unambiguous from the prefix (internal/api
+ * capability.go `methodCapabilities`). Everything else is left to the server:
+ * `Email/*` alone spans several capabilities, so it is not guessed at here. */
+const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
+  ["Label", CAP_LABELS],
+  ["Rule", CAP_RULES],
+  ["RemoteAllow", CAP_REMOTE_CONTENT],
+  ["RemoteContent", CAP_REMOTE_CONTENT],
+  ["ComposeSnippet", CAP_COMPOSE_SNIPPETS],
+  ["SavedSearch", CAP_SAVED_SEARCHES],
+  ["CategoryTab", CAP_CATEGORY_TABS],
+  ["Triage", CAP_TRIAGE],
+  ["Account", CAP_ACCOUNTS],
+  ["SenderStats", CAP_CONTACTS],
+  ["WebPushSubscription", CAP_PUSH],
+  ["UserKey", CAP_PGP],
+  ["RecipientKey", CAP_PGP],
+  ["ContactKey", CAP_PGP],
+  ["OutOfOffice", CAP_OUT_OF_OFFICE],
+  ["ServerFilters", CAP_SERVER_FILTERS],
+  ["ApiKey", CAP_APIKEYS],
+  ["PendingAction", CAP_APIKEYS],
+  ["OAuthClient", CAP_APIKEYS],
+  ["OAuthFamily", CAP_APIKEYS],
+  ["SignedInDevice", CAP_DEVICES],
+  ["Activity", CAP_ACTIVITY],
+]);
 
 /** A method call the caller wants dispatched, before it is turned into an
  * RFC 8620 Invocation triple. */
@@ -288,13 +354,43 @@ const INLINE_IMAGE_TYPES = new Set([
 
 export class JmapClient {
   private readonly sessionUrl: string;
-  private readonly doFetch: typeof fetch;
+  /** Every request leaves through here: resolved against the origin, authorised
+   * by the AuthProvider, sent by the transport (see authorizedFetch). */
+  private readonly doFetch: (url: string, init?: RequestInit) => Promise<Response>;
+  private readonly auth: AuthProvider;
+  private readonly origin: ServerOrigin;
   private session: JmapSession | null = null;
 
   constructor(config: JmapClientConfig = {}) {
-    this.sessionUrl = config.sessionUrl ?? DEFAULT_SESSION_URL;
-    // Bind: an unbound `fetch` throws "Illegal invocation" in browsers.
-    this.doFetch = (config.fetch ?? globalThis.fetch).bind(globalThis);
+    this.auth = config.auth ?? cookieAuth;
+    this.origin = config.origin ?? "";
+    if (this.auth.mode === "bearer" && this.origin.trim() === "") {
+      throw new Error("bearer auth needs an explicit server origin");
+    }
+    this.sessionUrl = resolveAgainst(this.origin, config.sessionUrl ?? DEFAULT_SESSION_URL);
+    const transport = config.transport ?? fetchTransport(config.fetch);
+    this.doFetch = (url, init) => authorizedFetch(transport, this.auth, resolveAgainst(this.origin, url), init);
+  }
+
+  /** Binds a server-supplied session to this client's origin policy: cookie mode
+   * keeps only the path (the page's own origin), bearer mode requires the
+   * server's explicit origin and refuses any other. */
+  private bindSession(session: JmapSession): JmapSession {
+    return this.auth.mode === "bearer" ? originBoundSession(session, this.origin) : sameOriginSession(session);
+  }
+
+  /**
+   * Whether this server advertises `urn`, and (when `revision` is given) at that
+   * revision or later, read from the session. The capability object's `revision`
+   * is absent on a server that predates versioned capabilities: that reads as
+   * revision 1. False before `connect()`.
+   */
+  supports(urn: string, revision?: number): boolean {
+    if (!this.hasCapability(urn)) return false;
+    if (revision === undefined) return true;
+    const cap = this.session?.capabilities[urn] as { revision?: unknown } | null | undefined;
+    const have = typeof cap?.revision === "number" ? cap.revision : 1;
+    return have >= revision;
   }
 
   /** The session fetched by `connect()`, or null before it. */
@@ -325,7 +421,12 @@ export class JmapClient {
    * send the UI's effects into "not connected" and unmount the whole app.
    */
   adoptSession(session: JmapSession): void {
-    if (this.session === null) this.session = sameOriginSession(session);
+    if (this.session !== null) return;
+    try {
+      this.session = this.bindSession(session);
+    } catch {
+      // A cached session naming another origin is not adopted.
+    }
   }
 
   /** Fetches (and caches) the RFC 8620 §2 Session resource. */
@@ -334,7 +435,6 @@ export class JmapClient {
     try {
       res = await this.doFetch(this.sessionUrl, {
         method: "GET",
-        credentials: "include",
         redirect: "manual",
         headers: { Accept: "application/json" },
       });
@@ -350,7 +450,11 @@ export class JmapClient {
     } catch (err) {
       throw new JmapTransportError(`session: malformed JSON: ${String(err)}`);
     }
-    session = sameOriginSession(session);
+    try {
+      session = this.bindSession(session);
+    } catch (err) {
+      throw new JmapTransportError(`session refused: ${err instanceof Error ? err.message : String(err)}`);
+    }
     this.session = session;
     return session;
   }
@@ -370,8 +474,18 @@ export class JmapClient {
     const s = this.session;
     if (!s) throw new JmapTransportError("not connected: call connect() first");
 
+    // USING IS COMPUTED (ADR-060 section 2): what the caller names, intersected
+    // with what the session advertises, so a newer client talks to an older
+    // server without a request-level 400. A method whose capability the server
+    // does not advertise fails here, typed, before anything is sent.
+    for (const c of calls) {
+      const urn = METHOD_PREFIX_CAPABILITY.get(c.name.slice(0, Math.max(0, c.name.indexOf("/"))));
+      if (urn !== undefined && !this.hasCapability(urn)) throw new JmapUnsupportedError(urn, c.name);
+    }
+    const advertised = using.filter((u) => this.hasCapability(u));
+
     const body: JmapRequest = {
-      using,
+      using: advertised,
       methodCalls: calls.map((c): Invocation => [c.name, c.args, c.id]),
     };
 
@@ -379,7 +493,6 @@ export class JmapClient {
     try {
       res = await this.doFetch(s.apiUrl, {
         method: "POST",
-        credentials: "include",
         redirect: "manual",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(body),
@@ -2137,7 +2250,7 @@ export class JmapClient {
   async probeBlob(url: string): Promise<BlobProbe> {
     let res: Response;
     try {
-      res = await this.doFetch(url, { method: "HEAD", credentials: "include" });
+      res = await this.doFetch(url, { method: "HEAD" });
     } catch {
       return { kind: "failed" };
     }
@@ -2160,7 +2273,7 @@ export class JmapClient {
   async fetchBlobOnce(url: string): Promise<BlobFetch> {
     let res: Response;
     try {
-      res = await this.doFetch(url, { method: "GET", credentials: "include" });
+      res = await this.doFetch(url, { method: "GET" });
     } catch {
       return { kind: "failed" };
     }
@@ -2225,7 +2338,6 @@ export class JmapClient {
   ): Promise<Blob | null> {
     const res = await this.doFetch(this.blobUrl(blobId, name), {
       method: "GET",
-      credentials: "include",
     });
     if (!res.ok) {
       // A scan refusal is reported, not swallowed: the caller can say WHY there
@@ -2259,7 +2371,7 @@ export class JmapClient {
    * a different route or another host. */
   async fetchProxiedImage(path: string, maxBytes?: number): Promise<Blob | null> {
     if (!PROXY_PATH.test(path)) return null;
-    const res = await this.doFetch(path, { method: "GET", credentials: "include" });
+    const res = await this.doFetch(path, { method: "GET" });
     if (!res.ok) return null;
     const ct = (res.headers.get("Content-Type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     if (!PROXIED_IMAGE_TYPES.has(ct)) return null;

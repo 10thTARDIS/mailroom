@@ -30,6 +30,7 @@
 //     Mailbox change_log row for that — so an Email change also refreshes the
 //     (cheap, handful-of-rows) Mailbox list.
 
+import { authorizedFetch, type AuthProvider, type HttpTransport } from "./host";
 import type { Call, CallResult, JmapClient } from "./jmap/client";
 import { JmapAuthError, JmapMethodError, JmapTransportError, outboxPageCalls } from "./jmap/client";
 import type {
@@ -193,6 +194,98 @@ export const defaultPushFactory: PushFactory = (url, handlers) => {
   es.addEventListener("state", (ev) => handlers.onState((ev as MessageEvent<string>).data));
   return { close: () => es.close() };
 };
+
+type StreamReader = { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<void> };
+
+/**
+ * A PushFactory over a streaming `fetch` body, for runtimes with no EventSource
+ * or whose EventSource cannot send an Authorization header (bearer mode).
+ *
+ * It reads `text/event-stream`, sending the AuthProvider's headers, and delivers
+ * the same callbacks the EventSource factory does: `onOpen` when the stream
+ * answers, `onState` with the `data` of each `state` event, `onError` when it
+ * drops. It reconnects after `retryMs` (as EventSource does) until `close()`.
+ */
+export function fetchEventStream(
+  transport: HttpTransport,
+  auth: AuthProvider,
+  opts: { retryMs?: number } = {},
+): PushFactory {
+  const retryMs = opts.retryMs ?? 3000;
+  return (url, handlers) => {
+    let closed = false;
+    let abort: AbortController | null = null;
+    let current: { cancel(): Promise<void> } | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const run = async (): Promise<void> => {
+      abort = new AbortController();
+      let reader: StreamReader | null = null;
+      try {
+        const res = await authorizedFetch(transport, auth, url, {
+          method: "GET",
+          headers: { Accept: "text/event-stream" },
+          signal: abort.signal,
+        });
+        if (closed) return;
+        if (!res.ok || !res.body) throw new Error(`event stream: HTTP ${res.status}`);
+        handlers.onOpen();
+        const r = res.body.getReader() as unknown as StreamReader;
+        reader = r;
+        current = r;
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let event = "";
+        let data: string[] = [];
+        for (;;) {
+          const { done, value } = await r.read();
+          if (closed) return;
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          // Lines end in \n, \r\n or \r; a trailing partial line waits for more.
+          const lines = buffer.split(/\r\n|\n|\r/);
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            if (line === "") {
+              if (event === "state" && data.length > 0) handlers.onState(data.join("\n"));
+              event = "";
+              data = [];
+            } else if (line.startsWith(":")) {
+              // a comment (keep-alive ping)
+            } else {
+              const i = line.indexOf(":");
+              const field = i === -1 ? line : line.slice(0, i);
+              let v = i === -1 ? "" : line.slice(i + 1);
+              if (v.startsWith(" ")) v = v.slice(1);
+              if (field === "event") event = v;
+              else if (field === "data") data.push(v);
+            }
+          }
+        }
+      } catch {
+        // fall through to the error report below
+      } finally {
+        if (reader) void reader.cancel().catch(() => undefined);
+      }
+      if (closed) return;
+      handlers.onError();
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (!closed) void run();
+      }, retryMs);
+    };
+    void run();
+
+    return {
+      close: () => {
+        closed = true;
+        if (retryTimer !== null) clearTimeout(retryTimer);
+        abort?.abort();
+        if (current) void current.cancel().catch(() => undefined);
+      },
+    };
+  };
+}
 
 export interface SyncOptions {
   pollMs?: number;

@@ -23,6 +23,7 @@ import type { ReactNode } from "react";
 import type { JSX } from "react";
 
 import { JmapClient } from "@mailroom/client-core/jmap";
+import { cookieAuth, fetchTransport } from "@mailroom/client-core/host";
 import { reconcilePush } from "./push";
 import { MailStore } from "@mailroom/client-core/sync";
 import type { MailState } from "@mailroom/client-core/sync";
@@ -193,7 +194,14 @@ export function AppProvider({ children }: { children: ReactNode }): JSX.Element 
   toastRef.current = { pushToast };
 
   const core = useMemo(() => {
-    const client = new JmapClient({ sessionUrl: SESSION_URL });
+    const client = new JmapClient({
+      sessionUrl: SESSION_URL,
+      // The browser implementations, stated rather than defaulted: the page's own
+      // origin, the session cookie, the global fetch (ADR-060).
+      transport: fetchTransport(),
+      auth: cookieAuth,
+      origin: "",
+    });
     const store = new MailStore(window.localStorage);
     const queue = new StorageActionQueue(window.localStorage);
     // Offline reading (ADR-059): a bounded, per-user copy of recently read and
