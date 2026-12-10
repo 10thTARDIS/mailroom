@@ -103,13 +103,12 @@ export interface UploadResult {
 /** Uploads bytes and returns the blobId that names them. The blob belongs to the
  * authenticated user; nothing else can reference it. */
 export async function uploadBlob(
-  doFetch: typeof fetch,
+  doFetch: (url: string, init?: RequestInit) => Promise<Response>,
   url: string,
   body: Blob,
 ): Promise<UploadResult> {
   const res = await doFetch(url, {
     method: "POST",
-    credentials: "include",
     headers: { "Content-Type": body.type || "application/octet-stream" },
     body,
   });

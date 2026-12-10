@@ -450,6 +450,32 @@ Each ships on its own and leaves the web app working.
 5. **`client-core-compat`** job, then the release tarball on every release
    (and the registry publish, if the operator chooses it).
 
+## Implementation notes (increment 2)
+
+- **A bearer token never leaves the configured origin.** Two layers, both
+  fail closed. The session's URLs are accepted only as a path with exactly one
+  leading "/" and no backslash, or as an absolute URL on exactly the configured
+  origin; a scheme-relative `//host`, backslash forms, `scheme:host` with no
+  `//`, a userinfo or look-alike host, whitespace and control characters are
+  refused (an automated review found the first draft passed such URLs through).
+  And `authorizedFetch` refuses, in bearer mode, any request whose URL is not on
+  the origin, before the transport sees it, so the session check is not the only
+  guard.
+- **The pre-request refusal covers only unambiguous prefixes.** The client maps
+  a method to its capability by the object before the slash only for groups
+  where the server's table (`internal/api/capability.go`) maps every method of
+  that prefix to one capability; each entry was checked against it. `Email/*`,
+  `Contact/*`, `Area/*` and `Thread/*` span several capabilities and are left to
+  the server. A standing capability the server does not advertise is dropped
+  from `using` by the intersection.
+- **A capability object with no `revision` reads as revision 1** until
+  increment 3 adds the field.
+- **`fetchEventStream`** reconnects after `retryMs` (3 s by default, as
+  EventSource does), reads only `state` events, and needs the origin in bearer
+  mode. It is exported from `…/sync` beside `defaultPushFactory`.
+- **Headers in bearer mode** are normalised from a record, a list of pairs or a
+  `Headers` object before the provider's headers are added.
+
 ## Consequences
 
 - An app in another repository gets the web client's sync engine, optimistic

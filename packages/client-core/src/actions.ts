@@ -68,6 +68,7 @@ import { sectionFilter } from "./desk";
 import { MAX_NAME_ATTEMPTS, bumpRuleName, nameTakenBy } from "./ruleIdentity";
 import type { OfflineActionQueue, QueuedAction } from "./queue";
 import type { QueuedSend } from "./sendQueue";
+import type { Random } from "./host";
 import { asQueuedSend, newIdempotencyKey } from "./sendQueue";
 import { notJunkPatch } from "./junk";
 import type { MailStore } from "./store";
@@ -237,6 +238,8 @@ export class MailActions {
   private readonly queue: OfflineActionQueue;
   private readonly sync: SyncEngine;
   private readonly events: ActionEvents;
+  /** The host's randomness for idempotency keys, when it supplies one. */
+  private readonly random: Random | undefined;
   /** The drain in flight, or null. A PROMISE rather than a boolean so a
    * concurrent caller can await the one already running (see drain). */
   private draining: Promise<void> | null = null;
@@ -254,7 +257,9 @@ export class MailActions {
     queue: OfflineActionQueue,
     sync: SyncEngine,
     events: ActionEvents = {},
+    random?: Random,
   ) {
+    this.random = random;
     this.client = client;
     this.store = store;
     this.queue = queue;
@@ -2782,7 +2787,7 @@ export class MailActions {
     // and only its response is lost, the retry the queue performs carries the same
     // key and the server answers with the submission it already made instead of
     // sending the message a second time (core/sendQueue.ts).
-    const idempotencyKey = newIdempotencyKey();
+    const idempotencyKey = newIdempotencyKey(this.random);
     const pending: QueuedSend = {
       draft: draftCreate,
       draftId: null,

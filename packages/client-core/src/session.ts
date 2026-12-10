@@ -63,6 +63,56 @@ export function sameOriginSession(session: JmapSession): JmapSession {
   };
 }
 
+/** A session whose URLs name a different origin than the one the client was
+ * configured for. Never adopted: see originBoundSession. */
+export class SessionOriginError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionOriginError";
+  }
+}
+
+/**
+ * The session with its URLs resolved against an explicit server origin
+ * (bearer mode, where there is no page origin to fall back on).
+ *
+ * Same protection as sameOriginSession, stated explicitly: a session whose
+ * apiUrl, downloadUrl, uploadUrl, eventSourceUrl or previewUrl names another
+ * origin is REFUSED, because a bearer token would otherwise be sent wherever a
+ * (possibly compromised or misconfigured) server pointed it. A relative URL is
+ * resolved against `origin`. Prefix matching, not `new URL`, for the reason given
+ * on sameOriginSession.
+ */
+export function originBoundSession(session: JmapSession, origin: string): JmapSession {
+  const want = origin.trim().replace(/\/+$/, "").toLowerCase();
+  if (want === "") throw new SessionOriginError("a server origin is required to resolve the session's URLs");
+  // FAIL CLOSED: a URL is accepted only as a path with exactly one leading "/"
+  // and no backslash (resolved against the origin), or as an absolute URL on
+  // exactly the configured origin. Anything else (a scheme-relative "//host", a
+  // backslash form a URL parser may read as one, "scheme:host" with no "//",
+  // whitespace or control characters) is refused: passed through, it would let
+  // a runtime's URL parser send the bearer token to another host.
+  const bind = (name: string, u: string): string => {
+    if (/[\\\s\u0000-\u001f\u007f]/.test(u)) {
+      throw new SessionOriginError(`session ${name} is not a URL the client will send a token to`);
+    }
+    if (u.startsWith("/") && !u.startsWith("//")) return origin.trim().replace(/\/+$/, "") + u;
+    const m = ORIGIN_PREFIX.exec(u);
+    if (!m || m[0].toLowerCase() !== want || (u.length > m[0].length && u[m[0].length] !== "/")) {
+      throw new SessionOriginError(`session ${name} points at another origin than the server's`);
+    }
+    return u;
+  };
+  return {
+    ...session,
+    apiUrl: bind("apiUrl", session.apiUrl),
+    downloadUrl: bind("downloadUrl", session.downloadUrl),
+    uploadUrl: bind("uploadUrl", session.uploadUrl),
+    eventSourceUrl: bind("eventSourceUrl", session.eventSourceUrl),
+    ...(session.previewUrl !== undefined ? { previewUrl: bind("previewUrl", session.previewUrl) } : {}),
+  };
+}
+
 /** What to assume for `maxCallsInRequest` when the session does not advertise
  * it. Deliberately small: a batch OVER the server's limit is refused whole
  * (internal/api/service.go answers a request-level 400), so under-guessing

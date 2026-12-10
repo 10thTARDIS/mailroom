@@ -24,6 +24,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Under the hood
 
 - **The web app's client code is now its own package.** The code that talks to the server, keeps mail in sync, queues changes while you are offline and decides how hostile or doubtful mail is shown moved out of the web app into a package of its own, `@mailroom/client-core`, which the web app imports like any other client would. It is built so it cannot touch the browser's page, which is what lets a phone app share it later. Nothing changes for you: the app looks and behaves as before.
+- **The client code can now run outside a browser.** The network, sign-in and randomness it relies on are now pieces a host program supplies, with the browser's own as the default, so a phone or desktop app can bring a token-based sign-in and its own connection to the server. It also now sends the server only the features that server says it supports, so a newer app can talk to an older server. Nothing changes for the web app.
 
 ## [1.107.2] — 2026-12-08
 
