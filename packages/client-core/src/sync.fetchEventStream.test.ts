@@ -64,7 +64,7 @@ describe("fetchEventStream", () => {
       },
     };
     const c = collect();
-    const ch = fetchEventStream(transport, bearer, { retryMs: 1_000_000 })("https://mail.example.com/jmap/eventsource/", c.handlers);
+    const ch = fetchEventStream(transport, bearer, { retryMs: 1_000_000, origin: "https://mail.example.com" })("https://mail.example.com/jmap/eventsource/", c.handlers);
     await tick();
     ch?.close();
     expect(c.events.slice(0, 3)).toEqual(["open", 'state:{"a":1}', 'state:{"b":\n2}']);
@@ -98,7 +98,7 @@ describe("fetchEventStream", () => {
       },
     } as unknown as Response;
     const c = collect();
-    const ch = fetchEventStream({ fetch: async () => res }, bearer, { retryMs: 1_000_000 })("/s", c.handlers);
+    const ch = fetchEventStream({ fetch: async () => res }, bearer, { retryMs: 1_000_000, origin: "https://mail.example.com" })("https://mail.example.com/s", c.handlers);
     await tick();
     expect(c.events).toEqual(["open", "state:1"]);
     ch?.close();
@@ -117,7 +117,7 @@ describe("fetchEventStream", () => {
       },
     };
     const c = collect();
-    const ch = fetchEventStream(transport, bearer, { retryMs: 5 })("/s", c.handlers);
+    const ch = fetchEventStream(transport, bearer, { retryMs: 5, origin: "https://mail.example.com" })("https://mail.example.com/s", c.handlers);
     await new Promise((r) => setTimeout(r, 60));
     ch?.close();
     const after = n;

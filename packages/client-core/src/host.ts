@@ -85,20 +85,28 @@ export function resolveAgainst(origin: ServerOrigin, url: string): string {
  * bearer mode sends `auth.headers()` and never credentials, and on a 401 asks
  * `auth.onUnauthorized()` once and retries the request exactly once if told to.
  * The second 401 is returned to the caller like any response.
+ *
+ * In bearer mode the request must go to `origin` (an absolute URL on exactly that
+ * origin): anything else is refused before the transport sees it, so no request
+ * carrying the token can leave the configured server, whatever URL reached here.
  */
 export async function authorizedFetch(
   transport: HttpTransport,
   auth: AuthProvider,
   url: string,
   init: RequestInit = {},
+  origin: ServerOrigin = "",
 ): Promise<Response> {
+  if (auth.mode === "bearer" && !onOrigin(url, origin)) {
+    throw new Error("refused: a request carrying a bearer token must go to the configured server origin");
+  }
   const { credentials: _ignored, ...rest } = init;
   void _ignored;
   for (let attempt = 0; ; attempt++) {
     let sent: RequestInit;
     if (auth.mode === "bearer") {
       const extra = await auth.headers();
-      sent = { ...rest, headers: { ...(rest.headers ?? {}), ...extra } };
+      sent = { ...rest, headers: { ...headerRecord(rest.headers), ...extra } };
     } else {
       sent = { ...rest, credentials: "include" };
     }
@@ -108,4 +116,32 @@ export async function authorizedFetch(
     }
     return res;
   }
+}
+
+/** A request's headers as a plain record, whatever form they came in: a record,
+ * a list of pairs, or a Headers object. Spreading a Headers object yields {},
+ * which would silently drop every header in bearer mode. */
+function headerRecord(h: RequestInit["headers"]): Record<string, string> {
+  if (h === undefined || h === null) return {};
+  if (Array.isArray(h)) return Object.fromEntries(h as [string, string][]);
+  const forEach = (h as { forEach?: unknown }).forEach;
+  if (typeof forEach === "function") {
+    const out: Record<string, string> = {};
+    (h as unknown as { forEach(cb: (value: string, key: string) => void): void }).forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
+  }
+  return { ...(h as Record<string, string>) };
+}
+
+/** Whether `url` is an absolute URL on exactly `origin` (case-insensitive scheme
+ * and host, followed by nothing, "/", "?" or "#"), with no backslash, whitespace
+ * or control character anywhere. False for an empty origin. */
+export function onOrigin(url: string, origin: ServerOrigin): boolean {
+  const o = normalizeOrigin(origin).toLowerCase();
+  if (o === "" || /[\\\s\u0000-\u001f\u007f]/.test(url)) return false;
+  if (url.slice(0, o.length).toLowerCase() !== o) return false;
+  const next = url.charAt(o.length);
+  return next === "" || next === "/" || next === "?" || next === "#";
 }

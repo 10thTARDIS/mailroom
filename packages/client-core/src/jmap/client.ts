@@ -369,7 +369,8 @@ export class JmapClient {
     }
     this.sessionUrl = resolveAgainst(this.origin, config.sessionUrl ?? DEFAULT_SESSION_URL);
     const transport = config.transport ?? fetchTransport(config.fetch);
-    this.doFetch = (url, init) => authorizedFetch(transport, this.auth, resolveAgainst(this.origin, url), init);
+    this.doFetch = (url, init) =>
+      authorizedFetch(transport, this.auth, resolveAgainst(this.origin, url), init, this.origin);
   }
 
   /** Binds a server-supplied session to this client's origin policy: cookie mode

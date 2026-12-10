@@ -205,11 +205,13 @@ type StreamReader = { read(): Promise<{ done: boolean; value?: Uint8Array }>; ca
  * the same callbacks the EventSource factory does: `onOpen` when the stream
  * answers, `onState` with the `data` of each `state` event, `onError` when it
  * drops. It reconnects after `retryMs` (as EventSource does) until `close()`.
+ * In bearer mode `origin` is required: the stream is refused unless its URL is
+ * on that origin (authorizedFetch).
  */
 export function fetchEventStream(
   transport: HttpTransport,
   auth: AuthProvider,
-  opts: { retryMs?: number } = {},
+  opts: { retryMs?: number; origin?: string } = {},
 ): PushFactory {
   const retryMs = opts.retryMs ?? 3000;
   return (url, handlers) => {
@@ -222,11 +224,13 @@ export function fetchEventStream(
       abort = new AbortController();
       let reader: StreamReader | null = null;
       try {
-        const res = await authorizedFetch(transport, auth, url, {
-          method: "GET",
-          headers: { Accept: "text/event-stream" },
-          signal: abort.signal,
-        });
+        const res = await authorizedFetch(
+          transport,
+          auth,
+          url,
+          { method: "GET", headers: { Accept: "text/event-stream" }, signal: abort.signal },
+          opts.origin ?? "",
+        );
         if (closed) return;
         if (!res.ok || !res.body) throw new Error(`event stream: HTTP ${res.status}`);
         handlers.onOpen();

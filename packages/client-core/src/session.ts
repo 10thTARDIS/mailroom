@@ -86,10 +86,19 @@ export class SessionOriginError extends Error {
 export function originBoundSession(session: JmapSession, origin: string): JmapSession {
   const want = origin.trim().replace(/\/+$/, "").toLowerCase();
   if (want === "") throw new SessionOriginError("a server origin is required to resolve the session's URLs");
+  // FAIL CLOSED: a URL is accepted only as a path with exactly one leading "/"
+  // and no backslash (resolved against the origin), or as an absolute URL on
+  // exactly the configured origin. Anything else (a scheme-relative "//host", a
+  // backslash form a URL parser may read as one, "scheme:host" with no "//",
+  // whitespace or control characters) is refused: passed through, it would let
+  // a runtime's URL parser send the bearer token to another host.
   const bind = (name: string, u: string): string => {
+    if (/[\\\s\u0000-\u001f\u007f]/.test(u)) {
+      throw new SessionOriginError(`session ${name} is not a URL the client will send a token to`);
+    }
+    if (u.startsWith("/") && !u.startsWith("//")) return origin.trim().replace(/\/+$/, "") + u;
     const m = ORIGIN_PREFIX.exec(u);
-    if (!m) return u.startsWith("/") && !u.startsWith("//") ? origin.trim().replace(/\/+$/, "") + u : u;
-    if (m[0].toLowerCase() !== want) {
+    if (!m || m[0].toLowerCase() !== want || (u.length > m[0].length && u[m[0].length] !== "/")) {
       throw new SessionOriginError(`session ${name} points at another origin than the server's`);
     }
     return u;

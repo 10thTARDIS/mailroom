@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { AuthProvider, HttpTransport } from "../host";
+import { authorizedFetch, type AuthProvider, type HttpTransport } from "../host";
 import { CAP_CORE, CAP_MAIL, CAP_PGP, CAP_SUBMISSION } from "./types";
 import { JmapAuthError, JmapClient, JmapUnsupportedError } from "./client";
 
@@ -170,6 +170,54 @@ describe("bearer mode", () => {
       });
       await expect(client.connect(), field).rejects.toThrow(/refused/);
       expect(client.currentSession).toBeNull();
+    }
+  });
+
+  it("refuses every URL form a parser might resolve to another host (fail closed)", async () => {
+    // Each would have been passed through untouched before: a scheme-relative
+    // URL, backslash forms, "scheme:host" with no "//", a userinfo trick, a
+    // look-alike host, whitespace and a control character.
+    for (const bad of [
+      "//evil.example.net/jmap",
+      "\\\\evil.example.net/jmap",
+      "/\\evil.example.net/jmap",
+      "https:evil.example.net/jmap",
+      `${ORIGIN}@evil.example.net/jmap`,
+      `${ORIGIN}.evil.example.net/jmap`,
+      " /jmap",
+      "/jmap\u0000",
+    ]) {
+      const client = new JmapClient({
+        origin: ORIGIN,
+        auth: bearer("signedOut", { unauthorized: 0 }),
+        transport: transportFor(session({ apiUrl: bad }), [ok], []),
+      });
+      await expect(client.connect(), bad).rejects.toThrow(/refused/);
+    }
+  });
+
+  it("never sends a bearer request off the configured origin, whatever URL reaches the transport", async () => {
+    const seen: string[] = [];
+    const transport: HttpTransport = { fetch: async (url) => (seen.push(url), json({})) };
+    const auth = bearer("signedOut", { unauthorized: 0 });
+    for (const bad of ["//evil.example.net/x", "https://evil.example.net/x", `${ORIGIN}.evil.example.net/x`, "/relative"]) {
+      await expect(authorizedFetch(transport, auth, bad, {}, ORIGIN), bad).rejects.toThrow(/refused/);
+    }
+    await expect(authorizedFetch(transport, auth, `${ORIGIN}/jmap`, {}, ORIGIN)).resolves.toBeDefined();
+    expect(seen).toEqual([`${ORIGIN}/jmap`]);
+  });
+
+  it("keeps a request's headers in bearer mode whatever form they come in", async () => {
+    const seen: RequestInit[] = [];
+    const transport: HttpTransport = { fetch: async (_u, init) => (seen.push(init ?? {}), json({})) };
+    const auth = bearer("signedOut", { unauthorized: 0 });
+    for (const headers of [new Headers({ "Content-Type": "text/plain" }), [["Content-Type", "text/plain"]] as [string, string][], { "Content-Type": "text/plain" }]) {
+      await authorizedFetch(transport, auth, `${ORIGIN}/up`, { headers }, ORIGIN);
+    }
+    for (const init of seen) {
+      const h = init.headers as Record<string, string>;
+      expect(h["content-type"] ?? h["Content-Type"]).toBe("text/plain");
+      expect(h.Authorization).toBe("Bearer tok");
     }
   });
 
