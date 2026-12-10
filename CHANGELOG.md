@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.108.0-beta.6] — 2026-12-10
+
+**v1.108 beta 6: what you do reaches Gmail straight away, refresh checks for new mail, and labels can be renamed and deleted.** A change made moments after moving a message (restoring it from Trash, say) now reaches Gmail at once. The refresh button asks the server to check your accounts right away instead of showing only what it already had. A new Labels section in Settings lets you rename and delete labels, which is also how to clear a stuck change for two labels that differ only in capital letters.
+
 ### What's new
 
 - **The refresh button now checks for new mail.** Pressing ⟳ in the top bar asks the server to check your mail accounts with their providers straight away, instead of only showing what the server already had. Before, new Gmail could take up to five minutes to appear whatever you pressed. Each account can be checked this way once a minute; press again sooner and Mailroom tells you when the next check is allowed. Scheduled checks carry on as before.
