@@ -195,6 +195,18 @@ func Verify(p Params) (*Proof, error) {
 	if kerr != nil {
 		return nil, kerr
 	}
+	// A required nonce is checked before the signature: a proof replayed after its
+	// nonce has gone stale is refused for the price of a MAC, not an ECDSA verify
+	// (the caller does not charge a stale nonce, which an honest client meets on
+	// every rotation). What the unverified claims say is trusted for nothing else.
+	if p.Nonce != nil {
+		var pre struct {
+			Nonce string `json:"nonce"`
+		}
+		if json.Unmarshal(jws.UnsafePayloadWithoutVerification(), &pre) != nil || pre.Nonce == "" || !p.Nonce(pre.Nonce) {
+			return nil, fail(CheckNonce, "the server nonce is missing or no longer current")
+		}
+	}
 	payload, err := jws.Verify(pub)
 	if err != nil {
 		return nil, fail(CheckSignature, "the signature does not verify")
@@ -219,8 +231,8 @@ func Verify(p Params) (*Proof, error) {
 	if d := p.Now.Sub(iat); d > IATWindow || d < -IATWindow {
 		return nil, fail(CheckIAT, "iat is outside the allowed window of the server's clock")
 	}
-	if c.JTI == "" || len(c.JTI) > MaxJTIBytes {
-		return nil, fail(CheckJTI, "jti is required and bounded")
+	if c.JTI == "" || len(c.JTI) > MaxJTIBytes || !printable(c.JTI) {
+		return nil, fail(CheckJTI, "jti is required, bounded and printable ASCII")
 	}
 	if p.AccessToken != "" {
 		sum := sha256.Sum256([]byte(p.AccessToken))
@@ -302,4 +314,15 @@ func normalize(raw string) (string, bool) {
 		return "", false
 	}
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host) + u.EscapedPath(), true
+}
+
+// printable reports whether s is all printable ASCII: a jti is stored as text, and
+// a NUL or control byte would be refused by the database as a server error.
+func printable(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x21 || s[i] > 0x7e {
+			return false
+		}
+	}
+	return true
 }

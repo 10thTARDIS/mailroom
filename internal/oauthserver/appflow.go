@@ -625,7 +625,10 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 			// a retry included (the sealed pair is a credential too); a device of a
 			// client that now requires binding, and has none, signs in again.
 			jkt, err := tx.DeviceDPoPJKT(ctx, st.SessionID)
-			if err != nil {
+			if errors.Is(err, store.ErrDeviceNotFound) {
+				gerr = badGrant("the refresh token is not valid")
+				return store.ErrOAuthRedeemRefused
+			} else if err != nil {
 				return err
 			}
 			bound = jkt != ""

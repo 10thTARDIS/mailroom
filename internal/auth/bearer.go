@@ -448,7 +448,10 @@ func (g *BearerGate) Wrap(next, sessionGated http.Handler) http.Handler {
 			// RFC 9449 section 7.1's answer. A refused proof is not charged to the
 			// address (a stranger holding a copied token must not be able to spend
 			// the budget of everyone behind the same proxy): the token itself was
-			// a live one.
+			// a live one. That includes a bound token sent as Bearer: the refusal
+			// tells the caller the token is live, which only someone already
+			// holding it can learn, and an unknown token is charged above before it
+			// gets here, so there is nothing to guess at uncharged.
 			if bound := devRef.DPoPJKT != ""; bound != dpopScheme {
 				if bound {
 					g.refuseDPoP(w, "")

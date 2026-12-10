@@ -454,15 +454,21 @@ func (tx *UserTx) DeviceClientID(ctx context.Context, sessionID ulid.ULID) (stri
 	return *id, nil
 }
 
+// ErrDeviceNotFound is DeviceDPoPJKT's answer for a session that is not one of
+// the caller's app sessions.
+var ErrDeviceNotFound = errors.New("store: device not found")
+
 // DeviceDPoPJKT is the thumbprint of the key one of the caller's app sessions is
-// bound to (ADR-062), "" when it is unbound or is not one of theirs.
+// bound to (ADR-062), "" when it is unbound. A session that is not one of theirs
+// is ErrDeviceNotFound, never "": an absent row must not read as "unbound", which
+// would waive the proof.
 func (tx *UserTx) DeviceDPoPJKT(ctx context.Context, sessionID ulid.ULID) (string, error) {
 	var jkt *string
 	err := tx.tx.QueryRow(ctx, `SELECT dpop_jkt FROM app.sessions WHERE id = $1 AND user_id = $2 AND kind = 'app'`,
 		sessionID.String(), tx.userID.String()).Scan(&jkt)
 	if err != nil {
 		if isNoRows(err) {
-			return "", nil
+			return "", ErrDeviceNotFound
 		}
 		return "", fmt.Errorf("store: read device key: %w", err)
 	}

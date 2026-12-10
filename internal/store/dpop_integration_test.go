@@ -10,6 +10,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -121,6 +122,11 @@ func TestDevicesKeyIsStoredAndResolved(t *testing.T) {
 	_ = s.UserTx(ctx, au, func(tx *UserTx) error { var e error; got, e = tx.DeviceDPoPJKT(ctx, sid); return e })
 	if got != jkt {
 		t.Errorf("DeviceDPoPJKT = %q", got)
+	}
+	// A session that is not one of the caller's app sessions is an error, never
+	// "unbound": an absent row must not waive the proof.
+	if err := s.UserTx(ctx, au, func(tx *UserTx) error { _, e := tx.DeviceDPoPJKT(ctx, NewULID()); return e }); !errors.Is(err, ErrDeviceNotFound) {
+		t.Errorf("DeviceDPoPJKT of an unknown session: err = %v, want ErrDeviceNotFound", err)
 	}
 	// A browser session cannot be bound: the CHECK refuses it.
 	if _, err := h.super.Exec(ctx, `UPDATE app.sessions SET dpop_jkt = $2 WHERE user_id = $1 AND kind = 'browser'`, a.ID, jkt); err == nil {

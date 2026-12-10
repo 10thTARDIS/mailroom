@@ -280,6 +280,12 @@ func TestJTIRequired(t *testing.T) {
 	wantCheck(t, err, CheckJTI)
 	_, err = Verify(params(spec{jti: ptr(strings.Repeat("a", MaxJTIBytes+1))}.sign(t)))
 	wantCheck(t, err, CheckJTI)
+	// Stored as text: a NUL or other control byte, or a space, is a refusal, not a
+	// database error.
+	for _, bad := range []string{"a\x00b", "a\nb", "a b", "a\x7fb", "caf\u00e9"} {
+		_, err = Verify(params(spec{jti: ptr(bad)}.sign(t)))
+		wantCheck(t, err, CheckJTI)
+	}
 }
 
 func TestAthRequiredForResourceRequests(t *testing.T) {
@@ -318,6 +324,28 @@ func TestNonceRequiredWhenAsked(t *testing.T) {
 	if err := check(spec{nonce: n.Current(testNow.Add(-NonceStep))}.sign(t)); err != nil {
 		t.Fatalf("the previous step's nonce was refused: %v", err)
 	}
+}
+
+// TestStaleNonceRefusedBeforeTheSignature: a proof whose nonce has gone stale is
+// refused without the ECDSA verify, so resending one costs the server only a MAC.
+// A broken signature carrying a stale nonce shows the order: it is "nonce".
+func TestStaleNonceRefusedBeforeTheSignature(t *testing.T) {
+	n, err := NewNonces([]byte(strings.Repeat("k", 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, other := newKey(t), newKey(t)
+	stale := n.Current(testNow.Add(-5 * time.Minute))
+	p := params(spec{key: signer, nonce: stale, jwkOverride: jose.JSONWebKey{Key: &other.PublicKey}}.sign(t))
+	p.Nonce = func(s string) bool { return n.Valid(s, testNow) }
+	_, err = Verify(p)
+	wantCheck(t, err, CheckNonce)
+	// With a current nonce the same broken signature is still a signature failure:
+	// the early check trusts the unverified claims for nothing but the refusal.
+	p = params(spec{key: signer, nonce: n.Current(testNow), jwkOverride: jose.JSONWebKey{Key: &other.PublicKey}}.sign(t))
+	p.Nonce = func(s string) bool { return n.Valid(s, testNow) }
+	_, err = Verify(p)
+	wantCheck(t, err, CheckSignature)
 }
 
 func TestNonceKeyedAndStateless(t *testing.T) {
