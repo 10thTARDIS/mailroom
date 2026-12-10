@@ -112,6 +112,25 @@ export function entryWords(e: ActivityEntry): EntryWords {
           return { template: withName("activity.session.out"), name, tone: "plain" };
       }
     }
+    case "app_device": {
+      // A first-party app (ADR-061 section 5): device is "App on Device", in the
+      // app's own words; outcome is the event.
+      const name = e.device ?? t("activity.appDevice.unknown");
+      switch (e.outcome) {
+        case "device.sign_in":
+          return { template: withName("activity.appDevice.signIn"), name, tone: "plain" };
+        case "device.sign_out":
+          return { template: withName("activity.appDevice.signOut"), name, tone: "plain" };
+        case "device.refresh_reuse":
+          return { template: withName("activity.appDevice.reuse"), name, tone: "warn" };
+        case "device.code_replay":
+          return { template: withName("activity.appDevice.replay"), name, tone: "warn" };
+        case "device.provider_refused":
+          return { template: withName("activity.appDevice.refused"), name, tone: "warn" };
+        default:
+          return { template: withName("activity.appDevice.other"), name, tone: "plain" };
+      }
+    }
     case "placement": {
       const n = e.count ?? 0;
       const undo = e.outcome === "placement.backfill.undo";

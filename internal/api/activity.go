@@ -133,6 +133,20 @@ func (a *API) activityList(ctx context.Context, userID ulid.ULID, rawArgs json.R
 			d := describeUserAgent(e.UserAgent)
 			out.Device = &d
 		}
+		if e.Kind == store.ActivityKindAppDevice {
+			// An app device (ADR-061 section 5): device is "App on Device" in
+			// the app's own words (cleaned when stored), keyName the app,
+			// method the platform. reason carried the device name from the
+			// store and is not a reason here. The session row may be gone.
+			d := "an app"
+			if e.KeyName != "" {
+				d = e.KeyName
+				if e.Reason != "" {
+					d = e.KeyName + " on " + e.Reason
+				}
+			}
+			out.Device, out.Reason = &d, nil
+		}
 		if e.Count > 0 {
 			c := e.Count
 			out.Count = &c

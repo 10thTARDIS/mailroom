@@ -359,4 +359,16 @@ describe("the model", () => {
     expect(entryWords({ ...e, outcome: "learned_sender.untrust" }).template).toBe("Learned sorting no longer trusts {name}");
     expect(entryWords({ ...e, keyName: null }).name).toBe("a sender");
   });
+
+  it("words an app device entry (ADR-061) for each event, warning on reuse, replay and refusal", () => {
+    const e = entry({ id: "app_device:9", kind: "app_device", source: "session", outcome: "device.sign_in",
+      keyName: "Mailroom for iPhone", device: "Mailroom for iPhone on Kitchen iPad", method: "ios" });
+    expect(entryWords(e)).toMatchObject({ template: "{name} was signed in.", name: "Mailroom for iPhone on Kitchen iPad", tone: "plain" });
+    expect(entryWords({ ...e, outcome: "device.sign_out" }).template).toBe("{name} was signed out.");
+    for (const o of ["device.refresh_reuse", "device.code_replay", "device.provider_refused"]) {
+      expect(entryWords({ ...e, outcome: o }).tone, o).toBe("warn");
+    }
+    expect(entryWords({ ...e, outcome: "device.refresh_reuse" }).template).toContain("used again");
+    expect(entryWords({ ...e, device: null }).name).toBe("an app");
+  });
 });
