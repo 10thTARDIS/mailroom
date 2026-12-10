@@ -7,11 +7,14 @@
 # Not covered: golangci-lint, which CI installs with `go install ...@vX.Y.Z`
 # (.github/workflows/ci.yml). No ecosystem here can see that pin; bump it by
 # hand, as its own pull request.
+# Dependabot does not accept YAML anchors or aliases (it refuses the whole
+# file, and then opens no update at all), so the schedule is written out in
+# every entry.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
-    schedule: &weekly
+    schedule:
       interval: weekly
       day: monday
       time: "06:00"
@@ -26,7 +29,11 @@ updates:
   # web/ and packages/client-core, so Dependabot reads the root, not web/.
   - package-ecosystem: npm
     directory: /
-    schedule: *weekly
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
     open-pull-requests-limit: 5
     labels: [dependencies]
     groups:
@@ -38,7 +45,11 @@ updates:
   # through the workspace. Its only dependency is the test runner.
   - package-ecosystem: npm
     directory: /packages/client-core/compat
-    schedule: *weekly
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
     open-pull-requests-limit: 2
     labels: [dependencies]
     groups:
@@ -47,7 +58,11 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
-    schedule: *weekly
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
     labels: [dependencies]
     groups:
       actions:
@@ -55,10 +70,18 @@ updates:
 
   - package-ecosystem: docker
     directory: /
-    schedule: *weekly
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
     labels: [dependencies]
 
   - package-ecosystem: docker-compose
     directories: [/, /deploy]
-    schedule: *weekly
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Chicago
     labels: [dependencies]
