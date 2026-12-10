@@ -476,6 +476,32 @@ Each ships on its own and leaves the web app working.
 - **Headers in bearer mode** are normalised from a record, a list of pairs or a
   `Headers` object before the provider's headers are added.
 
+## Implementation notes (increment 3)
+
+- **The stability classification as built** (the rule decided in Q113: stable
+  for what the web app has relied on for at least one MINOR release,
+  experimental for what is still changing shape). Twenty-two capabilities are
+  `stable`; every one shipped in releases from v0.6.0 to v1.102.0 and has
+  changed only additively since. Two are `experimental`:
+  `urn:mailroom:serverfilters` (v1.105.0, two releases old and still growing)
+  and `urn:mailroom:desk` (the v2.5 milestone reworks it; stable now would push
+  that rework onto a new URN). `urn:mailroom:server` is `stable`. The table is
+  `capabilityStability` in `internal/api/capability.go`, and a test refuses a
+  `urn:mailroom:*` capability that is not in it.
+- **Every Mailroom capability is at revision 1** at 2.0.0
+  (`capabilityRevision` lists the exceptions; there are none yet).
+  `revision` and `stability` are added after the session builder fills in the
+  live objects (push, remote content, pgp, accounts), in both maps. The IETF
+  capabilities carry neither.
+- **`urn:mailroom:server`** reports `{"version"}` from the build
+  (`main.version`), at the top level only, and gates no method.
+- **The "too new / too old" decision** is `serverCompatibility(session,
+  needs)` in `…/sync` (session.ts), with the two sentences every app shows
+  (`SERVER_TOO_NEW`, `SERVER_TOO_OLD`). A need lists a capability and the
+  successors the app knows; it is "too new" when the server advertises another
+  version of the same capability, and "too old" when it advertises none or a
+  lower revision.
+
 ## Consequences
 
 - An app in another repository gets the web client's sync engine, optimistic

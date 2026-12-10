@@ -260,3 +260,49 @@ export function emptySyncCursor(accountId: AccountId): SyncCursor {
     ClientPreferences: null,
   };
 }
+
+/**
+ * One thing an app depends on (ADR-060 section 3.5): any of `urns`, which are a
+ * capability and the successors of it the app knows (a breaking change is a new
+ * URN, `urn:mailroom:desk:v2`), at `revision` or later when given.
+ */
+export interface CapabilityNeed {
+  urns: readonly string[];
+  revision?: number;
+}
+
+/** The sentence every app shows when the server no longer offers what it needs. */
+export const SERVER_TOO_NEW = "This server is too new for this app. Update the app to keep using it.";
+
+/** The sentence every app shows when the server is older than a feature needs. */
+export const SERVER_TOO_OLD = "This server is too old for this feature. Ask whoever runs it to update it.";
+
+/**
+ * The ONE decision (ADR-060 section 3.5) of whether a server can serve an app:
+ * for each need, is one of its URNs advertised, at the revision asked for? A
+ * need none of whose URNs is advertised is `tooNew` when the server advertises a
+ * Mailroom capability with the same base name the app does not know (it moved
+ * on), and `tooOld` otherwise. A capability object with no `revision` reads as
+ * revision 1 (a server from before versioned capabilities).
+ */
+export function serverCompatibility(
+  session: Pick<JmapSession, "capabilities">,
+  needs: readonly CapabilityNeed[],
+): { ok: boolean; tooNew: CapabilityNeed[]; tooOld: CapabilityNeed[] } {
+  const caps = session.capabilities as Record<string, unknown>;
+  const revisionOf = (urn: string): number => {
+    const r = (caps[urn] as { revision?: unknown } | null | undefined)?.revision;
+    return typeof r === "number" ? r : 1;
+  };
+  const base = (urn: string): string => urn.replace(/:v\d+$/, "");
+  const tooNew: CapabilityNeed[] = [];
+  const tooOld: CapabilityNeed[] = [];
+  for (const need of needs) {
+    const met = need.urns.some((u) => u in caps && (need.revision === undefined || revisionOf(u) >= need.revision));
+    if (met) continue;
+    const known = new Set(need.urns);
+    const moved = need.urns.some((u) => Object.keys(caps).some((c) => !known.has(c) && base(c) === base(u)));
+    (moved ? tooNew : tooOld).push(need);
+  }
+  return { ok: tooNew.length === 0 && tooOld.length === 0, tooNew, tooOld };
+}

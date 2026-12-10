@@ -532,7 +532,18 @@ components:
       properties:
         capabilities:
           type: object
-          description: URN → capability object. The single source of truth for what a client may `using`.
+          description: |
+            URN → capability object. The single source of truth for what a client may `using`.
+
+            Every urn:mailroom:* capability object also carries (ADR-060 §3.2-3.3):
+            - `revision` (integer, from 1): raised by every additive change to the
+              capability; a client that needs a later addition checks
+              `revision >= n`. A breaking change is a new URN instead.
+            - `stability` ("stable" | "experimental"): a stable capability changes
+              only additively; an experimental one may change incompatibly in a
+              MINOR release, with a changelog entry.
+            The IETF capabilities carry neither. Clients must tolerate unknown
+            properties on any capability object.
           $ref: "#/components/schemas/Capabilities"
         accounts:
           type: object
@@ -598,6 +609,15 @@ components:
         urn:ietf:params:jmap:core: { $ref: "#/components/schemas/CoreCapability" }
         urn:ietf:params:jmap:mail: { $ref: "#/components/schemas/MailCapability" }
         urn:ietf:params:jmap:submission: { $ref: "#/components/schemas/SubmissionCapability" }
+        urn:mailroom:server:
+          type: object
+          description: |
+            The server's version (ADR-060 §3.2), for display and bug reports
+            ONLY. A client must not branch on it: it reads each capability's
+            `revision` instead. Server-wide, like core, so not in
+            accountCapabilities. Gates no method.
+          properties:
+            version: { type: string, example: "2.0.0", description: "The release, or empty when the build carries none." }
         urn:mailroom:labels: { type: object, description: Label extension (spec §6/§13). No capability properties. }
         urn:mailroom:compose: { type: object, description: Compose/alias extension (spec §5). No capability properties. }
         urn:mailroom:accounts:
