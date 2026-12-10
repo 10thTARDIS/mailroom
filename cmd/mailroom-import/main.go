@@ -159,14 +159,13 @@ func run(args []string) error {
 	defer func() { _ = src.Close() }()
 
 	opt := importer.Options{
-		UserID:          userID,
-		AccountName:     *account,
-		MailboxPrefix:   *prefix,
-		MaxMessageBytes: *maxBytes,
-		StatePath:       statePathFor(*statePath, archive),
-		Resume:          !*noResume,
-		DryRun:          *dryRun,
-		Logger:          log,
+		UserID:        userID,
+		AccountName:   *account,
+		MailboxPrefix: *prefix,
+		StatePath:     statePathFor(*statePath, archive),
+		Resume:        !*noResume,
+		DryRun:        *dryRun,
+		Logger:        log,
 	}
 	if !*quiet {
 		opt.Progress = printProgress

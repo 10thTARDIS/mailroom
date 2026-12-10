@@ -60,7 +60,9 @@ type Options struct {
 	DEK   []byte
 	DEKID ulid.ULID
 
-	MaxMessageBytes        int64
+	// The per-message size bound is not an option here: it is the limit given
+	// to Open, which the source enforces while reading (#230). A field here
+	// was set by callers and read by nothing, so it only looked like the bound.
 	MaxConsecutiveFailures int
 
 	// StatePath is where the resume cursor lives. Empty disables checkpointing.
@@ -154,9 +156,6 @@ func New(st *store.Store, ing *ingest.Ingestor, opt Options) (*Importer, error) 
 	}
 	if opt.MailboxPrefix == "" {
 		opt.MailboxPrefix = "Imported"
-	}
-	if opt.MaxMessageBytes <= 0 {
-		opt.MaxMessageBytes = DefaultMaxMessageBytes
 	}
 	if opt.MaxConsecutiveFailures <= 0 {
 		opt.MaxConsecutiveFailures = defaultMaxConsecFailures

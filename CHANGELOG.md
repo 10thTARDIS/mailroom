@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Under the hood
+
+- The archive importer's per-message size limit is the one given when the archive is opened (the `mailroom-import --max-bytes` flag), which was already enforced; a second setting that looked like the limit but did nothing has been removed.
+
 ## [1.108.0-beta.5] — 2026-12-09
 
 **v1.108 beta 5: one message that cannot be imported no longer holds up the rest.** Mailroom skips it, imports everything around it, tries it again on its own and, after three failed tries, lists it under Messages not imported with Retry and Dismiss. A Gmail import that has used its daily download allowance now says when it carries on.
