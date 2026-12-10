@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Fixes
+
+- **A change made right after moving a Gmail message now reaches Gmail at once.** Restoring a message moments after moving it to Trash, or labelling one just after restoring it, used to wait several minutes for Mailroom's next check of Gmail, and could have ended as a stuck change although nothing was wrong. Mailroom now finds the message wherever it is in Gmail and makes the change there straight away, and never writes the same change twice.
+
 ### Under the hood
 
 - The archive importer's per-message size limit is the one given when the archive is opened (the `mailroom-import --max-bytes` flag), which was already enforced; a second setting that looked like the limit but did nothing has been removed.

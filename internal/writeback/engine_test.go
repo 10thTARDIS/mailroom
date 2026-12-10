@@ -260,6 +260,7 @@ func (s *fakeStore) MarkIntentApplied(_ context.Context, id ulid.ULID) (bool, er
 	}
 	if in := s.intents[id]; in != nil && in.State == store.IntentInflight {
 		in.State = store.IntentApplied
+		in.LastError = "" // as the real store does (#252)
 		return true, nil
 	}
 	return false, nil
