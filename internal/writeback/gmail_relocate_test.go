@@ -11,6 +11,7 @@ package writeback
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"mailroom/internal/store"
@@ -168,5 +169,88 @@ func TestGmailLabelOnARelocatedCopyRecordsNoBaseline(t *testing.T) {
 	}
 	if len(r.st.gmailRecorded) != 0 {
 		t.Errorf("a baseline was recorded on the stale Trash row: %+v", r.st.gmailRecorded)
+	}
+}
+
+// TestGmailFlagOnARelocatedCopyIsRecordedOnItsRow (review F1): the stale row is
+// live until reaped, and ingest ORs remote_flags across live rows, so the flag
+// delta must be recorded on it or the next sync puts the old flag back.
+func TestGmailFlagOnARelocatedCopyIsRecordedOnItsRow(t *testing.T) {
+	r := newGmailRig(t)
+	m := r.put(gmAll, 258)
+	stale := copyOf(gmAll, m)
+	r.srv.MoveMessage(gmAll, m.UID, gmTrash)
+	in := r.intent(store.IntentRemoveFlag, intentPayload{Flag: `\Seen`}, stale)
+	res := r.drain()
+	if r.state(in) != store.IntentApplied || res.Relocated != 1 {
+		t.Fatalf("state %s, relocated %d (%s)", r.state(in), res.Relocated, r.st.intents[in.ID].LastError)
+	}
+	if len(r.st.recorded) != 1 || r.st.recorded[0].prov != stale.ProvenanceID || !reflect.DeepEqual(r.st.recorded[0].remove, []string{`\Seen`}) {
+		t.Errorf("recorded flags = %+v, want -\\Seen on the stale row", r.st.recorded)
+	}
+}
+
+// TestGmailPermanentDeleteNeverFollowsACopy (review F2): the purge decided on
+// the copy in Trash. Moved to Spam since, it is not destroyed there; it waits
+// for the next sync, which withdraws the delete.
+func TestGmailPermanentDeleteNeverFollowsACopy(t *testing.T) {
+	r := newGmailRig(t)
+	m := r.put(gmTrash, 259)
+	recorded := copyOf(gmTrash, m)
+	r.srv.MoveMessage(gmTrash, m.UID, gmSpam)
+	in := r.intent(store.IntentExpunge, intentPayload{}, recorded)
+	res := r.drain()
+	if r.state(in) != store.IntentPending || res.Relocated != 0 {
+		t.Fatalf("state %s, relocated %d; want pending and 0", r.state(in), res.Relocated)
+	}
+	r.noExpunge()
+	if len(r.srv.FindMsgID(gmSpam, 259)) != 1 {
+		t.Error("the message is gone from Spam")
+	}
+}
+
+// TestGmailNeverRelocatesARowOutsideTheSyncedMailboxes (review F3): a row in a
+// mailbox this model does not sync keeps failing closed, whatever Gmail holds.
+func TestGmailNeverRelocatesARowOutsideTheSyncedMailboxes(t *testing.T) {
+	r := newGmailRig(t)
+	inAll := r.put(gmAll, 260, "Work")
+	odd := copyOf("Work", r.put("Work", 260, "Work")) // a row in a label view
+	r.srv.MoveMessage(gmAll, inAll.UID, gmTrash)      // out of All Mail and every view
+	if len(r.srv.FindMsgID("Work", 260)) != 0 || len(r.srv.FindMsgID(gmTrash, 260)) != 1 {
+		t.Fatalf("fixture: Work %v, Trash %v", r.srv.FindMsgID("Work", 260), r.srv.FindMsgID(gmTrash, 260))
+	}
+	in := r.intent(store.IntentAddFlag, intentPayload{Flag: `\Flagged`}, odd)
+	r.drain()
+	if r.state(in) != store.IntentDead {
+		t.Fatalf("state %s, want dead (refused): %q %q", r.state(in), r.st.intents[in.ID].DeadReason, r.st.intents[in.ID].LastError)
+	}
+	r.mustOnly()
+}
+
+// TestGmailTheRowThatIsWhereTheMessageIsWins (review F4): a stale row listed
+// before the row for where the message is now. One write, and the baseline
+// lands on the row that describes the copy.
+func TestGmailTheRowThatIsWhereTheMessageIsWins(t *testing.T) {
+	r := newGmailRig(t)
+	m := r.put(gmAll, 261)
+	stale := copyOf(gmAll, m)
+	trashUID := r.srv.MoveMessage(gmAll, m.UID, gmTrash)
+	fresh := copyOf(gmTrash, r.srv.Message(gmTrash, trashUID))
+	in := r.intent(store.IntentAddFlag, intentPayload{Flag: `\Seen`}, stale, fresh)
+	res := r.drain()
+	if r.state(in) != store.IntentApplied || res.Relocated != 0 {
+		t.Fatalf("state %s, relocated %d; want applied and 0", r.state(in), res.Relocated)
+	}
+	stores := 0
+	for _, c := range r.srv.MutatingCommands() {
+		if strings.Contains(c, "STORE") {
+			stores++
+		}
+	}
+	if stores != 1 {
+		t.Errorf("STOREs = %d, want 1: %q", stores, r.srv.MutatingCommands())
+	}
+	if len(r.st.recorded) != 1 || r.st.recorded[0].prov != fresh.ProvenanceID {
+		t.Errorf("recorded = %+v, want one delta on the fresh row", r.st.recorded)
 	}
 }

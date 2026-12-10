@@ -221,7 +221,7 @@ func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p i
 	// a copy the person moved moments ago is still recorded where it was
 	// until a sync catches up, and the Trash rule below must see where the
 	// message really is.
-	targets, relocated, err := e.gmailLocate(ctx, targets, g, st)
+	targets, relocated, err := e.gmailLocate(ctx, targets, g, st, in.Op != store.IntentExpunge)
 	if err != nil {
 		return e.failTransient(ctx, in, st, err)
 	}
@@ -299,19 +299,21 @@ func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p i
 			}
 			continue
 		}
-		if relocated[t.ProvenanceID] {
-			// The provenance row names the copy's OLD place: recording a
-			// baseline on it would describe a copy that is not there. The
-			// next sync records the copy where it is, from Gmail's reading.
-			continue
-		}
+		// FLAGS ARE RECORDED ON A RELOCATED COPY'S ROW TOO (#252 review F1):
+		// that row is still live until the reaper retires it, and ingest
+		// merges remote_flags across every live row of the message, so an
+		// unrecorded -\Seen or -$Junk there would be ORed back in by the next
+		// sync (the #576 failure). RecordStoredFlags no-ops on a non-live row.
 		if res.flagsAdd != nil || res.flagsRemove != nil {
 			if err := e.store.RecordStoredFlags(ctx, t.ProvenanceID, res.flagsAdd, res.flagsRemove); err != nil {
 				failures = append(failures, fmt.Errorf("%s uid %d: record stored flags: %w", t.IMAPName, t.UID, err))
 				continue
 			}
 		}
-		if len(res.labelsAdd) > 0 || len(res.labelsRemove) > 0 {
+		// The LABEL baseline is per copy and diffed only when that UID is read
+		// again, which a relocated copy's old row never is: skip it, and the
+		// next sync records the copy where it is, from Gmail's reading.
+		if !relocated[t.ProvenanceID] && (len(res.labelsAdd) > 0 || len(res.labelsRemove) > 0) {
 			if err := e.store.RecordGmailLabels(ctx, t.ProvenanceID, res.labelsAdd, res.labelsRemove); err != nil {
 				failures = append(failures, fmt.Errorf("%s uid %d: record gmail labels: %w", t.IMAPName, t.UID, err))
 				continue
@@ -595,38 +597,63 @@ func (e *Engine) gmailResolve(ctx context.Context, t store.ProvenanceTarget, g G
 // it is left as recorded, and gmailResolve's "no longer in" retry applies.
 //
 // Two targets naming one X-GM-MSGID are one Gmail message (a stale row and the
-// row for where it went, before a sync reaps the stale one): only the first is
-// kept, so a change is never written twice.
-func (e *Engine) gmailLocate(ctx context.Context, targets []store.ProvenanceTarget, g GmailWriter, st *pass) ([]store.ProvenanceTarget, map[ulid.ULID]bool, error) {
+// row for where it went, before a sync reaps the stale one): only one is kept,
+// the row that describes where the message is when there is one, so a change
+// is never written twice and its baselines land on the right row.
+//
+// relocate is false for a permanent delete, which only ever acts where its
+// copy was recorded.
+func (e *Engine) gmailLocate(ctx context.Context, targets []store.ProvenanceTarget, g GmailWriter, st *pass, relocate bool) ([]store.ProvenanceTarget, map[ulid.ULID]bool, error) {
 	out := make([]store.ProvenanceTarget, 0, len(targets))
 	relocated := map[ulid.ULID]bool{}
-	seen := map[uint64]bool{}
+	at := map[uint64]int{} // X-GM-MSGID -> its entry in out
 	for _, t := range targets {
 		if t.GmMsgID == 0 {
 			out = append(out, t)
 			continue
 		}
-		if seen[t.GmMsgID] {
-			continue
+		i, dup := at[t.GmMsgID]
+		if dup && !relocated[out[i].ProvenanceID] {
+			continue // one message, already kept at a row that is where it is
 		}
-		seen[t.GmMsgID] = true
 		key := gmailKey{mailbox: t.IMAPName, msgID: t.GmMsgID}
+		inPlace := false
 		if _, ok := st.gmailUIDs[key]; ok {
-			out = append(out, t)
-			continue
-		}
-		uids, err := g.SearchGmailMsgID(ctx, t.IMAPName, t.GmMsgID)
-		if err != nil {
-			return nil, nil, fmt.Errorf("gmail: resolve X-GM-MSGID %d in %q: %w", t.GmMsgID, t.IMAPName, err)
-		}
-		if len(uids) > 0 {
-			// Still here (once, or ambiguously: gmailResolve decides).
-			if len(uids) == 1 {
-				st.cacheGmail(t.IMAPName, t.GmMsgID, uids[0])
-				if uids[0] != imapsync.UID(t.UID) {
-					st.res.Reresolved++
+			inPlace = true
+		} else {
+			uids, err := g.SearchGmailMsgID(ctx, t.IMAPName, t.GmMsgID)
+			if err != nil {
+				return nil, nil, fmt.Errorf("gmail: resolve X-GM-MSGID %d in %q: %w", t.GmMsgID, t.IMAPName, err)
+			}
+			if len(uids) > 0 {
+				inPlace = true // once, or ambiguously: gmailResolve decides
+				if len(uids) == 1 {
+					st.cacheGmail(t.IMAPName, t.GmMsgID, uids[0])
+					if uids[0] != imapsync.UID(t.UID) {
+						st.res.Reresolved++
+					}
 				}
 			}
+		}
+		if dup {
+			// An earlier row was relocated into where this row says the
+			// message is (#252 review F4): this row describes the copy, so
+			// it takes the earlier one's place and the baselines land on it.
+			if inPlace {
+				delete(relocated, out[i].ProvenanceID)
+				st.res.Relocated--
+				out[i] = t
+			}
+			continue
+		}
+		at[t.GmMsgID] = len(out)
+		k := e.gmailKindOf(t.IMAPName)
+		// Relocate only a copy recorded in a mailbox this model syncs (#252
+		// review F3: a row anywhere else keeps failing closed in
+		// applyGmailToTarget), and never for a permanent delete (F2: the
+		// purge decided on the copy in Trash; one that has left Trash waits
+		// for the next sync, which withdraws the delete).
+		if inPlace || !relocate || (k != gmailAll && k != gmailTrash && k != gmailSpam) {
 			out = append(out, t)
 			continue
 		}
