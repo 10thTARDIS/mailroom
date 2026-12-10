@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### What's new
+
+- **Rename and delete labels in Settings.** A new **Labels** section lists your labels, each with **Rename** and **Delete** beside it. Mailroom stops a rename to a name that is empty, unchanged, or the same as another label apart from capital letters ("Work" and "work"), and says why before anything is sent. Delete asks first: the label comes off every message that carries it, in Mailroom and, for a Gmail account with writeback on, in Gmail, and no message is deleted. A label that an area owns has no Delete button; the row names the area and links to Areas and drawers. If a Gmail account has a change stuck because two labels differ only in capitals, its entry in the account's health panel now links straight to **Labels** so you can rename one.
+
 ### Under the hood
 
 - The archive importer's per-message size limit is the one given when the archive is opened (the `mailroom-import --max-bytes` flag), which was already enforced; a second setting that looked like the limit but did nothing has been removed.

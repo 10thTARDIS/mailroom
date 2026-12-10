@@ -105,6 +105,25 @@ describe("stuck changes in the health panel", () => {
     for (const b of buttons()) expect(b.hasAttribute("hidden")).toBe(false);
   });
 
+  it("a label case conflict links to the Labels section; other changes do not", async () => {
+    const conflict: StuckChange = {
+      id: "01JB000000000000000000S003",
+      op: "label-rename",
+      reason:
+        'gmail: the label "work" differs only in capitalisation from another of your labels, and Gmail treats them as one label; nothing was written for either. Rename one of them in Mailroom',
+      failedAt: ago(1),
+      attempts: 1,
+    };
+    stuck = [A, conflict];
+    total = 2;
+    await mount();
+    const links = Array.from(host.querySelectorAll("a")).filter((a) => a.textContent === "Rename a label in Settings");
+    expect(links).toHaveLength(1);
+    expect(links[0]!.getAttribute("href")).toBe("#/settings/labels");
+    // It sits in the conflict's own item, not in the unrelated one.
+    expect(links[0]!.closest(".health-stuck-item")!.textContent).toContain("differs only in capitalisation");
+  });
+
   it("gives the per-change buttons a name that says which change", async () => {
     await mount();
     const names = buttons().map((b) => b.getAttribute("aria-label"));

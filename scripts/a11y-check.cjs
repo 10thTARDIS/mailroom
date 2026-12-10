@@ -1350,6 +1350,14 @@ const SURFACES = [
       await waitForSelectorD(page, ".settings-page .areas-table tbody tr", { timeout: 30000 });
     },
   },
+  // Labels: the same table, with Rename and Delete on every row.
+  {
+    name: "settings-labels",
+    async open(page) {
+      await load(page, "#/settings/labels");
+      await waitForSelectorD(page, ".settings-page .labels-table tbody tr", { timeout: 30000 });
+    },
+  },
   {
     name: "settings-rules",
     async open(page) {
@@ -7533,6 +7541,11 @@ async function phoneWidthSurfaces(page, contactIds) {
       name: "settings-areas",
       hash: "#/settings/areas",
       ready: (p) => waitForSelectorD(p, ".settings-page .areas-table tbody tr", { timeout: 30000 }),
+    },
+    {
+      name: "settings-labels",
+      hash: "#/settings/labels",
+      ready: (p) => waitForSelectorD(p, ".settings-page .labels-table tbody tr", { timeout: 30000 }),
     },
     {
       name: "settings-rules",

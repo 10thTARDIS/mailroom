@@ -1809,6 +1809,10 @@
   accent-color: var(--accent);
 }
 
+/* The labels table has two columns: the name takes what the actions leave. */
+.settings-page .labels-table thead th:nth-child(1) { width: auto; }
+.settings-page .labels-table thead th:nth-child(2) { width: 17.5rem; }
+
 .settings-page .areas-feeds-summary {
   margin: 0;
 }
