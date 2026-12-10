@@ -5,6 +5,7 @@
 
 export * from "../host";
 export * from "../deviceAuth";
+export * from "../dpop";
 export * from "../storage";
 export * from "../offlineCache";
 export * from "../offlineMirror";

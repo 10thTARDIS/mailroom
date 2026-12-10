@@ -3879,6 +3879,8 @@ const en = {
     "{name} was signed out because an old sign-in token for it was used again. If you did not sign it in again yourself, someone may have copied it.",
   "activity.appDevice.replay": "{name} was signed out because its sign-in code was used twice.",
   "activity.appDevice.refused": "{name} was signed out because your sign-in provider ended the session.",
+  "activity.appDevice.keyMismatch":
+    "{name} was signed out because its sign-in was used from a device that does not hold its key, which usually means it was copied.",
   "activity.appDevice.other": "Something happened to {name}.",
   "activity.session.in": "Signed in on {name}.",
   "activity.session.out": "Signed out of {name}.",
