@@ -207,6 +207,15 @@ describe("bearer mode", () => {
     expect(seen).toEqual([`${ORIGIN}/jmap`]);
   });
 
+  it("never follows a redirect in bearer mode, and leaves cookie mode as it was", async () => {
+    const seen: RequestInit[] = [];
+    const transport: HttpTransport = { fetch: async (_u, init) => (seen.push(init ?? {}), json({})) };
+    await authorizedFetch(transport, bearer("signedOut", { unauthorized: 0 }), `${ORIGIN}/jmap`, {}, ORIGIN);
+    expect(seen[0]!.redirect).toBe("error");
+    await authorizedFetch(transport, { mode: "cookie", headers: async () => ({}), onUnauthorized: async () => "signedOut" }, "/jmap", {});
+    expect(seen[1]!.redirect).toBeUndefined();
+  });
+
   it("keeps a request's headers in bearer mode whatever form they come in", async () => {
     const seen: RequestInit[] = [];
     const transport: HttpTransport = { fetch: async (_u, init) => (seen.push(init ?? {}), json({})) };
