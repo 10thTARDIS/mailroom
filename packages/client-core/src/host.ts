@@ -44,8 +44,47 @@ export function fetchTransport(impl?: (url: string, init?: RequestInit) => Promi
  */
 export interface AuthProvider {
   readonly mode: "cookie" | "bearer";
-  headers(): Promise<Record<string, string>>;
+  /** The headers for one request. `request` is the request's method and absolute
+   * URL, which authorizedFetch always passes (ADR-062 section 7) so a provider can
+   * sign a proof per request; a provider that does not need it ignores it. */
+  headers(request?: AuthRequest): Promise<Record<string, string>>;
   onUnauthorized(): Promise<"retry" | "signedOut">;
+}
+
+/** The request a provider's headers are for: its method (upper case) and its
+ * absolute URL. */
+export interface AuthRequest {
+  readonly method: string;
+  readonly url: string;
+}
+
+/** The public half of a device's DPoP key, as a JWK (RFC 7517). */
+export interface DpopPublicJwk {
+  kty: string;
+  crv: string;
+  x: string;
+  y: string;
+}
+
+/**
+ * The device's DPoP key (ADR-062 section 7): an ES256 (P-256) key pair the app
+ * keeps in the platform's secure hardware, non-exportable where the platform
+ * allows. The package never sees the private key.
+ *
+ * - `jwk()`: the public key. Only `kty`, `crv`, `x` and `y` are used; anything
+ *   else it returns is left out of the proof.
+ * - `sign(header, payload)`: the compact JWS (`header.payload.signature`, each
+ *   base64url, the signature in the 64-byte JOSE form, not DER) over the two
+ *   objects, JSON-encoded.
+ * - `sha256(data)`, optional: for a runtime without WebCrypto, where the access
+ *   token's hash cannot otherwise be taken.
+ *
+ * No attestation is asked for: any key the app can hold will do.
+ */
+export interface DpopSigner {
+  jwk(): DpopPublicJwk;
+  sign(header: Record<string, unknown>, payload: Record<string, unknown>): Promise<string>;
+  sha256?(data: Uint8Array): Promise<Uint8Array>;
 }
 
 /** The web default: cookie mode, no headers, a 401 is "signed out". */
@@ -105,7 +144,7 @@ export async function authorizedFetch(
   for (let attempt = 0; ; attempt++) {
     let sent: RequestInit;
     if (auth.mode === "bearer") {
-      const extra = await auth.headers();
+      const extra = await auth.headers({ method: (rest.method ?? "GET").toUpperCase(), url });
       // No redirects in bearer mode: the origin check covers the URL asked for,
       // and a followed redirect would carry the request (and a 307/308 its
       // body) somewhere else. The server's own routes never redirect.

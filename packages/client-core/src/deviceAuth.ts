@@ -24,12 +24,27 @@
 //  4. THE TOKEN ENDPOINT IS ON THE SERVER'S ORIGIN, through authorizedFetch's
 //     origin check, so a refresh token never leaves the configured server.
 //
+// With a DpopSigner (ADR-062) the device is bound to a key: every token request
+// carries a proof (with the server's nonce, retried once when the server asks
+// for a fresh one), and a bound access token goes out as "Authorization: DPoP"
+// with a proof per request. Without one, everything is as above.
+//
 // App extensions (a notification extension, a widget) must not refresh: they
 // read the current access token from the shared secure store and leave the
 // refresh to the main app (ADR-061 section 4). That is the app's discipline;
 // this module is for the main app's process.
 
-import { onOrigin, normalizeOrigin, type AuthProvider, type HttpTransport, type Random, type ServerOrigin } from "./host";
+import { createDpopProof } from "./dpop";
+import {
+  onOrigin,
+  normalizeOrigin,
+  type AuthProvider,
+  type AuthRequest,
+  type DpopSigner,
+  type HttpTransport,
+  type Random,
+  type ServerOrigin,
+} from "./host";
 
 /** A device's tokens as the app keeps them in its secure store. */
 export interface DeviceTokens {
@@ -37,6 +52,9 @@ export interface DeviceTokens {
   /** Milliseconds since the epoch at which the access token expires. */
   accessExpiresAt: number;
   refreshToken: string;
+  /** How the access token is presented: "DPoP" when the server bound it to the
+   * device's key, "Bearer" (or absent, from before ADR-062) otherwise. */
+  tokenType?: "Bearer" | "DPoP";
 }
 
 /**
@@ -76,6 +94,10 @@ export interface DeviceAuthOptions {
   refreshMarginMs?: number;
   /** The clock (tests). */
   now?: () => number;
+  /** The device's DPoP key (ADR-062). With it the device is bound at sign-in and
+   * every request proves possession; without it the tokens are plain bearer
+   * tokens. */
+  signer?: DpopSigner;
 }
 
 /** A bearer AuthProvider over a device's tokens, plus the app's sign-out. */
@@ -88,6 +110,27 @@ export interface DeviceAuth extends AuthProvider {
   signOut(): Promise<void>;
   /** Store the pair the authorization-code grant returned at sign-in. */
   adopt(response: TokenResponse): void;
+  /** Sign-in's last step: redeem the authorization code at the token endpoint
+   * (with a proof from the signer, when there is one, which binds the device) and
+   * adopt the pair. Throws DeviceSignInRefused when the server refuses the code. */
+  redeemCode(grant: CodeGrant): Promise<void>;
+}
+
+/** The authorization-code grant's fields, from the redirect back to the app. */
+export interface CodeGrant {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+}
+
+/** The token endpoint refused the authorization code: sign-in starts again. */
+export class DeviceSignInRefused extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "DeviceSignInRefused";
+    this.code = code;
+  }
 }
 
 /** The token endpoint's success body (RFC 6749 section 5.1). */
@@ -114,6 +157,9 @@ export function createDeviceAuth(opts: DeviceAuthOptions): DeviceAuth {
   const now = opts.now ?? Date.now;
   const margin = opts.refreshMarginMs ?? 60_000;
   let inflight: Promise<"retry" | "signedOut"> | null = null;
+  // The token endpoint's latest DPoP nonce (RFC 9449 section 8), from any of its
+  // answers; in memory only, since a stale one costs a single retry.
+  let nonce: string | undefined;
 
   const form = (fields: Record<string, string>): string =>
     Object.entries(fields)
@@ -123,17 +169,44 @@ export function createDeviceAuth(opts: DeviceAuthOptions): DeviceAuth {
   // The token endpoint takes no Authorization header: the refresh token is the
   // credential. It is posted only to the server's origin (onOrigin), and never
   // through a redirect.
-  const post = (url: string, body: string): Promise<Response> => {
+  const post = async (url: string, body: string, headers: Record<string, string> = {}): Promise<Response> => {
     if (!onOrigin(url, origin)) throw new Error("refused: the token endpoint must be on the server's origin");
     // redirect: "error": a 307 or 308 would replay this body, refresh token
     // and all, to wherever the redirect points, past the origin check above.
     // The token endpoint never redirects, so any redirect is a failure.
     return opts.transport.fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", ...headers },
       body,
       redirect: "error",
     });
+  };
+
+  // A token request: with a signer, a fresh proof on every send (a proof id is
+  // single-use), and one retry when the server answers use_dpop_nonce with a
+  // nonce to use. The body is parsed here, once.
+  const tokenRequest = async (body: string): Promise<{ status: number; ok: boolean; json: Record<string, unknown> | null }> => {
+    const send = async () => {
+      const extra: Record<string, string> = {};
+      if (opts.signer) {
+        extra.DPoP = await createDpopProof(opts.signer, { method: "POST", url: tokenURL, nonce, now: now(), random: opts.random });
+      }
+      const res = await post(tokenURL, body, extra);
+      const given = res.headers.get("DPoP-Nonce");
+      if (given) nonce = given;
+      let json: Record<string, unknown> | null = null;
+      try {
+        json = (await res.json()) as Record<string, unknown>;
+      } catch {
+        json = null;
+      }
+      return { status: res.status, ok: res.ok, json, renewed: given !== null && given !== "" };
+    };
+    let out = await send();
+    if (opts.signer && out.status === 400 && out.json?.error === "use_dpop_nonce" && out.renewed) {
+      out = await send();
+    }
+    return out;
   };
 
   const signedOut = async (): Promise<"signedOut"> => {
@@ -146,7 +219,17 @@ export function createDeviceAuth(opts: DeviceAuthOptions): DeviceAuth {
     if (!r.access_token || !r.refresh_token || !(r.expires_in > 0)) {
       throw new DeviceRefreshUnavailable("the token endpoint answered without a usable token pair");
     }
-    opts.store.save({ accessToken: r.access_token, accessExpiresAt: now() + r.expires_in * 1000, refreshToken: r.refresh_token });
+    // A bound pair is usable only with the key it is bound to.
+    const bound = r.token_type?.toLowerCase() === "dpop";
+    if (bound && !opts.signer) {
+      throw new DeviceRefreshUnavailable("the server bound this device to a key, and no signer was given");
+    }
+    opts.store.save({
+      accessToken: r.access_token,
+      accessExpiresAt: now() + r.expires_in * 1000,
+      refreshToken: r.refresh_token,
+      tokenType: bound ? "DPoP" : "Bearer",
+    });
   };
 
   const refreshOnce = async (): Promise<"retry" | "signedOut"> => {
@@ -158,26 +241,22 @@ export function createDeviceAuth(opts: DeviceAuthOptions): DeviceAuth {
       client_id: opts.clientId,
       attempt_id: attemptID(opts.random),
     });
-    let res: Response | null = null;
-    // A network failure is retried once with the SAME body, attempt_id included.
+    let res: Awaited<ReturnType<typeof tokenRequest>> | null = null;
+    // A network failure is retried once with the SAME body, attempt_id included
+    // (and a new proof: a proof id is single-use).
     for (let tries = 0; tries < 2 && res === null; tries++) {
       try {
-        res = await post(tokenURL, body);
+        res = await tokenRequest(body);
       } catch (err) {
         if (tries === 1) throw new DeviceRefreshUnavailable(`refresh failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     if (res === null) throw new DeviceRefreshUnavailable("refresh failed");
     if (res.ok) {
-      adopt((await res.json()) as TokenResponse);
+      adopt((res.json ?? {}) as unknown as TokenResponse);
       return "retry";
     }
-    let code = "";
-    try {
-      code = String(((await res.json()) as { error?: unknown }).error ?? "");
-    } catch {
-      code = "";
-    }
+    const code = String(res.json?.error ?? "");
     // invalid_grant, and only that, is the signal (ADR-061 section 4).
     if (res.status === 400 && code === "invalid_grant") return signedOut();
     throw new DeviceRefreshUnavailable(`refresh not possible now (HTTP ${res.status}${code ? ", " + code : ""})`);
@@ -196,13 +275,47 @@ export function createDeviceAuth(opts: DeviceAuthOptions): DeviceAuth {
     mode: "bearer",
     signedIn: () => opts.store.load() !== null,
     adopt,
-    async headers(): Promise<Record<string, string>> {
+    async headers(request?: AuthRequest): Promise<Record<string, string>> {
       let tokens = opts.store.load();
       if (tokens !== null && tokens.accessExpiresAt - margin <= now()) {
         if ((await refresh()) === "signedOut") return {};
         tokens = opts.store.load();
       }
-      return tokens === null ? {} : { Authorization: "Bearer " + tokens.accessToken };
+      if (tokens === null) return {};
+      if (tokens.tokenType !== "DPoP") return { Authorization: "Bearer " + tokens.accessToken };
+      // A bound token is worthless without a proof for this very request, so a
+      // caller that cannot say which request gets nothing rather than a token.
+      if (!opts.signer || !request) {
+        throw new Error("a key-bound token needs the signer and the request's method and URL");
+      }
+      const proof = await createDpopProof(opts.signer, {
+        method: request.method,
+        url: request.url,
+        accessToken: tokens.accessToken,
+        now: now(),
+        random: opts.random,
+      });
+      return { Authorization: "DPoP " + tokens.accessToken, DPoP: proof };
+    },
+    async redeemCode(grant: CodeGrant): Promise<void> {
+      const res = await tokenRequest(
+        form({
+          grant_type: "authorization_code",
+          code: grant.code,
+          code_verifier: grant.codeVerifier,
+          client_id: opts.clientId,
+          redirect_uri: grant.redirectUri,
+        }),
+      );
+      if (res.ok) {
+        adopt((res.json ?? {}) as unknown as TokenResponse);
+        return;
+      }
+      const code = String(res.json?.error ?? "");
+      if (res.status === 400 && code !== "") {
+        throw new DeviceSignInRefused(code, `sign-in refused: ${code}${res.json?.error_description ? " (" + String(res.json.error_description) + ")" : ""}`);
+      }
+      throw new DeviceRefreshUnavailable(`sign-in not possible now (HTTP ${res.status}${code ? ", " + code : ""})`);
     },
     onUnauthorized: refresh,
     async signOut(): Promise<void> {

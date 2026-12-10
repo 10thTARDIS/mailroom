@@ -125,6 +125,8 @@ export function entryWords(e: ActivityEntry): EntryWords {
           return { template: withName("activity.appDevice.reuse"), name, tone: "warn" };
         case "device.code_replay":
           return { template: withName("activity.appDevice.replay"), name, tone: "warn" };
+        case "device.dpop_mismatch":
+          return { template: withName("activity.appDevice.keyMismatch"), name, tone: "warn" };
         case "device.provider_refused":
           return { template: withName("activity.appDevice.refused"), name, tone: "warn" };
         default:

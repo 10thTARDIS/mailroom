@@ -365,10 +365,12 @@ describe("the model", () => {
       keyName: "Mailroom for iPhone", device: "Mailroom for iPhone on Kitchen iPad", method: "ios" });
     expect(entryWords(e)).toMatchObject({ template: "{name} was signed in.", name: "Mailroom for iPhone on Kitchen iPad", tone: "plain" });
     expect(entryWords({ ...e, outcome: "device.sign_out" }).template).toBe("{name} was signed out.");
-    for (const o of ["device.refresh_reuse", "device.code_replay", "device.provider_refused"]) {
+    for (const o of ["device.refresh_reuse", "device.code_replay", "device.provider_refused", "device.dpop_mismatch"]) {
       expect(entryWords({ ...e, outcome: o }).tone, o).toBe("warn");
     }
     expect(entryWords({ ...e, outcome: "device.refresh_reuse" }).template).toContain("used again");
+    // ADR-062: a refresh signed by another key than the device's.
+    expect(entryWords({ ...e, outcome: "device.dpop_mismatch" }).template).toContain("does not hold its key");
     expect(entryWords({ ...e, device: null }).name).toBe("an app");
   });
 });

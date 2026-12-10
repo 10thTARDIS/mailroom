@@ -27,6 +27,13 @@ export function newAttemptId(): string {
 }
 
 export async function signIn(deviceName: string): Promise<Tokens> {
+  const { code, verifier } = await authorizeCode(deviceName);
+  return redeem(code, verifier);
+}
+
+/** The browser half of sign-in: authorize, consent, and the code from the
+ * redirect, with the PKCE verifier that redeems it. */
+export async function authorizeCode(deviceName: string): Promise<{ code: string; verifier: string }> {
   const { verifier, challenge } = pkcePair();
   const authorize = new URL("/oauth/authorize", env.origin);
   for (const [k, v] of Object.entries({
@@ -65,7 +72,10 @@ export async function signIn(deviceName: string): Promise<Tokens> {
   if (!code) throw new Error(`consent redirected to ${loc.toString()}, which has no code`);
   if (loc.searchParams.get("state") !== "compat-state") throw new Error("the redirect lost the state parameter");
   if (loc.searchParams.get("iss") !== env.origin) throw new Error(`the redirect names issuer ${loc.searchParams.get("iss")}`);
+  return { code, verifier };
+}
 
+async function redeem(code: string, verifier: string): Promise<Tokens> {
   const res = await fetch(new URL("/oauth/token", env.origin), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
