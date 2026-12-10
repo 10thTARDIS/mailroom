@@ -519,9 +519,9 @@ update are refused: add a key with `ContactKey/import`, and trust or refuse one
 with `ContactKey/decide`.
 
 **Arguments**: `accountId` (optional), `create` (refused: `forbidden`),
-`update` (refused: `forbidden`), `destroy` (Id[] of ContactKey ids).
-
-There is no `ifInState`; one sent is ignored.
+`update` (refused: `forbidden`), `destroy` (Id[] of ContactKey ids),
+`ifInState` (optional: the `state` from `ContactKey/get`; a mismatch is
+`stateMismatch`, and nothing is removed).
 
 **Response**: `accountId`, `oldState`, `newState` (the same hash as
 `ContactKey/get`'s `state`), `destroyed` (String[]; `null` when none),

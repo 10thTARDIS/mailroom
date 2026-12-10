@@ -1612,6 +1612,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "ifInState": {
+            "type": "string",
+            "description": "The state from ContactKey/get; a mismatch is stateMismatch and nothing is removed."
           }
         }
       },

@@ -21,6 +21,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **You are told when an app signs in, or is signed out for your safety.** When an app signs in as you, or is signed out because an old sign-in token for it was used again, its sign-in code was used twice, or your sign-in provider ended the session, Mailroom sends a notification to your devices and an email to your own address (from yourself, so it is in your Sent folder too). The email exists because if the new device is your only one, a notification would reach nobody. Each of these also appears in Settings, Activity.
 - **A clearer page when an app asks to sign in.** It lists the app, the site that publishes it, the device and where you go back to; says what signing in allows and what it never allows (keys, server filters, auto-reply, sending addresses, private keys, signing out your other devices); and asks you to continue only if you started signing in on your own device just now.
 
+### Fixes
+
+- **Muting a thread and removing a correspondent's key now respect `ifInState`.** As the JMAP standard requires, a request made against an out-of-date view of your threads or keys is refused with `stateMismatch` instead of being applied anyway, so an app working from stale data cannot overwrite a newer change.
+
 ### Under the hood
 
 - **The web app's client code is now its own package.** The code that talks to the server, keeps mail in sync, queues changes while you are offline and decides how hostile or doubtful mail is shown moved out of the web app into a package of its own, `@mailroom/client-core`, which the web app imports like any other client would. It is built so it cannot touch the browser's page, which is what lets a phone app share it later. Nothing changes for you: the app looks and behaves as before.
