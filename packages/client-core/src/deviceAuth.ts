@@ -121,13 +121,18 @@ export function createDeviceAuth(opts: DeviceAuthOptions): DeviceAuth {
       .join("&");
 
   // The token endpoint takes no Authorization header: the refresh token is the
-  // credential. It is posted only to the server's origin (onOrigin).
+  // credential. It is posted only to the server's origin (onOrigin), and never
+  // through a redirect.
   const post = (url: string, body: string): Promise<Response> => {
     if (!onOrigin(url, origin)) throw new Error("refused: the token endpoint must be on the server's origin");
+    // redirect: "error": a 307 or 308 would replay this body, refresh token
+    // and all, to wherever the redirect points, past the origin check above.
+    // The token endpoint never redirects, so any redirect is a failure.
     return opts.transport.fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body,
+      redirect: "error",
     });
   };
 

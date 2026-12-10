@@ -24,11 +24,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const pair = (n: number) => json({ access_token: `mrd_${n}`, token_type: "Bearer", expires_in: 3600, refresh_token: `mrdr_${n}` });
 
-type Post = { url: string; body: string };
+type Post = { url: string; body: string; redirect?: string };
 function tokenTransport(answers: Array<() => Response | Promise<Response>>, posts: Post[]): HttpTransport {
   return {
     fetch: async (url, init) => {
-      posts.push({ url, body: String(init?.body ?? "") });
+      posts.push({ url, body: String(init?.body ?? ""), redirect: init?.redirect });
       const next = answers.shift();
       if (!next) throw new Error("unexpected request " + url);
       return next();
@@ -51,6 +51,8 @@ describe("device sign-in", () => {
     expect(field(posts[0]!.body, "refresh_token")).toBe("mrdr_1");
     expect(field(posts[0]!.body, "client_id")).toBe("https://apps.example.com/ios.json");
     expect(store.peek()?.refreshToken).toBe("mrdr_2");
+    // A redirect would replay the refresh token elsewhere: never followed.
+    expect(posts[0]!.redirect).toBe("error");
     // Fresh now: no second refresh.
     expect(await auth.headers()).toEqual({ Authorization: "Bearer mrd_2" });
     expect(posts).toHaveLength(1);
@@ -118,6 +120,7 @@ describe("device sign-in", () => {
     await auth.signOut();
     expect(posts[0]!.url).toBe(`${ORIGIN}/oauth/revoke`);
     expect(field(posts[0]!.body, "token")).toBe("mrdr_1");
+    expect(posts[0]!.redirect).toBe("error");
     expect(store.peek()).toBeNull();
     expect(onSignedOut).toHaveBeenCalledTimes(1);
   });

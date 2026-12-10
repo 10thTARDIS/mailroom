@@ -106,7 +106,10 @@ export async function authorizedFetch(
     let sent: RequestInit;
     if (auth.mode === "bearer") {
       const extra = await auth.headers();
-      sent = { ...rest, headers: { ...headerRecord(rest.headers), ...extra } };
+      // No redirects in bearer mode: the origin check covers the URL asked for,
+      // and a followed redirect would carry the request (and a 307/308 its
+      // body) somewhere else. The server's own routes never redirect.
+      sent = { ...rest, headers: { ...headerRecord(rest.headers), ...extra }, redirect: "error" };
     } else {
       sent = { ...rest, credentials: "include" };
     }
