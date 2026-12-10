@@ -33,6 +33,18 @@ updates:
       web-dependencies:
         patterns: ["*"]
 
+  # The compatibility suite's own project (ADR-060 section 5): a separate
+  # lockfile on purpose, so the package is installed from its tarball and not
+  # through the workspace. Its only dependency is the test runner.
+  - package-ecosystem: npm
+    directory: /packages/client-core/compat
+    schedule: *weekly
+    open-pull-requests-limit: 2
+    labels: [dependencies]
+    groups:
+      compat-dependencies:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule: *weekly
