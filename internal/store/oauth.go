@@ -327,6 +327,9 @@ type OAuthRequest struct {
 	// ProviderCheckedAt is when the device's own provider round trip completed
 	// (ADR-061 section 1 step 4); nil until it has.
 	ProviderCheckedAt *time.Time
+	// DPoPJKT is the thumbprint of the key the authorization request asked the
+	// code to be bound to (RFC 9449 section 10), "" when it named none.
+	DPoPJKT string
 }
 
 // NewOAuthRequest is a request to store. Hash is SHA-256 of the unguessable id
@@ -349,6 +352,8 @@ type NewOAuthRequest struct {
 	ClientClass string
 	DeviceName  string
 	Platform    string
+	// DPoPJKT is the request's dpop_jkt (ADR-062); "" for none.
+	DPoPJKT string
 }
 
 // CreateOAuthRequest stores a validated authorization request for the caller.
@@ -371,12 +376,13 @@ func (tx *UserTx) CreateOAuthRequest(ctx context.Context, n NewOAuthRequest) err
 	if _, err := tx.tx.Exec(ctx, `
 		INSERT INTO app.oauth_requests (id, request_hash, user_id, client_id, client_name, client_kind,
 		       redirect_uri, redirect_host, all_loopback, code_challenge, resource, scopes, state, expires_at,
-		       client_class, device_name, platform)
+		       client_class, device_name, platform, dpop_jkt)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now() + interval '10 minutes',
-		        $14, $15, $16)`,
+		        $14, $15, $16, $17)`,
 		n.ID.String(), n.Hash[:], tx.userID.String(), n.ClientID, n.ClientName, n.ClientKind, n.RedirectURI,
 		n.RedirectHost, n.AllLoopback, n.CodeChallenge, n.Resource, nonNilStrings(n.Scopes), state,
-		classOrAgent(n.ClientClass), nullIfEmptyStr(n.DeviceName), nullIfEmptyStr(n.Platform)); err != nil {
+		classOrAgent(n.ClientClass), nullIfEmptyStr(n.DeviceName), nullIfEmptyStr(n.Platform),
+		nullIfEmptyStr(n.DPoPJKT)); err != nil {
 		return fmt.Errorf("store: create OAuth request: %w", err)
 	}
 	return nil
@@ -384,7 +390,8 @@ func (tx *UserTx) CreateOAuthRequest(ctx context.Context, n NewOAuthRequest) err
 
 const oauthRequestColumns = `id, user_id, client_id, client_name, client_kind, redirect_uri, redirect_host,
 	all_loopback, code_challenge, resource, scopes, COALESCE(state, ''), expires_at, decided_at,
-	client_class, COALESCE(device_name, ''), COALESCE(platform, ''), provider_checked_at`
+	client_class, COALESCE(device_name, ''), COALESCE(platform, ''), provider_checked_at,
+	COALESCE(dpop_jkt, '')`
 
 func scanOAuthRequest(row interface{ Scan(...any) error }) (OAuthRequest, error) {
 	var (
@@ -393,7 +400,7 @@ func scanOAuthRequest(row interface{ Scan(...any) error }) (OAuthRequest, error)
 	)
 	if err := row.Scan(&id, &user, &r.ClientID, &r.ClientName, &r.ClientKind, &r.RedirectURI, &r.RedirectHost,
 		&r.AllLoopback, &r.CodeChallenge, &r.Resource, &r.Scopes, &r.State, &r.ExpiresAt, &r.DecidedAt,
-		&r.ClientClass, &r.DeviceName, &r.Platform, &r.ProviderCheckedAt); err != nil {
+		&r.ClientClass, &r.DeviceName, &r.Platform, &r.ProviderCheckedAt, &r.DPoPJKT); err != nil {
 		return OAuthRequest{}, err
 	}
 	var err error
@@ -829,7 +836,7 @@ func (s *Store) RevokeOAuthToken(ctx context.Context, hash [32]byte) (rev OAuthR
 // ---- sweep -----------------------------------------------------------------
 
 // OAuthSweepKinds is every key SweepOAuth reports, in order.
-var OAuthSweepKinds = []string{"cimd", "clients", "codes", "device_retry", "device_tokens", "requests", "tokens"}
+var OAuthSweepKinds = []string{"cimd", "clients", "codes", "device_retry", "device_tokens", "dpop_proofs", "requests", "tokens"}
 
 // DefaultOAuthSweepBatch bounds one call's deletes per kind.
 const DefaultOAuthSweepBatch = 5000

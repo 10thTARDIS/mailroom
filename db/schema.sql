@@ -3071,9 +3071,12 @@ CREATE TABLE app.oauth_requests (
   provider_checked_at   timestamptz,
   provider_refresh_ct   bytea,
   provider_id_token_ct  bytea,
+  -- ADR-062 (migration 00112): the dpop_jkt the authorization request carried.
+  dpop_jkt      text,
   CONSTRAINT oauth_requests_hash_is_sha256 CHECK (octet_length(request_hash) = 32),
   CONSTRAINT oauth_requests_state_bounded CHECK (state IS NULL OR char_length(state) <= 2048),
-  CONSTRAINT oauth_requests_class_valid CHECK (client_class IN ('agent', 'app'))
+  CONSTRAINT oauth_requests_class_valid CHECK (client_class IN ('agent', 'app')),
+  CONSTRAINT oauth_requests_dpop_jkt_shape CHECK (dpop_jkt IS NULL OR char_length(dpop_jkt) = 43)
 );
 CREATE INDEX oauth_requests_by_user ON app.oauth_requests (user_id, expires_at);
 CREATE INDEX oauth_requests_by_expiry ON app.oauth_requests (expires_at);
@@ -3514,6 +3517,7 @@ DECLARE
   v_clients  bigint;
   v_device   bigint;
   v_retry    bigint;
+  v_dpop     bigint;
 BEGIN
   WITH gone AS (
     DELETE FROM app.oauth_tokens t
@@ -3538,6 +3542,16 @@ BEGIN
                      LIMIT p_limit)
     RETURNING 1)
   SELECT count(*) INTO v_retry FROM erased;
+
+  -- DPoP replay rows past their five minutes. The owner policy shows only rows
+  -- already expired at the wall clock, whatever p_now says.
+  WITH gone AS (
+    DELETE FROM app.dpop_proofs d
+     WHERE (d.user_id, d.jkt, d.jti) IN (SELECT x.user_id, x.jkt, x.jti FROM app.dpop_proofs x
+                                          WHERE x.expires_at < p_now
+                                          LIMIT p_limit)
+    RETURNING 1)
+  SELECT count(*) INTO v_dpop FROM gone;
 
   WITH gone AS (
     DELETE FROM app.oauth_codes c
@@ -3579,7 +3593,7 @@ BEGIN
   RETURN QUERY VALUES ('tokens'::text, v_tokens), ('codes'::text, v_codes),
                       ('requests'::text, v_requests), ('cimd'::text, v_cimd),
                       ('clients'::text, v_clients), ('device_tokens'::text, v_device),
-                      ('device_retry'::text, v_retry);
+                      ('device_retry'::text, v_retry), ('dpop_proofs'::text, v_dpop);
 END
 $$;
 REVOKE ALL ON FUNCTION app.sweep_oauth(timestamptz, interval, int) FROM PUBLIC;
@@ -4791,8 +4805,11 @@ CREATE TABLE app.sessions (
   client_host     text,
   device_name     text,
   platform        text,
+  -- ADR-062 (migration 00112): the thumbprint of the public key the device is bound to.
+  dpop_jkt        text,
   CONSTRAINT sessions_revoked_reason_check CHECK (revoked_reason IN
-    ('signed_out', 'signed_out_elsewhere', 'replaced', 'refused', 'expired', 'refresh_reuse', 'code_replay')),
+    ('signed_out', 'signed_out_elsewhere', 'replaced', 'refused', 'expired', 'refresh_reuse', 'code_replay',
+     'dpop_mismatch')),
   CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL)),
   CONSTRAINT sessions_kind_valid CHECK (kind IN ('browser', 'app')),
   CONSTRAINT sessions_cookie_by_kind CHECK ((kind = 'browser') = (token_hash IS NOT NULL)),
@@ -4803,7 +4820,8 @@ CREATE TABLE app.sessions (
        AND device_name IS NOT NULL AND platform IS NOT NULL
        AND char_length(client_id) <= 2048 AND char_length(client_name) <= 200
        AND char_length(client_host) <= 255 AND char_length(device_name) <= 100
-       AND platform IN ('ios', 'android', 'macos', 'windows', 'linux', 'other')))
+       AND platform IN ('ios', 'android', 'macos', 'windows', 'linux', 'other'))),
+  CONSTRAINT sessions_dpop_jkt_app CHECK (dpop_jkt IS NULL OR (kind = 'app' AND char_length(dpop_jkt) = 43))
 );
 CREATE INDEX sessions_user_created ON app.sessions (user_id, created_at);
 ALTER TABLE app.sessions ENABLE ROW LEVEL SECURITY;
@@ -4910,7 +4928,7 @@ BEGIN
   )
   SELECT k.why, count(g.why)::bigint
     FROM (VALUES ('signed_out'), ('signed_out_elsewhere'), ('replaced'),
-                 ('refused'), ('expired'), ('refresh_reuse'), ('code_replay'), ('unseen')) AS k(why)
+                 ('refused'), ('expired'), ('refresh_reuse'), ('code_replay'), ('dpop_mismatch'), ('unseen')) AS k(why)
     LEFT JOIN gone g ON g.why = k.why
    GROUP BY k.why
   UNION ALL SELECT 'push_unseen', v_push_unseen
@@ -4996,6 +5014,34 @@ CREATE POLICY device_tokens_sweep_delete ON app.device_tokens
   USING (expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days');
 GRANT SELECT, UPDATE, DELETE ON app.device_tokens TO mailroom_owner;
 
+-- The DPoP replay cache (ADR-062, migration 00112): (user, key thumbprint, jti)
+-- for five minutes. The application role sees its own rows only; the sweep
+-- (app.sweep_oauth) sees and deletes expired rows only.
+CREATE TABLE app.dpop_proofs (
+  user_id    app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  jkt        text NOT NULL,
+  jti        text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  PRIMARY KEY (user_id, jkt, jti),
+  CONSTRAINT dpop_proofs_shape CHECK (char_length(jkt) = 43 AND char_length(jti) BETWEEN 1 AND 256)
+);
+-- The sweep scans by age across users; it is not a request-path query.
+CREATE INDEX dpop_proofs_by_expiry ON app.dpop_proofs (expires_at);
+ALTER TABLE app.dpop_proofs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.dpop_proofs FORCE ROW LEVEL SECURITY;
+CREATE POLICY dpop_proofs_isolation ON app.dpop_proofs
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT ON app.dpop_proofs TO mailroom_app;
+CREATE POLICY dpop_proofs_sweep_select ON app.dpop_proofs
+  FOR SELECT TO mailroom_owner
+  USING (expires_at < now());
+CREATE POLICY dpop_proofs_sweep_delete ON app.dpop_proofs
+  FOR DELETE TO mailroom_owner
+  USING (expires_at < now());
+GRANT SELECT, DELETE ON app.dpop_proofs TO mailroom_owner;
+
 -- The device definers (ADR-061, migration 00111).
 
 -- Bearer authentication for an mrd_ access token (ADR-061 section 3): the
@@ -5004,11 +5050,13 @@ GRANT SELECT, UPDATE, DELETE ON app.device_tokens TO mailroom_owner;
 -- token that is unrevoked and unexpired, whose session is an APP session that is
 -- unrevoked and not expired (an unrevoked, unexpired refresh token exists: "the
 -- newest refresh token is expired or revoked" means the device is over), and
--- whose user can still sign in. Nothing else leaves.
+-- whose user can still sign in. Nothing else leaves. ADR-062 (migration 00112)
+-- adds the device's dpop_jkt ('' when unbound), so the gate knows whether the
+-- request needs a proof.
 CREATE FUNCTION app.device_access_for_token(p_hash bytea)
-RETURNS TABLE (session_id app.ulid, user_id app.ulid, last_checked_at timestamptz)
+RETURNS TABLE (session_id app.ulid, user_id app.ulid, last_checked_at timestamptz, dpop_jkt text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = app, pg_temp AS $$
-  SELECT s.id, s.user_id, s.last_checked_at
+  SELECT s.id, s.user_id, s.last_checked_at, COALESCE(s.dpop_jkt, '')
     FROM app.device_tokens t
     JOIN app.sessions s ON s.id = t.session_id AND s.user_id = t.user_id
     JOIN app.users u ON u.id = t.user_id

@@ -53,6 +53,10 @@ func appSigninConfig(cfg *config.Config, st *store.Store, revoker *providerRevok
 	if revoker == nil {
 		return oauthserver.AppConfig{}, errors.New("app sign-in needs the session store")
 	}
+	nonceKey, err := revoker.sessions.dpopNonceKey(context.Background())
+	if err != nil {
+		return oauthserver.AppConfig{}, err
+	}
 	dev := oauthserver.DeviceDeps{
 		Seal: revoker.sessions.sealFor, Open: revoker.sessions.openFor,
 		RevokeProvider:  revoker.revoke,
@@ -89,6 +93,7 @@ func appSigninConfig(cfg *config.Config, st *store.Store, revoker *providerRevok
 		"new_sign_ins", !cfg.AppSigninOff, "env", config.EnvAppClients)
 	return oauthserver.AppConfig{
 		Clients: clients, CustomSchemeClients: cfg.AppClientsAllowCustomScheme, SignInOff: cfg.AppSigninOff, Device: dev,
+		DPoPNonceKey: nonceKey,
 		// The operator's notice for a changed document is recorded by
 		// oauthserver itself and shown to admins in account health; this hook
 		// adds the log line.
@@ -119,7 +124,8 @@ func deviceResolver(st *store.Store) auth.ResolveDevice {
 		if err != nil || !ok {
 			return auth.SessionRef{}, false, err
 		}
-		return auth.SessionRef{ID: ref.ID, UserID: ref.UserID, LastCheckedAt: ref.LastCheckedAt, Kind: auth.SessionKindApp}, true, nil
+		return auth.SessionRef{ID: ref.ID, UserID: ref.UserID, LastCheckedAt: ref.LastCheckedAt, Kind: auth.SessionKindApp,
+			DPoPJKT: ref.DPoPJKT}, true, nil
 	}
 }
 
@@ -207,6 +213,7 @@ func wireDeviceGate(g *auth.BearerGate, st *store.Store, cfg *config.Config, log
 	}
 	g.ResolveDevice = deviceResolver(st)
 	g.DevicePathAllowed = api.DevicePathAllowed
+	g.CheckDPoP = srv.CheckDeviceDPoP
 	if cfg.OIDCConfigured() {
 		a := revoker.authn.Load()
 		if a == nil {

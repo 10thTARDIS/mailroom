@@ -72,6 +72,12 @@ func formBody(w http.ResponseWriter, r *http.Request) *oauthError {
 // consulted ONLY here, on the failure path (ADR-042 section 2): a client that
 // succeeds is never refused because strangers failed from the same address.
 func (s *Server) failed(w http.ResponseWriter, r *http.Request, e *oauthError) {
+	if e.code == errUseNonce {
+		// The first step of RFC 9449 section 8's dance, not a mistake: nothing is
+		// charged, and the DPoP-Nonce header (set by Token) carries the answer.
+		writeOAuthError(w, e)
+		return
+	}
 	if e.code == "temporarily_unavailable" {
 		// The provider is down, not the client wrong: nothing is charged, and the
 		// app is told to retry (it must not treat this as being signed out).
@@ -97,6 +103,11 @@ func (s *Server) Token() http.Handler {
 		if e := formBody(w, r); e != nil {
 			s.failed(w, r, e)
 			return
+		}
+		// RFC 9449 section 8.2: a request that carries a proof is told the current
+		// nonce whatever the outcome, so the app's next proof can include it.
+		if s.nonces != nil && len(r.Header.Values("DPoP")) > 0 {
+			w.Header().Set("DPoP-Nonce", s.nonces.Current(s.now()))
 		}
 		var (
 			resp map[string]any

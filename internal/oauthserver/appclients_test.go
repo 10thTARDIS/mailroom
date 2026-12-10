@@ -229,3 +229,33 @@ func TestNewRefusesAppSignInWithoutASealer(t *testing.T) {
 		t.Errorf("the zero App config: enabled=%v err=%v, want off", s != nil && s.AppEnabled(), err)
 	}
 }
+
+func TestParseAppClientsDPoPRequired(t *testing.T) {
+	pin := RedirectsPin([]string{"https://apps.example.com/cb"})
+	got, err := ParseAppClients([]string{
+		"https://apps.example.com/a.json",
+		"https://apps.example.com/b.json#dpop=required",
+		"https://apps.example.com/c.json#sha256=" + pin + "&dpop=required",
+		"https://apps.example.com/d.json#dpop=required&sha256=" + pin,
+		"https://apps.example.com/e.json#sha256=" + pin,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		req bool
+		pin string
+	}{{false, ""}, {true, ""}, {true, pin}, {true, pin}, {false, pin}}
+	for i, w := range want {
+		if got[i].DPoPRequired != w.req || got[i].PinSHA256 != w.pin {
+			t.Errorf("entry %d = %+v, want required=%v pin=%q", i, got[i], w.req, w.pin)
+		}
+	}
+	// A misspelt option must fail loudly: it would otherwise leave a published
+	// build unconstrained without anyone noticing.
+	for _, bad := range []string{"#dpop=requierd", "#dpop=required&dpop=required&x=1", "#dpop=", "#DPoP=required", "#sha256=" + pin + "&sha256=" + pin} {
+		if _, err := ParseAppClients([]string{"https://apps.example.com/a.json" + bad}); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+}

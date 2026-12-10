@@ -17,6 +17,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/auth"
+	"mailroom/internal/dpop"
 	"mailroom/internal/store"
 )
 
@@ -106,6 +107,14 @@ func (s *Server) authorizeApp(w http.ResponseWriter, r *http.Request, userID uli
 		fail("invalid_request", "code_challenge_method must be S256")
 		return
 	}
+	// RFC 9449 section 10: the thumbprint of the key the code is to be bound to.
+	// A malformed one is refused here, not at the token endpoint, where the app
+	// would learn it only after the person approved.
+	dpopJKT := q.Get("dpop_jkt")
+	if dpopJKT != "" && !dpop.ValidThumbprint(dpopJKT) {
+		fail("invalid_request", "dpop_jkt is not a valid JWK thumbprint")
+		return
+	}
 	// A first-party client asks for <issuer>/jmap; /mcp is an agent's resource.
 	if !s.jmapResourceMatches(q.Get("resource")) {
 		fail("invalid_target", "the resource must be "+s.jmapResource)
@@ -119,7 +128,7 @@ func (s *Server) authorizeApp(w http.ResponseWriter, r *http.Request, userID uli
 	req := store.NewOAuthRequest{ID: store.NewULID(), Hash: hash, ClientID: client.ID, ClientName: client.Name,
 		ClientKind: client.Kind, RedirectURI: redirectURI, RedirectHost: appReturnDisplay(redirectURI, client.ID),
 		CodeChallenge: challenge, Resource: s.jmapResource, State: state, ClientClass: store.OAuthClassApp,
-		DeviceName: cleanDeviceName(q.Get("device_name")), Platform: cleanPlatform(q.Get("platform"))}
+		DeviceName: cleanDeviceName(q.Get("device_name")), Platform: cleanPlatform(q.Get("platform")), DPoPJKT: dpopJKT}
 	if err := s.st.UserTx(r.Context(), userID, func(tx *store.UserTx) error {
 		return tx.CreateOAuthRequest(r.Context(), req)
 	}); err != nil {
@@ -340,7 +349,7 @@ func (s *Server) appDecision(ctx context.Context, tx *store.UserTx, userID ulid.
 
 // issueDevicePair mints an access and a refresh token for a device and inserts
 // them in tx. It returns the response and the tokens' hashes' ids.
-func (s *Server) issueDevicePair(ctx context.Context, tx *store.UserTx, sessionID ulid.ULID) (map[string]any, ulid.ULID, string, string, error) {
+func (s *Server) issueDevicePair(ctx context.Context, tx *store.UserTx, sessionID ulid.ULID, bound bool) (map[string]any, ulid.ULID, string, string, error) {
 	access, accessHash, err := auth.NewDeviceToken(auth.DeviceAccessPrefix)
 	if err != nil {
 		return nil, ulid.ULID{}, "", "", err
@@ -356,8 +365,7 @@ func (s *Server) issueDevicePair(ctx context.Context, tx *store.UserTx, sessionI
 		store.NewDeviceToken{ID: refreshID, Kind: store.DeviceTokenRefresh, Hash: refreshHash, ExpiresAt: now.Add(store.DeviceRefreshTTL)}); err != nil {
 		return nil, ulid.ULID{}, "", "", err
 	}
-	return map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": int(store.DeviceAccessTTL.Seconds()),
-		"refresh_token": refresh}, refreshID, access, refresh, nil
+	return pairResponse(access, refresh, bound), refreshID, access, refresh, nil
 }
 
 // appCodeGrant is the authorization_code grant of a first-party client. The caller
@@ -383,6 +391,13 @@ func (s *Server) appCodeGrant(r *http.Request) (map[string]any, *oauthError) {
 	if s.appOff {
 		return nil, badGrant("the code is not valid")
 	}
+	// The proof, when there is one, is checked BEFORE the code is touched: a
+	// missing or stale nonce answers use_dpop_nonce without burning the code.
+	entry, _ := s.apps.listed(clientID)
+	proof, _, perr, _ := s.tokenProof(r, "")
+	if perr != nil {
+		return nil, perr
+	}
 	var out map[string]any
 	var gerr *oauthError
 	red, err := s.st.RedeemDeviceCode(ctx, hashOf(code), clientID, redirectURI, s256(verifier),
@@ -401,7 +416,29 @@ func (s *Server) appCodeGrant(r *http.Request) (map[string]any, *oauthError) {
 				gerr = badGrant("the code is not valid")
 				return store.ErrOAuthRedeemRefused
 			}
-			out, err = s.createDevice(ctx, tx, c, req, clientID, r)
+			// ADR-062 sections 2 and 6. The device is bound to the proof's key when
+			// the request named one (which the proof must then match), when the
+			// client is required to bind, or when the app sent a proof anyway.
+			jkt := ""
+			switch {
+			case proof == nil && (entry.DPoPRequired || req.DPoPJKT != ""):
+				gerr = badProof("a DPoP proof is required to redeem this code")
+				return store.ErrOAuthRedeemRefused
+			case proof != nil && req.DPoPJKT != "" && proof.JKT != req.DPoPJKT:
+				gerr = badProof("the proof's key is not the key the authorization request named")
+				return store.ErrOAuthRedeemRefused
+			case proof != nil:
+				jkt = proof.JKT
+				fresh, err := tx.RecordDPoPProof(ctx, proof.JKT, proof.JTI, proof.ReplayUntil)
+				if err != nil {
+					return err
+				}
+				if !fresh {
+					gerr = badProof("this proof was already used")
+					return store.ErrOAuthRedeemRefused
+				}
+			}
+			out, err = s.createDevice(ctx, tx, c, req, clientID, jkt, r)
 			if errors.Is(err, store.ErrOAuthRedeemRefused) && gerr == nil {
 				gerr = badGrant("the code is not valid")
 			}
@@ -440,7 +477,7 @@ func (s *Server) appCodeGrant(r *http.Request) (map[string]any, *oauthError) {
 // device's own provider tokens moved from the request, the first pair, and the
 // link from the code to the device.
 func (s *Server) createDevice(ctx context.Context, tx *store.UserTx, c store.DeviceCodeRedemption, req store.OAuthRequest,
-	clientID string, r *http.Request) (map[string]any, error) {
+	clientID, dpopJKT string, r *http.Request) (map[string]any, error) {
 	userID := c.UserID
 	sessionID := store.NewULID()
 	var refreshCT, idCT []byte
@@ -476,10 +513,11 @@ func (s *Server) createDevice(ctx context.Context, tx *store.UserTx, c store.Dev
 	}
 	if err := tx.CreateDeviceSession(ctx, store.NewDevice{ID: sessionID, ClientID: clientID, ClientName: req.ClientName,
 		ClientHost: hostOf(clientID), DeviceName: req.DeviceName, Platform: req.Platform,
-		RefreshCT: refreshCT, IDTokenCT: idCT, CheckedAt: checkedAt, UserAgent: "", Addr: clientIP(r)}); err != nil {
+		RefreshCT: refreshCT, IDTokenCT: idCT, CheckedAt: checkedAt, UserAgent: "", Addr: clientIP(r),
+		DPoPJKT: dpopJKT}); err != nil {
 		return nil, err
 	}
-	resp, _, _, _, err := s.issueDevicePair(ctx, tx, sessionID)
+	resp, _, _, _, err := s.issueDevicePair(ctx, tx, sessionID, dpopJKT != "")
 	if err != nil {
 		return nil, err
 	}
@@ -525,8 +563,14 @@ type retryPair struct {
 	Refresh string `json:"r"`
 }
 
-func pairResponse(access, refresh string) map[string]any {
-	return map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": int(store.DeviceAccessTTL.Seconds()),
+// pairResponse is the token response. A device bound to a key (ADR-062) is told
+// its access token is a DPoP one: it is used as "Authorization: DPoP <token>".
+func pairResponse(access, refresh string, bound bool) map[string]any {
+	tokenType := "Bearer"
+	if bound {
+		tokenType = "DPoP"
+	}
+	return map[string]any{"access_token": access, "token_type": tokenType, "expires_in": int(store.DeviceAccessTTL.Seconds()),
 		"refresh_token": refresh}
 }
 
@@ -554,9 +598,14 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 		reuseCause string
 		reuseCT    []byte
 		reuseSess  ulid.ULID
+		// mismatch is a refresh presented with another key than the device's: the
+		// device was revoked in the transaction (ADR-062 section 5), and that
+		// commits.
+		mismatch bool
 	)
 	st, found, err := s.st.RedeemDeviceRefresh(ctx, hashOf(token), attempt, func(tx *store.UserTx, st store.DeviceRefreshState) error {
-		out, gerr, reuse = nil, nil, false
+		out, gerr, reuse, mismatch = nil, nil, false, false
+		bound := false
 		// It must be the client that was signed in, and one still on the list, BEFORE
 		// anything is returned or issued: a retry hands back a sealed pair, so it
 		// meets the same checks a live refresh does.
@@ -567,9 +616,56 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 				gerr = badGrant("the refresh token is not valid")
 				return store.ErrOAuthRedeemRefused
 			}
-			if _, listed := s.apps.listed(clientID); !listed {
+			entry, listed := s.apps.listed(clientID)
+			if !listed {
 				gerr = badGrant("the refresh token is not valid")
 				return store.ErrOAuthRedeemRefused
+			}
+			// ADR-062: a bound device needs a proof from its key on every refresh,
+			// a retry included (the sealed pair is a credential too); a device of a
+			// client that now requires binding, and has none, signs in again.
+			jkt, err := tx.DeviceDPoPJKT(ctx, st.SessionID)
+			if errors.Is(err, store.ErrDeviceNotFound) {
+				gerr = badGrant("the refresh token is not valid")
+				return store.ErrOAuthRedeemRefused
+			} else if err != nil {
+				return err
+			}
+			bound = jkt != ""
+			switch {
+			case !bound && entry.DPoPRequired:
+				gerr = badGrant("this device is not bound to a key, which this app now requires: sign in again")
+				return store.ErrOAuthRedeemRefused
+			case bound:
+				pr, present, oerr, other := s.tokenProof(r, jkt)
+				switch {
+				case other:
+					// Another key presenting this refresh token: it was stolen, because
+					// the rightful app holds the key. The device ends here, committed.
+					rd, err := tx.RevokeDevice(ctx, st.SessionID, store.SessionRevokedDPoPMismatch)
+					if err != nil {
+						return err
+					}
+					if err := tx.AuditDevice(ctx, store.DeviceAuditDPoPMismatch, st.SessionID, map[string]any{"check": string(dpop.CheckKeyMismatch)}); err != nil {
+						return err
+					}
+					mismatch, reuseCT, reuseSess = true, rd.RefreshCT, st.SessionID
+					return nil
+				case oerr != nil:
+					gerr = oerr
+					return store.ErrOAuthRedeemRefused
+				case !present:
+					gerr = badProof("a DPoP proof from the device's key is required")
+					return store.ErrOAuthRedeemRefused
+				}
+				fresh, err := tx.RecordDPoPProof(ctx, pr.JKT, pr.JTI, pr.ReplayUntil)
+				if err != nil {
+					return err
+				}
+				if !fresh {
+					gerr = badProof("this proof was already used")
+					return store.ErrOAuthRedeemRefused
+				}
 			}
 		}
 		switch st.Status {
@@ -584,7 +680,7 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 			if err := json.Unmarshal([]byte(plain), &p); err != nil {
 				return err
 			}
-			out = pairResponse(p.Access, p.Refresh)
+			out = pairResponse(p.Access, p.Refresh, bound)
 			return nil
 		case store.DeviceRefreshReuse:
 			// Reuse revokes the whole device, in this transaction, and that is
@@ -624,7 +720,7 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 				return store.ErrOAuthRedeemRefused
 			}
 		}
-		resp, nextID, access, refresh, err := s.issueDevicePair(ctx, tx, st.SessionID)
+		resp, nextID, access, refresh, err := s.issueDevicePair(ctx, tx, st.SessionID, bound)
 		if err != nil {
 			return err
 		}
@@ -661,6 +757,10 @@ func (s *Server) appRefreshGrant(r *http.Request) (map[string]any, *oauthError) 
 		s.afterReuse(ctx, st.UserID, reuseSess, reuseCT, reuseCause)
 		return nil, badGrant("the refresh token was already used")
 	}
+	if mismatch {
+		s.afterMismatch(ctx, st.UserID, reuseSess, reuseCT)
+		return nil, badGrant("the refresh token is not valid")
+	}
 	if gerr != nil {
 		return nil, gerr
 	}
@@ -676,6 +776,17 @@ func (s *Server) afterReuse(ctx context.Context, userID, sessionID ulid.ULID, se
 		s.dev.RevokeProvider(userID, sessionID, sealedRefresh)
 	}
 	s.event(ctx, DeviceEvent{Kind: store.DeviceAuditReuse, UserID: userID, SessionID: sessionID, Cause: cause})
+}
+
+// afterMismatch is what follows a committed key mismatch: the provider's token is
+// revoked and the event goes out. The alert itself was queued with the audit row.
+func (s *Server) afterMismatch(ctx context.Context, userID, sessionID ulid.ULID, sealedRefresh []byte) {
+	s.log.WarnContext(ctx, "oauth: a device refresh token was presented with another key's DPoP proof; the device is signed out",
+		"session", sessionID.String())
+	if s.dev.RevokeProvider != nil && len(sealedRefresh) > 0 {
+		s.dev.RevokeProvider(userID, sessionID, sealedRefresh)
+	}
+	s.event(ctx, DeviceEvent{Kind: store.DeviceAuditDPoPMismatch, UserID: userID, SessionID: sessionID})
 }
 
 // revokeDevice ends a device (a code replay), audits it, and revokes its provider

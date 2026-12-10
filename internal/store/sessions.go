@@ -39,6 +39,9 @@ const (
 	// authorization code was presented again after a successful redemption.
 	SessionRevokedRefreshReuse = "refresh_reuse"
 	SessionRevokedCodeReplay   = "code_replay"
+	// ADR-062: a device's refresh token was presented with a DPoP proof from
+	// another key.
+	SessionRevokedDPoPMismatch = "dpop_mismatch"
 )
 
 // Session kinds (app.sessions.kind): a browser holds a cookie; an app holds a
@@ -390,7 +393,7 @@ func (tx *UserTx) SessionLive(ctx context.Context, id ulid.ULID, allowance time.
 // push subscriptions deleted with them, counted apart: "push_unseen" (of an unseen
 // session) and "push_revoked" (a leftover of a session revoked before sign-out
 // deleted its subscriptions).
-var SweepReasons = []string{"code_replay", "expired", "push_revoked", "push_unseen", "refresh_reuse", "refused", "replaced", "signed_out", "signed_out_elsewhere", "unseen"}
+var SweepReasons = []string{"code_replay", "dpop_mismatch", "expired", "push_revoked", "push_unseen", "refresh_reuse", "refused", "replaced", "signed_out", "signed_out_elsewhere", "unseen"}
 
 // SweepSessions deletes revoked sessions older than 7 days and live ones unseen
 // for 45 (ADR-048 section 7), and the push subscriptions of those sessions,

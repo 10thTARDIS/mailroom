@@ -356,7 +356,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		   LEFT JOIN app.sessions s ON s.user_id = $1 AND s.id::text = a.object_id
 		  WHERE a.user_id = $1 AND a.object_type = '` + DeviceAuditObjectType + `'
 		    AND a.action IN ('` + DeviceAuditSignIn + `', '` + DeviceAuditSignOut + `', '` + DeviceAuditReuse + `', '` +
-			DeviceAuditReplay + `', '` + DeviceAuditRefused + `')` +
+			DeviceAuditReplay + `', '` + DeviceAuditRefused + `', '` + DeviceAuditDPoPMismatch + `')` +
 			b.timeCond(f, kind, "a.created_at", "a.id", true) + `
 		  ORDER BY a.created_at DESC, a.id DESC LIMIT ` + n + `)`
 	case ActivityKindLearnedSender:

@@ -542,3 +542,76 @@ func TestDeviceRenewalAgainstTheProvider(t *testing.T) {
 		}
 	})
 }
+
+// A device bound to a key (ADR-062) is served only under the DPoP scheme and only
+// when the proof check passes; an unbound one only as Bearer.
+func TestBearerGateBoundDevice(t *testing.T) {
+	r := newGateRig(t)
+	devRef := SessionRef{ID: ulid.Make(), UserID: r.user, LastCheckedAt: time.Now(), DPoPJKT: strings.Repeat("A", 43)}
+	hash := HashAPIToken(r.devToken)
+	r.gate.ResolveDevice = func(_ context.Context, h [32]byte) (SessionRef, bool, error) { return devRef, h == hash, nil }
+	var proofChecks atomic.Int32
+	proofOK := true
+	r.gate.CheckDPoP = func(_ *http.Request, ref SessionRef, token string) (bool, error) {
+		proofChecks.Add(1)
+		if ref.DPoPJKT != devRef.DPoPJKT || token != r.devToken {
+			t.Errorf("CheckDPoP got key %q and token %q", ref.DPoPJKT, token)
+		}
+		return proofOK, nil
+	}
+	send := func(scheme string) *httptest.ResponseRecorder {
+		r.reached = nil
+		req := httptest.NewRequest("GET", "/jmap/session", nil)
+		req.Header.Set("Authorization", scheme+" "+r.devToken)
+		req.Header.Set("DPoP", "proof")
+		rr := httptest.NewRecorder()
+		r.gate.Wrap(r.next, r.session).ServeHTTP(rr, req)
+		return rr
+	}
+	challenged := func(name string, rr *httptest.ResponseRecorder) {
+		t.Helper()
+		if rr.Code != 401 || !strings.HasPrefix(rr.Header().Get("WWW-Authenticate"), `DPoP `) || !strings.Contains(rr.Header().Get("WWW-Authenticate"), `algs="ES256"`) || r.reached != nil {
+			t.Errorf("%s: %d %q (reached %v), want a 401 with the DPoP challenge", name, rr.Code, rr.Header().Get("WWW-Authenticate"), r.reached != nil)
+		}
+	}
+	if rr := send("DPoP"); rr.Code != 200 || r.reached == nil || proofChecks.Load() != 1 {
+		t.Fatalf("a bound token with a good proof: %d (proof checks %d)", rr.Code, proofChecks.Load())
+	}
+	if rr := send("dpop"); rr.Code != 200 {
+		t.Errorf("the scheme is case-insensitive: %d", rr.Code)
+	}
+	challenged("Bearer for a bound token", send("Bearer"))
+	proofOK = false
+	rr := send("DPoP")
+	challenged("a refused proof", rr)
+	if !strings.Contains(rr.Header().Get("WWW-Authenticate"), `error="invalid_dpop_proof"`) {
+		t.Errorf("a refused proof's challenge = %q", rr.Header().Get("WWW-Authenticate"))
+	}
+	// Fail closed: with no proof checker a bound device is never served.
+	proofOK = true
+	r.gate.CheckDPoP = nil
+	challenged("a bound token with no checker installed", send("DPoP"))
+	// A fault in the checker is a 503, never a 401 (a 401 reads as "signed out").
+	r.gate.CheckDPoP = func(*http.Request, SessionRef, string) (bool, error) { return false, context.DeadlineExceeded }
+	if rr := send("DPoP"); rr.Code != 503 {
+		t.Errorf("a proof-check fault: %d, want 503", rr.Code)
+	}
+	// An unbound device under the DPoP scheme gets the plain Bearer refusal.
+	devRef.DPoPJKT = ""
+	rr = send("DPoP")
+	if rr.Code != 401 || rr.Header().Get("WWW-Authenticate") != `Bearer realm="mailroom"` {
+		t.Errorf("an unbound token under DPoP: %d %q", rr.Code, rr.Header().Get("WWW-Authenticate"))
+	}
+	if rr := send("Bearer"); rr.Code != 200 {
+		t.Errorf("an unbound token as Bearer: %d", rr.Code)
+	}
+	// An API key under the DPoP scheme is no credential at all.
+	req := httptest.NewRequest("GET", "/jmap/session", nil)
+	req.Header.Set("Authorization", "DPoP "+r.keyToken)
+	req.Header.Set("DPoP", "proof")
+	rr = httptest.NewRecorder()
+	r.gate.Wrap(r.next, r.session).ServeHTTP(rr, req)
+	if rr.Code != 401 {
+		t.Errorf("an API key under the DPoP scheme: %d", rr.Code)
+	}
+}
