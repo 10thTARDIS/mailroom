@@ -1,0 +1,604 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:serverfilters",
+  "methods": {
+    "ServerFilters/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "accountName": {
+                  "type": "string"
+                },
+                "filters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "isEnabled": {
+                        "type": "boolean"
+                      },
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "all",
+                          "any"
+                        ]
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": [
+                                "from",
+                                "toCc",
+                                "subject",
+                                "listId",
+                                "header"
+                              ]
+                            },
+                            "headerName": {
+                              "type": "string"
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": [
+                                "contains",
+                                "is",
+                                "endsWith"
+                              ]
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "actions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "move",
+                                "markRead",
+                                "flag",
+                                "stop"
+                              ]
+                            },
+                            "mailboxId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "isSupported": {
+                  "type": "boolean"
+                },
+                "unsupportedReason": {
+                  "type": "string"
+                },
+                "serverState": {
+                  "type": "string"
+                },
+                "serverDetail": {
+                  "type": "string"
+                },
+                "checkedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "legacyScriptKept": {
+                  "type": "boolean"
+                },
+                "script": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ServerFilters/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": "string"
+          },
+          "create": {
+            "type": "object",
+            "description": "Always refused."
+          },
+          "update": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "filters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "isEnabled": {
+                        "type": "boolean"
+                      },
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "all",
+                          "any"
+                        ]
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": [
+                                "from",
+                                "toCc",
+                                "subject",
+                                "listId",
+                                "header"
+                              ]
+                            },
+                            "headerName": {
+                              "type": "string"
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": [
+                                "contains",
+                                "is",
+                                "endsWith"
+                              ]
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "actions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "move",
+                                "markRead",
+                                "flag",
+                                "stop"
+                              ]
+                            },
+                            "mailboxId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "isEnabled"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "filters"
+              ]
+            }
+          },
+          "destroy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Always refused."
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object"
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "accountName": {
+                  "type": "string"
+                },
+                "filters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "isEnabled": {
+                        "type": "boolean"
+                      },
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "all",
+                          "any"
+                        ]
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": [
+                                "from",
+                                "toCc",
+                                "subject",
+                                "listId",
+                                "header"
+                              ]
+                            },
+                            "headerName": {
+                              "type": "string"
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": [
+                                "contains",
+                                "is",
+                                "endsWith"
+                              ]
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "actions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "move",
+                                "markRead",
+                                "flag",
+                                "stop"
+                              ]
+                            },
+                            "mailboxId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "isSupported": {
+                  "type": "boolean"
+                },
+                "unsupportedReason": {
+                  "type": "string"
+                },
+                "serverState": {
+                  "type": "string"
+                },
+                "serverDetail": {
+                  "type": "string"
+                },
+                "checkedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "legacyScriptKept": {
+                  "type": "boolean"
+                },
+                "script": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object"
+          },
+          "notUpdated": {
+            "type": "object"
+          },
+          "notDestroyed": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ServerFilters/check": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "accountName": {
+                  "type": "string"
+                },
+                "filters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "isEnabled": {
+                        "type": "boolean"
+                      },
+                      "match": {
+                        "type": "string",
+                        "enum": [
+                          "all",
+                          "any"
+                        ]
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "enum": [
+                                "from",
+                                "toCc",
+                                "subject",
+                                "listId",
+                                "header"
+                              ]
+                            },
+                            "headerName": {
+                              "type": "string"
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": [
+                                "contains",
+                                "is",
+                                "endsWith"
+                              ]
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "actions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "move",
+                                "markRead",
+                                "flag",
+                                "stop"
+                              ]
+                            },
+                            "mailboxId": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "isSupported": {
+                  "type": "boolean"
+                },
+                "unsupportedReason": {
+                  "type": "string"
+                },
+                "serverState": {
+                  "type": "string"
+                },
+                "serverDetail": {
+                  "type": "string"
+                },
+                "checkedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "legacyScriptKept": {
+                  "type": "boolean"
+                },
+                "script": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

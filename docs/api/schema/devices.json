@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:devices",
+  "$defs": {
+    "SignedInDevice": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "lastSeenAt": { "type": "string" },
+        "lastAddr": { "type": "string" },
+        "isCurrent": { "type": "boolean" },
+        "kind": { "type": "string" },
+        "expired": { "type": "boolean" },
+        "clientName": { "type": "string" },
+        "clientHost": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "platform": { "type": "string" }
+      },
+      "required": ["id", "description", "createdAt", "lastSeenAt", "lastAddr", "isCurrent", "kind", "expired"],
+      "additionalProperties": true
+    },
+    "SetError": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["type"],
+      "additionalProperties": true
+    }
+  },
+  "methods": {
+    "SignedInDevice/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "ids": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Must be null or absent; any ids are returned in notFound." }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "state": { "type": "string" },
+          "list": { "type": "array", "items": { "$ref": "#/$defs/SignedInDevice" } },
+          "notFound": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["accountId", "state", "list", "notFound"],
+        "additionalProperties": true
+      }
+    },
+    "SignedInDevice/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "ifInState": { "type": ["string", "null"], "description": "Accepted and ignored." },
+          "create": { "type": ["object", "null"], "description": "Every entry is refused." },
+          "update": { "type": ["object", "null"], "description": "Every entry is refused." },
+          "destroy": { "type": ["array", "null"], "items": { "type": "string" }, "description": "Session ids, or the literal \"*others*\"." }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "created": { "type": "object" },
+          "updated": { "type": "object" },
+          "destroyed": { "type": "array", "items": { "type": "string" } },
+          "notCreated": { "type": "object", "additionalProperties": { "$ref": "#/$defs/SetError" } },
+          "notUpdated": { "type": "object", "additionalProperties": { "$ref": "#/$defs/SetError" } },
+          "notDestroyed": { "type": "object", "additionalProperties": { "$ref": "#/$defs/SetError" } }
+        },
+        "required": ["accountId", "created", "updated", "destroyed", "notCreated", "notUpdated", "notDestroyed"],
+        "additionalProperties": true
+      }
+    },
+    "AppDevice/get": {
+      "arguments": {
+        "type": "object",
+        "properties": { "accountId": { "type": "string" } }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "device": { "$ref": "#/$defs/SignedInDevice" }
+        },
+        "required": ["accountId", "device"],
+        "additionalProperties": true
+      }
+    }
+  }
+}

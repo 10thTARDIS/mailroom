@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:activity",
+  "methods": {
+    "Activity/list": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "sources": {
+            "type": ["array", "null"],
+            "items": { "type": "string", "enum": ["ai_tool", "decryption", "purge", "session", "bulk"] }
+          },
+          "since": { "type": ["string", "null"], "description": "RFC 3339 date, inclusive." },
+          "until": { "type": ["string", "null"], "description": "RFC 3339 date, exclusive." },
+          "before": { "type": ["string", "null"], "description": "Opaque cursor from a previous response's next." },
+          "limit": { "type": ["integer", "null"], "minimum": 1, "maximum": 100 }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "kind": { "type": "string" },
+                "source": { "type": "string" },
+                "at": { "type": "string" },
+                "outcome": { "type": ["string", "null"] },
+                "keyName": { "type": ["string", "null"] },
+                "method": { "type": ["string", "null"] },
+                "reason": { "type": ["string", "null"] },
+                "purpose": { "type": ["string", "null"] },
+                "fingerprint": { "type": ["string", "null"] },
+                "device": { "type": ["string", "null"] },
+                "count": { "type": ["integer", "null"] },
+                "object": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "type": { "type": "string" },
+                    "id": { "type": "string" },
+                    "exists": { "type": "boolean" }
+                  },
+                  "required": ["type", "id", "exists"],
+                  "additionalProperties": true
+                }
+              },
+              "required": ["id", "kind", "source", "at"],
+              "additionalProperties": true
+            }
+          },
+          "next": { "type": ["string", "null"] },
+          "limit": { "type": "integer" },
+          "covers": { "type": "object", "additionalProperties": { "type": ["string", "null"] } }
+        },
+        "required": ["accountId", "list", "next", "limit", "covers"],
+        "additionalProperties": true
+      }
+    }
+  }
+}
