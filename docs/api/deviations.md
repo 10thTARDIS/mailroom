@@ -24,11 +24,6 @@ fixed, and fixing one is announced in the changelog.
   (`internal/api/testdata/jmapclient-known-gaps.txt`).
 - **Some methods are refused to API keys and to app devices.** Each method's
   section says when. The refusal is a method error, never a silent no-op.
-- **Two `/set` methods do not check `ifInState`.** `Thread/set`
-  (`urn:mailroom:organize`) accepts the argument and ignores it, and
-  `ContactKey/set` (`urn:mailroom:pgp`) has no state to check. RFC 8620 §5.3
-  says a mismatched `ifInState` must fail with `stateMismatch`; on these two
-  methods it does not, so a client must not rely on it there.
 - **`/changes` is exact.** Every write that changes an object a client can see
   advances that type's state, and `/changes` returns exactly the objects that
   changed. When the server can no longer compute a delta it answers

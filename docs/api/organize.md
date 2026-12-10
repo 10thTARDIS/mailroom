@@ -37,14 +37,14 @@ It carries no other property.
 
 ### Thread/set
 
-Mutes or unmutes threads. Update only: threads are derived from their messages, so `create` and `destroy` are refused per object. The only settable property is `isMuted`. Note that `ifInState` is accepted but not checked by this method.
+Mutes or unmutes threads. Update only: threads are derived from their messages, so `create` and `destroy` are refused per object. The only settable property is `isMuted`. A mismatched `ifInState` refuses the whole call with `stateMismatch`, before anything changes.
 
 **Arguments**
 
 | Name | Type | Required | Description |
 |---|---|---|---|
 | `accountId` | Id | no | The caller's account id; another id fails with `accountNotFound`. |
-| `ifInState` | String | no | Accepted and ignored. |
+| `ifInState` | String | no | The Thread state the client last saw. A mismatch is `stateMismatch`, and nothing is applied. |
 | `create` | Id[object] | no | Always rejected. |
 | `update` | Id[PatchObject] | no | Thread id to a patch of exactly `{ "isMuted": <Boolean> }`. |
 | `destroy` | Id[] | no | Always rejected. |
