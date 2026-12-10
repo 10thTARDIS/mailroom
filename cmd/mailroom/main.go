@@ -1154,6 +1154,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 		return nil, nil, err
 	}
 	if oauthSrv.AppEnabled() {
+		svc.SetAppClientChanges(oauthSrv) // admins see a changed first-party document
 		// Orphaned provider tokens and the listed apps' documents (ADR-061).
 		go runDeviceMaintenance(ctx, st, oauthSrv, revoker, logger)
 	}
@@ -2550,6 +2551,18 @@ func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	// completes as "disabled" instead of retrying into the dead-letter queue.
 	if apiSvc != nil {
 		d.Register(store.ProxyPrefetchJobKind, apiSvc.HandleProxyPrefetch)
+		// A first-party app device's alert (ADR-061 section 5): queued in the
+		// transaction that records the device event; an email to the user's own
+		// address and a push to their devices.
+		d.Register(store.DeviceAlertJobKind, apiSvc.DeviceAlertHandler(logger))
+	} else {
+		// No API, so no app sign-in and no events; a job left from a run that
+		// had one completes with a log line instead of retrying into the
+		// dead-letter queue.
+		d.Register(store.DeviceAlertJobKind, func(ctx context.Context, j store.Job) error {
+			logger.WarnContext(ctx, "device alert not sent: this process serves no API", "job", j.ID.String())
+			return nil
+		})
 	}
 
 	go func() {

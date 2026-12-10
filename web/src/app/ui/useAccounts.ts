@@ -34,7 +34,7 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import type { Account, AccountHealth, Id, OperatorNotice } from "@mailroom/client-core/jmap";
+import type { Account, AccountHealth, AppClientChange, Id, OperatorNotice } from "@mailroom/client-core/jmap";
 import type { JmapClient } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import type { AccountTone } from "./desk/DeskRow";
@@ -111,6 +111,8 @@ export interface AccountsSnapshot {
   /** Admins only (#52): providers refusing this server's sign-in client.
    * undefined for everyone else, and on a server without sign-in providers. */
   operatorNotices: OperatorNotice[] | undefined;
+  /** Admins only (ADR-061): a listed app whose published document changed. */
+  appClientChanges: AppClientChange[] | undefined;
   /**
    * Re-fetch the telemetry — health is a snapshot, so the panel refreshes it
    * when it is opened.
@@ -143,6 +145,8 @@ interface Fetched {
   healthList: AccountHealth[];
   searchStalenessSeconds: number | undefined;
   operatorNotices: OperatorNotice[] | undefined;
+  /** Admins only (ADR-061): a listed app whose published document changed. */
+  appClientChanges: AppClientChange[] | undefined;
   loading: boolean;
   error: string | null;
 }
@@ -153,6 +157,7 @@ const EMPTY: Fetched = {
   healthList: [],
   searchStalenessSeconds: undefined,
   operatorNotices: undefined,
+  appClientChanges: undefined,
   loading: false,
   error: null,
 };
@@ -229,6 +234,9 @@ async function loadAccounts(client: JmapClient, accountId: string): Promise<void
         operatorNotices: health?.error
           ? undefined
           : (health?.value as { operatorNotices?: OperatorNotice[] } | null)?.operatorNotices,
+        appClientChanges: health?.error
+          ? undefined
+          : (health?.value as { appClientChanges?: AppClientChange[] } | null)?.appClientChanges,
         loading: false,
         error:
           rec?.error && health?.error ? (rec.error.message ?? "could not read the accounts") : null,
@@ -344,6 +352,7 @@ export function useAccounts(): AccountsSnapshot {
       loaded,
       searchStalenessSeconds: remote.searchStalenessSeconds,
       operatorNotices: remote.operatorNotices,
+      appClientChanges: remote.appClientChanges,
       reload,
     };
   }, [state.identities, remote, reload]);

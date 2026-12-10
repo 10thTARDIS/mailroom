@@ -625,10 +625,27 @@ const (
 	DeviceAuditSignOut    = "device.sign_out"
 )
 
-// AuditDevice records a device event in app.audit_log (actor 'system').
-// ADR-061 section 5 wants each of these on the Activity list and in an alert;
-// the Activity entry and the alert's delivery are increment 2, and this row is
-// what they will read.
+// DeviceAlertJobKind is the job that tells the user about a device event
+// (ADR-061 section 5): a push to their devices and an email to their own
+// address. api.DeviceAlertHandler runs it.
+const DeviceAlertJobKind = "device_alert"
+
+// deviceAlertActions are the device events the user is told about: a new
+// device, and the three that sign a device out because something is wrong.
+// A sign-out the user made, and an approval (the sign-in follows it), are not.
+var deviceAlertActions = map[string]bool{
+	DeviceAuditSignIn: true, DeviceAuditReuse: true, DeviceAuditReplay: true, DeviceAuditRefused: true,
+}
+
+// DeviceAlertAction reports whether a device audit action owes the user an alert.
+func DeviceAlertAction(action string) bool { return deviceAlertActions[action] }
+
+// AuditDevice records a device event in app.audit_log (actor 'system'). The
+// Activity list reads these rows (ActivityKindAppDevice). For the events the
+// user is told about (DeviceAlertAction), the alert is queued as a job IN THE
+// SAME TRANSACTION (a transactional outbox, as oauthmail's reconnect notice):
+// the alert commits exactly when the event does, and a crash loses neither or
+// both.
 func (tx *UserTx) AuditDevice(ctx context.Context, action string, sessionID ulid.ULID, detail map[string]any) error {
 	b, err := json.Marshal(detail)
 	if err != nil {
@@ -640,5 +657,42 @@ func (tx *UserTx) AuditDevice(ctx context.Context, action string, sessionID ulid
 		tx.userID.String(), action, DeviceAuditObjectType, sessionID.String(), b); err != nil {
 		return fmt.Errorf("store: audit device: %w", err)
 	}
+	if !DeviceAlertAction(action) {
+		return nil
+	}
+	alertID := NewULID()
+	payload, err := json.Marshal(map[string]string{
+		"session_id": sessionID.String(), "action": action, "alert_id": alertID.String()})
+	if err != nil {
+		return fmt.Errorf("store: device alert payload: %w", err)
+	}
+	key := DeviceAlertJobKind + ":" + alertID.String()
+	if _, err := tx.EnqueueJob(ctx, DeviceAlertJobKind, time.Now(), payload, key); err != nil {
+		return fmt.Errorf("store: queue device alert: %w", err)
+	}
 	return nil
+}
+
+// DeviceNames is what a device alert names (ADR-061 section 5): the app and the
+// device, as cleaned when stored. found is false when the session row is gone.
+type DeviceNames struct {
+	ClientName string
+	DeviceName string
+	Platform   string
+}
+
+// DeviceNamesFor reads an app device's names, revoked or not.
+func (tx *UserTx) DeviceNamesFor(ctx context.Context, sessionID ulid.ULID) (DeviceNames, bool, error) {
+	var n DeviceNames
+	err := tx.tx.QueryRow(ctx, `
+		SELECT client_name, device_name, platform FROM app.sessions
+		 WHERE user_id = $1 AND id = $2 AND kind = 'app'`,
+		tx.userID.String(), sessionID.String()).Scan(&n.ClientName, &n.DeviceName, &n.Platform)
+	if err != nil {
+		if isNoRows(err) {
+			return DeviceNames{}, false, nil
+		}
+		return DeviceNames{}, false, fmt.Errorf("store: device names: %w", err)
+	}
+	return n, true, nil
 }

@@ -45,9 +45,9 @@ func TestActivityKindsFor(t *testing.T) {
 	if err != nil || len(all) != len(kindSource) {
 		t.Fatalf("no filter: %v, %v", all, err)
 	}
-	two, _ := kindsFor([]string{ActivitySourceSession})
-	if len(two) != 2 || two[0] != ActivityKindSignIn || two[1] != ActivityKindSignOut {
-		t.Errorf("session kinds = %v", two)
+	sess, _ := kindsFor([]string{ActivitySourceSession})
+	if len(sess) != 3 || sess[0] != ActivityKindAppDevice || sess[1] != ActivityKindSignIn || sess[2] != ActivityKindSignOut {
+		t.Errorf("session kinds = %v", sess)
 	}
 	if _, err := kindsFor([]string{"x"}); err == nil {
 		t.Error("an unknown source was accepted")

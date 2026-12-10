@@ -319,6 +319,8 @@ const maxUploadBytes = 50 << 20 // 50 MiB
 // of it to that user.
 type API struct {
 	store *store.Store
+	// appChanges reports changed first-party app documents to admins (ADR-061).
+	appChanges AppClientChangeStatus
 	// trustedAuthservIDs gates the auth half of the selfSpoof warning (#414).
 	// Empty means no Authentication-Results header is believed for that
 	// decision — fail-safe: the warning fires rather than being suppressed.

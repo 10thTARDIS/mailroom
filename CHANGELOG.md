@@ -12,11 +12,13 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### For the person running Mailroom
 
+- **You are told when a listed app changes its published details.** If an app on the server's list of first-party apps changes its name or where its sign-ins return, admins see it in Settings, Accounts for 30 days, with what changed, so it can be checked with the publisher.
 - **First-party app sign-in exists as a beta, and is off by default.** A Mailroom mobile or desktop app can now sign in as you with its own sign-in on each device, instead of borrowing a browser's session or an API key. It stays off until you list the app builds you trust in `MAILROOM_APP_CLIENTS`, and with the list empty nothing about sign-in, the API or the AI-tool connections changes. A signed-in app is a device in Settings, Security, Signed-in devices, and signing it out refuses its very next request. An app has less authority than a browser: it cannot manage keys or app connections, approve what an AI tool is holding, change identities or mail accounts, or set up forwarding or auto-replies, and it never reaches the AI-tool endpoint. See the configuration guide for the three new settings and what listing an app build trusts.
 
 ### What's new
 
 - **Signed-in apps appear under Signed-in devices.** A phone or desktop app you sign in through the browser is listed by its app name, tagged **App**, with the device it runs on (the name the app gave it, marked as such), the site that publishes it, and when it was last used. **Sign out** ends it at once. An app that has not been used for 30 days is shown as signed out.
+- **You are told when an app signs in, or is signed out for your safety.** When an app signs in as you, or is signed out because an old sign-in token for it was used again, its sign-in code was used twice, or your sign-in provider ended the session, Mailroom sends a notification to your devices and an email to your own address (from yourself, so it is in your Sent folder too). The email exists because if the new device is your only one, a notification would reach nobody. Each of these also appears in Settings, Activity.
 - **A clearer page when an app asks to sign in.** It lists the app, the site that publishes it, the device and where you go back to; says what signing in allows and what it never allows (keys, server filters, auto-reply, sending addresses, private keys, signing out your other devices); and asks you to continue only if you started signing in on your own device just now.
 
 ### Under the hood

@@ -89,17 +89,19 @@ func appSigninConfig(cfg *config.Config, st *store.Store, revoker *providerRevok
 		"new_sign_ins", !cfg.AppSigninOff, "env", config.EnvAppClients)
 	return oauthserver.AppConfig{
 		Clients: clients, CustomSchemeClients: cfg.AppClientsAllowCustomScheme, SignInOff: cfg.AppSigninOff, Device: dev,
-		// HOOK (ADR-061 increment 2): the operator-visible Activity entry for a
-		// changed document. Until then oauthserver logs it at WARN.
+		// The operator's notice for a changed document is recorded by
+		// oauthserver itself and shown to admins in account health; this hook
+		// adds the log line.
 		ClientChanged: func(ctx context.Context, c oauthserver.AppClientChange) {
 			logger.WarnContext(ctx, "first-party app metadata changed; review it before the next release of the app", "client_id", c.ClientID)
 		},
 	}, nil
 }
 
-// deviceEventLog is the device events' only consumer in increment 1: a log line.
-// HOOK (ADR-061 increment 2): the user's Activity entry, the push to their other
-// devices and the email. The audit rows (store.AuditDevice) are already written.
+// deviceEventLog logs a device event. The user's Activity entry reads the audit
+// row, and the alert (email and push) is a job queued with it in the same
+// transaction (store.AuditDevice, api.DeviceAlertHandler): neither depends on
+// this hook, which runs after the fact and could be lost in a crash.
 func deviceEventLog(logger *slog.Logger) func(context.Context, oauthserver.DeviceEvent) {
 	return func(ctx context.Context, e oauthserver.DeviceEvent) {
 		logger.InfoContext(ctx, "device event", "kind", e.Kind, "session", e.SessionID.String(), "cause", e.Cause)

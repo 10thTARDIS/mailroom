@@ -295,7 +295,8 @@ export type ActivityKind =
   | "sign_out"
   | "placement"
   | "rule_apply"
-  | "learned_sender";
+  | "learned_sender"
+  | "app_device";
 
 /** One entry. Fields a kind does not have are null. Never message content. */
 export interface ActivityEntry {
@@ -3392,6 +3393,17 @@ export interface OperatorNotice {
   since: string;
   lastSeenAt: string;
   accounts: number;
+}
+
+/** A listed first-party app whose published document changed (ADR-061), shown
+ * to admins only (`Account/getHealth` appClientChanges). */
+export interface AppClientChange {
+  clientId: string;
+  changedAt: string;
+  oldName: string;
+  newName: string;
+  oldRedirectUris: string[];
+  newRedirectUris: string[];
 }
 
 /** The `Account/getHealth` response: one entry per mail account, RLS-scoped to

@@ -702,6 +702,47 @@ leaves open. The behaviour the ADR decides is unchanged.
   client_id never contains `#`) for 30 days, and the comparison is seeded from
   it, so a change made while a process was down is still reported.
 
+## Implementation notes (increment 2)
+
+- **The devices list and the consent page.** An app row is named by its
+  verified app name and tagged App, with its device in the app's words (marked
+  as such), its platform, the host that publishes it, and "Signed out" when it
+  lapsed. The consent page lists the facts as a labelled list, says what signing
+  in allows and never allows (worded from the device policy), and asks the
+  person to go on only if they started this on their own device just now. Its
+  output is a golden file the web lane runs axe over.
+- **Activity entries** read the Device audit rows (kind `app_device`, in the
+  session source): a sign-in, a sign-out, a reused refresh token, a replayed
+  code and a provider refusal. An approval is not listed; the sign-in that
+  follows it is. The entry names the app and device from the session row, and
+  says "an app" once that row is gone.
+- **The alert is a job queued with the audit row**, in the same transaction
+  (`store.AuditDevice`, kind `device_alert`), for a sign-in, a reuse, a replay
+  and a refusal, never for a sign-out the user made. The payload carries the
+  session id, the action and the alert's id, nothing else; the worker re-reads
+  the names under the user's identity. The after-the-fact `DeviceEvent` hook is
+  a log line only.
+- **The email** goes from the user's own address to itself: the default fixed
+  identity of their first account (by name) that has one, through the ordinary
+  draft and submission path, so it is in Sent too. The alert's id is the
+  submission's idempotency key, and an existing submission for it is checked
+  before drafting, so a retried job neither sends nor drafts twice (a probe
+  without the check left a second draft). A user with no address that can send,
+  or whose send is refused, gets the push and the Activity entry, and the log
+  says so. The email is sent first and the push second, so a retry after a
+  failed push cannot repeat the email.
+- **The device name never reaches a subject or a push title.** It is chosen by
+  whoever signed the device in; in the email body it is quoted and marked as
+  the app's words. Subjects and titles name only the verified app.
+- **The push** is urgent (it reaches the user in quiet hours) and opens
+  Settings, Signed-in devices.
+- **The operator's notice for a changed first-party document** is among the
+  admin-only notices in account health (`appClientChanges`), not in a user's
+  Activity list: it is about what the operator delegated, not any user's
+  mail. The change is recorded in the document cache under
+  `<client_id>#changed` for 30 days, so it outlives a restart; Settings shows
+  admins the app, when, and what changed (name, where sign-ins return).
+
 ## Consequences
 
 - A native app signs in once through the deployment's own sign-in and stays

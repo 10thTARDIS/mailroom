@@ -84,6 +84,12 @@ var jobPayloadKeys = map[string]map[string]bool{
 	// transition is never spent on a later one), and nothing else. The worker
 	// re-reads the grant and the account's name under the user's identity.
 	"oauth_reauth_notify": {"account_id": true, "changed_at": true},
+	// The alert a first-party app device owes its user (ADR-061 section 5):
+	// the device's session id, the audit action and the alert's own id (the
+	// email's idempotency key), and nothing else. The worker re-reads the
+	// device's names under the user's identity, so no app or device name
+	// crosses the definer.
+	DeviceAlertJobKind: {"session_id": true, "action": true, "alert_id": true},
 	// The image prefetch at arrival (#922, proxy_refs.go): the message id and
 	// two continuation counts, and nothing else. The worker re-reads the message and
 	// its parked image URLs under the user's identity, so no URL — which carries
