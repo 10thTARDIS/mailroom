@@ -434,6 +434,32 @@ jobs:
       - name: Third-party JMAP client against the server
         run: sh scripts/jmap-client-test.sh
 
+  client-core-compat:
+    runs-on: ubuntu-latest
+    # Two container builds (the server, a cold Go module cache) and one scenario
+    # suite of a few hundred requests: the suite itself takes seconds.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # ⚠ THIS JOB EXISTS SO "AN APP KEEPS WORKING" (ADR-060 section 5) IS CHECKED,
+      # NOT ASSERTED. The package's own unit tests import its source by path and
+      # fake the server; the web app imports it through the workspace. Neither is
+      # what a phone app does. This packs the package, installs the TARBALL into a
+      # fresh project (packages/client-core/compat) where only the published entry
+      # points resolve, starts the real server under dev-auth with first-party app
+      # sign-in on, signs a device in through the real authorize/consent/PKCE flow,
+      # and drives the package with Node's fetch, MemoryStorage and fetchEventStream:
+      # sync, views, threads, label, archive, move, an offline queue replayed after
+      # an outage, a send an SMTP sink receives, /changes, push, blobs,
+      # cannotCalculateChanges and a token refresh.
+      #
+      # The previous releases' packages run the same suite once any has been
+      # published (CLIENT_CORE_COMPAT_PREVIOUS in the script, empty until then).
+      # Same container-only shape as jmap-client and the other live jobs: no
+      # published ports, no host toolchain.
+      - name: Client package against the real server
+        run: sh scripts/client-core-compat.sh
+
   sync-harness:
     runs-on: ubuntu-latest
     steps:

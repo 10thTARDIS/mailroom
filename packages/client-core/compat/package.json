@@ -1,0 +1,13 @@
+{
+  "name": "mailroom-client-core-compat",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The client-core compatibility test (ADR-060 section 5): a fresh project that installs the packed client-core tarball, the way an app does, and drives it against the real server. Deliberately NOT a workspace member: nothing here may reach the package by any path an app could not.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "5.0.5"
+  }
+}
