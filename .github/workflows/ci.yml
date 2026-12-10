@@ -202,6 +202,11 @@ jobs:
       # (scripts/npm-audit-gate.cjs). The self-test proves the rules first.
       - name: Dependency advisories (gate — high and critical)
         run: node scripts/npm-audit-gate.cjs --self-test && node scripts/npm-audit-gate.cjs
+      # The compatibility suite's own project (packages/client-core/compat) has its
+      # own lockfile, so the same gate runs there with its own allowlist.
+      - name: Dependency advisories (gate — the compatibility suite's project)
+        run: node ../../../scripts/npm-audit-gate.cjs
+        working-directory: packages/client-core/compat
       # #376: npm run build runs check:tokens first now, so token drift fails here too.
       - name: Typecheck + build
         run: npm run build
