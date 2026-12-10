@@ -485,7 +485,8 @@ Each ships on its own and leaves the web app working.
   changed only additively since. Two are `experimental`:
   `urn:mailroom:serverfilters` (v1.105.0, two releases old and still growing)
   and `urn:mailroom:desk` (the v2.5 milestone reworks it; stable now would push
-  that rework onto a new URN). `urn:mailroom:server` is `stable`. The table is
+  that rework onto a new URN). `urn:mailroom:server` is `stable`. The operator
+  confirmed this classification (Q118, 2026-12-10). The table is
   `capabilityStability` in `internal/api/capability.go`, and a test refuses a
   `urn:mailroom:*` capability that is not in it.
 - **Every Mailroom capability is at revision 1** at 2.0.0
