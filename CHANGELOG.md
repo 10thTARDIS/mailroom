@@ -12,6 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### For the person running Mailroom
 
+- **You are told when a listed app changes its published details.** If an app on the server's list of first-party apps changes its name or where its sign-ins return, admins see it in Settings, Accounts for 30 days, with what changed, so it can be checked with the publisher.
 - **First-party app sign-in exists as a beta, and is off by default.** A Mailroom mobile or desktop app can now sign in as you with its own sign-in on each device, instead of borrowing a browser's session or an API key. It stays off until you list the app builds you trust in `MAILROOM_APP_CLIENTS`, and with the list empty nothing about sign-in, the API or the AI-tool connections changes. A signed-in app is a device in Settings, Security, Signed-in devices, and signing it out refuses its very next request. An app has less authority than a browser: it cannot manage keys or app connections, approve what an AI tool is holding, change identities or mail accounts, or set up forwarding or auto-replies, and it never reaches the AI-tool endpoint. See the configuration guide for the three new settings and what listing an app build trusts.
 
 ### What's new

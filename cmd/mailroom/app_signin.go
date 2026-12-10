@@ -89,8 +89,9 @@ func appSigninConfig(cfg *config.Config, st *store.Store, revoker *providerRevok
 		"new_sign_ins", !cfg.AppSigninOff, "env", config.EnvAppClients)
 	return oauthserver.AppConfig{
 		Clients: clients, CustomSchemeClients: cfg.AppClientsAllowCustomScheme, SignInOff: cfg.AppSigninOff, Device: dev,
-		// HOOK (ADR-061 increment 2): the operator-visible Activity entry for a
-		// changed document. Until then oauthserver logs it at WARN.
+		// The operator's notice for a changed document is recorded by
+		// oauthserver itself and shown to admins in account health; this hook
+		// adds the log line.
 		ClientChanged: func(ctx context.Context, c oauthserver.AppClientChange) {
 			logger.WarnContext(ctx, "first-party app metadata changed; review it before the next release of the app", "client_id", c.ClientID)
 		},

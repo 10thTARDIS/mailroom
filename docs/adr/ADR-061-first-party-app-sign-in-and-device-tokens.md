@@ -736,9 +736,12 @@ leaves open. The behaviour the ADR decides is unchanged.
   the app's words. Subjects and titles name only the verified app.
 - **The push** is urgent (it reaches the user in quiet hours) and opens
   Settings, Signed-in devices.
-- **The operator entry for a changed first-party document** is the third part
-  of this increment (2c): it belongs among the admin-only notices in account
-  health rather than in a user's Activity list.
+- **The operator's notice for a changed first-party document** is among the
+  admin-only notices in account health (`appClientChanges`), not in a user's
+  Activity list: it is about what the operator delegated, not any user's
+  mail. The change is recorded in the document cache under
+  `<client_id>#changed` for 30 days, so it outlives a restart; Settings shows
+  admins the app, when, and what changed (name, where sign-ins return).
 
 ## Consequences
 

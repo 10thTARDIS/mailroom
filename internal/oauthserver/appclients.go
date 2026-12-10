@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -51,11 +52,50 @@ type AppClientChange struct {
 	Old, New AppDocSummary
 }
 
+// AppClientChangeNotice is a recorded change of a first-party document, as the
+// operator's notice shows it (ADR-061 increment 2): kept for changeNoticeTTL
+// after the change, in the document cache under "<client_id>#changed".
+type AppClientChangeNotice struct {
+	ClientID  string        `json:"client_id"`
+	ChangedAt time.Time     `json:"changed_at"`
+	Old       AppDocSummary `json:"old"`
+	New       AppDocSummary `json:"new"`
+}
+
+// changeNoticeTTL is how long the operator is shown a change.
+const changeNoticeTTL = 30 * 24 * time.Hour
+
+// changedSuffix keys a change notice in the document cache (a client_id never
+// contains '#', as for lastSuffix).
+const changedSuffix = "#changed"
+
+// AppClientChanges lists the recorded changes of the listed first-party apps'
+// documents in the last changeNoticeTTL, newest first. A cache that cannot be
+// read reports none (the WARN line was logged when the change was seen).
+func (s *Server) AppClientChanges(ctx context.Context) []AppClientChangeNotice {
+	if s.apps == nil || s.st == nil {
+		return nil
+	}
+	var out []AppClientChangeNotice
+	for _, id := range s.apps.ids() {
+		raw, _, found, err := s.st.GetCIMDDocument(ctx, id+changedSuffix)
+		if err != nil || !found {
+			continue
+		}
+		var n AppClientChangeNotice
+		if json.Unmarshal(raw, &n) == nil && n.ClientID == id {
+			out = append(out, n)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ChangedAt.After(out[j].ChangedAt) })
+	return out
+}
+
 // AppDocSummary is the part of a first-party document the change alert compares.
 type AppDocSummary struct {
-	Name            string
-	ApplicationType string
-	RedirectURIs    []string
+	Name            string   `json:"name"`
+	ApplicationType string   `json:"application_type"`
+	RedirectURIs    []string `json:"redirect_uris"`
 }
 
 // ParseAppClients reads MAILROOM_APP_CLIENTS entries: "<url>" or
@@ -377,6 +417,14 @@ func (s *Server) fetchApp(ctx context.Context, entry AppClient, allowCustom bool
 			"client_id", entry.ID, "old_name", old.Name, "new_name", d.Name,
 			"old_application_type", old.ApplicationType, "new_application_type", d.ApplicationType,
 			"old_redirect_uris", old.RedirectURIs, "new_redirect_uris", d.RedirectURIs)
+		// The operator's notice: kept in the document cache, so it survives a
+		// restart and is shown to admins in account health for 30 days.
+		now := time.Now().UTC()
+		if raw, merr := json.Marshal(AppClientChangeNotice{ClientID: entry.ID, ChangedAt: now, Old: old.summary(), New: d.summary()}); merr == nil {
+			if _, perr := s.st.PutCIMDDocument(ctx, entry.ID+changedSuffix, raw, now.Add(changeNoticeTTL)); perr != nil {
+				s.log.WarnContext(ctx, "oauth: could not record the first-party document change for the operator", "err", perr)
+			}
+		}
 		if s.appChanged != nil {
 			s.appChanged(context.WithoutCancel(ctx), AppClientChange{ClientID: entry.ID, Old: old.summary(), New: d.summary()})
 		}
