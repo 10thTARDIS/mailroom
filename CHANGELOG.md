@@ -20,6 +20,7 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ### Under the hood
 
+- Built with Go 1.27.5 and the newest `golang.org/x/net`, which fix two newly published flaws in how HTTP/2 connections are handled. Every build now uses the newest Go 1.27 patch release instead of whichever one the build machine had cached.
 - The archive importer's per-message size limit is the one given when the archive is opened (the `mailroom-import --max-bytes` flag), which was already enforced; a second setting that looked like the limit but did nothing has been removed.
 
 ## [1.108.0-beta.5] — 2026-12-09
