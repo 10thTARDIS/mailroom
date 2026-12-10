@@ -1,0 +1,1114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:accounts",
+  "$defs": {
+    "SetError": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "methods": {
+    "Account/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "providerProfile": {
+                  "type": "string"
+                },
+                "imapHost": {
+                  "type": "string"
+                },
+                "imapPort": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "smtpHost": {
+                  "type": "string"
+                },
+                "smtpPort": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "syncEnabled": {
+                  "type": "boolean"
+                },
+                "writebackEnabled": {
+                  "type": "boolean"
+                },
+                "writebackEffective": {
+                  "type": "boolean"
+                },
+                "writebackHeldBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notifyPush": {
+                  "type": "boolean"
+                },
+                "outboundDailyQuota": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authKind": {
+                  "type": "string"
+                },
+                "authState": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authProvider": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/query": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "queryState": {
+            "type": "string"
+          },
+          "canCalculateChanges": {
+            "type": "boolean"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "queryState",
+          "canCalculateChanges",
+          "position",
+          "total",
+          "ids"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/changes": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "sinceState": {
+            "type": "string"
+          },
+          "maxChanges": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sinceState"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "hasMoreChanges": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "hasMoreChanges",
+          "created",
+          "updated",
+          "destroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "create": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "imapHost": {
+                  "type": "string"
+                },
+                "smtpHost": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "password": {
+                  "type": "string"
+                },
+                "providerProfile": {
+                  "type": "string"
+                },
+                "imapPort": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "smtpPort": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "syncEnabled": {
+                  "type": "boolean"
+                },
+                "writebackEnabled": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                }
+              },
+              "required": [
+                "name",
+                "imapHost",
+                "smtpHost",
+                "username",
+                "password"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "update": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "syncEnabled": {
+                  "type": "boolean"
+                },
+                "writebackEnabled": {
+                  "type": "boolean"
+                },
+                "notifyPush": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "providerProfile": {
+                  "type": "string"
+                },
+                "imapHost": {
+                  "type": "string"
+                },
+                "imapPort": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "smtpHost": {
+                  "type": "string"
+                },
+                "smtpPort": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "username": {
+                  "type": "string"
+                },
+                "password": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "destroy": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "providerProfile": {
+                  "type": "string"
+                },
+                "imapHost": {
+                  "type": "string"
+                },
+                "imapPort": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "smtpHost": {
+                  "type": "string"
+                },
+                "smtpPort": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "syncEnabled": {
+                  "type": "boolean"
+                },
+                "writebackEnabled": {
+                  "type": "boolean"
+                },
+                "writebackEffective": {
+                  "type": "boolean"
+                },
+                "writebackHeldBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notifyPush": {
+                  "type": "boolean"
+                },
+                "outboundDailyQuota": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authKind": {
+                  "type": "string"
+                },
+                "authState": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authProvider": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authAddress": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "null"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/getHealth": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "syncStatus": {
+                  "type": "object",
+                  "properties": {
+                    "lastSuccessAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lastAttemptAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lagSeconds": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "lastError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lastErrorAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "consecutiveFailures": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "lastSuccessAt",
+                    "lastAttemptAt",
+                    "lagSeconds",
+                    "lastError",
+                    "lastErrorAt",
+                    "consecutiveFailures"
+                  ],
+                  "additionalProperties": true
+                },
+                "deliveryFailures": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "recipient": {
+                            "type": "string"
+                          },
+                          "statusCode": {
+                            "type": "string"
+                          },
+                          "diagnostic": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "recipient",
+                          "statusCode",
+                          "diagnostic",
+                          "at"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "recent"
+                  ],
+                  "additionalProperties": true
+                },
+                "deadLetters": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "reasons"
+                  ],
+                  "additionalProperties": true
+                },
+                "sendQuota": {
+                  "type": "object",
+                  "properties": {
+                    "sent": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "sent",
+                    "limit"
+                  ],
+                  "additionalProperties": true
+                },
+                "writeback": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "suppressedIntents": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "suppressedIntents"
+                  ],
+                  "additionalProperties": true
+                },
+                "pendingIntentCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "syncHold": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": true
+                },
+                "auth": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "stateChangedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "lastRefreshAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "provider",
+                    "state",
+                    "reason",
+                    "stateChangedAt",
+                    "lastRefreshAt"
+                  ],
+                  "additionalProperties": true
+                },
+                "gmailImport": {
+                  "type": "object",
+                  "properties": {
+                    "messagesOnServer": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "messagesImported": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "bytesImported": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "historyComplete": {
+                      "type": "boolean"
+                    },
+                    "bytesDownloadedLast24h": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "dailyBudgetBytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "remainingEstimateBytes": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "etaDays": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messagesOnServer",
+                    "messagesImported",
+                    "bytesImported",
+                    "historyComplete",
+                    "bytesDownloadedLast24h",
+                    "dailyBudgetBytes",
+                    "remainingEstimateBytes",
+                    "etaDays"
+                  ],
+                  "additionalProperties": true
+                },
+                "sendBlocked": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "since"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "syncStatus",
+                "deliveryFailures",
+                "deadLetters",
+                "sendQuota",
+                "writeback",
+                "pendingIntentCount",
+                "auth"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "searchStalenessSeconds": {
+            "type": "number"
+          },
+          "attachmentScanner": {
+            "type": "object",
+            "properties": {
+              "reachable": {
+                "type": "boolean"
+              },
+              "engineVersion": {
+                "type": "string"
+              },
+              "databaseVersion": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "databaseAgeSeconds": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "oldestVerdictAgeSeconds": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "byState": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "reachable",
+              "databaseAgeSeconds",
+              "stale",
+              "oldestVerdictAgeSeconds",
+              "byState"
+            ],
+            "additionalProperties": true
+          },
+          "operatorNotices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                },
+                "lastSeenAt": {
+                  "type": "string"
+                },
+                "accounts": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "provider",
+                "code",
+                "since",
+                "lastSeenAt",
+                "accounts"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "appClientChanges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "changedAt": {
+                  "type": "string"
+                },
+                "oldName": {
+                  "type": "string"
+                },
+                "newName": {
+                  "type": "string"
+                },
+                "oldRedirectUris": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "newRedirectUris": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "clientId",
+                "changedAt",
+                "oldName",
+                "newName",
+                "oldRedirectUris",
+                "newRedirectUris"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "list"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/oauthStart": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "authorizationUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "provider",
+          "authorizationUrl",
+          "expiresAt"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/oauthDisconnect": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "revocation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "provider",
+          "revocation"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

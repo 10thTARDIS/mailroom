@@ -1,0 +1,3213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:desk",
+  "methods": {
+    "Area/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "labelId": {
+                  "type": "string"
+                },
+                "tabs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "labelIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "autoArchive": {
+                  "type": "boolean"
+                },
+                "autoArchiveDays": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hiddenFromRail": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "position",
+                "labelId",
+                "tabs",
+                "labelIds",
+                "autoArchive",
+                "autoArchiveDays",
+                "hiddenFromRail"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/changes": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "sinceState": {
+            "type": "string"
+          },
+          "maxChanges": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sinceState"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "hasMoreChanges": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "hasMoreChanges",
+          "created",
+          "updated",
+          "destroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "create": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "labelId": {
+                  "type": "string"
+                },
+                "tabs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "labelIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "autoArchive": {
+                  "type": "boolean"
+                },
+                "autoArchiveDays": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hiddenFromRail": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "update": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "tabs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "labelIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "autoArchive": {
+                  "type": "boolean"
+                },
+                "autoArchiveDays": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hiddenFromRail": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "destroy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "null"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/getSummary": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "areaId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "surface": {
+                  "type": "integer"
+                },
+                "drawer": {
+                  "type": "integer"
+                },
+                "unscored": {
+                  "type": "integer"
+                },
+                "archivedByDrawer": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "areaId",
+                "surface",
+                "drawer",
+                "unscored",
+                "archivedByDrawer"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "threshold",
+          "list"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/getDesk": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "areaId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": true
+            },
+            "maxItems": 100
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "queryState": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "areaId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "surface": {
+                  "type": "integer"
+                },
+                "drawer": {
+                  "type": "integer"
+                },
+                "unscored": {
+                  "type": "integer"
+                },
+                "archivedByDrawer": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "areaId",
+                "surface",
+                "drawer",
+                "unscored",
+                "archivedByDrawer"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "areaId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "limit": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "areaId",
+                "position",
+                "total",
+                "ids"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "queryState",
+          "threshold",
+          "list",
+          "sections",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/ruleSuggestion": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "areaId",
+          "address"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "suggest": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "filings": {
+            "type": "integer"
+          },
+          "earlier": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "suggest",
+          "reason",
+          "address",
+          "areaId",
+          "filings",
+          "earlier"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/dismissRuleSuggestion": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "areaId",
+          "address"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "LearnedPlacement/getStatus": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "placed": {
+            "type": "integer"
+          },
+          "corrected": {
+            "type": "integer"
+          },
+          "kept": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "integer"
+          },
+          "senders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "areaId": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "filings": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "moreSenders": {
+            "type": "integer"
+          },
+          "sendersTruncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accountId",
+          "enabled",
+          "placed",
+          "corrected",
+          "kept",
+          "open",
+          "senders",
+          "moreSenders",
+          "sendersTruncated"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AttachmentSearch/getStatus": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "searched": {
+            "type": "integer"
+          },
+          "extracted": {
+            "type": "integer"
+          },
+          "refused": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "refusedByReason": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "estimatedMinutes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "enabled",
+          "total",
+          "searched",
+          "extracted",
+          "refused",
+          "failed",
+          "pending",
+          "refusedByReason",
+          "estimatedMinutes"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "LearnedSender/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "senders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "messageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "senders"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sender": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "object",
+                  "properties": {
+                    "areaId": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "filings": {
+                      "type": "integer"
+                    },
+                    "verdict": {
+                      "type": "string"
+                    },
+                    "acting": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "forgottenAt": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "domain": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "areaId",
+                    "filings",
+                    "verdict",
+                    "acting",
+                    "reason",
+                    "forgottenAt"
+                  ],
+                  "additionalProperties": true
+                },
+                "domain": {
+                  "type": "object",
+                  "properties": {
+                    "areaId": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "filings": {
+                      "type": "integer"
+                    },
+                    "verdict": {
+                      "type": "string"
+                    },
+                    "acting": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "forgottenAt": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "domain": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "areaId",
+                    "filings",
+                    "verdict",
+                    "acting",
+                    "reason",
+                    "forgottenAt"
+                  ],
+                  "additionalProperties": true
+                },
+                "decidedBy": {
+                  "type": "string"
+                },
+                "trusted": {
+                  "type": "boolean"
+                },
+                "trustUseful": {
+                  "type": "boolean"
+                },
+                "trustWouldHelp": {
+                  "type": "boolean"
+                },
+                "forgottenAt": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "sender",
+                "address",
+                "domain",
+                "decidedBy",
+                "trusted",
+                "trustUseful",
+                "trustWouldHelp",
+                "forgottenAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "LearnedSender/forget": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "address",
+              "domain"
+            ]
+          }
+        },
+        "required": [
+          "sender",
+          "scope"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "forgotten": {
+            "type": "object",
+            "properties": {
+              "sender": {
+                "type": "string"
+              },
+              "address": {
+                "type": "object",
+                "properties": {
+                  "areaId": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "filings": {
+                    "type": "integer"
+                  },
+                  "verdict": {
+                    "type": "string"
+                  },
+                  "acting": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "forgottenAt": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "domain": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "areaId",
+                  "filings",
+                  "verdict",
+                  "acting",
+                  "reason",
+                  "forgottenAt"
+                ],
+                "additionalProperties": true
+              },
+              "domain": {
+                "type": "object",
+                "properties": {
+                  "areaId": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "filings": {
+                    "type": "integer"
+                  },
+                  "verdict": {
+                    "type": "string"
+                  },
+                  "acting": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "forgottenAt": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "domain": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "areaId",
+                  "filings",
+                  "verdict",
+                  "acting",
+                  "reason",
+                  "forgottenAt"
+                ],
+                "additionalProperties": true
+              },
+              "decidedBy": {
+                "type": "string"
+              },
+              "trusted": {
+                "type": "boolean"
+              },
+              "trustUseful": {
+                "type": "boolean"
+              },
+              "trustWouldHelp": {
+                "type": "boolean"
+              },
+              "forgottenAt": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "sender",
+              "address",
+              "domain",
+              "decidedBy",
+              "trusted",
+              "trustUseful",
+              "trustWouldHelp",
+              "forgottenAt"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "forgotten"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "LearnedSender/trust": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "sender": {
+            "type": "string"
+          },
+          "trusted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sender",
+          "trusted"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "object",
+            "properties": {
+              "sender": {
+                "type": "string"
+              },
+              "address": {
+                "type": "object",
+                "properties": {
+                  "areaId": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "filings": {
+                    "type": "integer"
+                  },
+                  "verdict": {
+                    "type": "string"
+                  },
+                  "acting": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "forgottenAt": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "domain": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "areaId",
+                  "filings",
+                  "verdict",
+                  "acting",
+                  "reason",
+                  "forgottenAt"
+                ],
+                "additionalProperties": true
+              },
+              "domain": {
+                "type": "object",
+                "properties": {
+                  "areaId": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "filings": {
+                    "type": "integer"
+                  },
+                  "verdict": {
+                    "type": "string"
+                  },
+                  "acting": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "forgottenAt": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "domain": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "areaId",
+                  "filings",
+                  "verdict",
+                  "acting",
+                  "reason",
+                  "forgottenAt"
+                ],
+                "additionalProperties": true
+              },
+              "decidedBy": {
+                "type": "string"
+              },
+              "trusted": {
+                "type": "boolean"
+              },
+              "trustUseful": {
+                "type": "boolean"
+              },
+              "trustWouldHelp": {
+                "type": "boolean"
+              },
+              "forgottenAt": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "sender",
+              "address",
+              "domain",
+              "decidedBy",
+              "trusted",
+              "trustUseful",
+              "trustWouldHelp",
+              "forgottenAt"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "updated"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "LearnedSorting/status": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "windowDays": {
+            "type": "integer"
+          },
+          "placed": {
+            "type": "integer"
+          },
+          "corrected": {
+            "type": "integer"
+          },
+          "precision": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lowerBound": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendersLearned": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "integer"
+              },
+              "domain": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": true
+          },
+          "heldBack": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "heldBackSince": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "areaId": {
+                  "type": "string"
+                },
+                "placed": {
+                  "type": "integer"
+                },
+                "corrected": {
+                  "type": "integer"
+                },
+                "gate": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "enabled",
+          "windowDays",
+          "placed",
+          "corrected",
+          "precision",
+          "lowerBound",
+          "sendersLearned",
+          "heldBack",
+          "heldBackSince",
+          "areas"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "DeskPreferences/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lineThreshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "drawerDefaultDays": {
+                  "type": "integer"
+                },
+                "trayNagDays": {
+                  "type": "integer"
+                },
+                "drawerSweepEnabled": {
+                  "type": "boolean"
+                },
+                "setupCompletedAt": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "learnedPlacementEnabled": {
+                  "type": "boolean"
+                },
+                "attachmentSearchEnabled": {
+                  "type": "boolean"
+                },
+                "quietHours": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1439
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1439
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      }
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "allowVip": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "start",
+                    "end",
+                    "days",
+                    "timeZone",
+                    "allowVip"
+                  ],
+                  "additionalProperties": true
+                },
+                "followUp": {
+                  "type": "object",
+                  "properties": {
+                    "outbound": {
+                      "type": "boolean"
+                    },
+                    "inbound": {
+                      "type": "boolean"
+                    },
+                    "inboundDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 14
+                    }
+                  },
+                  "required": [
+                    "outbound",
+                    "inbound",
+                    "inboundDays"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "DeskPreferences/changes": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "sinceState": {
+            "type": "string"
+          },
+          "maxChanges": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sinceState"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "hasMoreChanges": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "hasMoreChanges",
+          "created",
+          "updated",
+          "destroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "DeskPreferences/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "create": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "update": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "lineThreshold": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "drawerDefaultDays": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "trayNagDays": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "drawerSweepEnabled": {
+                  "type": "boolean"
+                },
+                "learnedPlacementEnabled": {
+                  "type": "boolean"
+                },
+                "attachmentSearchEnabled": {
+                  "type": "boolean"
+                },
+                "setupCompletedAt": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quietHours": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1439
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1439
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      }
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "allowVip": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "start",
+                    "end",
+                    "days",
+                    "timeZone",
+                    "allowVip"
+                  ],
+                  "additionalProperties": true
+                },
+                "followUp": {
+                  "type": "object",
+                  "properties": {
+                    "outbound": {
+                      "type": "boolean"
+                    },
+                    "inbound": {
+                      "type": "boolean"
+                    },
+                    "inboundDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 14
+                    }
+                  },
+                  "required": [
+                    "outbound",
+                    "inbound",
+                    "inboundDays"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "destroy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "null"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "FollowUp/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "emailId": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "who": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "emailId",
+                "kind",
+                "since",
+                "dueAt",
+                "subject",
+                "who"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "outbound": {
+                "type": "boolean"
+              },
+              "inbound": {
+                "type": "boolean"
+              },
+              "inboundDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 14
+              }
+            },
+            "required": [
+              "outbound",
+              "inbound",
+              "inboundDays"
+            ],
+            "additionalProperties": true
+          },
+          "truncated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unreadable": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "list",
+          "settings",
+          "truncated",
+          "unreadable"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "FollowUp/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "dismiss": {
+            "type": "object",
+            "maxProperties": 100,
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "outbound",
+                "inbound"
+              ]
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "dismissed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notDismissed": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "properties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "dismissed",
+          "notDismissed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ClientPreferences/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                },
+                "theme": {
+                  "type": "string"
+                },
+                "density": {
+                  "type": "string"
+                },
+                "messageOpens": {
+                  "type": "string"
+                },
+                "paneSplitPct": {
+                  "type": "integer",
+                  "minimum": 20,
+                  "maximum": 80
+                },
+                "textSize": {
+                  "type": "string"
+                },
+                "rowLayout": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "family"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ClientPreferences/changes": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "sinceState": {
+            "type": "string"
+          },
+          "maxChanges": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sinceState"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "hasMoreChanges": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "hasMoreChanges",
+          "created",
+          "updated",
+          "destroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ClientPreferences/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "create": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "update": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "theme": {
+                  "type": "string"
+                },
+                "density": {
+                  "type": "string"
+                },
+                "messageOpens": {
+                  "type": "string"
+                },
+                "paneSplitPct": {
+                  "type": "integer",
+                  "minimum": 20,
+                  "maximum": 80
+                },
+                "textSize": {
+                  "type": "string"
+                },
+                "rowLayout": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "destroy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            }
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "null"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Setup/census": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "windowDays": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "windowDays": {
+            "type": "integer"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mailboxId": {
+                  "type": "string"
+                },
+                "accountId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "feedsDesk": {
+                  "type": "boolean"
+                },
+                "live": {
+                  "type": "integer"
+                },
+                "inWindow": {
+                  "type": "integer"
+                },
+                "older": {
+                  "type": "integer"
+                },
+                "unclassified": {
+                  "type": "integer"
+                },
+                "distinctSenders": {
+                  "type": "integer"
+                },
+                "distinctDomains": {
+                  "type": "integer"
+                },
+                "sendersFor90": {
+                  "type": "integer"
+                },
+                "bulkShare": {
+                  "type": "number"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "existingLabelId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "existingAreaId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "mailboxId",
+                "accountId",
+                "name",
+                "role",
+                "feedsDesk",
+                "live",
+                "inWindow",
+                "older",
+                "unclassified",
+                "shape"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "windowDays",
+          "folders"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Setup/preview": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "windowDays": {
+                "type": "integer"
+              },
+              "folders": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mailboxId": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "labelArchive",
+                        "bringToDesk",
+                        "leave"
+                      ]
+                    },
+                    "labelName": {
+                      "type": "string"
+                    },
+                    "areaId": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "areaName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "mailboxId",
+                    "action"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "labels": {
+                "type": "integer"
+              },
+              "archived": {
+                "type": "integer"
+              },
+              "moves": {
+                "type": "integer"
+              },
+              "leave": {
+                "type": "integer"
+              },
+              "unclassified": {
+                "type": "integer"
+              },
+              "estimatedSeconds": {
+                "type": "integer"
+              },
+              "perFolder": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mailboxId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "older": {
+                      "type": "integer"
+                    },
+                    "labels": {
+                      "type": "integer"
+                    },
+                    "archived": {
+                      "type": "integer"
+                    },
+                    "moves": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "labels",
+              "archived",
+              "moves",
+              "leave",
+              "unclassified",
+              "perFolder",
+              "estimatedSeconds"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "counts"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Setup/apply": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "windowDays": {
+                "type": "integer"
+              },
+              "folders": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mailboxId": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "labelArchive",
+                        "bringToDesk",
+                        "leave"
+                      ]
+                    },
+                    "labelName": {
+                      "type": "string"
+                    },
+                    "areaId": {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "areaName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "mailboxId",
+                    "action"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "labels": {
+                "type": "integer"
+              },
+              "archived": {
+                "type": "integer"
+              },
+              "moves": {
+                "type": "integer"
+              },
+              "leave": {
+                "type": "integer"
+              },
+              "unclassified": {
+                "type": "integer"
+              },
+              "estimatedSeconds": {
+                "type": "integer"
+              },
+              "perFolder": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mailboxId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string"
+                    },
+                    "older": {
+                      "type": "integer"
+                    },
+                    "labels": {
+                      "type": "integer"
+                    },
+                    "archived": {
+                      "type": "integer"
+                    },
+                    "moves": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "required": [
+              "labels",
+              "archived",
+              "moves",
+              "leave",
+              "unclassified",
+              "perFolder",
+              "estimatedSeconds"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "runId",
+          "counts"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Setup/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "windowDays": {
+                  "type": "integer"
+                },
+                "plan": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": true
+                },
+                "plannedLabels": {
+                  "type": "integer"
+                },
+                "labelsWritten": {
+                  "type": "integer"
+                },
+                "plannedArchived": {
+                  "type": "integer"
+                },
+                "archived": {
+                  "type": "integer"
+                },
+                "plannedMoves": {
+                  "type": "integer"
+                },
+                "moved": {
+                  "type": "integer"
+                },
+                "leftForLater": {
+                  "type": "integer"
+                },
+                "unclassified": {
+                  "type": "integer"
+                },
+                "error": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "startedAt": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "finishedAt": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "undoneAt": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "windowDays"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Setup/changes": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "sinceState": {
+            "type": "string"
+          },
+          "maxChanges": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sinceState"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "hasMoreChanges": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "hasMoreChanges",
+          "created",
+          "updated",
+          "destroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Setup/undo": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "runId"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

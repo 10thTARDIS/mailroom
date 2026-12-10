@@ -1,0 +1,2065 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:pgp",
+  "methods": {
+    "UserKey/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "properties": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "identityId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "fingerprint": {
+                  "type": "string"
+                },
+                "wkdPublished": {
+                  "type": "boolean"
+                },
+                "decryptOnly": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "revokedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expiresAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "usable": {
+                  "type": "boolean"
+                },
+                "expiringSoon": {
+                  "type": "boolean"
+                },
+                "canSign": {
+                  "type": "boolean"
+                },
+                "origin": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wkdUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wkdServable": {
+                  "type": "boolean"
+                },
+                "retiredAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replacedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "userIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "revoked": {
+                        "type": "boolean"
+                      },
+                      "primary": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "boundAddressListed": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "wkdConfigured": {
+            "type": "boolean"
+          },
+          "wkdDomain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound",
+          "wkdConfigured",
+          "wkdDomain"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "UserKey/generate": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "identityId": {
+            "type": "string"
+          },
+          "expiresDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3650
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "bind": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "identityId"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "boundTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "identityId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "wkdPublished": {
+                "type": "boolean"
+              },
+              "decryptOnly": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "usable": {
+                "type": "boolean"
+              },
+              "expiringSoon": {
+                "type": "boolean"
+              },
+              "canSign": {
+                "type": "boolean"
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdServable": {
+                "type": "boolean"
+              },
+              "retiredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replacedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userIds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "boundAddressListed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "fingerprint",
+          "boundTo",
+          "key"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "UserKey/import": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "privateKey": {
+            "type": "string"
+          },
+          "passphrase": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "privateKey"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "alreadyStored": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "identityId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "wkdPublished": {
+                "type": "boolean"
+              },
+              "decryptOnly": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "usable": {
+                "type": "boolean"
+              },
+              "expiringSoon": {
+                "type": "boolean"
+              },
+              "canSign": {
+                "type": "boolean"
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdServable": {
+                "type": "boolean"
+              },
+              "retiredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replacedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userIds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "boundAddressListed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "fingerprint",
+          "alreadyStored",
+          "key"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "UserKey/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": "string"
+          },
+          "create": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "update": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "identityId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wkdPublished": {
+                  "type": "boolean"
+                },
+                "decryptOnly": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "destroy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "null"
+          },
+          "updated": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "destroyed": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          },
+          "notUpdated": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          },
+          "notDestroyed": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "UserKey/extend": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3650
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "identityId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "wkdPublished": {
+                "type": "boolean"
+              },
+              "decryptOnly": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "usable": {
+                "type": "boolean"
+              },
+              "expiringSoon": {
+                "type": "boolean"
+              },
+              "canSign": {
+                "type": "boolean"
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdServable": {
+                "type": "boolean"
+              },
+              "retiredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replacedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userIds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "boundAddressListed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "expiresAt",
+          "key"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "UserKey/revoke": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "compromised",
+              "superseded",
+              "retired"
+            ]
+          },
+          "confirm": {
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f]{8}$"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "confirm"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "identityId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "wkdPublished": {
+                "type": "boolean"
+              },
+              "decryptOnly": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "usable": {
+                "type": "boolean"
+              },
+              "expiringSoon": {
+                "type": "boolean"
+              },
+              "canSign": {
+                "type": "boolean"
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdServable": {
+                "type": "boolean"
+              },
+              "retiredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replacedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userIds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "boundAddressListed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "revokedAt",
+          "key"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "UserKey/export": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "passphrase": {
+            "type": "string",
+            "minLength": 12
+          }
+        },
+        "required": [
+          "id",
+          "passphrase"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "armoredKey": {
+            "type": "string",
+            "description": "The key armored, with its secret packets encrypted under the supplied passphrase."
+          },
+          "fileName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "fingerprint",
+          "armoredKey",
+          "fileName"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "UserKey/replace": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "expiresDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3650
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "certify": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "replacedId": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "boundTo": {
+            "type": "string"
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "identityId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "wkdPublished": {
+                "type": "boolean"
+              },
+              "decryptOnly": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "usable": {
+                "type": "boolean"
+              },
+              "expiringSoon": {
+                "type": "boolean"
+              },
+              "canSign": {
+                "type": "boolean"
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdServable": {
+                "type": "boolean"
+              },
+              "retiredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replacedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userIds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "boundAddressListed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          },
+          "oldKey": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "identityId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "wkdPublished": {
+                "type": "boolean"
+              },
+              "decryptOnly": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "revokedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "usable": {
+                "type": "boolean"
+              },
+              "expiringSoon": {
+                "type": "boolean"
+              },
+              "canSign": {
+                "type": "boolean"
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "wkdServable": {
+                "type": "boolean"
+              },
+              "retiredAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replacedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userIds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "boundAddressListed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          },
+          "certified": {
+            "type": "boolean"
+          },
+          "certifyReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "replacedId",
+          "fingerprint",
+          "published",
+          "boundTo",
+          "key",
+          "oldKey",
+          "certified",
+          "certifyReason"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "RecipientKey/lookup": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "wkd": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "addresses"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "usable": {
+                  "type": "boolean"
+                },
+                "fingerprint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wkd": {
+                  "type": "string"
+                },
+                "keyChanged": {
+                  "type": "boolean"
+                },
+                "pinnedFingerprint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expiresAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expiringSoon": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expiredAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "vouchedBy": {
+                  "type": "string"
+                },
+                "previousKeyCompromised": {
+                  "type": "boolean"
+                },
+                "pinVouchedByRevoked": {
+                  "type": "boolean"
+                },
+                "pinVouchedByCompromised": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "address",
+                "usable",
+                "wkd",
+                "keyChanged",
+                "expiringSoon"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "list"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ContactKey/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "contactIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "includeRemoved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": "string"
+                },
+                "fingerprint": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "authenticated": {
+                  "type": "boolean"
+                },
+                "refused": {
+                  "type": "boolean"
+                },
+                "pinned": {
+                  "type": "boolean"
+                },
+                "pinnedFor": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "createdAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fetchedAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "revoked": {
+                  "type": "boolean"
+                },
+                "usable": {
+                  "type": "boolean"
+                },
+                "expiringSoon": {
+                  "type": "boolean"
+                },
+                "hasEncryptionKey": {
+                  "type": "boolean"
+                },
+                "removedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "userIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "revoked": {
+                        "type": "boolean"
+                      },
+                      "primary": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ContactKey/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "create": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "update": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "destroy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "null"
+          },
+          "updated": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "destroyed": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          },
+          "notUpdated": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "properties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          },
+          "notDestroyed": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ContactKey/history": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "list"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ContactKey/import": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "publicKey"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "pinnedFingerprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accountId",
+          "address",
+          "fingerprint",
+          "userId",
+          "pinnedFingerprint"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ContactKey/decide": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "trust",
+              "keep"
+            ]
+          }
+        },
+        "required": [
+          "address",
+          "fingerprint",
+          "decision"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "pinnedFingerprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "address",
+          "fingerprint",
+          "decision",
+          "pinnedFingerprint"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ContactKey/refresh": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string"
+          },
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "contactId": {
+                "type": "string"
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "authenticated": {
+                "type": "boolean"
+              },
+              "refused": {
+                "type": "boolean"
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "pinnedFor": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "addresses": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "createdAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fetchedAt": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "revoked": {
+                "type": "boolean"
+              },
+              "usable": {
+                "type": "boolean"
+              },
+              "expiringSoon": {
+                "type": "boolean"
+              },
+              "hasEncryptionKey": {
+                "type": "boolean"
+              },
+              "removedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "userIds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "revoked": {
+                      "type": "boolean"
+                    },
+                    "primary": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": true
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "newFingerprint": {
+            "type": "string"
+          },
+          "newKeyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "id",
+          "result",
+          "checkedAt",
+          "key",
+          "addresses"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}
