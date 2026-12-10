@@ -1,6 +1,6 @@
 # ADR-062: Sender-constrained app tokens (DPoP)
 
-- **Status:** Proposed (2026-12-10). Decisions for the operator below.
+- **Status:** Accepted (2026-12-10; the operator accepted all five decisions, Q119).
 - **Issue:** #94 (ADR-061 increment 4)
 - **Builds on:** ADR-061 (first-party app sign-in), ADR-060 (client-core host
   interfaces), ADR-050 (the token endpoint)
@@ -150,7 +150,9 @@ when the check is removed:
   services, because nothing here depends on Google's services or on
   attestation (section 1).
 
-## Decisions for the operator
+## Decisions for the operator (decided: Q119, 2026-12-10)
+
+The operator accepted all five recommendations below as written.
 
 1. **Bind access tokens as well as refresh tokens.** Recommendation: yes.
    Alternative: refresh tokens only. That is simpler and saves a signature per
