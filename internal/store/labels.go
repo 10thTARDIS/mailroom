@@ -337,6 +337,14 @@ func (tx *UserTx) CountLabelUsage(ctx context.Context, id ulid.ULID) (int, error
 	return n, nil
 }
 
+// LabelOwnedByAreaError is DeleteLabel's refusal for an area's own label: the
+// area cannot exist without it. Area names the area.
+type LabelOwnedByAreaError struct{ Area string }
+
+func (e *LabelOwnedByAreaError) Error() string {
+	return fmt.Sprintf("store: the label is the area %q's own label; delete or change the area first", e.Area)
+}
+
 // DeleteLabel removes a label and detaches it from every message that carried
 // it, appending an Email change row per detached message and enqueuing the
 // keyword-removal writeback for each.
@@ -369,6 +377,18 @@ func (tx *UserTx) CountLabelUsage(ctx context.Context, id ulid.ULID) (int, error
 // is the honest price of the invariant, and CountLabelUsage exists so the count
 // is visible BEFORE the delete rather than discovered after it.
 func (tx *UserTx) DeleteLabel(ctx context.Context, id ulid.ULID) (found bool, err error) {
+	// AN AREA'S OWN LABEL STAYS (#253): app.areas.label_id is ON DELETE
+	// RESTRICT, and hitting it would fail the whole Label/set call as a server
+	// error. Asked first, before anything mutates, it is a per-label refusal.
+	var owner string
+	switch err := tx.tx.QueryRow(ctx, `
+		SELECT name FROM app.areas WHERE user_id = $1 AND label_id = $2 LIMIT 1`,
+		tx.userID.String(), id.String()).Scan(&owner); {
+	case err == nil:
+		return false, &LabelOwnedByAreaError{Area: owner}
+	case !isNoRows(err):
+		return false, fmt.Errorf("store: delete label (owning area): %w", err)
+	}
 	// The attached set, read before anything mutates it.
 	rows, err := tx.tx.Query(ctx, `
 		SELECT message_id FROM app.message_labels

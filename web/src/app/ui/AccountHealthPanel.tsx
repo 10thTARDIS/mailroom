@@ -46,6 +46,7 @@ import type {
   StuckChangesResponse,
 } from "../../core/jmap/types";
 import { useAccounts } from "./useAccounts";
+import { SettingsLink } from "./settings/SettingsLink";
 import "./accountHealth.css";
 
 type Severity = "ok" | "warn" | "error";
@@ -156,6 +157,12 @@ function stuckSummary(res: StuckChangesResponse): string[] {
   return out;
 }
 
+/** The writeback's refusal for two labels that differ only in capital letters
+ * (internal/writeback/gmail_labels.go): the fix is renaming one of them. */
+export function isLabelCaseConflict(item: StuckChange): boolean {
+  return item.reason.includes("differs only in capitalisation");
+}
+
 function StuckItem({
   item,
   why,
@@ -179,6 +186,11 @@ function StuckItem({
     <li className="health-stuck-item">
       <p className="health-line health-stuck-what">{what}</p>
       {item.reason ? <p className="health-line health-muted health-stuck-reason">{item.reason}</p> : null}
+      {isLabelCaseConflict(item) ? (
+        <p className="health-line">
+          <SettingsLink to={{ page: "settings", section: "labels" }}>{t("health.stuck.renameLabel")}</SettingsLink>
+        </p>
+      ) : null}
       {ago ? <p className="health-line health-muted">{t("health.stuck.failed", { ago, date })}</p> : null}
       {why ? (
         <p className="health-line health-stuck-why" role="status">

@@ -570,6 +570,15 @@ export class MailStore {
     this.set({ labels });
   }
 
+  /** Drops labels by id — a destroy the server accepted, or an optimistic one
+   * being rolled back. */
+  removeLabels(ids: Id[]): void {
+    if (ids.length === 0) return;
+    const labels = { ...this.state.labels };
+    for (const id of ids) delete labels[id];
+    this.set({ labels });
+  }
+
   /** Replaces the remote-content grants (#202).
    *
    * Always a full replace, unlike putLabels: the list is a handful of rows the
