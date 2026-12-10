@@ -176,6 +176,25 @@ func (s *sessionStore) openFor(ctx context.Context, userID, ownerID ulid.ULID, p
 	return openSessionToken(master, userID, ownerID, purpose, ct)
 }
 
+// dpopNonceInfoV1 is the HKDF label of the key that signs DPoP server nonces
+// (ADR-062 section 4): derived from the master key, so every process agrees on
+// what is current without sharing any state.
+const dpopNonceInfoV1 = "mailroom-dpop-nonce-v1"
+
+// dpopNonceKey is the HMAC key of the DPoP server nonces.
+func (s *sessionStore) dpopNonceKey(ctx context.Context) ([]byte, error) {
+	master, err := s.keys.MasterKey(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("main: session master key: %w", err)
+	}
+	defer crypto.Zero(master)
+	key, err := crypto.DeriveKey(master, nil, dpopNonceInfoV1)
+	if err != nil {
+		return nil, fmt.Errorf("main: derive DPoP nonce key: %w", err)
+	}
+	return key, nil
+}
+
 // sessionAAD binds a sealed token to its user, its session and what it is.
 func sessionAAD(userID, sessionID ulid.ULID, purpose string) []byte {
 	aad := make([]byte, 0, 32+1+len(purpose))

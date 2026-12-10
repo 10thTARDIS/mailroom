@@ -81,6 +81,13 @@ func deviceAlertWords(action string, n store.DeviceNames, found bool) deviceAler
 			Body: app + device + " was signed out because its sign-in code was used twice.\n\n" +
 				"Sign in again from the app. If you did not start a sign-in just now, check your signed-in devices." + check,
 		}
+	case store.DeviceAuditDPoPMismatch:
+		return deviceAlertText{
+			Title:   "An app was signed out for your safety",
+			Subject: "Mailroom: " + app + " was signed out for your safety",
+			Body: app + device + " was signed out because its sign-in token was used without the device's own key, which is what a copied token looks like.\n\n" +
+				"Sign in again from the app. If you did not just reinstall or restore the app, check your signed-in devices." + check,
+		}
 	default: // store.DeviceAuditRefused
 		return deviceAlertText{
 			Title:   "An app was signed out",

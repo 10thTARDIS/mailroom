@@ -67,7 +67,7 @@ var appTables = []string{
 	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions",
 	"audit_log", "ai_providers",
 	"oauth_grants", "oauth_flows",
-	"sessions", "device_tokens",
+	"sessions", "device_tokens", "dpop_proofs",
 	"oauth_tokens", "oauth_requests", "oauth_codes", "oauth_clients",
 }
 
@@ -578,6 +578,12 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 		      VALUES ($1, $2, $3, $4, $5, now() + interval '1 hour')`,
 			NewULID().String(), u.ID, deviceID, k, h[:])
 	}
+
+	// A DPoP replay row (migration 00112, ADR-062): a leak would tell one user which
+	// keys another's devices use, and a write would burn their proofs.
+	exec(`INSERT INTO app.dpop_proofs (user_id, jkt, jti, expires_at)
+	      VALUES ($1, $2, $3, now() + interval '5 minutes')`,
+		u.ID, strings.Repeat("A", 43), "seed-jti-"+tag)
 
 	// OAuth (migration 00087, ADR-050): a manual client, a grant with a token
 	// family, a pending authorization request and an issued code. A leak would

@@ -42,6 +42,10 @@ type AppClient struct {
 	// PinSHA256 is the lowercase hex SHA-256 of the document's sorted,
 	// newline-joined redirect_uris, or "" for an unpinned entry.
 	PinSHA256 string
+	// DPoPRequired is the entry's "dpop=required" flag (ADR-062 section 6): its
+	// devices are always bound to a key, a code grant without a proof is refused,
+	// and a device with no key is refused at its next refresh.
+	DPoPRequired bool
 }
 
 // AppClientChange is what a changed first-party document looked like before and
@@ -98,9 +102,12 @@ type AppDocSummary struct {
 	RedirectURIs    []string `json:"redirect_uris"`
 }
 
-// ParseAppClients reads MAILROOM_APP_CLIENTS entries: "<url>" or
-// "<url>#sha256=<64 hex>". Each URL must be a valid metadata-document URL (https,
-// with a path).
+// ParseAppClients reads MAILROOM_APP_CLIENTS entries: "<url>" optionally followed
+// by "#" and options joined with "&": "sha256=<64 hex>" (the redirect pin) and
+// "dpop=required" (ADR-062), as in "<url>#sha256=<64 hex>&dpop=required". Each
+// URL must be a valid metadata-document URL (https, with a path). An unknown
+// option is an error: a misspelt "dpop=requierd" must not quietly leave a
+// published build unconstrained.
 func ParseAppClients(entries []string) ([]AppClient, error) {
 	var out []AppClient
 	seen := map[string]bool{}
@@ -109,20 +116,32 @@ func ParseAppClients(entries []string) ([]AppClient, error) {
 		if raw == "" {
 			continue
 		}
-		id, pin, hasPin := strings.Cut(raw, "#")
+		id, opts, hasOpts := strings.Cut(raw, "#")
 		if _, err := validCIMDURL(id); err != nil {
 			return nil, fmt.Errorf("app client %q: %w", id, err)
 		}
 		c := AppClient{ID: id}
-		if hasPin {
-			hexPin, ok := strings.CutPrefix(pin, "sha256=")
-			if !ok || len(hexPin) != 64 {
-				return nil, fmt.Errorf("app client %q: a pin is #sha256=<64 hex digits>", id)
+		if hasOpts {
+			for _, opt := range strings.Split(opts, "&") {
+				switch {
+				case opt == "dpop=required":
+					c.DPoPRequired = true
+				case strings.HasPrefix(opt, "sha256="):
+					hexPin := strings.TrimPrefix(opt, "sha256=")
+					if len(hexPin) != 64 {
+						return nil, fmt.Errorf("app client %q: a pin is #sha256=<64 hex digits>", id)
+					}
+					if _, err := hex.DecodeString(hexPin); err != nil {
+						return nil, fmt.Errorf("app client %q: the pin is not hexadecimal", id)
+					}
+					if c.PinSHA256 != "" {
+						return nil, fmt.Errorf("app client %q: the pin is given twice", id)
+					}
+					c.PinSHA256 = strings.ToLower(hexPin)
+				default:
+					return nil, fmt.Errorf("app client %q: unknown option %q (a pin is sha256=<64 hex digits>; the other option is dpop=required)", id, opt)
+				}
 			}
-			if _, err := hex.DecodeString(hexPin); err != nil {
-				return nil, fmt.Errorf("app client %q: the pin is not hexadecimal", id)
-			}
-			c.PinSHA256 = strings.ToLower(hexPin)
 		}
 		if seen[id] {
 			return nil, fmt.Errorf("app client %q is listed twice", id)

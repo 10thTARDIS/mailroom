@@ -164,6 +164,12 @@ const (
 	DeviceStoreError
 )
 
+// CheckDPoP verifies the DPoP proof of a request made with a device access token
+// bound to a key (ADR-062 section 3): token is the access token as presented, ref
+// the device it resolved to (ref.DPoPJKT is the key). It reports false for a
+// proof that must be refused; an error is a fault (a 503, never a 401).
+type CheckDPoP func(r *http.Request, ref SessionRef, token string) (ok bool, err error)
+
 // CheckDevice is the per-request check of a device after its token resolved:
 // renewal against the provider when the last confirmation is stale, the outage
 // allowance, and a rate-limited touch (ADR-061 sections 4 and 5). It returns the
@@ -320,6 +326,10 @@ type BearerGate struct {
 	// CheckDevice runs after a device token resolved (renewal, allowance, touch).
 	// Nil means no check beyond the resolution.
 	CheckDevice CheckDevice
+	// CheckDPoP verifies the proof of a request whose device token is bound to a
+	// key. Nil refuses every bound device (fail closed): a bound token is never
+	// honoured without a proof check.
+	CheckDPoP CheckDPoP
 	// ChallengePath and Challenge: a refusal on ChallengePath carries Challenge
 	// as its WWW-Authenticate value (the MCP resource-metadata challenge,
 	// ADR-050 section 2) instead of the plain `Bearer realm="mailroom"`. Still
@@ -357,9 +367,18 @@ func (g *BearerGate) Wrap(next, sessionGated http.Handler) http.Handler {
 		}
 		addr := clientAddr(r)
 		token := ""
+		dpopScheme := false
 		if len(header) == 1 {
 			if scheme, value, ok := strings.Cut(header[0], " "); ok && strings.EqualFold(scheme, "Bearer") {
 				token = strings.TrimSpace(value)
+			} else if ok && strings.EqualFold(scheme, "DPoP") {
+				// The DPoP scheme (RFC 9449 section 7.1) carries a device access
+				// token and nothing else; any other credential under it is no
+				// credential.
+				dpopScheme = true
+				if v := strings.TrimSpace(value); g.ResolveDevice != nil && strings.HasPrefix(v, DeviceAccessPrefix) {
+					token = v
+				}
 			}
 		}
 		_, cookieErr := r.Cookie(cookie)
@@ -423,6 +442,37 @@ func (g *BearerGate) Wrap(next, sessionGated http.Handler) http.Handler {
 		}
 		if isDevice {
 			devRef.Kind = SessionKindApp
+			// A device bound to a key (ADR-062) is served only as
+			// "Authorization: DPoP <token>" with a proof from that key; an unbound
+			// one only as Bearer. Either way round is the DPoP challenge, which is
+			// RFC 9449 section 7.1's answer. A refused proof is not charged to the
+			// address (a stranger holding a copied token must not be able to spend
+			// the budget of everyone behind the same proxy): the token itself was
+			// a live one.
+			if bound := devRef.DPoPJKT != ""; bound != dpopScheme {
+				if bound {
+					g.refuseDPoP(w, "")
+				} else {
+					g.refuse(w, r) // an unbound token has no business under the DPoP scheme
+				}
+				return
+			} else if bound {
+				if g.CheckDPoP == nil {
+					g.refuseDPoP(w, "invalid_dpop_proof")
+					return
+				}
+				proofOK, perr := g.CheckDPoP(r, devRef, token)
+				if perr != nil {
+					log.ErrorContext(r.Context(), "DPoP proof check failed", "client", addr, "err", perr)
+					http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+					return
+				}
+				if !proofOK {
+					log.InfoContext(r.Context(), "DPoP proof refused", "client", addr)
+					g.refuseDPoP(w, "invalid_dpop_proof")
+					return
+				}
+			}
 			if g.CheckDevice != nil {
 				var outcome DeviceOutcome
 				if devRef, outcome = g.CheckDevice(r, devRef); outcome == DeviceStoreError {
@@ -455,6 +505,18 @@ func (g *BearerGate) refuse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	unauthorizedBearer(w)
+}
+
+// refuseDPoP is the 401 for a bound device token (RFC 9449 section 7.1): the
+// scheme, the one algorithm it accepts and, for a proof that did not pass, the
+// error code. It says nothing else.
+func (g *BearerGate) refuseDPoP(w http.ResponseWriter, code string) {
+	v := `DPoP algs="ES256"`
+	if code != "" {
+		v = `DPoP error="` + code + `", algs="ES256"`
+	}
+	w.Header().Set("WWW-Authenticate", v)
+	http.Error(w, "unauthorized", http.StatusUnauthorized)
 }
 
 // unauthorizedBearer is the one refusal. It names the scheme (RFC 6750 §3) and

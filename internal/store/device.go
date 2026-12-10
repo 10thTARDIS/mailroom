@@ -51,6 +51,9 @@ type DeviceRef struct {
 	ID            ulid.ULID
 	UserID        ulid.ULID
 	LastCheckedAt time.Time
+	// DPoPJKT is the thumbprint of the key the device is bound to (ADR-062), ""
+	// for an unbound device.
+	DPoPJKT string
 }
 
 // ResolveDeviceAccessToken maps the SHA-256 of a presented mrd_ token to its
@@ -64,8 +67,8 @@ func (s *Store) ResolveDeviceAccessToken(ctx context.Context, hash [32]byte) (De
 	err := s.SystemTx(ctx, func(tx *SystemTx) error {
 		var sid, uid string
 		qerr := tx.tx.QueryRow(ctx,
-			`SELECT session_id, user_id, last_checked_at FROM app.device_access_for_token($1)`, hash[:],
-		).Scan(&sid, &uid, &ref.LastCheckedAt)
+			`SELECT session_id, user_id, last_checked_at, dpop_jkt FROM app.device_access_for_token($1)`, hash[:],
+		).Scan(&sid, &uid, &ref.LastCheckedAt, &ref.DPoPJKT)
 		if qerr != nil {
 			if isNoRows(qerr) {
 				return nil
@@ -106,6 +109,8 @@ type NewDevice struct {
 	CheckedAt time.Time
 	UserAgent string
 	Addr      string
+	// DPoPJKT binds the device to a key (ADR-062); "" leaves it unbound.
+	DPoPJKT string
 }
 
 // CreateDeviceSession inserts the app session row for the transaction's user.
@@ -124,16 +129,20 @@ func (tx *UserTx) CreateDeviceSession(ctx context.Context, in NewDevice) error {
 	if len(in.IDTokenCT) > 0 {
 		idt = in.IDTokenCT
 	}
+	var jkt *string
+	if in.DPoPJKT != "" {
+		jkt = &in.DPoPJKT
+	}
 	checked := in.CheckedAt
 	if checked.IsZero() {
 		checked = time.Now()
 	}
 	if _, err := tx.tx.Exec(ctx, `
 		INSERT INTO app.sessions (id, user_id, token_hash, refresh_ct, id_token_ct, user_agent, last_addr,
-		                          kind, client_id, client_name, client_host, device_name, platform, last_checked_at)
-		VALUES ($1, $2, NULL, $3, $4, $5, $6, 'app', $7, $8, $9, $10, $11, $12)`,
+		                          kind, client_id, client_name, client_host, device_name, platform, last_checked_at, dpop_jkt)
+		VALUES ($1, $2, NULL, $3, $4, $5, $6, 'app', $7, $8, $9, $10, $11, $12, $13)`,
 		in.ID.String(), tx.userID.String(), refresh, idt, ua, in.Addr,
-		in.ClientID, in.ClientName, in.ClientHost, in.DeviceName, in.Platform, checked.UTC()); err != nil {
+		in.ClientID, in.ClientName, in.ClientHost, in.DeviceName, in.Platform, checked.UTC(), jkt); err != nil {
 		return fmt.Errorf("store: create device: %w", err)
 	}
 	return nil
@@ -445,6 +454,51 @@ func (tx *UserTx) DeviceClientID(ctx context.Context, sessionID ulid.ULID) (stri
 	return *id, nil
 }
 
+// DeviceDPoPJKT is the thumbprint of the key one of the caller's app sessions is
+// bound to (ADR-062), "" when it is unbound or is not one of theirs.
+func (tx *UserTx) DeviceDPoPJKT(ctx context.Context, sessionID ulid.ULID) (string, error) {
+	var jkt *string
+	err := tx.tx.QueryRow(ctx, `SELECT dpop_jkt FROM app.sessions WHERE id = $1 AND user_id = $2 AND kind = 'app'`,
+		sessionID.String(), tx.userID.String()).Scan(&jkt)
+	if err != nil {
+		if isNoRows(err) {
+			return "", nil
+		}
+		return "", fmt.Errorf("store: read device key: %w", err)
+	}
+	if jkt == nil {
+		return "", nil
+	}
+	return *jkt, nil
+}
+
+// RecordDPoPProof remembers a proof's jti for its key until expires, in the
+// caller's transaction, and reports whether it was new (ADR-062 section 4). The
+// primary key makes the check atomic: two requests carrying one proof cannot both
+// be new, the second waits for the first to commit and then conflicts.
+func (tx *UserTx) RecordDPoPProof(ctx context.Context, jkt, jti string, expires time.Time) (bool, error) {
+	tag, err := tx.tx.Exec(ctx, `
+		INSERT INTO app.dpop_proofs (user_id, jkt, jti, expires_at) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (user_id, jkt, jti) DO NOTHING`, tx.userID.String(), jkt, jti, expires.UTC())
+	if err != nil {
+		return false, fmt.Errorf("store: record DPoP proof: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+// RecordDPoPProof is the same in a transaction of its own, for the bearer gate:
+// the user is known from the device, and the jti is committed whatever happens to
+// the request after it.
+func (s *Store) RecordDPoPProof(ctx context.Context, userID ulid.ULID, jkt, jti string, expires time.Time) (bool, error) {
+	var fresh bool
+	err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+		var err error
+		fresh, err = tx.RecordDPoPProof(ctx, jkt, jti, expires)
+		return err
+	})
+	return fresh, err
+}
+
 // SetDeviceRequestProvider records the completed device round trip on the
 // caller's own undecided request: the device's sealed provider tokens (sealed by
 // the caller under the request id) and provider_checked_at. It reports false
@@ -623,6 +677,9 @@ const (
 	DeviceAuditReplay     = "device.code_replay"
 	DeviceAuditRefused    = "device.provider_refused"
 	DeviceAuditSignOut    = "device.sign_out"
+	// DeviceAuditDPoPMismatch: a refresh token was presented with a proof from a
+	// key other than the device's (ADR-062 section 5).
+	DeviceAuditDPoPMismatch = "device.dpop_mismatch"
 )
 
 // DeviceAlertJobKind is the job that tells the user about a device event
@@ -635,6 +692,7 @@ const DeviceAlertJobKind = "device_alert"
 // A sign-out the user made, and an approval (the sign-in follows it), are not.
 var deviceAlertActions = map[string]bool{
 	DeviceAuditSignIn: true, DeviceAuditReuse: true, DeviceAuditReplay: true, DeviceAuditRefused: true,
+	DeviceAuditDPoPMismatch: true,
 }
 
 // DeviceAlertAction reports whether a device audit action owes the user an alert.

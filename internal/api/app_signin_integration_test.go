@@ -162,6 +162,7 @@ func newAppHarness(t *testing.T, o appOpts) *appHarness {
 			}
 		}
 		cfg.App = oauthserver.AppConfig{Clients: clients, CustomSchemeClients: o.custom, SignInOff: o.signinOff, Device: dev,
+			DPoPNonceKey: dpopTestNonceKey,
 			ClientChanged: func(_ context.Context, c oauthserver.AppClientChange) {
 				h.mu.Lock()
 				h.changes = append(h.changes, c)
@@ -202,8 +203,9 @@ func newAppHarness(t *testing.T, o appOpts) *appHarness {
 	if h.os.AppEnabled() {
 		gate.ResolveDevice = func(ctx context.Context, hash [32]byte) (auth.SessionRef, bool, error) {
 			ref, ok, err := h.store.ResolveDeviceAccessToken(ctx, hash)
-			return auth.SessionRef{ID: ref.ID, UserID: ref.UserID, LastCheckedAt: ref.LastCheckedAt}, ok, err
+			return auth.SessionRef{ID: ref.ID, UserID: ref.UserID, LastCheckedAt: ref.LastCheckedAt, DPoPJKT: ref.DPoPJKT}, ok, err
 		}
+		gate.CheckDPoP = h.os.CheckDeviceDPoP
 		gate.DevicePathAllowed = DevicePathAllowed
 		gate.CheckDevice = auth.DeviceTouchOnly(touchOnlyStore{st: h.store}, nil)
 	}

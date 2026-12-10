@@ -25,6 +25,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/auth"
+	"mailroom/internal/dpop"
 	"mailroom/internal/store"
 )
 
@@ -125,6 +126,11 @@ type AppConfig struct {
 	SignInOff bool
 	// Device connects the branch to the provider, the key custody and the alerts.
 	Device DeviceDeps
+	// DPoPNonceKey keys the stateless server nonces of DPoP (ADR-062): every
+	// process serving the token endpoint must hold the same key, so they agree on
+	// what is current. At least 32 bytes. Nil draws a random one, which is right
+	// for a single process only.
+	DPoPNonceKey []byte
 	// ClientChanged is told when a listed document's redirect_uris, client_name or
 	// application_type changed (the operator-visible Activity entry is increment
 	// 2; it is logged at WARN regardless). Optional.
@@ -195,6 +201,8 @@ type Server struct {
 	appOff     bool
 	dev        DeviceDeps
 	appChanged func(context.Context, AppClientChange)
+	nonces     *dpop.Nonces
+	now        func() time.Time
 	st         *store.Store
 	policy     Policy
 	approve    ApproveFunc
@@ -231,6 +239,10 @@ func New(c Config) (*Server, error) {
 	if c.Now != nil {
 		s.regLimit.now = c.Now
 	}
+	s.now = time.Now
+	if c.Now != nil {
+		s.now = c.Now
+	}
 	s.cimdTTO = c.CIMDTimeout
 	if s.cimdTTO <= 0 {
 		s.cimdTTO = cimdTimeout
@@ -255,6 +267,9 @@ func New(c Config) (*Server, error) {
 		s.appOff, s.dev, s.appChanged = c.App.SignInOff, c.App.Device, c.App.ClientChanged
 		if s.dev.RecheckInterval <= 0 {
 			s.dev.RecheckInterval = auth.DefaultRenewInterval
+		}
+		if err := s.setNonceKey(c.App.DPoPNonceKey); err != nil {
+			return nil, fmt.Errorf("oauthserver: DPoP nonce key: %w", err)
 		}
 	}
 	return s, nil

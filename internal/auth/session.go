@@ -66,6 +66,9 @@ type SessionRef struct {
 	// LastCheckedAt is the last time the session was confirmed with the
 	// provider. At sign-in it is the sign-in time.
 	LastCheckedAt time.Time
+	// DPoPJKT is the thumbprint of the key a device is bound to (ADR-062), set
+	// only for a device resolved by the bearer gate; "" is an unbound device.
+	DPoPJKT string
 }
 
 // NewSessionInput is what the callback hands the store to create a session.
