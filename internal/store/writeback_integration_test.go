@@ -527,3 +527,56 @@ func TestMarkIntentReportsWhetherARowMoved(t *testing.T) {
 		})
 	}
 }
+
+// An intent that failed once and then applied keeps no error (#252): an applied
+// row carrying a failure message reads as a success with a failure attached.
+func TestAppliedIntentClearsLastError(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	s := h.appStore()
+	aID := mustULID(t, a.ID)
+	acctID := mustULID(t, a.AccountID)
+	msgID := mustULID(t, a.MessageID)
+
+	var id ulid.ULID
+	step := func(f func(tx *UserTx) error) {
+		t.Helper()
+		if err := s.UserTx(ctx, aID, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	claim := func(tx *UserTx) error {
+		claimed, err := tx.ClaimPendingIntents(ctx, acctID, 50)
+		if err != nil {
+			return err
+		}
+		findIntent(t, claimed, id)
+		return nil
+	}
+	step(func(tx *UserTx) error {
+		var err error
+		id, err = tx.EnqueueIntent(ctx, IntentRow{
+			MessageID: &msgID, AccountID: acctID, Op: IntentAddFlag,
+			Payload: []byte(`{"flag":"\\Seen"}`), IdempotencyKey: "clear-" + NewULID().String(),
+		})
+		return err
+	})
+	step(claim)
+	step(func(tx *UserTx) error { _, err := tx.MarkIntentFailed(ctx, id, "connection reset", ""); return err })
+	lastError := func() *string {
+		var e *string
+		if err := h.super.QueryRow(ctx, `SELECT last_error FROM app.writeback_intents WHERE id = $1`, id.String()).Scan(&e); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	if e := lastError(); e == nil || *e != "connection reset" {
+		t.Fatalf("fixture: last_error after the failed attempt = %v", e)
+	}
+	step(claim)
+	step(func(tx *UserTx) error { _, err := tx.MarkIntentApplied(ctx, id); return err })
+	if e := lastError(); e != nil {
+		t.Errorf("last_error after applying = %q, want NULL", *e)
+	}
+}

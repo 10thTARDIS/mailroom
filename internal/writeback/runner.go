@@ -321,7 +321,7 @@ func (r *Runner) logPass(userID, accountID ulid.ULID, pending, round int, took t
 		"deduped", res.Deduped,
 		// Gmail accounts only (#52): copies found at a new UID by
 		// X-GM-MSGID, and labels CREATEd because an add did not stick.
-		"reresolved", res.Reresolved, "labels_created", res.LabelsCreated,
+		"reresolved", res.Reresolved, "relocated", res.Relocated, "labels_created", res.LabelsCreated,
 		// Logged separately from applied on purpose (#268): a pass that applied
 		// an expunge and destroyed nothing is the failure this counter exists to
 		// make visible in the operator's log.
