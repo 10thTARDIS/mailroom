@@ -295,7 +295,8 @@ export type ActivityKind =
   | "sign_out"
   | "placement"
   | "rule_apply"
-  | "learned_sender";
+  | "learned_sender"
+  | "app_device";
 
 /** One entry. Fields a kind does not have are null. Never message content. */
 export interface ActivityEntry {

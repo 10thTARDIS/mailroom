@@ -97,9 +97,10 @@ func appSigninConfig(cfg *config.Config, st *store.Store, revoker *providerRevok
 	}, nil
 }
 
-// deviceEventLog is the device events' only consumer in increment 1: a log line.
-// HOOK (ADR-061 increment 2): the user's Activity entry, the push to their other
-// devices and the email. The audit rows (store.AuditDevice) are already written.
+// deviceEventLog logs a device event. The user's Activity entry reads the audit
+// row, and the alert (email and push) is a job queued with it in the same
+// transaction (store.AuditDevice, api.DeviceAlertHandler): neither depends on
+// this hook, which runs after the fact and could be lost in a crash.
 func deviceEventLog(logger *slog.Logger) func(context.Context, oauthserver.DeviceEvent) {
 	return func(ctx context.Context, e oauthserver.DeviceEvent) {
 		logger.InfoContext(ctx, "device event", "kind", e.Kind, "session", e.SessionID.String(), "cause", e.Cause)

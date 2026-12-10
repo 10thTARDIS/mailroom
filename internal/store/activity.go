@@ -50,6 +50,13 @@ const (
 	// through app.learned_sender_events (never from the audit row, which survives
 	// a hard delete), or "a sender" when that row is gone.
 	ActivityKindLearnedSender = "learned_sender"
+	// ActivityKindAppDevice: a first-party app device (ADR-061 section 5)
+	// signed in, signed out, had a refresh token reused or a code replayed, or
+	// was refused by the identity provider. Read from the Device audit rows.
+	// outcome is the audit action, key_name the app's name and reason the
+	// device's name (both the app's own words, cleaned when stored), method
+	// the platform; the session row may be gone, and then both are null.
+	ActivityKindAppDevice = "app_device"
 
 	// The audit_log vocabulary of a rule bulk apply (ADR-053, gap 1).
 	RuleApplyObjectType = "Rule"
@@ -99,6 +106,7 @@ var kindSource = map[string]string{
 	ActivityKindSignIn:     ActivitySourceSession, ActivityKindSignOut: ActivitySourceSession,
 	ActivityKindPlacement: ActivitySourceBulk, ActivityKindRuleApply: ActivitySourceBulk,
 	ActivityKindLearnedSender: ActivitySourceBulk,
+	ActivityKindAppDevice:     ActivitySourceSession,
 }
 
 // ActivitySourceOf is the filter group of a kind ("" for an unknown kind).
@@ -338,6 +346,19 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		            AND a.action IN ('` + backfillActionMove + `', '` + backfillActionUndo + `')` + inner + `
 		          GROUP BY a.object_id, a.action) g` + cond + `
 		  ORDER BY g.at DESC, g.bid DESC LIMIT ` + n + `)`
+	case ActivityKindAppDevice:
+		return `(SELECT a.created_at AS at, 'app_device' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
+			s.client_name::text AS key_name, s.platform::text AS method, s.device_name::text AS reason,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			'SignedInDevice'::text AS object_type, a.object_id::text AS object_id,
+			(s.id IS NOT NULL AND s.revoked_at IS NULL) AS object_exists
+		   FROM app.audit_log a
+		   LEFT JOIN app.sessions s ON s.user_id = $1 AND s.id::text = a.object_id
+		  WHERE a.user_id = $1 AND a.object_type = '` + DeviceAuditObjectType + `'
+		    AND a.action IN ('` + DeviceAuditSignIn + `', '` + DeviceAuditSignOut + `', '` + DeviceAuditReuse + `', '` +
+			DeviceAuditReplay + `', '` + DeviceAuditRefused + `')` +
+			b.timeCond(f, kind, "a.created_at", "a.id", true) + `
+		  ORDER BY a.created_at DESC, a.id DESC LIMIT ` + n + `)`
 	case ActivityKindLearnedSender:
 		// outcome is the action (learned_sender.forget|trust|untrust), method the
 		// scope, key_name the sender. The audit row's object_id is the EVENT id,
@@ -462,7 +483,7 @@ func (tx *UserTx) ListActivity(ctx context.Context, f ActivityFilter) (ActivityP
 		if cnt != nil {
 			e.Count = *cnt
 		}
-		if e.Kind == ActivityKindPurge || e.Kind == ActivityKindAIKey || e.Kind == ActivityKindRuleApply || e.Kind == ActivityKindLearnedSender {
+		if e.Kind == ActivityKindPurge || e.Kind == ActivityKindAIKey || e.Kind == ActivityKindRuleApply || e.Kind == ActivityKindLearnedSender || e.Kind == ActivityKindAppDevice {
 			e.ID = strings.TrimLeft(e.ID, "0")
 			if e.ID == "" {
 				e.ID = "0"
@@ -495,14 +516,16 @@ func (tx *UserTx) activityCovers(ctx context.Context, kinds []string) (map[strin
 		ActivityKindDecryption: `SELECT min(decrypted_at) FROM app.pgp_decrypt_audit WHERE user_id = $1`,
 		ActivityKindPurge: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = 'Email' AND a.action = '` + PurgeAction + `'`,
-		ActivityKindSignIn:  `SELECT min(created_at) FROM app.sessions WHERE user_id = $1`,
-		ActivityKindSignOut: `SELECT min(revoked_at) FROM app.sessions WHERE user_id = $1 AND revoked_at IS NOT NULL AND revoked_reason <> 'replaced'`,
+		ActivityKindSignIn:  `SELECT min(created_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser'`,
+		ActivityKindSignOut: `SELECT min(revoked_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser' AND revoked_at IS NOT NULL AND revoked_reason <> 'replaced'`,
 		ActivityKindPlacement: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + backfillObjectType + `'`,
 		ActivityKindRuleApply: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + RuleApplyObjectType + `'`,
 		ActivityKindLearnedSender: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + LearnedSenderObjectType + `'`,
+		ActivityKindAppDevice: `SELECT min(a.created_at) FROM app.audit_log a
+		   WHERE a.user_id = $1 AND a.object_type = '` + DeviceAuditObjectType + `'`,
 	}
 	out := map[string]*time.Time{}
 	for _, k := range kinds {
