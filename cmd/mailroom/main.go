@@ -1154,6 +1154,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 		return nil, nil, err
 	}
 	if oauthSrv.AppEnabled() {
+		svc.SetAppClientChanges(oauthSrv) // admins see a changed first-party document
 		// Orphaned provider tokens and the listed apps' documents (ADR-061).
 		go runDeviceMaintenance(ctx, st, oauthSrv, revoker, logger)
 	}

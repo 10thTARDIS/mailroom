@@ -10,6 +10,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/oauthmail"
+	"mailroom/internal/oauthserver"
 	"mailroom/internal/store"
 )
 
@@ -284,6 +285,30 @@ type OAuthOperatorStatus interface {
 	OperatorIssues() []oauthmail.OperatorIssue
 }
 
+// AppClientChangeStatus reports recent changes of the listed first-party apps'
+// documents (oauthserver.Server implements it).
+type AppClientChangeStatus interface {
+	AppClientChanges(ctx context.Context) []oauthserver.AppClientChangeNotice
+}
+
+// SetAppClientChanges lets Account/getHealth show admins a first-party app
+// whose published document changed (ADR-061 increment 2). A setter, not an
+// Option: the OAuth server that reports changes is built after the API. Call
+// it before serving.
+func (a *API) SetAppClientChanges(s AppClientChangeStatus) { a.appChanges = s }
+
+// healthAppClientChange is one changed first-party document, for admins: the
+// app's verified name and what changed. Listing an app is a standing
+// delegation to its host, so the operator reviews a change before trusting it.
+type healthAppClientChange struct {
+	ClientID        string   `json:"clientId"`
+	ChangedAt       string   `json:"changedAt"`
+	OldName         string   `json:"oldName"`
+	NewName         string   `json:"newName"`
+	OldRedirectURIs []string `json:"oldRedirectUris"`
+	NewRedirectURIs []string `json:"newRedirectUris"`
+}
+
 // WithOAuthOperatorStatus lets Account/getHealth show admins the providers
 // refusing this server (#52). Without it, nothing operator-side is reported.
 func WithOAuthOperatorStatus(s OAuthOperatorStatus) Option {
@@ -347,6 +372,11 @@ type accountHealthResult struct {
 	// never pushed for it, and Mailroom has no other channel to the operator
 	// besides the ERROR line the token Manager logs.
 	OperatorNotices *[]healthOperatorNotice `json:"operatorNotices,omitempty"`
+	// AppClientChanges is INSTANCE-level and ADMIN-ONLY (ADR-061 increment
+	// 2): a listed first-party app whose published document changed in the
+	// last 30 days. Omitted for anyone who is not an admin, and when app
+	// sign-in is not configured.
+	AppClientChanges *[]healthAppClientChange `json:"appClientChanges,omitempty"`
 }
 
 // healthScanner is the malware scanner's freshness, and the aggregate that makes
@@ -450,6 +480,7 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 	var searchStaleness *float64
 	var scannerHealth *healthScanner
 	var operatorNotices *[]healthOperatorNotice
+	var appChanges *[]healthAppClientChange
 	mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		var (
 			accts []store.Account
@@ -614,6 +645,22 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 				operatorNotices = &notices
 			}
 		}
+		if a.appChanges != nil {
+			admin, err := tx.SelfIsAdmin(ctx)
+			if err != nil {
+				return &MethodError{Type: errServerFail, Description: err.Error()}
+			}
+			if admin {
+				changes := []healthAppClientChange{}
+				for _, c := range a.appChanges.AppClientChanges(ctx) {
+					changes = append(changes, healthAppClientChange{
+						ClientID: c.ClientID, ChangedAt: jmapDate(c.ChangedAt), OldName: c.Old.Name, NewName: c.New.Name,
+						OldRedirectURIs: nonNilStrings(c.Old.RedirectURIs), NewRedirectURIs: nonNilStrings(c.New.RedirectURIs),
+					})
+				}
+				appChanges = &changes
+			}
+		}
 		return nil
 	})
 	if mErr != nil {
@@ -625,6 +672,7 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 		SearchStalenessSeconds: searchStaleness,
 		AttachmentScanner:      scannerHealth,
 		OperatorNotices:        operatorNotices,
+		AppClientChanges:       appChanges,
 	}), nil
 }
 

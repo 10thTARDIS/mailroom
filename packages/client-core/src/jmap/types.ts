@@ -3395,6 +3395,17 @@ export interface OperatorNotice {
   accounts: number;
 }
 
+/** A listed first-party app whose published document changed (ADR-061), shown
+ * to admins only (`Account/getHealth` appClientChanges). */
+export interface AppClientChange {
+  clientId: string;
+  changedAt: string;
+  oldName: string;
+  newName: string;
+  oldRedirectUris: string[];
+  newRedirectUris: string[];
+}
+
 /** The `Account/getHealth` response: one entry per mail account, RLS-scoped to
  * the caller's own accounts.
  *

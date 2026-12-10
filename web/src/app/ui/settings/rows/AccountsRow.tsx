@@ -133,6 +133,42 @@ function OperatorNotices(): JSX.Element | null {
   );
 }
 
+/** Admins only (ADR-061): a listed first-party app whose published document
+ * changed in the last 30 days. Listing an app trusts its host, so the operator
+ * reviews what changed: the name and where sign-ins return. */
+function AppClientChanges(): JSX.Element | null {
+  const { appClientChanges } = useAccounts();
+  if (!appClientChanges || appClientChanges.length === 0) return null;
+  return (
+    <div className="banner banner-warn setting-operator-notices" role="status">
+      <p className="setting-operator-title">{t("settings.operator.appChangeTitle")}</p>
+      {appClientChanges.map((c) => (
+        <div key={c.clientId}>
+          <p>
+            {t("settings.operator.appChange", {
+              app: c.newName || c.oldName,
+              client: c.clientId,
+              when: new Date(c.changedAt).toLocaleString(),
+            })}
+          </p>
+          {c.oldName !== c.newName ? (
+            <p>{t("settings.operator.appChangeName", { old: c.oldName, new: c.newName })}</p>
+          ) : null}
+          {c.oldRedirectUris.join("\n") !== c.newRedirectUris.join("\n") ? (
+            <p>
+              {t("settings.operator.appChangeRedirects", {
+                old: c.oldRedirectUris.join(", "),
+                new: c.newRedirectUris.join(", "),
+              })}
+            </p>
+          ) : null}
+        </div>
+      ))}
+      <p>{t("settings.operator.appChangeHint")}</p>
+    </div>
+  );
+}
+
 function AccountList(): JSX.Element {
   const { accounts, loaded } = useAccounts();
   const go = useKeepScope();
@@ -145,6 +181,7 @@ function AccountList(): JSX.Element {
     return (
       <>
         <OperatorNotices />
+        <AppClientChanges />
         <p className="field-hint">{t("settings.account.none")}</p>
         <OAuthConnectButtons />
         <AddAccountWizard trigger="words" />
@@ -155,6 +192,7 @@ function AccountList(): JSX.Element {
   return (
     <>
       <OperatorNotices />
+      <AppClientChanges />
       <ul className="setting-account-list">
         {accounts.map((entry) => {
           const synced = syncedClause(entry.health);

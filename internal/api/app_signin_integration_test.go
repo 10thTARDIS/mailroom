@@ -1435,6 +1435,35 @@ func TestListedDocumentChangesArePinnedAndReported(t *testing.T) {
 	if n != 1 || len(c.Old.RedirectURIs) != 1 || len(c.New.RedirectURIs) != 2 || c.ClientID != appIOS {
 		t.Errorf("the change report = %d %+v, want old and new values", n, c)
 	}
+	// The operator's notice (increment 2): recorded, so it outlives the process,
+	// and shown in account health to an admin only.
+	notices := h.os.AppClientChanges(context.Background())
+	if len(notices) != 1 || notices[0].ClientID != appIOS || len(notices[0].New.RedirectURIs) != 2 || notices[0].ChangedAt.IsZero() {
+		t.Errorf("recorded notices = %+v", notices)
+	}
+	h.api.SetAppClientChanges(h.os)
+	health := func() map[string]any {
+		raw, mErr := h.api.methods["Account/getHealth"](context.Background(), user, []byte(`{}`))
+		if mErr != nil {
+			t.Fatalf("getHealth: %+v", mErr)
+		}
+		var res map[string]any
+		if err := json.Unmarshal(raw, &res); err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	if _, has := health()["appClientChanges"]; has {
+		t.Error("a non-admin was shown the operator's app document notice")
+	}
+	if _, err := h.super.Exec(context.Background(), `UPDATE app.users SET role = 'admin' WHERE id = $1`, user.String()); err != nil {
+		t.Fatal(err)
+	}
+	changes := asArr(health()["appClientChanges"])
+	if len(changes) != 1 || changes[0].(map[string]any)["clientId"] != appIOS ||
+		len(asArr(changes[0].(map[string]any)["newRedirectUris"])) != 2 {
+		t.Errorf("admin's appClientChanges = %v", changes)
+	}
 	// Pinned: the same change is refused until the pin is updated.
 	pin := oauthserver.RedirectsPin([]string{appCB})
 	hp := newAppHarness(t, appOpts{clients: []string{appIOS + "#sha256=" + pin}})

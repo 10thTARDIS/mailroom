@@ -3759,6 +3759,12 @@ const en = {
   "settings.account.disconnect.manual.microsoft": "Disconnected. Microsoft gives Mailroom no way to remove its own access: remove it in your Microsoft account, in the list of apps and services that can access your data.",
   "settings.account.disconnect.manual.unknown": "Disconnected. Remove Mailroom's access in your provider's account settings too.",
   "settings.operator.title": "Server sign-in problems",
+  "settings.operator.appChangeTitle": "A listed app changed its published details",
+  "settings.operator.appChange": "{app} ({client}) changed {when}.",
+  "settings.operator.appChangeName": "Name: was {old}, now {new}.",
+  "settings.operator.appChangeRedirects": "Where sign-ins return: was {old}, now {new}.",
+  "settings.operator.appChangeHint":
+    "Listing an app trusts the site that publishes it. If you did not expect this change, remove the app from the server's list of apps until you have checked it with its publisher. This notice is shown for 30 days.",
   "settings.operator.notice": "{provider} is refusing this server's sign-in client ({code}) since {since}; {accounts} accounts affected. Check the client ID and secret in the server configuration: a client secret may have expired.",
   "pendingBanner.text.one": "1 action waiting for your approval",
   "pendingBanner.text.other": "{count} actions waiting for your approval",
