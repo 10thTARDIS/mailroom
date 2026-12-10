@@ -637,9 +637,10 @@ ALLOW="scripts/portability-hosts.allow"
 fail=0
 
 # Files to scan: every tracked file, minus generated lockfiles (npm rewrites
-# hundreds of registry URLs there and no human authors them) and binaries,
-# which `git grep -I` already skips.
-EXCLUDES=":(exclude)package-lock.json"
+# hundreds of registry and funding URLs there and no human authors them),
+# wherever they are (the root workspace's, and packages/client-core/compat's),
+# and binaries, which `git grep -I` already skips.
+EXCLUDES=":(exclude,glob)**/package-lock.json"
 
 echo "== Layer 1: operator denylist (out-of-band) =="
 if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then

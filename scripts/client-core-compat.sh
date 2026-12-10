@@ -169,8 +169,8 @@ docker create --name "$SRV" --network "$NET" --network-alias mailroom -w /src \
   -e MAILROOM_LOG_FORMAT=text \
   "$GO_IMAGE" sh -c '
     set -eu
-    go build -o /out/mailroom ./cmd/mailroom
-    go build -o /out/mailroom-import ./cmd/mailroom-import
+    go build -buildvcs=false -o /out/mailroom ./cmd/mailroom
+    go build -buildvcs=false -o /out/mailroom-import ./cmd/mailroom-import
     mkdir -p /data/blobs /data/search
     head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /cfg/master
     exec env SSL_CERT_FILE=/cert/cert.pem /out/mailroom' >/dev/null
