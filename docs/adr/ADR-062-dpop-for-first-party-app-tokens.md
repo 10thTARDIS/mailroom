@@ -34,6 +34,16 @@ nothing it can use.
 - **ES256 (P-256) only.** It is what every platform's secure hardware signs
   with. The server refuses any other `alg`, and `none`.
 - The key never leaves the device and is deleted by ADR-059's terminal wipe.
+- **No key attestation is required, and none may be added without a new ADR.**
+  The server checks only that requests are signed by the key the device was
+  bound to. It never asks the phone to prove where that key lives (Android key
+  attestation, Apple App Attest, Play Integrity). Attestation is checked against
+  the platform vendor's certificate chain and verified-boot policy, so requiring
+  it would refuse phones running a de-Googled Android distribution such as
+  GrapheneOS, CalyxOS or LineageOS, and phones without Google Play services,
+  for little gain on a self-hosted server. The binding works the same on all of
+  them: they provide the same Android Keystore, and on Pixel hardware
+  GrapheneOS backs it with the same secure element as stock Android.
 
 ### 2. Binding at sign-in
 
@@ -136,6 +146,9 @@ when the check is removed:
   AI-tool tokens.
 - Existing unbound devices of a client that becomes required must sign in again,
   once.
+- Works on alternative Android distributions and on phones without Google Play
+  services, because nothing here depends on Google's services or on
+  attestation (section 1).
 
 ## Decisions for the operator
 
