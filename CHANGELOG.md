@@ -11,7 +11,12 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ### What's new
 
+- **The refresh button now checks for new mail.** Pressing ⟳ in the top bar asks the server to check your mail accounts with their providers straight away, instead of only showing what the server already had. Before, new Gmail could take up to five minutes to appear whatever you pressed. Each account can be checked this way once a minute; press again sooner and Mailroom tells you when the next check is allowed. Scheduled checks carry on as before.
 - **Rename and delete labels in Settings.** A new **Labels** section lists your labels, each with **Rename** and **Delete** beside it. Mailroom stops a rename to a name that is empty, unchanged, or the same as another label apart from capital letters ("Work" and "work"), and says why before anything is sent. Delete asks first: the label comes off every message that carries it, in Mailroom and, for a Gmail account with writeback on, in Gmail, and no message is deleted. A label that an area owns has no Delete button; the row names the area and links to Areas and drawers. If a Gmail account has a change stuck because two labels differ only in capitals, its entry in the account's health panel now links straight to **Labels** so you can rename one.
+
+### Fixes
+
+- **A change made right after moving a Gmail message now reaches Gmail at once.** Restoring a message moments after moving it to Trash, or labelling one just after restoring it, used to wait several minutes for Mailroom's next check of Gmail, and could have ended as a stuck change although nothing was wrong. Mailroom now finds the message wherever it is in Gmail and makes the change there straight away, and never writes the same change twice.
 
 ### Under the hood
 

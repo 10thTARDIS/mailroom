@@ -237,7 +237,10 @@ const en = {
   // viewer opened it, so a message with no attachment could not be forwarded.
   "action.forward": "Forward",
   "action.compose": "Compose",
-  "action.refresh": "Refresh",
+  "action.refresh": "Check for new mail",
+  "refresh.checking": "Checking for new mail…",
+  "refresh.wait": "Checked less than a minute ago. You can check again at {time}.",
+  "refresh.unavailable": "The server could not check for new mail now; showing what it already has.",
   "action.back": "Back to the list",
   "action.undo": "Undo",
   "action.close": "Close",

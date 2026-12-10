@@ -226,6 +226,11 @@ type Result struct {
 	// different UID than Mailroom had stored (#52, ADR-047 §3): the message
 	// left All Mail and came back, and the write went to where it is now.
 	Reresolved int
+	// Relocated counts Gmail copies that were no longer in the mailbox
+	// Mailroom had recorded and were found by X-GM-MSGID in another of All
+	// Mail, Trash and Spam, where the write then went (#252): most often the
+	// person's own move moments earlier, before a sync had recorded it.
+	Relocated int
 	// LabelsCreated counts Gmail labels this pass CREATEd because a label
 	// add did not stick without one (whether STORE creates a missing label
 	// is UNVERIFIED, ADR-047).
@@ -247,6 +252,7 @@ func (r *Result) add(o Result) {
 	r.Withdrawn += o.Withdrawn
 	r.Vanished += o.Vanished
 	r.Reresolved += o.Reresolved
+	r.Relocated += o.Relocated
 	r.LabelsCreated += o.LabelsCreated
 	r.Claimed += o.Claimed
 }
