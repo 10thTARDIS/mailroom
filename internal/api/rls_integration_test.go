@@ -1696,6 +1696,33 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// ---- #251: A cannot ask for a check of B's account -----------------------
+	"Account/syncNow": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		started := 0
+		h.api.SetSyncNow(func(_ ulid.ULID, _ *ulid.ULID) ([]SyncNowOutcome, error) {
+			started++
+			return nil, nil
+		})
+		defer h.api.SetSyncNow(nil)
+		res, mErr := invokeAs(t, h, "Account/syncNow", a.UserID, map[string]any{"mailAccountId": b.AccountID.String()})
+		if mErr != nil {
+			t.Fatalf("Account/syncNow: %+v", mErr)
+		}
+		if nf := asArr(res["notFound"]); len(nf) != 1 || nf[0] != b.AccountID.String() {
+			t.Errorf("Account/syncNow for B's account = %v, want it notFound", res)
+		}
+		if started != 0 {
+			t.Errorf("a check was asked of the runner for B's account (%d calls)", started)
+		}
+		// The positive side: A's own account reaches the runner.
+		if _, mErr := invokeAs(t, h, "Account/syncNow", a.UserID, map[string]any{"mailAccountId": a.AccountID.String()}); mErr != nil {
+			t.Fatalf("Account/syncNow for A's own account: %+v", mErr)
+		}
+		if started != 1 {
+			t.Errorf("A's own account did not reach the runner (%d calls)", started)
+		}
+	},
+
 	// ---- #216: A can neither retry nor dismiss B's stuck changes --------------
 	"Account/retryStuckChanges":   stuckChangesProbe("Account/retryStuckChanges"),
 	"Account/dismissStuckChanges": stuckChangesProbe("Account/dismissStuckChanges"),

@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### What's new
+
+- **The refresh button now checks for new mail.** Pressing ⟳ in the top bar asks the server to check your mail accounts with their providers straight away, instead of only showing what the server already had. Before, new Gmail could take up to five minutes to appear whatever you pressed. Each account can be checked this way once a minute; press again sooner and Mailroom tells you when the next check is allowed. Scheduled checks carry on as before.
+
 ### Under the hood
 
 - The archive importer's per-message size limit is the one given when the archive is opened (the `mailroom-import --max-bytes` flag), which was already enforced; a second setting that looked like the limit but did nothing has been removed.

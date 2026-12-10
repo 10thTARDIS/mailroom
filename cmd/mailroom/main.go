@@ -2125,6 +2125,16 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	// a drain must not be cancelled when the HTTP response is written.
 	if apiSvc != nil {
 		apiSvc.SetWritebackNudge(func(userID ulid.ULID) { runner.NudgeWriteback(ctx, userID) })
+		// A check the person asks for (#251): same process context, for the
+		// same reason, and the same per-account gate inside the runner.
+		apiSvc.SetSyncNow(func(userID ulid.ULID, only *ulid.ULID) ([]api.SyncNowOutcome, error) {
+			res, err := runner.SyncNow(ctx, userID, only)
+			out := make([]api.SyncNowOutcome, len(res))
+			for i, r := range res {
+				out[i] = api.SyncNowOutcome{AccountID: r.AccountID, Started: r.Started, NotBefore: r.NotBefore, NotSyncable: r.NotSyncable}
+			}
+			return out, err
+		})
 	}
 	// The same drain for a send that has just completed (#691) — see
 	// compose.WithOnSent. Same process context, for the same reason.

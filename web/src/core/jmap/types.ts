@@ -3315,6 +3315,17 @@ export interface StuckChangeResult {
   reason?: string;
 }
 
+/** `Account/syncNow`'s answer (#251): the accounts whose check started, the
+ * ones checked less than a minute ago (id -> the UTC time a check is allowed
+ * again), the ones whose sync is off, and ids the server does not know. */
+export interface SyncNowResponse {
+  accountId: Id;
+  started: Id[];
+  notBefore: Record<Id, string>;
+  notSyncable: Id[];
+  notFound: string[];
+}
+
 export interface StuckChangesResponse {
   results: StuckChangeResult[];
   requeued: number;

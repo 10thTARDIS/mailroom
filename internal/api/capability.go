@@ -191,6 +191,7 @@ var methodCapabilities = map[string]string{
 	"Account/getHealth": capAccounts,
 	// Retry or dismiss the stuck changes getHealth lists (#216).
 	"Account/retryStuckChanges":     capAccounts,
+	"Account/syncNow":               capAccounts,
 	"Account/dismissStuckChanges":   capAccounts,
 	"Account/retryImportFailures":   capAccounts,
 	"Account/dismissImportFailures": capAccounts,
