@@ -1,0 +1,486 @@
+---
+urn: urn:mailroom:contacts
+stability: stable
+revision: 1
+---
+# Contacts (`urn:mailroom:contacts`)
+
+Contacts are created from the person's mail: every sender and recipient Mailroom
+sees becomes (part of) a contact, with the addresses it has been seen at, mail
+counts, and any correspondent encryption keys held. The person's own state on a
+contact is a small set of markers: whether it is saved, a name of their own,
+notes, VIP, and blocked. This capability reads contacts, edits those markers,
+merges two contacts the person says are one (and separates them again), and
+ranks senders for the clean-up view (`SenderStats/*`).
+
+Contacts cannot be created or destroyed by a client.
+
+## Revision history
+
+| Revision | Release | Added |
+|---|---|---|
+| 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+
+## Capability object
+
+No capability-specific properties.
+
+| Property | Type | Description |
+|---|---|---|
+| `revision` | UnsignedInt | This capability's revision. |
+| `stability` | String | `"stable"`. |
+
+```json
+"urn:mailroom:contacts": { "revision": 1, "stability": "stable" }
+```
+
+## Methods
+
+Every method takes an optional `accountId` that must be the caller's own;
+anything else is `accountNotFound`. An API key restricted to some accounts is
+refused the contact methods it may otherwise call, because contacts are derived
+from every account's mail.
+
+### Contact/get
+
+Standard `/get` for Contact objects.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `ids` | Id[] or null | no | `null` or absent returns every contact. |
+| `properties` | String[] or null | no | The Contact properties to return; `id` is always returned. `null` returns all. |
+
+**Response**: `accountId`, `state`, `list` (Contact[]), `notFound` (String[]).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person; an API key with scope `contacts:read`; an app
+device.
+
+Example request:
+
+```json
+["Contact/get", { "ids": ["01JEXAMPLECONTACT0000000A"], "properties": ["name", "isVip", "addresses"] }, "c1"]
+```
+
+Example response:
+
+```json
+["Contact/get", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000",
+  "state": "s90",
+  "list": [{
+    "id": "01JEXAMPLECONTACT0000000A", "name": "Pat Example", "isVip": false,
+    "addresses": [{ "id": "01JEXAMPLEADDR000000000A", "address": "pat@example.net", "reachedMeAt": null }]
+  }],
+  "notFound": []
+}, "c1"]
+```
+
+### Contact/query
+
+Finds contacts. The default order is the autocomplete order.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `filter` | Object | no | See below. |
+| `sort` | Object[] | no | At most one: `{ "property": "name" or "lastMailAt", "isAscending": Boolean (default true) }`. More than one entry, or another property, is `unsupportedSort`. |
+| `position` | Int | no | Start offset; a negative value counts back from the end (RFC 8620 5.5). Default 0. |
+| `limit` | UnsignedInt | no | Page size; negative is `invalidArguments`. The server's maximum is 100 (a larger request is clamped and the answer carries `limit`). |
+| `calculateTotal` | Boolean | no | Accepted; `total` is always returned. |
+
+Filter conditions (all optional, combined with AND): `text` (substring of an
+address, the contact's learned name or the person's own name for it), `hasKey`
+(Boolean: at least one correspondent key held, or none), `address` (one exact
+address, case-insensitive), `isVip`, `isBlocked`, `isSaved` (Boolean each),
+`onlyCoRecipient` (Boolean: true means contacts whose addresses were only ever
+seen on other people's mail, never as a sender and never written to).
+
+**Response**: `accountId`, `queryState`, `canCalculateChanges` (always
+`false`), `position`, `total`, `ids`, and `limit` when the server used a limit
+other than the one requested.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `unsupportedSort`,
+`serverFail`.
+
+**Who may call it**: a person; an API key with `contacts:read` (its query always
+runs with a limit: 50 when none is sent, and never more than 100; the limit is
+echoed whenever it differs from the request); an app device.
+
+Example request:
+
+```json
+["Contact/query", { "filter": { "isSaved": true }, "sort": [{ "property": "name" }], "limit": 20 }, "c1"]
+```
+
+Example response:
+
+```json
+["Contact/query", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000",
+  "queryState": "s90", "canCalculateChanges": false,
+  "position": 0, "total": 1, "ids": ["01JEXAMPLECONTACT0000000A"]
+}, "c1"]
+```
+
+### Contact/changes
+
+Standard RFC 8620 `/changes` for Contact objects.
+
+**Arguments**: `accountId` (optional), `sinceState`, `maxChanges` (positive
+integer, optional; a key's call always runs with a bound).
+
+**Response**: `accountId`, `oldState`, `newState`, `hasMoreChanges`, `created`,
+`updated`, `destroyed` (Id[] each).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `cannotCalculateChanges`,
+`serverFail`.
+
+**Who may call it**: a person; an API key with `contacts:read`; an app device.
+
+Example request:
+
+```json
+["Contact/changes", { "sinceState": "s89" }, "c1"]
+```
+
+Example response:
+
+```json
+["Contact/changes", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000",
+  "oldState": "s89", "newState": "s90", "hasMoreChanges": false,
+  "created": [], "updated": ["01JEXAMPLECONTACT0000000A"], "destroyed": []
+}, "c1"]
+```
+
+### Contact/set
+
+Edits the person's own markers on a contact. Only update is available.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `ifInState` | String | no | Mismatch is `stateMismatch`. |
+| `create` | Map | no | Every entry is refused (`forbidden`): contacts are created from mail; use `isSaved`. |
+| `update` | Map of Id to patch | no | Patch properties: `isSaved` (Boolean), `userName` (String or null; at most 200 characters), `notes` (String; at most 4000 characters), `isVip` (Boolean), `isBlocked` (Boolean), `blockDestination` (`"junk"` or `"trash"`). Any other property is `invalidProperties`. |
+| `destroy` | Id[] | no | Every id is refused (`forbidden`). |
+
+**Response**: `accountId`, `oldState`, `newState`, `created` (always empty),
+`updated` (map of id to `null`), `destroyed` (always empty), `notCreated`,
+`notUpdated`, `notDestroyed`.
+
+**Method errors**: `invalidArguments`, `accountNotFound`, `stateMismatch`,
+`serverFail`.
+
+**Set errors**
+
+| Type | When |
+|---|---|
+| `forbidden` | On `create` or `destroy`. An API key setting `isVip`, `isBlocked` or `blockDestination`, or an app device doing so (a block decides whose mail is blocked; a VIP decides whose mail wakes the person; set these in a browser). `properties` names the property. |
+| `notFound` | The id does not parse or is not one of the person's contacts. |
+| `invalidPatch` | The patch is not an object. |
+| `invalidProperties` | A wrong type, an unsupported property, `blockDestination` not `junk` or `trash`, `userName` or `notes` too long, or `isVip` together with removing the contact from contacts in one change (`isVip`, `isSaved`). |
+
+**Who may call it**: a person; an API key with `contacts:write` (but not for
+`isVip`, `isBlocked`, `blockDestination`); an app device (same exclusion).
+
+Example request:
+
+```json
+["Contact/set", { "update": { "01JEXAMPLECONTACT0000000A": { "isSaved": true, "notes": "Met at the conference." } } }, "c1"]
+```
+
+Example response:
+
+```json
+["Contact/set", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000",
+  "oldState": "s90", "newState": "s91",
+  "created": {}, "updated": { "01JEXAMPLECONTACT0000000A": null }, "destroyed": [],
+  "notCreated": {}, "notUpdated": {}, "notDestroyed": {}
+}, "c1"]
+```
+
+### Contact/merge
+
+Merges contact `from` into contact `into`: the addresses and held keys of
+`from` move to `into`, and `from` is destroyed. Reversible with
+`Contact/separate`.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `into` | Id | yes | The contact that survives. |
+| `from` | Id | yes | The contact merged away. |
+| `ifInState` | String | no | Mismatch is `stateMismatch`. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | Id | |
+| `oldState`, `newState` | String | The Contact state before and after. |
+| `id` | Id | `into`. |
+| `destroyedId` | Id | `from`. |
+| `addressesMoved` | UnsignedInt | |
+| `keysMoved` | UnsignedInt | |
+| `keysCombined` | UnsignedInt | Held keys that were the same key on both contacts and became one. |
+
+**Errors**: `invalidArguments` (malformed id; `into` equals `from`),
+`notFound` ("no such contact": one that does not exist, was merged away, or is
+not the person's), `stateMismatch`, `notesTooLong` (the joined notes would pass
+4000 characters; the merge is refused rather than cutting the text),
+`accountNotFound`, `serverFail`.
+
+**Who may call it**: a person only. API keys: `forbidden` (not opened to keys).
+App devices: `browserRequired` (a merge can carry a block or VIP marker to
+another address).
+
+Example request:
+
+```json
+["Contact/merge", { "into": "01JEXAMPLECONTACT0000000A", "from": "01JEXAMPLECONTACT0000000B" }, "c1"]
+```
+
+Example response:
+
+```json
+["Contact/merge", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000", "oldState": "s91", "newState": "s92",
+  "id": "01JEXAMPLECONTACT0000000A", "destroyedId": "01JEXAMPLECONTACT0000000B",
+  "addressesMoved": 1, "keysMoved": 0, "keysCombined": 0
+}, "c1"]
+```
+
+### Contact/separate
+
+Moves addresses out of a contact into new contacts of their own (or back into a
+contact they were merged from).
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `id` | Id | yes | The contact to separate addresses from. |
+| `addressIds` | Id[] | yes | At least one, and not all, of the contact's address ids (`Contact.addresses[].id`). |
+| `ifInState` | String | no | Mismatch is `stateMismatch`. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | Id | |
+| `oldState`, `newState` | String | |
+| `id` | Id | The contact separated from. |
+| `created` | Id[] | The contacts created. |
+| `addressContacts` | Map of address id to contact id | Where each named address went. |
+| `keysMoved` | UnsignedInt | |
+| `restored` | Boolean | The separate took back every address of each merge the named addresses came in by, so those merges were undone on `id`: each field the merge wrote is back to its pre-merge value. A partial separate restores nothing and says `false`. |
+| `keptFields` | String[] | Fields a merge wrote that were changed after it, and were therefore kept (for example `displayName`, `userName`, `notes`, `isVip`, `isSaved`, `isBlocked`). Empty unless `restored`. |
+
+**Errors**: `invalidArguments` (malformed id; `addressIds` empty or containing
+a non-id; an address that is not one of the contact's; every address named,
+because a contact keeps at least one), `notFound`, `stateMismatch`,
+`accountNotFound`, `serverFail`.
+
+**Who may call it**: a person only; `forbidden` for API keys,
+`browserRequired` for app devices.
+
+Example request:
+
+```json
+["Contact/separate", { "id": "01JEXAMPLECONTACT0000000A", "addressIds": ["01JEXAMPLEADDR000000000B"] }, "c1"]
+```
+
+Example response:
+
+```json
+["Contact/separate", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000", "oldState": "s92", "newState": "s93",
+  "id": "01JEXAMPLECONTACT0000000A", "created": ["01JEXAMPLECONTACT0000000B"],
+  "addressContacts": { "01JEXAMPLEADDR000000000B": "01JEXAMPLECONTACT0000000B" },
+  "keysMoved": 0, "restored": true, "keptFields": []
+}, "c1"]
+```
+
+### SenderStats/get
+
+The clean-up ranking: the person's senders (or their domains, or their mailing
+lists) by volume or by neglect, in a window. Computed on demand and read-only:
+it has no state and writes nothing.
+
+Counted messages are the person's own, not deleted, not junk (by the rules a
+search applies by default), not drafts, with a From address, and not from the
+person themselves. A message is **neglected** when it is unread now, or when
+Mailroom recorded that the person archived it before reading it.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `groupBy` | String | no | `"address"` (default), `"domain"` or `"list"`. |
+| `sort` | String | no | `"volume"` (default) or `"neglect"` (neglected count first, then share). |
+| `sinceDays` | UnsignedInt or null | no | A positive whole number of days, at most 36500; `null` is all time. |
+| `position` | UnsignedInt | no | Offset into the ranking. |
+| `limit` | UnsignedInt | no | 1 to 200. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | Id | |
+| `groupBy`, `sort` | String | What was used. |
+| `sinceDays` | UnsignedInt or null | Echoed. |
+| `since` | UTCDate or null | The window's start, to pass back to `SenderStats/emailIds` so an action enumerates the window the row was counted in. |
+| `position` | UnsignedInt | |
+| `total` | UnsignedInt | The number of groups in the window. |
+| `list` | SenderStat[] | |
+
+**Errors**: `invalidArguments` (bad `groupBy`, `sort`, `sinceDays`,
+`position` or `limit`), `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person and an app device. API keys: `forbidden` (not
+opened to keys).
+
+Example request:
+
+```json
+["SenderStats/get", { "groupBy": "domain", "sort": "neglect", "sinceDays": 90, "limit": 20 }, "c1"]
+```
+
+Example response:
+
+```json
+["SenderStats/get", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000",
+  "groupBy": "domain", "sort": "neglect", "sinceDays": 90, "since": "2026-09-11T09:00:00Z",
+  "position": 0, "total": 1,
+  "list": [{
+    "key": "news.example.net", "displayName": "Example News", "total": 40, "unread": 38, "neglected": 38,
+    "neglectShare": 0.95, "lastReceivedAt": "2026-12-09T08:00:00Z", "addressCount": 1,
+    "addresses": [{ "address": "hello@news.example.net", "contactId": "01JEXAMPLECONTACT0000000C", "name": "Example News",
+      "isVip": false, "isBlocked": false, "correspondent": false }],
+    "unsubscribeEmailId": "01JEXAMPLEMESSAGE000000000", "actionable": true
+  }]
+}, "c1"]
+```
+
+### SenderStats/emailIds
+
+Lists the messages one ranking row counted, newest first, so a clean-up action
+(archive, move, block) acts on exactly that row's messages.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | |
+| `groupBy` | String | no | `"address"` (default), `"domain"` or `"list"`. |
+| `key` | String | yes | The row's `key`; it must be `actionable` (exactly one address, domain or list). |
+| `since` | UTCDate or null | no | The ranking's `since`. |
+| `position` | UnsignedInt | no | Offset. |
+| `limit` | UnsignedInt | no | 1 to 1000 (default 1000). |
+
+**Response**: `accountId`, `position`, `total` (messages in the row), `ids`
+(Id[]).
+
+**Errors**: `invalidArguments` (bad `groupBy`; a `key` that does not name
+exactly one address, domain or list; bad `since`, `position` or `limit`),
+`accountNotFound`, `serverFail`.
+
+**Who may call it**: a person and an app device. API keys: `forbidden`.
+
+Example request:
+
+```json
+["SenderStats/emailIds", { "groupBy": "domain", "key": "news.example.net", "since": "2026-09-11T09:00:00Z" }, "c1"]
+```
+
+Example response:
+
+```json
+["SenderStats/emailIds", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000", "position": 0, "total": 40,
+  "ids": ["01JEXAMPLEMESSAGE000000000"]
+}, "c1"]
+```
+
+## Objects
+
+### Contact
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | Id | |
+| `displayName` | String | The name learned from mail (may be empty). |
+| `name` | String | The name to show: the person's own `userName` when set, else `displayName`. |
+| `userName` | String or null | The person's own name for the contact. |
+| `notes` | String | The person's notes. |
+| `isSaved` | Boolean | Listed on the Contacts page. Set by sending to the contact, by `isSaved` or by `isVip`. |
+| `savedAt` | UTCDate or null | |
+| `inboundCount` | UnsignedInt | Sightings other than the person's own sent mail (mail from them, or mail they were a co-recipient of). Statistics, not synced state. |
+| `outboundCount` | UnsignedInt | Messages the person sent to them. |
+| `firstMailAt` | UTCDate or null | The earliest sighting across the contact's addresses. |
+| `lastMailAt` | UTCDate or null | The latest sighting. |
+| `addresses` | ContactAddress[] | |
+| `keys` | ContactKeySummary[] | Correspondent public keys held. |
+| `isVip` | Boolean | The person's marker. |
+| `isBlocked` | Boolean | New mail from a blocked contact's addresses goes to `blockDestination`; stored mail is not moved. |
+| `blockDestination` | String | `"junk"` or `"trash"`. |
+| `blockedAt` | UTCDate or null | |
+
+**ContactAddress**: `id` (Id, what `Contact/separate` names), `address`,
+`reachedMeAt` (String or null: the person's own address the correspondent
+reached them at, when known).
+
+**ContactKeySummary**: `fingerprint` (String), `kind` (see Vocabularies),
+`source` (String), `refused` (Boolean: the person chose to keep an older key
+rather than this one, so it is never encrypted to), `fetchedAt` (UTCDate: when
+the key was last seen). Public facts only.
+
+### SenderStat
+
+| Property | Type | Description |
+|---|---|---|
+| `key` | String | The address, domain or list id the row groups by. |
+| `displayName` | String | |
+| `total` | UnsignedInt | Counted messages. |
+| `unread` | UnsignedInt | |
+| `neglected` | UnsignedInt | See `SenderStats/get`. |
+| `neglectShare` | Number | `neglected / total`, rounded to 3 places. |
+| `lastReceivedAt` | UTCDate | |
+| `addressCount` | UnsignedInt | Distinct From addresses in the group. |
+| `addresses` | SenderAddress[] | At most 20, newest first. |
+| `unsubscribeEmailId` | Id or null | The newest message in the group carrying a List-Unsubscribe header. |
+| `actionable` | Boolean | The key can be searched for as exactly this row. A client offers no action on a row that is not. |
+
+**SenderAddress**: `address`, `contactId` (Id or null), `name` (String; empty
+when unknown), `isVip`, `isBlocked`, `correspondent` (Boolean: the person has
+written to this address).
+
+## Vocabularies
+
+Clients must tolerate unknown values.
+
+- `Contact.blockDestination`: `"junk"`, `"trash"`.
+- `ContactKeySummary.kind`: `"pgp"` (the only kind the server holds today).
+- `ContactKeySummary.source`: `"autocrypt"`, `"wkd"`, `"manual"`, `"keyserver"`.
+- `SenderStats` `groupBy`: `"address"`, `"domain"`, `"list"`; `sort`:
+  `"volume"`, `"neglect"`. These are closed for the arguments (anything else is
+  `invalidArguments`).
+- `Contact/query` sort property: `"name"`, `"lastMailAt"` (closed; others are
+  `unsupportedSort`).
+- `Contact/separate` `keptFields` names Contact properties.

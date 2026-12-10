@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:calendar",
+  "methods": {
+    "Email/replyToInvite": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "emailId": { "type": "string" },
+          "partstat": { "type": "string", "description": "accepted, tentative or declined (any case)" },
+          "sendAt": { "type": ["string", "null"], "description": "UTCDate, as EmailSubmission/set sendAt" }
+        },
+        "required": ["emailId", "partstat"]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "emailId": { "type": "string" },
+          "partstat": { "type": "string", "enum": ["ACCEPTED", "TENTATIVE", "DECLINED"] },
+          "submission": { "type": "object" },
+          "newState": { "type": "string" }
+        },
+        "required": ["accountId", "emailId", "partstat", "submission", "newState"],
+        "additionalProperties": true
+      }
+    }
+  }
+}

@@ -502,6 +502,26 @@ Each ships on its own and leaves the web app working.
   version of the same capability, and "too old" when it advertises none or a
   lower revision.
 
+## Implementation notes (increment 4)
+
+- **The reference is `docs/api/`**: an index, the compatibility rules, how to
+  authenticate, the deviations from the RFCs, and one page per
+  `urn:mailroom:*` capability (25 with `urn:mailroom:server`), each with a JSON
+  Schema file in `docs/api/schema/`.
+- **`TestExtensionsReferenceMatchesServer`** holds it to the code both ways:
+  every capability has a page whose stability and revision are the server's;
+  every method a Mailroom capability gates has a section and an argument and
+  response schema; nothing documents a method or capability the server lacks.
+  Probes: removing one method's section, and changing a page's stability, each
+  turn it red. It runs in the ordinary api unit tests, so it is required.
+- **What writing it found**: `Thread/set` accepts `ifInState` and ignores it,
+  and `ContactKey/set` has no state (issue #241, on the deviations page until
+  fixed); `urn:mailroom:compose`'s capability object is empty although a
+  comment says it carries the daily cap (the page follows the code).
+- **Merging the v1.108 line in** will turn the test red for the methods that
+  line adds (stuck changes, messages not imported) until their sections are
+  written: that is the test working.
+
 ## Consequences
 
 - An app in another repository gets the web client's sync engine, optimistic

@@ -1,0 +1,1400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:apikeys",
+  "$defs": {
+    "SetError": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "methods": {
+    "ApiKey/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "tokenHint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "accountIds": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "labelIds": {
+                  "type": "null"
+                },
+                "confirmScopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ratePerMinute": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "dailyBudget": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "suspendOnAnomaly": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "revokedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "suspendedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "suspendedReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "usedLastMinute": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "usedLast24h": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauthClient": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "redirectHost": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "families": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "lastUsedAt": {
+                        "type": "string"
+                      },
+                      "expiresAt": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "token": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "tokenHint",
+                "kind",
+                "scopes",
+                "accountIds",
+                "labelIds",
+                "confirmScopes",
+                "ratePerMinute",
+                "dailyBudget",
+                "suspendOnAnomaly",
+                "createdAt",
+                "lastUsedAt",
+                "revokedAt",
+                "suspendedAt",
+                "suspendedReason"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ApiKey/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Accepted and ignored."
+          },
+          "create": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mail:read",
+                      "mail:send",
+                      "mail:draft",
+                      "mail:move",
+                      "mail:delete",
+                      "labels:read",
+                      "labels:write",
+                      "search:read",
+                      "contacts:read",
+                      "contacts:write"
+                    ]
+                  },
+                  "minItems": 1
+                },
+                "accountIds": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "labelIds": {
+                  "type": "null"
+                },
+                "confirmScopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mail:send",
+                      "mail:delete"
+                    ]
+                  }
+                },
+                "ratePerMinute": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600
+                },
+                "dailyBudget": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20000
+                },
+                "suspendOnAnomaly": {
+                  "type": "boolean"
+                },
+                "suspended": {
+                  "type": "boolean"
+                },
+                "acknowledgeSendAndDelete": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "update": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mail:read",
+                      "mail:send",
+                      "mail:draft",
+                      "mail:move",
+                      "mail:delete",
+                      "labels:read",
+                      "labels:write",
+                      "search:read",
+                      "contacts:read",
+                      "contacts:write"
+                    ]
+                  },
+                  "minItems": 1
+                },
+                "accountIds": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "labelIds": {
+                  "type": "null"
+                },
+                "confirmScopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mail:send",
+                      "mail:delete"
+                    ]
+                  }
+                },
+                "ratePerMinute": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600
+                },
+                "dailyBudget": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20000
+                },
+                "suspendOnAnomaly": {
+                  "type": "boolean"
+                },
+                "suspended": {
+                  "type": "boolean"
+                },
+                "acknowledgeSendAndDelete": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "destroy": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Key ids to revoke."
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "tokenHint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "scopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "accountIds": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "labelIds": {
+                  "type": "null"
+                },
+                "confirmScopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ratePerMinute": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "dailyBudget": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "suspendOnAnomaly": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "revokedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "suspendedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "suspendedReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "usedLastMinute": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "usedLast24h": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "oauthClient": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "redirectHost": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "families": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      },
+                      "lastUsedAt": {
+                        "type": "string"
+                      },
+                      "expiresAt": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": true
+                  }
+                },
+                "token": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "tokenHint",
+                "kind",
+                "scopes",
+                "accountIds",
+                "labelIds",
+                "confirmScopes",
+                "ratePerMinute",
+                "dailyBudget",
+                "suspendOnAnomaly",
+                "createdAt",
+                "lastUsedAt",
+                "revokedAt",
+                "suspendedAt",
+                "suspendedReason"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "null"
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "ApiKey/getEvents": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "keyId": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string"
+                },
+                "cost": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "deletes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "sends": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "summary": {
+                  "type": "object"
+                },
+                "clientIp": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pendingActionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "errorType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "anomaly": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "keyId",
+                "at",
+                "method",
+                "outcome",
+                "cost",
+                "deletes",
+                "sends",
+                "summary",
+                "clientIp",
+                "pendingActionId",
+                "errorType",
+                "anomaly"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "suppressedRefusals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "keyId": {
+                  "type": "string"
+                },
+                "minute": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "keyId",
+                "minute",
+                "outcome",
+                "method",
+                "reason",
+                "count"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "list",
+          "suppressedRefusals"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "OAuthClient/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "redirectUris": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "redirectUris",
+                "createdAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "OAuthClient/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Accepted and ignored."
+          },
+          "create": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "redirectUris": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 10
+                }
+              },
+              "required": [
+                "name",
+                "redirectUris"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "update": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Every entry is refused."
+          },
+          "destroy": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Client ids to delete."
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "redirectUris": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "redirectUris",
+                "createdAt"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "updated": {
+            "type": "object"
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "OAuthFamily/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Accepted and ignored."
+          },
+          "create": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Every entry is refused."
+          },
+          "update": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Every entry is refused."
+          },
+          "destroy": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Family ids to revoke."
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object"
+          },
+          "updated": {
+            "type": "object"
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "PendingAction/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "states": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "accountId": {
+                  "type": "string"
+                },
+                "keyId": {
+                  "type": "string"
+                },
+                "keyName": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                },
+                "decidedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "emailIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "attachments": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "names": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "archive": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "subjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "recipients": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "to": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "cc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "bcc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "sendAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "accountId",
+                "keyId",
+                "kind",
+                "method",
+                "summary",
+                "state",
+                "createdAt",
+                "expiresAt",
+                "decidedAt",
+                "detail"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "PendingAction/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Accepted and ignored."
+          },
+          "create": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Every entry is refused."
+          },
+          "update": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "denied"
+                  ]
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "destroy": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Every id is refused."
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object"
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "result": {},
+                "error": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "state"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notUpdated": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          },
+          "notDestroyed": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/SetError"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}
