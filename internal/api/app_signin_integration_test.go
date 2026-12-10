@@ -506,7 +506,7 @@ func TestAppSignInEndToEndUnderDevAuth(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("authorize: %d %.300s", resp.StatusCode, body)
 	}
-	for _, want := range []string{"Mailroom for iOS", "apps.example.com", "Test phone", "Name given by the app",
+	for _, want := range []string{"Mailroom for iOS", "apps.example.com", "Test phone", "name given by the app",
 		"This app will be signed in as you on this device, with access to your mail, until you sign it out."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the consent page lacks %q: %s", want, body)

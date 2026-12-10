@@ -260,6 +260,18 @@ export interface SignedInDevice {
   lastSeenAt: string;
   lastAddr: string;
   isCurrent: boolean;
+  /** "browser" or "app" (ADR-061 §5). Absent from a server before v2.0: read it as "browser". */
+  kind?: "browser" | "app";
+  /** An app whose sign-in lapsed after 30 days unused: listed, and refused. */
+  expired?: boolean;
+  /** An app's verified name (the app's own words, cleaned by the server). */
+  clientName?: string;
+  /** The host that publishes the app's document, checked by the server. */
+  clientHost?: string;
+  /** The device name the app gave: shown as given by the app, never as fact. */
+  deviceName?: string;
+  /** The device's kind, as a label ("iOS", "Android", ...). */
+  platform?: string;
 }
 
 /**

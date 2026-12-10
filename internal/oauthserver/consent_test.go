@@ -48,6 +48,15 @@ func consentSamples() map[string]func(w *httptest.ResponseRecorder) {
 				RedirectHost: "tool.example.com", Groups: groups, AlsoGroups: also, ShowAck: true, AskHint: hint, Accounts: acct[:1],
 				Rate: 60, Budget: 500, Suspend: true, MaxRate: 600, MaxBudget: 20000})
 		},
+		"app-consent": func(w *httptest.ResponseRecorder) {
+			renderAppConsent(w, 200, appConsentView{RequestID: "req-8910", ClientName: "Mailroom for iPhone",
+				ClientHost: "apps.example.com", DeviceName: "Kitchen iPad", Platform: "iOS", ReturnTo: "apps.example.com"})
+		},
+		"app-consent-error": func(w *httptest.ResponseRecorder) {
+			renderAppConsent(w, 422, appConsentView{RequestID: "req-8911", ClientName: "Mailroom for Android",
+				ClientHost: "apps.example.com", DeviceName: "Work phone", Platform: "Android", ReturnTo: "apps.example.com",
+				Error: "This approval needs you to sign in again first. Start again from the app."})
+		},
 		"error": func(w *httptest.ResponseRecorder) {
 			errorPage(w, 400, "This approval has expired or was already used. Start again from the app.")
 		},

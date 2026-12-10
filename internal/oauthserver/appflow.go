@@ -232,21 +232,38 @@ func appViewFor(req store.NewOAuthRequest, rawID, errMsg string) appConsentView 
 		DeviceName: req.DeviceName, Platform: platformLabels[cleanPlatform(req.Platform)], ReturnTo: req.RedirectHost, Error: errMsg}
 }
 
-// The minimal consent page of increment 1 (the full page, with its accessibility
-// checks, is increment 2): ADR-061 section 1 step 5's words, a same-origin POST
-// behind the CSRF guard, framing refused, every client-supplied string rendered
-// as text by html/template. There is no scope choice.
+// The app consent page (ADR-061 section 1 step 5; the full page of increment 2).
+// The facts the person decides on, each labelled: the app's verified name and
+// the host that publishes its document, the device name marked as the app's own
+// words, where they return to; what signing in allows and what it never allows;
+// and the one check only the person can make, that they started this on their
+// own device just now. A same-origin POST behind the CSRF guard, framing
+// refused, every client-supplied string rendered as text by html/template.
+// There is no scope choice. The page's real output is a golden file
+// (testdata/app-consent.html) that the web lane runs axe over.
 var appConsentTmpl = template.Must(template.New("appconsent").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer"><title>Sign in an app - Mailroom</title><style>{{.CSS}}</style></head>
 <body><main>
-<h1>Sign in {{.ClientName}}?</h1>
+<h1>Sign in {{.ClientName}} on this device?</h1>
 {{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}
-<p><strong>{{.ClientName}}</strong> from <strong>{{.ClientHost}}</strong> asks to sign in to your Mailroom.</p>
-<p>The device is called <strong>{{.DeviceName}}</strong> (<span>{{.Platform}}</span>). <em>Name given by the app.</em></p>
+<p><strong>{{.ClientName}}</strong> asks to sign in to your Mailroom.</p>
+<dl class="facts">
+<dt>App</dt><dd>{{.ClientName}}</dd>
+<dt>Published by</dt><dd>{{.ClientHost}} <span class="hint">(checked: this site publishes the app's details)</span></dd>
+<dt>Device</dt><dd>{{.DeviceName}} <span class="hint">(name given by the app)</span></dd>
+<dt>Kind of device</dt><dd>{{.Platform}}</dd>
+<dt>After you decide</dt><dd>You go back to {{.ReturnTo}}</dd>
+</dl>
+<h2>What signing in allows</h2>
 <p>This app will be signed in as you on this device, with access to your mail, until you sign it out.</p>
-<p>After you decide, you are sent back to <strong>{{.ReturnTo}}</strong>.</p>
+<ul>
+<li>It can read, organise, send and delete your mail.</li>
+<li>It cannot create AI-tool keys, change your server filters, auto-reply or sending addresses, manage your private keys, or sign out your other devices.</li>
+<li>You can sign it out at any time in Settings, under Signed-in devices. It stops working at once.</li>
+</ul>
+<p class="warn" role="note">Only continue if you started signing in on your own device just now. If you did not, choose Deny.</p>
 <form method="post" action="/oauth/consent">
 <input type="hidden" name="request" value="{{.RequestID}}">
 <div class="actions"><button type="submit" class="primary" name="action" value="approve">Sign in this device</button>

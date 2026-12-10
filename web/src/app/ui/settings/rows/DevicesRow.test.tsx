@@ -214,3 +214,72 @@ describe("signing out", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 });
+
+// ADR-061 §5: a phone app signed in through the browser is one row, named by
+// its verified app name, with its device marked as the app's own words, the
+// host that publishes it, and a lapsed one marked signed out.
+const APP: SignedInDevice = {
+  id: "S-APP",
+  description: "Mailroom for iPhone on Kitchen iPad",
+  createdAt: "2026-10-25T00:00:00Z",
+  lastSeenAt: "2026-10-30T11:00:00Z",
+  lastAddr: "",
+  isCurrent: false,
+  kind: "app",
+  expired: false,
+  clientName: "Mailroom for iPhone",
+  clientHost: "apps.example.com",
+  deviceName: "Kitchen iPad",
+  platform: "iOS",
+};
+const LAPSED: SignedInDevice = {
+  ...APP,
+  id: "S-LAPSED",
+  clientName: "Mailroom for Android",
+  deviceName: "Old phone",
+  platform: "Android",
+  expired: true,
+  lastSeenAt: "2026-09-01T00:00:00Z",
+};
+
+describe("apps in the list", () => {
+  it("names an app by its app name, tags it, and marks the device name as the app's", () => {
+    render(loaded([THIS, APP]));
+    const item = [...host.querySelectorAll(".device-list > li")].map((li) => li.textContent ?? "")[1]!;
+    expect(item).toContain("Mailroom for iPhone");
+    expect(item).toContain("App");
+    expect(item).toContain("On Kitchen iPad (iOS)");
+    expect(item).toContain("(name given by the app)");
+    expect(item).toContain("Published by apps.example.com");
+    expect(item).not.toContain("Signed out");
+  });
+
+  it("marks a lapsed app as signed out and says why", () => {
+    render(loaded([THIS, LAPSED]));
+    const item = [...host.querySelectorAll(".device-list > li")].map((li) => li.textContent ?? "")[1]!;
+    expect(item).toContain("Signed out");
+    expect(item).toContain("Not used for 30 days");
+  });
+
+  it("signs an app out by id and names it as app on device", async () => {
+    render(loaded([THIS, APP]));
+    const b = [...document.body.querySelectorAll("button")].find(
+      (x) => x.getAttribute("aria-label") === "Sign out Mailroom for iPhone on Kitchen iPad",
+    );
+    expect(b).toBeDefined();
+    flushSync(() => b!.click());
+    await settle();
+    expect(signOut).toHaveBeenCalledWith(["S-APP"]);
+    expect(notify).toHaveBeenCalledWith({ kind: "info", message: "Signed out of Mailroom for iPhone on Kitchen iPad" });
+  });
+
+  it("a row from an older server (no kind) is a browser", () => {
+    render(loaded([THIS, PHONE]));
+    expect(text()).not.toContain("name given by the app");
+  });
+
+  it("passes axe with apps in the list", async () => {
+    render(loaded([THIS, APP, LAPSED, OLD]));
+    expect(await axeViolations()).toEqual([]);
+  });
+});
