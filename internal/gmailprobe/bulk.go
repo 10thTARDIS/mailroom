@@ -71,7 +71,7 @@ func (r *run) q9Bulk(ctx context.Context) error {
 // expected read-back, and one evidence line with the timings.
 func (r *run) bulkOnce(ctx context.Context, label string, set []sync.UID) (bool, string) {
 	n := len(set)
-	key := fmt.Sprintf("gmail_probe.bulk.%d.", n)
+	key := fmt.Sprintf("bulk.%d.", n)
 	// The same guard as every mutator in write.go: only a probe label.
 	if !r.ownsLabel(label) {
 		return false, fmt.Sprintf("size %d: refused, %q is not a probe label", n, label)

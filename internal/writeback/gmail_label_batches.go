@@ -44,9 +44,13 @@ import (
 	imapsync "mailroom/internal/sync"
 )
 
-// GmailLabelBatch is how many messages one STORE names. It is set from the
-// gmail-probe's measurement (Q9) of how Gmail answers one STORE over many
-// messages.
+// GmailLabelBatch is how many messages one STORE names. Measured with
+// gmail-probe Q9 on a consumer account (one connection, 2026-12): one STORE
+// over 10, 100, 500 and 1000 messages took about 0.4, 0.8, 3.4 and 6.8
+// seconds, every message confirmed, no refusal and no cap up to 1000. Time
+// grows with the count at about 7 ms a message after a fixed cost of a few
+// hundred milliseconds per command, so batches larger than this buy little
+// and make each command long; smaller ones pay the fixed cost more often.
 var GmailLabelBatch = 500
 
 // GmailLabelCopyStore is the store surface for message-by-message label work.
