@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.108.0-beta.7] — 2026-12-11
+
+**v1.108 beta 7: two fixes from testing beta 6, and a measurement.** The Delete dialog for a label now shows its whole message, and the refresh button tells you on screen when it cannot check yet. Under the hood, the Gmail probe can now measure how quickly Gmail changes a label on many messages at once, which sets how the next beta changes labels that Gmail does not show over IMAP.
+
 ### Fixes
 
 - **The Delete dialog for a label shows its whole message.** Its explanation ran off the right-hand side of the dialog; it now wraps.
