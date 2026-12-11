@@ -41,9 +41,9 @@ func compactUIDs(uids []UID) UIDSet {
 	out := UIDSet{{Start: u[0], Stop: u[0]}}
 	for _, x := range u[1:] {
 		last := &out[len(out)-1]
-		switch {
-		case x == last.Stop:
-		case x == last.Stop+1:
+		switch x {
+		case last.Stop:
+		case last.Stop + 1:
 			last.Stop = x
 		default:
 			out = append(out, UIDRange{Start: x, Stop: x})
