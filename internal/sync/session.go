@@ -447,6 +447,10 @@ type session struct {
 	// writes consult this before trusting the connection's selected state;
 	// see ensureWritableSelect.
 	writeSelected string
+	// writeUIDValidity is writeSelected's UIDVALIDITY from that SELECT; the
+	// set-wide Gmail label calls refuse to act when it is not the one the
+	// caller's UIDs belong to (gmail_set.go).
+	writeUIDValidity uint32
 
 	// keywordProbes is what every READ-WRITE SELECT this session issued said
 	// about new keywords, by mailbox: PERMANENTFLAGS contained `\*` (#740).
@@ -562,6 +566,7 @@ func (s *session) ensureWritableSelect(mailbox string) error {
 		return newOpError("select", err)
 	}
 	s.writeSelected = mailbox
+	s.writeUIDValidity = data.UIDValidity
 	s.noteKeywordProbe(mailbox, mapSelectData(mailbox, data).PermanentFlagsAllowNew)
 	return nil
 }

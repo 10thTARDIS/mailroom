@@ -168,3 +168,30 @@ func (s *StoreIntents) GmailLabelRenameSuperseded(ctx context.Context, accountID
 	})
 	return yes, err
 }
+
+var _ GmailLabelCopyStore = (*StoreIntents)(nil)
+
+// GmailLabelCopies lists the account's copies in All Mail whose Gmail label
+// state for name differs from Mailroom's.
+func (s *StoreIntents) GmailLabelCopies(ctx context.Context, accountID ulid.ULID, allMail, name string) ([]store.GmailLabelCopy, error) {
+	var out []store.GmailLabelCopy
+	err := s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		var err error
+		out, err = tx.GmailLabelCopies(ctx, accountID, allMail, name)
+		return err
+	})
+	return out, err
+}
+
+// RecordGmailLabelDeltas records one confirmed label change on many copies in
+// one transaction.
+func (s *StoreIntents) RecordGmailLabelDeltas(ctx context.Context, provenanceIDs []ulid.ULID, add, remove []string) error {
+	return s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		for _, id := range provenanceIDs {
+			if _, err := tx.RecordGmailLabelDelta(ctx, id, add, remove); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

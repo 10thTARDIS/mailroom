@@ -194,14 +194,12 @@ func TestGmailLabelDeleteOfAnAlreadyGoneLabelIsDone(t *testing.T) {
 	if r.state(in) != store.IntentApplied || res.Applied != 1 {
 		t.Fatalf("state = %s (%s)", r.state(in), r.st.intents[in.ID].DeadReason)
 	}
-	// One DELETE was tried and answered NONEXISTENT; nothing else happened.
-	if got := r.srv.MutatingCommands(); len(got) != 1 || !strings.HasPrefix(got[0], "DELETE") {
-		t.Errorf("commands = %q", got)
+	// Gmail does not list it and no message carries it (#37 follow-up): the
+	// messages were checked instead of asking Gmail to DELETE a folder, and
+	// there was nothing to change.
+	if got := r.srv.MutatingCommands(); len(got) != 0 {
+		t.Errorf("commands = %q, want none", got)
 	}
-	if !reflect.DeepEqual(r.st.labelDeleted, []string{"Never Existed"}) {
-		t.Errorf("baseline deletes = %q", r.st.labelDeleted)
-	}
-	assertExpungeOnlyInTrashOrSpam(t, r.srv)
 }
 
 // A rename of a label Gmail does not have is done too (no message carried it).
@@ -268,13 +266,15 @@ func TestGmailCaseCollisionRefusesEveryLabelWrite(t *testing.T) {
 	cp := copyOf(gmAll, m)
 	add := r.intent(store.IntentAddKeyword, intentPayload{Keyword: "work", Label: "work"}, cp)
 	rm := r.intent(store.IntentRemoveKeyword, intentPayload{Keyword: "work", Label: "Work"}, cp)
-	del := r.labelIntent(store.IntentDeleteLabel, intentPayload{Label: "Work"})
-	ren := r.labelIntent(store.IntentRenameLabel, intentPayload{LabelFrom: "Work", LabelTo: "Jobs"})
 	into := r.labelIntent(store.IntentRenameLabel, intentPayload{LabelFrom: "Receipts", LabelTo: "work"})
 
 	r.drain()
 
-	for name, in := range map[string]store.Intent{"add": add, "remove": rm, "delete": del, "rename": ren, "rename onto": into} {
+	// Every message label write, and a rename ONTO the shared name (a new
+	// pair), is refused. Deleting or renaming one of the pair is how the
+	// person resolves it, and is done message by message (see
+	// TestGmailDeletingOneOfACasePairLeavesTheOther).
+	for name, in := range map[string]store.Intent{"add": add, "remove": rm, "rename onto": into} {
 		if r.state(in) != store.IntentDead {
 			t.Errorf("%s: state = %s, want dead", name, r.state(in))
 		} else if !strings.Contains(r.st.intents[in.ID].DeadReason, "capitalisation") {

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -199,6 +200,12 @@ type fakeStore struct {
 	// (keyed by the lower-cased name; absent means 0), and the Record calls
 	// are logged as "from>to" / "name".
 	foldCounts map[string]int
+	// labelCopies is GmailLabelCopies' answer per lower-cased label name;
+	// a copy recorded by RecordGmailLabelDeltas for that name drops out, as
+	// the real store's baseline makes it match. labelDeltas logs each call.
+	labelCopies map[string][]store.GmailLabelCopy
+	labelDone   map[string]bool
+	labelDeltas []string
 	// labelNow maps a carried label name to what GmailLabelNameNow resolves
 	// it to ("" means gone); a name not in the map resolves to itself.
 	labelNow map[string]string
@@ -1558,5 +1565,28 @@ func (s *fakeStore) RecordGmailLabelRenamed(_ context.Context, _ ulid.ULID, from
 
 func (s *fakeStore) RecordGmailLabelDeleted(_ context.Context, _ ulid.ULID, name string) error {
 	s.labelDeleted = append(s.labelDeleted, name)
+	return nil
+}
+
+func (s *fakeStore) GmailLabelCopies(_ context.Context, _ ulid.ULID, _ string, name string) ([]store.GmailLabelCopy, error) {
+	var out []store.GmailLabelCopy
+	for _, c := range s.labelCopies[strings.ToLower(name)] {
+		if !s.labelDone[strings.ToLower(name)+"|"+c.ProvenanceID.String()] {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (s *fakeStore) RecordGmailLabelDeltas(_ context.Context, ids []ulid.ULID, add, remove []string) error {
+	if s.labelDone == nil {
+		s.labelDone = map[string]bool{}
+	}
+	for _, l := range append(append([]string{}, add...), remove...) {
+		for _, id := range ids {
+			s.labelDone[strings.ToLower(l)+"|"+id.String()] = true
+		}
+		s.labelDeltas = append(s.labelDeltas, fmt.Sprintf("+%v-%v x%d", add, remove, len(ids)))
+	}
 	return nil
 }

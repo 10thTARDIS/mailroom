@@ -235,6 +235,10 @@ type Result struct {
 	// add did not stick without one (whether STORE creates a missing label
 	// is UNVERIFIED, ADR-047).
 	LabelsCreated int
+	// LabelCopiesWritten counts messages whose Gmail label a rename or delete
+	// changed one by one, in batches (gmail_label_batches.go): a label Gmail
+	// hides from IMAP, or one of two labels differing only in case.
+	LabelCopiesWritten int
 	// Claimed is how many intents the pass claimed. A pass that claimed a full
 	// batch may have left more behind, which is the only thing Drain needs to
 	// know to decide whether to go round again.
@@ -254,6 +258,7 @@ func (r *Result) add(o Result) {
 	r.Reresolved += o.Reresolved
 	r.Relocated += o.Relocated
 	r.LabelsCreated += o.LabelsCreated
+	r.LabelCopiesWritten += o.LabelCopiesWritten
 	r.Claimed += o.Claimed
 }
 
