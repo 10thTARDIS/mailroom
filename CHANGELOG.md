@@ -9,6 +9,15 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Fixes
+
+- **The Delete dialog for a label shows its whole message.** Its explanation ran off the right-hand side of the dialog; it now wraps.
+- **The refresh button tells you when it cannot check yet.** Pressing ⟳ again within a minute of a check now says on screen when the next check is allowed, instead of doing nothing visible.
+
+### Under the hood
+
+- The Gmail probe (`mailroom-admin gmail-probe --write`, for a throwaway account only) now also measures how quickly Gmail adds and removes a label on many messages at once with a single command, from 10 up to 1,000 messages. That measurement sets how Mailroom batches label changes for labels Gmail does not show over IMAP.
+
 ## [1.108.0-beta.6] — 2026-12-10
 
 **v1.108 beta 6: what you do reaches Gmail straight away, refresh checks for new mail, and labels can be renamed and deleted.** A change made moments after moving a message (restoring it from Trash, say) now reaches Gmail at once. The refresh button asks the server to check your accounts right away instead of showing only what it already had. A new Labels section in Settings lets you rename and delete labels, which is also how to clear a stuck change for two labels that differ only in capital letters.
