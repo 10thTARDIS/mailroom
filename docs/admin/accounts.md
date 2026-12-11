@@ -184,9 +184,13 @@ In short: set `MAILROOM_OAUTH_GOOGLE_CLIENT_ID` / `_SECRET_FILE` and/or the Micr
 (the boot log prints the exact values as `redirect_uri`), and restart. A provider with only one of
 its id and secret stops the server.
 
-A connected Gmail account is currently **held with sync off** (health code `gmail_sync_pending`).
-Outlook and Microsoft 365 accounts sync straight away. Preview a Gmail mailbox read-only with
-`gmail-census`.
+A connected Gmail account **syncs, read-only**: changes made in Mailroom are not sent back to
+Gmail yet. Its first sync reads the mailbox size and shows it before importing (the import then
+runs newest first under a daily download budget). Each person must turn on **Show in IMAP** for
+Gmail's system labels (Settings, See all settings, Labels, System labels in Gmail on the web); if
+All Mail is hidden, sync is refused and the account's health says so (`gmail_all_mail_hidden`). It
+clears by itself once All Mail is visible. Outlook and Microsoft 365 accounts sync straight away.
+`gmail-census` previews a Gmail mailbox read-only.
 
 ## Ingest-only mode
 

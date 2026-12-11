@@ -129,14 +129,52 @@ type Report struct {
 	DedupChecked   int
 	DedupElsewhere int
 	NoMessageID    int
+
+	// SetupCodes are Gmail's "Show in IMAP" problems the LIST showed
+	// (gmaillabel.Setup*): a hidden All Mail blocks the census and the sync;
+	// a hidden Trash or Spam is a warning, and that mailbox is not counted.
+	SetupCodes []string
+}
+
+// CensusMailboxSummary is one mailbox's line of a CensusSummary.
+type CensusMailboxSummary struct {
+	Role     string `json:"role"`
+	Messages int    `json:"messages"`
+	Bytes    int64  `json:"bytes"`
+}
+
+// CensusSummary is the part of a census a person is shown before the first
+// import (Account/getHealth gmailImport.census), and what is stored for it.
+// Messages is exact (the server's EXISTS); EstimatedBytes is exact unless
+// Sampled, and then it is an extrapolation. Nothing in it names a message.
+type CensusSummary struct {
+	Messages            int                    `json:"messages"`
+	EstimatedBytes      int64                  `json:"estimatedBytes"`
+	Sampled             bool                   `json:"sampled"`
+	SampleLimit         int                    `json:"sampleLimit,omitempty"`
+	DailyBudgetBytes    int64                  `json:"dailyBudgetBytes"`
+	DaysAtHistoryBudget int                    `json:"daysAtHistoryBudget"`
+	Mailboxes           []CensusMailboxSummary `json:"mailboxes"`
+}
+
+// Summary projects the report onto what is shown and stored.
+func (r Report) Summary() CensusSummary {
+	cs := CensusSummary{
+		Messages: r.Messages, EstimatedBytes: r.EstimatedBytes, Sampled: r.Sampled, SampleLimit: r.Limit,
+		DailyBudgetBytes: r.DailyBudgetBytes, DaysAtHistoryBudget: r.DaysAtHistoryBudget,
+		Mailboxes: []CensusMailboxSummary{},
+	}
+	for _, m := range r.Mailboxes {
+		cs.Mailboxes = append(cs.Mailboxes, CensusMailboxSummary{Role: m.Role, Messages: m.Messages, Bytes: m.Bytes})
+	}
+	return cs
 }
 
 // ErrNotGmail is a server without X-GM-EXT-1.
 var ErrNotGmail = errors.New("gmailsync: the server does not advertise X-GM-EXT-1; it is not Gmail")
 
 // ErrAllMailHidden is a Gmail whose LIST has no \All mailbox.
-var ErrAllMailHidden = errors.New("gmailsync: this Gmail account does not show All Mail to IMAP; " +
-	"in Gmail's settings (Labels), turn on \"Show in IMAP\" for All Mail")
+var ErrAllMailHidden = errors.New("gmailsync: " + gmaillabel.SetupMessage(gmaillabel.SetupAllMailHidden))
 
 // Census reads an authenticated Gmail session and reports what an import
 // would do. It never downloads a body and never selects a label folder.
@@ -159,7 +197,7 @@ func Census(ctx context.Context, sess sync.ReadSession, st CensusStore, opt Cens
 		return r, fmt.Errorf("gmailsync: list: %w", err)
 	}
 	var targets []sync.Mailbox
-	hasAll := false
+	hasAll, hasTrash, hasJunk := false, false, false
 	for _, m := range list {
 		if m.HasAttr(sync.MailboxAttrNoSelect) || m.HasAttr(sync.MailboxAttrNonExistent) {
 			continue
@@ -169,11 +207,14 @@ func Census(ctx context.Context, sess sync.ReadSession, st CensusStore, opt Cens
 			hasAll = true
 			targets = append(targets, m)
 		case m.HasAttr(sync.MailboxAttrJunk), m.HasAttr(sync.MailboxAttrTrash):
+			hasTrash = hasTrash || m.HasAttr(sync.MailboxAttrTrash)
+			hasJunk = hasJunk || m.HasAttr(sync.MailboxAttrJunk)
 			targets = append(targets, m)
 		default:
 			r.NotSelected = append(r.NotSelected, m.Name)
 		}
 	}
+	r.SetupCodes = gmaillabel.SetupCodes(hasAll, hasTrash, hasJunk)
 	if !hasAll {
 		return r, ErrAllMailHidden
 	}
@@ -338,6 +379,7 @@ func (r Report) Write(w io.Writer) {
 		p("  SAMPLED: only the newest %d messages of each mailbox were read (%d of %d). Counts below are over the sample; bytes and days are EXTRAPOLATED estimates.",
 			r.Limit, r.Examined, r.Messages)
 	}
+	r.WriteSetup(w)
 	p("mailboxes synced (bodies would come only from these):")
 	for _, m := range r.Mailboxes {
 		p("  %-28s role=%-5s messages=%d examined=%d bytes=%d (%s)", m.Name, m.Role, m.Messages, m.Examined, m.Bytes, mb(m.Bytes))
@@ -394,6 +436,20 @@ func (r Report) Write(w io.Writer) {
 	} else {
 		p("dedup preview: of %d examined messages with a Message-ID, %d already exist in Mailroom outside this account; %d had no Message-ID to check",
 			r.DedupChecked, r.DedupElsewhere, r.NoMessageID)
+	}
+}
+
+// WriteSetup prints the "Show in IMAP" problems the LIST showed, one line each
+// (a blocking one says the account cannot be synced until it is fixed). It
+// prints nothing when every system mailbox was listed. Census returns the
+// report alongside ErrAllMailHidden, so the caller can say it even then.
+func (r Report) WriteSetup(w io.Writer) {
+	for _, c := range r.SetupCodes {
+		level := "WARNING"
+		if gmaillabel.SetupBlocks(c) {
+			level = "BLOCKED"
+		}
+		_, _ = fmt.Fprintf(w, "%s (%s): %s\n", level, c, gmaillabel.SetupMessage(c))
 	}
 }
 

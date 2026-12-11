@@ -73,6 +73,11 @@ type Message struct {
 	//   - LabelsTruncated: the response stops before FLAGS and the connection
 	//                      is dropped.
 	FlagFault string
+	// StashedLabels are the labels a message carried when it was moved into
+	// Trash. Gmail keeps them aside: while the message is in Trash it carries
+	// NO labels (Labels is empty), and untrashing it puts them back
+	// (ADR-047 §8, verified live). Set by the fake's MOVE into Trash.
+	StashedLabels []string
 	// MessageID is the Message-ID the ENVELOPE reports ("" = NIL).
 	MessageID string
 	// From is the From address the ENVELOPE reports ("" = NIL).
@@ -104,6 +109,12 @@ type Mailbox struct {
 	UIDValidity uint32
 	UIDNext     uint32
 	Messages    []*Message // ascending UID
+	// Hidden is a user label whose "Show in IMAP" is off: it exists (so
+	// CREATE of its name answers ALREADYEXISTS) but LIST does not show it and
+	// a STORE +X-GM-LABELS naming it answers OK without applying it. How real
+	// Gmail answers a STORE for such a label was not measured (ADR-047
+	// section 8); this is the hardest case, so the engine is proven against it.
+	Hidden bool
 }
 
 // Server is the fake. All exported fields may be set before the first
@@ -117,8 +128,9 @@ type Server struct {
 	// CondStore advertises CONDSTORE and serves MODSEQ / HIGHESTMODSEQ.
 	CondStore bool
 	// LabelChangeBumpsModSeq makes SetLabels bump the message's MODSEQ —
-	// the UNVERIFIED Gmail behaviour ADR-047 §4 depends on, switchable so a
-	// test can exercise both worlds.
+	// Gmail's behaviour, verified live (ADR-047 §8) and ADR-047 §4's primary
+	// change detection; switchable so a test can exercise the world where it
+	// does not (the label sweep is the safety net then).
 	LabelChangeBumpsModSeq bool
 
 	mu        gosync.Mutex
@@ -131,6 +143,9 @@ type Server struct {
 	// (tag stripped), and every message an EXPUNGE removed.
 	commands []string
 	expunged []string
+	// expungeCmds is every EXPUNGE / UID EXPUNGE command with the mailbox that
+	// was selected when it arrived (ExpungeCommands).
+	expungeCmds []string
 	// LabelCreate is how a STORE +X-GM-LABELS naming a user label that does
 	// not exist yet behaves — UNVERIFIED on real Gmail (ADR-047), so a test
 	// can exercise each world: LabelStoreCreates (the default, ""),
@@ -146,6 +161,11 @@ type Server struct {
 	// NoStoreModSeqBump makes a STORE of X-GM-LABELS leave the message's
 	// MODSEQ alone (the "label changes are invisible to CONDSTORE" world).
 	NoStoreModSeqBump bool
+	// RefuseSelect names a mailbox whose SELECT/EXAMINE the fake answers
+	// `NO [UNAVAILABLE]` (a provider outage on one folder). As the RFC says, a
+	// failed SELECT leaves the connection with NO mailbox selected, so a
+	// following UID STORE/MOVE/COPY is answered `BAD [CLIENTBUG]`.
+	RefuseSelect string
 	// NoMove withholds the MOVE capability.
 	NoMove bool
 	// NoUIDPlus withholds UIDPLUS (UID EXPUNGE).
@@ -463,7 +483,7 @@ func (c *conn) handle(tag, cmd, args string) bool {
 			pattern, _ = unquoteArg(rest)
 		}
 		for _, mb := range s.mailboxes {
-			if !globMatch(pattern, mb.Name) {
+			if mb.Hidden || !globMatch(pattern, mb.Name) {
 				continue
 			}
 			c.put(`* LIST (%s) "/" %s`, strings.Join(mb.Attrs, " "), quote(encodeMUTF7(mb.Name)))
@@ -513,6 +533,12 @@ func (c *conn) selectMailbox(tag, cmd, args string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.selects = append(s.selects, decoded)
+	// A failed SELECT/EXAMINE deselects whatever was selected (RFC 9051 §6.3.2).
+	c.selected = nil
+	if s.RefuseSelect != "" && decoded == s.RefuseSelect {
+		c.put("%s NO [UNAVAILABLE] Temporary failure, please retry (Failure)", tag)
+		return
+	}
 	mb := s.find(decoded)
 	if mb == nil {
 		c.put("%s NO [NONEXISTENT] Unknown Mailbox: %s (Failure)", tag, name)

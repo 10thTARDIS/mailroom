@@ -237,7 +237,10 @@ const en = {
   // viewer opened it, so a message with no attachment could not be forwarded.
   "action.forward": "Forward",
   "action.compose": "Compose",
-  "action.refresh": "Refresh",
+  "action.refresh": "Check for new mail",
+  "refresh.checking": "Checking for new mail…",
+  "refresh.wait": "Checked less than a minute ago. You can check again at {time}.",
+  "refresh.unavailable": "The server could not check for new mail now; showing what it already has.",
   "action.back": "Back to the list",
   "action.undo": "Undo",
   "action.close": "Close",
@@ -981,6 +984,15 @@ const en = {
   // It says what the address REVEALS, not "are you sure": the operator invented
   // this scheme on purpose, and the useful fact is that per-correspondent
   // addresses make the rest of them guessable.
+  // GMAIL WILL NOT SEND AS AN ADDRESS IT HAS NOT VERIFIED (ADR-047 section 8).
+  // Gmail rewrites a From that is not one of the account's "Send mail as"
+  // addresses to the account's own address, so the recipient sees a different
+  // sender than the one chosen here. Mailroom cannot read Gmail's list, so it
+  // says this for every different address, and says how to make it go away.
+  "compose.sendAs.warning":
+    "Gmail will send this from {account}, because {alias} is not set up as a 'Send mail as' address in Gmail.",
+  "compose.sendAs.fix":
+    "If you have added it in Gmail under Settings, Accounts, Send mail as, Gmail will send from it and you can ignore this.",
   "compose.aliasDisclosure.one":
     "{who} has not seen {alias} before — it shows how your addresses are made.",
   "compose.aliasDisclosure.other":
@@ -1105,9 +1117,66 @@ const en = {
   "health.delivery": "Delivery failures",
   "health.deliveryNone": "No recent delivery failures.",
   "health.deliveryCount": "{count} recent delivery failures:",
+  "health.importFailures": "Messages not imported",
+  "health.importFailuresNone": "Every message has been imported.",
+  "health.importFailures.setAside.one": "1 message could not be imported and has been set aside:",
+  "health.importFailures.setAside.other": "{count} messages could not be imported and have been set aside:",
+  "health.importFailures.retrying.one": "1 message could not be imported yet. Mailroom will try it again on its own.",
+  "health.importFailures.retrying.other": "{count} messages could not be imported yet. Mailroom will try them again on its own.",
+  "health.importFailures.item": "A message in {mailbox}",
+  "health.importFailures.itemRetrying": "A message in {mailbox} (trying again)",
+  "health.importFailures.failed": "Last tried {ago} ({date}), {attempts} attempts",
+  // The spoken label starts with the button's visible word (WCAG 2.5.3, label in
+  // name), so "click Retry" reaches it by voice.
+  "health.importFailures.retryLabel": "Retry importing this message: {what}",
+  "health.importFailures.dismissLabel": "Dismiss this message and stop trying to import it: {what}",
+  "health.importFailures.explain":
+    "The rest of the mailbox was imported around these. Retry tries again on the next sync, which helps after an update to Mailroom. Dismiss stops Mailroom asking for the message; it stays on your mail server.",
+  "health.importFailures.bounded": "Showing {shown} of {count}. Retry all and Dismiss all cover every one.",
+  "health.importFailures.summary.retry.one": "1 message will be tried again on the next sync.",
+  "health.importFailures.summary.retry.other": "{count} messages will be tried again on the next sync.",
+  "health.importFailures.summary.dismiss.one": "1 message dismissed.",
+  "health.importFailures.summary.dismiss.other": "{count} messages dismissed.",
+  "health.importFailures.summary.none": "Nothing needed changing.",
   "health.deadLetters": "Stuck changes",
   "health.deadLettersNone": "No stuck changes.",
   "health.deadLettersCount": "{count} changes could not be applied to the server:",
+  // Stuck changes can be retried or dismissed (#216).
+  "health.stuck.failed": "Failed {ago} ({date})",
+  "health.stuck.attempts": "Tried {count} times.",
+  "health.stuck.retry": "Retry",
+  "health.stuck.dismiss": "Dismiss",
+  "health.stuck.renameLabel": "Rename a label in Settings",
+  "health.stuck.retryAll": "Retry all",
+  "health.stuck.dismissAll": "Dismiss all",
+  "health.stuck.retryLabel": "Retry this change: {what}",
+  "health.stuck.dismissLabel": "Dismiss this change: {what}",
+  "health.stuck.bounded":
+    "Showing the {shown} most recent of {count}. Retry all and Dismiss all cover every one of them.",
+  "health.stuck.explain":
+    "Retry tries the change again. Dismiss gives up on it for good, and the change is never sent to your mail server.",
+  "health.stuck.working": "Working on it\u2026",
+  "health.stuck.failedCall": "That did not work: {error}",
+  "health.stuck.refusedWhy": "Not retried: {reason}",
+  "health.stuck.summary.requeued.one": "1 change will be tried again shortly.",
+  "health.stuck.summary.requeued.other": "{count} changes will be tried again shortly.",
+  "health.stuck.summary.resolved.one": "1 change was already done and has been cleared.",
+  "health.stuck.summary.resolved.other": "{count} changes were already done and have been cleared.",
+  "health.stuck.summary.refused.one": "1 change was not retried.",
+  "health.stuck.summary.refused.other": "{count} changes were not retried.",
+  "health.stuck.summary.dismissed.one": "1 change dismissed.",
+  "health.stuck.summary.dismissed.other": "{count} changes dismissed.",
+  "health.stuck.summary.gone": "That change is no longer listed as stuck.",
+  "health.stuck.op.move": "Move to another folder",
+  "health.stuck.op.+flag": "Set a flag",
+  "health.stuck.op.-flag": "Clear a flag",
+  "health.stuck.op.+kw": "Add a label",
+  "health.stuck.op.-kw": "Remove a label",
+  "health.stuck.op.append": "Save a copy to a folder",
+  "health.stuck.op.expunge": "Delete a message for good",
+  "health.stuck.op.label-rename": "Rename a label in Gmail",
+  "health.stuck.op.label-delete": "Delete a label in Gmail",
+  "health.stuck.op.other": "A change",
   "health.sendQuota": "Sends today",
   "health.sendQuotaMeter": "{sent} of {limit} sends used today",
   // Search staleness (spec §7, mailroom#41): one per-USER line, shown only when
@@ -1150,6 +1219,7 @@ const en = {
   "settings.appearance": "Appearance",
   "settings.accounts": "Accounts",
   "settings.areas": "Areas and drawers",
+  "settings.labels": "Labels",
   "settings.line": "The line",
   "settings.tray": "In-tray",
   "settings.identities": "Identities and signatures",
@@ -1166,6 +1236,7 @@ const en = {
   "settings.panel.accounts.more": "Provider, rules and removal",
   "settings.panel.areas": "Your areas",
   "settings.panel.areas.tabs": "Category tabs",
+  "settings.panel.labels": "Your labels",
   "settings.panel.learned": "Sorting from your moves",
   "settings.panel.line": "Line threshold",
   "settings.panel.tray": "In-tray reminders",
@@ -1233,6 +1304,8 @@ const en = {
   "settings.state.acctFailing": "not syncing",
   "settings.state.areas.one": "1 area",
   "settings.state.areas.other": "{count} areas",
+  "settings.state.labels.one": "1 label",
+  "settings.state.labels.other": "{count} labels",
   "settings.state.labelsNoArea.one": "1 label in no area",
   "settings.state.labelsNoArea.other": "{count} labels in no area",
   "settings.state.needSorting.one": "1 needs sorting",
@@ -1688,7 +1761,26 @@ const en = {
   "settings.account.gmailImport.eta":
     "About {days} more days, paced to stay within Google's daily download limit.",
   "settings.account.gmailImport.etaSoon": "Should finish within a day.",
+  "settings.account.gmailImport.paused":
+    "Paused for today: the import has used its share of Gmail's daily download allowance. It carries on around {time}.",
   "settings.account.gmailImport.done": "Your Gmail history is fully imported.",
+  // The size Mailroom reads BEFORE it downloads anything from a newly connected
+  // Gmail account (#3), shown until the first messages arrive.
+  "settings.account.gmailImport.census":
+    "Mailroom has checked your Gmail before importing it: {count} messages, about {size}.",
+  "settings.account.gmailImport.censusSampled":
+    "Mailroom has checked your Gmail before importing it: {count} messages, roughly {size} (estimated from the newest messages).",
+  "settings.account.gmailImport.censusPace":
+    "Importing starts in a few minutes, newest first, paced to stay within Google's daily download limit: about {days} days. Pause sync to stop it.",
+  "settings.account.gmailImport.censusPaceOneDay":
+    "Importing starts in a few minutes, newest first, and should finish within a day. Pause sync to stop it.",
+  "settings.account.gmailImport.sizeGb": "{n} GB",
+  "settings.account.gmailImport.sizeMb": "{n} MB",
+  // A Gmail account whose system labels are hidden from IMAP (Gmail's "Show in
+  // IMAP" setting). The server's own sentence names the exact setting; these
+  // only head it.
+  "settings.account.gmailSetup.blocking": "Gmail is not sharing All Mail with Mailroom",
+  "settings.account.gmailSetup.warning": "Gmail setting to check",
 
   // Ingest-only mode (ADR-028, #521). The status line reads the EFFECTIVE
   // flag from health, not the checkbox's own column — the two can disagree
@@ -1780,6 +1872,27 @@ const en = {
   "settings.account.remove.confirm": "Remove the account",
 
   // ---- AREAS AND DRAWERS (#374 increment 3) -------------------------------
+  // SETTINGS -> LABELS: rename and delete your own labels.
+  "settings.labels.tableCaption": "Your labels, with Rename and Delete for each",
+  "settings.labels.col.label": "Label",
+  "settings.labels.col.actions": "Actions",
+  "settings.labels.noneYet": "You have no labels yet.",
+  "settings.labels.rename": "Rename",
+  "settings.labels.renameNamed": "Rename {name}",
+  "settings.labels.deleteShort": "Delete",
+  "settings.labels.deleteNamed": "Delete {name}",
+  "settings.labels.nameEmpty": "A label needs a name.",
+  "settings.labels.nameUnchanged": "That is already the label's name.",
+  "settings.labels.nameTaken":
+    "Another label is already called {other}. Labels that differ only in capital letters count as the same name, and Gmail treats them as one label.",
+  "settings.labels.renameFailed": "Could not rename that label",
+  "settings.labels.deleteFailed": "Could not delete that label",
+  "settings.labels.ownedByArea": "The area {area} owns this label, so it cannot be deleted here. Delete the area first, or rename the label instead.",
+  "settings.labels.openAreas": "Open Areas and drawers",
+  "settings.labels.delete.title": "Delete the label {name}?",
+  "settings.labels.delete.body":
+    "The label is removed from every message that carries it, in Mailroom and, for a Gmail account with writeback on, in Gmail. No message is deleted. Areas or rules that used this label stop using it.",
+  "settings.labels.delete.confirm": "Delete the label",
   "settings.areas.default": "Default drawer period",
   "settings.areas.default.value.one":
     "New areas, and every area still set to the default, auto-archive after 1 day.",

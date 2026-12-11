@@ -121,6 +121,7 @@ import { OutOfOfficeBody, useOutOfOffice } from "../settings/rows/OutOfOfficeRow
 import { outOfOfficeFacts } from "../settings/outOfOffice";
 import { AccountsBody, AccountsMore } from "../settings/rows/AccountsRow";
 import { AreasBody, LearnedBody } from "../settings/rows/AreasRow";
+import { LabelsBody } from "../settings/rows/LabelsRow";
 import { RulesAndFilters } from "../settings/rows/RulesAndFilters";
 import { LineBody } from "../settings/rows/LineRow";
 import { TrayBody } from "../settings/rows/TrayRow";
@@ -544,6 +545,16 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       // other control (it was behind a "more" until beta 4); reachable from here so
       // #373's `#/settings/category-tabs` lost nothing.
       extra: <CategoryTabsBody />,
+      wide: true,
+    }),
+    labels: row({
+      id: "labels",
+      title: t("settings.panel.labels"),
+      name: t("settings.labels"),
+      scopes: ["login"],
+      facts: Object.keys(state.labels).length > 0 ? [fact(tCount("settings.state.labels", Object.keys(state.labels).length))] : [],
+      values: Object.values(state.labels).map((l) => l.name),
+      body: <LabelsBody />,
       wide: true,
     }),
     learned: row({

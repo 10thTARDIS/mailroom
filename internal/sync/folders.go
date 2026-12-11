@@ -195,6 +195,7 @@ func (s *session) deselect(mailbox string, force bool) (bool, error) {
 		return false, nil
 	}
 	s.writeSelected = ""
+	s.writeUIDValidity = 0
 	return true, nil
 }
 

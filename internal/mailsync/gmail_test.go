@@ -13,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/gmaillabel"
+	"mailroom/internal/gmailsync"
 	"mailroom/internal/ingest"
 	"mailroom/internal/sync"
 	"mailroom/internal/sync/gmailtest"
@@ -40,6 +42,11 @@ type gmailStore struct {
 	sweepNext map[ulid.ULID]int64
 	charges   []charge // every metered charge, in order
 	scopeOff  map[ulid.ULID]bool
+
+	// The Gmail setup state and the census-first result (gmail_live_test.go).
+	setups    [][]string // every RecordGmailSetup, in order
+	census    *gmailsync.CensusSummary
+	censusErr error // RecordGmailCensus fails with this
 }
 
 type charge struct {
@@ -153,13 +160,15 @@ type gmailIngester struct {
 	readings map[int64][][]string
 	// poison UIDs fail Ingest every time (a message ingest cannot store).
 	poison map[int64]bool
+	// outage UIDs fail Ingest with the scanner unreachable (#228 review).
+	outage map[int64]bool
 	// preflight is what Preflight answers (the quota/scanner pause).
 	preflight error
 }
 
 func newGmailIngester() *gmailIngester {
 	return &gmailIngester{fakeIngester: newFakeIngester(), labels: map[int64][]string{}, changes: map[int64][]string{},
-		readings: map[int64][][]string{}, poison: map[int64]bool{}}
+		readings: map[int64][][]string{}, poison: map[int64]bool{}, outage: map[int64]bool{}}
 }
 
 func (g *gmailIngester) Preflight(context.Context, ulid.ULID) error { return g.preflight }
@@ -167,8 +176,11 @@ func (g *gmailIngester) Preflight(context.Context, ulid.ULID) error { return g.p
 var _ Preflighter = (*gmailIngester)(nil)
 
 func (g *gmailIngester) Ingest(ctx context.Context, u ulid.ULID, dek []byte, dekID ulid.ULID, raw []byte, prov ingest.Provenance) (ingest.Result, error) {
+	if prov.MailboxID == g.allMail && g.outage[prov.UID] {
+		return ingest.Result{}, ingest.ErrScannerUnavailable
+	}
 	if prov.MailboxID == g.allMail && g.poison[prov.UID] {
-		return ingest.Result{}, errors.New("poison: ingest cannot store this message")
+		return ingest.Result{}, fmt.Errorf("poison: ingest cannot store this message: %w", &pgconn.PgError{Code: "22021"})
 	}
 	if prov.Gmail != nil && prov.MailboxID == g.allMail {
 		g.readings[prov.UID] = append(g.readings[prov.UID], prov.Gmail.Labels)

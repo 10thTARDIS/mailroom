@@ -198,3 +198,18 @@ type MailboxStore interface {
 	// non-mail folder (Calendar, Contacts, …) the first time it is listed.
 	SetSyncScopeOff(ctx context.Context, userID, mailboxID ulid.ULID) error
 }
+
+// IngestFailureStore records the messages a fetch could not ingest (#228,
+// store/ingest_failures.go). It is separate from MailboxStore so a store
+// without it still satisfies the engine; the engine then keeps the old rule
+// (the first ingest failure fails the fetch).
+type IngestFailureStore interface {
+	// IngestFailureStates is the recorded state of each failure with a UID
+	// in [lo, hi] in the mailbox generation.
+	IngestFailureStates(ctx context.Context, userID, mailboxID ulid.ULID, uidValidity, lo, hi int64) (map[int64]string, error)
+	// RecordIngestFailures counts one failed attempt for each and returns the
+	// UIDs set aside after it.
+	RecordIngestFailures(ctx context.Context, userID, accountID, mailboxID ulid.ULID, uidValidity int64, failed []store.FailedUID) ([]int64, error)
+	// ClearIngestFailures forgets messages that have now been ingested.
+	ClearIngestFailures(ctx context.Context, userID, mailboxID ulid.ULID, uidValidity int64, uids []int64) error
+}

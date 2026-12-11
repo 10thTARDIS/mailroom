@@ -9,6 +9,8 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/gmaillabel"
+	"mailroom/internal/gmailsync"
 	"mailroom/internal/oauthmail"
 	"mailroom/internal/store"
 )
@@ -53,6 +55,8 @@ const (
 	healthMaxRecentFailures = 10
 	// healthMaxDeadReasons bounds the distinct dead-letter reasons per account.
 	healthMaxDeadReasons = 10
+	// healthMaxStuckItems bounds the stuck changes listed individually.
+	healthMaxStuckItems = 50
 	// scannerHealthTimeout caps the live VERSION call this endpoint makes. A
 	// health panel that hangs because a sidecar is slow has become the outage it
 	// was built to report.
@@ -87,6 +91,21 @@ type healthDeliveryFailures struct {
 type healthDeadLetters struct {
 	Count   int      `json:"count"`
 	Reasons []string `json:"reasons"`
+	// Items are the stuck changes themselves, newest failure first, so the panel
+	// can offer Retry and Dismiss on each (Account/retryStuckChanges,
+	// Account/dismissStuckChanges). Bounded at healthMaxStuckItems; Count is
+	// always the full total, and "all" acts on every one of them.
+	Items []healthStuckItem `json:"items"`
+}
+
+// healthStuckItem is one stuck change. Op is the writeback op ("move", "+flag",
+// ...); Reason is why it gave up; FailedAt is when.
+type healthStuckItem struct {
+	ID       string `json:"id"`
+	Op       string `json:"op"`
+	Reason   string `json:"reason"`
+	FailedAt string `json:"failedAt"`
+	Attempts int    `json:"attempts"`
 }
 
 type healthSendQuota struct {
@@ -130,7 +149,10 @@ type accountHealth struct {
 	SyncStatus       healthSyncStatus       `json:"syncStatus"`
 	DeliveryFailures healthDeliveryFailures `json:"deliveryFailures"`
 	DeadLetters      healthDeadLetters      `json:"deadLetters"`
-	SendQuota        healthSendQuota        `json:"sendQuota"`
+	// ImportFailures are messages sync could not import (#228): retried
+	// alone by sync, set aside after the third failure. Always present.
+	ImportFailures healthImportFailures `json:"importFailures"`
+	SendQuota      healthSendQuota      `json:"sendQuota"`
 	// Writeback is genuinely per-account (unlike searchStalenessSeconds and
 	// attachmentScanner below, which are per-USER and live on the envelope):
 	// two accounts on the same user can be in different modes.
@@ -157,6 +179,12 @@ type accountHealth struct {
 	// daily meter, never stored, so it owes no change_log row. Omitted for
 	// every other account.
 	GmailImport *healthGmailImport `json:"gmailImport,omitempty"`
+	// GmailSetup lists the Gmail "Show in IMAP" problems the account's last
+	// Gmail pass found (#3, ADR-047 §8), blocking first; absent when Gmail
+	// listed All Mail, Trash and Spam. Operational state read on demand, so no
+	// change_log row; it clears by itself on the first pass that finds the
+	// system label visible.
+	GmailSetup []healthGmailSetup `json:"gmailSetup,omitempty"`
 	// SendBlocked says the account is RECEIVE-ONLY: its provider refuses to
 	// take mail from it as a policy (ADR-046 §12; code "smtp_auth_disabled"
 	// is Microsoft's 5.7.139), since when, and the text to show. Operational
@@ -184,6 +212,65 @@ func sendBlockedOf(h store.AccountHealth) *healthSendBlocked {
 	return sb
 }
 
+// healthGmailSetup is one Gmail "Show in IMAP" problem: a stable code, whether
+// it stops the sync (All Mail hidden) or only warns (Trash or Spam hidden), the
+// plain-English text naming the Gmail setting to change, and when it was last
+// checked.
+type healthGmailSetup struct {
+	Code      string `json:"code"`
+	Blocking  bool   `json:"blocking"`
+	Message   string `json:"message"`
+	CheckedAt string `json:"checkedAt,omitempty"`
+}
+
+// gmailSetupOf projects a health row's recorded setup codes, or nil.
+func gmailSetupOf(h store.AccountHealth) []healthGmailSetup {
+	var out []healthGmailSetup
+	for _, c := range h.GmailSetup {
+		msg := gmaillabel.SetupMessage(c)
+		if msg == "" {
+			continue // a code from a newer server: say nothing rather than guess
+		}
+		e := healthGmailSetup{Code: c, Blocking: gmaillabel.SetupBlocks(c), Message: msg}
+		if h.GmailSetupAt != nil {
+			e.CheckedAt = jmapDate(*h.GmailSetupAt)
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// healthGmailCensus is the size report read BEFORE a Gmail account's first
+// import downloaded anything (census-first, ADR-047 §6). messages is the
+// server's own count; estimatedBytes is exact unless sampled; daysAtBudget is
+// the import's pace at the history share of the daily budget.
+type healthGmailCensus struct {
+	Messages         int    `json:"messages"`
+	EstimatedBytes   int64  `json:"estimatedBytes"`
+	Sampled          bool   `json:"sampled"`
+	DailyBudgetBytes int64  `json:"dailyBudgetBytes"`
+	DaysAtBudget     int    `json:"daysAtBudget"`
+	TakenAt          string `json:"takenAt,omitempty"`
+}
+
+// gmailCensusOf decodes a stored census, or nil (none, or unreadable: the
+// panel then simply has no census to show).
+func gmailCensusOf(h store.AccountHealth) *healthGmailCensus {
+	if len(h.GmailCensus) == 0 {
+		return nil
+	}
+	var cs gmailsync.CensusSummary
+	if err := json.Unmarshal(h.GmailCensus, &cs); err != nil {
+		return nil
+	}
+	c := &healthGmailCensus{Messages: cs.Messages, EstimatedBytes: cs.EstimatedBytes, Sampled: cs.Sampled,
+		DailyBudgetBytes: cs.DailyBudgetBytes, DaysAtBudget: cs.DaysAtHistoryBudget}
+	if h.GmailCensusAt != nil {
+		c.TakenAt = jmapDate(*h.GmailCensusAt)
+	}
+	return c
+}
+
 // healthGmailImport is the newest-first Gmail import's progress.
 //
 // messagesOnServer is the sum of All Mail, Spam and Trash's message counts at
@@ -201,6 +288,15 @@ type healthGmailImport struct {
 	DailyBudgetBytes       int64  `json:"dailyBudgetBytes"`
 	RemainingEstimateBytes *int64 `json:"remainingEstimateBytes"`
 	EtaDays                *int   `json:"etaDays"`
+	// Census is the size read before the first body was downloaded; null
+	// before it ran (and for an account that predates it).
+	Census *healthGmailCensus `json:"census"`
+	// PausedForBudget is true while history is incomplete and the last 24
+	// hours' downloads have used the import's share of the daily budget
+	// (#228): the import is waiting, not stuck. ResumesAt is when the
+	// rolling window next has room, or null when it is not paused.
+	PausedForBudget bool    `json:"pausedForBudget"`
+	ResumesAt       *string `json:"resumesAt"`
 }
 
 // WithGmailDailyBudget sets the budget Account/getHealth's Gmail import
@@ -502,6 +598,18 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 					budget = defaultGmailDailyBudget
 				}
 				entry.GmailImport = gmailImportOf(p, budget)
+				entry.GmailImport.Census = gmailCensusOf(healthByID[ac.ID])
+				if !p.HistoryComplete {
+					at, err := tx.DownloadResumesAt(ctx, ac.ID, now, budget*9/10) // history's share
+					if err != nil {
+						return &MethodError{Type: errServerFail, Description: err.Error()}
+					}
+					if at != nil {
+						s := jmapDate(*at)
+						entry.GmailImport.PausedForBudget, entry.GmailImport.ResumesAt = true, &s
+					}
+				}
+				entry.GmailSetup = gmailSetupOf(healthByID[ac.ID])
 			}
 			var grant *store.OAuthGrant
 			if g, ok := grants[ac.ID]; ok {
@@ -535,7 +643,7 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 			if err != nil {
 				return &MethodError{Type: errServerFail, Description: err.Error()}
 			}
-			dl := healthDeadLetters{Count: len(dead), Reasons: []string{}}
+			dl := healthDeadLetters{Count: len(dead), Reasons: []string{}, Items: stuckItemsOf(dead)}
 			seen := make(map[string]bool, len(dead))
 			for _, in := range dead {
 				if in.DeadReason == "" || seen[in.DeadReason] {
@@ -548,6 +656,11 @@ func (a *API) accountGetHealth(ctx context.Context, userID ulid.ULID, rawArgs js
 				}
 			}
 			entry.DeadLetters = dl
+
+			// Messages sync could not import (#228).
+			if entry.ImportFailures, err = importFailuresOf(ctx, tx, ac.ID); err != nil {
+				return &MethodError{Type: errServerFail, Description: err.Error()}
+			}
 
 			// Today's outbound spend vs. the provider cap.
 			sent, limit, err := tx.OutboundUsage(ctx, ac.ID)

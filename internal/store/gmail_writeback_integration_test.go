@@ -8,7 +8,8 @@ package store
 // increment 5b): the echo suppression (RecordGmailLabelDelta against the read
 // path's diff), All Mail as a Gmail account's Archive, a Mailroom archive
 // that Gmail can still undo, the label name carried on a label intent, and
-// the hold that keeps every Gmail intent suppressed while the switch is off.
+// the lifted writeback hold (intents are born pending, and held-period rows stay
+// suppressed).
 
 import (
 	"context"
@@ -196,8 +197,8 @@ func TestGmailArchiveRoundTrip(t *testing.T) {
 	if p["mailbox"] != "[Gmail]/All Mail" || p["target_role"] != "archive" {
 		t.Errorf("move payload = %s", payload)
 	}
-	if state != "suppressed" {
-		t.Errorf("intent state = %s: the Gmail writeback switch is off, so it must be suppressed", state)
+	if state != "pending" {
+		t.Errorf("intent state = %s: the Gmail writeback switch is on, so it must be pending", state)
 	}
 
 	prov := f.provID(t, m, f.allMail)
@@ -243,10 +244,10 @@ func TestArchiveRoleIsAllMailOnlyForGmailOAuth(t *testing.T) {
 
 // TestGmailLabelIntentCarriesTheName: a label's ±kw intent carries the label
 // NAME (what Gmail writeback writes) beside its keyword atom, and on a Gmail
-// OAuth account it is born suppressed while the switch is off.
+// OAuth account with writeback on it is born pending (the hold is lifted).
 func TestGmailLabelIntentCarriesTheName(t *testing.T) {
-	if GmailWritebackReady {
-		t.Skip("the switch is on; the suppression half of this test describes the held state")
+	if !GmailWritebackReady {
+		t.Skip("the switch is off; this test describes the lifted state")
 	}
 	f := newGmailFixture(t)
 	m := f.message(t, "named", "")
@@ -265,34 +266,38 @@ func TestGmailLabelIntentCarriesTheName(t *testing.T) {
 	if p["label"] != "Été 2026" || p["keyword"] == "" {
 		t.Errorf("payload = %s, want the label name and its atom", payload)
 	}
-	if state != "suppressed" {
-		t.Errorf("state = %s, want suppressed (GmailWritebackReady is false)", state)
+	if state != "pending" {
+		t.Errorf("state = %s, want pending (GmailWritebackReady is true)", state)
 	}
 }
 
-// TestPurgeNeverPromotesAnExpungeForAHeldGmailAccount (#911 review): the
-// Gmail writeback hold counts as writeback off for purge, whatever the
-// account's column says.
-func TestPurgeNeverPromotesAnExpungeForAHeldGmailAccount(t *testing.T) {
-	if GmailWritebackReady {
-		t.Skip("the switch is on; this test describes the held state")
-	}
+// TestPurgeExpungeFollowsTheGmailAccountsColumn: with the switch on, the Gmail
+// writeback hold no longer shadows a Gmail account's purge, but the account's
+// own writeback_enabled column still does.
+func TestPurgeExpungeFollowsTheGmailAccountsColumn(t *testing.T) {
 	f := newGmailFixture(t) // the Gmail account has writeback_enabled = true
 	m := f.message(t, "trashed", "")
 	f.prov(t, m, f.gmail, f.trash, 3)
-	var (
-		ids  []ulid.ULID
-		skip ExpungeSkip
-	)
-	if err := f.st.UserTx(context.Background(), f.user, func(tx *UserTx) error {
-		var err error
-		ids, skip, err = tx.ExpungeableAccountIDs(context.Background(), m)
-		return err
-	}); err != nil {
-		t.Fatal(err)
+	expungeable := func() ([]ulid.ULID, ExpungeSkip) {
+		var (
+			ids  []ulid.ULID
+			skip ExpungeSkip
+		)
+		if err := f.st.UserTx(context.Background(), f.user, func(tx *UserTx) error {
+			var err error
+			ids, skip, err = tx.ExpungeableAccountIDs(context.Background(), m)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return ids, skip
 	}
-	if len(ids) != 0 || skip != ExpungeSkipShadowed {
-		t.Errorf("expungeable = %v (skip %q), want none, shadowed", ids, skip)
+	if ids, skip := expungeable(); len(ids) != 1 || ids[0] != f.gmail || skip != ExpungeSkipNone {
+		t.Errorf("expungeable = %v (skip %q), want the Gmail account", ids, skip)
+	}
+	f.exec(t, `UPDATE app.accounts SET writeback_enabled = false WHERE id = $1`, f.gmail.String())
+	if ids, skip := expungeable(); len(ids) != 0 || skip != ExpungeSkipShadowed {
+		t.Errorf("expungeable with writeback off = %v (skip %q), want none, shadowed", ids, skip)
 	}
 }
 

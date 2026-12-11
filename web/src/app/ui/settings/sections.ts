@@ -47,6 +47,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
     name: "settings.group.sorting",
     sections: [
       { id: "areas", name: "settings.areas", rows: ["areas"] },
+      { id: "labels", name: "settings.labels", rows: ["labels"] },
       { id: "line", name: "settings.line", rows: ["line"] },
       { id: "learned", name: "settings.learned.title", rows: ["learned"] },
       { id: "rules", name: "settings.rulesAndFilters", rows: ["rules"] },

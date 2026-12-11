@@ -3288,6 +3288,51 @@ export interface AccountDeliveryFailures {
 export interface AccountDeadLetters {
   count: number;
   reasons: string[];
+  /** The stuck changes themselves, newest failure first, bounded by the server
+   * (`count` is the full total). Absent from a server that predates retry and
+   * dismiss (#216). */
+  items?: StuckChange[];
+}
+
+/** One writeback change that gave up (#216): what `Account/retryStuckChanges`
+ * and `Account/dismissStuckChanges` act on. */
+export interface StuckChange {
+  id: Id;
+  /** The writeback op: "move", "+flag", "-flag", "+kw", "-kw", "expunge", "append". */
+  op: string;
+  /** Why it gave up. */
+  reason: string;
+  /** When it gave up, as a UTC JMAP date. */
+  failedAt: string;
+  attempts: number;
+}
+
+/** One change's answer to a retry or dismiss. */
+export interface StuckChangeResult {
+  id: Id;
+  outcome: "requeued" | "resolved" | "refused" | "dismissed" | "notFound";
+  /** Plain-English why, for refused and notFound. */
+  reason?: string;
+}
+
+/** `Account/syncNow`'s answer (#251): the accounts whose check started, the
+ * ones checked less than a minute ago (id -> the UTC time a check is allowed
+ * again), the ones whose sync is off, and ids the server does not know. */
+export interface SyncNowResponse {
+  accountId: Id;
+  started: Id[];
+  notBefore: Record<Id, string>;
+  notSyncable: Id[];
+  notFound: string[];
+}
+
+export interface StuckChangesResponse {
+  results: StuckChangeResult[];
+  requeued: number;
+  resolved: number;
+  refused: number;
+  dismissed: number;
+  notFound: number;
 }
 
 /** Today's outbound spend vs. the provider's per-account daily cap. */
@@ -3350,6 +3395,57 @@ export interface AccountGmailImport {
   dailyBudgetBytes: number;
   remainingEstimateBytes: number | null;
   etaDays: number | null;
+  /** The size read before the first message was downloaded; null before it ran. */
+  census?: AccountGmailCensus | null;
+  /** True while the import waits for Gmail's daily download allowance (#228). */
+  pausedForBudget?: boolean;
+  /** When the paused import carries on; null when it is not paused. */
+  resumesAt?: string | null;
+}
+
+/** One message sync could not import (#228, internal/api/import_failures.go). */
+export interface AccountImportFailure {
+  id: string;
+  mailbox: string;
+  state: "retrying" | "set_aside";
+  attempts: number;
+  /** Why, as the import reported it; never the message's content. */
+  error: string;
+  firstFailedAt: string;
+  lastFailedAt: string;
+}
+
+/** Messages sync could not import (#228): set aside after three attempts, or still being retried. */
+export interface AccountImportFailures {
+  setAside: number;
+  retrying: number;
+  items: AccountImportFailure[];
+}
+
+/** The answer to `Account/retryImportFailures` and `Account/dismissImportFailures`. */
+export interface ImportFailuresResponse {
+  accountId: Id;
+  changed: number;
+}
+
+/** What the server read of a Gmail account before importing it (#3): the server's own message count, the size, and the pace at Google's daily limit. */
+export interface AccountGmailCensus {
+  messages: number;
+  estimatedBytes: number;
+  /** True when the size is extrapolated from the newest messages of a very large mailbox. */
+  sampled: boolean;
+  dailyBudgetBytes: number;
+  daysAtBudget: number;
+  takenAt?: string;
+}
+
+/** A Gmail "Show in IMAP" problem found by the last sync (#3). `blocking` means nothing is imported until it is fixed. */
+export interface AccountGmailSetup {
+  code: string;
+  blocking: boolean;
+  /** Plain English, naming the Gmail setting to change. */
+  message: string;
+  checkedAt?: string;
 }
 
 /** One account's full health entry (`Account/getHealth`). */
@@ -3359,6 +3455,8 @@ export interface AccountHealth {
   syncStatus: AccountSyncStatus;
   deliveryFailures: AccountDeliveryFailures;
   deadLetters: AccountDeadLetters;
+  /** Absent from a server before v1.108. */
+  importFailures?: AccountImportFailures;
   sendQuota: AccountSendQuota;
   writeback: AccountWriteback;
   /** Changes queued to apply to the mailbox (pending or in flight). Absent from
@@ -3370,6 +3468,8 @@ export interface AccountHealth {
   auth?: AccountAuthHealth;
   /** Absent unless this is a syncing Gmail account (#914). */
   gmailImport?: AccountGmailImport;
+  /** Absent unless the last Gmail sync found a system label hidden from IMAP (#3). Clears by itself. */
+  gmailSetup?: AccountGmailSetup[];
 }
 
 /** A provider refusing this server's sign-in client (operator_error), shown

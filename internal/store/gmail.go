@@ -71,15 +71,18 @@ import (
 // reported is not a change to push back to Gmail.
 
 // GmailWritebackReady mirrors oauthmail.GmailWritebackReady (ADR-047 §3,
-// ADR-028): while it is false a Gmail OAuth account is INGEST-ONLY, forced
-// HERE, at the one place an intent is born, whatever its writeback_enabled
-// column says — every intent for it is 'suppressed' — and the writeback
-// runner never dials it (GmailWritebackHeld). Increment 5b built the
-// writeback (internal/writeback/gmail.go) and left both FALSE; a
-// live test flips both. (oauthmail imports store, so the switch cannot live
-// in only one of them; oauthmail's TestGmailWritebackSwitchesAgree checks
-// they agree.)
-const GmailWritebackReady = false
+// ADR-028). TRUE since v1.108: a Gmail OAuth account follows its own
+// writeback_enabled column like any other account (the connect callback still
+// creates it with writeback off, so it is ingest-only until the person turns it
+// on). While it was false, every intent for a Gmail account was born
+// 'suppressed' and the runner never dialled it. Those held-period rows stay
+// suppressed: nothing promotes them (EnqueueIntent's upgrade arm needs a new
+// request for the same key, and ReplaySuppressedIntents is an explicit admin
+// action), because replaying weeks of stale changes would overwrite what the
+// person has done in Gmail since. Only changes made after the switch is on are
+// written back. (oauthmail imports store, so the switch cannot live in only
+// one of them; oauthmail's TestGmailWritebackSwitchesAgree checks they agree.)
+const GmailWritebackReady = true
 
 // gmailWritebackHeldSQL is the predicate, over an app.accounts row aliased
 // `a`, that holds a Gmail OAuth account's writeback off.
@@ -238,7 +241,14 @@ func (tx *UserTx) applyGmailObservation(ctx context.Context, msgID ulid.ULID, ob
 		}
 		res.LabelsAdded = int(tag.RowsAffected())
 	}
-	if len(removed) > 0 {
+	// ⚠ A TRASH COPY'S LABELS ARE NEVER THE USER'S REMOVALS (ADR-047 §8). Gmail
+	// strips a message's user labels while it is in Trash and puts them back
+	// when it is restored (verified live), so a reading from a \Trash copy that
+	// is missing labels says nothing about what the person filed. The usual
+	// case never reaches here (a Trash copy's first reading has no prior
+	// baseline to diff against); this is the guard for a copy that was read
+	// WITH labels and is then read without them.
+	if len(removed) > 0 && specialUse != `\Trash` {
 		tag, err := tx.tx.Exec(ctx, `
 			DELETE FROM app.message_labels ml
 			 USING app.labels l
@@ -743,6 +753,39 @@ func (tx *UserTx) DownloadedLast24h(ctx context.Context, accountID ulid.ULID, at
 	return ringSum(advanceRing(ring, last, hourOf(at))), nil
 }
 
+// DownloadResumesAt says when the rolling window will next hold less than
+// limit bytes, if it holds limit or more at at (#228: the account health panel
+// says when a paused import resumes). nil means it is under limit now. The
+// answer is the start of the first hour whose window falls under limit, the
+// same whole-hour window the engine meters against.
+func (tx *UserTx) DownloadResumesAt(ctx context.Context, accountID ulid.ULID, at time.Time, limit int64) (*time.Time, error) {
+	ring, last, err := tx.readMeter(ctx, accountID, false)
+	if err != nil || ring == nil {
+		return nil, err
+	}
+	h, ok := ringResumeHour(ring, last, hourOf(at), limit)
+	if !ok {
+		return nil, nil
+	}
+	t := time.Unix(h*3600, 0).UTC()
+	return &t, nil
+}
+
+// ringResumeHour is the first hour, at or after now, whose 24-hour window
+// holds less than limit; ok is false when now's already does.
+func ringResumeHour(ring []int64, last, now, limit int64) (hour int64, ok bool) {
+	cur := advanceRing(ring, last, now)
+	if ringSum(cur) < limit {
+		return 0, false
+	}
+	for k := int64(1); k <= meterHours; k++ {
+		if ringSum(advanceRing(cur, now, now+k)) < limit {
+			return now + k, true
+		}
+	}
+	return now + meterHours, true
+}
+
 // AddDownloadBytes meters n bytes at time at and returns the rolling window's
 // total after it (24 hours, conservative by up to one: see meterHours). Sync
 // bookkeeping: no change_log row.
@@ -813,14 +856,14 @@ func (tx *UserTx) GmailImportProgress(ctx context.Context, accountID ulid.ULID, 
 	)
 	err := tx.tx.QueryRow(ctx, `
 		WITH mb AS (
-			SELECT id, poll_messages, backfill_floor_uid
+			SELECT id, poll_messages, backfill_floor_uid, sync_scope
 			  FROM app.mailboxes
 			 WHERE user_id = $1 AND account_id = $2
 			   AND special_use IN ('\All', '\Junk', '\Trash')
 		)
 		SELECT (SELECT count(*) FROM mb),
 		       (SELECT sum(poll_messages) FROM mb),
-		       (SELECT count(*) FROM mb WHERE backfill_floor_uid > 1),
+		       (SELECT count(*) FROM mb WHERE sync_scope <> 'off' AND (backfill_floor_uid IS NULL OR backfill_floor_uid > 1)),
 		       COALESCE((SELECT count(*) FROM app.message_provenance p
 		                  WHERE p.user_id = $1 AND p.state = 'live'
 		                    AND p.mailbox_id IN (SELECT id FROM mb)), 0),

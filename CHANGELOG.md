@@ -9,6 +9,159 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.108.0] — 2026-12-11
+
+**v1.108 brings Gmail into Mailroom.** A Gmail account connected with Sign in with Google now syncs, and with **Ingest only** turned off, what you do in Mailroom reaches Gmail: labels, archiving, Trash, Spam, stars and read state, and renaming or deleting a label. Mailroom checks a new account's size before downloading anything, imports newest first within Gmail's daily download limits, and never erases a message from Gmail outside Trash or Spam. Around it: a message that cannot be imported no longer holds up the rest, changes that could not reach your mail server can be retried or dismissed, the refresh button now checks for new mail, and labels can be renamed and deleted from Settings.
+
+### What's new: Gmail
+
+- **Gmail accounts sync.** Connect a Gmail account with Sign in with Google and Mailroom reads Gmail's All Mail (plus Spam and Trash), keeps your Gmail labels as Mailroom labels, and keeps Inbox, Sent and Drafts positions. Label changes made in Gmail arrive on the next sync.
+- **A new account is checked first.** Before anything is downloaded, Settings shows how many messages the account holds, about how big that is, and how many days the import will take within Google's daily download limit. The import then starts a few minutes later, newest mail first; pause the account to stop it. When the day's allowance is used up, Settings says the import is paused for today and roughly when it carries on.
+- **What you do in Mailroom reaches Gmail.** A new Gmail account starts in **Ingest only** mode, so nothing is written until you turn it off. After that, adding and removing labels, archiving, moving to Trash or Spam and restoring, stars and read state are all sent to Gmail. A change made moments after a move (restoring a message you just trashed, say) reaches Gmail at once.
+- **Renaming or deleting a label in Mailroom renames or deletes it in Gmail.** A label Gmail shows over IMAP is renamed or deleted as one change. A label Gmail hides from other mail apps ("Show in IMAP" off in Gmail's label settings, as many are) is changed message by message instead, a few hundred at a time, so a label on thousands of messages takes seconds; in Gmail the hidden label itself stays in the sidebar, empty, because Mailroom cannot delete a label Gmail hides from it. A rename puts the new name on first and takes the old one off only once the new one is confirmed.
+- **Two labels that differ only in capital letters** ("Work" and "work") are one label to Gmail. Mailroom writes neither while both exist and shows a stuck change saying why. Delete or rename one of them and Gmail's label is made to match the one you keep; messages that had both are not touched.
+- **Sending from another address.** When you write from an address other than the Gmail account's own, the composer says Gmail will send it from the account address, because the address you chose is not set up as a "Send mail as" address in Gmail.
+
+### What's new: everywhere
+
+- **The refresh button checks for new mail.** Pressing ⟳ in the top bar (now labelled "Check for new mail") asks the server to check your accounts with their providers straight away, instead of only showing what the server already had. Each account can be checked this way once a minute; press again sooner and Mailroom says on screen when the next check is allowed. Scheduled checks carry on as before.
+- **Rename and delete labels in Settings.** Settings → Sorting → **Labels** lists your labels, each with **Rename** and **Delete**. A rename to an empty name, the same name, or another label's name apart from capital letters is stopped before anything is sent. Delete asks first, says the label comes off every message, and never deletes a message. A label an area owns has no Delete button; its row names the area and links to it.
+- **Changes that could not reach your mail server can be retried or dismissed.** In the account health panel each stuck change says how long ago it failed and has **Retry** and **Dismiss**, with **Retry all** and **Dismiss all** for the account. Retry checks the change still makes sense first and says why if it cannot be retried. A stuck change caused by two labels that differ only in capitals links straight to **Labels**.
+- **A message that cannot be imported no longer holds up the rest.** Mailroom skips it, imports everything around it and tries it again on its own. After three failed tries it is listed under **Messages not imported** in the account's health panel with the reason, and **Retry** or **Dismiss**; the message stays on your mail server either way.
+
+### Safety and behaviour
+
+- Mailroom never erases a message from Gmail except one that is already in Trash or Spam, and then only inside Trash or Spam. Deleting or renaming a label, archiving and every other change never do.
+- Changes held while Gmail writeback was off are not sent when you turn it on: sending weeks-old stars, reads and labels would overwrite what you have done in Gmail since.
+- A message in Gmail's Trash has no labels. Mailroom keeps them for you while it is there, never counts the message as deleted, and puts it back where it was when you restore it. A label added to a message in Trash is held as a stuck change that says to restore the message first.
+- A change waiting to reach Gmail always uses the label's current name, so a rename or delete made in the meantime is never undone.
+- Gmail has to share All Mail with Mailroom. If All Mail is hidden from IMAP, Mailroom refuses to sync and the account's settings say which Gmail setting to turn on; it starts by itself a few minutes after you do. A hidden Trash or Spam only shows a warning.
+
+### Fixes
+
+- An import no longer stops at a message with a stray zero byte in its subject, sender name or text; those bytes are removed as the message is read.
+- When a mail server refused to open a folder, the next change could fail with a confusing "only valid in the selected state" error; a refused folder now ends that attempt cleanly.
+- The Retry and Dismiss buttons for a message that could not be imported can be reached by voice: their spoken names start with the word they show.
+
+### Under the hood
+
+- Built with Go 1.27.5 and the newest `golang.org/x/net`, which fix two recently published flaws in how HTTP/2 connections are handled. Every build now uses the newest Go 1.27 patch release.
+- How Gmail behaves over IMAP was checked against a real account with `mailroom-admin gmail-probe` and written into the Gmail design record, including how quickly it changes a label on many messages at once (about three seconds per 500), which sets how Mailroom batches those changes.
+- The archive importer's unused second size setting was removed; the `mailroom-import --max-bytes` limit is the one that applies.
+
+### Upgrading
+
+- The database moves to schema 110 (three migrations); they run on start as usual.
+- To connect Gmail accounts, the server needs a Google OAuth client: set `MAILROOM_OAUTH_GOOGLE_CLIENT_ID` and `MAILROOM_OAUTH_GOOGLE_CLIENT_SECRET_FILE` (see the configuration guide). `MAILROOM_GMAIL_DAILY_DOWNLOAD_MB` (default 2000) caps each Gmail account's daily download, below Google's own limit.
+- In Gmail, tick **Show in IMAP** for All Mail, Sent, Drafts, Spam and Trash (Settings → See all settings → Labels) before connecting the account.
+
+## [1.108.0-beta.8] — 2026-12-11
+
+**v1.108 beta 8: every Gmail label can be renamed and deleted from Mailroom.** Labels Gmail hides from other mail apps, and pairs of labels that differ only in capital letters, are now changed message by message, a few hundred at a time, so even a label on thousands of messages takes seconds.
+
+### Fixes
+
+- **Renaming or deleting a Gmail label now works for labels Gmail hides from other mail apps.** Gmail lets each label be hidden from IMAP ("Show in IMAP" off in Gmail's label settings), and many are. Mailroom could not rename or delete such a label: a deleted one came back at the next sync, and a rename never finished. Mailroom now changes these labels message by message instead, a few hundred at a time, so a label on thousands of messages takes seconds. Deleting takes the label off every message, in All Mail and Spam, and never deletes a message; in Gmail the label itself stays in the sidebar, empty, because Mailroom cannot delete a label Gmail hides from it. Renaming puts the new name on first and takes the old one off only once the new one is confirmed, so no message is ever left with neither.
+- **Two labels that differ only in capital letters can be sorted out.** Gmail treats "Work" and "work" as one label, so Mailroom refused every change to either, including the delete or rename that would fix it. Now deleting or renaming one of the pair makes Gmail's label match the one you keep, message by message; messages that had both are not touched. A change still stuck from before can be retried from the account's health panel.
+- **The Retry and Dismiss buttons for a message that could not be imported can be reached by voice.** Their spoken names now start with the word they show, so saying "click Retry" or "click Dismiss" works.
+
+### Under the hood
+
+- The size of those batches comes from measuring Gmail: one command for 500 messages took about three seconds, every message confirmed, with no limit reached up to 1,000.
+
+## [1.108.0-beta.7] — 2026-12-11
+
+**v1.108 beta 7: two fixes from testing beta 6, and a measurement.** The Delete dialog for a label now shows its whole message, and the refresh button tells you on screen when it cannot check yet. Under the hood, the Gmail probe can now measure how quickly Gmail changes a label on many messages at once, which sets how the next beta changes labels that Gmail does not show over IMAP.
+
+### Fixes
+
+- **The Delete dialog for a label shows its whole message.** Its explanation ran off the right-hand side of the dialog; it now wraps.
+- **The refresh button tells you when it cannot check yet.** Pressing ⟳ again within a minute of a check now says on screen when the next check is allowed, instead of doing nothing visible.
+
+### Under the hood
+
+- The Gmail probe (`mailroom-admin gmail-probe --write`, for a throwaway account only) now also measures how quickly Gmail adds and removes a label on many messages at once with a single command, from 10 up to 1,000 messages. That measurement sets how Mailroom batches label changes for labels Gmail does not show over IMAP.
+
+## [1.108.0-beta.6] — 2026-12-10
+
+**v1.108 beta 6: what you do reaches Gmail straight away, refresh checks for new mail, and labels can be renamed and deleted.** A change made moments after moving a message (restoring it from Trash, say) now reaches Gmail at once. The refresh button asks the server to check your accounts right away instead of showing only what it already had. A new Labels section in Settings lets you rename and delete labels, which is also how to clear a stuck change for two labels that differ only in capital letters.
+
+### What's new
+
+- **The refresh button now checks for new mail.** Pressing ⟳ in the top bar asks the server to check your mail accounts with their providers straight away, instead of only showing what the server already had. Before, new Gmail could take up to five minutes to appear whatever you pressed. Each account can be checked this way once a minute; press again sooner and Mailroom tells you when the next check is allowed. Scheduled checks carry on as before.
+- **Rename and delete labels in Settings.** A new **Labels** section lists your labels, each with **Rename** and **Delete** beside it. Mailroom stops a rename to a name that is empty, unchanged, or the same as another label apart from capital letters ("Work" and "work"), and says why before anything is sent. Delete asks first: the label comes off every message that carries it, in Mailroom and, for a Gmail account with writeback on, in Gmail, and no message is deleted. A label that an area owns has no Delete button; the row names the area and links to Areas and drawers. If a Gmail account has a change stuck because two labels differ only in capitals, its entry in the account's health panel now links straight to **Labels** so you can rename one.
+
+### Fixes
+
+- **A change made right after moving a Gmail message now reaches Gmail at once.** Restoring a message moments after moving it to Trash, or labelling one just after restoring it, used to wait several minutes for Mailroom's next check of Gmail, and could have ended as a stuck change although nothing was wrong. Mailroom now finds the message wherever it is in Gmail and makes the change there straight away, and never writes the same change twice.
+
+### Under the hood
+
+- Built with Go 1.27.5 and the newest `golang.org/x/net`, which fix two newly published flaws in how HTTP/2 connections are handled. Every build now uses the newest Go 1.27 patch release instead of whichever one the build machine had cached.
+- The archive importer's per-message size limit is the one given when the archive is opened (the `mailroom-import --max-bytes` flag), which was already enforced; a second setting that looked like the limit but did nothing has been removed.
+
+## [1.108.0-beta.5] — 2026-12-09
+
+**v1.108 beta 5: one message that cannot be imported no longer holds up the rest.** Mailroom skips it, imports everything around it, tries it again on its own and, after three failed tries, lists it under Messages not imported with Retry and Dismiss. A Gmail import that has used its daily download allowance now says when it carries on.
+
+### Fixes
+
+- **One message that cannot be imported no longer holds up the rest.** Mailroom now skips it, imports everything around it and tries it again on its own later. After three failed tries it is set aside and listed under **Messages not imported** in the account's health panel, with the reason, and the account shows **Needs attention**. **Retry** tries it again on the next sync (useful after an update), and **Dismiss** stops Mailroom asking for it; the message stays on your mail server either way. Before, the same message was fetched again on every sync, and for Gmail each attempt re-downloaded a batch of mail until the day's download allowance was gone.
+- **A Gmail import that has used its daily download allowance now says so.** Settings shows that the import is paused for today and roughly when it carries on, instead of looking as if nothing is happening.
+
+## [1.108.0-beta.4] — 2026-12-09
+
+**v1.108 beta 4: an import no longer stops at a message with a stray zero byte.** Some old mail carries a zero byte in its subject, sender name or text; Mailroom now removes it as the message is read, so the import carries on instead of retrying that message on every pass.
+
+### Fixes
+
+- **An import no longer stops at a message with a stray zero byte in it.** Some old mail has a zero byte in its subject, sender name or text. Mailroom could not store such a message, so the import retried it on every pass and went no further, using up the day's Gmail download allowance as it did. Those bytes are now removed as the message is read, and the import carries on.
+
+## [1.108.0-beta.3] — 2026-12-08
+
+**v1.108 beta 3: what you do in Mailroom now reaches Gmail.** With Ingest only turned off for a Gmail account, labels, archiving, Trash, Spam, stars and read state are written back to Gmail, and renaming or deleting a label in Mailroom renames or deletes it in Gmail. Mailroom never erases a message from Gmail outside Trash or Spam.
+
+### What's new
+
+- **Gmail accounts now write back.** With **Ingest only** turned off for a Gmail account (a new Gmail account starts in Ingest only mode, so nothing is written until you turn it off), what you do in Mailroom is sent to Gmail: adding and removing labels, archiving (Gmail's Inbox label comes off), moving to Trash or Spam and restoring from them, stars and read state.
+- **Renaming a label in Mailroom renames it in Gmail, and deleting a label deletes it in Gmail.** Each is one change at Gmail's end and Gmail updates every message that carries the label at once. Deleting a label takes it off your messages in Gmail and never deletes a message. Mailroom only does this to your own labels, never to Inbox, Trash, Spam, All Mail, Sent, Drafts or anything under `[Gmail]/`, and it leaves a label alone while Gmail shows labels nested under it.
+- When you write from an address other than the Gmail account's own, the composer now says so before you send: "Gmail will send this from your account address, because the address you chose is not set up as a 'Send mail as' address in Gmail." Gmail replaces a sender it does not know with the account's own address, and Mailroom cannot read Gmail's list, so the line appears for every different address and says how to make it go away.
+
+### Safety and behaviour
+
+- **Changes that were held while Gmail writeback was off are not sent.** They stay in the held list. Sending weeks-old stars, reads and labels would overwrite what you have done in Gmail since, so only changes you make after you turn Ingest only off are written back.
+- Mailroom never erases a message from Gmail except one that is already in Trash or Spam, and then only inside Trash or Spam. Deleting a label, renaming one, archiving and every other change never do.
+- Two labels that differ only in capital letters ("Work" and "work") are one label to Gmail. Mailroom writes neither to Gmail and shows a stuck change saying why, so removing one can never strip the other.
+- A message in Gmail's Trash has no labels, so Mailroom does not add labels to it (the change is held as stuck and says to restore the message first) and does not read the missing labels as you removing them.
+- If a label of yours is hidden from IMAP in Gmail (**Show in IMAP** off), adding it to a message shows as a stuck change naming the setting to turn on, instead of quietly creating a second label.
+- A change waiting to reach Gmail always uses the label's current name. If you rename or delete a label while a change for it is still waiting (for example after a connection problem), Mailroom never puts the old label back in Gmail.
+- A label name with a `/` is written as Gmail's nested label. A label that is already gone from Gmail counts as deleted, and renaming a label onto a name Gmail already has is refused rather than merging the two.
+
+## [1.108.0-beta.2] — 2026-12-08
+
+**v1.108 beta 2: stuck changes can be retried or dismissed.** Changes that could not be applied to your mail server are listed with how long ago they failed, and each can be retried or dismissed from the account health panel.
+
+### Fixes
+
+- **Changes that could not be applied to your mail server can now be retried or dismissed.** In the account health panel, each stuck change now says how long ago it failed (for example "10 weeks ago") and has its own Retry and Dismiss buttons, with Retry all and Dismiss all for the account. Retry checks that the message is still there and that the change still makes sense (a move to a folder the message is already in is simply cleared), then tries it again; if it cannot be retried, it says why. Retry never overrides a switch that stops Mailroom writing to your mail server. Dismissing gives up on the change for good, and once nothing is stuck the account no longer shows "Needs attention".
+- When a mail server refused to open a folder, Mailroom could still send the next change down that connection and get a confusing "only valid in the selected state" error. A refused folder now ends that attempt cleanly, and the retry starts fresh.
+
+## [1.108.0-beta.1] — 2026-12-08
+
+**v1.108 beta 1: Gmail accounts sync.** A Gmail account connected with Sign in with Google now syncs: Mailroom checks its size first, then imports newest first within Gmail's download limits. Changes you make in Mailroom are not sent back to Gmail yet.
+
+### What's new
+
+- Gmail accounts connected with Sign in with Google now sync. Mailroom reads Gmail's All Mail once (plus Spam and Trash), keeps your Gmail labels as Mailroom labels, and keeps Inbox, Sent and Drafts positions. This first release of Gmail sync is read-only: what you do in Mailroom is not sent back to Gmail yet.
+- A new Gmail account is checked before anything is downloaded. Settings shows how many messages it holds, about how big that is, and how many days the import will take within Google's daily download limit. The import then starts a few minutes later, newest mail first; pause the account to stop it.
+- Gmail has to share All Mail with Mailroom. In Gmail on the web, open Settings → See all settings → Labels → System labels and tick **Show in IMAP** for All Mail, Sent, Drafts, Spam and Trash (a new Gmail account usually has these off). If All Mail is hidden Mailroom refuses to sync and says exactly this in the account's settings; it starts by itself a few minutes after you turn the setting on. A hidden Trash or Spam only shows a warning.
+- Moving a message to Gmail's Trash and back is handled the way Gmail does it: while it is in Trash Gmail takes its labels off, and Mailroom keeps them instead of treating that as you removing them, never counts the message as deleted, and puts it back where it was when you restore it. If you turn Trash off for IMAP later, what is in it stays in Mailroom.
+- Label changes made in Gmail now arrive on the next sync, and a message deleted for good in Gmail is noticed. The slower label re-read stays as a safety net.
+
+### Under the hood
+
+- How Gmail behaves over IMAP has now been checked against a real account and written into the Gmail design record: which changes it reports, what renaming, deleting and moving to Trash do to labels, and that it rewrites a sender address that is not set up in Gmail.
+
 ## [1.107.2] — 2026-12-08
 
 **v1.107.2: AI-tool sign-in is sturdier.** Two rough edges in how an AI tool signs in and stays signed in are fixed, so a hiccup no longer ends a working connection.

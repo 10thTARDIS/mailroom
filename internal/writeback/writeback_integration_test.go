@@ -585,3 +585,56 @@ func TestStillTrashedMessageIsStillExpunged(t *testing.T) {
 			"genuinely due", res.Withdrawn)
 	}
 }
+
+// A change that gave up and was then retried from the account health panel
+// (#216) applies on the next pass: dead -> RetryStuckIntents -> pending ->
+// the engine writes it -> applied. The dismissed twin is never written.
+//
+// NEGATIVE CONTROL: before the retry the same drain applies nothing (a dead
+// intent is not claimable), so the STORE below is the retry's doing.
+func TestRetriedStuckChangeApplies(t *testing.T) {
+	f := newLiveFixture(t)
+	msg := f.seedMessage(t, "stuck then retried")
+	f.seedLiveCopy(t, msg, f.inbox, 7)
+	retried := f.enqueue(t, msg, store.IntentAddFlag, `{"flag":"\\Flagged"}`, "retried-"+msg.String())
+	dismissed := f.enqueue(t, msg, store.IntentAddKeyword, `{"keyword":"$Later"}`, "dismissed-"+msg.String())
+	for _, id := range []ulid.ULID{retried, dismissed} {
+		if _, err := f.super.Exec(context.Background(), `
+			UPDATE app.writeback_intents
+			   SET state = 'dead', attempts = 5, dead_reason = 'gave up after 5 attempts', failed_at = now()
+			 WHERE id = $1`, id.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	w := &fakeWriter{}
+	if res := f.drain(t, w); res.Claimed != 0 || len(w.calls) != 0 {
+		t.Fatalf("a dead intent was claimed before any retry: %+v, %d calls", res, len(w.calls))
+	}
+
+	if err := f.st.UserTx(context.Background(), f.userID, func(tx *store.UserTx) error {
+		if res, err := tx.RetryStuckIntents(context.Background(), f.account, []ulid.ULID{retried}); err != nil {
+			return err
+		} else if len(res) != 1 || res[0].Outcome != store.StuckRequeued {
+			t.Fatalf("retry = %+v", res)
+		}
+		_, err := tx.DismissStuckIntents(context.Background(), f.account, []ulid.ULID{dismissed})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := f.drain(t, w)
+	if res.Applied != 1 {
+		t.Fatalf("result = %+v, want the retried intent applied", res)
+	}
+	if got := w.storeCalls(); len(got) != 1 || got[0].uid != 7 || len(got[0].add) != 1 || string(got[0].add[0]) != `\Flagged` {
+		t.Fatalf("STOREs = %+v, want exactly one \\Flagged on uid 7 (the dismissed keyword must never be written)", got)
+	}
+	if s := f.intentState(t, retried); s != string(store.IntentApplied) {
+		t.Errorf("retried intent state = %q, want applied", s)
+	}
+	if s := f.intentState(t, dismissed); s != "discarded" {
+		t.Errorf("dismissed intent state = %q, want discarded", s)
+	}
+}

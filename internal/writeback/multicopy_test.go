@@ -329,3 +329,35 @@ func TestAMixedTargetSetFailsClosed(t *testing.T) {
 		t.Fatalf("the server was touched despite a stale coordinate in the set: %v", w.kinds())
 	}
 }
+
+// A refused or dropped SELECT ends the intent's attempt: the copies after it are
+// not touched on that connection (the retry starts fresh). The control is a
+// plain STORE failure, which must still reach every copy (#296).
+func TestSelectFailureEndsTheAttempt(t *testing.T) {
+	selectErr := &imapsync.Error{Kind: imapsync.ErrorKindProtocol, Op: "select", Err: errors.New("NO [UNAVAILABLE] try later")}
+	storeErr := errors.New("connection reset")
+	for _, tc := range []struct {
+		name       string
+		err        error
+		wantStores int
+	}{
+		{"select refused", selectErr, 1},
+		{"control: a store failure still reaches every copy", storeErr, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newFakeStore()
+			in := seedIntentTargets(s, store.IntentAddFlag, mustPayload(t, intentPayload{Flag: `\Seen`}),
+				liveTargetAt("A", 1), liveTargetAt("B", 2), liveTargetAt("C", 3))
+			w := &fakeWriter{failKinds: map[string]error{"store": tc.err}}
+			if _, err := NewEngine(s).ApplyPending(context.Background(), in.AccountID, w); err != nil {
+				t.Fatal(err)
+			}
+			if got := len(w.storeCalls()); got != tc.wantStores {
+				t.Errorf("%d STOREs sent, want %d", got, tc.wantStores)
+			}
+			if got := s.intents[in.ID].State; got != store.IntentPending {
+				t.Errorf("state = %q, want pending (retry)", got)
+			}
+		})
+	}
+}

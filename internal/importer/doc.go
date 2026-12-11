@@ -36,7 +36,8 @@
 //
 // A real Google Takeout is tens of gigabytes. Nothing here ever holds an archive,
 // or an mbox, in memory: sources stream, and the only large allocation is the ONE
-// message currently being ingested, hard-bounded by Options.MaxMessageBytes.
+// message currently being ingested, hard-bounded by the limit given to Open (the
+// source enforces it while reading: a larger item is skipped as ErrBadItem).
 //
 // # Resumability
 //

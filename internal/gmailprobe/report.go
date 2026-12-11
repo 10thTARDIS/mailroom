@@ -114,6 +114,7 @@ var titles = map[int]string{
 	6: "MOVE to and from Trash; Sent and Drafts in All Mail; system/user name collisions",
 	7: "SMTP: does Gmail rewrite a From that is not a configured send-as alias",
 	8: "The consumer download limit, and what the probe itself downloaded",
+	9: "One STORE for many messages: how long a label add, read-back and remove take for 10 to 1000 messages",
 }
 
 // Write renders the report: a header, one section per question, the cleanup
@@ -131,7 +132,7 @@ func (r *Report) Write(w io.Writer) {
 		p("probe:   %s", r.ProbeID)
 	}
 	p("")
-	for q := 1; q <= 8; q++ {
+	for q := 1; q <= len(titles); q++ {
 		f := r.finding(q)
 		p("== Q%d. %s ==", f.Q, f.Title)
 		p("STATE: %s", f.State)

@@ -305,6 +305,12 @@ func (a *API) labelSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 				continue
 			}
 			found, derr := tx.DeleteLabel(ctx, lid)
+			var owned *store.LabelOwnedByAreaError
+			if errors.As(derr, &owned) {
+				res.NotDestroyed[id] = SetError{Type: setForbidden,
+					Description: "The area " + owned.Area + " owns this label. Delete or change the area first."}
+				continue
+			}
 			if derr != nil {
 				return derr
 			}

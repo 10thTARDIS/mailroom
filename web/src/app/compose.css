@@ -419,6 +419,13 @@
   color: var(--accent);
 }
 
+/* Gmail will send from the account's own address (compose/sendAs.ts). The
+   hint.warn pill is inline-block for a short word; this one is a sentence. */
+.compose-sendas-warning {
+  display: block;
+  margin-top: 8px;
+}
+
 /* ---- attachment tiles --------------------------------------------------- */
 
 .compose-attach {

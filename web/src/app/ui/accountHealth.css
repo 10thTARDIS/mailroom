@@ -110,3 +110,34 @@
 .health-meter-full::-moz-progress-bar {
   background: var(--danger);
 }
+
+/* Stuck changes (#216): every change is on the page, each with its own actions.
+ * Text wraps (long server messages), and the buttons wrap onto a second line on
+ * a phone rather than overflowing. */
+.health-stuck-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.health-stuck-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  min-width: 0;
+}
+.health-stuck-what {
+  font-weight: 600;
+}
+.health-stuck-reason,
+.health-stuck-why {
+  overflow-wrap: anywhere;
+}
+.health-stuck-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}

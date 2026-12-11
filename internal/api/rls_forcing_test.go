@@ -113,6 +113,13 @@ var crossUserProbedMethods = map[string]bool{
 	"Account/changes":   true,
 	"Account/set":       true,
 	"Account/getHealth": true,
+	// #251: A cannot ask for a check of B's account.
+	"Account/syncNow": true,
+	// #216: A can neither retry nor dismiss B's stuck changes.
+	"Account/retryStuckChanges":     true,
+	"Account/dismissStuckChanges":   true,
+	"Account/retryImportFailures":   true,
+	"Account/dismissImportFailures": true,
 	// #52: A can neither start a re-auth on, nor disconnect, B's account.
 	"Account/oauthStart":      true,
 	"Account/oauthDisconnect": true,

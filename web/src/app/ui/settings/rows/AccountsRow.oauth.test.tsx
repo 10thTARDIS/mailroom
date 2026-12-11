@@ -193,6 +193,78 @@ describe("an OAuth account's settings", () => {
     expect(host.textContent).toContain("Should finish within a day.");
   });
 
+  it("an import paused for the daily allowance says so and when it carries on, instead of an ETA", async () => {
+    records = [{ ...GM, syncEnabled: true }];
+    const at = new Date(Date.now() + 5 * 3_600_000);
+    health = [healthFor(GM.id, {
+      gmailImport: {
+        messagesOnServer: 12000,
+        messagesImported: 3000,
+        bytesImported: 1,
+        historyComplete: false,
+        bytesDownloadedLast24h: 1,
+        dailyBudgetBytes: 2,
+        remainingEstimateBytes: 5,
+        etaDays: 4,
+        pausedForBudget: true,
+        resumesAt: at.toISOString(),
+      },
+    })];
+    await mount(GM.id);
+    const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    expect(host.textContent).toContain(`Paused for today`);
+    expect(host.textContent).toContain(`It carries on around ${time}.`);
+    expect(host.textContent).not.toContain("About 4 more days");
+  });
+
+  it("a Gmail account with All Mail hidden says which Gmail setting to change, as an alert", async () => {
+    records = [{ ...GM, syncEnabled: true }];
+    const message =
+      "Mailroom cannot see this Gmail account's All Mail, so it has not imported anything. In Gmail on the web: Settings → See all settings → Labels → System labels → tick Show in IMAP for All Mail, Sent, Drafts, Spam and Trash.";
+    health = [healthFor(GM.id, {
+      gmailSetup: [{ code: "gmail_all_mail_hidden", blocking: true, message }],
+    })];
+    await mount(GM.id);
+    const alert = host.querySelector('[data-gmail-setup="gmail_all_mail_hidden"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.getAttribute("role")).toBe("alert");
+    expect(alert?.textContent).toContain("Show in IMAP for All Mail");
+    expect(host.textContent).toContain("Gmail is not sharing All Mail with Mailroom");
+  });
+
+  it("a hidden Trash is a status warning, not an alert", async () => {
+    records = [{ ...GM, syncEnabled: true }];
+    health = [healthFor(GM.id, {
+      gmailSetup: [{ code: "gmail_trash_hidden", blocking: false, message: "Gmail is not showing Trash to Mailroom." }],
+    })];
+    await mount(GM.id);
+    const note = host.querySelector('[data-gmail-setup="gmail_trash_hidden"]');
+    expect(note?.getAttribute("role")).toBe("status");
+    expect(host.textContent).toContain("Gmail setting to check");
+  });
+
+  it("before the first message arrives, the size read first is shown with the pace, not a zero-message progress", async () => {
+    records = [{ ...GM, syncEnabled: true }];
+    health = [healthFor(GM.id, {
+      gmailImport: {
+        messagesOnServer: null,
+        messagesImported: 0,
+        bytesImported: 0,
+        historyComplete: false,
+        bytesDownloadedLast24h: 0,
+        dailyBudgetBytes: 2_000_000_000,
+        remainingEstimateBytes: null,
+        etaDays: null,
+        census: { messages: 12000, estimatedBytes: 4_500_000_000, sampled: false, dailyBudgetBytes: 2_000_000_000, daysAtBudget: 3 },
+      },
+    })];
+    await mount(GM.id);
+    expect(host.textContent).toContain(`${(12000).toLocaleString()} messages, about 4.5 GB`);
+    expect(host.textContent).toContain("about 3 days");
+    expect(host.textContent).not.toContain("messages so far");
+    expect(host.textContent).not.toContain("fully imported");
+  });
+
   it("a finished import says done, and not that it is still importing", async () => {
     records = [{ ...GM, syncEnabled: true }];
     health = [healthFor(GM.id, {

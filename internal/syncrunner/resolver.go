@@ -142,6 +142,9 @@ func NewCredentialResolver(keys crypto.KeyProvider, opts ...ResolverOption) *Cre
 		gmail: mailsync.GmailSync{
 			DailyBudgetBytes:   mailsync.DefaultGmailDailyBudget,
 			LabelSweepInterval: mailsync.DefaultGmailLabelSweepInterval,
+			// A newly enabled Gmail account reads its size and shows it before
+			// its first import downloads anything (#3, ADR-047 §6).
+			CensusFirst: true,
 		},
 		syncHold: oauthmail.SyncHold,
 	}
