@@ -173,11 +173,11 @@ var _ GmailLabelCopyStore = (*StoreIntents)(nil)
 
 // GmailLabelCopies lists the account's copies in All Mail whose Gmail label
 // state for name differs from Mailroom's.
-func (s *StoreIntents) GmailLabelCopies(ctx context.Context, accountID ulid.ULID, allMail, name string) ([]store.GmailLabelCopy, error) {
+func (s *StoreIntents) GmailLabelCopies(ctx context.Context, accountID ulid.ULID, mailboxes []string, name string) ([]store.GmailLabelCopy, error) {
 	var out []store.GmailLabelCopy
 	err := s.store.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
 		var err error
-		out, err = tx.GmailLabelCopies(ctx, accountID, allMail, name)
+		out, err = tx.GmailLabelCopies(ctx, accountID, mailboxes, name)
 		return err
 	})
 	return out, err

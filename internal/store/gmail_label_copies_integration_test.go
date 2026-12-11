@@ -15,7 +15,7 @@ func (f *gmailFixture) copies(t *testing.T, name string) map[ulid.ULID]GmailLabe
 	t.Helper()
 	out := map[ulid.ULID]GmailLabelCopy{}
 	if err := f.st.UserTx(context.Background(), f.user, func(tx *UserTx) error {
-		cs, err := tx.GmailLabelCopies(context.Background(), f.gmail, "[Gmail]/All Mail", name)
+		cs, err := tx.GmailLabelCopies(context.Background(), f.gmail, []string{"[Gmail]/All Mail", "[Gmail]/Spam"}, name)
 		for _, c := range cs {
 			out[c.ProvenanceID] = c
 		}
@@ -79,36 +79,51 @@ func TestGmailLabelCopiesListsOnlyWhatDiffers(t *testing.T) {
 	if c, ok := olds[gone]; !ok || !c.Has || c.Want || c.GmailName != "Old" {
 		t.Errorf("gone: %+v (listed %v), want a removal spelt Old", c, ok)
 	}
-	if len(olds) != 1 {
-		t.Errorf("old: %d copies listed, want 1: %+v", len(olds), olds)
+	// Besides gone, only never-read copies (which every name lists, for the
+	// engine to read from Gmail).
+	for m, c := range olds {
+		if m != gone && !c.Unread {
+			t.Errorf("old: %s listed as %+v", m, c)
+		}
 	}
 	kept := byMsg(f.copies(t, "Kept"), f.allMail)
 	if c, ok := kept[wanted]; !ok || !c.Want || c.Has || c.UID != 11 || c.UIDValidity == 0 {
 		t.Errorf("wanted: %+v (listed %v), want an add", c, ok)
 	}
-	if c, ok := kept[unread]; !ok || !c.Want || c.Has {
-		t.Errorf("unread: %+v (listed %v), want an add", c, ok)
+	if c, ok := kept[unread]; !ok || !c.Want || c.Has || !c.Unread {
+		t.Errorf("unread: %+v (listed %v), want listed as never read", c, ok)
 	}
 	if _, ok := kept[agree]; ok {
 		t.Error("agree: listed although Gmail and Mailroom agree")
 	}
 	if len(kept) != 2 {
-		t.Errorf("kept: %d copies listed, want 2", len(kept))
+		t.Errorf("kept: %d All Mail copies listed, want 2", len(kept))
 	}
-	// The Spam copy wants the label but is not in All Mail: never listed.
-	if _, ok := f.copies(t, "Kept")[f.provID(t, elsewhere, f.spam)]; ok {
-		t.Error("elsewhere: a copy outside All Mail was listed")
+	// The Spam copy wants the label: Spam is reconciled too (a message there
+	// is not in All Mail and keeps its labels). It is never read, so listed
+	// as such, with its mailbox.
+	if c, ok := f.copies(t, "Kept")[f.provID(t, elsewhere, f.spam)]; !ok || c.Mailbox != "[Gmail]/Spam" || !c.Want {
+		t.Errorf("elsewhere: %+v (listed %v), want the Spam copy", c, ok)
+	}
+	// A copy in Trash is not asked for at all.
+	trashed := f.message(t, "trashed", "")
+	f.prov(t, trashed, f.gmail, f.trash, 15)
+	f.labelMessage(t, trashed, "kept")
+	if _, ok := f.copies(t, "Kept")[f.provID(t, trashed, f.trash)]; ok {
+		t.Error("a Trash copy was listed")
 	}
 	// KEPT carried by Gmail with no mirrored label: a removal.
 	if c, ok := byMsg(local, f.allMail)[agree]; !ok || !c.Has || c.Want || c.GmailName != "KEPT" {
 		t.Errorf("unmirrored: agree = %+v (listed %v), want a removal", c, ok)
 	}
-	if _, ok := byMsg(local, f.allMail)[unread]; ok {
-		t.Error("unmirrored: a never-read copy was listed as a removal")
+	// A never-read copy no label wants is still listed, as never read: Gmail
+	// may carry the label on it, and only reading Gmail can say.
+	if c, ok := byMsg(local, f.allMail)[unread]; !ok || c.Has || c.Want || !c.Unread {
+		t.Errorf("unmirrored: never-read copy = %+v (listed %v), want listed as never read", c, ok)
 	}
 	// Another user sees nothing of this account.
 	if err := f.st.UserTx(ctx, f.other, func(tx *UserTx) error {
-		cs, err := tx.GmailLabelCopies(ctx, f.gmail, "[Gmail]/All Mail", "Kept")
+		cs, err := tx.GmailLabelCopies(ctx, f.gmail, []string{"[Gmail]/All Mail", "[Gmail]/Spam"}, "Kept")
 		if len(cs) != 0 {
 			t.Errorf("another user saw %d copies", len(cs))
 		}

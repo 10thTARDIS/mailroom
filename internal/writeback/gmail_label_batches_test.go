@@ -18,7 +18,7 @@ import (
 
 // labelCopy is the store's view of one copy for a label name.
 func labelCopy(m *gmailtest.Message, want, has bool, gmailName string) store.GmailLabelCopy {
-	return store.GmailLabelCopy{ProvenanceID: store.NewULID(), UID: int64(m.UID), UIDValidity: 1,
+	return store.GmailLabelCopy{ProvenanceID: store.NewULID(), Mailbox: gmAll, UID: int64(m.UID), UIDValidity: 1,
 		Want: want, Has: has, GmailName: gmailName}
 }
 
@@ -226,5 +226,110 @@ func TestGmailVisibleLabelStillOneCommand(t *testing.T) {
 	got := r.srv.MutatingCommands()
 	if len(got) != 1 || !strings.HasPrefix(got[0], "DELETE") {
 		t.Errorf("commands = %q, want one DELETE", got)
+	}
+}
+
+// TestGmailBatchRecordsGmailsSpelling (review H1): the add is sent as
+// Mailroom's "comics" but Gmail already has "Comics" (an empty label, or one
+// only on mail Mailroom does not sync). The baseline records "Comics", as
+// Gmail echoed it, or the next reading would see a new label appear and the
+// user's one vanish.
+func TestGmailBatchRecordsGmailsSpelling(t *testing.T) {
+	r := newGmailRig(t)
+	r.srv.AddHiddenLabel("Garfield")
+	r.srv.AddMailbox(&gmailtest.Mailbox{Name: "Comics", Attrs: []string{`\HasNoChildren`}})
+	a := r.put(gmAll, 371, "Garfield")
+	add := labelCopy(a, true, false, "")
+	r.st.foldCounts = map[string]int{"comics": 1}
+	r.st.labelCopies = map[string][]store.GmailLabelCopy{
+		"comics":   {add},
+		"garfield": {labelCopy(a, false, true, "Garfield")},
+	}
+	in := r.labelIntent(store.IntentRenameLabel, intentPayload{LabelFrom: "Garfield", LabelTo: "comics"})
+	r.drain()
+	if r.state(in) != store.IntentApplied {
+		t.Fatalf("state %s (%s)", r.state(in), r.st.intents[in.ID].LastError)
+	}
+	if got := r.st.labelRecorded[add.ProvenanceID]; len(got) != 1 || got[0] != "+[Comics]-[]" {
+		t.Errorf("recorded %q, want Gmail's spelling +[Comics]", got)
+	}
+}
+
+// TestGmailBatchCoversSpam (review M1): a message in Spam keeps its labels and
+// is not in All Mail. A hidden label's delete takes it off there too, so
+// marking the message "not spam" later cannot bring the label back.
+func TestGmailBatchCoversSpam(t *testing.T) {
+	r := newGmailRig(t)
+	r.srv.AddHiddenLabel("RSS")
+	inAll := r.put(gmAll, 381, "RSS")
+	inSpam := r.put(gmSpam, 382, "RSS")
+	sp := labelCopy(inSpam, false, true, "RSS")
+	sp.Mailbox = gmSpam
+	r.st.labelCopies = map[string][]store.GmailLabelCopy{"rss": {labelCopy(inAll, false, true, "RSS"), sp}}
+	in := r.labelIntent(store.IntentDeleteLabel, intentPayload{Label: "RSS"})
+	r.drain()
+	if r.state(in) != store.IntentApplied {
+		t.Fatalf("state %s (%s)", r.state(in), r.st.intents[in.ID].LastError)
+	}
+	if !reflect.DeepEqual(r.st.labelMailboxes, []string{gmAll, gmSpam}) {
+		t.Errorf("asked the store for %q, want All Mail and Spam", r.st.labelMailboxes)
+	}
+	if hasFold(r.labels(gmSpam, inSpam.UID), "RSS") || hasFold(r.labels(gmAll, inAll.UID), "RSS") {
+		t.Errorf("labels left: All Mail %q, Spam %q", r.labels(gmAll, inAll.UID), r.labels(gmSpam, inSpam.UID))
+	}
+}
+
+// TestGmailBatchReadsNeverReadCopies (review M2): a copy with no baseline is
+// read from Gmail first. One that carries the deleted label has it removed;
+// one that does not is left alone; one Gmail no longer holds is skipped.
+func TestGmailBatchReadsNeverReadCopies(t *testing.T) {
+	r := newGmailRig(t)
+	r.srv.AddHiddenLabel("Old")
+	carries := r.put(gmAll, 391, "Old")
+	clean := r.put(gmAll, 392, "Work")
+	u1 := labelCopy(carries, false, false, "")
+	u1.Unread = true
+	u2 := labelCopy(clean, false, false, "")
+	u2.Unread = true
+	ghost := store.GmailLabelCopy{ProvenanceID: store.NewULID(), Mailbox: gmAll, UID: 9999, UIDValidity: 1, Unread: true}
+	r.st.labelCopies = map[string][]store.GmailLabelCopy{"old": {u1, u2, ghost}}
+	in := r.labelIntent(store.IntentDeleteLabel, intentPayload{Label: "Old"})
+	res := r.drain()
+	if r.state(in) != store.IntentApplied || res.LabelCopiesWritten != 1 {
+		t.Fatalf("state %s, written %d (%s)", r.state(in), res.LabelCopiesWritten, r.st.intents[in.ID].LastError)
+	}
+	if hasFold(r.labels(gmAll, carries.UID), "Old") {
+		t.Error("the never-read copy kept the deleted label")
+	}
+	if l := r.labels(gmAll, clean.UID); !reflect.DeepEqual(l, []string{"Work"}) {
+		t.Errorf("the other never-read copy changed: %q", l)
+	}
+	for _, c := range setStores(r) {
+		if strings.Contains(c, "9999") || strings.Contains(c, "392") {
+			t.Errorf("a STORE named a copy that needed nothing: %q", c)
+		}
+	}
+}
+
+// TestGmailBatchKeepsGoingPastAnUnconfirmedCopy (review, low): one copy Gmail
+// no longer holds does not stop the rest; they are written and recorded, and
+// the intent waits for the next sync for the one.
+func TestGmailBatchKeepsGoingPastAnUnconfirmedCopy(t *testing.T) {
+	saved := GmailLabelBatch
+	GmailLabelBatch = 1
+	defer func() { GmailLabelBatch = saved }()
+	r := newGmailRig(t)
+	r.srv.AddHiddenLabel("Old")
+	// UID 9998 is a copy Gmail no longer holds: nothing confirms it.
+	ghost := store.GmailLabelCopy{ProvenanceID: store.NewULID(), Mailbox: gmAll, UID: 9998, UIDValidity: 1, Has: true, GmailName: "Old"}
+	b := r.put(gmAll, 402, "Old")
+	r.st.labelCopies = map[string][]store.GmailLabelCopy{"old": {ghost, labelCopy(b, false, true, "Old")}}
+	in := r.labelIntent(store.IntentDeleteLabel, intentPayload{Label: "Old"})
+	res := r.drain()
+	if r.state(in) != store.IntentPending || res.LabelCopiesWritten != 1 {
+		t.Fatalf("state %s, written %d; want pending and 1", r.state(in), res.LabelCopiesWritten)
+	}
+	if hasFold(r.labels(gmAll, b.UID), "Old") {
+		t.Error("the second copy was not written after the first did not confirm")
 	}
 }

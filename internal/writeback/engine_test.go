@@ -206,6 +206,10 @@ type fakeStore struct {
 	labelCopies map[string][]store.GmailLabelCopy
 	labelDone   map[string]bool
 	labelDeltas []string
+	// labelMailboxes is the mailboxes the last GmailLabelCopies was asked for.
+	labelMailboxes []string
+	// labelRecorded logs each recorded spelling per provenance id.
+	labelRecorded map[ulid.ULID][]string
 	// labelNow maps a carried label name to what GmailLabelNameNow resolves
 	// it to ("" means gone); a name not in the map resolves to itself.
 	labelNow map[string]string
@@ -1568,7 +1572,8 @@ func (s *fakeStore) RecordGmailLabelDeleted(_ context.Context, _ ulid.ULID, name
 	return nil
 }
 
-func (s *fakeStore) GmailLabelCopies(_ context.Context, _ ulid.ULID, _ string, name string) ([]store.GmailLabelCopy, error) {
+func (s *fakeStore) GmailLabelCopies(_ context.Context, _ ulid.ULID, mailboxes []string, name string) ([]store.GmailLabelCopy, error) {
+	s.labelMailboxes = mailboxes
 	var out []store.GmailLabelCopy
 	for _, c := range s.labelCopies[strings.ToLower(name)] {
 		if !s.labelDone[strings.ToLower(name)+"|"+c.ProvenanceID.String()] {
@@ -1587,6 +1592,12 @@ func (s *fakeStore) RecordGmailLabelDeltas(_ context.Context, ids []ulid.ULID, a
 			s.labelDone[strings.ToLower(l)+"|"+id.String()] = true
 		}
 		s.labelDeltas = append(s.labelDeltas, fmt.Sprintf("+%v-%v x%d", add, remove, len(ids)))
+		if s.labelRecorded == nil {
+			s.labelRecorded = map[ulid.ULID][]string{}
+		}
+		for _, id := range ids {
+			s.labelRecorded[id] = append(s.labelRecorded[id], fmt.Sprintf("+%v-%v", add, remove))
+		}
 	}
 	return nil
 }

@@ -525,6 +525,7 @@ func (s *session) Select(ctx context.Context, mailbox string, opts SelectOptions
 		// selected (RFC 9051 §6.3.2), so the old write selection is gone the
 		// moment the command is sent, whatever the answer.
 		s.writeSelected = ""
+		s.writeUIDValidity = 0
 		data, err := s.client.Select(mailbox, &imap.SelectOptions{
 			ReadOnly:  opts.ReadOnly,
 			CondStore: opts.CondStore,
@@ -539,8 +540,10 @@ func (s *session) Select(ctx context.Context, mailbox string, opts SelectOptions
 		// selection there was.
 		if opts.ReadOnly {
 			s.writeSelected = ""
+			s.writeUIDValidity = 0
 		} else {
 			s.writeSelected = mailbox
+			s.writeUIDValidity = status.UIDValidity
 			s.noteKeywordProbe(mailbox, status.PermanentFlagsAllowNew)
 		}
 		return nil
@@ -561,6 +564,7 @@ func (s *session) ensureWritableSelect(mailbox string) error {
 	// make the next write to the old mailbox skip its SELECT and send STORE or
 	// MOVE into the unselected state (BAD [CLIENTBUG]).
 	s.writeSelected = ""
+	s.writeUIDValidity = 0
 	data, err := s.client.Select(mailbox, &imap.SelectOptions{}).Wait()
 	if err != nil {
 		return newOpError("select", err)
@@ -869,6 +873,7 @@ func (s *session) LiveUIDs(ctx context.Context, mailbox string) (*MailboxStatus,
 		// a plain EXAMINE before CONDSTORE has been enabled on the connection, and
 		// a pass whose polls were all skipped enables it nowhere else.
 		s.writeSelected = ""
+		s.writeUIDValidity = 0
 		data, err := s.client.Select(mailbox, &imap.SelectOptions{
 			ReadOnly:  true,
 			CondStore: s.Supports(CapabilityCondStore),

@@ -673,3 +673,13 @@ func parseList(s string) ([]string, bool) {
 	}
 	return toks, ok
 }
+
+// SetUIDValidity changes a mailbox's UIDVALIDITY, as a server does when it
+// renumbers the mailbox; the next SELECT reports it.
+func (s *Server) SetUIDValidity(name string, v uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if mb := s.find(name); mb != nil {
+		mb.UIDValidity = v
+	}
+}
