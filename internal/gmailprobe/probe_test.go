@@ -592,10 +592,10 @@ func TestWriteRunBulk(t *testing.T) {
 		t.Fatalf("aborted: %s\n%s", rep.Aborted, out)
 	}
 	for _, n := range []string{"2", "4"} {
-		if got := rep.SummaryValue("gmail_probe.bulk." + n + ".carrying_after_add"); got != n {
+		if got := rep.SummaryValue("bulk." + n + ".carrying_after_add"); got != n {
 			t.Errorf("size %s: carrying after add = %q, want %s\n%s", n, got, n, out)
 		}
-		if got := rep.SummaryValue("gmail_probe.bulk." + n + ".carrying_after_remove"); got != "0" {
+		if got := rep.SummaryValue("bulk." + n + ".carrying_after_remove"); got != "0" {
 			t.Errorf("size %s: carrying after remove = %q, want 0", n, got)
 		}
 	}

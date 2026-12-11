@@ -465,3 +465,74 @@ func (tx *UserTx) GmailLabelRenameSuperseded(ctx context.Context, accountID, aft
 	}
 	return yes, nil
 }
+
+// GMAIL LABELS CHANGED MESSAGE BY MESSAGE (#37 follow-up, beta 8).
+//
+// A RENAME or DELETE of a label's mailbox is one command, but Gmail refuses it
+// for a label it hides from IMAP ("Show in IMAP" off: the label is on messages
+// in X-GM-LABELS and takes a STORE, but is not a mailbox), and it cannot
+// resolve two Mailroom labels that differ only in case (one Gmail label). In
+// both cases the engine makes Gmail's label match Mailroom's, message by
+// message: GmailLabelCopies says, for one Gmail label name, which of the
+// account's live copies in All Mail should carry it and which do.
+
+// GmailLabelCopy is one live copy whose Gmail label state may differ from
+// what Mailroom wants for a label name.
+type GmailLabelCopy struct {
+	ProvenanceID ulid.ULID
+	Mailbox      string
+	UID          int64
+	UIDValidity  int64
+	// Want: the message carries a mirrored Mailroom label of this name (any
+	// capitalisation). Has: the copy's gm_labels baseline carries the Gmail
+	// label, spelt GmailName. Unread: the copy has no baseline yet (never
+	// read), so Has says nothing and the engine reads Gmail before deciding.
+	Want, Has, Unread bool
+	GmailName         string
+}
+
+// GmailLabelCopies returns the account's live copies in mailboxes (All Mail and
+// Spam: a message in Spam is not in All Mail and keeps its labels) whose Gmail
+// label state for name (compared ignoring case) differs from Mailroom's, plus
+// every copy never read, whose state is not known.
+func (tx *UserTx) GmailLabelCopies(ctx context.Context, accountID ulid.ULID, mailboxes []string, name string) ([]GmailLabelCopy, error) {
+	rows, err := tx.tx.Query(ctx, `
+		WITH copies AS (
+		  SELECT p.id, mb.imap_name, p.uid, p.uidvalidity, p.message_id, p.gm_labels
+		    FROM app.message_provenance p
+		    JOIN app.mailboxes mb ON mb.id = p.mailbox_id AND mb.user_id = p.user_id
+		   WHERE p.user_id = $1 AND p.account_id = $2 AND p.state = 'live' AND mb.imap_name = ANY($3::text[])
+		), judged AS (
+		  SELECT c.id, c.imap_name, c.uid, c.uidvalidity, c.gm_labels IS NULL AS unread,
+		         EXISTS (SELECT 1 FROM app.message_labels ml
+		                   JOIN app.labels l ON l.id = ml.label_id AND l.user_id = ml.user_id
+		                  WHERE ml.user_id = $1 AND ml.message_id = c.message_id
+		                    AND l.mirror_to_imap AND lower(l.name) = lower($4)) AS want,
+		         (SELECT g FROM unnest(c.gm_labels) g WHERE lower(g) = lower($4) LIMIT 1) AS has_as
+		    FROM copies c
+		)
+		SELECT id, imap_name, uid, uidvalidity, want, has_as IS NOT NULL, unread, COALESCE(has_as, '')
+		  FROM judged
+		 WHERE unread OR want <> (has_as IS NOT NULL)
+		 ORDER BY imap_name, uid`,
+		tx.userID.String(), accountID.String(), mailboxes, name)
+	if err != nil {
+		return nil, fmt.Errorf("store: gmail label copies: %w", err)
+	}
+	defer rows.Close()
+	var out []GmailLabelCopy
+	for rows.Next() {
+		var (
+			id string
+			c  GmailLabelCopy
+		)
+		if err := rows.Scan(&id, &c.Mailbox, &c.UID, &c.UIDValidity, &c.Want, &c.Has, &c.Unread, &c.GmailName); err != nil {
+			return nil, fmt.Errorf("store: gmail label copies (scan): %w", err)
+		}
+		if c.ProvenanceID, err = ulid.Parse(id); err != nil {
+			return nil, fmt.Errorf("store: parse provenance id %q: %w", id, err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}

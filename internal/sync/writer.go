@@ -178,3 +178,21 @@ func (w *Writer) DeleteLabel(ctx context.Context, name string) error {
 	}
 	return g.DeleteMailbox(ctx, name)
 }
+
+// StoreGmailLabelsSet delegates to the session's GmailSetSession.
+func (w *Writer) StoreGmailLabelsSet(ctx context.Context, mailbox string, uidValidity uint32, uids []UID, add bool, labels []string) (map[UID][]string, error) {
+	g, ok := w.Session.(GmailSetSession)
+	if !ok {
+		return nil, errNoGmailWrite
+	}
+	return g.StoreGmailLabelsSet(ctx, mailbox, uidValidity, uids, add, labels)
+}
+
+// FetchGmailLabelsSet delegates to the session's GmailSetSession.
+func (w *Writer) FetchGmailLabelsSet(ctx context.Context, mailbox string, uidValidity uint32, uids []UID) (map[UID][]string, error) {
+	g, ok := w.Session.(GmailSetSession)
+	if !ok {
+		return nil, errNoGmailWrite
+	}
+	return g.FetchGmailLabelsSet(ctx, mailbox, uidValidity, uids)
+}

@@ -9,6 +9,15 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Fixes
+
+- **Renaming or deleting a Gmail label now works for labels Gmail hides from other mail apps.** Gmail lets each label be hidden from IMAP ("Show in IMAP" off in Gmail's label settings), and many are. Mailroom could not rename or delete such a label: a deleted one came back at the next sync, and a rename never finished. Mailroom now changes these labels message by message instead, a few hundred at a time, so a label on thousands of messages takes seconds. Deleting takes the label off every message, in All Mail and Spam, and never deletes a message; in Gmail the label itself stays in the sidebar, empty, because Mailroom cannot delete a label Gmail hides from it. Renaming puts the new name on first and takes the old one off only once the new one is confirmed, so no message is ever left with neither.
+- **Two labels that differ only in capital letters can be sorted out.** Gmail treats "Work" and "work" as one label, so Mailroom refused every change to either, including the delete or rename that would fix it. Now deleting or renaming one of the pair makes Gmail's label match the one you keep, message by message; messages that had both are not touched. A change still stuck from before can be retried from the account's health panel.
+
+### Under the hood
+
+- The size of those batches comes from measuring Gmail: one command for 500 messages took about three seconds, every message confirmed, with no limit reached up to 1,000.
+
 ## [1.108.0-beta.7] — 2026-12-11
 
 **v1.108 beta 7: two fixes from testing beta 6, and a measurement.** The Delete dialog for a label now shows its whole message, and the refresh button tells you on screen when it cannot check yet. Under the hood, the Gmail probe can now measure how quickly Gmail changes a label on many messages at once, which sets how the next beta changes labels that Gmail does not show over IMAP.

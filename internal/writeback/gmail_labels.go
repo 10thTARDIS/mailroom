@@ -4,6 +4,7 @@ package writeback
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -184,9 +185,9 @@ func (e *Engine) applyGmailLabelOp(ctx context.Context, in store.Intent, p inten
 		return e.failTransient(ctx, in, st, fmt.Errorf("gmail: the store cannot record label changes; nothing was written"))
 	}
 	if in.Op == store.IntentRenameLabel {
-		return e.applyGmailRename(ctx, in, p, lw, ls, st)
+		return e.applyGmailRename(ctx, in, p, w, lw, ls, st)
 	}
-	return e.applyGmailDelete(ctx, in, p, lw, ls, st)
+	return e.applyGmailDelete(ctx, in, p, w, lw, ls, st)
 }
 
 // listForLabelOp LISTs the account once per pass and checks that name is not
@@ -209,7 +210,7 @@ func (e *Engine) listForLabelOp(ctx context.Context, lw GmailLabelWriter, name s
 	return list, "", nil
 }
 
-func (e *Engine) applyGmailRename(ctx context.Context, in store.Intent, p intentPayload, lw GmailLabelWriter, ls GmailLabelStore, st *pass) error {
+func (e *Engine) applyGmailRename(ctx context.Context, in store.Intent, p intentPayload, w IMAPWriter, lw GmailLabelWriter, ls GmailLabelStore, st *pass) error {
 	from, to := p.LabelFrom, p.LabelTo
 	for _, n := range []string{from, to} {
 		if r := e.gmailLabelRefusal(n); r != "" {
@@ -242,21 +243,41 @@ func (e *Engine) applyGmailRename(ctx context.Context, in store.Intent, p intent
 			max  int
 		}{from, 0})
 	}
+	// The NEW name must not be shared with another Mailroom label: that would
+	// make a new pair. The OLD name still held by another (a pair the person
+	// is resolving by renaming one of them) is done message by message below.
+	fromShared := false
 	for _, c := range checks {
 		coll, err := e.gmailNameCollision(ctx, c.name, c.max, st)
 		if err != nil {
 			return e.failTransient(ctx, in, st, err)
 		}
-		if coll {
+		if coll && c.name == to {
 			return e.deadLetter(ctx, in, st, "", collisionReason(c.name))
 		}
+		fromShared = fromShared || coll
 	}
-	_, refusal, err := e.listForLabelOp(ctx, lw, from, st)
+	list, refusal, err := e.listForLabelOp(ctx, lw, from, st)
 	if err != nil {
 		return e.failTransient(ctx, in, st, err)
 	}
 	if refusal != "" {
 		return e.deadLetter(ctx, in, st, "", "gmail: label rename refused: "+refusal)
+	}
+	if _, listed := gmailLabelListed(list, from); fromShared || !listed {
+		// Hidden from IMAP, or shared with another capitalisation: the new
+		// name goes onto the renamed label's messages first, then the old
+		// one comes off the messages no remaining label wants.
+		for _, n := range []string{to, from} {
+			if _, err := e.reconcileGmailLabel(ctx, in, n, n, w, st); err != nil {
+				var dead deadError
+				if errors.As(err, &dead) {
+					return e.deadLetter(ctx, in, st, "", dead.reason)
+				}
+				return e.failTransient(ctx, in, st, err)
+			}
+		}
+		return e.markApplied(ctx, in, st)
 	}
 	switch err := lw.RenameLabel(ctx, from, to); {
 	case err == nil:
@@ -276,26 +297,38 @@ func (e *Engine) applyGmailRename(ctx context.Context, in store.Intent, p intent
 	return e.markApplied(ctx, in, st)
 }
 
-func (e *Engine) applyGmailDelete(ctx context.Context, in store.Intent, p intentPayload, lw GmailLabelWriter, ls GmailLabelStore, st *pass) error {
+func (e *Engine) applyGmailDelete(ctx context.Context, in store.Intent, p intentPayload, w IMAPWriter, lw GmailLabelWriter, ls GmailLabelStore, st *pass) error {
 	name := p.Label
 	if r := e.gmailLabelRefusal(name); r != "" {
 		return e.deadLetter(ctx, in, st, "", "gmail: label delete refused: "+r)
 	}
-	// The label is gone from Mailroom, so no Mailroom label of this name may
-	// remain: one that does (another capitalisation) is the same Gmail label.
+	// The label is gone from Mailroom. A Mailroom label of this name that
+	// remains (another capitalisation) is now the ONE label behind the Gmail
+	// label: deleting the Gmail label would take it from that label's
+	// messages too, so the Gmail label is made to match it message by message.
 	coll, err := e.gmailNameCollision(ctx, name, 0, st)
 	if err != nil {
 		return e.failTransient(ctx, in, st, err)
 	}
-	if coll {
-		return e.deadLetter(ctx, in, st, "", collisionReason(name))
-	}
-	_, refusal, err := e.listForLabelOp(ctx, lw, name, st)
+	list, refusal, err := e.listForLabelOp(ctx, lw, name, st)
 	if err != nil {
 		return e.failTransient(ctx, in, st, err)
 	}
 	if refusal != "" {
 		return e.deadLetter(ctx, in, st, "", "gmail: label delete refused: "+refusal)
+	}
+	if _, listed := gmailLabelListed(list, name); coll || !listed {
+		// A survivor of another capitalisation, or a label Gmail hides from
+		// IMAP (or that no longer exists): message by message. With nothing
+		// left to change, it was already done.
+		if _, err := e.reconcileGmailLabel(ctx, in, name, name, w, st); err != nil {
+			var dead deadError
+			if errors.As(err, &dead) {
+				return e.deadLetter(ctx, in, st, "", dead.reason)
+			}
+			return e.failTransient(ctx, in, st, err)
+		}
+		return e.markApplied(ctx, in, st)
 	}
 	switch err := lw.DeleteLabel(ctx, name); {
 	case err == nil:

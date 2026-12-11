@@ -71,20 +71,20 @@ func (r *run) q9Bulk(ctx context.Context) error {
 // expected read-back, and one evidence line with the timings.
 func (r *run) bulkOnce(ctx context.Context, label string, set []sync.UID) (bool, string) {
 	n := len(set)
-	key := fmt.Sprintf("gmail_probe.bulk.%d.", n)
+	key := fmt.Sprintf("bulk.%d.", n)
 	// The same guard as every mutator in write.go: only a probe label.
 	if !r.ownsLabel(label) {
 		return false, fmt.Sprintf("size %d: refused, %q is not a probe label", n, label)
 	}
 	t := time.Now()
-	echoes, err := r.sess.StoreGmailLabelsSet(ctx, r.allMail, set, true, []string{label})
+	echoes, err := r.sess.StoreGmailLabelsSet(ctx, r.allMail, 0, set, true, []string{label})
 	add := time.Since(t)
 	if err != nil {
 		r.rep.sum(key+"add", "error: "+reply(err))
 		return false, fmt.Sprintf("size %d: STORE +X-GM-LABELS answered %s after %s", n, reply(err), ms(add))
 	}
 	t = time.Now()
-	got, err := r.sess.FetchGmailLabelsSet(ctx, r.allMail, set)
+	got, err := r.sess.FetchGmailLabelsSet(ctx, r.allMail, 0, set)
 	readAdd := time.Since(t)
 	if err != nil {
 		r.rep.sum(key+"read_after_add", "error: "+reply(err))
@@ -92,14 +92,14 @@ func (r *run) bulkOnce(ctx context.Context, label string, set []sync.UID) (bool,
 	}
 	carrying := countCarrying(got, label)
 	t = time.Now()
-	_, err = r.sess.StoreGmailLabelsSet(ctx, r.allMail, set, false, []string{label})
+	_, err = r.sess.StoreGmailLabelsSet(ctx, r.allMail, 0, set, false, []string{label})
 	del := time.Since(t)
 	if err != nil {
 		r.rep.sum(key+"remove", "error: "+reply(err))
 		return false, fmt.Sprintf("size %d: add %s (%d echoed, %d carrying); STORE -X-GM-LABELS answered %s", n, ms(add), len(echoes), carrying, reply(err))
 	}
 	t = time.Now()
-	after, err := r.sess.FetchGmailLabelsSet(ctx, r.allMail, set)
+	after, err := r.sess.FetchGmailLabelsSet(ctx, r.allMail, 0, set)
 	readDel := time.Since(t)
 	if err != nil {
 		return false, fmt.Sprintf("size %d: FETCH after the remove answered %s", n, reply(err))
