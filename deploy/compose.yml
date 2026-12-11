@@ -451,7 +451,7 @@ services:
   # That downgrades "a compromised scanner exfiltrates every attachment" to
   # "a compromised scanner lies about verdicts" (§10b).
   clamav-signatures:
-    image: ${MAILROOM_CLAMAV_IMAGE:-clamav/clamav:1.5.4@sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d}
+    image: ${MAILROOM_CLAMAV_IMAGE:-clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56}
     # freshclam ONLY. No scanning daemon here: this container has egress, and
     # the whole point is that the thing with egress never sees an attachment.
     #
@@ -534,7 +534,7 @@ services:
       retries: 5
 
   clamd:
-    image: ${MAILROOM_CLAMAV_IMAGE:-clamav/clamav:1.5.4@sha256:bda39705e291105049c3936e2803ac90b955172af8030f94f05dce1252df6c6d}
+    image: ${MAILROOM_CLAMAV_IMAGE:-clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56}
     # ⚠ NO NETWORK AT ALL. Not an internal network — none. Unlike `crypto`,
     # which needs the database and therefore got `internal: true` (#385), this
     # process needs nothing off-box: it is reached over a unix socket and reads
