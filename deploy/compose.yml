@@ -93,7 +93,7 @@ name: mailroom-deploy
 
 services:
   postgres:
-    image: postgres:18@sha256:1957b2ff3137e4ef7f3bc813e74fff50b1e1ffddc85c8b9d6f14ade972be8687
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     networks: [backend]  # the database is reachable from the app and crypto, and from nowhere else
     environment:
       POSTGRES_USER: postgres
@@ -210,7 +210,7 @@ services:
   # as. Idempotent (safe to re-run: ALTERs if the role already exists, e.g.
   # after `docker compose up` is re-run without wiping the postgres volume).
   role-bootstrap-owner:
-    image: postgres:18@sha256:1957b2ff3137e4ef7f3bc813e74fff50b1e1ffddc85c8b9d6f14ade972be8687
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     networks: [backend]  # talks only to postgres
     # Runs as `postgres` (#537): it used to run as the image's default
     # (root) user because it needed write access to a fresh named volume it
@@ -288,7 +288,7 @@ services:
   # One-shot: mailroom_app doesn't exist until `migrate` has run, so its
   # LOGIN bootstrap happens after, not alongside, role-bootstrap-owner.
   role-bootstrap-app:
-    image: postgres:18@sha256:1957b2ff3137e4ef7f3bc813e74fff50b1e1ffddc85c8b9d6f14ade972be8687
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     networks: [backend]  # talks only to postgres
     # See role-bootstrap-owner above for why this runs as `postgres` (#537).
     user: postgres
