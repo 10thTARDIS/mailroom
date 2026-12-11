@@ -481,7 +481,7 @@ func (r *run) q6ReadOnly(ctx context.Context) {
 
 // needWrite marks every question the read-only run cannot answer.
 func (r *run) needWrite() {
-	for _, q := range []int{2, 3, 4, 7} {
+	for _, q := range []int{2, 3, 4, 7, 9} {
 		f := r.rep.finding(q)
 		f.State = StateNeedsWrite
 		f.answer("not answered in a read-only run; rerun with --write --i-own-this-throwaway-account against a throwaway account")

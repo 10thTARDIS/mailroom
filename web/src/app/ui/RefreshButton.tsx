@@ -21,7 +21,7 @@ export const FOLLOW_UP_MS = 8_000;
 type Status = { kind: "idle" } | { kind: "checking" } | { kind: "wait"; at: string } | { kind: "unavailable" };
 
 export function RefreshButton() {
-  const { client, sync } = useApp();
+  const { client, sync, pushToast } = useApp();
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -48,6 +48,12 @@ export function RefreshButton() {
     await sync.poll();
     if (next.kind !== "idle") {
       setStatus(next);
+      // Said on screen, not only to a screen reader: a press that does
+      // nothing visible reads as a broken button.
+      pushToast({
+        kind: "info",
+        message: next.kind === "wait" ? t("refresh.wait", { time: next.at }) : t("refresh.unavailable"),
+      });
       return;
     }
     timer.current = setTimeout(() => {

@@ -221,7 +221,7 @@ func (r *run) probeMessage() []byte {
 }
 
 func (r *run) writePath(ctx context.Context) {
-	for _, q := range []int{2, 3, 4, 6, 7} {
+	for _, q := range []int{2, 3, 4, 6, 7, 9} {
 		r.rep.finding(q).State = StateNotReached
 	}
 	defer r.cleanup()
@@ -286,7 +286,10 @@ func (r *run) writeSteps(ctx context.Context) error {
 	if err := r.q4Delete(ctx); err != nil {
 		return err
 	}
-	return r.q7(ctx)
+	if err := r.q7(ctx); err != nil {
+		return err
+	}
+	return r.q9Bulk(ctx)
 }
 
 func missingBox(r *run) string {

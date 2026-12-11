@@ -13,8 +13,9 @@ import { createRoot, type Root } from "react-dom/client";
 const calls: string[] = [];
 const client = { accountSyncNow: vi.fn() };
 const sync = { poll: vi.fn(async () => void calls.push("poll")) };
+const pushToast = vi.fn();
 
-vi.mock("../state", () => ({ useApp: () => ({ client, sync }) }));
+vi.mock("../state", () => ({ useApp: () => ({ client, sync, pushToast }) }));
 
 import { FOLLOW_UP_MS, RefreshButton } from "./RefreshButton";
 
@@ -24,6 +25,7 @@ beforeEach(() => {
   calls.length = 0;
   client.accountSyncNow.mockReset();
   sync.poll.mockClear();
+  pushToast.mockClear();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -57,6 +59,7 @@ describe("RefreshButton", () => {
     });
     expect(calls).toEqual(["syncNow", "poll", "poll"]);
     expect(status()).toBe("");
+    expect(pushToast).not.toHaveBeenCalled(); // a started check needs no message
   });
 
   it("says when the next check is allowed inside the gap, without a second poll", async () => {
@@ -66,6 +69,8 @@ describe("RefreshButton", () => {
     });
     await act(async () => button().click());
     expect(status()).toMatch(/^Checked less than a minute ago\. You can check again at .+\.$/);
+    // Visible, not only announced.
+    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ message: status() }));
     await act(async () => {
       vi.advanceTimersByTime(FOLLOW_UP_MS);
     });
@@ -77,6 +82,7 @@ describe("RefreshButton", () => {
     await act(async () => button().click());
     expect(sync.poll).toHaveBeenCalledTimes(1);
     expect(status()).toMatch(/could not check for new mail now/);
+    expect(pushToast).toHaveBeenCalledTimes(1);
   });
 
   it("ignores a second press while a check is running", async () => {
