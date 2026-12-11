@@ -12,7 +12,7 @@
 # proposes the bump when it moves.
 services:
   postgres:
-    image: postgres:18@sha256:1957b2ff3137e4ef7f3bc813e74fff50b1e1ffddc85c8b9d6f14ade972be8687
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${MAILROOM_PG_PASSWORD:-mailroom-dev}
