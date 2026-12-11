@@ -17,6 +17,7 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 - **Renaming or deleting a Gmail label now works for labels Gmail hides from other mail apps.** Gmail lets each label be hidden from IMAP ("Show in IMAP" off in Gmail's label settings), and many are. Mailroom could not rename or delete such a label: a deleted one came back at the next sync, and a rename never finished. Mailroom now changes these labels message by message instead, a few hundred at a time, so a label on thousands of messages takes seconds. Deleting takes the label off every message, in All Mail and Spam, and never deletes a message; in Gmail the label itself stays in the sidebar, empty, because Mailroom cannot delete a label Gmail hides from it. Renaming puts the new name on first and takes the old one off only once the new one is confirmed, so no message is ever left with neither.
 - **Two labels that differ only in capital letters can be sorted out.** Gmail treats "Work" and "work" as one label, so Mailroom refused every change to either, including the delete or rename that would fix it. Now deleting or renaming one of the pair makes Gmail's label match the one you keep, message by message; messages that had both are not touched. A change still stuck from before can be retried from the account's health panel.
+- **The Retry and Dismiss buttons for a message that could not be imported can be reached by voice.** Their spoken names now start with the word they show, so saying "click Retry" or "click Dismiss" works.
 
 ### Under the hood
 

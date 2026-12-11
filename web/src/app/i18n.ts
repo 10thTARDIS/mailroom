@@ -1126,8 +1126,10 @@ const en = {
   "health.importFailures.item": "A message in {mailbox}",
   "health.importFailures.itemRetrying": "A message in {mailbox} (trying again)",
   "health.importFailures.failed": "Last tried {ago} ({date}), {attempts} attempts",
-  "health.importFailures.retryLabel": "Try importing this message again: {what}",
-  "health.importFailures.dismissLabel": "Stop trying to import this message: {what}",
+  // The spoken label starts with the button's visible word (WCAG 2.5.3, label in
+  // name), so "click Retry" reaches it by voice.
+  "health.importFailures.retryLabel": "Retry importing this message: {what}",
+  "health.importFailures.dismissLabel": "Dismiss this message and stop trying to import it: {what}",
   "health.importFailures.explain":
     "The rest of the mailbox was imported around these. Retry tries again on the next sync, which helps after an update to Mailroom. Dismiss stops Mailroom asking for the message; it stays on your mail server.",
   "health.importFailures.bounded": "Showing {shown} of {count}. Retry all and Dismiss all cover every one.",

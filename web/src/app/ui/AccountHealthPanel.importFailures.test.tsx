@@ -82,6 +82,20 @@ beforeEach(() => {
 afterEach(() => flushSync(() => root.unmount()));
 
 describe("messages not imported in the health panel", () => {
+  // WCAG 2.5.3 (label in name), which the a11y lane's axe run checks as
+  // label-content-name-mismatch: every action button's spoken name starts with
+  // the word it shows, so a voice user saying "click Retry" reaches it.
+  it("names every action button starting with its visible word", async () => {
+    await mount();
+    const actions = Array.from(host.querySelectorAll(".health-stuck-actions button"));
+    expect(actions.length).toBeGreaterThanOrEqual(3); // Retry and Dismiss, Dismiss (the retrying one)
+    for (const b of actions) {
+      const shown = (b.textContent ?? "").trim().toLowerCase();
+      const name = (b.getAttribute("aria-label") ?? b.textContent ?? "").trim().toLowerCase();
+      expect(name.startsWith(shown), `"${name}" should start with "${shown}"`).toBe(true);
+    }
+  });
+
   it("lists both, with mailbox and reason, and says Needs attention", async () => {
     await mount();
     const text = host.textContent ?? "";
@@ -97,7 +111,7 @@ describe("messages not imported in the health panel", () => {
 
   it("offers Retry only for the set-aside one; Retry and Dismiss call the server with its id", async () => {
     await mount();
-    const retryButtons = buttons().filter((b) => b.getAttribute("aria-label")?.startsWith("Try importing"));
+    const retryButtons = buttons().filter((b) => b.getAttribute("aria-label")?.startsWith("Retry importing"));
     expect(retryButtons).toHaveLength(1);
     flushSync(() => retryButtons[0]!.click());
     await settle();
