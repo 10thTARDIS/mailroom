@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+## [1.108.0-beta.8] — 2026-12-11
+
+**v1.108 beta 8: every Gmail label can be renamed and deleted from Mailroom.** Labels Gmail hides from other mail apps, and pairs of labels that differ only in capital letters, are now changed message by message, a few hundred at a time, so even a label on thousands of messages takes seconds.
+
 ### Fixes
 
 - **Renaming or deleting a Gmail label now works for labels Gmail hides from other mail apps.** Gmail lets each label be hidden from IMAP ("Show in IMAP" off in Gmail's label settings), and many are. Mailroom could not rename or delete such a label: a deleted one came back at the next sync, and a rename never finished. Mailroom now changes these labels message by message instead, a few hundred at a time, so a label on thousands of messages takes seconds. Deleting takes the label off every message, in All Mail and Spam, and never deletes a message; in Gmail the label itself stays in the sidebar, empty, because Mailroom cannot delete a label Gmail hides from it. Renaming puts the new name on first and takes the old one off only once the new one is confirmed, so no message is ever left with neither.
