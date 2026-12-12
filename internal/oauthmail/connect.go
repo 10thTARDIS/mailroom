@@ -554,10 +554,10 @@ func (c *Connector) connectNew(ctx context.Context, master []byte, userID ulid.U
 			OutboundDailyQuota: provider.OutboundDailyQuota(p.Profile),
 		}
 		if p.Name == ProviderGoogle {
-			// ADR-047: a Gmail account is ingest-only until Mailroom's Gmail
-			// writeback (label-aware, no EXPUNGE outside Trash and Spam)
-			// exists. Today's generic writeback would act on Gmail's label
-			// folders as if they were folders.
+			// ADR-047: a Gmail account is created ingest-only. Mailroom's
+			// Gmail writeback (label-aware, no EXPUNGE outside Trash and Spam)
+			// exists and is on, but writing to a person's real mailbox is
+			// their decision, made by turning Ingest only off.
 			off := false
 			row.WritebackEnabled = &off
 		}

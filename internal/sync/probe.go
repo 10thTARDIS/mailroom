@@ -23,6 +23,7 @@ import (
 type ProbeSession interface {
 	SyncSession
 	GmailWriteSession
+	GmailSetSession
 
 	// Capabilities returns the server's capability names, upper-case and
 	// sorted, as advertised now (after authentication).

@@ -21,7 +21,9 @@ func TestEffectiveWriteback(t *testing.T) {
 		{"nothing holds it", plain, false, true, ""},
 		{"the account's own switch", Account{WritebackEnabled: false}, false, false, WritebackHeldByAccount},
 		{"the instance flag alone", plain, true, false, WritebackHeldByInstance},
-		{"the provider hold alone", gmail, false, false, WritebackHeldByProvider},
+		// The provider hold follows the switch: off while GmailWritebackReady
+		// is false, nothing since v1.108.
+		{"the provider hold alone", gmail, false, !GmailWritebackHeld("oauth2", "gmail"), providerHeldBy()},
 		{"account and instance: the account is named", Account{WritebackEnabled: false}, true, false, WritebackHeldByAccount},
 		{"instance and provider: the instance is named", gmail, true, false, WritebackHeldByInstance},
 		{"a Gmail account on an app password is not held", Account{WritebackEnabled: true, AuthKind: "password", ProviderProfile: "gmail"}, false, true, ""},
@@ -36,5 +38,25 @@ func TestEffectiveWriteback(t *testing.T) {
 				t.Errorf("effective=%v with reason %q: they must agree", got, heldBy)
 			}
 		})
+	}
+}
+
+// providerHeldBy is the reason a Gmail OAuth account reads as held: the
+// provider hold while the switch is off, none once it is on.
+func providerHeldBy() string {
+	if GmailWritebackHeld("oauth2", "gmail") {
+		return WritebackHeldByProvider
+	}
+	return ""
+}
+
+// The shipped switch: a Gmail OAuth account whose column is on is NOT held.
+func TestGmailAccountIsNotHeldOnceTheSwitchIsOn(t *testing.T) {
+	if !GmailWritebackReady {
+		t.Skip("the switch is off; the table above covers the held state")
+	}
+	got, heldBy := EffectiveWriteback(Account{WritebackEnabled: true, AuthKind: "oauth2", ProviderProfile: "gmail"}, false)
+	if !got || heldBy != "" {
+		t.Errorf("EffectiveWriteback = (%v, %q), want (true, \"\")", got, heldBy)
 	}
 }

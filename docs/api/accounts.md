@@ -45,8 +45,9 @@ refused with `forbidden` ("accounts and their credentials are session-only"; for
 `Account/oauthStart`, "connecting a mailbox grants this server full control of
 it"). A first-party app device may call the four reads (`Account/get`,
 `Account/query`, `Account/changes`, `Account/getHealth`) and is refused the
-rest with `browserRequired` ("Do this in Mailroom in a browser"). A browser
-session may call all of them.
+rest with `browserRequired` ("Do this in Mailroom in a browser"), including,
+for now, `Account/syncNow` and the four retry and dismiss methods. A browser session may call all
+of them.
 
 ### Account/get
 
@@ -272,9 +273,6 @@ or `null`: the age of the oldest scan verdict held for this person) and
 **Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, `forbidden`
 (API key).
 
-The code does not define an `importFailures` or stuck-changes section: the
-sections of an entry are exactly those listed under AccountHealth below.
-
 ```json
 ["Account/getHealth", { "accountId": "01J0EXAMPLEACCOUNT0000000", "ids": null }, "c4"]
 ```
@@ -296,6 +294,132 @@ sections of an entry are exactly those listed under AccountHealth below.
   }],
   "searchStalenessSeconds": 0
 }, "c4"]
+```
+
+### Account/syncNow
+
+Checks the person's mail accounts with their providers now, instead of at the
+next scheduled pass. Each check runs through the account's own sync gate, so it
+never overlaps a scheduled pass; a request while one is running becomes its one
+follow-up. Each account takes at most one requested check a minute: a request
+inside that gap starts nothing and reports when the next is allowed. The call
+returns at once; the check's results arrive as ordinary state changes.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | See above. |
+| `mailAccountId` | String | Optional: one mail account. Absent means every account whose sync is on. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `started` | String[] | Mail accounts whose check started (or was queued behind a running pass). |
+| `notBefore` | String[UTCDate] | Mail account id to the earliest time a requested check is allowed again, for each account checked less than a minute ago. |
+| `notSyncable` | String[] | Accounts of the caller's whose sync is off or disabled. |
+| `notFound` | String[] | The `mailAccountId` given, when it is not one of the caller's accounts. |
+
+**Errors**: `invalidArguments`, `accountNotFound`, `forbidden` (API key),
+`browserRequired` (app device), `serverFail` (also when the server has no sync
+runner).
+
+```json
+["Account/syncNow", { "accountId": "01J0EXAMPLEACCOUNT0000000" }, "c9"]
+```
+
+```json
+["Account/syncNow", { "accountId": "01J0EXAMPLEACCOUNT0000000", "started": ["01J0EXAMPLEMAILACCT000001"],
+  "notBefore": { "01J0EXAMPLEMAILACCT000002": "2026-03-01T10:01:00Z" }, "notSyncable": [], "notFound": [] }, "c9"]
+```
+
+### Account/retryStuckChanges
+
+Retries changes that could not be applied to one mail account's server (the
+`deadLetters.items` of `Account/getHealth`). Each is checked first: a change
+whose message is gone, or that no longer makes sense (a move to the folder the
+message is already in), is resolved instead of retried, and one that cannot be
+retried says why. A retry never overrides a switch that stops Mailroom writing
+to the server.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | See above. |
+| `mailAccountId` | String | The mail account. |
+| `ids` | String[] | The stuck changes, by id. Give `ids` or `all`, not both. |
+| `all` | Boolean | `true`: every stuck change of the account. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `results` | Object[] | One per change: `id`, `outcome` (`requeued`, `resolved`, `refused`, `notFound`) and, where there is one, `reason` (always for `refused`). |
+| `requeued`, `resolved`, `refused`, `dismissed`, `notFound` | Integer | How many changes had each outcome. |
+
+An id that is not the caller's, or not stuck, is `notFound`.
+
+**Errors**: `invalidArguments` (no mail account id, or neither or both of `ids`
+and `all`), `accountNotFound`, `forbidden` (API key), `browserRequired` (app
+device), `serverFail`.
+
+```json
+["Account/retryStuckChanges", { "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "mailAccountId": "01J0EXAMPLEMAILACCT000001", "all": true }, "c10"]
+```
+
+### Account/dismissStuckChanges
+
+Gives up on stuck changes for good: they are no longer tried or listed. The
+arguments and response are those of `Account/retryStuckChanges`; the outcomes
+are `dismissed` and `notFound`.
+
+**Errors**: as `Account/retryStuckChanges`.
+
+```json
+["Account/dismissStuckChanges", { "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "mailAccountId": "01J0EXAMPLEMAILACCT000001", "ids": ["01J0EXAMPLESTUCKCHANGE0001"] }, "c11"]
+```
+
+### Account/retryImportFailures
+
+Tries messages that could not be imported (the `importFailures.items` of
+`Account/getHealth`) again on the account's next sync. The message stays on the
+mail server whatever happens.
+
+**Arguments**: as `Account/retryStuckChanges`, with `ids` naming messages not
+imported. Their ids have the form `<mailboxId>.<uidValidity>.<uid>`; an id not
+of that form is `invalidArguments`.
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `changed` | Integer | How many messages will be tried again. Ids that are not the caller's, or not listed, change nothing. |
+
+**Errors**: as `Account/retryStuckChanges`.
+
+```json
+["Account/retryImportFailures", { "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "mailAccountId": "01J0EXAMPLEMAILACCT000001", "all": true }, "c12"]
+```
+
+### Account/dismissImportFailures
+
+Stops trying to import the given messages; they are no longer listed. The
+messages stay on the mail server. Arguments and response as
+`Account/retryImportFailures` (`changed` counts the dismissed ones).
+
+**Errors**: as `Account/retryStuckChanges`.
+
+```json
+["Account/dismissImportFailures", { "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "mailAccountId": "01J0EXAMPLEMAILACCT000001", "ids": ["01J0EXAMPLEMAILBOX0000001.7.41"] }, "c13"]
 ```
 
 ### Account/oauthStart
@@ -415,13 +539,15 @@ The username and password are never returned.
 | `id`, `name` | String | The mail account. |
 | `syncStatus` | Object | Always present. `lastSuccessAt`, `lastAttemptAt` (UTCDate or `null`), `lagSeconds` (seconds since the last success, or `null` if none), `lastError`, `lastErrorAt` (or `null`), `consecutiveFailures` (Integer). |
 | `deliveryFailures` | Object | Always present. `count` (all recent failed or bounced deliveries) and `recent`: up to 10 of `{ "recipient", "statusCode", "diagnostic", "at" }`. |
-| `deadLetters` | Object | Always present. Writeback changes that gave up: `count`, and `reasons`, up to 10 distinct reason strings. |
+| `deadLetters` | Object | Always present. Writeback changes that gave up: `count`, `reasons` (up to 10 distinct reason strings) and `items`, up to 50 of `{ "id", "op", "reason", "failedAt", "attempts" }`, for `Account/retryStuckChanges` and `Account/dismissStuckChanges`. `op` is the change's kind (`move`, `+flag`, `-flag`, `+kw`, `-kw`, `append`, `expunge`, `label-rename`, `label-delete`). |
+| `importFailures` | Object | Always present. Messages that could not be imported: `setAside` (need a person: Retry or Dismiss), `retrying` (still retried by sync on its own) and `items`, up to 50, set-aside first, of `{ "id", "mailbox", "state" (`set_aside` or `retrying`), "attempts", "error", "firstFailedAt", "lastFailedAt" }`. `error` is why, as the import reported it, never the message's content. |
 | `sendQuota` | Object | Always present. `{ "sent", "limit" }`: today's outbound count against the provider cap. |
 | `writeback` | Object | Always present. `enabled` is the effective state (not the column) and `suppressedIntents` counts changes deliberately not written back while the account was shadowed. These are not failures and are not counted in `deadLetters`. |
 | `pendingIntentCount` | Integer | Always present. Changes still waiting to be applied to the mailbox (pending or in flight); suppressed, applied, dead and discarded ones are not counted. |
 | `syncHold` | Object | Omitted when there is no hold. `{ "code", "message" }`: sync is held off by the server and cannot be switched on yet. The only code is `gmail_sync_pending`. |
 | `auth` | Object | Always present. `kind` (`password` or `oauth2`); for an OAuth account also `provider`, `state` (as `authState`), `reason` (a short stable code behind a non-active state, or `null`), `stateChangedAt` and `lastRefreshAt` (UTCDate or `null`). For a password account every field but `kind` is `null`. Never a token. |
-| `gmailImport` | Object | Present only for a Gmail OAuth account. `messagesOnServer` (Integer or `null` before the first poll), `messagesImported`, `bytesImported`, `historyComplete` (Boolean), `bytesDownloadedLast24h`, `dailyBudgetBytes`, `remainingEstimateBytes` and `etaDays` (estimates; `null` until there is an average to estimate from, `0` once history is complete). |
+| `gmailImport` | Object | Present only for a Gmail OAuth account. `messagesOnServer` (Integer or `null` before the first poll), `messagesImported`, `bytesImported`, `historyComplete` (Boolean), `bytesDownloadedLast24h`, `dailyBudgetBytes`, `remainingEstimateBytes` and `etaDays` (estimates; `null` until there is an average to estimate from, `0` once history is complete); `census` (`null` until taken: `messages`, `estimatedBytes`, `sampled`, `dailyBudgetBytes`, `daysAtBudget`, `takenAt`, the size check made before the first download); `pausedForBudget` (Boolean: the day's download budget is used up) and `resumesAt` (UTCDate or `null`: roughly when it carries on). |
+| `gmailSetup` | Object[] | Omitted when there is nothing to fix. Gmail "Show in IMAP" problems from the last check: each `{ "code", "blocking", "message", "checkedAt" }`. `blocking` is true when sync cannot run until it is fixed (All Mail hidden); a hidden Trash or Spam only warns. |
 | `sendBlocked` | Object | Present only when the account is receive-only because its provider refuses mail from it: `{ "code", "message", "since" }`. The only code is `smtp_auth_disabled`. |
 
 ## Vocabularies

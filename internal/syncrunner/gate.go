@@ -34,6 +34,9 @@ type syncGate struct {
 	running         bool
 	pending         bool
 	lastIdleTrigger time.Time
+	// lastManual backs the minimum gap between checks the person asked for
+	// (SyncNow, #251).
+	lastManual time.Time
 }
 
 // gateFor returns the account's gate, creating it (and the user's gate map) on

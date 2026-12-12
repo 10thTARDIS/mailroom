@@ -37,6 +37,8 @@ You add your own accounts. Mailroom connects to the mail you already have and ke
 4. Otherwise enter an **Account name**, **Username** and **Password**. Open **Server settings** to enter the **IMAP server** and **SMTP server** if they are not filled in. Use an app password if your provider offers one.
 5. Choose **Add account**. Your mail appears as it downloads.
 
+**Gmail needs one setting.** Mailroom reads Gmail's All Mail, so in Gmail on the web go to Settings → See all settings → Labels → System labels and tick **Show in IMAP** for All Mail, Sent, Drafts, Spam and Trash. If All Mail is hidden, Mailroom does not import anything and tells you so in Settings → **Accounts**; it starts by itself once the setting is on. Gmail accounts are read-only for now: what you do in Mailroom is not sent back to Gmail yet. A new Gmail account is checked first, so Settings shows how many messages it holds and how long the import will take, then the newest mail arrives first and older mail follows over the next days, within Google's daily download limit.
+
 To pause an account, change its password, or remove it, open it from Settings → **Accounts**.
 
 > **Important:** Removing an account deletes mail that exists only in it. Mail also held by your provider is not affected.

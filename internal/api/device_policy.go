@@ -57,6 +57,10 @@ func deviceDeny(reason string) deviceDecision { return deviceDecision{reason: re
 const (
 	whyDevRead = "a read the app needs to show the user's own mail and settings"
 	whyDevOrg  = "organising and replying to mail, which the app exists to do"
+	// v1.108's account upkeep methods arrived after ADR-061's increment-1 list:
+	// denied, like every method the ADR does not name, until the ADR says
+	// otherwise.
+	whyDevNotYet = "not in ADR-061's allow list yet: v1.108 added it after the list was decided"
 	// Denials: so a stolen phone cannot persist, exfiltrate or lock the owner out.
 	whyDevKeys    = "key and grant management is for a person in a browser: a device must never mint, widen or approve another credential"
 	whyDevPrivate = "operations with your private keys are for a person in a browser"
@@ -102,6 +106,13 @@ var devicePolicies = map[string]deviceDecision{
 	"Triage/set":          deviceAllow(whyDevOrg),
 	"Triage/open":         deviceAllow(whyDevOrg),
 	"Email/replyToInvite": deviceAllow(whyDevOrg),
+
+	// Account upkeep added in v1.108, after the ADR's list: denied for now.
+	"Account/syncNow":               deviceDeny(whyDevNotYet),
+	"Account/retryStuckChanges":     deviceDeny(whyDevNotYet),
+	"Account/dismissStuckChanges":   deviceDeny(whyDevNotYet),
+	"Account/retryImportFailures":   deviceDeny(whyDevNotYet),
+	"Account/dismissImportFailures": deviceDeny(whyDevNotYet),
 
 	// --- Denied in increment 1 ------------------------------------------------
 	"ApiKey/get":              deviceDeny(whyDevKeys),

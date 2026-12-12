@@ -1772,6 +1772,14 @@ type EmailUpdate struct {
 	// is identical either way, and only the evidence differs.
 	RemovalIsUndo bool
 
+	// SkipLabelWritebackAccounts names accounts whose per-message label
+	// REMOVAL intents are not enqueued, because one label-delete intent
+	// (IntentDeleteLabel) carries the removal for the whole account instead.
+	// Only DeleteLabel sets it. Without it, deleting a label on thousands of
+	// messages would queue thousands of STOREs against Gmail (each preceded
+	// by a rate-limited SEARCH) for what Gmail does in one DELETE.
+	SkipLabelWritebackAccounts map[ulid.ULID]bool
+
 	Trash   bool
 	Restore bool
 	// MoveToRole is the destination as a JMAP/RFC 6154 role ("archive",
@@ -2413,7 +2421,19 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 		if atom, name, ok, err := tx.labelKeywordAtom(ctx, lid); err != nil {
 			return false, 0, err
 		} else if ok {
-			if err := tx.enqueueEmailIntent(ctx, action, intentSource, id, accounts, IntentRemoveKeyword, map[string]string{"keyword": atom, "label": name}); err != nil {
+			accts := accounts
+			if len(up.SkipLabelWritebackAccounts) > 0 {
+				accts = make([]ulid.ULID, 0, len(accounts))
+				for _, a := range accounts {
+					if !up.SkipLabelWritebackAccounts[a] {
+						accts = append(accts, a)
+					}
+				}
+			}
+			if len(accts) == 0 {
+				continue
+			}
+			if err := tx.enqueueEmailIntent(ctx, action, intentSource, id, accts, IntentRemoveKeyword, map[string]string{"keyword": atom, "label": name}); err != nil {
 				return false, 0, err
 			}
 		}

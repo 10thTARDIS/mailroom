@@ -185,7 +185,7 @@ func FieldText(raw string) string {
 	if d, err := wordDecoder.DecodeHeader(s); err == nil {
 		s = d
 	}
-	s = strings.ToValidUTF8(s, string(utf8.RuneError))
+	s = stripNUL(strings.ToValidUTF8(s, string(utf8.RuneError)))
 	return strings.Trim(norm.NFC.String(s), " \t")
 }
 

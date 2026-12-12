@@ -34,3 +34,4 @@ export * from "../searchForm";
 export * from "../searchSuggest";
 export * from "../prefsLedger";
 export * from "../writebackBanner";
+export * from "../labelNames";

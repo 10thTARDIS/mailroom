@@ -229,3 +229,21 @@ func validGmailLabels(labels []string) error {
 	}
 	return nil
 }
+
+// GmailLabelSession is the label-as-mailbox surface Gmail writeback uses for
+// a label RENAME and DELETE (#37, ADR-047 section 3). It is a sibling of
+// GmailWriteSession rather than part of it for the reason ProbeSession is
+// separate: "which code can rename or delete a Gmail label" stays one short
+// grep. The real session implements it (probe.go).
+type GmailLabelSession interface {
+	// ListPattern issues LIST "" pattern with SPECIAL-USE and no STATUS.
+	ListPattern(ctx context.Context, pattern string) ([]Mailbox, error)
+	// RenameMailbox issues RENAME. On Gmail that renames a label, and Gmail
+	// updates every message that carries it at once.
+	RenameMailbox(ctx context.Context, from, to string) error
+	// DeleteMailbox issues DELETE. On Gmail that deletes a label and removes
+	// it from its messages; it never deletes a message (ADR-047 section 8).
+	DeleteMailbox(ctx context.Context, name string) error
+}
+
+var _ GmailLabelSession = (*session)(nil)

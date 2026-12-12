@@ -324,6 +324,7 @@ var plan = map[string]Entry{
 	"writeback_intents": {Dropped, "",
 		"pending IMAP writes for this instance's accounts"},
 	"account_sync_status": {Dropped, "", "per-account sync health and cursors"},
+	"ingest_failures":     {Dropped, "", "messages this instance's sync could not ingest (#228); per-instance by construction"},
 	"superseded_content":  {Dropped, "", "draft-replacement bookkeeping (#268); internal"},
 	"proxy_image_cache":   {Dropped, "", "a cache of remote images; refetchable, and not the user's data"},
 	"proxy_image_refs":    {Dropped, "", "which messages keep a cached remote image alive (#922); internal"},

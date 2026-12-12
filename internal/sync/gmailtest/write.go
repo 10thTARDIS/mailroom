@@ -18,6 +18,8 @@ package gmailtest
 //     leaves All Mail and every view (one message, many labels); out of Trash
 //     or Spam into INBOX, All Mail or a label view it comes back to All Mail
 //     at a NEW UID (with \Inbox or the label added). The X-GM-MSGID stays.
+//     A message in TRASH carries no labels (Message.StashedLabels keeps them
+//     aside) and untrashing restores them: verified live, ADR-047 §8.
 //   - UID EXPUNGE / EXPUNGE remove only messages flagged \Deleted, and every
 //     removal is recorded with its mailbox (Expunged).
 //   - CREATE adds a label view.
@@ -78,6 +80,25 @@ func (s *Server) Expunged() []string {
 	return append([]string(nil), s.expunged...)
 }
 
+// ExpungeCommands returns, for every EXPUNGE or UID EXPUNGE command the fake
+// received, the mailbox that was selected when it arrived, whether or not it
+// removed anything. It is the wire-level record the "no EXPUNGE outside Trash
+// and Spam" negative control reads: Expunged() lists only what was destroyed,
+// and a stray EXPUNGE in a mailbox holding no \Deleted message destroys
+// nothing, so it would not show there.
+func (s *Server) ExpungeCommands() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.expungeCmds...)
+}
+
+// AddHiddenLabel adds a user label whose "Show in IMAP" is off (Mailbox.Hidden).
+func (s *Server) AddHiddenLabel(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mailboxes = append(s.mailboxes, &Mailbox{Name: name, Attrs: []string{`\HasNoChildren`}, UIDValidity: 1, UIDNext: 1, Hidden: true})
+}
+
 // Message returns a copy of the message at uid in mailbox (nil if none).
 func (s *Server) Message(mailbox string, uid uint32) *Message {
 	s.mu.Lock()
@@ -120,6 +141,21 @@ func (s *Server) HasMailbox(name string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.find(name) != nil
+}
+
+// RemoveMailbox makes a mailbox stop being listed, as Gmail does when the person
+// turns off "Show in IMAP" for a system label (its messages stay in Gmail).
+// It panics on an unknown mailbox.
+func (s *Server) RemoveMailbox(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, mb := range s.mailboxes {
+		if mb.Name == name {
+			s.mailboxes = append(s.mailboxes[:i], s.mailboxes[i+1:]...)
+			return
+		}
+	}
+	panic("gmailtest: no mailbox " + name)
 }
 
 // MoveMessage moves a message between mailboxes the way Gmail's own apps
@@ -212,6 +248,14 @@ func (s *Server) gmailMove(src *Mailbox, m *Message, to string, remove bool) uin
 		// Out of All Mail and every view, into Trash/Spam. (A copy already
 		// in the destination is left alone, so a test can plant a stray.)
 		moved := *m
+		if hasAttr(dst, `\Trash`) {
+			// ADR-047 §8 (verified live): while a message is in Trash it
+			// carries no labels and is in no view; the labels are kept aside
+			// and come back with it. Spam is not modelled this way (not measured).
+			moved.StashedLabels = append([]string(nil), m.Labels...)
+			moved.Labels = nil
+			moved.WireLabels = ""
+		}
 		s.removeMsgID(m.MsgID, dst)
 		if remove {
 			s.removeUID(src, m.UID)
@@ -222,6 +266,11 @@ func (s *Server) gmailMove(src *Mailbox, m *Message, to string, remove bool) uin
 		// into that view (INBOX or the label) too.
 		back := *m
 		back.Labels = append([]string(nil), m.Labels...)
+		if hasAttr(src, `\Trash`) {
+			// Untrash restores the labels the message carried before.
+			back.Labels = append([]string(nil), m.StashedLabels...)
+			back.StashedLabels = nil
+		}
 		switch {
 		case strings.EqualFold(dst.Name, "INBOX"):
 			back.Labels = applySet(back.Labels, []string{`\Inbox`}, '+', true)
@@ -303,7 +352,10 @@ func (c *conn) create(tag, args string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.find(decoded) != nil {
+	// Gmail's label names are case-insensitive (ADR-047 section 8): CREATE of
+	// "work" when "Work" exists is ALREADYEXISTS, and so is CREATE of a label
+	// hidden from IMAP.
+	if s.findFold(decoded) != nil {
 		c.put("%s NO [ALREADYEXISTS] Duplicate folder name %s (Failure)", tag, name)
 		return
 	}
@@ -314,7 +366,7 @@ func (c *conn) create(tag, args string) {
 func (c *conn) uidStore(tag, args string) {
 	s := c.s
 	if c.selected == nil {
-		c.put("%s BAD No mailbox selected", tag)
+		c.put("%s BAD [CLIENTBUG] This command is only valid in the selected state", tag)
 		return
 	}
 	setStr, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
@@ -372,9 +424,12 @@ func (c *conn) uidStore(tag, args string) {
 				apply = nil
 				for _, v := range values {
 					known := s.find(v) != nil && s.LabelCreate != LabelStoreNever
+					if mb := s.findFold(v); mb != nil && mb.Hidden { // names fold case (ADR-047 section 8)
+						continue // exists, but IMAP cannot apply it
+					}
 					if strings.HasPrefix(v, `\`) || known || s.LabelCreate == LabelStoreCreates {
 						apply = append(apply, v)
-						if !strings.HasPrefix(v, `\`) && s.find(v) == nil {
+						if !strings.HasPrefix(v, `\`) && s.findFold(v) == nil {
 							s.mailboxes = append(s.mailboxes, &Mailbox{Name: v, Attrs: []string{`\HasNoChildren`}, UIDValidity: 1, UIDNext: 1})
 						}
 					}
@@ -450,7 +505,7 @@ func applySet(cur, values []string, op byte, _ bool) []string {
 func (c *conn) uidMoveCopy(tag, verb, args string) {
 	s := c.s
 	if c.selected == nil {
-		c.put("%s BAD No mailbox selected", tag)
+		c.put("%s BAD [CLIENTBUG] This command is only valid in the selected state", tag)
 		return
 	}
 	if verb == "MOVE" && s.NoMove {
@@ -502,8 +557,15 @@ func containsMsg(mb *Mailbox, m *Message) bool {
 
 func (c *conn) expunge(tag, setStr string) {
 	s := c.s
+	s.mu.Lock()
+	where := "(nothing selected)"
+	if c.selected != nil {
+		where = c.selected.Name
+	}
+	s.expungeCmds = append(s.expungeCmds, where)
+	s.mu.Unlock()
 	if c.selected == nil {
-		c.put("%s BAD No mailbox selected", tag)
+		c.put("%s BAD [CLIENTBUG] This command is only valid in the selected state", tag)
 		return
 	}
 	s.mu.Lock()
@@ -610,4 +672,14 @@ func parseList(s string) ([]string, bool) {
 		toks = []string{}
 	}
 	return toks, ok
+}
+
+// SetUIDValidity changes a mailbox's UIDVALIDITY, as a server does when it
+// renumbers the mailbox; the next SELECT reports it.
+func (s *Server) SetUIDValidity(name string, v uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if mb := s.find(name); mb != nil {
+		mb.UIDValidity = v
+	}
 }

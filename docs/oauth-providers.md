@@ -36,12 +36,14 @@ reach **your** Mailroom. Replace it with your own.
 **Anyone who can sign in to your Mailroom can connect a mailbox.** Decide
 whether that is what you want before you switch this on.
 
-> **Gmail in this release.** Gmail accounts **connect**, but Gmail **sync is
-> paused** until a later update: the account is held with sync off, and its
-> health says so (code `gmail_sync_pending`). Nothing can switch it on yet, not
-> the settings and not `mailroom-admin enable-account`. Changes made in
-> Mailroom are also not sent back to Gmail yet.
-> Outlook / Microsoft 365 accounts sync straight away. See section 5.
+> **Gmail in this release.** Gmail accounts connect, sync **and write back**:
+> what you do in Mailroom (labels, archive, Trash, Spam, flags, renaming or
+> deleting a label) is sent to Gmail once you turn **Ingest only** off
+> for the account (**Ingest only** is on when a Gmail account is connected, so
+> nothing is written until you turn it off). Each person
+> must also turn on **Show in IMAP** for Gmail's system labels, or Mailroom
+> refuses to sync (section 5). Outlook / Microsoft 365 accounts sync straight
+> away. See section 5.
 
 ## 2. Set up Google
 
@@ -222,14 +224,79 @@ If no provider is configured the log says sign-in is off, and that is normal.
 
 ## 5. Gmail specifics
 
-**Sync is paused in this release.** A connected Gmail account is held with sync
-off. The reason is deliberate: Mailroom's Gmail sync (below) needs a later
-update, and syncing a Gmail account without it could download so much that
-Google suspends the person's IMAP access everywhere, their phone included. The
-server logs a line about the hold at start-up when Google sign-in is on.
-Outlook / Microsoft 365 is not affected.
+**Gmail sync and writeback are on.** A Gmail account that is connected with
+Sign in with Google syncs. A new Gmail account starts in **Ingest only** mode
+(Mailroom reads, and writes nothing); turn **Ingest only** off in the account's
+settings and Mailroom then sends Gmail the changes you make from that moment: labels
+added and removed, archive (Gmail's Inbox label comes off), Trash and Spam and
+restoring from them, stars and read state, and renaming or deleting a label.
+Mailroom never erases a message from Gmail except one that is already in Trash
+or Spam, and it does that by expunging inside Trash or Spam only.
 
-What the Gmail sync will do, once it is switched on:
+**What was waiting while writeback was held is not sent.** Before this release,
+a Gmail account's changes were recorded as held ("suppressed") and not sent.
+Switching writeback on does **not** replay them: sending weeks-old stars,
+reads and labels would overwrite what you have done in Gmail since. They stay
+in the held list (`mailroom-admin writeback-ledger` reports them; `--discard`
+clears them), and only changes made after you switch it on are written back.
+
+**How labels are written to Gmail.**
+
+- A Mailroom label that is mirrored to Gmail is a Gmail label of the same name.
+  Mailroom writes a label name that comes from its own label list, never typed
+  text, because Gmail creates a label silently when a message is given a name
+  it has not seen.
+- **Gmail's label names ignore capital letters; Mailroom's do not.** If you
+  have two Mailroom labels that differ only in capitals ("Work" and "work"),
+  Mailroom writes **neither** to Gmail and the change shows as a stuck change
+  saying so; rename one of them. Merging them would let removing one strip the
+  other from your messages in Gmail.
+- **A "/" in a label name is Gmail's nesting.** Your existing nested labels
+  keep working. A new Mailroom label `Projects/Alpha` becomes a nested label
+  `Alpha` under `Projects` in Gmail.
+- **Renaming a Mailroom label renames the Gmail label** with one command, and
+  Gmail updates every message that carries it at once. **Deleting a Mailroom
+  label deletes the Gmail label** with one command: Gmail takes the label off
+  its messages and **never deletes a message**. Mailroom only ever does this to
+  a user label: never Inbox, Trash, Spam, All Mail, Sent, Drafts, Starred,
+  Important, or anything under `[Gmail]/`. It also leaves a label alone while
+  Gmail shows labels nested under it (renaming or deleting the parent could
+  move or leave its children), and does not rename a label onto a name Gmail
+  already has. Each of those shows as a stuck change with the reason. A label
+  that is already gone from Gmail counts as done.
+- **A message in Gmail's Trash has no labels**, so Mailroom does not add labels
+  to one (the change is held as stuck, saying to restore the message first) and
+  does not treat the missing labels as you removing them.
+- **A label hidden from IMAP cannot be written.** If **Show in IMAP** is off for
+  one of your own labels, adding it to a message shows as a stuck change that
+  names the setting to turn on; Mailroom does not create a second label.
+- **Sending as another address.** When you compose from an address other than
+  the Gmail account's own, Mailroom warns you before Send: Gmail sends it from
+  the account's address unless the address is set up under Settings, Accounts,
+  Send mail as in Gmail. Mailroom cannot read that list, so it shows the
+  warning for every different address.
+
+**Each person must turn on "Show in IMAP" for Gmail's system labels.** Gmail
+can hide each system label from IMAP, and on a new account it often does.
+Mailroom reads All Mail, so with All Mail hidden there would be nothing to
+read. Mailroom therefore checks after signing in, every time it syncs, and
+**refuses to sync an account whose All Mail is hidden**; it never syncs an empty
+view quietly. The account's health shows a plain-English message ("In Gmail on
+the web: Settings, See all settings, Labels, System labels, tick Show in IMAP
+for All Mail, Sent, Drafts, Spam and Trash"), and syncing starts by itself, a
+few minutes after the setting is turned on. A hidden **Trash** or **Spam** does
+not stop syncing; the health shows a warning, because a message deleted in
+Gmail then shows in Mailroom as deleted rather than in Trash, and Spam is not
+imported. `mailroom-admin gmail-census` reports the same problems.
+
+**The size is read before anything is downloaded.** The first time sync runs
+for a Gmail account, Mailroom reads how many messages and roughly how many
+bytes the mailbox holds (no message is downloaded) and shows it in the account's
+settings with the number of days the import will take at the daily budget. The
+import itself starts on the next sync, a few minutes later; pausing the
+account's sync stops it, and starting it again resumes where it stopped.
+
+What the Gmail sync does:
 
 - **It reads All Mail once**, plus Spam and Trash, rather than every label
   folder, so each message is downloaded once.
@@ -246,8 +313,18 @@ What the Gmail sync will do, once it is switched on:
   Mailroom tracks progress (messages done out of the total, and an estimate
   of when it will finish) in each account's health report; showing it in
   Settings comes in a later update.
+- **Label changes are picked up as they happen.** Gmail reports a label change
+  through its change counter (verified against a real account), so Mailroom
+  sees it on the next sync. Messages that leave All Mail (deleted for good) are
+  found by comparing the message numbers the server lists, since Gmail has no
+  way to report them directly.
+- **Trash is handled as Gmail does it.** While a message is in Gmail's Trash,
+  Gmail takes its labels off and removes it from All Mail; moving it back puts
+  both back. Mailroom does not read that as you removing the labels or deleting
+  the message: the labels stay, the message shows in Trash, and it returns to
+  where it was when restored.
 - **A label sweep** re-reads Gmail's labels for already-imported mail every 6
-  hours, to catch label changes made elsewhere. Change it with
+  hours as a safety net behind the above. Change it with
   `MAILROOM_GMAIL_LABEL_SWEEP_INTERVAL` (for example `6h`; `0` turns it off).
 - For very large archives, a Google Takeout import is still the better first
   step.
@@ -261,8 +338,10 @@ The defaults are fine for nearly everyone.
 
 ### Previewing a Gmail mailbox: `mailroom-admin gmail-census`
 
-Before sync is switched on for a Gmail account you can see what importing it
-would involve, without downloading any message or changing anything:
+Mailroom reads the size of a new Gmail account for itself before it first
+imports it (above). For the full report, run this at any time: it shows what
+importing a mailbox involves, without downloading any message or changing
+anything:
 
 ```sh
 mailroom-admin gmail-census --user-id <user ULID> --account-id <account ULID>
@@ -277,16 +356,16 @@ proves the connection works. It needs the same environment as the server.
 
 ### Checking how Gmail behaves: `mailroom-admin gmail-probe`
 
-Gmail sync and writing labels back to Gmail stay switched off until a few
-questions about Gmail itself are answered by a real account: whether Gmail
+Gmail's behaviour was checked against a real account before sync and writeback
+were switched on. The questions were: whether Gmail
 bumps a message's change counter when a label changes, what Gmail does when a
 label is created, renamed or deleted, and what moving a message to Trash
 keeps. `gmail-probe` asks Gmail those questions and prints what it saw, so the
 answer is recorded rather than assumed. **Run it against a throwaway Gmail
 account, never one that holds mail you care about.**
 
-1. Connect the throwaway account in Settings, Accounts, as any user would. It
-   stays held (sync off); the probe works while it is.
+1. Connect the throwaway account in Settings, Accounts, as any user would. The
+   probe works whether or not its sync is on.
 2. Run the read-only form first. It changes nothing: it reports whether Gmail
    advertises change tracking, which system labels IMAP shows, how many user
    labels there are (a count, never their names), and a small sample of whether
@@ -372,5 +451,5 @@ If a Google Workspace administrator blocks unverified apps, people in that
 Workspace cannot use the Google sign-in above. Gmail **app passwords** (which
 need 2-Step Verification on the Google account) still work through the ordinary
 "add an account" form. Google does not recommend them, and we mention them only
-as a fallback. Accounts added this way are ordinary password accounts and are
-not subject to the Gmail sync pause described above.
+as a fallback. Accounts added this way are ordinary password accounts and use
+the generic sync, not the Gmail model described above.

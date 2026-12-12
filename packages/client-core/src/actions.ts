@@ -65,6 +65,7 @@ import { maxCallsInRequest } from "./session";
 import { importKeyErrorOf } from "./keyImport";
 import type { ImportKeyOutcome } from "./keyImport";
 import { sectionFilter } from "./desk";
+import { labelNameProblem, owningArea } from "./labelNames";
 import { MAX_NAME_ATTEMPTS, bumpRuleName, nameTakenBy } from "./ruleIdentity";
 import type { OfflineActionQueue, QueuedAction } from "./queue";
 import type { QueuedSend } from "./sendQueue";
@@ -2113,6 +2114,96 @@ export class MailActions {
     } catch (err) {
       this.events.onError?.(describeError(err, "Could not change that label's category"));
       return false;
+    }
+  }
+
+  /**
+   * Renames one of the user's labels (`Label/set` update `{name}`).
+   *
+   * OPTIMISTIC, WITH ROLLBACK: the new name is shown at once and put back if the
+   * server refuses or the call fails. The refusal comes back for the row to render,
+   * like the area writes above; a transport failure toasts and returns
+   * `refusal: null`. With Gmail writeback on, the store turns the rename into one
+   * label-level change at Gmail's end (internal/store/gmail_writeback.go).
+   *
+   * Empty, unchanged and case-insensitive duplicate names are refused here without a
+   * request (core/labelNames.ts), because the duplicate would be accepted locally
+   * and dead-letter at Gmail.
+   */
+  async renameLabel(id: Id, name: string): Promise<AreaWrite> {
+    const accountId = this.store.getState().accountId;
+    const labels = this.store.getState().labels;
+    const before = labels[id];
+    if (!before) return { ok: false, refusal: "That label no longer exists." };
+    const problem = labelNameProblem(name, before, Object.values(labels));
+    if (problem) {
+      return {
+        ok: false,
+        refusal:
+          problem.kind === "empty"
+            ? "A label needs a name."
+            : problem.kind === "unchanged"
+              ? "That is already the label's name."
+              : `Another label is already called ${problem.other}.`,
+      };
+    }
+    const next = name.trim();
+    this.store.putLabels([{ ...before, name: next }]);
+    try {
+      const res = await this.client.labelSet({ accountId, update: { [id]: { name: next } } });
+      const refusal = res.notUpdated?.[id];
+      if (refusal) {
+        this.store.putLabels([before]);
+        return { ok: false, refusal: describeSetError(refusal, "Refused") };
+      }
+      if (!res.updated || !(id in res.updated)) {
+        this.store.putLabels([before]);
+        return { ok: false, refusal: "The server did not say the label was renamed." };
+      }
+      return { ok: true, refusal: null };
+    } catch (err) {
+      this.store.putLabels([before]);
+      this.events.onError?.(describeError(err, "Could not rename that label"));
+      return { ok: false, refusal: null };
+    }
+  }
+
+  /**
+   * Deletes one of the user's labels (`Label/set` destroy). The label comes off
+   * every message that carries it and no message is deleted; with Gmail writeback
+   * on it is one label delete at Gmail's end.
+   *
+   * A label an area owns is refused here without a request: the server cannot drop
+   * it (the area's label is ON DELETE RESTRICT) and answers with a method error
+   * rather than a per-label refusal. Optimistic, with rollback.
+   */
+  async destroyLabel(id: Id): Promise<AreaWrite> {
+    const state = this.store.getState();
+    const before = state.labels[id];
+    if (!before) return { ok: true, refusal: null };
+    const owner = owningArea(id, Object.values(state.areas));
+    if (owner) return { ok: false, refusal: `The area ${owner.name} owns this label.` };
+    this.store.removeLabels([id]);
+    try {
+      const res = await this.client.labelSet({ accountId: state.accountId, destroy: [id] });
+      const refusal = res.notDestroyed?.[id];
+      if (refusal || !res.destroyed?.includes(id)) {
+        this.store.putLabels([before]);
+        return {
+          ok: false,
+          refusal: refusal
+            ? describeSetError(refusal, "Refused")
+            : "The server did not say the label was deleted.",
+        };
+      }
+      // The label was a feed of any area that listed it, and it was on messages.
+      await this.refreshAreas();
+      void this.sync.refreshView();
+      return { ok: true, refusal: null };
+    } catch (err) {
+      this.store.putLabels([before]);
+      this.events.onError?.(describeError(err, "Could not delete that label"));
+      return { ok: false, refusal: null };
     }
   }
 

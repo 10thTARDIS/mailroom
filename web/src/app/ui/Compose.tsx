@@ -103,6 +103,8 @@ import type { ComposeRefreshResult } from "@mailroom/client-core/mail";
 import { keyOutcome } from "@mailroom/client-core/mail";
 import { chipKeyFact, chipKeyFactFromLookup, chipLabel } from "./compose/chips";
 import type { Chip, ChipKeyFact } from "./compose/chips";
+import { gmailSendAsWarning } from "./compose/sendAs";
+import { useAccounts } from "./useAccounts";
 import {
   aliasNote,
   defaultIdentity,
@@ -1022,6 +1024,15 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
 
   const note = aliasNote(identity, primary);
 
+  // GMAIL SENDS AS ITS OWN ADDRESS unless the From is a "Send mail as" address
+  // there (ADR-047 §8); compose cannot read that list, so it warns for any
+  // different address (./compose/sendAs.ts).
+  const { byId: accountsById } = useAccounts();
+  const sendAsWarning = gmailSendAsWarning(
+    fromAddress,
+    identity ? accountsById.get(identity.accountId)?.record : null,
+  );
+
   /**
    * Who is about to see this alias for the first time (#533, spec §5).
    *
@@ -1919,6 +1930,14 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           labels={Object.fromEntries([...to, ...cc].map((c) => [c.address.trim().toLowerCase(), chipLabel(c)]))}
           warnDays={client.pgpKeyExpiryWarningDays()}
         />
+
+        {/* Visible, never behind a toggle: it is about what the recipient will
+            see, and it is read before Send. */}
+        {sendAsWarning ? (
+          <p className="hint warn compose-sendas-warning" role="status">
+            {t("compose.sendAs.warning", { account: sendAsWarning.account, alias: sendAsWarning.alias })} {t("compose.sendAs.fix")}
+          </p>
+        ) : null}
 
         <div ref={actionsRef} className={iconActions ? "compose-actions is-icons" : "compose-actions"}>
           <button

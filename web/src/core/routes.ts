@@ -53,6 +53,7 @@ import type { ContactsFilter, ContactsSort } from "@mailroom/client-core/mail";
 export type SettingsSection =
   | "accounts"
   | "areas"
+  | "labels"
   | "learned"
   | "line"
   | "tray"
@@ -88,6 +89,7 @@ export type SettingsRowId = Exclude<SettingsSection, "shortcuts">;
 export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "accounts",
   "areas",
+  "labels",
   "learned",
   "line",
   "tray",

@@ -434,6 +434,8 @@ func (tx *UserTx) MarkMailboxProvenanceStale(ctx context.Context, mailboxID ulid
 type AccountMailbox struct {
 	ID       ulid.ULID
 	IMAPName string
+	// SpecialUse is the RFC 6154 attribute recorded for the mailbox ("" for none).
+	SpecialUse string
 }
 
 // ListAccountMailboxes returns every mailbox Mailroom currently holds for an
@@ -443,7 +445,7 @@ type AccountMailbox struct {
 // only ever see the caller's own mailboxes.
 func (tx *UserTx) ListAccountMailboxes(ctx context.Context, accountID ulid.ULID) ([]AccountMailbox, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, imap_name FROM app.mailboxes
+		SELECT id, imap_name, COALESCE(special_use, '') FROM app.mailboxes
 		 WHERE user_id = $1 AND account_id = $2`,
 		tx.userID.String(), accountID.String())
 	if err != nil {
@@ -452,15 +454,15 @@ func (tx *UserTx) ListAccountMailboxes(ctx context.Context, accountID ulid.ULID)
 	defer rows.Close()
 	var out []AccountMailbox
 	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
+		var id, name, su string
+		if err := rows.Scan(&id, &name, &su); err != nil {
 			return nil, fmt.Errorf("store: scan account mailbox: %w", err)
 		}
 		u, err := ulid.Parse(id)
 		if err != nil {
 			return nil, fmt.Errorf("store: parse mailbox id %q: %w", id, err)
 		}
-		out = append(out, AccountMailbox{ID: u, IMAPName: name})
+		out = append(out, AccountMailbox{ID: u, IMAPName: name, SpecialUse: su})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: list account mailboxes: %w", err)

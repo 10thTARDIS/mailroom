@@ -50,7 +50,7 @@ import type { JSX } from "react";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
-import type { Account, AccountGmailImport, AccountHealth, Id, Rule } from "@mailroom/client-core/jmap";
+import type { Account, AccountGmailImport, AccountGmailSetup, AccountHealth, Id, Rule } from "@mailroom/client-core/jmap";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { syncedAgoText } from "../../desk/format";
 import { AccountHealthContent } from "../../AccountHealthPanel";
@@ -292,12 +292,76 @@ function gmailImportSentence(progress: AccountGmailImport): string {
           done,
           total: progress.messagesOnServer.toLocaleString(),
         });
+  if (progress.pausedForBudget && progress.resumesAt) {
+    const at = Date.parse(progress.resumesAt);
+    if (!Number.isNaN(at)) {
+      const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      return `${sentence} ${t("settings.account.gmailImport.paused", { time })}`;
+    }
+  }
   if (progress.etaDays === null) return sentence;
   const eta =
     progress.etaDays <= 1
       ? t("settings.account.gmailImport.etaSoon")
       : t("settings.account.gmailImport.eta", { days: progress.etaDays });
   return `${sentence} ${eta}`;
+}
+
+/** A byte count in whole megabytes, or gigabytes with one decimal from 1 GB. */
+function gmailSizeText(bytes: number): string {
+  if (bytes >= 1_000_000_000) {
+    return t("settings.account.gmailImport.sizeGb", { n: (bytes / 1_000_000_000).toFixed(1) });
+  }
+  return t("settings.account.gmailImport.sizeMb", { n: Math.max(1, Math.round(bytes / 1_000_000)) });
+}
+
+/**
+ * What Mailroom read of a newly connected Gmail account BEFORE it downloaded
+ * anything (#3): its size and the pace it will be imported at. Shown only until
+ * the first messages arrive; null once the progress sentence takes over.
+ */
+function gmailCensusSentences(progress: AccountGmailImport): string[] | null {
+  const census = progress.census ?? null;
+  if (census === null || progress.messagesImported > 0 || progress.historyComplete) return null;
+  const size = gmailSizeText(census.estimatedBytes);
+  const count = census.messages.toLocaleString();
+  const first = census.sampled
+    ? t("settings.account.gmailImport.censusSampled", { count, size })
+    : t("settings.account.gmailImport.census", { count, size });
+  const pace =
+    census.daysAtBudget <= 1
+      ? t("settings.account.gmailImport.censusPaceOneDay")
+      : t("settings.account.gmailImport.censusPace", { days: census.daysAtBudget });
+  return [first, pace];
+}
+
+/**
+ * The Gmail "Show in IMAP" problems the last sync found (#3). The server's text
+ * names the exact setting to change; a blocking one is announced, a warning is
+ * a status. They clear by themselves once Gmail lists the label.
+ */
+function GmailSetupNotes({ setup }: { setup: readonly AccountGmailSetup[] }): JSX.Element | null {
+  if (setup.length === 0) return null;
+  return (
+    <>
+      {setup.map((s) => (
+        <p
+          key={s.code}
+          className="menu-note"
+          role={s.blocking ? "alert" : "status"}
+          data-gmail-setup={s.code}
+        >
+          <strong>
+            {s.blocking
+              ? t("settings.account.gmailSetup.blocking")
+              : t("settings.account.gmailSetup.warning")}
+            {": "}
+          </strong>
+          {s.message}
+        </p>
+      ))}
+    </>
+  );
 }
 
 function StateControl({ entry }: { entry: AccountEntry }): JSX.Element {
@@ -353,11 +417,14 @@ function StateControl({ entry }: { entry: AccountEntry }): JSX.Element {
       <p className="menu-note" role="status">
         {stateSentence(entry)}
       </p>
-      {progress === null ? null : (
-        <p className="menu-note" role="status">
-          {gmailImportSentence(progress)}
-        </p>
-      )}
+      <GmailSetupNotes setup={entry.health?.gmailSetup ?? []} />
+      {progress === null
+        ? null
+        : (gmailCensusSentences(progress) ?? [gmailImportSentence(progress)]).map((line) => (
+            <p key={line} className="menu-note" role="status">
+              {line}
+            </p>
+          ))}
       {record === null ? null : (
         <button
           type="button"

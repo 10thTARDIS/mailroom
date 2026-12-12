@@ -16,6 +16,7 @@
 // `children`; overlays that sit above the workspace (settings, compose) go in
 // `overlays`, which is where the modal sheets rendered before.
 
+import { RefreshButton } from "./RefreshButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { JSX } from "react";
@@ -692,14 +693,7 @@ export function Shell({
                 {t("conn.pending", { count: state.queue.length })}
               </span>
             ) : null}
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("action.refresh")}
-              onClick={() => void sync.poll()}
-            >
-              ⟳
-            </button>
+            <RefreshButton />
             <AddAccountWizard />
             {/* Settings is a PLACE now, not a popover (#373): it has a URL, it
                 survives a reload, and every section in it can be linked to. */}

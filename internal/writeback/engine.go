@@ -226,10 +226,19 @@ type Result struct {
 	// different UID than Mailroom had stored (#52, ADR-047 §3): the message
 	// left All Mail and came back, and the write went to where it is now.
 	Reresolved int
+	// Relocated counts Gmail copies that were no longer in the mailbox
+	// Mailroom had recorded and were found by X-GM-MSGID in another of All
+	// Mail, Trash and Spam, where the write then went (#252): most often the
+	// person's own move moments earlier, before a sync had recorded it.
+	Relocated int
 	// LabelsCreated counts Gmail labels this pass CREATEd because a label
 	// add did not stick without one (whether STORE creates a missing label
 	// is UNVERIFIED, ADR-047).
 	LabelsCreated int
+	// LabelCopiesWritten counts messages whose Gmail label a rename or delete
+	// changed one by one, in batches (gmail_label_batches.go): a label Gmail
+	// hides from IMAP, or one of two labels differing only in case.
+	LabelCopiesWritten int
 	// Claimed is how many intents the pass claimed. A pass that claimed a full
 	// batch may have left more behind, which is the only thing Drain needs to
 	// know to decide whether to go round again.
@@ -247,7 +256,9 @@ func (r *Result) add(o Result) {
 	r.Withdrawn += o.Withdrawn
 	r.Vanished += o.Vanished
 	r.Reresolved += o.Reresolved
+	r.Relocated += o.Relocated
 	r.LabelsCreated += o.LabelsCreated
+	r.LabelCopiesWritten += o.LabelCopiesWritten
 	r.Claimed += o.Claimed
 }
 
@@ -316,7 +327,16 @@ type pass struct {
 	// (by Message-ID) already retired.
 	gmailUIDs    map[gmailKey]imapsync.UID
 	gmailCreated map[string]bool
+	// gmailExists marks labels whose CREATE answered ALREADYEXISTS: Gmail has
+	// the label, so a STORE that still does not stick means Gmail will not
+	// apply it over IMAP (a label hidden from IMAP), not that it is missing.
+	gmailExists  map[string]bool
 	gmailRetired map[string]bool
+	// foldCounts caches, per pass, how many Mailroom labels share a Gmail
+	// label name (gmail_labels.go); gmailList caches the account's LIST for the
+	// label operations and is dropped after each one that changes it.
+	foldCounts map[string]int
+	gmailList  []imapsync.Mailbox
 }
 
 // appendKey identifies a message the pass appended, by where it was put and
@@ -375,6 +395,11 @@ type intentPayload struct {
 	// keyword atom is Keyword). A Gmail account writes it as X-GM-LABELS
 	// (gmail.go); every other account ignores it and writes the keyword.
 	Label string `json:"label,omitempty"`
+	// LabelFrom and LabelTo are a label-rename's names (the label's name
+	// before and after); Label is a label-delete's name. Names, not ids: a
+	// deleted label has no row left to look up (gmail_labels.go).
+	LabelFrom string `json:"label_from,omitempty"`
+	LabelTo   string `json:"label_to,omitempty"`
 }
 
 // ApplyPending claims a batch of pending intents for account and applies each
@@ -423,6 +448,12 @@ func (e *Engine) applyOne(ctx context.Context, in store.Intent, w IMAPWriter, st
 			return e.failTransient(ctx, in, st, errors.New(
 				"gmail: the session does not offer X-GM-EXT-1 label writes; nothing was written"))
 		}
+	}
+
+	// A LABEL RENAME OR DELETE addresses a Gmail label, not a message
+	// (gmail_labels.go).
+	if in.Op == store.IntentRenameLabel || in.Op == store.IntentDeleteLabel {
+		return e.applyGmailLabelOp(ctx, in, p, w, st)
 	}
 
 	// APPEND targets a mailbox directly and needs no existing message.
@@ -574,10 +605,18 @@ func (e *Engine) applyOne(ctx context.Context, in store.Intent, w IMAPWriter, st
 // the user's copies.
 func (e *Engine) applyToEveryCopy(ctx context.Context, in store.Intent, p intentPayload, targets []store.ProvenanceTarget, w IMAPWriter, st *pass) error {
 	var failures []error
+	attempted := 0
 	for _, t := range targets {
+		attempted++
 		destroyed, err := e.applyToTarget(ctx, in.Op, p, t, w)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s uid %d: %w", t.IMAPName, t.UID, err))
+			if imapsync.IsSelectFailure(err) {
+				// A refused or dropped SELECT leaves the connection with no
+				// mailbox selected: end this attempt here, before any further
+				// command goes down it. The retry starts fresh.
+				break
+			}
 			continue
 		}
 		// THE SERVER NOW HOLDS WHAT WE STORED, SO OUR RECORD OF THE COPY MUST SAY
@@ -606,8 +645,8 @@ func (e *Engine) applyToEveryCopy(ctx context.Context, in store.Intent, p intent
 		// operator reading a dead_reason whether mail is half-mirrored, and a
 		// single joined error string cannot say how many copies there were.
 		return e.failTransient(ctx, in, st, fmt.Errorf(
-			"applied to %d of %d live copies in this account, %d failed: %w",
-			len(targets)-len(failures), len(targets), len(failures), errors.Join(failures...)))
+			"applied to %d of %d live copies in this account, %d failed, %d not attempted: %w",
+			attempted-len(failures), len(targets), len(failures), len(targets)-attempted, errors.Join(failures...)))
 	}
 	return e.markApplied(ctx, in, st)
 }

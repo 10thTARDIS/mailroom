@@ -33,12 +33,20 @@
 // The fetch itself moved to ui/useAccounts.ts, which the switcher and the desk
 // row share; this component is now only the rendering of it.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
 import { t, tCount } from "../i18n";
-import type { AccountHealth } from "@mailroom/client-core/jmap";
+import type { MessageKey } from "../i18n";
+import type {
+  AccountHealth,
+  AccountImportFailure,
+  ImportFailuresResponse,
+  StuckChange,
+  StuckChangesResponse,
+} from "@mailroom/client-core/jmap";
 import { useAccounts } from "./useAccounts";
+import { SettingsLink } from "./settings/SettingsLink";
 import "./accountHealth.css";
 
 type Severity = "ok" | "warn" | "error";
@@ -47,7 +55,8 @@ type Severity = "ok" | "warn" | "error";
  * healthy sync with stuck changes or recent bounces is a warning; otherwise ok. */
 function severityOf(h: AccountHealth): Severity {
   if (h.syncStatus.consecutiveFailures > 0 || h.syncStatus.lastError) return "error";
-  if (h.deadLetters.count > 0 || h.deliveryFailures.count > 0) return "warn";
+  if (h.deadLetters.count > 0 || h.deliveryFailures.count > 0 || (h.importFailures?.setAside ?? 0) > 0)
+    return "warn";
   return "ok";
 }
 
@@ -114,8 +123,147 @@ function DeliveryFailures({ h }: { h: AccountHealth }): JSX.Element {
   );
 }
 
-function DeadLetters({ h }: { h: AccountHealth }): JSX.Element {
+/** "10 weeks ago" for a stuck change: weeks, not months, because a change that
+ * has been stuck for ten weeks should read as exactly that. */
+function formatStuckAgo(seconds: number): string {
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const abs = Math.max(0, Math.floor(seconds));
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["week", 604800],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [unit, secs] of units) {
+    if (abs >= secs) return rtf.format(-Math.floor(abs / secs), unit);
+  }
+  return rtf.format(-abs, "second");
+}
+
+function opLabel(op: string): string {
+  const key = `health.stuck.op.${op}` as MessageKey;
+  const label = t(key);
+  return label === key ? t("health.stuck.op.other") : label;
+}
+
+/** The one-line answer to a retry or dismiss, from the server's counts. */
+function stuckSummary(res: StuckChangesResponse): string[] {
+  const out: string[] = [];
+  if (res.requeued > 0) out.push(tCount("health.stuck.summary.requeued", res.requeued));
+  if (res.resolved > 0) out.push(tCount("health.stuck.summary.resolved", res.resolved));
+  if (res.refused > 0) out.push(tCount("health.stuck.summary.refused", res.refused));
+  if (res.dismissed > 0) out.push(tCount("health.stuck.summary.dismissed", res.dismissed));
+  if (res.notFound > 0) out.push(t("health.stuck.summary.gone"));
+  return out;
+}
+
+/** The writeback's refusal for two labels that differ only in capital letters
+ * (internal/writeback/gmail_labels.go): the fix is renaming one of them. */
+export function isLabelCaseConflict(item: StuckChange): boolean {
+  return item.reason.includes("differs only in capitalisation");
+}
+
+function StuckItem({
+  item,
+  why,
+  busy,
+  onRetry,
+  onDismiss,
+}: {
+  item: StuckChange;
+  why: string | undefined;
+  busy: boolean;
+  onRetry: () => void;
+  onDismiss: () => void;
+}): JSX.Element {
+  const when = Date.parse(item.failedAt);
+  const ago = Number.isNaN(when) ? "" : formatStuckAgo((Date.now() - when) / 1000);
+  const date = Number.isNaN(when)
+    ? ""
+    : new Date(when).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const what = opLabel(item.op);
+  return (
+    <li className="health-stuck-item">
+      <p className="health-line health-stuck-what">{what}</p>
+      {item.reason ? <p className="health-line health-muted health-stuck-reason">{item.reason}</p> : null}
+      {isLabelCaseConflict(item) ? (
+        <p className="health-line">
+          <SettingsLink to={{ page: "settings", section: "labels" }}>{t("health.stuck.renameLabel")}</SettingsLink>
+        </p>
+      ) : null}
+      {ago ? <p className="health-line health-muted">{t("health.stuck.failed", { ago, date })}</p> : null}
+      {why ? (
+        <p className="health-line health-stuck-why" role="status">
+          {t("health.stuck.refusedWhy", { reason: why })}
+        </p>
+      ) : null}
+      <div className="health-stuck-actions">
+        <button
+          type="button"
+          className="button button-quiet"
+          disabled={busy}
+          aria-label={t("health.stuck.retryLabel", { what })}
+          onClick={onRetry}
+        >
+          {t("health.stuck.retry")}
+        </button>
+        <button
+          type="button"
+          className="button button-quiet"
+          disabled={busy}
+          aria-label={t("health.stuck.dismissLabel", { what })}
+          onClick={onDismiss}
+        >
+          {t("health.stuck.dismiss")}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The account's stuck changes (#216): each with when it failed and Retry /
+ * Dismiss, and Retry all / Dismiss all for the account. Everything is on the
+ * page: no disclosure, no "more". The server bounds the list it sends; when it
+ * has cut it, the line says so and the two "all" buttons still cover every one.
+ *
+ * Both actions are answered per change: a refusal (the message is gone, a newer
+ * change replaced it, writing back is switched off) stays in the list with its
+ * reason beside it, so "nothing happened" never looks like "done".
+ */
+function DeadLetters({
+  h,
+  resolve,
+}: {
+  h: AccountHealth;
+  resolve: (
+    action: "retry" | "dismiss",
+    ids: string[] | "all",
+  ) => Promise<StuckChangesResponse>;
+}): JSX.Element {
   const dl = h.deadLetters;
+  const items = dl.items ?? [];
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string[]>([]);
+  const [why, setWhy] = useState<Record<string, string>>({});
+
+  async function run(action: "retry" | "dismiss", ids: string[] | "all"): Promise<void> {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await resolve(action, ids);
+      setSummary(stuckSummary(res));
+      const reasons: Record<string, string> = {};
+      for (const r of res.results) if (r.outcome === "refused" && r.reason) reasons[r.id] = r.reason;
+      setWhy(reasons);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="health-section">
       <p className="health-section-title">{t("health.deadLetters")}</p>
@@ -124,13 +272,223 @@ function DeadLetters({ h }: { h: AccountHealth }): JSX.Element {
       ) : (
         <>
           <p className="health-line">{t("health.deadLettersCount", { count: dl.count })}</p>
-          <ul className="health-reasons">
-            {dl.reasons.map((r, i) => (
-              <li key={`${r}-${i}`}>{r}</li>
-            ))}
-          </ul>
+          {items.length > 0 ? (
+            <>
+              <ul className="health-stuck-list">
+                {items.map((it) => (
+                  <StuckItem
+                    key={it.id}
+                    item={it}
+                    why={why[it.id]}
+                    busy={busy}
+                    onRetry={() => void run("retry", [it.id])}
+                    onDismiss={() => void run("dismiss", [it.id])}
+                  />
+                ))}
+              </ul>
+              {items.length < dl.count ? (
+                <p className="health-line health-muted">
+                  {t("health.stuck.bounded", { shown: items.length, count: dl.count })}
+                </p>
+              ) : null}
+              <p className="health-line health-muted">{t("health.stuck.explain")}</p>
+              <div className="health-stuck-actions">
+                <button type="button" className="button" disabled={busy} onClick={() => void run("retry", "all")}>
+                  {t("health.stuck.retryAll")}
+                </button>
+                <button
+                  type="button"
+                  className="button button-quiet"
+                  disabled={busy}
+                  onClick={() => void run("dismiss", "all")}
+                >
+                  {t("health.stuck.dismissAll")}
+                </button>
+              </div>
+            </>
+          ) : (
+            // A server that predates Retry and Dismiss sends only the reasons.
+            <ul className="health-reasons">
+              {dl.reasons.map((r, i) => (
+                <li key={`${r}-${i}`}>{r}</li>
+              ))}
+            </ul>
+          )}
         </>
       )}
+      {busy ? (
+        <p className="health-line health-muted" role="status">
+          {t("health.stuck.working")}
+        </p>
+      ) : null}
+      {summary.map((s) => (
+        <p key={s} className="health-line" role="status">
+          {s}
+        </p>
+      ))}
+      {error ? (
+        <p className="banner banner-error" role="alert">
+          {t("health.stuck.failedCall", { error })}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ImportFailureItem({
+  item,
+  busy,
+  onRetry,
+  onDismiss,
+}: {
+  item: AccountImportFailure;
+  busy: boolean;
+  onRetry: () => void;
+  onDismiss: () => void;
+}): JSX.Element {
+  const when = Date.parse(item.lastFailedAt);
+  const ago = Number.isNaN(when) ? "" : formatStuckAgo((Date.now() - when) / 1000);
+  const date = Number.isNaN(when)
+    ? ""
+    : new Date(when).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const retrying = item.state === "retrying";
+  const what = retrying
+    ? t("health.importFailures.itemRetrying", { mailbox: item.mailbox })
+    : t("health.importFailures.item", { mailbox: item.mailbox });
+  return (
+    <li className="health-stuck-item">
+      <p className="health-line health-stuck-what">{what}</p>
+      {item.error ? <p className="health-line health-muted health-stuck-reason">{item.error}</p> : null}
+      {ago ? (
+        <p className="health-line health-muted">
+          {t("health.importFailures.failed", { ago, date, attempts: item.attempts })}
+        </p>
+      ) : null}
+      <div className="health-stuck-actions">
+        {retrying ? null : (
+          <button
+            type="button"
+            className="button button-quiet"
+            disabled={busy}
+            aria-label={t("health.importFailures.retryLabel", { what })}
+            onClick={onRetry}
+          >
+            {t("health.stuck.retry")}
+          </button>
+        )}
+        <button
+          type="button"
+          className="button button-quiet"
+          disabled={busy}
+          aria-label={t("health.importFailures.dismissLabel", { what })}
+          onClick={onDismiss}
+        >
+          {t("health.stuck.dismiss")}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Messages sync could not import (#228). Each was stepped over so the rest of
+ * its mailbox imported; sync retries it on its own and sets it aside after the
+ * third failure. Set-aside messages need a person: Retry (after an update, say)
+ * or Dismiss. Everything is on the page, like stuck changes.
+ */
+function ImportFailures({
+  h,
+  resolve,
+}: {
+  h: AccountHealth;
+  resolve: (action: "retry" | "dismiss", ids: string[] | "all") => Promise<ImportFailuresResponse>;
+}): JSX.Element | null {
+  const f = h.importFailures;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  if (!f) return null; // a server before v1.108
+
+  async function run(action: "retry" | "dismiss", ids: string[] | "all"): Promise<void> {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await resolve(action, ids);
+      setSummary(
+        res.changed > 0
+          ? tCount(`health.importFailures.summary.${action}`, res.changed)
+          : t("health.importFailures.summary.none"),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const total = f.setAside + f.retrying;
+  return (
+    <div className="health-section">
+      <p className="health-section-title">{t("health.importFailures")}</p>
+      {total === 0 ? (
+        <p className="health-line health-muted">{t("health.importFailuresNone")}</p>
+      ) : (
+        <>
+          {f.setAside > 0 ? (
+            <p className="health-line">{tCount("health.importFailures.setAside", f.setAside)}</p>
+          ) : null}
+          {f.retrying > 0 ? (
+            <p className="health-line">{tCount("health.importFailures.retrying", f.retrying)}</p>
+          ) : null}
+          <ul className="health-stuck-list">
+            {f.items.map((it) => (
+              <ImportFailureItem
+                key={it.id}
+                item={it}
+                busy={busy}
+                onRetry={() => void run("retry", [it.id])}
+                onDismiss={() => void run("dismiss", [it.id])}
+              />
+            ))}
+          </ul>
+          {f.items.length < total ? (
+            <p className="health-line health-muted">
+              {t("health.importFailures.bounded", { shown: f.items.length, count: total })}
+            </p>
+          ) : null}
+          <p className="health-line health-muted">{t("health.importFailures.explain")}</p>
+          <div className="health-stuck-actions">
+            {f.setAside > 0 ? (
+              <button type="button" className="button" disabled={busy} onClick={() => void run("retry", "all")}>
+                {t("health.stuck.retryAll")}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="button button-quiet"
+              disabled={busy}
+              onClick={() => void run("dismiss", "all")}
+            >
+              {t("health.stuck.dismissAll")}
+            </button>
+          </div>
+        </>
+      )}
+      {busy ? (
+        <p className="health-line health-muted" role="status">
+          {t("health.stuck.working")}
+        </p>
+      ) : null}
+      {summary ? (
+        <p className="health-line" role="status">
+          {summary}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="banner banner-error" role="alert">
+          {t("health.stuck.failedCall", { error })}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -219,7 +577,20 @@ export function PendingChanges({
   return <p className="health-line">{tCount("health.pending", count)}</p>;
 }
 
-function HealthCard({ h, paused }: { h: AccountHealth; paused: boolean }): JSX.Element {
+function HealthCard({
+  h,
+  paused,
+  resolve,
+  resolveImports,
+}: {
+  h: AccountHealth;
+  paused: boolean;
+  resolve: (
+    action: "retry" | "dismiss",
+    ids: string[] | "all",
+  ) => Promise<StuckChangesResponse>;
+  resolveImports: (action: "retry" | "dismiss", ids: string[] | "all") => Promise<ImportFailuresResponse>;
+}): JSX.Element {
   const sev = severityOf(h);
   const sevLabel =
     sev === "error"
@@ -238,7 +609,8 @@ function HealthCard({ h, paused }: { h: AccountHealth; paused: boolean }): JSX.E
       <PendingChanges paused={paused} count={h.pendingIntentCount ?? 0} />
       <WritebackStatus h={h} />
       <DeliveryFailures h={h} />
-      <DeadLetters h={h} />
+      <DeadLetters h={h} resolve={resolve} />
+      <ImportFailures h={h} resolve={resolveImports} />
       <SendQuota h={h} />
     </li>
   );
@@ -254,7 +626,17 @@ function HealthCard({ h, paused }: { h: AccountHealth; paused: boolean }): JSX.E
  * accounts have problems" and "we could not ask" must not look alike.
  */
 export function AccountHealthContent({ refresh = true }: { refresh?: boolean } = {}): JSX.Element {
-  const { accounts, healthCards, loading, error, loaded, searchStalenessSeconds, reload } = useAccounts();
+  const {
+    accounts,
+    healthCards,
+    loading,
+    error,
+    loaded,
+    searchStalenessSeconds,
+    reload,
+    resolveStuck,
+    resolveImportFailures,
+  } = useAccounts();
 
   // Mount-only: opening the switcher is the gesture that asks for a fresh
   // snapshot, and re-running on every change of the snapshot itself would be a
@@ -296,6 +678,8 @@ export function AccountHealthContent({ refresh = true }: { refresh?: boolean } =
             key={h.id}
             h={h}
             paused={accounts.find((a) => a.id === h.id)?.status === "paused"}
+            resolve={(action, ids) => resolveStuck(action, h.id, ids)}
+            resolveImports={(action, ids) => resolveImportFailures(action, h.id, ids)}
           />
         ))}
       </ul>

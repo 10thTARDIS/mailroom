@@ -83,6 +83,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
+          # The newest 1.27 patch, not the runner image's cached one: a cached
+          # 1.27.4 was built and scanned after 1.27.5 shipped a security fix.
+          check-latest: true
           # ⚠ WAS `cache: "false"`, AND THE REASON TURNED OUT TO BE "nobody
           # chose it" (#346). It was present in the very first CI commit
           # (d0b61c6) and never justified — not a workaround for a cache
@@ -323,6 +326,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
+          # The newest 1.27 patch, not the runner image's cached one: a cached
+          # 1.27.4 was built and scanned after 1.27.5 shipped a security fix.
+          check-latest: true
           cache: "true"
       - name: Install golangci-lint
         # Built from source with the job's toolchain so the linter can never lag
@@ -369,6 +375,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27"
+          # The newest 1.27 patch, not the runner image's cached one: a cached
+          # 1.27.4 was built and scanned after 1.27.5 shipped a security fix.
+          check-latest: true
           cache: "true"
       - name: Install govulncheck
         # Retried for the same reason as golangci-lint above.
