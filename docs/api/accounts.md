@@ -44,10 +44,10 @@ means the arguments are not a valid object; `serverFail` means the store failed.
 refused with `forbidden` ("accounts and their credentials are session-only"; for
 `Account/oauthStart`, "connecting a mailbox grants this server full control of
 it"). A first-party app device may call the four reads (`Account/get`,
-`Account/query`, `Account/changes`, `Account/getHealth`) and is refused the
-rest with `browserRequired` ("Do this in Mailroom in a browser"), including,
-for now, `Account/syncNow` and the four retry and dismiss methods. A browser session may call all
-of them.
+`Account/query`, `Account/changes`, `Account/getHealth`), `Account/syncNow` and
+the four retry and dismiss methods, and is refused the rest with
+`browserRequired` ("Do this in Mailroom in a browser"). A browser session may
+call all of them.
 
 ### Account/get
 
@@ -323,8 +323,7 @@ returns at once; the check's results arrive as ordinary state changes.
 | `notFound` | String[] | The `mailAccountId` given, when it is not one of the caller's accounts. |
 
 **Errors**: `invalidArguments`, `accountNotFound`, `forbidden` (API key),
-`browserRequired` (app device), `serverFail` (also when the server has no sync
-runner).
+`serverFail` (also when the server has no sync runner).
 
 ```json
 ["Account/syncNow", { "accountId": "01J0EXAMPLEACCOUNT0000000" }, "c9"]
@@ -364,8 +363,7 @@ to the server.
 An id that is not the caller's, or not stuck, is `notFound`.
 
 **Errors**: `invalidArguments` (no mail account id, or neither or both of `ids`
-and `all`), `accountNotFound`, `forbidden` (API key), `browserRequired` (app
-device), `serverFail`.
+and `all`), `accountNotFound`, `forbidden` (API key), `serverFail`.
 
 ```json
 ["Account/retryStuckChanges", { "accountId": "01J0EXAMPLEACCOUNT0000000",
