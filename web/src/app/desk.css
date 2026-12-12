@@ -1067,6 +1067,11 @@ html[data-row-layout="multiLine"] .desk-preview {
 /* ---- the archive-all confirmation --------------------------------------- */
 
 .desk-confirm {
+  /* The dialog can be drawn inside a table cell that keeps its buttons on one
+     line (the Settings tables' actions column): its sentences must wrap
+     whatever it sits in. */
+  white-space: normal;
+  text-align: start;
   position: fixed;
   top: 12vh;
   left: 50%;

@@ -289,10 +289,12 @@ func TestApplyGmailObservationTrashClearsPlacement(t *testing.T) {
 	}
 }
 
-// INGEST-ONLY IS FORCED for a Gmail OAuth account (ADR-047 §3, ADR-028):
-// even with writeback_enabled = true on its row, every intent is suppressed.
-// The generic account beside it is untouched — the negative control.
-func TestGmailWritebackHeldInStore(t *testing.T) {
+// THE GMAIL WRITEBACK HOLD IS LIFTED (v1.108, ADR-047 section 9): a Gmail OAuth
+// account follows its own writeback_enabled column like any other account.
+// With it on, an intent is pending; with it off the account is still
+// ingest-only (ADR-028) and the intent is born suppressed. The generic account
+// beside it is the control.
+func TestGmailWritebackFollowsTheColumn(t *testing.T) {
 	f := newGmailFixture(t)
 	ctx := context.Background()
 	m := f.message(t, "x", "")
@@ -312,11 +314,15 @@ func TestGmailWritebackHeldInStore(t *testing.T) {
 		}
 		return s
 	}
-	if s := state(f.gmail, "k-gmail"); s != "suppressed" {
-		t.Errorf("Gmail OAuth intent state = %q, want suppressed", s)
+	if s := state(f.gmail, "k-gmail"); s != "pending" {
+		t.Errorf("Gmail OAuth intent state = %q, want pending (writeback_enabled is true and the switch is on)", s)
 	}
 	if s := state(f.generic, "k-generic"); s != "pending" {
-		t.Errorf("generic account intent state = %q, want pending (the hold reached it)", s)
+		t.Errorf("generic account intent state = %q, want pending", s)
+	}
+	f.exec(t, `UPDATE app.accounts SET writeback_enabled = false WHERE id = $1`, f.gmail.String())
+	if s := state(f.gmail, "k-gmail-off"); s != "suppressed" {
+		t.Errorf("Gmail OAuth intent with writeback_enabled=false = %q, want suppressed", s)
 	}
 }
 
@@ -393,6 +399,20 @@ func TestGmailMeterFloorProgressAndDedup(t *testing.T) {
 		t.Errorf("progress = %+v", p)
 	}
 	run(func(tx *UserTx) error { return tx.SetBackfillFloor(ctx, f.allMail, 1) })
+	run(func(tx *UserTx) error {
+		var err error
+		p, err = tx.GmailImportProgress(ctx, f.gmail, d2)
+		return err
+	})
+	// A mailbox that has never been synced has NO floor yet, and is not a
+	// finished history: with Spam and Trash still unsynced the import is not
+	// complete (the census-first window reported "fully imported" before any
+	// body had been downloaded, v1.108).
+	if p.HistoryComplete {
+		t.Errorf("Spam and Trash have never been synced (no floor); the history is not complete: %+v", p)
+	}
+	run(func(tx *UserTx) error { return tx.SetBackfillFloor(ctx, f.spam, 1) })
+	run(func(tx *UserTx) error { return tx.SetBackfillFloor(ctx, f.trash, 1) })
 	run(func(tx *UserTx) error {
 		var err error
 		p, err = tx.GmailImportProgress(ctx, f.gmail, d2)

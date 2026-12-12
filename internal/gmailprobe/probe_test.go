@@ -275,7 +275,7 @@ func TestWriteRunFull(t *testing.T) {
 		"delete.message_survives":                 "yes",
 		"delete.removes_label_from_message":       "yes",
 		"move.to_trash.keeps_msgid":               "yes",
-		"move.to_trash.keeps_labels":              "yes",
+		"move.to_trash.keeps_labels":              "no", // the fake models §8: no labels while in Trash
 		"move.to_trash.still_in_all_mail":         "no",
 		"move.from_trash.keeps_msgid":             "yes",
 		"move.from_trash.keeps_labels":            "yes",
@@ -566,5 +566,62 @@ func TestDefaultAliasIsTheAddressWithAProbeTag(t *testing.T) {
 	}
 	if got := plusTag("nonsense", "probe"); got != "nonsense" {
 		t.Errorf("plusTag(no @) = %q", got)
+	}
+}
+
+// TestWriteRunBulk (Q9): with sizes the fake's All Mail can hold, the probe's
+// label goes onto exactly the newest messages in one STORE, is read back on
+// all of them, comes off all of them, and is gone afterwards. Nothing but the
+// probe label is ever named, and every planted message ends with exactly the
+// labels and flags it started with.
+func TestWriteRunBulk(t *testing.T) {
+	saved := BulkSizes
+	BulkSizes = []int{2, 4}
+	defer func() { BulkSizes = saved }()
+	e := newEnv(t)
+	before := map[uint64]string{}
+	for _, m := range e.g.Messages(boxAll) {
+		before[m.MsgID] = strings.Join(m.Labels, ",") + "|" + strings.Join(m.Flags, ",")
+	}
+	rep, err := Run(context.Background(), e.writeOpts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := render(rep)
+	if rep.Aborted != "" {
+		t.Fatalf("aborted: %s\n%s", rep.Aborted, out)
+	}
+	for _, n := range []string{"2", "4"} {
+		if got := rep.SummaryValue("bulk." + n + ".carrying_after_add"); got != n {
+			t.Errorf("size %s: carrying after add = %q, want %s\n%s", n, got, n, out)
+		}
+		if got := rep.SummaryValue("bulk." + n + ".carrying_after_remove"); got != "0" {
+			t.Errorf("size %s: carrying after remove = %q, want 0", n, got)
+		}
+	}
+	var stores int
+	for _, c := range e.g.MutatingCommands() {
+		u := strings.ToUpper(c)
+		if strings.Contains(u, "X-GM-LABELS") {
+			if !strings.Contains(strings.ToLower(c), "mailroomprobe-") {
+				t.Errorf("a label command names something that is not a probe label: %q", c)
+			}
+			if strings.Contains(c, ":") || strings.Contains(c, ",") {
+				stores++ // a STORE over a set, not one UID
+			}
+		}
+	}
+	if stores < 4 {
+		t.Errorf("set STOREs = %d, want at least 4 (add and remove for two sizes): %q", stores, e.g.MutatingCommands())
+	}
+	for _, m := range e.g.Messages(boxAll) {
+		if was, ok := before[m.MsgID]; ok {
+			if now := strings.Join(m.Labels, ",") + "|" + strings.Join(m.Flags, ","); now != was {
+				t.Errorf("message %d changed: %q -> %q", m.MsgID, was, now)
+			}
+		}
+	}
+	if got := rep.SummaryValue("cleanup.probe_labels_remaining"); got != "0" {
+		t.Errorf("probe labels remaining = %q", got)
 	}
 }

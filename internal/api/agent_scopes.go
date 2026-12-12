@@ -226,6 +226,16 @@ var keyPolicies = map[string]keyPolicy{
 	"Account/changes":   sessionOnly(whyCredentials),
 	"Account/set":       sessionOnly(whyCredentials),
 	"Account/getHealth": sessionOnly(whyCredentials),
+	"Account/syncNow": sessionOnly("a check is a pass against the person's mail provider, " +
+		"which they ask for themselves"),
+	"Account/retryStuckChanges": sessionOnly("clearing or retrying the changes the panel " +
+		"warns about is a person's decision, never a key's"),
+	"Account/dismissStuckChanges": sessionOnly("clearing or retrying the changes the panel " +
+		"warns about is a person's decision, never a key's"),
+	"Account/retryImportFailures": sessionOnly("retrying or dismissing the messages the panel " +
+		"lists as not imported is a person's decision, never a key's"),
+	"Account/dismissImportFailures": sessionOnly("retrying or dismissing the messages the panel " +
+		"lists as not imported is a person's decision, never a key's"),
 	"Account/oauthStart": sessionOnly("connecting a mailbox grants this server full control of it; " +
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),
@@ -533,6 +543,8 @@ var emailUpdateFieldScopes = map[string]string{
 // requires every field to be in exactly one of the two maps.
 var keyRefusedEmailUpdateFields = map[string]string{
 	"Draft": "whether a message is a draft decides what a destroy erases for good and what a send sends",
+	// An internal switch DeleteLabel sets to spare per-message Gmail work; not a JMAP property.
+	"SkipLabelWritebackAccounts": "set by the store when a label is deleted, never by a client",
 }
 
 // emailUpdateScopes is the set of scopes an EmailUpdate needs, or ok=false when

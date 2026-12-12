@@ -385,20 +385,18 @@ func TestAccountDestroyRevokesOAuthGrant(t *testing.T) {
 	}
 }
 
-// THE GMAIL SYNC HOLD (oauthmail.SyncHold): a held Gmail OAuth account shows
-// the reason in Account/getHealth and refuses syncEnabled:true; switching it
-// off still works. A Microsoft OAuth account is not held: no reason, and
-// syncEnabled:true is accepted.
-func TestGmailSyncHold(t *testing.T) {
+// THE GMAIL SYNC HOLD IS LIFTED (v1.108, #3): a Gmail OAuth account reports no
+// syncHold in Account/getHealth and syncEnabled:true is accepted, as for a
+// Microsoft account. Writeback is a separate switch, also on now: writebackEnabled
+// :true is accepted for Gmail too since the writeback hold was lifted. The Gmail "Show in IMAP" state the sync
+// recorded (gmail_setup) is reported with its plain-English message, a
+// blocking code first, and clears when the row does.
+func TestGmailSyncNotHeld(t *testing.T) {
 	h := newAPIHarness(t)
 	f := seedAPIUser(t, h.super, "synchold-"+store.NewULID().String())
 	gmail := seedOAuthAccountForAPI(t, h.super, f.UserID, "g-"+f.UserID.String())
 	if _, err := h.super.Exec(context.Background(),
 		`UPDATE app.accounts SET provider_profile = 'gmail', sync_enabled = false WHERE id = $1`, gmail.String()); err != nil {
-		t.Fatal(err)
-	}
-	ms := seedOAuthAccountForAPI(t, h.super, f.UserID, "m-"+f.UserID.String())
-	if _, err := h.super.Exec(context.Background(), `UPDATE app.accounts SET sync_enabled = false WHERE id = $1`, ms.String()); err != nil {
 		t.Fatal(err)
 	}
 	call := func(method string, args map[string]any) map[string]any {
@@ -417,41 +415,58 @@ func TestGmailSyncHold(t *testing.T) {
 		}
 		return on
 	}
-
-	// The reason, in the health panel.
-	health := call("Account/getHealth", map[string]any{})
-	holds := map[string]any{}
-	for _, item := range asArr(health["list"]) {
-		obj, _ := item.(map[string]any)
-		holds[obj["id"].(string)] = obj["syncHold"]
-	}
-	gh, _ := holds[gmail.String()].(map[string]any)
-	if gh == nil || gh["code"] != oauthmail.SyncHoldGmailPending || gh["message"] != oauthmail.SyncHoldGmailPendingMessage {
-		t.Errorf("Gmail syncHold = %v", holds[gmail.String()])
-	}
-	if holds[ms.String()] != nil || holds[f.AccountID.String()] != nil {
-		t.Errorf("syncHold on a Microsoft (%v) or password (%v) account", holds[ms.String()], holds[f.AccountID.String()])
+	entry := func() map[string]any {
+		health := call("Account/getHealth", map[string]any{})
+		for _, item := range asArr(health["list"]) {
+			obj, _ := item.(map[string]any)
+			if obj["id"] == gmail.String() {
+				return obj
+			}
+		}
+		t.Fatal("the Gmail account is not in Account/getHealth")
+		return nil
 	}
 
-	// Turning a held account on is refused; the row is unchanged.
+	if got := entry(); got["syncHold"] != nil || got["gmailSetup"] != nil {
+		t.Errorf("a fresh Gmail account reports syncHold=%v gmailSetup=%v", got["syncHold"], got["gmailSetup"])
+	}
+
+	// Switching sync ON is accepted.
 	res := call("Account/set", map[string]any{"update": map[string]any{gmail.String(): map[string]any{"syncEnabled": true}}})
-	nu, _ := res["notUpdated"].(map[string]any)
-	e, _ := nu[gmail.String()].(map[string]any)
-	if e == nil || e["type"] != setInvalidProps || !strings.Contains(e["description"].(string), oauthmail.SyncHoldGmailPending) {
-		t.Fatalf("syncEnabled:true on a held Gmail account = %v", res)
+	if up, _ := res["updated"].(map[string]any); !mapHas(up, gmail.String()) || !syncOn(gmail) {
+		t.Fatalf("syncEnabled:true on a Gmail account = %v (sync %v)", res, syncOn(gmail))
 	}
-	if syncOn(gmail) {
-		t.Fatal("the refused syncEnabled:true switched sync on")
-	}
-	// Switching it off, and other edits, pass.
-	res = call("Account/set", map[string]any{"update": map[string]any{gmail.String(): map[string]any{"syncEnabled": false, "name": "Gmail"}}})
+	// ...and so is switching writeback on (the Gmail writeback hold is lifted).
+	res = call("Account/set", map[string]any{"update": map[string]any{gmail.String(): map[string]any{"writebackEnabled": true}}})
 	if up, _ := res["updated"].(map[string]any); !mapHas(up, gmail.String()) {
-		t.Errorf("syncEnabled:false on a held account = %v", res)
+		t.Errorf("writebackEnabled:true on a Gmail account = %v, want it accepted", res)
 	}
-	// Microsoft is not held.
-	res = call("Account/set", map[string]any{"update": map[string]any{ms.String(): map[string]any{"syncEnabled": true}}})
-	if up, _ := res["updated"].(map[string]any); !mapHas(up, ms.String()) || !syncOn(ms) {
-		t.Errorf("syncEnabled:true on a Microsoft account = %v (sync %v)", res, syncOn(ms))
+
+	// "Show in IMAP": what the last pass recorded is reported, blocking first.
+	if _, err := h.super.Exec(context.Background(), `
+		INSERT INTO app.account_sync_status (account_id, user_id, gmail_setup, gmail_setup_at)
+		VALUES ($1, $2, ARRAY['gmail_all_mail_hidden','gmail_trash_hidden'], now())
+		ON CONFLICT (account_id) DO UPDATE SET gmail_setup = EXCLUDED.gmail_setup, gmail_setup_at = EXCLUDED.gmail_setup_at`,
+		gmail.String(), f.UserID.String()); err != nil {
+		t.Fatal(err)
+	}
+	gs := asArr(entry()["gmailSetup"])
+	if len(gs) != 2 {
+		t.Fatalf("gmailSetup = %v, want two entries", gs)
+	}
+	first, _ := gs[0].(map[string]any)
+	second, _ := gs[1].(map[string]any)
+	if first["code"] != "gmail_all_mail_hidden" || first["blocking"] != true ||
+		!strings.Contains(first["message"].(string), "Show in IMAP for All Mail") ||
+		second["code"] != "gmail_trash_hidden" || second["blocking"] != false {
+		t.Errorf("gmailSetup = %v", gs)
+	}
+	// It clears by itself: a pass that finds everything listed rewrites it empty.
+	if _, err := h.super.Exec(context.Background(), `UPDATE app.account_sync_status SET gmail_setup = '{}' WHERE account_id = $1`, gmail.String()); err != nil {
+		t.Fatal(err)
+	}
+	if got := entry()["gmailSetup"]; got != nil {
+		t.Errorf("gmailSetup after the setting was fixed = %v, want it gone", got)
 	}
 }
 

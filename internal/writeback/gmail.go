@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/oklog/ulid/v2"
+
 	"mailroom/internal/store"
 	imapsync "mailroom/internal/sync"
 )
@@ -36,6 +38,10 @@ import (
 //	expunge (hard delete)          refused (dead-lettered)         EXPUNGE there
 //	draft retirement (by header)   Drafts view only: must be an unsent draft; MOVE → Trash,
 //	                               found there by X-GM-MSGID, then EXPUNGE there
+////	label add/remove on a copy     refused (add) / applied as done (remove): a message in
+//	  in Trash                     Trash has no user labels (ADR-047 §8)
+//	label rename / delete          one RENAME / one DELETE of the label, no message
+//	  (no message, #37)            addressed, never an EXPUNGE (gmail_labels.go)
 //
 // Every MOVE out of Trash or Spam is checked: the message must then be found
 // by X-GM-MSGID exactly once in the destination, or the intent dead-letters.
@@ -211,8 +217,74 @@ func gmailReservedLabelName(name string) bool {
 // every-copy loop and the same all-or-retry rule (#296), with each copy's
 // write translated to Gmail's primitive (applyGmailToTarget).
 func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p intentPayload, targets []store.ProvenanceTarget, w IMAPWriter, g GmailWriter, st *pass) error {
+	// WHERE EACH COPY IS NOW, before anything else reads t.IMAPName (#252):
+	// a copy the person moved moments ago is still recorded where it was
+	// until a sync catches up, and the Trash rule below must see where the
+	// message really is.
+	targets, relocated, err := e.gmailLocate(ctx, targets, g, st, in.Op != store.IntentExpunge)
+	if err != nil {
+		return e.failTransient(ctx, in, st, err)
+	}
+	if (in.Op == store.IntentAddKeyword || in.Op == store.IntentRemoveKeyword) && p.Label != "" {
+		// THE NAME IS RESOLVED NOW, NOT REPLAYED. A rename or delete of this
+		// label queued after the write may already have reached Gmail (a
+		// transient failure re-pends the write for a later pass; a dead one
+		// can be retried much later). Writing the carried name would put back
+		// a label the user renamed or deleted, and echo suppression would hide
+		// it from both sides.
+		ls, ok := e.store.(GmailLabelStore)
+		if !ok {
+			return e.failTransient(ctx, in, st, fmt.Errorf("gmail: the store cannot resolve label names; nothing was written"))
+		}
+		name, gone, err := ls.GmailLabelNameNow(ctx, in.AccountID, in.ID, p.Keyword, p.Label)
+		if err != nil {
+			return e.failTransient(ctx, in, st, err)
+		}
+		if gone {
+			if in.Op == store.IntentRemoveKeyword {
+				return e.markApplied(ctx, in, st) // the label is gone from Gmail, so it is off the message
+			}
+			return e.deadLetter(ctx, in, st, "", fmt.Sprintf(
+				"gmail: the label %q no longer exists, so it was not added", p.Label))
+		}
+		p.Label = name
+		// TWO MAILROOM LABELS DIFFERING ONLY IN CASE ARE ONE GMAIL LABEL
+		// (ADR-047 section 8, gmail_labels.go): refuse rather than let one's
+		// removal strip the other from Gmail.
+		coll, err := e.gmailNameCollision(ctx, p.Label, 1, st)
+		if err != nil {
+			return e.failTransient(ctx, in, st, err)
+		}
+		if coll {
+			return e.deadLetter(ctx, in, st, "", collisionReason(p.Label))
+		}
+		// A MESSAGE IN TRASH HAS NO USER LABELS (verified live, ADR-047
+		// section 8): Gmail keeps them aside and restores them on untrash.
+		// So a label is never written to a copy in Trash, and a label
+		// REMOVAL there is already true. Neither is the person's change to
+		// Gmail's label state (sync reads a Trash copy as having none).
+		var inTrash int
+		live := make([]store.ProvenanceTarget, 0, len(targets))
+		for _, t := range targets {
+			if e.gmailKindOf(t.IMAPName) == gmailTrash {
+				inTrash++
+				continue
+			}
+			live = append(live, t)
+		}
+		if len(live) == 0 && inTrash > 0 {
+			if in.Op == store.IntentAddKeyword {
+				return e.deadLetter(ctx, in, st, "", fmt.Sprintf(
+					"gmail: the message is in Gmail's Trash, where Gmail keeps no labels on a message, so %q was not added. Restore the message, then add the label", p.Label))
+			}
+			return e.markApplied(ctx, in, st)
+		}
+		targets = live
+	}
 	var failures []error
+	attempted := 0
 	for _, t := range targets {
+		attempted++
 		res, err := e.applyGmailToTarget(ctx, in.Op, p, t, w, g, st)
 		if err != nil {
 			var dead deadError
@@ -222,15 +294,26 @@ func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p i
 				return e.deadLetter(ctx, in, st, "", dead.reason)
 			}
 			failures = append(failures, fmt.Errorf("%s uid %d: %w", t.IMAPName, t.UID, err))
+			if imapsync.IsSelectFailure(err) {
+				break // no mailbox is selected any more: end this attempt (see applyToEveryCopy)
+			}
 			continue
 		}
+		// FLAGS ARE RECORDED ON A RELOCATED COPY'S ROW TOO (#252 review F1):
+		// that row is still live until the reaper retires it, and ingest
+		// merges remote_flags across every live row of the message, so an
+		// unrecorded -\Seen or -$Junk there would be ORed back in by the next
+		// sync (the #576 failure). RecordStoredFlags no-ops on a non-live row.
 		if res.flagsAdd != nil || res.flagsRemove != nil {
 			if err := e.store.RecordStoredFlags(ctx, t.ProvenanceID, res.flagsAdd, res.flagsRemove); err != nil {
 				failures = append(failures, fmt.Errorf("%s uid %d: record stored flags: %w", t.IMAPName, t.UID, err))
 				continue
 			}
 		}
-		if len(res.labelsAdd) > 0 || len(res.labelsRemove) > 0 {
+		// The LABEL baseline is per copy and diffed only when that UID is read
+		// again, which a relocated copy's old row never is: skip it, and the
+		// next sync records the copy where it is, from Gmail's reading.
+		if !relocated[t.ProvenanceID] && (len(res.labelsAdd) > 0 || len(res.labelsRemove) > 0) {
 			if err := e.store.RecordGmailLabels(ctx, t.ProvenanceID, res.labelsAdd, res.labelsRemove); err != nil {
 				failures = append(failures, fmt.Errorf("%s uid %d: record gmail labels: %w", t.IMAPName, t.UID, err))
 				continue
@@ -242,8 +325,8 @@ func (e *Engine) applyGmailToEveryCopy(ctx context.Context, in store.Intent, p i
 	}
 	if len(failures) > 0 {
 		return e.failTransient(ctx, in, st, fmt.Errorf(
-			"applied to %d of %d live copies in this account, %d failed: %w",
-			len(targets)-len(failures), len(targets), len(failures), errors.Join(failures...)))
+			"applied to %d of %d live copies in this account, %d failed, %d not attempted: %w",
+			attempted-len(failures), len(targets), len(failures), len(targets)-attempted, errors.Join(failures...)))
 	}
 	return e.markApplied(ctx, in, st)
 }
@@ -505,6 +588,130 @@ func (e *Engine) gmailResolve(ctx context.Context, t store.ProvenanceTarget, g G
 	return uids[0], nil
 }
 
+// gmailLocate finds where each Gmail copy is NOW (#252). A copy still in its
+// recorded mailbox is left as it is (and its UID cached for gmailResolve). A
+// copy that has left it is looked for by X-GM-MSGID in the other synced
+// mailboxes (All Mail, Trash, Spam: a Gmail message is in exactly one of
+// them); found in exactly one, exactly once, the target is rewritten to that
+// place and reported in relocated, keyed by provenance id. Not found anywhere,
+// it is left as recorded, and gmailResolve's "no longer in" retry applies.
+//
+// Two targets naming one X-GM-MSGID are one Gmail message (a stale row and the
+// row for where it went, before a sync reaps the stale one): only one is kept,
+// the row that describes where the message is when there is one, so a change
+// is never written twice and its baselines land on the right row.
+//
+// relocate is false for a permanent delete, which only ever acts where its
+// copy was recorded.
+func (e *Engine) gmailLocate(ctx context.Context, targets []store.ProvenanceTarget, g GmailWriter, st *pass, relocate bool) ([]store.ProvenanceTarget, map[ulid.ULID]bool, error) {
+	out := make([]store.ProvenanceTarget, 0, len(targets))
+	relocated := map[ulid.ULID]bool{}
+	at := map[uint64]int{} // X-GM-MSGID -> its entry in out
+	for _, t := range targets {
+		if t.GmMsgID == 0 {
+			out = append(out, t)
+			continue
+		}
+		i, dup := at[t.GmMsgID]
+		if dup && !relocated[out[i].ProvenanceID] {
+			continue // one message, already kept at a row that is where it is
+		}
+		key := gmailKey{mailbox: t.IMAPName, msgID: t.GmMsgID}
+		inPlace := false
+		if _, ok := st.gmailUIDs[key]; ok {
+			inPlace = true
+		} else {
+			uids, err := g.SearchGmailMsgID(ctx, t.IMAPName, t.GmMsgID)
+			if err != nil {
+				return nil, nil, fmt.Errorf("gmail: resolve X-GM-MSGID %d in %q: %w", t.GmMsgID, t.IMAPName, err)
+			}
+			if len(uids) > 0 {
+				inPlace = true // once, or ambiguously: gmailResolve decides
+				if len(uids) == 1 {
+					st.cacheGmail(t.IMAPName, t.GmMsgID, uids[0])
+					if uids[0] != imapsync.UID(t.UID) {
+						st.res.Reresolved++
+					}
+				}
+			}
+		}
+		if dup {
+			// An earlier row was relocated into where this row says the
+			// message is (#252 review F4): this row describes the copy, so
+			// it takes the earlier one's place and the baselines land on it.
+			if inPlace {
+				delete(relocated, out[i].ProvenanceID)
+				st.res.Relocated--
+				out[i] = t
+			}
+			continue
+		}
+		at[t.GmMsgID] = len(out)
+		k := e.gmailKindOf(t.IMAPName)
+		// Relocate only a copy recorded in a mailbox this model syncs (#252
+		// review F3: a row anywhere else keeps failing closed in
+		// applyGmailToTarget), and never for a permanent delete (F2: the
+		// purge decided on the copy in Trash; one that has left Trash waits
+		// for the next sync, which withdraws the delete).
+		if inPlace || !relocate || (k != gmailAll && k != gmailTrash && k != gmailSpam) {
+			out = append(out, t)
+			continue
+		}
+		where, uid, found, err := e.gmailFindElsewhere(ctx, t.IMAPName, t.GmMsgID, g)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !found {
+			out = append(out, t)
+			continue
+		}
+		t.IMAPName, t.UID = where, int64(uid)
+		st.cacheGmail(where, t.GmMsgID, uid)
+		st.res.Relocated++
+		relocated[t.ProvenanceID] = true
+		out = append(out, t)
+	}
+	return out, relocated, nil
+}
+
+// gmailFindElsewhere looks for a message by X-GM-MSGID in every synced Gmail
+// mailbox other than from. It reports a place only when exactly one mailbox
+// holds exactly one copy; anything else is "not found", never a guess.
+func (e *Engine) gmailFindElsewhere(ctx context.Context, from string, msgID uint64, g GmailWriter) (string, imapsync.UID, bool, error) {
+	var (
+		where string
+		uid   imapsync.UID
+		hits  int
+	)
+	tried := map[string]bool{from: true}
+	for _, mb := range []string{e.folders.All, e.folders.Trash, e.folders.Spam} {
+		if mb == "" || tried[mb] {
+			continue
+		}
+		tried[mb] = true
+		uids, err := g.SearchGmailMsgID(ctx, mb, msgID)
+		if err != nil {
+			return "", 0, false, fmt.Errorf("gmail: look for X-GM-MSGID %d in %q: %w", msgID, mb, err)
+		}
+		hits += len(uids)
+		if len(uids) == 1 {
+			where, uid = mb, uids[0]
+		}
+	}
+	if hits != 1 || where == "" {
+		return "", 0, false, nil
+	}
+	return where, uid, true, nil
+}
+
+// cacheGmail remembers a copy's resolved UID for the rest of the pass.
+func (p *pass) cacheGmail(mailbox string, msgID uint64, uid imapsync.UID) {
+	if p.gmailUIDs == nil {
+		p.gmailUIDs = map[gmailKey]imapsync.UID{}
+	}
+	p.gmailUIDs[gmailKey{mailbox: mailbox, msgID: msgID}] = uid
+}
+
 // forgetGmail drops a cached resolution after the message left the mailbox.
 func (p *pass) forgetGmail(mailbox string, msgID uint64) {
 	delete(p.gmailUIDs, gmailKey{mailbox: mailbox, msgID: msgID})
@@ -516,7 +723,10 @@ func (p *pass) forgetGmail(mailbox string, msgID uint64) {
 // stick CREATEs its user labels and is retried once, because whether STORE
 // creates a missing label is UNVERIFIED.
 func (e *Engine) gmailStoreLabels(ctx context.Context, g GmailWriter, mailbox string, uid imapsync.UID, add, remove []string, st *pass) ([]string, error) {
-	var lastErr error
+	var (
+		lastErr     error
+		lastMissing []string
+	)
 	for attempt := 0; attempt < 2; attempt++ {
 		labels, echoed, err := g.StoreGmailLabels(ctx, mailbox, uid, add, remove)
 		if err == nil && !echoed {
@@ -541,7 +751,7 @@ func (e *Engine) gmailStoreLabels(ctx context.Context, g GmailWriter, mailbox st
 		} else {
 			missing = add
 		}
-		lastErr = err
+		lastErr, lastMissing = err, missing
 		toCreate := userLabels(missing)
 		if attempt > 0 || len(toCreate) == 0 {
 			break
@@ -550,15 +760,33 @@ func (e *Engine) gmailStoreLabels(ctx context.Context, g GmailWriter, mailbox st
 			if st.gmailCreated[l] {
 				continue
 			}
-			// The CREATE's own answer is not decisive: "already exists" is a
-			// NO on most servers, and the retried STORE is what is checked.
-			if cerr := g.CreateMailbox(ctx, l); cerr == nil {
+			// ALREADYEXISTS is success when the label is the one wanted
+			// (verified live, ADR-047 section 8: CREATE of an existing label,
+			// in any capitalisation, answers NO [ALREADYEXISTS]). The retried
+			// STORE is what is checked either way.
+			switch cerr := g.CreateMailbox(ctx, l); {
+			case cerr == nil:
 				st.res.LabelsCreated++
+			case imapsync.IsAlreadyExists(cerr):
+				if st.gmailExists == nil {
+					st.gmailExists = map[string]bool{}
+				}
+				st.gmailExists[l] = true
 			}
 			if st.gmailCreated == nil {
 				st.gmailCreated = map[string]bool{}
 			}
 			st.gmailCreated[l] = true
+		}
+	}
+	// HIDDEN FROM IMAP. Gmail says the label exists (CREATE: ALREADYEXISTS) and
+	// still would not apply it: "Show in IMAP" is off for it. That is not
+	// retried into a second, differently spelled label and not left as a
+	// vague failure: it is a stuck change that says what to switch on.
+	for _, l := range userLabels(lastMissing) {
+		if st.gmailExists[l] {
+			return nil, deadError{fmt.Sprintf(
+				"gmail: Gmail has a label named %q but would not apply it to this message. The usual cause is that the label is hidden from IMAP in Gmail (Settings, Labels, Show in IMAP); turn that on for it and retry. Mailroom did not create a second label", l)}
 		}
 	}
 	return nil, lastErr

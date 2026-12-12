@@ -695,6 +695,39 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "op": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "failedAt": {
+                            "type": "string"
+                          },
+                          "attempts": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "op",
+                          "reason",
+                          "failedAt",
+                          "attempts"
+                        ],
+                        "additionalProperties": true
+                      }
                     }
                   },
                   "required": [
@@ -877,6 +910,92 @@
                     "since"
                   ],
                   "additionalProperties": true
+                },
+                "importFailures": {
+                  "type": "object",
+                  "properties": {
+                    "setAside": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "retrying": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "mailbox": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "attempts": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "error": {
+                            "type": "string"
+                          },
+                          "firstFailedAt": {
+                            "type": "string"
+                          },
+                          "lastFailedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "mailbox",
+                          "state",
+                          "attempts",
+                          "error",
+                          "firstFailedAt",
+                          "lastFailedAt"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "setAside",
+                    "retrying",
+                    "items"
+                  ],
+                  "additionalProperties": true
+                },
+                "gmailSetup": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "blocking": {
+                        "type": "boolean"
+                      },
+                      "message": {
+                        "type": "string"
+                      },
+                      "checkedAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "blocking",
+                      "message"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
@@ -1106,6 +1225,322 @@
           "id",
           "provider",
           "revocation"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/syncNow": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "started": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notBefore": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "notSyncable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "started",
+          "notBefore",
+          "notSyncable",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/retryStuckChanges": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "all": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mailAccountId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "requeued",
+                    "resolved",
+                    "refused",
+                    "dismissed",
+                    "notFound"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "outcome"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "requeued": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resolved": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refused": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dismissed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notFound": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "accountId",
+          "results"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/dismissStuckChanges": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "all": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mailAccountId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "requeued",
+                    "resolved",
+                    "refused",
+                    "dismissed",
+                    "notFound"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "outcome"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "requeued": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resolved": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "refused": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dismissed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notFound": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "accountId",
+          "results"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/retryImportFailures": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "all": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mailAccountId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "accountId",
+          "changed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Account/dismissImportFailures": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "mailAccountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "all": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mailAccountId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "accountId",
+          "changed"
         ],
         "additionalProperties": true
       }

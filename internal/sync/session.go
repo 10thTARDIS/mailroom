@@ -447,6 +447,10 @@ type session struct {
 	// writes consult this before trusting the connection's selected state;
 	// see ensureWritableSelect.
 	writeSelected string
+	// writeUIDValidity is writeSelected's UIDVALIDITY from that SELECT; the
+	// set-wide Gmail label calls refuse to act when it is not the one the
+	// caller's UIDs belong to (gmail_set.go).
+	writeUIDValidity uint32
 
 	// keywordProbes is what every READ-WRITE SELECT this session issued said
 	// about new keywords, by mailbox: PERMANENTFLAGS contained `\*` (#740).
@@ -517,6 +521,11 @@ func (s *session) listStatusOptions() *imap.StatusOptions {
 func (s *session) Select(ctx context.Context, mailbox string, opts SelectOptions) (*MailboxStatus, error) {
 	var status *MailboxStatus
 	err := s.withContext(ctx, "select", func() error {
+		// A SELECT/EXAMINE that fails leaves the connection with NO mailbox
+		// selected (RFC 9051 §6.3.2), so the old write selection is gone the
+		// moment the command is sent, whatever the answer.
+		s.writeSelected = ""
+		s.writeUIDValidity = 0
 		data, err := s.client.Select(mailbox, &imap.SelectOptions{
 			ReadOnly:  opts.ReadOnly,
 			CondStore: opts.CondStore,
@@ -531,8 +540,10 @@ func (s *session) Select(ctx context.Context, mailbox string, opts SelectOptions
 		// selection there was.
 		if opts.ReadOnly {
 			s.writeSelected = ""
+			s.writeUIDValidity = 0
 		} else {
 			s.writeSelected = mailbox
+			s.writeUIDValidity = status.UIDValidity
 			s.noteKeywordProbe(mailbox, status.PermanentFlagsAllowNew)
 		}
 		return nil
@@ -548,11 +559,18 @@ func (s *session) ensureWritableSelect(mailbox string) error {
 	if s.writeSelected == mailbox {
 		return nil
 	}
+	// Forget the old selection BEFORE asking: a refused or dropped SELECT leaves
+	// the connection with nothing selected, and a stale writeSelected would
+	// make the next write to the old mailbox skip its SELECT and send STORE or
+	// MOVE into the unselected state (BAD [CLIENTBUG]).
+	s.writeSelected = ""
+	s.writeUIDValidity = 0
 	data, err := s.client.Select(mailbox, &imap.SelectOptions{}).Wait()
 	if err != nil {
-		return err
+		return newOpError("select", err)
 	}
 	s.writeSelected = mailbox
+	s.writeUIDValidity = data.UIDValidity
 	s.noteKeywordProbe(mailbox, mapSelectData(mailbox, data).PermanentFlagsAllowNew)
 	return nil
 }
@@ -854,6 +872,8 @@ func (s *session) LiveUIDs(ctx context.Context, mailbox string) (*MailboxStatus,
 		// never fires. RFC 7162 does not oblige a server to send HIGHESTMODSEQ on
 		// a plain EXAMINE before CONDSTORE has been enabled on the connection, and
 		// a pass whose polls were all skipped enables it nowhere else.
+		s.writeSelected = ""
+		s.writeUIDValidity = 0
 		data, err := s.client.Select(mailbox, &imap.SelectOptions{
 			ReadOnly:  true,
 			CondStore: s.Supports(CapabilityCondStore),
@@ -861,7 +881,6 @@ func (s *session) LiveUIDs(ctx context.Context, mailbox string) (*MailboxStatus,
 		if err != nil {
 			return err
 		}
-		s.writeSelected = ""
 		status = mapSelectData(mailbox, data)
 
 		// THE COMMAND THE SERVER COUNTS (#638). One per due mailbox, and a
@@ -948,6 +967,12 @@ func (s *session) withContext(ctx context.Context, op string, fn func() error) e
 	select {
 	case err := <-done:
 		if err != nil {
+			// Already one of ours (ensureWritableSelect's "select"): keep the
+			// operation that actually failed, which IsSelectFailure reads.
+			var oe *Error
+			if errors.As(err, &oe) && oe.Op == "select" {
+				return oe
+			}
 			return newOpError(op, err)
 		}
 		return nil

@@ -1139,6 +1139,8 @@ func (r *Runner) syncAccount(ctx context.Context, userID ulid.ULID, acct store.A
 		// log scan can count per pass. gaps_backfilled is the #93 recovery's
 		// ingests (its new arrivals now push, #908); flags_absent should be 0.
 		"gaps_backfilled", summary.GapsBackfilled,
+		"ingest_failed", summary.IngestFailed,
+		"ingest_set_aside", summary.IngestSetAside,
 		"flags_absent", summary.FlagsAbsent,
 		"flag_refresh_aborted", summary.FlagRefreshAborted,
 		"flag_sweep_read", summary.FlagSweepRead,

@@ -32,33 +32,51 @@ func gmailOAuthAccount(t *testing.T, master []byte, userID ulid.ULID) store.Acco
 
 func liftedHold(string, string) (string, string, bool) { return "", "", false }
 
-// THE GMAIL SYNC HOLD AT THE LAST DOOR (#52, ADR-046 §10, ADR-047 §7). While
-// oauthmail.GmailSyncReady is false — as it is in this release — a Gmail
-// OAuth account is refused where every dial is prepared, even if its
-// sync_enabled is somehow true. With the hold lifted (injected, as 5b and the
-// a live test will do for real) it gets the Gmail sync model.
+// heldHold is the Gmail sync hold as it stood before v1.108, injected.
+func heldHold(authKind, profile string) (string, string, bool) {
+	if authKind == "oauth2" && profile == "gmail" {
+		return oauthmail.SyncHoldGmailPending, oauthmail.SyncHoldGmailPendingMessage, true
+	}
+	return "", "", false
+}
+
+// THE GMAIL SYNC HOLD IS LIFTED (#3, ADR-047 §8, v1.108). With the shipped
+// default resolver a Gmail OAuth account is prepared on the Gmail sync model:
+// the daily budget, the label sweep, and the census-first first pass. The hold
+// machinery stays behind the one switch, so a hold injected with WithSyncHold
+// is still refused where every dial is prepared (ErrSyncHeld). Writeback is a
+// separate switch and is STILL held: that is pinned here too, so lifting sync
+// cannot silently lift it.
 func TestResolverGmailHoldAndModel(t *testing.T) {
-	if oauthmail.GmailSyncReady {
-		t.Fatal("this release must ship with the Gmail sync hold in place (GmailSyncReady=false); " +
-			"lifting it is increment 5b plus a live test")
+	if !oauthmail.GmailSyncReady {
+		t.Fatal("this release ships Gmail sync (GmailSyncReady=true)")
+	}
+	if !oauthmail.GmailWritebackReady || !store.GmailWritebackReady {
+		t.Fatal("this release ships Gmail writeback (GmailWritebackReady=true in oauthmail and store)")
 	}
 	master := testMasterKey()
 	userID := ulid.Make()
 	acct := gmailOAuthAccount(t, master, userID)
 	tokens := &fakeTokens{tok: "ya29.access"}
 
-	_, err := NewCredentialResolver(fakeKeys{master}, WithAccessTokens(tokens)).Prepare(context.Background(), userID, acct)
-	if !errors.Is(err, ErrSyncHeld) {
-		t.Fatalf("held Gmail account: Prepare = %v, want ErrSyncHeld", err)
-	}
-
-	req, err := NewCredentialResolver(fakeKeys{master}, WithAccessTokens(tokens), WithSyncHold(liftedHold)).
+	// The default resolver: the hold is lifted, the account gets the model.
+	req, err := NewCredentialResolver(fakeKeys{master}, WithAccessTokens(tokens)).
 		Prepare(context.Background(), userID, acct)
 	if err != nil {
-		t.Fatalf("lifted hold: %v", err)
+		t.Fatalf("default resolver, Gmail sync ready: %v", err)
 	}
 	if req.Gmail == nil {
 		t.Fatal("a Gmail OAuth account did not get the Gmail sync model")
+	}
+	if !req.Gmail.CensusFirst {
+		t.Error("the census-first gate is off for a Gmail account: its first import would download before the size is shown")
+	}
+
+	// The switch is still wired through the last door: an injected hold refuses.
+	_, err = NewCredentialResolver(fakeKeys{master}, WithAccessTokens(tokens), WithSyncHold(heldHold)).
+		Prepare(context.Background(), userID, acct)
+	if !errors.Is(err, ErrSyncHeld) {
+		t.Fatalf("injected hold: Prepare = %v, want ErrSyncHeld", err)
 	}
 	if req.Gmail.DailyBudgetBytes != mailsync.DefaultGmailDailyBudget || req.Gmail.LabelSweepInterval != mailsync.DefaultGmailLabelSweepInterval {
 		t.Errorf("defaults = %+v", *req.Gmail)
@@ -85,15 +103,14 @@ func TestResolverGmailHoldAndModel(t *testing.T) {
 	}
 }
 
-// GmailSyncReady=false → NOTHING SYNCS: a held Gmail account that reaches the
-// runner (sync_enabled true, which every door refuses — this is the case
-// where something got past them) is never handed to the engine.
-func TestRunnerNeverSyncsAHeldGmailAccount(t *testing.T) {
+// A HELD Gmail account (the hold injected) that reaches the runner is never
+// handed to the engine, and with the shipped default — Gmail sync ready — it is.
+func TestRunnerSyncsGmailOnlyWhileNotHeld(t *testing.T) {
 	master := testMasterKey()
 	userID := ulid.Make()
 	acct := gmailOAuthAccount(t, master, userID)
 	syncer := &fakeSyncer{}
-	resolver := NewCredentialResolver(fakeKeys{master}, WithAccessTokens(&fakeTokens{tok: "x"}))
+	resolver := NewCredentialResolver(fakeKeys{master}, WithAccessTokens(&fakeTokens{tok: "x"}), WithSyncHold(heldHold))
 	r := New(&fakeLister{accts: []store.Account{acct}}, syncer, resolver.Prepare)
 	sum, _ := r.SyncOnce(context.Background(), userID)
 	if syncer.callCount() != 0 {
@@ -103,9 +120,9 @@ func TestRunnerNeverSyncsAHeldGmailAccount(t *testing.T) {
 		t.Errorf("summary = %+v", sum)
 	}
 
-	// Control: the same account with the hold lifted IS synced, so the zero
-	// above is the hold, not a runner that syncs nothing.
-	resolver = NewCredentialResolver(fakeKeys{master}, WithAccessTokens(&fakeTokens{tok: "x"}), WithSyncHold(liftedHold))
+	// Control: the same account with the shipped default (hold lifted) IS
+	// synced, so the zero above is the hold, not a runner that syncs nothing.
+	resolver = NewCredentialResolver(fakeKeys{master}, WithAccessTokens(&fakeTokens{tok: "x"}))
 	r = New(&fakeLister{accts: []store.Account{acct}}, syncer, resolver.Prepare)
 	if _, err := r.SyncOnce(context.Background(), userID); err != nil {
 		t.Fatal(err)

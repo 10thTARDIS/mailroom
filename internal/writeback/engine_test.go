@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -194,6 +195,28 @@ type fakeStore struct {
 	recordErr error
 	// gmailRecorded is every RecordGmailLabels call, in order (#52).
 	gmailRecorded []recordedFlags
+	// The Gmail label operations' store surface (gmail_labels.go):
+	// foldCounts is how many Mailroom labels share a name ignoring case
+	// (keyed by the lower-cased name; absent means 0), and the Record calls
+	// are logged as "from>to" / "name".
+	foldCounts map[string]int
+	// labelCopies is GmailLabelCopies' answer per lower-cased label name;
+	// a copy recorded by RecordGmailLabelDeltas for that name drops out, as
+	// the real store's baseline makes it match. labelDeltas logs each call.
+	labelCopies map[string][]store.GmailLabelCopy
+	labelDone   map[string]bool
+	labelDeltas []string
+	// labelMailboxes is the mailboxes the last GmailLabelCopies was asked for.
+	labelMailboxes []string
+	// labelRecorded logs each recorded spelling per provenance id.
+	labelRecorded map[ulid.ULID][]string
+	// labelNow maps a carried label name to what GmailLabelNameNow resolves
+	// it to ("" means gone); a name not in the map resolves to itself.
+	labelNow map[string]string
+	// renameSuperseded lists rename targets a later applied op overtook.
+	renameSuperseded map[string]bool
+	labelRenamed     []string
+	labelDeleted     []string
 }
 
 // recordedFlags is one RecordStoredFlags call on the fake store.
@@ -248,6 +271,7 @@ func (s *fakeStore) MarkIntentApplied(_ context.Context, id ulid.ULID) (bool, er
 	}
 	if in := s.intents[id]; in != nil && in.State == store.IntentInflight {
 		in.State = store.IntentApplied
+		in.LastError = "" // as the real store does (#252)
 		return true, nil
 	}
 	return false, nil
@@ -1516,5 +1540,64 @@ func (s *fakeStore) RecordGmailLabels(_ context.Context, prov ulid.ULID, add, re
 func (s *fakeStore) WithdrawIntent(_ context.Context, id ulid.ULID) error {
 	s.withdrawn = append(s.withdrawn, id)
 	delete(s.intents, id)
+	return nil
+}
+
+// GmailLabelNameNow is the resolution the test configured.
+func (s *fakeStore) GmailLabelNameNow(_ context.Context, _, _ ulid.ULID, _, carried string) (string, bool, error) {
+	if n, ok := s.labelNow[carried]; ok {
+		return n, n == "", nil
+	}
+	return carried, false, nil
+}
+
+// GmailLabelRenameSuperseded is the supersession the test configured.
+func (s *fakeStore) GmailLabelRenameSuperseded(_ context.Context, _, _ ulid.ULID, to string) (bool, error) {
+	return s.renameSuperseded[to], nil
+}
+
+// LabelNameFoldCount is the case-rule count the test configured.
+func (s *fakeStore) LabelNameFoldCount(_ context.Context, name string) (int, error) {
+	return s.foldCounts[strings.ToLower(name)], nil
+}
+
+// RecordGmailLabelRenamed and RecordGmailLabelDeleted log the baseline moves.
+func (s *fakeStore) RecordGmailLabelRenamed(_ context.Context, _ ulid.ULID, from, to string) error {
+	s.labelRenamed = append(s.labelRenamed, from+">"+to)
+	return nil
+}
+
+func (s *fakeStore) RecordGmailLabelDeleted(_ context.Context, _ ulid.ULID, name string) error {
+	s.labelDeleted = append(s.labelDeleted, name)
+	return nil
+}
+
+func (s *fakeStore) GmailLabelCopies(_ context.Context, _ ulid.ULID, mailboxes []string, name string) ([]store.GmailLabelCopy, error) {
+	s.labelMailboxes = mailboxes
+	var out []store.GmailLabelCopy
+	for _, c := range s.labelCopies[strings.ToLower(name)] {
+		if !s.labelDone[strings.ToLower(name)+"|"+c.ProvenanceID.String()] {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (s *fakeStore) RecordGmailLabelDeltas(_ context.Context, ids []ulid.ULID, add, remove []string) error {
+	if s.labelDone == nil {
+		s.labelDone = map[string]bool{}
+	}
+	for _, l := range append(append([]string{}, add...), remove...) {
+		for _, id := range ids {
+			s.labelDone[strings.ToLower(l)+"|"+id.String()] = true
+		}
+		s.labelDeltas = append(s.labelDeltas, fmt.Sprintf("+%v-%v x%d", add, remove, len(ids)))
+		if s.labelRecorded == nil {
+			s.labelRecorded = map[ulid.ULID][]string{}
+		}
+		for _, id := range ids {
+			s.labelRecorded[id] = append(s.labelRecorded[id], fmt.Sprintf("+%v-%v", add, remove))
+		}
+	}
 	return nil
 }

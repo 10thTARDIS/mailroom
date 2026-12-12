@@ -147,7 +147,16 @@ own session renews itself while the tab is in use.
 - **Fix:** the person uses **Reconnect** and signs in as the same account. For "server sign-in problem",
   fix the client secret at the provider and in your configuration (Microsoft secrets expire). The
   error-code table is in [Gmail and Outlook](../oauth-providers.md#6-troubleshooting).
-  Gmail sync is currently held (`gmail_sync_pending`), which is not a fault.
+
+### A Gmail account imports nothing, or says Gmail is not sharing All Mail
+
+- **Symptom:** the account's health shows `gmail_all_mail_hidden`, or a Trash or Spam warning
+  (`gmail_trash_hidden`, `gmail_spam_hidden`); nothing is imported.
+- **Cause:** Gmail's **Show in IMAP** setting is off for a system label. A new Gmail account often
+  has it off for All Mail, Sent, Drafts, Spam and Trash.
+- **Fix:** the person, in Gmail on the web: Settings, See all settings, Labels, System labels, tick
+  **Show in IMAP** for All Mail, Sent, Drafts, Spam and Trash. Sync resumes by itself within a few
+  minutes and the message clears. `mailroom-admin gmail-census` reports the same.
 
 ### Search finds nothing after a restore or index loss
 

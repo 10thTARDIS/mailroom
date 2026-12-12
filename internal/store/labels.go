@@ -295,6 +295,15 @@ func (tx *UserTx) UpdateLabel(ctx context.Context, id ulid.ULID, patch LabelPatc
 		}
 	}
 
+	// A mirrored label's rename is one RENAME of its Gmail label too (#37,
+	// ADR-047 section 3). Only when it was mirrored before AND after: a label
+	// that was local-only has no Gmail label to rename.
+	if nName != name && mirror && nMirror {
+		if err := tx.enqueueGmailLabelRename(ctx, name, nName); err != nil {
+			return false, err
+		}
+	}
+
 	if _, err := tx.AppendChange(ctx, ObjectLabel, id, OpUpdated); err != nil {
 		return false, err
 	}
@@ -326,6 +335,14 @@ func (tx *UserTx) CountLabelUsage(ctx context.Context, id ulid.ULID) (int, error
 		return 0, fmt.Errorf("store: count label usage: %w", err)
 	}
 	return n, nil
+}
+
+// LabelOwnedByAreaError is DeleteLabel's refusal for an area's own label: the
+// area cannot exist without it. Area names the area.
+type LabelOwnedByAreaError struct{ Area string }
+
+func (e *LabelOwnedByAreaError) Error() string {
+	return fmt.Sprintf("store: the label is the area %q's own label; delete or change the area first", e.Area)
 }
 
 // DeleteLabel removes a label and detaches it from every message that carried
@@ -360,6 +377,18 @@ func (tx *UserTx) CountLabelUsage(ctx context.Context, id ulid.ULID) (int, error
 // is the honest price of the invariant, and CountLabelUsage exists so the count
 // is visible BEFORE the delete rather than discovered after it.
 func (tx *UserTx) DeleteLabel(ctx context.Context, id ulid.ULID) (found bool, err error) {
+	// AN AREA'S OWN LABEL STAYS (#253): app.areas.label_id is ON DELETE
+	// RESTRICT, and hitting it would fail the whole Label/set call as a server
+	// error. Asked first, before anything mutates, it is a per-label refusal.
+	var owner string
+	switch err := tx.tx.QueryRow(ctx, `
+		SELECT name FROM app.areas WHERE user_id = $1 AND label_id = $2 LIMIT 1`,
+		tx.userID.String(), id.String()).Scan(&owner); {
+	case err == nil:
+		return false, &LabelOwnedByAreaError{Area: owner}
+	case !isNoRows(err):
+		return false, fmt.Errorf("store: delete label (owning area): %w", err)
+	}
 	// The attached set, read before anything mutates it.
 	rows, err := tx.tx.Query(ctx, `
 		SELECT message_id FROM app.message_labels
@@ -388,10 +417,20 @@ func (tx *UserTx) DeleteLabel(ctx context.Context, id ulid.ULID) (found bool, er
 		return false, fmt.Errorf("store: delete label (attached set): %w", err)
 	}
 
+	// A mirrored label's delete is ONE DELETE of its Gmail label (#37): Gmail
+	// removes the label from its messages and never deletes a message
+	// (ADR-047 section 8). The accounts that got that intent do not also get a
+	// per-message removal below.
+	skip, err := tx.enqueueGmailLabelDeleteFor(ctx, id)
+	if err != nil {
+		return false, err
+	}
+
 	for _, mid := range attached {
 		if _, _, err := tx.ApplyEmailUpdate(ctx, mid, EmailUpdate{
-			RemoveLabelIDs: []ulid.ULID{id},
-			RemovalIsUndo:  true,
+			RemoveLabelIDs:             []ulid.ULID{id},
+			RemovalIsUndo:              true,
+			SkipLabelWritebackAccounts: skip,
 		}); err != nil {
 			return false, fmt.Errorf("store: delete label (detach %s): %w", mid, err)
 		}

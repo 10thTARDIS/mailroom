@@ -34,7 +34,15 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-import type { Account, AccountHealth, AppClientChange, Id, OperatorNotice } from "@mailroom/client-core/jmap";
+import type {
+  Account,
+  AccountHealth,
+  AppClientChange,
+  Id,
+  ImportFailuresResponse,
+  OperatorNotice,
+  StuckChangesResponse,
+} from "@mailroom/client-core/jmap";
 import type { JmapClient } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import type { AccountTone } from "./desk/DeskRow";
@@ -129,6 +137,23 @@ export interface AccountsSnapshot {
    * before this is called, but not a general "read-after-write" guarantee.
    */
   reload: () => Promise<void>;
+  /**
+   * Retry or dismiss stuck changes of one mail account (#216), then re-read the
+   * health so the list and "Needs attention" reflect what the server now says.
+   * Resolves to the server's per-change answers (a refusal carries its reason);
+   * rejects only when the call itself failed.
+   */
+  resolveStuck: (
+    action: "retry" | "dismiss",
+    mailAccountId: string,
+    ids: string[] | "all",
+  ) => Promise<StuckChangesResponse>;
+  /** Retry or dismiss messages not imported (#228), then re-read the health. */
+  resolveImportFailures: (
+    action: "retry" | "dismiss",
+    mailAccountId: string,
+    ids: string[] | "all",
+  ) => Promise<ImportFailuresResponse>;
 }
 
 // -- the module-level cache --------------------------------------------------
@@ -303,6 +328,34 @@ export function useAccounts(): AccountsSnapshot {
     await loadAccounts(client, accountId);
   }, [client, accountId]);
 
+  const resolveStuck = useCallback(
+    async (action: "retry" | "dismiss", mailAccountId: string, ids: string[] | "all") => {
+      const res =
+        action === "retry"
+          ? await client.accountRetryStuckChanges(mailAccountId, ids)
+          : await client.accountDismissStuckChanges(mailAccountId, ids);
+      // A read already in flight is joined, not repeated (loadAccounts), and its
+      // answer may predate this write: let it finish, then ask again.
+      if (inFlight) await inFlight;
+      await loadAccounts(client, accountId ?? "");
+      return res;
+    },
+    [client, accountId],
+  );
+
+  const resolveImportFailures = useCallback(
+    async (action: "retry" | "dismiss", mailAccountId: string, ids: string[] | "all") => {
+      const res =
+        action === "retry"
+          ? await client.accountRetryImportFailures(mailAccountId, ids)
+          : await client.accountDismissImportFailures(mailAccountId, ids);
+      if (inFlight) await inFlight;
+      await loadAccounts(client, accountId ?? "");
+      return res;
+    },
+    [client, accountId],
+  );
+
   return useMemo(() => {
     const names = identityNames(state.identities);
     const ids = [...new Set([...names.keys(), ...Object.keys(remote.accounts ?? {})])].sort(
@@ -354,6 +407,8 @@ export function useAccounts(): AccountsSnapshot {
       operatorNotices: remote.operatorNotices,
       appClientChanges: remote.appClientChanges,
       reload,
+      resolveStuck,
+      resolveImportFailures,
     };
-  }, [state.identities, remote, reload]);
+  }, [state.identities, remote, reload, resolveStuck, resolveImportFailures]);
 }

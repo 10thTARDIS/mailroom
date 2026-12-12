@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
@@ -34,6 +35,15 @@ const (
 	IntentMove          IntentOp = "move"
 	IntentAppend        IntentOp = "append"
 	IntentExpunge       IntentOp = "expunge"
+
+	// IntentRenameLabel and IntentDeleteLabel are Gmail's label-level
+	// writeback (#37, ADR-047 section 3): a RENAME or DELETE of the label's
+	// mailbox, one command each, with no message addressed. They carry the
+	// label NAME in the payload (never a label id, which is gone by the time a
+	// delete drains) and are enqueued only for a Gmail OAuth account whose
+	// writeback is live (gmail_writeback.go).
+	IntentRenameLabel IntentOp = "label-rename"
+	IntentDeleteLabel IntentOp = "label-delete"
 )
 
 // IntentState mirrors the app.intent_state enum.
@@ -151,6 +161,10 @@ type Intent struct {
 	// silently sweeps every pre-00057 row into the purge branch, which is the
 	// branch that destroys mail.
 	Source string
+	// FailedAt is when a dead intent gave up (ListDeadIntents only; zero
+	// elsewhere). For rows that died before migration 00109 it is the last
+	// attempt, or failing that the creation time.
+	FailedAt time.Time
 }
 
 // ProvenanceTarget is where a message physically lives in an account right
@@ -629,6 +643,7 @@ func (tx *UserTx) ReplaySuppressedIntents(ctx context.Context, accountID ulid.UL
 			  FROM ledger l
 			 WHERE w.id = l.id AND w.user_id = $1
 			   AND w.state = 'suppressed'
+			   AND w.op NOT IN ('label-rename', 'label-delete')
 			   AND NOT l.stale AND NOT l.superseded
 			RETURNING w.id
 		)
@@ -705,6 +720,9 @@ func (tx *UserTx) DiscardSuppressedIntents(ctx context.Context, accountID ulid.U
 // no goroutine left to call this. It would NOT hold for two server processes
 // sharing one database — that deployment would need a locked_by column.
 //
+// last_error is cleared: an applied intent carrying an earlier attempt's error
+// reads as a success with a failure attached (#252).
+//
 // It reports whether a row actually moved (#691). false means the intent was no
 // longer inflight — most often because it is gone: deleting a message cascades
 // its intents away, and that can land between the claim and this mark. The
@@ -713,7 +731,7 @@ func (tx *UserTx) DiscardSuppressedIntents(ctx context.Context, accountID ulid.U
 func (tx *UserTx) MarkIntentApplied(ctx context.Context, id ulid.ULID) (bool, error) {
 	tag, err := tx.tx.Exec(ctx, `
 		UPDATE app.writeback_intents
-		   SET state = 'applied', applied_at = now()
+		   SET state = 'applied', applied_at = now(), last_error = NULL
 		 WHERE user_id = $1 AND id = $2 AND state = 'inflight'`,
 		tx.userID.String(), id.String())
 	if err != nil {
@@ -737,7 +755,7 @@ func (tx *UserTx) MarkIntentFailed(ctx context.Context, id ulid.ULID, errMsg, de
 	if deadReason != "" {
 		tag, err := tx.tx.Exec(ctx, `
 			UPDATE app.writeback_intents
-			   SET state = 'dead', last_error = $3, dead_reason = $4
+			   SET state = 'dead', last_error = $3, dead_reason = $4, failed_at = now()
 			 WHERE user_id = $1 AND id = $2 AND state = 'inflight'`,
 			tx.userID.String(), id.String(), nullStr(errMsg), deadReason)
 		if err != nil {
@@ -867,7 +885,8 @@ func (tx *UserTx) MessageProvenanceTargetsForAccount(ctx context.Context, messag
 func (tx *UserTx) ListDeadIntents(ctx context.Context, accountID ulid.ULID) ([]Intent, error) {
 	rows, err := tx.tx.Query(ctx, `
 		SELECT id, message_id, account_id, op, payload, idempotency_key,
-		       state, attempts, COALESCE(last_error, ''), COALESCE(dead_reason, '')
+		       state, attempts, COALESCE(last_error, ''), COALESCE(dead_reason, ''),
+		       COALESCE(failed_at, claimed_at, created_at)
 		  FROM app.writeback_intents
 		 WHERE user_id = $1 AND account_id = $2 AND state = 'dead'
 		 ORDER BY created_at`,
@@ -888,7 +907,7 @@ func (tx *UserTx) ListDeadIntents(ctx context.Context, accountID ulid.ULID) ([]I
 			state     string
 		)
 		if err := rows.Scan(&id, &messageID, &acct, &op, &in.Payload,
-			&in.IdempotencyKey, &state, &in.Attempts, &in.LastError, &in.DeadReason); err != nil {
+			&in.IdempotencyKey, &state, &in.Attempts, &in.LastError, &in.DeadReason, &in.FailedAt); err != nil {
 			return nil, fmt.Errorf("writeback: scan dead intent: %w", err)
 		}
 		if in.ID, err = ulid.Parse(id); err != nil {

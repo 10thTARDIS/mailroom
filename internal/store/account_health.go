@@ -37,6 +37,14 @@ type AccountHealth struct {
 	// provider refuses to take mail from it (SendBlocked*), or "" / nil.
 	SendBlockedCode string
 	SendBlockedAt   *time.Time
+	// GmailSetup are the gmaillabel setup codes the account's last Gmail pass
+	// found unmet (system mailboxes Gmail did not list), GmailSetupAt when.
+	// GmailCensus is the size report taken before the first import (raw JSON,
+	// nil before it ran), GmailCensusAt when.
+	GmailSetup    []string
+	GmailSetupAt  *time.Time
+	GmailCensus   []byte
+	GmailCensusAt *time.Time
 }
 
 // RecordSyncSuccess marks a successful sync pass over accountID at time at: it
@@ -100,7 +108,8 @@ func (tx *UserTx) AccountHealth(ctx context.Context, accountIDs []ulid.ULID) (ma
 	rows, err := tx.tx.Query(ctx, `
 		SELECT account_id, last_attempt_at, last_success_at,
 		       COALESCE(last_error, ''), last_error_at, consecutive_failures, updated_at,
-		       COALESCE(send_blocked_code, ''), send_blocked_at
+		       COALESCE(send_blocked_code, ''), send_blocked_at,
+		       gmail_setup, gmail_setup_at, gmail_census, gmail_census_at
 		  FROM app.account_sync_status
 		 WHERE user_id = $1 AND account_id = ANY($2)`,
 		tx.userID.String(), ulidStrings(accountIDs))
@@ -116,7 +125,8 @@ func (tx *UserTx) AccountHealth(ctx context.Context, accountIDs []ulid.ULID) (ma
 		)
 		if err := rows.Scan(&acct, &h.LastAttemptAt, &h.LastSuccessAt,
 			&h.LastError, &h.LastErrorAt, &h.ConsecutiveFailures, &h.UpdatedAt,
-			&h.SendBlockedCode, &h.SendBlockedAt); err != nil {
+			&h.SendBlockedCode, &h.SendBlockedAt,
+			&h.GmailSetup, &h.GmailSetupAt, &h.GmailCensus, &h.GmailCensusAt); err != nil {
 			return nil, fmt.Errorf("store: scan account health: %w", err)
 		}
 		if h.AccountID, err = ulid.Parse(acct); err != nil {

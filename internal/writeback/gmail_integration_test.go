@@ -4,21 +4,24 @@
 
 package writeback
 
-// THE GMAIL WRITEBACK SWITCH, THROUGH THE RUNNER AND THE REAL STORE (#52,
-// ADR-047 §3, increment 5b).
+// THE GMAIL WRITEBACK SWITCH, THROUGH THE RUNNER AND THE REAL STORE (#52, #37,
+// ADR-047 §3 and §9).
 //
-// With store.GmailWritebackReady false (as shipped), a Gmail OAuth account
-// is ingest-only twice over: EnqueueIntent bears every intent 'suppressed',
-// and the runner's drain gate refuses to dial even for a row that is somehow
-// pending. The positive control is the same account, the same row, with the
-// hold lifted through WithGmailWritebackHold: the runner dials the fake
-// Gmail, the label STORE lands, and the copy's gm_labels baseline moves by
-// exactly that delta in PostgreSQL — after which a reading of the Gmail that
-// Mailroom just wrote changes nothing (echo suppression, end to end).
+// store.GmailWritebackReady is TRUE as shipped (v1.108): a Gmail OAuth account
+// whose writeback_enabled column is on bears its intents pending, the runner
+// dials the fake Gmail and the label STORE lands, and the copy's gm_labels
+// baseline moves by exactly that delta in PostgreSQL — after which a reading of
+// the Gmail that Mailroom just wrote changes nothing (echo suppression, end to
+// end). The hold's machinery still answers for the switch when it is injected
+// (WithGmailWritebackHold): the injected-hold test proves the drain gate is
+// still wired. Rows born suppressed while the hold stood stay suppressed.
+// Label rename and delete run end to end against the fake.
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/oklog/ulid/v2"
@@ -82,12 +85,33 @@ func newGmailLive(t *testing.T) *gmailLive {
 // and the state it was born in.
 func (g *gmailLive) queueLabel(t *testing.T) (ulid.ULID, string) {
 	t.Helper()
+	// A real mirrored label behind the intent: the engine resolves the name
+	// by the label's keyword atom at apply time and refuses a write for a
+	// label that does not exist.
+	var atom string
+	err := g.super.QueryRow(context.Background(), `
+		SELECT k.keyword_atom FROM app.label_keyword_map k JOIN app.labels l ON l.id = k.label_id
+		 WHERE l.user_id = $1 AND l.name = 'Work'`, g.userID.String()).Scan(&atom)
+	if err != nil {
+		if err := g.st.UserTx(context.Background(), g.userID, func(tx *store.UserTx) error {
+			_, err := tx.CreateLabel(context.Background(), store.LabelRow{Name: "Work", MirrorToIMAP: true})
+			return err
+		}); err != nil {
+			t.Fatalf("create label: %v", err)
+		}
+		if err := g.super.QueryRow(context.Background(), `
+			SELECT k.keyword_atom FROM app.label_keyword_map k JOIN app.labels l ON l.id = k.label_id
+			 WHERE l.user_id = $1 AND l.name = 'Work'`, g.userID.String()).Scan(&atom); err != nil {
+			t.Fatalf("label atom: %v", err)
+		}
+	}
+	payload, _ := json.Marshal(map[string]string{"keyword": atom, "label": "Work"})
 	var id ulid.ULID
 	if err := g.st.UserTx(context.Background(), g.userID, func(tx *store.UserTx) error {
 		var err error
 		id, err = tx.EnqueueIntent(context.Background(), store.IntentRow{
 			MessageID: &g.msg, AccountID: g.gmail, Op: store.IntentAddKeyword,
-			Payload: []byte(`{"keyword":"work","label":"Work"}`), IdempotencyKey: "gmail-label-" + store.NewULID().String(),
+			Payload: payload, IdempotencyKey: "gmail-label-" + store.NewULID().String(),
 			Source: store.IntentByUser,
 		})
 		return err
@@ -95,17 +119,6 @@ func (g *gmailLive) queueLabel(t *testing.T) (ulid.ULID, string) {
 		t.Fatalf("enqueue: %v", err)
 	}
 	return id, g.intentState(t, id)
-}
-
-// forcePending puts a row in the drainable state, as the superuser — the
-// state no path may produce for a held Gmail account, which is what the drain
-// gate is for.
-func (g *gmailLive) forcePending(t *testing.T, id ulid.ULID) {
-	t.Helper()
-	if _, err := g.super.Exec(context.Background(),
-		`UPDATE app.writeback_intents SET state = 'pending' WHERE id = $1`, id.String()); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func (g *gmailLive) baseline(t *testing.T) []string {
@@ -118,19 +131,29 @@ func (g *gmailLive) baseline(t *testing.T) []string {
 	return got
 }
 
-// TestGmailSwitchOffNeverDials: the shipped state.
-func TestGmailSwitchOffNeverDials(t *testing.T) {
-	if store.GmailWritebackReady {
-		t.Skip("the switch is on; this test describes the held state")
+// drainLive runs one drain with the SHIPPED hold (no injection) against the fake.
+func (g *gmailLive) drainLive(t *testing.T) (res Result, dialed int) {
+	t.Helper()
+	cfg := g.srv.Listen(imapsync.TLSInsecure)
+	dial := func(ctx context.Context, _ imapsync.Config) (imapsync.SyncSession, error) {
+		dialed++
+		return imapsync.Dial(ctx, cfg)
 	}
-	g := newGmailLive(t)
-	id, born := g.queueLabel(t)
-	if born != "suppressed" {
-		t.Errorf("a Gmail intent was born %q with the switch off, want suppressed", born)
+	res, err := NewRunner(g.st, dial, nil, nil).DrainAccount(context.Background(), g.userID, g.gmail, imapsync.Config{})
+	if err != nil {
+		t.Fatalf("DrainAccount: %v", err)
 	}
-	g.forcePending(t, id)
+	return res, dialed
+}
 
-	r := NewRunner(g.st, exploderDial(t), nil, nil)
+// TestGmailHoldInjectedNeverDials: the hold's machinery is still wired. With
+// the hold injected ON (as the shipped switch was before v1.108) a row that is
+// somehow pending is never dialled and falls into the ledger.
+func TestGmailHoldInjectedNeverDials(t *testing.T) {
+	g := newGmailLive(t)
+	id, _ := g.queueLabel(t)
+	r := NewRunner(g.st, exploderDial(t), nil, nil,
+		WithGmailWritebackHold(func(string, string) bool { return true }))
 	res, err := r.DrainAccount(context.Background(), g.userID, g.gmail, imapsync.Config{})
 	if err != nil {
 		t.Fatalf("DrainAccount: %v", err)
@@ -141,29 +164,21 @@ func TestGmailSwitchOffNeverDials(t *testing.T) {
 	if got := g.intentState(t, id); got != "suppressed" {
 		t.Errorf("state after the held drain = %q, want suppressed (the ledger)", got)
 	}
-	// Zero commands of any kind reached the fake: nothing dialled it.
 	if c := g.srv.Commands(); len(c) != 0 {
-		t.Errorf("commands reached the Gmail server with the switch off: %q", c)
+		t.Errorf("commands reached the Gmail server with the hold on: %q", c)
 	}
 }
 
-// TestGmailSwitchLiftedWritesAndMovesTheBaseline is the positive control.
-func TestGmailSwitchLiftedWritesAndMovesTheBaseline(t *testing.T) {
+// TestGmailSwitchOnWritesAndMovesTheBaseline is the shipped behaviour: born
+// pending, applied by the default runner, baseline moved, and the next reading
+// of what Mailroom wrote changes nothing.
+func TestGmailSwitchOnWritesAndMovesTheBaseline(t *testing.T) {
 	g := newGmailLive(t)
-	id, _ := g.queueLabel(t)
-	g.forcePending(t, id)
-	cfg := g.srv.Listen(imapsync.TLSInsecure)
-	dialed := 0
-	dial := func(ctx context.Context, _ imapsync.Config) (imapsync.SyncSession, error) {
-		dialed++
-		return imapsync.Dial(ctx, cfg)
+	id, born := g.queueLabel(t)
+	if born != "pending" {
+		t.Fatalf("a Gmail intent was born %q with the switch on, want pending", born)
 	}
-	r := NewRunner(g.st, dial, nil, nil,
-		WithGmailWritebackHold(func(string, string) bool { return false }))
-	res, err := r.DrainAccount(context.Background(), g.userID, g.gmail, imapsync.Config{})
-	if err != nil {
-		t.Fatalf("DrainAccount: %v", err)
-	}
+	res, dialed := g.drainLive(t)
 	if dialed != 1 || res.Applied != 1 || g.intentState(t, id) != "applied" {
 		t.Fatalf("dialed %d, result %+v, state %s", dialed, res, g.intentState(t, id))
 	}
@@ -173,19 +188,172 @@ func TestGmailSwitchLiftedWritesAndMovesTheBaseline(t *testing.T) {
 	if got := g.baseline(t); !reflect.DeepEqual(got, []string{`\Inbox`, "Work"}) {
 		t.Errorf("baseline = %q, want [\\Inbox Work]", got)
 	}
+	if r2 := g.observeFake(t); r2.Changed || r2.LabelsAdded != 0 {
+		t.Errorf("the reading of Mailroom's own write was applied as a Gmail change: %+v", r2)
+	}
+}
 
-	// The next sweep reads the Gmail Mailroom just wrote: nothing changes.
+// observeFake reads the fake's message as the sync would and applies it.
+func (g *gmailLive) observeFake(t *testing.T) store.GmailApplyResult {
+	t.Helper()
 	labels := g.srv.Message("[Gmail]/All Mail", g.fakeUID).Labels
-	var r2 store.GmailApplyResult
+	var r store.GmailApplyResult
 	if err := g.st.UserTx(context.Background(), g.userID, func(tx *store.UserTx) error {
 		var err error
-		r2, err = tx.ApplyGmailObservation(context.Background(), g.msg, store.GmailObservation{
+		r, err = tx.ApplyGmailObservation(context.Background(), g.msg, store.GmailObservation{
 			MailboxID: g.allMail, UIDValidity: 1, UID: int64(g.fakeUID), MsgID: 4242, Labels: labels})
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if r2.Changed || r2.LabelsAdded != 0 {
-		t.Errorf("the reading of Mailroom's own write was applied as a Gmail change: %+v", r2)
+	return r
+}
+
+// TestGmailHeldPeriodRowsAreNeverDrained: intents born suppressed while the
+// hold stood stay suppressed when the switch is on. The drain neither claims
+// nor applies them, and sends the server nothing for them; a NEW intent beside
+// them is applied (the control: the account does write).
+func TestGmailHeldPeriodRowsAreNeverDrained(t *testing.T) {
+	g := newGmailLive(t)
+	stale := g.queueLabelAs(t, "suppressed")
+	if got := g.intentState(t, stale); got != "suppressed" {
+		t.Fatalf("fixture: stale row is %q", got)
+	}
+	res, dialed := g.drainLive(t)
+	if dialed != 0 || res.Claimed != 0 {
+		t.Fatalf("the drain of a ledger-only account dialled %d times and claimed %d", dialed, res.Claimed)
+	}
+	if got := g.srv.Commands(); len(got) != 0 {
+		t.Errorf("commands for held-period rows: %q", got)
+	}
+
+	fresh, _ := g.queueLabel(t)
+	res, dialed = g.drainLive(t)
+	if dialed != 1 || res.Applied != 1 || g.intentState(t, fresh) != "applied" {
+		t.Fatalf("control: dialed %d, %+v, fresh %s", dialed, res, g.intentState(t, fresh))
+	}
+	if got := g.intentState(t, stale); got != "suppressed" {
+		t.Errorf("the held-period row was %q after the drain, want suppressed", got)
+	}
+	if got := g.srv.MutatingCommands(); len(got) != 1 {
+		t.Errorf("mutating commands = %q, want only the fresh intent's one STORE", got)
+	}
+}
+
+// queueLabelAs inserts a label intent directly in the given state (the
+// held-period ledger as it stands in a database that ran with the hold on).
+func (g *gmailLive) queueLabelAs(t *testing.T, state string) ulid.ULID {
+	t.Helper()
+	id := store.NewULID()
+	if _, err := g.super.Exec(context.Background(), `
+		INSERT INTO app.writeback_intents (id, user_id, message_id, account_id, op, payload, idempotency_key, state)
+		VALUES ($1, $2, $3, $4, '+kw', '{"keyword":"old","label":"Stale"}'::jsonb, $5, $6::app.intent_state)`,
+		id.String(), g.userID.String(), g.msg.String(), g.gmail.String(), "held-"+id.String(), state); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// applyMailroomLabel creates the mirrored Mailroom label and puts it on the
+// message, as the person does; it returns the label id.
+func (g *gmailLive) applyMailroomLabel(t *testing.T, name string) ulid.ULID {
+	t.Helper()
+	var lid ulid.ULID
+	if err := g.st.UserTx(context.Background(), g.userID, func(tx *store.UserTx) error {
+		var err error
+		if lid, err = tx.CreateLabel(context.Background(), store.LabelRow{Name: name, MirrorToIMAP: true}); err != nil {
+			return err
+		}
+		_, _, err = tx.ApplyEmailUpdate(context.Background(), g.msg, store.EmailUpdate{AddLabelIDs: []ulid.ULID{lid}})
+		return err
+	}); err != nil {
+		t.Fatalf("label: %v", err)
+	}
+	return lid
+}
+
+// TestGmailLabelRenameEndToEnd: rename a Mailroom label that is on a message
+// in Gmail. The store enqueues one intent, the runner sends one RENAME, the
+// message in Gmail carries the new name, the baseline follows, and the next
+// reading changes nothing.
+func TestGmailLabelRenameEndToEnd(t *testing.T) {
+	g := newGmailLive(t)
+	lid := g.applyMailroomLabel(t, "Work")
+	if _, dialed := g.drainLive(t); dialed != 1 {
+		t.Fatalf("setup drain dialled %d", dialed)
+	}
+	if err := g.st.UserTx(context.Background(), g.userID, func(tx *store.UserTx) error {
+		_, err := tx.RenameLabel(context.Background(), lid, "Jobs")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := g.drainLive(t)
+	if res.Applied != 1 {
+		t.Fatalf("rename drain: %+v", res)
+	}
+	got := g.srv.MutatingCommands()
+	if len(got) != 2 || got[0] != `UID STORE 1 +X-GM-LABELS ("Work")` || !strings.HasPrefix(got[1], "RENAME") {
+		t.Errorf("mutating commands = %q, want the setup STORE then exactly one RENAME", got)
+	}
+	if l := g.srv.Message("[Gmail]/All Mail", g.fakeUID).Labels; !reflect.DeepEqual(l, []string{`\Inbox`, "Jobs"}) {
+		t.Errorf("message labels in Gmail = %q", l)
+	}
+	if got := g.baseline(t); !reflect.DeepEqual(got, []string{`\Inbox`, "Jobs"}) {
+		t.Errorf("baseline = %q", got)
+	}
+	if r := g.observeFake(t); r.Changed || r.LabelsAdded != 0 {
+		t.Errorf("the next reading reported Mailroom's own rename as a Gmail change: %+v", r)
+	}
+	if len(g.srv.ExpungeCommands()) != 0 || len(g.srv.Expunged()) != 0 {
+		t.Error("an EXPUNGE reached the server")
+	}
+}
+
+// TestGmailLabelDeleteEndToEnd: delete a Mailroom label that is on a message in
+// Gmail. One DELETE, no per-message STORE for the removal, the message
+// survives in All Mail minus the label, and nothing is expunged.
+func TestGmailLabelDeleteEndToEnd(t *testing.T) {
+	g := newGmailLive(t)
+	lid := g.applyMailroomLabel(t, "Work")
+	g.drainLive(t)
+	if err := g.st.UserTx(context.Background(), g.userID, func(tx *store.UserTx) error {
+		_, err := tx.DeleteLabel(context.Background(), lid)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var kw int
+	if err := g.super.QueryRow(context.Background(),
+		`SELECT count(*) FROM app.writeback_intents WHERE op = '-kw' AND state = 'pending' AND account_id = $1`,
+		g.gmail.String()).Scan(&kw); err != nil {
+		t.Fatal(err)
+	}
+	if kw != 0 {
+		t.Errorf("%d per-message removals were queued beside the label delete", kw)
+	}
+	res, _ := g.drainLive(t)
+	if res.Applied != 1 {
+		t.Fatalf("delete drain: %+v", res)
+	}
+	got := g.srv.MutatingCommands()
+	if len(got) != 2 || !strings.HasPrefix(got[1], "DELETE") {
+		t.Errorf("mutating commands = %q, want the setup STORE then exactly one DELETE", got)
+	}
+	m := g.srv.Message("[Gmail]/All Mail", g.fakeUID)
+	if m == nil {
+		t.Fatal("the message is gone from All Mail")
+	}
+	if !reflect.DeepEqual(m.Labels, []string{`\Inbox`}) {
+		t.Errorf("message labels in Gmail = %q", m.Labels)
+	}
+	if got := g.baseline(t); !reflect.DeepEqual(got, []string{`\Inbox`}) {
+		t.Errorf("baseline = %q", got)
+	}
+	if len(g.srv.ExpungeCommands()) != 0 || len(g.srv.Expunged()) != 0 {
+		t.Error("an EXPUNGE reached the server")
+	}
+	if g.srv.HasMailbox("Work") {
+		t.Error("the Gmail label still exists")
 	}
 }

@@ -701,7 +701,15 @@ CREATE TABLE app.account_sync_status (
   -- 5.7.139) and since when; NULL = it can send. Declared last to match the
   -- column order migration 00080 produces.
   send_blocked_code    text,
-  send_blocked_at      timestamptz
+  send_blocked_at      timestamptz,
+  -- Gmail sync setup and the census-first result (#3, migration 00108): the
+  -- system mailboxes Gmail did not list on the last pass (stable codes, rewritten
+  -- every pass) and the size report taken before the first import. Declared
+  -- last to match the column order migration 00108 produces.
+  gmail_setup          text[] NOT NULL DEFAULT '{}',
+  gmail_setup_at       timestamptz,
+  gmail_census         jsonb,
+  gmail_census_at      timestamptz
 );
 ALTER TABLE app.account_sync_status ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.account_sync_status FORCE ROW LEVEL SECURITY;
@@ -1594,7 +1602,17 @@ CREATE TABLE app.writeback_intents (
   -- better is a DRIFT failure whose diff is one line moving. (claimed_at held
   -- this spot until 00057; the warning moved down with the new last column.)
   source        text,
+  -- STUCK CHANGES (migration 00109, #216). failed_at: when the intent gave up
+  -- (NULL on rows that died earlier; read as COALESCE(failed_at, claimed_at,
+  -- created_at)). discarded_at / discarded_by: a person dismissed it from the
+  -- account health panel ('user'), or a retry found it already done
+  -- ('retry_check'). NULL on every other row.
+  failed_at     timestamptz,
+  discarded_at  timestamptz,
+  discarded_by  text,
   UNIQUE (user_id, idempotency_key),
+  CONSTRAINT writeback_intents_discarded_by_known CHECK (
+    discarded_by IS NULL OR discarded_by IN ('user', 'retry_check')),
   CONSTRAINT writeback_intents_source_known CHECK (
     source IS NULL OR source IN
       ('user', 'rule', 'ml', 'agent', 'desk', 'setup', 'purge', 'draft'))
@@ -1614,6 +1632,35 @@ CREATE INDEX writeback_dead ON app.writeback_intents (user_id, created_at)
 -- the same rows. Leads with user_id; the predicate must match the queries'.
 CREATE INDEX writeback_suppressed ON app.writeback_intents (user_id, account_id)
   WHERE state = 'suppressed';
+
+-- Messages a sync could not ingest (#228, migration 00110): stepped over so the
+-- rest of the mailbox imports, retried by the gap check, set aside after the
+-- third failure and listed in account health. Keyed by the copy's server
+-- coordinates: there is no message row, because the message could not be stored.
+CREATE TABLE app.ingest_failures (
+  user_id         app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  account_id      app.ulid NOT NULL REFERENCES app.accounts(id) ON DELETE CASCADE,
+  mailbox_id      app.ulid NOT NULL REFERENCES app.mailboxes(id) ON DELETE CASCADE,
+  uidvalidity     bigint NOT NULL CHECK (uidvalidity > 0),
+  uid             bigint NOT NULL CHECK (uid > 0),
+  state           text NOT NULL DEFAULT 'retrying'
+                    CONSTRAINT ingest_failures_state_known
+                    CHECK (state IN ('retrying', 'set_aside', 'dismissed')),
+  attempts        integer NOT NULL DEFAULT 1 CHECK (attempts >= 0),
+  last_error      text NOT NULL,
+  first_failed_at timestamptz NOT NULL DEFAULT now(),
+  last_failed_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, mailbox_id, uidvalidity, uid)
+);
+CREATE INDEX ingest_failures_by_account ON app.ingest_failures (user_id, account_id)
+  WHERE state <> 'dismissed';
+ALTER TABLE app.ingest_failures ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.ingest_failures FORCE ROW LEVEL SECURITY;
+CREATE POLICY ingest_failures_isolation ON app.ingest_failures
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.ingest_failures TO mailroom_app;
 
 -- One durable job table for every timer in the product (spec §16):
 -- snooze wake-ups, delayed submission (Undo Send / send-later), trash purge,
