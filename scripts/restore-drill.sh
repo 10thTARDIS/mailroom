@@ -645,6 +645,35 @@ if [ "$MIGRATE_FWD" -eq 1 ]; then
     exit 1
   }
 
+  # A COMPLETE PREFIX, not just the right head number. A release line that
+  # merged in later can bring LOWER numbers than the head migration's own add:
+  # v1.108 (00108-00110) merged into the v2.0 line after 00111 was added there,
+  # so the add's parent is at 107 + nothing, and migrating it forward would ask
+  # goose to apply 108-110 below its current version, which it refuses. No real
+  # deployment is ever in that state. When the parent is not a prefix of this
+  # checkout's migrations, the fixture is the NEWEST commit whose migrations are
+  # exactly this checkout's up to some N below the head (the release a real
+  # instance would be upgrading from), and N becomes the old head.
+  mig_set() { git_at ls-tree --name-only "$1" -- db/migrations/ 2>/dev/null | sed -n 's|^db/migrations/||p' | grep -E '^[0-9]+_.*\.sql$' | sort; }
+  want_set() { ls "$DIR/db/migrations" | grep -E '^[0-9]+_.*\.sql$' | awk -v n="$1" '{v=$0; sub(/_.*/,"",v); if (v+0 <= n) print}' | sort; }
+  set_head() { sed -n 's/^0*\([0-9][0-9]*\)_.*\.sql$/\1/p' | sort -n | tail -1; }
+  if [ "$(mig_set "$OLD_REV")" != "$(want_set "$OLD_HEAD")" ]; then
+    echo "--- $OLD_REV (parent of $HEAD_MIG's add) is not a complete prefix of this checkout's migrations;"
+    echo "    looking for the newest commit that is"
+    PICK=""
+    for c in $(git_at rev-list --full-history HEAD -- db/migrations/); do
+      n="$(mig_set "$c" | set_head)"
+      [ -n "$n" ] && [ "$n" -lt "$CODE_HEAD" ] || continue
+      if [ "$(mig_set "$c")" = "$(want_set "$n")" ]; then PICK="$c"; break; fi
+    done
+    [ -n "$PICK" ] || { echo "restore-drill: no commit holds a complete prefix of this checkout's migrations below $CODE_HEAD" >&2; exit 1; }
+    OLD_REV="$PICK"
+    OLD_HEAD="$(mig_set "$OLD_REV" | set_head)"
+    FIXTURE_MIGRATE="up-to $OLD_HEAD"
+    EXPECT_SCHEMA="$OLD_HEAD"
+    echo "=== --migrate-forward: fixture at schema $OLD_HEAD instead, restore, then migrate -> $CODE_HEAD"
+  fi
+
   mkdir -p "$WORK/oldsrc"
   git_at archive "$OLD_REV" | (cd "$WORK/oldsrc" && tar -x) || {
     echo "restore-drill: could not export $OLD_REV into a working tree" >&2; exit 1; }
