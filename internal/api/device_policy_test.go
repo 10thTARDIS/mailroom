@@ -88,6 +88,9 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		"Activity/list": true, "UserKey/get": true, "SignedInDevice/get": true, "SignedInDevice/set": true,
 		"Mailbox/set": true, "Rule/set": true, "Rule/apply": true, "Triage/set": true, "Triage/open": true,
 		"Email/replyToInvite": true,
+		// Added by the operator (Q122, 2026-12-12).
+		"Account/syncNow": true, "Account/retryStuckChanges": true, "Account/dismissStuckChanges": true,
+		"Account/retryImportFailures": true, "Account/dismissImportFailures": true,
 	}
 	for name, pol := range keyPolicies {
 		if !pol.sessionOnly {

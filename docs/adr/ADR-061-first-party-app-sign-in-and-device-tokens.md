@@ -468,6 +468,15 @@ every line, and the walking test that requires every method to have a key line
   - `Mailbox/set`, `Rule/set`, `Rule/apply`, `Triage/set`, `Triage/open` and
     `Email/replyToInvite` (organising and replying to mail, which the app exists
     to do).
+  - **Added 2026-12-12 (operator decision, Q122):** the account upkeep methods
+    v1.108 added after this list was written: `Account/syncNow` (checking for
+    new mail now, at most once a minute per account) and
+    `Account/retryStuckChanges`, `Account/dismissStuckChanges`,
+    `Account/retryImportFailures`, `Account/dismissImportFailures` (what the
+    health panel offers). They act only on the user's own accounts, mint no
+    credential and leave nothing behind the device's sign-out; dismissing
+    gives up a pending change or stops retrying a message, and never deletes
+    mail.
 - **Denied in increment 1**, so a stolen phone cannot persist, exfiltrate or lock
   the owner out: `ApiKey/*`, `OAuthClient/*`, `OAuthFamily/set`,
   `PendingAction/set` (approving an agent's held send or delete), `UserKey/*`
