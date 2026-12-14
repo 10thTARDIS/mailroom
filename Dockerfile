@@ -96,7 +96,7 @@ RUN npm run build && test -f dist/index.html
 # Rust toolchain in the image, no cross-compiler, just `apk add gcc musl-dev`
 # and a pinned 58 MB artifact. On a glibc base we would additionally need
 # x86_64-linux-musl-gcc for no benefit.
-FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS builder
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
 
 # TANTIVY_VERSION pins the native library to the same release the Go module is
 # pinned to in go.mod. Both must move together.
