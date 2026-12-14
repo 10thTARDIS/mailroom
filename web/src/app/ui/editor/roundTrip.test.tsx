@@ -53,6 +53,7 @@ afterEach(async () => {
 });
 
 const cases: Case[] = [];
+const unquoted = (v: string): string => v.replace(/["']/g, "");
 
 async function record(
   name: string,
@@ -300,7 +301,9 @@ describe("editor output for the sanitiser round trip", () => {
         const hits = Array.from(doc.querySelectorAll<HTMLElement>(e.within ? `${e.within} ${e.tag}` : e.tag));
         const ok = hits.some(
           (el) =>
-            Object.entries(e.style ?? {}).every(([p, v]) => el.style.getPropertyValue(p) === v) &&
+            // Quotes are not compared: a CSSOM may serialise a family list with
+            // double, single or no quotes (jsdom 31 writes none).
+            Object.entries(e.style ?? {}).every(([p, v]) => unquoted(el.style.getPropertyValue(p)) === unquoted(v)) &&
             Object.entries(e.attrs ?? {}).every(([a, v]) => el.getAttribute(a) === v),
         );
         expect(ok, `${c.name}: ${JSON.stringify(e)} in ${c.html}`).toBe(true);

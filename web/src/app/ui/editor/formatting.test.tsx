@@ -295,7 +295,10 @@ describe("font family and size", () => {
       await choose(m, "Font", f.css);
       expect(m.editor.getAttributes("textStyle")["fontFamily"]).toBe(f.css);
       const style = styleOf(m.html(), "span");
-      expect(style.fontFamily.replace(/"/g, "'")).toBe(f.css);
+      // The CSSOM's serialisation of the family list varies in its quoting
+      // (jsdom 31 drops quotes); compare the names, not the quotes.
+      const unquoted = (v: string) => v.replace(/["']/g, "");
+      expect(unquoted(style.fontFamily)).toBe(unquoted(f.css));
       expect(await currentStyle(m, "fontFamily")).toBe(f.css);
       await choose(m, "Font", "");
       expect(m.html()).toBe("<p>hello</p>");

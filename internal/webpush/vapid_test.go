@@ -94,7 +94,7 @@ func TestVAPIDAuthorizationHeader(t *testing.T) {
 
 	// The signature verifies under the derived public key (ES256), and the claims
 	// carry the endpoint origin, a future expiry, and the configured subject.
-	jws, err := jose.ParseSigned(token, []jose.SignatureAlgorithm{jose.ES256})
+	jws, err := jose.ParseSignedCompact(token, []jose.SignatureAlgorithm{jose.ES256})
 	if err != nil {
 		t.Fatalf("parse signed: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestVAPIDSignatureVerifiesUnderTheADVERTISEDKey(t *testing.T) {
 		t.Fatalf("the advertised k is not a valid P-256 point: %v", err)
 	}
 
-	jws, err := jose.ParseSigned(token, []jose.SignatureAlgorithm{jose.ES256})
+	jws, err := jose.ParseSignedCompact(token, []jose.SignatureAlgorithm{jose.ES256})
 	if err != nil {
 		t.Fatalf("parse signed: %v", err)
 	}

@@ -189,7 +189,7 @@
   },
   {
     "name": "font Serif",
-    "html": "<p><span style=\"font-family: Georgia, &quot;Times New Roman&quot;, serif;\">sample</span></p>",
+    "html": "<p><span style=\"font-family: Georgia, Times New Roman, serif;\">sample</span></p>",
     "text": "sample",
     "expect": [
       {
@@ -202,7 +202,7 @@
   },
   {
     "name": "font Monospace",
-    "html": "<p><span style=\"font-family: &quot;Courier New&quot;, Courier, monospace;\">sample</span></p>",
+    "html": "<p><span style=\"font-family: Courier New, Courier, monospace;\">sample</span></p>",
     "text": "sample",
     "expect": [
       {
@@ -352,7 +352,7 @@
   },
   {
     "name": "table, no header row",
-    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>a1</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>b1</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>c1</p></td></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>a2</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>b2</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>c2</p></td></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>a3</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>b3</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>c3</p></td></tr></tbody></table><p><br></p>",
+    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>a1</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>b1</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>c1</p></td></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>a2</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>b2</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>c2</p></td></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>a3</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>b3</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>c3</p></td></tr></tbody></table><p><br></p>",
     "text": "before\na1  b1  c1\na2  b2  c2\na3  b3  c3",
     "expect": [
       {
@@ -373,7 +373,7 @@
   },
   {
     "name": "table, header row",
-    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>Item</p></th><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>Qty</p></th><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>Price</p></th></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>Apple</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>3</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>1.50</p></td></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>Watermelon</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>12</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>0.20</p></td></tr></tbody></table><p><br></p>",
+    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>Item</p></th><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>Qty</p></th><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>Price</p></th></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>Apple</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>3</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>1.50</p></td></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>Watermelon</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>12</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>0.20</p></td></tr></tbody></table><p><br></p>",
     "text": "before\nItem        Qty  Price\n----------  ---  -----\nApple       3    1.50\nWatermelon  12   0.20",
     "expect": [
       {
@@ -407,7 +407,7 @@
   },
   {
     "name": "table, formatting inside cells",
-    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>Name</p></th><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>Note</p></th><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p><br></p></th></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><span style=\"color: rgb(204, 0, 0);\"><strong>word</strong></span></p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><em>other</em></p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td></tr></tbody></table><p><br></p>",
+    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>Name</p></th><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>Note</p></th><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p><br></p></th></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><span style=\"color: rgb(204, 0, 0);\"><strong>word</strong></span></p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><em>other</em></p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td></tr></tbody></table><p><br></p>",
     "text": "before\nName  Note\n----  -----  -\nword  other",
     "expect": [
       {
@@ -442,7 +442,7 @@
   },
   {
     "name": "table inside a quote",
-    "html": "<blockquote><p>quoted</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>h1</p></th><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>h2</p></th><th scope=\"col\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p><br></p></th></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>x</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>y</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p><br></p></td></tr></tbody></table></blockquote>",
+    "html": "<blockquote><p>quoted</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>h1</p></th><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>h2</p></th><th scope=\"col\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p><br></p></th></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>x</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>y</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p><br></p></td></tr></tbody></table></blockquote>",
     "text": "> quoted\n> h1  h2\n> --  --  -\n> x   y",
     "expect": [
       {
@@ -480,7 +480,7 @@
   },
   {
     "name": "pasted table with colspan and rowspan",
-    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" colspan=\"2\" style=\"padding: 4px 8px; text-align: left; font-weight: bold; border: 1px solid rgb(153, 153, 153);\"><p>Heading</p></th></tr><tr><td rowspan=\"2\" style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>left</p></td><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>right</p></td></tr><tr><td style=\"padding: 4px 8px; border: 1px solid rgb(153, 153, 153);\"><p>below</p></td></tr></tbody></table><p><br></p>",
+    "html": "<p>before</p><table style=\"border-collapse: collapse;\"><tbody><tr><th scope=\"col\" colspan=\"2\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px; text-align: left; font-weight: bold;\"><p>Heading</p></th></tr><tr><td rowspan=\"2\" style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>left</p></td><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>right</p></td></tr><tr><td style=\"border: 1px solid rgb(153, 153, 153); padding: 4px 8px;\"><p>below</p></td></tr></tbody></table><p><br></p>",
     "text": "before\nHeading\n-------  -----\nleft     right\nbelow",
     "expect": [
       {
