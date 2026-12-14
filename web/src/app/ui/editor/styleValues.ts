@@ -57,7 +57,7 @@ export function normaliseColour(value: unknown): string | null {
   return null;
 }
 
-/** The family list as a comparison key: quotes made single, space around commas
+/** The family list as a comparison key: quotes dropped, space around commas
  * made one, case folded. The comparison is to OUR strings, and the caller returns
  * ours, so the folding cannot let anything through that is not on the list. */
 function familyKey(value: string): string {
