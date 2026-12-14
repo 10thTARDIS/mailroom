@@ -6012,6 +6012,10 @@ async function oauthSurfaces(page, cdp) {
         // ---- stuck changes (#216): the list, its actions, and that nothing is hidden ----
         const stuck = await page.evaluate(() => {
           const card = [...document.querySelectorAll(".health-card")].find((c) => /Work \(Outlook\)/.test(c.textContent));
+          // Marked so the button-name check below counts this card's buttons only:
+          // another account's card can show its own stuck change or import failure
+          // depending on sync timing, which made a page-wide count read 8, not 6.
+          if (card) card.setAttribute("data-a11y-stuck-card", "");
           const items = card ? [...card.querySelectorAll(".health-stuck-item")] : [];
           return {
             found: !!card,
@@ -6028,7 +6032,7 @@ async function oauthSurfaces(page, cdp) {
           if (stuck.hidden !== 0) problems.push("stuck changes: a disclosure hides part of the card (" + stuck.hidden + ")");
           if (stuck.buttons.join("|") !== "Retry|Dismiss|Retry|Dismiss|Retry all|Dismiss all") problems.push("stuck changes: buttons " + JSON.stringify(stuck.buttons));
           if (!stuck.warn) problems.push("stuck changes: the card does not say Needs attention while changes are stuck");
-          const snames = await oauthButtonNameProblems(page, cdp, ".health-stuck-actions");
+          const snames = await oauthButtonNameProblems(page, cdp, "[data-a11y-stuck-card] .health-stuck-actions");
           if (snames.count !== 6 || snames.bad.length) problems.push("stuck-change buttons: " + JSON.stringify(snames));
         }
         // At phone width every change and button stays inside the page.
