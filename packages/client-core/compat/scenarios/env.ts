@@ -8,7 +8,20 @@ function need(name: string): string {
   return v;
 }
 
+/**
+ * Which package is under test (set by scripts/client-core-compat.sh per run):
+ * "current" is the tree's own packed package, "previous" a released one the same
+ * suite must keep working against. A skip because the package lacks something is
+ * allowed ONLY for "previous"; on "current" a missing export is a failure.
+ */
+function kindOf(): "current" | "previous" {
+  const v = need("CLIENT_CORE_COMPAT_KIND");
+  if (v !== "current" && v !== "previous") throw new Error(`CLIENT_CORE_COMPAT_KIND must be "current" or "previous", not ${JSON.stringify(v)}`);
+  return v;
+}
+
 export const env = {
+  kind: kindOf(),
   /** The server's public origin (also the OAuth issuer). */
   origin: need("COMPAT_ORIGIN"),
   clientId: need("COMPAT_CLIENT_ID"),
