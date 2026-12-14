@@ -9,6 +9,10 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 
 ## [Unreleased]
 
+### Under the hood
+
+- Web dependencies updated, including the editor (Tiptap), Vite, Vitest and jsdom. The editor now recognises a font family whether its multi-word names are quoted or not, so formatting pasted from mail that writes them unquoted keeps its font.
+
 ## [1.108.0] — 2026-12-11
 
 **v1.108 brings Gmail into Mailroom.** A Gmail account connected with Sign in with Google now syncs, and with **Ingest only** turned off, what you do in Mailroom reaches Gmail: labels, archiving, Trash, Spam, stars and read state, and renaming or deleting a label. Mailroom checks a new account's size before downloading anything, imports newest first within Gmail's daily download limits, and never erases a message from Gmail outside Trash or Spam. Around it: a message that cannot be imported no longer holds up the rest, changes that could not reach your mail server can be retried or dismissed, the refresh button now checks for new mail, and labels can be renamed and deleted from Settings.
