@@ -6,7 +6,7 @@
 // time, so `vite build` (and the image build, which runs it) never depends on a
 // test runner being installed.
 
-import { defaultClientConditions, defineConfig } from "vite";
+import { defaultClientConditions, defaultServerConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // Vite config for the Mailroom web app (spec docs/mailroom-spec.md §12).
@@ -27,6 +27,10 @@ export default defineConfig({
   // published tarball carries compiled dist/ instead, ADR-060 section 5). tsconfig.json
   // sets the same condition for the type checker.
   resolve: { conditions: ["source", ...defaultClientConditions] },
+  // Tests run through the server-side resolver, which does not read
+  // resolve.conditions: without these the workspace package is externalised to
+  // Node, which looks for the unbuilt dist/ and fails to resolve.
+  ssr: { resolve: { conditions: ["source", ...defaultServerConditions], externalConditions: ["source"] } },
   // ⚠ `css: true` IS LOAD-BEARING FOR ONE TEST (#514). Vitest stubs CSS imports
   // to the empty string by default — including `import "./tokens.css?raw"` —
   // and prefs.readingComfort.test.ts reads that stylesheet to prove the five
