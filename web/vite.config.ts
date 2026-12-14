@@ -6,7 +6,7 @@
 // time, so `vite build` (and the image build, which runs it) never depends on a
 // test runner being installed.
 
-import { defineConfig } from "vite";
+import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // Vite config for the Mailroom web app (spec docs/mailroom-spec.md §12).
@@ -22,6 +22,11 @@ const target = process.env["MAILROOM_API"] ?? "http://127.0.0.1:8080";
 
 export default defineConfig({
   plugins: [react()],
+  // The web app builds @mailroom/client-core from its TypeScript source through
+  // the workspace link, via the package's "source" export condition (the
+  // published tarball carries compiled dist/ instead, ADR-060 section 5). tsconfig.json
+  // sets the same condition for the type checker.
+  resolve: { conditions: ["source", ...defaultClientConditions] },
   // ⚠ `css: true` IS LOAD-BEARING FOR ONE TEST (#514). Vitest stubs CSS imports
   // to the empty string by default — including `import "./tokens.css?raw"` —
   // and prefs.readingComfort.test.ts reads that stylesheet to prove the five

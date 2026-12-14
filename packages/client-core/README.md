@@ -27,6 +27,33 @@ resolve.
 | `@mailroom/client-core/host` | The key-value storage interface and its in-memory default, and the offline reading cache |
 | `@mailroom/client-core/mail` | The DOM-free product rules (hostile text, sender authentication, keys, search, the desk, and so on) |
 
+## Distribution
+
+Nothing is published to a package registry. Every release (prereleases
+included) carries the package as a release asset, built by `npm pack` at the
+release's version (the tag without the `v`):
+
+- `mailroom-client-core-X.Y.Z.tgz`, the package;
+- `mailroom-client-core-X.Y.Z.tgz.sha512`, its SHA-512 integrity in the
+  `sha512-<base64>` form npm lockfiles use.
+
+An app pins the tarball URL, and its lockfile records the integrity. The
+release fails, with nothing attached, if the packed `package.json` version
+differs from the tag. `package.json` keeps `"private": true` so that an
+accidental `npm publish` is refused; `npm pack` is unaffected.
+
+The tarball holds compiled ES2022 JavaScript and `.d.ts` declarations (with
+their doc comments) under `dist/`, the licence and this README, and nothing else:
+no `src/`, no `compat/`, no tests. It runs under plain Node ESM and
+non-Vite toolchains such as React Native's Metro.
+
+Inside the repository, `exports` carries a `source` condition ahead of the
+compiled ones, pointing at `src/*.ts`. The web app (a workspace member) opts in
+with `resolve.conditions` in `web/vite.config.ts` and `customConditions` in
+`web/tsconfig.json`, so it builds and tests the TypeScript source directly with
+no build step and no stale `dist/`. Consumers outside the workspace never set
+that condition and get `dist/`.
+
 ## Working on it
 
 The repository root is an npm workspace (this package and `web/`), with one
@@ -36,6 +63,8 @@ lockfile at the root.
 npm ci                          # at the repository root
 npm run typecheck -w @mailroom/client-core   # no-DOM compile, then the tests' compile
 npm test -w @mailroom/client-core
+npm run build -w @mailroom/client-core       # dist/ and LICENSE, as the tarball ships them
+sh scripts/client-core-pack-check.sh         # pack, install into an empty project, import every entry point
 ```
 
 ## Licence

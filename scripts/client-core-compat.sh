@@ -209,20 +209,25 @@ case "$counts" in "8 messages, 5 role mailboxes") ;; *) echo "FATAL: unexpected 
 # In the server's network namespace (127.0.0.1:8080 is the server) with the same
 # DNS names as everything else. A named volume keeps the npm cache warm.
 echo "--- client-core suite ($NODE_IMAGE)"
+# The compiler version the workspace is locked to, so the compat build is the release build.
+TS_VERSION=$(awk '/"node_modules\/typescript": \{/ {f=1} f && /"version":/ {gsub(/[",]/,"",$2); print $2; exit}' "$HOSTDIR/package-lock.json")
+[ -n "$TS_VERSION" ] || { echo "FATAL: no typescript version in package-lock.json" >&2; exit 1; }
 docker create --name "$NODEC" --network "container:$SRV" -w /work \
   -v mailroom-ccc-npm:/root/.npm \
   -e COMPAT_ORIGIN=http://127.0.0.1:8080 \
   -e COMPAT_CLIENT_ID="$CLIENT_ID" -e COMPAT_REDIRECT_URI="$REDIRECT_URI" \
   -e COMPAT_SINK_URL=http://sink:8025 -e COMPAT_SEND="$COMPAT_SEND" \
   -e COMPAT_PROBE="${COMPAT_PROBE:-}" \
-  -e PREVIOUS_PACKAGES="$PREVIOUS_PACKAGES" \
+  -e PREVIOUS_PACKAGES="$PREVIOUS_PACKAGES" -e TS_VERSION="$TS_VERSION" \
   "$NODE_IMAGE" sh -c '
     set -eu
     node --version; npm --version
-    # Build the package if it has a build step (today it ships its TypeScript
-    # source and has none), then pack it exactly as a release would.
+    # Build the package (compiled JavaScript plus declarations), then pack it
+    # exactly as a release would. The build needs the TypeScript compiler, which in
+    # the workspace is hoisted to the repository root and is not in this container.
     cd /work/pkg
-    npm run build --if-present
+    npm install --no-save --no-package-lock --no-audit --no-fund "typescript@$TS_VERSION"
+    LICENSE_FILE=/work/LICENSE npm run build
     npm pack --pack-destination /work >/dev/null
     TARBALL=$(ls /work/mailroom-client-core-*.tgz)
     echo "packed: $(basename "$TARBALL"), $(tar tzf "$TARBALL" | wc -l) files"
@@ -243,6 +248,7 @@ docker create --name "$NODEC" --network "container:$SRV" -w /work \
     done
     exit $status' >/dev/null
 docker cp "$HOSTDIR/packages/client-core/." "$NODEC:/work/pkg"
+docker cp "$HOSTDIR/LICENSE" "$NODEC:/work/LICENSE"
 docker cp "$HOSTDIR/packages/client-core/compat/." "$NODEC:/work/compat"
 rc=0
 docker start -a "$NODEC" || rc=$?

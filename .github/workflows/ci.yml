@@ -229,6 +229,12 @@ jobs:
       - name: Typecheck (client-core, no DOM)
         run: npm run typecheck
         working-directory: packages/client-core
+      # The packed tarball, installed into an empty project and imported by plain
+      # Node ESM (no bundler, no TypeScript loader), with its contents asserted
+      # (ADR-060 section 5). The workspace link and the "source" export condition
+      # above never exercise what an app actually installs.
+      - name: Pack check (client-core tarball)
+        run: sh scripts/client-core-pack-check.sh
       - name: Unit tests (web app)
         run: npm test
         working-directory: web
