@@ -2,11 +2,12 @@
 
 // THE PACKAGE'S OWN DEVICE SIGN-IN AGAINST THE REAL SERVER (ADR-061 increment 3).
 //
-// The other scenarios sign in through BearerDevice (signin.ts), written out in
-// the suite so that the same scenarios can run against older package releases
-// that do not have createDeviceAuth. This file tests createDeviceAuth itself,
-// and runs only when the installed package exports it (skipped, by name, for an
-// older one): a stale access token is refreshed against the real token
+// On a previous release the other scenarios sign in through BearerDevice
+// (signin.ts), written out in the suite because an older package has no
+// createDeviceAuth; on the current package they use createDeviceAuth too
+// (device.ts). This file tests createDeviceAuth in particular, and is skipped, by
+// name, ONLY for a previous release that lacks it (CLIENT_CORE_COMPAT_KIND=previous).
+// On the current package a missing export is a failure. A stale access token is refreshed against the real token
 // endpoint and the client keeps working; the app's own sign-out revokes the
 // device on the server and wipes; after it, the server refuses the refresh
 // token.
@@ -16,8 +17,10 @@ import { describe, expect, it } from "vitest";
 import * as host from "@mailroom/client-core/host";
 import { JmapClient } from "@mailroom/client-core/jmap";
 import { env } from "./env";
+import { skipOnPrevious, webCryptoSigner } from "./device";
 import { authorizeCode, newAttemptId, refreshGrant, signIn } from "./signin";
 
+const hasDpop = typeof (host as unknown as { createDpopProof?: unknown }).createDpopProof === "function";
 type Stored = { accessToken: string; accessExpiresAt: number; refreshToken: string } | null;
 type DeviceAuthModule = {
   createDeviceAuth?: (opts: Record<string, unknown>) => {
@@ -27,7 +30,10 @@ type DeviceAuthModule = {
 };
 const createDeviceAuth = (host as unknown as DeviceAuthModule).createDeviceAuth;
 
-describe.skipIf(typeof createDeviceAuth !== "function")("the package's createDeviceAuth, against the real server", () => {
+const noDeviceAuth = skipOnPrevious("the package's createDeviceAuth, against the real server", typeof createDeviceAuth !== "function");
+const noDpop = skipOnPrevious("the package's DPoP binding, against the real server", typeof createDeviceAuth !== "function" || !hasDpop);
+
+describe.skipIf(noDeviceAuth)("the package's createDeviceAuth, against the real server", () => {
   it("refreshes a stale access token, keeps the client working, and signs the device out for real", async () => {
     const tokens = await signIn("Compat createDeviceAuth device");
     let stored: Stored = null;
@@ -69,21 +75,10 @@ type BoundAuth = host.AuthProvider & {
   redeemCode(g: { code: string; codeVerifier: string; redirectUri: string }): Promise<void>;
   onUnauthorized(): Promise<"retry" | "signedOut">;
 };
-const hasDpop = typeof (host as unknown as { createDpopProof?: unknown }).createDpopProof === "function";
 
-describe.skipIf(typeof createDeviceAuth !== "function" || !hasDpop)("the package's DPoP binding, against the real server", () => {
+describe.skipIf(noDpop)("the package's DPoP binding, against the real server", () => {
   it("binds the device at sign-in, proves every request, refreshes with a proof, and the token alone is refused", async () => {
-    const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-    const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"])) as CryptoKeyPair;
-    const jwk = (await crypto.subtle.exportKey("jwk", pair.publicKey)) as { kty: string; crv: string; x: string; y: string };
-    const signer = {
-      jwk: () => jwk,
-      async sign(header: Record<string, unknown>, payload: Record<string, unknown>) {
-        const input = enc(header) + "." + enc(payload);
-        const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, new TextEncoder().encode(input));
-        return input + "." + Buffer.from(sig).toString("base64url");
-      },
-    };
+    const signer = await webCryptoSigner();
     let stored: (NonNullable<Stored> & { tokenType?: string }) | null = null;
     const store = { load: () => stored, save: (t: typeof stored) => void (stored = t), clear: () => void (stored = null) };
     const transport = host.fetchTransport();

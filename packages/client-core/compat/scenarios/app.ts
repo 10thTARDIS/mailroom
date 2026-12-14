@@ -7,7 +7,7 @@ import { JmapClient } from "@mailroom/client-core/jmap";
 import { MemoryStorage, type HttpTransport } from "@mailroom/client-core/host";
 import { MailActions, MailStore, StorageActionQueue, SyncEngine, fetchEventStream } from "@mailroom/client-core/sync";
 import { env } from "./env";
-import type { BearerDevice } from "./signin";
+import type { Device } from "./device";
 
 export interface SentRequest {
   method: string;
@@ -37,7 +37,7 @@ export class SimTransport implements HttpTransport {
 
 export interface App {
   transport: SimTransport;
-  auth: BearerDevice;
+  auth: Device;
   client: JmapClient;
   store: MailStore;
   queue: StorageActionQueue;
@@ -46,7 +46,7 @@ export interface App {
   errors: string[];
 }
 
-export function makeApp(auth: BearerDevice, opts: { push?: boolean; pollMs?: number } = {}): App {
+export function makeApp(auth: Device, opts: { push?: boolean; pollMs?: number } = {}): App {
   const transport = new SimTransport();
   const client = new JmapClient({ transport, auth, origin: env.origin });
   const store = new MailStore(new MemoryStorage());

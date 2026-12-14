@@ -237,12 +237,14 @@ docker create --name "$NODEC" --network "container:$SRV" -w /work \
     npm ci --no-audit --no-fund
     npm install --no-save --no-audit --no-fund "$TARBALL"
     status=0
-    npx vitest run || status=$?
+    # The suite is told which package it is testing (compat/scenarios/env.ts): on
+    # "current" a missing export fails the run; only "previous" may skip, by name.
+    CLIENT_CORE_COMPAT_KIND=current npx vitest run || status=$?
     # Previous releases (empty today; see the script header).
     for spec in $PREVIOUS_PACKAGES; do
       echo "--- previous release: $spec"
       npm install --no-save --no-audit --no-fund "$spec"
-      npx vitest run || status=$?
+      CLIENT_CORE_COMPAT_KIND=previous npx vitest run || status=$?
     done
     exit $status' >/dev/null
 docker cp "$HOSTDIR/packages/client-core/." "$NODEC:/work/pkg"

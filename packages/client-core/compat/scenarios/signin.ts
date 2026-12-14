@@ -92,7 +92,7 @@ async function redeem(code: string, verifier: string): Promise<Tokens> {
   return tokensFrom(body);
 }
 
-function tokensFrom(body: Record<string, unknown>): Tokens {
+export function tokensFrom(body: Record<string, unknown>): Tokens {
   const access = body.access_token;
   const refresh = body.refresh_token;
   if (typeof access !== "string" || typeof refresh !== "string") {
@@ -107,16 +107,30 @@ export type RefreshOutcome =
   | { kind: "unavailable"; status: number | null };
 
 /** One refresh request. `attemptId` is reused by the caller when it retries it. */
-export async function refreshGrant(refreshToken: string, attemptId: string | null): Promise<RefreshOutcome & { status: number | null }> {
+/** `proof`, when given, makes the request a DPoP-bound one: it is asked for the
+ * header value (with the server's nonce, once it has given one) and the request is
+ * retried once when the server answers use_dpop_nonce. */
+export async function refreshGrant(
+  refreshToken: string,
+  attemptId: string | null,
+  proof?: (nonce: string | undefined) => Promise<string>,
+): Promise<RefreshOutcome & { status: number | null }> {
   const form = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: env.clientId });
   if (attemptId !== null) form.set("attempt_id", attemptId);
   let res: Response;
-  try {
-    res = await fetch(new URL("/oauth/token", env.origin), {
+  const send = async (nonce: string | undefined): Promise<Response> =>
+    fetch(new URL("/oauth/token", env.origin), {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { "Content-Type": "application/x-www-form-urlencoded", ...(proof ? { DPoP: await proof(nonce) } : {}) },
       body: form,
     });
+  try {
+    res = await send(undefined);
+    const given = res.headers.get("DPoP-Nonce");
+    if (proof && res.status === 400 && given) {
+      const peek = (await res.clone().json().catch(() => ({}))) as Record<string, unknown>;
+      if (peek.error === "use_dpop_nonce") res = await send(given);
+    }
   } catch {
     return { kind: "unavailable", status: null };
   }
@@ -141,10 +155,14 @@ export async function refreshGrant(refreshToken: string, attemptId: string | nul
  *
  * Written out here because the package's own device-auth helper is not in the
  * versions this suite must also run against; the rules are the ADR's, not the
- * package's.
+ * package's. It is used ONLY when the package under test is a previous release
+ * (CLIENT_CORE_COMPAT_KIND=previous): on the current package device.ts signs in
+ * through createDeviceAuth, so the code an app ships is what the scenarios run.
  */
 export class BearerDevice implements AuthProvider {
   readonly mode = "bearer" as const;
+  readonly kind = "handwritten" as const;
+  readonly scheme = "Bearer" as const;
   readonly storage = new MemoryStorage();
   /** How many refresh requests this provider has sent, and with what attempt ids. */
   readonly refreshes: { attemptId: string; outcome: string }[] = [];
@@ -156,6 +174,10 @@ export class BearerDevice implements AuthProvider {
     this.storage.setItem("refresh", tokens.refresh);
   }
 
+  /** One raw refresh request against the token endpoint (the suite's probes). */
+  rawRefresh(refreshToken: string, attemptId: string | null): ReturnType<typeof refreshGrant> {
+    return refreshGrant(refreshToken, attemptId);
+  }
   get access(): string | null {
     return this.storage.getItem("access");
   }

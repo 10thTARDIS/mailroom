@@ -18,15 +18,15 @@ import { fetchEventStream, type PushHandlers } from "@mailroom/client-core/sync"
 import type { Email } from "@mailroom/client-core/jmap";
 import { makeApp, waitFor, type App } from "./app";
 import { env } from "./env";
-import { BearerDevice, newAttemptId, refreshGrant, signIn } from "./signin";
+import { newDevice, type Device } from "./device";
 
 const CAP_MAIL = "urn:ietf:params:jmap:mail";
 const CAP_CORE = "urn:ietf:params:jmap:core";
 
-let dev: BearerDevice; // the device the scenarios sign in as
+let dev: Device; // the device the scenarios sign in as
 let app: App;
 let second: App; // "a second client": another device of the same user
-let secondDev: BearerDevice;
+let secondDev: Device;
 let accountId = "";
 
 const subjects = (a: App): string[] => Object.values(a.store.getState().emails).map((e) => e.subject);
@@ -49,8 +49,8 @@ function mailboxByRole(a: App, role: string): string {
 }
 
 beforeAll(async () => {
-  dev = new BearerDevice(await signIn("Compat device"));
-  secondDev = new BearerDevice(await signIn("Compat second device"));
+  dev = await newDevice("Compat device");
+  secondDev = await newDevice("Compat second device");
   app = makeApp(dev);
   second = makeApp(secondDev, { push: false });
 });
@@ -60,6 +60,10 @@ describe("sign-in and the bearer gate", () => {
     expect(dev.access).toMatch(/^mrd_/);
     expect(dev.refresh).toMatch(/^mrdr_/);
     expect(dev.access).not.toEqual(secondDev.access);
+    // Which sign-in produced the device is itself asserted: on the current package
+    // it is the package's own, bound to a key; on a previous release the hand-written one.
+    expect(dev.kind).toBe(env.kind === "current" ? "package" : "handwritten");
+    expect(dev.scheme).toBe(env.kind === "current" ? "DPoP" : "Bearer");
   });
 
   it("is the bearer token that authenticates, not dev-auth's open door (negative control)", async () => {
@@ -69,8 +73,15 @@ describe("sign-in and the bearer gate", () => {
     // separates "authenticated as the device" from "no authentication happened".
     const bad = await fetch(new URL("/jmap/session", env.origin), { headers: { Authorization: "Bearer mrd_not-a-real-token" } });
     expect(bad.status).toBe(401);
-    const good = await fetch(new URL("/jmap/session", env.origin), { headers: { Authorization: `Bearer ${dev.access}` } });
+    const sessionUrl = new URL("/jmap/session", env.origin);
+    // The device's own headers: a DPoP proof for this very request when it is key-bound.
+    const good = await fetch(sessionUrl, { headers: await dev.headers({ method: "GET", url: sessionUrl.toString() }) });
     expect(good.status).toBe(200);
+    if (dev.scheme === "DPoP") {
+      // A bound token is no bearer token: presented as one it is refused.
+      const asBearer = await fetch(sessionUrl, { headers: { Authorization: `Bearer ${dev.access}` } });
+      expect(asBearer.status).toBe(401);
+    }
   });
 });
 
@@ -97,7 +108,7 @@ describe("connect", () => {
   it("sent every request with the bearer token and none in cookie mode", () => {
     expect(app.transport.sent.length).toBeGreaterThan(0);
     for (const r of app.transport.sent) {
-      expect(r.authorization, r.url).toBe(`Bearer ${dev.access}`);
+      expect(r.authorization, r.url).toBe(`${dev.scheme} ${dev.access}`);
       expect(r.credentials, r.url).toBeNull();
     }
   });
@@ -343,7 +354,7 @@ describe("cannotCalculateChanges", () => {
 
 describe("access token refresh", () => {
   it("refreshes once on a 401 with an attempt_id and retries the request", async () => {
-    const d = new BearerDevice(await signIn("Compat refresh device"));
+    const d = await newDevice("Compat refresh device");
     const oldRefresh = d.refresh!;
     d.setAccess("mrd_stale-access-token-that-the-server-does-not-know");
     const a = makeApp(d, { push: false });
@@ -359,10 +370,10 @@ describe("access token refresh", () => {
 
     // The server's idempotent-retry rule: the SAME attempt_id presented again for
     // the consumed token returns the same pair; a refresh without one is refused.
-    const again = await refreshGrant(oldRefresh, d.refreshes[0]!.attemptId);
+    const again = await d.rawRefresh(oldRefresh, d.refreshes[0]!.attemptId);
     expect(again.kind).toBe("ok");
     if (again.kind === "ok") expect(again.tokens.access).toEqual(d.access);
-    const noAttempt = await refreshGrant(d.refresh!, null);
+    const noAttempt = await d.rawRefresh(d.refresh!, null);
     expect(noAttempt.kind).not.toBe("ok");
   });
 });
