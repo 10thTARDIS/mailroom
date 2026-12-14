@@ -11,8 +11,8 @@ export default defineConfig({
     hookTimeout: 120_000,
     server: {
       deps: {
-        // The package ships TypeScript source (ADR-060: no build step yet), exactly
-        // as it reaches an app bundler. Vitest leaves node_modules alone by default,
+        // The package ships compiled JavaScript (ADR-060 section 5), exactly as it
+        // reaches an app bundler. Vitest leaves node_modules alone by default,
         // so it is named here to be transformed like an app's own bundler would.
         // This changes HOW the source is run, never WHICH files can be imported:
         // package.json `exports` still decides that (see resolve.compat.ts).

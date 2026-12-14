@@ -212,6 +212,21 @@ jobs:
           esac
           docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION"
 
+      # The client-core package, versioned in lockstep with the server (ADR-060
+      # section 1). Built and packed BEFORE the release is created, and the packed
+      # package.json must say the tagged version, so a mismatch fails the run with
+      # nothing attached. Nothing is published to a registry: the tarball and its
+      # integrity are release assets, and an app pins them.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Pack client-core at the tagged version
+        run: |
+          set -eu
+          npm ci --no-audit --no-fund
+          sh scripts/client-core-pack.sh "$VERSION" "$RUNNER_TEMP/client-core"
+          ls -l "$RUNNER_TEMP/client-core"
+
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -221,4 +236,6 @@ jobs:
           PRE=""
           case "$VERSION" in *-*) PRE="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/notes.md" $PRE
+            --notes-file "$RUNNER_TEMP/notes.md" $PRE \
+            "$RUNNER_TEMP/client-core/mailroom-client-core-$VERSION.tgz" \
+            "$RUNNER_TEMP/client-core/mailroom-client-core-$VERSION.tgz.sha512"
