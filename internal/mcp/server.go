@@ -163,10 +163,13 @@ func register(srv *sdk.Server, b Backend, t tool) {
 			}
 			body := cleanJSON(map[string]any{"error": map[string]any{
 				"type": te.Type, "description": te.Description, "detail": te.Detail}})
+			// The error body goes in StructuredContent directly: the SDK
+			// drops a handler's typed output on an IsError result.
 			return &sdk.CallToolResult{
-				IsError: true,
-				Content: []sdk.Content{&sdk.TextContent{Text: t.name + " failed: " + cleanText(te.Error())}},
-			}, body, nil
+				IsError:           true,
+				Content:           []sdk.Content{&sdk.TextContent{Text: t.name + " failed: " + cleanText(te.Error())}},
+				StructuredContent: body,
+			}, nil, nil
 		}
 		structured := cleanJSON(out.data)
 		text := t.name + ": " + cleanText(out.summary)

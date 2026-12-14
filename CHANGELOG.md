@@ -12,6 +12,7 @@ version.) `[Unreleased]` accumulates changes since the last tag.
 ### Under the hood
 
 - Web dependencies updated, including the editor (Tiptap), Vite, Vitest and jsdom. The editor now recognises a font family whether its multi-word names are quoted or not, so formatting pasted from mail that writes them unquoted keeps its font.
+- Go dependencies updated, including the MCP SDK, the PostgreSQL driver, the migration tool and the OIDC and JOSE libraries. Agent tool errors keep their structured detail (the error type and the missing permission) under the new MCP SDK.
 
 ## [1.108.0] — 2026-12-11
 
