@@ -76,7 +76,7 @@
 # and tested, not whatever `node:24-alpine` currently resolves to. The tag stays
 # alongside the digest so this file is still readable, and Dependabot proposes the
 # bump when upstream moves the tag rather than the FROM silently drifting.
-FROM node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS web
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS web
 
 # The repository root is an npm workspace (ADR-060): web/ and
 # packages/client-core, one lockfile at the root. The manifests are copied first
@@ -104,7 +104,7 @@ RUN npm run build && test -f dist/index.html
 # Rust toolchain in the image, no cross-compiler, just `apk add gcc musl-dev`
 # and a pinned 58 MB artifact. On a glibc base we would additionally need
 # x86_64-linux-musl-gcc for no benefit.
-FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS builder
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 
 # TANTIVY_VERSION pins the native library to the same release the Go module is
 # pinned to in go.mod. Both must move together.
@@ -173,7 +173,7 @@ RUN CGO_ENABLED=1 go build -tags "tantivy ${MAILROOM_EXTRA_TAGS}" \
 #
 # It also has to be musl-based now: the server is a CGO binary linked against
 # musl (see stage 1).
-FROM alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # libgcc is NOT optional: the Tantivy static library is Rust, and Rust's panic
 # machinery pulls in the unwinder (_Unwind_*), which lives in libgcc_s.so.1.
