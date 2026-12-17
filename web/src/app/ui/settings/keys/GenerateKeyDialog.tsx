@@ -9,10 +9,10 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { newKeyExpiryArg } from "../../../../core/keyLifecycle";
-import type { NewKeyExpiry } from "../../../../core/keyLifecycle";
-import type { KeyActionError } from "../../../../core/userKeys";
-import type { Id, Identity, KeyExpiryArg } from "../../../../core/jmap/types";
+import { newKeyExpiryArg } from "@mailroom/client-core/mail";
+import type { NewKeyExpiry } from "@mailroom/client-core/mail";
+import type { KeyActionError } from "@mailroom/client-core/mail";
+import type { Id, Identity, KeyExpiryArg } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import { KeyDialog } from "./KeyDialog";
 import { NewKeyExpiryField } from "./NewKeyExpiryField";

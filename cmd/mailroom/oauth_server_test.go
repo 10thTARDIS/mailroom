@@ -103,14 +103,14 @@ func TestOAuthOffSwitch(t *testing.T) {
 	// reason is logged.
 	var logs strings.Builder
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
-	if s, err := buildOAuthServer(new(store.Store), &off, nil, logger); s != nil || err != nil {
+	if s, err := buildOAuthServer(new(store.Store), &off, nil, logger, nil); s != nil || err != nil {
 		t.Fatalf("off: buildOAuthServer = %v, %v", s, err)
 	}
 	if got := logs.String(); !strings.Contains(got, config.EnvOAuth) || !strings.Contains(got, "off") {
 		t.Errorf("off: the startup log does not give the reason: %q", got)
 	}
 	logs.Reset()
-	if s, err := buildOAuthServer(new(store.Store), on, new(api.API), logger); s == nil || err != nil {
+	if s, err := buildOAuthServer(new(store.Store), on, new(api.API), logger, nil); s == nil || err != nil {
 		t.Fatalf("on: buildOAuthServer = %v, %v", s, err)
 	}
 

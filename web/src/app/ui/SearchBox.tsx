@@ -39,10 +39,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { areasInDeskOrder } from "../../core/refile";
-import { liveQueryOf, tokenAtCaret } from "../../core/searchQuery";
-import { ADDRESS_OPERATORS, sendersOf, suggestSearch } from "../../core/searchSuggest";
-import type { Suggestion } from "../../core/searchSuggest";
+import { areasInDeskOrder } from "@mailroom/client-core/mail";
+import { liveQueryOf, tokenAtCaret } from "@mailroom/client-core/mail";
+import { ADDRESS_OPERATORS, sendersOf, suggestSearch } from "@mailroom/client-core/mail";
+import type { Suggestion } from "@mailroom/client-core/mail";
 import { clearSearchHistory, loadSearchHistory } from "../searchHistory";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";

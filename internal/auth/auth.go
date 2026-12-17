@@ -135,6 +135,10 @@ type Authenticator struct {
 	// read off the discovery document like endSessionEndpoint. "" when the
 	// provider publishes none, which makes RevokeRefreshToken a no-op.
 	revocationEndpoint string
+
+	// device connects a first-party app's provider round trip to the
+	// authorization server (WithDeviceHooks); zero means app sign-in is off.
+	device DeviceHooks
 }
 
 // Option customizes an Authenticator built by New.

@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { LearnedSender } from "../../../core/jmap/types";
+import type { LearnedSender } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { useApp, useMailState } from "../../state";
 import { forgetScope, learnedSenderSentence, showTrust, trustUseless } from "./learnedSender";

@@ -37,15 +37,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { effectiveEmail } from "../../core/store";
-import type { EffectiveEmail } from "../../core/store";
-import { isInJunk } from "../../core/junk";
-import { formatWake } from "../../core/snooze";
-import { senderIdentity, stripBidiControls } from "../../core/hostileText";
-import { mailroomVerified, senderAuthNotice } from "../../core/senderAuth";
-import { encryptionNotice } from "../../core/encryption";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import { isInJunk } from "@mailroom/client-core/mail";
+import { formatWake } from "@mailroom/client-core/mail";
+import { senderIdentity, stripBidiControls } from "@mailroom/client-core/mail";
+import { mailroomVerified, senderAuthNotice } from "@mailroom/client-core/mail";
+import { encryptionNotice } from "@mailroom/client-core/mail";
 import { SignatureLine } from "./pane/SignatureLine";
-import { senderWarningsList } from "../../core/senderWarnings";
+import { senderWarningsList } from "@mailroom/client-core/mail";
 import type {
   Email,
   EmailBodyPart,
@@ -53,7 +53,7 @@ import type {
   AuthResults,
   Id,
   SenderWarningRaw,
-} from "../../core/jmap/types";
+} from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import {
@@ -72,7 +72,7 @@ import {
   messageFrameDocument,
   proxiedImageCount,
 } from "./remoteImages";
-import { addressDomain, matchingRemoteAllow, normalizeAddress } from "../../core/remoteAllows";
+import { addressDomain, matchingRemoteAllow, normalizeAddress } from "@mailroom/client-core/mail";
 import { previewableParts } from "./attachmentPreviewPolicy";
 import { isWithheld, scanStateFor, withheldReasonKey } from "./attachmentScanPolicy";
 import { releasedNote } from "./viewer/kinds";

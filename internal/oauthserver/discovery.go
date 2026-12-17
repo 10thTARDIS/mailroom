@@ -53,6 +53,10 @@ func (s *Server) AuthorizationServer() http.Handler {
 		if s.dcr {
 			doc["registration_endpoint"] = s.issuer + "/oauth/register"
 		}
+		if s.apps != nil {
+			// RFC 9449 section 5.1: first-party apps may bind their tokens to a key.
+			doc["dpop_signing_alg_values_supported"] = []string{"ES256"}
+		}
 		writeDoc(w, doc)
 	})
 }

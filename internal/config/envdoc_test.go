@@ -183,7 +183,7 @@ func TestLoadTreatsEmptyPassthroughVarsAsUnset(t *testing.T) {
 		EnvUndoSendWindow, EnvRateLimitPerSecond, EnvRateLimitBurst, EnvWKDRateLimitPerSecond,
 		EnvWKDRateLimitBurst, EnvImageProxyPrefetch, EnvImageProxyPrefetchMaxAge, EnvImageProxyPrefetchMaxBytes,
 		EnvTrustedProxies, EnvJobRetention, EnvDeadJobRetention,
-		EnvOAuthAllowPrivateClientHosts, EnvOAuthDCR, EnvOAuth,
+		EnvOAuthAllowPrivateClientHosts, EnvOAuthDCR, EnvOAuth, EnvAppSignin,
 	}
 
 	base := func(t *testing.T) {

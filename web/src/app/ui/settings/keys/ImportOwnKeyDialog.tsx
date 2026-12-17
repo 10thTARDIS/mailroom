@@ -11,8 +11,8 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { MAX_KEY_BYTES, keyFileToText } from "../../../../core/keyImport";
-import type { KeyActionError } from "../../../../core/userKeys";
+import { MAX_KEY_BYTES, keyFileToText } from "@mailroom/client-core/mail";
+import type { KeyActionError } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 import { KeyDialog } from "./KeyDialog";
 import { keyErrorText } from "./text";

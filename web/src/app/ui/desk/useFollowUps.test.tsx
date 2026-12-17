@@ -10,7 +10,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { FollowUpItem, FollowUpSettings } from "../../../core/jmap/types";
+import type { FollowUpItem, FollowUpSettings } from "@mailroom/client-core/jmap";
 import { FOLLOW_UP_REFRESH_MS, useFollowUps } from "./useFollowUps";
 import type { FollowUpClient, FollowUps } from "./useFollowUps";
 

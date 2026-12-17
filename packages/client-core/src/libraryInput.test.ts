@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Library input (CodeQL, on the 2.0.0 release): client-core is a package an app
+// calls with its own strings, so trailing trims and the searchable-address check
+// must be linear, and the preferences ledger must not write a prototype key.
+// Each rewrite is checked against the regex it replaced on many inputs (same
+// answers), and against the worst case that regex was slow on (now fast).
+import { describe, expect, it } from "vitest";
+import { searchableAddress } from "./contacts";
+import { normalizeOrigin } from "./host";
+import { PrefsLedger } from "./prefsLedger";
+import { bumpRuleName } from "./ruleIdentity";
+import { trimTrailingSlashes, trimTrailingSpace } from "./trimEnd";
+
+const OLD_ADDRESS = (a: string): boolean =>
+  /^[^\s"()@]+@[^\s"()@]+\.[^\s"()@]+$/.test(a) && !a.startsWith("*") && !a.startsWith("-");
+
+/** Every string of length 0..n over a small alphabet that exercises each rule. */
+function* strings(alphabet: string, n: number): Generator<string> {
+  yield "";
+  let layer = [""];
+  for (let len = 1; len <= n; len++) {
+    const next: string[] = [];
+    for (const p of layer) for (const c of alphabet) next.push(p + c);
+    for (const s of next) yield s;
+    layer = next;
+  }
+}
+
+/** Milliseconds `f` takes on `input`. */
+function timed(f: (s: string) => unknown, input: string): number {
+  const t0 = performance.now();
+  f(input);
+  return performance.now() - t0;
+}
+
+describe("trailing trims are the old regexes, in linear time", () => {
+  it("trimTrailingSlashes answers as s.replace(/\\/+$/, '') on every short string", () => {
+    for (const s of strings("/a ", 7)) expect(trimTrailingSlashes(s)).toBe(s.replace(/\/+$/, ""));
+  });
+  it("trimTrailingSpace answers as s.replace(/\\s+$/, '') on every short string", () => {
+    for (const s of strings(" \t\n a", 5)) expect(trimTrailingSpace(s)).toBe(s.replace(/\s+$/, ""));
+  });
+  it("a long run that does not reach the end is fast", () => {
+    const slashes = "/".repeat(200_000) + "x";
+    const spaces = " ".repeat(200_000) + "x";
+    expect(timed(normalizeOrigin, slashes)).toBeLessThan(100);
+    expect(timed((s) => bumpRuleName(s, 2), spaces)).toBeLessThan(100);
+  });
+  it("can fail: the regex it replaced is measurably slow on the same input", () => {
+    // Negative control: without this, "fast" could be a machine that is fast at
+    // everything. A smaller input keeps the control itself cheap.
+    const slashes = "/".repeat(20_000) + "x";
+    const old = timed((s) => s.replace(/\/+$/, ""), slashes);
+    const now = timed(trimTrailingSlashes, slashes);
+    expect(old).toBeGreaterThan(now * 10);
+  });
+});
+
+describe("searchableAddress keeps its rule and loses the backtracking", () => {
+  it("answers as the old pattern on every short string over the characters that matter", () => {
+    const differ: string[] = [];
+    let n = 0;
+    for (const s of strings('a@.-* "', 6)) {
+      n++;
+      if (searchableAddress(s) !== OLD_ADDRESS(s)) differ.push(s);
+    }
+    expect(n).toBeGreaterThan(100_000);
+    expect(differ).toEqual([]);
+  });
+  it("examples", () => {
+    expect(searchableAddress("ann@example.com")).toBe(true);
+    expect(searchableAddress("ann@example")).toBe(false);
+    expect(searchableAddress("ann@.com")).toBe(false);
+    expect(searchableAddress("ann@example.")).toBe(false);
+    expect(searchableAddress("a@b@c.d")).toBe(false);
+    expect(searchableAddress("*@example.com")).toBe(false);
+    expect(searchableAddress("ann smith@example.com")).toBe(false);
+  });
+  it("the input the old pattern was slow on is fast", () => {
+    const evil = "!@!." + "!.".repeat(100_000) + "@";
+    expect(timed(searchableAddress, evil)).toBeLessThan(100);
+    expect(searchableAddress(evil)).toBe(false);
+  });
+});
+
+describe("the preferences ledger never writes a prototype key", () => {
+  it("a __proto__ family or field changes nothing outside the ledger", () => {
+    const ledger = new PrefsLedger();
+    // With a plain-object map, shadows["__proto__"] IS Object.prototype, so an
+    // ordinary field written under that family lands on every object.
+    ledger.beginWrite("__proto__", { polluted: true } as never);
+    ledger.beginWrite("desk", JSON.parse('{"__proto__": {"polluted": true}}') as never);
+    ledger.beginWrite("constructor", { polluted: true } as never);
+    try {
+      expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+      expect(Object.prototype.hasOwnProperty.call(Object.prototype, "polluted")).toBe(false);
+    } finally {
+      delete (Object.prototype as Record<string, unknown>)["polluted"];
+    }
+  });
+});

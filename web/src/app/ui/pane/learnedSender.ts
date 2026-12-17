@@ -3,8 +3,8 @@
 // What the sender card says about learned sorting (#167), as pure functions so
 // every verdict and reason can be tested against a fake LearnedSender/get answer.
 
-import type { LearnedSender, LearnedSenderEvidence } from "../../../core/jmap/types";
-import { keyDateLong } from "../../../core/userKeys";
+import type { LearnedSender, LearnedSenderEvidence } from "@mailroom/client-core/jmap";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../i18n";
 
 /** The key learned sorting would decide this sender by. */

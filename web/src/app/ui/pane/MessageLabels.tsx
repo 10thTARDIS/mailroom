@@ -28,8 +28,8 @@
 import { useMemo } from "react";
 import type { JSX } from "react";
 
-import type { EffectiveEmail } from "../../../core/store";
-import type { Id } from "../../../core/jmap/types";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { Id } from "@mailroom/client-core/jmap";
 import { navigate, useListRoute } from "../../routing";
 import { useMailState } from "../../state";
 import { t } from "../../i18n";

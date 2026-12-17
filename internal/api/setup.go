@@ -302,6 +302,10 @@ type setupApplyArgs struct {
 // trusting counts the client echoes back: a client-supplied planned figure would
 // make "planned N, wrote N" a tautology instead of a check.
 func (a *API) setupApply(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "Setup/apply"); mErr != nil {
+		return nil, mErr
+	}
 	var args setupApplyArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -457,6 +461,10 @@ type setupUndoArgs struct {
 // the run is still queued or running — the client disables Undo until it is
 // done, and this is the server making that a rule rather than a convention.
 func (a *API) setupUndo(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "Setup/undo"); mErr != nil {
+		return nil, mErr
+	}
 	var args setupUndoArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}

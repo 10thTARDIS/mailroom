@@ -25,10 +25,10 @@
 import { useCallback, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { senderIdentity, senderText, stripBidiControls } from "../../../core/hostileText";
-import { senderWarningsList } from "../../../core/senderWarnings";
-import type { EffectiveEmail } from "../../../core/store";
-import type { Id } from "../../../core/jmap/types";
+import { senderIdentity, senderText, stripBidiControls } from "@mailroom/client-core/mail";
+import { senderWarningsList } from "@mailroom/client-core/mail";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { Id } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { aliasOf, rowTime } from "./format";
 import { warningText } from "./rowName";

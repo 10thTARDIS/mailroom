@@ -184,7 +184,7 @@ func mailboxIDsOf(t *testing.T, h *apiHarness, f apiFixture) map[string]any {
 }
 
 // The web client's "Not junk" (#528) sends exactly this patch: remove the verdict
-// AND name the inbox (web/src/core/junk.ts notJunkPatch — the mailbox key is what
+// AND name the inbox (packages/client-core/src/junk.ts notJunkPatch — the mailbox key is what
 // lets the offline queue roll a refusal back). This proves that patch rescues a
 // message the way the real provider files spam, and that the provider-side move
 // is enqueued — the move IS the ham signal (spec §6).

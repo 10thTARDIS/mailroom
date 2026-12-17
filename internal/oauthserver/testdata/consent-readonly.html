@@ -19,13 +19,16 @@ code{font-size:.875em;color:var(--muted);overflow-wrap:anywhere}
 .warn{background:var(--warn-bg);border-color:var(--warn-line)}
 .err{background:var(--err-bg);border-color:var(--err-line)}
 .new{font-weight:700}
+.facts{margin:1rem 0;display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem}
+.facts dt{font-weight:600}
+.facts dd{margin:0;overflow-wrap:anywhere}
 .sub{margin-left:1.75rem}
 .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1.5rem 0}
 button{min-height:2.75rem;padding:.5rem 1.25rem;font:inherit;cursor:pointer;border:2px solid var(--btn);border-radius:.375rem}
 button.primary{background:var(--btn);color:var(--btn-fg)}
 button.secondary{background:transparent;color:var(--fg);border-color:var(--line)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-@media (max-width:30rem){main{padding:.75rem}.actions button{flex:1 1 100%}.ask,.sub{margin-left:0}}</style></head>
+@media (max-width:30rem){main{padding:.75rem}.actions button{flex:1 1 100%}.ask,.sub{margin-left:0}.facts{grid-template-columns:1fr}.facts dd{margin-bottom:.5rem}}</style></head>
 <body><main>
 <h1>Approve Unverified Tool?</h1>
 

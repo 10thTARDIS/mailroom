@@ -5,7 +5,9 @@ package oauthserver
 import (
 	"context"
 	"net/http"
+	"strings"
 
+	"mailroom/internal/auth"
 	"mailroom/internal/store"
 )
 
@@ -22,6 +24,24 @@ func (s *Server) Revoke() http.Handler {
 		token := r.PostForm.Get("token")
 		if token == "" {
 			s.failed(w, r, badRequest("token is required"))
+			return
+		}
+		if s.apps != nil && (strings.HasPrefix(token, auth.DeviceAccessPrefix) || strings.HasPrefix(token, auth.DeviceRefreshPrefix)) {
+			// A device's token: revoking it signs the device out (ADR-061 section 4).
+			found, err := s.revokeAppToken(r.Context(), token)
+			if err != nil {
+				s.log.ErrorContext(r.Context(), "oauth: revoke a device", "err", err)
+				writeOAuthError(w, serverFault())
+				return
+			}
+			if !found {
+				addr := clientIP(r)
+				if blocked, _ := s.limiter.Blocked(addr); !blocked {
+					s.limiter.Fail(addr)
+				}
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusOK)
 			return
 		}
 		rev, found, err := s.st.RevokeOAuthToken(r.Context(), hashOf(token))

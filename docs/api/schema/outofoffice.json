@@ -1,0 +1,461 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:outofoffice",
+  "methods": {
+    "OutOfOffice/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "accountName": {
+                  "type": "string"
+                },
+                "isEnabled": {
+                  "type": "boolean"
+                },
+                "fromDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "toDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "textBody": {
+                  "type": "string"
+                },
+                "replyDays": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 30
+                },
+                "fromAddress": {
+                  "type": "string"
+                },
+                "contactsOnly": {
+                  "type": "boolean"
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "isSupported": {
+                  "type": "boolean"
+                },
+                "unsupportedReason": {
+                  "type": "string"
+                },
+                "serverState": {
+                  "type": "string"
+                },
+                "serverDetail": {
+                  "type": "string"
+                },
+                "checkedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "contactsIncluded": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "contactsTotal": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "maxContacts": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "OutOfOffice/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ifInState": {
+            "type": "string"
+          },
+          "create": {
+            "type": "object",
+            "description": "Always refused."
+          },
+          "update": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "isEnabled": {
+                  "type": "boolean"
+                },
+                "fromDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "toDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "textBody": {
+                  "type": "string"
+                },
+                "replyDays": {
+                  "type": "integer"
+                },
+                "fromAddress": {
+                  "type": "string"
+                },
+                "contactsOnly": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "isEnabled",
+                "subject",
+                "textBody",
+                "replyDays",
+                "fromAddress",
+                "contactsOnly"
+              ]
+            }
+          },
+          "destroy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Always refused."
+          }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "oldState": {
+            "type": "string"
+          },
+          "newState": {
+            "type": "string"
+          },
+          "created": {
+            "type": "object"
+          },
+          "updated": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "accountName": {
+                  "type": "string"
+                },
+                "isEnabled": {
+                  "type": "boolean"
+                },
+                "fromDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "toDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "textBody": {
+                  "type": "string"
+                },
+                "replyDays": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 30
+                },
+                "fromAddress": {
+                  "type": "string"
+                },
+                "contactsOnly": {
+                  "type": "boolean"
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "isSupported": {
+                  "type": "boolean"
+                },
+                "unsupportedReason": {
+                  "type": "string"
+                },
+                "serverState": {
+                  "type": "string"
+                },
+                "serverDetail": {
+                  "type": "string"
+                },
+                "checkedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "contactsIncluded": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "contactsTotal": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "maxContacts": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "destroyed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCreated": {
+            "type": "object"
+          },
+          "notUpdated": {
+            "type": "object"
+          },
+          "notDestroyed": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "accountId",
+          "oldState",
+          "newState",
+          "created",
+          "updated",
+          "destroyed",
+          "notCreated",
+          "notUpdated",
+          "notDestroyed"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "OutOfOffice/check": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "accountName": {
+                  "type": "string"
+                },
+                "isEnabled": {
+                  "type": "boolean"
+                },
+                "fromDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "toDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "textBody": {
+                  "type": "string"
+                },
+                "replyDays": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 30
+                },
+                "fromAddress": {
+                  "type": "string"
+                },
+                "contactsOnly": {
+                  "type": "boolean"
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "isSupported": {
+                  "type": "boolean"
+                },
+                "unsupportedReason": {
+                  "type": "string"
+                },
+                "serverState": {
+                  "type": "string"
+                },
+                "serverDetail": {
+                  "type": "string"
+                },
+                "checkedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "contactsIncluded": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "contactsTotal": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "maxContacts": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "state",
+          "list",
+          "notFound"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

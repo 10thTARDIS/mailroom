@@ -51,7 +51,7 @@ vi.mock("../state", () => ({
 }));
 vi.mock("./shellContext", () => ({ useShell: () => ({ openViewer: vi.fn(), paneLayout: "right" }) }));
 
-import { effectiveEmail } from "../../core/store";
+import { effectiveEmail } from "@mailroom/client-core/sync";
 import { ThreadPane } from "./ThreadPane";
 
 function email(extra: Record<string, unknown>) {

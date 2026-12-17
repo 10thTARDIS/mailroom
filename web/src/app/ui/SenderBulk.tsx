@@ -12,8 +12,8 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { JmapMethodError } from "../../core/jmap/client";
-import type { Id } from "../../core/jmap/types";
+import { JmapMethodError } from "@mailroom/client-core/jmap";
+import type { Id } from "@mailroom/client-core/jmap";
 import type { MoveOutcome } from "./moveToArea";
 import { bulkText, moveSenderMail, restStart, targetName } from "./senderBulk";
 import type { BulkTarget } from "./senderBulk";

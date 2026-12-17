@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { QuietHours } from "../../../core/jmap/types";
+import type { QuietHours } from "@mailroom/client-core/jmap";
 import {
   initialQuietHours,
   minutesToTime,

@@ -78,12 +78,20 @@
 # bump when upstream moves the tag rather than the FROM silently drifting.
 FROM node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS web
 
-WORKDIR /web
+# The repository root is an npm workspace (ADR-060): web/ and
+# packages/client-core, one lockfile at the root. The manifests are copied first
+# so the install layer is cached until a dependency changes; `npm ci` needs every
+# workspace member's package.json to resolve the lockfile.
+WORKDIR /repo
 
-COPY web/package.json web/package-lock.json ./
+COPY package.json package-lock.json ./
+COPY web/package.json web/
+COPY packages/client-core/package.json packages/client-core/
 RUN npm ci --no-audit --no-fund
 
-COPY web/ ./
+COPY web/ web/
+COPY packages/ packages/
+WORKDIR /repo/web
 RUN npm run build && test -f dist/index.html
 
 # ---------------------------------------------------------------------------
@@ -231,7 +239,7 @@ COPY --from=builder /out/mailroom-census /mailroom-census
 # files, and it runs as `mailroom` with a read-only root filesystem
 # (deploy/compose.yml). A web root the server could write to would be a
 # self-serving-upload hole for no benefit.
-COPY --from=web /web/dist /srv/web
+COPY --from=web /repo/web/dist /srv/web
 
 USER mailroom:mailroom
 

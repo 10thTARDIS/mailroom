@@ -24,7 +24,7 @@
 // line marks nothing read — reading state stays whatever the existing behaviour
 // makes it.
 
-import type { Id } from "../../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 
 /** The little a fold decision needs to know about a message. Structural, so
  * `EffectiveEmail` satisfies it and a test can write `{id, isSeen}`. */

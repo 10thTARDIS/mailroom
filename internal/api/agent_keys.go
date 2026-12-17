@@ -91,15 +91,18 @@ func ulidStringsAPI(ids []ulid.ULID) []string {
 	return out
 }
 
-func sessionOnlyGuard(ctx context.Context) *MethodError {
+// sessionOnlyGuard is the handler-level guard of a session-only method: a key
+// is refused, and a device meets the method's device decision (so a path that
+// reaches the handler without invoke cannot skip it, ADR-061 section 6).
+func sessionOnlyGuard(ctx context.Context, method string) *MethodError {
 	if principalFrom(ctx) != nil {
 		return forbidden(whyKeyManagement)
 	}
-	return nil
+	return deviceGuard(ctx, method)
 }
 
 func (a *API) apiKeyGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "ApiKey/get"); mErr != nil {
 		return nil, mErr
 	}
 	var args struct {
@@ -363,7 +366,7 @@ func keyAuditDetail(k store.APIKey) map[string]any {
 }
 
 func (a *API) apiKeySet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "ApiKey/set"); mErr != nil {
 		return nil, mErr
 	}
 	var args emailSetArgs
@@ -533,7 +536,7 @@ func updateKey(ctx context.Context, tx *store.UserTx, id string, raw json.RawMes
 
 // apiKeyGetEvents is a key's activity: {keyId?, before?, limit?}, newest first.
 func (a *API) apiKeyGetEvents(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "ApiKey/getEvents"); mErr != nil {
 		return nil, mErr
 	}
 	var args struct {

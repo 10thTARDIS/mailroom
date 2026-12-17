@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { outboxRows } from "./outbox";
-import type { EmailSubmission, Identity } from "../../core/jmap/types";
+import type { EmailSubmission, Identity } from "@mailroom/client-core/jmap";
 
 const NOW = Date.parse("2026-10-27T12:00:00Z");
 const ACC = "01JB00000000000000000000A1";

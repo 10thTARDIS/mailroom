@@ -20,7 +20,7 @@
 // skipped by navigating away must not be dragged back on the next render, and
 // that is a memory, not a predicate.
 
-import type { DeskPreferences } from "../../../core/jmap/types";
+import type { DeskPreferences } from "@mailroom/client-core/jmap";
 import type { Route } from "../../../core/routes";
 
 export interface SetupGate {

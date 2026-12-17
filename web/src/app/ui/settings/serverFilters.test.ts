@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { ServerFilters } from "../../../core/jmap/types";
+import type { ServerFilters } from "@mailroom/client-core/jmap";
 import {
   draftsFrom,
   isDirty,

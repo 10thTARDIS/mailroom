@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { AccountHealth, StuckChange, StuckChangesResponse } from "../../core/jmap/types";
+import type { AccountHealth, StuckChange, StuckChangesResponse } from "@mailroom/client-core/jmap";
 
 const ACCT = "01JB00000000000000000000A1";
 const DAY = 86_400_000;

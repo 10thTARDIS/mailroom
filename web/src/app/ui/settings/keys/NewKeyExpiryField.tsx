@@ -7,7 +7,7 @@
 import { useId } from "react";
 import type { JSX } from "react";
 
-import type { NewKeyExpiry } from "../../../../core/keyLifecycle";
+import type { NewKeyExpiry } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 import { ExpiryDateField } from "./ExpiryDateField";
 

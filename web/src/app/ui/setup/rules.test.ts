@@ -10,7 +10,7 @@ import {
   describeConditions,
   isAccepted,
 } from "./rules";
-import type { InducedRule, RuleCondition } from "../../../core/jmap/types";
+import type { InducedRule, RuleCondition } from "@mailroom/client-core/jmap";
 
 function candidate(over: Partial<InducedRule> = {}): InducedRule {
   return {

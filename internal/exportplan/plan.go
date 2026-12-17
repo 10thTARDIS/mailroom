@@ -439,6 +439,17 @@ var plan = map[string]Entry{
 		"signed-in browsers of this instance (a hashed cookie secret and a sealed sign-in " +
 			"provider token); credentials that are useless elsewhere. Everyone signs in again " +
 			"after a move"},
+	// First-party app devices (migration 00111, ADR-061). A device is a session row
+	// (withheld above); its credential is this pair of hashed tokens, useless
+	// elsewhere.
+	"device_tokens": {Withheld, "",
+		"hashed access and refresh tokens of the apps signed in to this instance; useless " +
+			"elsewhere. Every app signs in again after a move"},
+	// DPoP replay cache (migration 00112, ADR-062): proof identifiers kept five
+	// minutes so a proof cannot be used twice.
+	"dpop_proofs": {Withheld, "",
+		"proof identifiers kept for five minutes so a signed-in app's proof cannot be reused; " +
+			"nothing to carry over"},
 	// OAuth for AI tools (migration 00087, ADR-050). All credentials or
 	// short-lived protocol state of THIS instance's authorization server; the
 	// grant itself is an api_keys row, withheld above.

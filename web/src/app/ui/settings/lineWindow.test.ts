@@ -14,7 +14,7 @@ import {
   sevenDayWindow,
   stricterDelta,
 } from "./lineWindow";
-import type { AreaSummaryRow } from "../../../core/jmap/types";
+import type { AreaSummaryRow } from "@mailroom/client-core/jmap";
 
 function row(over: Partial<AreaSummaryRow> = {}): AreaSummaryRow {
   return {

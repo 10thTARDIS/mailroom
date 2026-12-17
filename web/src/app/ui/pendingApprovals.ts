@@ -20,9 +20,9 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
-import type { JmapClient } from "../../core/jmap/client";
-import type { PendingAction } from "../../core/jmap/types";
-import { CAP_APIKEYS } from "../../core/jmap/types";
+import type { JmapClient } from "@mailroom/client-core/jmap";
+import type { PendingAction } from "@mailroom/client-core/jmap";
+import { CAP_APIKEYS } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 
 /** A modest interval: an approval waits up to 24 hours, and the push brings the

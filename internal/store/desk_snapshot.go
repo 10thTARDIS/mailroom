@@ -97,7 +97,7 @@ type DeskSnapshotResult struct {
 // DeskSectionQuery is the Email/query a Review-first desk section is: on the
 // desk, not snoozed, thread-collapsed and newest-returned first, scoped to the
 // account when there is one; an area's section also keeps only the surface
-// side of the line (Needs sorting takes both sides — web/src/core/desk.ts
+// side of the line (Needs sorting takes both sides — packages/client-core/src/desk.ts
 // sectionFilter explains why). It is exactly what the api package parses the
 // web client's section filter into, and TestDeskSectionQueryIsTheClientsFilter
 // holds the two together.

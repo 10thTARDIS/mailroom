@@ -47,16 +47,16 @@ type stuckResultJSON struct {
 }
 
 func (a *API) accountRetryStuckChanges(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	return a.stuckChanges(ctx, userID, rawArgs, (*store.UserTx).RetryStuckIntents)
+	return a.stuckChanges(ctx, userID, rawArgs, "Account/retryStuckChanges", (*store.UserTx).RetryStuckIntents)
 }
 
 func (a *API) accountDismissStuckChanges(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	return a.stuckChanges(ctx, userID, rawArgs, (*store.UserTx).DismissStuckIntents)
+	return a.stuckChanges(ctx, userID, rawArgs, "Account/dismissStuckChanges", (*store.UserTx).DismissStuckIntents)
 }
 
-func (a *API) stuckChanges(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage,
+func (a *API) stuckChanges(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage, method string,
 	act func(*store.UserTx, context.Context, ulid.ULID, []ulid.ULID) ([]store.StuckResult, error)) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, method); mErr != nil {
 		return nil, mErr
 	}
 	var args stuckArgs

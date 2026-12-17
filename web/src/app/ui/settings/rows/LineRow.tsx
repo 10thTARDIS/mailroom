@@ -29,7 +29,7 @@ import type { JSX } from "react";
 
 import { t, tCount } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
-import { headerCounts } from "../../../../core/desk";
+import { headerCounts } from "@mailroom/client-core/mail";
 import { thresholdText } from "../../desk/format";
 import { LINE_DEFAULT_THRESHOLD, sevenDayWindow, stricterDelta } from "../lineWindow";
 

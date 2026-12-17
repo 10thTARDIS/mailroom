@@ -7,7 +7,7 @@
 // what the server's reader returns.
 
 import { describe, expect, it } from "vitest";
-import type { BlobId } from "../../../core/jmap/types";
+import type { BlobId } from "@mailroom/client-core/jmap";
 import {
   QUOTE_NODE_BUDGET,
   QUOTE_PICTURE_BYTE_CAP,

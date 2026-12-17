@@ -1124,7 +1124,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	opts = append(opts, api.WithVersion(version))
 	// The origin the JMAP session's URLs are built on: the same one OAuth
 	// discovery uses. Empty falls back to each request's own origin.
-	opts = append(opts, api.WithPublicOrigin(cfg.PublicOrigin()))
+	opts = append(opts, api.WithPublicOrigin(cfg.PublicOrigin()), api.WithServerVersion(version))
 	// Image-proxy refusals by reason (#674): counters at /metrics and one INFO
 	// line per refusal. Report-only; it changes no response.
 	opts = append(opts, api.WithProxyObserver(logger, proxyObserver(m)))
@@ -1135,7 +1135,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	revoker := newProviderRevoker(ctx, newSessionStore(st, keys), logger)
 	opts = append(opts,
 		api.WithSessionRevoker(revoker.revoke),
-		api.WithSessionLive(sessionLiveCheck(st, auth.DefaultOutageAllowance)))
+		api.WithSessionLive(sessionLiveCheck(st, streamLiveAllowance(cfg))))
 	svc := api.New(st, opts...)
 	// Registers the search-aware Email/query and SearchSnippet/get. A nil service
 	// is a no-op: the API then answers every structured filter and rejects a text
@@ -1149,9 +1149,14 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 		svc.SetScanner(scanner)
 	}
 
-	oauthSrv, err := buildOAuthServer(st, cfg, svc, logger)
+	oauthSrv, err := buildOAuthServer(st, cfg, svc, logger, revoker)
 	if err != nil {
 		return nil, nil, err
+	}
+	if oauthSrv.AppEnabled() {
+		svc.SetAppClientChanges(oauthSrv) // admins see a changed first-party document
+		// Orphaned provider tokens and the listed apps' documents (ADR-061).
+		go runDeviceMaintenance(ctx, st, oauthSrv, revoker, logger)
 	}
 	if oauthSrv != nil {
 		// An OAuth token whose tool call is refused for a missing scope is answered
@@ -1215,6 +1220,15 @@ func mountApp(ctx context.Context, st *store.Store, cfg *config.Config, operator
 		bearerGate.Challenge = oauthSrv.Challenge()
 		mcpChallenge = oauthSrv.Challenge()
 		oauthSrv.UseLimiter(bearerGate.Limiter)
+	}
+	// First-party app devices (ADR-061): a device access token ("mrd_") resolves
+	// through its own table and is accepted only on the device route list, never on
+	// /mcp. Only when the operator listed an app build; otherwise such a token is an
+	// unknown credential, exactly as before.
+	if oauthSrv.AppEnabled() {
+		if err := wireDeviceGate(bearerGate, st, cfg, logger, revoker, oauthSrv); err != nil {
+			return nil, err
+		}
 	}
 	// CSRF defence in depth (#860) for the session path only: the guard sits
 	// INSIDE the session gate (an anonymous request still gets its 401) and
@@ -2547,6 +2561,18 @@ func startDispatcher(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	// completes as "disabled" instead of retrying into the dead-letter queue.
 	if apiSvc != nil {
 		d.Register(store.ProxyPrefetchJobKind, apiSvc.HandleProxyPrefetch)
+		// A first-party app device's alert (ADR-061 section 5): queued in the
+		// transaction that records the device event; an email to the user's own
+		// address and a push to their devices.
+		d.Register(store.DeviceAlertJobKind, apiSvc.DeviceAlertHandler(logger))
+	} else {
+		// No API, so no app sign-in and no events; a job left from a run that
+		// had one completes with a log line instead of retrying into the
+		// dead-letter queue.
+		d.Register(store.DeviceAlertJobKind, func(ctx context.Context, j store.Job) error {
+			logger.WarnContext(ctx, "device alert not sent: this process serves no API", "job", j.ID.String())
+			return nil
+		})
 	}
 
 	go func() {

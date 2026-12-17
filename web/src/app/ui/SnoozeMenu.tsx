@@ -11,15 +11,15 @@
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
 
-import { effectiveEmail } from "../../core/store";
+import { effectiveEmail } from "@mailroom/client-core/sync";
 import {
   customSnoozeTime,
   earliestSnoozeInput,
   formatWake,
   snoozePresets,
-} from "../../core/snooze";
-import type { SnoozePresetKey } from "../../core/snooze";
-import type { Id } from "../../core/jmap/types";
+} from "@mailroom/client-core/mail";
+import type { SnoozePresetKey } from "@mailroom/client-core/mail";
+import type { Id } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import { snoozedText } from "./undoText";

@@ -11,9 +11,9 @@ import type { JSX } from "react";
 
 import type { Route } from "../../core/routes";
 import { viewRoute } from "../../core/routes";
-import { viewKey, withAccount } from "../../core/views";
-import type { View } from "../../core/views";
-import type { Id } from "../../core/jmap/types";
+import { viewKey, withAccount } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
+import type { Id } from "@mailroom/client-core/jmap";
 import { loadViewsOpen, saveViewsOpen } from "../prefs";
 import { t } from "../i18n";
 

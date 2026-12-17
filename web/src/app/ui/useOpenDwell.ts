@@ -16,7 +16,7 @@
 // the server also records it at most once per message (Triage/open).
 
 import { useEffect, useRef } from "react";
-import type { Id } from "../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 
 /**
  * How long a message must stay in the reading pane before it counts as read.

@@ -27,9 +27,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import { MailStore } from "../../../core/store";
-import { sectionKey } from "../../../core/desk";
-import type { Area, Email, Mailbox } from "../../../core/jmap/types";
+import { MailStore } from "@mailroom/client-core/sync";
+import { sectionKey } from "@mailroom/client-core/mail";
+import type { Area, Email, Mailbox } from "@mailroom/client-core/jmap";
 
 const ROW_H = 68;
 const CHROME_H = 160;

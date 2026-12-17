@@ -19,7 +19,7 @@
 
 import type { JSX } from "react";
 
-import { hasBidiControls, stripBidiControls } from "../../../../core/hostileText";
+import { hasBidiControls, stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 
 export function Untrusted({ text, className }: { text: string; className?: string }): JSX.Element {

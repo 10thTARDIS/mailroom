@@ -28,8 +28,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { effectiveEmail, sectionIds } from "../../../core/store";
-import type { EffectiveEmail } from "../../../core/store";
+import { effectiveEmail, sectionIds } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import {
   areaCounts,
   deskSections,
@@ -38,12 +38,12 @@ import {
   sectionKey,
   syncedAgoSeconds,
   trayStats,
-} from "../../../core/desk";
-import type { DeskTab } from "../../../core/desk";
-import { KEYWORD_FLAGGED } from "../../../core/jmap/types";
-import type { Area, Id } from "../../../core/jmap/types";
-import { PAGE_SIZE } from "../../../core/sync";
-import { invertChanges, refileChanges } from "../../../core/refile";
+} from "@mailroom/client-core/mail";
+import type { DeskTab } from "@mailroom/client-core/mail";
+import { KEYWORD_FLAGGED } from "@mailroom/client-core/jmap";
+import type { Area, Id } from "@mailroom/client-core/jmap";
+import { PAGE_SIZE } from "@mailroom/client-core/sync";
+import { invertChanges, refileChanges } from "@mailroom/client-core/mail";
 import { offerRuleSuggestion } from "../ruleSuggestion";
 import { formatRoute, withCompose } from "../../../core/routes";
 import type { Route } from "../../../core/routes";

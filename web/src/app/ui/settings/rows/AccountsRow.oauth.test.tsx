@@ -13,7 +13,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Account, AccountHealth } from "../../../../core/jmap/types";
+import type { Account, AccountHealth } from "@mailroom/client-core/jmap";
 
 let records: Partial<Account>[] = [];
 let health: Partial<AccountHealth>[] = [];
@@ -308,5 +308,24 @@ describe("an OAuth account's settings", () => {
     root = createRoot(host);
     await mount(null);
     expect(host.querySelector(".setting-operator-notices")).toBeNull();
+  });
+
+  it("shows an admin a listed app whose published details changed, with what changed", async () => {
+    records = [];
+    health = [];
+    client.request.mockImplementationOnce(async () => [
+      { name: "Account/get", value: { list: records } },
+      { name: "Account/getHealth", value: { list: [], appClientChanges: [{
+        clientId: "https://apps.example.com/ios.json", changedAt: "2026-12-01T09:00:00Z",
+        oldName: "Mailroom for iPhone", newName: "Mailroom for iPhone",
+        oldRedirectUris: ["https://apps.example.com/cb"], newRedirectUris: ["https://apps.example.com/cb", "https://other.example/cb"],
+      }] } },
+    ]);
+    await mount(null);
+    const text = host.querySelector(".setting-operator-notices")?.textContent ?? "";
+    expect(text).toContain("A listed app changed its published details");
+    expect(text).toContain("Mailroom for iPhone (https://apps.example.com/ios.json) changed");
+    expect(text).toContain("was https://apps.example.com/cb, now https://apps.example.com/cb, https://other.example/cb");
+    expect(text).not.toContain("Name: was");
   });
 });

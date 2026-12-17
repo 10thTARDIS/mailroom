@@ -33,11 +33,11 @@ import type {
   RulePreview,
   RuleTightenResult,
   MessageKind,
-} from "../../core/jmap/types";
-import { MESSAGE_KINDS } from "../../core/jmap/types";
-import { findDuplicateRule, nameForDraft } from "../../core/ruleIdentity";
-import type { DuplicateRule } from "../../core/ruleIdentity";
-import { stripBidiControls } from "../../core/hostileText";
+} from "@mailroom/client-core/jmap";
+import { MESSAGE_KINDS } from "@mailroom/client-core/jmap";
+import { findDuplicateRule, nameForDraft } from "@mailroom/client-core/mail";
+import type { DuplicateRule } from "@mailroom/client-core/mail";
+import { stripBidiControls } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";

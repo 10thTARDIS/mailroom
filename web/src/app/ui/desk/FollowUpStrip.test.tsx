@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { FollowUpItem } from "../../../core/jmap/types";
+import type { FollowUpItem } from "@mailroom/client-core/jmap";
 import { FollowUpStrip } from "./FollowUpStrip";
 import { followUpText } from "./followUp";
 

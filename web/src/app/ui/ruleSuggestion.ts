@@ -21,17 +21,17 @@
 // FUTURE mail; the earlier messages move only on "Move them", through moveToArea
 // and its own Undo.
 
-import type { MailActions } from "../../core/actions";
-import type { AreaRuleSuggestion } from "../../core/jmap/types";
-import type { Id } from "../../core/jmap/types";
-import { senderIdentity } from "../../core/hostileText";
-import { effectiveEmail } from "../../core/store";
+import type { MailActions } from "@mailroom/client-core/sync";
+import type { AreaRuleSuggestion } from "@mailroom/client-core/jmap";
+import type { Id } from "@mailroom/client-core/jmap";
+import { senderIdentity } from "@mailroom/client-core/mail";
+import { effectiveEmail } from "@mailroom/client-core/sync";
 import type { MoveDeps } from "./moveToArea";
 import { moveToArea } from "./moveToArea";
-import type { SyncEngine } from "../../core/sync";
+import type { SyncEngine } from "@mailroom/client-core/sync";
 import { t } from "../i18n";
 import { looksLikeAddress } from "./compose/chips";
-import { UNDO_TTL_MS } from "../../core/undo";
+import { UNDO_TTL_MS } from "@mailroom/client-core/sync";
 
 /**
  * An address the `from:` operator can carry unquoted. A From with no local part

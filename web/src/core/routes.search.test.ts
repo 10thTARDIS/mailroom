@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 
 import { formatRoute, parseRoute, routeKey } from "./routes";
 import type { Route } from "./routes";
-import { planFor, snippetFilter, viewKey } from "./views";
-import type { View } from "./views";
+import { planFor, snippetFilter, viewKey } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
 
 const cases: View[] = [
   { kind: "search", query: "from:alice invoice" },

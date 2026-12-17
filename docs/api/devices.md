@@ -1,0 +1,210 @@
+---
+urn: urn:mailroom:devices
+stability: stable
+revision: 1
+---
+# Signed-in devices (`urn:mailroom:devices`)
+
+Lists the places the person is signed in (their browsers and their first-party
+Mailroom apps) and signs them out. Signing a device out ends its session and
+deletes the Web Push registrations made from it. A device is operational data
+read on demand: it is not a synced object, so there is no
+`SignedInDevice/changes`. The capability object carries no properties of its own
+beyond `revision` and `stability`.
+
+## Revision history
+
+| Revision | Release | Added |
+|---|---|---|
+| 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+
+## Capability object
+
+| Property | Type | Description |
+|---|---|---|
+| `revision` | UnsignedInt | This capability's revision. |
+| `stability` | String | `"stable"`. |
+
+```json
+"urn:mailroom:devices": { "revision": 1, "stability": "stable" }
+```
+
+## Methods
+
+### SignedInDevice/get
+
+Lists every live session of the caller: browsers and app devices. An app
+device whose newest refresh token has expired is still listed, with
+`expired: true`, so the person can see and remove it.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | Optional. Omitted or the caller's own account id; any other value is `accountNotFound`. |
+| `ids` | String[]\|null | Must be `null` or absent. Any other value is not supported: every requested id is returned in `notFound` and `list` is empty. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `state` | String | A digest of the listed ids (it starts with `d`). It changes when a device is added or removed. There is no `/changes`: re-fetch the list when it matters. |
+| `list` | SignedInDevice[] | The live sessions. |
+| `notFound` | String[] | The ids passed in `ids`, if any (see above). |
+
+**Errors**: method errors `invalidArguments`, `accountNotFound`, `serverFail`,
+`forbidden` (API key).
+
+**Who may call it**: a browser session, and a first-party app device. An API key
+is refused (`forbidden`: signed-in devices are a person's sessions; a key is not
+one and must never end one).
+
+```json
+["SignedInDevice/get", { "accountId": "01J0EXAMPLEACCOUNT0000000", "ids": null }, "c0"]
+```
+
+```json
+["SignedInDevice/get", {
+  "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "state": "d0123456789ab",
+  "list": [
+    { "id": "01J0EXAMPLESESSION000001", "description": "Firefox on Linux",
+      "createdAt": "2026-02-01T08:00:00Z", "lastSeenAt": "2026-03-01T09:30:00Z",
+      "lastAddr": "192.0.2.10", "isCurrent": true, "kind": "browser", "expired": false },
+    { "id": "01J0EXAMPLESESSION000002", "description": "Example Mail App on Example phone",
+      "createdAt": "2026-02-10T18:00:00Z", "lastSeenAt": "2026-03-01T07:00:00Z",
+      "lastAddr": "192.0.2.20", "isCurrent": false, "kind": "app", "expired": false,
+      "clientName": "Example Mail App", "clientHost": "app.example.com",
+      "deviceName": "Example phone", "platform": "ios" }
+  ],
+  "notFound": []
+}, "c0"]
+```
+
+### SignedInDevice/set
+
+Signs devices out. Only `destroy` does anything.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | As above. |
+| `ifInState` | String\|null | Accepted and ignored. |
+| `create` | Object | Every entry is refused. |
+| `update` | Object | Every entry is refused. |
+| `destroy` | String[] | Session ids to sign out. The literal `"*others*"` signs out every session except the one making the request. |
+
+Destroying the current session by its id is allowed and equals signing out here:
+this request succeeds and the next one is a 401. The response does not clear the
+browser's cookie.
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `created` | Object | Always `{}`. |
+| `updated` | Object | Always `{}`. |
+| `destroyed` | String[] | Ids of the sessions that were ended, including those ended by `"*others*"`, each once. |
+| `notCreated`, `notUpdated`, `notDestroyed` | Id[SetError] | Per-object failures. |
+
+(There is no `oldState` or `newState`.)
+
+**Errors**
+
+Method errors: `invalidArguments`, `accountNotFound`, `serverFail`, `forbidden`
+(API key).
+
+Set errors:
+
+| Type | When |
+|---|---|
+| `forbidden` | In `notCreated`: devices are created by signing in. In `notUpdated`: a signed-in device cannot be changed. In `notDestroyed`: an app device asked to sign out any session other than its own (including `"*others*"`). |
+| `notFound` | In `notDestroyed`: the id is not a valid id, is already signed out, is unknown, or is not the caller's. |
+
+**Who may call it**: a browser session may sign out any of the person's
+devices. A first-party app device may sign **itself** out and no other session;
+anything else it asks is a `forbidden` set error. An API key is refused.
+
+```json
+["SignedInDevice/set", { "accountId": "01J0EXAMPLEACCOUNT0000000", "destroy": ["01J0EXAMPLESESSION000002"] }, "c1"]
+```
+
+```json
+["SignedInDevice/set", {
+  "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "created": {}, "updated": {},
+  "destroyed": ["01J0EXAMPLESESSION000002"],
+  "notCreated": {}, "notUpdated": {}, "notDestroyed": {}
+}, "c1"]
+```
+
+### AppDevice/get
+
+Describes the calling first-party app's own device. Only an app's device token
+reaches it.
+
+**Arguments**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | Optional. Omitted or the caller's own account id; any other value is `accountNotFound`. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId` | String | The caller's account id. |
+| `device` | SignedInDevice | This device, with `isCurrent` true. |
+
+**Errors**: method errors `invalidArguments`, `accountNotFound`, `serverFail`,
+and `forbidden` when the caller is not a first-party app device ("available only
+to the Mailroom app": a browser session, an API key or an OAuth agent token), or
+when the device has been signed out in the meantime ("this device is no longer
+signed in").
+
+**Who may call it**: a first-party app device only.
+
+```json
+["AppDevice/get", { "accountId": "01J0EXAMPLEACCOUNT0000000" }, "c2"]
+```
+
+```json
+["AppDevice/get", {
+  "accountId": "01J0EXAMPLEACCOUNT0000000",
+  "device": { "id": "01J0EXAMPLESESSION000002", "description": "Example Mail App on Example phone",
+              "createdAt": "2026-02-10T18:00:00Z", "lastSeenAt": "2026-03-01T07:00:00Z",
+              "lastAddr": "192.0.2.20", "isCurrent": true, "kind": "app", "expired": false,
+              "clientName": "Example Mail App", "clientHost": "app.example.com",
+              "deviceName": "Example phone", "platform": "ios" }
+}, "c2"]
+```
+
+## Objects
+
+### SignedInDevice
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | String | The session id. |
+| `description` | String | For a browser, "Browser on System" derived from its user agent, such as "Firefox on Linux" ("Unknown browser" when none is recognised); the raw user agent is never returned. For an app, "`clientName` on `deviceName`". |
+| `createdAt` | UTCDate | When the device signed in. |
+| `lastSeenAt` | UTCDate | When it was last seen. |
+| `lastAddr` | String | The last network address it was seen from (may be empty). |
+| `isCurrent` | Boolean | True for the session making this request. |
+| `kind` | String | `browser` or `app`. |
+| `expired` | Boolean | True for an app whose newest refresh token has expired: listed, but refused if it calls. Always false for a browser. |
+| `clientName` | String | App only: the app's name, as it supplied it (text, never markup). Absent for a browser. |
+| `clientHost` | String | App only: the host of the app's published metadata document. Absent for a browser. |
+| `deviceName` | String | App only: the device's name, as the app supplied it. Absent for a browser. |
+| `platform` | String | App only: the platform. Absent for a browser. |
+
+## Vocabularies
+
+Clients must tolerate unknown values in every vocabulary below, and unknown
+properties on a SignedInDevice.
+
+- `kind`: `browser`, `app`.
+- `platform` (apps): `ios`, `android`, `macos`, `windows`, `linux`, `other`.

@@ -32,7 +32,7 @@
 // same from the other side). The row prints `sweep off` on every card in that
 // case; this module answers only "what is this area's period".
 
-import type { Area, DeskPreferences } from "../../../core/jmap/types";
+import type { Area, DeskPreferences } from "@mailroom/client-core/jmap";
 
 /** The four choices the select offers, as states rather than as strings. `days`
  * covers 7 / 14 / 30 / 90 and the custom number alike — a custom 21 is not a

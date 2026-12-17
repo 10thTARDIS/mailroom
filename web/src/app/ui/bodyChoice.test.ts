@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { EmailBodyPart } from "../../core/jmap/types";
+import type { EmailBodyPart } from "@mailroom/client-core/jmap";
 import { chooseBody, escapeHtml, hasHtmlPart, htmlToRender } from "./bodyChoice";
 
 function part(partId: string, type: string): EmailBodyPart {

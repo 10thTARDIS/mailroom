@@ -44,7 +44,7 @@ import type {
   ImportFailuresResponse,
   StuckChange,
   StuckChangesResponse,
-} from "../../core/jmap/types";
+} from "@mailroom/client-core/jmap";
 import { useAccounts } from "./useAccounts";
 import { SettingsLink } from "./settings/SettingsLink";
 import "./accountHealth.css";

@@ -21,8 +21,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { effectiveEmail } from "../../core/store";
-import type { Id, Label } from "../../core/jmap/types";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import type { Id, Label } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import { moveToArea } from "./moveToArea";

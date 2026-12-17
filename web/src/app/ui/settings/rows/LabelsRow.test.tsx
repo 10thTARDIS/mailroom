@@ -12,9 +12,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Area, Label } from "../../../../core/jmap/types";
-import { MailStore } from "../../../../core/store";
-import type { MailState } from "../../../../core/store";
+import type { Area, Label } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
+import type { MailState } from "@mailroom/client-core/sync";
 
 let state: MailState;
 const renameLabel = vi.fn(async (_id: string, _name: string): Promise<{ ok: boolean; refusal: string | null }> => ({ ok: true, refusal: null }));

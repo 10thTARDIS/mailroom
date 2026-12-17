@@ -27,7 +27,7 @@
 
 import type { JSX } from "react";
 
-import type { FollowUpItem } from "../../../core/jmap/types";
+import type { FollowUpItem } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import { followUpText } from "./followUp";
 

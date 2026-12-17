@@ -16,7 +16,7 @@
 import { describe, expect, it } from "vitest";
 
 import { confidencePercent, suggestionConfidenceDisplay } from "./NeedsCategory";
-import type { PriorityReason, SuggestedLabel } from "../../core/jmap/types";
+import type { PriorityReason, SuggestedLabel } from "@mailroom/client-core/jmap";
 
 function reason(label: string): PriorityReason {
   return { label, weight: 1, polarity: "up" };

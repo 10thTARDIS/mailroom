@@ -25,7 +25,7 @@
 import { createContext, useContext } from "react";
 import type { MutableRefObject } from "react";
 
-import type { Id } from "../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 import type { PaneLayout } from "../prefs";
 import type { RuleDraft } from "./RuleEditor";
 

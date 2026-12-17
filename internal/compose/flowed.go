@@ -9,7 +9,7 @@ package compose
 // soft-wrapped near flowWidth characters, each soft break being a trailing
 // space before the CRLF, so a receiving app can rewrap the paragraph to its own
 // screen while the line breaks the user typed stay hard breaks. The reading
-// side is web/src/core/flowed.ts (unflow); the Go test decoder in
+// side is packages/client-core/src/flowed.ts (unflow); the Go test decoder in
 // flowed_test.go is written from RFC 3676 §4 independently of this encoder.
 //
 // The rules, each load-bearing for a round trip:

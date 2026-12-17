@@ -26,7 +26,7 @@
 
 import type { JSX } from "react";
 
-import type { ShadowNotice } from "../../../core/writebackBanner";
+import type { ShadowNotice } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../i18n";
 
 function ShadowNoticeBanner({ notice }: { notice: ShadowNotice }): JSX.Element {

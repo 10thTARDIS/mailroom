@@ -23,9 +23,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX, MouseEvent, ReactNode } from "react";
 
-import { isDecryptedPartUrl } from "../../core/jmap/blobs";
-import type { BlobBlocked } from "../../core/jmap/blobs";
-import { stripBidiControls } from "../../core/hostileText";
+import { isDecryptedPartUrl } from "@mailroom/client-core/jmap";
+import type { BlobBlocked } from "@mailroom/client-core/jmap";
+import { stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 import { useApp } from "../state";
 

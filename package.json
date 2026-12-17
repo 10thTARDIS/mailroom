@@ -1,0 +1,11 @@
+{
+  "name": "mailroom-workspace",
+  "version": "2.0.0-dev",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Mailroom npm workspace: the web app (web/) and the client-core package (packages/client-core). One lockfile, here (ADR-060).",
+  "workspaces": [
+    "packages/client-core",
+    "web"
+  ]
+}

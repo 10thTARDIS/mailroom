@@ -167,7 +167,28 @@ jobs:
       IMAGE: ghcr.io/10thtardis/mailroom
       VERSION: ${{ needs.tag-provenance.outputs.version }}
     steps:
+      # No token is left in .git/config: the pack step below runs npm, and nothing
+      # in this job needs git credentials (the release step uses GH_TOKEN).
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The client-core package, versioned in lockstep with the server (ADR-060
+      # section 1). Packed FIRST, before any registry login, and installed with
+      # --ignore-scripts, so no dependency's install script runs in this
+      # privileged job. The packed package.json must say the tagged version, so a
+      # mismatch fails the run before anything is pushed or attached. Nothing is
+      # published to a registry: the tarball and its integrity are release
+      # assets, and an app pins them.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Pack client-core at the tagged version
+        run: |
+          set -eu
+          npm ci --ignore-scripts --no-audit --no-fund
+          sh scripts/client-core-pack.sh "$VERSION" "$RUNNER_TEMP/client-core"
+          ls -l "$RUNNER_TEMP/client-core"
 
       - name: Registry login
         env:
@@ -221,4 +242,6 @@ jobs:
           PRE=""
           case "$VERSION" in *-*) PRE="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/notes.md" $PRE
+            --notes-file "$RUNNER_TEMP/notes.md" $PRE \
+            "$RUNNER_TEMP/client-core/mailroom-client-core-$VERSION.tgz" \
+            "$RUNNER_TEMP/client-core/mailroom-client-core-$VERSION.tgz.sha512"

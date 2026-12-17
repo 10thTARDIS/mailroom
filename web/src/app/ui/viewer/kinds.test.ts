@@ -18,7 +18,7 @@
 import { describe, expect, it } from "vitest";
 
 import { heldPanelSpec, isHeldMode, kindGlyph, releasedNote, viewerMode } from "./kinds";
-import type { AttachmentScan, AttachmentScanPart, EmailBodyPart } from "../../../core/jmap/types";
+import type { AttachmentScan, AttachmentScanPart, EmailBodyPart } from "@mailroom/client-core/jmap";
 
 /** RIGHT-TO-LEFT OVERRIDE, as core/hostileText.test.ts writes it. */
 const RLO = String.fromCodePoint(0x202e);

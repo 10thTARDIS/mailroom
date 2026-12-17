@@ -14,11 +14,11 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { LabelChange } from "../../../core/actions";
-import type { Area, Email, Id, Label, Mailbox } from "../../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../../core/store";
-import { viewKey } from "../../../core/views";
-import type { View } from "../../../core/views";
+import type { LabelChange } from "@mailroom/client-core/sync";
+import type { Area, Email, Id, Label, Mailbox } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
+import { viewKey } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
 
 const store = new MailStore(null);
 const view: View = { kind: "role", role: "inbox" };

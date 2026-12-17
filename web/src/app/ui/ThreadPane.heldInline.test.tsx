@@ -21,7 +21,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { AttachmentScan, Email, EmailBodyPart } from "../../core/jmap/types";
+import type { AttachmentScan, Email, EmailBodyPart } from "@mailroom/client-core/jmap";
 
 const fetchInlineImage = vi.fn(async (_blobId: string) => new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }));
 const client = {

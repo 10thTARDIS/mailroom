@@ -19,8 +19,8 @@ import type {
   CalendarInvite,
   CalendarPartStat,
   CalendarTime,
-} from "../../../core/jmap/types";
-import { stripBidiControls } from "../../../core/hostileText";
+} from "@mailroom/client-core/jmap";
+import { stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 

@@ -15,8 +15,8 @@
 import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
-import type { OAuthClient } from "../../../../core/jmap/types";
-import { keyDateLong } from "../../../../core/userKeys";
+import type { OAuthClient } from "@mailroom/client-core/jmap";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 import { KeyConfirmDialog } from "../keys/KeyDialog";
 import type { ApiKeysApi } from "./api";

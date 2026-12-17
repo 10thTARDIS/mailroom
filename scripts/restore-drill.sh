@@ -581,7 +581,10 @@ OLD_HEAD=""; FIXTURE_MIGRATE="up"
 FIXTURE_SRC="$HOSTDIR"
 if [ "$MIGRATE_FWD" -eq 1 ]; then
   [ "$FIXTURE" -eq 1 ] || { echo "restore-drill: --migrate-forward is fixture-only (do not pass --artifact)" >&2; exit 2; }
-  OLD_HEAD=$((CODE_HEAD - 1))
+  # The previous head is the highest migration number present below the new one,
+  # not CODE_HEAD - 1: a release line may skip numbers reserved for another line.
+  OLD_HEAD="$(ls "$DIR/db/migrations" | sed -n 's/^0*\([0-9][0-9]*\)_.*\.sql$/\1/p' | sort -n | uniq | awk -v h="$CODE_HEAD" '$1 < h' | tail -1)"
+  OLD_HEAD="${OLD_HEAD:-0}"
   [ "$OLD_HEAD" -ge 1 ] || { echo "restore-drill: --migrate-forward needs at least two migrations (head=$CODE_HEAD)" >&2; exit 2; }
   FIXTURE_MIGRATE="up-to $OLD_HEAD"      # the fixture is captured at head $OLD_HEAD
   EXPECT_SCHEMA="$OLD_HEAD"              # so the older artifact passes the equality guard
@@ -610,7 +613,12 @@ if [ "$MIGRATE_FWD" -eq 1 ]; then
     git_at rev-parse --git-dir >&2 2>&1 || true
     exit 1
   }
-  ADD_COMMIT="$(git_at log --diff-filter=A --format=%H -1 -- "db/migrations/$HEAD_MIG" 2>/dev/null || true)"
+  # --follow: an UNRELEASED migration may be renumbered once (a number another
+  # release line had to take first), and the commit that renamed it is not the
+  # one that added it. Following the rename finds the original add, whose
+  # parent is the schema the migration was written against. The oldest add
+  # wins (tail -1): git log lists newest first.
+  ADD_COMMIT="$(git_at log --follow --diff-filter=A --format=%H -- "db/migrations/$HEAD_MIG" 2>/dev/null | tail -1 || true)"
   [ -n "$ADD_COMMIT" ] || {
     echo "restore-drill: cannot find the commit that added db/migrations/$HEAD_MIG." >&2
     echo "  A SHALLOW CLONE is the usual cause — CI must check out with fetch-depth: 0." >&2
@@ -636,6 +644,35 @@ if [ "$MIGRATE_FWD" -eq 1 ]; then
     echo "  clone. Check out with full history (fetch-depth: 0)." >&2
     exit 1
   }
+
+  # A COMPLETE PREFIX, not just the right head number. A release line that
+  # merged in later can bring LOWER numbers than the head migration's own add:
+  # v1.108 (00108-00110) merged into the v2.0 line after 00111 was added there,
+  # so the add's parent is at 107 + nothing, and migrating it forward would ask
+  # goose to apply 108-110 below its current version, which it refuses. No real
+  # deployment is ever in that state. When the parent is not a prefix of this
+  # checkout's migrations, the fixture is the NEWEST commit whose migrations are
+  # exactly this checkout's up to some N below the head (the release a real
+  # instance would be upgrading from), and N becomes the old head.
+  mig_set() { git_at ls-tree --name-only "$1" -- db/migrations/ 2>/dev/null | sed -n 's|^db/migrations/||p' | grep -E '^[0-9]+_.*\.sql$' | sort; }
+  want_set() { ls "$DIR/db/migrations" | grep -E '^[0-9]+_.*\.sql$' | awk -v n="$1" '{v=$0; sub(/_.*/,"",v); if (v+0 <= n) print}' | sort; }
+  set_head() { sed -n 's/^0*\([0-9][0-9]*\)_.*\.sql$/\1/p' | sort -n | tail -1; }
+  if [ "$(mig_set "$OLD_REV")" != "$(want_set "$OLD_HEAD")" ]; then
+    echo "--- $OLD_REV (parent of $HEAD_MIG's add) is not a complete prefix of this checkout's migrations;"
+    echo "    looking for the newest commit that is"
+    PICK=""
+    for c in $(git_at rev-list --full-history HEAD -- db/migrations/); do
+      n="$(mig_set "$c" | set_head)"
+      [ -n "$n" ] && [ "$n" -lt "$CODE_HEAD" ] || continue
+      if [ "$(mig_set "$c")" = "$(want_set "$n")" ]; then PICK="$c"; break; fi
+    done
+    [ -n "$PICK" ] || { echo "restore-drill: no commit holds a complete prefix of this checkout's migrations below $CODE_HEAD" >&2; exit 1; }
+    OLD_REV="$PICK"
+    OLD_HEAD="$(mig_set "$OLD_REV" | set_head)"
+    FIXTURE_MIGRATE="up-to $OLD_HEAD"
+    EXPECT_SCHEMA="$OLD_HEAD"
+    echo "=== --migrate-forward: fixture at schema $OLD_HEAD instead, restore, then migrate -> $CODE_HEAD"
+  fi
 
   mkdir -p "$WORK/oldsrc"
   git_at archive "$OLD_REV" | (cd "$WORK/oldsrc" && tar -x) || {

@@ -267,6 +267,23 @@ const (
 	// POST /oauth/register and the registration_endpoint metadata entry. On by
 	// default.
 	EnvOAuthDCR = "MAILROOM_OAUTH_DCR"
+	// EnvAppClients is first-party app sign-in (ADR-061, beta): the Client ID
+	// Metadata Document URLs of the app builds allowed to sign in as the user,
+	// separated by commas or spaces, each optionally pinned with
+	// "#sha256=<hex of the sorted, newline-joined redirect_uris>". Unset or empty
+	// means app sign-in is OFF and nothing new is reachable. It also needs the
+	// OAuth surface (MAILROOM_OAUTH, a public https MAILROOM_PUBLIC_URL).
+	EnvAppClients = "MAILROOM_APP_CLIENTS"
+	// EnvAppClientsAllowCustomScheme lists the client ids (document URLs, a subset
+	// of EnvAppClients) the operator opts in to private-use redirect schemes
+	// (RFC 8252 section 7.1), for development builds. Claimed https links only
+	// otherwise.
+	EnvAppClientsAllowCustomScheme = "MAILROOM_APP_CLIENTS_ALLOW_CUSTOM_SCHEME"
+	// EnvAppSignin is the off switch for NEW app sign-ins: "off" refuses the
+	// authorize and consent branch and the code grant as for an unknown client;
+	// devices already signed in keep refreshing and can be revoked. On by default
+	// (but nothing happens until EnvAppClients lists a client).
+	EnvAppSignin = "MAILROOM_APP_SIGNIN"
 
 	// Operator: a subject get-or-created at boot. Under OIDC this is now just an
 	// OPTIONAL declared-accounts owner (the accounts file is reconciled onto it) —
@@ -597,6 +614,12 @@ type Config struct {
 	// OAuthDisabled: MAILROOM_OAUTH=off. The zero value is "on", so a Config
 	// built by hand keeps the surface.
 	OAuthDisabled bool
+	// AppClients, AppClientsAllowCustomScheme and AppSigninOff are first-party app
+	// sign-in (ADR-061): see EnvAppClients, EnvAppClientsAllowCustomScheme and
+	// EnvAppSignin. AppClients empty means the whole branch is off.
+	AppClients                  []string
+	AppClientsAllowCustomScheme []string
+	AppSigninOff                bool
 
 	// SessionKey is the HMAC key that signs session/login-state cookies
 	// (auth.Config.SigningKey). Required with OIDC, and at least
@@ -982,6 +1005,9 @@ func Load() (*Config, error) {
 		OAuthAllowPrivateClientHosts: envBool(EnvOAuthAllowPrivateClientHosts),
 		OAuthDCR:                     envBoolDefault(EnvOAuthDCR, true),
 		OAuthDisabled:                !envBoolDefault(EnvOAuth, true),
+		AppClients:                   envFields(EnvAppClients),
+		AppClientsAllowCustomScheme:  envFields(EnvAppClientsAllowCustomScheme),
+		AppSigninOff:                 !envBoolDefault(EnvAppSignin, true),
 		AccountsFile:                 strings.TrimSpace(os.Getenv(EnvAccountsFile)),
 		SyncInterval:                 DefaultSyncInterval,
 		SyncMaxBackoff:               DefaultSyncMaxBackoff,
@@ -1582,11 +1608,18 @@ var boolToggles = []string{
 	EnvOAuthAllowPrivateClientHosts,
 	EnvOAuthDCR,
 	EnvOAuth,
+	EnvAppSignin,
 	EnvIMAPIdle,
 	EnvIMAPPool,
 	EnvImageProxy,
 	EnvImageProxyPrefetch,
 	EnvLocalDKIM,
+}
+
+// envFields reads a list separated by commas and/or white space; empty entries
+// are dropped.
+func envFields(name string) []string {
+	return strings.FieldsFunc(os.Getenv(name), func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' || r == '\r' })
 }
 
 // envBool reads a boolean toggle that defaults to false. An unrecognised value

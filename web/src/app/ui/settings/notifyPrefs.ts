@@ -5,7 +5,7 @@
 // the `HH:MM` a time input speaks, the week the quiet-hours form shows, the
 // zone it starts from, and the state line's words.
 
-import type { PushMode, QuietHours } from "../../../core/jmap/types";
+import type { PushMode, QuietHours } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 
 /** Minutes after midnight → `HH:MM`, the value an `<input type="time">` takes. */

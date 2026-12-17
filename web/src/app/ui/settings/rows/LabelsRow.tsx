@@ -23,9 +23,9 @@ import type { JSX } from "react";
 
 import { t } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
-import type { Label } from "../../../../core/jmap/types";
-import { labelNameProblem, owningArea } from "../../../../core/labelNames";
-import type { LabelNameProblem } from "../../../../core/labelNames";
+import type { Label } from "@mailroom/client-core/jmap";
+import { labelNameProblem, owningArea } from "@mailroom/client-core/mail";
+import type { LabelNameProblem } from "@mailroom/client-core/mail";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { SettingsLink } from "../SettingsLink";
 

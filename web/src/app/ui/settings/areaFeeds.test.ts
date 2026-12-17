@@ -17,7 +17,7 @@
 import { describe, expect, it } from "vitest";
 
 import { feedPatch, labelsInNoArea, movedByOne, rulesForArea } from "./areaFeeds";
-import type { Area, CategoryTab, Label, Rule } from "../../../core/jmap/types";
+import type { Area, CategoryTab, Label, Rule } from "@mailroom/client-core/jmap";
 
 const L_OWN = "01JBQZ3K7WX2N4Y6P8R0S1T2L0";
 const L_A = "01JBQZ3K7WX2N4Y6P8R0S1T2LA";

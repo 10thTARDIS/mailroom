@@ -26,7 +26,7 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { LearnedSortingStatus, LearningStatus, LearningStatusSender } from "../../../../core/jmap/types";
+import type { LearnedSortingStatus, LearningStatus, LearningStatusSender } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";

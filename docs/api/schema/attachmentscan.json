@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:attachmentscan",
+  "methods": {
+    "Email/releaseAttachment": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "id": { "type": "string" },
+          "partId": { "type": "string" },
+          "revoke": { "type": "boolean", "default": false }
+        },
+        "required": ["id", "partId"]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "newState": { "type": "string" },
+          "released": { "type": "boolean" },
+          "affectedEmailIds": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["accountId", "newState", "released", "affectedEmailIds"],
+        "additionalProperties": true
+      }
+    }
+  }
+}

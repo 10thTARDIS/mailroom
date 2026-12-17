@@ -7,10 +7,10 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { exactDateProblem } from "../../../../core/keyLifecycle";
-import { MAX_KEY_DAYS, expiryFact, extendDays, keyDateLong } from "../../../../core/userKeys";
-import type { KeyActionError } from "../../../../core/userKeys";
-import type { UserKey } from "../../../../core/jmap/types";
+import { exactDateProblem } from "@mailroom/client-core/mail";
+import { MAX_KEY_DAYS, expiryFact, extendDays, keyDateLong } from "@mailroom/client-core/mail";
+import type { KeyActionError } from "@mailroom/client-core/mail";
+import type { UserKey } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import { ExpiryDateField } from "./ExpiryDateField";
 import { KeyDialog } from "./KeyDialog";

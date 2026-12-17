@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { FollowUpItem, FollowUpSettings, Id } from "../../../core/jmap/types";
+import type { FollowUpItem, FollowUpSettings, Id } from "@mailroom/client-core/jmap";
 
 /** The least time between two refreshes caused by syncs. */
 export const FOLLOW_UP_REFRESH_MS = 60_000;

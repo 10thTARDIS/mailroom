@@ -18,8 +18,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { JSX } from "react";
 
-import type { MirrorStats } from "../../../../core/offlineMirror";
-import type { OfflineMirror } from "../../../../core/offlineMirror";
+import type { MirrorStats } from "@mailroom/client-core/host";
+import type { OfflineMirror } from "@mailroom/client-core/host";
 import { t, tCount } from "../../../i18n";
 import { offlineMirror } from "../../../offline";
 import { useApp } from "../../../state";

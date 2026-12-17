@@ -1149,7 +1149,7 @@ func sanitizeFilename(s string) string {
 			// by whoever sent the mail.
 			//
 			// Dropped rather than substituted, and the ranges are deliberately
-			// the same two as web/src/core/hostileText.ts's BIDI_RANGES: the
+			// the same two as packages/client-core/src/hostileText.ts's BIDI_RANGES: the
 			// client strips what it RENDERS, this strips what gets SAVED, and a
 			// name that disagreed between the two would be its own confusion.
 			continue

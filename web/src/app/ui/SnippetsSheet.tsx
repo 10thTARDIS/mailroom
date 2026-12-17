@@ -29,7 +29,7 @@
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
 
-import type { ComposeSnippet, Id } from "../../core/jmap/types";
+import type { ComposeSnippet, Id } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 

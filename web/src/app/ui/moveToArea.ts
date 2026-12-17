@@ -23,12 +23,12 @@
 // Batching is the actions layer's: `relabel` queues one Email/set patch per
 // message and the queue drains them in SET_CHUNK-sized Email/set calls.
 
-import { invertChanges, refileChanges } from "../../core/refile";
-import type { MailActions } from "../../core/actions";
-import type { Id } from "../../core/jmap/types";
-import type { MailStore } from "../../core/store";
-import { effectiveEmail } from "../../core/store";
-import type { SyncEngine } from "../../core/sync";
+import { invertChanges, refileChanges } from "@mailroom/client-core/mail";
+import type { MailActions } from "@mailroom/client-core/sync";
+import type { Id } from "@mailroom/client-core/jmap";
+import type { MailStore } from "@mailroom/client-core/sync";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import type { SyncEngine } from "@mailroom/client-core/sync";
 import { t } from "../i18n";
 import type { Toast } from "../state";
 

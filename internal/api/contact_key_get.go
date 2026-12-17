@@ -215,9 +215,14 @@ type contactKeySetArgs struct {
 	Create    map[string]json.RawMessage `json:"create"`
 	Update    map[string]json.RawMessage `json:"update"`
 	Destroy   []string                   `json:"destroy"`
+	IfInState *string                    `json:"ifInState"`
 }
 
 func (a *API) contactKeySet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "ContactKey/set"); mErr != nil {
+		return nil, mErr
+	}
 	var args contactKeySetArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -259,6 +264,11 @@ func (a *API) contactKeySet(ctx context.Context, userID ulid.ULID, rawArgs json.
 		var err error
 		if res.OldState, err = render(tx); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		// RFC 8620 section 5.3: a mismatched ifInState refuses the whole call,
+		// before anything is removed (#241: this argument was not read).
+		if args.IfInState != nil && *args.IfInState != res.OldState {
+			return &MethodError{Type: errStateMismatch}
 		}
 		for _, raw := range args.Destroy {
 			id, perr := ulid.Parse(raw)

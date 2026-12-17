@@ -38,7 +38,7 @@ func (a *API) SetSyncNow(f func(userID ulid.ULID, only *ulid.ULID) ([]SyncNowOut
 //
 // A person's request, never a key's: a check is a pass against the provider.
 func (a *API) accountSyncNow(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, "Account/syncNow"); mErr != nil {
 		return nil, mErr
 	}
 	var args struct {

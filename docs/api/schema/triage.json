@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "capability": "urn:mailroom:triage",
+  "methods": {
+    "Triage/get": {
+      "arguments": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "activeVersion": {
+            "type": "integer"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "integer"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "parentVersion": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "version",
+                "active",
+                "createdAt",
+                "parentVersion"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "activeVersion",
+          "versions"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Triage/set": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "reset": {
+            "type": "boolean"
+          },
+          "rollbackTo": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "activeVersion": {
+            "type": "integer"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "integer"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "parentVersion": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "version",
+                "active",
+                "createdAt",
+                "parentVersion"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "activeVersion",
+          "versions"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Triage/correct": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "corrections": {
+            "type": "object",
+            "maxProperties": 1000,
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "important",
+                "notImportant"
+              ]
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "corrected": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notCorrected": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "corrected",
+          "notCorrected"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Triage/open": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "emailIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "opened": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notOpened": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "opened",
+          "notOpened"
+        ],
+        "additionalProperties": true
+      }
+    }
+  }
+}

@@ -245,6 +245,11 @@ func (a *API) SessionHandler(w http.ResponseWriter, r *http.Request) {
 	accountsCap := map[string]any{"oauthProviders": a.oauthProviders()}
 	capabilities[capAccounts] = accountsCap
 	acctCaps[capAccounts] = accountsCap
+	capabilities[capServer] = map[string]any{"version": a.serverVersion}
+	// Revision and stability on every Mailroom capability (ADR-060 section
+	// 3.2-3.3), after the live values above, in both maps.
+	versionCapabilities(capabilities)
+	versionCapabilities(acctCaps)
 	acct := Account{
 		Name:                profile.Email,
 		IsPersonal:          true,
@@ -328,6 +333,13 @@ func keyIsReadOnly(p *keyPrincipal) bool {
 // WithPublicOrigin sets the origin (scheme://host[:port], no path) the session's
 // apiUrl, downloadUrl, uploadUrl and eventSourceUrl are built on. Empty means
 // each session is built on the origin of the request that asked for it.
+// WithServerVersion sets the version urn:mailroom:server reports (ADR-060
+// section 3.2): for display and bug reports, never for a client to branch on.
+// Empty when the build carries none.
+func WithServerVersion(v string) Option {
+	return func(a *API) { a.serverVersion = v }
+}
+
 func WithPublicOrigin(origin string) Option {
 	return func(a *API) { a.publicOrigin = origin }
 }

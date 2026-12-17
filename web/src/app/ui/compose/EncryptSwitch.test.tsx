@@ -10,15 +10,15 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { RecipientKeyInfo } from "../../../core/jmap/types";
+import type { RecipientKeyInfo } from "@mailroom/client-core/jmap";
 import {
   CAPTURED_AT,
   LOOKUP_ALICE_SOON,
   LOOKUP_CAROL_EXPIRED,
   LOOKUP_NO_KEY,
-} from "../../../core/keyFixtures.testdata";
-import { C1_CAPTURED_AT, C1_LOOKUP_CAROL_EXPIRED } from "../../../core/keyHistoryFixtures.testdata";
-import type { ComposeRefreshResult } from "../../../core/keyLifecycle";
+} from "../../../../../packages/client-core/src/keyFixtures.testdata";
+import { C1_CAPTURED_AT, C1_LOOKUP_CAROL_EXPIRED } from "../../../../../packages/client-core/src/keyHistoryFixtures.testdata";
+import type { ComposeRefreshResult } from "@mailroom/client-core/mail";
 import { EncryptSwitch } from "./EncryptSwitch";
 import type { EncryptOffer } from "./encryptOffer";
 

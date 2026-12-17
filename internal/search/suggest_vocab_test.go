@@ -9,7 +9,7 @@ import (
 )
 
 // TestSearchSuggestVocabularyMatchesParser pins the web client's `is:`/`has:`
-// autocomplete vocabulary (web/src/core/searchSuggest.ts IS_VALUES/HAS_VALUES)
+// autocomplete vocabulary (packages/client-core/src/searchSuggest.ts IS_VALUES/HAS_VALUES)
 // against this package's own flagAtom (parse.go) — the parser that actually
 // decides what those two operators accept.
 //
@@ -40,7 +40,7 @@ import (
 // an operator the parser does not know is not an operator at all — `nope:x`
 // silently searches the text "nope:x" — which is the same failure one level up.
 func TestSearchSuggestVocabularyMatchesParser(t *testing.T) {
-	const path = "../../web/src/core/searchSuggest.ts"
+	const path = "../../packages/client-core/src/searchSuggest.ts"
 	src, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)

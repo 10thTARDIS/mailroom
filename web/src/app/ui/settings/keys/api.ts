@@ -7,10 +7,10 @@
 
 import { useMemo } from "react";
 
-import type { ImportKeyOutcome } from "../../../../core/keyImport";
-import { replaceLeftNewKey } from "../../../../core/keyLifecycle";
-import { keyErrorOf, keyOutcome, keySetErrorOf } from "../../../../core/userKeys";
-import type { KeyActionError, KeyOutcome } from "../../../../core/userKeys";
+import type { ImportKeyOutcome } from "@mailroom/client-core/mail";
+import { replaceLeftNewKey } from "@mailroom/client-core/mail";
+import { keyErrorOf, keyOutcome, keySetErrorOf } from "@mailroom/client-core/mail";
+import type { KeyActionError, KeyOutcome } from "@mailroom/client-core/mail";
 import type {
   Contact,
   ContactKeyEvent,
@@ -20,7 +20,7 @@ import type {
   KeyExpiryArg,
   UserKeyReplaceResult,
   UserKeyUpdated,
-} from "../../../../core/jmap/types";
+} from "@mailroom/client-core/jmap";
 import { useApp } from "../../../state";
 
 export type RevokeReason = "compromised" | "superseded" | "retired";

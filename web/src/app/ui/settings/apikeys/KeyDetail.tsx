@@ -26,9 +26,9 @@ import { SettingsLink } from "../SettingsLink";
 import { useEffect, useId, useState } from "react";
 import type { JSX } from "react";
 
-import type { ApiKey, Id, OAuthFamily } from "../../../../core/jmap/types";
+import type { ApiKey, Id, OAuthFamily } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
-import { keyDateLong } from "../../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { clockText } from "../../desk/format";
 import { KeyConfirmDialog } from "../keys/KeyDialog";
 import { Activity } from "./Activity";

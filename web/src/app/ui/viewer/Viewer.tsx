@@ -43,8 +43,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { effectiveEmail } from "../../../core/store";
-import { senderIdentity, senderText, stripBidiControls } from "../../../core/hostileText";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import { senderIdentity, senderText, stripBidiControls } from "@mailroom/client-core/mail";
 import { withCompose } from "../../../core/routes";
 import { navigate, useRoute } from "../../routing";
 import { useApp, useMailState } from "../../state";

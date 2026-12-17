@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { LearnedSender, LearnedSenderEvidence } from "../../../core/jmap/types";
+import type { LearnedSender, LearnedSenderEvidence } from "@mailroom/client-core/jmap";
 import { forgetScope, learnedSenderSentence, showTrust, trustUseless } from "./learnedSender";
 
 const names: Record<string, string> = { AU: "Updates", AN: "News" };

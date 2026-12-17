@@ -22,7 +22,7 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import type { Account } from "../../core/jmap/types";
+import type { Account } from "@mailroom/client-core/jmap";
 import { accountsNeedingReconnect, reconnectDismissKey } from "../../core/oauth";
 import { t } from "../i18n";
 import { navigate } from "../routing";

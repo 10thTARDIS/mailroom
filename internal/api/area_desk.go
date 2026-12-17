@@ -38,7 +38,7 @@ import (
 const maxDeskSections = 100
 
 // deskSectionDefaultLimit is a section's window when the request names none —
-// the web client's list page (web/src/core/sync.ts PAGE_SIZE).
+// the web client's list page (packages/client-core/src/sync.ts PAGE_SIZE).
 const deskSectionDefaultLimit = 50
 
 // maxDeskSectionLimit caps one section's window at the session's advertised

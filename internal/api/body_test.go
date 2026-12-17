@@ -283,7 +283,7 @@ func TestBuildEmailBodyExposesCidForInlineImage(t *testing.T) {
 
 // format=flowed / delsp (RFC 3676) ride the Content-Type parameters and are
 // exposed on the part so a client can un-flow the text before display (#890,
-// web/src/core/flowed.ts).
+// packages/client-core/src/flowed.ts).
 func TestBuildEmailBodyExposesFlowedParameters(t *testing.T) {
 	raw := "From: a@example.com\r\n" +
 		"Content-Type: multipart/mixed; boundary=b\r\n\r\n" +
