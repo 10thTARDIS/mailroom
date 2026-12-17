@@ -28,10 +28,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { latestRevision } from "../../../core/draftLineage";
-import type { Id } from "../../../core/jmap/types";
-import { effectiveEmail } from "../../../core/store";
-import type { EffectiveEmail } from "../../../core/store";
+import { latestRevision } from "@mailroom/client-core/mail";
+import type { Id } from "@mailroom/client-core/jmap";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import type { ComposeRef } from "../../../core/routes";
 import { withCompose } from "../../../core/routes";
 import { currentRoute, leaveTo, navigate, useListRoute, useRoute } from "../../routing";

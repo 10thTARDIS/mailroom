@@ -30,8 +30,8 @@ import {
   USER_KEY_BOUND,
   USER_KEY_REVOKED,
   USER_KEY_TEN_DAYS,
-} from "../../../../core/keyFixtures.testdata";
-import type { Identity, UserKey } from "../../../../core/jmap/types";
+} from "../../../../../../packages/client-core/src/keyFixtures.testdata";
+import type { Identity, UserKey } from "@mailroom/client-core/jmap";
 import type { KeysApi } from "../keys/api";
 import { KeysBody, keysStateText } from "./KeysRow";
 import type { KeysReading } from "./KeysRow";

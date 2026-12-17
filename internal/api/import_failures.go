@@ -100,16 +100,16 @@ func importFailuresOf(ctx context.Context, tx *store.UserTx, accountID ulid.ULID
 }
 
 func (a *API) accountRetryImportFailures(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	return a.importFailures(ctx, userID, rawArgs, (*store.UserTx).RetryIngestFailures)
+	return a.importFailures(ctx, userID, rawArgs, "Account/retryImportFailures", (*store.UserTx).RetryIngestFailures)
 }
 
 func (a *API) accountDismissImportFailures(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	return a.importFailures(ctx, userID, rawArgs, (*store.UserTx).DismissIngestFailures)
+	return a.importFailures(ctx, userID, rawArgs, "Account/dismissImportFailures", (*store.UserTx).DismissIngestFailures)
 }
 
-func (a *API) importFailures(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage,
+func (a *API) importFailures(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage, method string,
 	act func(*store.UserTx, context.Context, ulid.ULID, []store.IngestFailureRef) (int64, error)) (json.RawMessage, *MethodError) {
-	if mErr := sessionOnlyGuard(ctx); mErr != nil {
+	if mErr := sessionOnlyGuard(ctx, method); mErr != nil {
 		return nil, mErr
 	}
 	var args stuckArgs // the same shape as stuck changes

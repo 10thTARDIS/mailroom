@@ -28,9 +28,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { formatWake } from "../../../core/snooze";
+import { formatWake } from "@mailroom/client-core/mail";
 import { withCompose } from "../../../core/routes";
-import type { Id } from "../../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 import { navigate, useRoute } from "../../routing";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";

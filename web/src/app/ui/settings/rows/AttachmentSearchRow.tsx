@@ -24,7 +24,7 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { AttachmentSearchStatus } from "../../../../core/jmap/types";
+import type { AttachmentSearchStatus } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 

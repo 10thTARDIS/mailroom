@@ -23,8 +23,8 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import type { Email } from "../../../core/jmap/types";
-import { stripBidiControls } from "../../../core/hostileText";
+import type { Email } from "@mailroom/client-core/jmap";
+import { stripBidiControls } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";

@@ -1,0 +1,5 @@
+node_modules/
+*.tgz
+# Written by the script when it installs the tarball; the committed lockfile
+# covers only the test runner.
+.npm-cache/

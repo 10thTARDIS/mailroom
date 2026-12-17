@@ -197,15 +197,40 @@ func requestAddr(r *http.Request) string {
 // a key. A context that names a key but carries no policy is refused here too,
 // so a route that some day skips keyPolicyGate still cannot run a key's call
 // unchecked.
+//
+// It switches on the request's typed principal (ADR-061 section 6), and the
+// "no key policy means a session with a person's whole authority" default does
+// not apply to a device: a device's call meets its method's device decision
+// (devicePolicies, deny by default), a deviceOnly method is refused to a
+// browser session, and a context whose principal contradicts itself is refused.
 func (a *API) invoke(ctx context.Context, userID ulid.ULID, name string, args json.RawMessage, fn methodFn) (json.RawMessage, *MethodError) {
 	p := principalFrom(ctx)
+	pr := auth.PrincipalFromContext(ctx)
+	if pr.Kind == auth.PrincipalUnknown {
+		return nil, forbidden("this request has no valid principal")
+	}
 	if _, isKey := auth.APIKeyIDFromContext(ctx); isKey && p == nil {
 		return nil, &MethodError{Type: errForbidden, Description: "this request carries no enforced API key policy"}
 	}
-	if p == nil {
+	if p != nil {
+		if pr.Kind == auth.PrincipalAppDevice {
+			return nil, forbidden("a device is not an API key")
+		}
+		return a.runKeyCall(ctx, userID, p, name, args, fn)
+	}
+	switch pr.Kind {
+	case auth.PrincipalAppDevice:
+		if mErr := deviceGuard(ctx, name); mErr != nil {
+			return nil, mErr
+		}
+		return fn(ctx, userID, args)
+	case auth.PrincipalSession:
+		if pol, ok := keyPolicies[name]; ok && pol.deviceOnly {
+			return nil, forbidden(name + " is available only to the Mailroom app")
+		}
 		return fn(ctx, userID, args)
 	}
-	return a.runKeyCall(ctx, userID, p, name, args, fn)
+	return nil, forbidden("this request has no valid principal")
 }
 
 func forbidden(desc string) *MethodError { return &MethodError{Type: errForbidden, Description: desc} }

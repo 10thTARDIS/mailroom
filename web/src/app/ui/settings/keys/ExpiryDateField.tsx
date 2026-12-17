@@ -25,7 +25,7 @@ import {
   exactDateBounds,
   exactDateExpiresSoon,
   exactDateProblem,
-} from "../../../../core/keyLifecycle";
+} from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 
 export function ExpiryDateField({

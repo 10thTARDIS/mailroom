@@ -20,8 +20,8 @@
 // searchHistory.ts make, for the same reason. A wizard that threw because it
 // could not remember a draft plan would be worse than one that forgot it.
 
-import { MemoryStorage } from "../../../core/storage";
-import type { KeyValueStorage } from "../../../core/storage";
+import { MemoryStorage } from "@mailroom/client-core/host";
+import type { KeyValueStorage } from "@mailroom/client-core/host";
 
 /** The one fallback, shared: with no host storage the memory still works for the
  * life of the page, which is exactly long enough for one pass through a wizard. */

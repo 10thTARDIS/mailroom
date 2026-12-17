@@ -13,9 +13,9 @@
 
 import type { JSX } from "react";
 
-import type { ApiKeyEvent, ApiKeysCapability, SuppressedRefusal } from "../../../../core/jmap/types";
+import type { ApiKeyEvent, ApiKeysCapability, SuppressedRefusal } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
-import { keyDateLong } from "../../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { clockText } from "../../desk/format";
 import { eventText, suppressedIsWarn, suppressedText } from "./model";
 import { Untrusted } from "./Untrusted";

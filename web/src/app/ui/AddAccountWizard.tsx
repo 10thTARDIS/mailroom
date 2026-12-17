@@ -25,7 +25,7 @@ import type { JSX } from "react";
 import { useApp } from "../state";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
-import type { Account, SetError, SetResult } from "../../core/jmap/types";
+import type { Account, SetError, SetResult } from "@mailroom/client-core/jmap";
 
 type Phase = "form" | "validating" | "done";
 

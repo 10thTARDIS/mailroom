@@ -22,7 +22,7 @@
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
 
-import type { Id, SavedSearch } from "../../core/jmap/types";
+import type { Id, SavedSearch } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 

@@ -18,7 +18,7 @@
 // counted) and returns the order they are drawn in. No React, no measurement,
 // nothing that knows a pixel.
 
-import type { Id } from "../../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 
 /**
  * One drawn row of the desk, whatever kind of thing it is.

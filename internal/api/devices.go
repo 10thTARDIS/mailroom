@@ -73,6 +73,37 @@ type deviceObject struct {
 	LastSeenAt  string `json:"lastSeenAt"`
 	LastAddr    string `json:"lastAddr"`
 	IsCurrent   bool   `json:"isCurrent"`
+	// Additive properties (ADR-061 section 5, ADR-060 section 3.4). Kind is
+	// "browser" or "app"; Expired is set for an app whose newest refresh token
+	// has expired (it is listed so the user can see it, and refused); the rest
+	// are an app's own. ClientName and DeviceName are text the app supplied
+	// (cleaned when stored) and are shown as given by the app, never as markup.
+	Kind       string `json:"kind"`
+	Expired    bool   `json:"expired"`
+	ClientName string `json:"clientName,omitempty"`
+	ClientHost string `json:"clientHost,omitempty"`
+	DeviceName string `json:"deviceName,omitempty"`
+	Platform   string `json:"platform,omitempty"`
+}
+
+// deviceObjectOf renders one live session row.
+func deviceObjectOf(r store.SessionRow, current ulid.ULID) deviceObject {
+	o := deviceObject{
+		ID:         r.ID.String(),
+		CreatedAt:  jmapDate(r.CreatedAt),
+		LastSeenAt: jmapDate(r.LastSeenAt),
+		LastAddr:   r.LastAddr,
+		IsCurrent:  r.ID == current,
+		Kind:       "browser",
+	}
+	if r.Kind == store.SessionKindApp {
+		o.Kind, o.Expired = "app", r.Expired
+		o.Description = r.ClientName + " on " + r.DeviceName
+		o.ClientName, o.ClientHost, o.DeviceName, o.Platform = r.ClientName, r.ClientHost, r.DeviceName, r.Platform
+		return o
+	}
+	o.Description = describeUserAgent(r.UserAgent)
+	return o
 }
 
 type deviceGetResult struct {
@@ -95,10 +126,12 @@ func (a *API) signedInDeviceGet(ctx context.Context, userID ulid.ULID, rawArgs j
 	}
 	res := deviceGetResult{AccountID: userID.String(), List: []deviceObject{}, NotFound: []string{}}
 
+	// Dev-auth has no browser sessions, so its list holds only app devices (ADR-061
+	// section 9) and nothing is "current" for its browser.
 	cur, hasSession := auth.SessionFromContext(ctx)
-	if !hasSession {
-		// Dev-auth has no sessions: an empty list, and every requested id is
-		// simply not there.
+	if !hasSession && a.store == nil {
+		// No session and no database (a unit test, or a wiring without one): there
+		// is nothing to list.
 		if args.IDs != nil {
 			res.NotFound = append(res.NotFound, *args.IDs...)
 		}
@@ -126,14 +159,7 @@ func (a *API) signedInDeviceGet(ctx context.Context, userID ulid.ULID, rawArgs j
 	ids := make([]string, 0, len(rows))
 	for _, r := range rows {
 		ids = append(ids, r.ID.String())
-		res.List = append(res.List, deviceObject{
-			ID:          r.ID.String(),
-			Description: describeUserAgent(r.UserAgent),
-			CreatedAt:   jmapDate(r.CreatedAt),
-			LastSeenAt:  jmapDate(r.LastSeenAt),
-			LastAddr:    r.LastAddr,
-			IsCurrent:   r.ID == cur.ID,
-		})
+		res.List = append(res.List, deviceObjectOf(r, cur.ID))
 	}
 	res.State = devicesState(ids)
 	return mustMarshal(res), nil
@@ -192,13 +218,28 @@ func (a *API) signedInDeviceSet(ctx context.Context, userID ulid.ULID, rawArgs j
 	}
 
 	cur, hasSession := auth.SessionFromContext(ctx)
-	if !hasSession {
+	if !hasSession && a.store == nil {
 		for _, id := range args.Destroy {
 			if id != othersToken {
 				res.NotDestroyed[id] = SetError{Type: setNotFound}
 			}
 		}
 		return mustMarshal(res), nil
+	}
+	isDevice := auth.PrincipalFromContext(ctx).Kind == auth.PrincipalAppDevice
+	if isDevice {
+		// An app may sign ITSELF out and no other session (ADR-061 section 6a):
+		// destroying another session, or every other one, is refused here, in the
+		// handler, whatever invoke decided.
+		var own []string
+		for _, id := range args.Destroy {
+			if id == cur.ID.String() {
+				own = append(own, id)
+				continue
+			}
+			res.NotDestroyed[id] = SetError{Type: setForbidden, Description: "a device can only sign itself out"}
+		}
+		args.Destroy = own
 	}
 
 	var (
@@ -210,7 +251,9 @@ func (a *API) signedInDeviceSet(ctx context.Context, userID ulid.ULID, rawArgs j
 	)
 	for _, id := range args.Destroy {
 		if id == othersToken {
-			others = true
+			// Without a session there is no "the others" to keep: dev-auth's
+			// browser has none, and "*others*" there does nothing (ADR-048 section 6).
+			others = hasSession
 			continue
 		}
 		sid, err := ulid.Parse(id)
@@ -270,11 +313,47 @@ func (a *API) signedInDeviceSet(ctx context.Context, userID ulid.ULID, rawArgs j
 		}
 		seen[id] = true
 		res.Destroyed = append(res.Destroyed, id.String())
+		a.limiter.ForgetDevice(userID, id) // a browser's id matches no bucket: harmless
 		if ct := sealed[id]; len(ct) > 0 && a.sessionRevoker != nil {
 			a.sessionRevoker(userID, id, ct)
 		}
 	}
 	return mustMarshal(res), nil
+}
+
+// appDeviceGet is AppDevice/get: the calling app's own device. It is deviceOnly
+// (agent_scopes.go): an API key, an OAuth agent token and a browser session are
+// all refused before it runs.
+func (a *API) appDeviceGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	var args struct {
+		AccountID string `json:"accountId"`
+	}
+	if err := json.Unmarshal(rawArgs, &args); err != nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
+	}
+	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
+		return nil, mErr
+	}
+	pr := auth.PrincipalFromContext(ctx)
+	if pr.Kind != auth.PrincipalAppDevice {
+		return nil, forbidden("AppDevice/get is available only to the Mailroom app")
+	}
+	var rows []store.SessionRow
+	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+		var err error
+		if rows, err = tx.ListLiveSessions(ctx); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		return nil
+	}); mErr != nil {
+		return nil, mErr
+	}
+	for _, r := range rows {
+		if r.ID == pr.Session.ID {
+			return mustMarshal(map[string]any{"accountId": userID.String(), "device": deviceObjectOf(r, r.ID)}), nil
+		}
+	}
+	return nil, forbidden("this device is no longer signed in")
 }
 
 // ---- user agent description ------------------------------------------------

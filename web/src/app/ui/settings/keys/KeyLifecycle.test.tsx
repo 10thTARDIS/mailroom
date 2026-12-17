@@ -46,8 +46,8 @@ import {
   C1_REFRESH_ALICE_DIFFERENT,
   C1_REFRESH_CAROL_RENEWED,
   C1_REPLACE,
-} from "../../../../core/keyHistoryFixtures.testdata";
-import type { HeldContactKey, Identity, UserKey } from "../../../../core/jmap/types";
+} from "../../../../../../packages/client-core/src/keyHistoryFixtures.testdata";
+import type { HeldContactKey, Identity, UserKey } from "@mailroom/client-core/jmap";
 import type { KeysApi } from "./api";
 import { KeysBody } from "../rows/KeysRow";
 import type { KeysReading } from "../rows/KeysRow";

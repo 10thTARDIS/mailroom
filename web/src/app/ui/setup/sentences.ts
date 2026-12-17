@@ -19,7 +19,7 @@
 // leave the sentence silent about the only number that changes anything on the
 // provider, which is the number the reader is most anxious about.
 
-import type { FolderCensus, SetupCounts } from "../../../core/jmap/types";
+import type { FolderCensus, SetupCounts } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../i18n";
 
 /** How clauses are joined, and the desk's own separator. */

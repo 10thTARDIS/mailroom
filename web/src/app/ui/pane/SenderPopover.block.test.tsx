@@ -17,10 +17,10 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Contact, Email, Id, Mailbox } from "../../../core/jmap/types";
-import { MailStore, effectiveEmail } from "../../../core/store";
-import type { EffectiveEmail } from "../../../core/store";
-import type { View } from "../../../core/views";
+import type { Contact, Email, Id, Mailbox } from "@mailroom/client-core/jmap";
+import { MailStore, effectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
 
 const store = new MailStore(null);
 const ADDRESS = "pest@example.com";

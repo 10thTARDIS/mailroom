@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { RecipientKeyInfo } from "../../../core/jmap/types";
+import type { RecipientKeyInfo } from "@mailroom/client-core/jmap";
 import { addressesToLookUp, encryptOffer, type EncryptOfferInput } from "./encryptOffer";
 
 const usable = (address: string): RecipientKeyInfo => ({

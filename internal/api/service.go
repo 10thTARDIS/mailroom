@@ -319,6 +319,10 @@ const maxUploadBytes = 50 << 20 // 50 MiB
 // of it to that user.
 type API struct {
 	store *store.Store
+	// serverVersion is what urn:mailroom:server reports (WithServerVersion).
+	serverVersion string
+	// appChanges reports changed first-party app documents to admins (ADR-061).
+	appChanges AppClientChangeStatus
 	// trustedAuthservIDs gates the auth half of the selfSpoof warning (#414).
 	// Empty means no Authentication-Results header is believed for that
 	// decision — fail-safe: the warning fires rather than being suppressed.
@@ -782,6 +786,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"OAuthFamily/set":               a.oauthFamilySet,
 		"PendingAction/get":             a.pendingGet,
 		"PendingAction/set":             a.pendingSet,
+		"AppDevice/get":                 a.appDeviceGet,
 	}
 	return a
 }
@@ -812,7 +817,11 @@ func (a *API) Handler() http.Handler {
 	// Per-user rate limiting wraps the whole surface, inside nosniff so even a 429
 	// carries the hardening headers. It sits here (behind the auth middleware that
 	// mounts this handler) so it reads the authenticated user id, never a param.
-	return nosniff(a.limiter.middleware(a.keyPolicyGate(mux)))
+	//
+	// The principal gate (ADR-061 section 6) is outermost: a request whose
+	// principal contradicts itself, or a device off its route list, is refused
+	// before the limiter spends anything on it.
+	return nosniff(a.principalGate(a.limiter.middleware(a.keyPolicyGate(mux))))
 }
 
 // nosniff puts X-Content-Type-Options on EVERY response the JMAP surface makes,

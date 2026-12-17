@@ -625,6 +625,12 @@ func (a *API) pendingSet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 	if principalFrom(ctx) != nil {
 		return nil, forbidden("approving or denying a request is for a person, never a key")
 	}
+	// A device is refused too (ADR-061 section 6a): a thief holding a phone must
+	// not release an agent's held send or delete. This is the handler-level
+	// check, independent of invoke.
+	if mErr := deviceGuard(ctx, "PendingAction/set"); mErr != nil {
+		return nil, mErr
+	}
 	var args emailSetArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}

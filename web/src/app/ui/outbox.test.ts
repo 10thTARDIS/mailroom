@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import sidebarSource from "./Sidebar.tsx?raw";
 import { outboxCount, outboxMissingEmailIds, outboxRows } from "./outbox";
-import type { Email, EmailSubmission, Identity } from "../../core/jmap/types";
+import type { Email, EmailSubmission, Identity } from "@mailroom/client-core/jmap";
 
 const NOW = Date.parse("2026-09-08T12:00:00Z");
 const ACC = "01JBQZ3K7WX2N4Y6P8R0S1T2A0";

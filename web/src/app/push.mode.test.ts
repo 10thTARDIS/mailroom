@@ -6,7 +6,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { JmapClient } from "../core/jmap/client";
+import type { JmapClient } from "@mailroom/client-core/jmap";
 import { disablePush, enablePush, setDeviceMode } from "./push";
 
 type Create = Record<string, Record<string, unknown>>;

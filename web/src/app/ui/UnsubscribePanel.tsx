@@ -27,7 +27,7 @@
 import { useMemo, useState } from "react";
 import type { JSX } from "react";
 
-import type { EffectiveEmail } from "../../core/store";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 

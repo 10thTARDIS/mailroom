@@ -46,3 +46,9 @@ recovery-key*
 
 # Local tool state
 .claude/
+
+# npm workspace installs (root and packages/*); web/.gitignore covers web/
+node_modules/
+
+# Operator-private Claude Code notes (deploy hosts, production route): never committed.
+CLAUDE.local.md

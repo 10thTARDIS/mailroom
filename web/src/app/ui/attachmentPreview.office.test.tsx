@@ -13,8 +13,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { BlobPreviewText } from "../../core/jmap/blobs";
-import type { EmailBodyPart } from "../../core/jmap/types";
+import type { BlobPreviewText } from "@mailroom/client-core/jmap";
+import type { EmailBodyPart } from "@mailroom/client-core/jmap";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 

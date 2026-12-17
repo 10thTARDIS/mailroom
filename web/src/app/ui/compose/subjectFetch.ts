@@ -21,7 +21,7 @@
 // never. It is a pure function because the composer is JSX and there is no DOM
 // in this project's tests (app/ui/routes/ComposeRoute.tsx wires it).
 
-import type { Id } from "../../../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 
 export type SubjectFetchPhase = "idle" | "inflight" | "done" | "failed";
 

@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { OutOfOffice } from "../../../core/jmap/types";
+import type { OutOfOffice } from "@mailroom/client-core/jmap";
 import { contactsLine, formFrom, isDrift, outOfOfficeFacts, startOfLocalDay, statusLine, updateFrom } from "./outOfOffice";
 import type { OutOfOfficeForm } from "./outOfOffice";
 

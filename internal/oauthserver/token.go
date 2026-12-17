@@ -72,6 +72,19 @@ func formBody(w http.ResponseWriter, r *http.Request) *oauthError {
 // consulted ONLY here, on the failure path (ADR-042 section 2): a client that
 // succeeds is never refused because strangers failed from the same address.
 func (s *Server) failed(w http.ResponseWriter, r *http.Request, e *oauthError) {
+	if e.code == errUseNonce {
+		// The first step of RFC 9449 section 8's dance, not a mistake: nothing is
+		// charged, and the DPoP-Nonce header (set by Token) carries the answer.
+		writeOAuthError(w, e)
+		return
+	}
+	if e.code == "temporarily_unavailable" {
+		// The provider is down, not the client wrong: nothing is charged, and the
+		// app is told to retry (it must not treat this as being signed out).
+		w.Header().Set("Retry-After", "30")
+		writeOAuthError(w, e)
+		return
+	}
 	addr := clientIP(r)
 	if blocked, retry := s.limiter.Blocked(addr); blocked {
 		w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
@@ -91,13 +104,22 @@ func (s *Server) Token() http.Handler {
 			s.failed(w, r, e)
 			return
 		}
+		// RFC 9449 section 8.2: a request that carries a proof is told the current
+		// nonce whatever the outcome, so the app's next proof can include it.
+		if s.nonces != nil && len(r.Header.Values("DPoP")) > 0 {
+			w.Header().Set("DPoP-Nonce", s.nonces.Current(s.now()))
+		}
 		var (
 			resp map[string]any
 			e    *oauthError
 		)
 		switch r.PostForm.Get("grant_type") {
 		case "authorization_code":
-			resp, e = s.codeGrant(r)
+			if _, listed := s.apps.listed(r.PostForm.Get("client_id")); listed {
+				resp, e = s.appCodeGrant(r)
+			} else {
+				resp, e = s.codeGrant(r)
+			}
 		case "refresh_token":
 			resp, e = s.refreshGrant(r)
 		case "":
@@ -231,6 +253,22 @@ func (s *Server) refreshGrant(r *http.Request) (map[string]any, *oauthError) {
 	if clientID == "" {
 		return nil, badRequest("client_id is required")
 	}
+	// A first-party client's refresh token (mrdr_) and a first-party client_id go
+	// together, and only together (ADR-061 section 6): an mrr_ token with a
+	// first-party client_id, and an mrdr_ token with any other, are invalid_grant.
+	// With app sign-in off none of this applies and the path below is unchanged.
+	if s.apps != nil {
+		_, listed := s.apps.listed(clientID)
+		isDevice := strings.HasPrefix(token, auth.DeviceRefreshPrefix)
+		if listed != isDevice {
+			return nil, badGrant("the refresh token is not valid")
+		}
+		if listed {
+			// The app's resource is <issuer>/jmap, checked in its own branch.
+			return s.appRefreshGrant(r)
+		}
+	}
+	// The agent's resource is <issuer>/mcp.
 	if res := f.Get("resource"); res != "" && !s.resourceMatches(res) {
 		return nil, &oauthError{http.StatusBadRequest, "invalid_target", "the resource must be " + s.resource}
 	}

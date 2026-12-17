@@ -11,10 +11,10 @@ import { describe, expect, it } from "vitest";
 
 import { logoutWith } from "./auth";
 import { offlineMirror } from "./offline";
-import { OFFLINE_USER_KEY, OFFLINE_WIPE_KEY } from "../core/offlineMirror";
-import { makeFakeIndexedDB } from "../core/idbShim.testdata";
-import type { Email } from "../core/jmap/types";
-import { MailStore } from "../core/store";
+import { OFFLINE_USER_KEY, OFFLINE_WIPE_KEY } from "@mailroom/client-core/host";
+import { makeFakeIndexedDB } from "../../../packages/client-core/src/idbShim.testdata";
+import type { Email } from "@mailroom/client-core/jmap";
+import { MailStore } from "@mailroom/client-core/sync";
 
 const SESSION = {
   capabilities: {},

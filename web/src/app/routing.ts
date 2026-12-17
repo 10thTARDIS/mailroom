@@ -14,7 +14,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import type { Id } from "../core/jmap/types";
+import type { Id } from "@mailroom/client-core/jmap";
 import type { InboxTab, Route } from "../core/routes";
 import { INBOX_ROUTE, escapeTarget, formatRoute, isListRoute, parseRoute } from "../core/routes";
 import type { EscapeOptions } from "../core/routes";

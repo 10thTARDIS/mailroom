@@ -13,7 +13,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isWithheld, scanStateFor, withheldReasonKey } from "./attachmentScanPolicy";
-import type { AttachmentScan } from "../../core/jmap/types";
+import type { AttachmentScan } from "@mailroom/client-core/jmap";
 
 const scan = (parts: AttachmentScan["parts"], quarantined: string[]): AttachmentScan => ({
   parts,

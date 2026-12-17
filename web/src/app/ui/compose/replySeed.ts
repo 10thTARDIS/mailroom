@@ -13,7 +13,7 @@
 // A pure function, like the rest of compose's decisions: there is no DOM test
 // harness in this project, so the part worth pinning is kept clear of JSX.
 
-import type { Identity } from "../../../core/jmap/types";
+import type { Identity } from "@mailroom/client-core/jmap";
 import type { Chip } from "./chips";
 import { replyRecipients, type ReplyMode, type ReplyParent } from "./recipients";
 

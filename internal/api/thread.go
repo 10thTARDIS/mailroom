@@ -150,6 +150,11 @@ func (a *API) threadSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawM
 			return &MethodError{Type: errServerFail, Description: err.Error()}
 		}
 		res.OldState = encodeState(state)
+		// RFC 8620 section 5.3: a mismatched ifInState refuses the whole call,
+		// before anything is applied (#241: this was parsed and ignored).
+		if args.IfInState != nil && *args.IfInState != res.OldState {
+			return &MethodError{Type: errStateMismatch}
+		}
 
 		for rawID, patch := range args.Update {
 			tid, perr := ulid.Parse(rawID)

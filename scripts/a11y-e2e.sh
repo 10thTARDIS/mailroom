@@ -70,13 +70,14 @@
 # exactly once" are the AT's business and are out of scope, stated rather than
 # implied.
 #
-# ⚠ IT NEEDS web/node_modules/axe-core/axe.min.js AND FAILS WITHOUT IT. axe is a
+# ⚠ IT NEEDS node_modules/axe-core/axe.min.js AND FAILS WITHOUT IT. axe is a
 # build-time devDependency, exact-pinned in web/package.json; nothing in web/src
-# imports it. The CI job runs `setup-node` + `npm ci --prefix web` BEFORE this
+# imports it. The repository root is an npm workspace (ADR-060), so the install
+# is hoisted to the root node_modules. The CI job runs `setup-node` + `npm ci` BEFORE this
 # script (the same shape as the `web` job) and this script `docker cp`s the one
 # file into the browser container. Locally:
 #
-#     docker run --rm -v "$PWD/web:/web" -w /web node:24-alpine npm ci
+#     docker run --rm -v "$PWD:/repo" -w /repo node:24-alpine npm ci
 #     sh scripts/a11y-e2e.sh
 #
 # A MISSING axe IS A FAILURE, NEVER A SKIP (#263's rule, #159's reason): a lint
@@ -338,17 +339,17 @@ wait_for() {
 # Both are hard dependencies of every assertion this lane makes, and a lane whose
 # instrument is missing must say so in five seconds rather than after a three
 # minute image build and a stack.
-AXE_JS="web/node_modules/axe-core/axe.min.js"
+AXE_JS="node_modules/axe-core/axe.min.js"
 if [ ! -s "$AXE_JS" ]; then
   echo "FAIL  $AXE_JS is missing, so the accessibility LINT cannot run at all." >&2
   echo "      axe-core is an exact-pinned devDependency of web/package.json; install it:" >&2
-  echo "        docker run --rm -v \"\$PWD/web:/web\" -w /web node:24-alpine npm ci" >&2
-  echo "      (CI does this with setup-node + \`npm ci --prefix web\` before this script.)" >&2
+  echo "        docker run --rm -v \"\$PWD:/repo\" -w /repo node:24-alpine npm ci" >&2
+  echo "      (CI does this with setup-node + \`npm ci\` at the root before this script.)" >&2
   echo "      This is a FAILURE and not a skip: a lint lane that skips when its linter" >&2
   echo "      is absent goes green in exactly the situation it exists to catch (#263)." >&2
   exit 3
 fi
-AXE_VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' web/node_modules/axe-core/package.json | head -1)"
+AXE_VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' node_modules/axe-core/package.json | head -1)"
 echo "--- axe-core $AXE_VERSION ($AXE_JS)"
 
 if ! docker image inspect "$CHROME_IMAGE" >/dev/null 2>&1 \

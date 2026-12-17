@@ -114,6 +114,7 @@ func (a *Authenticator) Middleware(next http.Handler, opts ...MiddlewareOption) 
 			http.SetCookie(w, reissue)
 		}
 		ctx := contextWithSession(contextWithUserID(r.Context(), ref.UserID), ref)
+		ctx = contextWithPrincipal(ctx, Principal{Kind: PrincipalSession, UserID: ref.UserID, Session: ref})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

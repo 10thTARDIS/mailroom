@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { AttachmentScan, EmailBodyPart } from "../../core/jmap/types";
+import type { AttachmentScan, EmailBodyPart } from "@mailroom/client-core/jmap";
 import { fetchableInlineRefs } from "./inlineImages";
 import { listedParts } from "./messageParts";
 

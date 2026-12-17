@@ -8,8 +8,9 @@
 *.md
 docs/
 
-# web/ IS part of the build now (the `web` stage builds it and the runtime image
-# serves it from /srv/web — Dockerfile). Only its generated output is excluded:
+# web/ and packages/ ARE part of the build (the `web` stage builds the workspace
+# and the runtime image serves it from /srv/web — Dockerfile). Only generated
+# output is excluded:
 # node_modules is reinstalled from the lockfile inside the image, and a stale
 # host-built dist/ must never shadow the one the image builds.
 **/node_modules/

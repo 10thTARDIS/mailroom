@@ -8,15 +8,15 @@
 
 import { useMemo } from "react";
 
-import { contactMethodErrorOf, contactSetErrorOf, recentMailQuery } from "../../../core/contacts";
-import type { ContactError } from "../../../core/contacts";
+import { contactMethodErrorOf, contactSetErrorOf, recentMailQuery } from "@mailroom/client-core/mail";
+import type { ContactError } from "@mailroom/client-core/mail";
 import type {
   BlockDestination,
   Contact,
   ContactMergeResult,
   ContactSeparateResult,
   Id,
-} from "../../../core/jmap/types";
+} from "@mailroom/client-core/jmap";
 import { useApp } from "../../state";
 
 export type ContactOutcome<T = undefined> = { ok: true; value: T } | { ok: false; error: ContactError };

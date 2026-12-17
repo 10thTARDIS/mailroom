@@ -629,7 +629,7 @@ func moveToMailbox() tool {
 // Areas are the owner's own arrangement of the desk (#49): a name, a
 // position and the label that IS the area. Filing a message into an area is a
 // SWAP of area labels — the target's on, every other area's own label off —
-// the same one the web client's Re-file makes (web/src/core/refile.ts),
+// the same one the web client's Re-file makes (packages/client-core/src/refile.ts),
 // because the server resolves a message's area from its labels, earliest area
 // first. What a key files is never the owner's placement evidence; that is
 // the server's rule (store.LabelByAgent), not this package's.

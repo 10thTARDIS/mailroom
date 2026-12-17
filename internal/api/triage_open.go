@@ -59,6 +59,9 @@ func (a *API) triageOpen(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 	if principalFrom(ctx) != nil {
 		return nil, forbidden("Triage/open records that a person read a message; API keys cannot call it")
 	}
+	if mErr := deviceGuard(ctx, "Triage/open"); mErr != nil {
+		return nil, mErr
+	}
 	var args triageOpenArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}

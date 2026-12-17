@@ -97,3 +97,6 @@ schemas.openxmlformats.org
 # The Microsoft Office relationship-type namespace name (a vbaProject relationship in
 # an Office text extractor test); a URI identifier, never fetched.
 schemas.microsoft.com
+
+# JSON Schema's own specification URL: every file in docs/api/schema/ names its draft in "$schema" (ADR-060 section 5). A public standard, nothing the operator hosts.
+json-schema.org

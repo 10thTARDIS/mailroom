@@ -202,7 +202,7 @@ func classifyFrom(h mime.Header) string {
 }
 
 // authNoticeShown is whether the reading pane shows a sender-authentication
-// notice for this message, and why: web/src/core/senderAuth.ts
+// notice for this message, and why: packages/client-core/src/senderAuth.ts
 // senderAuthNotice applied to what internal/api sends (authNoticeObject, whose
 // category rule is ml.AuthNoticeFor, shared with this report).
 //

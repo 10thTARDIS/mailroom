@@ -12,9 +12,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { UserKey } from "../../../../core/jmap/types";
+import type { UserKey } from "@mailroom/client-core/jmap";
 import { RevokeKeyDialog } from "./RevokeKeyDialog";
-import { USER_KEY_BOUND } from "../../../../core/keyFixtures.testdata";
+import { USER_KEY_BOUND } from "../../../../../../packages/client-core/src/keyFixtures.testdata";
 
 let host: HTMLDivElement;
 let root: Root;

@@ -746,6 +746,11 @@ services:
       MAILROOM_OAUTH: ${MAILROOM_OAUTH:-}
       MAILROOM_OAUTH_ALLOW_PRIVATE_CLIENT_HOSTS: ${MAILROOM_OAUTH_ALLOW_PRIVATE_CLIENT_HOSTS:-}
       MAILROOM_OAUTH_DCR: ${MAILROOM_OAUTH_DCR:-}
+      # First-party app sign-in (beta, off unless a client is listed). See
+      # deploy/.env.example.
+      MAILROOM_APP_CLIENTS: ${MAILROOM_APP_CLIENTS:-}
+      MAILROOM_APP_CLIENTS_ALLOW_CUSTOM_SCHEME: ${MAILROOM_APP_CLIENTS_ALLOW_CUSTOM_SCHEME:-}
+      MAILROOM_APP_SIGNIN: ${MAILROOM_APP_SIGNIN:-}
       MAILROOM_SYNC_INTERVAL: ${MAILROOM_SYNC_INTERVAL:-5m}
       # The reverse proxies whose X-Forwarded-For names a signed-in device's
       # address (#937). Empty trusts none. See deploy/.env.example.

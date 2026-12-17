@@ -51,6 +51,9 @@ func TestEveryMethodHasAKeyPolicy(t *testing.T) {
 		if pol.notForKeys {
 			kinds++
 		}
+		if pol.deviceOnly {
+			kinds++
+		}
 		if kinds != 1 {
 			t.Errorf("%s: policy is %d kinds at once, want exactly one", name, kinds)
 		}

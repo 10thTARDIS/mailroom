@@ -18,9 +18,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import { MailStore } from "../../../core/store";
-import { SyncEngine } from "../../../core/sync";
-import type { Call, CallResult, JmapClient } from "../../../core/jmap/client";
+import { MailStore } from "@mailroom/client-core/sync";
+import { SyncEngine } from "@mailroom/client-core/sync";
+import type { Call, CallResult, JmapClient } from "@mailroom/client-core/jmap";
 
 const ROW_H = 68;
 const CHROME_H = 160;

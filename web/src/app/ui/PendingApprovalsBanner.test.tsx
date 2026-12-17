@@ -12,7 +12,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { PendingAction } from "../../core/jmap/types";
+import type { PendingAction } from "@mailroom/client-core/jmap";
 import { HELD_DELETE, HOSTILE_SEND } from "./settings/apikeys/fixtures.testdata";
 
 const navigate = vi.fn();

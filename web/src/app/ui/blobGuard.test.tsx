@@ -18,8 +18,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { BlobProbe } from "../../core/jmap/blobs";
-import type { EmailBodyPart } from "../../core/jmap/types";
+import type { BlobProbe } from "@mailroom/client-core/jmap";
+import type { EmailBodyPart } from "@mailroom/client-core/jmap";
 
 const probeBlob = vi.fn(async (_url: string): Promise<BlobProbe> => ({ kind: "ok" }));
 const fetchPart = vi.fn();

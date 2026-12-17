@@ -33,7 +33,7 @@
 // that renders it supplies the account NAMES, because those come from
 // useAccounts and this module must stay testable without one.
 
-import type { Id, Identity } from "../../../core/jmap/types";
+import type { Id, Identity } from "@mailroom/client-core/jmap";
 
 /** Why an identity sits where it does — the word printed beside it. Three words,
  * not a sentence: the row is a list, and a reason that needed a clause would be

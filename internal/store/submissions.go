@@ -836,3 +836,11 @@ func scanSubmissions(rows interface {
 	}
 	return out, nil
 }
+
+// SubmissionExistsForKey reports whether a submission with this idempotency key
+// exists: a job that sends mail checks it before drafting again, so a retry
+// neither sends twice nor leaves a second draft behind.
+func (tx *UserTx) SubmissionExistsForKey(ctx context.Context, key string) (bool, error) {
+	_, ok, err := tx.submissionByIdempotencyKey(ctx, key)
+	return ok, err
+}

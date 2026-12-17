@@ -1,0 +1,4 @@
+{
+  "_comment": "Dated exceptions to the dependency gate (scripts/npm-audit-gate.cjs) for the compatibility suite's own project, which has its own lockfile so the package is installed from its tarball. Its only dependency is the test runner. Same rules as the root audit-allow.json: a GHSA id, a reason, and an expiry no more than 90 days away.",
+  "advisories": []
+}

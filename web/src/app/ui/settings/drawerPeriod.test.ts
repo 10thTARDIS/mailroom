@@ -18,7 +18,7 @@ import {
   drawerPeriodPatch,
 } from "./drawerPeriod";
 import type { DrawerPeriod } from "./drawerPeriod";
-import type { Area, DeskPreferences } from "../../../core/jmap/types";
+import type { Area, DeskPreferences } from "@mailroom/client-core/jmap";
 
 function area(over: Partial<Area> = {}): Area {
   return {

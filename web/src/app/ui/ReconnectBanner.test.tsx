@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Account } from "../../core/jmap/types";
+import type { Account } from "@mailroom/client-core/jmap";
 
 let records: Partial<Account>[] = [];
 const client = {

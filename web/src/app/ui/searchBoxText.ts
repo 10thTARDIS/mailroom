@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { View } from "../../core/views";
+import type { View } from "@mailroom/client-core/sync";
 
 /**
  * What the search box should show when the view changes, or null to leave it

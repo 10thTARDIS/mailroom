@@ -86,13 +86,16 @@ code{font-size:.875em;color:var(--muted);overflow-wrap:anywhere}
 .warn{background:var(--warn-bg);border-color:var(--warn-line)}
 .err{background:var(--err-bg);border-color:var(--err-line)}
 .new{font-weight:700}
+.facts{margin:1rem 0;display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem}
+.facts dt{font-weight:600}
+.facts dd{margin:0;overflow-wrap:anywhere}
 .sub{margin-left:1.75rem}
 .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1.5rem 0}
 button{min-height:2.75rem;padding:.5rem 1.25rem;font:inherit;cursor:pointer;border:2px solid var(--btn);border-radius:.375rem}
 button.primary{background:var(--btn);color:var(--btn-fg)}
 button.secondary{background:transparent;color:var(--fg);border-color:var(--line)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-@media (max-width:30rem){main{padding:.75rem}.actions button{flex:1 1 100%}.ask,.sub{margin-left:0}}`
+@media (max-width:30rem){main{padding:.75rem}.actions button{flex:1 1 100%}.ask,.sub{margin-left:0}.facts{grid-template-columns:1fr}.facts dd{margin-bottom:.5rem}}`
 
 func sha256Source(s string) string {
 	sum := sha256.Sum256([]byte(s))
@@ -411,6 +414,7 @@ func (s *Server) Consent() http.Handler {
 			redirect string
 			refusal  string
 			gone     bool
+			deniedCT []byte
 		)
 		err := s.st.UserTx(r.Context(), userID, func(tx *store.UserTx) error {
 			var found bool
@@ -422,6 +426,17 @@ func (s *Server) Consent() http.Handler {
 			if !found || req.DecidedAt != nil {
 				gone = true
 				return errRefused
+			}
+			if req.ClientClass == store.OAuthClassApp {
+				// A first-party app's request has no scopes to choose and no grant:
+				// its own decision (ADR-061 section 1 steps 5 and 6).
+				if s.apps == nil || s.appOff {
+					gone = true
+					return errRefused
+				}
+				rd, aerr := s.appDecision(r.Context(), tx, userID, req, action, &refusal, &gone, &deniedCT)
+				redirect = rd
+				return aerr
 			}
 			if action == "deny" {
 				if decided, err := tx.DecideOAuthRequest(r.Context(), req.ID); err != nil || !decided {
@@ -469,6 +484,11 @@ func (s *Server) Consent() http.Handler {
 		})
 		switch {
 		case err == nil:
+		case errors.Is(err, errRefused) && gone && refusal != "":
+			// A request whose provider round trip never completed (app branch): it
+			// cannot be approved, and the message says why.
+			errorPage(w, http.StatusBadRequest, refusal)
+			return
 		case errors.Is(err, errRefused) && gone:
 			errorPage(w, http.StatusBadRequest, "This approval has expired or was already used. Start again from the app.")
 			return
@@ -494,6 +514,9 @@ func (s *Server) Consent() http.Handler {
 			return
 		}
 		if redirect == "deny" {
+			if len(deniedCT) > 0 && s.dev.RevokeProvider != nil {
+				s.dev.RevokeProvider(userID, req.ID, deniedCT)
+			}
 			s.redirectError(w, r, req.RedirectURI, req.State, "access_denied", "the user denied the request")
 			return
 		}

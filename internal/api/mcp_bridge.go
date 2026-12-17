@@ -42,6 +42,9 @@ const MCPPath = "/mcp"
 // still cannot run a call as a session.
 var errMCPNeedsKey = errors.New("the MCP endpoint accepts only API keys")
 
+// errMCPDevice: a tool call made under an app's device token (ADR-061).
+var errMCPDevice = errors.New("the MCP endpoint does not accept an app's device token")
+
 // mcpUsing is every capability this server advertises: a tool's call is
 // gated by the key policy, not by the `using` list.
 var mcpUsing = func() []string {
@@ -76,6 +79,9 @@ func (b mcpBridge) Call(ctx context.Context, calls []mcp.Invocation) ([]mcp.Invo
 	userID, ok := contextUserID(ctx)
 	if !ok {
 		return nil, errMCPNeedsKey
+	}
+	if auth.PrincipalFromContext(ctx).Kind == auth.PrincipalAppDevice {
+		return nil, errMCPDevice
 	}
 	if _, isKey := keyContext(ctx); !isKey {
 		return nil, errMCPNeedsKey
@@ -215,6 +221,12 @@ func hasUpdate(args json.RawMessage) bool {
 func (a *API) mcpHandler() http.Handler {
 	inner := mcp.NewHandler(mcpBridge{a}, mcp.Options{Version: a.version, MaxRequestBytes: maxRequestBytes})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A first-party app's device token never reaches MCP (ADR-061 section 6):
+		// refused here by name, so the reason is stated and not incidental.
+		if auth.PrincipalFromContext(r.Context()).Kind == auth.PrincipalAppDevice {
+			http.Error(w, "forbidden: "+MCPPath+" does not accept an app's device token", http.StatusForbidden)
+			return
+		}
 		if _, isKey := keyContext(r.Context()); !isKey {
 			http.Error(w, "forbidden: "+MCPPath+" accepts only an API key in Authorization: Bearer",
 				http.StatusForbidden)

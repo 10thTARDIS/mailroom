@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { JSX } from "react";
-import type { CategoryTab, CategoryTabState } from "../../core/jmap/types";
-import type { View } from "../../core/views";
-import { currentTab, tabToView } from "../../core/views";
-import { stripOrder } from "../../core/categoryTabs";
+import type { CategoryTab, CategoryTabState } from "@mailroom/client-core/jmap";
+import type { View } from "@mailroom/client-core/sync";
+import { currentTab, tabToView } from "@mailroom/client-core/sync";
+import { stripOrder } from "@mailroom/client-core/mail";
 
 /**
  * The Gmail-style category-tab strip (#228).

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { foldersForAccount } from "./foldersForAccount";
-import type { Mailbox } from "../../../core/jmap/types";
+import type { Mailbox } from "@mailroom/client-core/jmap";
 
 const ACC_A = "01JBQZ3K7WX2N4Y6P8R0S1T2A0";
 const ACC_B = "01JBQZ3K7WX2N4Y6P8R0S1T2B0";

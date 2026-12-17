@@ -11,7 +11,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { Identity } from "../../../core/jmap/types";
+import type { Identity } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
 import {
   FROM_REASON_KEY,

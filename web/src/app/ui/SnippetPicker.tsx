@@ -25,8 +25,8 @@
 
 import { useMemo } from "react";
 
-import type { ComposeSnippet, Id } from "../../core/jmap/types";
-import { offeredSignatures } from "../../core/snippets";
+import type { ComposeSnippet, Id } from "@mailroom/client-core/jmap";
+import { offeredSignatures } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 
 export function SnippetPicker({

@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { EmailSubmission } from "../../../core/jmap/types";
+import type { EmailSubmission } from "@mailroom/client-core/jmap";
 
 const ACC = "01JB00000000000000000000A1";
 let submissions: Record<string, EmailSubmission> = {};

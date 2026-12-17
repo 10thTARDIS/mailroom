@@ -24,7 +24,7 @@
 //
 // NOTHING HERE WIDENS A SANITISER. It only removes.
 
-import type { BlobId } from "../../../core/jmap/types";
+import type { BlobId } from "@mailroom/client-core/jmap";
 import { isInlineImageSrc } from "../editor/uri";
 
 /** The most original TEXT a quote keeps, counted in code points. A quote is a

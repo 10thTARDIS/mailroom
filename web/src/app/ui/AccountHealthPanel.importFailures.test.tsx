@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { AccountHealth, AccountImportFailure, AccountImportFailures } from "../../core/jmap/types";
+import type { AccountHealth, AccountImportFailure, AccountImportFailures } from "@mailroom/client-core/jmap";
 
 const ACCT = "01JB00000000000000000000A1";
 const ago = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString();

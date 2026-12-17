@@ -21,7 +21,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { Contact, ContactAddress } from "../../../core/jmap/types";
+import type { Contact, ContactAddress } from "@mailroom/client-core/jmap";
 import { useApp } from "../../state";
 import { t } from "../../i18n";
 import { addChips, chipLabel, looksLikeAddress, parseChips } from "./chips";

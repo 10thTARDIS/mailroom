@@ -2,8 +2,8 @@
 
 // Pure helpers for the signed-in devices row (#937).
 
-import type { SignedInDevice } from "../../../../core/jmap/types";
-import { keyDateLong } from "../../../../core/userKeys";
+import type { SignedInDevice } from "@mailroom/client-core/jmap";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t } from "../../../i18n";
 
 /** This device first, then the most recently active. Does not mutate. */

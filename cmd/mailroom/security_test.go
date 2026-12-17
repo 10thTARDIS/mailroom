@@ -303,7 +303,20 @@ func assertNoInlineScript(t *testing.T, name, html string) {
 // this is the assertion that keeps a future "just render it, we sanitize it now"
 // from quietly landing.
 func TestWebNeverInjectsHTMLIntoOurOwnDOM(t *testing.T) {
-	src := filepath.Join(webRoot(t), "src")
+	// THE CLIENT-CORE PACKAGE IS SCANNED TOO (ADR-060). It is DOM-free and cannot
+	// reach an innerHTML sink at all (it compiles without the DOM lib), but "the
+	// compiler would stop it" is a different claim from "a test says so", and the
+	// rule is absolute: no web/ file and no packages/ file uses these sinks.
+	pkgs, err := filepath.Abs(filepath.Join("..", "..", "packages"))
+	if err != nil {
+		t.Fatalf("packages root: %v", err)
+	}
+	roots := []struct{ dir, label string }{
+		{filepath.Join(webRoot(t), "src"), "web/src"},
+	}
+	if _, err := os.Stat(pkgs); err == nil {
+		roots = append(roots, struct{ dir, label string }{pkgs, "packages"})
+	}
 	// NO EXCEPTIONS. The compose editor used to be the one counted exception
 	// (ADR-015: a contentEditable is seeded and read through innerHTML). It is
 	// Tiptap now (ADR-051): the seed goes through a schema parse, the read-back is
@@ -314,47 +327,57 @@ func TestWebNeverInjectsHTMLIntoOurOwnDOM(t *testing.T) {
 	// suite (web/src/app/ui/editor/hostilePaste.test.tsx) and the server's
 	// SanitizeOutboundHTML. See ADR-051 section 4.
 	const hostilePasteControl = "app/ui/editor/hostilePaste.test.tsx"
-	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		if ext := filepath.Ext(path); ext != ".ts" && ext != ".tsx" {
+	for _, root := range roots {
+		src, label := root.dir, root.label
+		err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				// An npm install's own code is not ours to scan (see above).
+				if d.Name() == "node_modules" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if ext := filepath.Ext(path); ext != ".ts" && ext != ".tsx" {
+				return nil
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(src, path)
+			for _, line := range strings.Split(string(b), "\n") {
+				// A comment SAYING the word is how the rule is documented (ThreadPane).
+				// A line that actually USES it is the bug.
+				trimmed := strings.TrimSpace(line)
+				if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "*") {
+					continue
+				}
+				for _, bad := range []string{"dangerouslySetInnerHTML", ".innerHTML", ".outerHTML",
+					"insertAdjacentHTML", "document.write", "createContextualFragment"} {
+					if !strings.Contains(line, bad) {
+						continue
+					}
+					// The ONE exemption: the hostile-paste suite deliberately puts markup
+					// into the live page by this route as a negative control, to prove its
+					// "nothing ran" flag can be tripped at all. Exactly this file, exactly
+					// this token; every other token stays forbidden there.
+					if bad == "createContextualFragment" && label == "web/src" && rel == filepath.FromSlash(hostilePasteControl) {
+						continue
+					}
+					t.Errorf("%s/%s uses %s:\n\t%s\n"+
+						"A message body is attacker-controlled. It is rendered in a sandboxed "+
+						"iframe (ui/messageDocument.ts) and nowhere else — see docs/hostile-content.md.",
+						label, rel, bad, trimmed)
+				}
+			}
 			return nil
-		}
-		b, err := os.ReadFile(path)
+		})
 		if err != nil {
-			return err
+			t.Fatalf("walking %s: %v", label, err)
 		}
-		rel, _ := filepath.Rel(src, path)
-		for _, line := range strings.Split(string(b), "\n") {
-			// A comment SAYING the word is how the rule is documented (ThreadPane).
-			// A line that actually USES it is the bug.
-			trimmed := strings.TrimSpace(line)
-			if strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "*") {
-				continue
-			}
-			for _, bad := range []string{"dangerouslySetInnerHTML", ".innerHTML", ".outerHTML",
-				"insertAdjacentHTML", "document.write", "createContextualFragment"} {
-				if !strings.Contains(line, bad) {
-					continue
-				}
-				// The ONE exemption: the hostile-paste suite deliberately puts markup
-				// into the live page by this route as a negative control, to prove its
-				// "nothing ran" flag can be tripped at all. Exactly this file, exactly
-				// this token; every other token stays forbidden there.
-				if bad == "createContextualFragment" && rel == filepath.FromSlash(hostilePasteControl) {
-					continue
-				}
-				t.Errorf("web/src/%s uses %s:\n\t%s\n"+
-					"A message body is attacker-controlled. It is rendered in a sandboxed "+
-					"iframe (ui/messageDocument.ts) and nowhere else — see docs/hostile-content.md.",
-					rel, bad, trimmed)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walking web/src: %v", err)
 	}
 }
 

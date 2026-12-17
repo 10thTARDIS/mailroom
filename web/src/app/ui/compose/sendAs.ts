@@ -21,7 +21,7 @@
 // through an app password goes the same way in practice but its account row
 // carries no verified address to compare against, so nothing is claimed for it.
 
-import type { Account } from "../../../core/jmap/types";
+import type { Account } from "@mailroom/client-core/jmap";
 
 export interface SendAsWarning {
   /** The address Gmail will actually send from. */

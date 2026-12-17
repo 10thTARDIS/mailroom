@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { CalendarInvite, Email } from "../../../core/jmap/types";
+import type { CalendarInvite, Email } from "@mailroom/client-core/jmap";
 
 const replyToInvite = vi.fn(async () => ({ submissionId: "S1", sendAt: new Date(Date.now() + 10_000).toISOString() }));
 const withdrawInviteReply = vi.fn(async () => true);

@@ -4,9 +4,9 @@
 // it gets, and the filter arithmetic. No message content is ever involved: an
 // entry names a message by id, and the link opens it where the viewer shows it.
 
-import type { ActivityEntry, ActivityPage, ActivitySource } from "../../../../core/jmap/types";
+import type { ActivityEntry, ActivityPage, ActivitySource } from "@mailroom/client-core/jmap";
 import type { Route } from "../../../../core/routes";
-import { keyDateLong } from "../../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
 
 /** The five filter groups, in display order. */
@@ -110,6 +110,27 @@ export function entryWords(e: ActivityEntry): EntryWords {
           return { template: withName("activity.session.expired"), name, tone: "plain" };
         default:
           return { template: withName("activity.session.out"), name, tone: "plain" };
+      }
+    }
+    case "app_device": {
+      // A first-party app (ADR-061 section 5): device is "App on Device", in the
+      // app's own words; outcome is the event.
+      const name = e.device ?? t("activity.appDevice.unknown");
+      switch (e.outcome) {
+        case "device.sign_in":
+          return { template: withName("activity.appDevice.signIn"), name, tone: "plain" };
+        case "device.sign_out":
+          return { template: withName("activity.appDevice.signOut"), name, tone: "plain" };
+        case "device.refresh_reuse":
+          return { template: withName("activity.appDevice.reuse"), name, tone: "warn" };
+        case "device.code_replay":
+          return { template: withName("activity.appDevice.replay"), name, tone: "warn" };
+        case "device.dpop_mismatch":
+          return { template: withName("activity.appDevice.keyMismatch"), name, tone: "warn" };
+        case "device.provider_refused":
+          return { template: withName("activity.appDevice.refused"), name, tone: "warn" };
+        default:
+          return { template: withName("activity.appDevice.other"), name, tone: "plain" };
       }
     }
     case "placement": {

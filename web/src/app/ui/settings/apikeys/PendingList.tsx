@@ -27,9 +27,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { Id, PendingAction } from "../../../../core/jmap/types";
+import type { Id, PendingAction } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
-import { keyDateLong } from "../../../../core/userKeys";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { clockText } from "../../desk/format";
 import { KeyDialog } from "../keys/KeyDialog";
 import type { ApiKeysApi, Decision } from "./api";

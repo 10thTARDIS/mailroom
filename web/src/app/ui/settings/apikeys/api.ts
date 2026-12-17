@@ -21,7 +21,7 @@ import type {
   PendingAction,
   SetError,
   SuppressedRefusal,
-} from "../../../../core/jmap/types";
+} from "@mailroom/client-core/jmap";
 import { useApp } from "../../../state";
 
 export type Decision =

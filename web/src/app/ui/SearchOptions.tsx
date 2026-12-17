@@ -23,8 +23,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { ATTACHMENT_VALUES, WITHIN_VALUES, formToQuery, queryToForm } from "../../core/searchForm";
-import type { Attachment, SearchFormFields, Within } from "../../core/searchForm";
+import { ATTACHMENT_VALUES, WITHIN_VALUES, formToQuery, queryToForm } from "@mailroom/client-core/mail";
+import type { Attachment, SearchFormFields, Within } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 
 interface Props {

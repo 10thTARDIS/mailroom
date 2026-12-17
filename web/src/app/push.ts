@@ -19,8 +19,8 @@
 //      and remember the server-assigned id locally so we can destroy it later.
 // Disable is the mirror: unsubscribe() in the browser, then destroy server-side.
 
-import type { JmapClient } from "../core/jmap/client";
-import type { PushMode } from "../core/jmap/types";
+import type { JmapClient } from "@mailroom/client-core/jmap";
+import type { PushMode } from "@mailroom/client-core/jmap";
 
 /** Where in the browser we stash the SERVER's subscription id (not a secret —
  * the keys never touch storage), so a later "turn off" can destroy the right row. */

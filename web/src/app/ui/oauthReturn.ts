@@ -5,8 +5,8 @@
 // history.replaceState — so a reload, a bookmark or a shared link never shows
 // the message again — and starts a sign-in by leaving for the provider.
 
-import type { Id } from "../../core/jmap/types";
-import type { JmapClient } from "../../core/jmap/client";
+import type { Id } from "@mailroom/client-core/jmap";
+import type { JmapClient } from "@mailroom/client-core/jmap";
 import { parseOAuthReturn, searchWithoutOAuth } from "../../core/oauth";
 import type { OAuthReturn } from "../../core/oauth";
 

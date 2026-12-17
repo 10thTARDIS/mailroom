@@ -29,7 +29,7 @@
 import { useId, useState } from "react";
 import type { JSX } from "react";
 
-import { isPastKey, retiredFact, titleUserIds, userIdText } from "../../../../core/keyLifecycle";
+import { isPastKey, retiredFact, titleUserIds, userIdText } from "@mailroom/client-core/mail";
 import {
   boundAddress,
   expiryFact,
@@ -39,10 +39,10 @@ import {
   keyChips,
   keyDateLong,
   publishBlock,
-} from "../../../../core/userKeys";
-import type { KeyActionError, KeyOutcome } from "../../../../core/userKeys";
-import { groupFingerprint } from "../../../../core/pgpSignature";
-import type { Id, Identity, UserKey } from "../../../../core/jmap/types";
+} from "@mailroom/client-core/mail";
+import type { KeyActionError, KeyOutcome } from "@mailroom/client-core/mail";
+import { groupFingerprint } from "@mailroom/client-core/mail";
+import type { Id, Identity, UserKey } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
 import type { KeysApi } from "./api";
 import { BackupKeyDialog } from "./BackupKeyDialog";

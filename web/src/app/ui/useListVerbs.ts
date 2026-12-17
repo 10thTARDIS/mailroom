@@ -42,9 +42,9 @@
 
 import { useCallback, useEffect } from "react";
 
-import { effectiveEmail } from "../../core/store";
-import type { EffectiveEmail } from "../../core/store";
-import type { Id } from "../../core/jmap/types";
+import { effectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { Id } from "@mailroom/client-core/jmap";
 import type { Route } from "../../core/routes";
 import { withCompose, withM } from "../../core/routes";
 import { leaveTo, navigate } from "../routing";

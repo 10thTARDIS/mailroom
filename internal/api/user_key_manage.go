@@ -285,6 +285,10 @@ type userKeyGenerateArgs struct {
 // and address on the key come from the identity, never from free text: a key is
 // published at, and signs for, an address the user has verified.
 func (a *API) userKeyGenerate(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "UserKey/generate"); mErr != nil {
+		return nil, mErr
+	}
 	var args userKeyGenerateArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -438,6 +442,10 @@ type userKeyImportArgs struct {
 const maxImportPrivateKey = 2 * pgpkeys.MaxKeyBytes
 
 func (a *API) userKeyImport(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "UserKey/import"); mErr != nil {
+		return nil, mErr
+	}
 	var args userKeyImportArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		// json's message can quote a value; never relay it for this method.
@@ -559,6 +567,10 @@ type userKeyExtendArgs struct {
 }
 
 func (a *API) userKeyExtend(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "UserKey/extend"); mErr != nil {
+		return nil, mErr
+	}
 	var args userKeyExtendArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -642,6 +654,10 @@ var revokeReasons = map[string]bool{"compromised": true, "superseded": true, "re
 var hex8 = regexp.MustCompile(`^[0-9A-Fa-f]{8}$`)
 
 func (a *API) userKeyRevoke(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "UserKey/revoke"); mErr != nil {
+		return nil, mErr
+	}
 	var args userKeyRevokeArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
@@ -691,6 +707,10 @@ type userKeyExportArgs struct {
 }
 
 func (a *API) userKeyExport(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "UserKey/export"); mErr != nil {
+		return nil, mErr
+	}
 	var args userKeyExportArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: "the arguments are not valid JSON for UserKey/export"}
@@ -750,6 +770,10 @@ type userKeySetArgs struct {
 // /import and never destroyed (a generated key is the only copy: retire or
 // revoke it instead).
 func (a *API) userKeySet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	// Handler-level device decision (ADR-061 section 6): a second layer beside invoke.
+	if mErr := deviceGuard(ctx, "UserKey/set"); mErr != nil {
+		return nil, mErr
+	}
 	var args userKeySetArgs
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}

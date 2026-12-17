@@ -11,7 +11,7 @@ import type { JSX } from "react";
 
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
-import type { View } from "../../core/views";
+import type { View } from "@mailroom/client-core/sync";
 
 interface Props {
   onClose: () => void;

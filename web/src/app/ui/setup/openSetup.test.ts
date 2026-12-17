@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { shouldOpenSetup } from "./openSetup";
 import type { SetupGate } from "./openSetup";
-import type { DeskPreferences } from "../../../core/jmap/types";
+import type { DeskPreferences } from "@mailroom/client-core/jmap";
 
 // The one decision in day-one that happens without the user asking (#446). Both
 // directions are tested, because both are real damage: a wizard over a mailbox

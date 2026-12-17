@@ -16,8 +16,8 @@ import {
   setupReducer,
 } from "./setupState";
 import type { SetupState } from "./setupState";
-import { MemoryStorage } from "../../../core/storage";
-import type { FolderCensus } from "../../../core/jmap/types";
+import { MemoryStorage } from "@mailroom/client-core/host";
+import type { FolderCensus } from "@mailroom/client-core/jmap";
 
 // THE DEFAULT PLAN IS THE THING UNDER TEST HERE. Everything else in day-one shows
 // a report before it writes; this module decides what that report is a report OF,

@@ -33,7 +33,7 @@
 // (fetchableInlineRefs). The server's gate (internal/api/blob.go) is unchanged
 // and is still what actually refuses them.
 
-import type { AttachmentScan, EmailBodyPart, EmailBodyValue } from "../../core/jmap/types";
+import type { AttachmentScan, EmailBodyPart, EmailBodyValue } from "@mailroom/client-core/jmap";
 import { htmlToRender } from "./bodyChoice";
 import { isWithheld } from "./attachmentScanPolicy";
 import { normalizeCid, referencedCids } from "./inlineImages";

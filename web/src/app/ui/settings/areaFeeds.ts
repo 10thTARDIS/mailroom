@@ -33,7 +33,7 @@
 // is big enough to be a module: which labels are homeless, what order the arrows
 // produce, and which rules place mail in an area.
 
-import type { Area, CategoryTab, Id, Label, Rule } from "../../../core/jmap/types";
+import type { Area, CategoryTab, Id, Label, Rule } from "@mailroom/client-core/jmap";
 
 /** One edit to an area's feeds. Three verbs rather than "here is the new set",
  * because the control is a toggle and a multi-select: the caller knows what was

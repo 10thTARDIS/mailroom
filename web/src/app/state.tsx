@@ -22,16 +22,17 @@ import {
 import type { ReactNode } from "react";
 import type { JSX } from "react";
 
-import { JmapClient } from "../core/jmap/client";
+import { JmapClient } from "@mailroom/client-core/jmap";
+import { cookieAuth, fetchTransport } from "@mailroom/client-core/host";
 import { reconcilePush } from "./push";
-import { MailStore } from "../core/store";
-import type { MailState } from "../core/store";
-import { StorageActionQueue } from "../core/queue";
-import { SyncEngine } from "../core/sync";
-import { MailActions } from "../core/actions";
-import { UNDO_TTL_MS, UndoLog } from "../core/undo";
-import type { View } from "../core/views";
-import { viewKey } from "../core/views";
+import { MailStore } from "@mailroom/client-core/sync";
+import type { MailState } from "@mailroom/client-core/sync";
+import { StorageActionQueue } from "@mailroom/client-core/sync";
+import { SyncEngine } from "@mailroom/client-core/sync";
+import { MailActions } from "@mailroom/client-core/sync";
+import { UNDO_TTL_MS, UndoLog } from "@mailroom/client-core/sync";
+import type { View } from "@mailroom/client-core/sync";
+import { viewKey } from "@mailroom/client-core/sync";
 import { viewForRoute, viewRoute } from "../core/routes";
 import { navigate, useListRoute, useRoute } from "./routing";
 import { SESSION_URL, redirectToLogin } from "./auth";
@@ -193,7 +194,14 @@ export function AppProvider({ children }: { children: ReactNode }): JSX.Element 
   toastRef.current = { pushToast };
 
   const core = useMemo(() => {
-    const client = new JmapClient({ sessionUrl: SESSION_URL });
+    const client = new JmapClient({
+      sessionUrl: SESSION_URL,
+      // The browser implementations, stated rather than defaulted: the page's own
+      // origin, the session cookie, the global fetch (ADR-060).
+      transport: fetchTransport(),
+      auth: cookieAuth,
+      origin: "",
+    });
     const store = new MailStore(window.localStorage);
     const queue = new StorageActionQueue(window.localStorage);
     // Offline reading (ADR-059): a bounded, per-user copy of recently read and

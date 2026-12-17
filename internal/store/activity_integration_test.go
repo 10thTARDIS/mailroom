@@ -40,6 +40,7 @@ type activitySeed struct {
 var activityKinds = []string{
 	ActivityKindAITool, ActivityKindAIKey, ActivityKindDecryption, ActivityKindPurge,
 	ActivityKindSignIn, ActivityKindSignOut, ActivityKindPlacement, ActivityKindRuleApply,
+	ActivityKindAppDevice,
 }
 
 // seedActivity writes one record for every kind, one minute apart from base
@@ -95,6 +96,18 @@ func seedActivity(t *testing.T, super *pgxpool.Pool, u fixtureUser, base time.Ti
 	}
 	sess(s.sessionID, at(11), 12, "signed_out")      // a sign_in at 11 and a sign_out at 12
 	sess(NewULID().String(), at(13), 14, "replaced") // sign_in at 13 only: 'replaced' is no sign-out
+	// app_device (ADR-061): an app session, its sign-in and a refresh reuse
+	// (listed), and its approval (NOT listed: the sign-in covers it).
+	appID := NewULID().String()
+	exec(`INSERT INTO app.sessions (id, user_id, kind, created_at, client_id, client_name, client_host, device_name, platform)
+	      VALUES ($1,$2,'app',$3,'https://apps.example.com/ios.json','Mailroom for iPhone','apps.example.com','Kitchen iPad','ios')`,
+		appID, u.ID, at(16))
+	exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id, detail, created_at)
+	      VALUES ($1,'system',$2,$3,$4,'{}'::jsonb,$5)`, u.ID, DeviceAuditSignIn, DeviceAuditObjectType, appID, at(16))
+	exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id, detail, created_at)
+	      VALUES ($1,'system',$2,$3,$4,'{}'::jsonb,$5)`, u.ID, DeviceAuditReuse, DeviceAuditObjectType, appID, at(15))
+	exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id, detail, created_at)
+	      VALUES ($1,'system','device.approve',$2,$3,'{}'::jsonb,$4)`, u.ID, DeviceAuditObjectType, appID, at(17))
 	return s
 }
 
@@ -131,7 +144,8 @@ func TestActivityIsolationPerKind(t *testing.T) {
 	// routine read, the unrelated audit row and the 'replaced' sign-out are absent.
 	got := kindsOf(activityPage(t, st, a.ID, ActivityFilter{}).Entries)
 	want := map[string]int{ActivityKindAITool: 2, ActivityKindAIKey: 1, ActivityKindDecryption: 2, ActivityKindPurge: 1,
-		ActivityKindSignIn: 3, ActivityKindSignOut: 1, ActivityKindPlacement: 1, ActivityKindRuleApply: 1}
+		ActivityKindSignIn: 3, ActivityKindSignOut: 1, ActivityKindPlacement: 1, ActivityKindRuleApply: 1,
+		ActivityKindAppDevice: 2}
 	// seedUser adds a decrypt row and a live session of its own (one more of each).
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("A's kinds = %v, want %v", got, want)
@@ -260,7 +274,7 @@ func TestActivityFilters(t *testing.T) {
 		ActivitySourceAITool:     {ActivityKindAITool, ActivityKindAIKey},
 		ActivitySourceDecryption: {ActivityKindDecryption},
 		ActivitySourcePurge:      {ActivityKindPurge},
-		ActivitySourceSession:    {ActivityKindSignIn, ActivityKindSignOut},
+		ActivitySourceSession:    {ActivityKindSignIn, ActivityKindSignOut, ActivityKindAppDevice},
 		ActivitySourceBulk:       {ActivityKindPlacement, ActivityKindRuleApply},
 	} {
 		p := activityPage(t, st, a.ID, ActivityFilter{Sources: []string{src}})
@@ -393,9 +407,10 @@ func TestActivityBoundsAndCoverage(t *testing.T) {
 	if len(p.Entries) != 2 || p.Next == "" || p.Limit != 2 {
 		t.Errorf("limit 2: %d entries, next %q, limit %d", len(p.Entries), p.Next, p.Limit)
 	}
-	// Coverage: sessions go back to the 13-minute sign-in; purge to 5 minutes.
-	if c := p.Covers[ActivitySourceSession]; c == nil || !c.Equal(base.Add(-13*time.Minute)) {
-		t.Errorf("session coverage = %v, want base-13m", c)
+	// Coverage: sessions go back to the 17-minute app device record (older than
+	// the 13-minute browser sign-in); purge to 5 minutes.
+	if c := p.Covers[ActivitySourceSession]; c == nil || !c.Equal(base.Add(-17*time.Minute)) {
+		t.Errorf("session coverage = %v, want base-17m", c)
 	}
 	if c := p.Covers[ActivitySourcePurge]; c == nil || !c.Equal(base.Add(-5*time.Minute)) {
 		t.Errorf("purge coverage = %v, want base-5m", c)
@@ -483,6 +498,43 @@ func TestActivityBranchesScopeByUserWithoutRLS(t *testing.T) {
 		}
 		if theirs[k] > own {
 			t.Errorf("kind %s: B's statement returns %d rows (B owns %d) with RLS out of the way: the branch has no user predicate", k, theirs[k], own)
+		}
+	}
+}
+
+// An app device entry (ADR-061 section 5) names the app, the device and the
+// platform from the session row, and the event as its outcome; the approval
+// row is not listed; with the session row gone the names are empty.
+func TestActivityAppDeviceEntries(t *testing.T) {
+	h := newHarness(t)
+	st := NewFromPool(h.app)
+	u := seedUser(t, h.super, "actapp-"+NewULID().String())
+	base := time.Now().UTC().Truncate(time.Second)
+	seedActivity(t, h.super, u, base)
+	var got []ActivityEntry
+	for _, e := range activityPage(t, st, u.ID, ActivityFilter{Sources: []string{ActivitySourceSession}}).Entries {
+		if e.Kind == ActivityKindAppDevice {
+			got = append(got, e)
+		}
+	}
+	if len(got) != 2 {
+		t.Fatalf("app device entries = %+v, want the sign-in and the reuse", got)
+	}
+	if got[0].Outcome != DeviceAuditReuse || got[1].Outcome != DeviceAuditSignIn {
+		t.Errorf("outcomes = %q, %q (newest first)", got[0].Outcome, got[1].Outcome)
+	}
+	for _, e := range got {
+		if e.KeyName != "Mailroom for iPhone" || e.Reason != "Kitchen iPad" || e.Method != "ios" ||
+			e.ObjectType != "SignedInDevice" || !e.ObjectExists {
+			t.Errorf("entry = %+v", e)
+		}
+	}
+	if _, err := h.super.Exec(context.Background(), `DELETE FROM app.sessions WHERE user_id = $1 AND kind = 'app'`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range activityPage(t, st, u.ID, ActivityFilter{Sources: []string{ActivitySourceSession}}).Entries {
+		if e.Kind == ActivityKindAppDevice && (e.KeyName != "" || e.ObjectExists) {
+			t.Errorf("with the session gone: %+v", e)
 		}
 	}
 }

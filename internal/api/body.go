@@ -78,7 +78,7 @@ var rawProperties = map[string]bool{
 //
 // It is a BODY-READING set: to/cc/textBody/htmlBody/attachments all come from
 // the bytes. A client that wants a cheap list MUST name its properties — which
-// every real JMAP client does, and which web/src/core/sync.ts does.
+// every real JMAP client does, and which packages/client-core/src/sync.ts does.
 var defaultEmailProperties = map[string]bool{
 	"id": true, "blobId": true, "threadId": true, "mailboxIds": true,
 	"keywords": true, "size": true, "receivedAt": true,
@@ -103,7 +103,7 @@ var defaultEmailProperties = map[string]bool{
 // client omits `bodyProperties` (RFC 8621 §4.2).
 //
 // format/delSp are the RFC 3676 flowed-text parameters: a client that wants to
-// un-flow a soft-wrapped plain body needs both (web/src/core/flowed.ts). The
+// un-flow a soft-wrapped plain body needs both (packages/client-core/src/flowed.ts). The
 // web client omits bodyProperties, so this default set is what it gets.
 var defaultBodyProperties = []string{
 	"partId", "blobId", "size", "name", "type", "charset",
@@ -229,7 +229,7 @@ type emailBody struct {
 	// what makes "no trusted ids" SILENT rather than a notice: authTrusted is
 	// then empty for every message, and rendering that as `present: false`
 	// would make the web client show "unauthenticated" on all remote mail
-	// (web/src/core/senderAuth.ts, `!auth.present`). A notice on everything
+	// (packages/client-core/src/senderAuth.ts, `!auth.present`). A notice on everything
 	// teaches the reader to ignore it, so emailObject sends no authResults at
 	// all until an operator names their provider's id (#625).
 	authConfigured bool
@@ -513,7 +513,7 @@ func bodyPartObject(n *bodyNode, all map[*mime.Structure]*bodyNode, want map[str
 		"type":    st.ContentType,
 		"charset": nilIfEmpty(st.Params["charset"]),
 		// The RFC 3676 flowed-text parameters, for a client to un-flow before
-		// display (#890, web/src/core/flowed.ts). An absent parameter reports
+		// display (#890, packages/client-core/src/flowed.ts). An absent parameter reports
 		// null/false, not an omitted key — same honesty as language/location.
 		// Params keys are lower-case (mime.ParseMediaType); delsp is true only
 		// for "yes".

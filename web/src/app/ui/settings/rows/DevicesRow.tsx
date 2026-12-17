@@ -20,8 +20,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import type { SignedInDevice } from "../../../../core/jmap/types";
-import { keyDateLong } from "../../../../core/userKeys";
+import type { SignedInDevice } from "@mailroom/client-core/jmap";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
 import type { StateFact } from "../SettingsRow";
 import type { DevicesApi } from "../devices/api";
@@ -65,6 +65,14 @@ export function devicesFacts(reading: DevicesReading): StateFact[] {
   if (reading.kind === "asking") return [];
   if (reading.devices.length === 0) return [{ text: t("devices.state.none") }];
   return [{ text: tCount("devices.state.count", reading.devices.length) }];
+}
+
+/** How a device is named in a button and a toast: an app as "Name on Device". */
+function deviceLabel(d: SignedInDevice): string {
+  if (d.kind === "app" && d.clientName) {
+    return d.deviceName ? t("devices.appLabel", { app: d.clientName, device: d.deviceName }) : d.clientName;
+  }
+  return d.description;
 }
 
 export function DevicesBody({
@@ -118,7 +126,19 @@ export function DevicesBody({
         {devices.map((d) => (
           <li key={d.id} className="own-key device-item">
             <p className="own-key-heading">
-              {d.description}
+              {d.kind === "app" ? (d.clientName ?? d.description) : d.description}
+              {d.kind === "app" ? (
+                <>
+                  {" "}
+                  <span className="device-tag">{t("devices.app")}</span>
+                </>
+              ) : null}
+              {d.expired ? (
+                <>
+                  {" "}
+                  <span className="device-tag">{t("devices.expired")}</span>
+                </>
+              ) : null}
               {d.isCurrent ? (
                 <>
                   {" "}
@@ -131,6 +151,20 @@ export function DevicesBody({
               {" · "}
               {t("devices.signedIn", { when: keyDateLong(d.createdAt) })}
             </p>
+            {d.kind === "app" ? (
+              <>
+                <p className="own-key-facts">
+                  {d.platform
+                    ? t("devices.appOn", { device: d.deviceName ?? "", platform: d.platform })
+                    : t("devices.appOnNoPlatform", { device: d.deviceName ?? "" })}{" "}
+                  <span className="field-hint">{t("devices.nameGivenByApp")}</span>
+                </p>
+                {d.clientHost ? (
+                  <p className="own-key-facts field-hint">{t("devices.publishedBy", { host: d.clientHost })}</p>
+                ) : null}
+                {d.expired ? <p className="own-key-facts field-hint">{t("devices.expiredLong")}</p> : null}
+              </>
+            ) : null}
             {d.lastAddr ? <p className="own-key-facts field-hint">{t("devices.from", { addr: d.lastAddr })}</p> : null}
             <div className="own-key-actions">
               {d.isCurrent ? (
@@ -142,8 +176,8 @@ export function DevicesBody({
                   type="button"
                   className="button"
                   disabled={busy}
-                  aria-label={t("devices.signOutFor", { name: d.description })}
-                  onClick={() => void run([d.id], d.description)}
+                  aria-label={t("devices.signOutFor", { name: deviceLabel(d) })}
+                  onClick={() => void run([d.id], deviceLabel(d))}
                 >
                   {t("devices.signOut")}
                 </button>

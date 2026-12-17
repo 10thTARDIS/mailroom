@@ -25,6 +25,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import errorPage from "../../../../../../internal/oauthserver/testdata/error.html?raw";
 import full from "../../../../../../internal/oauthserver/testdata/consent-full.html?raw";
 import readonly from "../../../../../../internal/oauthserver/testdata/consent-readonly.html?raw";
+import appConsent from "../../../../../../internal/oauthserver/testdata/app-consent.html?raw";
+import appConsentError from "../../../../../../internal/oauthserver/testdata/app-consent-error.html?raw";
 
 // The page is parsed by the DOM's own parser and adopted whole (no innerHTML:
 // security_test.go forbids it everywhere under web/src, and a page is not worth
@@ -63,6 +65,8 @@ const BASE_RULES = ["document-title", "html-has-lang", "html-lang-valid", "regio
 const PAGES: [string, string, string[]][] = [
   ["the full consent page", full, [...BASE_RULES, "label", "button-name"]],
   ["the read-only consent page", readonly, [...BASE_RULES, "label", "button-name"]],
+  ["the app consent page (ADR-061)", appConsent, [...BASE_RULES, "button-name", "definition-list", "dlitem", "list"]],
+  ["the app consent page with an error", appConsentError, [...BASE_RULES, "button-name", "definition-list", "dlitem"]],
   ["the error page", errorPage, BASE_RULES],
 ];
 

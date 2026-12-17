@@ -82,7 +82,7 @@ func (h *agentHarness) labelBy(t *testing.T, msg, label ulid.ULID) string {
 	return by
 }
 
-// refilePatch is the client's swap into target (web/src/core/refile.ts), the
+// refilePatch is the client's swap into target (packages/client-core/src/refile.ts), the
 // patch move_to_area sends.
 func refilePatch(areas map[string]store.AreaView, target string) map[string]any {
 	p := map[string]any{"labelIds/" + areas[target].LabelID.String(): true}

@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { Area, AreaSummaryRow } from "../../../core/jmap/types";
+import type { Area, AreaSummaryRow } from "@mailroom/client-core/jmap";
 import { UNSORTED } from "./flatten";
 import { ALL_TAB, buildTabs, resolveTab, stepTab } from "./tabModel";
 

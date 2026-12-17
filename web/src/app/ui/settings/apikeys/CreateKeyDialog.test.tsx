@@ -16,7 +16,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { ApiKey, ApiKeySettings, ApiKeysCapability } from "../../../../core/jmap/types";
+import type { ApiKey, ApiKeySettings, ApiKeysCapability } from "@mailroom/client-core/jmap";
 import type { ApiKeysApi } from "./api";
 import { axeViolations } from "./axe.testdata";
 import { CreateKeyDialog } from "./CreateKeyDialog";

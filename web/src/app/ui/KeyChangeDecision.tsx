@@ -17,8 +17,8 @@
 import { useState } from "react";
 import type { JSX } from "react";
 
-import { stripBidiControls } from "../../core/hostileText";
-import { groupFingerprint } from "../../core/pgpSignature";
+import { stripBidiControls } from "@mailroom/client-core/mail";
+import { groupFingerprint } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 
 export function KeyChangeDecision({
