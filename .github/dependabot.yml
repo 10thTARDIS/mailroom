@@ -76,6 +76,11 @@ updates:
       time: "06:00"
       timezone: America/Chicago
     labels: [dependencies]
+    ignore:
+      # Odd-numbered Node majors are short-lived "Current" releases that never
+      # become LTS; the image builds with the same LTS line CI tests with.
+      - dependency-name: node
+        versions: [">=25 <26", ">=27 <28", ">=29 <30"]
 
   - package-ecosystem: docker-compose
     directories: [/, /deploy]
