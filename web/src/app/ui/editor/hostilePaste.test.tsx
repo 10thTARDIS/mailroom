@@ -508,8 +508,10 @@ function assertTableClean(root: ParentNode, where: string): void {
       expect(style.getPropertyValue("padding"), `${where}: ${el.tagName} padding`).toBe(OWN_CELL.padding);
       const border = style.getPropertyValue("border").replace(/rgb\(153, 153, 153\)/, "#999999");
       expect(border, `${where}: ${el.tagName} border`).toBe(OWN_CELL.border);
+      // text-align-all/-last: a CSSOM that implements CSS Text 4 (jsdom 31)
+      // lists text-align as its two longhands.
       for (const prop of Array.from(style)) {
-        expect(prop, `${where}: ${el.tagName} declares ${prop}`).toMatch(/^(border(-.+)?|padding(-.+)?|text-align|font-weight)$/);
+        expect(prop, `${where}: ${el.tagName} declares ${prop}`).toMatch(/^(border(-.+)?|padding(-.+)?|text-align(-all|-last)?|font-weight)$/);
       }
       if (el.tagName === "TD") expect(style.getPropertyValue("font-weight") + style.getPropertyValue("text-align"), `${where}: td is not a header`).toBe("");
       expect(style.cssText, `${where}: ${el.tagName} style`).not.toMatch(/url\(|expression|background|width|evil/i);

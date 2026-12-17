@@ -102,13 +102,14 @@ func styleDecls(n *html.Node) map[string]string {
 }
 
 // sameCSSValue compares two values as CSS does: case and whitespace do not
-// matter and a family name reads the same in single or double quotes. It does not
+// matter, and a family name reads the same in single, double or no quotes (an
+// unquoted run of identifiers names the same family; jsdom 31 writes it so). It does not
 // treat any other difference as equal, and a value that merely contains the
 // expected one is not equal to it.
 func sameCSSValue(a, b string) bool {
 	norm := func(s string) string {
 		s = strings.ToLower(s)
-		s = strings.ReplaceAll(s, "\"", "'")
+		s = strings.NewReplacer("\"", "", "'", "").Replace(s)
 		return strings.Join(strings.Fields(strings.ReplaceAll(s, ",", " , ")), "")
 	}
 	return norm(a) == norm(b)

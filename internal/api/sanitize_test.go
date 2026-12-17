@@ -1122,6 +1122,10 @@ func TestSanitizeCSS(t *testing.T) {
 			// starts passing for the wrong reason.
 			{"a newsletter cell", `font-family:Arial;font-size:14px;color:#333`, `font-family:Arial;font-size:14px;color:#333`},
 			{"a background colour", `color:blue;background:#f4f4f4`, `color:blue;background:#f4f4f4`},
+			// The editor's families: a browser writes the multi-word name quoted,
+			// jsdom 31 unquoted; both name the same family and both are kept.
+			{"a quoted family name", `font-family:Georgia, "Times New Roman", serif`, `font-family:Georgia, "Times New Roman", serif`},
+			{"an unquoted family name", `font-family:Courier New, Courier, monospace`, `font-family:Courier New, Courier, monospace`},
 			{"the font shorthand", `font:italic bold 12px/1.5 "Helvetica Neue",sans-serif`, `font:italic bold 12px/1.5 "Helvetica Neue",sans-serif`},
 			{"calc and rgba", `width:calc(100% - 20px);color:rgba(0,0,0,.5)`, `width:calc(100% - 20px);color:rgba(0,0,0,.5)`},
 			{"important", `color:red !important`, `color:red !important`},

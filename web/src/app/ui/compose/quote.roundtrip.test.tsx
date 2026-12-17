@@ -46,7 +46,10 @@ interface SavedCase {
   expect: Expectation[];
 }
 
-const css = (s: string): string => s.toLowerCase().replace(/"/g, "'").replace(/\s+/g, "");
+// Quotes are dropped: a font family list may be serialised with double, single
+// or no quotes around a multi-word name (jsdom 31 writes none), and each names
+// the same family.
+const css = (s: string): string => s.toLowerCase().replace(/["']/g, "").replace(/\s+/g, "");
 
 /** Whether the document holds an element satisfying the expectation. */
 function holds(doc: Document, e: Expectation): boolean {
