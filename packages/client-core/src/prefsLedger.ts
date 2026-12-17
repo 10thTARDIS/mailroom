@@ -96,7 +96,10 @@ interface Shadow {
  */
 export class PrefsLedger {
   private clock = 0;
-  private readonly shadows: Record<string, Partial<Record<PrefsField, Shadow>>> = {};
+  // Null-prototype maps, and prototype keys refused (isPrototypeKey): `family`
+  // and the patch's field names come from the caller, and a "__proto__" key
+  // written into a plain object would change Object.prototype.
+  private readonly shadows: Record<string, Partial<Record<PrefsField, Shadow>>> = Object.create(null) as Record<string, Partial<Record<PrefsField, Shadow>>>;
 
   /** Call immediately before SENDING a request that reads ClientPreferences;
    * hand the result to `reconcile` with that read's answer. */
@@ -112,9 +115,10 @@ export class PrefsLedger {
    */
   beginWrite(family: string, patch: PrefsPatch): number {
     const seq = ++this.clock;
-    const fam = (this.shadows[family] ??= {});
+    if (isPrototypeKey(family)) return seq;
+    const fam = (this.shadows[family] ??= Object.create(null) as Partial<Record<PrefsField, Shadow>>);
     for (const [field, value] of Object.entries(patch) as [PrefsField, unknown][]) {
-      if (value === undefined) continue;
+      if (value === undefined || isPrototypeKey(field)) continue;
       fam[field] = { seq, value, settledAt: null };
     }
     return seq;
@@ -168,4 +172,9 @@ export class PrefsLedger {
     }
     return out ?? record;
   }
+}
+
+/** A key that must never be written into an object by name. */
+function isPrototypeKey(k: string): boolean {
+  return k === "__proto__" || k === "constructor" || k === "prototype";
 }

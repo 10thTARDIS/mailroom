@@ -10,6 +10,8 @@
 // those). A native app passes its own: a bearer-token AuthProvider, the platform's
 // fetch, the server's origin from sign-in, the platform CSPRNG.
 
+import { trimTrailingSlashes } from "./trimEnd";
+
 /** The bytes of a download or upload. A `Blob` in a browser; the runtime's own
  * Blob in another host. */
 export type BlobLike = Blob;
@@ -107,7 +109,7 @@ export interface Random {
 
 /** Normalises a ServerOrigin: trims whitespace and trailing slashes. */
 export function normalizeOrigin(origin: ServerOrigin): string {
-  return origin.trim().replace(/\/+$/, "");
+  return trimTrailingSlashes(origin.trim());
 }
 
 /** Resolves a relative (`/path`) URL against `origin`; absolute URLs and an empty

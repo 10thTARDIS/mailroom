@@ -39,6 +39,7 @@
 
 import type { Rule, RuleAction, RuleCondition, SetError } from "./jmap/types";
 import { trimRuleNamePart } from "./ruleFromMessage";
+import { trimTrailingSpace } from "./trimEnd";
 
 // ---------------------------------------------------------------------------
 // 1. The server's answer: name collisions, detected structurally
@@ -114,7 +115,7 @@ const BUMP_SUFFIX = /\s\(\d+\)$/;
  * which is the same shape and means the same thing.
  */
 export function bumpRuleName(name: string, attempt: number): string {
-  const base = name.replace(BUMP_SUFFIX, "").replace(/\s+$/, "");
+  const base = trimTrailingSpace(name.replace(BUMP_SUFFIX, ""));
   const suffix = ` (${attempt})`;
   if (!base) return suffix.trim();
   const room = MAX_RULE_NAME - suffix.length;

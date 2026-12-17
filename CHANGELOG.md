@@ -37,6 +37,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
+- **The client package is safe with input an app passes it.** Trimming a server address or a rule name and checking a search address no longer slow down badly on long, hostile strings, and saving preferences can no longer be tricked into changing built-in JavaScript objects.
 - **Muting a thread and removing a correspondent's key now respect `ifInState`.** As the JMAP standard requires, a request made against an out-of-date view of your threads or keys is refused with `stateMismatch` instead of being applied, so an app working from stale data cannot overwrite a newer change.
 - **Formatting pasted from mail keeps its font when the font names are unquoted.** The editor now recognises a font family whether its multi-word names are quoted or not.
 - **Errors reported to AI tools keep their detail.** A refused tool call again says which kind of error it was and which permission the key lacks.

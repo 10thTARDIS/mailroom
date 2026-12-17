@@ -6,6 +6,7 @@
 
 import type { AccountId, StateString } from "./jmap/types";
 import { CAP_CORE, CAP_DESK } from "./jmap/types";
+import { trimTrailingSlashes } from "./trimEnd";
 
 /** A JMAP account entry within the Session object (RFC 8620 §2). */
 export interface SessionAccount {
@@ -84,7 +85,7 @@ export class SessionOriginError extends Error {
  * on sameOriginSession.
  */
 export function originBoundSession(session: JmapSession, origin: string): JmapSession {
-  const want = origin.trim().replace(/\/+$/, "").toLowerCase();
+  const want = trimTrailingSlashes(origin.trim()).toLowerCase();
   if (want === "") throw new SessionOriginError("a server origin is required to resolve the session's URLs");
   // FAIL CLOSED: a URL is accepted only as a path with exactly one leading "/"
   // and no backslash (resolved against the origin), or as an absolute URL on
@@ -96,7 +97,7 @@ export function originBoundSession(session: JmapSession, origin: string): JmapSe
     if (/[\\\s\u0000-\u001f\u007f]/.test(u)) {
       throw new SessionOriginError(`session ${name} is not a URL the client will send a token to`);
     }
-    if (u.startsWith("/") && !u.startsWith("//")) return origin.trim().replace(/\/+$/, "") + u;
+    if (u.startsWith("/") && !u.startsWith("//")) return trimTrailingSlashes(origin.trim()) + u;
     const m = ORIGIN_PREFIX.exec(u);
     if (!m || m[0].toLowerCase() !== want || (u.length > m[0].length && u[m[0].length] !== "/")) {
       throw new SessionOriginError(`session ${name} points at another origin than the server's`);

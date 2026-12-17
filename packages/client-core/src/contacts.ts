@@ -190,7 +190,16 @@ export function pageBound(shown: number, total: number): { shown: number; total:
  * a domain-shaped value would be read as the whole domain (#712), and a space,
  * quote or bracket would change the query's structure. */
 export function searchableAddress(a: string): boolean {
-  return /^[^\s"()@]+@[^\s"()@]+\.[^\s"()@]+$/.test(a) && !a.startsWith("*") && !a.startsWith("-");
+  // Linear on purpose (client-core takes library input): split once at "@"
+  // rather than let one pattern backtrack over a domain whose character class
+  // also contains ".". Same rule as /^[^\s"()@]+@[^\s"()@]+\.[^\s"()@]+$/: one
+  // "@", no space, quote, bracket or second "@", and a "." inside the domain
+  // with at least one character on each side.
+  const at = a.indexOf("@");
+  if (at <= 0 || /[\s"()]/.test(a) || a.indexOf("@", at + 1) !== -1) return false;
+  const domain = a.slice(at + 1);
+  if (!domain.slice(1, -1).includes(".")) return false;
+  return !a.startsWith("*") && !a.startsWith("-");
 }
 
 /**
