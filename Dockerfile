@@ -76,7 +76,7 @@
 # and tested, not whatever `node:24-alpine` currently resolves to. The tag stays
 # alongside the digest so this file is still readable, and Dependabot proposes the
 # bump when upstream moves the tag rather than the FROM silently drifting.
-FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS web
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS web
 
 # The repository root is an npm workspace (ADR-060): web/ and
 # packages/client-core, one lockfile at the root. The manifests are copied first
@@ -104,7 +104,7 @@ RUN npm run build && test -f dist/index.html
 # Rust toolchain in the image, no cross-compiler, just `apk add gcc musl-dev`
 # and a pinned 58 MB artifact. On a glibc base we would additionally need
 # x86_64-linux-musl-gcc for no benefit.
-FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS builder
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 
 # TANTIVY_VERSION pins the native library to the same release the Go module is
 # pinned to in go.mod. Both must move together.
