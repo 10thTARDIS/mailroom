@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Under the hood
+
+- The release image is built on current base images: Alpine 3.25 and an updated ClamAV, with the web app built on Node 24 LTS (the version the tests run on) and the latest Go 1.27.5 image.
+
 ## [2.0.0] — 2026-12-17
 
 **Mailroom 2.0 opens Mailroom to apps.** Its API is now a stable, documented contract: every capability states its revision and whether it is stable, a reference describes every method, and each release carries the shared client code as a package an app can pin. On top of that, a Mailroom phone or desktop app can sign in as you with a sign-in of its own on each device. It appears in your signed-in devices, can be signed out at once, has less authority than a browser, and can be tied to a key kept on the phone, so a copied token is useless anywhere else. App sign-in is a beta and stays off until you list the app builds you trust. Nothing changes for an existing server or the web app: the version number marks the API's new compatibility promise, not a break.
