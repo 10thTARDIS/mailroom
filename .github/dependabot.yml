@@ -77,10 +77,13 @@ updates:
       timezone: America/Chicago
     labels: [dependencies]
     ignore:
-      # Odd-numbered Node majors are short-lived "Current" releases that never
-      # become LTS; the image builds with the same LTS line CI tests with.
+      # A Node major moves the web build stage and must match the Node line CI
+      # and the release workflow test with (setup-node), so it is a deliberate
+      # change made by hand, never an automatic PR. It also keeps odd-numbered
+      # "Current" majors, which never become LTS, out. Minor and patch updates
+      # and digest refreshes still arrive.
       - dependency-name: node
-        versions: [">=25 <26", ">=27 <28", ">=29 <30"]
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directories: [/, /deploy]
