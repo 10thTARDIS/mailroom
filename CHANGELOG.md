@@ -10,6 +10,50 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-17
+
+**Mailroom 2.0 opens Mailroom to apps.** Its API is now a stable, documented contract: every capability states its revision and whether it is stable, a reference describes every method, and each release carries the shared client code as a package an app can pin. On top of that, a Mailroom phone or desktop app can sign in as you with a sign-in of its own on each device. It appears in your signed-in devices, can be signed out at once, has less authority than a browser, and can be tied to a key kept on the phone, so a copied token is useless anywhere else. App sign-in is a beta and stays off until you list the app builds you trust. Nothing changes for an existing server or the web app: the version number marks the API's new compatibility promise, not a break.
+
+### What's new: apps can sign in as you (beta, off by default)
+
+- **First-party app sign-in.** A Mailroom mobile or desktop app can sign in as you with its own sign-in on each device, instead of borrowing a browser's session or an API key. It stays off until you list the app builds you trust in `MAILROOM_APP_CLIENTS`; with the list empty, nothing about sign-in, the API or the AI-tool connections changes. See the configuration guide for the three new settings and what listing an app build trusts.
+- **A clearer page when an app asks to sign in.** It shows the app, the site that publishes it, the device and where you will be sent back to. It says what signing in allows and what it never allows (keys, server filters, auto-reply, sending addresses, private keys, signing out your other devices), and asks you to continue only if you started signing in on your own device just now.
+- **Signed-in apps appear under Signed-in devices.** Each app is listed by name, tagged **App**, with the device it runs on (the name the app gave it, marked as such), the site that publishes it, and when it was last used. **Sign out** ends it at once: its very next request is refused. An app not used for 30 days is shown as signed out.
+- **An app has less authority than a browser.** It cannot manage keys or app connections, approve what an AI tool is holding, change identities or mail accounts, or set up forwarding or auto-replies, and it never reaches the AI-tool endpoint. It can read and organise mail, send, check for new mail, and retry or dismiss stuck changes.
+- **A sign-in can be tied to the phone it was made on.** An app can prove on every request that it holds a key kept on the phone, so a copied sign-in token is useless anywhere else. An app marked `dpop=required` in `MAILROOM_APP_CLIENTS` must do this; unmarked apps keep working as before, and a device signed in before its app was marked signs in again once.
+
+### Safety and alerts
+
+- **You are told when an app signs in, or is signed out for your safety.** When an app signs in as you, or is signed out because an old sign-in token was used again, its sign-in code was used twice, its token was presented without its key, or your sign-in provider ended the session, Mailroom sends a notification to your devices and an email to your own address (from yourself, so it is in your Sent folder too). The email matters because if the new device is your only one, a notification would reach nobody. Each also appears in Settings, Activity, and a sign-in used without its key is named as such, as a warning.
+- **Admins are told when a listed app changes its published details.** If an app on the server's list changes its name or where its sign-ins return, admins see it in Settings, Accounts for 30 days, with what changed, so it can be checked with the publisher.
+
+### For people building on Mailroom
+
+- **A stable API with a compatibility promise.** Every Mailroom capability in the session states its revision (raised by every additive change) and whether it is stable (it only grows) or experimental (it may still change). The server desk and server filters are experimental for now; everything else is stable. A new `urn:mailroom:server` capability states the server's version, for display. An app can tell whether a server is too old or too new for it.
+- **A full API reference.** `docs/api/` documents every Mailroom capability: each method's arguments, results, errors and examples, every object and vocabulary, with machine-readable schemas, plus pages on signing in, the compatibility rules and where Mailroom differs from the JMAP standards. A test checks it against the server on every build, so a method cannot be added without its documentation.
+- **The client code is a package, attached to every release.** `@mailroom/client-core` is the code the web app uses to talk to the server, keep mail in sync, queue changes offline and decide how hostile or doubtful mail is shown. It runs outside a browser: the network, sign-in, storage and randomness are supplied by the host app. Each release page carries it as a tarball with its integrity in a file beside it, compiled JavaScript with type declarations, so it works outside Vite (React Native's Metro, plain Node). Its version always matches the server's. It is not published to a package registry.
+- **Device sign-in in the package.** The package includes the sign-in an app uses on a device. It renews the sign-in one request at a time, retries a renewal lost on a bad connection without being mistaken for a stolen token, and wipes the device's mail only when the server says the device is signed out, never because of a network or server problem. Given a signer for a key the app keeps in the phone's secure hardware, it binds the device at sign-in and proves possession on every request and renewal. The private key never leaves the app.
+- **A newer app can talk to an older server.** The client code sends only the features the server says it supports.
+
+### Fixes
+
+- **Muting a thread and removing a correspondent's key now respect `ifInState`.** As the JMAP standard requires, a request made against an out-of-date view of your threads or keys is refused with `stateMismatch` instead of being applied, so an app working from stale data cannot overwrite a newer change.
+- **Formatting pasted from mail keeps its font when the font names are unquoted.** The editor now recognises a font family whether its multi-word names are quoted or not.
+- **Errors reported to AI tools keep their detail.** A refused tool call again says which kind of error it was and which permission the key lacks.
+
+### Under the hood
+
+- **The web app uses the shared package like any other client.** Its client code moved into `@mailroom/client-core`, built so it cannot touch the browser's page. The web app looks and behaves as before.
+- **Every build checks the package against a real server.** The package is packed and installed the way an app installs it, signs in through the real sign-in flow with a key-bound token, and a scripted session reads, labels, archives, moves, drafts and sends mail, works offline and catches up, and refreshes its sign-in. A change that would break an installed app turns the build red, and so does a missing part of the package.
+- **Dependencies updated.** Go modules, including the MCP SDK, the PostgreSQL driver, the migration tool and the OIDC and JOSE libraries. Web: the editor (Tiptap), Vite, Vitest and jsdom.
+
+### Upgrading
+
+- **Two database migrations run on start** (app sign-in and key-bound tokens). They add tables and columns, relax a few constraints and replace some database functions; no existing data is rewritten.
+- **No configuration change is needed.** With `MAILROOM_APP_CLIENTS` empty (the default), app sign-in is off and the server behaves as 1.108 did. To try an app, list its build's client metadata document in `MAILROOM_APP_CLIENTS`. `MAILROOM_APP_SIGNIN=off` stops new app sign-ins without signing out existing ones, and `MAILROOM_APP_CLIENTS_ALLOW_CUSTOM_SCHEME` is only for apps that cannot use a claimed https return address. The configuration guide explains each.
+- **Clients already talking to the API keep working.** Nothing was removed or renamed; capabilities only gained the revision and stability fields.
+
+
 ## [2.0.0-rc.1] — 2026-12-14
 
 **Mailroom 2.0 opens Mailroom to apps.** Its API is now a stable, documented contract: every capability states its revision and whether it is stable, a reference describes every method, and each release carries the shared client code as a package an app can pin. On top of that, a Mailroom phone or desktop app can sign in as you with a sign-in of its own on each device. It appears in your signed-in devices, can be signed out at once, has less authority than a browser, and can be tied to a key kept on the phone, so a copied token is useless anywhere else. App sign-in is a beta and stays off until you list the app builds you trust. Nothing changes for an existing server or the web app: the version number marks the API's new compatibility promise, not a break.
