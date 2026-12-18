@@ -10,9 +10,19 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.0.1] — 2026-12-18
+
+**Mailroom 2.0.1 runs on newer, patched building blocks.** Nothing about how Mailroom looks or behaves changes: the server image is rebuilt on current base images, the virus scanner moves to the latest ClamAV patch release, and the library that checks sign-in tokens is updated. Upgrading is a drop-in replacement for 2.0.0.
+
 ### Under the hood
 
-- The release image is built on current base images: Alpine 3.25 and an updated ClamAV, with the web app built on Node 24 LTS (the version the tests run on) and the latest Go 1.27.5 image.
+- **Newer base images.** The server image is built on Alpine 3.25, with the web app built on Node 24 LTS (the version every test runs on) and the current Go 1.27.5 image.
+- **ClamAV 1.5.5.** The bundled virus scanner moves from 1.5.4 to 1.5.5, a patch release. A deployment that sets its own scanner image with `MAILROOM_CLAMAV_IMAGE` is unaffected.
+- **Sign-in token library updated** (go-jose 4.1.9), with the developer tooling the tests use.
+
+### Upgrading
+
+- No migrations and no configuration changes. Replace the image and, if you use the bundled compose file, take the updated `deploy/compose.yml` for the new ClamAV image.
 
 ## [2.0.0] — 2026-12-17
 
