@@ -85,6 +85,7 @@ See [accounts](accounts.md).
 | `proxy-report --user-id U [--top N --fetch --prefetch-window D]` | Remote-image hosts, cache size and what prefetch would fetch. Counters live in `/metrics`. |
 | `auth-report --user-id U [--authserv] [--no-ar] [--dkim]` | Sender-authentication corpus. `--authserv` per id and month, for choosing a date bound. |
 | `sender-report --user U [--verbose]` | Sender-warning corpus. |
+| `smime-report [--user U] [--verbose] [--batch N]` | How much S/MIME mail there is, per user: messages examined and unreadable, enveloped / opaque-signed / detached-signed counts, distinct correspondents (listed only with `--verbose`) and a count by year. Read-only; reads MIME structure only, never decrypts. |
 | `compact-changelog --user-id U [--retention D] [--apply]` | Change history older than retention (default 90 days, minimum 7). |
 
 ## Backfills and repairs

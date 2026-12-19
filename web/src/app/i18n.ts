@@ -1111,6 +1111,7 @@ const en = {
   "health.statusError": "Not syncing",
   "health.sync": "Sync",
   "health.syncedAgo": "Synced {ago}",
+  "health.reconnectedChecking": "Reconnected; checking for mail…",
   "health.neverSynced": "Never synced yet.",
   "health.syncError": "Last sync failed: {error}",
   "health.consecutiveFailures": "{count} failed attempts in a row.",

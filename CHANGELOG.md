@@ -10,6 +10,16 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **"Sign in again" clears as soon as you have.** After reconnecting an account the reminder disappears at once instead of waiting for a page reload, and it also clears if you reconnected in another tab or on another device once you come back to this one. Until the first sync after reconnecting finishes, the account's health card says "Reconnected; checking for mail…" rather than an old "synced" time.
+
+### Under the hood
+
+- **S/MIME census.** An admin report counts S/MIME mail (encrypted, signed and detached-signed) per user, so the decision on supporting it rests on how much there is.
+
+- **Mail no longer waits out a long delay after the virus scanner restarts.** When Mailroom and its scanner restart together, an account whose first check found the scanner not ready is now checked again within seconds of the scanner answering, instead of waiting out a full back-off. While the scanner is down the account shows as paused for the scanner rather than as failing, nothing is delivered unscanned, and a long scanner outage no longer stretches the account's retry delay. On start-up Mailroom also waits briefly for the scanner before its first check.
+
 ### What's new
 
 - **Archiving now marks mail as read.** When you archive a message it is also marked read, so unread counts, in Mailroom and at your mail provider, stop counting mail you have dealt with. Undo puts each message back as it was, read or unread. If you would rather archive without touching the read state, turn off "Mark as read when archiving" in Settings; the choice follows you to your other devices.
