@@ -290,7 +290,6 @@ export function PaneToolbar({
       {onNotJunk
         ? action({ label: t("action.notJunk"), icon: "notJunk", onClick: onNotJunk })
         : action({ label: t("action.archive"), icon: "archive", onClick: onArchive })}
-      {onMarkJunk ? action({ label: t("action.markJunk"), icon: "markJunk", onClick: onMarkJunk }) : null}
       {action({
         label: inTray ? t("tray.remove") : t("desk.selection.tray"),
         icon: "tray",
@@ -306,6 +305,9 @@ export function PaneToolbar({
       })}
       {action({ label: t("action.reply"), icon: "reply", onClick: onReply, className: "button-primary" })}
       {action({ label: t("action.replyAll"), icon: "replyAll", onClick: onReplyAll })}
+      {/* After the fixed five (#162: Archive, In-tray, Snooze, Reply, Reply all come
+          first, in that order, at every width; the a11y lane pins it). */}
+      {onMarkJunk ? action({ label: t("action.markJunk"), icon: "markJunk", onClick: onMarkJunk }) : null}
       <span className="pane-more">
         <button
           ref={moreRef}

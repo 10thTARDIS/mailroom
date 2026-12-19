@@ -55,10 +55,10 @@ const names = (): string[] =>
   );
 
 describe("PaneToolbar: Mark as junk (#310)", () => {
-  it("is a visible button on the row, right after Archive, and runs its handler", () => {
+  it("is a visible button on the row, after the fixed five, and runs its handler", () => {
     const onMarkJunk = vi.fn();
     render({ onMarkJunk });
-    expect(names().slice(1, 3)).toEqual(["Archive", "Mark as junk"]);
+    expect(names().slice(1, 7)).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as junk"]);
     const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Mark as junk");
     flushSync(() => btn?.click());
     expect(onMarkJunk).toHaveBeenCalledTimes(1);
