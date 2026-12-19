@@ -16,6 +16,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
+- **Older apps are now tested against every server.** The automatic compatibility test also runs the most recently released app package of the previous minor version (and of the previous major version once there is one) against the current server, after checking its published checksum, so a change that would break an app already on someone's phone turns the build red.
 - **S/MIME census.** An admin report counts S/MIME mail (encrypted, signed and detached-signed) per user, so the decision on supporting it rests on how much there is.
 
 ## [2.0.1] — 2026-12-18
