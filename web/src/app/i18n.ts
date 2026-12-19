@@ -2080,6 +2080,12 @@ const en = {
   "settings.tray.explain":
     "How long something may sit in the tray before the strip above your desk starts saying so. It never moves or deletes anything.",
   "settings.tray.failed": "Could not change the tray nag",
+  // "Mark as read when archiving" (#393). The checkbox text is its accessible name.
+  "settings.archive.title": "Archiving",
+  "settings.archive.markRead": "Mark as read when archiving",
+  "settings.archive.explain":
+    "When this is on, archiving a message also marks it read, and Undo puts back whatever it was before. Turn it off to archive without changing whether a message is read.",
+  "settings.archive.failed": "Could not change this setting",
   // The long form of the state line's clause. True today, and the reason it is said
   // at all: a holding area suspected of losing things is worse than one that admits
   // what it does not collect.

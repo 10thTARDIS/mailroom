@@ -2363,6 +2363,13 @@ export interface DeskPreferences {
    * because a server before this feature does not send it; absent reads as "not
    * available", never as on. */
   attachmentSearchEnabled?: boolean;
+  /** "MARK AS READ WHEN ARCHIVING" (#393), default TRUE: the clients' Archive
+   * verb also sets `$seen` in the same change. A property of the CLIENT verb
+   * only: the server's Email/set does not read it, so an API client that moves
+   * a message into Archive gets exactly the move it asked for. Optional because
+   * a server before this setting does not send it; absent reads as on (the
+   * default), which is also what the server would have said. */
+  archiveMarksRead?: boolean;
   /** QUIET HOURS (#59), per login and server-enforced: while in force only VIP
    * pushes go through (and only with `allowVip`). Optional for a server before
    * #59 — absent means the setting does not exist there. */

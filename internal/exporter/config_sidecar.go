@@ -162,6 +162,9 @@ type sidecarDeskPreferences struct {
 	// ADR-058 §9), default true: a user who switched it off must not find it
 	// back on after a migration.
 	AttachmentSearchEnabled bool `json:"attachment_search_enabled"`
+	// ArchiveMarksRead is "Mark as read when archiving" (migration 00113),
+	// default true, exported for the same reason.
+	ArchiveMarksRead bool `json:"archive_marks_read"`
 	// QuietHours (#59, migration 00061): the user's own setting, exported for
 	// learned_placement_enabled's reason — a migrated user must not find
 	// their nights noisy again.
@@ -516,6 +519,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		TrayNagDays: deskPrefs.TrayNagDays, DrawerSweepEnabled: deskPrefs.DrawerSweepEnabled,
 		LearnedPlacementEnabled: deskPrefs.LearnedPlacementEnabled,
 		AttachmentSearchEnabled: deskPrefs.AttachmentSearchEnabled,
+		ArchiveMarksRead:        deskPrefs.ArchiveMarksRead,
 		QuietHours: sidecarQuietHours{
 			Enabled: deskPrefs.QuietHours.Enabled, Start: deskPrefs.QuietHours.Start, End: deskPrefs.QuietHours.End,
 			Days: deskPrefs.QuietHours.Days, Timezone: deskPrefs.QuietHours.Timezone, AllowVIP: deskPrefs.QuietHours.AllowVIP,

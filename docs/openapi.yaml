@@ -1615,7 +1615,7 @@ components:
         **DeskPreferences** — the desk-wide settings SINGLETON:
         `{id, lineThreshold, drawerDefaultDays, trayNagDays,
         drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled,
-        attachmentSearchEnabled}`,
+        attachmentSearchEnabled, archiveMarksRead}`,
         where `id` is the user's own id (there is
         exactly one record). `lineThreshold` is the Surface/Drawer score
         cutoff Area/getSummary defaults to. `drawerSweepEnabled` is
@@ -1627,6 +1627,9 @@ components:
         inside attachments", default `true`, enforced by the extraction job and
         by ingest; setting it `false` deletes every stored attachment text in the
         same transaction, and `true` queues the backfill again.
+        `archiveMarksRead` (default `true`) is "Mark as read when archiving": the
+        Mailroom clients' Archive verb also sets `$seen` in the same change when
+        it is on. The server does not apply it; Email/set is unchanged.
         DeskPreferences/set accepts only
         `update`; create and destroy are `forbidden` — the record cannot be
         created or removed, only changed.
