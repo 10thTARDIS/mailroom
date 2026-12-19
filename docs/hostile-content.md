@@ -771,7 +771,7 @@ door, and each has a test that goes red without it.
   REQUEST are returned whatever the cap, so newer rows sharing the UID cannot push
   the decisive one out (`TestCalendarVersionsCapIsPerKeyAndKeepsTheDecisiveRows`).
 
-### 2.12 A link out of a message: warnings (ADR-063, proposed — pending acceptance)
+### 2.12 A link out of a message: warnings (ADR-063, accepted; built in v2.1.0)
 
 > **Not built yet.** This records the mechanism ADR-063 proposes, so the next
 > change to the render path is made with it in view. Until it is accepted and
@@ -831,7 +831,7 @@ document.
   and friends, and send no referrer — but a user who clicks through to a
   convincing fake and types their password is not something the renderer can stop.
   *Phishing / homograph-URL warnings are v2* (feature matrix §8); the proposed
-  design is §2.12 (ADR-063, pending acceptance).
+  design is §2.12 (ADR-063).
 - **Malware in an attachment the user downloads and runs — narrowed, not closed.**
   ClamAV scanning shipped in v1.59–v1.61 (ADR-027). A part whose verdict is
   `flagged` or `unknown` is now **refused at the download route**, which is the

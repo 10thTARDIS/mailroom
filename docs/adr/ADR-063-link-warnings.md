@@ -1,7 +1,7 @@
 # ADR-063: Link warnings — the signals, and how a warning reaches the user
 
-- **Status:** Proposed (2026-12-19). The operator accepts or amends the
-  decisions listed at the end.
+- **Status:** Accepted (2026-12-19; maintainer answers Q129–Q132: the index-route mechanism, the
+  signal promotions as listed, plain-text URLs stay non-clickable, agents see real hrefs plus findings).
 - **Issue:** #316 (part of #11). Implemented by #317 (report), #318 (analysis
   and API), #319 (the warning in the web client), #320 (the lookalike rule).
 - **Builds on:** ADR-026 (the egress guard: nothing here fetches anything),
@@ -236,19 +236,15 @@ third-party content.
 - The sender lookalike work and this share `Skeleton` and the known-domain
   index, so #320's change to the definition of "known" applies to both.
 
-## Questions for the operator
+## Decisions recorded (2026-12-19)
 
-1. **Mechanism:** accept the on-request server rewrite to an index route
-   (`/go/<emailId>/<partId>/<n>`), rejecting the signed URL and the frame click
-   intercept? *Recommendation: yes.*
-2. **Which signals may become WARN after the report:** `userinfo` and
-   `lookalikeKnown` first; `textMismatch` (narrow form), `confusableHost` and
-   `ipLiteral` only if the report supports them; `punycode` and `insecure` never.
-   *Recommendation: yes, as listed.*
-3. **Plain-text URLs stay non-clickable** (findings still listed)?
-   *Recommendation: yes; linkifying is a separate decision.*
-4. **Agents see findings** as structured data beside the real hrefs?
-   *Recommendation: yes.*
+1. Mechanism: **the on-request server rewrite to the `/go/<emailId>/<partId>/<n>` index
+   route**; the signed URL and the frame click intercept are rejected. (Q129)
+2. Signals that may be promoted to WARN after #317's report: `userinfo` and
+   `lookalikeKnown` first; `textMismatch` (narrow form), `confusableHost` and `ipLiteral`
+   only if the report supports them; `punycode` and `insecure` never. (Q130)
+3. Plain-text URLs stay non-clickable; their findings are still listed. (Q131)
+4. Agents see the real hrefs plus the findings as structured data. (Q132)
 
 ## References
 
