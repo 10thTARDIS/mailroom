@@ -2126,6 +2126,12 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 		runnerOpts = append(runnerOpts,
 			syncrunner.WithPushNotifier(syncrunner.NewStorePushNotifier(st, sender, logger)))
 	}
+	// A scanner outage is the scanner's condition, not an account's (#403): the
+	// runner waits (bounded) for it before the first pass and wakes paused
+	// accounts the moment it answers PING again. Ingest stays fail-closed.
+	if scanner != nil {
+		runnerOpts = append(runnerOpts, syncrunner.WithScanner(scanner, syncrunner.DefaultScannerStartupWait))
+	}
 	runner := syncrunner.New(syncrunner.NewStoreLister(st), engine, resolver.Prepare, runnerOpts...)
 
 	// A USER'S ACTION REACHES THE PROVIDER IN SECONDS, NOT AT THE NEXT POLL

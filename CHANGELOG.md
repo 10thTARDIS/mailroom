@@ -18,6 +18,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **S/MIME census.** An admin report counts S/MIME mail (encrypted, signed and detached-signed) per user, so the decision on supporting it rests on how much there is.
 
+- **Mail no longer waits out a long delay after the virus scanner restarts.** When Mailroom and its scanner restart together, an account whose first check found the scanner not ready is now checked again within seconds of the scanner answering, instead of waiting out a full back-off. While the scanner is down the account shows as paused for the scanner rather than as failing, nothing is delivered unscanned, and a long scanner outage no longer stretches the account's retry delay. On start-up Mailroom also waits briefly for the scanner before its first check.
+
 ## [2.0.1] — 2026-12-18
 
 **Mailroom 2.0.1 runs on newer, patched building blocks.** Nothing about how Mailroom looks or behaves changes: the server image is rebuilt on current base images, the virus scanner moves to the latest ClamAV patch release, and the library that checks sign-in tokens is updated. Upgrading is a drop-in replacement for 2.0.0.
