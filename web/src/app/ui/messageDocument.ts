@@ -244,6 +244,47 @@ export function blockedPixelCount(html: string): number {
   return n;
 }
 
+/** What the server writes as the href of a link it judged worth a warning
+ * (ADR-063): the index route `/go/<emailId>/<partId>/<n>`, in an attribute the
+ * server itself quoted with `"`. */
+const GUARDED_HREF = 'href="/go/';
+
+/** Whether the server rewrote any link in this body to the warning page. The
+ * same kind of fact as hasBlockedRemoteContent: it is the SERVER'S marker, and it
+ * can only occur as an attribute name+value the server wrote (every `"` in text
+ * and in an attribute value is escaped), so the note it drives is true. */
+export function hasGuardedLinks(html: string): boolean {
+  return html.includes(GUARDED_HREF);
+}
+
+/** The warning page's address for an origin: the client's own hash route, which
+ * the static server can serve (a path route would be a 404 on a plain file
+ * server). A malformed origin is ignored, as in messageCSP. */
+function warningPageBase(origin: string): string {
+  const isOrigin = /^https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(origin);
+  return `${isOrigin ? origin : ""}/#/go/`;
+}
+
+/** Points each rewritten link at the warning page, absolutely: the frame is an
+ * opaque-origin `srcdoc`, and the tab a click opens must land on THIS app. A
+ * plain string replacement, sound for the reason restoreRemoteContent's is. The
+ * link still carries no part of its destination. */
+export function pointGuardedLinks(html: string, origin: string): string {
+  return html.replaceAll(GUARDED_HREF, `href="${warningPageBase(origin)}`);
+}
+
+/** The quiet marker on a link that goes through the warning page: a small sign
+ * after it, drawn by CSS (no script, no new element). Selected by the exact
+ * address the rewrite writes, so only those links carry it. The alternative text
+ * is empty: the note above the message says it once, in words. */
+function guardedLinkCSS(origin: string): string {
+  const sel = `a[href^="${warningPageBase(origin)}"]::after`;
+  return (
+    `${sel}{content:" \\26A0\\FE0E";font-size:.8em}` +
+    `@supports (content:"a" / "b"){${sel}{content:" \\26A0\\FE0E" / ""}}`
+  );
+}
+
 /** Wraps a (server-sanitized) message body in the document that will be handed
  * to the sandboxed iframe's srcdoc.
  *
@@ -258,7 +299,9 @@ export function blockedPixelCount(html: string): number {
  * stripped by the server and would be hash-mismatched anyway.
  */
 export function messageDocument(html: string, allowRemote: boolean, origin = ""): string {
-  const body = allowRemote ? restoreRemoteContent(html) : html;
+  const restored = allowRemote ? restoreRemoteContent(html) : html;
+  const guarded = hasGuardedLinks(restored);
+  const body = guarded ? pointGuardedLinks(restored, origin) : restored;
   return (
     `<!DOCTYPE html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${messageCSP(allowRemote, origin)}">` +
@@ -267,6 +310,7 @@ export function messageDocument(html: string, allowRemote: boolean, origin = "")
     `background:#fff;word-break:break-word}` +
     `img{max-width:100%}` +
     `table{max-width:100%}` +
+    (guarded ? guardedLinkCSS(origin) : "") +
     `</style></head><body>${body}<script>${REPORTER_JS}</script></body></html>`
   );
 }

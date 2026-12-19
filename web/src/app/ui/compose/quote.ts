@@ -533,6 +533,16 @@ function hasContent(ctx: Ctx, root: Element): boolean {
   return false;
 }
 
+/** A link the server rewrote to its warning route (ADR-063) is a Mailroom
+ * address that means nothing to a recipient, and the real destination is one
+ * Mailroom judged worth a warning. The quote keeps the words and drops the link. */
+function unwrapGuardedLinks(root: Element): void {
+  for (const a of Array.from(root.querySelectorAll("a"))) {
+    if (!(a.getAttribute("href") ?? "").startsWith("/go/")) continue;
+    a.replaceWith(...Array.from(a.childNodes));
+  }
+}
+
 /**
  * The quoted blocks of an HTML original, or `html: ""` when there is nothing to
  * quote. See the file header for the rules.
@@ -543,6 +553,7 @@ export function formatQuote(input: QuoteInput): Quote {
   const ctx: Ctx = { doc, input, carried: [], carriedBytes: 0, kept: 0, notes: new Set() };
 
   handleHidden(body);
+  unwrapGuardedLinks(body);
   for (const img of Array.from(body.querySelectorAll("img"))) handleImage(ctx, img);
   handleTables(ctx, body);
 

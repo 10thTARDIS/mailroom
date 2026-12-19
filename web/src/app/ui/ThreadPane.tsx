@@ -61,6 +61,7 @@ import {
   MESSAGE_SANDBOX,
   blockedPixelCount,
   hasBlockedRemoteContent,
+  hasGuardedLinks,
 } from "./messageDocument";
 import { blobToDataUrl, fetchableInlineRefs, rewriteCidImages } from "./inlineImages";
 import { listedParts } from "./messageParts";
@@ -529,6 +530,14 @@ export function HtmlBody({
         <div className="remote-banner remote-banner-quiet" role="status">
           {imagesLine ? <span>{imagesLine}</span> : null}
           {pixelLine ? <span>{pixelLine}</span> : null}
+        </div>
+      ) : null}
+      {/* Links Mailroom will stop on (ADR-063): said once, in plain words, and
+          never about a domain's alphabet. The links themselves carry only a
+          small sign; the page they open says why. Absent when no link warns. */}
+      {hasGuardedLinks(html) ? (
+        <div className="remote-banner remote-banner-quiet link-guard-note" role="note">
+          <span>{t("thread.guardedLinks")}</span>
         </div>
       ) : null}
       {/* The frame sits in a plain box so a scaled one can be given the room it

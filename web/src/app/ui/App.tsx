@@ -31,6 +31,7 @@ import { TrayRoute } from "./routes/TrayRoute";
 import { SettingsRoute, SettingsSheets } from "./routes/SettingsRoute";
 import { ComposeRoute } from "./routes/ComposeRoute";
 import { ContactsRoute } from "./routes/ContactsRoute";
+import { GoRoute } from "./routes/GoRoute";
 import { SetupRoute } from "./setup/SetupRoute";
 
 export function App(): JSX.Element {
@@ -87,6 +88,11 @@ export function App(): JSX.Element {
   // visible and one click on any of it leaves. The keyboard sheet (`#/settings/
   // shortcuts`) is the exception: it is a sheet over whatever list is underneath.
   const settings = route.page === "settings" && route.section !== "shortcuts";
+
+  // THE LINK WARNING PAGE IS A DOCUMENT OF ITS OWN (ADR-063): no rail, no list, no
+  // reading pane around it, so nothing else on screen competes with the one
+  // decision it asks for.
+  if (route.page === "go") return <GoRoute />;
 
   return (
     <Shell

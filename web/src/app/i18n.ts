@@ -595,6 +595,41 @@ const en = {
   //
   // "Tracking pixel" rather than "invisible image": it names what the thing is
   // FOR, which is the only part a reader can act on.
+  // THE LINK WARNING PAGE (ADR-063, #319). Plain words about the LINK, never an
+  // accusation about a person or a country's alphabet: the international-name line
+  // says outright that it is normal.
+  "go.heading": "Check where this link goes",
+  "go.lead": "Mailroom stopped this link because of what it found, below. Nothing has been opened.",
+  "go.opensLabel": "It opens:",
+  "go.wireForm": "Sent over the internet as: {host}",
+  "go.addressHeading": "The full address",
+  "go.whyHeading": "Why Mailroom stopped it",
+  "go.back": "Back to the message",
+  "go.openAnyway": "Open {domain} anyway",
+  "go.copy": "Copy the address",
+  "go.copied": "Address copied.",
+  "go.loading": "Checking the link...",
+  "go.missing.heading": "This link could not be found",
+  "go.missing.body": "The message may have been deleted, or the link is no longer in it.",
+  "go.error.heading": "This link could not be checked right now",
+  "go.error.body": "Mailroom could not read the message, so it has not opened anything. Go back and try the link again.",
+  "go.reason.userinfo":
+    "The address has a name in front of the website, so the part that looks like the destination is not where it goes.",
+  "go.reason.lookalikeKnown":
+    "The website's name looks very like one you know, but it is a different website.",
+  "go.reason.textMismatch": "The link's text shows one website, but the link goes to another.",
+  "go.reason.confusableHost":
+    "The website's name mixes letters from different alphabets, which can make it look like another name.",
+  "go.reason.punycode":
+    "The website's name uses international characters. That is normal for many sites, and says nothing against this one by itself.",
+  "go.reason.ipLiteral": "The address is a number rather than a website name.",
+  "go.reason.insecure": "The link is not encrypted (it starts with http, not https).",
+  "go.reason.unknown": "Mailroom found something unusual about this link.",
+
+  // The note above a message with warning links (ADR-063). It says what will
+  // happen, not what the sender is: an international domain never earns this.
+  "thread.guardedLinks":
+    "Some links in this message go somewhere other than they appear. Mailroom will show you where before you leave.",
   "thread.pixelsBlocked.one": "1 tracking pixel was blocked.",
   "thread.pixelsBlocked.many": "{count} tracking pixels were blocked.",
   "thread.stopAllowing": "Stop allowing",

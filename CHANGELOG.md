@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### What's new
+
+- **A warning before you follow a link that goes somewhere other than it appears.** When an operator has chosen which kinds of suspicious link should stop you (a setting that is empty, and so off, until they turn it on), clicking such a link in a message opens a Mailroom page first. It shows where the link really goes, with the website's name in large type and the full address in a box you can copy from, says in plain words why Mailroom stopped it, and offers **Back to the message** (already selected, and Escape does the same) and a smaller **Open anyway**. Nothing opens by itself. A line above the message tells you when it has such links, and each is marked with a small sign. Links that are only worth a note stay as they were, with no extra step, and international website names are never treated as a warning on their own.
+
 ### Under the hood
 
 - **Links in a message can now be analysed when it is read.** Mailroom can list a message's links with notes such as "the address has a user name in front of the host" or "the host looks like a domain you know", and a new setting (`MAILROOM_LINK_WARN_SIGNALS`, empty by default) chooses which notes would route a click through a warning page. Nothing is fetched or looked up to judge a link, and with the default setting no link in any message changes. AI tools that read a message see the real links with the same notes. The warning page and the checks themselves arrive in later changes.

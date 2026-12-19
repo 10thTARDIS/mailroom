@@ -1875,7 +1875,7 @@ export class SyncEngine {
       got = await load;
     }
     if (got !== null && openedId !== undefined && !got.has(openedId)) {
-      await this.loadEmails([openedId], { body: true });
+      await this.loadEmails([openedId], { body: true, guardLinks: true });
     }
   }
 
@@ -1901,6 +1901,9 @@ export class SyncEngine {
             fetchTextBodyValues: true,
             fetchHTMLBodyValues: true,
             maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+            // Links Mailroom would warn about reach the pane as the warning page
+            // (ADR-063). The hash-pinned frame script stays as narrow as ever.
+            guardLinks: true,
           },
           id: "e",
         },
@@ -1915,7 +1918,8 @@ export class SyncEngine {
           openedThreads.push(...threads);
           this.store.putThreads(threads);
         } else {
-          const list = (r.value as unknown as GetResult<Email>).list ?? [];
+          let list = (r.value as unknown as GetResult<Email>).list ?? [];
+          list = await this.unguardDrafts(accountId, list);
           for (const e of list) got.add(e.id);
           openedEmails.push(...list);
           this.store.putEmails(list);
@@ -1928,6 +1932,34 @@ export class SyncEngine {
       if (err instanceof JmapAuthError) this.handleFatal(err);
       return null;
     }
+  }
+
+  /**
+   * A DRAFT IS THE USER'S OWN WORDS, so it never keeps a warning-page address
+   * (ADR-063). The thread read asks for guarded links; a draft in the thread comes
+   * back with them, and a composer that resumed it would seed (and autosave) those
+   * addresses in place of the links its author wrote. Drafts are read again
+   * without the argument, and only when the thread has one. A failed re-read keeps
+   * the draft out of the result, so it is fetched cleanly when it is opened.
+   */
+  private async unguardDrafts(accountId: string, list: Email[]): Promise<Email[]> {
+    const drafts = list.filter((e) => e.keywords?.["$draft"]);
+    if (drafts.length === 0) return list;
+    const clean = new Map<Id, Email>();
+    try {
+      const res = await this.client.emailGet({
+        accountId,
+        ids: drafts.map((e) => e.id),
+        properties: EMAIL_BODY_PROPERTIES,
+        fetchTextBodyValues: true,
+        fetchHTMLBodyValues: true,
+        maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+      });
+      for (const e of res.list ?? []) clean.set(e.id, e);
+    } catch {
+      // Dropped below: no body is safer than a rewritten one.
+    }
+    return list.flatMap((e) => (e.keywords?.["$draft"] ? (clean.has(e.id) ? [clean.get(e.id) as Email] : []) : [e]));
   }
 
   /**
@@ -1963,7 +1995,7 @@ export class SyncEngine {
    */
   async loadEmails(
     ids: Id[],
-    opts: { body?: boolean } = {},
+    opts: { body?: boolean; guardLinks?: boolean } = {},
   ): Promise<{ notFound: Id[]; failed: boolean }> {
     if (ids.length === 0) return { notFound: [], failed: false };
     const accountId = this.store.getState().accountId;
@@ -1983,6 +2015,9 @@ export class SyncEngine {
               fetchTextBodyValues: true,
               fetchHTMLBodyValues: true,
               maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+              // Only the reading pane asks: a draft being resumed must come back
+              // with the links its author wrote, not warning-page addresses.
+              ...(opts.guardLinks ? { guardLinks: true } : {}),
             }
           : {}),
       });
