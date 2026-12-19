@@ -1640,6 +1640,9 @@
                 "attachmentSearchEnabled": {
                   "type": "boolean"
                 },
+                "archiveMarksRead": {
+                  "type": "boolean"
+                },
                 "quietHours": {
                   "type": "object",
                   "properties": {
@@ -1842,6 +1845,9 @@
                   "type": "boolean"
                 },
                 "attachmentSearchEnabled": {
+                  "type": "boolean"
+                },
+                "archiveMarksRead": {
                   "type": "boolean"
                 },
                 "setupCompletedAt": {

@@ -252,9 +252,14 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     async (id?: Id) => {
       const list = targets(id);
       if (list.length === 0) return;
-      if (!(await actions.archive(list))) return;
+      const archived = await actions.archiveTracked(list);
+      if (!archived.ok) return;
       afterRemoval(list);
-      offerUndo(archivedText(list.length), () => actions.restoreToInbox(list));
+      // Undo gives each message back the read state it had (#393): only the
+      // ones the archive marked read come back unread.
+      offerUndo(archivedText(list.length), () =>
+        actions.restoreToInbox(list, { markedRead: archived.markedRead }),
+      );
     },
     [actions, targets, afterRemoval, offerUndo],
   );

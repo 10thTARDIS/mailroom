@@ -4175,7 +4175,11 @@ CREATE TABLE app.desk_preferences (
   -- SEARCH INSIDE ATTACHMENTS' off switch (migration 00106, ADR-058 §9). Default
   -- ON (operator decision). Off stops extraction and deletes the stored text.
   -- Declared LAST (ADD COLUMN append order; migrate-check).
-  attachment_search_enabled boolean NOT NULL DEFAULT true
+  attachment_search_enabled boolean NOT NULL DEFAULT true,
+  -- "MARK AS READ WHEN ARCHIVING" (migration 00113, #393). Read by the clients'
+  -- Archive verb; Email/set is unaffected. Default ON. Declared LAST (ADD
+  -- COLUMN append order; migrate-check).
+  archive_marks_read boolean NOT NULL DEFAULT true
 );
 ALTER TABLE app.desk_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.desk_preferences FORCE ROW LEVEL SECURITY;

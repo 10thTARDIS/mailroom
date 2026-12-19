@@ -20,6 +20,14 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Mail no longer waits out a long delay after the virus scanner restarts.** When Mailroom and its scanner restart together, an account whose first check found the scanner not ready is now checked again within seconds of the scanner answering, instead of waiting out a full back-off. While the scanner is down the account shows as paused for the scanner rather than as failing, nothing is delivered unscanned, and a long scanner outage no longer stretches the account's retry delay. On start-up Mailroom also waits briefly for the scanner before its first check.
 
+### What's new
+
+- **Archiving now marks mail as read.** When you archive a message it is also marked read, so unread counts, in Mailroom and at your mail provider, stop counting mail you have dealt with. Undo puts each message back as it was, read or unread. If you would rather archive without touching the read state, turn off "Mark as read when archiving" in Settings; the choice follows you to your other devices.
+
+### Upgrading
+
+- A visible behaviour change: everyone, including existing users, starts with "Mark as read when archiving" on. Switch it off in Settings to keep the old behaviour. One small database migration adds the setting; no configuration changes.
+
 ## [2.0.1] — 2026-12-18
 
 **Mailroom 2.0.1 runs on newer, patched building blocks.** Nothing about how Mailroom looks or behaves changes: the server image is rebuilt on current base images, the virus scanner moves to the latest ClamAV patch release, and the library that checks sign-in tokens is updated. Upgrading is a drop-in replacement for 2.0.0.
