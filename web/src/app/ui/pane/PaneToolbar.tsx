@@ -76,6 +76,13 @@ export interface PaneToolbarProps {
    * Trash, where Restore takes Archive's place. Delete is still under More.
    */
   onNotJunk?: (() => void) | undefined;
+  /**
+   * "Mark as junk" (#310): set for every message NOT already in Junk, beside
+   * Archive. It is the reverse of Not junk and the two are never offered
+   * together — a message in Junk gets Not junk, any other message gets this. An
+   * ordinary move; it never sets the provider's spam keyword.
+   */
+  onMarkJunk?: (() => void) | undefined;
   onTray: () => void;
   onSnooze: () => void;
   onMute: () => void;
@@ -194,6 +201,7 @@ export function PaneToolbar({
   onBack,
   onArchive,
   onNotJunk,
+  onMarkJunk,
   onTray,
   onSnooze,
   onMute,
@@ -254,7 +262,7 @@ export function PaneToolbar({
   /** One action: its word, or only its icon (with the word as name and tooltip). */
   const action = (opts: {
     label: string;
-    icon: "archive" | "tray" | "snooze" | "reply" | "replyAll" | "notJunk";
+    icon: "archive" | "tray" | "snooze" | "reply" | "replyAll" | "notJunk" | "markJunk";
     onClick: () => void;
     className?: string;
     pressed?: boolean;
@@ -282,6 +290,7 @@ export function PaneToolbar({
       {onNotJunk
         ? action({ label: t("action.notJunk"), icon: "notJunk", onClick: onNotJunk })
         : action({ label: t("action.archive"), icon: "archive", onClick: onArchive })}
+      {onMarkJunk ? action({ label: t("action.markJunk"), icon: "markJunk", onClick: onMarkJunk }) : null}
       {action({
         label: inTray ? t("tray.remove") : t("desk.selection.tray"),
         icon: "tray",

@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### What's new
+
+- **Mark as junk.** A message you know is junk can now be sent to the Junk folder with one click on the reading pane's action row, from the selection bar on the list, the desk and the in-tray, from the command palette, or with Shift+J. It is an ordinary move you can undo, and Undo puts the message back in the folder it came from. Afterwards Mailroom asks "Also block this sender?" and blocks them only if you say yes. Not junk now has an Undo too, so the two work as a pair.
+
 ## [2.0.1] — 2026-12-18
 
 **Mailroom 2.0.1 runs on newer, patched building blocks.** Nothing about how Mailroom looks or behaves changes: the server image is rebuilt on current base images, the virus scanner moves to the latest ClamAV patch release, and the library that checks sign-in tokens is updated. Upgrading is a drop-in replacement for 2.0.0.

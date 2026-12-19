@@ -92,6 +92,8 @@ interface Props {
   onTrash: (id?: Id) => void;
   onUntrash: (id?: Id) => void;
   onNotJunk: (id?: Id) => void;
+  /** "Mark as junk" (#310) for the selection; offered outside Junk and Trash. */
+  onMarkJunk?: ((id?: Id) => void) | undefined;
   onStar: (id?: Id) => void;
   onToggleRead: (id: Id) => void;
   onMarkRead: () => void;
@@ -241,6 +243,11 @@ export function MessageList(props: Props): JSX.Element {
                 {t("action.archive")}
               </button>
             )}
+            {!inJunk && !inTrash && props.onMarkJunk ? (
+              <button type="button" className="button" onClick={() => props.onMarkJunk?.()}>
+                {t("action.markJunk")}
+              </button>
+            ) : null}
             <button type="button" className="button" onClick={() => props.onTrash()}>
               {t("action.trash")}
             </button>

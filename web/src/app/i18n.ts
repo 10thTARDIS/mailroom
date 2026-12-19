@@ -223,6 +223,9 @@ const en = {
   // the gesture, not "Move to Inbox" — it is a verdict, and the move is how it is
   // delivered.
   "action.notJunk": "Not junk",
+  // #310: the reverse of Not junk. An ordinary move into Junk; it never asserts
+  // the provider's spam verdict (core/actions.ts markAsJunk).
+  "action.markJunk": "Mark as junk",
   "action.markRead": "Mark as read",
   "action.markUnread": "Mark as unread",
   "action.star": "Put in the in-tray",
@@ -2538,6 +2541,7 @@ const en = {
   "shortcuts.back": "Back to the list",
   "shortcuts.archive": "Archive",
   "shortcuts.trash": "Delete",
+  "shortcuts.markJunk": "Mark as junk (move to Junk)",
   // Toggles the same flag everywhere; the word differs by surface (`flagWord` in
   // ui/useListVerbs.ts) — "star" in the message list, "in-tray" on the desk and
   // the tray page, which is why both are named here.
@@ -3305,6 +3309,18 @@ const en = {
   // the inverse would be marking it as junk (core/actions.ts notJunk).
   "undo.notJunk.one": "Moved 1 message to Inbox",
   "undo.notJunk.other": "Moved {n} messages to Inbox",
+  // #310: Mark as junk is an ordinary move, so it has an undo that puts each
+  // message back where it was. The block question is a SEPARATE offer, answered
+  // by the user; nothing here blocks anyone.
+  "undo.markedJunk.one": "Moved 1 message to Junk",
+  "undo.markedJunk.other": "Moved {n} messages to Junk",
+  "junk.alsoBlock.one": "Also block {sender}?",
+  "junk.alsoBlock.other": "Also block these {n} senders?",
+  "junk.alsoBlock.action": "Block",
+  "junk.alsoBlock.dismiss": "No thanks",
+  "junk.blocked.one": "Blocked {sender}. New mail from them goes to Junk.",
+  "junk.blocked.other": "Blocked {n} senders. New mail from them goes to Junk.",
+  "junk.unblock.failed": "Could not unblock this sender",
   "undo.filed.one": "Filed 1 message in {area}",
   "undo.filed.other": "Filed {n} messages in {area}",
   // The desk's word for the flag is the TRAY; the message list's is the star.

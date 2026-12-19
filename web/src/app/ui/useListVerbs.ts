@@ -43,6 +43,8 @@
 import { useCallback, useEffect } from "react";
 
 import { effectiveEmail } from "@mailroom/client-core/sync";
+import { senderAddresses } from "@mailroom/client-core/mail";
+import { t } from "../i18n";
 import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import type { Id } from "@mailroom/client-core/jmap";
 import type { Route } from "../../core/routes";
@@ -56,6 +58,7 @@ import {
   markedImportantText,
   markedNotImportantText,
   notJunkText,
+  markedJunkText,
   restoredToArchiveText,
   seenText,
   trashedText,
@@ -90,6 +93,9 @@ export interface ListVerbs {
   doTrash: (id?: Id) => Promise<void>;
   doUntrash: (id?: Id) => Promise<void>;
   doNotJunk: (id?: Id) => Promise<void>;
+  /** "Mark as junk" (#310): an ordinary move into Junk, with Undo and an
+   * optional, never-silent "Also block <sender>?". */
+  doMarkJunk: (id?: Id) => Promise<void>;
   doStar: (id?: Id) => Promise<void>;
   doPin: (id?: Id) => Promise<void>;
   doSnooze: (id?: Id) => void;
@@ -299,8 +305,11 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
    *
    * It removes the message from the Junk list, so the pane moves on exactly as
    * it does for archive. It SAYS where the message went, because a row leaving
-   * the Junk list otherwise reads as "it was deleted" — and it offers no undo,
-   * because the inverse is marking it as junk (core/actions.ts notJunk).
+   * the Junk list otherwise reads as "it was deleted".
+   *
+   * Since "Mark as junk" (#310) exists as an ordinary move, there IS an inverse
+   * and the two are symmetric: Undo here moves the messages back into Junk
+   * (core/actions.ts moveToJunk), as Undo of Mark as junk moves them back out.
    */
   const doNotJunk = useCallback(
     async (id?: Id) => {
@@ -308,9 +317,71 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
       if (list.length === 0) return;
       if (!(await actions.notJunk(list))) return;
       afterRemoval(list);
-      pushToast({ kind: "info", message: notJunkText(list.length) });
+      offerUndo(notJunkText(list.length), () => actions.moveToJunk(list));
     },
-    [actions, targets, afterRemoval, pushToast],
+    [actions, targets, afterRemoval, offerUndo],
+  );
+
+  /**
+   * "Mark as junk" (#310, #86): move into the account's Junk mailbox, with Undo.
+   *
+   * ⚠ IT BLOCKS NOBODY BY ITSELF. After the move it OFFERS "Also block
+   * <sender>?" in a second toast and acts only if the user presses Block;
+   * "No thanks" or letting it lapse does nothing. The block, when asked for, is
+   * the existing sender marker (core/actions.ts blockSenders). The sender
+   * addresses are read BEFORE the move, while the message is still in the list.
+   *
+   * Registered only when the move started: `markAsJunk` answers null for no Junk
+   * folder (and says so) or nothing to move, and an undo for something that did
+   * not happen is the worst kind of button.
+   */
+  const doMarkJunk = useCallback(
+    async (id?: Id) => {
+      const list = targets(id);
+      if (list.length === 0) return;
+      const senders = senderAddresses(state, list);
+      const restore = await actions.markAsJunk(list);
+      if (restore === null) return;
+      afterRemoval(list);
+      offerUndo(markedJunkText(restore.length), () => actions.restoreFromJunk(restore));
+      if (senders.length === 0) return;
+      pushToast({
+        kind: "info",
+        message:
+          senders.length === 1
+            ? t("junk.alsoBlock.one", { sender: senders[0] as string })
+            : t("junk.alsoBlock.other", { n: senders.length }),
+        ttlMs: 15000,
+        action: {
+          label: t("junk.alsoBlock.action"),
+          run: () => {
+            void actions.blockSenders(senders).then((done) => {
+              if (done.addresses.length === 0) return;
+              pushToast({
+                kind: "info",
+                message:
+                  done.addresses.length === 1
+                    ? t("junk.blocked.one", { sender: done.addresses[0] as string })
+                    : t("junk.blocked.other", { n: done.addresses.length }),
+                ttlMs: 10000,
+                action: {
+                  label: t("action.undo"),
+                  run: () => {
+                    void actions.setContactsMarkers(
+                      done.contactIds,
+                      { isBlocked: false },
+                      t("junk.unblock.failed"),
+                    );
+                  },
+                },
+              });
+            });
+          },
+        },
+        secondary: { label: t("junk.alsoBlock.dismiss"), run: () => {} },
+      });
+    },
+    [actions, state, targets, afterRemoval, offerUndo, pushToast],
   );
 
   const doStar = useCallback(
@@ -494,6 +565,7 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     doTrash,
     doUntrash,
     doNotJunk,
+    doMarkJunk,
     doStar,
     doPin,
     doSnooze,

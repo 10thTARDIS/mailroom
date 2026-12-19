@@ -50,6 +50,7 @@ export function SelectionToolbar({
   refileOpen,
   trayAction = "add",
   onArchive,
+  onMarkJunk,
   onTray,
   onMarkRead,
   onMarkUnread,
@@ -76,6 +77,9 @@ export function SelectionToolbar({
    */
   trayAction?: "add" | "remove";
   onArchive: () => void;
+  /** "Mark as junk" (#310): an ordinary move into Junk, with Undo and an offer to
+   * block the sender. Absent where the surface does not offer it. */
+  onMarkJunk?: (() => void) | undefined;
   onTray: () => void;
   onMarkRead: () => void;
   onMarkUnread: () => void;
@@ -97,8 +101,11 @@ export function SelectionToolbar({
 
   /** The bar's own buttons, in the order they read. On the in-tray page the tray
    * verb leads (see `trayAction`). */
-  const order: ("archive" | "tray" | "refile")[] =
-    trayAction === "remove" ? ["tray", "archive", "refile"] : ["archive", "tray", "refile"];
+  const junk: "junk"[] = onMarkJunk ? ["junk"] : [];
+  const order: ("archive" | "junk" | "tray" | "refile")[] =
+    trayAction === "remove"
+      ? ["tray", "archive", ...junk, "refile"]
+      : ["archive", ...junk, "tray", "refile"];
   const [fit, setFit] = useState<number>(order.length);
 
   const measure = useCallback((): void => {
@@ -136,10 +143,15 @@ export function SelectionToolbar({
   const shown = order.slice(0, fit);
   const spilled = order.slice(fit);
 
-  const buttons: Record<"archive" | "tray", JSX.Element> = {
+  const buttons: Record<"archive" | "junk" | "tray", JSX.Element> = {
     archive: (
       <button key="archive" type="button" className="button" data-tool="archive" onClick={onArchive}>
         {t("action.archive")}
+      </button>
+    ),
+    junk: (
+      <button key="junk" type="button" className="button" data-tool="junk" onClick={onMarkJunk}>
+        {t("action.markJunk")}
       </button>
     ),
     tray: (
@@ -157,9 +169,9 @@ export function SelectionToolbar({
             {
               kind: "item",
               id,
-              label: id === "archive" ? t("action.archive") : trayAction === "remove" ? t("tray.remove") : t("desk.selection.tray"),
+              label: id === "archive" ? t("action.archive") : id === "junk" ? t("action.markJunk") : trayAction === "remove" ? t("tray.remove") : t("desk.selection.tray"),
               role: "menuitem",
-              run: id === "archive" ? onArchive : onTray,
+              run: id === "archive" ? onArchive : id === "junk" ? (onMarkJunk ?? onArchive) : onTray,
             },
           ],
     ),
