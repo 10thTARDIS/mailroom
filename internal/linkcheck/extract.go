@@ -60,15 +60,29 @@ func anchorText(n *html.Node) string {
 
 var textURL = regexp.MustCompile(`(?i)https?://[^\s<>"'` + "`" + `]+`)
 
+// MaxTextLinks and MaxURLBytes bound plain-text extraction per part.
+const (
+	MaxTextLinks = 500
+	MaxURLBytes  = 2048
+)
+
 // ExtractText returns the http(s) URLs written in a plain-text body, in order.
 // They are reported but never linkified (ADR-063 §6). Trailing sentence
 // punctuation and an unbalanced closing bracket are not part of the URL.
 func ExtractText(text string) []Link {
 	var out []Link
-	for _, m := range textURL.FindAllString(text, -1) {
+	// Bounded and linear (a mail body is attacker-controlled, and this runs on
+	// every read): at most MaxTextLinks URLs per part, none longer than
+	// MaxURLBytes, and the bracket balance is counted once, not per trimmed ")".
+	for _, m := range textURL.FindAllString(text, MaxTextLinks) {
+		if len(m) > MaxURLBytes {
+			continue
+		}
 		m = strings.TrimRight(m, ".,;:!?'\"")
-		for strings.HasSuffix(m, ")") && strings.Count(m, ")") > strings.Count(m, "(") {
-			m = strings.TrimSuffix(m, ")")
+		opens, closes := strings.Count(m, "("), strings.Count(m, ")")
+		for closes > opens && strings.HasSuffix(m, ")") {
+			m = m[:len(m)-1]
+			closes--
 		}
 		m = strings.TrimRight(m, ".,;:!?'\"")
 		if m != "" {
