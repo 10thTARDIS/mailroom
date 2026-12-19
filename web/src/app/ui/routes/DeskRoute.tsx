@@ -770,7 +770,7 @@ export function DeskRoute(): JSX.Element {
       // ids that moved, in the same 200-message chunks and the same batches
       // (core/actions.ts moveInChunks, which both directions share). Which is
       // why archiveDrawer returns its ids — a count could not build this.
-      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true }));
+      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true, markedRead: result.markedRead }));
     })();
   }, [actions, confirm, pushToast, offerUndo]);
 

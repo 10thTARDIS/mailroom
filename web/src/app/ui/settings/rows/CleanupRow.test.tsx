@@ -38,14 +38,14 @@ const loadEmails = vi.fn(async (ids: Id[], _opts?: { body?: boolean }) => {
   store.putEmails(ids.map((id) => email(id)));
   return { notFound: [] as Id[], failed: false };
 });
-const archive = vi.fn(async (_ids: Id[]) => true);
+const archive = vi.fn(async (_ids: Id[]) => ({ ok: true, markedRead: [] as Id[] }));
 const setContactsMarkers = vi.fn(async (ids: Id[]) => ids);
 const undos: string[] = [];
 
 vi.mock("../../../state", () => ({
   useApp: () => ({
     client: { senderStatsGet, senderStatsEmailIds },
-    actions: { archive, setContactsMarkers, relabel: vi.fn(), moveToJunk: vi.fn(async () => true), trash: vi.fn(), restoreToInbox: vi.fn(), untrash: vi.fn(), settle: vi.fn(async () => true) },
+    actions: { archiveTracked: archive, setContactsMarkers, relabel: vi.fn(), moveToJunk: vi.fn(async () => true), trash: vi.fn(), restoreToInbox: vi.fn(), untrash: vi.fn(), settle: vi.fn(async () => true) },
     sync: { allMatchingIds, loadEmails },
     store,
     offerUndo: (label: string) => void undos.push(label),

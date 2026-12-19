@@ -447,7 +447,7 @@ func (r *Runner) TriggerAccountSync(ctx context.Context, userID, accountID ulid.
 			// not inherit a spurious backoff (mirrors the scheduled path).
 			return
 		}
-		r.advanceSchedule(userID, acct, r.now(), syncErr != nil)
+		r.advanceAfter(userID, acct, r.now(), syncErr)
 	})
 }
 
