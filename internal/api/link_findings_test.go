@@ -356,3 +356,17 @@ func TestLinkFindingsEqualLinkcheckDirectly(t *testing.T) {
 		t.Errorf("text: linkcheck %+v\n API %+v", wantT, gotT)
 	}
 }
+
+// Q130: punycode and insecure may annotate but never warn, so the operator
+// setting refuses them outright rather than accepting a decision the ADR forbids.
+func TestLinkWarnSignalsRefusesTheNeverWarnSignals(t *testing.T) {
+	for _, s := range []string{"punycode", "insecure", "userinfo,Insecure"} {
+		if _, err := ParseLinkWarnSignals(s); err == nil {
+			t.Errorf("ParseLinkWarnSignals(%q) accepted a signal that must never warn", s)
+		}
+	}
+	got, err := ParseLinkWarnSignals("userinfo, lookalikeKnown")
+	if err != nil || !got["userinfo"] || !got["lookalikeKnown"] {
+		t.Fatalf("the promotable signals must still be accepted: %v, %v", got, err)
+	}
+}

@@ -59,6 +59,11 @@ const (
 // list of signal names whose links warn. Empty is no signal (everything
 // annotates). An unknown name is an error rather than a silent drop: a
 // misspelt promotion would leave the operator believing a protection was on.
+// neverWarn are the signals ADR-063 lets annotate but never warn (Q130):
+// international hosts and plain http are common and legitimate, so friction on
+// them would train users to click through every warning.
+var neverWarn = map[linkcheck.Signal]bool{linkcheck.Punycode: true, linkcheck.Insecure: true}
+
 func ParseLinkWarnSignals(raw string) (map[linkcheck.Signal]bool, error) {
 	out := map[linkcheck.Signal]bool{}
 	for _, part := range strings.Split(raw, ",") {
@@ -69,6 +74,9 @@ func ParseLinkWarnSignals(raw string) (map[linkcheck.Signal]bool, error) {
 		ok := false
 		for _, s := range AllLinkSignals {
 			if strings.EqualFold(p, string(s)) {
+				if neverWarn[s] {
+					return nil, fmt.Errorf("link signal %q may annotate but never warn (ADR-063, maintainer decision Q130)", p)
+				}
 				out[s], ok = true, true
 			}
 		}
