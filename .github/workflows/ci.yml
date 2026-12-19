@@ -473,10 +473,14 @@ jobs:
       # an outage, a send an SMTP sink receives, /changes, push, blobs,
       # cannotCalculateChanges and a token refresh.
       #
-      # The previous releases' packages run the same suite once any has been
-      # published (CLIENT_CORE_COMPAT_PREVIOUS in the script, empty until then).
+      # The previous releases' packages (the last of the previous minor, and of the
+      # previous major once there is one) are derived from CHANGELOG.md, downloaded
+      # from their release and checksum-verified, and run the same suite
+      # (scripts/client-core-previous.sh; CLIENT_CORE_COMPAT_PREVIOUS overrides).
       # Same container-only shape as jmap-client and the other live jobs: no
       # published ports, no host toolchain.
+      - name: Previous-release selection and checksum check (no network)
+        run: sh scripts/client-core-previous.sh --self-test
       - name: Client package against the real server
         run: sh scripts/client-core-compat.sh
 
