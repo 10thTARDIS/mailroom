@@ -130,7 +130,7 @@ interface Props {
   onPrint: () => void;
   onMute: () => void;
   onSnooze: () => void;
-  onImportant: () => void;
+  onImportant: (important: boolean) => void;
   /** Open the rules editor pre-filled from this message (#155). */
   onCreateRule: () => void;
   /** Answer this message's open questions (#176): open the label menu on it, or
@@ -1334,12 +1334,6 @@ export function ThreadPane({
       onSelect: onPin,
       pressed: email.isPinned,
     },
-    {
-      key: "important",
-      label: email.isImportant ? t("priority.markNotImportant") : t("priority.markImportant"),
-      onSelect: onImportant,
-      pressed: email.isImportant,
-    },
     { key: "label", label: t("pane.menu.label"), onSelect: onLabel },
     // Re-file while reading (#921): the verb the desk offers its selection,
     // applied to the message being read. Present only when the route passed one
@@ -1405,6 +1399,8 @@ export function ThreadPane({
         onMute={onMute}
         onReply={onReply}
         onReplyAll={onReplyAll}
+        important={email.isImportant}
+        onImportant={onImportant}
         menu={menu}
       />
 
