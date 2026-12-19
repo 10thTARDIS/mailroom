@@ -106,8 +106,8 @@ type senderAgg struct {
 	usableDomain int // ...of which had a non-empty From domain
 	unreadable   int // blob or MIME parse failure — NOT counted as "no warning"
 
-	ownDomains          int
-	correspondedDomains int
+	ownDomains   int
+	knownDomains int
 	// distinctDomains is own ∪ corresponded, deduped by exact string — the
 	// population Skeleton is actually asked to separate, and the number
 	// distinctSkeletons is compared against.
@@ -116,6 +116,12 @@ type senderAgg struct {
 	// collisionGroups: each element is >=2 domains that reduce to the same
 	// skeleton. Non-empty here is the FINDING #2 exists to surface.
 	collisionGroups [][]string
+
+	// The lookalike rule under the #320 "known" definition, measured whether
+	// or not the warning is switched on (senderwarn.Index.Lookalike).
+	lookalikeMessages int            // messages whose From domain imitates a known domain
+	lookalikePairs    map[string]int // "sender -> known" -> messages
+	lookalikeSamples  []lookalikeRow // populated only when --verbose
 
 	byKind map[string]int // warning kind -> messages carrying it at least once
 	fired  int            // messages carrying >=1 warning of ANY kind
@@ -127,7 +133,7 @@ type senderAgg struct {
 }
 
 func newSenderAgg() *senderAgg {
-	return &senderAgg{byKind: map[string]int{}}
+	return &senderAgg{byKind: map[string]int{}, lookalikePairs: map[string]int{}}
 }
 
 func (a *senderAgg) merge(b *senderAgg) {
@@ -135,11 +141,16 @@ func (a *senderAgg) merge(b *senderAgg) {
 	a.usableDomain += b.usableDomain
 	a.unreadable += b.unreadable
 	a.ownDomains += b.ownDomains
-	a.correspondedDomains += b.correspondedDomains
+	a.knownDomains += b.knownDomains
 	a.distinctDomains += b.distinctDomains
 	a.distinctSkeletons += b.distinctSkeletons
 	a.collisionGroups = append(a.collisionGroups, b.collisionGroups...)
 	a.fired += b.fired
+	a.lookalikeMessages += b.lookalikeMessages
+	a.lookalikeSamples = append(a.lookalikeSamples, b.lookalikeSamples...)
+	for k, v := range b.lookalikePairs {
+		a.lookalikePairs[k] += v
+	}
 	a.nonASCIIDomain += b.nonASCIIDomain
 	a.mixedScript += b.mixedScript
 	a.warnings = append(a.warnings, b.warnings...)
@@ -175,10 +186,10 @@ func senderWarningsForUser(ctx context.Context, d *deps, userID ulid.ULID, verbo
 		return nil, fmt.Errorf("sender-report: sender domains: %w", err)
 	}
 	agg.ownDomains = len(domains.Own)
-	agg.correspondedDomains = len(domains.Corresponded)
-	agg.distinctDomains, agg.distinctSkeletons, agg.collisionGroups = skeletonCollisions(domains.Own, domains.Corresponded)
+	agg.knownDomains = len(domains.Known)
+	agg.distinctDomains, agg.distinctSkeletons, agg.collisionGroups = skeletonCollisions(domains.Own, domains.Known)
 
-	ix := senderwarn.NewIndex(domains.Own, domains.Corresponded)
+	ix := senderwarn.NewIndex(domains.Own, domains.Known)
 
 	const batch = 200
 	var after ulid.ULID
@@ -203,6 +214,7 @@ func senderWarningsForUser(ctx context.Context, d *deps, userID ulid.ULID, verbo
 				continue
 			}
 			agg.usableDomain++
+			agg.addLookalike(ix, ref.ID.String(), ref.FromAddress, domain, verbose)
 
 			if isNonASCIIDomain(domain) {
 				agg.nonASCIIDomain++
@@ -257,6 +269,23 @@ func senderWarningsForUser(ctx context.Context, d *deps, userID ulid.ULID, verbo
 		}
 	}
 	return agg, nil
+}
+
+type lookalikeRow struct{ messageID, from, domain, resembles string }
+
+// addLookalike tallies one message under the #320 definition of known. It needs
+// only the From domain, so it runs before (and independently of) the blob read:
+// an unreadable message still counts here.
+func (a *senderAgg) addLookalike(ix *senderwarn.Index, id, from, domain string, verbose bool) {
+	known, ok := ix.Lookalike(domain)
+	if !ok {
+		return
+	}
+	a.lookalikeMessages++
+	a.lookalikePairs[strings.ToLower(domain)+" -> "+known]++
+	if verbose {
+		a.lookalikeSamples = append(a.lookalikeSamples, lookalikeRow{id, from, domain, known})
+	}
 }
 
 // isNonASCIIDomain reports a sending domain carrying a non-ASCII rune (the
@@ -336,7 +365,11 @@ func (a *senderAgg) print(label string, listWarnings bool) {
 
 	fmt.Printf("\n=== %s: domain sets (senderwarn.Index) ===\n", label)
 	fmt.Printf("  own domains                      %d\n", a.ownDomains)
-	fmt.Printf("  corresponded-with domains        %d\n", a.correspondedDomains)
+	fmt.Printf("  known domains (written to or saved, not own)  %d\n", a.knownDomains)
+	if a.knownDomains == 0 {
+		fmt.Printf("  ⚠ THE KNOWN SET IS EMPTY: the user has written to no one and saved no contact, so\n")
+		fmt.Printf("    the lookalike rule below is structurally silent here, and a zero says nothing.\n")
+	}
 	fmt.Printf("  distinct domains (own U corresponded, deduped) %d\n", a.distinctDomains)
 	fmt.Printf("  distinct skeletons                %d\n", a.distinctSkeletons)
 	switch {
@@ -353,6 +386,16 @@ func (a *senderAgg) print(label string, listWarnings bool) {
 		}
 	default:
 		fmt.Printf("  — zero collisions: every known domain reduces to its own distinct skeleton.\n")
+	}
+
+	fmt.Printf("\n=== %s: lookalike under the known definition (warning itself is off) ===\n", label)
+	fmt.Printf("  messages from a domain imitating a known one   %d\n", a.lookalikeMessages)
+	fmt.Printf("  distinct (sender domain -> known domain) pairs %d\n", len(a.lookalikePairs))
+	if listWarnings {
+		for _, r := range a.lookalikeSamples {
+			fmt.Printf("  %s  %-40s %s -> %s\n", r.messageID, printableTrunc(r.from, 40),
+				printableTrunc(r.domain, 60), printableTrunc(r.resembles, 60))
+		}
 	}
 
 	fmt.Printf("\n=== %s: firing rate, per kind (never one total) ===\n", label)

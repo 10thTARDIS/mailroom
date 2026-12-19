@@ -179,7 +179,7 @@ func (tx *UserTx) learnedArrival(ctx context.Context, msgID ulid.ULID, sender pl
 		if err != nil {
 			return LearnedTrace{}, err
 		}
-		c := senderChecks(sender, senderwarn.NewIndex(sd.Own, sd.Corresponded), trusted)
+		c := senderChecks(sender, senderwarn.NewIndex(sd.Own, sd.Known), trusted)
 		tr.Checks = &c
 	}
 	if d.Act {
