@@ -1,6 +1,6 @@
 # ADR-064: Mailroom-side junk learning, for providers that do not learn
 
-- **Status:** Accepted (2026-12-19, maintainer answers Q133–Q136; two changes from the proposal, recorded in sections 1 and 5). Decided in v2.1.0; built in v2.6.0 (#312, #313, #314).
+- **Status:** Accepted (2026-12-19, maintainer answers Q133–Q136; two changes from the proposal, recorded in sections 1 and 5). Decided in v2.1.0; built in v2.2.0 (#312, #313, #314; moved up from v2.6.0 by the maintainer, Q137).
 - **Issue:** #311 (parent #86)
 - **Amends:** spec §2 and §6 ("we consume Junk verdicts"; "Junk is read-only"),
   feature matrix §6 "Spam filtering" and §9 "Not planned: being a spam filter".
@@ -225,7 +225,7 @@ Before layer B's numbers are used for anything, its pipeline is audited (#220):
   to "Mailroom never overrides the provider, and may add a junk placement of
   its own when the user turns it on". The edits are in the same commit, marked
   pending this ADR.
-- Builds (v2.6.0): #312 the report and evidence capture, #313 report-only
+- Builds (v2.2.0, moved up from v2.6.0, Q137): #312 the report and evidence capture, #313 report-only
   scoring at ingest, #314 acting behind the gate. #310 (Mark as junk) records
   evidence from v2.1.0 on, so history exists when learning starts.
 - `junk-report` is the standing check; a layer that cannot pass its gate simply
@@ -239,4 +239,4 @@ Before layer B's numbers are used for anything, its pipeline is audited (#220):
 3. Acting threshold: **0.90 lower bound over 40 resolved decisions after at least
    14 days**, as proposed. (Q135)
 4. Evidence: **recorded from v2.1.0**: Mark as junk and Not junk write evidence
-   rows now; nothing learns from them until the build. (Q136)
+   rows now; nothing learns from them until the build in v2.2.0. (Q136)
