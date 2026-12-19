@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **"Sign in again" clears as soon as you have.** After reconnecting an account the reminder disappears at once instead of waiting for a page reload, and it also clears if you reconnected in another tab or on another device once you come back to this one. Until the first sync after reconnecting finishes, the account's health card says "Reconnected; checking for mail…" rather than an old "synced" time.
+
 ### Under the hood
 
 - **S/MIME census.** An admin report counts S/MIME mail (encrypted, signed and detached-signed) per user, so the decision on supporting it rests on how much there is.
