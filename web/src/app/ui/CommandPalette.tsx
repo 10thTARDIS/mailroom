@@ -24,7 +24,7 @@ interface Props {
   onMarkUnread: () => void;
   onPin: () => void;
   onSnooze: () => void;
-  onImportant: () => void;
+  onImportant: (important: boolean) => void;
   onMute: () => void;
   onSearch: (q: string) => void;
   hasSelection: boolean;
@@ -79,7 +79,8 @@ export function CommandPalette(props: Props): JSX.Element {
         { id: "label", label: t("action.label"), run: props.onLabel },
         { id: "pin", label: t("action.pin"), run: props.onPin },
         { id: "snooze", label: t("action.snooze"), run: props.onSnooze },
-        { id: "important", label: t("priority.markImportant"), run: props.onImportant },
+        { id: "important", label: t("priority.markImportant"), run: () => props.onImportant(true) },
+        { id: "notImportant", label: t("priority.markNotImportant"), run: () => props.onImportant(false) },
         { id: "mute", label: t("action.mute"), run: props.onMute },
       );
     }

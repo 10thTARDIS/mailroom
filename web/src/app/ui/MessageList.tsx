@@ -62,12 +62,10 @@ interface Props {
    * column across — which is exactly what the first version did. A ReactNode
    * rather than tab-specific props keeps this component ignorant of tabs. */
   header?: ReactNode;
-  onImportant: (id?: Id) => void;
-  /** Every row the selection bar's button would act on is already important
-   * (#921): the button then offers "Not important" instead of "Mark as
-   * important". Optional so a surface that does not compute it keeps the old
-   * label. */
-  importantAll?: boolean;
+  onImportant: (important: boolean, id?: Id) => void;
+  /** Which verbs already hold for EVERY row the selection bar would act on
+   * (#392): that verb's button is shown pressed, never hidden. */
+  importantSides?: { important: boolean; notImportant: boolean };
   /** True in the Priority view: draw the divider between the important bucket
    * and everything else (#154). */
   showPriorityBuckets: boolean;
@@ -258,8 +256,21 @@ export function MessageList(props: Props): JSX.Element {
             <button type="button" className="button" onClick={() => props.onSnooze()}>
               {t("action.snooze")}
             </button>
-            <button type="button" className="button" onClick={() => props.onImportant()}>
-              {props.importantAll ? t("priority.markNotImportant") : t("priority.markImportant")}
+            <button
+              type="button"
+              className="button"
+              aria-pressed={props.importantSides?.important ?? false}
+              onClick={() => props.onImportant(true)}
+            >
+              {t("priority.markImportant")}
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-pressed={props.importantSides?.notImportant ?? false}
+              onClick={() => props.onImportant(false)}
+            >
+              {t("priority.markNotImportant")}
             </button>
             {props.inNeedsCategory ? (
               <button type="button" className="button" onClick={() => props.onDismiss()}>
