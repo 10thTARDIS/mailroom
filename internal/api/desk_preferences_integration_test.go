@@ -314,3 +314,50 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 		t.Errorf("pre-migration row rowLayout = %q, want oneLine", got)
 	}
 }
+
+// archiveMarksRead (#393): default true, settable, appends exactly one change
+// row per real change and none for a no-op, and so syncs through
+// DeskPreferences/changes to another session.
+func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+
+	get := func() map[string]any {
+		res := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})
+		list, _ := res["list"].([]any)
+		obj, _ := list[0].(map[string]any)
+		return obj
+	}
+	if got, ok := get()["archiveMarksRead"].(bool); !ok || !got {
+		t.Fatalf("archiveMarksRead = %v, want true by default", get()["archiveMarksRead"])
+	}
+	state, _ := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})["state"].(string)
+
+	set := func(v any) map[string]any {
+		return call(t, h.api.deskPreferencesSet, a.UserID, map[string]any{
+			"update": map[string]any{a.UserID.String(): map[string]any{"archiveMarksRead": v}},
+		})
+	}
+	res := set(false)
+	if updated, _ := res["updated"].(map[string]any); updated == nil {
+		t.Fatalf("archiveMarksRead update refused: %#v", res)
+	}
+	if got, _ := get()["archiveMarksRead"].(bool); got {
+		t.Error("archiveMarksRead after switching off = true, want false")
+	}
+	changes := call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state})
+	if upd, _ := changes["updated"].([]any); len(upd) != 1 {
+		t.Errorf("changes since the old state: updated = %v, want exactly the one desk record", changes["updated"])
+	}
+	// Setting the value it already has is a no-op: no new change.
+	state2, _ := changes["newState"].(string)
+	set(false)
+	changes = call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state2})
+	if upd, _ := changes["updated"].([]any); len(upd) != 0 {
+		t.Errorf("a no-op archiveMarksRead write produced a change: %v", changes["updated"])
+	}
+	res = set("no")
+	if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
+		t.Errorf("a non-boolean archiveMarksRead must be refused: %#v", res)
+	}
+}

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 1
+revision: 2
 ---
 # Desk (`urn:mailroom:desk`)
 
@@ -21,6 +21,7 @@ without reading the compatibility rules (`compatibility.md`).
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.1.0 | `DeskPreferences.archiveMarksRead`. |
 
 ## Capability object
 
@@ -505,7 +506,7 @@ The desk's per-user settings: one record whose id is the account id.
 ```json
 ["DeskPreferences/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:8", "list": [ { "id": "01J0EXAMPLEUSER000000000A",
   "lineThreshold": 0.7, "drawerDefaultDays": 14, "trayNagDays": 7, "drawerSweepEnabled": false, "setupCompletedAt": null,
-  "learnedPlacementEnabled": true, "attachmentSearchEnabled": true,
+  "learnedPlacementEnabled": true, "attachmentSearchEnabled": true, "archiveMarksRead": true,
   "quietHours": { "enabled": false, "start": 1320, "end": 420, "days": [0,1,2,3,4,5,6], "timeZone": "Europe/London", "allowVip": true },
   "followUp": { "outbound": true, "inbound": false, "inboundDays": 3 } } ], "notFound": [] }, "d1"]
 ```
@@ -535,7 +536,7 @@ Updates the preferences record. It cannot be created or destroyed: those fail wi
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails with `stateMismatch` when not current. |
 | `create` | Id[object] | no | Always rejected. |
-| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled` (Booleans), `setupCompletedAt` (UTCDate or `null`), `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
+| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled`, `archiveMarksRead` (Booleans), `setupCompletedAt` (UTCDate or `null`), `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
 | `destroy` | Id[] | no | Always rejected. |
 
 **Response:** the `/set` shape in Conventions.
@@ -908,6 +909,7 @@ A tab or label feeds at most one area.
 | `setupCompletedAt` | UTCDate or null | no | When day-one setup finished; `null` means never (a client may open its setup wizard). |
 | `learnedPlacementEnabled` | Boolean | no | Learned placement on or off. |
 | `attachmentSearchEnabled` | Boolean | no | "Search inside attachments" on or off. |
+| `archiveMarksRead` | Boolean | no | "Mark as read when archiving", default `true`. It is read by the Mailroom clients' Archive verb, which then also sets `$seen` in the same change. The server does not apply it: `Email/set` moving a message into Archive does exactly what it says and nothing more. |
 | `quietHours` | QuietHours | no | See below. |
 | `followUp` | FollowUpSettings | no | See below. |
 

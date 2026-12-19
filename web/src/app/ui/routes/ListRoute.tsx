@@ -41,7 +41,7 @@ import { ThreadPane } from "../ThreadPane";
 import { CommandPalette } from "../CommandPalette";
 import { LabelMenu } from "../LabelMenu";
 import { RefilePicker } from "../RefilePicker";
-import { importantTarget } from "../importantVerb";
+import { allOnSide } from "../importantVerb";
 import { moveToArea } from "../moveToArea";
 import { offerRuleSuggestion } from "../ruleSuggestion";
 import type { RefileTarget } from "../desk/SelectionToolbar";
@@ -809,9 +809,15 @@ export function ListRoute(): JSX.Element {
           doSnooze();
           return true;
         case "!":
-          // Shift+1. The importance correction, next to the other one-key verbs.
+          // Shift+1: "Mark as important" (#392 — a verb, no longer a toggle).
           ev.preventDefault();
-          void doImportant();
+          void doImportant(true);
+          return true;
+        case "n":
+          // "Not important" (#392). `g n` is consumed by the shell's goto
+          // sequence before a bare `n` reaches this chain.
+          ev.preventDefault();
+          void doImportant(false);
           return true;
         case "m":
           ev.preventDefault();
@@ -952,15 +958,17 @@ export function ListRoute(): JSX.Element {
   const inTrash = plan.role === "trash";
   const inJunk = plan.role === "junk";
 
-  // The selection bar's importance label (#921), computed from the PLAIN
-  // targets rather than the hook's `allImportant`: the hook's targets here is
+  // The selection bar's pressed states (#392), computed from the PLAIN
+  // targets rather than a hook value: the hook's targets here is
   // `verbTargets`, which notes the selection as processed for the bulk run
   // (#769) and is "event handlers only — never called while rendering". A
   // label is read on every render; one that recorded the batch would
   // setBulkRun on every render of a truncated all-matching selection.
-  const importantAll = !importantTarget(
-    targets().map((id) => effectiveEmail(state, id)?.isImportant ?? false),
-  );
+  const importantFlags = targets().map((id) => effectiveEmail(state, id)?.isImportant ?? false);
+  const importantSides = {
+    important: allOnSide(importantFlags, true),
+    notImportant: allOnSide(importantFlags, false),
+  };
 
   return (
     <>
@@ -1004,8 +1012,8 @@ export function ListRoute(): JSX.Element {
           onPin={(id) => void doPin(id)}
           onSnooze={(id) => doSnooze(id)}
           inSnoozed={view.kind === "snoozed"}
-          onImportant={(id) => void doImportant(id)}
-          importantAll={importantAll}
+          onImportant={(important, id) => void doImportant(important, id)}
+          importantSides={importantSides}
           showPriorityBuckets={inPriority}
           inNeedsCategory={inNeedsCategory}
           queueLayout={queueLayout}
@@ -1050,7 +1058,7 @@ export function ListRoute(): JSX.Element {
               onPrint={() => window.print()}
               onMute={() => void doMute(open.id)}
               onSnooze={() => doSnooze(open.id)}
-              onImportant={() => void doImportant(open.id)}
+              onImportant={(important) => void doImportant(important, open.id)}
               onCreateRule={() => shell.openRuleDraft(draftRuleFrom(open))}
               onLabel={() => setLabelMenuOpen(true)}
               // THE PANE'S RE-FILE (#921), offered only when there is something
@@ -1127,7 +1135,7 @@ export function ListRoute(): JSX.Element {
           onMarkUnread={() => void doRead(false)}
           onPin={() => void doPin()}
           onSnooze={() => doSnooze()}
-          onImportant={() => void doImportant()}
+          onImportant={(important) => void doImportant(important)}
           onMute={() => void doMute()}
           onSearch={shell.submitSearch}
           hasSelection={selected.size > 0 || cursor !== null}

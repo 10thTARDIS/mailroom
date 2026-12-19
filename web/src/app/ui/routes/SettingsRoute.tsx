@@ -582,7 +582,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       scopes: ["login"],
       facts: trayFacts(state),
       // Findable by the words a user would type for the reminders on it (#58).
-      values: [t("settings.followUp.title"), t("followUp.title")],
+      values: [t("settings.followUp.title"), t("followUp.title"), t("settings.archive.markRead")],
       body: <TrayBody />,
     }),
     rules: row({

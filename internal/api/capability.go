@@ -105,7 +105,10 @@ var capabilityStability = map[string]string{
 // capabilityRevision is each capability's additive revision (ADR-060 section
 // 3.2): 1 for every capability at 2.0.0, raised by every additive change and
 // listed in the extensions reference. A capability not named here is at 1.
-var capabilityRevision = map[string]int{}
+var capabilityRevision = map[string]int{
+	// 2: DeskPreferences.archiveMarksRead (2.1.0).
+	capDesk: 2,
+}
 
 // versionCapabilities adds revision and stability to every Mailroom capability
 // object in caps, in place. It runs on the session's maps after the live values
