@@ -32,7 +32,7 @@ Re-verified against the 2026 market: every capable AI-triage email product (alfr
 12. Security-first; fast on minimal resources.
 
 ### Non-goals (v1)
-- Not a mail server (no MX, no internet spam scanning — Migadu/rspamd handles that; we consume Junk verdicts).
+- Not a mail server (no MX, no internet spam scanning — Migadu/rspamd handles that; we consume Junk verdicts). **[Pending ADR-064]** Optional, per-account junk learning may add a Mailroom-side junk placement for providers that do not learn; the provider's verdict is never cleared or overridden.
 - Full groupware is out; calendar is a v3 hook, contacts are in because triage/identity/crypto need them.
 - **[v0.4]** Not end-to-end encryption. Server-side keys are a deliberate trade for server-side search/ML over encrypted mail (§9).
 
@@ -132,7 +132,7 @@ Re-verified against the 2026 market: every capable AI-triage email product (alfr
 - **Label model: hybrid, IMAP-sync by default.** Canonical labels live in Postgres; **by default each label mirrors to IMAP keywords** so other clients and backups see them. Labels that can't be represented (or that the user marks local-only) stay local. Default = sync; local-only is the exception, not a per-label chore. (Areas' own labels are the exception: local-only by decision, ADR-031.)
 - **[v0.4] Keyword mapping rules:** per mailbox, probe `PERMANENTFLAGS` — if `\*` is absent, that mailbox rejects user keywords and is **local-labels-only** (recorded, surfaced in account health). Mapping is deterministic and **persisted in a `label_keyword_map` table** (never re-derived from the label name — renames must not orphan keywords): normalize to the IMAP atom charset as `MailroomLabel-<slug>`, collision-suffixed. Known non-roundtrip caveats, documented in-product: nesting and colors don't mirror (leaf slug only); other clients see raw keyword atoms.
 - **Views:** Unified Inbox (+per-account), **Priority Inbox** (learned score → buckets, adjustable threshold), Starred, Snoozed, Sent, Drafts, Archive, Trash, Junk (mirror of provider verdict), label views.
-- **[v0.4] Junk is read-only with one exception:** "Not junk" must write back (move to INBOX) so users can rescue false positives; where the provider offers a ham-feedback mechanism we use it, otherwise the move itself is the signal.
+- **[v0.4] Junk is read-only with one exception:** "Not junk" must write back (move to INBOX) so users can rescue false positives; where the provider offers a ham-feedback mechanism we use it, otherwise the move itself is the signal. **[Pending ADR-064]** "Mark as junk" (#310) is a second ordinary move into Junk; neither it nor Mailroom's own junk placement sets the provider's junk keyword.
 - Snooze / mute-thread / pin / "archive = done", implemented locally with writeback where representable. (Mute is the exception: Mailroom-only by decision, ADR-029.) **[v0.4]** Snooze wake-ups ride the durable job model (§16) — timers survive restarts, and missed timers are caught up on boot.
 
 ---
