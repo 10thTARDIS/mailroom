@@ -7,13 +7,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/oklog/ulid/v2"
 	"golang.org/x/net/html"
-	"golang.org/x/net/idna"
+
+	"mailroom/internal/linkcheck"
+	"mailroom/internal/store"
 )
 
 // LINK ANALYSIS AT RENDER (#318, ADR-063, docs/hostile-content.md section 2.12).
@@ -32,67 +33,34 @@ import (
 // requires. Until then Email/get with guardLinks is byte-identical to Email/get
 // without it.
 //
-// ⚠ THE DETECTION ITSELF IS BEHIND LinkChecker. TODO(#317): internal/linkcheck
-// (written in parallel for the read-only link report) is the reusable
-// implementation. When it merges, replace the in-test implementation
-// (link_findings_test.go, testLinkChecker) with an adapter over it and wire it
-// in cmd/mailroom with WithLinkChecker; no other change is needed here. There
-// must stay ONE implementation of the signals, so this package deliberately
-// ships none: with no checker configured every link has an empty findings list.
+// The detection is internal/linkcheck (#317), the same package the read-only
+// `mailroom-admin link-report` uses, so the report and the render cannot
+// disagree about what a signal means. This file only decides strength, numbers
+// the links, and rewrites.
 
-// Signal names one thing that can be true of a link (ADR-063 section 3).
-type Signal string
-
-const (
-	SignalUserinfo       Signal = "userinfo"
-	SignalLookalikeKnown Signal = "lookalikeKnown"
-	SignalTextMismatch   Signal = "textMismatch"
-	SignalConfusableHost Signal = "confusableHost"
-	SignalPunycode       Signal = "punycode"
-	SignalIPLiteral      Signal = "ipLiteral"
-	SignalInsecure       Signal = "insecure"
-)
-
-// AllLinkSignals is the ADR-063 signal set, in the order the ADR lists them.
-var AllLinkSignals = []Signal{
-	SignalUserinfo, SignalLookalikeKnown, SignalTextMismatch,
-	SignalConfusableHost, SignalPunycode, SignalIPLiteral, SignalInsecure,
-}
+// AllLinkSignals is the ADR-063 signal set (linkcheck.Signals without
+// TextMismatchBroad, which is measurement-only and never an API signal).
+var AllLinkSignals = func() []linkcheck.Signal {
+	var out []linkcheck.Signal
+	for _, s := range linkcheck.Signals {
+		if s != linkcheck.TextMismatchBroad {
+			out = append(out, s)
+		}
+	}
+	return out
+}()
 
 const (
 	strengthWarn     = "warn"
 	strengthAnnotate = "annotate"
 )
 
-// KnownDomains is the user's known-domain set as the lookalikeKnown signal
-// needs it. *senderwarn.Index implements it, so the sender warning and the link
-// signal share one definition of "known" (ADR-063 Consequences).
-type KnownDomains interface {
-	// Lookalike returns the known domain that domain visually collides with,
-	// when it is not that domain.
-	Lookalike(domain string) (known string, ok bool)
-}
-
-// LinkRef is one link as the checker sees it.
-type LinkRef struct {
-	// Href is the real destination: an absolute http or https URL.
-	Href string
-	// Text is the anchor's visible text, trimmed; empty for a plain-text URL.
-	Text string
-}
-
-// LinkChecker decides which signals fire for one link. It MUST NOT fetch or
-// resolve anything. Only http and https links are passed to it.
-type LinkChecker interface {
-	Check(l LinkRef, known KnownDomains) []Signal
-}
-
 // ParseLinkWarnSignals parses MAILROOM_LINK_WARN_SIGNALS: a comma-separated
 // list of signal names whose links warn. Empty is no signal (everything
 // annotates). An unknown name is an error rather than a silent drop: a
 // misspelt promotion would leave the operator believing a protection was on.
-func ParseLinkWarnSignals(raw string) (map[Signal]bool, error) {
-	out := map[Signal]bool{}
+func ParseLinkWarnSignals(raw string) (map[linkcheck.Signal]bool, error) {
+	out := map[linkcheck.Signal]bool{}
 	for _, part := range strings.Split(raw, ",") {
 		p := strings.TrimSpace(part)
 		if p == "" {
@@ -115,23 +83,17 @@ func ParseLinkWarnSignals(raw string) (map[Signal]bool, error) {
 	return out, nil
 }
 
-// WithLinkChecker installs the link-signal detector (see the TODO above).
-func WithLinkChecker(c LinkChecker) Option {
-	return func(a *API) { a.linkChecker = c }
-}
-
 // WithLinkWarnSignals sets which signals are WARN. The default, none, is the
 // ADR-063 launch posture: every signal annotates.
-func WithLinkWarnSignals(s map[Signal]bool) Option {
+func WithLinkWarnSignals(s map[linkcheck.Signal]bool) Option {
 	return func(a *API) { a.linkWarn = s }
 }
 
 // linkRun is the per-message state link analysis needs; it is built by
 // loadBodies from server configuration and never decoded from a request.
 type linkRun struct {
-	checker LinkChecker
-	warn    map[Signal]bool
-	known   KnownDomains
+	checker linkcheck.Checker
+	warn    map[linkcheck.Signal]bool
 	emailID string
 	// guard rewrites WARN anchors to the index route in bodyValues.
 	guard bool
@@ -143,6 +105,8 @@ type linkRun struct {
 type linkFinding struct {
 	Signal   string `json:"signal"`
 	Strength string `json:"strength"`
+	// Resembles is the known domain a lookalikeKnown link imitates.
+	Resembles string `json:"resembles,omitempty"`
 }
 
 // linkEntry is one http(s) link of one body part.
@@ -165,47 +129,20 @@ func (e linkEntry) warns() bool {
 }
 
 // entryFor runs the checker on one link.
-func (r *linkRun) entryFor(partID, typ string, idx int, ref LinkRef, u *url.URL) linkEntry {
-	e := linkEntry{PartID: partID, Type: typ, Index: idx, Href: ref.Href, Host: displayHost(u), Findings: []linkFinding{}}
-	if r.checker == nil {
-		return e
-	}
-	seen := map[Signal]bool{}
-	for _, s := range r.checker.Check(ref, r.known) {
-		if seen[s] {
+func (r *linkRun) entryFor(partID, typ string, idx int, l linkcheck.Link) linkEntry {
+	res := r.checker.Check(l)
+	e := linkEntry{PartID: partID, Type: typ, Index: idx, Href: l.Href, Host: res.Host, Findings: []linkFinding{}}
+	for _, f := range res.Findings {
+		if f.Signal == linkcheck.TextMismatchBroad {
 			continue
 		}
-		seen[s] = true
 		st := strengthAnnotate
-		if r.warn[s] {
+		if r.warn[f.Signal] {
 			st = strengthWarn
 		}
-		e.Findings = append(e.Findings, linkFinding{Signal: string(s), Strength: st})
+		e.Findings = append(e.Findings, linkFinding{Signal: string(f.Signal), Strength: st, Resembles: f.Resembles})
 	}
 	return e
-}
-
-// displayHost is the host as a reader would see it, xn-- labels decoded.
-func displayHost(u *url.URL) string {
-	h := u.Hostname()
-	if d, err := idna.ToUnicode(h); err == nil {
-		return d
-	}
-	return h
-}
-
-// webURL parses a link the way the sanitiser judged it (normalizeURL) and
-// returns it only when it is an absolute http or https URL.
-func webURL(raw string) (*url.URL, bool) {
-	s := normalizeURL(raw)
-	u, err := url.Parse(s)
-	if err != nil || u.Host == "" {
-		return nil, false
-	}
-	if sc := strings.ToLower(u.Scheme); sc != "http" && sc != "https" {
-		return nil, false
-	}
-	return u, true
 }
 
 // scannedAnchor is one http(s) anchor found in sanitised HTML.
@@ -213,7 +150,6 @@ type scannedAnchor struct {
 	tok  int // index of its start tag in the token list
 	href string
 	text string
-	u    *url.URL
 }
 
 // scanHTML tokenises the SANITISED HTML of one part and returns every token's
@@ -246,15 +182,15 @@ func scanHTML(sanitized string) (raw []string, anchors []scannedAnchor) {
 				if at.Key != "href" {
 					continue
 				}
-				if u, ok := webURL(at.Val); ok {
-					anchors = append(anchors, scannedAnchor{tok: len(raw) - 1, href: strings.TrimSpace(at.Val), u: u})
+				if linkcheck.IsHTTPHref(at.Val) {
+					anchors = append(anchors, scannedAnchor{tok: len(raw) - 1, href: at.Val})
 					open = len(anchors) - 1
 				}
 				break
 			}
 		case html.TextToken:
 			if open >= 0 {
-				anchors[open].text += z.Token().Data
+				anchors[open].text += z.Token().Data + " " // as linkcheck.ExtractHTML
 			}
 		case html.EndTagToken:
 			if z.Token().Data == "a" {
@@ -274,7 +210,7 @@ func (r *linkRun) entriesOf(anchors []scannedAnchor, partID string) []linkEntry 
 	out := make([]linkEntry, 0, len(anchors))
 	for i, a := range anchors {
 		text := strings.Join(strings.Fields(a.text), " ")
-		out = append(out, r.entryFor(partID, "text/html", i, LinkRef{Href: a.href, Text: text}, a.u))
+		out = append(out, r.entryFor(partID, "text/html", i, linkcheck.Link{Href: a.href, Text: text, Anchor: true}))
 	}
 	return out
 }
@@ -319,19 +255,12 @@ func (r *linkRun) guardHTML(sanitized, partID string) string {
 	return strings.Join(raw, "")
 }
 
-// plainURL finds URLs in plain text. Plain-text URLs stay non-clickable in the
-// web client (ADR-063 section 6); they are listed with findings all the same.
-var plainURL = regexp.MustCompile(`(?i)https?://[^\s<>"'\x60]+`)
-
+// plainLinkEntries lists the URLs written in a plain-text part. They are never
+// linkified (ADR-063 section 6) but carry findings all the same.
 func (r *linkRun) plainLinkEntries(text, partID string) []linkEntry {
 	var out []linkEntry
-	for _, m := range plainURL.FindAllString(text, -1) {
-		m = strings.TrimRight(m, ".,;:!?)]}>")
-		u, ok := webURL(m)
-		if !ok {
-			continue
-		}
-		out = append(out, r.entryFor(partID, "text/plain", len(out), LinkRef{Href: m}, u))
+	for i, l := range linkcheck.ExtractText(text) {
+		out = append(out, r.entryFor(partID, "text/plain", i, l))
 	}
 	return out
 }
@@ -398,26 +327,32 @@ func guardAllowed(ctx context.Context, args bodyArgs) bool {
 	return args.GuardLinks && principalFrom(ctx) == nil
 }
 
-// linkKnownDomains reads the user's known-domain set, once per request, and
-// only when a checker exists to use it.
-func (a *API) linkKnownDomains(ctx context.Context, userID ulid.ULID, props map[string]bool, args bodyArgs) (KnownDomains, *MethodError) {
-	if a.linkChecker == nil || !wantsLinkAnalysis(ctx, props, args) {
+// linkKnownDomains reads the user's known domains (store.LinkKnownDomains: own,
+// written to, saved contacts; never "sent me mail"), once per request.
+func (a *API) linkKnownDomains(ctx context.Context, userID ulid.ULID, props map[string]bool, args bodyArgs) (*linkcheck.Known, *MethodError) {
+	if !wantsLinkAnalysis(ctx, props, args) {
 		return nil, nil
 	}
-	ix, mErr := a.resolveSenderIndex(ctx, userID, map[string]bool{"senderWarnings": true})
-	if mErr != nil {
+	var domains []string
+	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+		var err error
+		if domains, err = tx.LinkKnownDomains(ctx); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		return nil
+	}); mErr != nil {
 		return nil, mErr
 	}
-	return ix, nil
+	return linkcheck.NewKnown(domains), nil
 }
 
 // linkRunFor builds one message's link analysis, or nil when none is wanted.
-func (a *API) linkRunFor(ctx context.Context, known KnownDomains, emailID string, props map[string]bool, args bodyArgs) *linkRun {
+func (a *API) linkRunFor(ctx context.Context, known *linkcheck.Known, emailID string, props map[string]bool, args bodyArgs) *linkRun {
 	if !wantsLinkAnalysis(ctx, props, args) {
 		return nil
 	}
 	return &linkRun{
-		checker: a.linkChecker, warn: a.linkWarn, known: known, emailID: emailID,
+		checker: linkcheck.Checker{Known: known}, warn: a.linkWarn, emailID: emailID,
 		guard: guardAllowed(ctx, args), findings: props["linkFindings"],
 	}
 }

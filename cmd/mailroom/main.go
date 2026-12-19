@@ -1033,8 +1033,6 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 		return nil, nil, fmt.Errorf("%s: %w", config.EnvLinkWarnSignals, err)
 	}
 	opts = append(opts, api.WithLinkWarnSignals(linkWarn))
-	// TODO(#317): opts = append(opts, api.WithLinkChecker(...)) over
-	// internal/linkcheck when it merges; until then no link carries a finding.
 	if ids := trustedAuthservIDs(); len(ids) > 0 {
 		opts = append(opts, api.WithTrustedAuthservIDs(ids))
 		logger.Info("sender spoofing warnings will believe Authentication-Results from these identities only",

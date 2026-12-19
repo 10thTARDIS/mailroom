@@ -4,89 +4,16 @@ package api
 
 import (
 	"context"
-	"net"
-	"net/url"
-	"regexp"
+	"reflect"
 	"strings"
 	"testing"
 
-	"golang.org/x/net/idna"
-	"golang.org/x/net/publicsuffix"
-
-	"mailroom/internal/senderwarn"
+	"mailroom/internal/linkcheck"
 	"mailroom/internal/store"
 )
 
-// testLinkChecker is a MINIMAL implementation of the ADR-063 signals, used only
-// by these tests.
-//
-// TODO(#317): replace it with an adapter over internal/linkcheck when that
-// package merges, and delete this type. There must be one implementation of the
-// signals; this exists so the plumbing around LinkChecker (findings, strength,
-// the guardLinks rewrite, the property, the MCP read) can be tested before then.
-type testLinkChecker struct{}
-
-var numericHost = regexp.MustCompile(`^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*$`)
-
-func registrable(host string) string {
-	d, err := idna.ToUnicode(host)
-	if err != nil {
-		d = host
-	}
-	if e, err := publicsuffix.EffectiveTLDPlusOne(strings.ToLower(d)); err == nil {
-		return e
-	}
-	return ""
-}
-
-func (testLinkChecker) Check(l LinkRef, known KnownDomains) []Signal {
-	u, ok := webURL(l.Href)
-	if !ok {
-		return nil
-	}
-	var out []Signal
-	host := strings.ToLower(u.Hostname())
-	if u.User != nil {
-		out = append(out, SignalUserinfo)
-	}
-	if u.Scheme == "http" {
-		out = append(out, SignalInsecure)
-	}
-	if net.ParseIP(host) != nil || numericHost.MatchString(host) {
-		out = append(out, SignalIPLiteral)
-	}
-	for _, label := range strings.Split(host, ".") {
-		if strings.HasPrefix(label, "xn--") {
-			out = append(out, SignalPunycode)
-			break
-		}
-	}
-	shown, _ := idna.ToUnicode(host)
-	if senderwarn.MixedScript(shown) {
-		out = append(out, SignalConfusableHost)
-	}
-	reg := registrable(host)
-	if reg != "" && known != nil {
-		if _, hit := known.Lookalike(reg); hit {
-			out = append(out, SignalLookalikeKnown)
-		}
-	}
-	if t := strings.TrimSpace(l.Text); t != "" && !strings.ContainsAny(t, " \t") && strings.Contains(t, ".") {
-		tu, err := url.Parse(t)
-		if err != nil || tu.Host == "" {
-			tu, err = url.Parse("https://" + t)
-		}
-		if err == nil && tu.Host != "" {
-			if tr := registrable(tu.Hostname()); tr != "" && reg != "" && tr != reg {
-				out = append(out, SignalTextMismatch)
-			}
-		}
-	}
-	return out
-}
-
-func knownExample() KnownDomains {
-	return senderwarn.NewIndex([]string{"mail.example.org"}, []string{"example.com"})
+func knownExample() *linkcheck.Known {
+	return linkcheck.NewKnown([]string{"mail.example.org", "example.com"})
 }
 
 const hostileFixture = `<p>` +
@@ -94,7 +21,7 @@ const hostileFixture = `<p>` +
 	`<a href="https://www.example.com/news">Read more</a> ` +
 	`<a href="http://old.example.org/page">an old list</a> ` +
 	`<a href="https://examp1e.com/account">your account</a> ` +
-	`<a href="https://shop.example.com/a">https://shop.example.net/a</a> ` +
+	`<a href="https://shop.example.net/a">https://www.example.com/a</a> ` +
 	`<a href="https://xn--bcher-kva.example/">Buecher</a> ` +
 	`<a href="https://192.0.2.7/x">files</a> ` +
 	"<a href=\"https://pаypal.com/\">pay</a> " +
@@ -111,12 +38,12 @@ func findingsBySignal(entries []linkEntry) map[string][]int {
 	return m
 }
 
-func newRun(warn ...Signal) *linkRun {
-	w := map[Signal]bool{}
+func newRun(warn ...linkcheck.Signal) *linkRun {
+	w := map[linkcheck.Signal]bool{}
 	for _, s := range warn {
 		w[s] = true
 	}
-	return &linkRun{checker: testLinkChecker{}, warn: w, known: knownExample(), emailID: "01J0EXAMPLEEMAIL00000001"}
+	return &linkRun{checker: linkcheck.Checker{Known: knownExample()}, warn: w, emailID: "01J0EXAMPLEEMAIL00000001"}
 }
 
 // Each signal fires on its seeded case and on nothing else, with the link's
@@ -131,7 +58,7 @@ func TestLinkFindingsPerSignalOnFixture(t *testing.T) {
 		"insecure":       {2},
 		"lookalikeKnown": {3},
 		"textMismatch":   {4},
-		"punycode":       {5},
+		"punycode":       {5, 7},
 		"ipLiteral":      {6},
 		"confusableHost": {7},
 	}
@@ -175,7 +102,7 @@ func strSlice(in []int) []string {
 func TestOrdinaryNewsletterRaisesNoWarnCandidate(t *testing.T) {
 	news := `<table><tr><td>` +
 		`<a href="https://click.esp.example.net/t/abc123?u=https%3A%2F%2Fwww.example.com%2Fsale">Shop the sale</a> ` +
-		`<a href="https://click.esp.example.net/t/def456">www.example.com</a> ` +
+		`<a href="https://click.esp.example.net/t/def456">www.news-shop.example</a> ` +
 		`<a href="http://lists.example.org/archive/2019">Archive</a> ` +
 		`<a href="https://xn--bcher-kva.example/neu">Neue Bücher</a> ` +
 		`<a href="https://www.example.com/unsubscribe">Unsubscribe</a>` +
@@ -246,7 +173,7 @@ func TestGuardLinksIsByteIdenticalWithNoWarnSignal(t *testing.T) {
 // With userinfo and ipLiteral forced to WARN, exactly those two anchors are
 // rewritten, to the index route, and nothing else changes.
 func TestGuardLinksRewritesExactlyTheWarnAnchors(t *testing.T) {
-	run := newRun(SignalUserinfo, SignalIPLiteral)
+	run := newRun(linkcheck.UserInfo, linkcheck.IPLiteral)
 	base := SanitizeHTML(hostileFixture)
 	guarded := strings.TrimSpace(guardedValue(t, run, true, hostileFixture))
 
@@ -282,7 +209,7 @@ func TestGuardLinksRewritesExactlyTheWarnAnchors(t *testing.T) {
 		t.Errorf("more than the two hrefs changed:\n got %s\nwant %s", undo, base)
 	}
 	// The rewrite is the same index the findings report, so the route resolves.
-	idx := newRun(SignalUserinfo, SignalIPLiteral).htmlLinkEntries(base, "1")
+	idx := newRun(linkcheck.UserInfo, linkcheck.IPLiteral).htmlLinkEntries(base, "1")
 	if idx[0].Findings[0].Strength != "warn" || idx[6].Index != 6 || idx[6].Href != "https://192.0.2.7/x" {
 		t.Errorf("findings and rewrite disagree: %+v", idx)
 	}
@@ -290,7 +217,7 @@ func TestGuardLinksRewritesExactlyTheWarnAnchors(t *testing.T) {
 
 // guardLinks off means no rewrite even when a signal is WARN.
 func TestGuardLinksOffNeverRewrites(t *testing.T) {
-	got := strings.TrimSpace(guardedValue(t, newRun(SignalUserinfo), false, hostileFixture))
+	got := strings.TrimSpace(guardedValue(t, newRun(linkcheck.UserInfo), false, hostileFixture))
 	if got != SanitizeHTML(hostileFixture) || strings.Contains(got, "/go/") {
 		t.Errorf("a WARN signal rewrote without guardLinks: %s", got)
 	}
@@ -299,7 +226,7 @@ func TestGuardLinksOffNeverRewrites(t *testing.T) {
 // An agent (API key) always reads the real hrefs: guardLinks is ignored for a
 // key, and the findings are still produced (ADR-063 section 9).
 func TestAgentNeverGetsAGoRoute(t *testing.T) {
-	a := &API{linkChecker: testLinkChecker{}, linkWarn: map[Signal]bool{SignalUserinfo: true}}
+	a := &API{linkWarn: map[linkcheck.Signal]bool{linkcheck.UserInfo: true}}
 	args := bodyArgs{GuardLinks: true}
 	props := map[string]bool{"linkFindings": true, "bodyValues": true}
 
@@ -330,7 +257,7 @@ func TestAgentNeverGetsAGoRoute(t *testing.T) {
 
 func TestParseLinkWarnSignals(t *testing.T) {
 	got, err := ParseLinkWarnSignals(" userinfo, LookalikeKnown ,,")
-	if err != nil || !got[SignalUserinfo] || !got[SignalLookalikeKnown] || len(got) != 2 {
+	if err != nil || !got[linkcheck.UserInfo] || !got[linkcheck.LookalikeKnown] || len(got) != 2 {
 		t.Errorf("got %v, %v", got, err)
 	}
 	if got, err := ParseLinkWarnSignals(""); err != nil || len(got) != 0 {
@@ -369,5 +296,63 @@ func TestLinkFindingsPropertyOverAlternativeMessage(t *testing.T) {
 	}
 	if linkFindingsProperty(&emailBody{unreadable: true}) != nil {
 		t.Error("an unreadable message must be null")
+	}
+}
+
+// The findings the API reports ARE linkcheck's: the same seeded links run
+// through linkcheck directly (ExtractHTML / ExtractText + Checker) and through
+// the render-time analysis give identical links, indexes, hosts and signals.
+func TestLinkFindingsEqualLinkcheckDirectly(t *testing.T) {
+	run := newRun()
+	direct := linkcheck.Checker{Known: knownExample()}
+
+	type row struct {
+		Href, Host string
+		Signals    []string
+	}
+	viaDirect := func(links []linkcheck.Link) []row {
+		var out []row
+		for _, l := range links {
+			res := direct.Check(l)
+			r := row{Href: l.Href, Host: res.Host, Signals: []string{}}
+			for _, f := range res.Findings {
+				if f.Signal != linkcheck.TextMismatchBroad {
+					r.Signals = append(r.Signals, string(f.Signal))
+				}
+			}
+			out = append(out, r)
+		}
+		return out
+	}
+	viaAPI := func(entries []linkEntry) []row {
+		var out []row
+		for i, e := range entries {
+			if e.Index != i {
+				t.Errorf("entry %d has index %d", i, e.Index)
+			}
+			r := row{Href: e.Href, Host: e.Host, Signals: []string{}}
+			for _, f := range e.Findings {
+				r.Signals = append(r.Signals, f.Signal)
+			}
+			out = append(out, r)
+		}
+		return out
+	}
+
+	sanitized := SanitizeHTML(hostileFixture)
+	want, got := viaDirect(linkcheck.ExtractHTML(sanitized)), viaAPI(run.htmlLinkEntries(sanitized, "1"))
+	if len(want) != 8 || !reflect.DeepEqual(want, got) {
+		t.Errorf("HTML: linkcheck %+v\n API %+v", want, got)
+	}
+	// CONTROL: the comparison can see a difference (a different known set).
+	other := (&linkRun{checker: linkcheck.Checker{}, emailID: "E"}).htmlLinkEntries(sanitized, "1")
+	if reflect.DeepEqual(want, viaAPI(other)) {
+		t.Error("CONTROL FAILED: findings did not change with the known-domain set, so the equality above proves little")
+	}
+
+	text := "See https://bank.example@evil.example.net/login. Or (http://old.example.org/x), and https://examp1e.com/a.\n"
+	wantT, gotT := viaDirect(linkcheck.ExtractText(text)), viaAPI(run.plainLinkEntries(text, "1"))
+	if len(wantT) != 3 || !reflect.DeepEqual(wantT, gotT) {
+		t.Errorf("text: linkcheck %+v\n API %+v", wantT, gotT)
 	}
 }

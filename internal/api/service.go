@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mailroom/internal/linkcheck"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -331,11 +332,9 @@ type API struct {
 	// Empty means no Authentication-Results header is believed for that
 	// decision — fail-safe: the warning fires rather than being suppressed.
 	trustedAuthservIDs []string
-	// linkChecker detects the ADR-063 link signals (#318); nil means no link
-	// carries a finding. linkWarn is the set of signals configured WARN: empty
+	// linkWarn is the set of ADR-063 link signals configured WARN (#318): empty
 	// is the launch posture, every signal annotates.
-	linkChecker  LinkChecker
-	linkWarn     map[Signal]bool
+	linkWarn     map[linkcheck.Signal]bool
 	sessionState string
 	// publicOrigin is the configured scheme://host the session URLs are built
 	// on (WithPublicOrigin); empty means the request's own origin.
