@@ -14,6 +14,8 @@ export type ToolbarIconName =
   | "reply"
   | "replyAll"
   | "notJunk"
+  | "important"
+  | "notImportant"
   | "markJunk"
   | "signature"
   | "template"
@@ -31,6 +33,10 @@ const PATHS: Record<ToolbarIconName, string> = {
   replyAll: "M8 6L2 12l6 6 M13 6l-6 6 6 6 M7 12h7a6 6 0 0 1 6 6",
   // a shield with a tick
   notJunk: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z M9 12l2 2 4-4",
+  // an exclamation mark in a circle
+  important: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v5 M12 16v.5",
+  // a downward arrow in a circle
+  notImportant: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 8v8 M8.5 12.5L12 16l3.5-3.5",
   // a shield with a cross
   markJunk: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z M9.5 9.5l5 5 M14.5 9.5l-5 5",
   // a pen

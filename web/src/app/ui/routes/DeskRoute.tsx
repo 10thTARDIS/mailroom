@@ -470,7 +470,7 @@ export function DeskRoute(): JSX.Element {
     doPin,
     doSnooze,
     doImportant,
-    allImportant,
+    importantSides,
     doMute,
     doRead,
     replyTo,
@@ -771,7 +771,7 @@ export function DeskRoute(): JSX.Element {
       // ids that moved, in the same 200-message chunks and the same batches
       // (core/actions.ts moveInChunks, which both directions share). Which is
       // why archiveDrawer returns its ids — a count could not build this.
-      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true }));
+      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true, markedRead: result.markedRead }));
     })();
   }, [actions, confirm, pushToast, offerUndo]);
 
@@ -993,6 +993,17 @@ export function DeskRoute(): JSX.Element {
           ev.preventDefault();
           doSnooze();
           return true;
+        // Importance, as two verbs (#392): `!` (Shift+1) marks important, `n`
+        // marks not important. `g n` is consumed by the shell's goto sequence
+        // before a bare `n` reaches this chain.
+        case "!":
+          ev.preventDefault();
+          void doImportant(true);
+          return true;
+        case "n":
+          ev.preventDefault();
+          void doImportant(false);
+          return true;
         case "m":
           ev.preventDefault();
           void doMute();
@@ -1089,6 +1100,7 @@ export function DeskRoute(): JSX.Element {
       doPin,
       doSnooze,
       doMute,
+      doImportant,
       doRead,
       refile,
       crossLine,
@@ -1438,8 +1450,8 @@ export function DeskRoute(): JSX.Element {
                 onTray={() => void doStar()}
                 onMarkRead={() => void doRead(true)}
                 onMarkUnread={() => void doRead(false)}
-                onImportant={() => void doImportant()}
-                allImportant={allImportant()}
+                onImportant={(important) => void doImportant(important)}
+                sides={importantSides()}
                 onLabel={() => setLabelMenuOpen(true)}
                 onToggleRefile={() => setRefileOpen((v) => !v)}
                 // The toolbar's menu takes the selection: the picker's second,
@@ -1509,7 +1521,7 @@ export function DeskRoute(): JSX.Element {
               onPrint={() => window.print()}
               onMute={() => void doMute(open.id)}
               onSnooze={() => doSnooze(open.id)}
-              onImportant={() => void doImportant(open.id)}
+              onImportant={(important) => void doImportant(important, open.id)}
               onCreateRule={() => shell.openRuleDraft(draftRuleFrom(open))}
               onLabel={() => setLabelMenuOpen(true)}
               // THE PANE'S RE-FILE (#921), offered only when there is something
@@ -1557,7 +1569,7 @@ export function DeskRoute(): JSX.Element {
           onMarkUnread={() => void doRead(false)}
           onPin={() => void doPin()}
           onSnooze={() => doSnooze()}
-          onImportant={() => void doImportant()}
+          onImportant={(important) => void doImportant(important)}
           onMute={() => void doMute()}
           onSearch={shell.submitSearch}
           hasSelection={selected.size > 0 || cursor !== null}

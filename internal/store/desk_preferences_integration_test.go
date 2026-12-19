@@ -226,3 +226,59 @@ func TestDeskAndClientPreferencesMaterialiseAndUpdate(t *testing.T) {
 		t.Fatalf("invalid value recovery: %v", err)
 	}
 }
+
+// ArchiveMarksRead (#393, migration 00113): materialises true, one change row
+// for a real change, none for a repeat.
+func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
+	h := newHarness(t)
+	s := h.appStore()
+	ctx := context.Background()
+	u := seedUser(t, h.super, "archread-"+NewULID().String())
+	userID := mustULID(t, u.ID)
+
+	state := func() int64 {
+		var n int64
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			var e error
+			n, e = tx.ChangeState(ctx, ObjectDeskPreferences)
+			return e
+		}); err != nil {
+			t.Fatalf("state: %v", err)
+		}
+		return n
+	}
+	get := func() bool {
+		var v bool
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			p, e := tx.GetDeskPreferences(ctx)
+			v = p.ArchiveMarksRead
+			return e
+		}); err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		return v
+	}
+	update := func(v bool) {
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{ArchiveMarksRead: &v})
+		}); err != nil {
+			t.Fatalf("update: %v", err)
+		}
+	}
+	if !get() {
+		t.Fatal("ArchiveMarksRead defaults false, want true")
+	}
+	before := state()
+	update(false)
+	if get() {
+		t.Error("ArchiveMarksRead still true after switching off")
+	}
+	if d := state() - before; d != 1 {
+		t.Errorf("a real change appended %d change rows, want 1", d)
+	}
+	before = state()
+	update(false)
+	if d := state() - before; d != 0 {
+		t.Errorf("a no-op appended %d change rows, want 0", d)
+	}
+}

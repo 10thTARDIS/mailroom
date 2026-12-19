@@ -36,6 +36,8 @@ function render(props: { onMarkJunk?: () => void; onNotJunk?: () => void; compac
         compact={props.compact ?? false}
         onBack={vi.fn()}
         onArchive={vi.fn()}
+        important={false}
+        onImportant={vi.fn()}
         onNotJunk={props.onNotJunk}
         onMarkJunk={props.onMarkJunk}
         onTray={vi.fn()}
@@ -58,7 +60,7 @@ describe("PaneToolbar: Mark as junk (#310)", () => {
   it("is a visible button on the row, after the fixed five, and runs its handler", () => {
     const onMarkJunk = vi.fn();
     render({ onMarkJunk });
-    expect(names().slice(1, 7)).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as junk"]);
+    expect(names().slice(1, 9)).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important", "Mark as junk"]);
     const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Mark as junk");
     flushSync(() => btn?.click());
     expect(onMarkJunk).toHaveBeenCalledTimes(1);

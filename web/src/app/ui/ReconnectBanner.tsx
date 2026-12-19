@@ -19,17 +19,17 @@
 // to say: a live region inserted together with its text is not reliably
 // announced (web/ACCESSIBILITY.md).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
 import type { Account } from "@mailroom/client-core/jmap";
 import { accountsNeedingReconnect, reconnectDismissKey } from "../../core/oauth";
 import { t } from "../i18n";
 import { navigate } from "../routing";
-import { useApp } from "../state";
-import { startOAuth } from "./oauthReturn";
+import { useApp, useMailState } from "../state";
+import { startOAuth, takeOAuthReturn } from "./oauthReturn";
 import { startErrorText } from "./oauthWords";
-import { useAccounts } from "./useAccounts";
+import { useAccounts, useRefreshAccountsOnFocus } from "./useAccounts";
 
 /** sessionStorage key for the dismissed set. */
 export const RECONNECT_DISMISSED_KEY = "mailroom.reconnectBanner.dismissed";
@@ -52,7 +52,20 @@ function writeDismissed(key: string): void {
 
 export function ReconnectBanner(): JSX.Element {
   const { client } = useApp();
-  const { accounts } = useAccounts();
+  const { accounts, reload } = useAccounts();
+  useRefreshAccountsOnFocus(reload);
+
+  // Back from the provider with a successful reconnect: the records this page
+  // holds may predate it, so read them again and let the banner clear (#395).
+  // takeOAuthReturn is read-once and cached, so it does not matter which of the
+  // result banner and this one asks first. Only "reconnected" re-reads; a failed
+  // return changes nothing on the server and the banner must stay.
+  const { accountId } = useMailState();
+  const returned = takeOAuthReturn();
+  const reconnectedReturn = returned?.code === "reconnected";
+  useEffect(() => {
+    if (reconnectedReturn && accountId) void reload();
+  }, [reconnectedReturn, accountId, reload]);
   const [dismissed, setDismissed] = useState<string | null>(() => readDismissed());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

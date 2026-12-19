@@ -30,7 +30,8 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 | `s` | Toggle the in-tray flag |
 | `p` | Toggle pin |
 | `b` | Snooze (in the Snoozed view: bring it back) |
-| `!` | Correct the priority verdict (important / not important) |
+| `!` | Mark as important (above the line) |
+| `n` | Not important (below the line; `g` then `n` still goes to Needs sorting) |
 | `m` | Mute / unmute the conversation |
 | `Shift+I` / `Shift+U` | Mark read / mark unread |
 | `l` | Label |

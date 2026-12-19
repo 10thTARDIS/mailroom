@@ -78,7 +78,7 @@ func (r *Runner) SyncNow(ctx context.Context, userID ulid.ULID, only *ulid.ULID)
 			if ctx.Err() != nil {
 				return // cancelled mid-pass: leave the schedule untouched
 			}
-			r.advanceSchedule(userID, acct, r.now(), syncErr != nil)
+			r.advanceAfter(userID, acct, r.now(), syncErr)
 		})
 	}
 	if only != nil && !found {

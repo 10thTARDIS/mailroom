@@ -30,7 +30,7 @@ afterEach(() => {
   host.remove();
 });
 
-function render(compact: boolean, onReplyAll = vi.fn()): void {
+function render(compact: boolean, onReplyAll = vi.fn(), important = false, onImportant = vi.fn()): void {
   const props: PaneToolbarProps = {
     inTray: false,
     muted: false,
@@ -43,6 +43,8 @@ function render(compact: boolean, onReplyAll = vi.fn()): void {
     onMute: vi.fn(),
     onReply: vi.fn(),
     onReplyAll,
+    important,
+    onImportant,
     menu: [{ key: "trash", label: "Delete", onSelect: vi.fn() }],
   };
   flushSync(() => root.render(<PaneToolbar {...props} />));
@@ -69,9 +71,9 @@ function openMore(): HTMLButtonElement[] {
 }
 
 describe("PaneToolbar: Reply all on every device", () => {
-  it("is on the phone's row, with all five actions as named icons", () => {
+  it("is on the phone's row, with all seven actions as named icons", () => {
     render(true);
-    expect(rowLabels()).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "More ▾"]);
+    expect(rowLabels()).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important", "More ▾"]);
     const replyAll = rowButton("Reply all");
     expect(replyAll?.classList.contains("is-icon")).toBe(true);
     expect(replyAll?.getAttribute("title")).toBe("Reply all");
@@ -93,5 +95,47 @@ describe("PaneToolbar: Reply all on every device", () => {
     render(false);
     expect(rowLabels()).toContain("Reply all");
     expect(openMore().map((i) => i.textContent)).toEqual(["Mute conversation", "Delete"]);
+  });
+});
+
+describe("PaneToolbar: the two importance verbs (#392)", () => {
+  it("are on the row, out of More, with the visible word as the accessible name", () => {
+    render(false);
+    const labelled = [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] > button')].filter((b) =>
+      ["Mark as important", "Not important"].includes((b.textContent ?? "").trim()),
+    );
+    expect(labelled).toHaveLength(2);
+    expect(openMore().map((i) => i.textContent)).toEqual(["Mute conversation", "Delete"]);
+  });
+
+  it("keep their names as icons on the phone, and the tooltip says the same word", () => {
+    render(true);
+    for (const name of ["Mark as important", "Not important"]) {
+      const b = rowButton(name);
+      expect(b?.classList.contains("is-icon")).toBe(true);
+      expect(b?.getAttribute("title")).toBe(name);
+    }
+  });
+
+  it("each click names its own direction, once", () => {
+    const onImportant = vi.fn();
+    render(false, vi.fn(), false, onImportant);
+    const byText = (t: string): HTMLButtonElement =>
+      [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] > button')].find((b) => (b.textContent ?? "").trim() === t)!;
+    flushSync(() => byText("Not important").click());
+    expect(onImportant).toHaveBeenLastCalledWith(false);
+    flushSync(() => byText("Mark as important").click());
+    expect(onImportant).toHaveBeenLastCalledWith(true);
+    expect(onImportant).toHaveBeenCalledTimes(2);
+  });
+
+  it("show the side the message is on as pressed, and never hide the other verb", () => {
+    for (const important of [true, false]) {
+      render(false, vi.fn(), important);
+      const get = (t: string): HTMLButtonElement =>
+        [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] > button')].find((b) => (b.textContent ?? "").trim() === t)!;
+      expect(get("Mark as important").getAttribute("aria-pressed")).toBe(String(important));
+      expect(get("Not important").getAttribute("aria-pressed")).toBe(String(!important));
+    }
   });
 });
