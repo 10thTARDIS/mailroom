@@ -1,6 +1,6 @@
 # ADR-064: Mailroom-side junk learning, for providers that do not learn
 
-- **Status:** Proposed (2026-12-19). Decided in v2.1.0; built in v2.6.0 (#312, #313, #314).
+- **Status:** Accepted (2026-12-19, maintainer answers Q133–Q136; two changes from the proposal, recorded in sections 1 and 5). Decided in v2.1.0; built in v2.6.0 (#312, #313, #314).
 - **Issue:** #311 (parent #86)
 - **Amends:** spec §2 and §6 ("we consume Junk verdicts"; "Junk is read-only"),
   feature matrix §6 "Spam filtering" and §9 "Not planned: being a spam filter".
@@ -33,15 +33,19 @@ asymmetry.
 
 ### 1. Scope and switch
 
-- **Off by default, per account.** The user switches it on for an account in
-  Settings, Accounts, next to the account's other sync options (no disclosure).
-  The setting says plainly what it does and that the provider's own verdict is
-  untouched.
+- **On by default, per account; the user can switch it off.** (Maintainer
+  decision, Q133: "this is more of a gap than I expected".) The setting lives in
+  Settings, Accounts, next to the account's other sync options (no disclosure),
+  and says plainly what it does and that the provider's own verdict is never
+  cleared.
 - **The operator can disable it server-wide** (`MAILROOM_JUNK_LEARNING=off`),
   which hides the setting and stops every phase below, without deleting
   evidence.
-- Turning it on starts **report-only mode** (section 6); acting is a second,
-  separate switch that is offered only once the switch-on criterion is met.
+- A new account starts in **report-only mode** (section 6). Acting begins **by
+  itself** when the switch-on criterion is met for that account, with no second
+  opt-in; the user is told when it starts (an Activity entry and a one-time
+  notice naming the measured precision), and one click turns it off. The gate,
+  not a second switch, is what stands between a guess and the user's mail.
 
 ### 2. Evidence: the user's own junk decisions, and nothing else
 
@@ -104,20 +108,30 @@ identity is used, and only as explicit, inspectable evidence.
   before learned placement; a message it places in Junk is not area-placed.
 - **Not junk is always one action away** and is itself evidence (section 2).
 
-### 5. The placement is Mailroom-only
+### 5. The placement is written back to the provider
 
-A Mailroom junk placement moves the message to Junk **in Mailroom only**, with
-no writeback, like a muted reply (ADR-029). Reasons:
+(Maintainer decision, Q134; the proposal was Mailroom-only.) A learned junk
+placement is an ordinary move into the account's Junk mailbox and is **written
+back like the user's own moves**, so the user's other mail clients see the same
+Junk. What follows from that, and is accepted:
 
-- the provider's state stays the provider's: another mail client sees what the
-  provider decided, and nothing Mailroom guessed is propagated;
-- a machine's moves must not train the provider's own filter, which on some
-  providers does learn from folder moves;
-- a false positive costs one Not junk inside Mailroom and nothing elsewhere.
+- **The provider may learn from it.** On providers that train on folder moves, a
+  learned placement teaches the provider's filter too. This is why the gate
+  (section 6) is on the lower confidence bound and stops acting the moment the
+  bound drops: a machine move reaches the provider only when the machine has
+  measured itself right on this user's own mail.
+- **Not junk undoes it everywhere.** Not junk on a learned placement moves the
+  message back on the provider as well, and that Not junk is evidence like any
+  other (section 2).
+- **Still never:** clearing a provider verdict, setting `$Junk`, moving mail out
+  of Junk, or deleting (section 4). Writeback carries the move only.
+- Writeback follows the account's existing rules: an account in Ingest only, or
+  with writeback off, gets a Mailroom-only placement, exactly as for the user's
+  own moves.
 
 The placement is recorded as `applied_by = 'junk_learned'` with the reason, so
 it is never read as evidence by any learner (section 2) and Undo/Not junk can
-explain what it reverses. (Operator question 2 offers writeback instead.)
+explain what it reverses.
 
 ### 6. Report-only first, then a gate on the lower bound
 
@@ -192,14 +206,18 @@ Before layer B's numbers are used for anything, its pipeline is audited (#220):
 
 - **Leave it to the provider (status quo).** Right for providers that learn;
   leaves the user correcting the same mail forever on providers that don't.
-  Kept as the default: everything here is off until switched on.
+  Rejected as the default (Q133): it remains available by switching learning off.
 - **A full content filter (rspamd or SpamAssassin in the stack).** Duplicates
   the provider's job with rules we did not write and cannot explain, and adds a
   service to every deployment. Rejected.
 - **One model including sender identity and body words.** Higher apparent
   scores, from memorising senders; unexplainable; the failure the measurement
   discipline exists to prevent. Rejected for the first version.
-- **Writeback of every Mailroom junk placement.** Offered as operator question 2.
+- **Mailroom-only placement** (the proposal). Keeps machine moves off the
+  provider, at the cost of other clients disagreeing with Mailroom about Junk.
+  Rejected by the maintainer (Q134) in favour of writeback behind the gate.
+- **A second, explicit switch before acting.** Rejected with on-by-default
+  (Q133): the gate decides, and the user is told when acting starts.
 
 ## Consequences
 
@@ -213,15 +231,12 @@ Before layer B's numbers are used for anything, its pipeline is audited (#220):
 - `junk-report` is the standing check; a layer that cannot pass its gate simply
   never acts.
 
-## Questions for the operator
+## Decisions recorded (2026-12-19)
 
-1. **Who may switch it on?** Recommendation: the user, per account, with the
-   operator's server-wide off switch. Alternative: operator-only.
-2. **Mailroom-only placement, or written back to the provider?** Recommendation:
-   Mailroom-only (section 5). Alternative: write back the move into Junk, so other
-   clients see it too, at the cost of machine moves reaching the provider.
-3. **The acting threshold:** a 0.90 lower bound over 40 resolved decisions after
-   at least 14 days. Recommendation: accept. Alternatives: stricter (0.95, which
-   needs about 75 consecutive right decisions) or looser (0.80, as for areas).
-4. **Start recording evidence now?** Recommendation: yes. Mark as junk and Not
-   junk record evidence from v2.1.0, though nothing learns from it until v2.6.0.
+1. Who switches it on: **the user, per account, on by default**; the operator
+   keeps the server-wide off switch. (Q133)
+2. Placement: **written back to the provider**, behind the gate. (Q134)
+3. Acting threshold: **0.90 lower bound over 40 resolved decisions after at least
+   14 days**, as proposed. (Q135)
+4. Evidence: **recorded from v2.1.0**: Mark as junk and Not junk write evidence
+   rows now; nothing learns from them until the build. (Q136)
