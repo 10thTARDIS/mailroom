@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { allOnSide, importantChange } from "./importantVerb";
+import { allOnSide, effectiveImportant, importantChange } from "./importantVerb";
 
 describe("importantChange (#392)", () => {
   it("Mark as important sends only the rows that are not important", () => {
@@ -39,5 +39,17 @@ describe("allOnSide (#392)", () => {
   it("is false for an empty selection on either side", () => {
     expect(allOnSide([], true)).toBe(false);
     expect(allOnSide([], false)).toBe(false);
+  });
+});
+
+describe("effectiveImportant (#392)", () => {
+  it("the user's own placement wins over the score", () => {
+    expect(effectiveImportant({ isImportant: false, lineSide: "surface" })).toBe(true);
+    expect(effectiveImportant({ isImportant: true, lineSide: "drawer" })).toBe(false);
+  });
+  it("with no placement, the score decides", () => {
+    expect(effectiveImportant({ isImportant: true, lineSide: null })).toBe(true);
+    expect(effectiveImportant({ isImportant: false })).toBe(false);
+    expect(effectiveImportant(null)).toBe(false);
   });
 });

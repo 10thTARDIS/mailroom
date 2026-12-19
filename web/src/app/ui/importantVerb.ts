@@ -30,3 +30,17 @@ export function importantChange<T>(
 export function allOnSide(flags: readonly boolean[], important: boolean): boolean {
   return flags.length > 0 && flags.every((f) => f === important);
 }
+
+/** Which side of the line a message is on for these verbs (#392): the user's own
+ * placement when it is known (`lineSide` is fetched for the open message), and
+ * otherwise the model's verdict. Without this a low-scored message the user had
+ * pinned above the line read as "not important": its Not important button
+ * showed pressed, and pressing it did nothing although the message sat above
+ * the line. List rows do not carry `lineSide` (it is body-only), so for them
+ * this is the score, as before. */
+export function effectiveImportant(e: { isImportant?: boolean | null; lineSide?: "surface" | "drawer" | null } | null | undefined): boolean {
+  if (!e) return false;
+  if (e.lineSide === "surface") return true;
+  if (e.lineSide === "drawer") return false;
+  return e.isImportant ?? false;
+}

@@ -49,7 +49,7 @@ import type { Route } from "../../core/routes";
 import { withCompose, withM } from "../../core/routes";
 import { leaveTo, navigate } from "../routing";
 import { useApp, useMailState } from "../state";
-import { allOnSide, importantChange } from "./importantVerb";
+import { allOnSide, effectiveImportant, importantChange } from "./importantVerb";
 import {
   archivedText,
   flaggedText,
@@ -379,7 +379,7 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     async (target: boolean, id?: Id) => {
       const list = targets(id);
       if (list.length === 0) return;
-      const flags = list.map((lid) => effectiveEmail(state, lid)?.isImportant ?? false);
+      const flags = list.map((lid) => effectiveImportant(effectiveEmail(state, lid)));
       const { important, changed } = importantChange(list, flags, target);
       if (changed.length === 0) return;
       if (!(await actions.setImportant(changed, important))) return;
@@ -397,7 +397,7 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
    * run and may not run while rendering (ui/routes/ListRoute.tsx). */
   const importantSides = useCallback(
     (id?: Id) => {
-      const flags = targets(id).map((lid) => effectiveEmail(state, lid)?.isImportant ?? false);
+      const flags = targets(id).map((lid) => effectiveImportant(effectiveEmail(state, lid)));
       return { important: allOnSide(flags, true), notImportant: allOnSide(flags, false) };
     },
     [targets, state],
