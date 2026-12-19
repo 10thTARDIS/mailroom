@@ -384,3 +384,57 @@ func TestReadMessageReportsAttachmentRiskyType(t *testing.T) {
 		t.Error("blobId leaked through pick")
 	}
 }
+
+// read_message returns the real links with Mailroom's findings beside them
+// (ADR-063 section 9), asks the server for findings and never for guardLinks.
+func TestReadMessageReturnsRealLinksWithFindings(t *testing.T) {
+	f := &fakeBackend{allowed: map[string]bool{"Email/get": true}}
+	var asked map[string]any
+	f.answer = func(c Invocation) Invocation {
+		_ = json.Unmarshal(c.Args, &asked)
+		return inv("Email/get", c.CallID, map[string]any{"list": []any{map[string]any{
+			"id": "m1", "subject": "links",
+			"textBody":   []any{map[string]any{"partId": "1"}},
+			"bodyValues": map[string]any{"1": map[string]any{"value": "hi"}},
+			"linkFindings": []any{map[string]any{
+				"partId": "1", "type": "text/html", "index": 0, "internal": "must not pass",
+				"href": "https://bank.example@login.example.net/", "host": "login.example.net",
+				"findings": []any{map[string]any{"signal": "userinfo", "strength": "annotate"}}}},
+		}}})
+	}
+	s := connect(t, f)
+	res, err := s.Call(context.Background(), "read_message", map[string]any{"emailId": "m1"})
+	if err != nil || res.IsError {
+		t.Fatalf("read_message: %v %+v", err, res)
+	}
+	if _, bad := asked["guardLinks"]; bad {
+		t.Error("read_message asked for guardLinks")
+	}
+	if props, _ := asked["properties"].([]any); !containsAny(props, "linkFindings") {
+		t.Errorf("read_message did not ask for linkFindings: %v", asked["properties"])
+	}
+	uc, _ := res.Object()["untrusted_content"].(map[string]any)
+	links, _ := uc["links"].([]any)
+	if len(links) != 1 {
+		t.Fatalf("links = %v", links)
+	}
+	l := links[0].(map[string]any)
+	if l["href"] != "https://bank.example@login.example.net/" || strings.Contains(l["href"].(string), "/go/") {
+		t.Errorf("href = %v, want the real address", l["href"])
+	}
+	if fs, _ := l["findings"].([]any); len(fs) != 1 || fs[0].(map[string]any)["signal"] != "userinfo" {
+		t.Errorf("findings = %v", l["findings"])
+	}
+	if _, leaked := l["internal"]; leaked {
+		t.Error("an unlisted field passed through")
+	}
+}
+
+func containsAny(list []any, want string) bool {
+	for _, v := range list {
+		if v == want {
+			return true
+		}
+	}
+	return false
+}

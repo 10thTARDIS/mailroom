@@ -109,6 +109,13 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 	if err := json.Unmarshal(rawArgs, &args.bodyArgs); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
 	}
+	return a.emailGetWith(ctx, userID, args)
+}
+
+// emailGetWith is Email/get after argument decoding, shared with
+// Email/linkFindings (which is a registered handler and so may not be called
+// directly: TestNoMethodHandlerCallsAnotherDirectly).
+func (a *API) emailGetWith(ctx context.Context, userID ulid.ULID, args emailGetArgs) (json.RawMessage, *MethodError) {
 	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
 		return nil, mErr
 	}
@@ -294,7 +301,10 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 			// for every message it asked about.
 			obj["attachmentScan"] = attachmentScanObject(scans[id])
 		}
-		if senderIdx != nil {
+		if props["linkFindings"] {
+			obj["linkFindings"] = linkFindingsProperty(bodies[id])
+		}
+		if senderIdx != nil && props["senderWarnings"] {
 			obj["senderWarnings"] = senderWarningsObject(ev, bodies[id], senderIdx)
 		}
 		if calCtx != nil {
@@ -453,6 +463,13 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		}
 	}
 
+	// Link analysis (#318): the known-domain set, once for the request, and only
+	// when links are analysed at all.
+	known, mErr := a.linkKnownDomains(ctx, userID, props, args)
+	if mErr != nil {
+		return nil, mErr
+	}
+
 	out := make(map[ulid.ULID]*emailBody, len(views))
 	for id, ev := range views {
 		ba := args
@@ -467,6 +484,7 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		// input: set here rather than decoded, so no client can name its own.
 		ba.trustedAuthservIDs = a.trustedAuthservIDs
 		ba.wantCalendar = props["calendarInvite"]
+		ba.links = a.linkRunFor(ctx, known, id.String(), props, args)
 		if a.proxy != nil && a.proxy.cfg.Enabled {
 			// Per MESSAGE: the reference has to name the message it came from,
 			// because that is what the endpoint resolves the URL out of.

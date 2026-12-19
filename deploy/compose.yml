@@ -887,6 +887,11 @@ services:
       # deploy/.env.example for how to find the value.
       MAILROOM_AUTHSERV_IDS: ${MAILROOM_AUTHSERV_IDS:-}
 
+      # --- Link warnings (#318, ADR-063) ------------------------------------
+      # Which link signals send a click through a Mailroom warning page.
+      # Empty (the default): every signal only annotates, no link is changed.
+      MAILROOM_LINK_WARN_SIGNALS: ${MAILROOM_LINK_WARN_SIGNALS:-}
+
       # --- Local DKIM check (#776, ADR-036) ---------------------------------
       # Default on: mail that arrives with no trusted Authentication-Results
       # has its DKIM signatures verified at ingest. 0/false/no/off disables.

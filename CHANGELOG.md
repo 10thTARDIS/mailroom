@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Under the hood
+
+- **Links in a message can now be analysed when it is read.** Mailroom can list a message's links with notes such as "the address has a user name in front of the host" or "the host looks like a domain you know", and a new setting (`MAILROOM_LINK_WARN_SIGNALS`, empty by default) chooses which notes would route a click through a warning page. Nothing is fetched or looked up to judge a link, and with the default setting no link in any message changes. AI tools that read a message see the real links with the same notes. The warning page and the checks themselves arrive in later changes.
+
 ### Fixes
 
 - **"Sign in again" clears as soon as you have.** After reconnecting an account the reminder disappears at once instead of waiting for a page reload, and it also clears if you reconnected in another tab or on another device once you come back to this one. Until the first sync after reconnecting finishes, the account's health card says "Reconnected; checking for mail…" rather than an old "synced" time.

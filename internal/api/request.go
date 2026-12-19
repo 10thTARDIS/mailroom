@@ -390,6 +390,7 @@ func evalReference(val json.RawMessage, key string, prior []Invocation) (json.Ra
 // `created` map (resolveSetID), which is the only place they exist yet.
 var creationIDPaths = map[string][]string{
 	"Email/get":               {"ids/*"},
+	"Email/linkFindings":      {"ids/*"},
 	"Email/set":               {"update/#", "destroy/*", "create/*/mailboxIds/#"},
 	"Mailbox/get":             {"ids/*"},
 	"Mailbox/set":             {"update/#", "destroy/*", "create/*/parentId"},

@@ -349,5 +349,5 @@ var knownEmailProperties = sync.OnceValue(func() map[string]bool {
 // emailObject renders: each is resolved in one batch and attached by name.
 var emailGetExtraProperties = []string{
 	"categoryTab", "area", "areaProvenance", "drawerArchivedAt", "deskArchivedAt",
-	"lineSide", "attachmentScan", "senderWarnings", "calendarInvite", "headersTruncated",
+	"lineSide", "attachmentScan", "senderWarnings", "calendarInvite", "linkFindings", "headersTruncated",
 }

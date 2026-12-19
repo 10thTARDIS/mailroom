@@ -302,6 +302,10 @@ const (
 	// capActivity is the merged Activity list (ADR-053, #45): Activity/list.
 	// Session-only: it records what keys and other sessions did.
 	capActivity = "urn:mailroom:activity"
+	// capLinkWarnings is link analysis at render (#318, ADR-063): the Email
+	// `linkFindings` property, Email/linkFindings, and the Email/get `guardLinks`
+	// argument. Experimental until a signal has been promoted to WARN.
+	capLinkWarnings = "urn:mailroom:linkwarnings"
 )
 
 // maxRequestBytes caps the POST /jmap body (advertised as maxSizeRequestObject).
@@ -327,7 +331,12 @@ type API struct {
 	// Empty means no Authentication-Results header is believed for that
 	// decision — fail-safe: the warning fires rather than being suppressed.
 	trustedAuthservIDs []string
-	sessionState       string
+	// linkChecker detects the ADR-063 link signals (#318); nil means no link
+	// carries a finding. linkWarn is the set of signals configured WARN: empty
+	// is the launch posture, every signal annotates.
+	linkChecker  LinkChecker
+	linkWarn     map[Signal]bool
+	sessionState string
 	// publicOrigin is the configured scheme://host the session URLs are built
 	// on (WithPublicOrigin); empty means the request's own origin.
 	publicOrigin string
@@ -781,6 +790,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"ApiKey/set":                    a.apiKeySet,
 		"ApiKey/getEvents":              a.apiKeyGetEvents,
 		"Activity/list":                 a.activityList,
+		"Email/linkFindings":            a.emailLinkFindings,
 		"OAuthClient/get":               a.oauthClientGet,
 		"OAuthClient/set":               a.oauthClientSet,
 		"OAuthFamily/set":               a.oauthFamilySet,

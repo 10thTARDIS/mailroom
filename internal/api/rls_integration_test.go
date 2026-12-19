@@ -446,9 +446,10 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	},
 
 	// ---- reads: naming B's id yields nothing of B's ------------------------
-	"Email/get":   probeGetFindsNothing("Email/get", "ids", func(b rlsUser) string { return b.MessageID.String() }),
-	"Mailbox/get": probeGetFindsNothing("Mailbox/get", "ids", func(b rlsUser) string { return b.InboxID.String() }),
-	"Thread/get":  probeGetFindsNothing("Thread/get", "ids", func(b rlsUser) string { return b.ThreadID.String() }),
+	"Email/get":          probeGetFindsNothing("Email/get", "ids", func(b rlsUser) string { return b.MessageID.String() }),
+	"Email/linkFindings": probeGetFindsNothing("Email/linkFindings", "ids", func(b rlsUser) string { return b.MessageID.String() }),
+	"Mailbox/get":        probeGetFindsNothing("Mailbox/get", "ids", func(b rlsUser) string { return b.InboxID.String() }),
+	"Thread/get":         probeGetFindsNothing("Thread/get", "ids", func(b rlsUser) string { return b.ThreadID.String() }),
 	"Thread/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		// A muting B's thread must neither mute it nor confirm it exists. The
 		// second half matters as much as the first: a notFound that only appeared

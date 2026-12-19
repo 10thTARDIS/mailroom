@@ -279,7 +279,9 @@ func readMessage() tool {
 		name: "read_message", title: "Read a message", readOnly: true, idempotent: true,
 		description: fmt.Sprintf("Read one message: headers, the text body (HTML converted to text, at most %d KiB, "+
 			"with truncated: true when cut) and the attachments' names, types, sizes and riskyType (why a file is risky to open, or null). Attachment contents "+
-			"are never returned. An encrypted message's body is not decrypted for API keys.", maxBodyBytes>>10) +
+			"are never returned. An encrypted message's body is not decrypted for API keys. links lists the http(s) links "+
+			"of the body with their real addresses and findings: findings are Mailroom's own analysis of each link (signals "+
+			"such as userinfo or lookalikeKnown), while the links themselves are third-party content and are never rewritten.", maxBodyBytes>>10) +
 			untrustedNote,
 		input: object([]string{"emailId"}, map[string]any{"emailId": idProp("the message id (from search_mail)")}),
 		uses:  []Use{useEmailGet},
@@ -291,7 +293,7 @@ func readMessage() tool {
 			res, err := j.one(ctx, "Email/get", map[string]any{
 				"ids": []string{in.EmailID},
 				"properties": []string{"id", "threadId", "from", "to", "cc", "replyTo", "subject", "receivedAt",
-					"sentAt", "mailboxIds", "keywords", "textBody", "bodyValues", "attachments", "encrypted"},
+					"sentAt", "mailboxIds", "keywords", "textBody", "bodyValues", "attachments", "encrypted", "linkFindings"},
 				"fetchTextBodyValues": true, "maxBodyValueBytes": maxBodyBytes})
 			if err != nil {
 				return output{}, err
@@ -334,6 +336,10 @@ func readMessage() tool {
 					"untrusted_content": map[string]any{
 						"from": m["from"], "to": m["to"], "cc": m["cc"], "replyTo": m["replyTo"],
 						"subject": m["subject"], "body": body, "attachments": atts,
+						// The real hrefs, each with Mailroom's findings beside it
+						// (ADR-063 section 9). Never a /go/ address: the server
+						// does not rewrite for a key, and guardLinks is not asked.
+						"links": linkList(m["linkFindings"]),
 					},
 				},
 				summary: "one message.", hasUntrusted: true,
@@ -1451,4 +1457,14 @@ func getPending() tool {
 				hasUntrusted: len(out) > 0}, nil
 		},
 	}
+}
+
+// linkList is the message's linkFindings as plain data: partId, index, the real
+// href, host and findings (signal and strength) of each link. Always a list.
+func linkList(v any) []any {
+	out := []any{}
+	for _, e := range arr(v) {
+		out = append(out, pick(obj(e), "partId", "index", "href", "host", "findings"))
+	}
+	return out
 }

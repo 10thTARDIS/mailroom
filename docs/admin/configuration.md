@@ -126,6 +126,7 @@ server. The secret files need a `compose.override.yml` `secrets:` entry. See
 | `MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS` | off | Lets IMAP and SMTP hosts resolve to private, loopback or link-local addresses. Needed only when the mail server is on the same network. Off blocks port-scanning through account validation. |
 | `MAILROOM_WRITEBACK_DISABLED` | off | Instance-wide ingest-only switch: nothing is written back to any provider and nothing is sent. See [accounts](accounts.md#ingest-only-mode). |
 | `MAILROOM_AUTHSERV_IDS` | empty | Authentication-Results ids you trust. See [security](security.md#trust-sender-authentication-results). |
+| `MAILROOM_LINK_WARN_SIGNALS` | empty | Link signals that send a click through a Mailroom warning page, comma-separated from `userinfo`, `lookalikeKnown`, `textMismatch`, `confusableHost`, `punycode`, `ipLiteral`, `insecure`. Empty means every signal only annotates and no link is changed. An unknown name stops the server starting. Nothing is fetched to judge a link. |
 | `MAILROOM_LOCAL_DKIM` | on | Mailroom checks DKIM itself on mail with no trusted result. Needs outbound DNS. |
 | `MAILROOM_WKD_DOMAIN` | empty (off) | Mail domain whose published PGP keys are served over WKD. See [PGP keys](pgp-keys.md). |
 | `MAILROOM_PGP_SOCKET` | empty; compose sets `/run/mailroom-crypto/crypto.sock` | Crypto process socket. Unset disables signing. |
