@@ -3,10 +3,11 @@
 // THE READING PANE'S ACTION ROW (#375 increment 5; Reply all added by #646; made a
 // fixed set by #162).
 //
-//   ← · Archive · In-tray · Snooze · Important · Not important · [Reply] · Reply all · More ▾
+//   ← · Archive · In-tray · Snooze · [Reply] · Reply all · Important · Not important · More ▾
 //
 // A FIXED SET, IN A FIXED ORDER, AT EVERY WIDTH. Archive, In-tray, Snooze, Reply and
-// Reply all are always on the bar. When the pane is too narrow for their words the
+// Reply all are always on the bar, and come FIRST in that order (the a11y lane pins
+// it); verbs added later (the importance pair, #392) follow them. When the pane is too narrow for their words the
 // buttons keep their place and lose their labels: each becomes an icon whose
 // accessible name and tooltip are the word (`is-icons`). They used to move into
 // More as the pane narrowed (`is-squeezed`), which meant the same message showed a
@@ -303,6 +304,8 @@ export function PaneToolbar({
         className: snoozed ? "is-on" : "",
         pressed: snoozed,
       })}
+      {action({ label: t("action.reply"), icon: "reply", onClick: onReply, className: "button-primary" })}
+      {action({ label: t("action.replyAll"), icon: "replyAll", onClick: onReplyAll })}
       {action({
         label: t("priority.markImportant"),
         icon: "important",
@@ -315,8 +318,6 @@ export function PaneToolbar({
         onClick: () => onImportant(false),
         pressed: !important,
       })}
-      {action({ label: t("action.reply"), icon: "reply", onClick: onReply, className: "button-primary" })}
-      {action({ label: t("action.replyAll"), icon: "replyAll", onClick: onReplyAll })}
       <span className="pane-more">
         <button
           ref={moreRef}

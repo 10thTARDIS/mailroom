@@ -113,7 +113,7 @@ const resize = (w: number): void => {
   flushSync(() => observers.forEach((cb) => cb()));
 };
 
-const FIXED = ["Archive", "In-tray", "Snooze", "Mark as important", "Not important", "Reply", "Reply all"];
+const FIXED = ["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important"];
 
 describe("PaneToolbar: the seven actions are always on the bar", () => {
   it("shows words, and the fixed set in the fixed order, when there is room", () => {
