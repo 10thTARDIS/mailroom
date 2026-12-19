@@ -33,11 +33,12 @@ function email(id: string, mailboxIds: Id[]): Email {
   } as unknown as Email;
 }
 
-function harness(loaded: Email[], onServer: Email[] = []) {
+function harness(loaded: Email[], onServer: Email[] = [], markedRead: Id[] = []) {
   const store = new MailStore(null);
   store.putMailboxes([mailbox("INBOX", "inbox"), mailbox("ARCH", "archive"), mailbox("JUNK", "junk"), mailbox("BIN", "trash")]);
   store.putEmails(loaded);
   const calls: Record<string, Id[][]> = { archive: [], moveToJunk: [], trash: [], restoreToInbox: [], untrash: [] };
+  const restoreOpts: Array<{ markedRead?: Id[] } | undefined> = [];
   const rec = (name: string) =>
     vi.fn(async (ids: Id[]) => {
       calls[name]!.push(ids);
@@ -45,10 +46,17 @@ function harness(loaded: Email[], onServer: Email[] = []) {
     });
   const actions = {
     relabel: vi.fn(),
-    archive: rec("archive"),
+    archiveTracked: vi.fn(async (ids: Id[]) => {
+      calls["archive"]!.push(ids);
+      return { ok: true, markedRead };
+    }),
     moveToJunk: rec("moveToJunk"),
     trash: vi.fn(async (ids: Id[]) => void calls["trash"]!.push(ids)),
-    restoreToInbox: rec("restoreToInbox"),
+    restoreToInbox: vi.fn(async (ids: Id[], opts?: { markedRead?: Id[] }) => {
+      calls["restoreToInbox"]!.push(ids);
+      restoreOpts.push(opts);
+      return true;
+    }),
     untrash: rec("untrash"),
   };
   const loadEmails = vi.fn(async (ids: Id[]) => {
@@ -65,7 +73,7 @@ function harness(loaded: Email[], onServer: Email[] = []) {
     offerUndo: (label: string, inverse: () => Promise<boolean>) => void undos.push({ label, inverse }),
     pushToast: (t: { message: string }) => (toasts.push(t.message), 1),
   };
-  return { store, calls, loadEmails, undos, toasts, deps };
+  return { store, calls, loadEmails, undos, toasts, deps, restoreOpts };
 }
 
 describe("moveSenderMail to a folder (#59, #53)", () => {
@@ -84,6 +92,14 @@ describe("moveSenderMail to a folder (#59, #53)", () => {
     );
     await h.undos[0]!.inverse();
     expect(h.calls["restoreToInbox"]).toEqual([["m1", "m3"]]);
+  });
+
+  it("Undo of an archive hands back exactly the messages the archive marked read (#393)", async () => {
+    const h = harness([email("m1", ["INBOX"]), email("m2", ["INBOX"])], [], ["m1"]);
+    await moveSenderMail(h.deps as never, ["m1", "m2"], { kind: "archive" });
+    await h.undos[0]!.inverse();
+    // m1 was unread and comes back unread; m2 (already read) is not in the list.
+    expect(h.restoreOpts).toEqual([{ markedRead: ["m1"] }]);
   });
 
   it("Junk is the ordinary move to Junk, and its Undo puts the mail back in the Inbox", async () => {
