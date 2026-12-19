@@ -88,6 +88,8 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		"Activity/list": true, "UserKey/get": true, "SignedInDevice/get": true, "SignedInDevice/set": true,
 		"Mailbox/set": true, "Rule/set": true, "Rule/apply": true, "Triage/set": true, "Triage/open": true,
 		"Email/replyToInvite": true,
+		// v2.1: a read receipt, sent only when a person presses Send.
+		"MDN/send": true,
 		// Added by the operator (Q122, 2026-12-12).
 		"Account/syncNow": true, "Account/retryStuckChanges": true, "Account/dismissStuckChanges": true,
 		"Account/retryImportFailures": true, "Account/dismissImportFailures": true,
@@ -102,7 +104,7 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"ContactKey/get", "ContactKey/history", "RecipientKey/lookup", "OutOfOffice/get",
-		"ServerFilters/get", "Blob/previewText"} {
+		"ServerFilters/get", "Blob/previewText", "MDN/parse"} {
 		if ok, _ := deviceMayCall(name); !ok {
 			t.Errorf("%s: the ADR's allow list names it, but a device is denied", name)
 		}

@@ -46,7 +46,7 @@ const (
 // submissionObject renders a store.Submission as an RFC 8621 EmailSubmission.
 // dsn is the recorded bounce/delivery events for this submission (nil for a
 // just-created one, or any submission no DSN has arrived for).
-func submissionObject(s store.Submission, dsn []store.DSNEvent, props map[string]bool) map[string]any {
+func submissionObject(s store.Submission, dsn []store.DSNEvent, mdns []store.MDNEvent, props map[string]bool) map[string]any {
 	rcpt := make([]map[string]any, 0, len(s.EnvelopeTo))
 	for _, r := range s.EnvelopeTo {
 		rcpt = append(rcpt, map[string]any{"email": r, "parameters": nil})
@@ -62,9 +62,12 @@ func submissionObject(s store.Submission, dsn []store.DSNEvent, props map[string
 		},
 		"sendAt":         jmapDate(s.SendAt),
 		"undoStatus":     s.UndoStatus(),
-		"deliveryStatus": deliveryStatusFor(s, dsn),
+		"deliveryStatus": deliveryStatusFor(s, dsn, mdns),
 		"dsnBlobIds":     []string{},
-		"mdnBlobIds":     []string{},
+		// RFC 8621 section 7: the blob ids of the MDN messages that answered this
+		// send (RFC 9007 MDN/parse reads them). Every recorded one, verified or
+		// not; deliveryStatus.displayed says only what is verified.
+		"mdnBlobIds": mdnBlobIDs(mdns),
 		// Mailroom extension (urn:mailroom:compose): the real submission state,
 		// which carries more than RFC 8621's three undoStatus values.
 		"mailroomState": s.State,
@@ -103,15 +106,20 @@ func submissionObject(s store.Submission, dsn []store.DSNEvent, props map[string
 // is what deliveryStatus is for. Before any DSN has arrived it falls back to the
 // submission's own single state under the "*" wildcard, which is the honest "we
 // only know what we did, not what the far end did" answer.
-func deliveryStatusFor(s store.Submission, dsn []store.DSNEvent) map[string]any {
+func deliveryStatusFor(s store.Submission, dsn []store.DSNEvent, mdns []store.MDNEvent) map[string]any {
+	displayed := displayedFor(mdns)
 	if len(dsn) == 0 {
-		return map[string]any{
+		out := map[string]any{
 			"*": map[string]any{
 				"smtpReply": s.SMTPResponse,
 				"delivered": deliveredState(s.State),
 				"displayed": "unknown",
 			},
 		}
+		for r, d := range displayed {
+			out[r] = map[string]any{"smtpReply": s.SMTPResponse, "delivered": deliveredState(s.State), "displayed": d}
+		}
+		return out
 	}
 	// DSNEventsForSubmission returns newest-first; keep the first (latest) event
 	// per recipient so a "delayed then failed" sequence reports "failed".
@@ -130,7 +138,37 @@ func deliveryStatusFor(s store.Submission, dsn []store.DSNEvent) map[string]any 
 		out[e.Recipient] = map[string]any{
 			"smtpReply": reply,
 			"delivered": dsnDelivered(e.Action),
-			"displayed": "unknown",
+			"displayed": displayedOr(displayed, e.Recipient),
+		}
+	}
+	return out
+}
+
+func displayedOr(m map[string]string, r string) string {
+	if d, ok := m[r]; ok {
+		return d
+	}
+	return "unknown"
+}
+
+// displayedFor is RFC 8621's per-recipient `displayed`: "yes" only for a
+// VERIFIED receipt of type displayed. An unverified claim never turns it on.
+func displayedFor(mdns []store.MDNEvent) map[string]string {
+	out := map[string]string{}
+	for _, e := range mdns {
+		if e.Verified && e.Disposition == "displayed" {
+			out[e.Recipient] = "yes"
+		}
+	}
+	return out
+}
+
+// mdnBlobIDs is the blob id of every MDN message answering a submission.
+func mdnBlobIDs(mdns []store.MDNEvent) []string {
+	out := []string{}
+	for _, e := range mdns {
+		if b := mdnBlobID(e); b != "" {
+			out = append(out, b)
 		}
 	}
 	return out
@@ -205,6 +243,7 @@ func (a *API) submissionGet(ctx context.Context, userID ulid.ULID, rawArgs json.
 		state     int64
 		byID      = make(map[ulid.ULID]store.Submission)
 		dsnByID   = make(map[ulid.ULID][]store.DSNEvent)
+		mdnByID   map[ulid.ULID][]store.MDNEvent
 		requested []requestedID
 		notFound  = []string{}
 	)
@@ -243,6 +282,13 @@ func (a *API) submissionGet(ctx context.Context, userID ulid.ULID, rawArgs json.
 				dsnByID[v.ID] = ev
 			}
 		}
+		subIDs := make([]ulid.ULID, 0, len(list))
+		for _, v := range list {
+			subIDs = append(subIDs, v.ID)
+		}
+		if mdnByID, err = tx.MDNEventsForSubmissions(ctx, subIDs); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
 		state, err = tx.ChangeState(ctx, store.ObjectEmailSubmission)
 		if err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
@@ -263,7 +309,7 @@ func (a *API) submissionGet(ctx context.Context, userID ulid.ULID, rawArgs json.
 			notFound = append(notFound, req.raw)
 			continue
 		}
-		list = append(list, submissionObject(sv, dsnByID[req.id], props))
+		list = append(list, submissionObject(sv, dsnByID[req.id], mdnByID[req.id], props))
 	}
 	return mustMarshal(getResult{
 		AccountID: userID.String(),
@@ -926,7 +972,7 @@ func (a *API) createSubmission(ctx context.Context, tx *store.UserTx, userID uli
 		return map[string]any{"id": out.SubmissionID.String()}, out.SubmissionID, emailID, nil
 	}
 	// A just-scheduled send has no delivery events yet.
-	return submissionObject(subs[0], nil, nil), out.SubmissionID, emailID, nil
+	return submissionObject(subs[0], nil, nil, nil), out.SubmissionID, emailID, nil
 }
 
 // maxArchiveOnSuccess bounds archiveOnSuccess, matching the column's CHECK

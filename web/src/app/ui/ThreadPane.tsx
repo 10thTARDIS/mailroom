@@ -83,6 +83,8 @@ import { bytesText, rowTime } from "./desk/format";
 import { MessageLabels } from "./pane/MessageLabels";
 import { BlobNotice, GuardedBlobLink, useBlobGuard } from "./blobGuard";
 import { InviteCard } from "./pane/InviteCard";
+import { ReceiptPrompt } from "./pane/ReceiptPrompt";
+import { ReceiptsLine } from "./pane/ReceiptsLine";
 import { PaneToolbar } from "./pane/PaneToolbar";
 import type { PaneMenuItem } from "./pane/PaneToolbar";
 import { PHONE_QUERY, useMediaQuery } from "./useMediaQuery";
@@ -1561,6 +1563,12 @@ export function ThreadPane({
                   sits ABOVE the body, because for an invitation the card is the
                   message and the body is the organiser's covering note. */}
               <InviteCard email={m} />
+
+              {/* A read-receipt request (only under "Ask me each time"; sends
+                  nothing until Send is pressed) and, on a message the user
+                  sent, the receipts that came back. */}
+              <ReceiptPrompt email={m} />
+              <ReceiptsLine email={m} />
 
               {html ? (
                 // Prefer HTML whenever the message has it (Forgejo #99). Almost

@@ -363,3 +363,31 @@ export function saveViewsOpen(open: boolean): void {
     /* see loadViewsOpen */
   }
 }
+
+/* ---- read receipts (RFC 8098) -------------------------------------------- */
+
+/** What to do when an incoming message asks for a read receipt. There is NO
+ *  "always": a receipt is a tracking signal, like a remote image, so Mailroom
+ *  never sends one by itself. "never" (the default) shows nothing and sends
+ *  nothing; "ask" shows a prompt with Send / Don't send, and only Send sends. */
+export type ReceiptPolicy = "never" | "ask";
+
+const RECEIPT_POLICY_KEY = "mailroom.readReceipts";
+
+/** Anything but a stored "ask" is "never", including a failed read: the
+ *  failure direction is the safe one. */
+export function loadReceiptPolicy(): ReceiptPolicy {
+  try {
+    return localStorage.getItem(RECEIPT_POLICY_KEY) === "ask" ? "ask" : "never";
+  } catch {
+    return "never";
+  }
+}
+
+export function saveReceiptPolicy(policy: ReceiptPolicy): void {
+  try {
+    localStorage.setItem(RECEIPT_POLICY_KEY, policy);
+  } catch {
+    /* storage disabled: the setting stays at its safe default */
+  }
+}

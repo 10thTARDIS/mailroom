@@ -36,8 +36,12 @@ func TestVersionCapabilities(t *testing.T) {
 	for urn, obj := range caps {
 		m, _ := obj.(map[string]any)
 		if strings.HasPrefix(urn, "urn:mailroom:") {
-			if m["revision"] != 1 || (m["stability"] != "stable" && m["stability"] != "experimental") {
-				t.Errorf("%s = %v, want revision 1 and a stability", urn, m)
+			want := 1
+			if r, ok := capabilityRevision[urn]; ok {
+				want = r
+			}
+			if m["revision"] != want || (m["stability"] != "stable" && m["stability"] != "experimental") {
+				t.Errorf("%s = %v, want revision %d and a stability", urn, m, want)
 			}
 		} else if _, has := m["revision"]; has {
 			t.Errorf("%s (IETF) gained a revision: %v", urn, m)

@@ -246,6 +246,23 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 		return nil, mErr
 	}
 
+	// Read receipts (RFC 8098): whether each message sits in a junk mailbox, for
+	// receiptRequest; and the answers that came back to the user's own sent
+	// mail, for receipts. Both one query for the batch, and nothing at all unless
+	// asked for. Neither sends anything.
+	viewsByID := make(map[ulid.ULID]store.EmailView, len(byID))
+	for id, ev := range byID {
+		viewsByID[id] = ev
+	}
+	junkBoxes, mErr := a.resolveJunkMailboxes(ctx, userID, props, viewsByID)
+	if mErr != nil {
+		return nil, mErr
+	}
+	receiptEvents, mErr := a.resolveReceipts(ctx, userID, props, viewsByID)
+	if mErr != nil {
+		return nil, mErr
+	}
+
 	headerBytes := 0 // header values added so far, against maxHeaderResponseBytes
 	for _, req := range requested {
 		id, ok := req.parsed()
@@ -301,6 +318,14 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 			// Present as null for a message with no calendar, so a client that
 			// asked gets an answer for every message.
 			obj["calendarInvite"] = calendarInviteObject(ev, bodies[id], calCtx)
+		}
+		if props["receiptRequest"] {
+			// Null for a message that asked for nothing, so a client that
+			// asked gets an answer for every message.
+			obj["receiptRequest"] = receiptRequestObject(ev, bodies[id], junkBoxes[id])
+		}
+		if receiptEvents != nil {
+			obj["receipts"] = receiptsObject(receiptEvents[id])
 		}
 		list = append(list, obj)
 	}
@@ -467,6 +492,7 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		// input: set here rather than decoded, so no client can name its own.
 		ba.trustedAuthservIDs = a.trustedAuthservIDs
 		ba.wantCalendar = props["calendarInvite"]
+		ba.wantReceipt = props["receiptRequest"]
 		if a.proxy != nil && a.proxy.cfg.Enabled {
 			// Per MESSAGE: the reference has to name the message it came from,
 			// because that is what the endpoint resolves the URL out of.
