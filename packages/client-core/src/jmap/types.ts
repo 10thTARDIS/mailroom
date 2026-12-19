@@ -879,6 +879,9 @@ export interface LinkEntry {
   index: number;
   href: string;
   host: string;
+  /** The registrable domain by the public suffix list (ASCII form); "" for an
+   * IP literal. Older servers omit it. */
+  domain?: string;
   findings: LinkFinding[];
 }
 

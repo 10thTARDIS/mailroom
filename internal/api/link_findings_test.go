@@ -370,3 +370,18 @@ func TestLinkWarnSignalsRefusesTheNeverWarnSignals(t *testing.T) {
 		t.Fatalf("the promotable signals must still be accepted: %v, %v", got, err)
 	}
 }
+
+// The warning page emphasises `domain`; it must be the public-suffix answer,
+// private section included, never a two-label guess.
+func TestLinkEntryDomainIsThePublicSuffixAnswer(t *testing.T) {
+	for host, want := range map[string]string{
+		"https://login.evil.github.io/x":  "evil.github.io",
+		"https://www.bank.example.co.uk/": "example.co.uk",
+		"https://192.0.2.1/":              "",
+	} {
+		res := linkcheck.Checker{}.Check(linkcheck.Link{Href: host})
+		if res.Registrable != want {
+			t.Errorf("%s: domain %q, want %q", host, res.Registrable, want)
+		}
+	}
+}

@@ -70,6 +70,7 @@ const ENTRY = {
   index: 0,
   href: "https://bank.example@evil.example.net/login",
   host: "evil.example.net",
+  domain: "example.net",
   findings: [{ signal: "userinfo", strength: "warn" }],
 };
 
@@ -236,6 +237,7 @@ describe("the page's own controls", () => {
       ...ENTRY,
       href: "https://xn--bcher-kva.example/",
       host: "bücher.example",
+      domain: "xn--bcher-kva.example",
       findings: [{ signal: "punycode", strength: "annotate" }],
     };
     emailGet.mockResolvedValue({ list: [{ id: EMAIL, linkFindings: [idn] }], notFound: [] });

@@ -31,6 +31,7 @@ const ENTRY: LinkEntry = {
   index: 0,
   href: "https://bank.example@evil.example.net/login",
   host: "evil.example.net",
+  domain: "example.net",
   findings: [
     { signal: "userinfo", strength: "warn" },
     { signal: "insecure", strength: "annotate" },
@@ -40,6 +41,7 @@ const IDN: LinkEntry = {
   ...ENTRY,
   href: "https://xn--bcher-kva.example/",
   host: "bücher.example",
+  domain: "xn--bcher-kva.example",
   findings: [{ signal: "punycode", strength: "annotate" }, { signal: "somethingNew", strength: "annotate" }],
 };
 

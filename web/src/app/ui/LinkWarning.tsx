@@ -22,24 +22,23 @@ import { stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 
-/** Second-level labels under a two-letter country code that make a three-label
- * registrable domain (`example.co.uk`). The server knows the real public suffix
- * list; this is only for the emphasis, and a miss emphasises one label too few
- * or too many of the same host, never a different host. */
-const SECOND_LEVEL = new Set(["co", "com", "org", "net", "gov", "edu", "ac", "or", "ne", "go", "gob", "nom"]);
-
-/** The part of a host to emphasise: its registrable domain, approximately. An
- * IP address or a single label is returned whole. */
-export function emphasisedDomain(host: string): { prefix: string; domain: string } {
+/** The part of a host to emphasise: its registrable domain, as the SERVER
+ * computed it from the public suffix list (`domain`, ASCII). It is never guessed
+ * here: a guess would emphasise `github.io` in `evil.github.io`, and this page
+ * exists to show where a link really goes. The decoded host has the same number
+ * of labels as its ASCII form, so the domain's label count picks the suffix of
+ * the shown host. With no domain (an IP literal, an older server), or anything
+ * that does not line up, the whole host is emphasised. */
+export function emphasisedDomain(host: string, domain: string | undefined): { prefix: string; domain: string } {
   const h = host.replace(/\.$/, "");
-  if (/^[\d.]+$/.test(h) || h.includes(":") || !h.includes(".")) return { prefix: "", domain: h };
+  const d = (domain ?? "").replace(/\.$/, "");
+  if (!d || !h.includes(".")) return { prefix: "", domain: h };
   const labels = h.split(".");
-  const last = labels[labels.length - 1] ?? "";
-  const second = labels[labels.length - 2] ?? "";
-  const take = labels.length >= 3 && last.length === 2 && SECOND_LEVEL.has(second) ? 3 : 2;
-  const domain = labels.slice(-take).join(".");
-  const prefix = labels.slice(0, -take).join(".");
-  return { prefix: prefix ? `${prefix}.` : "", domain };
+  const n = d.split(".").length;
+  if (n > labels.length) return { prefix: "", domain: h };
+  const tail = labels.slice(-n).join(".");
+  const prefix = labels.slice(0, -n).join(".");
+  return { prefix: prefix ? `${prefix}.` : "", domain: tail };
 }
 
 /** The host as it travels on the wire (`xn--` labels), from the real address, or
@@ -137,7 +136,7 @@ export function LinkWarning({
   const shown = stripBidiControls(entry.host);
   const wire = wireHost(entry.href);
   const wireDiffers = wire !== null && wire.toLowerCase() !== shown.toLowerCase();
-  const { prefix, domain } = emphasisedDomain(shown);
+  const { prefix, domain } = emphasisedDomain(shown, entry.domain);
   const address = stripBidiControls(entry.href);
   const reasons = reasonKeys(entry);
 

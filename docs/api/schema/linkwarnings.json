@@ -66,6 +66,9 @@
                       "host": {
                         "type": "string"
                       },
+                      "domain": {
+                        "type": "string"
+                      },
                       "findings": {
                         "type": "array",
                         "items": {
@@ -96,6 +99,7 @@
                       "index",
                       "href",
                       "host",
+                      "domain",
                       "findings"
                     ],
                     "additionalProperties": true
