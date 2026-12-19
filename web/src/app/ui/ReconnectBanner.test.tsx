@@ -30,7 +30,8 @@ vi.mock("../state", () => ({
 vi.mock("../routing", () => ({ navigate: (...a: unknown[]) => navigate(...a) }));
 
 import { RECONNECT_DISMISSED_KEY, ReconnectBanner } from "./ReconnectBanner";
-import { forgetAccounts } from "./useAccounts";
+import { forgetAccounts, ACCOUNTS_FOCUS_DEBOUNCE_MS } from "./useAccounts";
+import { resetOAuthReturn } from "./oauthReturn";
 
 const base = { providerProfile: "microsoft", imapHost: "", imapPort: 993, smtpHost: "", smtpPort: 587,
   syncEnabled: true, writebackEnabled: true, color: null, authKind: "oauth2" as const, authProvider: "microsoft" };
@@ -68,7 +69,15 @@ beforeEach(() => {
 });
 afterEach(() => {
   flushSync(() => root.unmount());
+  window.history.replaceState(null, "", "/");
+  resetOAuthReturn();
+  vi.useRealTimers();
 });
+
+function returnTo(code: string): void {
+  window.history.replaceState(null, "", `/?oauth=${code}&provider=microsoft&account=${A.id}#/settings`);
+  resetOAuthReturn();
+}
 
 describe("ReconnectBanner", () => {
   it("names the one account that needs signing in again", async () => {
@@ -109,5 +118,51 @@ describe("ReconnectBanner", () => {
     await remount();
     flushSync(() => button("Review accounts")!.click());
     expect(navigate).toHaveBeenCalledWith({ page: "settings", section: "accounts" });
+  });
+
+  // The server's records change under the page: the first read still says
+  // needs_reauth, the next says active.
+  const recover = (): void => {
+    records = [{ ...A, authState: "active" }];
+  };
+
+  it("clears at once when the sign-in returns reconnected, without a reload", async () => {
+    records = [A];
+    returnTo("reconnected");
+    // The page's first read (before the return was handled) is stale.
+    await mount();
+    expect(host.querySelector(".reconnect-banner")).not.toBeNull();
+    recover();
+    flushSync(() => root.unmount());
+    root = createRoot(host);
+    flushSync(() => root.render(<ReconnectBanner />));
+    await settle();
+    flushSync(() => root.render(<ReconnectBanner />));
+    expect(host.querySelector(".reconnect-banner")).toBeNull();
+    expect(host.querySelector(".reconnect-banner-region")?.textContent).toBe("");
+  });
+
+  it("NEGATIVE CONTROL: a failed return leaves the banner in place and re-reads nothing", async () => {
+    records = [A];
+    returnTo("denied");
+    await mount();
+    expect(client.request).toHaveBeenCalledTimes(1);
+    expect(host.querySelector(".reconnect-banner")).not.toBeNull();
+  });
+
+  it("clears when the window regains focus after a reconnect elsewhere, debounced", async () => {
+    records = [A];
+    await mount();
+    expect(host.querySelector(".reconnect-banner")).not.toBeNull();
+    recover();
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(ACCOUNTS_FOCUS_DEBOUNCE_MS + 10);
+    vi.useRealTimers();
+    await settle();
+    flushSync(() => root.render(<ReconnectBanner />));
+    expect(client.request).toHaveBeenCalledTimes(2); // one read for both events
+    expect(host.querySelector(".reconnect-banner")).toBeNull();
   });
 });
