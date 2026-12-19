@@ -2555,7 +2555,8 @@ const en = {
   "shortcuts.sendArchiveCompose": "Send & archive the conversation you are replying to or forwarding",
   "shortcuts.pin": "Toggle pin",
   "shortcuts.snooze": "Snooze (in the Snoozed view: bring it back)",
-  "shortcuts.important": "Correct the priority verdict (important / not important)",
+  "shortcuts.important": "Mark as important",
+  "shortcuts.notImportant": "Not important",
   "shortcuts.mute": "Mute / unmute the conversation",
   // NOT A TOGGLE (#624 §1): Shift+I and Shift+U each set an absolute state —
   // doRead(true) / doRead(false) in ui/useListVerbs.ts — so pressing the same one

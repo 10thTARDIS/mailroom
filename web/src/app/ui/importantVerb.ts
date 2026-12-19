@@ -1,36 +1,46 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE DIRECTION A BULK IMPORTANCE VERB TAKES (#921).
+// WHICH ROWS AN IMPORTANCE VERB CHANGES (#921, #392).
 //
-// The desk's and the tray's selection bars gained "Mark as important" for a
-// whole selection, and the verb that already corrected ONE row had to answer
-// the question a bar asks for MANY: which way does the gesture go?
-//
-// The old answer — "the first row decides, the rest follow its opposite" —
-// was right for one row and wrong for a selection: a mixed selection whose
-// FIRST row was already important got marked NOT important, silently un-marking
-// the rest of it. One gesture, one direction, and the direction must be one
-// the user can read off the bar before they press it.
+// A bulk gesture must never touch a row that is already where it points: a
+// mixed selection marked "Not important" changes only the important rows, and
+// the Undo sends back only those. (#921's first-row toggle un-marked a mixed
+// selection; #392 replaced the toggle with two explicit verbs.)
 
-/** The direction a bulk importance verb takes (#921): mark important unless
- * EVERY selected message already is, so a mixed selection is never silently
- * un-marked. An empty list answers "mark important": the bars only exist with
- * a selection, and a value computed on an empty one should point forward, not
- * backward. */
-export function importantTarget(flags: readonly boolean[]): boolean {
-  if (flags.length === 0) return true;
-  return !flags.every((flag) => flag);
-}
-
-/** What a bulk importance gesture does (#921): the direction, by
- * `importantTarget`, and the rows that actually CHANGE — the only ones sent,
- * and the only ones its Undo sends back the other way. Rows already where the
- * gesture points are left out, so Undo can never flip a row the user did not
- * change. `flags[i]` is whether `ids[i]` is important now. */
+/** What an importance gesture does (#392): the rows that actually CHANGE when
+ * the gesture points at `important` — the only ones sent, and the only ones its
+ * Undo sends back the other way. Rows already where the gesture points are left
+ * out, so Undo can never flip a row the user did not change. `flags[i]` is
+ * whether `ids[i]` is important now.
+ *
+ * TWO VERBS, NOT A TOGGLE (#392). #921 made the direction a function of the
+ * selection ("mark important unless every row already is"), which left "Not
+ * important" reachable only after every row was important. The user now says
+ * the direction outright, and this answers only which rows move. */
 export function importantChange<T>(
   ids: readonly T[],
   flags: readonly boolean[],
+  important: boolean,
 ): { important: boolean; changed: T[] } {
-  const important = importantTarget(flags);
   return { important, changed: ids.filter((_, i) => (flags[i] ?? false) !== important) };
+}
+
+/** Whether EVERY row is already on the `important` side: the verb's button is
+ * then shown pressed. An empty list is on neither side. */
+export function allOnSide(flags: readonly boolean[], important: boolean): boolean {
+  return flags.length > 0 && flags.every((f) => f === important);
+}
+
+/** Which side of the line a message is on for these verbs (#392): the user's own
+ * placement when it is known (`lineSide` is fetched for the open message), and
+ * otherwise the model's verdict. Without this a low-scored message the user had
+ * pinned above the line read as "not important": its Not important button
+ * showed pressed, and pressing it did nothing although the message sat above
+ * the line. List rows do not carry `lineSide` (it is body-only), so for them
+ * this is the score, as before. */
+export function effectiveImportant(e: { isImportant?: boolean | null; lineSide?: "surface" | "drawer" | null } | null | undefined): boolean {
+  if (!e) return false;
+  if (e.lineSide === "surface") return true;
+  if (e.lineSide === "drawer") return false;
+  return e.isImportant ?? false;
 }
