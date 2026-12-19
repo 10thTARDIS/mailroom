@@ -544,6 +544,8 @@ var emailUpdateFieldScopes = map[string]string{
 var keyRefusedEmailUpdateFields = map[string]string{
 	"Draft": "whether a message is a draft decides what a destroy erases for good and what a send sends",
 	// An internal switch DeleteLabel sets to spare per-message Gmail work; not a JMAP property.
+	// Set by Email/set for the person only (recordsJunkEvidence); a key's moves are never the user's evidence.
+	"RecordJunkEvidence":         "junk evidence is the person's own decision, set server-side for a session or device and never by a key",
 	"SkipLabelWritebackAccounts": "set by the store when a label is deleted, never by a client",
 }
 

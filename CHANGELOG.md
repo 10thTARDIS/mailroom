@@ -14,6 +14,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **"Sign in again" clears as soon as you have.** After reconnecting an account the reminder disappears at once instead of waiting for a page reload, and it also clears if you reconnected in another tab or on another device once you come back to this one. Until the first sync after reconnecting finishes, the account's health card says "Reconnected; checking for mail…" rather than an old "synced" time.
 
+### Under the hood
+
+- **A private record of your own Junk decisions.** When you move a message into Junk, or out of it, Mailroom now keeps a private note of that decision, so junk learning has history to work from when it arrives. Moves made by AI tools, rules, blocks and your mail provider are never counted, and nothing changes in how your mail is filed today.
+
 ## [2.0.1] — 2026-12-18
 
 **Mailroom 2.0.1 runs on newer, patched building blocks.** Nothing about how Mailroom looks or behaves changes: the server image is rebuilt on current base images, the virus scanner moves to the latest ClamAV patch release, and the library that checks sign-in tokens is updated. Upgrading is a drop-in replacement for 2.0.0.
