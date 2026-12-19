@@ -4,7 +4,9 @@ package linkcheck
 
 import (
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 )
 
 func signalsOf(r Result) []Signal {
@@ -286,5 +288,30 @@ func TestExtractText(t *testing.T) {
 	want := []string{"https://example.com/a", "https://example.org/x_(y)", "http://evil.test:80/p?q=1"}
 	if !reflect.DeepEqual(hrefs, want) {
 		t.Fatalf("got %v", hrefs)
+	}
+}
+
+// ExtractText runs on every read of attacker-controlled mail: a URL ending in a
+// long run of ")" must cost linear time, the balance rule must be unchanged,
+// and the number of URLs per part is bounded.
+func TestExtractTextIsBoundedAndLinear(t *testing.T) {
+	got := ExtractText("see (https://a.example/x_(y)) and https://b.example/z).")
+	if len(got) != 2 || got[0].Href != "https://a.example/x_(y)" || got[1].Href != "https://b.example/z" {
+		t.Fatalf("balance rule changed: %+v", got)
+	}
+	evil := "https://a.example/" + strings.Repeat(")", 100_000)
+	start := time.Now()
+	for i := 0; i < 50; i++ {
+		ExtractText(evil)
+	}
+	if d := time.Since(start); d > 2*time.Second { // the quadratic trim took ~40 s here
+		t.Fatalf("50 extractions of a ')'-run took %v; the trim is not linear", d)
+	}
+	many := strings.Repeat("https://c.example/ ", MaxTextLinks+100)
+	if n := len(ExtractText(many)); n != MaxTextLinks {
+		t.Fatalf("extracted %d links, want the cap %d", n, MaxTextLinks)
+	}
+	if n := len(ExtractText("https://d.example/" + strings.Repeat("a", MaxURLBytes))); n != 0 {
+		t.Fatalf("an over-long URL was analysed (%d links)", n)
 	}
 }
