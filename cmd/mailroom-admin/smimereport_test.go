@@ -108,3 +108,21 @@ func TestSMIMEReportStatesZeroExamined(t *testing.T) {
 		t.Errorf("empty corpus not flagged:\n%s", sb.String())
 	}
 }
+
+// A From address is sender-controlled: --verbose must not pass terminal control
+// sequences through to the operator's terminal.
+func TestSMIMEVerboseEscapesCorrespondents(t *testing.T) {
+	a := newSMIMEAgg()
+	a.add(smimeForms{Detached: true}, "evil\x1b]0;pwned\x07@example.com", "2023")
+	var sb strings.Builder
+	old := reportOut
+	reportOut = &sb
+	defer func() { reportOut = old }()
+	a.print("user x", true)
+	if strings.ContainsAny(sb.String(), "\x1b\x07") {
+		t.Fatalf("raw control characters reached the output: %q", sb.String())
+	}
+	if !strings.Contains(sb.String(), "pwned") {
+		t.Fatalf("the address was not listed at all, so the test proves nothing: %q", sb.String())
+	}
+}

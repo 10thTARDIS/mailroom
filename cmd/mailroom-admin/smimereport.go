@@ -6,6 +6,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"mailroom/internal/sieve"
 	"net/mail"
 	"sort"
 	"strings"
@@ -281,7 +282,7 @@ func (a *smimeAgg) print(label string, verbose bool) {
 		}
 		sort.Strings(list)
 		for _, s := range list {
-			rp("    %s\n", s)
+			rp("    %s\n", sieve.Printable(s)) // sender-controlled: no terminal escapes
 		}
 	}
 }
