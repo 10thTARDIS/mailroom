@@ -85,6 +85,7 @@ See [accounts](accounts.md).
 | `proxy-report --user-id U [--top N --fetch --prefetch-window D]` | Remote-image hosts, cache size and what prefetch would fetch. Counters live in `/metrics`. |
 | `auth-report --user-id U [--authserv] [--no-ar] [--dkim]` | Sender-authentication corpus. `--authserv` per id and month, for choosing a date bound. |
 | `sender-report --user U [--verbose]` | Sender-warning corpus. |
+| `link-report [--user U] [--verbose]` | Link-warning signals, read-only: per user, messages and links examined and unreadable messages; per signal (userinfo, lookalikeKnown, textMismatch, confusableHost, punycode, ipLiteral, insecure), messages hit, links hit, distinct hosts and the most links one message carried. Also prints the number of known domains (own, written to, saved contacts), because lookalikeKnown and textMismatch cannot fire without them, and `textMismatchBroad`, a measurement-only count of every text-versus-link domain difference. `--verbose` adds up to 10 sample hits per signal, with hosts stripped of control and bidi characters. Reads HTML links as the sanitiser shows them, and plain-text URLs. Nothing is fetched or resolved. |
 | `compact-changelog --user-id U [--retention D] [--apply]` | Change history older than retention (default 90 days, minimum 7). |
 
 ## Backfills and repairs

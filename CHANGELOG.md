@@ -13,6 +13,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Under the hood
 
 - **Links in a message can now be analysed when it is read.** Mailroom can list a message's links with notes such as "the address has a user name in front of the host" or "the host looks like a domain you know", and a new setting (`MAILROOM_LINK_WARN_SIGNALS`, empty by default) chooses which notes would route a click through a warning page. Nothing is fetched or looked up to judge a link, and with the default setting no link in any message changes. AI tools that read a message see the real links with the same notes. The warning page and the checks themselves arrive in later changes.
+- **A report for link warnings.** `mailroom-admin link-report` measures, per kind of suspicious link and without fetching anything, how often a mailbox's links would be flagged, so each kind can be reviewed before any of them warns anyone.
 
 ### Fixes
 
