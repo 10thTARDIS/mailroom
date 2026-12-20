@@ -351,7 +351,7 @@ describe("archiving a whole drawer", () => {
     });
     expect(h.requests).toHaveLength(0);
     expect(h.queries).toHaveLength(0);
-    expect(h.errors.join(" ")).toContain("desk");
+    expect(h.errors.join(" ")).toContain("Inbox");
   });
 
   it("refuses when the client is offline rather than pretending to sweep", async () => {

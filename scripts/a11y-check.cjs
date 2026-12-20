@@ -1414,7 +1414,7 @@ const SURFACES = [
     name: "compose-text-colour-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await composerClick(page, "Text colour");
+        await composerClick(page, "Text color");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -1423,7 +1423,7 @@ const SURFACES = [
     name: "compose-highlight-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await composerClick(page, "Highlight colour");
+        await composerClick(page, "Highlight color");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -3333,8 +3333,8 @@ async function serverFiltersFill(page) {
   );
   const state = await page.evaluate(() => {
     const acct = document.querySelector(".sf-account");
-    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter");
-    if (!addBtn) return { ok: false, why: "no Add filter button in the first account block (is the account unsupported?)" };
+    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add rule");
+    if (!addBtn) return { ok: false, why: "no Add rule button in the first account block (is the account unsupported?)" };
     return { ok: true };
   });
   if (!state.ok) throw new Fail(39, "SERVERFILTERS NOFIXTURE " + state.why);
@@ -3342,7 +3342,7 @@ async function serverFiltersFill(page) {
   // Add a filter, point its first condition at another header, tick Move.
   await set(() => {
     const acct = document.querySelector(".sf-account");
-    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter").click();
+    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add rule").click();
   });
   await sleep(200);
   await set(() => {
@@ -3460,7 +3460,7 @@ async function serverFiltersSurfaces(page, cdp) {
   // refuses, and the refusal must be shown beside Save, in an alert.
   await page.evaluate(() => {
     const acct = document.querySelector(".sf-account");
-    [...acct.querySelectorAll("button")].find((b) => /^Save filters/.test((b.textContent || "").trim())).click();
+    [...acct.querySelectorAll("button")].find((b) => /^Save rules/.test((b.textContent || "").trim())).click();
   });
   let outcome = null;
   const t0 = Date.now();
@@ -4889,7 +4889,7 @@ async function announcementScript(page, cdp) {
   // would take it OUT. Step down to the first row that is not in the tray, so the
   // step tests what it claims: flagging puts a message in the tray. Bounded, and
   // a fixture with no such row fails loudly instead of testing the wrong thing.
-  for (let i = 0; row.name && row.name.indexOf("In the tray") >= 0; i++) {
+  for (let i = 0; row.name && row.name.indexOf("Starred") >= 0; i++) {
     if (i >= 10) {
       throw new Fail(9, "NOSTEP flag: no row within 10 steps of the cursor is outside the tray (last: " + JSON.stringify(row.name) + ")");
     }
@@ -4907,7 +4907,7 @@ async function announcementScript(page, cdp) {
   await page.keyboard.press("s");
   const flagged = await until("flag: the row's name gained \"In the tray\"", 20000, async () => {
     const r = await readActiveRow(page, cdp);
-    return !r.err && r.name && r.name.indexOf("In the tray") >= 0 ? r : false;
+    return !r.err && r.name && r.name.indexOf("Starred") >= 0 ? r : false;
   }, 7);
   // The COUNT is a server measurement, so it moves on the next desk refresh
   // rather than on the keystroke. Waited for, and the wait is reported.
@@ -6000,7 +6000,7 @@ async function oauthSurfaces(page, cdp) {
           banner: (document.querySelector(".reconnect-banner") || {}).textContent || "",
           list: (document.querySelector(".setting-account-list") || {}).textContent || "",
         }));
-        if (facts.banner.indexOf("Work (Outlook) needs you to sign in again") < 0) problems.push("banner text: " + facts.banner);
+        if (facts.banner.indexOf("Sign in again to keep Work (Outlook) syncing") < 0) problems.push("banner text: " + facts.banner);
         if (facts.list.indexOf("needs reconnecting") < 0) problems.push("the list does not say the account needs reconnecting: " + facts.list);
         const group = await axCDP(cdp, ".setting-oauth-connect");
         if (!group || group.role !== "group" || group.name !== "Connect an account by signing in") problems.push("Connect group: " + JSON.stringify(group));
@@ -6064,7 +6064,7 @@ async function oauthSurfaces(page, cdp) {
         const first = await page.evaluate(() => (document.activeElement || {}).textContent);
         if (first !== "Cancel") problems.push("focus did not start on Cancel: " + first);
         const said = await page.evaluate(() => document.querySelector('.oauth-connect[role="dialog"]').textContent);
-        for (const want of ["read, send, organise and delete", "Whoever runs this Mailroom server", "unverified"]) {
+        for (const want of ["read, send, organize and delete", "Whoever runs this Mailroom server", "unverified"]) {
           if (said.indexOf(want) < 0) problems.push("the interstitial does not say " + JSON.stringify(want));
         }
         const trap = await dialogTrapProblems(page, '.oauth-connect[role="dialog"]');
@@ -6131,7 +6131,7 @@ async function oauthSurfaces(page, cdp) {
       page.goto(BASE + "/?oauth=denied&provider=google#/settings/accounts", { waitUntil: "networkidle2", timeout: 60000 }),
     );
     await until("oauth: the result message is shown", 30000, () =>
-      page.evaluate(() => /You cancelled at Google/.test((document.querySelector(".oauth-result") || {}).textContent || "")),
+      page.evaluate(() => /You canceled at Google/.test((document.querySelector(".oauth-result") || {}).textContent || "")),
       33,
     );
     await injectAxe(page);
@@ -7012,7 +7012,7 @@ async function composerEditorSurfaces(page, cdp) {
   await page.keyboard.down("Control");
   await page.keyboard.press("a");
   await page.keyboard.up("Control");
-  await composerClick(page, "Text colour");
+  await composerClick(page, "Text color");
   await waitForSelectorD(page, 'section.compose .editor-palette button[aria-label="Red"]', { timeout: 10000 });
   await page.click('section.compose .editor-palette button[aria-label="Red"]');
   await until("the palette closed and focus returned to the body", 10000, () =>
@@ -7963,11 +7963,11 @@ async function phoneWidthSurfaces(page, contactIds) {
       // Reply all still on a row that overflows is the squeeze not happening; the
       // overflow check above names it, and this names the cause (measured on the
       // unfixed code: the row needed 574 px of 493, with Reply all on it).
-      // THE FIXED SET (#162): Archive, In-tray, Snooze, Reply and Reply all are on the
+      // THE FIXED SET (#162): Archive, Star, Snooze, Reply and Reply all are on the
       // bar at every width, in that order — words when there is room, icons with the
       // same names when there is not. (An icon's name is its aria-label.)
-      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Remove from in-tray$/, "In-tray"));
-      if (fixed.join("|") !== "Archive|In-tray|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
+      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Remove from Starred$/, "Star"));
+      if (fixed.join("|") !== "Archive|Star|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
       if (bad.length) {
         failures.push(
           "PHONEWIDTH " + v.name + " at " + DESKTOP_SIZE.width + "x" + DESKTOP_SIZE.height + ": " + bad.length + " offender(s)\n  " + bad.join("\n  "),
@@ -9668,7 +9668,7 @@ const LS_SECTION = LS_CARD + " section.learned-sender";
 const LS_HEADING = "Learned sorting";
 const LS_FORGET = "Forget what was learned";
 const LS_QUESTION =
-  "Forget what Mailroom learned about this sender? New mail from them will be sorted by the desk until you move one again.";
+  "Forget what Mailroom learned about this sender? Mailroom sorts their new mail by type until you move one again.";
 const LS_SWITCH = "Trust this sender for sorting";
 const LS_HINT =
   "Only for senders you know, such as your own servers, whose mail no one else could plausibly fake. It changes sorting only; warnings still show.";
@@ -10640,7 +10640,7 @@ async function designShots(page) {
           await sleep(1500);
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.
-          if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+          if (await page.evaluate(() => document.body.textContent.indexOf("Couldn't load your rules") >= 0)) {
             const timing = await page.evaluate(() =>
               "navs=" + performance.getEntriesByType("navigation").length + " now=" + Math.round(performance.now()) +
               " jmap: " + performance.getEntriesByType("resource").filter((e) => /\/jmap/.test(e.name)).map((e) =>

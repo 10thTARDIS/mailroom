@@ -288,7 +288,7 @@ export class MailActions {
   }
 
   async setFlagged(ids: Id[], flagged: boolean): Promise<void> {
-    await this.keyword(ids, KEYWORD_FLAGGED, flagged, flagged ? "Put in the in-tray" : "Took out of the in-tray");
+    await this.keyword(ids, KEYWORD_FLAGGED, flagged, flagged ? "Starred" : "Unstarred");
   }
 
   /**
@@ -1614,13 +1614,13 @@ export class MailActions {
       const res = await this.client.mailboxSet({ accountId, update: { [id]: { feedsDesk } } });
       const err = res.notUpdated?.[id];
       if (err) {
-        this.events.onError?.(describeSetError(err, "Could not point that folder at the desk"));
+        this.events.onError?.(describeSetError(err, "Could not point that folder at the Inbox"));
         return false;
       }
       void this.sync.poll();
       return true;
     } catch (err) {
-      this.events.onError?.(describeError(err, "Could not point that folder at the desk"));
+      this.events.onError?.(describeError(err, "Could not point that folder at the Inbox"));
       return false;
     }
   }
@@ -1846,7 +1846,7 @@ export class MailActions {
     if (!desk) {
       // Without a desk there is no scope, and a drawer archived across the
       // wrong set of accounts is mail moved that nobody asked about.
-      this.events.onError?.("Open the desk before archiving a drawer.");
+      this.events.onError?.("Open the Inbox before archiving a drawer.");
       return nothing;
     }
     const st = this.store.getState();
@@ -3848,7 +3848,7 @@ export function describeSetError(err: SetError, prefix: string): string {
   if (err.description) return `${prefix}: ${err.description}`;
   switch (err.type) {
     case "forbiddenFrom":
-      return `${prefix}: that From address is not a verified identity for your account.`;
+      return `${prefix}: that From address is not a verified address for your account.`;
     case "notFound":
       return `${prefix}: the server no longer has that message.`;
     case "overQuota":

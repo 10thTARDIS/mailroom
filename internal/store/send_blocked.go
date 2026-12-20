@@ -36,7 +36,7 @@ func SendBlockedReason(code string) string {
 	case SendBlockedSMTPAuthDisabled:
 		return "this account can receive mail but not send it: its organisation has turned off " +
 			"sending from apps (SMTP AUTH is disabled for the mailbox, Microsoft code 5.7.139). " +
-			"Ask your administrator to enable Authenticated SMTP for your mailbox, then reconnect " +
+			"Ask your administrator to enable Authenticated SMTP for your account, then reconnect " +
 			"the account in Settings, Accounts to check again"
 	}
 	return "this account cannot send mail: its provider refuses to accept mail from it"

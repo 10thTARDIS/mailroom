@@ -78,15 +78,15 @@ const en = {
   // and that switching a category off does not hide its mail — it moves it.
   "tabs.settings": "Categories",
   "tabs.explain":
-    "Categories sort your inbox by what mail DOES — an offer, a receipt, a notification — separately from the labels that say what it is about.",
+    "Categories sort your Inbox by what mail does (an offer, a receipt, a notification), separately from the labels that say what it is about.",
   "tabs.notLoaded": "Your categories have not loaded yet.",
-  "tabs.strip.heading": "The strip above your inbox",
+  "tabs.strip.heading": "The strip above your Inbox",
   "tabs.primaryAlwaysOn": "Always on — mail from a category you switch off appears here.",
   "tabs.feed.none": "No labels point here; filled by sorting alone.",
   "tabs.feed.one": "1 label points here.",
   "tabs.feed.many": "{count} labels point here.",
   "tabs.feed.whileOff": "While it is off, that mail appears in Primary.",
-  "tabs.stripHidden": "Only Primary is switched on, so no strip is shown above your inbox.",
+  "tabs.stripHidden": "Only Primary is switched on, so no strip is shown above your Inbox.",
   "tabs.moveUp": "Move {tab} earlier",
   "tabs.moveDown": "Move {tab} later",
   "tabs.mapping.heading": "What each label feeds",
@@ -432,7 +432,7 @@ const en = {
   // would normally rule that out did not happen", so the wording stops there and
   // says what the reader can do instead.
   "thread.auth.failed":
-    "This message failed a sender check ({methods}), so it may not be from {sender}. Take care with links and attachments.",
+    "This message failed a sender check ({methods}), so it might not be from {sender}. Take care with links and attachments.",
   "thread.auth.unauthenticated":
     "Nothing vouched for this message's sender, so there is no way to tell whether it really came from {sender}.",
   "thread.auth.unverifiable":
@@ -473,7 +473,7 @@ const en = {
   "thread.signature.verified":
     "Signed, and the signature checks out against key {fingerprint}, the key you have for this sender.",
   "thread.signature.bad":
-    "Signed, but the signature doesn't check out. The message may have been changed after it was signed.",
+    "Signed, but the signature doesn't check out. The message might have been changed after it was signed.",
   // An expired signing key (#795): stale, not forged, and not verified either.
   "thread.signature.keyExpired": "Signed with a key that has expired.",
   "thread.signature.keyExpiredOn": "Signed with a key that expired on {date}.",
@@ -552,7 +552,7 @@ const en = {
   // multipleFrom (#754): more than one From header. Said without a domain on
   // purpose — WHICH sender the message is "from" is the very thing in doubt.
   "thread.senderWarning.multipleFrom":
-    "This message names more than one sender in its From header, so the sender shown may not be the one that was checked. Take care with links and attachments.",
+    "This message names more than one sender in its From header, so the sender shown might not be the one that was checked. Take care with links and attachments.",
   "thread.senderWarning.lookalikeDomain":
     "This message came from {domain}, which closely resembles {resembles} — a domain you correspond with — but is not it.",
   // punycodeDomain is deliberately neutral and informational, never alarming:
@@ -612,7 +612,7 @@ const en = {
   "go.copied": "Address copied.",
   "go.loading": "Checking the link...",
   "go.missing.heading": "This link could not be found",
-  "go.missing.body": "The message may have been deleted, or the link is no longer in it.",
+  "go.missing.body": "The message might have been deleted, or the link is no longer in it.",
   "go.error.heading": "This link could not be checked right now",
   "go.error.body": "Mailroom could not read the message, so it has not opened anything. Go back and try the link again.",
   "go.reason.userinfo":
@@ -1100,7 +1100,7 @@ const en = {
   // another tab — this composer cannot tell which, so it names all three and
   // says where the newest version would be.
   "compose.missing":
-    "This draft is no longer here. It may have been sent, discarded, or replaced by a newer save — the newest version is in Drafts.",
+    "This draft is no longer here. It might have been sent, discarded, or replaced by a newer save. The newest version is in Drafts.",
   // The same, for a forward whose original is gone: there is nothing to quote
   // or re-attach, and nothing of the user's was lost — they had not begun.
   "compose.missingForward": "The message you were forwarding is no longer here.",
@@ -1230,7 +1230,7 @@ const en = {
   // the server has a search index installed — absent means the field itself was
   // omitted from Account/getHealth, not that it is stale.
   "health.searchUpToDate": "Search up to date",
-  "health.searchStale": "Search may be up to {minutes} minutes stale",
+  "health.searchStale": "Search results can be up to {minutes} minutes old",
 
   // Ingest-only mode (ADR-028, #521): the EFFECTIVE writeback flag, which
   // already ANDs the account's own column with an instance-level switch
@@ -1370,7 +1370,7 @@ const en = {
   "settings.state.rules.one": "{count} rule",
   "settings.state.rules.other": "{count} rules",
   "settings.state.rulesSuggested": "{count} suggested",
-  "settings.state.identitiesAcross": "{identities} across {accounts}",
+  "settings.state.identitiesAcross": "{identities} across {accounts}", // wording-ok: placeholder name is a code identifier
   "settings.state.identityCount.one": "1 address",
   "settings.state.identityCount.other": "{count} addresses",
   "settings.state.accountCount.one": "1 account",
@@ -1535,11 +1535,11 @@ const en = {
   "keys.revoke.title": "Revoke this key?",
   "keys.revoke.titleFor": "Revoke the key for {address}?",
   "keys.revoke.what":
-    "Revoking tells everyone who fetches this key that it must not be used any more. Use it if the key may have been stolen, or you've replaced it.",
+    "Revoking tells everyone who fetches this key that it must not be used any more. Use it if the key might have been stolen, or you've replaced it.",
   "keys.revoke.permanent": "This can't be undone.",
   "keys.revoke.stillDecrypts": "Mail already encrypted to this key can still be opened here.",
   "keys.revoke.reasonLegend": "Why are you revoking it?",
-  "keys.revoke.reason.compromised": "It may have been stolen or copied",
+  "keys.revoke.reason.compromised": "It might have been stolen or copied",
   "keys.revoke.reason.superseded": "I've replaced it with a new key",
   "keys.revoke.reason.retired": "I've stopped using it",
   "keys.revoke.confirmLabel": "To confirm, type the last 8 characters of the fingerprint ({tail})",
@@ -1647,10 +1647,9 @@ const en = {
   "keys.userIds.revoked": "(revoked)",
   "keys.usedFor": "Used for {address}",
   "keys.usedForNone": "Not used for any address",
-  "keys.notListed":
-    "This key doesn't list {address}; some mail apps may refuse or flag it.",
+  "keys.notListed": "This key doesn't list {address}; some mail apps might refuse or flag it.",
   "keys.done.boundNotListed":
-    "The key is now used for {address}, but it doesn't list that address, so some mail apps may refuse or flag it.",
+    "The key is now used for {address}, but it doesn't list that address, so some mail apps might refuse or flag it.",
   "keys.expiry.date": "On a date…",
   "keys.expiry.dateLabel": "Expiry date",
   "keys.expiry.dateUtc": "The key stops working at the end of that day (UTC).",
@@ -1774,7 +1773,7 @@ const en = {
   "settings.account.none":
     "No accounts have arrived yet. If you have one, its addresses are still syncing.",
   "settings.account.notFound":
-    "That account is not in your list — it may have been removed in another tab.",
+    "That account is not in your list. Another tab might have removed it.",
   "settings.account.noAddress": "No sending address yet.",
   "settings.account.lastSynced": "last synced {ago}",
   "settings.account.neverSynced": "never synced",
@@ -2222,7 +2221,8 @@ const en = {
   "invite.floatingZone": "{time} ({zone} — shown as written)",
   "invite.floatingNoZone": "{time} (no time zone given — shown as written)",
   "invite.state.cancelled": "This event has been canceled.",
-  "invite.state.newer": "There is a newer version of this invitation — the details here may be out of date.",
+  "invite.state.newer":
+    "There is a newer version of this invitation — the details here might be out of date.",
   "invite.state.updates": "This updates an earlier invitation.",
   "invite.state.updated": "This is an updated invitation.",
   "invite.unverified.update":
@@ -2504,7 +2504,7 @@ const en = {
   "oof.unavailable": "This server cannot set an out-of-office reply.",
   "oof.noAccounts": "There is no mail account to reply from.",
   "oof.hint.provider":
-    "Your mail provider sends these replies, not Mailroom, so they work while Mailroom is closed. They do not count toward Mailroom’s sending quota meter, but your provider may count them toward its own daily limit.",
+    "Your mail provider sends these replies, not Mailroom, so they work while Mailroom is closed. They do not count toward Mailroom’s sending quota meter, but your provider might count them toward its own daily limit.",
   "oof.enable": "Send an automatic reply",
   "oof.firstDay": "First day away",
   "oof.lastDay": "Last day away",
@@ -2682,11 +2682,11 @@ const en = {
     "Mailroom uses your sign-in provider. You go there to sign in, then come straight back.",
 
   "signin.error.denied":
-    "That account can't use this Mailroom. It is disabled here, or your sign-in provider sent no email address for it. Ask whoever runs this instance for help.",
+    "That account cannot use this Mailroom. It is disabled here, or your sign-in provider sent no email address for it. Ask whoever runs this instance for help.",
   "signin.error.expired": "That sign-in took too long and expired. Start again.",
-  "signin.error.failed": "Couldn't finish signing in, so Mailroom created no session. Try again.",
+  "signin.error.failed": "Mailroom could not finish signing you in, so it created no session. Try again.",
   "signin.error.unprovisionable":
-    "Your sign-in was verified, but Mailroom couldn't set up your account: its email address already belongs to another account on this server. Signing in again won't fix it. Whoever runs this Mailroom must fix it on the server; its log has the details.",
+    "Your sign-in was verified, but Mailroom could not set up your account: its email address already belongs to another account on this server. Signing in again will not fix it. Whoever runs this Mailroom must fix it on the server; its log has the details.",
   "signin.notice.signedOut": "You are signed out.",
 
   "signin.devauth.title": "This instance has no authentication",
@@ -3546,7 +3546,7 @@ const en = {
   "setup.step.2": "The mail already in those folders",
   "setup.step.3": "Rules, learned from your folders",
   "setup.step.4": "The line and the drawers, to start",
-  "setup.skip": "Skip setup, open Inbox",
+  "setup.skip": "Skip setup",
   "setup.back": "Back",
   "setup.next.2": "Next: what to do with the mail already there",
   // Step 2's primary is "Do it, then next" until the import has been started; once
@@ -3567,7 +3567,7 @@ const en = {
   "setup.census.inboxOnly":
     "Found {messages} in INBOX and no other folders. Special folders (Sent, Drafts, Archive, Junk, Trash) are handled for you.",
   "setup.census.inboxOnly.explain":
-    "Nothing is left to feed your Inbox from, so there is nothing to decide here. Step 2 still applies to the inbox itself.",
+    "Nothing is left to feed your Inbox from, so there is nothing to decide here. Step 2 still applies to INBOX itself.",
   "setup.count.messages.one": "1 message",
   "setup.count.messages.other": "{n} messages",
   "setup.count.folders.one": "1 folder",
@@ -3661,7 +3661,7 @@ const en = {
   "setup.import.explain":
     "One folder, through the same step: the report first, and nothing is written until you choose it.",
   "setup.import.missing":
-    "That folder is not one day-one setup can act on — it may have gone, or it may be a special folder, which is mapped without asking.",
+    "That folder is not one day-one setup can act on — it might have gone, or it might be a special folder, which is mapped without asking.",
   "setup.import.done": "Done",
 
   // Step 3
@@ -3755,7 +3755,8 @@ const en = {
   "contacts.back": "Contacts",
   "contacts.page": "Contact",
   "contacts.page.loading": "Reading this contact…",
-  "contacts.page.missing": "This contact no longer exists. It may have been merged into another one.",
+  "contacts.page.missing":
+    "This contact no longer exists. It might have been merged into another one.",
   "contacts.notSaved": "Not in your contacts. Their details are kept anyway, because they are in your mail.",
   "contacts.addTo": "Add to contacts",
   "contacts.name.edit": "Edit name",
@@ -3873,7 +3874,8 @@ const en = {
     "This contact keeps its details as they are. They change back only when every address of a merge is split off.",
   "contacts.separate.toast.one": "Separated into 1 new contact.",
   "contacts.separate.toast.other": "Separated into {count} new contacts.",
-  "contacts.error.notFound": "That contact no longer exists. It may have been merged into another one.",
+  "contacts.error.notFound":
+    "That contact no longer exists. It might have been merged into another one.",
   "contacts.error.userNameTooLong": "A name can be at most 200 characters.",
   "contacts.error.notesTooLong": "Notes can be at most 4,000 characters. Together these would be longer.",
   "contacts.error.vipConflict": "A VIP is always in your contacts. Turn VIP off first.",
@@ -3915,7 +3917,7 @@ const en = {
   "oauth.dialog.google.unverified": "Google will warn that this app is unverified. That is expected: this Mailroom is run privately for a small group, and Google only verifies apps that are published for everyone. To carry on, choose Advanced and then continue.",
   "oauth.dialog.microsoft.imap": "Outlook.com accounts: switch on IMAP first, in Outlook on the web under Settings, Mail, Forwarding and IMAP. It is off until you turn it on, and Mailroom cannot connect without it.",
   "oauth.dialog.microsoft.work":
-    "Work or school accounts: your organization's administrator may have to approve Mailroom before you can connect.",
+    "Work or school accounts: your organization's administrator might need to approve Mailroom before you can connect.",
   "oauth.dialog.revoke": "You can take the access back at any time, from Mailroom (Disconnect) or from your {provider} account's security settings.",
   "oauth.dialog.continue": "Continue to {provider}",
   "oauth.dialog.working": "Opening {provider}…",
@@ -3985,7 +3987,7 @@ const en = {
   "settings.operator.appChangeHint":
     "Listing an app trusts the site that publishes it, so if you didn't expect this change, remove the app from the server's list until you have checked with its publisher. This notice stays for 30 days.",
   "settings.operator.notice":
-    "{provider} is refusing this server's sign-in ({code}) since {since}; {accounts} accounts affected. Check the client ID and secret in the server configuration: the secret may have expired.",
+    "{provider} is refusing this server's sign-in ({code}) since {since}; {accounts} accounts affected. Check the client ID and secret in the server configuration: the secret might have expired.",
   "pendingBanner.text.one": "1 action waiting for your approval",
   "pendingBanner.text.other": "{count} actions waiting for your approval",
   "pendingBanner.open": "Review",
@@ -4024,7 +4026,8 @@ const en = {
   "devices.done.count.one": "Signed out of 1 device",
   "devices.done.count.other": "Signed out of {count} devices",
   "devices.failed": "Couldn't sign out. Nothing changed. Try again.",
-  "devices.honest": "Signing out a device you don't recognize ends that sign-in, but whoever used it may still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
+  "devices.honest":
+    "Signing out a device you don't recognize ends that sign-in, but whoever used it might still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
   "devices.pushNote": "Notifications set up before this release are not removed when a device signs out.",
   "activity.unavailable": "not available on this server",
   "activity.unavailableLong": "The activity list is not available on this server.",
@@ -4096,7 +4099,7 @@ const en = {
   "activity.appDevice.signIn": "{name} was signed in.",
   "activity.appDevice.signOut": "{name} was signed out.",
   "activity.appDevice.reuse":
-    "{name} was signed out because an old sign-in token for it was used again. If you did not sign it in again yourself, someone may have copied it.",
+    "{name} was signed out because an old sign-in token for it was used again. If you did not sign it in again yourself, someone might have copied it.",
   "activity.appDevice.replay": "{name} was signed out because its sign-in code was used twice.",
   "activity.appDevice.refused": "{name} was signed out because your sign-in provider ended the session.",
   "activity.appDevice.keyMismatch":
@@ -4317,8 +4320,10 @@ const en = {
   "apiKeys.pending.deleteCount.other": "{count} messages",
   "apiKeys.pending.subjectsAsking": "Reading their subjects…",
   "apiKeys.pending.subjectsUnavailable": "Their subjects couldn't be shown.",
-  "apiKeys.pending.subjectsGone.one": "1 more wasn't found in that account; it may already have been moved or deleted.",
-  "apiKeys.pending.subjectsGone.other": "{count} more weren't found in that account; they may already have been moved or deleted.",
+  "apiKeys.pending.subjectsGone.one":
+    "1 more wasn't found in that account; it may already have been moved or deleted.",
+  "apiKeys.pending.subjectsGone.other":
+    "{count} more weren't found in that account; they may already have been moved or deleted.",
   "apiKeys.pending.subjectsBound": "Subjects shown for the first {shown} of {total}.",
   "apiKeys.pending.namesBound": "The server kept {shown} of {total}.",
   "apiKeys.pending.restorable": "Can it be undone?",
@@ -4382,7 +4387,8 @@ const en = {
   "apiKeys.apps.revoke.submit": "Revoke app",
   "apiKeys.apps.families.heading": "Connections",
   "apiKeys.apps.families.intro": "Each connection is one sign-in of the app, such as one device. Ending one signs it out at once. The app is not removed, and it can ask to connect again.",
-  "apiKeys.apps.families.none": "No active connections. The app has to connect again, and you may be asked to approve it.",
+  "apiKeys.apps.families.none":
+    "No active connections. The app has to connect again, and you might be asked to approve it.",
   "apiKeys.apps.families.created": "Connected",
   "apiKeys.apps.families.refreshed": "Last refreshed",
   "apiKeys.apps.families.expires": "Expires",

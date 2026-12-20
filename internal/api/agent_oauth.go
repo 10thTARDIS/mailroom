@@ -93,7 +93,7 @@ func ApproveOAuthGrant(ctx context.Context, tx *store.UserTx, in oauthserver.Gra
 		DailyBudget: nk.DailyBudget, SuspendOnAnomaly: nk.SuspendOnAnomaly})
 	if err != nil {
 		if errors.Is(err, store.ErrOAuthClientGrantExists) || errors.Is(err, store.ErrAPIKeyNameTaken) {
-			return store.APIKey{}, "This app was just connected in another window. Start again from the app.", nil
+			return store.APIKey{}, "This app was connected in another window. Start again from the app.", nil
 		}
 		return store.APIKey{}, "", err
 	}

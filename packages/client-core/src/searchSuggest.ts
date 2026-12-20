@@ -72,7 +72,7 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [
   { op: "subject:", detail: "words in the subject" },
   { op: "body:", detail: "words in the message" },
   { op: "label:", detail: "one of your labels" },
-  { op: "area:", detail: "an area of your desk" },
+  { op: "area:", detail: "an area of your Inbox" },
   { op: "list:", detail: "a mailing list" },
   { op: "is:", detail: "unread, flagged, snoozed, important…" },
   { op: "has:", detail: "attachment, pdf, image, unsubscribe…" },

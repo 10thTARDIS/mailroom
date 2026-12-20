@@ -47,7 +47,7 @@ import (
 // in plain words rather than leaving the user to wonder whether it is still
 // coming.
 var errIngestOnlyCannotSend = errors.New(
-	"this account is in ingest-only mode: Mailroom is observing the mailbox and will not send from it. " +
+	"this account is in ingest-only mode: Mailroom is observing the account and will not send from it. " +
 		"This message was not sent, and it will not be sent automatically if ingest-only mode is turned off: " +
 		"open it from Drafts and send it again if you still want it")
 

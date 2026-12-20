@@ -257,7 +257,7 @@ func (a *API) identitySet(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 				// sent as whom is not erasable). The FK violation ran under a
 				// savepoint, so the rest of the batch is unharmed.
 				res.NotDestroyed[id] = SetError{Type: setForbidden,
-					Description: "this identity has submissions and cannot be deleted; disable it instead"}
+					Description: "this address has submissions and cannot be deleted; disable it instead"}
 				continue
 			}
 			if !found {
@@ -299,7 +299,7 @@ func createIdentity(ctx context.Context, tx *store.UserTx, raw json.RawMessage) 
 	addr := store.NormalizeAddress(*c.Email)
 	if strings.HasPrefix(addr, "*@") {
 		return nil, ulid.ULID{}, &SetError{Type: setForbidden,
-			Description: "a wildcard (catchall) identity attests that a whole domain is verified; it is provisioned by the operator, not created over the API",
+			Description: "a wildcard (catchall) address attests that a whole domain is verified; it is provisioned by the operator, not created over the API",
 			Properties:  []string{"email"}}
 	}
 
@@ -311,7 +311,7 @@ func createIdentity(ctx context.Context, tx *store.UserTx, raw json.RawMessage) 
 	if err != nil {
 		if errors.Is(err, store.ErrFromNotVerified) {
 			return nil, ulid.ULID{}, &SetError{Type: setForbidden,
-				Description: "this address is not covered by any verified identity or domain for your account, so the server will not let you send as it",
+				Description: "this address is not covered by any verified address or domain for your account, so the server will not let you send as it",
 				Properties:  []string{"email"}}
 		}
 		return nil, ulid.ULID{}, &SetError{Type: setForbidden, Description: err.Error()}
@@ -323,7 +323,7 @@ func createIdentity(ctx context.Context, tx *store.UserTx, raw json.RawMessage) 
 	// check exists to hold.
 	if si.Kind == store.IdentityFixed && !si.ViaSubaddress {
 		return nil, ulid.ULID{}, &SetError{Type: setInvalidProps,
-			Description: "an identity for this address already exists", Properties: []string{"email"}}
+			Description: "this sending address already exists", Properties: []string{"email"}}
 	}
 
 	row := store.IdentityRow{
@@ -342,7 +342,7 @@ func createIdentity(ctx context.Context, tx *store.UserTx, raw json.RawMessage) 
 	if err != nil {
 		if errors.Is(err, store.ErrIdentityExists) {
 			return nil, ulid.ULID{}, &SetError{Type: setInvalidProps,
-				Description: "an identity for this address already exists", Properties: []string{"email"}}
+				Description: "this sending address already exists", Properties: []string{"email"}}
 		}
 		return nil, ulid.ULID{}, &SetError{Type: setForbidden, Description: err.Error()}
 	}

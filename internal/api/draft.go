@@ -323,7 +323,7 @@ func draftSetError(err error) *SetError {
 		return &se
 	case errors.Is(err, store.ErrFromNotVerified):
 		return &SetError{Type: setForbiddenFrom,
-			Description: "you have no verified identity for that From address",
+			Description: "you have no verified address for that From address",
 			Properties:  []string{"from"}}
 	case errors.Is(err, compose.ErrNoDraftsMailbox):
 		return &SetError{Type: setForbidden,

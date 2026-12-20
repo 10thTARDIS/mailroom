@@ -518,9 +518,9 @@ func cannotReplyText(reason any) string {
 	case "notAnInvitation":
 		return "Only an invitation can be answered; this message is a cancellation or a reply."
 	case "cancelled":
-		return "This event has been cancelled, so there is nothing to answer."
+		return "This event has been canceled, so there is nothing to answer."
 	case "noOrganizer":
-		return "This invitation does not name a valid organiser address, so there is nobody to send your answer to."
+		return "This invitation does not name a valid organizer address, so there is nobody to send your answer to."
 	case "noUid":
 		return "This invitation has no event identifier, so an answer could not be matched to it."
 	default:

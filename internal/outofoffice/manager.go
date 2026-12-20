@@ -929,7 +929,7 @@ func (m *Manager) refresh(ctx context.Context, userID ulid.ULID, a account) (sto
 			next, script := a.row, a.script
 			now := m.now().UTC()
 			next.CheckedAt, script.CheckedAt = &now, &now
-			detail := "The contacts list was not refreshed: a filter's folder was renamed or deleted. Open your server filters and save them to update both."
+			detail := "The contacts list was not refreshed: a filter's folder was renamed or deleted. Open your mail server rules and save them to update both."
 			next.ServerDetail, script.ServerDetail = detail, detail
 			return next, script, nil
 		}

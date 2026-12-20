@@ -292,8 +292,8 @@ var enSignIn = map[string]string{
 	"signin.tagline": "Your mail, on hardware you control.",
 	"signin.heading": "Sign in",
 	"signin.button":  "Sign in",
-	"signin.subheading": "Mailroom uses your identity provider. " +
-		"You will be sent there to sign in, then brought straight back.",
+	"signin.subheading": "Mailroom uses your sign-in provider. " +
+		"You go there to sign in, then come straight back.",
 
 	// #574: this used to claim the account was wrong ("not the account this
 	// instance is configured for") and that Mailroom "never creates one
@@ -302,12 +302,12 @@ var enSignIn = map[string]string{
 	// claim to provision from. Since #98, ANY identity that completes OIDC is
 	// auto-provisioned; a same-email collision with a DIFFERENT existing user
 	// is a distinct, more specific refusal — see signin.error.unprovisionable.
-	"signin.error.denied": "That account cannot use this Mailroom: it has been disabled here, " +
-		"or your identity provider did not send an email address for it. " +
+	"signin.error.denied": "That account cannot use this Mailroom. It is disabled here, " +
+		"or your sign-in provider sent no email address for it. " +
 		"Ask whoever runs this instance for help.",
-	"signin.error.expired": "That sign-in took too long and has expired. Please start again.",
-	"signin.error.failed": "Sign-in could not be completed, so no session was created. " +
-		"Please try again.",
+	"signin.error.expired": "That sign-in took too long and expired. Start again.",
+	"signin.error.failed": "Mailroom could not finish signing you in, so it created no session. " +
+		"Try again.",
 	// #574: reached when the server's OWN records — not anything about
 	// the user's credentials — stops it from setting up the account (the
 	// token's email already belongs to a different existing user, most often
@@ -315,9 +315,9 @@ var enSignIn = map[string]string{
 	// plainly rather than folding it into the generic denial, because
 	// retrying or picking a different account cannot fix it.
 	"signin.error.unprovisionable": "Your sign-in was verified, but Mailroom could not set up your account: " +
-		"its email address already belongs to a different account on this server. " +
-		"Signing in again will not fix it; it has to be fixed on the server, " +
-		"and whoever runs this Mailroom will find the details in its log.",
+		"its email address already belongs to another account on this server. " +
+		"Signing in again will not fix it. Whoever runs this Mailroom must fix it on the server; " +
+		"its log has the details.",
 	"signin.notice.signedOut": "You are signed out.",
 
 	"signin.devauth.title": "This instance has no authentication",

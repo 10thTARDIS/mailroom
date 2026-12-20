@@ -1038,13 +1038,13 @@ func submitSetError(err error) *SetError {
 			Description: "a message with Bcc recipients cannot be encrypted: one encrypted message would reveal every recipient's key, including the Bcc ones"}
 	case errors.Is(err, compose.ErrEncryptNoSenderKey):
 		return &SetError{Type: setCannotEncrypt, Properties: []string{"encrypt"},
-			Description: "the sending identity has no PGP key bound, so its mail cannot be encrypted"}
+			Description: "the sending address has no PGP key bound, so its mail cannot be encrypted"}
 	case errors.Is(err, compose.ErrEncryptUnavailable):
 		return &SetError{Type: setCannotEncrypt, Properties: []string{"encrypt"},
 			Description: "this server cannot encrypt outgoing mail"}
 	case errors.Is(err, store.ErrFromNotVerified):
 		return &SetError{Type: setForbiddenFrom,
-			Description: "the From address of this message is not a verified identity for your account"}
+			Description: "the From address of this message is not a verified address for your account"}
 	case errors.Is(err, compose.ErrNoRecipients):
 		return &SetError{Type: setNoRecipients,
 			Description: "the message has no recipients"}

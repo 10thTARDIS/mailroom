@@ -86,7 +86,7 @@ describe("OAuthConnectButtons", () => {
     flushSync(() => button("Connect Outlook")!.click());
     const d = dialog()!;
     expect(d.textContent).toContain("switch on IMAP first");
-    expect(d.textContent).toContain("administrator may have to approve");
+    expect(d.textContent).toContain("administrator might need to approve");
     expect(d.textContent).not.toContain("unverified");
   });
 

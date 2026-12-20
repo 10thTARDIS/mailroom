@@ -144,7 +144,7 @@ describe("the list", () => {
   it("carries the honest sentence verbatim", () => {
     render(loaded([THIS, PHONE]));
     expect(text()).toContain(
-      "Signing out a device you don't recognize ends that sign-in, but whoever used it may still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
+      "Signing out a device you don't recognize ends that sign-in, but whoever used it might still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
     );
   });
 

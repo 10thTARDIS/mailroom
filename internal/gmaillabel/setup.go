@@ -47,7 +47,7 @@ func SetupMessage(code string) string {
 		return "Gmail is not showing Trash to Mailroom, so a message you delete in Gmail will show in Mailroom as deleted instead of in Trash. " +
 			SetupFix
 	case SetupSpamHidden:
-		return "Gmail is not showing Spam to Mailroom, so spam is not imported. " + SetupFix
+		return "Gmail is not showing Spam to Mailroom, so junk is not imported. " + SetupFix
 	}
 	return ""
 }

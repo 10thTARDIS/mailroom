@@ -176,7 +176,7 @@ describe("user IDs (#812)", () => {
   it("a key whose user IDs don't name its address says so, neutrally; the others don't", () => {
     render();
     expect(cardFor(C1_KEY_NOT_LISTED.fingerprint).querySelector(".key-not-listed")?.textContent).toBe(
-      "This key doesn't list reader@example.com; some mail apps may refuse or flag it.",
+      "This key doesn't list reader@example.com; some mail apps might refuse or flag it.",
     );
     expect(cardFor(C1_KEY_TWO_USER_IDS.fingerprint).querySelector(".key-not-listed")).toBeNull();
     expect(cardFor(C1_KEY_REPLACEMENT.fingerprint).querySelector(".key-not-listed")).toBeNull();
@@ -192,7 +192,7 @@ describe("user IDs (#812)", () => {
     await settle();
     expect(api.update).toHaveBeenCalledWith(unbound.id, { identityId: IDENTITY.id });
     expect(done()).toBe(
-      "The key is now used for reader@example.com, but it doesn't list that address, so some mail apps may refuse or flag it.",
+      "The key is now used for reader@example.com, but it doesn't list that address, so some mail apps might refuse or flag it.",
     );
   });
 });

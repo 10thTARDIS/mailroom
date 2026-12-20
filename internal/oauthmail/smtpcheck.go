@@ -66,7 +66,7 @@ func (c *Connector) checkSending(ctx context.Context, userID ulid.ULID, p Provid
 		}); serr != nil {
 			log.Error("oauth connect: could not mark the account receive-only", "err", serr)
 		} else {
-			log.Warn("oauth connect: the organisation has SMTP AUTH turned off (5.7.139); the account is receive-only")
+			log.Warn("oauth connect: the organization has SMTP AUTH turned off (5.7.139); the account is receive-only")
 		}
 	default:
 		log.Warn("oauth connect: SMTP check failed; sending state unchanged",

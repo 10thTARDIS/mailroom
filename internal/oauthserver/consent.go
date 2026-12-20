@@ -176,9 +176,9 @@ var consentTmpl = template.Must(template.Must(template.New("consent").Parse(grou
 <body><main>
 <h1>Approve {{.ClientName}}?</h1>
 {{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}
-{{if .Verified}}<p><strong>{{.ClientName}}</strong> from <strong>{{.ClientHost}}</strong> wants to use your mailbox.</p>
+{{if .Verified}}<p><strong>{{.ClientName}}</strong> from <strong>{{.ClientHost}}</strong> wants to use your mail.</p>
 {{else if eq .Registered "manual"}}<p><strong>{{.ClientName}}</strong> is an app you registered yourself.</p>
-{{else}}<p><strong>{{.ClientName}}</strong> wants to use your mailbox. <em>Name given by the app, not verified.</em></p>{{end}}
+{{else}}<p><strong>{{.ClientName}}</strong> wants to use your mail. <em>Name given by the app, not verified.</em></p>{{end}}
 <p>After you decide, you are sent back to <strong>{{.RedirectHost}}</strong>.</p>
 {{if .LoopbackWarning}}<p class="warn" role="note">This app receives the approval on this computer. Approve only if you started this from an app you trust.</p>{{end}}
 {{if .Reauth}}<p>This app is already connected. The settings below are its current ones; scopes marked <span class="new">new</span> are newly requested.</p>{{end}}
