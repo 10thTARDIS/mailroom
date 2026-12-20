@@ -7966,7 +7966,7 @@ async function phoneWidthSurfaces(page, contactIds) {
       // THE FIXED SET (#162): Archive, Star, Snooze, Reply and Reply all are on the
       // bar at every width, in that order — words when there is room, icons with the
       // same names when there is not. (An icon's name is its aria-label.)
-      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Remove from Starred$/, "Star"));
+      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Unstar$/, "Star"));
       if (fixed.join("|") !== "Archive|Star|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
       if (bad.length) {
         failures.push(

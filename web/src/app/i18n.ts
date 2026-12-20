@@ -1282,7 +1282,7 @@ const en = {
   "settings.panel.accounts": "Your mail accounts",
   "settings.panel.accounts.more": "Provider, rules and removal",
   "settings.panel.areas": "Your areas",
-  "settings.panel.areas.tabs": "Gmail categories",
+  "settings.panel.areas.tabs": "Categories",
   "settings.panel.labels": "Your labels",
   "settings.panel.learned": "Sorting from your moves",
   "settings.panel.line": "Line threshold",
@@ -2027,7 +2027,7 @@ const en = {
   "settings.areas.col.actions": "Actions",
   "settings.areas.fedByFor": "Fed by, for {name}",
   "settings.areas.fedByNone": "only its own label",
-  "settings.areas.feedTabs": "Gmail categories",
+  "settings.areas.feedTabs": "Categories",
   "settings.areas.feedLabels": "Labels",
   "settings.areas.drawerFor": "Drawer archives after, for {name}",
   "settings.areas.customFor": "Custom number of days, for {name}",
@@ -2048,7 +2048,7 @@ const en = {
   // after it. The box stays clickable — see the comment at it.
   "settings.areas.feedGrid.title": "What feeds each area",
   "settings.areas.feedGrid.hint":
-    "Each Gmail category and each label feeds one area at a time: choose the area. Moving one takes it from the area that had it, and an area's own label always feeds that area.",
+    "Each category and each label feeds one area at a time: choose the area. Moving one takes it from the area that had it, and an area's own label always feeds that area.",
   "settings.areas.feedGrid.none": "No area",
   "settings.areas.feedGrid.select": "Area fed by {name}",
   "settings.areas.drawer": "Auto-archives after",
@@ -2084,7 +2084,7 @@ const en = {
     "Mailroom makes a label with the same name and gives the area that label; putting mail in the area applies it. Other mail apps can't see this label.",
   "settings.areas.homeless": "Labels in no area",
   "settings.areas.homeless.explain":
-    "These labels feed no area. Mail with them is placed by its Gmail category, or not at all.",
+    "These labels feed no area. Mail with them is placed by its category, or not at all.",
   "settings.areas.assignTo": "Assign {name} to an area",
   "settings.areas.assignTo.prompt": "Assign to…",
   "settings.areas.needsSorting": "Needs sorting",
@@ -3148,7 +3148,7 @@ const en = {
   // which is also what keeps "oldest waiting" honest, since a bounded window
   // holds the newest rows and therefore the least old of them.
   "tray.bounded": "showing the newest {n} of {total}",
-  "tray.remove": "Remove from Starred",
+  "tray.remove": "Unstar",
   // The four groups, in order. They are durations, not dates: the question is
   // "what have I been ignoring", and the answer to that is a shape.
   "tray.group.today": "Today",
@@ -3661,7 +3661,7 @@ const en = {
   "setup.import.explain":
     "One folder, through the same step: the report first, and nothing is written until you choose it.",
   "setup.import.missing":
-    "That folder is not one day-one setup can act on — it might have gone, or it might be a special folder, which is mapped without asking.",
+    "That folder is not one Day-one setup can act on — it might have gone, or it might be a special folder, which is mapped without asking.",
   "setup.import.done": "Done",
 
   // Step 3
