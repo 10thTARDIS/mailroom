@@ -137,7 +137,13 @@ function* docsText(root, allow) {
     } catch {
       continue; // a root file this tree does not have
     }
-    for (let i = 0; i < lines.length; i++) {
+    // YAML front matter (a leading --- block) holds identifiers, not prose.
+    let start = 0;
+    if (lines[0] === "---") {
+      const end = lines.indexOf("---", 1);
+      if (end > 0) start = end + 1;
+    }
+    for (let i = start; i < lines.length; i++) {
       if (/^\s*```/.test(lines[i])) {
         inFence = !inFence;
         continue;
@@ -232,6 +238,7 @@ function selfTest() {
     '  "desk.key": "Archive",',
   ].join("\n"));
   w("docs/guide/x.md", "Simply click here to organise mail.\n```\ndesk inside a code block\n```\nUse `desk` in code.\n");
+  w("docs/api/fm.md", "---\nurn: urn:mailroom:desk\n---\n# Inbox\n");
   w("docs/adr/ADR-001-x.md", "The desk, in a historical record.\n");
   w("internal/x/x.go", "package x\n// This colour is basically fine.\nvar deskPreferences = 1 // the desk preference identifier\n");
   const got = check(tmp);
@@ -250,6 +257,7 @@ function selfTest() {
     ["an i18n key is never checked", !got.some((f) => f.file === "web/src/app/i18n.ts" && f.line === 9)],
     ["code blocks and inline code in docs are not prose", got.filter((f) => f.file === "docs/guide/x.md" && f.rule === "retired:desk").length === 0],
     ["ADRs are historical records", !got.some((f) => f.file.startsWith("docs/adr/"))],
+    ["YAML front matter holds identifiers, not prose", !got.some((f) => f.file === "docs/api/fm.md")],
     ["retired terms are not checked in comments", !got.some((f) => f.where === "comments" && f.rule === "retired:desk")],
   ];
   let bad = 0;
