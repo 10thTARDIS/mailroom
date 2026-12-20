@@ -11,9 +11,22 @@ Message HTML is cleaned on the server and shown in a sandbox, so a message canno
 
 ## The toolbar
 
-Above an open message, the toolbar always shows the same five actions in the same order: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. When the pane is too narrow for their words, they turn into icons with the same names (hold the pointer over one to see its name) instead of moving anywhere else. **More** holds the same items every time: **Mute conversation**, **Forward**, **Delete**, **Pin**, **Important**, **Label**, **Re-file** (when you have areas), **Create rule**, **Print** and **View source…**, plus **Does not need sorting** on a message Mailroom still has a question about.
+The toolbar above an open message always has the same buttons, in the same order:
 
-On a phone, or a window 740 px wide or less, the toolbar is docked to the bottom with the same five actions as icons, followed by **More**: **Archive**, **In-tray**, **Snooze**, **Reply** and **Reply all**. Each icon carries its name for screen readers, and shows it as a tooltip when you hover over it with a mouse.
+| Button | Does |
+|---|---|
+| **Archive** | Archives the conversation. In Junk it is **Not junk** instead. |
+| **Star** | Stars it, so it waits on the Starred page. **Remove the star** takes it off. |
+| **Snooze** | Hides it until a time you choose. |
+| **Reply** / **Reply all** | Starts a reply. |
+| **Mark as important** / **Not important** | Moves it above or below the line. The current choice shows as pressed. |
+| **More** | Everything else, listed below. |
+
+**More** holds the same items every time, at every width: **Mute conversation**, **Mark as junk**, **Forward**, **Delete**, **Pin**, **Label…**, **Re-file…** (when you have areas), **Create a rule from this message…**, **Print** and **View source…**. A message Mailroom still has a question about also has **Does not need sorting**.
+
+**In a narrow pane**, the buttons turn into icons instead of moving elsewhere. Hold the pointer over an icon to see its name.
+
+**On a phone** (or a window 740 px wide or less), the toolbar sits at the bottom of the screen with the same buttons as icons, then **More**. Screen readers read each icon's name.
 
 ## Reading offline
 
@@ -39,7 +52,7 @@ Mailroom checks whether a message really came from who it claims. A warning appe
 |---|---|---|
 | "This message failed a sender check" | The sender's address, signature or domain policy check failed. | Be careful with links and attachments; confirm another way. |
 | "Nothing vouched for this message's sender" | Nothing proves who sent it. | Same. |
-| "This message claims to be from … one of your own domains" | Someone is pretending to be you or your organisation. | Do not click anything. |
+| "This message claims to be from … one of your own domains" | Someone is pretending to be you or your organization. | Do not click anything. |
 | "closely resembles … a domain you correspond with" | A look-alike domain (for example one letter different). | Check the real address. |
 | "written in an internationalized form" | The domain uses unusual characters that can imitate another. | Check the real address. |
 | "names more than one sender" | The sender shown may not be the one that was checked. | Be careful. |
@@ -54,7 +67,7 @@ Click or tap a sender's name to open their card. It is a small card that fits on
 1. **The sender**: their name (a link to their contact page if you have saved them) and their address.
 2. **One row of short actions**:
    - **Images** always loads pictures from this address (press it again to stop).
-   - **VIP** marks them as important.
+   - **VIP** adds them to your VIPs.
    - **Block** asks where their new mail should go (Junk or Trash) and whether to move what is already here. It becomes **Unblock** once blocked.
    - **Contact** adds them to your contacts, or opens their page if they are already saved.
    - **More** (**⋯**) holds **Move all from … to…**, **Create a rule from this message…**, the address of yours they write to and why the message was ranked where it was.

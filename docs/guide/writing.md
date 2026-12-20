@@ -15,15 +15,18 @@ Spell checking uses your browser's own.
 
 Above the message box, the button **Plain text** (or **Rich text**) switches modes.
 
-- **Rich text** has a toolbar that is always one row: **Text style** (font and size), **Bold**, **Italic**, **Underline**, bulleted and numbered lists, quote and link, then **More**. **More** holds strikethrough, code, subscript, superscript, picture, **Insert table**, **Clear formatting**, undo and redo, text and highlight colours, indent and outdent, and code block. While your cursor is in a table, a **Table** section appears at the end of **More** with the row, column and delete tools. On a narrow screen the controls that do not fit move into **More**, starting from the right. All the keyboard shortcuts work as before.
+- **Rich text** has a toolbar that is always one row: **Text style** (font and size), **Bold**, **Italic**, **Underline**, bulleted and numbered lists, quote and link, then **More**.
+  - **More** holds strikethrough, code, subscript, superscript, picture, **Insert table**, **Clear formatting**, undo and redo, text and highlight colors, indent and outdent, and code block.
+  - While your cursor is in a table, a **Table** section appears at the end of **More**, with the row, column and delete tools.
+  - On a narrow screen, the controls that do not fit move into **More**, starting from the right. Their keyboard shortcuts still work.
 - **Plain text** sends exactly what you type.
-- In plain text mode, tick **Markdown** to write with simple markup (`**bold**`, `# heading`, lists, links, quotes, code). The recipient gets a formatted version and a plain-text copy. Only web and `mailto:` links are made clickable.
+- In plain text mode, check **Markdown** to write with simple markup (`**bold**`, `# heading`, lists, links, quotes, code). The recipient gets a formatted version and a plain-text copy. Only web and `mailto:` links are made clickable.
 
 ## Choose the From address
 
 The **From** line picks the address you send as. Mailroom suggests one: the address the person wrote to when you reply, otherwise your primary address. Choose **Change** to pick another, including a catch-all address at your domain (you can send as any address there, if your provider allows it).
 
-Settings → **Accounts** → **Identities and signatures** lists your addresses in the order Mailroom prefers them, with each marked primary, catch-all or disabled. A disabled address cannot send.
+Settings → **Accounts** → **Addresses and signatures** lists your addresses in the order Mailroom prefers them. Each is marked primary, catch-all or disabled; a disabled address cannot send.
 
 ## Reply, reply all and forward
 
@@ -37,20 +40,24 @@ The reply is sent from the address the original was sent to, so replies keep com
 
 ## Drafts
 
-Drafts save by themselves; the footer shows "Saving…" then "Saved a moment ago" (just "Saved" on a narrow screen). The row of Send, Send later, the save status and Discard stays on one line at every width. Find them in **Drafts**. **Discard** deletes one. If you are offline, "this draft is saved and will sync when you reconnect".
+Drafts save by themselves. The footer shows "Saving…", then "Saved a moment ago" (just "Saved" on a narrow screen).
+
+- Find them in **Drafts**. **Discard** deletes one.
+- **Send**, **Send later…**, the save status and **Discard** stay on one line at every width.
+- Offline, the footer says "this draft is saved and will sync when you reconnect".
 
 ## Sending options
 
-- **Undo Send.** After you send, a message offers **Undo send** for a few seconds (10 by default; your operator can change it). Until it expires the message waits in the **Outbox**, where you can also choose **Send now** or **Cancel**.
+- **Undo send.** After you send, a notice offers **Undo send** for a few seconds (10 by default; your operator can change it). Until then the message waits in the **Outbox**, where you can also choose **Send now** or **Cancel**.
 - **Send later…** (a clock icon on a narrow screen, with the same name) schedules a message: pick a time such as **Tomorrow**, or **Pick a date and time**. It can be at most 30 days ahead. It waits in the Outbox as "Scheduled".
 - **Send & archive** appears when you reply or forward. It sends, then archives the conversation once the message has gone (`Ctrl/⌘+Shift+Enter`).
-- If a message cannot be delivered the Outbox says **Not sent — the mail server refused it** and shows the reason. The draft is still in **Drafts**; fix it and send again.
+- If a message cannot be delivered, the Outbox says **Not sent — the mail server refused it** and shows the reason. The draft is still in **Drafts**; fix it and send again.
 
 Offline, a message is saved and sent when you reconnect.
 
 ## Signatures and templates
 
-Create them in Settings → **Accounts** → **Identities and signatures**.
+Create them in Settings → **Accounts** → **Addresses and signatures**.
 
 - A **signature** is added below your text. Mark one **Use this one automatically** to have it added to every message, and bind it to an address so it is used only when you send from that address.
 - A **template** is a whole message to start from. **Insert template** appears only before you start writing.

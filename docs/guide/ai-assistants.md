@@ -26,21 +26,21 @@ Whatever it files does not teach Mailroom's own sorting; your habits stay yours.
 | Preset | Allows |
 |---|---|
 | **Read only** | Search and read mail, labels and contacts |
-| **Organise** | Read only, plus moving, marking and labelling mail |
-| **Assistant** | Organise, plus writing drafts |
+| **Organize** | Read only, plus moving, marking and labeling mail |
+| **Assistant** | Organize, plus writing drafts |
 | **Custom** | Choose each permission, including **Send mail** and **Delete mail (to Trash)** |
 
 5. Optionally limit it to **Only these accounts**, and set **Calls per minute** and **Calls per 24 hours**.
-6. Leave **Suspend the key automatically if it misbehaves** ticked (it is on by default) as a safety net.
+6. Leave **Suspend the key automatically if it misbehaves** checked. It is on by default, as a safety net.
 7. Choose **Create key**, then **Copy key**. It is shown only once; choose **Done, I've saved the key** afterwards.
 
 Give the key to your tool, which also needs your Mailroom's address. The same page has a **Connect an AI tool** guide with the address and the exact settings to copy. Technical setup is in the [MCP reference](../mcp.md).
 
-> **Important:** Treat a key like a password. A key that can both send and delete needs you to type a phrase to confirm, because it could mail anyone as you and then remove the trace.
+> **Treat a key like a password.** Before you create a key that can both send and delete, Mailroom asks you to type a phrase to confirm. Such a key could mail anyone as you and then remove the trace.
 
 ## Approve before it sends or deletes
 
-**Ask me first** is ticked for sending and deleting by default; keep it that way. The tool's request then waits for you:
+**Ask me first** is checked for sending and deleting by default. Keep it that way: the tool's request then waits for you.
 
 - A banner appears: "1 action waiting for your approval", with **Review**, and you also get a notification.
 - The request lists what would happen: recipients, subject and attachments for a send, or the messages for a delete.
@@ -55,7 +55,12 @@ Some tools sign in through your browser instead of using a key. When one asks, y
 
 ## See what happened
 
-Settings → **Privacy and security** → **Activity** lists (the **AI tools** section links to it) what happened to your mail and access, newest first: what **AI tools** did or were refused, **Decryptions**, permanent **Deletes**, **Sign-ins** and **Bulk changes**. Tick the kinds you want under **Show**, and set **From** and **To** dates. A refused request gives the reason, such as "it needs your approval first" or "it has used its daily allowance". A key's own page has its activity, too.
+Settings → **Privacy and security** → **Activity** lists what happened to your mail and your access, newest first. The **AI tools** section links to it.
+
+- It covers what **AI tools** did or were refused, **Decryptions**, permanent **Deletes**, **Sign-ins** and **Bulk changes**.
+- Check the kinds you want under **Show**, and set **From** and **To** dates.
+- A refused request gives the reason, such as "it needs your approval first" or "it has used its daily allowance".
+- A key's own page shows its activity too.
 
 ## Suspend or revoke access
 
