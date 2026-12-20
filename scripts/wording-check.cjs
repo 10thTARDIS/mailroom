@@ -149,7 +149,9 @@ function* docsText(root, allow) {
         continue;
       }
       if (inFence) continue; // code blocks show code, not prose
-      yield { file: rel, line: i + 1, text: lines[i].replace(/`[^`]*`/g, "``"), where: "docs" };
+      // Inline code, and link and image TARGETS, are names, not prose: the text
+      // of a link is still checked.
+      yield { file: rel, line: i + 1, text: lines[i].replace(/`[^`]*`/g, "``").replace(/\]\([^)]*\)/g, "]()"), where: "docs" };
     }
   }
   // The changelog's [Unreleased] section only: released sections are records.
@@ -239,6 +241,7 @@ function selfTest() {
   ].join("\n"));
   w("docs/guide/x.md", "Simply click here to organise mail.\n```\ndesk inside a code block\n```\nUse `desk` in code.\n");
   w("docs/api/fm.md", "---\nurn: urn:mailroom:desk\n---\n# Inbox\n");
+  w("docs/guide/links.md", "See [the Inbox](desk-and-areas.md) and ![The Inbox](images/desk-light.png).\nSee [the desk](inbox.md).\n");
   w("docs/adr/ADR-001-x.md", "The desk, in a historical record.\n");
   w("internal/x/x.go", "package x\n// This colour is basically fine.\nvar deskPreferences = 1 // the desk preference identifier\n");
   const got = check(tmp);
@@ -258,6 +261,8 @@ function selfTest() {
     ["code blocks and inline code in docs are not prose", got.filter((f) => f.file === "docs/guide/x.md" && f.rule === "retired:desk").length === 0],
     ["ADRs are historical records", !got.some((f) => f.file.startsWith("docs/adr/"))],
     ["YAML front matter holds identifiers, not prose", !got.some((f) => f.file === "docs/api/fm.md")],
+    ["link and image targets are names, not prose", !got.some((f) => f.file === "docs/guide/links.md" && f.line === 1)],
+    ["a link's own text is still prose", got.some((f) => f.file === "docs/guide/links.md" && f.line === 2 && f.rule === "retired:desk")],
     ["retired terms are not checked in comments", !got.some((f) => f.where === "comments" && f.rule === "retired:desk")],
   ];
   let bad = 0;
