@@ -42,6 +42,14 @@ Those belong in the operator's own private notes. Test data is always
 synthetic; a finding from a real mailbox reaches the repository only as a
 general statement of what the code must handle.
 
+## Wording
+
+All text people read follows [`docs/wording.md`](docs/wording.md): app strings,
+docs, code comments, commit and PR text, and release notes. It sets the rules
+(lead with the point, one term per thing, plain words, American spelling) and
+the **glossary**: use its terms, and add a new term there before using it.
+`scripts/wording-check.cjs` checks what a script can.
+
 ## Authority
 
 `docs/mailroom-spec.md` (v0.4) is authoritative; deviations require an ADR in
