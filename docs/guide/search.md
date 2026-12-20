@@ -7,7 +7,10 @@ How to find mail across all your accounts, using plain words or operators.
 
 ## Search basics
 
-Press `/`, or click the search box, and type. Results update after a short pause. Every word you type must match, and the last word is treated as the start of a word, so `invo` finds "invoice".
+Press `/`, or click the search box, and type. Results update after a short pause.
+
+- Every word you type must match.
+- The last word can be the start of a word, so `invo` finds "invoice".
 
 - Put a phrase in quotes: `"quarterly revenue"`.
 - End a word with `*` to match any ending: `overd*`.
@@ -32,7 +35,7 @@ Type an operator, a colon and a value, with no space after the colon.
 | `area:` | Mail in an area, by name | `area:Updates` |
 | `list:` | Mail from a mailing list | `list:lists.example.org` |
 | `account:` | Mail in one account, by name | `account:Personal` |
-| `is:` | A state: `unread`, `read`, `intray` (or `starred`, the older name for the same thing), `answered`, `draft`, `junk`, `trashed`, `snoozed`, `muted`, `pinned`, `important`, `vip` | `is:unread` |
+| `is:` | A state: `unread`, `read`, `starred` (`intray` also works), `answered`, `draft`, `junk`, `trashed`, `snoozed`, `muted`, `pinned`, `important`, `vip` | `is:unread` |
 | `has:` | Has `attachment`, `pdf`, `image`, `document`, `spreadsheet`, `presentation` or `unsubscribe` | `has:pdf` |
 | `in:` | Where: `trash`, `junk`, or `anywhere` to include both | `in:anywhere` |
 | `filename:` | An attachment's name or extension | `filename:report.pdf` |
@@ -76,7 +79,7 @@ Open **Search options** beside the box for a form: **From**, **To**, **Subject**
 ## Saved searches
 
 1. Run a search.
-2. Choose the star button (**Save this search**), type a name under **Save as**, and tick **Show in the sidebar**.
+2. Choose **Save this search** (the star button beside the search box), type a name under **Save as**, and check **Show in the sidebar**.
 
 A saved search appears under **Smart folders** and behaves like a folder that fills itself. Change the name or query, or delete one, in Settings → **Sorting** → **Saved searches** (**Edit**, **Delete**).
 

@@ -20,7 +20,7 @@ Both people need PGP for encryption. Mailroom does not store decrypted text: an 
 
 Go to Settings → **Privacy and security** → **Keys**. Under **Your keys** you can:
 
-- **Make a new key…**: choose the **Address** (a key names one address), when it **Expires**, and tick **Sign my mail from this address with it**.
+- **Make a new key…**: choose the **Address** (a key names one address), when it **Expires**, and check **Sign my mail from this address with it**.
 - **Import your own key…**: paste a private key or choose a file, with its passphrase if it has one.
 - **Publish in the key directory**: lets other people's mail apps find your key automatically, once your operator has turned this on.
 - **Extend…** an expiry (the fingerprint does not change), **Back up…** to a passphrase-protected file, **Replace…** with a new key, **Retire…** a key you no longer use, or **Revoke…** one that may be stolen.

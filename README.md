@@ -1,60 +1,52 @@
 <h1 align="center">Mailroom</h1>
 
 <p align="center">
-  <strong>A self-hosted email client that sorts your mail the way you do, and never sends it anywhere else.</strong>
+  <strong>A self-hosted email app that sorts your mail the way you do, and never sends it anywhere else.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/10thTARDIS/mailroom/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/10thTARDIS/mailroom/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/10thTARDIS/mailroom/releases"><img alt="Release" src="https://img.shields.io/github/v/release/10thTARDIS/mailroom?include_prereleases&sort=semver"></a>
-  <a href="LICENSE"><img alt="Licence: AGPL-3.0-only" src="https://img.shields.io/badge/licence-AGPL--3.0--only-blue"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-blue"></a>
   <img alt="Go" src="https://img.shields.io/github/go-mod/go-version/10thTARDIS/mailroom">
 </p>
 
 <p align="center">
-  <img src="docs/images/desk-light.png#gh-light-mode-only" alt="The desk: a tab for each area, the mail that needs you, the line, then that area's drawer, with the in-tray strip above" width="900">
-  <img src="docs/images/desk-dark.png#gh-dark-mode-only" alt="The desk: a tab for each area, the mail that needs you, the line, then that area's drawer, with the in-tray strip above" width="900">
+  <img src="docs/images/desk-light.png#gh-light-mode-only" alt="The Inbox: a tab for each area, the Important mail, the line, then that area's drawer, with the Starred strip above" width="900">
+  <img src="docs/images/desk-dark.png#gh-dark-mode-only" alt="The Inbox: a tab for each area, the Important mail, the line, then that area's drawer, with the Starred strip above" width="900">
 </p>
 
-Mailroom connects to the email accounts you already have (Gmail, Outlook,
-Fastmail, Migadu, your own server) and gives you one fast, searchable, sorted
-inbox across all of them. It is **not a mail server**: your mail stays with your
-provider, and Mailroom keeps a synchronised copy on a server you run.
+Mailroom is an email app you run on your own server. It connects to the accounts you already have (Gmail, Outlook, Fastmail, Migadu or your own mail server) and gives you one fast, searchable Inbox, sorted into areas. It is for people who want their mail sorted well without handing it to another company.
 
-It sorts your mail on your own hardware, learns from where *you* file things,
-and explains every decision it makes.
+Mailroom is **not a mail server**. Your mail stays with your provider; Mailroom keeps an in-sync copy on your server, sorts it there, and explains every decision it makes.
 
 ## Start here
 
 | I want to… | Read |
 |---|---|
-| **Use Mailroom** | [The user guide](docs/guide/README.md): the desk, sorting, search, writing, encryption |
+| **Use Mailroom** | [The user guide](docs/guide/README.md): the Inbox, sorting, search, writing, encryption |
 | **Run my own server** | [Install Mailroom](deploy/README.md), then the [operator guide](docs/admin/README.md) |
-| **Connect an AI assistant** | [AI assistants](docs/guide/ai-assistants.md) (users) or [MCP setup](docs/mcp.md) (technical) |
+| **Connect an AI assistant** | [AI assistants](docs/guide/ai-assistants.md) (for users) or [MCP setup](docs/mcp.md) (technical) |
+| **Build an app on Mailroom** | [The API reference](docs/api/README.md) |
 | **Work on the code** | [Developing Mailroom](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Find anything else** | [All documentation](docs/README.md) |
 
 ## What it does
 
-- **The desk.** Your inbox arranged into areas (Primary, Updates, Promotions and
-  any you make), with what needs you now above *the line* and the rest in drawers.
-- **Sorting that learns.** Move a message or a whole sender to an area once;
-  learned placement files their next mail there. Rules preview before you save.
-- **Fast search.** Operators like `from:`, `has:pdf` and `newer_than:7d`, results
-  as you type, and saved searches.
-- **Safe reading.** Mail is sanitised on the server, remote images wait for your
-  permission, tracking pixels are blocked, and attachments are virus-scanned.
-- **Writing.** Rich text, plain text or Markdown, aliases, Undo Send, Send later,
-  templates and signatures.
-- **Encryption.** PGP encrypt, decrypt, sign and verify, with keys held in a
-  separate process and automatic key discovery.
-- **Contacts, invitations and out-of-office**, built from your mail.
-- **AI assistants on your terms.** A built-in MCP server with scoped keys, limits,
-  and your approval before anything is sent or deleted.
-- **Every screen.** Phone to desktop, installable, push notifications, keyboard
-  shortcuts, light and dark themes, checked for accessibility on every change.
-- **Built to self-host.** Several accounts per person, sign-in through your own
-  identity provider, strict per-user isolation, encrypted storage, tested backups.
+- **An Inbox sorted into areas.** Primary, Updates, Promotions and any areas you make. In each area, Important mail is above *the line*; the rest waits in that area's drawer.
+- **Sorting that learns.** Move a message or a sender to an area once, and learned sorting files their next mail there. Rules show a preview before you save them.
+- **Fast search.** Operators such as `from:`, `has:pdf` and `newer_than:7d`, results as you type, and saved searches.
+- **Safe reading.**
+  - Mail is cleaned of active content on the server.
+  - Remote images wait for your permission, and tracking pixels are blocked.
+  - Attachments are scanned for viruses.
+  - Senders that fail authentication are flagged.
+- **Writing.** Rich text, plain text or Markdown; aliases; Undo Send; Send later; templates and signatures.
+- **Encryption.** PGP encrypt, decrypt, sign and verify. Keys are held in a separate process, and correspondents' keys are found for you.
+- **Contacts, invitations and out-of-office replies**, built from your mail.
+- **AI assistants on your terms.** A built-in MCP server with scoped keys and limits; nothing is sent or deleted without your approval.
+- **Every screen.** Phone to desktop, installable, with push notifications, keyboard shortcuts, and light and dark themes. Every change is checked for accessibility.
+- **Built to self-host.** Several accounts per person, sign-in through your own identity provider, strict isolation between users, encrypted storage and tested backups.
 
 <p align="center">
   <img src="docs/images/sender-card-light.png" alt="The sender card: one row of short actions, then the sender's area and what learned sorting has learned" width="49%">
@@ -68,11 +60,11 @@ and explains every decision it makes.
 flowchart LR
     subgraph clients["Your devices"]
         web["Web app<br/>(phone to desktop)"]
-        jmap["Any JMAP client"]
+        jmap["Any JMAP app"]
         ai["AI assistants<br/>(MCP)"]
     end
     subgraph server["Your Mailroom server"]
-        core["Sync · sorting · search<br/>sanitising · sending"]
+        core["Sync · sorting · search<br/>cleaning · sending"]
         db[("PostgreSQL")]
         blobs[("Encrypted<br/>message store")]
         crypto["PGP keys<br/>(separate process)"]
@@ -91,15 +83,18 @@ flowchart LR
 
 ## Roadmap
 
-Every release is in the [changelog](CHANGELOG.md). What comes next:
+Every release is in the [changelog](CHANGELOG.md). The current release is **2.0**, which makes the API a stable, documented contract for apps.
 
 | Release | Focus |
 |---|---|
-| [v1.104](https://github.com/10thTARDIS/mailroom/milestone/10) | [Smarter learned placement](https://github.com/10thTARDIS/mailroom/issues/28) |
-| [v1.105](https://github.com/10thTARDIS/mailroom/milestone/11) | [A redesigned Settings](https://github.com/10thTARDIS/mailroom/issues/30) with [server-side filter editing](https://github.com/10thTARDIS/mailroom/issues/29), and a design pass across the app |
-| [v1.106](https://github.com/10thTARDIS/mailroom/milestone/8) | [Provider presets](https://github.com/10thTARDIS/mailroom/issues/46) and [live Gmail sync](https://github.com/10thTARDIS/mailroom/issues/3) |
-| [v1.107](https://github.com/10thTARDIS/mailroom/milestone/12) | [Office document previews](https://github.com/10thTARDIS/mailroom/issues/21) and [offline reading](https://github.com/10thTARDIS/mailroom/issues/44) |
-| [2.x](https://github.com/10thTARDIS/mailroom/milestone/3) | [Native mobile apps](https://github.com/10thTARDIS/mailroom/issues/5), [optional self-hosted AI features](https://github.com/10thTARDIS/mailroom/issues/4), [semantic search](https://github.com/10thTARDIS/mailroom/issues/8), [CardDAV](https://github.com/10thTARDIS/mailroom/issues/6), [S/MIME](https://github.com/10thTARDIS/mailroom/issues/10) |
+| [v2.1](https://github.com/10thTARDIS/mailroom/milestone/15) | Safer mail: Mark as junk, link and lookalike warnings, read receipts |
+| [v2.2](https://github.com/10thTARDIS/mailroom/milestone/16) | Newsletter bundles, one-click unsubscribe, the first non-English language, and junk learning |
+| [v2.3](https://github.com/10thTARDIS/mailroom/milestone/17) | Contacts: CardDAV sync, groups and photos |
+| [v2.4](https://github.com/10thTARDIS/mailroom/milestone/18) | Semantic search and optional self-hosted AI features |
+| [v2.5](https://github.com/10thTARDIS/mailroom/milestone/19) | Inbox sections from saved searches, custom shortcuts, actions on notifications |
+| [v2.6](https://github.com/10thTARDIS/mailroom/milestone/20) | Sorting that learns from what mail says, not only who sent it |
+| [v2.7](https://github.com/10thTARDIS/mailroom/milestone/21) | Webhooks |
+| [v2.8](https://github.com/10thTARDIS/mailroom/milestone/22), [v2.9](https://github.com/10thTARDIS/mailroom/milestone/23) | [Native phone apps](https://github.com/10thTARDIS/mailroom/issues/5) |
 | [3.x](https://github.com/10thTARDIS/mailroom/milestone/4) | [A desktop app](https://github.com/10thTARDIS/mailroom/issues/13), [shared mailboxes](https://github.com/10thTARDIS/mailroom/issues/14), [CalDAV](https://github.com/10thTARDIS/mailroom/issues/15), [hardware-key PGP](https://github.com/10thTARDIS/mailroom/issues/16) |
 
 The [feature matrix](docs/mailroom-feature-matrix.md) lists every feature and its status.
@@ -107,14 +102,12 @@ The [feature matrix](docs/mailroom-feature-matrix.md) lists every feature and it
 ## Help build it
 
 - **Use it and report what breaks**, especially with mail providers we haven't tested.
-- **Take an issue** from an upcoming milestone, or weigh in on one labelled
-  [`needs-design`](https://github.com/10thTARDIS/mailroom/labels/needs-design).
-- **Improve these docs** wherever they tripped you up.
+- **Take an issue** from an upcoming milestone, or comment on one labeled [`needs-design`](https://github.com/10thTARDIS/mailroom/labels/needs-design).
+- **Fix the docs** wherever they tripped you up.
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems
-[privately](SECURITY.md), not in public issues.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems [privately](SECURITY.md), not in public issues.
 
-## Licence
+## License
 
 [AGPL-3.0-only](docs/license.md): free to self-host for yourself, your family or your team.
 

@@ -7,7 +7,11 @@ How to manage the people you write to, answer meeting invitations, and set an au
 
 ## Contacts
 
-Mailroom builds your contacts from your mail: people you send to appear automatically. Open **Contacts** in the sidebar to search them, filter by **All saved**, **VIP**, **Has a key** or **Blocked senders**, and sort by **Name** or **Last mail (newest first)**.
+Mailroom builds your contacts from your mail: people you send to appear by themselves. Open **Contacts** in the sidebar to:
+
+- search them;
+- show **All saved**, **VIP**, **Has a key** or **Blocked senders**;
+- sort by **Name** or **Last mail (newest first)**.
 
 To add someone you have mail from but have not written to, choose **Add a contact by address…**. You can add only addresses that already appear in your mail.
 
@@ -19,7 +23,7 @@ Open a contact to see their addresses, how often you have written, recent mail (
 
 ## VIPs and blocking
 
-- **VIP** marks someone important. Their mail can notify you during quiet hours, and `is:vip` finds it. Toggle it on their contact page, from the sender card, or in Settings → **Privacy and security** → **Senders**.
+- **VIP** marks someone you always want to hear from. Their mail can notify you during quiet hours, and `is:vip` finds it. Turn it on or off on their contact page, on the sender card, or in Settings → **Privacy and security** → **Senders**.
 - **Block…** sends their new mail to Junk or Trash (you choose, under **New mail from them goes to**). Mail already here stays where it is. A block matches the exact address. **Unblock** reverses it.
 
 ## Merge two addresses into one contact
@@ -34,11 +38,13 @@ Keys stay tied to each address. **Separate…** splits them apart again.
 
 ## Meeting invitations
 
-An email with a calendar invitation shows a card above the message with **When**, **Where**, **Organiser** and **Guests**. Choose **Accept**, **Maybe** or **Decline** and Mailroom sends your answer to the organiser from the address it was sent to. As with any message, Undo Send applies, so the answer waits briefly in the Outbox.
+An email with a calendar invitation shows a card above the message with **When**, **Where**, **Organizer** and **Guests**.
 
-- If the event was cancelled or updated, the card says so.
+Choose **Accept**, **Maybe** or **Decline**. Mailroom sends your answer to the organizer from the address the invitation was sent to. Like any message, the answer waits briefly in the Outbox, so **Undo send** works.
+
+- If the event was canceled or updated, the card says so.
 - If the invitation was not sent to an address you can send from, it says it cannot be answered here.
-- An update that cannot be verified as from the organiser changes nothing else.
+- An update that cannot be verified as from the organizer changes nothing else.
 
 Mailroom does not have a calendar view or sync with calendar apps. Add events to your calendar yourself.
 
@@ -51,10 +57,15 @@ An automatic reply for when you are away.
 3. Optionally set **First day away** and **Last day away**. With no first day it starts when you save; with no last day it runs until you turn it off.
 4. Write the **Subject** and **Message**.
 5. Choose how often one sender gets a reply (**Reply to the same sender at most once every this many days**, 1 to 30).
-6. To reply only to people you know, tick **Only reply to people I have written to or marked as VIP**.
+6. To reply only to people you know, check **Only reply to people I have written to or marked as VIP**.
 7. Choose **Save the reply for** your account.
 
-Not every account supports this; an account that cannot says "Not available for this account". Your mail provider sends the replies, not Mailroom, so they keep going while Mailroom is down. Spam and mail sent to a catch-all address get no reply. If another filter on your mail server takes over, Settings says "Another filter script is now active on your mail server, so the reply is not being sent."
+Things to know:
+
+- Not every account can do this. One that cannot says "Not available for this account".
+- Your mail provider sends the replies, not Mailroom, so they keep going while Mailroom is down.
+- Mail your provider marks as junk gets no reply, and neither does mail sent to a catch-all address.
+- If another rules script on your mail server takes over, Settings says "Another rules script is now active on your mail server, so the reply is not being sent."
 
 ## Related
 
