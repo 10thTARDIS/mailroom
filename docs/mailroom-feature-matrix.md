@@ -141,7 +141,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Archive cleanup assistant (triage-clustered bulk actions) | Settings › Clean up: senders, domains or mailing lists ranked by volume or by neglect (unread, or archived unread from Mailroom) over 30/90/365 days or all time; per row unsubscribe (existing affordance), archive all, move all to an area (with a count, confirm and "Move the rest"), block. Measured at ~0.2 s all-time on a seeded 25k mailbox. Not clustered by the T1 model — ranked by counts | shipped (v1.89.0) |
 | Thread summarization | T2 optional | v2 — #4 |
 | Task / date extraction | T2 optional | v2 — #4 |
-| Junk filtering | Provider-side (for example rspamd); we mirror Junk; "Not junk" writes back (spec §6), clearing `$Junk`/`Junk` and setting `$NotJunk` where the provider accepts keywords, so a rescue survives the next sync | — (provider's job; mirroring shipped, v1.89.0) |
+| Junk filtering | Provider-side (for example rspamd); we mirror Junk; "Not junk" writes back (spec §6), clearing `$Junk`/`Junk` and setting `$NotJunk` where the provider accepts keywords, so a rescue survives the next sync | — (provider's job; mirroring shipped, v1.89.0). **ADR-064 (Accepted; build v2.2.0):** per-account junk learning for providers that do not learn. On by default (the user can switch it off), report-only until it passes its precision gate, and it only ever adds a junk placement, written back like the user's own moves (never clears a provider verdict). |
 
 ## 7. Contacts
 
@@ -296,4 +296,4 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 - **v1.x:** PGP (+S/MIME if cost accepted) + WKD key authority + Autocrypt + key pages; MCP server + scoped keys (hardened defaults); ManageSieve filter/vacation editing; **archive cleanup assistant**; live Gmail IMAP (operator OAuth); snooze/mute/pin; attachment-text search; saved searches; send-later UI; signatures/templates; unsubscribe detection; sender-auth display; image proxy; data export.
 - **v2:** optional LLM features; native iOS/Android (offline); CardDAV contacts sync; bulk unsubscribe; semantic/NL search; split inbox; actionable notifications; S/MIME if deferred.
 - **v3:** desktop thick client; shared mailboxes/delegation; calendar/CalDAV hooks; hardware-key PGP; DNS OPENPGPKEY; disposable aliases; SCIM; optional Python trainer.
-- **Not planned:** POP3, Exchange/EWS/ActiveSync, being a junk filter, being a mail server, CLI client, full team-collaboration suite, full calendar app (all revisitable if demand appears).
+- **Not planned:** POP3, Exchange/EWS/ActiveSync, being a junk filter (ADR-064: Mailroom never replaces the provider's filter, but can add a junk placement of its own once junk learning has measured itself right), being a mail server, CLI client, full team-collaboration suite, full calendar app (all revisitable if demand appears).
