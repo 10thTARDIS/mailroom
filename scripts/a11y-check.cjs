@@ -5494,9 +5494,9 @@ async function untilOffline(page) {
   }
 }
 
-/** "12 in tray" out of the header sentence, or null. */
+/** "12 starred" out of the header sentence, or null. */
 function trayCountOf(sentence) {
-  const m = /(\d+) in tray/.exec(sentence || "");
+  const m = /(\d+) starred/.exec(sentence || "");
   return m ? Number(m[1]) : null;
 }
 /** "37 in drawers" out of the header sentence, or null. */
