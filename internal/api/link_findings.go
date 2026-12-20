@@ -119,11 +119,16 @@ type linkFinding struct {
 
 // linkEntry is one http(s) link of one body part.
 type linkEntry struct {
-	PartID   string        `json:"partId"`
-	Type     string        `json:"type"`
-	Index    int           `json:"index"`
-	Href     string        `json:"href"`
-	Host     string        `json:"host"`
+	PartID string `json:"partId"`
+	Type   string `json:"type"`
+	Index  int    `json:"index"`
+	Href   string `json:"href"`
+	Host   string `json:"host"`
+	// Domain is the host's registrable domain (public suffix plus one label, by
+	// the public suffix list including its private section, so evil.github.io is
+	// its own domain), ASCII form; "" for an IP literal or an unparsable host.
+	// The warning page emphasises it: a client must not guess it from the host.
+	Domain   string        `json:"domain"`
 	Findings []linkFinding `json:"findings"`
 }
 
@@ -139,7 +144,7 @@ func (e linkEntry) warns() bool {
 // entryFor runs the checker on one link.
 func (r *linkRun) entryFor(partID, typ string, idx int, l linkcheck.Link) linkEntry {
 	res := r.checker.Check(l)
-	e := linkEntry{PartID: partID, Type: typ, Index: idx, Href: l.Href, Host: res.Host, Findings: []linkFinding{}}
+	e := linkEntry{PartID: partID, Type: typ, Index: idx, Href: l.Href, Host: res.Host, Domain: res.Registrable, Findings: []linkFinding{}}
 	for _, f := range res.Findings {
 		if f.Signal == linkcheck.TextMismatchBroad {
 			continue

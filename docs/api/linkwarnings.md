@@ -71,6 +71,7 @@ carry no findings and are not listed.
 | `index` | UnsignedInt | The link's position among the http(s) links of that part, in document order, from 0. In HTML, only anchors with an http(s) `href` count. In plain text, each URL in the text counts. The same number appears in a rewritten link's `/go/` address. |
 | `href` | String | The real destination, always. For an HTML part, the address as the sanitised body carries it. |
 | `host` | String | The host as a reader sees it, `xn--` labels decoded. |
+| `domain` | String | The host's registrable domain by the public suffix list (its private section included, so `evil.github.io` is its own domain), in ASCII form; empty for an IP literal. A client shows this as the destination's domain and must not derive it from `host`. |
 | `findings` | LinkFinding[] | The signals that fired; empty for an ordinary link. |
 
 ### LinkFinding

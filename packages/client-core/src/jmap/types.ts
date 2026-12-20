@@ -856,6 +856,36 @@ export interface GetArgs {
   fetchTextBodyValues?: boolean;
   fetchHTMLBodyValues?: boolean;
   maxBodyValueBytes?: number;
+  /**
+   * urn:mailroom:linkwarnings (ADR-063): ask the server to rewrite the HTML
+   * anchors that carry a `warn` finding to `/go/<emailId>/<partId>/<n>`, the
+   * warning page. Off by default; honoured by `Email/get` only, and a server
+   * with no signal set to warn returns the same HTML with or without it. Only
+   * the reading pane names it: every other reader wants the real hrefs.
+   */
+  guardLinks?: boolean;
+}
+
+/** One signal that fired on a link (urn:mailroom:linkwarnings). `signal` is
+ * open-ended: a client must tolerate names it does not know. */
+export interface LinkFinding {
+  signal: string;
+  strength: "warn" | "annotate";
+}
+
+/** One http(s) link of a body part, with what Mailroom found about it. `href`
+ * is the real destination; `host` is the host as a reader sees it (`xn--`
+ * labels decoded). */
+export interface LinkEntry {
+  partId: string;
+  type: string;
+  index: number;
+  href: string;
+  host: string;
+  /** The registrable domain by the public suffix list (ASCII form); "" for an
+   * IP literal. Older servers omit it. */
+  domain?: string;
+  findings: LinkFinding[];
 }
 
 export interface GetResult<T> {
@@ -1918,6 +1948,9 @@ export interface Email {
    * core/senderWarnings.ts — away from the JSX, under test, for the same reason
    * senderAuthNotice does. Body-only: absent from the list-view property set. */
   senderWarnings?: SenderWarningRaw[] | null;
+  /** urn:mailroom:linkwarnings: the message's http(s) links with their findings,
+   * `null` when the stored bytes could not be read. Only when asked for. */
+  linkFindings?: LinkEntry[] | null;
   /** urn:mailroom:pgp (#47 6b, ADR-037): the stored message is RFC 3156
    * PGP/MIME encrypted. Body-only. */
   encrypted?: boolean;
