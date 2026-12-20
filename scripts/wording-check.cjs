@@ -52,7 +52,7 @@ const RULES = [
   // backticks are still caught; quote those with wording-ok if they must stay.
   {
     id: "spelling",
-    re: /\b(colours?|coloured|behaviours?|favou?rite?s?(?<=ou\w*)|honours?|centres?|centred|licences?|cancell(ed|ing)|labell(ed|ing)|modell(ed|ing)|travell(ed|ing)|signalled|fulfil|catalogue|dialogue|programme|grey|analys(e|ed|es|ing)|paralys(e|ed)|(organi|recogni|apologi|priori|mini|maxi|summari|customi|optimi|normali|authori|initiali|seriali|synchroni|utili|categori|emphasi|reali|finali|personali|standardi|visuali|memori|sanitis)s(e|ed|es|ing|ation|ations|er|ers)?)\b/i,
+    re: /\b(colours?|coloured|behaviours?|favou?rite?s?(?<=ou\w*)|honours?|centres?|centred|licences?|cancell(ed|ing)|labell(ed|ing)|modell(ed|ing)|travell(ed|ing)|signalled|fulfil|catalogue|dialogue|programme|grey|analys(e|ed|es|ing)|paralys(e|ed)|(organi|recogni|apologi|priori|mini|maxi|summari|customi|optimi|normali|authori|initiali|seriali|synchroni|utili|categori|emphasi|reali|finali|personali|standardi|visuali|memori|sanitis)s(e|ed|es|ing|ation|ations|er|ers))\b/i,
     where: ["app", "docs", "comments"],
     say: "use American spelling",
   },
@@ -236,6 +236,7 @@ function selfTest() {
     '  "e": "Log in to continue",',
     '  "f": "Please wait",',
     '  "g": "Pick a colour",',
+    '  "g2": "Add emphasis",',
     '  "h": "Gmail calls it Spam", // wording-ok: the provider\'s own folder name',
     '  "desk.key": "Archive",',
   ].join("\n"));
@@ -254,6 +255,7 @@ function selfTest() {
     ["retired:login fires", has("retired:login")],
     ["filler:please fires", has("filler:please")],
     ["spelling fires in app text", has("spelling", "web/src/app/i18n.ts")],
+    ["a word that only looks British (emphasis) is not a spelling finding", !got.some((f) => f.rule === "spelling" && /emphasis/i.test(f.match))],
     ["filler and link-text and spelling fire in docs", has("filler", "docs/guide/x.md") && has("link-text", "docs/guide/x.md") && has("spelling", "docs/guide/x.md")],
     ["spelling and filler fire in comments", has("spelling", "internal/x/x.go") && has("filler", "internal/x/x.go")],
     ["wording-ok exempts its line", !got.some((f) => f.file === "web/src/app/i18n.ts" && f.match.toLowerCase() === "spam")],

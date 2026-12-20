@@ -309,10 +309,10 @@ jobs:
         # never this checkout. Same job, not a new required context.
         run: sh scripts/portability-check.sh --self-test
       - name: Wording check (docs/wording.md)
-        # Report mode until the first wording review lands: prints findings per
-        # rule and passes. The self-test proves every rule can fire. Same job,
-        # not a new required context.
-        run: node scripts/wording-check.cjs --self-test && node scripts/wording-check.cjs --report
+        # Enforcing since the first wording review: any finding fails the job.
+        # The self-test proves every rule can fire and every exemption holds.
+        # Same job, not a new required context.
+        run: node scripts/wording-check.cjs --self-test && node scripts/wording-check.cjs
 
   openapi-lint:
     # Validate the hand-authored JMAP OpenAPI 3.1 document (docs/openapi.yaml)

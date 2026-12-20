@@ -3,7 +3,7 @@
 // APPEARANCE (#374 increment 2) — the one row whose scope is `web`, and the row
 // the "defaults visible" rule was written for.
 //
-// It holds what #373's AppearanceSheet held, with one change of emphasis: every wording-ok: emphasis is the noun
+// It holds what #373's AppearanceSheet held, with one change of emphasis: every
 // control now says whether the user has MOVED it, and offers to put it back. A
 // page that annotated all four equally would tell you nothing about your own
 // configuration; a default says nothing, so only a change is marked. What "a
