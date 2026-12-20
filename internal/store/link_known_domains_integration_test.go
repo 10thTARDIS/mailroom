@@ -60,3 +60,34 @@ func TestLinkKnownDomainsExcludesDomainsThatOnlySentMail(t *testing.T) {
 		t.Errorf("a domain that only sent mail must not be known, got %v", got)
 	}
 }
+
+// The sender warning's known set is the same definition: SenderDomainsFor must
+// not hand the lookalike index a domain that only sent mail.
+func TestSenderDomainsForUsesTheKnownDefinition(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a := seedUser(t, h.super, "senderknown-"+NewULID().String())
+	s := h.appStore()
+	cid := NewULID().String()
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.contacts (id, user_id) VALUES ($1, $2)`, cid, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	for addr, out := range map[string]int{"a@written.example": 2, "b@only-sent-me.example": 0} {
+		if _, err := h.super.Exec(ctx,
+			`INSERT INTO app.contact_addresses (id, user_id, contact_id, address, outbound_count) VALUES ($1, $2, $3, $4, $5)`,
+			NewULID().String(), a.ID, cid, addr, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sd SenderDomains
+	if err := s.UserTx(ctx, mustULID(t, a.ID), func(tx *UserTx) error {
+		var e error
+		sd, e = tx.SenderDomainsFor(ctx)
+		return e
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(sd.Known) != 1 || sd.Known[0] != "written.example" {
+		t.Errorf("Known = %v, want [written.example]", sd.Known)
+	}
+}

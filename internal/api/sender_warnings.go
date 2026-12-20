@@ -135,5 +135,5 @@ func (a *API) resolveSenderIndex(ctx context.Context, userID ulid.ULID, props ma
 	}); mErr != nil {
 		return nil, mErr
 	}
-	return senderwarn.NewIndex(d.Own, d.Corresponded), nil
+	return senderwarn.NewIndex(d.Own, d.Known), nil
 }

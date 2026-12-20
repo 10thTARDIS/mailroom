@@ -13,6 +13,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Under the hood
 
 - **A report for link warnings.** `mailroom-admin link-report` measures, per kind of suspicious link and without fetching anything, how often a mailbox's links would be flagged, so each kind can be reviewed before any of them warns anyone.
+- **A report for look-alike sender domains.** `mailroom-admin sender-report` now also counts, per user, how many messages come from a domain imitating one the user has written to or saved, and which domain pairs, so the warning can be reviewed before it is switched on.
 
 ### Fixes
 
