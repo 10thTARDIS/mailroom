@@ -55,10 +55,12 @@ export const SHORTCUT_GROUPS: { id: string; heading: MessageKey; keys: Row[] }[]
     keys: [
       ["e", "shortcuts.archive"],
       ["#", "shortcuts.trash"],
+      ["Shift+J", "shortcuts.markJunk"],
       ["s", "shortcuts.star"],
       ["p", "shortcuts.pin"],
       ["b", "shortcuts.snooze"],
       ["!", "shortcuts.important"],
+      ["n", "shortcuts.notImportant"],
       ["m", "shortcuts.mute"],
       ["Shift+I / Shift+U", "shortcuts.read"],
       ["l", "action.label"],

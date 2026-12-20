@@ -465,11 +465,12 @@ export function DeskRoute(): JSX.Element {
     doArchive,
     doTrash,
     doNotJunk,
+    doMarkJunk,
     doStar,
     doPin,
     doSnooze,
     doImportant,
-    allImportant,
+    importantSides,
     doMute,
     doRead,
     replyTo,
@@ -770,7 +771,7 @@ export function DeskRoute(): JSX.Element {
       // ids that moved, in the same 200-message chunks and the same batches
       // (core/actions.ts moveInChunks, which both directions share). Which is
       // why archiveDrawer returns its ids — a count could not build this.
-      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true }));
+      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true, markedRead: result.markedRead }));
     })();
   }, [actions, confirm, pushToast, offerUndo]);
 
@@ -992,6 +993,17 @@ export function DeskRoute(): JSX.Element {
           ev.preventDefault();
           doSnooze();
           return true;
+        // Importance, as two verbs (#392): `!` (Shift+1) marks important, `n`
+        // marks not important. `g n` is consumed by the shell's goto sequence
+        // before a bare `n` reaches this chain.
+        case "!":
+          ev.preventDefault();
+          void doImportant(true);
+          return true;
+        case "n":
+          ev.preventDefault();
+          void doImportant(false);
+          return true;
         case "m":
           ev.preventDefault();
           void doMute();
@@ -1034,6 +1046,13 @@ export function DeskRoute(): JSX.Element {
           ev.preventDefault();
           setLabelMenuOpen(true);
           return true;
+        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
+        // different ev.key), and it follows Shift+I / Shift+U, the other
+        // capital-letter verbs. `!` was taken by Mark important.
+        case "J":
+          ev.preventDefault();
+          void doMarkJunk();
+          return true;
         case "I":
           ev.preventDefault();
           void doRead(true);
@@ -1075,11 +1094,13 @@ export function DeskRoute(): JSX.Element {
       forwardOn,
       toggleSelect,
       doArchive,
+      doMarkJunk,
       doTrash,
       doStar,
       doPin,
       doSnooze,
       doMute,
+      doImportant,
       doRead,
       refile,
       crossLine,
@@ -1425,11 +1446,12 @@ export function DeskRoute(): JSX.Element {
                 areas={refileTargets}
                 refileOpen={refileOpen}
                 onArchive={() => void doArchive()}
+                onMarkJunk={() => void doMarkJunk()}
                 onTray={() => void doStar()}
                 onMarkRead={() => void doRead(true)}
                 onMarkUnread={() => void doRead(false)}
-                onImportant={() => void doImportant()}
-                allImportant={allImportant()}
+                onImportant={(important) => void doImportant(important)}
+                sides={importantSides()}
                 onLabel={() => setLabelMenuOpen(true)}
                 onToggleRefile={() => setRefileOpen((v) => !v)}
                 // The toolbar's menu takes the selection: the picker's second,
@@ -1492,13 +1514,14 @@ export function DeskRoute(): JSX.Element {
               onForward={() => forwardOn(open)}
               onArchive={() => void doArchive(open.id)}
               onNotJunk={() => void doNotJunk(open.id)}
+              onMarkJunk={() => void doMarkJunk(open.id)}
               onTrash={() => void doTrash(open.id)}
               onTray={() => void doStar(open.id)}
               onPin={() => void doPin(open.id)}
               onPrint={() => window.print()}
               onMute={() => void doMute(open.id)}
               onSnooze={() => doSnooze(open.id)}
-              onImportant={() => void doImportant(open.id)}
+              onImportant={(important) => void doImportant(important, open.id)}
               onCreateRule={() => shell.openRuleDraft(draftRuleFrom(open))}
               onLabel={() => setLabelMenuOpen(true)}
               // THE PANE'S RE-FILE (#921), offered only when there is something
@@ -1540,12 +1563,13 @@ export function DeskRoute(): JSX.Element {
           onShowShortcuts={() => navigate({ page: "settings", section: "shortcuts" })}
           onLabel={() => setLabelMenuOpen(true)}
           onArchive={() => void doArchive()}
+                onMarkJunk={() => void doMarkJunk()}
           onTrash={() => void doTrash()}
           onMarkRead={() => void doRead(true)}
           onMarkUnread={() => void doRead(false)}
           onPin={() => void doPin()}
           onSnooze={() => doSnooze()}
-          onImportant={() => void doImportant()}
+          onImportant={(important) => void doImportant(important)}
           onMute={() => void doMute()}
           onSearch={shell.submitSearch}
           hasSelection={selected.size > 0 || cursor !== null}

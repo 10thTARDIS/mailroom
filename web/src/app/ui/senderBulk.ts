@@ -52,7 +52,7 @@ const GET_CHUNK = 200;
 export interface BulkDeps extends MoveDeps {
   store: Pick<MailStore, "getState">;
   sync: Pick<SyncEngine, "loadEmails">;
-  actions: Pick<MailActions, "relabel" | "archive" | "moveToJunk" | "trash" | "restoreToInbox" | "untrash">;
+  actions: Pick<MailActions, "relabel" | "archiveTracked" | "moveToJunk" | "trash" | "restoreToInbox" | "untrash">;
   offerUndo: (label: string, inverse: () => Promise<boolean>) => void;
   pushToast: (toast: Omit<Toast, "id">) => number;
 }
@@ -133,10 +133,14 @@ export async function moveSenderMail(
     return outcome;
   }
   let ok: boolean;
+  let markedRead: string[] = [];
   switch (role) {
-    case "archive":
-      ok = await actions.archive(toMove);
+    case "archive": {
+      const archived = await actions.archiveTracked(toMove);
+      ok = archived.ok;
+      markedRead = archived.markedRead;
       break;
+    }
     case "junk":
       ok = await actions.moveToJunk(toMove);
       break;
@@ -151,7 +155,7 @@ export async function moveSenderMail(
   // is where the server restores trashed mail (actions.untrash).
   offerUndo(message, async () => {
     if (role === "trash") return actions.untrash(toMove);
-    return actions.restoreToInbox(toMove);
+    return actions.restoreToInbox(toMove, { markedRead });
   });
   return outcome;
 }

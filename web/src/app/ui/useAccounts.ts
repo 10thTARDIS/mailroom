@@ -32,7 +32,7 @@
 // increment 3 used — "no identity for this account is enabled" — which is a
 // different fact that merely correlated with the one being drawn.
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import type {
   Account,
@@ -305,6 +305,42 @@ function identityNames(
     }
   }
   return byAccount;
+}
+
+/** How long after a focus or visibility event before the records are re-read —
+ * switching tabs fires several in a row, and one read answers them all. */
+export const ACCOUNTS_FOCUS_DEBOUNCE_MS = 500;
+
+/**
+ * Keeps the account records current while the app is open (#395): re-reads them
+ * when the window regains focus or the tab becomes visible, so a reconnect done
+ * in another tab or on another device clears "sign in again" here without a
+ * reload. Debounced; does nothing before the first load has been requested.
+ *
+ * There is no push for it: the event stream carries only the change-logged
+ * types (Account is not one), so focus is the signal this client has.
+ */
+export function useRefreshAccountsOnFocus(reload: () => Promise<void>): void {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const fire = (): void => {
+      if (document.visibilityState === "hidden") return;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        if (everRequested) void latest.current();
+      }, ACCOUNTS_FOCUS_DEBOUNCE_MS);
+    };
+    window.addEventListener("focus", fire);
+    document.addEventListener("visibilitychange", fire);
+    return () => {
+      window.removeEventListener("focus", fire);
+      document.removeEventListener("visibilitychange", fire);
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, []);
 }
 
 export function useAccounts(): AccountsSnapshot {

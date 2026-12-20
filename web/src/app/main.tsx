@@ -31,6 +31,7 @@ import "./settings.css";
 // The contacts page (#816): its own list/page geometry, after settings.css so
 // it can reuse the key cards' rules it shows on a contact.
 import "./contacts.css";
+import "./go.css";
 // The composer (#448) last of the five: it takes the reading-pane column now,
 // which means overriding the docked-panel geometry styles.css still declares for
 // `.compose`, and placing itself in the workspace grid — both of which have to be

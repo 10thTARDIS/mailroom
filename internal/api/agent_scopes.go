@@ -136,7 +136,10 @@ var keyPolicies = map[string]keyPolicy{
 	// the store (MessagesInAccounts, EmailQuery.RestrictAccounts); the /changes
 	// methods would enumerate ids across every account, so a restricted key is
 	// refused them.
-	"Email/get":          readRestricted(scopeMailRead),
+	"Email/get": readRestricted(scopeMailRead),
+	// Link findings (#318, ADR-063 section 9): agents get the real hrefs plus
+	// the findings, the same read as Email/get.
+	"Email/linkFindings": readRestricted(scopeMailRead),
 	"Email/query":        {needs: emailQueryNeeds, accountRestricted: true},
 	"Email/changes":      read(scopeMailRead),
 	"Email/queryChanges": notForKeys(whyNotOpened),
@@ -240,7 +243,10 @@ var keyPolicies = map[string]keyPolicy{
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),
 
-	"Email/replyToInvite":     sessionOnly(whySendsOutside),
+	"Email/replyToInvite": sessionOnly(whySendsOutside),
+	// A read receipt is a tracking signal sent only because a person pressed Send.
+	"MDN/send":                sessionOnly(whySendsOutside),
+	"MDN/parse":               notForKeys(whyNotOpened),
 	"OutOfOffice/set":         sessionOnly(whySendsOutside),
 	"OutOfOffice/get":         notForKeys(whyNotOpened),
 	"OutOfOffice/check":       notForKeys(whyNotOpened),
@@ -544,6 +550,8 @@ var emailUpdateFieldScopes = map[string]string{
 var keyRefusedEmailUpdateFields = map[string]string{
 	"Draft": "whether a message is a draft decides what a destroy erases for good and what a send sends",
 	// An internal switch DeleteLabel sets to spare per-message Gmail work; not a JMAP property.
+	// Set by Email/set for the person only (recordsJunkEvidence); a key's moves are never the user's evidence.
+	"RecordJunkEvidence":         "junk evidence is the person's own decision, set server-side for a session or device and never by a key",
 	"SkipLabelWritebackAccounts": "set by the store when a label is deleted, never by a client",
 }
 

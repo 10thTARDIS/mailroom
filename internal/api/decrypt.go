@@ -150,7 +150,7 @@ const decryptedPartPrefix = "e."
 // a decryption, an audit row, or a spent rate-limit token.
 func decryptPropertyWanted(props map[string]bool) bool {
 	for _, p := range []string{"bodyStructure", "textBody", "htmlBody", "attachments", "bodyValues",
-		"pgpSignature"} {
+		"pgpSignature", "linkFindings"} {
 		if props[p] {
 			return true
 		}

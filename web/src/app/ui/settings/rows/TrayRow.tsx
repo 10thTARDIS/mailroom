@@ -31,6 +31,7 @@ import type { JSX } from "react";
 
 import { t, tCount } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
+import { ArchiveMarksReadToggle } from "./ArchiveMarksReadToggle";
 import { FollowUpSettings } from "./FollowUpSettings";
 
 /** The nag a FRESH login starts on, from `db/schema.sql` (`tray_nag_days int NOT
@@ -144,6 +145,9 @@ export function TrayBody(): JSX.Element {
 
       {/* Follow-up reminders (#58): the desk's own "come back to this". */}
       <FollowUpSettings />
+
+      {/* What Archive does to the read flag (#393): done, as opposed to come-back-to. */}
+      <ArchiveMarksReadToggle />
     </>
   );
 }

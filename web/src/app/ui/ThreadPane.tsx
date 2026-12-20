@@ -34,6 +34,7 @@
 // picks the copy that says so); with it off, the click fetches directly from the
 // sender and the banner says that instead.
 
+import { effectiveImportant } from "./importantVerb";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
@@ -61,6 +62,7 @@ import {
   MESSAGE_SANDBOX,
   blockedPixelCount,
   hasBlockedRemoteContent,
+  hasGuardedLinks,
 } from "./messageDocument";
 import { blobToDataUrl, fetchableInlineRefs, rewriteCidImages } from "./inlineImages";
 import { listedParts } from "./messageParts";
@@ -83,6 +85,8 @@ import { bytesText, rowTime } from "./desk/format";
 import { MessageLabels } from "./pane/MessageLabels";
 import { BlobNotice, GuardedBlobLink, useBlobGuard } from "./blobGuard";
 import { InviteCard } from "./pane/InviteCard";
+import { ReceiptPrompt } from "./pane/ReceiptPrompt";
+import { ReceiptsLine } from "./pane/ReceiptsLine";
 import { PaneToolbar } from "./pane/PaneToolbar";
 import type { PaneMenuItem } from "./pane/PaneToolbar";
 import { PHONE_QUERY, useMediaQuery } from "./useMediaQuery";
@@ -119,6 +123,8 @@ interface Props {
    * and the pane decides whether to offer it (core/junk.ts isInJunk), not the
    * route that happened to open it. */
   onNotJunk: () => void;
+  /** "Mark as junk" (#310): offered for a message that is not already in Junk. */
+  onMarkJunk?: (() => void) | undefined;
   onTrash: () => void;
   /** The IN-TRAY toggle (#375/#444): the `$flagged` keyword, which is what the
    * tray is. It used to be the star, and the star was a glyph with no word on
@@ -130,7 +136,7 @@ interface Props {
   onPrint: () => void;
   onMute: () => void;
   onSnooze: () => void;
-  onImportant: () => void;
+  onImportant: (important: boolean) => void;
   /** Open the rules editor pre-filled from this message (#155). */
   onCreateRule: () => void;
   /** Answer this message's open questions (#176): open the label menu on it, or
@@ -529,6 +535,14 @@ export function HtmlBody({
         <div className="remote-banner remote-banner-quiet" role="status">
           {imagesLine ? <span>{imagesLine}</span> : null}
           {pixelLine ? <span>{pixelLine}</span> : null}
+        </div>
+      ) : null}
+      {/* Links Mailroom will stop on (ADR-063): said once, in plain words, and
+          never about a domain's alphabet. The links themselves carry only a
+          small sign; the page they open says why. Absent when no link warns. */}
+      {hasGuardedLinks(html) ? (
+        <div className="remote-banner remote-banner-quiet link-guard-note" role="note">
+          <span>{t("thread.guardedLinks")}</span>
         </div>
       ) : null}
       {/* The frame sits in a plain box so a scaled one can be given the room it
@@ -1222,6 +1236,7 @@ export function ThreadPane({
   onForward,
   onArchive,
   onNotJunk,
+  onMarkJunk,
   onTrash,
   onTray,
   onPin,
@@ -1334,12 +1349,6 @@ export function ThreadPane({
       onSelect: onPin,
       pressed: email.isPinned,
     },
-    {
-      key: "important",
-      label: email.isImportant ? t("priority.markNotImportant") : t("priority.markImportant"),
-      onSelect: onImportant,
-      pressed: email.isImportant,
-    },
     { key: "label", label: t("pane.menu.label"), onSelect: onLabel },
     // Re-file while reading (#921): the verb the desk offers its selection,
     // applied to the message being read. Present only when the route passed one
@@ -1400,11 +1409,14 @@ export function ThreadPane({
         onBack={onClose}
         onArchive={onArchive}
         onNotJunk={isInJunk(state, email.id) ? onNotJunk : undefined}
+        onMarkJunk={isInJunk(state, email.id) ? undefined : onMarkJunk}
         onTray={onTray}
         onSnooze={onSnooze}
         onMute={onMute}
         onReply={onReply}
         onReplyAll={onReplyAll}
+        important={effectiveImportant(email)}
+        onImportant={onImportant}
         menu={menu}
       />
 
@@ -1561,6 +1573,12 @@ export function ThreadPane({
                   sits ABOVE the body, because for an invitation the card is the
                   message and the body is the organiser's covering note. */}
               <InviteCard email={m} />
+
+              {/* A read-receipt request (only under "Ask me each time"; sends
+                  nothing until Send is pressed) and, on a message the user
+                  sent, the receipts that came back. */}
+              <ReceiptPrompt email={m} />
+              <ReceiptsLine email={m} />
 
               {html ? (
                 // Prefer HTML whenever the message has it (Forgejo #99). Almost

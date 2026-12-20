@@ -43,19 +43,22 @@
 import { useCallback, useEffect } from "react";
 
 import { effectiveEmail } from "@mailroom/client-core/sync";
+import { senderAddresses } from "@mailroom/client-core/mail";
+import { t } from "../i18n";
 import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import type { Id } from "@mailroom/client-core/jmap";
 import type { Route } from "../../core/routes";
 import { withCompose, withM } from "../../core/routes";
 import { leaveTo, navigate } from "../routing";
 import { useApp, useMailState } from "../state";
-import { importantChange, importantTarget } from "./importantVerb";
+import { allOnSide, effectiveImportant, importantChange } from "./importantVerb";
 import {
   archivedText,
   flaggedText,
   markedImportantText,
   markedNotImportantText,
   notJunkText,
+  markedJunkText,
   restoredToArchiveText,
   seenText,
   trashedText,
@@ -90,13 +93,17 @@ export interface ListVerbs {
   doTrash: (id?: Id) => Promise<void>;
   doUntrash: (id?: Id) => Promise<void>;
   doNotJunk: (id?: Id) => Promise<void>;
+  /** "Mark as junk" (#310): an ordinary move into Junk, with Undo and an
+   * optional, never-silent "Also block <sender>?". */
+  doMarkJunk: (id?: Id) => Promise<void>;
   doStar: (id?: Id) => Promise<void>;
   doPin: (id?: Id) => Promise<void>;
   doSnooze: (id?: Id) => void;
-  doImportant: (id?: Id) => Promise<void>;
-  /** Whether EVERY message the button would act on is already important (#921)
-   * — the selection bars label their button from it. */
-  allImportant: (id?: Id) => boolean;
+  /** Say outright which side of the line the target belongs on (#392). */
+  doImportant: (important: boolean, id?: Id) => Promise<void>;
+  /** Whether EVERY message the buttons would act on is already on a side
+   * (#392): the verb for that side shows as pressed. */
+  importantSides: (id?: Id) => { important: boolean; notImportant: boolean };
   doMute: (id?: Id) => Promise<void>;
   doRead: (seen: boolean, id?: Id) => Promise<void>;
   doToggleRead: (id?: Id) => Promise<void>;
@@ -252,9 +259,14 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     async (id?: Id) => {
       const list = targets(id);
       if (list.length === 0) return;
-      if (!(await actions.archive(list))) return;
+      const archived = await actions.archiveTracked(list);
+      if (!archived.ok) return;
       afterRemoval(list);
-      offerUndo(archivedText(list.length), () => actions.restoreToInbox(list));
+      // Undo gives each message back the read state it had (#393): only the
+      // ones the archive marked read come back unread.
+      offerUndo(archivedText(list.length), () =>
+        actions.restoreToInbox(list, { markedRead: archived.markedRead }),
+      );
     },
     [actions, targets, afterRemoval, offerUndo],
   );
@@ -299,8 +311,11 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
    *
    * It removes the message from the Junk list, so the pane moves on exactly as
    * it does for archive. It SAYS where the message went, because a row leaving
-   * the Junk list otherwise reads as "it was deleted" — and it offers no undo,
-   * because the inverse is marking it as junk (core/actions.ts notJunk).
+   * the Junk list otherwise reads as "it was deleted".
+   *
+   * Since "Mark as junk" (#310) exists as an ordinary move, there IS an inverse
+   * and the two are symmetric: Undo here moves the messages back into Junk
+   * (core/actions.ts moveToJunk), as Undo of Mark as junk moves them back out.
    */
   const doNotJunk = useCallback(
     async (id?: Id) => {
@@ -308,9 +323,71 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
       if (list.length === 0) return;
       if (!(await actions.notJunk(list))) return;
       afterRemoval(list);
-      pushToast({ kind: "info", message: notJunkText(list.length) });
+      offerUndo(notJunkText(list.length), () => actions.moveToJunk(list));
     },
-    [actions, targets, afterRemoval, pushToast],
+    [actions, targets, afterRemoval, offerUndo],
+  );
+
+  /**
+   * "Mark as junk" (#310, #86): move into the account's Junk mailbox, with Undo.
+   *
+   * ⚠ IT BLOCKS NOBODY BY ITSELF. After the move it OFFERS "Also block
+   * <sender>?" in a second toast and acts only if the user presses Block;
+   * "No thanks" or letting it lapse does nothing. The block, when asked for, is
+   * the existing sender marker (core/actions.ts blockSenders). The sender
+   * addresses are read BEFORE the move, while the message is still in the list.
+   *
+   * Registered only when the move started: `markAsJunk` answers null for no Junk
+   * folder (and says so) or nothing to move, and an undo for something that did
+   * not happen is the worst kind of button.
+   */
+  const doMarkJunk = useCallback(
+    async (id?: Id) => {
+      const list = targets(id);
+      if (list.length === 0) return;
+      const senders = senderAddresses(state, list);
+      const restore = await actions.markAsJunk(list);
+      if (restore === null) return;
+      afterRemoval(list);
+      offerUndo(markedJunkText(restore.length), () => actions.restoreFromJunk(restore));
+      if (senders.length === 0) return;
+      pushToast({
+        kind: "info",
+        message:
+          senders.length === 1
+            ? t("junk.alsoBlock.one", { sender: senders[0] as string })
+            : t("junk.alsoBlock.other", { n: senders.length }),
+        ttlMs: 15000,
+        action: {
+          label: t("junk.alsoBlock.action"),
+          run: () => {
+            void actions.blockSenders(senders).then((done) => {
+              if (done.addresses.length === 0) return;
+              pushToast({
+                kind: "info",
+                message:
+                  done.addresses.length === 1
+                    ? t("junk.blocked.one", { sender: done.addresses[0] as string })
+                    : t("junk.blocked.other", { n: done.addresses.length }),
+                ttlMs: 10000,
+                action: {
+                  label: t("action.undo"),
+                  run: () => {
+                    void actions.setContactsMarkers(
+                      done.contactIds,
+                      { isBlocked: false },
+                      t("junk.unblock.failed"),
+                    );
+                  },
+                },
+              });
+            });
+          },
+        },
+        secondary: { label: t("junk.alsoBlock.dismiss"), run: () => {} },
+      });
+    },
+    [actions, state, targets, afterRemoval, offerUndo, pushToast],
   );
 
   const doStar = useCallback(
@@ -364,22 +441,22 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     [actions, targets, unsnoozeInstead, afterRemoval, openSnoozeMenu],
   );
 
-  /** Correct the model's importance verdict (#154) — and mark a whole
-   * SELECTION important at once (#921).
+  /** Correct the model's importance verdict (#154) in the direction the user
+   * names (#392): "Mark as important" and "Not important" are two verbs, not a
+   * toggle (the toggle of #921 made "Not important" reachable only once every
+   * row was already important).
    *
-   * ⚠ THE DIRECTION IS NOT THE FIRST ROW ANYMORE. The old first-row toggle
-   * un-marked a mixed selection whose first row was already important; the
-   * rule ui/importantVerb.ts `importantTarget` states instead — mark important
-   * unless every selected message already is — can never silently un-mark
-   * anything. Only the rows that actually CHANGE are sent (and that is what
-   * the undo offers back), and a selection that already is where the verb
-   * points changes nothing and says nothing. */
+   * Only the rows that actually CHANGE are sent (and that is what the undo
+   * offers back, ui/importantVerb.ts), and a selection that already is where
+   * the verb points changes nothing and says nothing. A never-scored message
+   * can be marked either way: the server records the user's placement and
+   * invents no score. */
   const doImportant = useCallback(
-    async (id?: Id) => {
+    async (target: boolean, id?: Id) => {
       const list = targets(id);
       if (list.length === 0) return;
-      const flags = list.map((lid) => effectiveEmail(state, lid)?.isImportant ?? false);
-      const { important, changed } = importantChange(list, flags);
+      const flags = list.map((lid) => effectiveImportant(effectiveEmail(state, lid)));
+      const { important, changed } = importantChange(list, flags, target);
       if (changed.length === 0) return;
       if (!(await actions.setImportant(changed, important))) return;
       offerUndo(
@@ -390,16 +467,15 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     [actions, targets, state, offerUndo],
   );
 
-  /** Whether EVERY message the button would act on is already important (#921):
-   * the selection bars label their button from it. Render-safe in the routes
-   * whose `targets` is plain (desk, tray); ListRoute computes the same value
-   * itself because its hook targets record the bulk run and may not run while
-   * rendering (ui/routes/ListRoute.tsx). */
-  const allImportant = useCallback(
-    (id?: Id) =>
-      !importantTarget(
-        targets(id).map((lid) => effectiveEmail(state, lid)?.isImportant ?? false),
-      ),
+  /** Which verbs already hold for EVERY message the buttons would act on (#392).
+   * Render-safe in the routes whose `targets` is plain (desk, tray); ListRoute
+   * computes the same value itself because its hook targets record the bulk
+   * run and may not run while rendering (ui/routes/ListRoute.tsx). */
+  const importantSides = useCallback(
+    (id?: Id) => {
+      const flags = targets(id).map((lid) => effectiveImportant(effectiveEmail(state, lid)));
+      return { important: allOnSide(flags, true), notImportant: allOnSide(flags, false) };
+    },
     [targets, state],
   );
 
@@ -494,11 +570,12 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     doTrash,
     doUntrash,
     doNotJunk,
+    doMarkJunk,
     doStar,
     doPin,
     doSnooze,
     doImportant,
-    allImportant,
+    importantSides,
     doMute,
     doRead,
     doToggleRead,

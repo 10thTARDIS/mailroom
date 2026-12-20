@@ -155,7 +155,7 @@ func (tx *UserTx) learnedSenderView(ctx context.Context, sender string, msg *pla
 			if err != nil {
 				return out, err
 			}
-			c := senderChecks(*msg, senderwarn.NewIndex(sd.Own, sd.Corresponded), trusted)
+			c := senderChecks(*msg, senderwarn.NewIndex(sd.Own, sd.Known), trusted)
 			// Would trusting change the outcome? Ask the SAME check again with this
 			// address trusted, so the answer cannot drift from the ingest rule: the
 			// waiver refuses a trusted failure and every warning still refuses.
@@ -168,7 +168,7 @@ func (tx *UserTx) learnedSenderView(ctx context.Context, sender string, msg *pla
 					with[t] = true
 				}
 				with[k] = true
-				out.TrustWouldHelp = senderChecks(*msg, senderwarn.NewIndex(sd.Own, sd.Corresponded), with).Refusal == ""
+				out.TrustWouldHelp = senderChecks(*msg, senderwarn.NewIndex(sd.Own, sd.Known), with).Refusal == ""
 			}
 			if c.Refusal != "" {
 				refusal = string(c.Refusal)

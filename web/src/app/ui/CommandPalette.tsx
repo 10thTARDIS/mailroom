@@ -19,12 +19,14 @@ interface Props {
   onShowShortcuts: () => void;
   onLabel: () => void;
   onArchive: () => void;
+  /** Mark as junk (#310): an ordinary move into Junk, with Undo. */
+  onMarkJunk?: (() => void) | undefined;
   onTrash: () => void;
   onMarkRead: () => void;
   onMarkUnread: () => void;
   onPin: () => void;
   onSnooze: () => void;
-  onImportant: () => void;
+  onImportant: (important: boolean) => void;
   onMute: () => void;
   onSearch: (q: string) => void;
   hasSelection: boolean;
@@ -73,13 +75,15 @@ export function CommandPalette(props: Props): JSX.Element {
     if (props.hasSelection) {
       list.unshift(
         { id: "archive", label: t("action.archive"), run: props.onArchive },
+        ...(props.onMarkJunk ? [{ id: "markJunk", label: t("action.markJunk"), run: props.onMarkJunk }] : []),
         { id: "trash", label: t("action.trash"), run: props.onTrash },
         { id: "read", label: t("action.markRead"), run: props.onMarkRead },
         { id: "unread", label: t("action.markUnread"), run: props.onMarkUnread },
         { id: "label", label: t("action.label"), run: props.onLabel },
         { id: "pin", label: t("action.pin"), run: props.onPin },
         { id: "snooze", label: t("action.snooze"), run: props.onSnooze },
-        { id: "important", label: t("priority.markImportant"), run: props.onImportant },
+        { id: "important", label: t("priority.markImportant"), run: () => props.onImportant(true) },
+        { id: "notImportant", label: t("priority.markNotImportant"), run: () => props.onImportant(false) },
         { id: "mute", label: t("action.mute"), run: props.onMute },
       );
     }

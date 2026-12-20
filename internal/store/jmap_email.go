@@ -1793,6 +1793,13 @@ type EmailUpdate struct {
 	// move into a roleless folder ("Receipts") goes THERE and not, as it did
 	// before, into whatever mailbox happened to hold the \Archive flag.
 	MoveToMailboxID *ulid.ULID
+
+	// RecordJunkEvidence opts this update in to junk evidence (ADR-064 section
+	// 2, junk_evidence.go): a real move into or out of Junk then records the
+	// user's decision. False everywhere except Email/set on a browser session
+	// or signed-in app device, so a block's or rule's or key's move, which
+	// reach this function with the same zero LabelSource, never counts.
+	RecordJunkEvidence bool
 }
 
 // ApplyEmailUpdate applies one Email/set update to the canonical message, mirrors
@@ -2305,6 +2312,14 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 				return false, 0, err
 			}
 			tx.NoteMailboxCountsAfter(id)
+			// The user's own Junk decision, in this same transaction and
+			// before the placement is overwritten (junk_evidence.go). Never
+			// for an automation's update, whatever the caller set.
+			if up.RecordJunkEvidence && !up.Trash && !byAgent && (up.LabelSource.Kind == "" || up.LabelSource.Kind == LabelByUser) {
+				if err := tx.recordJunkMoveEvidence(ctx, id, movedMailbox, *placement, up.Junk != nil && !*up.Junk); err != nil {
+					return false, 0, err
+				}
+			}
 			if _, err := tx.tx.Exec(ctx, `
 				UPDATE app.messages SET moved_mailbox_id = $3
 				 WHERE user_id = $1 AND id = $2`,

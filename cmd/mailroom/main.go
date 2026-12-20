@@ -1025,6 +1025,14 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// believed, so the warning fires rather than being suppressed — but an
 	// operator should know that is what they have, since the cure for the noise
 	// is to name their provider's id rather than to disable the warning.
+	// Link signals that warn (#318, ADR-063). Empty is the launch posture: every
+	// signal annotates. A misspelt name stops the server rather than leaving the
+	// operator believing a protection is on.
+	linkWarn, err := api.ParseLinkWarnSignals(os.Getenv(config.EnvLinkWarnSignals))
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", config.EnvLinkWarnSignals, err)
+	}
+	opts = append(opts, api.WithLinkWarnSignals(linkWarn))
 	if ids := trustedAuthservIDs(); len(ids) > 0 {
 		opts = append(opts, api.WithTrustedAuthservIDs(ids))
 		logger.Info("sender spoofing warnings will believe Authentication-Results from these identities only",
@@ -2125,6 +2133,12 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 		sender := webpush.NewSender(vk, egress.New(egress.Policy{Timeout: 30 * time.Second}), "")
 		runnerOpts = append(runnerOpts,
 			syncrunner.WithPushNotifier(syncrunner.NewStorePushNotifier(st, sender, logger)))
+	}
+	// A scanner outage is the scanner's condition, not an account's (#403): the
+	// runner waits (bounded) for it before the first pass and wakes paused
+	// accounts the moment it answers PING again. Ingest stays fail-closed.
+	if scanner != nil {
+		runnerOpts = append(runnerOpts, syncrunner.WithScanner(scanner, syncrunner.DefaultScannerStartupWait))
 	}
 	runner := syncrunner.New(syncrunner.NewStoreLister(st), engine, resolver.Prepare, runnerOpts...)
 

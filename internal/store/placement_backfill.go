@@ -291,7 +291,7 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 	if err != nil {
 		return plan, err
 	}
-	warn := senderwarn.NewIndex(sd.Own, sd.Corresponded)
+	warn := senderwarn.NewIndex(sd.Own, sd.Known)
 	trusted, err := tx.trustedSenderSet(ctx)
 	if err != nil {
 		return plan, err

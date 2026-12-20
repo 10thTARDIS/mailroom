@@ -16,6 +16,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/auth"
 	"mailroom/internal/mime"
 	"mailroom/internal/ml"
 	"mailroom/internal/pgpmime"
@@ -109,6 +110,13 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 	if err := json.Unmarshal(rawArgs, &args.bodyArgs); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
 	}
+	return a.emailGetWith(ctx, userID, args)
+}
+
+// emailGetWith is Email/get after argument decoding, shared with
+// Email/linkFindings (which is a registered handler and so may not be called
+// directly: TestNoMethodHandlerCallsAnotherDirectly).
+func (a *API) emailGetWith(ctx context.Context, userID ulid.ULID, args emailGetArgs) (json.RawMessage, *MethodError) {
 	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
 		return nil, mErr
 	}
@@ -246,6 +254,23 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 		return nil, mErr
 	}
 
+	// Read receipts (RFC 8098): whether each message sits in a junk mailbox, for
+	// receiptRequest; and the answers that came back to the user's own sent
+	// mail, for receipts. Both one query for the batch, and nothing at all unless
+	// asked for. Neither sends anything.
+	viewsByID := make(map[ulid.ULID]store.EmailView, len(byID))
+	for id, ev := range byID {
+		viewsByID[id] = ev
+	}
+	junkBoxes, mErr := a.resolveJunkMailboxes(ctx, userID, props, viewsByID)
+	if mErr != nil {
+		return nil, mErr
+	}
+	receiptEvents, mErr := a.resolveReceipts(ctx, userID, props, viewsByID)
+	if mErr != nil {
+		return nil, mErr
+	}
+
 	headerBytes := 0 // header values added so far, against maxHeaderResponseBytes
 	for _, req := range requested {
 		id, ok := req.parsed()
@@ -294,13 +319,24 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 			// for every message it asked about.
 			obj["attachmentScan"] = attachmentScanObject(scans[id])
 		}
-		if senderIdx != nil {
+		if props["linkFindings"] {
+			obj["linkFindings"] = linkFindingsProperty(bodies[id])
+		}
+		if senderIdx != nil && props["senderWarnings"] {
 			obj["senderWarnings"] = senderWarningsObject(ev, bodies[id], senderIdx)
 		}
 		if calCtx != nil {
 			// Present as null for a message with no calendar, so a client that
 			// asked gets an answer for every message.
 			obj["calendarInvite"] = calendarInviteObject(ev, bodies[id], calCtx)
+		}
+		if props["receiptRequest"] {
+			// Null for a message that asked for nothing, so a client that
+			// asked gets an answer for every message.
+			obj["receiptRequest"] = receiptRequestObject(ev, bodies[id], junkBoxes[id])
+		}
+		if receiptEvents != nil {
+			obj["receipts"] = receiptsObject(receiptEvents[id])
 		}
 		list = append(list, obj)
 	}
@@ -453,6 +489,13 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		}
 	}
 
+	// Link analysis (#318): the known-domain set, once for the request, and only
+	// when links are analysed at all.
+	known, mErr := a.linkKnownDomains(ctx, userID, props, args)
+	if mErr != nil {
+		return nil, mErr
+	}
+
 	out := make(map[ulid.ULID]*emailBody, len(views))
 	for id, ev := range views {
 		ba := args
@@ -467,6 +510,8 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		// input: set here rather than decoded, so no client can name its own.
 		ba.trustedAuthservIDs = a.trustedAuthservIDs
 		ba.wantCalendar = props["calendarInvite"]
+		ba.wantReceipt = props["receiptRequest"]
+		ba.links = a.linkRunFor(ctx, known, id.String(), props, args)
 		if a.proxy != nil && a.proxy.cfg.Enabled {
 			// Per MESSAGE: the reference has to name the message it came from,
 			// because that is what the endpoint resolves the URL out of.
@@ -1962,6 +2007,10 @@ func (a *API) emailSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 			// archive" for it (store.LabelByAgent).
 			if principalFrom(ctx) != nil {
 				up.LabelSource = store.AgentLabelSource()
+			} else if recordsJunkEvidence(ctx) {
+				// A move into or out of Junk by the person is evidence for
+				// junk learning (ADR-064 section 2), recorded in this transaction.
+				up.RecordJunkEvidence = true
 			}
 			found, _, aerr := tx.ApplyEmailUpdate(ctx, mid, up)
 			var protected *store.UserFilingProtectedError
@@ -2543,4 +2592,18 @@ func prefetchMoveSources(ctx context.Context, tx *store.UserTx, update map[strin
 		return nil
 	}
 	return tx.PrefetchMailboxCountsBefore(ctx, ids...)
+}
+
+// recordsJunkEvidence reports whether this request is the person acting: a
+// browser session or a signed-in app device (ADR-064 section 2). The caller has
+// already ruled out a key principal (the else-if beside it). An API key or
+// agent, and a context whose principal facts disagree (PrincipalUnknown), are
+// not: a key's moves are never the user's evidence (ADR-042 section 3a), and an
+// unknown caller fails closed.
+func recordsJunkEvidence(ctx context.Context) bool {
+	switch auth.PrincipalFromContext(ctx).Kind {
+	case auth.PrincipalSession, auth.PrincipalAppDevice:
+		return true
+	}
+	return false
 }

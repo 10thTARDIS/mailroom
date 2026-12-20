@@ -114,3 +114,55 @@ func TestAccountSyncHealthLifecycle(t *testing.T) {
 		t.Errorf("last_attempt_at after success = %v, want %v", got.LastAttemptAt, t3)
 	}
 }
+
+// A pause (an unreachable scanner) records WHY without counting as a failure:
+// consecutive_failures is unchanged, whatever it was, and a success clears it.
+func TestAccountSyncHealthPausedDoesNotCountAsFailure(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a := seedUser(t, h.super, "paused-"+NewULID().String())
+	s := h.appStore()
+	aID := mustULID(t, a.ID)
+	acctID := mustULID(t, a.AccountID)
+	if _, err := h.super.Exec(ctx, `DELETE FROM app.account_sync_status WHERE user_id = $1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	read := func() AccountHealth {
+		t.Helper()
+		var got AccountHealth
+		if err := s.UserTx(ctx, aID, func(tx *UserTx) error {
+			m, err := tx.AccountHealth(ctx, []ulid.ULID{acctID})
+			got = m[acctID]
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	do := func(f func(tx *UserTx) error) {
+		t.Helper()
+		if err := s.UserTx(ctx, aID, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Insert branch: a pause on a never-synced account is 0 failures.
+	do(func(tx *UserTx) error { return tx.RecordSyncPaused(ctx, acctID, "scanner unreachable", at) })
+	if got := read(); got.ConsecutiveFailures != 0 || got.LastError != "scanner unreachable" {
+		t.Fatalf("after pause: failures=%d err=%q, want 0 and the reason", got.ConsecutiveFailures, got.LastError)
+	}
+	// Update branch: an existing failure count is left alone by a pause.
+	do(func(tx *UserTx) error { return tx.RecordSyncFailure(ctx, acctID, "dial timeout", at) })
+	do(func(tx *UserTx) error {
+		return tx.RecordSyncPaused(ctx, acctID, "scanner unreachable", at.Add(time.Minute))
+	})
+	if got := read(); got.ConsecutiveFailures != 1 || got.LastError != "scanner unreachable" {
+		t.Fatalf("pause over a failure: failures=%d err=%q, want 1 and the reason", got.ConsecutiveFailures, got.LastError)
+	}
+	// A success clears the reason.
+	do(func(tx *UserTx) error { return tx.RecordSyncSuccess(ctx, acctID, at.Add(2*time.Minute)) })
+	if got := read(); got.ConsecutiveFailures != 0 || got.LastError != "" {
+		t.Fatalf("after success: failures=%d err=%q, want 0 and empty", got.ConsecutiveFailures, got.LastError)
+	}
+}
