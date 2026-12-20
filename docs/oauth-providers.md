@@ -16,7 +16,7 @@ reach **your** Mailroom. Replace it with your own.
   Outlook**. A provider's button appears only when you have set that provider
   up (this guide). If you set up neither, nothing new appears.
 - Before leaving for Google or Microsoft, a short page tells them what they
-  are agreeing to: Mailroom can read, send, organise and delete all the mail in
+  are agreeing to: Mailroom can read, send, organize and delete all the mail in
   the account, and so can whoever runs the server. They sign in at the
   provider; Mailroom never sees their password.
 - If the provider later stops accepting Mailroom's access (the person revoked
@@ -37,7 +37,7 @@ reach **your** Mailroom. Replace it with your own.
 whether that is what you want before you switch this on.
 
 > **Gmail in this release.** Gmail accounts connect, sync **and write back**:
-> what you do in Mailroom (labels, archive, Trash, Spam, flags, renaming or
+> what you do in Mailroom (labels, archive, Trash, Spam, flags, renaming or <!-- wording-ok: Gmail's own folder name -->
 > deleting a label) is sent to Gmail once you turn **Ingest only** off
 > for the account (**Ingest only** is on when a Gmail account is connected, so
 > nothing is written until you turn it off). Each person
@@ -61,7 +61,7 @@ Workspace account.
    call this "Google Auth Platform"). Choose user type **External**.
 3. Fill in the **app name** (your Mailroom's name; people see it), a **user
    support email**, and a **developer contact email**.
-4. Under **authorised domains**, add the domain your Mailroom is served from
+4. Under **authorized domains**, add the domain your Mailroom is served from
    (for `https://mail.example.com`, that is `example.com`).
 5. Under **scopes**, add `https://mail.google.com/` plus `openid` and `email`.
    `https://mail.google.com/` is the only Google scope that allows IMAP and
@@ -70,7 +70,7 @@ Workspace account.
    leave it in "Testing". Google expires the sign-in of a Testing app after 7
    days, so every connected account would need reconnecting weekly.
 7. Go to **Credentials, Create credentials, OAuth client ID**. Application
-   type **Web application**. Under **Authorised redirect URIs** add exactly:
+   type **Web application**. Under **Authorized redirect URIs** add exactly:
 
    ```
    https://mail.example.com/oauth/callback/google
@@ -157,10 +157,10 @@ reconnecting. The same applies to a deleted Google client.
 ### Things that can stop individual users
 
 - **Work or school accounts** may need their administrator's consent, or the
-  organisation may block apps whose publisher is not verified. Publisher
-  verification is not practical for a hobby server, so some organisations
-  simply cannot be connected.
-- **SMTP AUTH may be switched off** for the organisation or mailbox (it is off
+  organization may block apps whose publisher is not verified. Publisher
+  verification is not practical for a hobby server, so some organizations
+  cannot be connected.
+- **SMTP AUTH may be switched off** for the organization or mailbox (it is off
   by default under Microsoft's "Security Defaults"). The account then connects
   and **receives** mail, but cannot send. Mailroom says so (code
   `smtp_auth_disabled`), refuses new sends up front, and tells the person to ask
@@ -181,7 +181,7 @@ Set these in your deployment's environment. A provider is offered only when
 | `MAILROOM_OAUTH_GOOGLE_CLIENT_SECRET` | Google client secret. |
 | `MAILROOM_OAUTH_MICROSOFT_CLIENT_ID` | Microsoft application (client) ID. |
 | `MAILROOM_OAUTH_MICROSOFT_CLIENT_SECRET` | Microsoft client secret value. |
-| `MAILROOM_OAUTH_MICROSOFT_TENANT` | Optional. Default `common` (personal accounts and any organisation). `consumers`, `organizations`, a tenant ID or a verified domain narrow it. Match it to the account types you chose in step 2 of section 3. |
+| `MAILROOM_OAUTH_MICROSOFT_TENANT` | Optional. Default `common` (personal accounts and any organization). `consumers`, `organizations`, a tenant ID or a verified domain narrow it. Match it to the account types you chose in step 2 of section 3. |
 | `MAILROOM_PUBLIC_URL` | Optional. The address people reach Mailroom at, e.g. `https://mail.example.com`. Defaults to the origin of `MAILROOM_OIDC_REDIRECT_URL`. Required if you run without OIDC sign-in (dev-auth). |
 
 Every one of these also accepts a `_FILE` form that names a file holding the
@@ -228,10 +228,10 @@ If no provider is configured the log says sign-in is off, and that is normal.
 Sign in with Google syncs. A new Gmail account starts in **Ingest only** mode
 (Mailroom reads, and writes nothing); turn **Ingest only** off in the account's
 settings and Mailroom then sends Gmail the changes you make from that moment: labels
-added and removed, archive (Gmail's Inbox label comes off), Trash and Spam and
+added and removed, archive (Gmail's Inbox label comes off), Trash and Spam and <!-- wording-ok: Gmail's own folder name -->
 restoring from them, stars and read state, and renaming or deleting a label.
 Mailroom never erases a message from Gmail except one that is already in Trash
-or Spam, and it does that by expunging inside Trash or Spam only.
+or Spam, and it does that by expunging inside Trash or Spam only. <!-- wording-ok: Gmail's own folder name -->
 
 **What was waiting while writeback was held is not sent.** Before this release,
 a Gmail account's changes were recorded as held ("suppressed") and not sent.
@@ -258,7 +258,7 @@ clears them), and only changes made after you switch it on are written back.
   Gmail updates every message that carries it at once. **Deleting a Mailroom
   label deletes the Gmail label** with one command: Gmail takes the label off
   its messages and **never deletes a message**. Mailroom only ever does this to
-  a user label: never Inbox, Trash, Spam, All Mail, Sent, Drafts, Starred,
+  a user label: never Inbox, Trash, Spam, All Mail, Sent, Drafts, Starred, <!-- wording-ok: Gmail's own folder name -->
   Important, or anything under `[Gmail]/`. It also leaves a label alone while
   Gmail shows labels nested under it (renaming or deleting the parent could
   move or leave its children), and does not rename a label onto a name Gmail
@@ -283,10 +283,10 @@ read. Mailroom therefore checks after signing in, every time it syncs, and
 **refuses to sync an account whose All Mail is hidden**; it never syncs an empty
 view quietly. The account's health shows a plain-English message ("In Gmail on
 the web: Settings, See all settings, Labels, System labels, tick Show in IMAP
-for All Mail, Sent, Drafts, Spam and Trash"), and syncing starts by itself, a
-few minutes after the setting is turned on. A hidden **Trash** or **Spam** does
+for All Mail, Sent, Drafts, Spam and Trash"), and syncing starts by itself, a <!-- wording-ok: Gmail's own folder name -->
+few minutes after the setting is turned on. A hidden **Trash** or **Spam** does <!-- wording-ok: Gmail's own folder name -->
 not stop syncing; the health shows a warning, because a message deleted in
-Gmail then shows in Mailroom as deleted rather than in Trash, and Spam is not
+Gmail then shows in Mailroom as deleted rather than in Trash, and Spam is not <!-- wording-ok: Gmail's own folder name -->
 imported. `mailroom-admin gmail-census` reports the same problems.
 
 **The size is read before anything is downloaded.** The first time sync runs
@@ -298,9 +298,9 @@ account's sync stops it, and starting it again resumes where it stopped.
 
 What the Gmail sync does:
 
-- **It reads All Mail once**, plus Spam and Trash, rather than every label
+- **It reads All Mail once**, plus Spam and Trash, rather than every label <!-- wording-ok: Gmail's own folder name -->
   folder, so each message is downloaded once.
-- **Gmail labels become Mailroom labels**, and the Inbox, Sent, Drafts, Spam
+- **Gmail labels become Mailroom labels**, and the Inbox, Sent, Drafts, Spam <!-- wording-ok: Gmail's own folder name -->
   and Trash positions are kept. Starred mail arrives as flagged.
 - **A daily download budget.** Google limits how much mail an account may
   download through IMAP each day (Google documents 2,500 MB for Workspace
@@ -323,15 +323,15 @@ What the Gmail sync does:
   both back. Mailroom does not read that as you removing the labels or deleting
   the message: the labels stay, the message shows in Trash, and it returns to
   where it was when restored.
-- **A label sweep** re-reads Gmail's labels for already-imported mail every 6
+- **A label re-check** re-reads Gmail's labels for already-imported mail every 6
   hours as a safety net behind the above. Change it with
   `MAILROOM_GMAIL_LABEL_SWEEP_INTERVAL` (for example `6h`; `0` turns it off).
-- For very large archives, a Google Takeout import is still the better first
+- For large archives, a Google Takeout import is still the better first
   step.
 
 Outlook and other servers that do not report read/star changes made elsewhere
-(no CONDSTORE) use a flag sweep instead: `MAILROOM_FLAG_SWEEP_INTERVAL`
-(default `5m`; `0` turns the sweep off), `MAILROOM_FLAG_SWEEP_WINDOW` (default
+(no CONDSTORE) use a flag re-check instead: `MAILROOM_FLAG_SWEEP_INTERVAL`
+(default `5m`; `0` turns the flag re-check off), `MAILROOM_FLAG_SWEEP_WINDOW` (default
 `500` newest messages per folder) and `MAILROOM_FLAG_SWEEP_FULL_INTERVAL`
 (default `6h`, the slower whole-folder pass; `0` turns off only that pass).
 The defaults are fine for nearly everyone.
@@ -356,7 +356,7 @@ proves the connection works. It needs the same environment as the server.
 
 ### Checking how Gmail behaves: `mailroom-admin gmail-probe`
 
-Gmail's behaviour was checked against a real account before sync and writeback
+Gmail's behavior was checked against a real account before sync and writeback
 were switched on. The questions were: whether Gmail
 bumps a message's change counter when a label changes, what Gmail does when a
 label is created, renamed or deleted, and what moving a message to Trash
@@ -418,7 +418,7 @@ message. The codes behind them:
 |---|---|
 | `connected`, `reconnected` | Success. |
 | `already_connected` | That provider account is already connected for this user. If it stopped working, use **Reconnect** on it. |
-| `denied` | The person cancelled at the provider. Nothing was connected. |
+| `denied` | The person canceled at the provider. Nothing was connected. |
 | `missing_scope` | They unticked the mail permission on the consent screen. Start again and leave it ticked. |
 | `no_refresh_token` | The provider gave no lasting access. Remove Mailroom from the provider account's app permissions, then connect again. |
 | `wrong_account` | While reconnecting, they signed in as a different account from the original. Sign in as the original. |

@@ -236,7 +236,7 @@ recovery recipient, replace all escrow copies, update the host's
 `MAILROOM_BACKUP_RECIPIENTS`, and destroy the old artifacts rather than leaving
 them to be opened later.
 
-### The identity is simply LOST
+### The identity is LOST
 
 The USB stick is destroyed, the safe is emptied, the envelope is misplaced — and
 there is no reason to think anyone else has it. This is the branch that was
@@ -341,7 +341,7 @@ When rebuilding from backups onto a fresh host:
 5. **Prove the PGP root before you trust it.** Run the drill against the artifact
    you just restored (see below) — it unseals every stored PGP key and
    fingerprint-verifies them, and `--inject wrong-pgp-root` exists to prove that
-   check can actually fail. The boot check proves the root is the one the
+   check can fail. The boot check proves the root is the one the
    database recorded; this is the only step that proves it **opens the stored
    keys**.
 

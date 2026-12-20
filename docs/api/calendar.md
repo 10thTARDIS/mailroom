@@ -38,7 +38,7 @@ answers an invitation on its own, and nothing fetches a URL the calendar names.
 
 Answers one invitation. The server builds an iTIP REPLY as an iMIP message,
 sent **from** the address the invitation was delivered to (which must be one of
-the person's verified identities) and **to** the organiser. It saves the reply
+the person's verified identities) and **to** the organizer. It saves the reply
 as a draft, submits it (Undo Send applies), and records the answer so that
 `calendarInvite.response` shows it afterwards. The draft, the submission and
 the record are one transaction: an answer is never recorded for a refused send.
@@ -70,7 +70,7 @@ Errors are reported by the whole call; the method has no per-object results.
 |---|---|
 | `invalidArguments` | The arguments do not parse; `emailId` is not an id; `partstat` is not one of the three values; or no such email. |
 | `accountNotFound` | `accountId` is not the caller's. |
-| `cannotReply` | An extension method error. The message carries no invitation; it is not an invitation (a cancellation or a reply); the event is cancelled (by its own method or status, or by a verified later cancellation); the organiser is missing or invalid; the invitation has no UID; it was not delivered to an address the person can send from; or saving the draft or creating the submission was refused (the description then carries the underlying reason). The description is written for the person. |
+| `cannotReply` | An extension method error. The message carries no invitation; it is not an invitation (a cancellation or a reply); the event is canceled (by its own method or status, or by a verified later cancellation); the organizer is missing or invalid; the invitation has no UID; it was not delivered to an address the person can send from; or saving the draft or creating the submission was refused (the description then carries the underlying reason). The description is written for the person. |
 | `serverFail` | The server is not configured to send mail, the message's bytes could not be read, or a store error. |
 | `forbidden` | An API key called it (see below). |
 | `browserRequired` | Not returned: app devices may call this method. |
@@ -123,13 +123,13 @@ and nothing else. Otherwise:
 | `location` | String or null | Where. |
 | `start` | EventTime or null | When it starts. |
 | `end` | EventTime or null | When it ends. |
-| `organizer` | EventAddress or null | The organiser. |
+| `organizer` | EventAddress or null | The organizer. |
 | `attendees` | EventAttendee[] | Up to `maxAttendees` attendees. |
 | `attendeesOmitted` | UnsignedInt | How many attendees were dropped for the bound. |
 | `recurrence` | Recurrence or null | A summary of the repeat rule. The server never generates occurrences. |
 | `recurrenceId` | EventTime or null | Which instance of a repeating event this message is about. |
-| `cancelled` | Boolean | The message is a cancellation, the status is cancelled, or a verified later cancellation names the event. |
-| `verified` | Boolean | Whether this message is authenticated as coming from the person it speaks for (the organiser; for a REPLY, the attendee). An unverified message still shows its own card, and changes no other. |
+| `cancelled` | Boolean | The message is a cancellation, the status is canceled, or a verified later cancellation names the event. |
+| `verified` | Boolean | Whether this message is authenticated as coming from the person it speaks for (the organizer; for a REPLY, the attendee). An unverified message still shows its own card, and changes no other. |
 | `cancelledByEmailId` | Id or null | The verified message that cancels this invitation. |
 | `newerEmailId` | Id or null | A verified later version of the event (higher sequence). |
 | `updatesEmailId` | Id or null | The earlier invitation this message updates. |

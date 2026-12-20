@@ -5,7 +5,7 @@ revision: 1
 ---
 # Organize (`urn:mailroom:organize`)
 
-Local-first organisation: pinning and snoozing messages (the `isPinned`,
+Local-first organization: pinning and snoozing messages (the `isPinned`,
 `pinnedAt`, `isSnoozed` and `snoozedUntil` properties of `Email`, and an
 `isSnoozed` filter on `Email/query`), and muting a thread (the `isMuted`
 property of `Thread`). RFC 8621 defines no `Thread/set`, so the one method this

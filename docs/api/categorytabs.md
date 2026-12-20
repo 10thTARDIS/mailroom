@@ -3,9 +3,9 @@ urn: urn:mailroom:categorytabs
 stability: stable
 revision: 1
 ---
-# Category tabs (`urn:mailroom:categorytabs`)
+# Gmail categories (`urn:mailroom:categorytabs`)
 
-Gmail-style category tabs for the inbox. The set of tabs is fixed (five of
+Gmail-style categories (Gmail's own Social, Promotions and so on) for the inbox. The set of tabs is fixed (five of
 them); a user may switch each tab on or off and reorder them. Mail from a
 switched-off tab folds into Primary. Which labels feed which tab is a property
 of the label (`Label.tab`, see `urn:mailroom:labels`). The tab rows are created

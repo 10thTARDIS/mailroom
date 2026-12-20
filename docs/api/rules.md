@@ -287,7 +287,7 @@ cluster of related senders, best first, at most 3.
 | `examples` | UnsignedInt | How many positive examples were found. |
 | `required` | UnsignedInt | How many are needed (2). `examples < required` means "label one more", not "nothing found". |
 | `scanned`, `total`, `complete` | | The window, as in `Rule/preview`. |
-| `candidates` | InducedRule[] | Best first; empty is a real answer. Each has `conditions` (Condition), `matched`, `covers` (labelled examples it includes), `collateral` (unlabelled mail it would newly label), `conflicts`, `conflictLabels`, and `samples` (up to 8 unlabelled messages it would newly match). |
+| `candidates` | InducedRule[] | Best first; empty is a real answer. Each has `conditions` (Condition), `matched`, `covers` (labeled examples it includes), `collateral` (unlabeled mail it would newly label), `conflicts`, `conflictLabels`, and `samples` (up to 8 unlabeled messages it would newly match). |
 
 **Errors**: `invalidArguments` (not exactly one of `labelId`/`mailboxId`, or an
 id that does not parse), `accountNotFound`, `serverFail`.
@@ -329,10 +329,10 @@ bound; default 500, at most 5000).
 | `correctionsInWindow` | UnsignedInt | How many of those the scan could see. When 0, no proposal can be verified: say the mail the rule got wrong is older than the window. |
 | `current` | RuleScope | The rule as it stands, over the same window. |
 | `scanned`, `total`, `complete` | | The window, as in `Rule/preview`. |
-| `proposals` | TightenedRule[] | At most 3, best first; empty is a real answer. Each has `conditions`, the RuleScope fields, `fixes` (corrected messages no longer matched), `conflicts`, `conflictLabels` and `samples` (up to 8 correctly labelled messages the form would stop matching, i.e. what the person loses). |
+| `proposals` | TightenedRule[] | At most 3, best first; empty is a real answer. Each has `conditions`, the RuleScope fields, `fixes` (corrected messages no longer matched), `conflicts`, `conflictLabels` and `samples` (up to 8 correctly labeled messages the form would stop matching, i.e. what the person loses). |
 
 **RuleScope**: `matched`, `keeps` (matched mail still carrying the label),
-`drops` (correctly labelled mail a proposal would stop matching), `misfires`
+`drops` (correctly labeled mail a proposal would stop matching), `misfires`
 (matched mail the person corrected; a proposal's is always 0) and `collateral`
 (matched mail nobody has judged).
 
@@ -367,7 +367,7 @@ applied to history, and `skippedActions` names them. It never
 re-applies a label the person corrected, never downgrades a hand-applied
 label, and running it twice changes nothing the second time. At most 1000
 messages are changed per call. A rule that files into an area also removes the
-other areas' desk and setup placement labels (never a person's or another
+other areas' Inbox and setup placement labels (never a person's or another
 rule's), and reports what it did in `areaFiling`.
 
 **Arguments**
@@ -379,7 +379,7 @@ rule's), and reports what it did in `areaFiling`.
 | `limit` | UnsignedInt | no | Lowers the scan bound; as in `Rule/preview`. |
 | `undo` | Boolean | no | Removes the labels this rule applied to `messageIds`, recording no corrections. |
 | `messageIds` | Id[] | with `undo` | The messages to undo, as returned by the apply. |
-| `restoreAreaLabels` | Map of message id to `{labelId, appliedBy}[]` | no | With `undo`: the `removedAreaLabels` of the apply being undone, put back. Only labels that are some area's own with a desk or setup attribution are restored; anything else is ignored. |
+| `restoreAreaLabels` | Map of message id to `{labelId, appliedBy}[]` | no | With `undo`: the `removedAreaLabels` of the apply being undone, put back. Only labels that are some area's own with an Inbox or setup attribution are restored; anything else is ignored. |
 
 **Response**
 
@@ -387,7 +387,7 @@ rule's), and reports what it did in `areaFiling`.
 |---|---|---|
 | `accountId`, `ruleId` | Id | |
 | `matched` | UnsignedInt | Scanned messages the conditions match. |
-| `changed` | UnsignedInt | Messages actually altered. |
+| `changed` | UnsignedInt | Messages altered. |
 | `alreadyDone` | UnsignedInt | Matched messages the rule would change nothing about. |
 | `skippedCorrected` | UnsignedInt | Matched messages the person corrected; left alone. |
 | `skippedActions` | String[] | The rule's actions a backfill does not perform. |
@@ -440,7 +440,7 @@ dismissal deleted are not restored).
 | `ids` | Id[] | yes | The messages, at most 500 (more is `requestTooLarge`). |
 | `undo` | Boolean | no | Reverse a dismissal instead of making one. |
 
-**Response**: `accountId`, `dismissed` (Id[]: the messages something actually
+**Response**: `accountId`, `dismissed` (Id[]: the messages something
 changed for, or under `undo`, restored; a message already dismissed is not an
 error and is not listed), `notFound` (String[]: ids that do not parse or are not
 the person's messages).
@@ -524,7 +524,7 @@ Clients must tolerate unknown values.
   `matches` (RE2 regular expression), `exists`.
 - Action `type` accepted on save: `addLabel`, `suggestLabel`, `markPriority`
   (sets `$important`), `flag`, `skipInbox`, `archive` (a synonym of
-  `skipInbox`), `stop`. `moveToMailbox` and `junk` are recognised but refused on
+  `skipInbox`), `stop`. `moveToMailbox` and `junk` are recognized but refused on
   save.
 - `kind`: `personal`, `transactional`, `promotional`, `notification`, `list`,
   `automated`, `unknown`.

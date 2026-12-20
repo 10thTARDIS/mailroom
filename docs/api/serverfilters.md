@@ -3,20 +3,20 @@ urn: urn:mailroom:serverfilters
 stability: experimental
 revision: 1
 ---
-# Server filters (`urn:mailroom:serverfilters`)
+# Mail server rules (`urn:mailroom:serverfilters`)
 
-Filters that run on the person's mail provider when mail is delivered (compiled
+Rules that run on the person's mail provider when mail is delivered (compiled
 into a Sieve script), so they work even when Mailroom is not running. They move
-mail to a folder, mark it read, flag it, or stop further filters. This
+mail to a folder, mark it read, flag it, or stop further rules. This
 capability is **experimental**: it may change incompatibly in a MINOR release,
 with a changelog entry.
 
 There is **one ServerFilters object per mail account**, and its `id` is the
 account's id (as for `urn:mailroom:outofoffice`). The object holds the account's
-whole **ordered** filter list; `ServerFilters/set` replaces the list as a whole.
-The filters share one Sieve script, named `mailroom`, with the out-of-office
+whole **ordered** rule list; `ServerFilters/set` replaces the list as a whole.
+The rules share one Sieve script, named `mailroom`, with the out-of-office
 reply. The object exists for every account: it can be updated, not created or
-destroyed (update it with an empty list to remove every filter).
+destroyed (update it with an empty list to remove every rule).
 
 ## Revision history
 
@@ -34,11 +34,11 @@ The closed vocabularies and the bounds, so an editor need not hard-code them.
 | `operators` | String[] | The condition operators: `contains`, `is`, `endsWith`. |
 | `matches` | String[] | How conditions combine: `all`, `any`. |
 | `actions` | String[] | The action types: `move`, `markRead`, `flag`, `stop`. |
-| `maxFilters` | UnsignedInt | Most filters per account (100). |
-| `maxConditions` | UnsignedInt | Most conditions per filter (10). |
+| `maxFilters` | UnsignedInt | Most rules per account (100). |
+| `maxConditions` | UnsignedInt | Most conditions per rule (10). |
 | `maxValueLen` | UnsignedInt | Most characters in one condition value (500). |
 | `maxHeaderLen` | UnsignedInt | Most characters in a named header (100). |
-| `maxNameLen` | UnsignedInt | Most characters in a filter's name (100). |
+| `maxNameLen` | UnsignedInt | Most characters in a rule's name (100). |
 | `revision` | UnsignedInt | This capability's revision. |
 | `stability` | String | `"experimental"`. |
 
@@ -55,12 +55,12 @@ The closed vocabularies and the bounds, so an editor need not hard-code them.
 
 ## Methods
 
-All three answer `serverFail` ("server filters are not configured on this
+All three answer `serverFail` ("server filters are not configured on this <!-- wording-ok: quotes the server's error text -->
 server") when the server was started without the service.
 
 ### ServerFilters/get
 
-Reads the stored filter lists (nothing is sent to the provider).
+Reads the stored rule lists (nothing is sent to the provider).
 
 **Arguments**
 
@@ -121,7 +121,7 @@ Example response:
 
 ### ServerFilters/set
 
-Replaces the filter list of one or more accounts. `create` and `destroy` are
+Replaces the rule list of one or more accounts. `create` and `destroy` are
 refused. The server writes the script to the provider **first** and saves only
 what the provider accepted, with one exception: when **another script is active**
 on the provider, nothing is written there but the list **is** saved, and the
@@ -143,9 +143,9 @@ other failure is a `notUpdated` and saves nothing.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `id` | Id | no | An existing filter's id; one that does not parse is treated as new. |
-| `name` | String | no | The filter's name: at most `maxNameLen` characters, one line. |
-| `isEnabled` | Boolean | yes | Every filter needs it. |
+| `id` | Id | no | An existing rule's id; one that does not parse is treated as new. |
+| `name` | String | no | The rule's name: at most `maxNameLen` characters, one line. |
+| `isEnabled` | Boolean | yes | Every rule needs it. |
 | `match` | String | yes | `"all"` or `"any"`; anything else (including absent) is `invalidProperties`. |
 | `conditions` | Condition[] | yes | 1 to `maxConditions` entries: `field`, `headerName` (only for field `header`), `op`, `value`. |
 | `actions` | Action[] | yes | At least one, no type twice: `type`, and `mailboxId` (required for `move`, refused for the others). |
@@ -167,14 +167,14 @@ object), `destroyed` (always empty), `notCreated`, `notUpdated`, `notDestroyed`.
 
 | Type | When |
 |---|---|
-| `forbidden` | On `create`/`destroy`. On update: the provider has no ManageSieve service, lacks a Sieve extension the filters need, did not accept the change, or could not be reached. Nothing is saved. |
+| `forbidden` | On `create`/`destroy`. On update: the provider has no ManageSieve service, lacks a Sieve extension the rules need, did not accept the change, or could not be reached. Nothing is saved. |
 | `notFound` | The id does not parse or is not one of the person's mail accounts. |
-| `invalidProperties` | The patch is not an object, `filters` is missing, a filter lacks `isEnabled`, or the filter list fails validation. |
-| `overQuota` | The filters, or the combined script, are too large for the mail server's script limit. |
+| `invalidProperties` | The patch is not an object, `filters` is missing, a rule lacks `isEnabled`, or the rule list fails validation. |
+| `overQuota` | The rules, or the combined script, are too large for the mail server's script limit. |
 
-**Who may call it.** A person only. API keys may not (server filters run at
+**Who may call it.** A person only. API keys may not (mail server rules run at
 delivery on the mail server, outside Mailroom's safeguards; a person decides
-them) and app devices may not (a standing filter would outlive the device); they
+them) and app devices may not (a standing rule would outlive the device); they
 get `forbidden` and `browserRequired`.
 
 Example request:
@@ -256,19 +256,19 @@ Example response:
 | `serverDetail` | String | A sentence about it. |
 | `checkedAt` | UTCDate or null | When it was last looked at. |
 | `legacyScriptKept` | Boolean | The old out-of-office script was edited outside Mailroom, so it was left on the server, inactive. |
-| `script` | String | The Sieve the filters render to, read-only. The out-of-office reply's block, if any, goes before it in the real script. |
+| `script` | String | The Sieve the rules render to, read-only. The out-of-office reply's block, if any, goes before it in the real script. |
 
 ### Filter
 
 | Property | Type | Description |
 |---|---|---|
-| `id` | Id | The filter's id. |
+| `id` | Id | The rule's id. |
 | `name` | String | Its name. |
 | `isEnabled` | Boolean | Whether it is in the script. |
 | `match` | String | `"all"` or `"any"`. |
 | `conditions` | Condition[] | `field`, `headerName` (the named header for field `header`, else empty), `op`, `value`. |
 | `actions` | Action[] | `type`, and `mailboxId` (Id) present only on `move`. |
-| `needsFolder` | Boolean | The folder it moves mail to was deleted or renamed: the filter is kept but is not in the script until saved again with a folder. |
+| `needsFolder` | Boolean | The folder it moves mail to was deleted or renamed: the rule is kept but is not in the script until saved again with a folder. |
 
 ## Vocabularies
 

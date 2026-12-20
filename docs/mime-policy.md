@@ -56,7 +56,7 @@ the parser never errors out — see `testdata/corpus/unknown_charset.eml`.
 interpretation; never error out.**
 
 This is a different scenario from #2: no charset was necessarily declared
-wrong — the content simply isn't valid under the charset it claims (or
+wrong — the content isn't valid under the charset it claims (or
 under the RFC 5322 default of 7-bit ASCII). For any text we extract
 (header values via `Header.Get`/`Header.Subject`/address display names,
 and `text/plain`/`text/html` bodies declared `us-ascii`/`utf-8`/undeclared),

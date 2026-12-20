@@ -108,7 +108,7 @@ person's session or a first-party app that shows its own warning.
 
 The findings for the given messages, and nothing else: `Email/get` with
 `properties: ["id", "linkFindings"]`, with the same reading rules, account
-restriction and `notFound` behaviour.
+restriction and `notFound` behavior.
 
 **Arguments**
 

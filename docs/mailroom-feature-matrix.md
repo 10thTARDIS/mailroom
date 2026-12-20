@@ -20,7 +20,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 
 | Feature | Notes | Target |
 |---|---|---|
-| Multiple accounts | Several IMAP/SMTP logins per user | shipped (v1.0.0) |
+| Multiple accounts | Several IMAP/SMTP credential pairs per user | shipped (v1.0.0) |
 | Unified inbox across accounts | Deduped by **content hash** (per user) w/ provenance — spec §4 | shipped (v1.0.0) |
 | Per-account settings (colors, signature, sync scope) | | shipped (v1.0.0) |
 | IMAP (IMAP4rev1/rev2) | Primary ingest | shipped (v1.0.0) |
@@ -28,14 +28,14 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | CONDSTORE/QRESYNC incremental sync | Efficiency. CONDSTORE only: go-imap v2 has no QRESYNC/VANISHED support, so vanished messages are found by diffing UIDs instead (`internal/sync/doc.go`) | shipped (v1.0.0) |
 | IMAP IDLE push | Near-real-time. Watches `INBOX` only — other folders get no push wake-up | shipped (v1.0.0) |
 | **Bounce/DSN handling** | **[v0.4 new]** RFC 3464 parse, thread association, delivery-health view — spec §4 | **shipped (v1.0.0)** |
-| OAuth2 login to providers | Gmail and Outlook/Microsoft 365 over XOAUTH2 with operator-owned OAuth clients (ADR-046): Connect buttons where the operator configured a provider, an explanation page first, a reconnect banner and one Web Push per transition, writeback and outgoing mail held while a grant needs reconnecting, sign-in health in `Account/getHealth`, an admin notice when a provider refuses the server. Outlook syncs on connect; Gmail sync waits on the row below | **shipped (v1.96.0)** |
+| OAuth2 sign-in to providers | Gmail and Outlook/Microsoft 365 over XOAUTH2 with operator-owned OAuth clients (ADR-046): Connect buttons where the operator configured a provider, an explanation page first, a reconnect banner and one Web Push per transition, writeback and outgoing mail held while a grant needs reconnecting, sign-in health in `Account/getHealth`, an admin notice when a provider refuses the server. Outlook syncs on connect; Gmail sync waits on the row below | **shipped (v1.96.0)** |
 | App-password / basic IMAP auth | Migadu path | shipped (v1.0.0) |
 | JMAP *upstream* (to a JMAP provider) | We speak JMAP to clients regardless; upstream JMAP is a bonus | v3 — #20 |
 | POP3 ingest | Rarely needed; legacy | — |
 | Exchange / EWS / MAPI / ActiveSync | Proprietary; out of scope | — |
 | Provider profiles (Migadu preset) | Data-driven presets for `generic`, `gmail`, `microsoft`, `fastmail` and `migadu` in `internal/provider/presets.go`: poll floor, new-account send cap, fallback special-folder names (only when the server sends no SPECIAL-USE), non-mail folders, send-as model, ManageSieve availability; the profile is detected from the IMAP/SMTP host when none is named; `mailroom-admin provider-report` shows what presets change per account. Not stated, because no sourced value exists: provider-specific send caps and rates, Migadu and Fastmail folder names | v1.0 (partial) — #46 |
-| Gmail IMAP account (All Mail + X-GM-LABELS, budgeted) | One-time Takeout import ships (`internal/importer/gmail.go`). Live sync over OAuth (ADR-047: All Mail, Spam and Trash downloaded once, Gmail labels as Mailroom labels, a daily download budget, newest-first history) is built and tested but switched off until it is verified against live accounts; label rename and delete are not written back yet (#37) | v1.96.0 (built, switched off) — #3 |
-| Outlook.com / Microsoft 365 account | Over OAuth (ADR-046), receive-only with an explanation where the tenant has SMTP AUTH turned off; a FLAGS-only sweep for servers without CONDSTORE or QRESYNC | **shipped (v1.96.0)** |
+| Gmail IMAP account (All Mail + X-GM-LABELS, budgeted) | One-time Takeout import ships (`internal/importer/gmail.go`). Live sync over OAuth (ADR-047: All Mail, Spam and Trash downloaded once, Gmail labels as Mailroom labels, a daily download budget, newest-first history) is built and tested but switched off until it is verified against live accounts; label rename and delete are not written back yet (#37) | v1.96.0 (built, switched off) — #3 <!-- wording-ok: Gmail's own folder name --> |
+| Outlook.com / Microsoft 365 account | Over OAuth (ADR-046), receive-only with an explanation where the tenant has SMTP AUTH turned off; a FLAGS-only re-check for servers without CONDSTORE or QRESYNC | **shipped (v1.96.0)** |
 | Bulk archive import (mbox / maildir / Google Takeout) | One-time, local, resumable — day-one Gmail back-catalog | shipped (v1.0.0) |
 
 ## 2. Reading messages
@@ -120,7 +120,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Saved searches / smart folders | | shipped (v1.20.0) |
 | Semantic ("about X") search | Static embeddings | v2 — #8 |
 | Natural-language search | T2 optional | v2 — #4 |
-| Search suggestions/history | ⚠ Known bug: suggestions offer `is:unflagged`/`is:snoozed`/`is:pinned`, which the server parser doesn't recognise, so picking one returns no results and no error | shipped |
+| Search suggestions/history | ⚠ Known bug: suggestions offer `is:unflagged`/`is:snoozed`/`is:pinned`, which the server parser doesn't recognize, so picking one returns no results and no error | shipped |
 
 ## 6. Triage & intelligence
 
@@ -134,14 +134,14 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Multi-label auto-suggestion | T1. Two sources: induced-rule suggestions and per-label models, each gated by a promotion check; a model suggestion never overwrites a rule one | shipped (v1.34.0) |
 | Adjustable priority threshold | "The line" — a per-user threshold (0–1) on the priority score, adjustable in 0.05 steps with a preview and explicit Apply | shipped |
 | Deterministic rules (T0) | | shipped (v1.0.0) |
-| Needs-reply / follow-up nudges | The desk's Follow up strip. "No one answered your mail" (to people, no human answer in 7 days) is on by default; "you haven't replied to this" (from a person, to you, personal or a reply, after 1–14 days) is opt-in because its measured precision is low. Computed on read with the rules `mailroom-admin nudge-report` measured; Done is stored, Snooze reuses snooze, both expire at 30 days. No push | v1.90.0 |
-| Unsubscribe detection (List-Unsubscribe) | Surfaced, never auto-executed; RFC 8058 one-click deliberately not built (hostile-content §2.10) | shipped (v1.16.0) |
+| Needs-reply / follow-up nudges | The Inbox's Follow up strip. "No one answered your mail" (to people, no human answer in 7 days) is on by default; "you haven't replied to this" (from a person, to you, personal or a reply, after 1–14 days) is opt-in because its measured precision is low. Computed on read with the rules `mailroom-admin nudge-report` measured; Done is stored, Snooze reuses snooze, both expire at 30 days. No push | v1.90.0 |
+| Unsubscribe detection (List-Unsubscribe) | Shown, never auto-executed; RFC 8058 one-click deliberately not built (hostile-content §2.10) | shipped (v1.16.0) |
 | One-click + bulk unsubscribe | Bulk half: the clean-up view surfaces each sender's unsubscribe through the existing affordance — asked first, never executed on its own. One-click (RFC 8058) stays deliberately unbuilt | partial (v1.89.0); one-click v2 |
 | Newsletter bundling / digest | | v2 — #7 |
 | Archive cleanup assistant (triage-clustered bulk actions) | Settings › Clean up: senders, domains or mailing lists ranked by volume or by neglect (unread, or archived unread from Mailroom) over 30/90/365 days or all time; per row unsubscribe (existing affordance), archive all, move all to an area (with a count, confirm and "Move the rest"), block. Measured at ~0.2 s all-time on a seeded 25k mailbox. Not clustered by the T1 model — ranked by counts | shipped (v1.89.0) |
 | Thread summarization | T2 optional | v2 — #4 |
 | Task / date extraction | T2 optional | v2 — #4 |
-| Spam filtering | Provider-side (for example rspamd); we mirror Junk; "Not junk" writes back (spec §6), clearing `$Junk`/`Junk` and setting `$NotJunk` where the provider accepts keywords, so a rescue survives the next sync | — (provider's job; mirroring shipped, v1.89.0) |
+| Junk filtering | Provider-side (for example rspamd); we mirror Junk; "Not junk" writes back (spec §6), clearing `$Junk`/`Junk` and setting `$NotJunk` where the provider accepts keywords, so a rescue survives the next sync | — (provider's job; mirroring shipped, v1.89.0) |
 
 ## 7. Contacts
 
@@ -188,7 +188,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Feature | Notes | Target |
 |---|---|---|
 | Web Push (VAPID) | iOS: installed PWA only, OS-throttled (spec §12) | shipped (v0.12.0) |
-| Triage-aware push | Per device: every message (the default — a deliberate deviation from spec §12's important-only default, ADR-016 amendment 2026-10-17), above the line, VIPs only, or either. Checked against the code before this change: push did fire for every ingested message, the `importantOnly` flag was never read. Above the line is the desk's own line plus the "Mark important" rule keyword; unjudged mail does not count | shipped (v1.89.0) |
+| Triage-aware push | Per device: every message (the default — a deliberate deviation from spec §12's important-only default, ADR-016 amendment 2026-10-17), above the line, VIPs only, or either. Checked against the code before this change: push did fire for every ingested message, the `importantOnly` flag was never read. Above the line is the Inbox's own line plus the "Mark important" rule keyword; unjudged mail does not count | shipped (v1.89.0) |
 | Per-account notification settings | `Account.notifyPush`: an account switched off notifies no device | shipped (v1.89.0) |
 | VIP notifications | The VIP push mode and the quiet-hours exception | shipped (v1.89.0) |
 | Quiet hours | Per user: start, end, days and an IANA time zone, wall-clock across daylight saving; only VIP mail notifies, and only while "Allow VIPs during quiet hours" is on (default on). Off by default | shipped (v1.89.0) |
@@ -200,7 +200,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Feature | Notes | Target |
 |---|---|---|
 | Cross-device sync (server-authoritative) | Change-log driven (spec §13/§14) | shipped (v1.0.0) |
-| Offline read (web/PWA cache) | Shipped (v1.107, ADR-059): a bounded per-user IndexedDB cache (last 200 opened; newest 200 received in 14 days, prefetched most important first; one 48 MiB cap), default on with a per-device switch; the desk's first screen and saved mail render after a reload with no network, marked offline; decrypted PGP content is never stored; cleared on sign-out, revocation and switch-off; reconciled with `/changes`. The service worker still caches the app shell only | shipped — #44 |
+| Offline read (web/PWA cache) | Shipped (v1.107, ADR-059): a bounded per-user IndexedDB cache (last 200 opened; newest 200 received in 14 days, prefetched most important first; one 48 MiB cap), default on with a per-device switch; the Inbox's first screen and saved mail render after a reload with no network, marked offline; decrypted PGP content is never stored; cleared on sign-out, revocation and switch-off; reconciled with `/changes`. The service worker still caches the app shell only | shipped — #44 |
 | Offline compose + queued send | Ships already, ahead of its v1.x matrix target | shipped |
 | Offline mail/search/label sync (native) | | v2 — #5 |
 | Offline (desktop thick client) | | v3 — #13 |
@@ -241,7 +241,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Multiple signatures | Same row as per-identity signatures (§3) — see ADR-017 for why not an identities column | shipped |
 | Plus-addressing / catch-all awareness | Ties to alias logic. Sending *from* a derived catchall alias works only if the mail provider permits sending as any address on the domain, otherwise it refuses at `MAIL FROM` — now a documented deployment prerequisite; refusing such a From at compose time is still an undecided option | shipped |
 | Disposable-alias generation | Requires provider API; Migadu-specific | v3 — #17 |
-| Split inbox / multiple inboxes | The desk covers most of it: it already splits the inbox (a tab for each area with the line and its drawer inside it, category tabs). Saved searches as desk sections remain | v2 — #41 |
+| Split inbox / multiple inboxes | The Inbox covers most of it: it already splits your mail (a tab for each area, with the line and its drawer inside it, and Gmail categories). Saved searches as Inbox sections remain | v2 — #41 |
 | Message pinning | | shipped |
 | Vacation / out-of-office responder | One Mailroom-owned ManageSieve script per account (`internal/outofoffice`), refused while another script is active, drift shown in Settings; the replies are sent by the provider and are outside the outbound ledger (ADR-034) | **shipped (v1.90.0)** |
 
@@ -296,4 +296,4 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 - **v1.x:** PGP (+S/MIME if cost accepted) + WKD key authority + Autocrypt + key pages; MCP server + scoped keys (hardened defaults); ManageSieve filter/vacation editing; **archive cleanup assistant**; live Gmail IMAP (operator OAuth); snooze/mute/pin; attachment-text search; saved searches; send-later UI; signatures/templates; unsubscribe detection; sender-auth display; image proxy; data export.
 - **v2:** optional LLM features; native iOS/Android (offline); CardDAV contacts sync; bulk unsubscribe; semantic/NL search; split inbox; actionable notifications; S/MIME if deferred.
 - **v3:** desktop thick client; shared mailboxes/delegation; calendar/CalDAV hooks; hardware-key PGP; DNS OPENPGPKEY; disposable aliases; SCIM; optional Python trainer.
-- **Not planned:** POP3, Exchange/EWS/ActiveSync, being a spam filter, being a mail server, CLI client, full team-collaboration suite, full calendar app (all revisitable if demand appears).
+- **Not planned:** POP3, Exchange/EWS/ActiveSync, being a junk filter, being a mail server, CLI client, full team-collaboration suite, full calendar app (all revisitable if demand appears).
