@@ -32,7 +32,7 @@ export interface JmapSession {
   uploadUrl: string;
   eventSourceUrl: string;
   /** Mailroom extension, not RFC 8620 (#131): the inline-rendering route for one
-   * MIME part. Optional so an older server (or a fixture) simply yields no
+   * MIME part. Optional so an older server (or a fixture) yields no
    * preview affordance rather than a broken one. */
   previewUrl?: string;
   state: StateString;
@@ -214,7 +214,7 @@ export const CHANGE_TYPES: readonly ChangeType[] = [
  * constant is the seam where that is asserted (core/sync.desk.test.ts).
  *
  * It was a strict subset until #474: `ClientPreferences` had its own /changes
- * method and its own change_log rows but had simply been left off the server's
+ * method and its own change_log rows but had been left off the server's
  * list, so appearance changed on the desktop reached the laptop on the fallback
  * poll rather than instantly. `store.ObjectClientPreferences` is in
  * `eventSourceTypes` now, so the subset is the whole set — kept as its own name

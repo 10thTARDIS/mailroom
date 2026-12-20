@@ -222,7 +222,7 @@ var ErrMailboxNotFound = errors.New("store: mailbox not found")
 //
 // IT MOVES NO MESSAGES, deliberately. Turning a folder off is a preference, and a
 // preference must not destroy mail; the messages stay exactly where they are and
-// simply stop being updated. Nothing concludes anything about them either — an
+// stop being updated. Nothing concludes anything about them either — an
 // 'off' mailbox is skipped before SELECT (internal/mailsync/engine.go) and so
 // never becomes a reap target, which is what keeps "we are not looking" from
 // becoming "the mailbox is empty".

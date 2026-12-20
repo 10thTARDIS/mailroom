@@ -18,7 +18,7 @@
 // `ruleName` produces `Cybersecurity: fromDomain equals "…" AND …`, and says
 // why in as many words — "a label with three rules cannot have them all called
 // 'Shop (suggested)', because the name is UNIQUE per user and the second
-// create would simply fail". The client's omitted the label and duly failed.
+// create would fail". The client's omitted the label and duly failed.
 //
 // Three different things go wrong at once there, and they want three separate
 // answers, in this order of trust:
@@ -47,7 +47,7 @@ import { trimTrailingSpace } from "./trimEnd";
 
 /**
  * How many times `Rule/set` is worth attempting under a bumped name before the
- * failure is simply reported.
+ * failure is reported.
  *
  * Bounded, not a loop. Three attempts covers "you already have this name" and
  * "you already have this name and its (2)"; past that, something other than an
@@ -354,7 +354,7 @@ function labelTargetOf(actions: readonly RuleAction[]): string {
  * Only rules that APPLY A LABEL are compared, mirroring `savedRules` in
  * accept.go. A `stop` or `skipInbox` rule keyed on the same sender does
  * something categorically different, and offering to "edit" it would invite the
- * user to overwrite a routing rule with a labeling one. Note that an
+ * user to overwrite a routing rule with a labeling one. An
  * UNRESOLVABLE label target still counts: such a rule is inert (RuleEditor's
  * isInert), and "you already have a rule for this sender, but its label was
  * deleted" is a better thing to learn than nothing — fixing it beats adding a

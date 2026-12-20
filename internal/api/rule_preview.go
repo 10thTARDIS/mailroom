@@ -23,7 +23,7 @@ import (
 // months of mail.
 //
 // It is deliberately NOT a Rule/set flag: the rule being previewed usually does
-// not exist yet, and asking the user to save something in order to find out what
+// not exist yet, and asking the user to save something to find out what
 // it does is precisely the problem. The method takes a rule LITERAL and writes
 // nothing — no rule row, no labels, no change_log entry.
 //

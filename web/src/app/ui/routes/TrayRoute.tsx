@@ -1031,7 +1031,7 @@ export function TrayRoute(): JSX.Element {
           onClose={() => setSnoozeIds(null)}
           // The tray LISTS snoozed mail (its query has no snooze condition), so
           // a snoozed row stays and the reading pane does not advance — the row
-          // simply gains its "returns …" cue.
+          // gains its "returns …" cue.
         />
       ) : null}
       {followUpSnooze ? (

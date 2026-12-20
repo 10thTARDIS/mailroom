@@ -66,8 +66,8 @@ func TestOrgDomain(t *testing.T) {
 		{"github.io", "", false},
 		{"example", "", false},
 		{"", "", false},
-		{"News.Bank.Example", "", false}, // not normalised: the caller must normalise
-		{"bank.example.", "", false},     // not normalised
+		{"News.Bank.Example", "", false}, // not normalized: the caller must normalize
+		{"bank.example.", "", false},     // not normalized
 	} {
 		got, ok := OrgDomain(c.in)
 		if got != c.want || ok != c.ok {

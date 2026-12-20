@@ -64,7 +64,7 @@ export interface HeaderAccount {
    *
    * ⚠ NOTHING FILLS THIS TODAY. `Account/getHealth` reports what happened
    * (`lastAttemptAt`, `consecutiveFailures`) but not the cadence it will happen
-   * at, so the caller passes null and the "retrying every N" clause is simply
+   * at, so the caller passes null and the "retrying every N" clause is
    * absent — which is the honest outcome, not a bug to paper over with a
    * hardcoded interval. It stays in the contract because the sentence the
    * design asks for has that clause and the day the server reports a cadence

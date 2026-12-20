@@ -43,7 +43,7 @@ type ScannerProbe interface {
 // PauseRecorder is an optional HealthRecorder extension: record that a pass was
 // paused by a condition outside the account (an unreachable scanner). It names
 // the reason in health and leaves consecutive_failures alone. A recorder
-// without it simply records nothing for a pause. StoreHealthRecorder has it.
+// without it records nothing for a pause. StoreHealthRecorder has it.
 type PauseRecorder interface {
 	RecordSyncPaused(ctx context.Context, userID, accountID ulid.ULID, reason string, at time.Time) error
 }

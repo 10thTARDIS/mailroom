@@ -412,7 +412,7 @@ func withGmail(prov *ingest.Provenance, items sync.FetchItems, m sync.MessageMet
 }
 
 // errBudgetSpent ends a mailbox's work for the day: the budget allows no more
-// bodies. It is not a failure — the mailbox is simply continued tomorrow.
+// bodies. It is not a failure — the mailbox is continued tomorrow.
 var errBudgetSpent = errors.New("mailsync: the daily download budget is spent")
 
 // sized is a UID with its RFC822.SIZE.

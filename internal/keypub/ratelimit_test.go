@@ -145,7 +145,7 @@ func TestMalformedPathsDoNotSpendTheBudget(t *testing.T) {
 	}
 
 	// And the budget is intact for a real one: this is the positive control,
-	// without which the loop above would pass against a limiter that was simply
+	// without which the loop above would pass against a limiter that was
 	// disabled.
 	good := okLookup(t)
 	svc2, err := New(good, "example.org", testLogger())

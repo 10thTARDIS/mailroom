@@ -1011,7 +1011,7 @@ function ApplyPanel({
 
 /**
  * What filing into an area did, or would do (#708) — one line per outcome, and
- * the mail that stays put given its own emphasis: "your own filing was kept" is
+ * the mail that stays put given its own emphasis: "your own filing was kept" is wording-ok: emphasis is the noun
  * a promise, and a count folded into a total would not show it was kept.
  */
 function AreaFilingLines({

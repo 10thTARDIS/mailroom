@@ -396,7 +396,7 @@ func HeaderNames(rs []Rule) []string {
 // which facts must be gathered before this rule can be evaluated HONESTLY. A
 // rule testing `to` needs the message body parsed; evaluated against a
 // MessageFacts with an empty To, it silently matches less than it should, and
-// the caller reports a confident count that is simply wrong. Every caller that
+// the caller reports a confident count that is wrong. Every caller that
 // asks HeaderNames what to load has to ask this too, so the two live together
 // rather than one of them being re-derived per call site (mailroom#193).
 func UsesField(c Condition, field string) bool {

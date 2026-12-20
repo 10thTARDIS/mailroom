@@ -118,7 +118,7 @@ type MessageFacts struct {
 // lowercased here too, so a caller that forgets to normalize cannot split one
 // real feature across two keys.
 // onewayMin is how much unanswered mail from one address counts as broadcast
-// rather than as someone who simply has not been replied to yet. Six is
+// rather than as someone who has not been replied to yet. Six is
 // deliberately forgiving: a colleague you owe five replies is not a newsletter.
 const onewayMin = 6
 

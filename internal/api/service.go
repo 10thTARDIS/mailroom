@@ -198,7 +198,7 @@ const (
 	//
 	// Separate from capSearch, which advertises the query SYNTAX and its operators. That
 	// is a property of the search engine; this is stored state the user authored. A
-	// server with no search index still holds saved searches (they simply fail to run,
+	// server with no search index still holds saved searches (they fail to run,
 	// exactly as typing the same text would), so tying them to capSearch would make a
 	// broken index look like missing folders.
 	capSavedSearches = "urn:mailroom:savedsearches"
@@ -210,7 +210,7 @@ const (
 	// because tabs and labels are two ORTHOGONAL axes — tabs are message FUNCTION
 	// (decided from public RFC facts), labels are TOPIC (decided from identity and
 	// rules). A client that manages labels and knows nothing about tabs is a
-	// coherent client, and under capability.go's fail-closed rule it simply cannot
+	// coherent client, and under capability.go's fail-closed rule it cannot
 	// reach the tab surface. Folding tabs into capLabels would make "I support
 	// labels" mean two unrelated things.
 	capCategoryTabs = "urn:mailroom:categorytabs"
@@ -254,7 +254,7 @@ const (
 	// exactly the way tabs and labels are already two orthogonal axes rather
 	// than one mechanism doing both jobs (capCategoryTabs' own comment). A
 	// client that manages tabs or labels without knowing about the desk is a
-	// coherent client, and under capability.go's fail-closed rule it simply
+	// coherent client, and under capability.go's fail-closed rule it
 	// cannot reach this surface.
 	capDesk = "urn:mailroom:desk"
 	// capOutOfOffice is the out-of-office reply (#50): OutOfOffice/get, /set
@@ -439,7 +439,7 @@ type API struct {
 	scanner ScannerHealth
 	// writebackNudge asks the sync runner to drain this user's queued writeback
 	// intents now rather than at the next scheduled pass (#581). Nil means no
-	// runner is wired (tests, a read-only deployment): the intents then simply
+	// runner is wired (tests, a read-only deployment): the intents then
 	// wait for the poll, which is the behavior every release before this had.
 	//
 	// ⚠ It must NOT block the response. The installed implementation returns

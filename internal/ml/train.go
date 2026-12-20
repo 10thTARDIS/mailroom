@@ -69,7 +69,7 @@ const (
 // the user to the cold start. Version is the resulting ACTIVE version (0 = cold
 // start).
 type TrainResult struct {
-	Samples   int // labelled inbound messages in the window
+	Samples   int // labeled inbound messages in the window
 	Positives int
 	Negatives int
 	Trained   bool

@@ -197,7 +197,7 @@ func Parse(m *mime.Message) (rep Report, ok bool) {
 	if dn == nil && !rootReport {
 		return Report{}, false
 	}
-	ok = true // recognised: everything below is best-effort.
+	ok = true // recognized: everything below is best-effort.
 	for _, n := range nodes {
 		if strings.EqualFold(n.ContentType, "text/plain") && len(n.Data) > 0 {
 			rep.Text = bound(string(n.Data), maxText)

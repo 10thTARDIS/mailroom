@@ -512,7 +512,7 @@ type RecordedFlags struct {
 // CONDSTORE-less flag sweep's comparison baseline (ADR-046 §12): read-only,
 // one query per swept range, served by the unique (mailbox_id, uidvalidity,
 // uid) index and, for the intent check, the partial writeback_pending index.
-// A UID with no live row is simply not in the map.
+// A UID with no live row is not in the map.
 func (tx *UserTx) LiveRemoteFlagsByUID(ctx context.Context, mailboxID ulid.ULID, uidValidity int64, uids []int64) (map[int64]RecordedFlags, error) {
 	out := make(map[int64]RecordedFlags, len(uids))
 	if len(uids) == 0 {

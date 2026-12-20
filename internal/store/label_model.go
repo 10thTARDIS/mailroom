@@ -55,7 +55,7 @@ type LabelTrainingRow struct {
 //     is the cleanest negative signal the corpus has.)
 //   - UNLABELLED mail, sampled uniformly across the WHOLE corpus. This pool is
 //     the approximation worth naming: some of it is mail the user WOULD label
-//     this way and simply has not got to. It stays in the mix anyway, because
+//     this way and has not got to. It stays in the mix anyway, because
 //     hand-labeled mail alone would train the model on a world where every
 //     message has a category, which is not the world; the abstention band is
 //     what absorbs the resulting noise.
@@ -266,7 +266,7 @@ func (tx *UserTx) PutLabelSuggestion(ctx context.Context, s LabelSuggestion) err
 	// there — and it matches the column's own DEFAULT, rather than relying on the
 	// database to fill a gap the Go value could equally have left as ''. The CHECK
 	// constraint would reject '' outright, which is a failed ingest write for a
-	// caller that simply did not know about a new field.
+	// caller that did not know about a new field.
 	source := s.Source
 	if source == "" {
 		source = SuggestionSourceModel

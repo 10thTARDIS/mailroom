@@ -296,7 +296,7 @@ type labelDetail struct {
 	// purity 100%, BINDABLE" while `promotional` was the verdict on a third of
 	// the mailbox, so the rule it endorsed would have labeled hundreds of
 	// messages the user never touched. rules.Induce has scored exactly this since
-	// #168 and calls it Collateral; this report simply dropped it.
+	// #168 and calls it Collateral; this report dropped it.
 	Collateral int
 	// Precision is covers/(covers+collateral) — and it is a LOWER BOUND, not an
 	// estimate. Unlabelled mail is not known-negative: the user labeled only a

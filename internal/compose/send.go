@@ -200,7 +200,7 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 
 	// --- 1. Claim ------------------------------------------------------------
 	// One guarded UPDATE decides the Undo-Send race: if the user canceled, the
-	// claim finds nothing to claim and the send simply does not happen.
+	// claim finds nothing to claim and the send does not happen.
 	var (
 		sub     store.Submission
 		claimed bool
@@ -664,7 +664,7 @@ func (w *SendWorker) requeue(ctx context.Context, userID ulid.ULID, sub store.Su
 // fresh job is queued for the next daily reset. Spec §5 is explicit that sends
 // "queue rather than silently failing late" when a provider's daily cap is
 // reached — so the send is neither dropped nor burned through the job's retry
-// budget in the next hour, it simply waits for the budget to come back.
+// budget in the next hour, it waits for the budget to come back.
 func (w *SendWorker) deferForQuota(ctx context.Context, userID, subID ulid.ULID, log *slog.Logger) error {
 	next := nextQuotaReset(time.Now())
 	log.Warn("account outbound daily quota is exhausted; the send is queued until the cap resets",

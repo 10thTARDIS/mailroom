@@ -29,7 +29,7 @@ type UserLister interface {
 // per user when it first sees that user, under a context that is canceled when
 // the user is disabled/removed or the whole supervisor shuts down. A long-running
 // task (the sync loop, the search indexer) blocks until then; a one-shot task
-// (seeding a recurring Trash-purge job) simply returns early, which is fine.
+// (seeding a recurring Trash-purge job) returns early, which is fine.
 //
 // A task owns its own error handling: it must log-and-continue rather than return
 // on a recoverable failure, exactly as Runner.Run and search.Indexer.Run already

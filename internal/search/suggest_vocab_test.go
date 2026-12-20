@@ -15,7 +15,7 @@ import (
 //
 // #623: IS_VALUES once offered `unflagged`, `snoozed` and `pinned`, none of
 // which flagAtom recognizes. Choosing any of the three from the suggestion
-// list — or simply typing one, since the suggestion IS the documentation
+// list — or typing one, since the suggestion IS the documentation
 // (searchSuggest.ts's own header says so) — produced a query flagAtom
 // refuses, and parse.go's `case "is", "has":` falls back to None{}: a query
 // that silently matches nothing, with no error anywhere to say so.

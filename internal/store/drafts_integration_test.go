@@ -956,7 +956,7 @@ func TestExpungeIntentIsRevivedAfterAnEarlierOneAlreadyApplied(t *testing.T) {
 	}
 }
 
-// The other side of the same coin, and the reason Revive is not simply "always
+// The other side of the same coin, and the reason Revive is not merely "always
 // re-enqueue": a request that has NOT been answered yet must still collapse.
 // Two saves in quick succession must not put two expunges of the same copy in
 // the queue.

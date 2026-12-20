@@ -120,7 +120,7 @@ export function HeldPanel({
   );
 
   // The PRIMARY comes first in the DOM, so it is also first in the tab order —
-  // the emphasis and the keyboard cannot disagree about which answer is the one
+  // the emphasis and the keyboard cannot disagree about which answer is the one wording-ok: emphasis is the noun
   // being offered.
   const buttons: JSX.Element[] =
     spec.primary === "keep" ? [keepButton, releaseButton] : [releaseButton, keepButton];

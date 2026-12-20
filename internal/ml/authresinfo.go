@@ -452,7 +452,7 @@ func trustedSet(trusted []string) map[string]bool {
 //
 // ⚠ received IS THE MESSAGE'S INTERNALDATE (messages.received_at), SET BY THE
 // PROVIDER AT DELIVERY. NEVER the Date header: the sender writes that, and a
-// forger would simply back-date the message to fall inside the bound.
+// forger would back-date the message to fall inside the bound.
 //
 // ⚠ FAIL-CLOSED, TWICE. A zero received time trusts NO bounded entry (an
 // unknown time is not "before"). And the entries a caller passes WITHOUT

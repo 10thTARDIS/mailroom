@@ -11,7 +11,7 @@ import (
 // both directions of the input order.
 //
 // BOTH DIRECTIONS MATTERS: the rule has to depend on the tabs, not on which
-// label the join happened to return first. A FromLabels that simply kept the
+// label the join happened to return first. A FromLabels that kept the
 // first entry would pass half of these and fail the other half, which is exactly
 // the failure this table is shaped to catch.
 func TestPrecedenceIsNarrowestFirst(t *testing.T) {

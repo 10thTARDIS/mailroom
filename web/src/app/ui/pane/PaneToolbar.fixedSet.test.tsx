@@ -156,7 +156,7 @@ describe("PaneToolbar: the seven actions are always on the bar", () => {
     paneWidth = 500;
     render();
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(true);
-    resize(700); // the labelled form needs 720 (back, seven actions, More at 80 each)
+    resize(700); // the labeled form needs 720 (back, seven actions, More at 80 each)
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(true);
     resize(800);
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(false);

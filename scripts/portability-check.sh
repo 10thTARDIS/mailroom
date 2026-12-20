@@ -222,7 +222,7 @@ function handle(line, startno,    is_yaml, is_dockerfile, is_env, is_sh, rest, r
   }
 
   # Site D: Dockerfile COPY --from= (a build-stage name has no '/', so it is
-  # examined and simply produces no host — see image_ref_host).
+  # examined and produces no host — see image_ref_host).
   if (is_dockerfile && match(line, /COPY[ \t]+--from=[^ \t]+/)) {
     m = substr(line, RSTART, RLENGTH)
     sub(/^COPY[ \t]+--from=/, "", m)
@@ -322,7 +322,7 @@ function firstarg(s,   q, rest, p, t) {
 # three tokens, not one — a known gap, harmless in practice because the
 # misattributed extra "argument" it produces has no dots and is never the
 # actual image, so the real image reference on that line — always a $VAR in
-# this repo — simply goes unexamined rather than misjudged) and the valflags
+# this repo — goes unexamined rather than misjudged) and the valflags
 # list is not exhaustive for every docker flag that ever takes a value.
 function firstrunarg(s,   valflags, tok, rest2) {
   valflags = " -e --env -v --volume -p --publish --name --network --network-alias --entrypoint --user -u -w --workdir --add-host --label -l --mount --env-file --username --password --platform "

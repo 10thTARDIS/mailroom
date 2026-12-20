@@ -927,7 +927,7 @@ func TestSyncAccountCondStoreFlagPass(t *testing.T) {
 		},
 	}
 	st, ing := newFakeStore(), newFakeIngester()
-	// The server holds UIDs 1 and 3; we already hold both (UID 1 is simply unchanged
+	// The server holds UIDs 1 and 3; we already hold both (UID 1 is unchanged
 	// and so is never re-fetched).
 	st.seedRow("INBOX",
 		&storedRow{id: newULID(), syncScope: "full", uidValidity: 10, lastSeenUID: 5, highestModSeq: 100}, 1, 3)

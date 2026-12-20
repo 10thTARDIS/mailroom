@@ -638,7 +638,7 @@ func TestMessageSandboxIsNotRelaxed(t *testing.T) {
 	}
 
 	// The banned tokens are checked against the CODE only, not the comments — the
-	// file explains at length what it does NOT do, and naming a thing in order to
+	// file explains at length what it does NOT do, and naming a thing to
 	// forbid it must not fail the test that forbids it. allow-scripts and
 	// script-src are NO LONGER banned (they are the #100 reporter); allow-same-origin
 	// and the rest still are.

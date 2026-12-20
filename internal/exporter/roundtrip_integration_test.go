@@ -706,7 +706,7 @@ func TestNoConfigurationSidecarCarriesAnInternalID(t *testing.T) {
 	}
 
 	// And the resolved references must actually be THERE — an archive that
-	// simply omitted them would pass the id check trivially.
+	// omitted them would pass the id check trivially.
 	// The rule action must name the LABEL, not its id.
 	rulesJSON, err := os.ReadFile(filepath.Join(out, "rules.json"))
 	if err != nil {

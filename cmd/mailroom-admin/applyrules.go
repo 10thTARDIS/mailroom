@@ -86,7 +86,7 @@ func runApplyRules(ctx context.Context, args []string) error {
 	// ONE TRANSACTION for the whole thing, for the reason the JMAP method gives:
 	// a half-applied backfill is worse than a slow one, because the operator is
 	// left looking at a partial result with no way to tell which half happened.
-	// In report mode the transaction is simply never written to.
+	// In report mode the transaction is never written to.
 	if err := d.store.UserTx(ctx, userID, run.do); err != nil {
 		return err
 	}
@@ -399,7 +399,7 @@ func (r *backfillRun) oneRule(
 	// answered by decrypting and parsing the message, and this tool has no blob
 	// store. Evaluated anyway, against a MessageFacts with an empty To, such a
 	// rule matches strictly less than it should and the report states a confident
-	// number that is simply wrong. Refusing and naming it is the honest failure:
+	// number that is wrong. Refusing and naming it is the honest failure:
 	// the web client can still apply it, because the server there does hold the
 	// bytes.
 	if len(rules.HeaderNames([]rules.Rule{rule})) > 0 || rules.UsesField(rule.Conditions, rules.FieldTo) {
@@ -771,7 +771,7 @@ func (r *backfillRun) reportApply() {
 	}
 
 	// A rule that matched nothing at all is worth counting but not worth a row —
-	// on an induced rule set most of them are simply about mail that has not
+	// on an induced rule set most of them are about mail that has not
 	// arrived since, and eighty blank lines would bury the rows that matter.
 	quiet := 0
 	for _, o := range rows {

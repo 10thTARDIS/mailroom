@@ -60,7 +60,7 @@ type Message struct {
 	WireLabels string
 	// LabelFault, when set, is how this message's X-GM-LABELS goes wrong on
 	// the wire whenever it is asked for (#52 review H1):
-	//   - LabelsOmitted:  the item is simply not in the response;
+	//   - LabelsOmitted:  the item is not in the response;
 	//   - LabelsSplit:    the response carries everything else, and a SECOND
 	//                     untagged FETCH for the same message carries the labels;
 	//   - LabelsTruncated: the response stops in the middle of the label list

@@ -220,7 +220,7 @@ func runTabs(ctx context.Context, args []string) error {
 //
 // THE TWO UNRESOLVED COUNTERS ARE THE POINT. `unlabelled` is what the tab
 // classifier (#219 increment 2) has to decide; `labelledUnmapped` is mail whose
-// label simply has no tab yet, which one edit fixes. They look identical from
+// label has no tab yet, which one edit fixes. They look identical from
 // the outside — a message with no tab — and a single "unresolved" number would
 // let a mapping gap masquerade as a classifier workload.
 type tabStats struct {

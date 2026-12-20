@@ -1621,7 +1621,7 @@ func provisioningResolver(st *store.Store, operatorSubject string, logger *slog.
 		// Subject and role only — never the token, the email, or any body.
 		logger.Info("login provisioned", "subject", claims.Subject, "user_id", id.String(), "role", role)
 		if created && operatorSubjectMismatch(operatorSubject, claims.Subject) {
-			// Allowed — multi-user is legitimate, and this may simply be a second,
+			// Allowed — multi-user is legitimate, and this may be a second,
 			// genuine user — but never SILENT: if it was actually meant to be the
 			// operator logging in, a mismatched operatorSubject just split one
 			// person into two accounts, and this is the only place that can say so.
@@ -1649,7 +1649,7 @@ func operatorSubjectMismatch(operatorSubject, tokenSubject string) bool {
 }
 
 // hasGroup reports whether groups contains want. The provider's group claim is
-// the sole input to the role decision, and an absent/empty claim is simply "no
+// the sole input to the role decision, and an absent/empty claim is "no
 // privileged membership" — never an error.
 func hasGroup(groups []string, want string) bool {
 	for _, g := range groups {
@@ -1846,7 +1846,7 @@ func secureHeaders(next http.Handler, hsts bool, csp string) http.Handler {
 // webHandler serves the built web client from root when that directory exists.
 // Its absence is fine and expected before the web client ships: the route still
 // exists (so an unauthenticated browser still gets bounced through login — a
-// useful end-to-end check of the auth path) and simply 404s afterwards.
+// useful end-to-end check of the auth path) and 404s afterwards.
 //
 // The files are served through noDirFS, so a directory with no index.html is a
 // 404 rather than an auto-generated listing of the build output.

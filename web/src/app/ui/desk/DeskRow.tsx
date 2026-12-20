@@ -277,7 +277,7 @@ export function DeskRow({
   const alias = aliasOf(email.deliveredTo);
   // `senderWarnings` is a BODY property (jmap/types.ts EMAIL_BODY_PROPERTIES),
   // so on a row that has only ever been fetched as part of a list this is
-  // empty and the mark is simply absent. That is the honest behavior for a
+  // empty and the mark is absent. That is the honest behavior for a
   // warning: never shown when it was not asked for, never invented.
   const [warning] = senderWarningsList(email.senderWarnings);
 

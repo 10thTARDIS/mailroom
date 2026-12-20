@@ -1262,7 +1262,7 @@ func (e *Engine) verifyMailbox(ctx context.Context, req AccountSync, sess sync.R
 	status, uids, err := sess.LiveUIDs(ctx, t.name)
 	if err != nil {
 		// WE FAILED TO ASK. Nothing is concluded — not that a message is gone, and
-		// not that one is missing either. The mailbox is simply due again next pass.
+		// not that one is missing either. The mailbox is due again next pass.
 		return verifiedMailbox{}, fmt.Errorf("mailsync: live uids %q: %w", t.name, err)
 	}
 	// Counted HERE, on the answer and before any trust gate, because it measures
@@ -1720,7 +1720,7 @@ func generationObservation(r rolledMailbox, status *sync.MailboxStatus, uids []s
 	// generation moved between the re-fetch and this corroboration, then the live
 	// rows the re-fetch just wrote are themselves in a dead coordinate space and
 	// this UID set says nothing about them. Refuse — and because the cursors are
-	// still on the ORIGINAL generation, the next pass simply sees a roll again and
+	// still on the ORIGINAL generation, the next pass sees a roll again and
 	// re-fetches against whatever the mailbox is now.
 	if int64(status.UIDValidity) != r.uidValidity {
 		return nil, fmt.Errorf(
@@ -1802,7 +1802,7 @@ func generationObservation(r rolledMailbox, status *sync.MailboxStatus, uids []s
 //     not — is not verified either, because an incomplete view of a mailbox is not
 //     a license to delete rows from it (#93);
 //   - the cadence cursor is stamped only inside the transaction that actually
-//     reaped, so a refusal or failure simply leaves the mailbox due next pass.
+//     reaped, so a refusal or failure leaves the mailbox due next pass.
 //
 // When the reaper is DISABLED (WithReapInterval(0)) the verification still ran, so
 // the cadence cursor still has to move; it is stamped on its own. The observation

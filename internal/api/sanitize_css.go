@@ -26,7 +26,7 @@ import (
 // so `\75 rl(https://tracker.example/x.png)` is a perfectly ordinary <url-token>
 // that spells `url(` to every browser on earth and contains none of those bytes.
 // `image-set('https://tracker.example/x.png' 1x)` needed no trick at all — it was
-// simply not on the list. Both were MEASURED fetching in the pinned Chromium
+// not on the list. Both were MEASURED fetching in the pinned Chromium
 // image, inside a srcdoc frame carrying the real sandbox token list and the exact
 // messageCSP(), and the harm was worse than a stylesheet: a body whose only
 // remote reference lives in escaped CSS carries no data-mailroom-blocked marker,

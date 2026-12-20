@@ -112,7 +112,7 @@ type Source interface {
 	EmailChanges(ctx context.Context, userID ulid.ULID, since int64, max int) (Changes, error)
 
 	// Messages returns the canonical projections for ids. Ids that are absent
-	// (destroyed between the change row and this read) are simply not returned.
+	// (destroyed between the change row and this read) are not returned.
 	Messages(ctx context.Context, userID ulid.ULID, ids []ulid.ULID) ([]Message, error)
 
 	// MessageIDsAfter walks every message id for the user in ascending id order —

@@ -32,7 +32,7 @@ import (
 // attachment either — walkBody routes message/rfc822 to walkNestedMessage,
 // which appends the NESTED message to Message.Nested rather than the
 // PARENT's Attachments, so from has_attachments' point of view a forwarded
-// message's own container part simply isn't one — and this holds whether
+// message's own container part isn't one — and this holds whether
 // the message/rfc822 part is nested inside a multipart or is the WHOLE
 // message's single top-level part (an unusual shape, but the same rule
 // applies at the root as everywhere else in the tree). Every other leaf

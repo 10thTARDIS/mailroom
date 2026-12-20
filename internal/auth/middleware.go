@@ -68,7 +68,7 @@ func WithUnauthenticatedRedirect(loginPath string) MiddlewareOption {
 				// callback, #52) reaching a signed-out browser: its code and
 				// state must not be carried on into return_to, where they would
 				// travel through the sign-in round trip. Keep the path only;
-				// the connect is simply started again after signing in.
+				// the connect is started again after signing in.
 				rt = r.URL.EscapedPath()
 			}
 			if rt != "" && rt != "/" {

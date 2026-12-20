@@ -7996,7 +7996,7 @@ async function phoneWidthSurfaces(page, contactIds) {
  *
  * ⚠ AXE CANNOT SEE THIS CLASS OF DEFECT, and neither can any other step in this
  * file. A menu hung 200 px below the bottom of the screen has a perfect role,
- * name, states and contrast; it is simply not there. #880 was exactly that: with
+ * name, states and contrast; it is not there. #880 was exactly that: with
  * several messages selected, the desk's Re-file menu opened below a toolbar that
  * a phone docks to the BOTTOM of the screen, so it was entirely off screen —
  * while this lane stayed green, because phone-width (exit 28) measures what is

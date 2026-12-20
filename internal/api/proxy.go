@@ -312,7 +312,7 @@ const (
 	reasonSchemeRefused   = "scheme_refused"     // guard refused the URL scheme
 	reasonTooManyRedirect = "too_many_redirects" // redirect chain over the hop limit
 	reasonUpstreamTimeout = "upstream_timeout"   // fetch deadline exceeded
-	reasonCancelled       = "client_cancelled"   // the reader's request was cancelled
+	reasonCancelled       = "client_cancelled"   // the reader's request was canceled
 	reasonUpstreamError   = "upstream_error"     // any other network failure
 	reasonUpstreamStatus  = "upstream_status"    // sender answered non-2xx
 	reasonContentType     = "content_type"       // type not on the allowlist (415)
@@ -850,7 +850,7 @@ func (a *API) resolveProxyTarget(
 	)
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		var e error
-		// RLS scopes this: another user's message id is simply not found, which
+		// RLS scopes this: another user's message id is not found, which
 		// is the right answer rather than a check to remember.
 		if ref, e = tx.MessageAuthRefByID(ctx, messageID); e != nil {
 			return e

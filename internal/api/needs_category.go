@@ -18,7 +18,7 @@ import (
 // The needs-a-category surface is a queue of QUESTIONS, and a queue you can only
 // answer is not a queue, it is a chore. Plenty of mail has no right answer: it
 // belongs in no category the user keeps, it is a one-off from a sender they will
-// never hear from again, or the label the model reached for simply does not
+// never hear from again, or the label the model reached for does not
 // apply. Without a way to say so, the only ways to clear such a message are to
 // file it somewhere false — poisoning the very corpus this surface exists to
 // grow — or to leave it queued forever, which teaches the user to stop opening
@@ -119,7 +119,7 @@ func (a *API) emailDismissCategory(ctx context.Context, userID ulid.ULID, rawArg
 		// Existence is checked FIRST, against the user's own messages, so an id
 		// belonging to another user is reported as notFound instead of silently
 		// dismissing nothing and reading as success. RLS makes the check
-		// fail-closed: another user's message is simply not there.
+		// fail-closed: another user's message is not there.
 		views, err := tx.GetEmails(ctx, ids)
 		if err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}

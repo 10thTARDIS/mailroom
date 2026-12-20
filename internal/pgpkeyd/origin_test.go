@@ -22,7 +22,7 @@ import (
 //
 // ⚠ THAT IS DELIBERATE. Two separate tests, each asserting its own handler's
 // constant, would both pass if someone wired both sites to the same value —
-// each would simply assert whatever its own site wrote. Importing the very key
+// each would assert whatever its own site wrote. Importing the very key
 // that was just generated makes the two rows differ in ORIGIN AND NOTHING ELSE:
 // same fingerprint, same public key, same private half. A single shared
 // constant collapses them and this goes red.

@@ -144,7 +144,7 @@
 // baseline (poll_uidnext stays NULL), so the #620 skip can never treat a
 // half-fetched folder as unchanged; the folder is also not a phase-2 target on
 // that pass, exactly like any other failed poll. A UIDVALIDITY roll records
-// nothing part-way — its cursors belong to the reconcile (#88) — and simply
+// nothing part-way — its cursors belong to the reconcile (#88) — and
 // retries its re-fetch.
 //
 // # Boundaries and testability

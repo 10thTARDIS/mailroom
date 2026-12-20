@@ -600,7 +600,7 @@ export class MailActions {
    * replays Email/set patches, and a dismissal is not one — but the deeper
    * reason is that a dismissal is the cheapest thing in this surface to redo and
    * the most confusing thing to have replayed later. If it fails, the questions
-   * are still there and the next poll simply puts the row back, which is a
+   * are still there and the next poll puts the row back, which is a
    * truthful outcome; a dismissal that lands hours later, against a message the
    * user has since labeled, is not.
    *
@@ -1222,7 +1222,7 @@ export class MailActions {
   /**
    * Undo of `markAsJunk`: each message goes back to the mailbox it came from,
    * through the same queue (so it works offline). The optimistic overlay speaks
-   * in roles; a message that came from a custom folder simply drops its pending
+   * in roles; a message that came from a custom folder drops its pending
    * move and reappears where the list last saw it, until the server's answer
    * (the named mailbox) lands.
    */
@@ -2715,7 +2715,7 @@ export class MailActions {
    * other way to know the user asked. The record is short-lived and in-memory
    * server-side: still not a grant, still nothing durable.
    *
-   * Failure is deliberately not surfaced: the images simply do not load, which
+   * Failure is deliberately not surfaced: the images do not load, which
    * the reader can see, and inventing an error toast for it would be noisier
    * than the thing it describes. Returns whether the server recorded it. */
   async requestRemoteContent(messageId: string): Promise<boolean> {
@@ -2883,7 +2883,7 @@ export class MailActions {
 
   /**
    * What learned sorting knows about one sender (LearnedSender/get). Null on any
-   * failure: the sender card simply draws no learned section, never an error.
+   * failure: the sender card draws no learned section, never an error.
    * messageId, the message the card was opened from, lets the server judge that
    * message's own authentication (trustWouldHelp, the real reason).
    */
@@ -2933,7 +2933,7 @@ export class MailActions {
     try {
       await this.client.areaDismissRuleSuggestion({ accountId, areaId, address });
     } catch {
-      // The offer simply comes back after the next qualifying move.
+      // The offer comes back after the next qualifying move.
     }
   }
 

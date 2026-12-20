@@ -190,7 +190,7 @@ func seedSecondAccount(t *testing.T, super *pgxpool.Pool, f apiFixture, name str
 // writeback pass.
 //
 // The applied/dead rows are the control on the other side: a handler that
-// simply set every intent to 'suppressed' would satisfy a pending-only
+// set every intent to 'suppressed' would satisfy a pending-only
 // assertion just as well, and would be destroying the dead-letter record the
 // health panel reads.
 func TestAccountSetSwitchingWritebackOffSuppressesTheBacklog(t *testing.T) {
@@ -572,7 +572,7 @@ func TestAccountGetHealthReportsEffectiveWriteback(t *testing.T) {
 // The column must keep reporting the column (it is what Account/set writes) while
 // the new property reports the truth. The first row is the control: with nothing
 // holding it, effective is true and the reason is null, so the property is not
-// simply "false".
+// "false".
 //
 // NEGATIVE CONTROL: have accountObject read the column for writebackEffective and
 // the second row fails.

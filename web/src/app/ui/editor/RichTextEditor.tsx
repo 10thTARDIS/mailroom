@@ -613,7 +613,7 @@ export default function RichTextEditor({
   // The bar never wraps and never scrolls: when its controls are wider than it, the
   // rightmost primary ones move into More. Widths are measured while a control is on
   // the bar and remembered, because a control that is in More has no width to read.
-  // jsdom does no layout (every width is 0), where everything simply fits.
+  // jsdom does no layout (every width is 0), where everything fits.
   const measureBar = useCallback((): void => {
     const bar = toolbarRef.current;
     if (!bar) return;

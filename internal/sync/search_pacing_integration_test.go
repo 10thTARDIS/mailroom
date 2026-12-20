@@ -18,7 +18,7 @@ import (
 //
 // internal/sync's unit tests prove the token bucket paces and that a refusal is
 // classified; internal/mailsync's prove the engine stops asking. NONE of them
-// would notice if Config.SearchLimiter were simply never consulted by the
+// would notice if Config.SearchLimiter were never consulted by the
 // session — the limiter would be built, handed around, shared per account, and
 // do nothing, and every other test in the tree would still be green. That is
 // exactly the "ran without erroring while doing nothing" failure this project

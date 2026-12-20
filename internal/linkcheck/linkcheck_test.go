@@ -267,7 +267,7 @@ func TestExtractHTML(t *testing.T) {
 	<a name="x">no href</a><a href=" HTTP://Example.com/b ">  bankofexample.com </a></p>`
 	got := ExtractHTML(doc)
 	want := []Link{
-		{Href: "https://example.com/a", Text: "Click here", Anchor: true},
+		{Href: "https://example.com/a", Text: "Click here", Anchor: true}, // wording-ok: test input, the link text under test
 		{Href: "//cdn.example.com/x", Text: "proto", Anchor: true},
 		{Href: " HTTP://Example.com/b ", Text: "bankofexample.com", Anchor: true},
 	}

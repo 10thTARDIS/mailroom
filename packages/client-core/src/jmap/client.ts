@@ -2031,7 +2031,7 @@ export class JmapClient {
    * ⚠ CAP_PGP RIDES ALONG ONLY WHEN THE SESSION ADVERTISES IT, exactly as
    * `userKeysGet` and `contactKeyCount` do. `Contact/get` itself is gated on
    * `urn:mailroom:contacts` (which IS in MAILROOM_USING), so this method works
-   * without the keys capability — it simply comes back with no `keys` property,
+   * without the keys capability — it comes back with no `keys` property,
    * which reads as "unknown" and is the truth. Naming an unadvertised URN in the
    * standing set would 400 the whole batch on every screen (see CAP_PGP in
    * types.ts), which is why it is added per call and never to MAILROOM_USING.

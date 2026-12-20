@@ -45,7 +45,7 @@ import (
 //
 // ⚠ FAIL CLOSED WITH NO TRUSTED AUTHSERV-ID. Learned placement falls back to
 // "did not clearly fail" when the operator names none; that fallback is a pass
-// for any spoof that simply carries no Authentication-Results at all, so it is
+// for any spoof that carries no Authentication-Results at all, so it is
 // NOT used here. An instance with MAILROOM_AUTHSERV_IDS unset treats every
 // update and cancellation as unverified: each still shows its own card, marked
 // as such, and changes no other.

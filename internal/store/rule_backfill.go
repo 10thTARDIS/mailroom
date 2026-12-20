@@ -62,7 +62,7 @@ func (tx *UserTx) BackfillUpdate(ctx context.Context, rule rules.Rule) (EmailUpd
 		case rules.ActionAddLabel:
 			// Resolved through the store, exactly as ingest does: the target may be
 			// a label id, a keyword atom or a name, and a target that no longer
-			// resolves is a no-op rather than an error — the same rule would simply
+			// resolves is a no-op rather than an error — the same rule would
 			// have labeled nothing at ingest either.
 			lid, ok, err := tx.ResolveRuleLabel(ctx, act.Label)
 			if err != nil {

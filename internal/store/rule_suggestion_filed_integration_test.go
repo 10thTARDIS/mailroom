@@ -234,7 +234,7 @@ func TestPutRuleSuggestionWritesWhatItPromisesWhenUnfiled(t *testing.T) {
 // unit tests in cmd/mailroom-admin build their fixtures on. If the store could
 // ever return a hand-labeled candidate with HasAnyLabel false, scanBackfill
 // would write a suggestion onto mail the user filed by hand and its unit test
-// would still be green — the fixture would simply be describing a shape the
+// would still be green — the fixture would be describing a shape the
 // store no longer produces.
 func TestRulePreviewCandidateSeparatesEvidenceFromFiled(t *testing.T) {
 	f := newFiledFixture(t, "previewfacts")

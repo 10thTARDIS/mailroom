@@ -133,7 +133,7 @@ type sentStats struct {
 func collectSent(ctx context.Context, st *store.Store, userID ulid.ULID, read rawReader, batch int) (map[string]*span, sentStats, error) {
 	sent := map[string]*span{}
 	var stats sentStats
-	own := map[string]bool{} // normalised From -> resolves to the user
+	own := map[string]bool{} // normalized From -> resolves to the user
 	after := ulid.ULID{}
 	for {
 		var page []store.ContactSentRef

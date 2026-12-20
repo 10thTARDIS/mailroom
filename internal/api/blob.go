@@ -145,7 +145,7 @@ func (a *API) DownloadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The account is the caller's own, ALWAYS. A request naming someone else's
-	// account is answered as if the blob simply did not exist: confirming that
+	// account is answered as if the blob did not exist: confirming that
 	// the account exists would already be a leak.
 	if !accountMatches(userID, r.PathValue("accountId")) {
 		blobNotFound(w)
@@ -442,7 +442,7 @@ func (a *API) servePart(w http.ResponseWriter, r *http.Request, userID ulid.ULID
 	}
 	// ⚠ RE-SCAN OF OLD MAIL RUNS BEFORE THE GATE, so the gate reads the fresh
 	// verdict (ADR-056). It never fails the request: on a timeout or a scanner
-	// error the gate below simply sees the verdict that was already stored.
+	// error the gate below sees the verdict that was already stored.
 	if a.openRescan != nil {
 		a.openRescan.BeforeServe(r.Context(), userID, messageID, ref.part)
 	}

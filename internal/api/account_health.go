@@ -255,7 +255,7 @@ type healthGmailCensus struct {
 }
 
 // gmailCensusOf decodes a stored census, or nil (none, or unreadable: the
-// panel then simply has no census to show).
+// panel then has no census to show).
 func gmailCensusOf(h store.AccountHealth) *healthGmailCensus {
 	if len(h.GmailCensus) == 0 {
 		return nil

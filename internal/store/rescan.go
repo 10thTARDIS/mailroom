@@ -349,7 +349,7 @@ const missingDigestSQL = `(a.part_hash IS NULL AND a.size_bytes > 0)`
 //
 // ⚠ A MISSING DIGEST IS NOT A FRESHNESS QUESTION. The tiers exist to bound how
 // often a VERDICT is remade — an answer that ages. A digest is a fact about
-// bytes that never changes and is simply absent, so rationing it by age is
+// bytes that never changes and is absent, so rationing it by age is
 // answering the wrong question.
 //
 // ⚠ AND THE COMMENT THAT STOOD HERE WAS FALSE, WHICH IS HOW #409 HAPPENED. It

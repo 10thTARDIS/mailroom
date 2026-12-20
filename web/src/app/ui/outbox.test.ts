@@ -433,7 +433,7 @@ describe("a draft already in the store from a list view", () => {
     expect(outboxMissingEmailIds(rows)).toEqual([`e-${S1}`]);
   });
 
-  // ⚠ THE NEGATIVE CONTROL THE ISSUE ASKS FOR. A fix that simply re-fetched
+  // ⚠ THE NEGATIVE CONTROL THE ISSUE ASKS FOR. A fix that re-fetched
   // everything would also make the symptom disappear — while re-requesting every
   // row on every tick, forever. This is what says the fix is targeted.
   it("is NOT asked for again once its recipients are known", () => {
@@ -490,7 +490,7 @@ describe("a draft already in the store from a list view", () => {
 // which is `final` for a failure, so the entry disappeared exactly when a send
 // was refused.
 //
-// ⚠ THE `sent` CASE IS THE CONTROL. A count that had simply stopped filtering
+// ⚠ THE `sent` CASE IS THE CONTROL. A count that had stopped filtering
 // would satisfy every assertion about failures below AND make the Outbox
 // permanently non-empty, which is the thing "appear and disappear with their
 // contents" exists to prevent.

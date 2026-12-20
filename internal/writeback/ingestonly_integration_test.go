@@ -222,7 +222,7 @@ func TestIngestOnlySuppressesEveryMutationClass(t *testing.T) {
 // enqueues must all become drainable work.
 //
 // Without this, every assertion above would still pass if EnqueueIntent had
-// simply stopped inserting rows, or if the fixture's ops were malformed.
+// stopped inserting rows, or if the fixture's ops were malformed.
 func TestWritebackEnabledStillQueuesEveryMutationClass(t *testing.T) {
 	f := newLiveFixture(t)
 	f.setWriteback(t, true) // explicit, not relying on the column default

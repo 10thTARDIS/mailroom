@@ -129,7 +129,7 @@ func outboundAlreadyPrepared(raw []byte, from string) (bool, preparedReason) {
 	}
 
 	// ParseBytes is total on hostile input (docs/mime-policy.md) and always
-	// returns a usable Message, so an unparseable message simply has no From and
+	// returns a usable Message, so an unparseable message has no From and
 	// falls out as a mismatch rather than as a third outcome to reason about.
 	parsed, _ := mime.ParseBytes(raw)
 	if messageFrom(parsed) != sending {

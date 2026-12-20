@@ -787,7 +787,7 @@ export function DeskRoute(): JSX.Element {
    * appended for every client that is listening.
    *
    * ⚠ ABSOLUTE, NOT A TOGGLE, and that is what makes the undo honest. These
-   * two keys each say ONE side outright, so the inverse is simply the other
+   * two keys each say ONE side outright, so the inverse is the other
    * side, over the same ids, exactly as `doStar`'s is. (`doImportant` was once
    * the counter-example here: its first-row toggle made "the opposite" over a
    * selection unsendable, so it offered no undo. #921 pointed it the way this
@@ -1317,7 +1317,7 @@ export function DeskRoute(): JSX.Element {
    * ("in Bills"), and Needs sorting names itself.
    *
    * FROM THE SECTION, not from `Email.area`: that property is body-only and
-   * opt-in (jmap/types.ts), so on a row fetched as part of a list it is simply
+   * opt-in (jmap/types.ts), so on a row fetched as part of a list it is
    * absent — the desk's lists learn a message's area from the QUERY that returned
    * it, and this is that query, read back. */
   function areaNameOfSection(key: string): string | null {

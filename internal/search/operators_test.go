@@ -64,7 +64,7 @@ func TestParseUnbalancedDegradesGracefully(t *testing.T) {
 		want Node
 	}{
 		{"(a OR b", Or{Nodes: []Node{a, b}}},          // never closed: runs to the end
-		{"a OR b)", Or{Nodes: []Node{a, word("b)")}}}, // closes nothing: kept in the word, analysed away
+		{"a OR b)", Or{Nodes: []Node{a, word("b)")}}}, // closes nothing: kept in the word, analyzed away
 		{"a )", a},                             // a lone stray bracket is dropped
 		{")", All{}},                           // nothing left: matches everything, not nothing
 		{"()", All{}},                          // an empty group says nothing

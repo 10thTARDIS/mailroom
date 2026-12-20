@@ -886,7 +886,7 @@ const en = {
   "compose.importKeyFor": "Import their key… ({address})",
   "compose.sendArchiveShortcut": "Send & archive (Ctrl+Shift+Enter, ⌘+Shift+Enter on a Mac)",
   // SELECTIVE SYNC (#62). The wording avoids "off"/"disabled" on purpose: nothing
-  // was deleted and nothing is broken, the folder is simply no longer being
+  // was deleted and nothing is broken, the folder is no longer being
   // updated. "Paused" says that; "off" invites the reading that the mail is gone.
   "sync.frozenTag": "paused",
   "sync.frozenHint":
@@ -3386,7 +3386,7 @@ const en = {
   // be a sentence about a place the message is not.
   "undo.restoredToArchive.one": "Restored 1 message to Archive",
   "undo.restoredToArchive.other": "Restored {n} messages to Archive",
-  // "Not junk" (#528) names where the message went, because the row simply
+  // "Not junk" (#528) names where the message went, because the row
   // leaving the Junk list would read as "it was deleted". Not an undo offer:
   // the inverse would be marking it as junk (core/actions.ts notJunk).
   "undo.notJunk.one": "Moved 1 message to Inbox",

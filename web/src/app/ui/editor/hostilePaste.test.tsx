@@ -361,7 +361,7 @@ describe("a paste during IME composition", () => {
     m = await mountEditor("<p>draft</p>");
     const ev = await paste(m, { html: "<p>pasted</p>", text: "pasted" });
     expect(m.html()).toContain("pasted");
-    expect(ev.defaultPrevented).toBe(true); // ProseMirror cancelled the native paste itself
+    expect(ev.defaultPrevented).toBe(true); // ProseMirror canceled the native paste itself
   });
 });
 

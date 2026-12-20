@@ -349,7 +349,7 @@ type appendKey struct {
 // recordAppend remembers the UID an APPEND was given, when the server said.
 func (p *pass) recordAppend(mailbox, messageID string, uid imapsync.UID) {
 	if messageID == "" || uid == 0 {
-		// No UIDPLUS (uid == 0) or nothing to key on: we simply do not know, and
+		// No UIDPLUS (uid == 0) or nothing to key on: we do not know, and
 		// guessing a UID is how the wrong message gets destroyed.
 		return
 	}
@@ -532,7 +532,7 @@ func (e *Engine) applyOne(ctx context.Context, in store.Intent, w IMAPWriter, st
 	// ⚠ RE-ASK THE DESTRUCTIVE QUESTION BEFORE ANSWERING IT (#555). Phase 1 of
 	// the purge decides "every live copy of this message is in this account's
 	// Trash, and its retention has expired", enqueues an EXPUNGE, and until now
-	// that decision was simply assumed to still hold whenever the drain got
+	// that decision was assumed to still hold whenever the drain got
 	// round to it. It can stop holding in the minutes in between: the user
 	// restores the message, or another client moves it out of Trash and
 	// Mailroom learns at the next sync. The engine then destroyed the only
@@ -714,7 +714,7 @@ func (e *Engine) appendBody(ctx context.Context, p intentPayload) (body []byte, 
 //     failTransient dead-letters it with this reason once attempts run
 //     out — never a silent success.
 //   - absent: genuinely gone (another client removed it first, or the
-//     server simply did not report the count it should have). removed
+//     server did not report the count it should have). removed
 //     stays false; this does NOT count toward Result.Expunged, which means
 //     "the server told us it destroyed mail", not "we inferred it must be
 //     gone".

@@ -127,7 +127,7 @@ func TestSupersededLookupIsNotAWildcard(t *testing.T) {
 				"discard new mail as a duplicate")
 		}
 		// And the real one still resolves, so the miss above is not the lookup
-		// simply being broken.
+		// being broken.
 		if _, ok, err := tx.MessageIDBySupersededContent(ctx, beforeHash); err != nil {
 			return err
 		} else if !ok {

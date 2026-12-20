@@ -415,7 +415,7 @@ func (a *API) allEmailIDs(ctx context.Context, userID ulid.ULID) ([]string, *Met
 // ⚠ IT DOES NOT DEGRADE INTO SILENCE ON A TOTAL OUTAGE EITHER. If the blob store
 // is entirely down every message comes back marked, which is honest and visible,
 // rather than an empty reading pane. What must never happen is a message whose
-// body simply vanishes with no property saying so.
+// body vanishes with no property saying so.
 func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string]bool, args bodyArgs,
 	views map[ulid.ULID]store.EmailView, scans map[ulid.ULID][]store.PartScanState) (map[ulid.ULID]*emailBody, *MethodError) {
 
@@ -966,7 +966,7 @@ func labelProvenance(ps []store.LabelProvenance) any {
 // query orders on (max(ls.confidence) DESC NULLS LAST, jmap_email.go), and a
 // second ranking column would mean two queues instead of one merged by "most
 // worth a person's attention first". The number this produces is real and
-// correctly ordered; it is simply not a probability, and rendering it as one —
+// correctly ordered; it is not a probability, and rendering it as one —
 // a bare "67%" — would claim a precision the rule path never earned. `source`
 // is what lets a client tell the two apart and render each honestly, which is
 // exactly what web/src/app/ui/NeedsCategory.tsx's SuggestionStrip does: a
@@ -1142,7 +1142,7 @@ type emailFilter struct {
 // It exists because an unknown condition MUST be answered with unsupportedFilter
 // (RFC 8620 §5.5): silently ignoring one returns a SUPERSET of what the client
 // asked for, and the client cannot tell. (Before this list existed, a filter of
-// {"before": "..."} was decoded into a struct that had no such field and simply
+// {"before": "..."} was decoded into a struct that had no such field and
 // dropped — the query then returned the whole mailbox. See the report on #20.)
 var emailFilterConditions = map[string]bool{
 	// structured (Postgres)

@@ -270,7 +270,7 @@ func (r *Runner) DrainAccount(ctx context.Context, userID, accountID ulid.ULID, 
 
 // keywordProber is the session capability recordKeywordProbes reads:
 // imapsync's real session has it (session.WritableKeywordProbes). A session
-// without it (a test fake) simply records nothing, and the live harness's
+// without it (a test fake) records nothing, and the live harness's
 // assertion that the column BECOMES true is what would notice the wiring
 // breaking (#740).
 type keywordProber interface {

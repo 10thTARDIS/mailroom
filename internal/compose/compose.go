@@ -794,7 +794,7 @@ func (c *Composer) SubmitPlanned(ctx context.Context, tx *store.UserTx, userID u
 // ⚠ The original plan classified signing errors into requeue-vs-fail inside
 // SendWorker. That split does not apply here and is NOT implemented as dead
 // code: at this point there is no claim, no reserved quota and no submission
-// row, so there is nothing to requeue or release. A failure simply aborts the
+// row, so there is nothing to requeue or release. A failure aborts the
 // caller's transaction, the submission is never created, and the client is told
 // the send did not happen — which is the honest answer and the one that leaves
 // nothing half-done.
@@ -997,7 +997,7 @@ func (c *Composer) prepareOutbound(ctx context.Context, tx *store.UserTx, userID
 // reclaimBlobFiles deletes the on-disk bytes of blobs whose app.blobs row a store
 // call just removed. It MUST run inside the transaction that removed the rows:
 // the row delete is invisible to a concurrent ingest until commit, so the
-// "not found by content hash" window a byte-identical re-ingest needs in order to
+// "not found by content hash" window a byte-identical re-ingest needs to
 // re-Put these bytes opens only AFTER the file is gone (store.HardDeleteMessage
 // has the full proof). An error aborts the caller's transaction, so the failure
 // mode is "nothing was destroyed, retry", never a row that outlives its bytes.

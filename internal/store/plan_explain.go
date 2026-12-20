@@ -95,7 +95,7 @@ func IsExplainable(sql string) bool {
 	if !strings.HasPrefix(t, "SELECT") && !strings.HasPrefix(t, "WITH") {
 		return false
 	}
-	// Blank out single-quoted literals ('' is an escaped quote and simply
+	// Blank out single-quoted literals ('' is an escaped quote and
 	// toggles twice), then pad every non-word byte so keywords match as words.
 	var b strings.Builder
 	inLit := false

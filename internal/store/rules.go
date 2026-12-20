@@ -686,7 +686,7 @@ func (tx *UserTx) skipInboxForNewMessage(ctx context.Context, msgID, accountID, 
 // cost a notification; it can never cost a message.
 //
 // threadID is the thread ingest just resolved for the message; a thread that
-// does not exist (or belongs to another user — RLS) is simply not muted.
+// does not exist (or belongs to another user — RLS) is not muted.
 func (tx *UserTx) DivertMutedArrival(ctx context.Context, msgID, threadID, accountID, arrivingMailboxID ulid.ULID) (bool, error) {
 	var diverted bool
 	err := tx.inSavepoint(ctx, func() error {

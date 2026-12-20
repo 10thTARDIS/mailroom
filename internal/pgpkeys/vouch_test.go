@@ -123,7 +123,7 @@ func TestMergeDropsAStrangersCertification(t *testing.T) {
 
 // A certification by a key held for a DIFFERENT contact is a stranger's from
 // this contact's side: the store passes only this contact's keys, so the key is
-// simply not among the certifiers.
+// not among the certifiers.
 func TestMergeDropsACertificationByAnotherContactsKey(t *testing.T) {
 	now, held, n, stored := mergeFixture(t)
 	other := genKey(t, "other@example.com", now.Add(-50*day), 0) // another contact's key

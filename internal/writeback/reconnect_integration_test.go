@@ -9,7 +9,7 @@ package writeback
 // connection is opened, nothing is dead-lettered, no attempt is charged — and
 // they drain normally once the grant is active again. The positive half (the
 // same queue on an active grant DOES dial, and then applies) is what keeps the
-// negative half from passing on a runner that simply refused everyone.
+// negative half from passing on a runner that refused everyone.
 
 import (
 	"context"

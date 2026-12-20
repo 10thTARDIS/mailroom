@@ -168,7 +168,7 @@ func TestTheDigestArmNeverSelectsAPartThatCannotBeDigested(t *testing.T) {
 	}
 
 	// ── ⚠ AND THE ROW WAS NOT EXILED FROM RE-SCANNING ALTOGETHER. ────────────
-	// A fix that simply dropped zero-byte parts from the predicate would pass
+	// A fix that dropped zero-byte parts from the predicate would pass
 	// the assertion above and be wrong: the part still deserves a VERDICT, which
 	// ages like any other and is re-made when the signatures move. What is
 	// permanently excluded is the demand for a digest it cannot produce, not the

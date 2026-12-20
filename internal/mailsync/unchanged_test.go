@@ -533,7 +533,7 @@ func TestObservationRecordsNoBaselineItsProofDidNotCover(t *testing.T) {
 }
 
 // A store failure on the re-stamp is reported against the folder and nothing is
-// counted as skipped: the folder simply stays due.
+// counted as skipped: the folder stays due.
 func TestUnchangedRestampFailureIsReported(t *testing.T) {
 	c := newSkipCase().due()
 	boom := errors.New("stamp failed")

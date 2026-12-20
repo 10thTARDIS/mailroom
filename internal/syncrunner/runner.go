@@ -414,7 +414,7 @@ func WithDisabledAccountsSink(f func(userID ulid.ULID, n int)) Option {
 }
 
 // WithSyncLagSink installs the per-account sync-lag reporter (see lagSink).
-// Without it the loop runs identically and simply reports no lag.
+// Without it the loop runs identically and reports no lag.
 func WithSyncLagSink(f func(accountID ulid.ULID, seconds float64)) Option {
 	return func(r *Runner) { r.lagSink = f }
 }
@@ -447,7 +447,7 @@ func (r *Runner) reportSyncLag(accountID ulid.ULID, now time.Time) {
 }
 
 // WithPushNotifier installs the new-mail Web Push notifier (see PushNotifier).
-// Without it the loop runs identically and simply sends no pushes.
+// Without it the loop runs identically and sends no pushes.
 func WithPushNotifier(p PushNotifier) Option {
 	return func(r *Runner) { r.push = p }
 }
@@ -506,7 +506,7 @@ func WithIdleDialer(d func(ctx context.Context, cfg sync.Config) (sync.ReadSessi
 
 // WithIdleStateSink installs the per-account IDLE-connection-state reporter
 // (metrics.IdleConnState: 0 down / 1 connecting / 2 idling). Without it the
-// watcher runs identically and simply reports no state.
+// watcher runs identically and reports no state.
 func WithIdleStateSink(f func(accountID ulid.ULID, state float64)) Option {
 	return func(r *Runner) {
 		if f != nil {

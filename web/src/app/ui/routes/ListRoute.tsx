@@ -303,7 +303,7 @@ export function ListRoute(): JSX.Element {
     }
   }, [sync, view, pushToast]);
 
-  /** Note that a verb was just applied to these ids, when they are the
+  /** Records that a verb was just applied to these ids, when they are the
    * selection a TRUNCATED "select all matching" made (#769). This is the one
    * hook for the continuation: the verbs reach their ids through `targets`, so
    * recording there covers every verb (archive, trash, read, star, snooze, …)

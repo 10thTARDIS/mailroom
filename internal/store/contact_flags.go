@@ -51,7 +51,7 @@ const (
 
 // BlockedDestination reports whether address belongs to a blocked contact and,
 // if so, where its new mail goes ("junk" or "trash"). address is normalized the
-// way contacts store it; an empty or malformed one is simply not blocked. One
+// way contacts store it; an empty or malformed one is not blocked. One
 // probe of contact_addresses' UNIQUE (user_id, address) plus the contacts
 // primary key — cheap enough to run on every ingested message.
 //

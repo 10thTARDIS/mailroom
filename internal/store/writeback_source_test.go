@@ -18,7 +18,7 @@ import (
 // WHY A SOURCE SCAN AND NOT ONLY A BEHAVIORAL TEST. A source-less enqueue is
 // legal SQL: the column is nullable on purpose (NULL means "enqueued before the
 // column existed"), so the CHECK constraint cannot object and nothing errors. The
-// row simply reads "unknown" in the report for ever, which is the failure that
+// row reads "unknown" in the report for ever, which is the failure that
 // runs without erroring while doing nothing. Every IntentRow literal in the
 // production tree is found by parsing it, so a new site that forgets the field is
 // caught whether or not any test happens to drive it.

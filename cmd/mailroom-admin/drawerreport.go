@@ -191,7 +191,7 @@ type drawerApplyResult struct {
 // applyDrawerSweep drains every drawer candidate in batches of `batch`,
 // re-scanning from scratch each pass (DrawerCandidates is idempotent by the
 // app.drawer_archives row, not by an id list, so a message archived in an
-// earlier pass simply stops matching). Each message is archived in its OWN
+// earlier pass stops matching). Each message is archived in its OWN
 // transaction via ArchiveByDrawer, the same isolation the recurring worker
 // uses — a single failure is reported and skipped rather than aborting the
 // run.

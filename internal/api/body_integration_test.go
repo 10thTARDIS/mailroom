@@ -527,7 +527,7 @@ func TestOneUnreadableMessageDoesNotHideTheRestOfTheBatch(t *testing.T) {
 		if unavailable, _ := obj["bodyUnavailable"].(bool); unavailable {
 			marked++
 			// ⚠ 2. AND IT IS IDENTIFIABLE, NOT SILENTLY BLANK. A message whose
-			// body simply vanished would be worse than one that says it could
+			// body vanished would be worse than one that says it could
 			// not be read — the same "an absence is not an answer" rule the
 			// scan verdicts and tier counts follow.
 			if strings.Contains(mustJSONString(t, obj), "BODY-MARKER-") {

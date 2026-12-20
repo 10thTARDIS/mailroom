@@ -232,7 +232,7 @@ func TestSortCSSDropsLeadsWithMessagesAffected(t *testing.T) {
 // `style="color:red;"` yields a second, EMPTY span, and the empty span was being
 // counted as a malformed declaration.
 //
-// Nothing rendered differently; the report was simply lying about the corpus in
+// Nothing rendered differently; the report was lying about the corpus in
 // the row a reader looks at first. An empty span is not a declaration.
 func TestTrailingSemicolonsAreNotMalformedDeclarations(t *testing.T) {
 	for _, tc := range []struct {

@@ -52,7 +52,7 @@ export const CAP_TRIAGE = "urn:mailroom:triage";
 export const CAP_RULES = "urn:mailroom:rules";
 /** Remembered per-sender "show remote content" decisions (#202, spec §11):
  * RemoteAllow/get|changes|set. Its own capability because remote-content policy is
- * not mail data — and a client that does not declare it simply cannot read or write
+ * not mail data — and a client that does not declare it cannot read or write
  * the list, which fails safe: it then blocks remote content and asks every time. */
 export const CAP_REMOTE_CONTENT = "urn:mailroom:remotecontent";
 /** Saved signatures and templates (#56): ComposeSnippet/get|changes|set. */
@@ -1851,7 +1851,7 @@ export interface Email {
    * EVERY label on the message, mirrored and local-only alike. A mirrored label
    * is also in `keywords` as its atom; a LOCAL-ONLY label — every area's own
    * label — has no atom and is visible only here. Settable with the patch form
-   * `labelIds/<id>`. Optional so an older server simply reads as "unknown". */
+   * `labelIds/<id>`. Optional so an older server reads as "unknown". */
   labelIds?: Record<Id, true>;
   size: number;
   receivedAt: string;
@@ -1872,7 +1872,7 @@ export interface Email {
    * WHEN it was pinned. The timestamp is what lets a pinned-first ordering be
    * stable rather than arbitrary; a client that only wants the boolean can
    * ignore it. Optional so an older server (or a response that did not request
-   * them) simply reads as unpinned. */
+   * them) reads as unpinned. */
   isPinned?: boolean;
   pinnedAt?: string | null;
   /** Mailroom extension (urn:mailroom:organize, spec §6): when this message
@@ -2130,7 +2130,7 @@ export const EMAIL_LIST_PROPERTIES = [
   // and ages its rows by it: "waiting since" is the strip's whole content, and
   // it groups by how long each item has waited. Falling back to receivedAt would
   // age a message by when it arrived rather than by when the user picked it up,
-  // which for anything flagged out of an old thread is simply a different
+  // which for anything flagged out of an old thread is a different
   // number. Cheap: one nullable timestamp column on the message row.
   "flaggedAt",
   // urn:mailroom:desk (#446): "archived in Mailroom" — day-one setup took this
@@ -3281,7 +3281,7 @@ export interface EmailSubmission {
    * generic "send failed" would have left the operator with no way to know the
    * cause was the From address rather than the recipient, the network, or us.
    *
-   * The server has always sent this; the client simply never declared it, which
+   * The server has always sent this; the client never declared it, which
    * is why the reason was unreachable even though it was on the wire.
    */
   deliveryStatus?: Record<
@@ -3299,7 +3299,7 @@ export interface EmailSubmission {
    * answer to "what do I change".
    *
    * Like `deliveryStatus` above, the server has always sent this and the client
-   * simply never declared it.
+   * never declared it.
    */
   envelope?: { mailFrom?: { email?: string }; rcptTo?: { email?: string }[] };
   /**

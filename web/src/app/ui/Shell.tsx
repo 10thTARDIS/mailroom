@@ -300,7 +300,7 @@ export function Shell({
    * blind cast: a server that predates migration 00052 sends no `textSize` at
    * all, and `data-text-size="undefined"` matches no rule in tokens.css. The
    * guard turns that into the default, which is the size the app already draws
-   * at, so an old server is simply an app that never changes size rather than
+   * at, so an old server is an app that never changes size rather than
    * an app whose text control does nothing visible.
    */
   const applyServerPrefs = useCallback(
@@ -549,7 +549,7 @@ export function Shell({
           // A SCOPE CHANGE IS NOT A NAVIGATION. It rewrites the list you are
           // already on, exactly as the switcher does — and it says so to the
           // per-device memory, because "all accounts" cannot be read back off a
-          // route that simply carries no account (routing.ts).
+          // route that carries no account (routing.ts).
           setRememberedAccount(target.acct);
           navigate(withAcct(listRoute, target.acct));
           return;

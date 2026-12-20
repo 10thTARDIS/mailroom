@@ -41,7 +41,7 @@ import (
 // IMAP folders, so this is the common case, not the exotic one). If each folder
 // counted its own provenance independently, a message in two planned folders
 // would be counted twice in the preview and written once by the apply, and the
-// promised numbers would simply be wrong.
+// promised numbers would be wrong.
 //
 // So setupChosenSQL assigns every message to ONE folder: the EARLIEST in the
 // plan's own order that holds it. Planned folders come first, in plan order,
@@ -860,7 +860,7 @@ func (tx *UserTx) BeginSetupUndo(ctx context.Context, id ulid.ULID) error {
 //
 // ⚠ A RETRY IS SAFE AND RESUMES WHERE IT STOPPED. The chunk query skips
 // journaled messages, so a crashed chunk (whose transaction rolled back
-// wholesale) is simply re-selected, and a chunk that committed is never
+// wholesale) is re-selected, and a chunk that committed is never
 // re-selected. There is no cursor outside the rows the run wrote.
 func (tx *UserTx) SetupApplyChunk(ctx context.Context, runID ulid.ULID, limit int) (SetupProgress, error) {
 	if limit <= 0 {
@@ -1405,7 +1405,7 @@ func (tx *UserTx) SetupUndoChunk(ctx context.Context, runID ulid.ULID, limit int
 }
 
 // DeskArchivedAt returns, for the given message ids, WHEN day-one setup archived
-// them in Mailroom. Ids never archived are simply absent from the map — this is
+// them in Mailroom. Ids never archived are absent from the map — this is
 // how Email.deskArchivedAt renders null. One round trip, the same shape
 // DrawerArchivedAt (drawer_sweep.go) and ResolveAreas already take.
 func (tx *UserTx) DeskArchivedAt(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]time.Time, error) {

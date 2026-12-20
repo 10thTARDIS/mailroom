@@ -65,7 +65,7 @@ const (
 	// account and reuses it across passes instead of dialing TCP+TLS+LOGIN every
 	// time — worthwhile now that IDLE triggers frequent syncs. It is SAFE on by
 	// default: a warm connection is NOOP-probed before every reuse, so a server
-	// that drops idle connections simply makes the probe fail and the pool
+	// that drops idle connections makes the probe fail and the pool
 	// re-dials — it never skips or corrupts a sync.
 	DefaultIMAPPool = true
 	// DefaultIMAPPoolIdleTimeout evicts a warm pooled connection that has sat
@@ -876,7 +876,7 @@ type Config struct {
 
 	// AccountsFile is the path to the JSON file declaring the operator's
 	// IMAP/SMTP accounts (LoadAccountsFile / AccountsDoc). Optional: unset, or
-	// a path that does not exist, simply means "no declared accounts" — the
+	// a path that does not exist, means "no declared accounts" — the
 	// server still boots and serves mail it has already synced, and accounts
 	// can be added out of band with mailroom-admin.
 	//
@@ -941,7 +941,7 @@ func (c *Config) PublicOrigin() string {
 }
 
 // OAuthIssuerError says why OAuthIssuer is empty although a URL was given, or ""
-// when it is simply not configured or is fine.
+// when it is not configured or is fine.
 func (c *Config) OAuthIssuerError() string {
 	if c.OAuthDisabled {
 		return ""

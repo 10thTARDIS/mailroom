@@ -81,7 +81,7 @@ export function moreText(remaining: number, page: number, total: number): string
  * address rather than as a word.
  *
  * "" for a message with no `deliveredTo` (and for a value with no `@` at all,
- * which is a header we cannot interpret) — the row then simply omits it, rather
+ * which is a header we cannot interpret) — the row then omits it, rather
  * than printing a stray glyph.
  */
 export function aliasOf(deliveredTo: string | null | undefined): string {

@@ -78,7 +78,7 @@ const (
 //     at once cause ONE token-endpoint request, and all N get its result.
 //   - Cross-process (the admin CLI, a second replica): compare-and-swap on the
 //     grant's generation when a ROTATED refresh token is stored. The loser of
-//     the race keeps the access token it was issued (it is valid) and simply
+//     the race keeps the access token it was issued (it is valid) and
 //     does not store its refresh token, so a newer token is never overwritten
 //     with an older one. Microsoft does not revoke the previous refresh token
 //     on rotation, so losing is never fatal.

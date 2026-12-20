@@ -28,7 +28,7 @@
 // * EVERY CLAUSE IS OMITTED WHEN ITS FACT IS ABSENT, and several of these facts
 //   are absent for a reason worth knowing rather than a bug: `senderWarnings` and
 //   `attachmentScan` are BODY properties (jmap/types.ts EMAIL_BODY_PROPERTIES),
-//   so on a row that has only ever been fetched as part of a list they are simply
+//   so on a row that has only ever been fetched as part of a list they are
 //   not there, and the mark is not claimed. The alternative — a client-side guess
 //   — would be a warning about a sender nobody checked.
 //

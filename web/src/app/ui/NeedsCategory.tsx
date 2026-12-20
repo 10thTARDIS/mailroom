@@ -73,7 +73,7 @@ export function suggestionConfidenceDisplay(s: SuggestedLabel): {
 }
 
 /** What a batch label DID, once the server has answered — the payoff moment of
- * this surface, and the reason the group header does not simply disappear. */
+ * this surface, and the reason the group header does not merely disappear. */
 export interface QueueGroupOutcome {
   /** The QueueGroup.key this outcome belongs to — its React identity, and what
    * keeps a second answer to the same group from stacking up a second card. */
@@ -244,7 +244,7 @@ export function QueueOutcomes({
             </p>
           ) : o.verdict === "tooFewExamples" ? (
             // What the server ACTUALLY said. Not "too little in common" — the
-            // label simply has not been used enough yet, which is a different
+            // label has not been used enough yet, which is a different
             // fact and one with an obvious next step.
             <p className="hint">{t("queue.group.needMore", { needed: Math.max(o.needed ?? 1, 1) })}</p>
           ) : o.verdict === "unsettled" ? (

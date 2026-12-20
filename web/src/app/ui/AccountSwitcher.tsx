@@ -16,7 +16,7 @@
 // account's desk and the tray, all mail and every count follow — the scope is a
 // property of the screen, not a place. It is also written to the per-device
 // memory outright, because "all accounts" cannot be inferred from a route that
-// simply does not mention one (app/routing.ts setRememberedAccount).
+// does not mention one (app/routing.ts setRememberedAccount).
 //
 // THE HEALTH PANEL IS INSIDE IT. Account health used to be a ♥ button beside
 // the accounts heading opening a modal sheet. Both halves of "which accounts do

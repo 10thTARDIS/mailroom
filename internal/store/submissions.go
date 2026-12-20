@@ -680,7 +680,7 @@ func (tx *UserTx) DismissSubmission(ctx context.Context, id ulid.ULID) error {
 // wiring — set the gauge inside ReserveOutbound — leaves it reporting
 // YESTERDAY'S total all through a day on which nothing has been sent yet,
 // because app.outbound_ledger is keyed on (account_id, CURRENT_DATE) and a new
-// day simply has no row until the first send. Reading it on each sync pass
+// day has no row until the first send. Reading it on each sync pass
 // makes the reset at UTC midnight visible without a send to trigger it.
 func (tx *UserTx) OutboundSentToday(ctx context.Context, accountID ulid.ULID) (int64, error) {
 	var sent int64

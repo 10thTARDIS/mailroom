@@ -49,7 +49,7 @@ export function SnippetPicker({
 }) {
   // The signature filter and ordering live in core/snippets.ts, where they are tested
   // without a DOM — they are the rules that decide whose name goes at the bottom of a
-  // message, not presentation. Templates have no identity, so they are simply listed.
+  // message, not presentation. Templates have no identity, so they are listed.
   const offered = useMemo(
     () =>
       kind === "template"

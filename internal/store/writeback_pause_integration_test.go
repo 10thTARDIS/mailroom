@@ -26,7 +26,7 @@ import (
 // the enqueue or the listing.
 //
 // NEGATIVE CONTROL: the shadowed account in the same test queues 'suppressed', so
-// "pending" below is not simply what every account does.
+// "pending" below is not merely what every account does.
 func TestPausingSyncKeepsQueueingRealWork(t *testing.T) {
 	f := newLedgerFx(t)
 	ctx := context.Background()

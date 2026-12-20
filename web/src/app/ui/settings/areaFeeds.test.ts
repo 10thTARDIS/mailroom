@@ -145,7 +145,7 @@ describe("feedPatch — the arrays are always complete", () => {
 
 describe("labelsInNoArea", () => {
   it("does NOT report an area's own label as homeless", () => {
-    // The own label is the most firmly attached label there is; it simply is not
+    // The own label is the most firmly attached label there is; it is not
     // in `labelIds`. Reporting it would offer to assign an area to itself.
     const labels = [label(L_OWN, "Work"), label(L_A, "Receipts")];
     const got = labelsInNoArea(labels, [area({ labelId: L_OWN })]);

@@ -27,7 +27,7 @@ import (
 // given all of its Authentication-Results header values (RFC 8601). It is
 // deliberately CONSERVATIVE — it returns true only on an unambiguous failure —
 // because a legitimate personal mail server may add no auth headers at all, and
-// penalizing mail that simply lacks authentication would sink real correspondence.
+// penalizing mail that lacks authentication would sink real correspondence.
 //
 // The rule (spec §8's "auth-failing bulk sinks"):
 //

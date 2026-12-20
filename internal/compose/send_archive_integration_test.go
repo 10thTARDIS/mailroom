@@ -192,7 +192,7 @@ func TestSendAndArchiveDoesNotArchiveACancelledSend(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
-	sender := &fakeSender{t: t} // a cancelled send must never reach SMTP
+	sender := &fakeSender{t: t} // a canceled send must never reach SMTP
 	w := NewSendWorker(f.st, f.blobs, fakeKeys{}, sender, nil)
 	if err := w.Handle(ctx, f.job(subID)); err != nil {
 		t.Fatalf("Handle: %v", err)

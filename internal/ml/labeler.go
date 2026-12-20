@@ -121,7 +121,7 @@ func Decide(confidence float64, reasons []FeatureContribution) LabelVerdict {
 // whatever it was given — so it needs enough examples to be about the category
 // rather than about the handful of messages it happened to see.
 //
-// Below this the label simply has no model, and every message abstains into the
+// Below this the label has no model, and every message abstains into the
 // needs-a-category surface. That is the correct behavior, not a degraded one:
 // with too little evidence, asking IS the right answer.
 const MinLabelTrainSamples = 8
@@ -161,7 +161,7 @@ type LabelExample struct {
 // is the rule inducer's job (`alias =` / `fromDomain =` rules); this model
 // exists solely for mail from senders it has NOT seen, where identity features
 // can contribute nothing but memorization. Serving needs no change: a model
-// trained without these keys simply has no weight for them at score time.
+// trained without these keys has no weight for them at score time.
 func labelModelFeatures(fv FeatureVector) FeatureVector {
 	out := make(FeatureVector, len(fv))
 	for k, v := range fv {

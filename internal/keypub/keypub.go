@@ -15,7 +15,7 @@
 //     mailroom_wkd: a role that owns NO TABLES, holds column-level SELECT on
 //     exactly the public columns of app.identities and app.user_keys, and is
 //     used by nothing else in the database. private_key_ct, dek_id and
-//     envelope_ver are simply not granted, so rewriting the function body to
+//     envelope_ver are not granted, so rewriting the function body to
 //     select them fails at runtime with `permission denied`. Rewriting THIS file
 //     cannot widen it either: everything here goes through that one function.
 //

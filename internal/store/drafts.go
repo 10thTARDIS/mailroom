@@ -971,7 +971,7 @@ type expungePayload struct {
 // and merged \Draft back onto a message the user had just sent (#146's symptom).
 //
 // IT ONLY EVER DEFERS. Nothing is deleted here or because of this; the caller
-// simply does not record the copy yet. Its scope is deliberately the expunge's
+// does not record the copy yet. Its scope is deliberately the expunge's
 // own: same account, same mailbox, same Message-ID — so it cannot reach a copy
 // the expunge would not itself remove — and only while that expunge is live:
 //
@@ -1344,7 +1344,7 @@ type appendPayload struct {
 // makes hard delete safe (#418 item 2).
 //
 // app.writeback_intents.message_id has always existed, with a foreign key and
-// ON DELETE CASCADE — this path simply never set it, so an APPEND was an
+// ON DELETE CASCADE — this path never set it, so an APPEND was an
 // orphan. HardDeleteMessage deletes the message row and THEN reclaims the blob,
 // so with the column populated the cascade removes the intent first and the
 // reclaim is safe. Without it, the intent survived its own message and could

@@ -24,7 +24,7 @@ import (
 // STRICTLY FAIL-SOFT, like the rules and the classifier: the store call is
 // savepoint-guarded, and an error is logged and swallowed — indexing a
 // calendar can never abort the ingest of the mail it is about. A message whose
-// calendar is unreadable, too large, a REPLY, or names no organizer is simply
+// calendar is unreadable, too large, a REPLY, or names no organizer is
 // not indexed: its card still renders from the bytes.
 //
 // It never responds to anything. Answering is Email/replyToInvite, which only

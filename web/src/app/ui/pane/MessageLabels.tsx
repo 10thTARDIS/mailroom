@@ -6,7 +6,7 @@
 //
 // One row, under the meta line, and it answers a question the pane could not
 // answer before at all: WHERE IS THIS FILED. The reading pane knew about
-// provenance ("labeled by the rule X") and about suggestions, but never simply
+// provenance ("labeled by the rule X") and about suggestions, but never
 // showed the labels the message carries — so the only way to see them was to
 // open the label menu, which is a dialog for CHANGING them.
 //

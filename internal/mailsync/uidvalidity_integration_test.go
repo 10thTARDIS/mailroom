@@ -8,7 +8,7 @@
 // longer the one it was: the folder was deleted and recreated, restored from
 // backup, or migrated. Every UID we hold for it becomes meaningless. Mailroom
 // retires the old generation and re-fetches the mailbox from UID 1 — and, until
-// #88, a message that did not come back was simply left holding retired rows,
+// #88, a message that did not come back was left holding retired rows,
 // which are invisible to membership, to Email/query, to mailboxIds and to the
 // mailbox counts, with trashed_at NULL and not one change_log row anywhere. It
 // stopped existing and nobody was told. Mail that vanishes with no trace is the
@@ -317,7 +317,7 @@ func TestLiveUIDValidityRollWithAPartialRefetchSoftDeletesNothing(t *testing.T) 
 	}
 
 	// And a HEALTHY pass finishes it — which proves the refusal above was caused by
-	// the injected fault and not by the messages simply being there.
+	// the injected fault and not by the messages being there.
 	sum = f.syncOnce(t)
 	if len(sum.Errors) != 0 {
 		t.Fatalf("healthy sync errors: %v", sum.Errors)

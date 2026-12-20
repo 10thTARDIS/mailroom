@@ -388,7 +388,7 @@ echo "--- mailroom (dev-auth, syncing the dovecot account)"
 #
 # Whether the app won that race was pure timing: locally it reaches reconcile
 # ~250ms BEFORE the first cp lands (measured: `docker run -d` returned 17.258,
-# "http server listening" 17.292, cp#1 landed 17.581), so the file was simply
+# "http server listening" 17.292, cp#1 landed 17.581), so the file was
 # absent and the later restart did the real work. A loaded runner only has to be
 # a few hundred ms slower to boot for the same script to fail. Feeding a created
 # container removes the window rather than making it smaller — there is no
@@ -766,7 +766,7 @@ if printf '%s' "$BROWSER_OUT" | grep -q "^DONE"; then
   # ⚠ THE TWO ABOVE AND BELOW ARE A MATCHED PAIR, and neither is worth anything
   # alone. Together they say: allowing remote content loads the picture and does
   # NOT load the beacon (#55 increment 2). Without the line above, this one would
-  # also pass if the opt-in were simply broken and nothing loaded at all.
+  # also pass if the opt-in were broken and nothing loaded at all.
   printf '%s' "$BROWSER_OUT" | grep -q "BEACON_ATTEMPTED_WHEN_ALLOWED=false" && pass "the 1x1 tracking pixel was NOT fetched even with remote content allowed" || fail "a tracking pixel was fetched once remote content was allowed — the suppression is not working"
   # #675. The first two are the positive control: the app really opened the
   # message, really fetched and decoded its displayed inline image. Without

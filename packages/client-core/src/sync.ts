@@ -129,7 +129,7 @@ const DEFAULT_POLL_MS = 10_000;
 
 /** Ask the server to ping the push stream this often (seconds). It keeps a proxy
  * from silently dropping an idle stream, which would otherwise look to us like a
- * connection that is up and simply has nothing to say. */
+ * connection that is up and has nothing to say. */
 const PUSH_PING_SECONDS = 30;
 
 /** SearchSnippet/get is capped server-side (internal/api/search.go maxSnippets). */

@@ -39,7 +39,7 @@ import (
 //
 // Not applied when: the message Needs sorting (AreaID nil), it resolved BY
 // LABEL (already written down), or the row already existed. None of those is
-// an error — applied is simply false, and the two exported wrappers below
+// an error — applied is false, and the two exported wrappers below
 // decide what "nothing happened" means for their own change_log obligations.
 func (tx *UserTx) applyAreaLabel(ctx context.Context, msgID ulid.ULID) (areaID *ulid.ULID, applied bool, err error) {
 	res, err := tx.ResolveAreas(ctx, []ulid.ULID{msgID})

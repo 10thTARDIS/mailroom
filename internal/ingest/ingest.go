@@ -1449,7 +1449,7 @@ func suggestionReasons(ctx context.Context, reasons []ml.FeatureContribution) []
 //     returned, so a scoring failure can NEVER abort the ingest or lose mail.
 //
 // The message is already inserted; the score is additive operational data that
-// appends NO change_log row of its own and simply rides along with the
+// appends NO change_log row of its own and rides along with the
 // Email-create change the caller appends next.
 func (in *Ingestor) scoreMessage(ctx context.Context, tx *store.UserTx, userID, msgID ulid.ULID, proj projection, parsed *mime.Message, prov Provenance, addressed string) {
 	if in.scorer == nil {
@@ -1479,7 +1479,7 @@ func (in *Ingestor) scoreMessage(ctx context.Context, tx *store.UserTx, userID, 
 // Addresses are normalized through the same store helpers the replay path uses,
 // so the from:/dom:/alias: keys are byte-identical across the two paths. The
 // sender's contact frequency is best-effort: a lookup error leaves the sender
-// simply "unknown", never failing the (already best-effort) scoring.
+// "unknown", never failing the (already best-effort) scoring.
 func (in *Ingestor) mlFacts(ctx context.Context, tx *store.UserTx, proj projection, parsed *mime.Message, prov Provenance, addressed string) ml.MessageFacts {
 	sender := store.NormalizeAddress(proj.FromAddress)
 	facts := ml.MessageFacts{

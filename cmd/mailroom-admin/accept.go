@@ -46,7 +46,7 @@ import (
 //
 // It is worth being precise about what collateral means now, because it changed.
 // While a mailbox is mostly unlabelled, collateral is a BLAST RADIUS — mail the
-// rule would newly label, most of which is probably correct and simply never got
+// rule would newly label, most of which is probably correct and never got
 // filed — and scoring it as error is meaningless (#175). On a mailbox that has
 // been worked through, unlabelled mail is genuinely unclassified, and collateral
 // approaches a real error count. So the threshold means different things at
@@ -515,7 +515,7 @@ func isSuperset(a, b map[string]bool) bool {
 // keys on. It has to be BOTH readable in the rules list and distinct per
 // proposal — a label with three rules cannot have them all called "Shop
 // (suggested)", because the name is UNIQUE per user and the second create would
-// simply fail.
+// fail.
 func ruleName(label string, c rules.Condition) string {
 	desc := strings.TrimSuffix(strings.TrimPrefix(describe(c), "("), ")")
 	name := label + ": " + desc

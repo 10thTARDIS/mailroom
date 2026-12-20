@@ -717,7 +717,7 @@ func (a *attachAgg) print(users int, current clamd.Version) {
 	// to 100 MB — a label wrong by 4x on an AUDIT SURFACE, whose whole value is
 	// that its statements can be trusted. The count was always computed from the
 	// constant, so nothing was ever miscounted; a reader asking whether a 40 MB
-	// attachment would be refused simply got a confident wrong answer from the
+	// attachment would be refused got a confident wrong answer from the
 	// label and a silent right one from the number.
 	fmt.Printf("  over clamd's %d MB limit       %d  ", clamdStreamMaxLength/(1024*1024), a.overClamd)
 	if a.overClamd == 0 {

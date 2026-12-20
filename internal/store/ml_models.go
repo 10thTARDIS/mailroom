@@ -266,7 +266,7 @@ func (tx *UserTx) PruneModelVersions(ctx context.Context, kind string, keepN int
 
 	// 4. De-duplicate victim hashes and hand them to the ONE shared guard, which
 	// runs AFTER the delete above so it sees the surviving ml_models rows — a
-	// hash another version still references simply does not come back.
+	// hash another version still references does not come back.
 	seen := make(map[string]struct{}, len(victimHashes))
 	candidates := make([][]byte, 0, len(victimHashes))
 	for _, h := range victimHashes {

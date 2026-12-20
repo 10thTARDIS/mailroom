@@ -252,7 +252,7 @@ func TestTrainLabelerDoesNotReorderInput(t *testing.T) {
 // mailer domains, so a held-out domain still shares identity with the fit set.
 // Rather than grouping by alias too (which fuses groups through any shared
 // alias — a catchall's primary address would collapse the corpus), the model
-// simply never consumes `from:`/`dom:`/`alias:`. Trained where identity is the
+// never consumes `from:`/`dom:`/`alias:`. Trained where identity is the
 // ONLY separator, it must learn nothing.
 func TestTrainLabelerCannotLearnIdentity(t *testing.T) {
 	id := ulid.MustParse("01KYJ2CC0HQHJFG2W885DFNHGN")

@@ -51,7 +51,7 @@ func TestPageRenders(t *testing.T) {
 		t2("signin.tagline"),
 		`href="/auth/start"`,
 		`<h1`,
-		`role="group"`, // the theme control, labelled
+		`role="group"`, // the theme control, labeled
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page does not contain %q", want)

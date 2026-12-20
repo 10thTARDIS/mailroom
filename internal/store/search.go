@@ -70,7 +70,7 @@ type IndexAttachment struct {
 
 // IndexMessages returns the index projections for the requested ids. Ids that do
 // not resolve (destroyed, or another user's — indistinguishable by design) are
-// simply absent from the result.
+// absent from the result.
 func (tx *UserTx) IndexMessages(ctx context.Context, ids []ulid.ULID) ([]IndexMessage, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -151,7 +151,7 @@ func (tx *UserTx) IndexMessages(ctx context.Context, ids []ulid.ULID) ([]IndexMe
 
 // attachIndexLabels fills in each message's label ids. The index stores label
 // IDS, not names: a rename then costs no reindex, and a delete (which
-// deliberately does not fan out per-Email change rows — see DeleteLabel) simply
+// deliberately does not fan out per-Email change rows — see DeleteLabel)
 // leaves an id that no longer resolves, rather than a stale name that still
 // matches.
 func (tx *UserTx) attachIndexLabels(ctx context.Context, idStrs []string, byID map[ulid.ULID]*IndexMessage) error {

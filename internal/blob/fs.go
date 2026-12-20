@@ -148,7 +148,7 @@ func (s *FSBlobStore) Put(ctx context.Context, userID ulid.ULID, dek []byte, r i
 
 	if err := os.Rename(tmpPath, dest); err != nil {
 		// Lost a race with a concurrent Put of the same content (or, on
-		// platforms where rename does not replace an existing file, simply
+		// platforms where rename does not replace an existing file,
 		// found it already there): the existing file is an equally valid
 		// ciphertext for the same plaintext, so this is still success.
 		if _, statErr := os.Stat(dest); statErr == nil {

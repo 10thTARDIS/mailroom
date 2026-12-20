@@ -284,7 +284,7 @@ describe("headerStateParts", () => {
     };
     expect(headerStateParts(withRetry, NOW)).toContain("retrying every 4 min");
     // Which is what the app passes today — Account/getHealth reports no
-    // cadence — so the sentence simply stops one clause earlier.
+    // cadence — so the sentence stops one clause earlier.
     const without: HeaderState = { kind: "stale", account: "Work", lagSeconds: 60 };
     expect(headerStateParts(without, NOW).join(" ")).not.toContain("retrying");
   });

@@ -259,7 +259,7 @@ func TestSubaddressAuthorizationIgnoresMessageHeaders(t *testing.T) {
 		}
 
 		// THE CONTROL, so the assertion above is not passing because
-		// MatchVerifiedAddress simply never matches anything: put the user's own
+		// MatchVerifiedAddress never matches anything: put the user's own
 		// subaddress last, behind the same forged candidates, and it is found.
 		si, ok, err := tx.MatchVerifiedAddress(ctx, append(append([]string{}, forged...), "me+shop@plain.example.com"))
 		if err != nil {

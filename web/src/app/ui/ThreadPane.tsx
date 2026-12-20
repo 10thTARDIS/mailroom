@@ -222,7 +222,7 @@ export function HtmlBody({
   // records nothing.
   const [override, setOverride] = useState<boolean | null>(null);
   const allowRemote = override ?? allowedBy !== null;
-  // A click here only sets the override. With the image proxy on, the server has
+  // The click only sets the override. With the image proxy on, the server has
   // to be told the user asked for THIS message (ADR-026 §3c), and the effect
   // that fetches the images does that and WAITS for it (#667) — it used to be
   // fired from here and not awaited, so the first images could be asked for
@@ -335,7 +335,7 @@ export function HtmlBody({
       if (typeof data.height !== "number" || !Number.isFinite(data.height)) return;
       setHeight(Math.min(Math.max(Math.ceil(data.height), 0), MAX_FRAME_HEIGHT));
       // The natural width (#801), the same bounded-integer treatment; a message
-      // that does not send one (an older reporter) simply never scales.
+      // that does not send one (an older reporter) never scales.
       if (typeof data.width === "number" && Number.isFinite(data.width)) {
         setContentWidth(Math.min(Math.max(Math.ceil(data.width), 0), MAX_FRAME_WIDTH));
       }

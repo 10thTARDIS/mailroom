@@ -60,7 +60,7 @@ export interface Suggestion {
  *
  * The list is duplicated from the session's `operators` deliberately: the server names
  * them, but only a human can say what each is FOR, and a suggestion with no explanation
- * teaches nothing. If the server ever advertises one that is missing here it simply is
+ * teaches nothing. If the server ever advertises one that is missing here it is
  * not suggested — which is the safe direction, since suggesting an operator the server
  * does not implement would produce a query that silently matches nothing. */
 export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [

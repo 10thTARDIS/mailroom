@@ -688,7 +688,7 @@ func TestScanBackfillSplitsHandFiledFromRuleFiledSkips(t *testing.T) {
 		// Exactly ONE filed only by a rule.
 		{ID: ulid.Make(), From: "deals@shop.example", Subject: "Sale", HasAnyLabel: true},
 		// One uncategorised, so `rows` is non-zero and the fixture cannot be
-		// satisfied by a scanBackfill that simply skips everything.
+		// satisfied by a scanBackfill that skips everything.
 		{ID: ulid.Make(), From: "deals@shop.example", Subject: "Sale"},
 	}
 

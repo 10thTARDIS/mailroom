@@ -464,7 +464,7 @@ describe("colour palettes", () => {
     expect(document.activeElement).toBe(buttons[1]);
     await key("ArrowLeft");
     await key("ArrowLeft");
-    expect(document.activeElement).toBe(buttons[buttons.length - 1]); // wraps to Remove colour
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]); // wraps to Remove color
     await key("Home");
     expect(document.activeElement).toBe(buttons[0]);
     await key("End");

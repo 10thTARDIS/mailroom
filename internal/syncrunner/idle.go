@@ -160,7 +160,7 @@ func (r *Runner) reconcileIdle(ctx context.Context, userID ulid.ULID, active map
 }
 
 // launchIdleWatcher runs one account's watcher in its own goroutine, recovering
-// a panic so a single account can never crash the process — the account simply
+// a panic so a single account can never crash the process — the account
 // falls back to poll-only.
 func (r *Runner) launchIdleWatcher(ctx context.Context, userID ulid.ULID, acct store.Account, wg *stdsync.WaitGroup) {
 	wg.Add(1)

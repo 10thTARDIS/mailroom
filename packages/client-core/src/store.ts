@@ -188,7 +188,7 @@ export type ConnState = "connecting" | "online" | "offline" | "unauthenticated" 
  * 6).
  *
  * `transport` — the request never produced a JMAP response: the network, a
- * 5xx, unparseable bytes (JmapTransportError). Nothing was refused; we simply
+ * 5xx, unparseable bytes (JmapTransportError). Nothing was refused; we
  * did not reach the server, and the honest sentence is "offline".
  * `server` — the server answered and said no (a method error, a summary that
  * came back with an error beside it). We are connected; one thing failed.
@@ -442,7 +442,7 @@ export class MailStore {
     try {
       this.storage.setItem(OVERLAY_KEY, JSON.stringify(this.state.overlay));
     } catch {
-      // A full/blocked storage must never break the UI: the overlay simply
+      // A full/blocked storage must never break the UI: the overlay
       // stops surviving reloads.
     }
   }
@@ -764,7 +764,7 @@ export class MailStore {
 
   /** Records a mute the server has already ACCEPTED (#51). Unlike the Email
    * overlay this is not optimistic — Thread/set is sent directly and awaited, so
-   * by the time this runs the change is real and simply needs reflecting until
+   * by the time this runs the change is real and needs reflecting until
    * the next Thread/get. */
   applyThreadMuted(id: Id, muted: boolean): void {
     const cur = this.state.threads[id];
@@ -1476,7 +1476,7 @@ function labelIdByAtom(labels: Record<Id, Label>): Map<string, Id> {
  *
  * Starts from the server's own `labelIds`. A server (or a projection) that did
  * not send it falls back to the mirrored labels readable from `keywords`,
- * which is honest about what is knowable: local labels are then simply unknown.
+ * which is honest about what is knowable: local labels are then unknown.
  * Pending KEYWORD changes to mirrored labels are folded in through their atoms,
  * and pending label-by-id changes on top — so a toggle shows on the keystroke
  * whichever path carried it.

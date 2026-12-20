@@ -1440,7 +1440,7 @@ func (tx *UserTx) emailQueryWhere(ctx context.Context, q EmailQuery, bind func(a
 
 // orderTerm is one ORDER BY key: an expression plus its OWN direction and
 // NULLS placement (the priority bucket's DESC and the confidence bucket's
-// NULLS LAST do not simply follow the query's direction). Kept as a slice,
+// NULLS LAST do not merely follow the query's direction). Kept as a slice,
 // built ONCE by emailOrderTerms, rather than assembled as one string: when
 // q.CollapseThreads is set, the window that picks each thread's
 // representative and the outer SELECT that returns the page both have to
@@ -1707,7 +1707,7 @@ type EmailUpdate struct {
 	Junk *bool
 	// Pinned is the local-only pin (spec §6, #51). Unlike the flags above it
 	// generates NO writeback intent — there is no \Pinned IMAP flag, so §6's
-	// "with writeback where representable" simply does not reach it. It still
+	// "with writeback where representable" does not reach it. It still
 	// appends the Email change_log row, because it IS JMAP-visible state that
 	// other devices must see.
 	Pinned *bool

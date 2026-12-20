@@ -30,7 +30,7 @@
  *
  * A custom type, not `text/plain`: a mail id list dropped into a text field elsewhere on the
  * page — or into another application — would be meaningless leakage, and a custom type is
- * simply not offered to those. */
+ * not offered to those. */
 export const DRAG_MIME = "application/x-mailroom-emails";
 
 /** What a drop target is. `label` files; `role` moves between folders. */

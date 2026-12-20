@@ -63,7 +63,7 @@ export interface StripModel {
  *
  * `scan` is the message's `attachmentScan` — null for a message with no
  * projected parts, which is NOT an all-clear (see the type's doc comment) and
- * simply means nothing is marked held.
+ * means nothing is marked held.
  */
 export function stripItems(
   parts: readonly EmailBodyPart[],

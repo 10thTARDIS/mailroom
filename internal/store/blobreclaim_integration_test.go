@@ -617,7 +617,7 @@ func TestBlobRowCensusCountsACachedProxiedImage(t *testing.T) {
 	}
 
 	// The control: a blob nothing at all references. Without it, a census that
-	// simply stopped counting orphans would pass the assertion below.
+	// stopped counting orphans would pass the assertion below.
 	orphanSum := sha256.Sum256([]byte("a genuine orphan " + NewULID().String()))
 	seedBareBlob(t, ctx, h, a.ID, orphanSum[:])
 

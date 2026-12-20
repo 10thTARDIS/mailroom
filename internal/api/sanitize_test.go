@@ -982,7 +982,7 @@ func TestEventHandlersAreStrippedByTheirOwnRule(t *testing.T) {
 	//    satisfy the first half forever.
 	got := sanitizeAttrs("div", []html.Attribute{
 		{Key: "onclick", Val: "alert(1)"},
-		{Key: "OnError", Val: "alert(2)"}, // case is normalised before the check
+		{Key: "OnError", Val: "alert(2)"}, // case is normalized before the check
 		{Key: "onmouseover", Val: "alert(3)"},
 		{Key: "title", Val: "a tooltip"},
 	}, false, nil, nil)

@@ -620,7 +620,7 @@ func TestLoggableHostIsTheRegistrableDomainOnly(t *testing.T) {
 // TestProxyFailureLogNeverCarriesASubdomainToken is the negative control for
 // M2 through the handler: a token in a subdomain label reaches neither the log
 // line nor the outcome, and the registrable domain does (so the line is not
-// simply empty).
+// empty).
 func TestProxyFailureLogNeverCarriesASubdomainToken(t *testing.T) {
 	const tokenURL = "https://r-SUBTOKEN922.img.tracker.example/a.png"
 	h := newProxyHarness(t, ProxyConfig{}, stubFetcher{resp: imgResp(403, "text/html", "no")}, "")

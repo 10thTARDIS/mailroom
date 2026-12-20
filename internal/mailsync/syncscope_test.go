@@ -129,7 +129,7 @@ func TestScopeOffAlsoSkipsTheAdditiveBackfill(t *testing.T) {
 //
 // This is what makes off a preference rather than a slow way to lose a folder,
 // and it is worth a test because nothing in the engine treats re-enabling as an
-// event — it simply stops matching the skip, and the ordinary machinery has to be
+// event — it stops matching the skip, and the ordinary machinery has to be
 // enough on its own.
 func TestScopeBackToFullCatchesUp(t *testing.T) {
 	sess := &fakeSession{

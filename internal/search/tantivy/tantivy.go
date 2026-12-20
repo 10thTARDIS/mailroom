@@ -380,7 +380,7 @@ func (b *backend) Close() error {
 // Search compiles Mailroom's AST into Tantivy's query JSON and runs it.
 func (b *backend) Search(_ context.Context, q search.Query) (search.Result, error) {
 	// Expanded FOR THIS INDEX'S SCHEMA: an index still on an older schema is
-	// asked only the questions it can answer (free text and body: simply leave out
+	// asked only the questions it can answer (free text and body: leave out
 	// the attachment-text branch), and refuses with ErrIndexUpgrading the ones it
 	// cannot (attachment:).
 	root := search.ExpandFor(q, b.version)

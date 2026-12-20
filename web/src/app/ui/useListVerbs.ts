@@ -68,7 +68,7 @@ import { paneLeaveVerdict } from "./compose/sendArchive";
 import type { PendingPaneLeave } from "./compose/sendArchive";
 
 /**
- * The composer's note that a Send & archive has closed out the conversation in
+ * The composer's record that a Send & archive has closed out the conversation in
  * the reading pane (#648; ./compose/sendArchive.ts `paneToLeaveAfterSend`).
  *
  * Module state, like ComposeRoute's `adoptedDrafts`, because it has to cross

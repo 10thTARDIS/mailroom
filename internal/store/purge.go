@@ -181,7 +181,7 @@ func (tx *UserTx) DeferPurgeDeadline(ctx context.Context, messageID ulid.ULID) (
 	}
 	if tag.RowsAffected() == 0 {
 		// Restored or hard-deleted between the due scan and here. Not an error —
-		// it simply is not a purge candidate any more.
+		// it is not a purge candidate any more.
 		return time.Time{}, nil
 	}
 	return until, nil
@@ -579,7 +579,7 @@ func (tx *UserTx) HardDeleteMessage(ctx context.Context, messageID ulid.ULID, no
 	// started deleting threads would be a new delete, and mail safety says no).
 	//
 	// thread_id is nullable (ON DELETE SET NULL from app.threads), so a message
-	// with no thread simply owes no row.
+	// with no thread owes no row.
 	if threadID != nil {
 		tid, perr := ulid.Parse(*threadID)
 		if perr != nil {

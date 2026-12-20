@@ -231,7 +231,7 @@ func (a *API) userKeyGet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 		// a user's own key count is a handful, never a list worth paginating —
 		// this ALSO doubles as the source `state` hashes below, and as the map
 		// a by-id request resolves against, so a key belonging to another user
-		// (or an id that never existed) is simply absent, exactly like every
+		// (or an id that never existed) is absent, exactly like every
 		// other cross-user /get in this package.
 		all, err = tx.ListUserKeys(ctx)
 		if err != nil {
