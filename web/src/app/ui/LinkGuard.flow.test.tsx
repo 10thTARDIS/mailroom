@@ -229,7 +229,7 @@ describe("the page's own controls", () => {
   it("takes no address from its own URL", async () => {
     emailGet.mockResolvedValue({ list: [{ id: EMAIL, linkFindings: [ENTRY] }], notFound: [] });
     await openWarning(`#/go/${EMAIL}/1/0?u=https%3A%2F%2Fattacker.example%2F&url=https://attacker.example/`);
-    expect(host.innerHTML).not.toContain("attacker.example");
+    expect(new XMLSerializer().serializeToString(host)).not.toContain("attacker.example");
   });
 
   it("shows the decoded and the wire form of an international name, without accusing it", async () => {
