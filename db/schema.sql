@@ -2028,6 +2028,36 @@ CREATE POLICY dsn_events_isolation ON app.dsn_events
   WITH CHECK (user_id = app.current_user_id());
 CREATE INDEX dsn_by_origin ON app.dsn_events (user_id, origin_message_id);
 
+-- Read receipts (MDNs) that came back about mail we sent (migration 00115,
+-- RFC 8098). The sibling of dsn_events: a row exists only when the MDN names a
+-- message sent through Mailroom; `verified` says whether its From was
+-- authenticated and is an address the message went to.
+CREATE TABLE app.mdn_events (
+  id                   app.ulid PRIMARY KEY,
+  user_id              app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  origin_message_id    app.ulid REFERENCES app.messages(id) ON DELETE SET NULL,   -- the message we sent
+  origin_submission_id app.ulid REFERENCES app.submissions(id) ON DELETE SET NULL,
+  mdn_message_id       app.ulid REFERENCES app.messages(id) ON DELETE SET NULL,   -- the MDN itself
+  recipient            citext NOT NULL,       -- the envelope recipient it matched
+  verified             boolean NOT NULL DEFAULT false, -- the From was authenticated AND is a recipient
+  disposition          text NOT NULL,         -- RFC 8098 disposition type
+  action_mode          text,                  -- manual-action | automatic-action, as the sender wrote it
+  sending_mode         text,
+  reported_at          timestamptz NOT NULL,  -- the MDN's Date, never later than ingest
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT mdn_events_disposition CHECK
+    (disposition IN ('displayed', 'dispatched', 'processed', 'deleted', 'denied', 'failed'))
+);
+CREATE UNIQUE INDEX mdn_events_one_per_mdn ON app.mdn_events (user_id, mdn_message_id);
+CREATE INDEX mdn_by_origin ON app.mdn_events (user_id, origin_message_id);
+CREATE INDEX mdn_by_submission ON app.mdn_events (user_id, origin_submission_id);
+ALTER TABLE app.mdn_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.mdn_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY mdn_events_isolation ON app.mdn_events
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
 -- ----------------------------------------------------------------------------
 -- 9. Triage & ML
 -- ----------------------------------------------------------------------------
@@ -5388,6 +5418,7 @@ GRANT SELECT, INSERT ON app.learned_sender_events TO mailroom_app;
 -- Extracted attachment text (migration 00106): replaced when re-extracted, deleted
 -- when the setting goes off.
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.attachment_text TO mailroom_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.mdn_events TO mailroom_app;
 
 -- Local DKIM verdicts (#776): written once with the message, gone with it; no UPDATE.
 GRANT SELECT, INSERT, DELETE ON app.message_local_auth TO mailroom_app;
@@ -5517,3 +5548,39 @@ $$;
 
 REVOKE ALL ON FUNCTION app.base_subject_raw(text), app.base_subject(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.base_subject_raw(text), app.base_subject(text) TO mailroom_app, mailroom_admin;
+
+-- Junk evidence (ADR-064, migration 00114).
+-- The user's own junk decisions, kept as evidence (ADR-064 section 2 and 8).
+-- One row per move INTO Junk ('junk') or OUT of it ('notJunk') that the user
+-- made on a browser session or a signed-in app device. Nothing reads these rows
+-- yet: they are recorded from now so junk learning starts with history.
+--
+-- NOT JMAP-visible: no change_log row is appended for an insert here, on
+-- purpose. The load-bearing invariant covers mutations of JMAP-visible objects
+-- (messages, mailboxes, labels, threads, identities, contacts, submissions);
+-- this table is private bookkeeping no client can query or sync.
+CREATE TABLE app.junk_evidence (
+  id         app.ulid PRIMARY KEY,
+  user_id    app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  account_id app.ulid NOT NULL REFERENCES app.accounts(id) ON DELETE CASCADE,
+  message_id app.ulid NOT NULL REFERENCES app.messages(id) ON DELETE CASCADE,
+  -- The message's From address, lowercased; '' when it has none.
+  sender     text NOT NULL DEFAULT '',
+  direction  text NOT NULL CHECK (direction IN ('junk', 'notJunk')),
+  source     text NOT NULL CHECK (source IN ('markJunk', 'notJunk', 'move')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE app.junk_evidence ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.junk_evidence FORCE ROW LEVEL SECURITY;
+CREATE POLICY junk_evidence_isolation ON app.junk_evidence
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+-- Append-only from the app: rows leave only with their account or message
+-- (ON DELETE CASCADE), or the reset that comes with the learning build.
+GRANT SELECT, INSERT ON app.junk_evidence TO mailroom_app;
+CREATE INDEX junk_evidence_by_account
+  ON app.junk_evidence (user_id, account_id, created_at);
+-- Cascades from a message delete use this.
+CREATE INDEX junk_evidence_by_message
+  ON app.junk_evidence (user_id, message_id);

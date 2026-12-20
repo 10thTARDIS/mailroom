@@ -29,6 +29,8 @@ export type BlobId = string;
 export const CAP_CORE = "urn:ietf:params:jmap:core";
 export const CAP_MAIL = "urn:ietf:params:jmap:mail";
 export const CAP_SUBMISSION = "urn:ietf:params:jmap:submission";
+/** RFC 9007 read receipts: MDN/send, MDN/parse. Mailroom sends one only when asked. */
+export const CAP_MDN = "urn:ietf:params:jmap:mdn";
 export const CAP_LABELS = "urn:mailroom:labels";
 export const CAP_COMPOSE = "urn:mailroom:compose";
 export const CAP_SEARCH = "urn:mailroom:search";
@@ -688,6 +690,7 @@ export const MAILROOM_USING: readonly string[] = [
   CAP_CORE,
   CAP_MAIL,
   CAP_SUBMISSION,
+  CAP_MDN,
   CAP_LABELS,
   CAP_COMPOSE,
   CAP_SEARCH,
@@ -853,6 +856,36 @@ export interface GetArgs {
   fetchTextBodyValues?: boolean;
   fetchHTMLBodyValues?: boolean;
   maxBodyValueBytes?: number;
+  /**
+   * urn:mailroom:linkwarnings (ADR-063): ask the server to rewrite the HTML
+   * anchors that carry a `warn` finding to `/go/<emailId>/<partId>/<n>`, the
+   * warning page. Off by default; honoured by `Email/get` only, and a server
+   * with no signal set to warn returns the same HTML with or without it. Only
+   * the reading pane names it: every other reader wants the real hrefs.
+   */
+  guardLinks?: boolean;
+}
+
+/** One signal that fired on a link (urn:mailroom:linkwarnings). `signal` is
+ * open-ended: a client must tolerate names it does not know. */
+export interface LinkFinding {
+  signal: string;
+  strength: "warn" | "annotate";
+}
+
+/** One http(s) link of a body part, with what Mailroom found about it. `href`
+ * is the real destination; `host` is the host as a reader sees it (`xn--`
+ * labels decoded). */
+export interface LinkEntry {
+  partId: string;
+  type: string;
+  index: number;
+  href: string;
+  host: string;
+  /** The registrable domain by the public suffix list (ASCII form); "" for an
+   * IP literal. Older servers omit it. */
+  domain?: string;
+  findings: LinkFinding[];
 }
 
 export interface GetResult<T> {
@@ -1738,6 +1771,29 @@ export type CannotReplyReason =
   | "noUid"
   | "notAddressedToYou";
 
+/** Email.receiptRequest: an incoming message's request for a read receipt. */
+export interface ReceiptRequest {
+  address: string | null;
+  name: string | null;
+  answerable: boolean;
+  /** Why it must not be offered: multipleAddresses, invalidAddress,
+   * returnPathMismatch, isReport, junk, trashed, ownMessage or answered. */
+  problem: string | null;
+}
+
+/** One entry of Email.receipts: an answer that came back to a sent message. */
+export interface Receipt {
+  recipient: string;
+  /** True only when the answer came from an authenticated address the message
+   * was sent to. False is somebody's CLAIM, and is shown as one. */
+  verified: boolean;
+  type: "displayed" | "dispatched" | "processed" | "deleted" | "denied" | "failed";
+  actionMode: string | null;
+  reportedAt: string;
+  emailId: Id | null;
+  blobId: BlobId | null;
+}
+
 /** Email.calendarInvite (urn:mailroom:calendar, #725). Either a `problem`
  * (the calendar was there and could not be read — never confused with "no
  * calendar", which is null) or the invitation. */
@@ -1892,6 +1948,9 @@ export interface Email {
    * core/senderWarnings.ts — away from the JSX, under test, for the same reason
    * senderAuthNotice does. Body-only: absent from the list-view property set. */
   senderWarnings?: SenderWarningRaw[] | null;
+  /** urn:mailroom:linkwarnings: the message's http(s) links with their findings,
+   * `null` when the stored bytes could not be read. Only when asked for. */
+  linkFindings?: LinkEntry[] | null;
   /** urn:mailroom:pgp (#47 6b, ADR-037): the stored message is RFC 3156
    * PGP/MIME encrypted. Body-only. */
   encrypted?: boolean;
@@ -1917,6 +1976,14 @@ export interface Email {
    * cancellation or reply this message carries, parsed on the server; null when
    * it carries no calendar. Body-only: the card is in the reading pane. */
   calendarInvite?: CalendarInvite | null;
+  /** Mailroom extension (urn:mailroom:compose, RFC 8098): the read receipt this
+   * message asks for, or null when it asks for none (or is the user's own).
+   * `answerable` false means it must not be offered (`problem` says why). */
+  receiptRequest?: ReceiptRequest | null;
+  /** Mailroom extension (urn:mailroom:compose): for a message the user sent, the
+   * receipts that came back, newest first. Only a `verified` one may be shown as
+   * fact; the rest are claims. */
+  receipts?: Receipt[];
   /** Mailroom extension (urn:mailroom:rules, #169): the classifier's open
    * questions about this message, or null when it has none — which is the
    * overwhelming majority of mail. Read-only; the way to answer is to apply a
@@ -2136,6 +2203,11 @@ export const EMAIL_BODY_PROPERTIES = [
   // calendar-part search of the blob loadBodies already parsed, and only the
   // reading pane shows it.
   "calendarInvite",
+  // urn:mailroom:compose (RFC 8098): an incoming read-receipt request, and the
+  // receipts that came back for mail the user sent. Body-only: only the reading
+  // pane shows either. Reading them sends nothing.
+  "receiptRequest",
+  "receipts",
   "sender",
   "to",
   "cc",
@@ -3552,6 +3624,8 @@ export interface EmailCreate {
   bodyValues?: Record<string, { value: string }>;
   textBody?: { partId: string; type: string }[];
   htmlBody?: { partId: string; type: string }[];
+  /** urn:mailroom:compose: ask recipients for a read receipt (RFC 8098). */
+  requestReceipt?: boolean;
 }
 
 export interface SubmissionCreate {

@@ -149,22 +149,19 @@ type Sender struct {
 
 // Index is the user's known-domain set, built once per request.
 //
-// ⚠ "KNOWN" MEANS "HAS WRITTEN TO ME", NOT "I HAVE WRITTEN TO THEM", AND THAT
-// IS A CONCESSION. app.contact_addresses carries both counts and its own schema
-// comment argues that `outbound_count` — mail the user sent — "is the signal
-// that actually means correspondence". It is right. It is also 0 on every
-// address of the corpus this was measured against, because that mailbox sends
-// no mail: defining "known" that way would define zero known domains and make
-// this whole package a mechanism that cannot fire. So the weaker definition is
-// used, and named here rather than discovered later.
+// ⚠ "KNOWN" MEANS WHAT #320 SAYS (store.LinkKnownDomains): the user's own
+// domains, domains they have WRITTEN TO, and domains of contacts they have
+// SAVED. It is never "every domain that sent me mail" - that set contains the
+// lookalike that mailed you, so the warning would be pointed at the wrong
+// party (#411). The caller supplies the set; this package does not read it.
 type Index struct {
 	own        map[string]bool
 	bySkeleton map[string]string
 }
 
-// NewIndex prepares the lookup. own is the user's identity domains;
-// corresponded is every domain they have received mail from.
-func NewIndex(own, corresponded []string) *Index {
+// NewIndex prepares the lookup. own is the user's identity domains; known is
+// the rest of the known set (written to, saved contacts).
+func NewIndex(own, known []string) *Index {
 	ix := &Index{own: map[string]bool{}, bySkeleton: map[string]string{}}
 	for _, d := range own {
 		d = normalizeDomain(d)
@@ -174,7 +171,7 @@ func NewIndex(own, corresponded []string) *Index {
 		ix.own[d] = true
 		ix.bySkeleton[Skeleton(d)] = d
 	}
-	for _, d := range corresponded {
+	for _, d := range known {
 		d = normalizeDomain(d)
 		if d == "" {
 			continue
@@ -201,6 +198,31 @@ func NewIndex(own, corresponded []string) *Index {
 // constantly is one a reader stops seeing, which is the failure senderAuth.ts
 // was designed around and this package inherits.
 func (ix *Index) Check(s Sender) []Warning {
+	return ix.check(s, lookalikeEnabled)
+}
+
+// Lookalike reports the known domain that d imitates: same skeleton, not the
+// same domain, and d not one of the user's own. It is the rule Check applies
+// when lookalikeEnabled, exposed so sender-report can measure it while the
+// warning is still off.
+func (ix *Index) Lookalike(d string) (string, bool) {
+	if ix == nil {
+		return "", false
+	}
+	d = normalizeDomain(d)
+	if d == "" || ix.own[d] {
+		return "", false
+	}
+	known, ok := ix.bySkeleton[Skeleton(d)]
+	if !ok || known == d {
+		return "", false
+	}
+	return known, true
+}
+
+// check is Check with the lookalike gate as a parameter, so tests can exercise
+// the rule while the shipped constant is off.
+func (ix *Index) check(s Sender, lookalike bool) []Warning {
 	if ix == nil {
 		return nil
 	}
@@ -255,8 +277,8 @@ func (ix *Index) Check(s Sender) []Warning {
 	// intuition would earn the same fate. The detection below is kept, tested
 	// and deterministic so that work starts from a working mechanism rather than
 	// a rewrite.
-	if lookalikeEnabled && !ix.own[d] {
-		if known, ok := ix.bySkeleton[Skeleton(d)]; ok && known != d {
+	if lookalike {
+		if known, ok := ix.Lookalike(d); ok {
 			out = append(out, Warning{Kind: LookalikeDomain, Domain: d, Resembles: known})
 		}
 	}
@@ -419,6 +441,10 @@ var confusables = map[rune]rune{
 // meant to catch, so turning it on can point the warning at the legitimate
 // sender. That is a defect to fix, not a preference to expose. It flips back to
 // true in the change that gives "known" a definition history can support.
+//
+// #320 has since given "known" that definition (own, written to, saved; see
+// Index) and sender-report measures it. The constant flips in the change that
+// carries the measurement, not before.
 const lookalikeEnabled = false
 
 // preferKnown decides which of two colliding domains owns a skeleton slot.

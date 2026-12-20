@@ -1004,6 +1004,9 @@ export class OfflineMirror {
             fetchTextBodyValues: true,
             fetchHTMLBodyValues: true,
             maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+            // Links Mailroom would warn about reach the pane as the warning page
+            // (ADR-063). The hash-pinned frame script stays as narrow as ever.
+            guardLinks: true,
           });
       const byId = new Map(batch.map((c) => [c.id, c]));
       const entries: CacheEntry[] = [];

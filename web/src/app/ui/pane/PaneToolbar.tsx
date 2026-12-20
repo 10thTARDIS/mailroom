@@ -77,6 +77,13 @@ export interface PaneToolbarProps {
    * Trash, where Restore takes Archive's place. Delete is still under More.
    */
   onNotJunk?: (() => void) | undefined;
+  /**
+   * "Mark as junk" (#310): set for every message NOT already in Junk, beside
+   * Archive. It is the reverse of Not junk and the two are never offered
+   * together — a message in Junk gets Not junk, any other message gets this. An
+   * ordinary move; it never sets the provider's spam keyword.
+   */
+  onMarkJunk?: (() => void) | undefined;
   onTray: () => void;
   onSnooze: () => void;
   onMute: () => void;
@@ -201,6 +208,7 @@ export function PaneToolbar({
   onBack,
   onArchive,
   onNotJunk,
+  onMarkJunk,
   onTray,
   onSnooze,
   onMute,
@@ -258,12 +266,17 @@ export function PaneToolbar({
     onSelect: onMute,
     pressed: muted,
   };
-  const items: PaneMenuItem[] = [muteItem, ...menu];
+  // Mark as junk (#310) is in More, after Mute, at every width: the phone's
+  // docked row holds the fixed five, the importance pair and More, and one more
+  // icon truncates More (the a11y lane's phone-width check). It stays visible on
+  // the selection bars, in the command palette, and on Shift+J.
+  const junkItem: PaneMenuItem[] = onMarkJunk ? [{ key: "markJunk", label: t("action.markJunk"), onSelect: onMarkJunk }] : [];
+  const items: PaneMenuItem[] = [muteItem, ...junkItem, ...menu];
 
   /** One action: its word, or only its icon (with the word as name and tooltip). */
   const action = (opts: {
     label: string;
-    icon: "archive" | "tray" | "snooze" | "reply" | "replyAll" | "notJunk" | "important" | "notImportant";
+    icon: "archive" | "tray" | "snooze" | "reply" | "replyAll" | "notJunk" | "important" | "notImportant" | "markJunk";
     onClick: () => void;
     className?: string;
     pressed?: boolean;

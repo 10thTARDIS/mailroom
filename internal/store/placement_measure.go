@@ -363,7 +363,7 @@ func (tx *UserTx) measureAuth(ctx context.Context, filings []placementFiling, op
 	if err != nil {
 		return out, err
 	}
-	warn := senderwarn.NewIndex(sd.Own, sd.Corresponded)
+	warn := senderwarn.NewIndex(sd.Own, sd.Known)
 	areaLabel, _, err := tx.areaOwnLabels(ctx)
 	if err != nil {
 		return out, err

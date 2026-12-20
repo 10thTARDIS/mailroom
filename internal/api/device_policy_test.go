@@ -88,6 +88,8 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		"Activity/list": true, "UserKey/get": true, "SignedInDevice/get": true, "SignedInDevice/set": true,
 		"Mailbox/set": true, "Rule/set": true, "Rule/apply": true, "Triage/set": true, "Triage/open": true,
 		"Email/replyToInvite": true,
+		// v2.1: a read receipt, sent only when a person presses Send.
+		"MDN/send": true,
 		// Added by the operator (Q122, 2026-12-12).
 		"Account/syncNow": true, "Account/retryStuckChanges": true, "Account/dismissStuckChanges": true,
 		"Account/retryImportFailures": true, "Account/dismissImportFailures": true,
@@ -102,7 +104,7 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"ContactKey/get", "ContactKey/history", "RecipientKey/lookup", "OutOfOffice/get",
-		"ServerFilters/get", "Blob/previewText"} {
+		"ServerFilters/get", "Blob/previewText", "MDN/parse"} {
 		if ok, _ := deviceMayCall(name); !ok {
 			t.Errorf("%s: the ADR's allow list names it, but a device is denied", name)
 		}
@@ -527,6 +529,8 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 		// device acts as a session here, which is the intent.
 		"changes.go": 1, "contact.go": 2, "decrypt.go": 1, "email.go": 9, "label.go": 1, "mailbox.go": 1,
 		"session.go": 2, "submission.go": 2, "agent_restrict.go": 2,
+		// guardLinks is ignored for a key: an agent always reads real hrefs (#318).
+		"link_findings.go": 1,
 		// Session-only guards, each paired with deviceGuard / sessionOnlyGuard.
 		"account_oauth.go": 2, "agent_keys.go": 1, "agent_pending.go": 3, "triage_open.go": 1,
 		// The gate itself and the bridge.

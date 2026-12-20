@@ -433,6 +433,7 @@ export function ListRoute(): JSX.Element {
     doTrash,
     doUntrash,
     doNotJunk,
+    doMarkJunk,
     doStar,
     doPin,
     doSnooze,
@@ -878,6 +879,13 @@ export function ListRoute(): JSX.Element {
           ev.preventDefault();
           doDismiss();
           return true;
+        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
+        // different ev.key), and it follows Shift+I / Shift+U, the other
+        // capital-letter verbs. `!` was taken by Mark important.
+        case "J":
+          ev.preventDefault();
+          void doMarkJunk();
+          return true;
         case "I":
           ev.preventDefault();
           void doRead(true);
@@ -904,6 +912,7 @@ export function ListRoute(): JSX.Element {
       forwardOn,
       toggleSelect,
       doArchive,
+      doMarkJunk,
       doTrash,
       doStar,
       doPin,
@@ -1025,6 +1034,7 @@ export function ListRoute(): JSX.Element {
           onTrash={(id) => void doTrash(id)}
           onUntrash={(id) => void doUntrash(id)}
           onNotJunk={(id) => void doNotJunk(id)}
+          onMarkJunk={(id) => void doMarkJunk(id)}
           onStar={(id) => void doStar(id)}
           onToggleRead={(id) => void doToggleRead(id)}
           onMarkRead={() => void doRead(true)}
@@ -1052,6 +1062,7 @@ export function ListRoute(): JSX.Element {
               onForward={() => forwardOn(open)}
               onArchive={() => void doArchive(open.id)}
               onNotJunk={() => void doNotJunk(open.id)}
+              onMarkJunk={() => void doMarkJunk(open.id)}
               onTrash={() => void doTrash(open.id)}
               onTray={() => void doStar(open.id)}
               onPin={() => void doPin(open.id)}
@@ -1130,6 +1141,7 @@ export function ListRoute(): JSX.Element {
           onShowShortcuts={() => navigate({ page: "settings", section: "shortcuts" })}
           onLabel={() => setLabelMenuOpen(true)}
           onArchive={() => void doArchive()}
+          onMarkJunk={() => void doMarkJunk()}
           onTrash={() => void doTrash()}
           onMarkRead={() => void doRead(true)}
           onMarkUnread={() => void doRead(false)}

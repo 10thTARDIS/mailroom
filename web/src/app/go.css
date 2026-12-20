@@ -1,0 +1,30 @@
+/* The link warning page (ADR-063, #319). One column, readable at 200% zoom and on
+   a phone; the destination's domain is emphasised by weight and size, never by
+   colour alone. */
+.go-page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  color: var(--fg);
+}
+.go-heading { font-size: 1.5rem; margin: 0 0 8px; }
+.go-lead { margin: 0 0 16px; color: var(--fg-muted); }
+.go-subheading { font-size: 1rem; margin: 20px 0 6px; }
+.go-destination { margin: 0 0 4px; font-size: 1.25rem; overflow-wrap: anywhere; }
+.go-domain { font-size: 1.5rem; font-weight: 700; text-decoration: underline; }
+.go-wire { margin: 0; color: var(--fg-muted); overflow-wrap: anywhere; }
+.go-url {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.go-url code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.go-reasons { margin: 0; padding-left: 1.25rem; }
+.go-reasons li { margin: 4px 0; }
+.go-actions a.button { text-decoration: none; }
+.go-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.go-copied { min-height: 1.5em; margin: 8px 0 0; color: var(--fg-muted); }

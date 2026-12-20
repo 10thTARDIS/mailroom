@@ -100,3 +100,29 @@ schemas.microsoft.com
 
 # JSON Schema's own specification URL: every file in docs/api/schema/ names its draft in "$schema" (ADR-060 section 5). A public standard, nothing the operator hosts.
 json-schema.org
+
+# Link-warning and sender-warning TEST VECTORS (ADR-063, internal/linkcheck,
+# internal/senderwarn). Inputs the detectors must classify: never fetched,
+# resolved or contacted, and none names anything an operator hosts. The
+# lookalike and mismatch cases need real public suffixes (a reserved .example
+# name has no registrable domain to compare), so they use well-known shapes.
+0177.0.0.1           # loopback in octal (an IP literal a browser accepts)
+0x7f.1               # loopback in hex, two-part form
+1.2.3.4.5            # not an IPv4 address (five parts)
+256.1.1.1            # not an IPv4 address (octet out of range)
+example.123          # an all-numeric last label: not a registrable domain
+192.0.2.1            # TEST-NET-1 (RFC 5737)
+192.0.2.7            # TEST-NET-1 (RFC 5737)
+203.0.113.9          # TEST-NET-3 (RFC 5737)
+192.168.1.1          # private range (RFC 1918): the egress guard and IP-literal cases
+paypal.com           # the "known" domain a lookalike imitates
+paypa1.com           # its digit-for-letter lookalike
+www.paypal.com
+www.paypa1.com
+examp1e.com          # a lookalike of example.com
+bankofexample.com    # link text that is a different domain than its href
+www.bankofexample.com
+login.bankofexample.com
+news.bankofexample.com
+login.evil.github.io # a private public suffix: evil.github.io is its own domain
+www.bank.example.co.uk # a three-label registrable domain

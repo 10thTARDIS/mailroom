@@ -324,10 +324,13 @@ var plan = map[string]Entry{
 	"writeback_intents": {Dropped, "",
 		"pending IMAP writes for this instance's accounts"},
 	"account_sync_status": {Dropped, "", "per-account sync health and cursors"},
-	"ingest_failures":     {Dropped, "", "messages this instance's sync could not ingest (#228); per-instance by construction"},
-	"superseded_content":  {Dropped, "", "draft-replacement bookkeeping (#268); internal"},
-	"proxy_image_cache":   {Dropped, "", "a cache of remote images; refetchable, and not the user's data"},
-	"proxy_image_refs":    {Dropped, "", "which messages keep a cached remote image alive (#922); internal"},
+	"junk_evidence": {Dropped, "",
+		"the user's own Junk moves, kept as private history for junk learning (migration 00114); " +
+			"nothing reads it yet, and it re-accrues from the importing instance's own use"},
+	"ingest_failures":    {Dropped, "", "messages this instance's sync could not ingest (#228); per-instance by construction"},
+	"superseded_content": {Dropped, "", "draft-replacement bookkeeping (#268); internal"},
+	"proxy_image_cache":  {Dropped, "", "a cache of remote images; refetchable, and not the user's data"},
+	"proxy_image_refs":   {Dropped, "", "which messages keep a cached remote image alive (#922); internal"},
 	// Search inside attachments (migration 00106, ADR-058 §9): the extracted text of
 	// Office and OpenDocument attachments. Derived from the attachment's own bytes,
 	// which ARE exported (maildir/), by an extractor the importing instance runs
@@ -378,6 +381,11 @@ var plan = map[string]Entry{
 		"parsed bounce notifications. The DSN is itself a message and exports normally; " +
 			"RFC 3464 puts the original Message-ID in its body, so the link back to what " +
 			"bounced is re-derivable from the exported mail rather than lost"},
+
+	"mdn_events": {Dropped, "",
+		"parsed read receipts. The MDN is itself a message and exports normally; " +
+			"RFC 8098 puts the original Message-ID in its body, so the link back to " +
+			"what was read is re-derivable from the exported mail rather than lost"},
 
 	// ---- machine-learning state ------------------------------------------
 	"ml_models": {Dropped, "",
