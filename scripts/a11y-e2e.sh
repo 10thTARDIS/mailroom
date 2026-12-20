@@ -183,6 +183,16 @@
 #                                 generated script off screen, a disclosure, or
 #                                 Save with no visible outcome. The lane has no
 #                                 ManageSieve server: only the refusal is run.
+#    40  LINKWARN               — the link warning page and the reader's note
+#                                 (#418): the note missing, repeated or a live
+#                                 region; the flagged link's name not its
+#                                 visible text; the ordinary link changed; a
+#                                 click or Enter not landing on the page; the
+#                                 page without one h1 and one main landmark,
+#                                 focus not on Back to the message, Escape not
+#                                 returning to the message, sideways scroll at
+#                                 360 px, a target under the minimum size, or an
+#                                 in-run negative control staying green
 #    34  RISKY                  — the risky-file question (ADR-056): a risky
 #                                 file downloaded without the alertdialog, Cancel
 #                                 or Escape downloaded anyway, "Download anyway"
@@ -765,6 +775,42 @@ docker cp "$WORK_HOST/invite/invite.eml" "$DV:/tmp/invite.eml" >/dev/null
 docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/invite.eml"
 echo "delivered the calendar invitation into $TESTUSER Archive"
 
+# --- A MESSAGE WITH A LINK THE SERVER STOPS ON (#418), filed in ARCHIVE -------
+# The link warning page and the reader's note. The server above runs with
+# MAILROOM_LINK_WARN_SIGNALS=userinfo, so the first link (an address with a user
+# name in front of the host) is routed through the warning page and the second,
+# ordinary link is left as it was. The link text names no host, so no other
+# signal fires. Archive for the held message's reason: off the desk, so no
+# count above changes. Every name is a reserved one nothing resolves.
+mkdir -p "$WORK/linkwarn"
+cat > "$WORK/linkwarn/linkwarn.eml" <<EOF
+From: Sender <sender@example.org>
+To: Reader <$TESTUSER>
+Subject: Link warning fixture: review your sign-in
+Message-ID: <a11y-linkwarn@example.test>
+Date: Mon, 07 Sep 2026 11:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="a11ylw"
+
+--a11ylw
+Content-Type: text/plain; charset=utf-8
+
+Review your account: https://bank.example@evil.example/
+Visit the example site: https://example.com/
+--a11ylw
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en"><body>
+<p>Please <a href="https://bank.example@evil.example/">Review your account</a> before Friday.</p>
+<p>The <a href="https://example.com/">Example website</a> has the details.</p>
+</body></html>
+--a11ylw--
+EOF
+docker cp "$WORK_HOST/linkwarn/linkwarn.eml" "$DV:/tmp/linkwarn.eml" >/dev/null
+docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/linkwarn.eml"
+echo "delivered the link warning message into $TESTUSER Archive"
+
 # --- A THREAD WITH A FOLDED MESSAGE (#759), filed in ARCHIVE -----------------
 # The pane folds every READ message that is not the one opened, so the fixture
 # below marks the first of these two read and the check opens the second. It
@@ -1098,6 +1144,7 @@ APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -e MAILROOM_DEV_AUTH_EMAIL="$TESTUSER" \
   -e MAILROOM_ACCOUNTS_FILE=/tmp/accounts.json \
   -e MAILROOM_SYNC_INTERVAL=2s \
+  -e MAILROOM_LINK_WARN_SIGNALS=userinfo \
   -e SSL_CERT_FILE=/tmp/dovecot.crt \
   -e MAILROOM_LOG_FORMAT=text \
   "$IMAGE")
@@ -1155,6 +1202,8 @@ const NEED = [
   "urn:ietf:params:jmap:mail",
   "urn:mailroom:desk",
   "urn:mailroom:triage",
+  // The link warning message's linkFindings (#418).
+  "urn:mailroom:linkwarnings",
 ];
 
 let USING = NEED;
@@ -1295,6 +1344,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   if (!invite.calendarInvite || invite.calendarInvite.canReply !== true) {
     console.log("NOFIXTURE the invitation is not answerable: " + JSON.stringify(invite.calendarInvite));
+    process.exit(5);
+  }
+
+  // ---- the link warning message (#418), in Archive --------------------------
+  // Waited for like the invitation. Its flagged link must carry the server's
+  // userinfo finding (the lane starts the server with
+  // MAILROOM_LINK_WARN_SIGNALS=userinfo): a fixture without it would make every
+  // assertion about the warning page run over an ordinary message.
+  let linkWarn = null;
+  for (const t0 = Date.now(); !linkWarn; ) {
+    const [lq] = await jmap([["Email/query", { accountId, filter: {}, limit: 80 }, "lq"]]);
+    const [lg] = await jmap([
+      ["Email/get", { accountId, ids: lq[1].ids || [], properties: ["subject", "linkFindings"] }, "lg"],
+    ]);
+    linkWarn = (lg[1].list || []).find((m) => m.subject === "Link warning fixture: review your sign-in") || null;
+    if (linkWarn) break;
+    if (Date.now() - t0 > 120000) {
+      console.log("NOFIXTURE the link warning message never synced from Archive");
+      process.exit(5);
+    }
+    await sleep(2000);
+  }
+  const lwFound = (linkWarn.linkFindings || []).filter((l) => (l.findings || []).some((f) => f.signal === "userinfo"));
+  if (lwFound.length !== 1) {
+    console.log("NOFIXTURE the link warning message has " + lwFound.length + " userinfo link(s), want 1: " + JSON.stringify(linkWarn.linkFindings));
     process.exit(5);
   }
 
@@ -1664,6 +1738,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     attachment: { id: attach.id, subject: attach.subject, name: "notes.txt" },
     heldInline: { id: held.id, subject: held.subject, name: "banner.png" },
     invite: { id: invite.id, subject: invite.subject, title: "Accessibility review" },
+    linkWarn: { id: linkWarn.id, subject: linkWarn.subject, linkText: "Review your account", plainText: "Example website" },
     folded: { openId: fold2.id, foldedId: fold1.id, subject: fold2.subject },
     newsletter: { id: newsletter.id, subject: newsletter.subject },
     risky,
