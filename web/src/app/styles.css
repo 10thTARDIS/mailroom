@@ -3025,3 +3025,12 @@ kbd {
   font-size: 0.8571rem;
   flex-basis: 100%;
 }
+
+/* Read receipts (RFC 8098): the request prompt above a message, and the
+   receipts line under a sent one. Solid surfaces, like the invitation card. */
+.receipt-prompt { border: 1px solid var(--border, currentColor); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+.receipt-asked { margin: 0 0 4px; font-weight: 600; }
+.receipt-actions { display: flex; gap: 8px; margin-top: 6px; }
+.receipts-line { list-style: none; margin: 6px 0; padding: 0; }
+.receipt-unverified { opacity: 0.8; font-style: italic; }
+.compose-receipt { margin: 6px 0; }

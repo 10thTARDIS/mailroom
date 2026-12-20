@@ -62,6 +62,7 @@ import {
   MESSAGE_SANDBOX,
   blockedPixelCount,
   hasBlockedRemoteContent,
+  hasGuardedLinks,
 } from "./messageDocument";
 import { blobToDataUrl, fetchableInlineRefs, rewriteCidImages } from "./inlineImages";
 import { listedParts } from "./messageParts";
@@ -84,6 +85,8 @@ import { bytesText, rowTime } from "./desk/format";
 import { MessageLabels } from "./pane/MessageLabels";
 import { BlobNotice, GuardedBlobLink, useBlobGuard } from "./blobGuard";
 import { InviteCard } from "./pane/InviteCard";
+import { ReceiptPrompt } from "./pane/ReceiptPrompt";
+import { ReceiptsLine } from "./pane/ReceiptsLine";
 import { PaneToolbar } from "./pane/PaneToolbar";
 import type { PaneMenuItem } from "./pane/PaneToolbar";
 import { PHONE_QUERY, useMediaQuery } from "./useMediaQuery";
@@ -120,6 +123,8 @@ interface Props {
    * and the pane decides whether to offer it (core/junk.ts isInJunk), not the
    * route that happened to open it. */
   onNotJunk: () => void;
+  /** "Mark as junk" (#310): offered for a message that is not already in Junk. */
+  onMarkJunk?: (() => void) | undefined;
   onTrash: () => void;
   /** The IN-TRAY toggle (#375/#444): the `$flagged` keyword, which is what the
    * tray is. It used to be the star, and the star was a glyph with no word on
@@ -530,6 +535,14 @@ export function HtmlBody({
         <div className="remote-banner remote-banner-quiet" role="status">
           {imagesLine ? <span>{imagesLine}</span> : null}
           {pixelLine ? <span>{pixelLine}</span> : null}
+        </div>
+      ) : null}
+      {/* Links Mailroom will stop on (ADR-063): said once, in plain words, and
+          never about a domain's alphabet. The links themselves carry only a
+          small sign; the page they open says why. Absent when no link warns. */}
+      {hasGuardedLinks(html) ? (
+        <div className="remote-banner remote-banner-quiet link-guard-note" role="note">
+          <span>{t("thread.guardedLinks")}</span>
         </div>
       ) : null}
       {/* The frame sits in a plain box so a scaled one can be given the room it
@@ -1223,6 +1236,7 @@ export function ThreadPane({
   onForward,
   onArchive,
   onNotJunk,
+  onMarkJunk,
   onTrash,
   onTray,
   onPin,
@@ -1395,6 +1409,7 @@ export function ThreadPane({
         onBack={onClose}
         onArchive={onArchive}
         onNotJunk={isInJunk(state, email.id) ? onNotJunk : undefined}
+        onMarkJunk={isInJunk(state, email.id) ? undefined : onMarkJunk}
         onTray={onTray}
         onSnooze={onSnooze}
         onMute={onMute}
@@ -1558,6 +1573,12 @@ export function ThreadPane({
                   sits ABOVE the body, because for an invitation the card is the
                   message and the body is the organiser's covering note. */}
               <InviteCard email={m} />
+
+              {/* A read-receipt request (only under "Ask me each time"; sends
+                  nothing until Send is pressed) and, on a message the user
+                  sent, the receipts that came back. */}
+              <ReceiptPrompt email={m} />
+              <ReceiptsLine email={m} />
 
               {html ? (
                 // Prefer HTML whenever the message has it (Forgejo #99). Almost

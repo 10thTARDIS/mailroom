@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mailroom/internal/linkcheck"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -34,6 +35,11 @@ const (
 	capCore       = "urn:ietf:params:jmap:core"
 	capMail       = "urn:ietf:params:jmap:mail"
 	capSubmission = "urn:ietf:params:jmap:submission"
+	// capMDN is RFC 9007, JMAP Message Disposition Notifications (read
+	// receipts): MDN/send and MDN/parse. A standard capability, documented by its
+	// RFC; Mailroom's one restriction (receipts leave only when a person asks, so
+	// no automatic mode) is on docs/api/deviations.md.
+	capMDN = "urn:ietf:params:jmap:mdn"
 	// capLabels gates the Label/* methods. The Email.labelIds property and
 	// its `labelIds/<id>` patch (#704, ADR-031) belong to this extension too,
 	// and — like every Email extension property (#310) — are opt-in by name,
@@ -302,6 +308,10 @@ const (
 	// capActivity is the merged Activity list (ADR-053, #45): Activity/list.
 	// Session-only: it records what keys and other sessions did.
 	capActivity = "urn:mailroom:activity"
+	// capLinkWarnings is link analysis at render (#318, ADR-063): the Email
+	// `linkFindings` property, Email/linkFindings, and the Email/get `guardLinks`
+	// argument. Experimental until a signal has been promoted to WARN.
+	capLinkWarnings = "urn:mailroom:linkwarnings"
 )
 
 // maxRequestBytes caps the POST /jmap body (advertised as maxSizeRequestObject).
@@ -327,7 +337,10 @@ type API struct {
 	// Empty means no Authentication-Results header is believed for that
 	// decision — fail-safe: the warning fires rather than being suppressed.
 	trustedAuthservIDs []string
-	sessionState       string
+	// linkWarn is the set of ADR-063 link signals configured WARN (#318): empty
+	// is the launch posture, every signal annotates.
+	linkWarn     map[linkcheck.Signal]bool
+	sessionState string
 	// publicOrigin is the configured scheme://host the session URLs are built
 	// on (WithPublicOrigin); empty means the request's own origin.
 	publicOrigin string
@@ -661,6 +674,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"Email/releaseAttachment":       a.emailReleaseAttachment,
 		"Blob/previewText":              a.blobPreviewText,
 		"Email/replyToInvite":           a.emailReplyToInvite,
+		"MDN/send":                      a.mdnSend,
+		"MDN/parse":                     a.mdnParse,
 		"Mailbox/get":                   a.mailboxGet,
 		"Mailbox/query":                 a.mailboxQuery,
 		"Mailbox/changes":               a.mailboxChanges,
@@ -781,6 +796,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"ApiKey/set":                    a.apiKeySet,
 		"ApiKey/getEvents":              a.apiKeyGetEvents,
 		"Activity/list":                 a.activityList,
+		"Email/linkFindings":            a.emailLinkFindings,
 		"OAuthClient/get":               a.oauthClientGet,
 		"OAuthClient/set":               a.oauthClientSet,
 		"OAuthFamily/set":               a.oauthFamilySet,

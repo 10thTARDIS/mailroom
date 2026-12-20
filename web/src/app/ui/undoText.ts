@@ -46,6 +46,11 @@ export function notJunkText(n: number): string {
   return n === 1 ? t("undo.notJunk.one") : t("undo.notJunk.other", { n });
 }
 
+/** What "Mark as junk" did (#310): the toast that carries its Undo. */
+export function markedJunkText(n: number): string {
+  return n === 1 ? t("undo.markedJunk.one") : t("undo.markedJunk.other", { n });
+}
+
 export function filedText(n: number, area: string): string {
   return n === 1 ? t("undo.filed.one", { area }) : t("undo.filed.other", { n, area });
 }

@@ -55,8 +55,12 @@ type emailCreate struct {
 	// this create is a new version of the key's own draft with that id, which
 	// moves to Trash in the same transaction (keyCreateDraft). Refused to a
 	// session, which destroys the old version itself.
-	ReplacesEmailID string                     `json:"replacesEmailId"`
-	Extra           map[string]json.RawMessage `json:"-"`
+	ReplacesEmailID string `json:"replacesEmailId"`
+	// RequestReceipt is a Mailroom extension (urn:mailroom:compose): add
+	// Disposition-Notification-To (RFC 8098) naming the From address. Absent or
+	// false (the default) leaves the header out.
+	RequestReceipt bool                       `json:"requestReceipt"`
+	Extra          map[string]json.RawMessage `json:"-"`
 }
 
 // replacesDraft reports whether a create names replacesEmailId.
@@ -105,13 +109,14 @@ func (a *API) createDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 	}
 
 	req := compose.DraftRequest{
-		Subject:    c.Subject,
-		To:         toComposeAddrs(c.To),
-		Cc:         toComposeAddrs(c.Cc),
-		Bcc:        toComposeAddrs(c.Bcc),
-		InReplyTo:  firstMsgID(c.InReplyTo),
-		References: trimMsgIDs(c.References),
-		Text:       bodyText(c.BodyValues, c.TextBody),
+		Subject:        c.Subject,
+		To:             toComposeAddrs(c.To),
+		Cc:             toComposeAddrs(c.Cc),
+		Bcc:            toComposeAddrs(c.Bcc),
+		InReplyTo:      firstMsgID(c.InReplyTo),
+		References:     trimMsgIDs(c.References),
+		Text:           bodyText(c.BodyValues, c.TextBody),
+		RequestReceipt: c.RequestReceipt,
 		// The HTML body is user-authored and becomes the text/html part of the
 		// bytes we transmit and file (compose.Build). Sanitize it HERE, at the
 		// API trust boundary, with the send-path policy: a rich-text editor is a

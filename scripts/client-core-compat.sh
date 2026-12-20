@@ -28,7 +28,7 @@
 #
 # Knobs (all optional):
 #   MAILROOM_GO_IMAGE, MAILROOM_PG_IMAGE, MAILROOM_NODE_IMAGE   images
-#   CLIENT_CORE_COMPAT_PREVIOUS   see "Previous releases" below
+#   CLIENT_CORE_COMPAT_PREVIOUS   override the derived previous releases, or "none"; see below
 #   COMPAT_SEND=0                 skip the send scenario (it says so, loudly)
 #   COMPAT_KEEP=1                 leave the containers up on exit, for debugging
 set -eu
@@ -43,22 +43,57 @@ NODE_IMAGE="${MAILROOM_NODE_IMAGE:-node:24}"
 PW=mailroom-test
 COMPAT_SEND="${COMPAT_SEND:-1}"
 
+command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 2; }
+
 # ---- Previous releases ---------------------------------------------------------
 # ADR-060 section 5 step 5: the same suite runs the last released package of the
 # previous MINOR (and, once there is one, of the previous MAJOR) against the
 # CURRENT server. That is the test of the promise an app on a phone relies on: old
 # clients keep working.
 #
-# ⚠ THIS LIST IS EMPTY ON PURPOSE, FOR NOW. No release has published a client-core
-# tarball yet (the release tarball is the second half of ADR-060 increment 5), so
-# there is nothing to install. When one exists, put the npm install specs here,
-# space separated: a registry spec (@mailroom/client-core@2.1.0), a tarball URL or
-# a path. Each is installed in place of the current tarball and the whole suite is
-# run again; a failure there is a breaking change, which either gets a new URN or
-# is reverted. An empty list runs the current package only.
-PREVIOUS_PACKAGES="${CLIENT_CORE_COMPAT_PREVIOUS:-}"
-
-command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 2; }
+# The list is DERIVED, so it cannot rot: scripts/client-core-previous.sh reads the
+# tree's version line from CHANGELOG.md, finds the latest released package of the
+# previous minor (and of the previous major, when one exists), downloads it from
+# its release together with its .sha512 and refuses it unless the integrity
+# matches. Each is installed in place of the current tarball and the whole suite
+# is run again; a failure there is a breaking change, which either gets a new URN
+# or is reverted.
+#
+# NEGATIVE CONTROL (what proves the previous-package run can go red; needs Docker):
+# on a scratch branch delete one method of a stable capability from the server,
+# e.g. remove the handler for a method the 2.0.1 package calls (the sync or
+# label-change method), then run this script. The "--- current package" run is
+# expected to fail too if the tree's package calls it; the decisive observation is
+# that "--- previous release: mailroom-client-core-2.0.1.tgz" ALSO fails, with the
+# method named in the vitest output and the script exiting non-zero. Restore the
+# handler and both go green. Without Docker, scripts/client-core-previous.sh
+# --self-test only proves the selection and the checksum refusal, not this.
+#
+# The job log names every run ("--- previous release: ...").
+#
+# CLIENT_CORE_COMPAT_PREVIOUS overrides the derivation (for testing): npm install
+# specs, space separated (a registry spec, a tarball URL or a path), or "none" to
+# run the current package only. A blocked download or a mismatched checksum is a
+# FAILURE of this script, never a silent fall back to "current only".
+PREVIOUS_PACKAGES=""
+PREVIOUS_DIR="$(mktemp -d)"
+case "${CLIENT_CORE_COMPAT_PREVIOUS:-}" in
+  none) echo "previous releases: none (CLIENT_CORE_COMPAT_PREVIOUS=none)" ;;
+  "")
+    echo "--- previous releases (derived from CHANGELOG.md)"
+    _fetched=$(sh "$DIR/scripts/client-core-previous.sh" fetch "$PREVIOUS_DIR" "$DIR/CHANGELOG.md") \
+      || { echo "FATAL: could not fetch and verify the previous client-core release(s)" >&2; rm -rf "$PREVIOUS_DIR"; exit 1; }
+    while read -r _role _ver _path; do
+      [ -n "$_role" ] || continue
+      echo "previous release to run (previous $_role): $_ver"
+      PREVIOUS_PACKAGES="$PREVIOUS_PACKAGES /work/previous/$(basename "$_path")"
+    done <<EOF_FETCHED
+$_fetched
+EOF_FETCHED
+    ;;
+  *) PREVIOUS_PACKAGES="$CLIENT_CORE_COMPAT_PREVIOUS"; echo "previous releases (override): $PREVIOUS_PACKAGES" ;;
+esac
+[ -n "$PREVIOUS_PACKAGES" ] || echo "previous releases: none apply yet; the current package only"
 
 # ⚠ `$$` IS NOT UNIQUE ACROSS CONCURRENT RUNS and cleanup deletes by name: see the
 # note in scripts/integration-test.sh (a post-merge run and a PR run overlap on one
@@ -70,17 +105,18 @@ PG="mailroom-ccc-pg-$UNIQ"
 AUX="mailroom-ccc-aux-$UNIQ"
 SRV="mailroom-ccc-srv-$UNIQ"
 NODEC="mailroom-ccc-node-$UNIQ"
+NODEP="mailroom-ccc-nodep-$UNIQ"
 TMP="$(mktemp -d)"
 
 cleanup() {
   if [ "${COMPAT_KEEP:-}" = 1 ]; then
     echo "COMPAT_KEEP=1: leaving $NET ($PG $AUX $SRV $NODEC) up; remove them by hand"
-    rm -rf "$TMP"
+    rm -rf "$TMP" "$PREVIOUS_DIR"
     return 0
   fi
-  docker rm -fv "$NODEC" "$SRV" "$AUX" "$PG" >/dev/null 2>&1 || true
+  docker rm -fv "$NODEC" "$NODEP" "$SRV" "$AUX" "$PG" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
-  rm -rf "$TMP"
+  rm -rf "$TMP" "$PREVIOUS_DIR"
 }
 # ⚠ INT and TERM are NOT decoration (a cancelled CI run sends SIGTERM and a shell
 # with only an EXIT trap dies without running it); see scripts/integration-test.sh.
@@ -172,7 +208,10 @@ docker create --name "$SRV" --network "$NET" --network-alias mailroom -w /src \
     go build -buildvcs=false -o /out/mailroom ./cmd/mailroom
     go build -buildvcs=false -o /out/mailroom-import ./cmd/mailroom-import
     mkdir -p /data/blobs /data/search
-    head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /cfg/master
+    # Once per container, not per start: reset_to_seed restarts the server, and a
+    # new master key would leave every stored key (and so every body, attachment
+    # and send) undecryptable.
+    [ -s /cfg/master ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /cfg/master
     exec env SSL_CERT_FILE=/cert/cert.pem /out/mailroom' >/dev/null
 docker cp "$HOSTDIR/." "$SRV:/src"
 docker cp "$TMP/cfg/." "$SRV:/cfg"
@@ -204,6 +243,29 @@ SQL
 counts=$(sql -tA -c "SELECT count(*) || ' messages, ' || (SELECT count(*) FROM app.mailboxes WHERE special_use IS NOT NULL) || ' role mailboxes' FROM app.messages")
 echo "seeded: $counts"
 case "$counts" in "8 messages, 5 role mailboxes") ;; *) echo "FATAL: unexpected seed ($counts); want 8 messages, 5 role mailboxes" >&2; exit 1 ;; esac
+
+# ---- snapshot the seeded state: EVERY package starts from it ---------------------
+# The scenarios change the mail (archive, label, send, an outage replay), so a second
+# package run against the same database starts from the first run's leftovers and
+# fails for reasons that are not the package's. The seeded database is copied to a
+# template once, and each previous-release run gets a fresh copy of it. A template
+# copy keeps tables, rows and grants on objects; database-level grants are not
+# copied, so the one this script makes is re-applied.
+docker stop "$SRV" >/dev/null
+docker exec -i "$PG" psql -v ON_ERROR_STOP=1 -q -U postgres -d postgres -c "CREATE DATABASE mailroom_seed TEMPLATE mailroom"
+docker start "$SRV" >/dev/null
+wait_for "mailroom /readyz" 600 "$SRV" docker exec "$SRV" curl -sf http://127.0.0.1:8080/readyz
+reset_to_seed() {
+  docker stop "$SRV" >/dev/null
+  docker exec -i "$PG" psql -v ON_ERROR_STOP=1 -q -U postgres -d postgres \
+    -c "DROP DATABASE mailroom WITH (FORCE)" \
+    -c "CREATE DATABASE mailroom TEMPLATE mailroom_seed" \
+    -c "GRANT ALL ON DATABASE mailroom TO mailroom_owner"
+  docker start "$SRV" >/dev/null
+  wait_for "mailroom /readyz" 600 "$SRV" docker exec "$SRV" curl -sf http://127.0.0.1:8080/readyz
+  got=$(sql -tA -c "SELECT count(*) FROM app.messages")
+  [ "$got" = 8 ] || { echo "FATAL: reset to the seed gave $got messages, want 8" >&2; exit 1; }
+}
 
 # ---- the suite --------------------------------------------------------------------
 # In the server's network namespace (127.0.0.1:8080 is the server) with the same
@@ -239,19 +301,37 @@ docker create --name "$NODEC" --network "container:$SRV" -w /work \
     status=0
     # The suite is told which package it is testing (compat/scenarios/env.ts): on
     # "current" a missing export fails the run; only "previous" may skip, by name.
+    echo "--- current package: $(basename "$TARBALL")"
     CLIENT_CORE_COMPAT_KIND=current npx vitest run || status=$?
-    # Previous releases (empty today; see the script header).
-    for spec in $PREVIOUS_PACKAGES; do
-      echo "--- previous release: $spec"
-      npm install --no-save --no-audit --no-fund "$spec"
-      CLIENT_CORE_COMPAT_KIND=previous npx vitest run || status=$?
-    done
     exit $status' >/dev/null
 docker cp "$HOSTDIR/packages/client-core/." "$NODEC:/work/pkg"
 docker cp "$HOSTDIR/LICENSE" "$NODEC:/work/LICENSE"
+if ls "$PREVIOUS_DIR"/*.tgz >/dev/null 2>&1; then docker cp "$PREVIOUS_DIR/." "$NODEC:/work/previous"; fi
 docker cp "$HOSTDIR/packages/client-core/compat/." "$NODEC:/work/compat"
 rc=0
 docker start -a "$NODEC" || rc=$?
+# Previous releases (derived; see the script header), each on a fresh copy of the
+# seeded database and in a container of its own.
+for spec in $PREVIOUS_PACKAGES; do
+  echo "--- previous release: $(basename "$spec") (database reset to the seed)"
+  reset_to_seed
+  docker rm -fv "$NODEP" >/dev/null 2>&1 || true
+  docker create --name "$NODEP" --network "container:$SRV" -w /work \
+    -v mailroom-ccc-npm:/root/.npm \
+    -e COMPAT_ORIGIN=http://127.0.0.1:8080 \
+    -e COMPAT_CLIENT_ID="$CLIENT_ID" -e COMPAT_REDIRECT_URI="$REDIRECT_URI" \
+    -e COMPAT_SINK_URL=http://sink:8025 -e COMPAT_SEND="$COMPAT_SEND" \
+    -e COMPAT_PROBE="${COMPAT_PROBE:-}" -e SPEC="$spec" \
+    "$NODE_IMAGE" sh -c '
+      set -eu
+      cd /work/compat
+      npm ci --no-audit --no-fund
+      npm install --no-save --no-audit --no-fund "$SPEC"
+      CLIENT_CORE_COMPAT_KIND=previous npx vitest run' >/dev/null
+  if ls "$PREVIOUS_DIR"/*.tgz >/dev/null 2>&1; then docker cp "$PREVIOUS_DIR/." "$NODEP:/work/previous"; fi
+  docker cp "$HOSTDIR/packages/client-core/compat/." "$NODEP:/work/compat"
+  docker start -a "$NODEP" || rc=$?
+done
 if [ "$rc" -ne 0 ]; then
   echo "--- the suite FAILED (exit $rc); the server's last log lines:" >&2
   docker logs --tail 40 "$SRV" >&2 2>&1 || true

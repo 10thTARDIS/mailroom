@@ -10,6 +10,7 @@ import (
 
 	"mailroom/internal/attachrisk"
 	"mailroom/internal/ical"
+	"mailroom/internal/mdn"
 	"mailroom/internal/mime"
 	"mailroom/internal/ml"
 	"mailroom/internal/store"
@@ -63,6 +64,14 @@ var rawProperties = map[string]bool{
 	// already pays for the parse; the calendar search walks the structure
 	// loadBodies built and parses only a part that is actually a calendar.
 	"calendarInvite": true,
+	// receiptRequest (urn:mailroom:compose, RFC 8098) is the incoming message's
+	// Disposition-Notification-To after the RFC's checks, which needs the
+	// Return-Path and the MIME shape as well as that header: bytes only.
+	"receiptRequest": true,
+	// linkFindings (urn:mailroom:linkwarnings, #318, ADR-063): the http(s) links
+	// of the text bodies, each with its signals. Computed from the bytes at
+	// read time and never stored.
+	"linkFindings": true,
 	// encrypted / decrypted / pgpSignature (urn:mailroom:pgp, #47 6b,
 	// ADR-037): whether the message is RFC 3156 encrypted is a fact about the
 	// bytes. Asking for these alone reads the blob but DECRYPTS NOTHING — only a
@@ -122,6 +131,11 @@ type bodyArgs struct {
 	FetchHTMLBodyValues bool     `json:"fetchHTMLBodyValues"`
 	FetchAllBodyValues  bool     `json:"fetchAllBodyValues"`
 	MaxBodyValueBytes   int      `json:"maxBodyValueBytes"`
+	// GuardLinks (urn:mailroom:linkwarnings, #318, ADR-063 section 5) asks the
+	// server to rewrite the HTML anchors whose signal is configured WARN to the
+	// /go/ index route. Off by default; ignored for an API key (an agent always
+	// sees the real hrefs, ADR-063 section 9).
+	GuardLinks bool `json:"guardLinks"`
 	// proxyRewrite, when set, replaces a parked remote image URL with a
 	// same-origin proxy reference. UNEXPORTED on purpose: bodyArgs is decoded
 	// straight from client-supplied JSON, and a client must not be able to set
@@ -152,6 +166,13 @@ type bodyArgs struct {
 	// wantCalendar asks buildEmailBody to look for an invitation (#725). Set by
 	// loadBodies from the requested properties; UNEXPORTED like the rest.
 	wantCalendar bool
+	// wantReceipt asks buildEmailBody to check for a read-receipt request
+	// (RFC 8098). Set by loadBodies from the requested properties; UNEXPORTED.
+	wantReceipt bool
+	// links is link analysis for this message (#318), built by loadBodies from
+	// server configuration. UNEXPORTED: GuardLinks above is the only part of it a
+	// request chooses, and a request cannot choose the checker or the levels.
+	links *linkRun
 	// partPrefix is prepended to every partId (and therefore blobId) this body
 	// mints: decryptedPartPrefix for a decrypted entity, "" otherwise (#47,
 	// ADR-037). UNEXPORTED: a client choosing it could make a ciphertext part
@@ -197,6 +218,9 @@ type emailBody struct {
 	// asked and there is nothing to give". Collapsing the two is exactly how a
 	// message would lose its body silently.
 	unreadable bool
+
+	// links is the linkFindings property (#318), non-nil only when asked for.
+	links []linkEntry
 
 	// fields and headersTruncated are the message's header fields for the
 	// header:* and headers properties (ADR-052), set only when one was asked.
@@ -255,6 +279,12 @@ type emailBody struct {
 	// Authentication-Results parse). Only then may it change another
 	// message's card.
 	calendarVerified bool
+
+	// receiptRequest is the message's read-receipt request after RFC 8098's
+	// checks; hasReceiptRequest is false when it asked for nothing, or when the
+	// client did not ask for receiptRequest. Detecting a request SENDS nothing.
+	receiptRequest    mdn.Request
+	hasReceiptRequest bool
 
 	// encrypted is whether the stored message is RFC 3156 multipart/encrypted
 	// (#47 6b). decrypted is nil when no decryption was attempted (not
@@ -342,6 +372,12 @@ func buildEmailBody(raw []byte, contentHash []byte, args bodyArgs) *emailBody {
 		authSelf:       args.authSelf,
 		localDKIM:      args.localDKIM,
 		fromFields:     parsed.Header.FieldCount("From"),
+	}
+	if args.wantReceipt {
+		b.receiptRequest, b.hasReceiptRequest = mdn.DetectRequest(parsed)
+	}
+	if args.links != nil && args.links.findings {
+		b.links = linkFindingsFor(args, text, html)
 	}
 	if args.wantCalendar {
 		b.calendar = ical.FindInMessage(parsed.Structure)
@@ -628,6 +664,11 @@ func bodyValues(root *mime.Structure, all map[*mime.Structure]*bodyNode, text, h
 			// proxy path and the sender's URL never leaves the server. There is
 			// deliberately no path that emits BOTH.
 			data = sanitizeHTMLWithProxy(data, args.proxyRewrite)
+			// ⚠ ONLY WARN ANCHORS ARE TOUCHED, and with none configured the
+			// string comes back byte-identical (guardHTML).
+			if args.links != nil && args.links.guard {
+				data = args.links.guardHTML(data, n.partID)
+			}
 		}
 		value, truncated := truncateUTF8(data, args.MaxBodyValueBytes)
 		out[n.partID] = map[string]any{
