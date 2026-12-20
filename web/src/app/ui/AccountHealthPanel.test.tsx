@@ -11,13 +11,13 @@ const html = (paused: boolean, count: number): string =>
 describe("PendingChanges", () => {
   it("shows the waiting sentence when sync is paused and changes are queued", () => {
     expect(html(true, 3)).toContain(
-      "3 changes are waiting. They will be applied to this mailbox when you turn sync back on.",
+      "3 changes are waiting. Mailroom applies them to this account when you turn sync back on.",
     );
   });
 
   it("uses the singular for one change", () => {
     expect(html(true, 1)).toContain(
-      "1 change is waiting. It will be applied to this mailbox when you turn sync back on.",
+      "1 change is waiting. Mailroom applies it to this account when you turn sync back on.",
     );
   });
 

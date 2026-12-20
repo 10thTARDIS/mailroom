@@ -135,8 +135,8 @@ describe("editor output for the sanitiser round trip", () => {
     await record("inline code", P, (mm) => click(button(mm, "Inline code")), [{ tag: "code" }]);
     await record("code block", "<p>line one</p>", (mm) => click(button(mm, "Code block")), [{ tag: "code", within: "pre" }]);
     await record("block quote", P, (mm) => click(button(mm, "Block quote")), [{ tag: "blockquote" }]);
-    await record("text colour", P, (mm) => swatch(mm, "Text colour", "Red"), [{ tag: "span", style: { color: "rgb(204, 0, 0)" } }]);
-    await record("highlight colour", P, (mm) => swatch(mm, "Highlight colour", "Yellow"), [{ tag: "span", style: { "background-color": "rgb(255, 255, 0)" } }]);
+    await record("text colour", P, (mm) => swatch(mm, "Text color", "Red"), [{ tag: "span", style: { color: "rgb(204, 0, 0)" } }]);
+    await record("highlight colour", P, (mm) => swatch(mm, "Highlight color", "Yellow"), [{ tag: "span", style: { "background-color": "rgb(255, 255, 0)" } }]);
     await record("font Sans-serif", P, (mm) => choose(mm, "Font", "Arial, Helvetica, sans-serif"), [{ tag: "span", style: { "font-family": "Arial, Helvetica, sans-serif" } }]);
     await record("font Serif", P, (mm) => choose(mm, "Font", "Georgia, 'Times New Roman', serif"), [{ tag: "span", style: { "font-family": 'Georgia, "Times New Roman", serif' } }]);
     await record("font Monospace", P, (mm) => choose(mm, "Font", "'Courier New', Courier, monospace"), [{ tag: "span", style: { "font-family": '"Courier New", Courier, monospace' } }]);
@@ -176,8 +176,8 @@ describe("editor output for the sanitiser round trip", () => {
       "everything on one span, indent and strike on its paragraph",
       P,
       async (mm) => {
-        await swatch(mm, "Text colour", "Dark blue");
-        await swatch(mm, "Highlight colour", "Light green");
+        await swatch(mm, "Text color", "Dark blue");
+        await swatch(mm, "Highlight color", "Light green");
         await choose(mm, "Font", "Verdana, Geneva, sans-serif");
         await choose(mm, "Font size", "18px");
         await click(button(mm, "Strikethrough"));
@@ -196,7 +196,7 @@ describe("editor output for the sanitiser round trip", () => {
       "a quote holding an indented, coloured paragraph",
       "<blockquote><p>quoted</p></blockquote>",
       async (mm) => {
-        await swatch(mm, "Text colour", "Purple");
+        await swatch(mm, "Text color", "Purple");
         await click(button(mm, "Increase indent"));
       },
       [{ tag: "blockquote" }, { tag: "p", style: { "margin-left": "2em" }, within: "blockquote" }, { tag: "span", style: { color: "rgb(103, 78, 167)" } }],
@@ -248,7 +248,7 @@ describe("editor output for the sanitiser round trip", () => {
           mm.editor.commands.setTextSelection({ from: to - 4, to });
         });
         await click(button(mm, "Bold"));
-        await swatch(mm, "Text colour", "Red");
+        await swatch(mm, "Text color", "Red");
         await inCell(mm, 1, 1);
         await act(async () => {
           const to = mm.editor.state.selection.from;

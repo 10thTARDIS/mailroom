@@ -192,7 +192,7 @@ describe("user IDs (#812)", () => {
     await settle();
     expect(api.update).toHaveBeenCalledWith(unbound.id, { identityId: IDENTITY.id });
     expect(done()).toBe(
-      "The key is now used for reader@example.com. This key doesn't list reader@example.com; some mail apps may refuse or flag it.",
+      "The key is now used for reader@example.com, but it doesn't list that address, so some mail apps may refuse or flag it.",
     );
   });
 });
@@ -293,7 +293,7 @@ describe("Replace (#817)", () => {
     await settle();
     expect(dialog()).toBeNull();
     expect(done()).toBe(
-      "The key for reader@example.com was replaced, and the new one is published. The old one still opens past mail.",
+      "Replaced and published the key for reader@example.com; the old one still opens past mail.",
     );
     expect(api.afterChange).toHaveBeenCalled();
   });

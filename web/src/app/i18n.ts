@@ -59,7 +59,7 @@ const en = {
   "settings.search.unavailable": "Progress is not available right now.",
   "settings.search.failed": "Couldn't change attachment search. Try again.",
   "conn.offline": "Offline — changes are queued and will be sent when the server is reachable.",
-  "conn.error": "Cannot reach the server: {error}",
+  "conn.error": "Couldn't reach the server ({error}). Check your connection.",
   "conn.pending": "{count} pending",
 
   "nav.inbox": "Inbox",
@@ -206,7 +206,7 @@ const en = {
   // about this message rather than an accusation: plenty of legitimate senders
   // put an address in their display name.
   "list.senderAddressShown":
-    "This sender's display name looks like an address. The address after it is the one the message was actually sent from.",
+    "This sender's display name looks like an address. The address after it is the one that sent the message.",
   "list.draft": "Draft",
   // #446. On an All-mail row: day-one setup took this message off the desk and
   // NOTHING MOVED — the bytes are exactly where the provider has them. Deliberately
@@ -317,7 +317,7 @@ const en = {
   // mouth that it never made.
   "queue.noReasonRecorded": "No record of why — this was suggested before reasons were kept.",
   "queue.noReasons": "The model could not say what led it here.",
-  "queue.thread.question": "We are not sure what this is.",
+  "queue.thread.question": "Mailroom isn't sure what this is.",
 
   // Batch triage: one question, N answers. The alias comes first in the sentence
   // because it is the part the user recognizes — "bank@" tells them what to
@@ -341,7 +341,7 @@ const en = {
   // claiming the filing happened without leaving the user guessing whether the
   // undo worked.
   "queue.group.undone": "Took back {count} messages from {label}.",
-  "queue.group.undoFailed": "Could not undo that — the label is still applied.",
+  "queue.group.undoFailed": "Couldn't undo that. The label is still applied.",
   "queue.group.checkingRule": "Checking whether this implies a rule…",
   // COLLATERAL IS A BLAST RADIUS, NOT AN ERROR COUNT. Unlabelled mail is not a
   // negative example — the user labeled one page to get started — so this says
@@ -542,7 +542,7 @@ const en = {
   "keyImport.error.ownAddress": "That is one of your own addresses, so it isn't a contact's key.",
   "keyImport.error.unavailable": "Couldn't reach the server. Check your connection and try again.",
   "keyImport.error.failed": "Couldn't import that key. Try again.",
-  "keyImport.error.fileUnreadable": "Couldn't read that file.",
+  "keyImport.error.fileUnreadable": "Couldn't read that file. Choose another file.",
   "thread.senderWarning.selfSpoof":
     "This message claims to be from {domain}, one of your own domains, but nothing about it proved that. Take care with links and attachments.",
   // lookalikeDomain names BOTH domains, because that is what makes it actionable
@@ -618,7 +618,7 @@ const en = {
   "go.reason.userinfo":
     "The address has a name in front of the website, so the part that looks like the destination is not where it goes.",
   "go.reason.lookalikeKnown":
-    "The website's name looks very like one you know, but it is a different website.",
+    "The website's name looks almost the same as one you know, but it is a different website.",
   "go.reason.textMismatch": "The link's text shows one website, but the link goes to another.",
   "go.reason.confusableHost":
     "The website's name mixes letters from different alphabets, which can make it look like another name.",
@@ -664,19 +664,26 @@ const en = {
     "Text only: formatting, images and embedded objects are not shown.",
   // Why an Office or OpenDocument file has no text preview (ADR-058). Each begins
   // "Can't preview" so the meaning does not depend on color or position.
-  "attachment.office.tooLarge": "Can't preview: this document is too large to preview safely.",
-  "attachment.office.tooManyEntries": "Can't preview: this document is made of too many parts.",
-  "attachment.office.tooDeep": "Can't preview: this document is nested too deeply.",
-  "attachment.office.tooLong": "Can't preview: this document has too much text to preview.",
-  "attachment.office.timeout": "Can't preview: reading this document took too long.",
+  "attachment.office.tooLarge":
+    "Can't preview: this document is too large to preview safely. Download it to open it.",
+  "attachment.office.tooManyEntries":
+    "Can't preview: this document is made of too many parts. Download it to open it.",
+  "attachment.office.tooDeep":
+    "Can't preview: this document is nested too deeply. Download it to open it.",
+  "attachment.office.tooLong":
+    "Can't preview: this document has too much text to preview. Download it to open it.",
+  "attachment.office.timeout":
+    "Can't preview: reading this document took too long. Try again, or download it to open it.",
   "attachment.office.macroEnabled": "Can't preview: this document contains macros.",
   "attachment.office.legacyFormat":
     "Can't preview: this is an older binary Office format. Download it to open it.",
-  "attachment.office.encrypted": "Can't preview: this document is password-protected.",
+  "attachment.office.encrypted":
+    "Can't preview: this document is password-protected. Download it to open it.",
   "attachment.office.typeMismatch":
     "Can't preview: this file is not the kind of document its name says it is.",
   "attachment.office.malformed": "Can't preview: this document is damaged or not valid.",
-  "attachment.office.unsupported": "Can't preview: this kind of document is not supported.",
+  "attachment.office.unsupported":
+    "Can't preview: this kind of document is not supported. Download it to open it.",
   "attachment.office.quarantined":
     "Can't preview: this attachment is held. Release it first to preview it.",
   "attachment.office.risky":
@@ -847,7 +854,7 @@ const en = {
   "compose.attach": "Attach files",
   "compose.attachments": "Attached files",
   "compose.uploading": "Uploading…",
-  "compose.attachFailed": "Could not attach {name}: {error}",
+  "compose.attachFailed": "Couldn't attach {name} ({error}). Try again.",
   "compose.removeAttachment": "Remove {name}",
   "compose.sending": "Sending…",
   "compose.requestReceipt": "Request a read receipt",
@@ -1136,14 +1143,14 @@ const en = {
   "account.needPassword": "Enter the account password.",
   "account.validationFailed":
     "Could not connect and sign in to that mail server. Check the server addresses, username, and password.",
-  "account.error": "Could not add the account: {error}",
+  "account.error": "Couldn't add the account ({error}). Check the details and try again.",
 
   // Account-health panel (spec §12, mailroom#43): a read-only, on-demand view of
   // each account's sync status, delivery failures, stuck changes, and send quota.
-  "health.open": "Account health",
+  "health.open": "Open account health",
   "health.title": "Account health",
   "health.loading": "Checking your accounts…",
-  "health.error": "Could not load account health: {error}",
+  "health.error": "Couldn't load account health ({error}). Try again.",
   "health.empty": "No mail accounts yet.",
   "health.statusOk": "Healthy",
   "health.statusWarn": "Needs attention",
@@ -1196,7 +1203,7 @@ const en = {
   "health.stuck.explain":
     "Retry tries the change again. Dismiss gives up on it for good, and the change is never sent to your mail server.",
   "health.stuck.working": "Working on it\u2026",
-  "health.stuck.failedCall": "That did not work: {error}",
+  "health.stuck.failedCall": "Couldn't do that ({error}). Try again.",
   "health.stuck.refusedWhy": "Not retried: {reason}",
   "health.stuck.summary.requeued.one": "1 change will be tried again shortly.",
   "health.stuck.summary.requeued.other": "{count} changes will be tried again shortly.",
@@ -2295,7 +2302,7 @@ const en = {
   "snippets.signatures": "Signatures",
   "snippets.templates": "Templates",
   "snippets.none": "Nothing saved yet.",
-  "snippets.add": "New",
+  "snippets.add": "Add snippet",
   "snippets.name": "Name",
   "snippets.body": "Text",
   "snippets.identity": "Use with",
@@ -2335,15 +2342,15 @@ const en = {
   "settings.notifications.working": "Working…",
   "settings.notifications.enabled": "Notifications are on for this device.",
   "settings.notifications.disabled": "Notifications turned off for this device.",
-  "settings.notifications.error": "Could not change notifications: {error}",
+  "settings.notifications.error": "Couldn't change notifications ({error}). Try again.",
   // ---- #59: device mode, quiet hours, per account ---------------------------
   "settings.notify.mode.legend": "This device notifies you about",
   "settings.notify.mode.all": "Every new message",
-  "settings.notify.mode.above_line": "Mail above the line",
+  "settings.notify.mode.above_line": "Important mail",
   "settings.notify.mode.vip": "Mail from VIPs",
-  "settings.notify.mode.above_line_or_vip": "Mail above the line or from VIPs",
+  "settings.notify.mode.above_line_or_vip": "Important mail or mail from VIPs",
   "settings.notify.mode.hint":
-    "Important means above the line, plus mail a “Mark important” rule marked. Mail Mailroom has not judged yet does not count.",
+    "Important mail is mail above the line, plus mail a “Mark important” rule marked. Mail Mailroom has not judged yet does not count.",
   "settings.notify.mode.refused": "the server did not change this device",
   "settings.quiet.legend": "Quiet hours",
   "settings.quiet.enabled": "Turn on quiet hours",
@@ -2537,7 +2544,7 @@ const en = {
   "oof.err.past": "The last day has already passed.",
   "oof.err.body": "Write the message before turning the reply on.",
   "oof.err.days": "Choose a whole number of days from 1 to 30.",
-  "oof.err.failed": "Could not save the reply.",
+  "oof.err.failed": "Couldn't save the reply. Try again.",
   "oof.fact.off": "off",
   "oof.fact.on": "on for {name}",
   "oof.fact.drift": "changed on the server",
@@ -2557,7 +2564,7 @@ const en = {
   "cleanup.window.days": "the last {days} days",
   "cleanup.window.all": "all time",
   "cleanup.loading": "Counting…",
-  "cleanup.failed": "Could not count your senders.",
+  "cleanup.failed": "Couldn't count your senders. Try again.",
   "cleanup.none": "No mail in this period.",
   "cleanup.showing": "Showing {shown} of {total}.",
   "cleanup.count.address.one": "{count} sender",
@@ -2696,7 +2703,7 @@ const en = {
   "rules.title": "Rules",
   "rules.none": "No rules yet. Rules file, label and flag mail as it arrives — the fastest way to write one is from a message you already have.",
   "rules.loading": "Loading your rules…",
-  "rules.loadFailed": "Could not load your rules.",
+  "rules.loadFailed": "Couldn't load your rules. Reload to try again.",
   "rules.new": "New rule",
   "rules.evaluationOrder": "Rules run in this order. A rule that stops evaluation prevents every rule below it from running.",
   "rules.enabled": "Enabled",
@@ -2807,7 +2814,7 @@ const en = {
     "Stopped after {changed}; {remaining} more match. Run it again to continue.",
   "rules.apply.undo": "Undo",
   "rules.apply.undone": "Undone — {count} messages put back.",
-  "rules.apply.failed": "Could not apply the rule.",
+  "rules.apply.failed": "Couldn't apply the rule. Try again.",
   "rules.apply.kindHint": "Limited to one kind of message, so it applies to new mail only.",
   "rules.apply.disabledHint": "Turn the rule on to apply it to mail you already have.",
   // A rule that files into an AREA (#708): applying it moves mail, and mail
@@ -2844,7 +2851,7 @@ const en = {
     "No narrower rule fits. The mail you rejected looks the same as the mail you kept — same sender, same list — so nothing a rule can test tells them apart. Editing it by hand or turning it off are the remaining options.",
   "rules.corrections.outOfWindow":
     "The messages this rule got wrong are older than Mailroom can check, so a narrower rule can't be verified against them.",
-  "rules.corrections.failed": "Could not work out a narrower rule.",
+  "rules.corrections.failed": "Couldn't work out a narrower rule. Try again.",
 
   "rules.fromMessage": "Create a rule from this message…",
   "rules.fromMessage.sender": "From this sender ({from})",
@@ -2955,14 +2962,14 @@ const en = {
   // label and the rule that place the next one.
   "desk.section.needsSortingHint": "place once → label + rule",
   "desk.section.more": "Show {n} more of {total}",
-  "desk.section.error": "Couldn't load this part of the Inbox: {error}",
+  "desk.section.error": "Couldn't load this part of the Inbox ({error}). Reload to try again.",
 
   "desk.line.label": "The line",
   "desk.line.stricter": "stricter",
   "desk.line.looser": "looser",
   "desk.line.preview": "at {threshold}: {review} to review · {drawers} in drawers",
   "desk.line.previewing": "Working out what that would show…",
-  "desk.line.previewFailed": "Could not work out what that would show.",
+  "desk.line.previewFailed": "Couldn't work out what that would show. Try again.",
   "desk.line.apply": "Apply",
   // ---- what the line says out loud (#447) ---------------------------------
   //
@@ -3199,7 +3206,7 @@ const en = {
   "pane.label.title": "Label: {label}",
   // Email.lineSide (#464): the user's own placement relative to the line,
   // shown only when they made one — see ui/pane/lineSide.ts.
-  "pane.lineSide.surface": "You placed this above the line",
+  "pane.lineSide.surface": "You marked this Important",
   "pane.lineSide.drawer": "You placed this in the drawer",
 
   // The sender popover (#375). Every line is omitted when its fact is unknown,
@@ -3313,7 +3320,7 @@ const en = {
   "areaMove.alreadyThere": "{n} already in {area}.",
   "areaMove.unreadable": "{n} could not be read and were skipped.",
   "areaMove.notTouched": "{n} more were not touched.",
-  "areaMove.readFailed": "Could not read those messages, so nothing was moved.",
+  "areaMove.readFailed": "Couldn't read those messages, so nothing moved. Try again.",
   "areaMove.undone": "Move undone",
   "areaMove.sender.button": "Move all from {address} to…",
   "areaMove.sender.menuLabel": "Move every message from {address} to an area",
@@ -3507,12 +3514,12 @@ const en = {
   // Crossing the line by hand (#464). The desk's own vocabulary: above the line
   // is the SURFACE (what you are being shown), below it is a DRAWER (what the
   // line kept). Two keys per direction because English needs two.
-  "undo.toSurface.one": "Moved 1 message above the line",
-  "undo.toSurface.other": "Moved {n} messages above the line",
-  "undo.toDrawer.one": "Moved 1 message below the line",
-  "undo.toDrawer.other": "Moved {n} messages below the line",
+  "undo.toSurface.one": "Made 1 message Important",
+  "undo.toSurface.other": "Made {n} messages Important",
+  "undo.toDrawer.one": "Moved 1 message to the drawer",
+  "undo.toDrawer.other": "Moved {n} messages to the drawer",
   "shortcuts.toSurface": "Move above the line and make it Important",
-  "shortcuts.toDrawer": "Move below the line — this belongs in the drawer",
+  "shortcuts.toDrawer": "Move to the drawer and make it Not important",
 
   // Whether a message opens BESIDE the list or replaces it (#375). Synced per
   // client family, unlike the orientation above it, which is this device's.
@@ -3642,7 +3649,7 @@ const en = {
   // bringToDesk message reaches the desk only after the writeback lands and the
   // next sync updates its provenance, so the panel must not promise it is there.
   "setup.run.moveNote": "moved {n} · they appear in your Inbox after the next sync",
-  "setup.run.error": "It failed: {error}",
+  "setup.run.error": "Couldn't finish ({error}). Try again.",
   "setup.run.errorNoMessage": "It failed, and the server gave no reason.",
   "setup.run.undo": "Undo this step",
   "setup.run.undoExplain":
@@ -3754,7 +3761,7 @@ const en = {
   "contacts.name.edit": "Edit name",
   "contacts.name.label": "Your name for them",
   "contacts.name.hint":
-    "Up to 200 characters. Their next email will not change it. Leave it empty to use the name their mail gives.",
+    "Up to 200 characters. A new message from them won't change it. Leave it empty to use the name in their mail.",
   "contacts.name.save": "Save name",
   "contacts.name.saved": "Saved as {name}.",
   "contacts.name.cleared": "Using the name their mail gives.",
@@ -3912,7 +3919,7 @@ const en = {
   "oauth.dialog.revoke": "You can take the access back at any time, from Mailroom (Disconnect) or from your {provider} account's security settings.",
   "oauth.dialog.continue": "Continue to {provider}",
   "oauth.dialog.working": "Opening {provider}…",
-  "oauth.dialog.failed": "Could not start signing in with {provider}: {error}",
+  "oauth.dialog.failed": "Couldn't start signing in with {provider} ({error}). Try again.",
   "oauth.dialog.badUrl": "the server did not return a sign-in address",
   // The result the provider's sign-in came back with (?oauth=<code>).
   "oauth.result.connected": "Your {provider} account is connected.",
@@ -3965,7 +3972,7 @@ const en = {
   "settings.account.disconnect.title": "Disconnect {name}?",
   "settings.account.disconnect.body": "Mailroom stops syncing and sending for this account and gives up its access. The mail already here stays, and you can reconnect later.",
   "settings.account.disconnect.confirm": "Disconnect",
-  "settings.account.disconnect.failed": "Could not disconnect: {error}",
+  "settings.account.disconnect.failed": "Couldn't disconnect ({error}). Try again.",
   "settings.account.disconnect.revoked": "Disconnected. {provider} no longer lists Mailroom's access.",
   "settings.account.disconnect.manual.google": "Disconnected. Mailroom could not remove its access at Google itself: remove it in your Google Account, under Security, in the list of third-party apps and services with access.",
   "settings.account.disconnect.manual.microsoft": "Disconnected. Microsoft gives Mailroom no way to remove its own access: remove it in your Microsoft account, in the list of apps and services that can access your data.",
@@ -4016,14 +4023,14 @@ const en = {
   "devices.done.one": "Signed out of {name}",
   "devices.done.count.one": "Signed out of 1 device",
   "devices.done.count.other": "Signed out of {count} devices",
-  "devices.failed": "Could not sign out. Nothing was changed.",
+  "devices.failed": "Couldn't sign out. Nothing changed. Try again.",
   "devices.honest": "Signing out a device you don't recognize ends that sign-in, but whoever used it may still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
   "devices.pushNote": "Notifications set up before this release are not removed when a device signs out.",
   "activity.unavailable": "not available on this server",
   "activity.unavailableLong": "The activity list is not available on this server.",
   "activity.asking": "Reading your activity…",
-  "activity.failed": "Could not read your activity. Nothing was changed.",
-  "activity.moreFailed": "Could not load more. What is shown is unchanged.",
+  "activity.failed": "Couldn't read your activity. Nothing changed. Try again.",
+  "activity.moreFailed": "Couldn't load more. What is shown is unchanged. Try again.",
   "activity.none": "Nothing has been recorded yet. Actions by AI tools, decryptions, permanent deletes, sign-ins and bulk changes will appear here.",
   "activity.none.filtered": "Nothing matches these filters.",
   "activity.pickOne": "Choose at least one kind of activity to show.",

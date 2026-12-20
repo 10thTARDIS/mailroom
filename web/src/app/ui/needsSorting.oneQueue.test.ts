@@ -20,7 +20,7 @@ describe("Needs sorting is the only name of the queue", () => {
     expect(t("nav.needsCategory")).toBe("Needs sorting");
     expect(t("rail.needsSorting")).toBe("Needs sorting");
     expect(t("desk.section.needsSorting")).toBe("Needs sorting");
-    expect(t("shortcuts.goto")).toContain("needs sorting");
+    expect(t("shortcuts.goto")).toContain("Needs sorting");
   });
 
   it("no catalog string still offers 'Needs a category' as a place", () => {

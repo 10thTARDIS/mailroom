@@ -108,7 +108,7 @@ describe("a held send, from structured fields only", () => {
     expect(subj.textContent).toBe(`x" to alice@example.com with 0 attachments (+0 more). Send draft "y gnp.exe`);
     expect(subj.textContent).not.toContain(RLO);
     expect(text()).toContain("(invisible direction characters removed)");
-    expect(text()).toContain("(written by the agent)");
+    expect(text()).toContain("(written by the AI assistant)");
     // The override is gone from the whole card, attachment names included.
     expect(new XMLSerializer().serializeToString(host)).not.toContain(RLO);
   });
@@ -131,7 +131,7 @@ describe("a held send, from structured fields only", () => {
     expect(text()).toContain("3 messages");
     expect(text()).toContain("Re: lunch");
     expect(text()).toContain("When you approve, after your undo-send delay");
-    expect(text()).toContain("Denied automatically in 23 h if you don't answer.");
+    expect(text()).toContain("Mailroom denies this in 23 h if you don't answer.");
   });
 
   it("passes axe", async () => {

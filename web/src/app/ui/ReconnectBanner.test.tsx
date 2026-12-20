@@ -83,7 +83,7 @@ describe("ReconnectBanner", () => {
   it("names the one account that needs signing in again", async () => {
     records = [A];
     await mount();
-    expect(host.querySelector(".reconnect-banner")?.textContent).toContain("Work mail needs you to sign in again");
+    expect(host.querySelector(".reconnect-banner")?.textContent).toContain("Sign in again to keep Work mail syncing");
     expect(host.querySelector(".reconnect-banner-region")?.getAttribute("role")).toBe("status");
   });
 
@@ -104,7 +104,7 @@ describe("ReconnectBanner", () => {
     expect(host.querySelector(".reconnect-banner")).toBeNull();
     records = [A, B];
     await remount();
-    expect(host.querySelector(".reconnect-banner")?.textContent).toContain("2 accounts need you to sign in again");
+    expect(host.querySelector(".reconnect-banner")?.textContent).toContain("Sign in again to keep 2 accounts syncing");
   });
 
   it("reconnects one account straight away, and sends several to Settings", async () => {

@@ -144,7 +144,7 @@ describe("the list", () => {
   it("carries the honest sentence verbatim", () => {
     render(loaded([THIS, PHONE]));
     expect(text()).toContain(
-      "Signing out a device you don't recognise ends that sign-in, but whoever used it may still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
+      "Signing out a device you don't recognize ends that sign-in, but whoever used it may still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
     );
   });
 
@@ -169,7 +169,7 @@ describe("signing out", () => {
     render(loaded([THIS, PHONE]));
     flushSync(() => button("Sign out")!.click());
     await settle();
-    expect(notify).toHaveBeenCalledWith({ kind: "error", message: "Could not sign out. Nothing was changed." });
+    expect(notify).toHaveBeenCalledWith({ kind: "error", message: "Couldn't sign out. Nothing changed. Try again." });
     expect(reload).not.toHaveBeenCalled();
   });
 

@@ -115,7 +115,7 @@ describe("the form", () => {
 
   it("offers presets, and Custom shows the server's scope list", () => {
     expect(document.body.textContent).toContain("Read only");
-    expect(document.body.textContent).toContain("Organise");
+    expect(document.body.textContent).toContain("Organize");
     expect(document.body.textContent).toContain("Assistant");
     chooseCustom();
     const boxes = [...document.body.querySelectorAll<HTMLInputElement>(".apikey-scopes input[type=checkbox]")].map((b) => b.value);
@@ -132,7 +132,7 @@ describe("send and delete together — the typed confirmation, enforced client-s
   });
 
   it("asks for the phrase with the server's wording, and holds the button", async () => {
-    expect(document.body.textContent).toContain("An agent with both can mail anyone as you and then remove the trace.");
+    expect(document.body.textContent).toContain("An AI assistant with both can mail anyone as you and then remove the trace.");
     expect(submit().getAttribute("aria-disabled")).toBe("true");
     expect(submit().disabled).toBe(false);
     expect(document.getElementById(submit().getAttribute("aria-describedby")!)?.textContent).toContain("Type the phrase");

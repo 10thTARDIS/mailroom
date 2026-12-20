@@ -55,7 +55,7 @@ describe("OfflineBody", () => {
     const box = host.querySelector("input[type=checkbox]") as HTMLInputElement;
     expect(box.checked).toBe(true);
     expect(box.closest("label")?.textContent).toBe("Keep recently read mail on this device for offline reading");
-    expect(host.textContent).toContain("most important first");
+    expect(host.textContent).toContain("in this order");
     expect(host.textContent).toContain("never saved");
     expect(host.querySelector("details")).toBeNull();
     expect(host.querySelector("[data-testid=offline-stored]")?.textContent).toBe("Nothing is stored on this device yet.");

@@ -68,7 +68,7 @@ describe("OAuthConnectButtons", () => {
     expect(d.getAttribute("aria-modal")).toBe("true");
     const title = document.getElementById(d.getAttribute("aria-labelledby")!);
     expect(title?.textContent).toBe("Connect your Gmail account");
-    expect(d.textContent).toContain("read, send, organise and delete all the mail");
+    expect(d.textContent).toContain("read, send, organize and delete all the mail");
     expect(d.textContent).toContain("Whoever runs this Mailroom server");
     expect(d.textContent).toContain("unverified");
     expect(d.textContent).not.toContain("IMAP");

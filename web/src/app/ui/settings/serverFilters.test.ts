@@ -95,7 +95,7 @@ describe("problem", () => {
   const folders = new Set(["M1"]);
   it("names an unfinished filter", () => {
     const f = newFilter();
-    expect(problem([f], folders)).toContain("Filter 1");
+    expect(problem([f], folders)).toContain("Rule 1");
     f.conditions[0]!.value = "x";
     expect(problem([f], folders)).toContain("does nothing");
     f.move = true;
@@ -119,7 +119,7 @@ describe("statusLine", () => {
   it("keeps the server's sentence for a foreign script and says what to do", () => {
     const s = statusLine(obj({ serverState: "not_on_server", serverDetail: 'Another script, "webmail", is active.' }));
     expect(s.text).toContain('"webmail"');
-    expect(s.text).toContain("turn off the other filters");
+    expect(s.text).toContain("turn off the other rules");
     expect(s.warn).toBe(true);
   });
   it("warns on displaced, missing, modified and error; not on off", () => {

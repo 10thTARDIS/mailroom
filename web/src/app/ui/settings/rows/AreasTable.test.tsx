@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 
 // THE AREAS TABLE (v1.105 beta 3, #30): one table instead of a form per area.
-// Columns Area / Fed by / Drawer clears after / In sidebar; inline controls (a Fed
+// Columns Area / Fed by / Drawer archives after / In sidebar; inline controls (a Fed
 // by picker, a period select, an In sidebar checkbox); row actions (rename, earlier,
 // later, delete with its confirmation). Every write goes through the one
 // `updateArea` path with the patch the old card sent, so what is pinned here is that
@@ -89,7 +89,7 @@ describe("the Areas table", () => {
     expect([...host.querySelectorAll("thead th")].map((th) => th.textContent).slice(0, 4)).toEqual([
       "Area",
       "Fed by",
-      "Drawer clears after",
+      "Drawer archives after",
       "In sidebar",
     ]);
     expect(rows().map((r) => r.querySelector("th")?.querySelector(".setting-area-name")?.textContent)).toEqual(["Receipts", "Travel", "Work"]);
@@ -112,7 +112,7 @@ describe("the Areas table", () => {
     expect(summaryOf("A2")).toBe("only its own label");
     expect(host.querySelector("table [aria-expanded], table input[type=checkbox][aria-label^='Feeds']")).toBeNull();
     const grid = host.querySelector(".feed-grid") as HTMLElement;
-    expect([...grid.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Category tabs", "Labels"]);
+    expect([...grid.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Gmail categories", "Labels"]);
     // One row per tab (five) and per label that is not an area's own (two), each choosing ONE area.
     expect(grid.querySelectorAll("select").length).toBe(7);
     expect((named("Area fed by Newsletters") as HTMLSelectElement).value).toBe("A3");
@@ -171,10 +171,10 @@ describe("the Areas table", () => {
   });
 
   it("the drawer select writes the period, and an odd number shows as Custom with its value", async () => {
-    const travel = named("Drawer clears after, for Travel") as HTMLSelectElement;
+    const travel = named("Drawer archives after, for Travel") as HTMLSelectElement;
     expect(travel.value).toBe("custom");
     expect((named("Custom number of days, for Travel") as HTMLInputElement).value).toBe("21");
-    const receipts = named("Drawer clears after, for Receipts") as HTMLSelectElement;
+    const receipts = named("Drawer archives after, for Receipts") as HTMLSelectElement;
     flushSync(() => {
       receipts.value = "never";
       receipts.dispatchEvent(new Event("change", { bubbles: true }));

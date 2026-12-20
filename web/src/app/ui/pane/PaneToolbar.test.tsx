@@ -73,7 +73,7 @@ function openMore(): HTMLButtonElement[] {
 describe("PaneToolbar: Reply all on every device", () => {
   it("is on the phone's row, with all seven actions as named icons", () => {
     render(true);
-    expect(rowLabels()).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important", "More ▾"]);
+    expect(rowLabels()).toEqual(["Archive", "Star", "Snooze", "Reply", "Reply all", "Mark as important", "Not important", "More ▾"]);
     const replyAll = rowButton("Reply all");
     expect(replyAll?.classList.contains("is-icon")).toBe(true);
     expect(replyAll?.getAttribute("title")).toBe("Reply all");

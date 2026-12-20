@@ -306,7 +306,7 @@ describe("pendingView — structured fields only", () => {
 
   it("states the time left and an expired request", () => {
     const now = Date.parse("2026-10-24T08:00:00Z");
-    expect(timeLeftText("2026-10-25T07:30:00Z", now)).toBe("Denied automatically in 23 h 30 min if you don't answer.");
+    expect(timeLeftText("2026-10-25T07:30:00Z", now)).toBe("Mailroom denies this in 23 h 30 min if you don't answer.");
     expect(timeLeftText("2026-10-24T07:00:00Z", now)).toBe("This request has expired.");
   });
 
