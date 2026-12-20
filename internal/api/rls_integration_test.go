@@ -1636,6 +1636,37 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		assertRowExists(t, h, "identities", b.IdentityID)
 		assertRowUnchanged(t, h, "identities", "display_name", b.IdentityID)
 	},
+	// MDN/send (RFC 9007): A answers a receipt request on B's message, with A's own
+	// identity. Nothing may be sent, and the refusal must not describe B's message.
+	"MDN/send": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		res, mErr := invokeAs(t, h, "MDN/send", a.UserID, map[string]any{
+			"identityId": a.IdentityID.String(),
+			"send": map[string]any{
+				"steal": map[string]any{
+					"forEmailId":  b.MessageID.String(),
+					"disposition": map[string]any{"actionMode": "manual-action", "sendingMode": "mdn-sent-manually", "type": "displayed"},
+				},
+			},
+		})
+		if mErr != nil {
+			t.Fatalf("MDN/send: %+v", mErr)
+		}
+		if !mapHasKey(res, "notSent", "steal") {
+			t.Errorf("MDN/send on B's message was not refused: %v", res)
+		}
+		assertNoBLeakExcept(t, "MDN/send", res, b, b.MessageID.String())
+	},
+	// MDN/parse: B's message blob is not A's to parse.
+	"MDN/parse": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		res, mErr := invokeAs(t, h, "MDN/parse", a.UserID, map[string]any{"blobIds": []string{b.BlobID}})
+		if mErr != nil {
+			t.Fatalf("MDN/parse: %+v", mErr)
+		}
+		if !strInArr(res["notFound"], b.BlobID) {
+			t.Errorf("MDN/parse of B's blob: %q not reported notFound: %v", b.BlobID, res)
+		}
+		assertNoBLeakExcept(t, "MDN/parse", res, b, b.BlobID)
+	},
 	"EmailSubmission/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		res, mErr := invokeAs(t, h, "EmailSubmission/set", a.UserID, map[string]any{
 			// Try to cancel B's send, destroy B's record, and — the sharp one —

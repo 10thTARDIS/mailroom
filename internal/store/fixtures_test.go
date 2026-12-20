@@ -308,6 +308,10 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	      VALUES ($1, $2, $3, 'friend@example.com', 'failed', '5.1.1')`,
 		NewULID().String(), u.ID, u.MessageID)
 
+	exec(`INSERT INTO app.mdn_events (id, user_id, origin_message_id, recipient, disposition, reported_at)
+	      VALUES ($1, $2, $3, 'friend@example.com', 'displayed', now())`,
+		NewULID().String(), u.ID, u.MessageID)
+
 	exec(`INSERT INTO app.triage_scores (user_id, message_id, score, model_version)
 	      VALUES ($1, $2, 0.5, 'v0')`,
 		u.ID, u.MessageID)

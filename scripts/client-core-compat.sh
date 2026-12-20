@@ -105,6 +105,7 @@ PG="mailroom-ccc-pg-$UNIQ"
 AUX="mailroom-ccc-aux-$UNIQ"
 SRV="mailroom-ccc-srv-$UNIQ"
 NODEC="mailroom-ccc-node-$UNIQ"
+NODEP="mailroom-ccc-nodep-$UNIQ"
 TMP="$(mktemp -d)"
 
 cleanup() {
@@ -113,7 +114,7 @@ cleanup() {
     rm -rf "$TMP" "$PREVIOUS_DIR"
     return 0
   fi
-  docker rm -fv "$NODEC" "$SRV" "$AUX" "$PG" >/dev/null 2>&1 || true
+  docker rm -fv "$NODEC" "$NODEP" "$SRV" "$AUX" "$PG" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   rm -rf "$TMP" "$PREVIOUS_DIR"
 }
@@ -240,6 +241,29 @@ counts=$(sql -tA -c "SELECT count(*) || ' messages, ' || (SELECT count(*) FROM a
 echo "seeded: $counts"
 case "$counts" in "8 messages, 5 role mailboxes") ;; *) echo "FATAL: unexpected seed ($counts); want 8 messages, 5 role mailboxes" >&2; exit 1 ;; esac
 
+# ---- snapshot the seeded state: EVERY package starts from it ---------------------
+# The scenarios change the mail (archive, label, send, an outage replay), so a second
+# package run against the same database starts from the first run's leftovers and
+# fails for reasons that are not the package's. The seeded database is copied to a
+# template once, and each previous-release run gets a fresh copy of it. A template
+# copy keeps tables, rows and grants on objects; database-level grants are not
+# copied, so the one this script makes is re-applied.
+docker stop "$SRV" >/dev/null
+docker exec -i "$PG" psql -v ON_ERROR_STOP=1 -q -U postgres -d postgres -c "CREATE DATABASE mailroom_seed TEMPLATE mailroom"
+docker start "$SRV" >/dev/null
+wait_for "mailroom /readyz" 600 "$SRV" docker exec "$SRV" curl -sf http://127.0.0.1:8080/readyz
+reset_to_seed() {
+  docker stop "$SRV" >/dev/null
+  docker exec -i "$PG" psql -v ON_ERROR_STOP=1 -q -U postgres -d postgres \
+    -c "DROP DATABASE mailroom WITH (FORCE)" \
+    -c "CREATE DATABASE mailroom TEMPLATE mailroom_seed" \
+    -c "GRANT ALL ON DATABASE mailroom TO mailroom_owner"
+  docker start "$SRV" >/dev/null
+  wait_for "mailroom /readyz" 600 "$SRV" docker exec "$SRV" curl -sf http://127.0.0.1:8080/readyz
+  got=$(sql -tA -c "SELECT count(*) FROM app.messages")
+  [ "$got" = 8 ] || { echo "FATAL: reset to the seed gave $got messages, want 8" >&2; exit 1; }
+}
+
 # ---- the suite --------------------------------------------------------------------
 # In the server's network namespace (127.0.0.1:8080 is the server) with the same
 # DNS names as everything else. A named volume keeps the npm cache warm.
@@ -276,12 +300,6 @@ docker create --name "$NODEC" --network "container:$SRV" -w /work \
     # "current" a missing export fails the run; only "previous" may skip, by name.
     echo "--- current package: $(basename "$TARBALL")"
     CLIENT_CORE_COMPAT_KIND=current npx vitest run || status=$?
-    # Previous releases (derived; see the script header).
-    for spec in $PREVIOUS_PACKAGES; do
-      echo "--- previous release: $(basename "$spec")"
-      npm install --no-save --no-audit --no-fund "$spec"
-      CLIENT_CORE_COMPAT_KIND=previous npx vitest run || status=$?
-    done
     exit $status' >/dev/null
 docker cp "$HOSTDIR/packages/client-core/." "$NODEC:/work/pkg"
 docker cp "$HOSTDIR/LICENSE" "$NODEC:/work/LICENSE"
@@ -289,6 +307,28 @@ if ls "$PREVIOUS_DIR"/*.tgz >/dev/null 2>&1; then docker cp "$PREVIOUS_DIR/." "$
 docker cp "$HOSTDIR/packages/client-core/compat/." "$NODEC:/work/compat"
 rc=0
 docker start -a "$NODEC" || rc=$?
+# Previous releases (derived; see the script header), each on a fresh copy of the
+# seeded database and in a container of its own.
+for spec in $PREVIOUS_PACKAGES; do
+  echo "--- previous release: $(basename "$spec") (database reset to the seed)"
+  reset_to_seed
+  docker rm -fv "$NODEP" >/dev/null 2>&1 || true
+  docker create --name "$NODEP" --network "container:$SRV" -w /work \
+    -v mailroom-ccc-npm:/root/.npm \
+    -e COMPAT_ORIGIN=http://127.0.0.1:8080 \
+    -e COMPAT_CLIENT_ID="$CLIENT_ID" -e COMPAT_REDIRECT_URI="$REDIRECT_URI" \
+    -e COMPAT_SINK_URL=http://sink:8025 -e COMPAT_SEND="$COMPAT_SEND" \
+    -e COMPAT_PROBE="${COMPAT_PROBE:-}" -e SPEC="$spec" \
+    "$NODE_IMAGE" sh -c '
+      set -eu
+      cd /work/compat
+      npm ci --no-audit --no-fund
+      npm install --no-save --no-audit --no-fund "$SPEC"
+      CLIENT_CORE_COMPAT_KIND=previous npx vitest run' >/dev/null
+  if ls "$PREVIOUS_DIR"/*.tgz >/dev/null 2>&1; then docker cp "$PREVIOUS_DIR/." "$NODEP:/work/previous"; fi
+  docker cp "$HOSTDIR/packages/client-core/compat/." "$NODEP:/work/compat"
+  docker start -a "$NODEP" || rc=$?
+done
 if [ "$rc" -ne 0 ]; then
   echo "--- the suite FAILED (exit $rc); the server's last log lines:" >&2
   docker logs --tail 40 "$SRV" >&2 2>&1 || true
