@@ -20,6 +20,12 @@ haven't seen, documentation, design feedback and code.
 - **Report a security problem privately.** See [SECURITY.md](SECURITY.md);
   please don't open a public issue for a vulnerability.
 
+## Wording
+
+Text people read (app strings, docs, comments) follows
+[`docs/wording.md`](docs/wording.md): its rules and its glossary of terms.
+`node scripts/wording-check.cjs --report` shows what the automated check finds.
+
 ## Before you start on something big
 
 Comment on the issue (or open one) first, so we can agree the approach. The
