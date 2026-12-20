@@ -382,6 +382,11 @@ var plan = map[string]Entry{
 			"RFC 3464 puts the original Message-ID in its body, so the link back to what " +
 			"bounced is re-derivable from the exported mail rather than lost"},
 
+	"mdn_events": {Dropped, "",
+		"parsed read receipts. The MDN is itself a message and exports normally; " +
+			"RFC 8098 puts the original Message-ID in its body, so the link back to " +
+			"what was read is re-derivable from the exported mail rather than lost"},
+
 	// ---- machine-learning state ------------------------------------------
 	"ml_models": {Dropped, "",
 		"per-user model artifacts; large, binary, and reproducible by retraining on the " +

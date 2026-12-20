@@ -58,7 +58,7 @@ var appTables = []string{
 	"contact_key_events",
 	"contact_merges",
 	"writeback_intents", "ingest_failures", "junk_evidence", "jobs",
-	"submissions", "outbound_ledger", "dsn_events", "account_sync_status",
+	"submissions", "outbound_ledger", "dsn_events", "mdn_events", "account_sync_status",
 	"triage_scores", "feedback_events", "ml_models", "rules", "label_suggestions",
 	"category_dismissals", "rule_corrections", "remote_allows", "compose_snippets",
 	"saved_searches", "superseded_content",

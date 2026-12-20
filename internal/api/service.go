@@ -34,6 +34,11 @@ const (
 	capCore       = "urn:ietf:params:jmap:core"
 	capMail       = "urn:ietf:params:jmap:mail"
 	capSubmission = "urn:ietf:params:jmap:submission"
+	// capMDN is RFC 9007, JMAP Message Disposition Notifications (read
+	// receipts): MDN/send and MDN/parse. A standard capability, documented by its
+	// RFC; Mailroom's one restriction (receipts leave only when a person asks, so
+	// no automatic mode) is on docs/api/deviations.md.
+	capMDN = "urn:ietf:params:jmap:mdn"
 	// capLabels gates the Label/* methods. The Email.labelIds property and
 	// its `labelIds/<id>` patch (#704, ADR-031) belong to this extension too,
 	// and — like every Email extension property (#310) — are opt-in by name,
@@ -661,6 +666,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"Email/releaseAttachment":       a.emailReleaseAttachment,
 		"Blob/previewText":              a.blobPreviewText,
 		"Email/replyToInvite":           a.emailReplyToInvite,
+		"MDN/send":                      a.mdnSend,
+		"MDN/parse":                     a.mdnParse,
 		"Mailbox/get":                   a.mailboxGet,
 		"Mailbox/query":                 a.mailboxQuery,
 		"Mailbox/changes":               a.mailboxChanges,

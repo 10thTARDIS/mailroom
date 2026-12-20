@@ -2028,6 +2028,36 @@ CREATE POLICY dsn_events_isolation ON app.dsn_events
   WITH CHECK (user_id = app.current_user_id());
 CREATE INDEX dsn_by_origin ON app.dsn_events (user_id, origin_message_id);
 
+-- Read receipts (MDNs) that came back about mail we sent (migration 00115,
+-- RFC 8098). The sibling of dsn_events: a row exists only when the MDN names a
+-- message sent through Mailroom; `verified` says whether its From was
+-- authenticated and is an address the message went to.
+CREATE TABLE app.mdn_events (
+  id                   app.ulid PRIMARY KEY,
+  user_id              app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  origin_message_id    app.ulid REFERENCES app.messages(id) ON DELETE SET NULL,   -- the message we sent
+  origin_submission_id app.ulid REFERENCES app.submissions(id) ON DELETE SET NULL,
+  mdn_message_id       app.ulid REFERENCES app.messages(id) ON DELETE SET NULL,   -- the MDN itself
+  recipient            citext NOT NULL,       -- the envelope recipient it matched
+  verified             boolean NOT NULL DEFAULT false, -- the From was authenticated AND is a recipient
+  disposition          text NOT NULL,         -- RFC 8098 disposition type
+  action_mode          text,                  -- manual-action | automatic-action, as the sender wrote it
+  sending_mode         text,
+  reported_at          timestamptz NOT NULL,  -- the MDN's Date, never later than ingest
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT mdn_events_disposition CHECK
+    (disposition IN ('displayed', 'dispatched', 'processed', 'deleted', 'denied', 'failed'))
+);
+CREATE UNIQUE INDEX mdn_events_one_per_mdn ON app.mdn_events (user_id, mdn_message_id);
+CREATE INDEX mdn_by_origin ON app.mdn_events (user_id, origin_message_id);
+CREATE INDEX mdn_by_submission ON app.mdn_events (user_id, origin_submission_id);
+ALTER TABLE app.mdn_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.mdn_events FORCE ROW LEVEL SECURITY;
+CREATE POLICY mdn_events_isolation ON app.mdn_events
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
 -- ----------------------------------------------------------------------------
 -- 9. Triage & ML
 -- ----------------------------------------------------------------------------
@@ -5388,6 +5418,7 @@ GRANT SELECT, INSERT ON app.learned_sender_events TO mailroom_app;
 -- Extracted attachment text (migration 00106): replaced when re-extracted, deleted
 -- when the setting goes off.
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.attachment_text TO mailroom_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.mdn_events TO mailroom_app;
 
 -- Local DKIM verdicts (#776): written once with the message, gone with it; no UPDATE.
 GRANT SELECT, INSERT, DELETE ON app.message_local_auth TO mailroom_app;

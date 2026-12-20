@@ -181,6 +181,12 @@ type DraftRequest struct {
 	// cannot, so a client can never put a text/calendar part of its own
 	// choosing into a message through it.
 	Calendar *CalendarPart
+
+	// RequestReceipt asks recipients for a read receipt (see Draft.RequestReceipt).
+	RequestReceipt bool
+	// Receipt makes the draft an MDN (see Draft.Receipt). Only the
+	// receipt-sending path sets it.
+	Receipt *ReceiptPart
 }
 
 // DraftResult reports what a saved draft became.
@@ -292,6 +298,9 @@ func (c *Composer) SaveDraft(ctx context.Context, tx *store.UserTx, userID ulid.
 		MessageID:   req.KeepMessageID,
 		Attachments: req.Attachments,
 		Calendar:    req.Calendar,
+		Receipt:     req.Receipt,
+
+		RequestReceipt: req.RequestReceipt,
 	})
 	if err != nil {
 		return DraftResult{}, err

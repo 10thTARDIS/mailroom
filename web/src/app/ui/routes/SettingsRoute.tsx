@@ -682,9 +682,13 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       name: t("settings.reading"),
       scopes: ["login"],
       facts: readingFacts(remoteAllows.length),
-      values: remoteAllows.map((a) =>
-        a.kind === "domain" ? t("remoteAllows.anyoneAt", { domain: a.value }) : a.value,
-      ),
+      values: [
+        t("settings.receipts.title"),
+        "read receipt",
+        ...remoteAllows.map((a) =>
+          a.kind === "domain" ? t("remoteAllows.anyoneAt", { domain: a.value }) : a.value,
+        ),
+      ],
       body: <RemoteAllowsBody />,
     }),
     // Search inside attachments (ADR-058 §9, #21). The state line comes from the

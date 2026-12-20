@@ -138,6 +138,16 @@ func (hd Header) Sender() []Address {
 	return addrs
 }
 
+// AddressList returns the decoded address list of any named header field, with
+// From's fallback behavior (a malformed list becomes one synthetic Address whose
+// Address is empty). It exists for the one-off address headers the typed
+// accessors above do not cover (Disposition-Notification-To, RFC 8098). Never
+// panics.
+func (hd Header) AddressList(key string) []Address {
+	addrs, _ := safeAddressList(hd.h, key)
+	return addrs
+}
+
 // Date returns the parsed Date header and true, or the zero time and false
 // if the header is absent or unparsable. Mailroom does not fabricate a
 // fallback date: a malformed Date genuinely has no usable timestamp.

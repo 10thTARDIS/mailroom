@@ -816,6 +816,8 @@ const en = {
   "compose.attachFailed": "Could not attach {name}: {error}",
   "compose.removeAttachment": "Remove {name}",
   "compose.sending": "Sending…",
+  "compose.requestReceipt": "Request a read receipt",
+  "compose.requestReceipt.hint": "Asks the recipient's mail program to tell you when they open this. They can decline, and many programs never answer.",
   "compose.sendShortcut": "Send (Ctrl+Enter, ⌘+Enter on a Mac)",
   // ENCRYPT (#47, ADR-038). The switch is offered only when every To/Cc
   // recipient has a usable key; the sentences below say why it is not.
@@ -2137,6 +2139,29 @@ const en = {
   "unsubscribe.sent": "Unsubscribe request sent.",
   "unsubscribe.queued": "You're offline — the unsubscribe request will be sent when you reconnect.",
   "unsubscribe.defaultBody": "Please unsubscribe this address.",
+
+  // Read receipts (RFC 8098). A receipt is a tracking signal, so nothing here is
+  // ever sent unless the person presses Send.
+  "receipt.region": "Read receipt request",
+  "receipt.asked": "{sender} asked for a read receipt",
+  "receipt.explain": "Sending one tells them you opened this message.",
+  "receipt.send": "Send",
+  "receipt.dontSend": "Don't send",
+  "receipt.sent": "Read receipt sent.",
+  "receipt.declined": "No read receipt will be sent.",
+  "receipt.sentRegion": "Read receipts for this message",
+  "receipt.read": "Read by {who} on {when}",
+  "receipt.deleted": "Deleted unread by {who} on {when}",
+  "receipt.dispatched": "Forwarded by {who} without being read, on {when}",
+  "receipt.processed": "Processed by {who} without being read, on {when}",
+  "receipt.denied": "{who} declined to confirm reading it",
+  "receipt.failed": "{who}'s mail program could not report on it",
+  "receipt.unverified": "Receipt claimed by {who}, not verified",
+  "settings.receipts.title": "Read receipts",
+  "settings.receipts.explain": "Some senders ask to be told when you open their message. A receipt tells them you did, so Mailroom never sends one by itself.",
+  "settings.receipts.legend": "When a message asks for a read receipt",
+  "settings.receipts.never": "Never send one, and don't show the request",
+  "settings.receipts.ask": "Ask me each time",
 
   // Calendar invitations (#725). The card above a message that carries an
   // invitation, a cancellation or an attendee's reply. "Maybe" is the button;

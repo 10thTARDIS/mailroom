@@ -609,6 +609,13 @@ components:
         urn:ietf:params:jmap:core: { $ref: "#/components/schemas/CoreCapability" }
         urn:ietf:params:jmap:mail: { $ref: "#/components/schemas/MailCapability" }
         urn:ietf:params:jmap:submission: { $ref: "#/components/schemas/SubmissionCapability" }
+        urn:ietf:params:jmap:mdn:
+          type: object
+          description: |
+            RFC 9007 read receipts: MDN/send and MDN/parse, as the RFC defines
+            them. Mailroom sends a receipt only when a person asks (manual-action
+            / mdn-sent-manually; no automatic mode), and MDN/send is not reachable
+            with an API key. See docs/api/deviations.md.
         urn:mailroom:server:
           type: object
           description: |

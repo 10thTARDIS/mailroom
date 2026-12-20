@@ -42,6 +42,9 @@ var crossUserProbedMethods = map[string]bool{
 	"Blob/previewText": true,
 	// #725: A naming B's invitation must not send a reply as anyone.
 	"Email/replyToInvite": true,
+	// RFC 9007: A naming B's message or blob must send nothing and parse nothing.
+	"MDN/send":  true,
+	"MDN/parse": true,
 
 	"Mailbox/get":     true,
 	"Mailbox/query":   true,

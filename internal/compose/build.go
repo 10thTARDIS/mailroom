@@ -163,6 +163,25 @@ type Draft struct {
 	// not used alongside it. The bytes are written as given — internal/ical
 	// built them and owns their escaping.
 	Calendar *CalendarPart
+
+	// RequestReceipt adds Disposition-Notification-To: the sender's own From
+	// address (RFC 8098), asking each recipient's mail program to offer a read
+	// receipt. Off by default and per message. It is ignored for a Receipt (an
+	// MDN never asks for an MDN, RFC 8098 section 3).
+	RequestReceipt bool
+
+	// Receipt, when set, makes the body an MDN (RFC 8098 section 3.1): a
+	// multipart/report; report-type=disposition-notification of TextBody and the
+	// machine-readable Receipt.Report. Only the receipt-sending path
+	// (internal/api mdn.go) sets it; Email/set cannot.
+	Receipt *ReceiptPart
+}
+
+// ReceiptPart is the machine-readable half of an MDN.
+type ReceiptPart struct {
+	// Report is the body of the message/disposition-notification part, as
+	// internal/mdn.BuildReport wrote it.
+	Report []byte
 }
 
 // CalendarPart is the text/calendar body part of an iMIP message.
@@ -287,6 +306,9 @@ func Build(d Draft) (Built, error) {
 	if len(refs) > 0 {
 		writeHeader(&b, "References", bracketList(refs))
 	}
+	if d.RequestReceipt && d.Receipt == nil {
+		writeHeader(&b, "Disposition-Notification-To", d.From.Email)
+	}
 	writeHeader(&b, "MIME-Version", "1.0")
 
 	// With attachments the whole message becomes multipart/mixed and the body —
@@ -344,6 +366,16 @@ func Build(d Draft) (Built, error) {
 // sanitizing it first.
 func writeBody(b *strings.Builder, d Draft) error {
 	switch {
+	case d.Receipt != nil:
+		boundary, err := newBoundary()
+		if err != nil {
+			return err
+		}
+		writeHeader(b, "Content-Type", `multipart/report; report-type=disposition-notification; boundary="`+boundary+`"`)
+		b.WriteString("\r\n")
+		writePlainPart(b, boundary, d.TextBody)
+		writePart(b, boundary, "message/disposition-notification", string(d.Receipt.Report))
+		b.WriteString("--" + boundary + "--\r\n")
 	case d.Calendar != nil:
 		method := strings.ToUpper(d.Calendar.Method)
 		if method == "" {

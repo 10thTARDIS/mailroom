@@ -27,6 +27,7 @@ func capabilityObjects() map[string]any {
 		capCore:            coreCapability(),
 		capMail:            mailCapability(),
 		capSubmission:      submissionCapability(),
+		capMDN:             map[string]any{},
 		capLabels:          map[string]any{},
 		capRules:           map[string]any{},
 		capCompose:         map[string]any{},
@@ -108,6 +109,9 @@ var capabilityStability = map[string]string{
 var capabilityRevision = map[string]int{
 	// 2: DeskPreferences.archiveMarksRead (2.1.0).
 	capDesk: 2,
+	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
+	// requestReceipt option on an Email create.
+	capCompose: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability
@@ -181,6 +185,10 @@ var methodCapabilities = map[string]string{
 	// Mailroom extension: the read-only send-quota meter (spec §5), gated on the
 	// compose capability that already advertises the outbound daily cap.
 	"EmailSubmission/getSendQuota": capCompose,
+
+	// RFC 9007 read receipts. Standard capability, standard methods.
+	"MDN/send":  capMDN,
+	"MDN/parse": capMDN,
 
 	"Label/get":     capLabels,
 	"Label/query":   capLabels,

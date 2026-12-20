@@ -240,7 +240,10 @@ var keyPolicies = map[string]keyPolicy{
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),
 
-	"Email/replyToInvite":     sessionOnly(whySendsOutside),
+	"Email/replyToInvite": sessionOnly(whySendsOutside),
+	// A read receipt is a tracking signal sent only because a person pressed Send.
+	"MDN/send":                sessionOnly(whySendsOutside),
+	"MDN/parse":               notForKeys(whyNotOpened),
 	"OutOfOffice/set":         sessionOnly(whySendsOutside),
 	"OutOfOffice/get":         notForKeys(whyNotOpened),
 	"OutOfOffice/check":       notForKeys(whyNotOpened),

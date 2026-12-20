@@ -811,6 +811,49 @@ export class MailActions {
     return { submissionId: submission?.id ?? null, sendAt: submission?.sendAt ?? null };
   }
 
+  /**
+   * ANSWER A READ-RECEIPT REQUEST (RFC 9007), only because the user chose to.
+   *
+   * `send: true` is "Send": MDN/send builds and submits the receipt and marks the
+   * message `$mdnsent`. `send: false` is "Don't send": nothing is sent, and the
+   * same `$mdnsent` keyword is written so the message never asks again, on any
+   * client. Nothing in this client calls either unless a button was pressed;
+   * opening a message never reaches here.
+   *
+   * Not queued offline, like replyToInvite: a receipt replayed hours later is a
+   * different statement. Returns whether it went through, having said why if not.
+   */
+  async answerReceiptRequest(threadId: Id, emailId: Id, send: boolean): Promise<boolean> {
+    const accountId = this.store.getState().accountId;
+    if (!send) {
+      await this.keyword([emailId], "$mdnsent", true, "Decline read receipt");
+      return true;
+    }
+    try {
+      const res = await this.client.mdnSend({
+        accountId,
+        send: {
+          r1: {
+            forEmailId: emailId,
+            disposition: { actionMode: "manual-action", sendingMode: "MDN-sent-manually", type: "displayed" },
+          },
+        },
+      });
+      const refused = res.notSent?.["r1"];
+      if (refused) {
+        this.events.onError?.(refused.description ?? "Could not send the read receipt");
+        await this.sync.loadThread(threadId, emailId);
+        return false;
+      }
+    } catch (err) {
+      this.events.onError?.(describeError(err, "Could not send the read receipt"));
+      return false;
+    }
+    await this.sync.loadThread(threadId, emailId);
+    void this.sync.poll();
+    return true;
+  }
+
   /** Undo an answer inside its Undo Send window (#725): cancel the submission
    * that carries the REPLY — the server then stops counting the answer — and
    * reload the thread so the card stops saying "You accepted". */
@@ -3053,6 +3096,9 @@ export class MailActions {
      * recipient and to the sender. Refused by the server (never downgraded) when it
      * cannot; carried through the offline queue so a held send stays encrypted. */
     encrypt?: boolean;
+    /** Ask recipients for a read receipt (RFC 8098). Off unless the user turned
+     * it on for THIS message. */
+    requestReceipt?: boolean;
   }): Promise<SendOutcome | null> {
     const accountId = this.store.getState().accountId;
 
@@ -3079,6 +3125,7 @@ export class MailActions {
       textBody: [{ partId: "body", type: "text/plain" }],
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      ...(input.requestReceipt ? { requestReceipt: true } : {}),
     };
 
     // Generated HERE, before the first attempt — not at the moment of queueing.
@@ -3239,6 +3286,7 @@ export class MailActions {
       cid?: string;
       disposition?: "inline" | "attachment";
     }[];
+    requestReceipt?: boolean;
   }): Promise<DraftSaveOutcome> {
     const accountId = this.store.getState().accountId;
     const html = input.html && input.html.trim() !== "" ? input.html : null;
@@ -3257,6 +3305,7 @@ export class MailActions {
       textBody: [{ partId: "body", type: "text/plain" }],
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      ...(input.requestReceipt ? { requestReceipt: true } : {}),
     };
 
     let res: SetResult<Email>;

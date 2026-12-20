@@ -22,11 +22,42 @@
 // WHAT it shows changed. The filename is kept so the history of the surface
 // stays in one place.
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { JSX } from "react";
 
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
+import type { MessageKey } from "../i18n";
+import { loadReceiptPolicy, saveReceiptPolicy } from "../prefs";
+import type { ReceiptPolicy } from "../prefs";
+
+/** The incoming read-receipt setting: Never (default) or Ask each time. There is
+ * no "always"; a receipt is a tracking signal like a remote image. */
+function ReadReceiptSetting(): JSX.Element {
+  const [policy, setPolicy] = useState<ReceiptPolicy>(() => loadReceiptPolicy());
+  const pick = (p: ReceiptPolicy): void => {
+    saveReceiptPolicy(p);
+    setPolicy(p);
+  };
+  return (
+    <fieldset className="menu-group">
+      <legend>{t("settings.receipts.legend")}</legend>
+      <p className="field-hint">{t("settings.receipts.explain")}</p>
+      {(["never", "ask"] as ReceiptPolicy[]).map((v) => (
+        <label className="radio" key={v}>
+          <input
+            type="radio"
+            name="read-receipts"
+            value={v}
+            checked={policy === v}
+            onChange={() => pick(v)}
+          />
+          {t(`settings.receipts.${v}` as MessageKey)}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 export function RemoteAllowsBody(): JSX.Element {
   const { actions } = useApp();
@@ -45,6 +76,7 @@ export function RemoteAllowsBody(): JSX.Element {
 
   return (
     <>
+      <ReadReceiptSetting />
       {/* The list has its own heading inside the row: the row is "Reading and
           safety", and the remembered senders are one of the things it holds. */}
       <h4 className="sheet-section">{t("remoteAllows.title")}</h4>

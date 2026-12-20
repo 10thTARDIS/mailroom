@@ -10,6 +10,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### What's new
+
+- **Read receipts, only when you say so.** When a message asks the sender to be told you opened it, Mailroom can show "Sender asked for a read receipt" with **Send** and **Don't send**, and sends nothing until you press Send. Either choice means the message never asks again, on any device. In Settings, under Reading and safety, you choose **Never** (the default: no prompt, nothing sent) or **Ask me each time**. There is no "always", because a receipt tells the sender you opened their mail. Junk, trashed messages and requests that look suspicious (a receipt address that is not the sender's) are never offered.
+- **Ask for a read receipt when you write.** The composer has a **Request a read receipt** checkbox, off for every new message. When a recipient's mail program answers, the sent message says "Read by Name on date" or "Deleted unread by Name". An answer Mailroom cannot confirm came from that recipient is shown as "Receipt claimed by Name, not verified", never as a fact.
+
 ### Under the hood
 
 - **A report for link warnings.** `mailroom-admin link-report` measures, per kind of suspicious link and without fetching anything, how often a mailbox's links would be flagged, so each kind can be reviewed before any of them warns anyone.

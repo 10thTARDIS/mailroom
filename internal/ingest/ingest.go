@@ -28,6 +28,7 @@ import (
 	"mailroom/internal/clamd"
 	"mailroom/internal/dsn"
 	"mailroom/internal/kind"
+	"mailroom/internal/mdn"
 	"mailroom/internal/mime"
 	"mailroom/internal/ml"
 	"mailroom/internal/pgpkeys"
@@ -388,6 +389,11 @@ func (in *Ingestor) Ingest(ctx context.Context, userID ulid.ULID, dek []byte, de
 		// is never re-recorded. It is strictly best-effort — a malformed DSN must
 		// never fail the ingest of the message carrying it (see maybeRecordDSN).
 		in.maybeRecordDSN(ctx, tx, res.MessageID, parsed)
+		// READ RECEIPTS (RFC 8098) get the same treatment, in the same place, for
+		// the same reasons: new messages only (so a replay is idempotent) and
+		// strictly best-effort. The MDN stays ordinary mail either way.
+		trustTime := prov.InternalDate
+		in.maybeRecordMDN(ctx, tx, res.MessageID, proj, parsed, dkimOutcome.row, trustTime)
 		in.maybeQueueImagePrefetch(ctx, tx, &res, proj, parsed, prov)
 		return nil
 	})
@@ -464,6 +470,43 @@ func (in *Ingestor) maybeRecordDSN(ctx context.Context, tx *store.UserTx, dsnMes
 		})
 	}
 	_, _ = tx.RecordDSN(ctx, dsnMessageID, report.OriginalMessageID, recips)
+}
+
+// maybeRecordMDN recognizes a read receipt (RFC 8098 MDN) among freshly ingested
+// mail and records it against the message we sent, so the sent message can say
+// "read on ...". Like maybeRecordDSN it is total: mdn.Parse is panic-safe and
+// store.RecordMDN runs under a SAVEPOINT, so a malformed or hostile MDN degrades
+// to an ordinary message and never disturbs the ingest of the message carrying
+// it. Nothing is recorded unless the MDN names a message we sent and an address
+// it went to (store.RecordMDN).
+//
+// WHAT THE RECEIPT PROVES is decided in store.RecordMDN from Authenticated and
+// the From address: the report's Final-Recipient is the sender's claim.
+func (in *Ingestor) maybeRecordMDN(ctx context.Context, tx *store.UserTx, mdnMessageID ulid.ULID, proj projection,
+	parsed *mime.Message, local *store.LocalDKIM, trustTime time.Time) {
+	if parsed == nil {
+		return
+	}
+	report, ok := mdn.Parse(parsed)
+	if !ok || !report.Complete() {
+		return
+	}
+	rec := store.MDNRecord{
+		OriginalMessageID: report.OriginalMessageID,
+		FinalRecipient:    report.FinalRecipient,
+		OriginalRecipient: report.OriginalRecipient,
+		Disposition:       report.Type,
+		ActionMode:        report.ActionMode,
+		SendingMode:       report.SendingMode,
+		// The From is authenticated by the verdicts already stored for this
+		// message (the predicate Autocrypt key learning uses), not re-verified.
+		Authenticated: in.autocryptAuthenticated(proj, parsed, local, true, trustTime),
+	}
+	rec.FromAddress = proj.FromAddress
+	if at, ok := parsed.Header.Date(); ok {
+		rec.ReportedAt = at
+	}
+	_, _ = tx.RecordMDN(ctx, mdnMessageID, rec)
 }
 
 // IngestArchive canonicalizes one raw message that came out of a LOCAL ARCHIVE

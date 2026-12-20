@@ -10,6 +10,7 @@ import (
 
 	"mailroom/internal/attachrisk"
 	"mailroom/internal/ical"
+	"mailroom/internal/mdn"
 	"mailroom/internal/mime"
 	"mailroom/internal/ml"
 	"mailroom/internal/store"
@@ -63,6 +64,10 @@ var rawProperties = map[string]bool{
 	// already pays for the parse; the calendar search walks the structure
 	// loadBodies built and parses only a part that is actually a calendar.
 	"calendarInvite": true,
+	// receiptRequest (urn:mailroom:compose, RFC 8098) is the incoming message's
+	// Disposition-Notification-To after the RFC's checks, which needs the
+	// Return-Path and the MIME shape as well as that header: bytes only.
+	"receiptRequest": true,
 	// encrypted / decrypted / pgpSignature (urn:mailroom:pgp, #47 6b,
 	// ADR-037): whether the message is RFC 3156 encrypted is a fact about the
 	// bytes. Asking for these alone reads the blob but DECRYPTS NOTHING — only a
@@ -152,6 +157,9 @@ type bodyArgs struct {
 	// wantCalendar asks buildEmailBody to look for an invitation (#725). Set by
 	// loadBodies from the requested properties; UNEXPORTED like the rest.
 	wantCalendar bool
+	// wantReceipt asks buildEmailBody to check for a read-receipt request
+	// (RFC 8098). Set by loadBodies from the requested properties; UNEXPORTED.
+	wantReceipt bool
 	// partPrefix is prepended to every partId (and therefore blobId) this body
 	// mints: decryptedPartPrefix for a decrypted entity, "" otherwise (#47,
 	// ADR-037). UNEXPORTED: a client choosing it could make a ciphertext part
@@ -256,6 +264,12 @@ type emailBody struct {
 	// message's card.
 	calendarVerified bool
 
+	// receiptRequest is the message's read-receipt request after RFC 8098's
+	// checks; hasReceiptRequest is false when it asked for nothing, or when the
+	// client did not ask for receiptRequest. Detecting a request SENDS nothing.
+	receiptRequest    mdn.Request
+	hasReceiptRequest bool
+
 	// encrypted is whether the stored message is RFC 3156 multipart/encrypted
 	// (#47 6b). decrypted is nil when no decryption was attempted (not
 	// encrypted, or no body property asked for), true when the body above was
@@ -342,6 +356,9 @@ func buildEmailBody(raw []byte, contentHash []byte, args bodyArgs) *emailBody {
 		authSelf:       args.authSelf,
 		localDKIM:      args.localDKIM,
 		fromFields:     parsed.Header.FieldCount("From"),
+	}
+	if args.wantReceipt {
+		b.receiptRequest, b.hasReceiptRequest = mdn.DetectRequest(parsed)
 	}
 	if args.wantCalendar {
 		b.calendar = ical.FindInMessage(parsed.Structure)
