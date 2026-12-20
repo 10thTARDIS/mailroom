@@ -21,11 +21,11 @@ const en = {
   "settings.panel.offline": "Mail kept on this device",
   "settings.offline.toggle": "Keep recently read mail on this device for offline reading",
   "settings.offline.explain":
-    "Mailroom keeps a copy of the last 200 messages you opened and of up to 200 messages that arrived in the last 14 days, so a reload with no network still shows them and you can queue actions against them. Anyone who can open this browser profile can read what is saved. Switching this off removes it at once, and it is also removed when you sign out or this device is signed out from the signed-in devices list.",
+    "Mailroom keeps a copy of the last 200 messages you opened and up to 200 that arrived in the last 14 days, so a reload with no network still shows them and you can queue actions against them. Anyone who can open this browser profile can read them; switching this off, signing out, or signing this device out of the devices list removes them at once.",
   "settings.offline.excluded":
     "Encrypted messages are never saved readable, and attachments and remote images are never saved.",
   "settings.offline.order":
-    "New mail is saved most important first: VIPs and mail that needs you before promotions.",
+    "New mail is saved in this order: VIPs, Important mail, then promotions.",
   "settings.offline.state.on": "on",
   "settings.offline.state.off": "off",
   "settings.offline.stored.one": "1 message stored: {opened} recently opened, {fresh} new. About {size}.",
@@ -43,7 +43,7 @@ const en = {
   "settings.panel.search": "Search inside attachments",
   "settings.search.toggle": "Search inside attachments",
   "settings.search.explain":
-    "Mailroom reads the text of Word, Excel, PowerPoint and OpenDocument files, so a search finds the words inside them. The text is kept encrypted, and this applies to all your devices. Older mail is read slowly in the background, newest first, so syncing and sending are never held up.",
+    "Mailroom reads the text of Word, Excel, PowerPoint and OpenDocument files so a search finds the words inside them, and keeps that text encrypted on all your devices. It reads older mail slowly in the background, newest first, so syncing and sending are never held up.",
   "settings.search.never":
     "Never searched: held or risky files, files with macros, and encrypted mail.",
   "settings.search.state.on": "searching inside attachments",
@@ -57,13 +57,13 @@ const en = {
   "settings.search.left.hours": "About {n} hours left.",
   "settings.search.left.days": "About {n} days left.",
   "settings.search.unavailable": "Progress is not available right now.",
-  "settings.search.failed": "Could not change attachment search",
+  "settings.search.failed": "Couldn't change attachment search. Try again.",
   "conn.offline": "Offline — changes are queued and will be sent when the server is reachable.",
   "conn.error": "Cannot reach the server: {error}",
   "conn.pending": "{count} pending",
 
   "nav.inbox": "Inbox",
-  "nav.priority": "Priority",
+  "nav.priority": "Important",
   "nav.needsCategory": "Needs sorting",
   // The category-tab strip (#228). "Primary" is the inbox itself, so it is the
   // strip label rather than a separate destination.
@@ -98,7 +98,7 @@ const en = {
   "tabs.mapping.offOption": "{tab} (off)",
   "tabs.mapping.forLabel": "Category for the label {label}",
   "tabs.mapping.noLabels": "You have no labels yet, so there is nothing to point at a category.",
-  "nav.starred": "In-tray",
+  "nav.starred": "Starred",
   "nav.views": "Views",
   "nav.snoozed": "Snoozed",
   "nav.unread": "Unread",
@@ -113,7 +113,7 @@ const en = {
   "nav.labels": "Labels",
   "nav.accounts": "Accounts",
   "nav.newLabel": "New label…",
-  "nav.mailboxes": "Mailboxes",
+  "nav.mailboxes": "Folders and views",
 
   "search.placeholder": "Search mail — try: from:alice invoice is:unread",
   "search.label": "Search mail",
@@ -228,8 +228,8 @@ const en = {
   "action.markJunk": "Mark as junk",
   "action.markRead": "Mark as read",
   "action.markUnread": "Mark as unread",
-  "action.star": "Put in the in-tray",
-  "action.unstar": "Take out of the in-tray",
+  "action.star": "Star",
+  "action.unstar": "Unstar",
   "action.label": "Label",
   "action.reply": "Reply",
   // #646. The decision of who this goes to (Reply-To over From, plus the
@@ -269,7 +269,7 @@ const en = {
   // any other mail app still shows it in the inbox. The old line ("won't be
   // surfaced") promised this while mute changed nothing but the banner itself.
   "thread.muted":
-    "Muted — new replies go straight to Archive, unread, and won't notify you. That happens in Mailroom only: nothing moves on the server, so other mail apps still show them in the inbox.",
+    "Muted. New replies go straight to Archive, unread, and won't notify you. This happens in Mailroom only. Nothing moves on the server, so the inbox in your other mail apps still shows them.",
   "action.applyLabel": "Apply label",
   "action.snooze": "Snooze",
 
@@ -287,7 +287,7 @@ const en = {
   "priority.reasonDown": "lowers",
   "priority.unscored": "Not scored yet — the model learns from what you do.",
   "priority.learning":
-    "Priority is still learning from your mail. Correcting it teaches it.",
+    "Mailroom is still learning which mail is Important. Correct a verdict to teach it.",
 
   // The needs-a-category queue (#176). The register is a QUESTION throughout —
   // never "we think this is Promotions", which would be the system announcing a
@@ -320,7 +320,7 @@ const en = {
   "queue.thread.question": "We are not sure what this is.",
 
   // Batch triage: one question, N answers. The alias comes first in the sentence
-  // because it is the part the user recognises — "bank@" tells them what to
+  // because it is the part the user recognizes — "bank@" tells them what to
   // do; "24 messages" only tells them how much of it.
   "queue.group.askAlias": "{count} messages arrived at {alias} — where do these go?",
   "queue.group.askDomain": "{count} messages from {domain} — where do these go?",
@@ -340,11 +340,11 @@ const en = {
   // Past tense and unambiguous: the card stays after an undo, so it has to stop
   // claiming the filing happened without leaving the user guessing whether the
   // undo worked.
-  "queue.group.undone": "Took back {count} messages from {label}. They are back in the list.",
+  "queue.group.undone": "Took back {count} messages from {label}.",
   "queue.group.undoFailed": "Could not undo that — the label is still applied.",
   "queue.group.checkingRule": "Checking whether this implies a rule…",
   // COLLATERAL IS A BLAST RADIUS, NOT AN ERROR COUNT. Unlabelled mail is not a
-  // negative example — the user labelled one page to get started — so this says
+  // negative example — the user labeled one page to get started — so this says
   // what the rule would TOUCH and lets them look, and never scores it as wrong.
   "queue.group.ruleEffect":
     "A rule for these would keep filing them, and would also label {collateral} other messages you already have.",
@@ -372,8 +372,7 @@ const en = {
   // and it is the wrong sentence for a queue that is empty because the system
   // is not stuck on anything.
   "queue.empty.headline": "Everything is sorted.",
-  "queue.empty.body":
-    "Nothing is waiting on you. New mail that nothing has categorised will appear here.",
+  "queue.empty.body": "Nothing is waiting on you. Mail that nothing has categorized appears here.",
 
   // Snooze (#51). Every choice is shown with the instant it resolves to, so the
   // catalog carries the labels and the UI supplies the resolved time.
@@ -466,7 +465,7 @@ const en = {
   "thread.encryption.decrypted":
     "Encrypted message. Mailroom decrypted it to show it to you; the decrypted text is not stored, so it does not appear in search.",
   "thread.encryption.failed": "This message is encrypted and could not be decrypted.",
-  // PGP signatures (#47, ADR-039). Plain words, and never a colour alone. "Checks
+  // PGP signatures (#47, ADR-039). Plain words, and never a color alone. "Checks
   // out" is deliberately the weaker claim: the content matches a key Mailroom
   // holds for this sender, which is not proof of who they are - and the
   // changed-key wording says the one thing that matters about that out loud.
@@ -652,7 +651,7 @@ const en = {
   "attachment.noPreview": "No preview for this file type — download it to open it.",
   // A download or preview the server refused, explained in the app instead of
   // as the browser's bare 403 page. The first word is the meaning ("Blocked"),
-  // so nothing depends on colour; flagged and unknown stay different sentences
+  // so nothing depends on color; flagged and unknown stay different sentences
   // (ADR-027 section 5b).
   "attachment.blocked.flagged": "Blocked: the virus scanner flagged this attachment.",
   "attachment.blocked.flaggedNamed":
@@ -664,7 +663,7 @@ const en = {
   "attachment.officeTextOnly":
     "Text only: formatting, images and embedded objects are not shown.",
   // Why an Office or OpenDocument file has no text preview (ADR-058). Each begins
-  // "Can't preview" so the meaning does not depend on colour or position.
+  // "Can't preview" so the meaning does not depend on color or position.
   "attachment.office.tooLarge": "Can't preview: this document is too large to preview safely.",
   "attachment.office.tooManyEntries": "Can't preview: this document is made of too many parts.",
   "attachment.office.tooDeep": "Can't preview: this document is nested too deeply.",
@@ -753,7 +752,7 @@ const en = {
 
   // THE ATTACHMENT VIEWER (#449, design pass-2 §9). The lightbox's words, plus the
   // ones a surface that takes the main area needs: what the file IS, what you can
-  // do with it, and — the part this catalogue carries the most weight for — what a
+  // do with it, and — the part this catalog carries the most weight for — what a
   // HELD file says instead of showing itself.
   "viewer.title": "Attachment: {name}",
   // The tooltip on the tile in the reading pane. It says what clicking DOES —
@@ -777,7 +776,7 @@ const en = {
   "viewer.strip": "Files on this message",
   // One strip item: the name and its kind word. `held` is a THIRD clause rather
   // than a different sentence, so the two forms differ only by what is added —
-  // colour and a dashed border reach nobody who is listening.
+  // color and a dashed border reach nobody who is listening.
   // Kind FIRST, as on screen: the thumbnail prints the type glyph and then the
   // file name, and the name must contain that text in that order (WCAG 2.5.3,
   // axe label-content-name-mismatch from axe-core 4.14).
@@ -811,7 +810,7 @@ const en = {
   // nothing has established, about a file that is usually their own payslip.
   "viewer.held.unscanned.title": "This file is held: it could not be scanned.",
   "viewer.held.unscanned.body":
-    "The scanner could not open it — usually a password-protected archive or PDF. That is not a verdict about the file; it means nothing has checked it. Held files cannot be opened, saved or forwarded. Releasing lets you do all three, and covers every copy of this same file in your mailbox, now and later.",
+    "The scanner couldn't open it, usually because the archive or PDF is password-protected. That is not a verdict on the file: nothing has checked it. Held files can't be opened, saved or forwarded. Releasing allows all three, for every copy of this file in your account, now and later.",
   "viewer.held.unscanned.release": "Release",
   // ⚠ AND THE FLAGGED CASE NEVER SOFTENS. This is a detection, the risk lands on
   // the device the file gets opened on, and the sentence says so — the button that
@@ -839,7 +838,7 @@ const en = {
   "compose.subject": "Subject",
   "compose.body": "Message",
   "compose.identityHint":
-    "Your From address must be a verified identity — the server rejects anything else.",
+    "Your From address must be a verified address. The server rejects any other.",
   "compose.wildcardHint":
     "{domain} is a catchall: you can send as any address at this domain.",
   "compose.quoteHeader": "On {date}, {who} wrote:",
@@ -914,7 +913,7 @@ const en = {
   "compose.underline": "Underline",
   "compose.bulletList": "Bulleted list",
   "compose.numberList": "Numbered list",
-  // BETA 2 FORMATTING (ADR-051). The lists behind the font and colour controls are
+  // BETA 2 FORMATTING (ADR-051). The lists behind the font and color controls are
   // fixed (ui/editor/styleValues.ts, ui/editor/RichTextEditor.tsx); these are
   // their names.
   "compose.strike": "Strikethrough",
@@ -950,12 +949,12 @@ const en = {
   "compose.sizeNormal": "Normal",
   "compose.sizeLarge": "Large",
   "compose.sizeHuge": "Huge",
-  "compose.textColour": "Text colour",
-  "compose.highlightColour": "Highlight colour",
-  "compose.removeColour": "Remove colour",
+  "compose.textColour": "Text color",
+  "compose.highlightColour": "Highlight color",
+  "compose.removeColour": "Remove color",
   "compose.colour.black": "Black",
-  "compose.colour.darkGrey": "Dark grey",
-  "compose.colour.grey": "Grey",
+  "compose.colour.darkGrey": "Dark gray",
+  "compose.colour.grey": "Gray",
   "compose.colour.red": "Red",
   "compose.colour.orange": "Orange",
   "compose.colour.green": "Green",
@@ -968,7 +967,7 @@ const en = {
   "compose.colour.lightBlue": "Light blue",
   "compose.colour.lightPink": "Light pink",
   "compose.colour.lightOrange": "Light orange",
-  "compose.colour.lightGrey": "Light grey",
+  "compose.colour.lightGrey": "Light gray",
   "compose.colour.lightRed": "Light red",
   "compose.colour.lightPurple": "Light purple",
   "compose.link": "Insert link",
@@ -1123,7 +1122,7 @@ const en = {
   // the WHOLE login against IMAP, and never opens the stored password to reuse it —
   // so "leave the password alone" is not a state it can be asked for.
   "account.credentials.mustReenter":
-    "Changing any server setting re-checks the whole login, so the username and password have to be typed again. The server never sends the stored password back, so it cannot reuse it.",
+    "Changing any server setting re-checks the whole sign-in, so enter the username and password again. The server never sends the stored password back.",
   "account.password.hint":
     "Sent once and stored encrypted on the server — it is never shown again. Use an app password if your provider offers one.",
   "account.advanced": "Server settings",
@@ -1172,7 +1171,7 @@ const en = {
   "health.importFailures.retryLabel": "Retry importing this message: {what}",
   "health.importFailures.dismissLabel": "Dismiss this message and stop trying to import it: {what}",
   "health.importFailures.explain":
-    "The rest of the mailbox was imported around these. Retry tries again on the next sync, which helps after an update to Mailroom. Dismiss stops Mailroom asking for the message; it stays on your mail server.",
+    "Mailroom imported the rest of the folder around these. Retry tries again on the next sync, which helps after a Mailroom update. Dismiss stops Mailroom asking about the message, which stays on your mail server.",
   "health.importFailures.bounded": "Showing {shown} of {count}. Retry all and Dismiss all cover every one.",
   "health.importFailures.summary.retry.one": "1 message will be tried again on the next sync.",
   "health.importFailures.summary.retry.other": "{count} messages will be tried again on the next sync.",
@@ -1234,14 +1233,14 @@ const en = {
   "health.writeback.on": "Mailroom syncs and writes to this account normally.",
   "health.writeback.off": "Ingest only: Mailroom is not writing to this account.",
   "health.writeback.flagsProvisional":
-    "Read/unread and the in-tray flag are provisional — they mirror the server and will be replaced by it.",
+    "Read/unread and Starred are provisional. They mirror the server and the server will replace them.",
   "health.writeback.localDurable": "Labels, filing and trash stay local and are durable.",
   "health.writeback.suppressed.one": "1 change recorded but not sent.",
   "health.writeback.suppressed.other": "{count} changes recorded but not sent.",
   "health.pending.one":
-    "1 change is waiting. It will be applied to this mailbox when you turn sync back on.",
+    "1 change is waiting. Mailroom applies it to this account when you turn sync back on.",
   "health.pending.other":
-    "{count} changes are waiting. They will be applied to this mailbox when you turn sync back on.",
+    "{count} changes are waiting. Mailroom applies them to this account when you turn sync back on.",
 
   "labels.title": "Apply a label",
   "labels.none": "You have no labels yet.",
@@ -1262,8 +1261,8 @@ const en = {
   "settings.areas": "Areas and drawers",
   "settings.labels": "Labels",
   "settings.line": "The line",
-  "settings.tray": "In-tray",
-  "settings.identities": "Identities and signatures",
+  "settings.tray": "Starred",
+  "settings.identities": "Addresses and signatures",
   "settings.reading": "Reading and safety",
   "settings.keys": "Keys",
   "settings.data": "Data",
@@ -1276,11 +1275,11 @@ const en = {
   "settings.panel.accounts": "Your mail accounts",
   "settings.panel.accounts.more": "Provider, rules and removal",
   "settings.panel.areas": "Your areas",
-  "settings.panel.areas.tabs": "Category tabs",
+  "settings.panel.areas.tabs": "Gmail categories",
   "settings.panel.labels": "Your labels",
   "settings.panel.learned": "Sorting from your moves",
   "settings.panel.line": "Line threshold",
-  "settings.panel.tray": "In-tray reminders",
+  "settings.panel.tray": "Starred reminders",
   "settings.panel.rules": "Your rules",
   "settings.panel.savedSearches": "Your saved searches",
   "settings.panel.identities": "Addresses and snippets",
@@ -1301,13 +1300,12 @@ const en = {
   // WHO A SETTING APPLIES TO. Four short words with a sentence each behind them:
   // the words fit on a row, and the sentences are what stop a four-word
   // vocabulary from being guessed at wrongly.
-  "settings.scope.login": "login",
-  "settings.scope.login.explain":
-    "Applies to your whole login — every account, every device, every browser.",
+  "settings.scope.login": "everything you own",
+  "settings.scope.login.explain": "Applies to every account, device and browser you sign in with.",
   "settings.scope.account": "account",
   "settings.scope.account.explain": "Applies to one mail account.",
   "settings.scope.area": "area",
-  "settings.scope.area.explain": "Applies to one area of your desk.",
+  "settings.scope.area.explain": "Applies to one area of your Inbox.",
   "settings.scope.web": "web",
   "settings.scope.web.explain":
     "Applies to this web app — synced between the browsers you sign in from, not to a phone app.",
@@ -1321,7 +1319,7 @@ const en = {
   "settings.group.privacy": "Privacy and security",
   "settings.group.data": "Data",
   "settings.group.device": "This device",
-  "settings.rulesAndFilters": "Rules and filters",
+  "settings.rulesAndFilters": "Rules and mail server rules",
   "settings.exportDelete": "Export and delete",
   "settings.appearanceShortcuts": "Appearance and shortcuts",
   "settings.aiTools": "AI tools",
@@ -1329,7 +1327,7 @@ const en = {
   "settings.back": "All settings",
   "settings.activity.link": "See what AI tools and apps have done, in Activity",
   "settings.rules.tab.rules": "Mailroom rules",
-  "settings.rules.tab.server": "Server filters",
+  "settings.rules.tab.server": "Mail server rules",
   "settings.learned.unavailable": "Learned sorting is not available on this server.",
   "settings.state.learnedOn": "learned sorting on",
   "settings.state.learnedOff": "learned sorting off",
@@ -1355,18 +1353,19 @@ const en = {
   "settings.state.drawersSweep.other": "{count} drawers auto-archive",
   // The login-level master switch is off, so nothing is swept whatever the areas
   // say (types.ts DeskPreferences.drawerSweepEnabled).
-  "settings.state.sweepOff.one": "1 drawer is set to auto-archive, but sweeping is off",
-  "settings.state.sweepOff.other": "{count} drawers are set to auto-archive, but sweeping is off",
+  "settings.state.sweepOff.one": "1 drawer is set to auto-archive, but auto-archive is off",
+  "settings.state.sweepOff.other":
+    "{count} drawers are set to auto-archive, but auto-archive is off",
   "settings.state.threshold": "threshold {value}",
-  "settings.state.trayNag.one": "nag after 1 day",
-  "settings.state.trayNag.other": "nag after {count} days",
+  "settings.state.trayNag.one": "remind me after 1 day",
+  "settings.state.trayNag.other": "remind me after {count} days",
   "settings.state.trayNotRouted": "returned snoozes and bounces are not yet routed here",
   "settings.state.rules.one": "{count} rule",
   "settings.state.rules.other": "{count} rules",
   "settings.state.rulesSuggested": "{count} suggested",
   "settings.state.identitiesAcross": "{identities} across {accounts}",
-  "settings.state.identityCount.one": "1 identity",
-  "settings.state.identityCount.other": "{count} identities",
+  "settings.state.identityCount.one": "1 address",
+  "settings.state.identityCount.other": "{count} addresses",
   "settings.state.accountCount.one": "1 account",
   "settings.state.accountCount.other": "{count} accounts",
   "settings.state.signatures.one": "1 signature",
@@ -1406,9 +1405,9 @@ const en = {
   "settings.split.value": "{list} / {message}",
   "settings.split.unknown": "Not synced yet.",
   "settings.split.hint":
-    "Drag the divider on the desk to change · synced with your other browsers",
+    "Drag the divider in the Inbox to resize. Synced with your other browsers.",
   "settings.appearance.scopeNote":
-    "Scope: web. Synced across every browser and installed web app you sign in from. Where you left off (account scope, tab, scroll) stays per device.",
+    "Web setting. Synced across every browser and installed web app you sign in from; where you left off (account, tab, scroll) stays on each device.",
   "settings.paneLayout.deviceOnly":
     "This one stays with this device: a width that reads well on a large screen is not a height on a laptop.",
 
@@ -1416,7 +1415,7 @@ const en = {
   "settings.identities.precedence": "Which address mail goes out as",
   "settings.identities.explain":
     "In order. A concrete address you can send from comes before a catch-all that only accepts; anything switched off cannot send at all.",
-  "settings.identities.none": "No identities have synced yet.",
+  "settings.identities.none": "No addresses have synced yet.",
   "settings.identities.reason.primary": "primary",
   "settings.identities.reason.catch-all": "catch-all",
   "settings.identities.reason.disabled": "disabled",
@@ -1544,9 +1543,9 @@ const en = {
   "keys.revoke.busy": "Revoking…",
   "keys.generate.open": "Make a new key…",
   "keys.generate.title": "Make a new key",
-  "keys.generate.explain": "The name and address on the key come from the identity you choose.",
+  "keys.generate.explain": "The key takes its name and address from the address you choose.",
   "keys.generate.noIdentity":
-    "You have no address a key can be made for. A key names one address, and a domain-wide identity has none.",
+    "You have no address a key can be made for. A key names one address, and a domain-wide address has none.",
   "keys.generate.identity": "Address",
   "keys.generate.expiry": "Expires",
   "keys.generate.expiry.1y": "In 1 year",
@@ -1599,7 +1598,7 @@ const en = {
   "keys.done.unpublished": "The key was withdrawn from the key directory.",
   "keys.done.extended": "The key now expires on {date}.",
   "keys.done.extendedNoDate": "The key was extended.",
-  "keys.done.backedUp": "Downloaded {file}. Keep it, and its passphrase, somewhere safe.",
+  "keys.done.backedUp": "Downloaded {file}; keep it and its passphrase somewhere safe.",
   "keys.done.retired": "The key was retired.",
   "keys.done.revoked": "The key was revoked.",
   "keys.done.removed": "The key for {name} was removed.",
@@ -1610,7 +1609,7 @@ const en = {
   "keys.error.rateLimited": "Too many key operations in a row. Wait a minute and try again.",
   "keys.error.invalidArguments": "The server couldn't do that with what was entered. Check it and try again.",
   "keys.error.wildcardIdentity":
-    "A key names one address, and a domain-wide identity has none. Choose a single address.",
+    "A key names one address, and a domain-wide address has none. Choose a single address.",
   "keys.error.publicKeyRefused":
     "That is a public key. Your own key needs its private half; a correspondent's key goes under Correspondents' keys.",
   "keys.error.invalidKey":
@@ -1644,7 +1643,7 @@ const en = {
   "keys.notListed":
     "This key doesn't list {address}; some mail apps may refuse or flag it.",
   "keys.done.boundNotListed":
-    "The key is now used for {address}. This key doesn't list {address}; some mail apps may refuse or flag it.",
+    "The key is now used for {address}, but it doesn't list that address, so some mail apps may refuse or flag it.",
   "keys.expiry.date": "On a date…",
   "keys.expiry.dateLabel": "Expiry date",
   "keys.expiry.dateUtc": "The key stops working at the end of that day (UTC).",
@@ -1669,9 +1668,9 @@ const en = {
   "keys.replace.busy": "Making the new key…",
   "keys.replace.leftNewKey":
     "A new key was made but not put in place: it's listed below, unused. Your current key is unchanged.",
-  "keys.done.replaced": "The key for {address} was replaced. The old one still opens past mail.",
+  "keys.done.replaced": "Replaced the key for {address}; the old one still opens past mail.",
   "keys.done.replacedPublished":
-    "The key for {address} was replaced, and the new one is published. The old one still opens past mail.",
+    "Replaced and published the key for {address}; the old one still opens past mail.",
   "keys.history.heading": "History",
   "keys.history.yoursLabel": "your keys",
   "keys.history.theirsLabel": "correspondents' keys",
@@ -1757,7 +1756,7 @@ const en = {
   // login, not something a mail session is scoped to do — so the row names who
   // to ask rather than offering a button that would fail.
   "settings.data.operator":
-    "Exporting or deleting everything in this login is run by your operator, not from here.",
+    "Your operator exports or deletes everything you own in Mailroom. You can't do it from here.",
 
   // ---- ACCOUNTS (#374 increment 3) ----------------------------------------
   //
@@ -1766,7 +1765,7 @@ const en = {
   // pairs — the sentence that says where you are, then the thing that changes it.
   "settings.account.back": "← Accounts",
   "settings.account.none":
-    "No accounts have arrived yet. If you have one, its identities are still syncing.",
+    "No accounts have arrived yet. If you have one, its addresses are still syncing.",
   "settings.account.notFound":
     "That account is not in your list — it may have been removed in another tab.",
   "settings.account.noAddress": "No sending address yet.",
@@ -1788,8 +1787,8 @@ const en = {
   "settings.account.state.unknown": "This account's state has not been read yet.",
   "settings.account.pause": "Pause sync",
   "settings.account.resume": "Resume sync",
-  "settings.account.pauseFailed": "Could not pause this account",
-  "settings.account.resumeFailed": "Could not resume this account",
+  "settings.account.pauseFailed": "Couldn't pause this account. Try again.",
+  "settings.account.resumeFailed": "Couldn't resume this account. Try again.",
   // A syncing Gmail account is still pulling in its history (#914): how far
   // the newest-first sweep has got, and what the server's own pacing against
   // Google's daily download limit says about when it is done. A null field is
@@ -1839,22 +1838,22 @@ const en = {
   "settings.account.writeback.label": "Ingest only (never write to this server)",
   "settings.account.writeback.explain":
     "Mailroom syncs this account but never modifies it. Flags mirror the server; labels, filing and trash stay local to Mailroom.",
-  "settings.account.writeback.enableFailed": "Could not turn on ingest only for this account",
-  "settings.account.writeback.disableFailed": "Could not turn off ingest only for this account",
+  "settings.account.writeback.enableFailed": "Couldn't turn on ingest only for this account. Try again.",
+  "settings.account.writeback.disableFailed": "Couldn't turn off ingest only for this account. Try again.",
 
-  "settings.account.color": "Colour",
+  "settings.account.color": "Color",
   "settings.account.color.none": "none · using the standard tone",
-  "settings.account.color.unread": "The colour cannot be read until this account's record arrives.",
+  "settings.account.color.unread": "The color cannot be read until this account's record arrives.",
   "settings.account.color.pick": "Use {name}",
   "settings.account.color.blue": "blue",
   "settings.account.color.orange": "orange",
   "settings.account.color.teal": "teal",
   "settings.account.color.purple": "purple",
-  "settings.account.color.custom": "Any colour",
+  "settings.account.color.custom": "Any color",
   "settings.account.color.clear": "Clear",
   "settings.account.color.explain":
-    "The dot beside this account's mail. The account's name is always shown next to it — the colour is a cue, never the only thing that tells two accounts apart.",
-  "settings.account.colorFailed": "Could not change this account's colour",
+    "The dot beside this account's mail. The account's name is always shown next to it — the color is a cue, never the only thing that tells two accounts apart.",
+  "settings.account.colorFailed": "Couldn't change this account's color. Try again.",
 
   "settings.account.server": "Server",
   "settings.account.server.imap": "incoming {host} port {port}",
@@ -1866,7 +1865,7 @@ const en = {
   "settings.account.server.unread": "This account's server settings have not arrived yet.",
   "settings.account.credentials": "Change credentials…",
   "settings.account.credentialsSave": "Check and save",
-  "settings.account.credentialsFailed": "Could not change these credentials",
+  "settings.account.credentialsFailed": "Couldn't change these credentials. Try again.",
   "settings.account.credentialsRefused":
     "The server would not accept these details, so nothing was changed.",
   "settings.account.password.hint":
@@ -1876,12 +1875,12 @@ const en = {
   "settings.account.folders.explain":
     "A folder with syncing paused is a frozen snapshot: it keeps everything it already had and gains nothing new, and nothing in it is removed either.",
   "settings.account.folders.none":
-    "This login has no folders beyond the standard ones, which always sync.",
+    "This account has no folders beyond the standard ones, which always sync.",
   "settings.account.folders.syncing": "syncing",
   "settings.account.folders.paused": "paused",
 
-  "settings.account.identities": "Identities",
-  "settings.account.identities.open": "Open Identities and signatures",
+  "settings.account.identities": "Addresses",
+  "settings.account.identities.open": "Open Addresses and signatures",
 
   "settings.account.provider": "Provider profile",
   "settings.account.provider.none": "none",
@@ -1892,7 +1891,7 @@ const en = {
   "settings.account.rules": "Rules",
   // A FINDING rather than a placeholder: a rule's conditions have no account
   // selector, so "the rules for this account" is not a set that exists.
-  "settings.account.rules.loginWide": "rules are login-wide",
+  "settings.account.rules.loginWide": "rules apply to all your accounts",
   "settings.account.rules.count.one": "1 rule, and it applies to every account.",
   "settings.account.rules.count.other": "{count} rules, and they apply to every account.",
   "settings.account.rules.open": "Open Rules",
@@ -1909,7 +1908,7 @@ const en = {
   // clause is one line of that comment, including the two that are easy to get
   // wrong: shared messages are KEPT, and a bound key survives with its link cleared.
   "settings.account.remove.body":
-    "This removes {name}, its folders, its send-as identities and the signatures bound to them, and its outbound history. Messages that live only in this account are deleted permanently — not moved to Trash. A message that also exists in another account is kept there. An OpenPGP key bound to one of these identities is kept; only its link to the identity goes.",
+    "This removes {name}, its folders, its send-as addresses with their signatures, and its outbound history. Messages that exist only in this account are deleted permanently, not moved to Trash. Messages that also exist in another account stay there. An OpenPGP key bound to one of these addresses is kept; only its link to the address goes.",
   "settings.account.remove.confirm": "Remove the account",
 
   // ---- AREAS AND DRAWERS (#374 increment 3) -------------------------------
@@ -1926,8 +1925,8 @@ const en = {
   "settings.labels.nameUnchanged": "That is already the label's name.",
   "settings.labels.nameTaken":
     "Another label is already called {other}. Labels that differ only in capital letters count as the same name, and Gmail treats them as one label.",
-  "settings.labels.renameFailed": "Could not rename that label",
-  "settings.labels.deleteFailed": "Could not delete that label",
+  "settings.labels.renameFailed": "Couldn't rename that label. Try again.",
+  "settings.labels.deleteFailed": "Couldn't delete that label. Try again.",
   "settings.labels.ownedByArea": "The area {area} owns this label, so it cannot be deleted here. Delete the area first, or rename the label instead.",
   "settings.labels.openAreas": "Open Areas and drawers",
   "settings.labels.delete.title": "Delete the label {name}?",
@@ -1942,8 +1941,9 @@ const en = {
   "settings.areas.default.reset": "Reset to {n} days",
   "settings.areas.default.explain":
     "It applies to every area whose own period is “default”, so changing it moves those areas too — not only new ones.",
-  "settings.areas.default.unread": "The login default has not arrived from the server yet.",
-  "settings.areas.default.failed": "Could not change the default drawer period",
+  "settings.areas.default.unread":
+    "The default for all your accounts has not arrived from the server yet.",
+  "settings.areas.default.failed": "Couldn't change the default drawer period. Try again.",
   "settings.areas.days.one": "1 day",
   "settings.areas.days.other": "{count} days",
   "settings.areas.custom": "Custom…",
@@ -1968,8 +1968,8 @@ const en = {
   "settings.learned.title": "Learned sorting",
   "settings.learned.toggle": "Sort new mail into areas by learning from your moves",
   "settings.learned.explain":
-    "When you have moved a sender’s mail into the same area at least twice, Mailroom files that sender’s new mail there too. Moving one back teaches it otherwise. Rules you write always come first.",
-  "settings.learned.failed": "Could not change learned sorting",
+    "When you move a sender’s mail into the same area at least twice, Mailroom files that sender’s new mail there too, and moving one back teaches it otherwise. Rules you write always come first.",
+  "settings.learned.failed": "Couldn't change learned sorting. Try again.",
   // The status block under the switch (LearnedPlacement/getStatus): 30 days,
   // new mail only. Singular and plural are separate entries.
   "settings.learned.status.none": "Learned sorting hasn’t filed anything in the last 30 days.",
@@ -2001,29 +2001,29 @@ const en = {
   "settings.followUp.days.one": "{count} day",
   "settings.followUp.days.other": "{count} days",
   "settings.followUp.explain":
-    "Reminders appear on the desk under Follow up. Done hides one for good; Snooze brings it back later. A reminder stops by itself a month after the message.",
+    "Reminders appear in the Inbox under Follow up: Done hides one for good, and Snooze brings it back later. A reminder stops by itself a month after the message.",
   "settings.followUp.inboundExplain":
     "Off unless you turn it on: on real mail, only about one in six of the messages it picks were ones that got a reply.",
-  "settings.followUp.failed": "Could not change follow-up reminders",
+  "settings.followUp.failed": "Couldn't change follow-up reminders. Try again.",
   "settings.state.followUp.both": "follow-up reminders on, both kinds",
   "settings.state.followUp.outbound": "follow-up reminders on for unanswered mail",
   "settings.state.followUp.inbound": "follow-up reminders on for mail you haven't replied to",
   "settings.state.followUp.off": "follow-up reminders off",
   "settings.areas.sweepOffRow":
-    "Sweeping is switched off for this login, so no drawer auto-archives anything whatever the periods below say. Choosing a drawer period in Day-one setup turns it on; your operator can too.",
+    "Auto-archive is off, so no drawer archives anything, whatever the periods below say. Choosing a drawer period in Day-one setup turns it on; your operator can too.",
   "settings.areas.noneYet":
-    "No areas yet. Everything on the desk sits under “Needs sorting” until an area claims it.",
+    "No areas yet. Everything in your Inbox sits under “Needs sorting” until an area claims it.",
   "settings.areas.tableCaption": "Areas: what feeds each one, when its drawer clears, and whether it is in the sidebar",
   "settings.areas.col.area": "Area",
   "settings.areas.col.fedBy": "Fed by",
-  "settings.areas.col.drawer": "Drawer clears after",
+  "settings.areas.col.drawer": "Drawer archives after",
   "settings.areas.col.sidebar": "In sidebar",
   "settings.areas.col.actions": "Actions",
   "settings.areas.fedByFor": "Fed by, for {name}",
   "settings.areas.fedByNone": "only its own label",
-  "settings.areas.feedTabs": "Category tabs",
+  "settings.areas.feedTabs": "Gmail categories",
   "settings.areas.feedLabels": "Labels",
-  "settings.areas.drawerFor": "Drawer clears after, for {name}",
+  "settings.areas.drawerFor": "Drawer archives after, for {name}",
   "settings.areas.customFor": "Custom number of days, for {name}",
   "settings.areas.inSidebarFor": "In sidebar, {name}",
   "settings.areas.renameNamed": "Rename {name}",
@@ -2042,11 +2042,11 @@ const en = {
   // after it. The box stays clickable — see the comment at it.
   "settings.areas.feedGrid.title": "What feeds each area",
   "settings.areas.feedGrid.hint":
-    "Each category tab and each label feeds one area at a time. Choose the area; moving one takes it from the area that had it. An area's own label always feeds that area.",
+    "Each Gmail category and each label feeds one area at a time: choose the area. Moving one takes it from the area that had it, and an area's own label always feeds that area.",
   "settings.areas.feedGrid.none": "No area",
   "settings.areas.feedGrid.select": "Area fed by {name}",
   "settings.areas.drawer": "Auto-archives after",
-  "settings.areas.resetToDefault": "Use the login default",
+  "settings.areas.resetToDefault": "Use the default",
   "settings.areas.drawerPromise":
     "A drawer archives; it never deletes anything and never marks anything read, and archived mail stays in All mail and in search.",
   "settings.areas.drawerPromiseCounted": "{counted} · never deletes · never marks read",
@@ -2054,7 +2054,7 @@ const en = {
   "settings.areas.archivedSoFar.other": "archived {count} messages so far",
   "settings.areas.hideFromRail": "Hide from the rail",
   "settings.areas.hideFromRail.explain":
-    "It keeps its sections on the desk and its mail still lands here; only the navigation entry goes.",
+    "The area keeps its sections in the Inbox and its mail still lands there. Only the navigation entry goes.",
   "settings.areas.rulesHere": "Rules that place mail here",
   "settings.areas.rulesUnread": "The rules have not been read yet.",
   "settings.areas.rulesNone":
@@ -2075,10 +2075,10 @@ const en = {
   // provider already has. Only a label the user points AT an area some other
   // way (settings.areas.assignTo) can carry one.
   "settings.areas.new.explain":
-    "Mailroom makes a label of the same name and gives the area that label. Putting mail in the area is applying it — a Mailroom-only label, not one any other mail client can see.",
+    "Mailroom makes a label with the same name and gives the area that label; putting mail in the area applies it. Other mail apps can't see this label.",
   "settings.areas.homeless": "Labels in no area",
   "settings.areas.homeless.explain":
-    "These labels feed no area, so mail carrying them is placed by its category or not at all.",
+    "These labels feed no area. Mail with them is placed by its Gmail category, or not at all.",
   "settings.areas.assignTo": "Assign {name} to an area",
   "settings.areas.assignTo.prompt": "Assign to…",
   "settings.areas.needsSorting": "Needs sorting",
@@ -2101,7 +2101,7 @@ const en = {
     "The line has not been read from the server yet, so it cannot be moved from here.",
   "settings.line.reset": "Reset to {value}",
   "settings.line.explain":
-    "Mail scored at or above the line is on the surface, waiting for a decision; below it, it is kept in that area's drawer. Nothing moves until you apply a change.",
+    "Mail scored at or above the line is Important and waits for a decision; mail below it stays in that area's drawer. Nothing moves until you apply a change.",
   "settings.line.facts": "What this line does",
   "settings.line.week": "last 7 days: {review} to review · {drawers} to drawers",
   "settings.line.week.asking": "Counting the last 7 days…",
@@ -2115,23 +2115,23 @@ const en = {
   "settings.line.stricterNothing": "one step stricter ({threshold}) would move nothing",
 
   // ---- IN-TRAY (#374 increment 3) -----------------------------------------
-  "settings.tray.nag": "Nag after",
-  "settings.tray.unread": "The tray's nag setting has not arrived from the server yet.",
+  "settings.tray.nag": "Remind me after",
+  "settings.tray.unread": "The Starred reminder setting has not arrived from the server yet.",
   "settings.tray.reset": "Reset to {n} days",
   "settings.tray.explain":
-    "How long something may sit in the tray before the strip above your desk starts saying so. It never moves or deletes anything.",
-  "settings.tray.failed": "Could not change the tray nag",
+    "How long a message can sit in Starred before the strip above your Inbox says so. Reminders never move or delete anything.",
+  "settings.tray.failed": "Couldn't change the Starred reminder. Try again.",
   // "Mark as read when archiving" (#393). The checkbox text is its accessible name.
   "settings.archive.title": "Archiving",
   "settings.archive.markRead": "Mark as read when archiving",
   "settings.archive.explain":
     "When this is on, archiving a message also marks it read, and Undo puts back whatever it was before. Turn it off to archive without changing whether a message is read.",
-  "settings.archive.failed": "Could not change this setting",
+  "settings.archive.failed": "Couldn't change this setting. Try again.",
   // The long form of the state line's clause. True today, and the reason it is said
   // at all: a holding area suspected of losing things is worse than one that admits
   // what it does not collect.
   "settings.state.trayNotRouted.long":
-    "Returned snoozes and bounces are not yet routed here; the tray is the flag. A snooze that wakes comes back to the list it left, and a bounce appears on the account's health.",
+    "A snooze that wakes comes back to the list it left. A bounce appears in the account's health. Neither goes to Starred yet.",
 
   "settings.theme": "Theme",
   "settings.theme.system": "Match system",
@@ -2173,7 +2173,7 @@ const en = {
   "unsubscribe.sending": "Sending…",
   "unsubscribe.sent": "Unsubscribe request sent.",
   "unsubscribe.queued": "You're offline — the unsubscribe request will be sent when you reconnect.",
-  "unsubscribe.defaultBody": "Please unsubscribe this address.",
+  "unsubscribe.defaultBody": "Unsubscribe this address.",
 
   // Read receipts (RFC 8098). A receipt is a tracking signal, so nothing here is
   // ever sent unless the person presses Send.
@@ -2199,27 +2199,27 @@ const en = {
   "settings.receipts.ask": "Ask me each time",
 
   // Calendar invitations (#725). The card above a message that carries an
-  // invitation, a cancellation or an attendee's reply. "Maybe" is the button;
+  // invitation, a cancelation or an attendee's reply. "Maybe" is the button;
   // the iTIP word is TENTATIVE, which nobody says.
   "invite.region": "Calendar invitation",
-  "invite.cancelledRegion": "Cancelled event",
+  "invite.cancelledRegion": "Canceled event",
   "invite.replyRegion": "Reply to an invitation",
   "invite.noTitle": "(no title)",
   "invite.when": "When",
   "invite.where": "Where",
-  "invite.organizer": "Organiser",
+  "invite.organizer": "Organizer",
   "invite.guests": "Guests",
   "invite.guestsOmitted": "and {count} more",
   "invite.repeatsLabel": "Repeats",
   "invite.allDay": "{date} (all day)",
   "invite.floatingZone": "{time} ({zone} — shown as written)",
   "invite.floatingNoZone": "{time} (no time zone given — shown as written)",
-  "invite.state.cancelled": "This event has been cancelled.",
+  "invite.state.cancelled": "This event has been canceled.",
   "invite.state.newer": "There is a newer version of this invitation — the details here may be out of date.",
   "invite.state.updates": "This updates an earlier invitation.",
   "invite.state.updated": "This is an updated invitation.",
   "invite.unverified.update":
-    "This update could not be verified as coming from the organiser, so it changes no other copy of the invitation.",
+    "This update could not be verified as coming from the organizer, so it changes no other copy of the invitation.",
   "invite.unverified.reply": "This reply could not be verified as coming from the guest it names.",
   "invite.respond": "Respond to this invitation",
   "invite.accept": "Accept",
@@ -2237,7 +2237,7 @@ const en = {
   "invite.sent.DECLINED": "Declined — your answer is on its way to {organizer}.",
   "invite.cannot.notAddressedToYou":
     "This invitation was not sent to an address you can send from, so it cannot be answered here.",
-  "invite.cannot.noOrganizer": "This invitation names no valid organiser, so there is nobody to answer.",
+  "invite.cannot.noOrganizer": "This invitation names no valid organizer, so there is nobody to answer.",
   "invite.cannot.noUid": "This invitation has no event identifier, so it cannot be answered.",
   "invite.problem.tooLarge": "This message carries a calendar invitation too large to read safely.",
   "invite.problem.unreadable": "This message carries a calendar invitation that could not be read.",
@@ -2343,7 +2343,7 @@ const en = {
   "settings.notify.mode.vip": "Mail from VIPs",
   "settings.notify.mode.above_line_or_vip": "Mail above the line or from VIPs",
   "settings.notify.mode.hint":
-    "Above the line means the desk’s own line, plus mail a “Mark important” rule marked. Mail the desk has not judged yet does not count.",
+    "Important means above the line, plus mail a “Mark important” rule marked. Mail Mailroom has not judged yet does not count.",
   "settings.notify.mode.refused": "the server did not change this device",
   "settings.quiet.legend": "Quiet hours",
   "settings.quiet.enabled": "Turn on quiet hours",
@@ -2360,15 +2360,15 @@ const en = {
   "settings.quiet.zone": "Time zone",
   "settings.quiet.allowVip": "Allow VIPs during quiet hours",
   "settings.quiet.hint":
-    "During quiet hours every device, whatever its setting above, notifies you only about mail from a VIP. If “Allow VIPs during quiet hours” is off, no device notifies you at all. A period that starts late runs into the next morning. Times follow your time zone’s clock, daylight saving included.",
+    "During quiet hours every device notifies you only about mail from a VIP, whatever its setting above; if “Allow VIPs during quiet hours” is off, no device notifies you at all. A period that starts late runs into the next morning, and times follow your time zone’s clock, daylight saving included.",
   "settings.quiet.save": "Save quiet hours",
-  "settings.quiet.failed": "Could not save quiet hours",
+  "settings.quiet.failed": "Couldn't save quiet hours. Try again.",
   "settings.quiet.sameTimes": "The start and end times are the same, so there would be no quiet period.",
   "settings.quiet.noDays": "Choose at least one day for quiet hours to start on.",
   "settings.notify.account.legend": "Accounts that notify",
   "settings.notify.account.toggle": "Notify me about new mail in {name}",
   "settings.notify.account.hint": "An account switched off here notifies no device.",
-  "settings.notify.account.failed": "Could not change notifications for that account",
+  "settings.notify.account.failed": "Couldn't change notifications for that account. Try again.",
 
   "settings.senders": "Senders",
   "settings.senders.vips": "VIPs",
@@ -2392,33 +2392,35 @@ const en = {
   "settings.senders.blockedCount": "{count} blocked",
 
   // ---- Server filters (#29) -------------------------------------------------
-  "sf.loading": "Reading each account’s server filters…",
-  "sf.unavailable": "This server cannot set filters on your mail server.",
-  "sf.noAccounts": "There is no mail account to filter.",
+  "sf.loading": "Reading each account’s mail server rules…",
+  "sf.unavailable": "This server cannot set rules on your mail server.",
+  "sf.noAccounts": "There is no mail account to set mail server rules on.",
   "sf.intro":
-    "Server filters run on your mail provider’s server as each message arrives, so they keep working in any other mail program and while Mailroom is not running. Each account has its own list, and the filters run in the order shown.",
+    "Mail server rules run on your mail provider’s server as each message arrives. They keep working in other mail apps and while Mailroom is not running. Each account has its own list, and the rules run in the order shown.",
   "sf.safety":
-    "Filters cannot delete or forward mail. A filter can only move a message to a folder, mark it read, flag it, or stop later filters. Moving to Trash can be undone, because the message is still in the Trash folder.",
-  "sf.unsupported": "Filters cannot be set on this account: {reason}",
-  "sf.state.active": "On your mail server. These filters are running there now.",
+    "Rules cannot delete or forward mail. A rule can only move a message to a folder, mark it read, star it, or stop later rules. Moving to Trash can be undone, because the message is still in the Trash folder.",
+  "sf.unsupported": "Rules cannot be set on this account: {reason}",
+  "sf.state.active": "On your mail server. These rules are running there now.",
   "sf.state.off": "Not on your mail server. Nothing is filtering this account at delivery.",
-  "sf.state.not_on_server": "Your filters are saved in Mailroom but are not on your mail server.",
+  "sf.state.not_on_server": "Your rules are saved in Mailroom but are not on your mail server.",
   "sf.state.not_on_server.todo":
-    "To put them there, turn off the other filters in your provider’s own settings, then save here again.",
-  "sf.state.displaced": "Another filter script on your mail server has taken over from Mailroom’s.",
+    "To put them there, turn off the other rules in your provider’s own settings, then save here again.",
+  "sf.state.displaced": "Another script on your mail server has taken over from Mailroom’s.",
   "sf.state.displaced.todo":
-    "To get your filters running again, turn off the other filters in your provider’s own settings, then save here again.",
-  "sf.state.missing": "The filters Mailroom put on your mail server are no longer there. Save here to put them back.",
-  "sf.state.modified": "The filters on your mail server were changed outside Mailroom. Save here to replace them with this list.",
+    "To get your rules running again, turn off the other rules in your provider’s own settings, then save here again.",
+  "sf.state.missing":
+    "The rules Mailroom put on your mail server are no longer there. Save here to put them back.",
+  "sf.state.modified":
+    "The rules on your mail server were changed outside Mailroom. Save here to replace them with this list.",
   "sf.state.error": "Mailroom could not read your mail server just now. Check again in a moment.",
   "sf.legacyKept":
     "The old out-of-office script was left on your mail server, switched off, because it had been edited outside Mailroom. Mailroom did not delete it.",
   "sf.check": "Check the server",
   "sf.checking": "Checking…",
-  "sf.limits": "Up to {filters} filters, each with up to {conditions} conditions.",
-  "sf.empty": "No filters yet. Add one below.",
-  "sf.filterN": "Filter {n}",
-  "sf.filterTitle": "Filter {n}: {name}",
+  "sf.limits": "Up to {filters} rules, each with up to {conditions} conditions.",
+  "sf.empty": "No rules yet. Add one below.",
+  "sf.filterN": "Rule {n}",
+  "sf.filterTitle": "Rule {n}: {name}",
   "sf.name": "Name",
   "sf.enabled": "On",
   "sf.match": "A message matches when",
@@ -2432,54 +2434,56 @@ const en = {
   "sf.op.contains": "contains",
   "sf.op.is": "is exactly",
   "sf.op.endsWith": "ends with",
-  "sf.cond.field": "Condition {c} of filter {n}: what to look at",
-  "sf.cond.header": "Condition {c} of filter {n}: header name",
+  "sf.cond.field": "Condition {c} of rule {n}: what to look at",
+  "sf.cond.header": "Condition {c} of rule {n}: header name",
   "sf.cond.headerPlaceholder": "Header name",
-  "sf.cond.op": "Condition {c} of filter {n}: how to compare",
-  "sf.cond.value": "Condition {c} of filter {n}: the text",
-  "sf.cond.remove": "Remove condition {c} of filter {n}",
+  "sf.cond.op": "Condition {c} of rule {n}: how to compare",
+  "sf.cond.value": "Condition {c} of rule {n}: the text",
+  "sf.cond.remove": "Remove condition {c} of rule {n}",
   "sf.cond.quoted": "Quote marks are matched as part of the text. Leave them out to match the words alone.",
   "sf.remove": "Remove",
   "sf.addCondition": "Add condition",
-  "sf.addConditionTo": "Add condition to filter {n}",
+  "sf.addConditionTo": "Add condition to rule {n}",
   "sf.actions": "Then",
   "sf.act.move": "Move to folder",
-  "sf.act.folder": "Folder for filter {n}",
+  "sf.act.folder": "Folder for rule {n}",
   "sf.act.chooseFolder": "Choose a folder",
   "sf.act.markRead": "Mark as read",
-  "sf.act.flag": "Flag",
-  "sf.act.stop": "Stop (later filters do not run on this message)",
-  "sf.needsFolder": "Needs a folder: the folder it moved to was deleted or renamed, so this filter is not running. Choose a folder and save.",
+  "sf.act.flag": "Star",
+  "sf.act.stop": "Stop (later rules do not run on this message)",
+  "sf.needsFolder":
+    "Needs a folder: the folder it moved to was deleted or renamed, so this rule is not running. Choose a folder and save.",
   "sf.up": "Up",
   "sf.down": "Down",
   "sf.delete": "Delete",
-  "sf.upN": "Move filter {n} up",
-  "sf.downN": "Move filter {n} down",
-  "sf.deleteN": "Delete filter {n}",
-  "sf.addFilter": "Add filter",
-  "sf.save": "Save filters",
-  "sf.saveFor": "Save filters for {name}",
+  "sf.upN": "Move rule {n} up",
+  "sf.downN": "Move rule {n} down",
+  "sf.deleteN": "Delete rule {n}",
+  "sf.addFilter": "Add rule",
+  "sf.save": "Save rules",
+  "sf.saveFor": "Save rules for {name}",
   "sf.saving": "Saving…",
   "sf.unsaved": "You have changes that are not saved yet. Nothing changes on your mail server until you save.",
   "sf.saved": "Saved, and on your mail server.",
-  "sf.saved.notOnServer": "Saved in Mailroom, but not put on your mail server. The line above says why.",
+  "sf.saved.notOnServer":
+    "Saved in Mailroom, but not put on your mail server (the line above says why).",
   "sf.script.title": "What runs on your mail server",
   "sf.script.label": "The script generated for {name}",
-  "sf.script.empty": "No filters are on, so there is nothing to run.",
-  "sf.semantics.title": "How filters behave",
+  "sf.script.empty": "No rules are on, so there is nothing to run.",
+  "sf.semantics.title": "How mail server rules behave",
   "sf.semantics.reply":
-    "The out-of-office reply always runs first, before any filter, and no filter can stop it.",
-  "sf.semantics.order": "Filters run from the top of the list down, so the order matters.",
+    "The out-of-office reply always runs first, before any rule, and no rule can stop it.",
+  "sf.semantics.order": "Rules run from the top of the list down, so the order matters.",
   "sf.semantics.case": "Matching ignores capital letters: \u201cinvoice\u201d also matches \u201cInvoice\u201d and \u201cINVOICE\u201d.",
   "sf.semantics.twoMoves":
-    "If two filters both move the same message, a copy goes into each folder, unless the first one also stops.",
+    "If two rules both move the same message, a copy goes into each folder, unless the first one also stops.",
   "sf.semantics.afterMove":
-    "A filter that only marks read or flags, placed after a filter that moved the message without stopping, has no effect on the copy that was moved. Put it above the move, or tick Mark as read or Flag on the filter that moves.",
+    "A rule that only marks read or stars, placed after a rule that moved the message without stopping, has no effect on the copy that was moved. Put it above the move, or tick Mark as read or Star on the rule that moves.",
   "sf.semantics.stopDefault":
-    "A new Move to folder also ticks Stop, so the message goes to one folder only. Untick Stop if you want later filters to see it too.",
+    "A new Move to folder also ticks Stop, so the message goes to one folder only. Untick Stop if you want later rules to see it too.",
   "sf.semantics.mailroom":
-    "Server filters run first, at delivery. A message they move never reaches the inbox, so Mailroom’s own rules and learned sorting see it in the folder it was moved to and do not file it again.",
-  "sf.err.failed": "Your filters were not saved. Try again in a moment.",
+    "Mail server rules run first, at delivery. A message they move never reaches the inbox in your other mail apps, so Mailroom’s own rules and learned sorting see it in its new folder and don't file it again.",
+  "sf.err.failed": "Your rules were not saved. Try again in a moment.",
   "sf.err.checkFailed": "Mailroom could not check your mail server just now.",
   "sf.err.noCondition": "{name} needs at least one condition.",
   "sf.err.emptyValue": "{name} has a condition with no text to look for.",
@@ -2505,7 +2509,7 @@ const en = {
   "oof.hint.days": "From 1 to 30 days.",
   "oof.from": "Reply from",
   "oof.hint.addresses":
-    "A reply goes only to mail sent to one of this account’s own addresses ({addresses}). Mail that reached a per-site catch-all address gets no reply. Mail your provider marks as spam gets no reply either.",
+    "A reply goes only to mail sent to one of this account’s own addresses ({addresses}). Mail to a per-site catch-all address gets no reply. Mail your provider marks as junk gets no reply either.",
   "oof.contactsOnly": "Only reply to people I have written to or marked as VIP",
   "oof.hint.contacts":
     "Up to {max} people, most recently in touch first, and fewer if your provider’s size limit is smaller. Blocked senders never get a reply.",
@@ -2513,8 +2517,8 @@ const en = {
   "oof.contacts.capped": "The reply covers {included} of {total}; the rest get no reply.",
   "oof.save": "Save the reply for {name}",
   "oof.saving": "Saving…",
-  "oof.saved.on": "Saved. Your provider is now sending the reply.",
-  "oof.saved.off": "Saved. The reply is off.",
+  "oof.saved.on": "Saved; your provider is now sending the reply.",
+  "oof.saved.off": "Saved; the reply is off.",
   "oof.unsupported": "Not available for this account: {reason}.",
   "oof.state.off": "The reply is off.",
   "oof.state.on": "On: your provider is replying until you turn it off.",
@@ -2522,7 +2526,8 @@ const en = {
   "oof.state.scheduled": "Starts on {from} and runs until you turn it off.",
   "oof.state.scheduledUntil": "Starts on {from} and ends after {until}.",
   "oof.state.active": "On.",
-  "oof.state.displaced": "Another filter script is now active on your mail server, so the reply is not being sent.",
+  "oof.state.displaced":
+    "Another script is now active on your mail server, so the reply is not being sent.",
   "oof.state.missing": "The reply is no longer active on your mail server.",
   "oof.state.modified": "The reply on your mail server was changed outside Mailroom.",
   "oof.state.error": "Mailroom could not reach your mail server to check the reply.",
@@ -2595,7 +2600,7 @@ const en = {
   "shortcuts.group.moving": "Moving around",
   "shortcuts.group.acting": "Acting on mail",
   "shortcuts.group.writing": "Writing",
-  "shortcuts.group.desk": "The desk",
+  "shortcuts.group.desk": "Inbox",
   "shortcuts.dismiss": "Does not need sorting (in the Needs sorting queue)",
   "shortcuts.navigate": "Next / previous message",
   // #447. The list is a grid now, so it owns the arrows, the ends and the page
@@ -2612,7 +2617,7 @@ const en = {
   // Toggles the same flag everywhere; the word differs by surface (`flagWord` in
   // ui/useListVerbs.ts) — "star" in the message list, "in-tray" on the desk and
   // the tray page, which is why both are named here.
-  "shortcuts.star": "Toggle the in-tray flag",
+  "shortcuts.star": "Star or unstar",
   "shortcuts.sendCompose": "Send the message you are composing",
   // #648, only meaningful on a reply/reply-all/forward (offersSendAndArchive) —
   // listed unconditionally like every other context-dependent key on this sheet.
@@ -2628,11 +2633,11 @@ const en = {
   // that says "toggle".
   "shortcuts.read": "Mark read / mark unread",
   // Space is the desk's and the in-tray's own key (ui/desk/gridKeys.ts): the
-  // message list has no general Space shortcut, only the native behaviour of a
+  // message list has no general Space shortcut, only the native behavior of a
   // focused checkbox.
-  "shortcuts.select": "Toggle selection (Space: the desk and in-tray lists only)",
+  "shortcuts.select": "Toggle selection (Space: Inbox and Starred lists only)",
   "shortcuts.selectRange": "Select a range",
-  "shortcuts.selectOne": "Add or remove one message from the selection (the desk and in-tray lists)",
+  "shortcuts.selectOne": "Add or remove one message from the selection (Inbox and Starred lists)",
   "shortcuts.reply": "Reply",
   "shortcuts.replyAll": "Reply all",
   "shortcuts.forward": "Forward",
@@ -2644,10 +2649,10 @@ const en = {
   // order. A review found "needs a category" and "archive" missing here (#624
   // §1), which made this the one place `g n` and `g a` were undiscoverable.
   "shortcuts.goto":
-    "Go to inbox / priority / needs sorting / in-tray / snoozed / sent / drafts / trash / archive",
+    "Go to Inbox / Important / Needs sorting / Starred / Snoozed / Sent / Drafts / Trash / Archive",
   "shortcuts.refile": "Re-file into the Nth area (in Needs sorting: place it there)",
   "shortcuts.undoToast": "Move to the Undo button (the countdown pauses there)",
-  "shortcuts.deskTabs": "Switch between the desk's tabs (with a tab focused)",
+  "shortcuts.deskTabs": "Switch between the Inbox tabs (with a tab focused)",
   "shortcuts.deskTabStep": "Go to the previous / next tab: All, then each area",
   "shortcuts.switcher": "Open the account switcher",
   "shortcuts.scope": "Show all accounts / only the Nth account",
@@ -2667,14 +2672,14 @@ const en = {
   "signin.heading": "Sign in",
   "signin.button": "Sign in",
   "signin.subheading":
-    "Mailroom uses your identity provider. You will be sent there to sign in, then brought straight back.",
+    "Mailroom uses your sign-in provider. You go there to sign in, then come straight back.",
 
   "signin.error.denied":
-    "That account cannot use this Mailroom: it has been disabled here, or your identity provider did not send an email address for it. Ask whoever runs this instance for help.",
-  "signin.error.expired": "That sign-in took too long and has expired. Please start again.",
-  "signin.error.failed": "Sign-in could not be completed, so no session was created. Please try again.",
+    "That account can't use this Mailroom. It is disabled here, or your sign-in provider sent no email address for it. Ask whoever runs this instance for help.",
+  "signin.error.expired": "That sign-in took too long and expired. Start again.",
+  "signin.error.failed": "Couldn't finish signing in, so Mailroom created no session. Try again.",
   "signin.error.unprovisionable":
-    "Your sign-in was verified, but Mailroom could not set up your account: its email address already belongs to a different account on this server. Signing in again will not fix it; it has to be fixed on the server, and whoever runs this Mailroom will find the details in its log.",
+    "Your sign-in was verified, but Mailroom couldn't set up your account: its email address already belongs to another account on this server. Signing in again won't fix it. Whoever runs this Mailroom must fix it on the server; its log has the details.",
   "signin.notice.signedOut": "You are signed out.",
 
   "signin.devauth.title": "This instance has no authentication",
@@ -2698,7 +2703,7 @@ const en = {
   "rules.disabled": "Disabled",
   "rules.edit": "Edit",
   "rules.delete": "Delete",
-  "rules.deleteConfirm": "Delete the rule “{name}”? Mail it has already labelled keeps its labels.",
+  "rules.deleteConfirm": "Delete the rule “{name}”? Mail it has already labeled keeps its labels.",
   "rules.name": "Name",
   "rules.namePlaceholder": "What this rule is for",
   "rules.priority": "Order",
@@ -2755,8 +2760,8 @@ const en = {
 
   "rules.action.addLabel": "Apply label",
   "rules.action.markPriority": "Mark important",
-  "rules.action.flag": "Put it in the in-tray",
-  "rules.action.skipInbox": "Skip the inbox",
+  "rules.action.flag": "Star it",
+  "rules.action.skipInbox": "Skip the Inbox",
   "rules.action.archive": "Archive it",
   "rules.action.stop": "Stop processing further rules",
 
@@ -2772,7 +2777,7 @@ const en = {
   "rules.preview.conflicts": "{count} of these you filed under {labels} yourself. This rule would label them too.",
 
   "rules.suggest.title": "Make this automatic?",
-  "rules.suggest.body": "You labelled {count} messages {label} by hand. A rule could keep doing it.",
+  "rules.suggest.body": "You labeled {count} messages {label} by hand. A rule could keep doing it.",
   "rules.suggest.effect": "It would also label {collateral} other messages you have.",
   "rules.suggest.effectNone": "It matches nothing else you have — only mail like these.",
   "rules.suggest.review": "Review rule",
@@ -2791,7 +2796,7 @@ const en = {
   "rules.apply.none": "It matches nothing you already have — only mail that arrives from now on.",
   "rules.apply.confirm": "Label these {count}",
   "rules.apply.applying": "Applying…",
-  "rules.apply.done": "Labelled {count} messages.",
+  "rules.apply.done": "Labeled {count} messages.",
   "rules.apply.nothingToDo": "Nothing to do — they already had it.",
   "rules.apply.alreadyDone": "{count} already had it.",
   "rules.apply.skippedCorrected":
@@ -2830,15 +2835,15 @@ const en = {
     "As it stands it matches {matched} messages: {keeps} you kept, {misfires} you took the label off, {collateral} nobody has judged.",
   "rules.corrections.proposal":
     "This narrower rule matches {matched}: it keeps {keeps} and no longer catches the {fixes} you rejected.",
-  "rules.corrections.drops": "It would also stop labelling {count} messages you had kept:",
-  "rules.corrections.dropsNone": "It stops labelling nothing you had kept.",
+  "rules.corrections.drops": "It would also stop labeling {count} messages you had kept:",
+  "rules.corrections.dropsNone": "It stops labeling nothing you had kept.",
   "rules.corrections.bounded":
     "Measured over the {scanned} most recent messages (you have {total}). Older mail was not checked.",
   "rules.corrections.review": "Review and save",
   "rules.corrections.none":
     "No narrower rule fits. The mail you rejected looks the same as the mail you kept — same sender, same list — so nothing a rule can test tells them apart. Editing it by hand or turning it off are the remaining options.",
   "rules.corrections.outOfWindow":
-    "The messages this rule got wrong are older than we can check, so a narrower rule cannot be verified against them.",
+    "The messages this rule got wrong are older than Mailroom can check, so a narrower rule can't be verified against them.",
   "rules.corrections.failed": "Could not work out a narrower rule.",
 
   "rules.fromMessage": "Create a rule from this message…",
@@ -2860,17 +2865,17 @@ const en = {
   // worth stopping for; only the first is redundant.
   "rules.duplicate.same": "You already have this rule.",
   "rules.duplicate.sameBody":
-    "It matches the same mail and applies the same label. A second copy would not label anything new — it would just run on every message alongside the first.",
+    "It matches the same mail and applies the same label. A second copy would label nothing new and would run on every message alongside the first.",
   "rules.duplicate.other": "You already have a rule for this mail.",
   "rules.duplicate.otherBody":
     "It matches the same mail and files it somewhere else. If you create this one too, mail like this will arrive with both labels.",
   "rules.duplicate.edit": "Edit that rule instead",
   "rules.duplicate.createAnyway": "Create a second rule anyway",
 
-  "rules.appliedBy.rule": "Labelled by the rule “{name}”",
-  "rules.appliedBy.deletedRule": "Labelled by a rule that no longer exists",
-  "rules.appliedBy.ml": "Labelled automatically",
-  "rules.appliedBy.agent": "Labelled by an agent",
+  "rules.appliedBy.rule": "Labeled by the rule “{name}”",
+  "rules.appliedBy.deletedRule": "Labeled by a rule that no longer exists",
+  "rules.appliedBy.ml": "Labeled by type",
+  "rules.appliedBy.agent": "Labeled by an AI assistant",
 
   "shortcuts.labelFast": "Apply one of the first nine labels without leaving the keyboard",
   "shortcuts.undo": "Undo the last thing you did",
@@ -2888,13 +2893,13 @@ const en = {
   // sentences with counts in them rather than labels. Plural forms are written
   // as two keys where English needs them (`desk.tray.overWeek.one/other`) —
   // this app has no ICU library on purpose (see the file header), and a
-  // catalogue that pretends one form fits every language is worse than one that
+  // catalog that pretends one form fits every language is worse than one that
   // is honestly two keys.
-  "desk.pane": "The desk",
+  "desk.pane": "Inbox",
   "desk.header.inbox": "Inbox",
   "desk.header.allAccounts": "all accounts",
   "desk.header.loading": "loading…",
-  "desk.header.inTray": "{n} in tray",
+  "desk.header.inTray": "{n} starred",
   "desk.header.toReview": "{n} to review",
   "desk.header.inDrawers": "{n} in drawers",
   // Appended to the header sentence rather than replacing the screen: the
@@ -2910,15 +2915,15 @@ const en = {
   "desk.synced.hours": "synced {n} h ago",
   "desk.synced.days": "synced {n} d ago",
 
-  "desk.tray.title": "In-tray",
-  "desk.tray.empty": "Nothing in the tray.",
+  "desk.tray.title": "Starred",
+  "desk.tray.empty": "Nothing is starred.",
   "desk.tray.oldest": "oldest waiting {wait}",
   // The tray loads a bounded page, so when it did not all fit the sentence is
   // about the SAMPLE, not about the tray.
   "desk.tray.oldestBounded": "oldest waiting {wait} among the {loaded} loaded",
   "desk.tray.overWeek.one": "1 over a week",
   "desk.tray.overWeek.other": "{n} over a week",
-  "desk.tray.open": "Open tray",
+  "desk.tray.open": "Open Starred",
 
   // FOLLOW UP (#58): the nudges on the desk (ui/desk/FollowUpStrip.tsx).
   "followUp.title": "Follow up",
@@ -2931,7 +2936,7 @@ const en = {
   "followUp.noSubject": "(no subject)",
   "followUp.done": "Done",
   "followUp.snooze": "Snooze…",
-  "followUp.doneFailed": "Could not mark that follow-up done",
+  "followUp.doneFailed": "Couldn't mark that follow-up done. Try again.",
   "desk.wait.underHour": "under an hour",
   "desk.wait.hours": "{n} h",
   "desk.wait.days": "{n} d",
@@ -2943,14 +2948,14 @@ const en = {
   "desk.tab.name": "{tab}, {n} to review",
   "desk.tab.all": "All",
   // The in-tray and follow-up strip above the tabs (ui/desk/DeskStrip.tsx).
-  "desk.strip.label": "In-tray and follow-ups",
+  "desk.strip.label": "Starred and follow-ups",
 
   "desk.section.needsSorting": "Needs sorting",
   // Why this pile is worth clearing: placing a message once is what creates the
   // label and the rule that place the next one.
   "desk.section.needsSortingHint": "place once → label + rule",
   "desk.section.more": "Show {n} more of {total}",
-  "desk.section.error": "This part of the desk could not be loaded: {error}",
+  "desk.section.error": "Couldn't load this part of the Inbox: {error}",
 
   "desk.line.label": "The line",
   "desk.line.stricter": "stricter",
@@ -2969,7 +2974,7 @@ const en = {
   // worse than one that says less (ui/desk/format.ts).
   "desk.line.value": "{review} to review, {drawers} in drawers",
   "desk.line.moveToDrawers": "the line at {threshold} would move {n} to the drawers",
-  "desk.line.moveToSurface": "the line at {threshold} would move {n} to the surface",
+  "desk.line.moveToSurface": "the line at {threshold} would make {n} Important",
   "desk.line.moveNone": "the line at {threshold} would move nothing",
 
   "desk.drawer.archiveAll": "Archive all",
@@ -2981,10 +2986,10 @@ const en = {
   // a setting; whether the sweep RUNS is a separate, login-level switch that
   // defaults to off (#443). Both are said, because printing only the period
   // would promise something nothing performs.
-  "desk.drawer.noSweep": "never clears",
-  "desk.drawer.sweepOff": "sweep off",
-  "desk.drawer.sweepDays.one": "clears after 1 day",
-  "desk.drawer.sweepDays.other": "clears after {count} days",
+  "desk.drawer.noSweep": "never archives",
+  "desk.drawer.sweepOff": "auto-archive off",
+  "desk.drawer.sweepDays.one": "archives after 1 day",
+  "desk.drawer.sweepDays.other": "archives after {count} days",
   // The line's own summary of the other side of it (ui/desk/format.ts).
   "desk.line.name": "the line",
   "desk.line.summaryOne": "{n} in the drawer",
@@ -3012,17 +3017,17 @@ const en = {
   "desk.row.openWithPreview": "Open {subject} – {preview}",
   "desk.row.alias": "arrived at {alias}",
   "desk.row.thread": "{n} messages in this conversation",
-  "desk.row.flagged": "In the tray",
+  "desk.row.flagged": "Starred",
   // ---- the row's name in words (#447) -------------------------------------
   //
   // Every one of these is a fact the SCREEN states with a glyph, a weight or a
-  // colour, and the row's accessible name states with a word. "Read" has no key
+  // color, and the row's accessible name states with a word. "Read" has no key
   // on purpose: the absence of "Unread" is the statement, and saying it on nine
   // rows in ten would pad every announcement with the least interesting thing
   // about the row.
   "desk.row.unread": "Unread",
   "desk.row.inArea": "in {area}",
-  // The row draws the account as a coloured dot. This is the same fact in a word,
+  // The row draws the account as a colored dot. This is the same fact in a word,
   // on exactly the rows that draw one.
   "desk.row.account": "{account} account",
   "desk.row.pinned": "Pinned",
@@ -3034,7 +3039,7 @@ const en = {
 
   "desk.selection.label": "What to do with the selection",
   "desk.selection.count": "{n} selected",
-  "desk.selection.tray": "In-tray",
+  "desk.selection.tray": "Star",
   "desk.selection.markRead": "Mark read",
   "desk.selection.markUnread": "Mark unread",
   "desk.selection.refile": "Re-file",
@@ -3054,7 +3059,7 @@ const en = {
   // mail, Folders, Labels) it is reused rather than duplicated under a second
   // key — two catalog entries for one word is two things to translate and one
   // of them to get out of step.
-  "rail.tray": "In-tray",
+  "rail.tray": "Starred",
   "rail.outbox": "Outbox",
 
   // ---- the Outbox (#448, design pass-2 §8) --------------------------------
@@ -3066,7 +3071,7 @@ const en = {
   "outbox.title": "Outbox",
   "outbox.pane": "Outbox",
   "outbox.rows": "Messages waiting to send",
-  "outbox.empty": "Nothing else waiting. Once a message has gone it is in Sent.",
+  "outbox.empty": "Nothing is waiting to send. Sent messages are in Sent.",
   "outbox.sendingIn": "Sending in {seconds} s",
   "outbox.scheduled": "Scheduled · {when}",
   // No number, deliberately: the moment has passed and the only honest thing to
@@ -3129,14 +3134,14 @@ const en = {
   "switcher.attention": "An account needs attention",
   "settings.accounts.health": "Account health",
 
-  "tray.title": "In-tray",
-  "tray.pane": "The in-tray",
-  "tray.list.label": "Everything in your tray",
+  "tray.title": "Starred",
+  "tray.pane": "Starred",
+  "tray.list.label": "Everything you starred",
   // The window is a SAMPLE past the first page, and the sentence says so —
   // which is also what keeps "oldest waiting" honest, since a bounded window
   // holds the newest rows and therefore the least old of them.
   "tray.bounded": "showing the newest {n} of {total}",
-  "tray.remove": "Remove from in-tray",
+  "tray.remove": "Remove from Starred",
   // The four groups, in order. They are durations, not dates: the question is
   // "what have I been ignoring", and the answer to that is a shape.
   "tray.group.today": "Today",
@@ -3183,14 +3188,14 @@ const en = {
   "pane.area.title": "Area: {area} — {how}",
   "pane.area.by.user": "you placed it",
   "pane.area.by.rule": "by rule",
-  "pane.area.by.desk": "by the desk's plan",
+  "pane.area.by.desk": "by Day-one setup",
   // #714: Learned sorting filed it, from the user's own earlier Re-files of
   // this sender. Says WHOSE evidence it was, because "why is this here" is the
   // question, and the answer is "because you put this sender's mail here".
   "pane.area.by.learned": "Learned sorting",
   // An API key filed it (#49, K2 records areaProvenance "agent").
-  "pane.area.by.agent": "filed by an AI tool (API key)",
-  "pane.area.by.auto": "automatically",
+  "pane.area.by.agent": "filed by an AI assistant",
+  "pane.area.by.auto": "by type",
   "pane.label.title": "Label: {label}",
   // Email.lineSide (#464): the user's own placement relative to the line,
   // shown only when they made one — see ui/pane/lineSide.ts.
@@ -3240,26 +3245,28 @@ const en = {
   "learnedSender.mixed.named": "You've filed this sender into {areas}, so it waits for you.",
   "learnedSender.contradicted": "You moved mail from this sender out of where it was placed, so it waits for you.",
   "learnedSender.unauthenticated":
-    "Mail from this sender can't be verified, so it isn't sorted automatically. If you know them, you can trust them for sorting.",
-  "learnedSender.failed": "This message failed its sender check, so it isn't sorted automatically.",
-  "learnedSender.blocked": "This domain is shared by many people, so its mail isn't sorted automatically.",
+    "Mail from this sender can't be verified, so Mailroom doesn't sort it by type. If you know them, you can trust them for sorting.",
+  "learnedSender.failed":
+    "This message failed its sender check, so Mailroom doesn't sort it by type.",
+  "learnedSender.blocked":
+    "Many people share this domain, so Mailroom doesn't sort its mail by type.",
   "learnedSender.gated": "Learned sorting is paused for {area} after corrections, so this sender waits for you.",
   "learnedSender.gated.plain": "Learned sorting is paused for this area after corrections, so this sender waits for you.",
   "learnedSender.off": "Learned sorting is turned off.",
-  "learnedSender.other": "Not sorted automatically yet.",
+  "learnedSender.other": "Not sorted by type yet.",
   "learnedSender.forget": "Forget what was learned",
   "learnedSender.forget.confirm":
-    "Forget what Mailroom learned about this sender? New mail from them will be sorted by the desk until you move one again.",
+    "Forget what Mailroom learned about this sender? Mailroom sorts their new mail by type until you move one again.",
   "learnedSender.forget.go": "Forget",
   "learnedSender.forget.keep": "Keep it",
   "learnedSender.forget.done": "Forgot what was learned about this sender.",
-  "learnedSender.forget.failed": "Could not forget this sender",
+  "learnedSender.forget.failed": "Couldn't forget this sender. Try again.",
   "learnedSender.trust": "Trust this sender for sorting",
   "learnedSender.trust.hint":
     "Only for senders you know, such as your own servers, whose mail no one else could plausibly fake. It changes sorting only; warnings still show.",
   "learnedSender.trust.ownDomain":
     "Mail claiming to be from your own address is always checked, so trust can't help here.",
-  "learnedSender.trust.failed": "Could not change this setting",
+  "learnedSender.trust.failed": "Couldn't change this setting. Try again.",
   // The Settings status block (LearnedSorting/status), under the switch.
   "learnedStatus.heading": "What Learned sorting has done",
   "learnedStatus.placed.other": "Learned sorting placed {placed} messages in the last {days} days; you corrected {corrected}.",
@@ -3332,7 +3339,7 @@ const en = {
     "The last move has not reached the server yet, so the rest cannot be counted. Try again when you are back online.",
   // A toggle: the NAME stays the same and aria-pressed carries the state.
   "senders.vip.toggle": "VIP",
-  "senders.vip.failed": "Could not change whether this sender is a VIP",
+  "senders.vip.failed": "Couldn't change whether this sender is a VIP. Try again.",
   "senders.block.open": "Block {address}…",
   "senders.block.formLabel": "Block {address}",
   "senders.block.where": "New mail from {address} goes to",
@@ -3342,11 +3349,11 @@ const en = {
   "senders.block.reversible":
     "Matched by this exact address. You can unblock from this card or in Settings › Senders.",
   "senders.block.go": "Block",
-  "senders.block.failed": "Could not block this sender",
+  "senders.block.failed": "Couldn't block this sender. Try again.",
   "senders.blocked.junk": "Blocked {address}. New mail from them goes to Junk.",
   "senders.blocked.trash": "Blocked {address}. New mail from them goes to Trash.",
   "senders.unblock": "Unblock {address}",
-  "senders.unblock.failed": "Could not unblock this sender",
+  "senders.unblock.failed": "Couldn't unblock this sender. Try again.",
   "senders.unblocked": "Unblocked {address}. New mail from them arrives as usual.",
   "senders.isBlocked.junk": "Blocked: new mail from this address goes to Junk.",
   "senders.isBlocked.trash": "Blocked: new mail from this address goes to Trash.",
@@ -3354,7 +3361,7 @@ const en = {
 
   // ---- Undo and the header states (#375) ----------------------------------
   //
-  // TWO KEYS WHERE ENGLISH NEEDS TWO, as everywhere else in this catalogue
+  // TWO KEYS WHERE ENGLISH NEEDS TWO, as everywhere else in this catalog
   // (there is no ICU library here on purpose — see the file header).
   //
   // The unit is the MESSAGE, not the conversation: every one of these verbs
@@ -3388,20 +3395,20 @@ const en = {
   "junk.alsoBlock.dismiss": "No thanks",
   "junk.blocked.one": "Blocked {sender}. New mail from them goes to Junk.",
   "junk.blocked.other": "Blocked {n} senders. New mail from them goes to Junk.",
-  "junk.unblock.failed": "Could not unblock this sender",
+  "junk.unblock.failed": "Couldn't unblock this sender. Try again.",
   "undo.filed.one": "Filed 1 message in {area}",
   "undo.filed.other": "Filed {n} messages in {area}",
   // The desk's word for the flag is the TRAY; the message list's is the star.
   // Same keyword underneath, two vocabularies on top, and a toast that used the
   // other surface's word would be the app renaming things as you move around it.
-  "undo.trayed.one": "Put 1 message in the in-tray",
-  "undo.trayed.other": "Put {n} messages in the in-tray",
-  "undo.untrayed.one": "Took 1 message out of the in-tray",
-  "undo.untrayed.other": "Took {n} messages out of the in-tray",
-  "undo.starred.one": "Put 1 message in the in-tray",
-  "undo.starred.other": "Put {n} messages in the in-tray",
-  "undo.unstarred.one": "Took 1 message out of the in-tray",
-  "undo.unstarred.other": "Took {n} messages out of the in-tray",
+  "undo.trayed.one": "Starred 1 message",
+  "undo.trayed.other": "Starred {n} messages",
+  "undo.untrayed.one": "Unstarred 1 message",
+  "undo.untrayed.other": "Unstarred {n} messages",
+  "undo.starred.one": "Starred 1 message",
+  "undo.starred.other": "Starred {n} messages",
+  "undo.unstarred.one": "Unstarred 1 message",
+  "undo.unstarred.other": "Unstarred {n} messages",
   "undo.snoozed.one": "Snoozed 1 message",
   "undo.snoozed.other": "Snoozed {n} messages",
   "undo.read.one": "Marked 1 message read",
@@ -3457,7 +3464,7 @@ const en = {
   "shadow.title": "{name} is ingest-only",
   "shadow.notWriting": "Mailroom is not writing to this server.",
   "shadow.flagsProvisional":
-    "Read/unread and the in-tray flag are provisional — they mirror the server and will be replaced by it.",
+    "Read/unread and Starred are provisional. They mirror the server and the server will replace them.",
   "shadow.localDurable": "Labels, filing and trash stay local and are durable.",
   "shadow.suppressed.one": "1 change recorded but not sent.",
   "shadow.suppressed.other": "{count} changes recorded but not sent.",
@@ -3482,7 +3489,7 @@ const en = {
   // ---- The phone (#375 increment 7) ---------------------------------------
   //
   // Below 760px the desk is one column, and the words below are the ones that
-  // exist only there. Everything else on that screen reuses the catalogue it
+  // exist only there. Everything else on that screen reuses the catalog it
   // already had: the offline and stale sentences are UNCHANGED in wording
   // (they are the same failure and the same explanation on any screen), the
   // in-tray line is the same clauses the strip states, and the bottom bar's
@@ -3504,7 +3511,7 @@ const en = {
   "undo.toSurface.other": "Moved {n} messages above the line",
   "undo.toDrawer.one": "Moved 1 message below the line",
   "undo.toDrawer.other": "Moved {n} messages below the line",
-  "shortcuts.toSurface": "Move above the line — this belongs on the surface",
+  "shortcuts.toSurface": "Move above the line and make it Important",
   "shortcuts.toDrawer": "Move below the line — this belongs in the drawer",
 
   // Whether a message opens BESIDE the list or replaces it (#375). Synced per
@@ -3525,26 +3532,26 @@ const en = {
   //
   // Every number in these strings is a parameter filled from a server count. There
   // is no key here that states a quantity of its own.
-  "setup.title": "Set up your desk",
+  "setup.title": "Set up your Inbox",
   "setup.steps": "Setup steps",
   "setup.step": "Step {n} of 4",
-  "setup.step.1": "What is in your mailbox",
+  "setup.step.1": "What is in your account",
   "setup.step.2": "The mail already in those folders",
   "setup.step.3": "Rules, learned from your folders",
   "setup.step.4": "The line and the drawers, to start",
-  "setup.skip": "Skip setup, open the desk",
+  "setup.skip": "Skip setup, open Inbox",
   "setup.back": "Back",
   "setup.next.2": "Next: what to do with the mail already there",
   // Step 2's primary is "Do it, then next" until the import has been started; once
   // it is done, the same position carries the plain way on.
   "setup.next.3": "Next: rules, learned from your folders",
   "setup.next.4": "Next: the line and the drawers",
-  "setup.finish": "Open the desk",
+  "setup.finish": "Open Inbox",
   "setup.loading": "Looking at your folders…",
   // Not "you have no folders": a census that could not be taken and a mailbox with
   // nothing in it are different facts, and only one of them is a reason to go on.
   "setup.failed":
-    "Your folders could not be read, so there is nothing to propose yet. Try again, or skip setup and open the desk.",
+    "Couldn't read your folders, so there is nothing to propose yet. Try again, or skip setup and open the Inbox.",
   "setup.reload": "Try again",
 
   // Step 1
@@ -3553,7 +3560,7 @@ const en = {
   "setup.census.inboxOnly":
     "Found {messages} in INBOX and no other folders. Special folders (Sent, Drafts, Archive, Junk, Trash) are handled for you.",
   "setup.census.inboxOnly.explain":
-    "There is nothing to feed the desk from, so there is nothing to decide here. Step 2 still applies to the inbox itself.",
+    "Nothing is left to feed your Inbox from, so there is nothing to decide here. Step 2 still applies to the inbox itself.",
   "setup.count.messages.one": "1 message",
   "setup.count.messages.other": "{n} messages",
   "setup.count.folders.one": "1 folder",
@@ -3578,28 +3585,29 @@ const en = {
   "setup.area.for": "Area for {folder}",
   "setup.label.for": "Label for {folder}",
   "setup.feed.legend": "How should new mail arrive?",
-  "setup.feed.folders": "Folders feed the desk",
+  "setup.feed.folders": "Folders feed the Inbox",
   "setup.feed.recommended": "recommended to start",
   "setup.feed.folders.explain":
-    "Mail arriving in these folders counts as unactioned and lands in its area, exactly like INBOX. Your provider’s rules keep running. Nothing changes for your other clients. You can switch later.",
+    "Mail arriving in these folders counts as unactioned and lands in its area, like mail in INBOX. Your provider’s rules keep running. Nothing changes in your other mail apps. You can switch later.",
   "setup.feed.mailroom": "Let Mailroom sort",
   "setup.feed.mailroom.explain":
-    "New mail should arrive in INBOX and Mailroom places it into areas and labels. You would turn the provider’s rules off yourself (Mailroom cannot edit them yet). Other clients see labels as keywords, not folders.",
+    "New mail arrives in INBOX and Mailroom places it in areas and labels. You turn your provider’s rules off yourself, because Mailroom can't edit them yet. Other mail apps see labels as keywords, not folders.",
 
   // Step 2
   "setup.mail.window": "Treat as newly arrived",
   "setup.mail.window.days": "{n} days",
-  "setup.mail.window.landing": "{n} messages would land on the desk",
-  "setup.mail.window.landing.unmeasured": "how much would land on the desk has not been counted yet",
+  "setup.mail.window.landing": "{n} messages would land in your Inbox",
+  "setup.mail.window.landing.unmeasured":
+    "Mailroom hasn't counted how much would land in your Inbox yet",
   "setup.mail.older": "Everything older",
   "setup.mail.older.explain":
     "Label and archive · gets its area and labels, lives in All mail, nothing moves on the server",
   "setup.mail.older.count": "{n} messages",
   "setup.mail.perFolder": "Per folder",
   "setup.mail.perFolder.explain":
-    "Override any folder: label and archive · bring to the desk (moves to INBOX on the server) · leave alone (import later)",
+    "Override any folder: label and archive · bring to the Inbox (moves to INBOX on the server) · leave alone (import later)",
   "setup.action.labelArchive": "Label and archive",
-  "setup.action.bringToDesk": "Bring to the desk",
+  "setup.action.bringToDesk": "Bring to Inbox",
   "setup.action.leave": "Leave alone",
   "setup.action.for": "What to do with {folder}",
   "setup.would.lead": "This would {clauses}.",
@@ -3633,7 +3641,7 @@ const en = {
   // The one sentence in the panel that is about time rather than counts: a
   // bringToDesk message reaches the desk only after the writeback lands and the
   // next sync updates its provenance, so the panel must not promise it is there.
-  "setup.run.moveNote": "moved {n} · they appear on the desk after the next sync",
+  "setup.run.moveNote": "moved {n} · they appear in your Inbox after the next sync",
   "setup.run.error": "It failed: {error}",
   "setup.run.errorNoMessage": "It failed, and the server gave no reason.",
   "setup.run.undo": "Undo this step",
@@ -3681,18 +3689,18 @@ const en = {
     "at {threshold}, {review} of the {newly} newly arrived would be to review",
   "setup.dials.line.previewing": "asking what that line would show…",
   "setup.dials.line.previewFailed": "that line could not be previewed",
-  "setup.dials.line.later": "you can move it any time from the desk",
+  "setup.dials.line.later": "you can move it any time from the Inbox",
   "setup.dials.drawers": "Drawers auto-archive after",
   "setup.dials.drawers.never": "never",
   "setup.dials.drawers.days": "{n} days",
   "setup.dials.drawers.perArea": "per area later",
   "setup.dials.drawers.nudge": "{name} is {n}: consider {days}",
-  "setup.dials.tray": "In-tray",
-  "setup.dials.tray.nag": "nag after {n} days",
-  "setup.dials.tray.nagLabel": "Nag after, in days",
+  "setup.dials.tray": "Starred",
+  "setup.dials.tray.nag": "remind me after {n} days",
+  "setup.dials.tray.nagLabel": "Remind me after, in days",
   "setup.dials.tray.empty": "nothing is in it yet; flag anything you must come back to",
-  "setup.deskline.lead": "Your desk will open with: {clauses}.",
-  "setup.deskline.tray": "{n} in the tray",
+  "setup.deskline.lead": "Your Inbox will open with: {clauses}.",
+  "setup.deskline.tray": "{n} starred",
   "setup.deskline.review": "{n} to review",
   "setup.deskline.drawers": "{n} in drawers",
   "setup.deskline.allMail": "{n} in All mail by area and label",
@@ -3714,7 +3722,7 @@ const en = {
   "contacts.loading": "Reading your contacts…",
   "contacts.unavailable": "This server cannot list saved contacts.",
   "contacts.empty.saved":
-    "People you send mail to appear here automatically. Add anyone else with “Add to contacts” next to their address.",
+    "People you send mail to appear here. Add anyone else with “Add to contacts” next to their address.",
   "contacts.empty.vip": "No VIPs yet. Mark one from a contact’s page or a sender’s card.",
   "contacts.empty.key": "None of your saved contacts has a key yet.",
   "contacts.empty.blocked": "Nobody is blocked.",
@@ -3748,7 +3756,7 @@ const en = {
   "contacts.name.hint":
     "Up to 200 characters. Their next email will not change it. Leave it empty to use the name their mail gives.",
   "contacts.name.save": "Save name",
-  "contacts.name.saved": "Saved. You call them {name}.",
+  "contacts.name.saved": "Saved as {name}.",
   "contacts.name.cleared": "Using the name their mail gives.",
   "contacts.name.theirs": "Their mail says “{name}”.",
   "contacts.name.useTheirs": "Use theirs",
@@ -3828,7 +3836,8 @@ const en = {
   "contacts.merge.block.trash":
     "Blocked: the block on {who} carries over, so new mail from every address goes to Trash",
   "contacts.merge.block.both": "both",
-  "contacts.merge.undo": "Keys stay pinned per address. Separate splits the addresses apart again.",
+  "contacts.merge.undo":
+    "Keys stay pinned per address, and Separate splits the addresses apart again.",
   "contacts.merge.submit": "Merge",
   "contacts.merge.submitWith": "Merge {from} in",
   "contacts.merge.busy": "Merging…",
@@ -3869,7 +3878,7 @@ const en = {
   "contacts.popover.add": "Add to contacts",
   "contacts.popover.adding": "Adding…",
   "contacts.popover.in": "In your contacts",
-  "contacts.popover.failed": "Could not add this sender to your contacts",
+  "contacts.popover.failed": "Couldn't add this sender to your contacts. Try again.",
   "contacts.chipMenu.label": "Contact options for {name}",
   "contacts.chipMenu.open": "Open contact",
   "contacts.chipMenu.add": "Add to contacts",
@@ -3894,10 +3903,12 @@ const en = {
   "oauth.connect.explain": "Sign in at your provider instead of typing a password. Mailroom never sees your password.",
   "oauth.dialog.title.google": "Connect your Gmail account",
   "oauth.dialog.title.microsoft": "Connect your Outlook or Microsoft 365 account",
-  "oauth.dialog.access": "Mailroom will be able to read, send, organise and delete all the mail in this account, just as you can. Whoever runs this Mailroom server can technically do the same, so connect an account only if you trust them.",
+  "oauth.dialog.access":
+    "Mailroom will be able to read, send, organize and delete all the mail in this account, as you can. Whoever runs this Mailroom server can technically do the same, so connect an account only if you trust them.",
   "oauth.dialog.google.unverified": "Google will warn that this app is unverified. That is expected: this Mailroom is run privately for a small group, and Google only verifies apps that are published for everyone. To carry on, choose Advanced and then continue.",
   "oauth.dialog.microsoft.imap": "Outlook.com accounts: switch on IMAP first, in Outlook on the web under Settings, Mail, Forwarding and IMAP. It is off until you turn it on, and Mailroom cannot connect without it.",
-  "oauth.dialog.microsoft.work": "Work or school accounts: your organisation's administrator may have to approve Mailroom before you can connect.",
+  "oauth.dialog.microsoft.work":
+    "Work or school accounts: your organization's administrator may have to approve Mailroom before you can connect.",
   "oauth.dialog.revoke": "You can take the access back at any time, from Mailroom (Disconnect) or from your {provider} account's security settings.",
   "oauth.dialog.continue": "Continue to {provider}",
   "oauth.dialog.working": "Opening {provider}…",
@@ -3907,7 +3918,7 @@ const en = {
   "oauth.result.connected": "Your {provider} account is connected.",
   "oauth.result.reconnected": "Your {provider} account is reconnected. Syncing and sending carry on where they stopped.",
   "oauth.result.already_connected": "That {provider} account is already connected here. If it has stopped working, reconnect it.",
-  "oauth.result.denied": "You cancelled at {provider}, so nothing was connected.",
+  "oauth.result.denied": "You canceled at {provider}, so Mailroom connected nothing.",
   "oauth.result.provider_error": "{provider} reported a problem, so nothing was connected. Try again in a few minutes.",
   "oauth.result.invalid_request": "The reply from {provider} was incomplete, so nothing was connected. Try again.",
   "oauth.result.invalid_state": "That sign-in was already used, or did not start here, so nothing was connected. Start again from Settings.",
@@ -3917,7 +3928,8 @@ const en = {
   "oauth.result.identity_invalid": "{provider} did not confirm the account's address, so nothing was connected.",
   "oauth.result.missing_scope": "Mailroom needs access to your mail to sync it. Start again and leave the mail permission ticked.",
   "oauth.result.no_refresh_token": "{provider} did not give lasting access, so Mailroom could not stay connected. Start again; if this happens again, first remove Mailroom from your {provider} account's app permissions.",
-  "oauth.result.mailbox_refused": "{provider} signed you in, but the mailbox refused the connection. For an Outlook.com account, switch on IMAP in Outlook on the web (Settings, Mail, Forwarding and IMAP) and try again.",
+  "oauth.result.mailbox_refused":
+    "{provider} signed you in, but its mail server refused the connection. For an Outlook.com account, turn on IMAP in Outlook on the web (Settings, Mail, Forwarding and IMAP) and try again.",
   "oauth.result.mailbox_unreachable": "Mailroom could not reach the {provider} mail server just now, so nothing was connected. Try again in a few minutes.",
   "oauth.result.wrong_account": "You signed in as a different account from the one being reconnected. Sign in as the original account.",
   "oauth.result.not_configured": "Signing in with {provider} is not set up on this server. Ask the person who runs it.",
@@ -3926,8 +3938,10 @@ const en = {
   "oauth.result.dismiss": "Dismiss",
   "oauth.result.dismissLabel": "Dismiss this sign-in message",
   // The reconnect banner, across the app.
-  "oauth.banner.one": "{name} needs you to sign in again. Its mail is waiting and nothing is lost.",
-  "oauth.banner.many": "{count} accounts need you to sign in again. Their mail is waiting and nothing is lost.",
+  "oauth.banner.one":
+    "Sign in again to keep {name} syncing. Its mail is waiting and nothing is lost.",
+  "oauth.banner.many":
+    "Sign in again to keep {count} accounts syncing. Their mail is waiting and nothing is lost.",
   "oauth.banner.reconnect": "Reconnect",
   "oauth.banner.review": "Review accounts",
   "oauth.banner.dismiss": "Dismiss",
@@ -3940,7 +3954,8 @@ const en = {
   "settings.account.signIn.via": "Signs in with {provider} as {address}",
   "settings.account.signIn.viaNoAddress": "Signs in with {provider}",
   "settings.account.signIn.active": "Working normally.",
-  "settings.account.signIn.needsReauth": "{provider} stopped accepting Mailroom's access, so this account needs you to sign in again. Until then nothing syncs, and changes and outgoing mail wait here: nothing is lost.",
+  "settings.account.signIn.needsReauth":
+    "{provider} stopped accepting Mailroom's access. Sign in again to resume syncing. Until then nothing syncs, and changes and outgoing mail wait here. Nothing is lost.",
   "settings.account.signIn.operatorError": "This server's connection to {provider} is not working. That is a server configuration problem, not something you can fix by signing in again: contact the person who runs this server.",
   "settings.account.signIn.disconnected": "Disconnected. Mailroom has no access to this account; the mail already here stays. Reconnect to sync and send again.",
   "settings.account.signIn.reason": "Reason given: {reason}",
@@ -3961,8 +3976,9 @@ const en = {
   "settings.operator.appChangeName": "Name: was {old}, now {new}.",
   "settings.operator.appChangeRedirects": "Where sign-ins return: was {old}, now {new}.",
   "settings.operator.appChangeHint":
-    "Listing an app trusts the site that publishes it. If you did not expect this change, remove the app from the server's list of apps until you have checked it with its publisher. This notice is shown for 30 days.",
-  "settings.operator.notice": "{provider} is refusing this server's sign-in client ({code}) since {since}; {accounts} accounts affected. Check the client ID and secret in the server configuration: a client secret may have expired.",
+    "Listing an app trusts the site that publishes it, so if you didn't expect this change, remove the app from the server's list until you have checked with its publisher. This notice stays for 30 days.",
+  "settings.operator.notice":
+    "{provider} is refusing this server's sign-in ({code}) since {since}; {accounts} accounts affected. Check the client ID and secret in the server configuration: the secret may have expired.",
   "pendingBanner.text.one": "1 action waiting for your approval",
   "pendingBanner.text.other": "{count} actions waiting for your approval",
   "pendingBanner.open": "Review",
@@ -4001,7 +4017,7 @@ const en = {
   "devices.done.count.one": "Signed out of 1 device",
   "devices.done.count.other": "Signed out of {count} devices",
   "devices.failed": "Could not sign out. Nothing was changed.",
-  "devices.honest": "Signing out a device you don't recognise ends that sign-in, but whoever used it may still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
+  "devices.honest": "Signing out a device you don't recognize ends that sign-in, but whoever used it may still know your password, so change your password in your sign-in provider too. Ending your sessions there doesn't sign Mailroom devices out; signing them out here does.",
   "devices.pushNote": "Notifications set up before this release are not removed when a device signs out.",
   "activity.unavailable": "not available on this server",
   "activity.unavailableLong": "The activity list is not available on this server.",
@@ -4106,10 +4122,10 @@ const en = {
   "apiKeys.usage": "{used} of {budget} used in the last 24 hours",
   "apiKeys.preset.read": "Read only",
   "apiKeys.preset.read.explain": "search and read mail, labels and contacts",
-  "apiKeys.preset.organise": "Organise",
-  "apiKeys.preset.organise.explain": "Read only, plus moving, marking and labelling mail",
+  "apiKeys.preset.organise": "Organize",
+  "apiKeys.preset.organise.explain": "Read only, plus moving, marking and labeling mail",
   "apiKeys.preset.assistant": "Assistant",
-  "apiKeys.preset.assistant.explain": "Organise, plus writing drafts",
+  "apiKeys.preset.assistant.explain": "Organize, plus writing drafts",
   "apiKeys.preset.custom": "Custom",
   "apiKeys.preset.custom.explain": "choose each permission, including sending and deleting",
   "apiKeys.scope.mail:read": "Read mail",
@@ -4155,7 +4171,8 @@ const en = {
   "apiKeys.create.askFirst": "Ask me first",
   "apiKeys.create.askFirstFor": "Ask me before it can: {scope}",
   "apiKeys.create.askFirstHint": "Each request waits for you to approve or deny it here. Unanswered requests are denied after 24 hours.",
-  "apiKeys.create.bothWarning": "This key can both send and delete mail. An agent with both can mail anyone as you and then remove the trace.",
+  "apiKeys.create.bothWarning":
+    "This key can both send and delete mail. An AI assistant with both can mail anyone as you and then remove the trace.",
   "apiKeys.create.bothLabel": "To allow both, type: {phrase}",
   "apiKeys.create.accounts": "Which accounts",
   "apiKeys.create.onlyThese": "Only these accounts",
@@ -4276,7 +4293,7 @@ const en = {
   "apiKeys.pending.noRecipients": "none listed",
   "apiKeys.pending.subject": "Subject",
   "apiKeys.pending.noSubject": "(no subject)",
-  "apiKeys.pending.writtenByAgent": "(written by the agent)",
+  "apiKeys.pending.writtenByAgent": "(written by the AI assistant)",
   "apiKeys.pending.writtenBySenders": "(subjects written by the senders)",
   "apiKeys.pending.attachmentsLabel": "Attachments",
   "apiKeys.pending.noAttachments": "none",
@@ -4299,7 +4316,7 @@ const en = {
   "apiKeys.pending.namesBound": "The server kept {shown} of {total}.",
   "apiKeys.pending.restorable": "Can it be undone?",
   "apiKeys.pending.restorableText": "Yes: messages stay restorable from Trash for 30 days.",
-  "apiKeys.pending.expiresIn": "Denied automatically in {left} if you don't answer.",
+  "apiKeys.pending.expiresIn": "Mailroom denies this in {left} if you don't answer.",
   "apiKeys.pending.expiredNow": "This request has expired.",
   "apiKeys.pending.approve": "Approve…",
   "apiKeys.pending.deny": "Deny",
@@ -4366,7 +4383,8 @@ const en = {
   "apiKeys.apps.families.endFor": "End this connection, made {when}",
   "apiKeys.apps.families.ended": "Connection ended.",
   "apiKeys.clients.heading": "Apps you register yourself",
-  "apiKeys.clients.intro": "Most AI tools identify themselves, so you only approve them when they connect. Register an app here only if a tool cannot identify itself and asks you for a client ID: give it a name and the address it returns to after you approve it, then paste the client ID into the tool.",
+  "apiKeys.clients.intro":
+    "Most AI assistants identify themselves, so you approve them when they connect. Register an app here only if an assistant can't identify itself and asks for a client ID: give it a name and the address it returns to after you approve it, then paste the client ID into the assistant.",
   "apiKeys.clients.asking": "Reading your registered apps…",
   "apiKeys.clients.unavailable": "Your registered apps couldn't be read. Try again later.",
   "apiKeys.clients.none": "You haven't registered any apps.",
@@ -4375,7 +4393,7 @@ const en = {
   "apiKeys.clients.urisHint": "One per line. Each must start with https://, or with http:// for localhost, 127.0.0.1 or [::1], and have no #. A localhost address works on any port.",
   "apiKeys.clients.submit": "Register app",
   "apiKeys.clients.busy": "Registering…",
-  "apiKeys.clients.created": "Registered \"{name}\". Paste this client ID into the tool:",
+  "apiKeys.clients.created": "Registered \"{name}\". Paste this client ID into the AI assistant:",
   "apiKeys.clients.id": "Client ID",
   "apiKeys.clients.idHint": "The client ID is not a secret, so you can copy it again later.",
   "apiKeys.clients.copy": "Copy client ID",
@@ -4384,7 +4402,8 @@ const en = {
   "apiKeys.clients.delete": "Delete…",
   "apiKeys.clients.deleteFor": "Delete {name}",
   "apiKeys.clients.deleteTitle": "Delete \"{name}\"?",
-  "apiKeys.clients.deleteWhat": "A tool using this client ID can no longer ask to connect. To remove an app you already approved, revoke it under Connected apps.",
+  "apiKeys.clients.deleteWhat":
+    "An AI assistant using this client ID can no longer ask to connect. To remove an app you already approved, revoke it under Connected apps.",
   "apiKeys.clients.deleteSubmit": "Delete app",
   "apiKeys.clients.deleteBusy": "Deleting…",
   "apiKeys.clients.deleted": "Deleted.",
@@ -4400,28 +4419,35 @@ const en = {
   "apiKeys.setup.oauthNote": "You choose what the app may do on the approval page, and you can end it any time under Connected apps. If your app does not support OAuth, or this Mailroom has OAuth turned off, use an API key instead.",
   "apiKeys.setup.keyHeading": "With an API key",
   "apiKeys.setup.heading": "Connect an AI tool",
-  "apiKeys.setup.intro": "Mailroom serves its mail tools over the Model Context Protocol (MCP), so any MCP-capable client, with any model, can use them with an API key.",
+  "apiKeys.setup.intro":
+    "Mailroom serves its mail tools over the Model Context Protocol (MCP). Any AI assistant that supports MCP can use them with an API key, whatever model it runs.",
   "apiKeys.setup.url": "URL",
   "apiKeys.setup.transport": "Transport",
   "apiKeys.setup.transportValue": "Streamable HTTP (sometimes called \"HTTP\" or \"streamable-http\")",
   "apiKeys.setup.header": "Header",
   "apiKeys.setup.placeholder": "mr_your_key_here",
-  "apiKeys.setup.anyClient": "Most MCP clients that support remote servers accept a URL and a set of HTTP headers: any client that supports Streamable HTTP with a header works.",
-  "apiKeys.setup.keepSecret": "Keep the key out of shared config files where your client allows an environment variable or a secrets store instead.",
-  "apiKeys.setup.bridgeHeading": "Clients that only run local (stdio) servers",
-  "apiKeys.setup.bridgeIntro": "A client that can only start a local process can reach Mailroom through a generic stdio-to-HTTP bridge, such as mcp-remote (an npm package, run with npx):",
+  "apiKeys.setup.anyClient":
+    "Most AI assistants that support remote MCP servers accept a URL and HTTP headers. Any assistant that supports Streamable HTTP with a header works.",
+  "apiKeys.setup.keepSecret":
+    "Keep the key out of shared config files where your AI assistant allows an environment variable or a secrets store instead.",
+  "apiKeys.setup.bridgeHeading": "AI assistants that only run local (stdio) servers",
+  "apiKeys.setup.bridgeIntro":
+    "An AI assistant that can only start a local process can reach Mailroom through a generic stdio-to-HTTP bridge, such as mcp-remote (an npm package, run with npx):",
   "apiKeys.setup.bridgeLabel": "Bridge configuration (JSON)",
-  "apiKeys.setup.bridgeSpace": "There is no space after \"Authorization:\" on purpose: some clients do not escape spaces inside args, so the space lives in the environment variable instead.",
+  "apiKeys.setup.bridgeSpace":
+    "There is no space after \"Authorization:\" on purpose. Some assistants do not escape spaces inside args, so the space lives in the environment variable.",
   "apiKeys.setup.plainHttp": "This Mailroom is served over plain HTTP, so the key travels unencrypted and the bridge config below includes --allow-http. Use it only on a trusted private network; otherwise serve Mailroom over HTTPS.",
   "apiKeys.setup.bridgeProcessList": "Values in args are visible in the process list to other users of the machine. To keep the key out of it, put the header in a file and pass --header-file /path/to/headers.txt instead of --header.",
   "apiKeys.setup.copyConfig": "Copy",
   "apiKeys.setup.examplesHeading": "Worked examples",
-  "apiKeys.setup.examplesNote": "These two are examples, not requirements: any MCP client works the same way.",
-  "apiKeys.setup.desktopExample": "A desktop chat client that runs local servers from a JSON config (for example, Claude Desktop): use the bridge block above as the entry under mcpServers, restart the client, and the Mailroom tools appear in its tool list. Clients whose built-in connectors expect OAuth can connect by URL alone, as described above.",
+  "apiKeys.setup.examplesNote":
+    "These two are examples, not requirements. Any AI assistant that supports MCP works the same way.",
+  "apiKeys.setup.desktopExample":
+    "A desktop chat app that runs local servers from a JSON config (for example, Claude Desktop): use the bridge block above as the entry under mcpServers, then restart the app. The Mailroom tools appear in its tool list. Apps whose built-in connectors expect OAuth can connect by URL alone, as described above.",
   "apiKeys.setup.localExample": "A local LLM tool with native remote-MCP support (for example, Hermes): configure a remote server with the URL and the Authorization header. The exact keys differ from tool to tool; the shape is usually:",
   "apiKeys.setup.localLabel": "Remote server configuration (YAML)",
   "apiKeys.setup.localNote": "Check your tool's own documentation for its spelling of url and headers. If it only runs stdio servers, use the bridge.",
-  "apiKeys.setup.toolsHeading": "What an agent can do",
+  "apiKeys.setup.toolsHeading": "What an AI assistant can do",
   "apiKeys.setup.toolsThisKey": "With this key",
   "apiKeys.setup.toolsSend": "Adding Send mail",
   "apiKeys.setup.toolsDelete": "Adding Delete mail",
