@@ -32,6 +32,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **"Not important" is a button of its own.** When Mailroom puts a message above the line and you disagree, or you just want a message out of the way, you can now say so with one click: "Not important" sits beside "Mark as important" on the reading pane's action row, in the selection bar on the desk, in-tray and message lists, and in the command palette, and each has its own key (`!` and `n`) and its own Undo. A message already on a side shows that button as pressed rather than hiding it, a message Mailroom never scored can be marked too, and on a mixed selection only the messages that actually change are touched, and only those are restored by Undo.
 
+### What's new
+
+- **Mark as junk.** A message you know is junk can now be sent to the Junk folder from the selection bar on the list, the desk and the in-tray, from the reading pane's More menu, from the command palette, or with Shift+J. It is an ordinary move you can undo, and Undo puts the message back in the folder it came from. Afterwards Mailroom asks "Also block this sender?" and blocks them only if you say yes. Not junk now has an Undo too, so the two work as a pair.
+
 - **A private record of your own Junk decisions.** When you move a message into Junk, or out of it, Mailroom now keeps a private note of that decision, so junk learning has history to work from when it arrives. Moves made by AI tools, rules, blocks and your mail provider are never counted, and nothing changes in how your mail is filed today.
 
 ## [2.0.1] — 2026-12-18

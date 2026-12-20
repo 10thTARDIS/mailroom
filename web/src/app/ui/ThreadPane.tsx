@@ -120,6 +120,8 @@ interface Props {
    * and the pane decides whether to offer it (core/junk.ts isInJunk), not the
    * route that happened to open it. */
   onNotJunk: () => void;
+  /** "Mark as junk" (#310): offered for a message that is not already in Junk. */
+  onMarkJunk?: (() => void) | undefined;
   onTrash: () => void;
   /** The IN-TRAY toggle (#375/#444): the `$flagged` keyword, which is what the
    * tray is. It used to be the star, and the star was a glyph with no word on
@@ -1223,6 +1225,7 @@ export function ThreadPane({
   onForward,
   onArchive,
   onNotJunk,
+  onMarkJunk,
   onTrash,
   onTray,
   onPin,
@@ -1395,6 +1398,7 @@ export function ThreadPane({
         onBack={onClose}
         onArchive={onArchive}
         onNotJunk={isInJunk(state, email.id) ? onNotJunk : undefined}
+        onMarkJunk={isInJunk(state, email.id) ? undefined : onMarkJunk}
         onTray={onTray}
         onSnooze={onSnooze}
         onMute={onMute}

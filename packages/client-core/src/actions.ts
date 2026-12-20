@@ -71,7 +71,8 @@ import type { OfflineActionQueue, QueuedAction } from "./queue";
 import type { QueuedSend } from "./sendQueue";
 import type { Random } from "./host";
 import { asQueuedSend, newIdempotencyKey } from "./sendQueue";
-import { notJunkPatch } from "./junk";
+import { junkRestorePoints, notJunkPatch, notYetInJunk } from "./junk";
+import type { JunkRestorePoint } from "./junk";
 import { effectiveEmail } from "./store";
 import type { MailStore } from "./store";
 import type { SyncEngine } from "./sync";
@@ -1120,7 +1121,7 @@ export class MailActions {
    * The inverse is `restoreToInbox` — a message in Junk is "not where it
    * belongs", and the inbox is where an unactioned message belongs.
    */
-  async moveToJunk(ids: Id[]): Promise<boolean> {
+  async moveToJunk(ids: Id[], label = "Moved to Junk"): Promise<boolean> {
     const st = this.store.getState();
     const junk = Object.values(st.mailboxes).find((m) => m.role === "junk");
     if (!junk) {
@@ -1137,12 +1138,102 @@ export class MailActions {
         op: "update",
         targetId: id,
         payload: patch,
-        label: "Moved to Junk",
+        label,
       });
     }
     await this.publishQueue();
     void this.drain();
     return true;
+  }
+
+  /**
+   * "MARK AS JUNK" (#310, #86): the user's own verb for "this is junk".
+   *
+   * It is `moveToJunk` and nothing more: one Email update per message naming the
+   * Junk mailbox, no `$junk` keyword (the provider's verdict, which Mailroom
+   * never asserts; internal/store/junk_verdict.go), and NO learning path — what
+   * Mailroom might one day learn from a user's own corrections is a separate,
+   * opt-in decision (#311), and this verb must not feed it by itself.
+   *
+   * Resolves to where each message was, which is what Undo needs
+   * (`restoreFromJunk`), or null when nothing moved: no Junk folder (said
+   * plainly, as archive says it), nothing to do, or every message already in
+   * Junk. Messages already in Junk are left out of the move and out of the undo.
+   * Blocking the sender is NOT done here — it is offered by the caller and
+   * applied only on the user's say-so (`blockSenders`).
+   */
+  async markAsJunk(ids: Id[]): Promise<JunkRestorePoint[] | null> {
+    const st = this.store.getState();
+    if (!Object.values(st.mailboxes).some((m) => m.role === "junk")) {
+      this.events.onError?.("This account has no Junk folder, so there is nowhere to move it to.");
+      return null;
+    }
+    const movable = notYetInJunk(st, ids);
+    if (movable.length === 0) return null;
+    // Read BEFORE the move: afterwards the overlay says "junk".
+    const restore = junkRestorePoints(st, movable);
+    if (!(await this.moveToJunk(movable, "Marked as junk"))) return null;
+    return restore;
+  }
+
+  /**
+   * Undo of `markAsJunk`: each message goes back to the mailbox it came from,
+   * through the same queue (so it works offline). The optimistic overlay speaks
+   * in roles; a message that came from a custom folder simply drops its pending
+   * move and reappears where the list last saw it, until the server's answer
+   * (the named mailbox) lands.
+   */
+  async restoreFromJunk(restore: JunkRestorePoint[]): Promise<boolean> {
+    if (restore.length === 0) return false;
+    const st = this.store.getState();
+    for (const r of restore) {
+      const role = st.mailboxes[r.mailboxId]?.role;
+      if (role === "inbox" || role === "archive") this.store.applyMove([r.id], role);
+      else this.store.revertMove([r.id]);
+      await this.queue.enqueue({
+        accountId: st.accountId,
+        entity: "Email",
+        op: "update",
+        targetId: r.id,
+        payload: { [`mailboxIds/${r.mailboxId}`]: true },
+        label: "Restored from Junk",
+      });
+    }
+    await this.publishQueue();
+    void this.drain();
+    return true;
+  }
+
+  /**
+   * BLOCKS THESE SENDERS through the existing marker (#59: `isBlocked` with
+   * `blockDestination: "junk"`), the same write the sender card makes.
+   *
+   * It runs ONLY when the user has said yes to "Also block ...?" — nothing in
+   * `markAsJunk` calls it. A sender with no contact record (or one that cannot
+   * be looked up) is reported, not skipped silently. Resolves to the addresses
+   * that are now blocked, and to the contact ids too, so the caller can offer an
+   * Undo for exactly those.
+   */
+  async blockSenders(addresses: string[]): Promise<{ addresses: string[]; contactIds: Id[] }> {
+    const done = { addresses: [] as string[], contactIds: [] as Id[] };
+    const failed = "Could not block that sender";
+    for (const address of addresses) {
+      const contact = await this.client.contactForAddress(address);
+      if (!contact) {
+        this.events.onError?.(`${failed}: no contact is recorded for ${address}.`);
+        continue;
+      }
+      const changed = await this.setContactsMarkers(
+        [contact.id],
+        { isBlocked: true, blockDestination: "junk" },
+        failed,
+      );
+      if (changed.length === 1) {
+        done.addresses.push(address);
+        done.contactIds.push(contact.id);
+      }
+    }
+    return done;
   }
 
   /**
