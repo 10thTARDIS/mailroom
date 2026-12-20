@@ -6093,7 +6093,7 @@ async function oauthSurfaces(page, cdp) {
         });
         if (!f.signIn) problems.push("no Sign-in group on the account waiting to be reconnected");
         if (f.password || f.credentials) problems.push("an OAuth account offers a password or credentials editor");
-        for (const want of ["Signs in with Microsoft as work@example.com", "nothing is lost", "invalid_grant"]) {
+        for (const want of ["Signs in with Microsoft as work@example.com", "Nothing is lost", "invalid_grant"]) {
           if (f.text.indexOf(want) < 0) problems.push("the Sign-in group does not say " + JSON.stringify(want) + ": " + f.text);
         }
         if (f.signIn) {
