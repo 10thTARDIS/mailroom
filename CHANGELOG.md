@@ -32,6 +32,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **"Not important" is a button of its own.** When Mailroom puts a message above the line and you disagree, or you just want a message out of the way, you can now say so with one click: "Not important" sits beside "Mark as important" on the reading pane's action row, in the selection bar on the desk, in-tray and message lists, and in the command palette, and each has its own key (`!` and `n`) and its own Undo. A message already on a side shows that button as pressed rather than hiding it, a message Mailroom never scored can be marked too, and on a mixed selection only the messages that actually change are touched, and only those are restored by Undo.
 
+- **A private record of your own Junk decisions.** When you move a message into Junk, or out of it, Mailroom now keeps a private note of that decision, so junk learning has history to work from when it arrives. Moves made by AI tools, rules, blocks and your mail provider are never counted, and nothing changes in how your mail is filed today.
+
 ## [2.0.1] — 2026-12-18
 
 **Mailroom 2.0.1 runs on newer, patched building blocks.** Nothing about how Mailroom looks or behaves changes: the server image is rebuilt on current base images, the virus scanner moves to the latest ClamAV patch release, and the library that checks sign-in tokens is updated. Upgrading is a drop-in replacement for 2.0.0.

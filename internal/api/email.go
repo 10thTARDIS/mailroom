@@ -16,6 +16,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/auth"
 	"mailroom/internal/mime"
 	"mailroom/internal/ml"
 	"mailroom/internal/pgpmime"
@@ -1962,6 +1963,10 @@ func (a *API) emailSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 			// archive" for it (store.LabelByAgent).
 			if principalFrom(ctx) != nil {
 				up.LabelSource = store.AgentLabelSource()
+			} else if recordsJunkEvidence(ctx) {
+				// A move into or out of Junk by the person is evidence for
+				// junk learning (ADR-064 section 2), recorded in this transaction.
+				up.RecordJunkEvidence = true
 			}
 			found, _, aerr := tx.ApplyEmailUpdate(ctx, mid, up)
 			var protected *store.UserFilingProtectedError
@@ -2543,4 +2548,18 @@ func prefetchMoveSources(ctx context.Context, tx *store.UserTx, update map[strin
 		return nil
 	}
 	return tx.PrefetchMailboxCountsBefore(ctx, ids...)
+}
+
+// recordsJunkEvidence reports whether this request is the person acting: a
+// browser session or a signed-in app device (ADR-064 section 2). The caller has
+// already ruled out a key principal (the else-if beside it). An API key or
+// agent, and a context whose principal facts disagree (PrincipalUnknown), are
+// not: a key's moves are never the user's evidence (ADR-042 section 3a), and an
+// unknown caller fails closed.
+func recordsJunkEvidence(ctx context.Context) bool {
+	switch auth.PrincipalFromContext(ctx).Kind {
+	case auth.PrincipalSession, auth.PrincipalAppDevice:
+		return true
+	}
+	return false
 }
