@@ -43,6 +43,12 @@ func newJunkEvFixture(t *testing.T) junkEvFixture {
 			t.Fatalf("seed mailbox %s: %v", mb.name, err)
 		}
 	}
+	// The shared fixture seeds one evidence row per user (so the RLS coverage
+	// suites see the table). These tests count the rows a move records, so they
+	// start from none.
+	if _, err := h.super.Exec(context.Background(), `DELETE FROM app.junk_evidence WHERE user_id = $1`, a.ID); err != nil {
+		t.Fatalf("clear seeded evidence: %v", err)
+	}
 	return f
 }
 

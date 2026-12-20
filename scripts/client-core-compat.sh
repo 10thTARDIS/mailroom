@@ -208,7 +208,10 @@ docker create --name "$SRV" --network "$NET" --network-alias mailroom -w /src \
     go build -buildvcs=false -o /out/mailroom ./cmd/mailroom
     go build -buildvcs=false -o /out/mailroom-import ./cmd/mailroom-import
     mkdir -p /data/blobs /data/search
-    head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /cfg/master
+    # Once per container, not per start: reset_to_seed restarts the server, and a
+    # new master key would leave every stored key (and so every body, attachment
+    # and send) undecryptable.
+    [ -s /cfg/master ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /cfg/master
     exec env SSL_CERT_FILE=/cert/cert.pem /out/mailroom' >/dev/null
 docker cp "$HOSTDIR/." "$SRV:/src"
 docker cp "$TMP/cfg/." "$SRV:/cfg"
