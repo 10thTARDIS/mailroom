@@ -112,7 +112,7 @@ describe("the Areas table", () => {
     expect(summaryOf("A2")).toBe("only its own label");
     expect(host.querySelector("table [aria-expanded], table input[type=checkbox][aria-label^='Feeds']")).toBeNull();
     const grid = host.querySelector(".feed-grid") as HTMLElement;
-    expect([...grid.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Gmail categories", "Labels"]);
+    expect([...grid.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Categories", "Labels"]);
     // One row per tab (five) and per label that is not an area's own (two), each choosing ONE area.
     expect(grid.querySelectorAll("select").length).toBe(7);
     expect((named("Area fed by Newsletters") as HTMLSelectElement).value).toBe("A3");
