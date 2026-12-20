@@ -41,12 +41,12 @@ const allMatchingIds = vi.fn(async (_v: View, cap = CAP, position = 0) => ({
 }));
 const archive = vi.fn(async (ids: Id[]) => {
   for (const id of ids) gone.add(id);
-  return true;
+  return { ok: true, markedRead: [] as Id[] };
 });
 const settle = vi.fn(async () => true);
 const setPinned = vi.fn(async (_ids: Id[], _on: boolean) => true);
 const loadEmails = vi.fn(async () => ({ notFound: [] as Id[], failed: false }));
-const actions = new Proxy({ archive, settle, setPinned }, { get: (t, k) => (k in t ? t[k as keyof typeof t] : vi.fn(async () => true)) });
+const actions = new Proxy({ archiveTracked: archive, settle, setPinned }, { get: (t, k) => (k in t ? t[k as keyof typeof t] : vi.fn(async () => true)) });
 const sync = new Proxy(
   { allMatchingIds, loadEmails },
   { get: (t, k) => (k in t ? t[k as keyof typeof t] : vi.fn(async () => {})) },

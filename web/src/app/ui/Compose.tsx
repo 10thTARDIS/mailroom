@@ -847,6 +847,11 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   // it is false whenever the offer is withdrawn — a recipient added after the box
   // was ticked turns it off rather than leaving a send that will be refused.
   const [wantEncrypt, setWantEncrypt] = useState(false);
+  // READ RECEIPT REQUEST (RFC 8098): off for every new message, and per message.
+  // It only ASKS the recipient's mail program; they may say no or never see it.
+  const [requestReceipt, setRequestReceipt] = useState(false);
+  const requestReceiptRef = useRef(false);
+  requestReceiptRef.current = requestReceipt;
   const [recipientKeys, setRecipientKeys] = useState<Record<string, RecipientKeyInfo | undefined>>({});
   // The chips' key fact follows the same lookup the Encrypt line is built from
   // (#809); until it answers for an address the Contact-derived fact stands.
@@ -1273,6 +1278,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           : {}),
         subject: snap.subject,
         text: snap.text,
+        ...(requestReceiptRef.current ? { requestReceipt: true } : {}),
         ...(snap.html ? { html: snap.html } : {}),
         ...(parentRefsRef.current.inReplyTo.length
           ? { inReplyTo: parentRefsRef.current.inReplyTo }
@@ -1511,6 +1517,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       ...(sendAt ? { sendAt } : {}),
       ...(archiveOnSuccess ? { archiveOnSuccess } : {}),
       ...(encrypting ? { encrypt: true } : {}),
+      ...(requestReceipt ? { requestReceipt: true } : {}),
     });
     setSending(false);
     if (!res) return; // the error toast already carries the server's own words
@@ -1930,6 +1937,20 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           labels={Object.fromEntries([...to, ...cc].map((c) => [c.address.trim().toLowerCase(), chipLabel(c)]))}
           warnDays={client.pgpKeyExpiryWarningDays()}
         />
+
+        {/* The visible label IS the accessible name (the <label> wraps the input).
+            Off by default, per message. */}
+        <div className="compose-receipt">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={requestReceipt}
+              onChange={(e) => setRequestReceipt(e.target.checked)}
+            />
+            {t("compose.requestReceipt")}
+          </label>
+          <p className="field-hint">{t("compose.requestReceipt.hint")}</p>
+        </div>
 
         {/* Visible, never behind a toggle: it is about what the recipient will
             see, and it is read before Send. */}

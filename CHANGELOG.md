@@ -10,6 +10,48 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### What's new
+
+- **A warning before you follow a link that goes somewhere other than it appears.** When an operator has chosen which kinds of suspicious link should stop you (a setting that is empty, and so off, until they turn it on), clicking such a link in a message opens a Mailroom page first. It shows where the link really goes, with the website's name in large type and the full address in a box you can copy from, says in plain words why Mailroom stopped it, and offers **Back to the message** (already selected, and Escape does the same) and a smaller **Open anyway**. Nothing opens by itself. A line above the message tells you when it has such links, and each is marked with a small sign. Links that are only worth a note stay as they were, with no extra step, and international website names are never treated as a warning on their own.
+
+- **Read receipts, only when you say so.** When a message asks the sender to be told you opened it, Mailroom can show "Sender asked for a read receipt" with **Send** and **Don't send**, and sends nothing until you press Send. Either choice means the message never asks again, on any device. In Settings, under Reading and safety, you choose **Never** (the default: no prompt, nothing sent) or **Ask me each time**. There is no "always", because a receipt tells the sender you opened their mail. Junk, trashed messages and requests that look suspicious (a receipt address that is not the sender's) are never offered.
+- **Ask for a read receipt when you write.** The composer has a **Request a read receipt** checkbox, off for every new message. When a recipient's mail program answers, the sent message says "Read by Name on date" or "Deleted unread by Name". An answer Mailroom cannot confirm came from that recipient is shown as "Receipt claimed by Name, not verified", never as a fact.
+
+### Under the hood
+
+- **Links in a message can now be analysed when it is read.** Mailroom can list a message's links with notes such as "the address has a user name in front of the host" or "the host looks like a domain you know", and a new setting (`MAILROOM_LINK_WARN_SIGNALS`, empty by default) chooses which notes would route a click through a warning page. Nothing is fetched or looked up to judge a link, and with the default setting no link in any message changes. AI tools that read a message see the real links with the same notes. The warning page and the checks themselves arrive in later changes.
+- **A report for link warnings.** `mailroom-admin link-report` measures, per kind of suspicious link and without fetching anything, how often a mailbox's links would be flagged, so each kind can be reviewed before any of them warns anyone.
+- **A report for look-alike sender domains.** `mailroom-admin sender-report` now also counts, per user, how many messages come from a domain imitating one the user has written to or saved, and which domain pairs, so the warning can be reviewed before it is switched on.
+
+### Fixes
+
+- **"Sign in again" clears as soon as you have.** After reconnecting an account the reminder disappears at once instead of waiting for a page reload, and it also clears if you reconnected in another tab or on another device once you come back to this one. Until the first sync after reconnecting finishes, the account's health card says "Reconnected; checking for mail…" rather than an old "synced" time.
+
+### Under the hood
+
+- **Older apps are now tested against every server.** The automatic compatibility test also runs the most recently released app package of the previous minor version (and of the previous major version once there is one) against the current server, after checking its published checksum, so a change that would break an app already on someone's phone turns the build red.
+- **S/MIME census.** An admin report counts S/MIME mail (encrypted, signed and detached-signed) per user, so the decision on supporting it rests on how much there is.
+
+- **Mail no longer waits out a long delay after the virus scanner restarts.** When Mailroom and its scanner restart together, an account whose first check found the scanner not ready is now checked again within seconds of the scanner answering, instead of waiting out a full back-off. While the scanner is down the account shows as paused for the scanner rather than as failing, nothing is delivered unscanned, and a long scanner outage no longer stretches the account's retry delay. On start-up Mailroom also waits briefly for the scanner before its first check.
+
+### What's new
+
+- **Archiving now marks mail as read.** When you archive a message it is also marked read, so unread counts, in Mailroom and at your mail provider, stop counting mail you have dealt with. Undo puts each message back as it was, read or unread. If you would rather archive without touching the read state, turn off "Mark as read when archiving" in Settings; the choice follows you to your other devices.
+
+### Upgrading
+
+- A visible behaviour change: everyone, including existing users, starts with "Mark as read when archiving" on. Switch it off in Settings to keep the old behaviour. One small database migration adds the setting; no configuration changes.
+
+### What's new
+
+- **"Not important" is a button of its own.** When Mailroom puts a message above the line and you disagree, or you just want a message out of the way, you can now say so with one click: "Not important" sits beside "Mark as important" on the reading pane's action row, in the selection bar on the desk, in-tray and message lists, and in the command palette, and each has its own key (`!` and `n`) and its own Undo. A message already on a side shows that button as pressed rather than hiding it, a message Mailroom never scored can be marked too, and on a mixed selection only the messages that actually change are touched, and only those are restored by Undo.
+
+### What's new
+
+- **Mark as junk.** A message you know is junk can now be sent to the Junk folder from the selection bar on the list, the desk and the in-tray, from the reading pane's More menu, from the command palette, or with Shift+J. It is an ordinary move you can undo, and Undo puts the message back in the folder it came from. Afterwards Mailroom asks "Also block this sender?" and blocks them only if you say yes. Not junk now has an Undo too, so the two work as a pair.
+
+- **A private record of your own Junk decisions.** When you move a message into Junk, or out of it, Mailroom now keeps a private note of that decision, so junk learning has history to work from when it arrives. Moves made by AI tools, rules, blocks and your mail provider are never counted, and nothing changes in how your mail is filed today.
+
 ## [2.0.1] — 2026-12-18
 
 **Mailroom 2.0.1 runs on newer, patched building blocks.** Nothing about how Mailroom looks or behaves changes: the server image is rebuilt on current base images, the virus scanner moves to the latest ClamAV patch release, and the library that checks sign-in tokens is updated. Upgrading is a drop-in replacement for 2.0.0.

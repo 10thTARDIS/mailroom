@@ -582,7 +582,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       scopes: ["login"],
       facts: trayFacts(state),
       // Findable by the words a user would type for the reminders on it (#58).
-      values: [t("settings.followUp.title"), t("followUp.title")],
+      values: [t("settings.followUp.title"), t("followUp.title"), t("settings.archive.markRead")],
       body: <TrayBody />,
     }),
     rules: row({
@@ -682,9 +682,13 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       name: t("settings.reading"),
       scopes: ["login"],
       facts: readingFacts(remoteAllows.length),
-      values: remoteAllows.map((a) =>
-        a.kind === "domain" ? t("remoteAllows.anyoneAt", { domain: a.value }) : a.value,
-      ),
+      values: [
+        t("settings.receipts.title"),
+        "read receipt",
+        ...remoteAllows.map((a) =>
+          a.kind === "domain" ? t("remoteAllows.anyoneAt", { domain: a.value }) : a.value,
+        ),
+      ],
       body: <RemoteAllowsBody />,
     }),
     // Search inside attachments (ADR-058 §9, #21). The state line comes from the

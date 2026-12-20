@@ -438,3 +438,13 @@ describe("what the sender hid stays hidden", () => {
     expect(q.html).toMatch(/#cc0000/i);
   });
 });
+
+describe("a link the server rewrote to the warning page (ADR-063)", () => {
+  it("keeps the words and drops the link, so a reply carries no Mailroom address", () => {
+    const q = quote(`<p>Please <a href="/go/E1/1/0">sign in</a> and <a href="https://www.example.com/a">read this</a>.</p>`);
+    expect(q.html).toContain("sign in");
+    expect(q.html).not.toContain("/go/");
+    // An ordinary link is untouched.
+    expect(q.html).toContain('href="https://www.example.com/a"');
+  });
+});

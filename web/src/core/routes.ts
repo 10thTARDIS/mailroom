@@ -258,7 +258,14 @@ export type Route =
   // page's route as well as the list's, so opening a contact and going back
   // returns to exactly the list it was opened from (and a pasted link means
   // what it says). Absent = the default: saved contacts, by name, no text.
-  | ({ page: "contacts"; id?: Id; filter?: ContactsFilter; sort?: ContactsSort; q?: string } & Shared);
+  | ({ page: "contacts"; id?: Id; filter?: ContactsFilter; sort?: ContactsSort; q?: string } & Shared)
+
+  // THE LINK WARNING PAGE (ADR-063, #319): `#/go/<emailId>/<partId>/<n>` names link
+  // n of one body part of one message. It carries NO address: the page reads the
+  // destination from the user's own message, so it cannot be made to show or
+  // open anything the message does not hold. Fields a malformed hash could not
+  // supply are empty/null, and the page says "could not be found" for them.
+  | ({ page: "go"; emailId: Id; partId: string; n: number | null } & Shared);
 
 export type ContactsRoute = Extract<Route, { page: "contacts" }>;
 
@@ -453,6 +460,16 @@ export function parseRoute(hash: string): Route {
       return { page: "setup", step: setupStepOf(segs[1]) ?? 1, ...shared };
     }
 
+    case "go": {
+      const emailId = segs[1] === undefined ? undefined : asId(decode(segs[1]));
+      const partId = segs[2] === undefined ? undefined : asId(decode(segs[2]));
+      const n = segs[3] !== undefined && /^\d{1,6}$/.test(segs[3]) ? Number(segs[3]) : null;
+      // A link is named by all three; a mangled one is "not found", never the
+      // inbox, so a half-pasted link does not look like a link that worked.
+      if (!emailId || !partId || n === null) return { page: "go", emailId: "", partId: "", n: null };
+      return { page: "go", emailId, partId, n };
+    }
+
     case "contacts": {
       const id = segs[1] === undefined ? undefined : asId(decode(segs[1]));
       const filter = isContactsFilter(query["filter"]) && query["filter"] !== "saved" ? query["filter"] : undefined;
@@ -563,6 +580,12 @@ function render(r: Route, transient: boolean): string {
         ? `#/setup/import/${encodeURIComponent(r.importMailboxId)}`
         : `#/setup${r.step === 1 ? "" : `/${r.step}`}`;
       break;
+    case "go":
+      path =
+        r.emailId && r.partId && r.n !== null
+          ? `#/go/${encodeURIComponent(r.emailId)}/${encodeURIComponent(r.partId)}/${r.n}`
+          : "#/go";
+      break;
     case "contacts":
       path = "#/contacts";
       if (r.id) path += `/${encodeURIComponent(r.id)}`;
@@ -610,7 +633,7 @@ export interface RouteContext {
 export function isListRoute(r: Route): boolean {
   // Contacts (#816) is not a MESSAGE list: the mail list underneath stays the
   // one the user was on, so leaving Contacts returns to it unchanged.
-  return r.page !== "settings" && r.page !== "setup" && r.page !== "contacts";
+  return r.page !== "settings" && r.page !== "setup" && r.page !== "contacts" && r.page !== "go";
 }
 
 /** The list a route is showing: itself, or — for settings, which overlays the
@@ -673,6 +696,7 @@ export function viewForRoute(r: Route, ctx: RouteContext = {}): View {
 
     case "settings":
     case "setup":
+    case "go":
     case "contacts":
       // Neither of these changes the list beneath it (today's sheets sit on top
       // of it, and the route keeps that): the view stays whatever the previous
@@ -759,6 +783,9 @@ export interface EscapeOptions {
  * it did when the segment was parsed but nothing rendered it.
  */
 export function escapeTarget(r: Route, previous?: Route, opts?: EscapeOptions): Route | null {
+  // The warning page's Escape is Back to the message, which the page itself
+  // does (it knows the message); the table has no list to name for it.
+  if (r.page === "go") return withM(listRouteOf(r, previous), r.emailId || null);
   if (r.compose) return withCompose(r, null);
   if (r.m) return withM(r, null);
   if (r.page === "settings") {

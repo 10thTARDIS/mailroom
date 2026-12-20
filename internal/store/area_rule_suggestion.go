@@ -227,7 +227,7 @@ func (tx *UserTx) learnedWouldNotFile(ctx context.Context, areaID ulid.ULID, add
 	if err != nil {
 		return "", false, err
 	}
-	c := senderChecks(sender, senderwarn.NewIndex(sd.Own, sd.Corresponded), trusted)
+	c := senderChecks(sender, senderwarn.NewIndex(sd.Own, sd.Known), trusted)
 	if c.Refusal != "" {
 		return string(c.Refusal), true, nil
 	}

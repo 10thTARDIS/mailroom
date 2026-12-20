@@ -308,6 +308,11 @@ jobs:
         # check) can actually reject, against fixtures built under mktemp -d —
         # never this checkout. Same job, not a new required context.
         run: sh scripts/portability-check.sh --self-test
+      - name: Wording check (docs/wording.md)
+        # Report mode until the first wording review lands: prints findings per
+        # rule and passes. The self-test proves every rule can fire. Same job,
+        # not a new required context.
+        run: node scripts/wording-check.cjs --self-test && node scripts/wording-check.cjs --report
 
   openapi-lint:
     # Validate the hand-authored JMAP OpenAPI 3.1 document (docs/openapi.yaml)
@@ -473,10 +478,14 @@ jobs:
       # an outage, a send an SMTP sink receives, /changes, push, blobs,
       # cannotCalculateChanges and a token refresh.
       #
-      # The previous releases' packages run the same suite once any has been
-      # published (CLIENT_CORE_COMPAT_PREVIOUS in the script, empty until then).
+      # The previous releases' packages (the last of the previous minor, and of the
+      # previous major once there is one) are derived from CHANGELOG.md, downloaded
+      # from their release and checksum-verified, and run the same suite
+      # (scripts/client-core-previous.sh; CLIENT_CORE_COMPAT_PREVIOUS overrides).
       # Same container-only shape as jmap-client and the other live jobs: no
       # published ports, no host toolchain.
+      - name: Previous-release selection and checksum check (no network)
+        run: sh scripts/client-core-previous.sh --self-test
       - name: Client package against the real server
         run: sh scripts/client-core-compat.sh
 

@@ -107,6 +107,8 @@ var devicePolicies = map[string]deviceDecision{
 	"Triage/set":          deviceAllow(whyDevOrg),
 	"Triage/open":         deviceAllow(whyDevOrg),
 	"Email/replyToInvite": deviceAllow(whyDevOrg),
+	"MDN/send":            deviceAllow(whyDevOrg),
+	"MDN/parse":           deviceAllow(whyDevRead),
 
 	// Account upkeep from v1.108 (operator decision, Q122).
 	"Account/syncNow":               deviceAllow(whyDevCheck),

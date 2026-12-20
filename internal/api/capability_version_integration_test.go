@@ -34,7 +34,11 @@ func TestSessionCapabilitiesAreVersioned(t *testing.T) {
 		for urn, obj := range caps {
 			m, _ := obj.(map[string]any)
 			if strings.HasPrefix(urn, "urn:mailroom:") {
-				if m["revision"] != float64(1) || (m["stability"] != "stable" && m["stability"] != "experimental") {
+				wantRev := 1
+				if r := capabilityRevision[urn]; r != 0 {
+					wantRev = r
+				}
+				if m["revision"] != float64(wantRev) || (m["stability"] != "stable" && m["stability"] != "experimental") {
 					t.Errorf("%s %s = %v", where, urn, m)
 				}
 			} else if _, has := m["revision"]; has {

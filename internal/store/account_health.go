@@ -96,6 +96,32 @@ func (tx *UserTx) RecordSyncFailure(ctx context.Context, accountID ulid.ULID, er
 	return nil
 }
 
+// RecordSyncPaused marks a sync pass over accountID that was PAUSED by a
+// condition outside the account, such as an unreachable malware scanner. It
+// advances last_attempt_at and records reason as the last error (so the health
+// panel names the cause), but it deliberately does NOT touch
+// consecutive_failures: nothing is wrong with the account, and a pause that
+// counted as a failure would read as a broken account for as long as the
+// scanner was down. A success clears the reason as usual. Single upsert keyed
+// on account_id.
+func (tx *UserTx) RecordSyncPaused(ctx context.Context, accountID ulid.ULID, reason string, at time.Time) error {
+	_, err := tx.tx.Exec(ctx, `
+		INSERT INTO app.account_sync_status
+			(account_id, user_id, last_attempt_at, last_error, last_error_at,
+			 consecutive_failures, updated_at)
+		VALUES ($2, $1, $3, $4, $3, 0, now())
+		ON CONFLICT (account_id) DO UPDATE SET
+			last_attempt_at = $3,
+			last_error      = $4,
+			last_error_at   = $3,
+			updated_at      = now()`,
+		tx.userID.String(), accountID.String(), at.UTC(), reason)
+	if err != nil {
+		return fmt.Errorf("store: record sync paused: %w", err)
+	}
+	return nil
+}
+
 // AccountHealth returns the sync-health snapshot for each of accountIDs that has
 // one, keyed by account id. Accounts that have never been synced simply have no
 // entry (the caller renders them as "never synced"). The read is RLS-scoped, so

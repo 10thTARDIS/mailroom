@@ -223,6 +223,9 @@ const en = {
   // the gesture, not "Move to Inbox" — it is a verdict, and the move is how it is
   // delivered.
   "action.notJunk": "Not junk",
+  // #310: the reverse of Not junk. An ordinary move into Junk; it never asserts
+  // the provider's spam verdict (core/actions.ts markAsJunk).
+  "action.markJunk": "Mark as junk",
   "action.markRead": "Mark as read",
   "action.markUnread": "Mark as unread",
   "action.star": "Put in the in-tray",
@@ -595,6 +598,41 @@ const en = {
   //
   // "Tracking pixel" rather than "invisible image": it names what the thing is
   // FOR, which is the only part a reader can act on.
+  // THE LINK WARNING PAGE (ADR-063, #319). Plain words about the LINK, never an
+  // accusation about a person or a country's alphabet: the international-name line
+  // says outright that it is normal.
+  "go.heading": "Check where this link goes",
+  "go.lead": "Mailroom stopped this link because of what it found, below. Nothing has been opened.",
+  "go.opensLabel": "It opens:",
+  "go.wireForm": "Sent over the internet as: {host}",
+  "go.addressHeading": "The full address",
+  "go.whyHeading": "Why Mailroom stopped it",
+  "go.back": "Back to the message",
+  "go.openAnyway": "Open {domain} anyway",
+  "go.copy": "Copy the address",
+  "go.copied": "Address copied.",
+  "go.loading": "Checking the link...",
+  "go.missing.heading": "This link could not be found",
+  "go.missing.body": "The message may have been deleted, or the link is no longer in it.",
+  "go.error.heading": "This link could not be checked right now",
+  "go.error.body": "Mailroom could not read the message, so it has not opened anything. Go back and try the link again.",
+  "go.reason.userinfo":
+    "The address has a name in front of the website, so the part that looks like the destination is not where it goes.",
+  "go.reason.lookalikeKnown":
+    "The website's name looks very like one you know, but it is a different website.",
+  "go.reason.textMismatch": "The link's text shows one website, but the link goes to another.",
+  "go.reason.confusableHost":
+    "The website's name mixes letters from different alphabets, which can make it look like another name.",
+  "go.reason.punycode":
+    "The website's name uses international characters. That is normal for many sites, and says nothing against this one by itself.",
+  "go.reason.ipLiteral": "The address is a number rather than a website name.",
+  "go.reason.insecure": "The link is not encrypted (it starts with http, not https).",
+  "go.reason.unknown": "Mailroom found something unusual about this link.",
+
+  // The note above a message with warning links (ADR-063). It says what will
+  // happen, not what the sender is: an international domain never earns this.
+  "thread.guardedLinks":
+    "Some links in this message go somewhere other than they appear. Mailroom will show you where before you leave.",
   "thread.pixelsBlocked.one": "1 tracking pixel was blocked.",
   "thread.pixelsBlocked.many": "{count} tracking pixels were blocked.",
   "thread.stopAllowing": "Stop allowing",
@@ -813,6 +851,8 @@ const en = {
   "compose.attachFailed": "Could not attach {name}: {error}",
   "compose.removeAttachment": "Remove {name}",
   "compose.sending": "Sending…",
+  "compose.requestReceipt": "Request a read receipt",
+  "compose.requestReceipt.hint": "Asks the recipient's mail program to tell you when they open this. They can decline, and many programs never answer.",
   "compose.sendShortcut": "Send (Ctrl+Enter, ⌘+Enter on a Mac)",
   // ENCRYPT (#47, ADR-038). The switch is offered only when every To/Cc
   // recipient has a usable key; the sentences below say why it is not.
@@ -1111,6 +1151,7 @@ const en = {
   "health.statusError": "Not syncing",
   "health.sync": "Sync",
   "health.syncedAgo": "Synced {ago}",
+  "health.reconnectedChecking": "Reconnected; checking for mail…",
   "health.neverSynced": "Never synced yet.",
   "health.syncError": "Last sync failed: {error}",
   "health.consecutiveFailures": "{count} failed attempts in a row.",
@@ -2080,6 +2121,12 @@ const en = {
   "settings.tray.explain":
     "How long something may sit in the tray before the strip above your desk starts saying so. It never moves or deletes anything.",
   "settings.tray.failed": "Could not change the tray nag",
+  // "Mark as read when archiving" (#393). The checkbox text is its accessible name.
+  "settings.archive.title": "Archiving",
+  "settings.archive.markRead": "Mark as read when archiving",
+  "settings.archive.explain":
+    "When this is on, archiving a message also marks it read, and Undo puts back whatever it was before. Turn it off to archive without changing whether a message is read.",
+  "settings.archive.failed": "Could not change this setting",
   // The long form of the state line's clause. True today, and the reason it is said
   // at all: a holding area suspected of losing things is worse than one that admits
   // what it does not collect.
@@ -2127,6 +2174,29 @@ const en = {
   "unsubscribe.sent": "Unsubscribe request sent.",
   "unsubscribe.queued": "You're offline — the unsubscribe request will be sent when you reconnect.",
   "unsubscribe.defaultBody": "Please unsubscribe this address.",
+
+  // Read receipts (RFC 8098). A receipt is a tracking signal, so nothing here is
+  // ever sent unless the person presses Send.
+  "receipt.region": "Read receipt request",
+  "receipt.asked": "{sender} asked for a read receipt",
+  "receipt.explain": "Sending one tells them you opened this message.",
+  "receipt.send": "Send",
+  "receipt.dontSend": "Don't send",
+  "receipt.sent": "Read receipt sent.",
+  "receipt.declined": "No read receipt will be sent.",
+  "receipt.sentRegion": "Read receipts for this message",
+  "receipt.read": "Read by {who} on {when}",
+  "receipt.deleted": "Deleted unread by {who} on {when}",
+  "receipt.dispatched": "Forwarded by {who} without being read, on {when}",
+  "receipt.processed": "Processed by {who} without being read, on {when}",
+  "receipt.denied": "{who} declined to confirm reading it",
+  "receipt.failed": "{who}'s mail program could not report on it",
+  "receipt.unverified": "Receipt claimed by {who}, not verified",
+  "settings.receipts.title": "Read receipts",
+  "settings.receipts.explain": "Some senders ask to be told when you open their message. A receipt tells them you did, so Mailroom never sends one by itself.",
+  "settings.receipts.legend": "When a message asks for a read receipt",
+  "settings.receipts.never": "Never send one, and don't show the request",
+  "settings.receipts.ask": "Ask me each time",
 
   // Calendar invitations (#725). The card above a message that carries an
   // invitation, a cancellation or an attendee's reply. "Maybe" is the button;
@@ -2538,6 +2608,7 @@ const en = {
   "shortcuts.back": "Back to the list",
   "shortcuts.archive": "Archive",
   "shortcuts.trash": "Delete",
+  "shortcuts.markJunk": "Mark as junk (move to Junk)",
   // Toggles the same flag everywhere; the word differs by surface (`flagWord` in
   // ui/useListVerbs.ts) — "star" in the message list, "in-tray" on the desk and
   // the tray page, which is why both are named here.
@@ -2548,7 +2619,8 @@ const en = {
   "shortcuts.sendArchiveCompose": "Send & archive the conversation you are replying to or forwarding",
   "shortcuts.pin": "Toggle pin",
   "shortcuts.snooze": "Snooze (in the Snoozed view: bring it back)",
-  "shortcuts.important": "Correct the priority verdict (important / not important)",
+  "shortcuts.important": "Mark as important",
+  "shortcuts.notImportant": "Not important",
   "shortcuts.mute": "Mute / unmute the conversation",
   // NOT A TOGGLE (#624 §1): Shift+I and Shift+U each set an absolute state —
   // doRead(true) / doRead(false) in ui/useListVerbs.ts — so pressing the same one
@@ -3305,6 +3377,18 @@ const en = {
   // the inverse would be marking it as junk (core/actions.ts notJunk).
   "undo.notJunk.one": "Moved 1 message to Inbox",
   "undo.notJunk.other": "Moved {n} messages to Inbox",
+  // #310: Mark as junk is an ordinary move, so it has an undo that puts each
+  // message back where it was. The block question is a SEPARATE offer, answered
+  // by the user; nothing here blocks anyone.
+  "undo.markedJunk.one": "Moved 1 message to Junk",
+  "undo.markedJunk.other": "Moved {n} messages to Junk",
+  "junk.alsoBlock.one": "Also block {sender}?",
+  "junk.alsoBlock.other": "Also block these {n} senders?",
+  "junk.alsoBlock.action": "Block",
+  "junk.alsoBlock.dismiss": "No thanks",
+  "junk.blocked.one": "Blocked {sender}. New mail from them goes to Junk.",
+  "junk.blocked.other": "Blocked {n} senders. New mail from them goes to Junk.",
+  "junk.unblock.failed": "Could not unblock this sender",
   "undo.filed.one": "Filed 1 message in {area}",
   "undo.filed.other": "Filed {n} messages in {area}",
   // The desk's word for the flag is the TRAY; the message list's is the star.

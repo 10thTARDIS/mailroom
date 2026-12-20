@@ -42,10 +42,10 @@ const store = new MailStore(null);
 let archiveGate: Promise<void> = Promise.resolve();
 
 const actions = {
-  archive: vi.fn(async (ids: string[]) => {
+  archiveTracked: vi.fn(async (ids: string[]) => {
     store.applyMove(ids, "archive");
     await archiveGate;
-    return true;
+    return { ok: true, markedRead: [] as string[] };
   }),
   restoreToInbox: vi.fn(async () => true),
   setSeen: vi.fn(async () => {}),

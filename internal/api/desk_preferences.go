@@ -47,6 +47,9 @@ func deskPreferencesObject(userID ulid.ULID, p store.DeskPreferences) map[string
 		// enforced by the extraction job and by ingest, default true. Turning it
 		// off deletes the stored text in the same transaction.
 		"attachmentSearchEnabled": p.AttachmentSearchEnabled,
+		// archiveMarksRead (#393): "Mark as read when archiving", default true.
+		// Read by the clients' Archive verb; Email/set does not consult it.
+		"archiveMarksRead": p.ArchiveMarksRead,
 		// quietHours (#59): off by default. See quietHoursObject.
 		"quietHours": quietHoursObject(p.QuietHours),
 		// followUp (#58): the follow-up nudges. See followUpObject.
@@ -275,6 +278,16 @@ func updateDeskPreferences(ctx context.Context, tx *store.UserTx, raw json.RawMe
 					Properties:  []string{"attachmentSearchEnabled"}}
 			}
 			p.AttachmentSearchEnabled = &b
+		case "archiveMarksRead":
+			var b bool
+			// null would unmarshal into false without error and silently
+			// switch the setting off, so it is refused explicitly.
+			if err := json.Unmarshal(val, &b); err != nil || string(val) == "null" {
+				return &SetError{Type: setInvalidProps,
+					Description: "archiveMarksRead must be a boolean",
+					Properties:  []string{"archiveMarksRead"}}
+			}
+			p.ArchiveMarksRead = &b
 		case "quietHours":
 			q, serr := parseQuietHours(val)
 			if serr != nil {

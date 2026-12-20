@@ -103,7 +103,10 @@ func NewStoreHealthRecorder(s *store.Store) *StoreHealthRecorder {
 	return &StoreHealthRecorder{store: s}
 }
 
-var _ HealthRecorder = (*StoreHealthRecorder)(nil)
+var (
+	_ HealthRecorder = (*StoreHealthRecorder)(nil)
+	_ PauseRecorder  = (*StoreHealthRecorder)(nil)
+)
 
 // RecordSyncSuccess runs UserTx.RecordSyncSuccess under userID's RLS scope.
 func (h *StoreHealthRecorder) RecordSyncSuccess(ctx context.Context, userID, accountID ulid.ULID, at time.Time) error {
@@ -116,6 +119,13 @@ func (h *StoreHealthRecorder) RecordSyncSuccess(ctx context.Context, userID, acc
 func (h *StoreHealthRecorder) RecordSyncFailure(ctx context.Context, userID, accountID ulid.ULID, errMsg string, at time.Time) error {
 	return h.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		return tx.RecordSyncFailure(ctx, accountID, errMsg, at)
+	})
+}
+
+// RecordSyncPaused runs UserTx.RecordSyncPaused under userID's RLS scope.
+func (h *StoreHealthRecorder) RecordSyncPaused(ctx context.Context, userID, accountID ulid.ULID, reason string, at time.Time) error {
+	return h.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		return tx.RecordSyncPaused(ctx, accountID, reason, at)
 	})
 }
 

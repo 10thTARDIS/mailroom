@@ -804,6 +804,29 @@ export class JmapClient {
     }>;
   }
 
+  /** Send a read receipt (RFC 9007 MDN/send). Only ever called because a person
+   * pressed Send: the server refuses an automatic disposition outright. */
+  mdnSend(args: {
+    accountId: string;
+    send: Record<
+      string,
+      {
+        forEmailId: string;
+        disposition: { actionMode: "manual-action"; sendingMode: "MDN-sent-manually"; type: "displayed" };
+      }
+    >;
+  }): Promise<{
+    accountId: string;
+    sent: Record<string, unknown> | null;
+    notSent: Record<string, { type: string; description?: string }> | null;
+  }> {
+    return this.call("MDN/send", args as unknown as Record<string, unknown>) as Promise<{
+      accountId: string;
+      sent: Record<string, unknown> | null;
+      notSent: Record<string, { type: string; description?: string }> | null;
+    }>;
+  }
+
   emailReleaseAttachment(args: {
     accountId: string;
     id: string;

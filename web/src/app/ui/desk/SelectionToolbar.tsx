@@ -5,9 +5,9 @@
 //   2 selected · Archive · In-tray · Re-file ▾ · More ▾ · Clear
 //
 // ONE ROW AT ANY WIDTH (#162/#151). It wrapped to two lines at 1020 px and to four
-// at 320. The eight buttons are now: the ones used all the time (Archive, In-tray,
-// Re-file) on the bar, and the less common bulk actions (Mark read, Mark unread,
-// Mark as important, Label) in More. When even the bar's own buttons do not fit the
+// at 320. The buttons are: the ones used all the time (Archive, In-tray,
+// Re-file, and the two importance verbs, #392) on the bar, and the less common bulk
+// actions (Mark read, Mark unread, Label) in More. When even the bar's own buttons do not fit the
 // rightmost move into More, in order (ui/overflow.ts fitCount) — so the row is
 // measured, never wrapped, and Clear and the count are always there. A Re-file that
 // has moved into More lists the areas inside it.
@@ -50,6 +50,7 @@ export function SelectionToolbar({
   refileOpen,
   trayAction = "add",
   onArchive,
+  onMarkJunk,
   onTray,
   onMarkRead,
   onMarkUnread,
@@ -58,7 +59,7 @@ export function SelectionToolbar({
   onToggleRefile,
   onRefile,
   onClear,
-  allImportant,
+  sides,
 }: {
   count: number;
   areas: RefileTarget[];
@@ -76,15 +77,19 @@ export function SelectionToolbar({
    */
   trayAction?: "add" | "remove";
   onArchive: () => void;
+  /** "Mark as junk" (#310): an ordinary move into Junk, with Undo and an offer to
+   * block the sender. Absent where the surface does not offer it. */
+  onMarkJunk?: (() => void) | undefined;
   onTray: () => void;
   onMarkRead: () => void;
   onMarkUnread: () => void;
-  /** Mark the selection important (#921). The LABEL below names the direction
-   * the verb will take, so it can never offer to un-mark a mixed selection. */
-  onImportant: () => void;
-  /** EVERY selected message is already important (#921): the button then
-   * offers "Not important" instead of "Mark as important". */
-  allImportant: boolean;
+  /** Put the selection on one side of the line (#392): two explicit verbs,
+   * "Mark as important" and "Not important", each always offered. Only the rows
+   * not already on that side change (ui/importantVerb.ts). */
+  onImportant: (important: boolean) => void;
+  /** Which verbs already hold for EVERY selected message (#392): that verb's
+   * button shows pressed rather than disappearing. */
+  sides: { important: boolean; notImportant: boolean };
   onLabel: () => void;
   onToggleRefile: () => void;
   onRefile: (areaId: Id) => void;
@@ -97,8 +102,13 @@ export function SelectionToolbar({
 
   /** The bar's own buttons, in the order they read. On the in-tray page the tray
    * verb leads (see `trayAction`). */
-  const order: ("archive" | "tray" | "refile")[] =
-    trayAction === "remove" ? ["tray", "archive", "refile"] : ["archive", "tray", "refile"];
+  const junk: "junk"[] = onMarkJunk ? ["junk"] : [];
+  // The two importance verbs (#392) sit last, so on a narrow bar they move into More
+  // (as labelled, checked items) before Re-file does.
+  const order: ("archive" | "junk" | "tray" | "refile" | "important" | "notImportant")[] =
+    trayAction === "remove"
+      ? ["tray", "archive", ...junk, "refile", "important", "notImportant"]
+      : ["archive", ...junk, "tray", "refile", "important", "notImportant"];
   const [fit, setFit] = useState<number>(order.length);
 
   const measure = useCallback((): void => {
@@ -131,15 +141,46 @@ export function SelectionToolbar({
     const ro = new ResizeObserver(measure);
     ro.observe(row);
     return () => ro.disconnect();
-  }, [measure, count, areas.length, allImportant]);
+  }, [measure, count, areas.length]);
 
   const shown = order.slice(0, fit);
   const spilled = order.slice(fit);
 
-  const buttons: Record<"archive" | "tray", JSX.Element> = {
+  const buttons: Record<"archive" | "junk" | "tray" | "important" | "notImportant", JSX.Element> = {
+    // THE TWO VERBS ARE ALWAYS OFFERED (#392): a selection already on a verb's
+    // side shows it pressed, it does not hide it.
+    important: (
+      <button
+        key="important"
+        type="button"
+        className="button"
+        data-tool="important"
+        aria-pressed={sides.important}
+        onClick={() => onImportant(true)}
+      >
+        {t("priority.markImportant")}
+      </button>
+    ),
+    notImportant: (
+      <button
+        key="notImportant"
+        type="button"
+        className="button"
+        data-tool="notImportant"
+        aria-pressed={sides.notImportant}
+        onClick={() => onImportant(false)}
+      >
+        {t("priority.markNotImportant")}
+      </button>
+    ),
     archive: (
       <button key="archive" type="button" className="button" data-tool="archive" onClick={onArchive}>
         {t("action.archive")}
+      </button>
+    ),
+    junk: (
+      <button key="junk" type="button" className="button" data-tool="junk" onClick={onMarkJunk}>
+        {t("action.markJunk")}
       </button>
     ),
     tray: (
@@ -153,27 +194,29 @@ export function SelectionToolbar({
     ...spilled.flatMap((id): MenuEntry[] =>
       id === "refile"
         ? []
+        : id === "important" || id === "notImportant"
+          ? [
+              {
+                kind: "item",
+                id,
+                label: id === "important" ? t("priority.markImportant") : t("priority.markNotImportant"),
+                role: "menuitemcheckbox",
+                checked: id === "important" ? sides.important : sides.notImportant,
+                run: () => onImportant(id === "important"),
+              },
+            ]
         : [
             {
               kind: "item",
               id,
-              label: id === "archive" ? t("action.archive") : trayAction === "remove" ? t("tray.remove") : t("desk.selection.tray"),
+              label: id === "archive" ? t("action.archive") : id === "junk" ? t("action.markJunk") : trayAction === "remove" ? t("tray.remove") : t("desk.selection.tray"),
               role: "menuitem",
-              run: id === "archive" ? onArchive : onTray,
+              run: id === "archive" ? onArchive : id === "junk" ? (onMarkJunk ?? onArchive) : onTray,
             },
           ],
     ),
     { kind: "item", id: "markRead", label: t("desk.selection.markRead"), role: "menuitem", run: onMarkRead },
     { kind: "item", id: "markUnread", label: t("desk.selection.markUnread"), role: "menuitem", run: onMarkUnread },
-    // THE LABEL NAMES THE VERB (#921): "Mark as important" while the selection is
-    // not all important, "Not important" only when every selected message already is.
-    {
-      kind: "item",
-      id: "important",
-      label: allImportant ? t("priority.markNotImportant") : t("priority.markImportant"),
-      role: "menuitem",
-      run: onImportant,
-    },
     { kind: "item", id: "label", label: `${t("action.label")}…`, role: "menuitem", run: onLabel },
     // Re-file, when it has no room on the bar: the areas are listed here.
     ...(spilled.includes("refile")
