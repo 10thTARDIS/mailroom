@@ -266,7 +266,12 @@ export function PaneToolbar({
     onSelect: onMute,
     pressed: muted,
   };
-  const items: PaneMenuItem[] = [muteItem, ...menu];
+  // Mark as junk (#310) is in More, after Mute, at every width: the phone's
+  // docked row holds the fixed five, the importance pair and More, and one more
+  // icon truncates More (the a11y lane's phone-width check). It stays visible on
+  // the selection bars, in the command palette, and on Shift+J.
+  const junkItem: PaneMenuItem[] = onMarkJunk ? [{ key: "markJunk", label: t("action.markJunk"), onSelect: onMarkJunk }] : [];
+  const items: PaneMenuItem[] = [muteItem, ...junkItem, ...menu];
 
   /** One action: its word, or only its icon (with the word as name and tooltip). */
   const action = (opts: {
@@ -326,9 +331,6 @@ export function PaneToolbar({
         onClick: () => onImportant(false),
         pressed: !important,
       })}
-      {/* After the fixed five (#162: Archive, In-tray, Snooze, Reply, Reply all come
-          first, in that order, at every width; the a11y lane pins it). */}
-      {onMarkJunk ? action({ label: t("action.markJunk"), icon: "markJunk", onClick: onMarkJunk }) : null}
       <span className="pane-more">
         <button
           ref={moreRef}

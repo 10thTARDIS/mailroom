@@ -56,26 +56,32 @@ const names = (): string[] =>
     (b) => b.getAttribute("aria-label") ?? (b.textContent ?? "").trim(),
   );
 
+function openMore(): HTMLButtonElement[] {
+  const more = host.querySelector<HTMLButtonElement>('.pane-more > button[aria-haspopup="menu"]');
+  flushSync(() => more?.click());
+  return [...host.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemcheckbox"]')];
+}
+
 describe("PaneToolbar: Mark as junk (#310)", () => {
-  it("is a visible button on the row, after the fixed five, and runs its handler", () => {
+  it("is in More, after Mute, and the row keeps the fixed five and the importance pair", () => {
     const onMarkJunk = vi.fn();
     render({ onMarkJunk });
-    expect(names().slice(1, 9)).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important", "Mark as junk"]);
-    const btn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Mark as junk");
-    flushSync(() => btn?.click());
+    expect(names().slice(1)).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important"]);
+    const items = openMore();
+    expect(items.map((b) => (b.textContent ?? "").trim()).slice(0, 2)).toEqual(["Mute conversation", "Mark as junk"]);
+    flushSync(() => items[1]?.click());
     expect(onMarkJunk).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps its name as an aria-label when the row is icons only", () => {
+  it("is in the same place on the phone's docked row (More does not depend on the device)", () => {
     render({ onMarkJunk: vi.fn(), compact: true });
-    expect(names()).toContain("Mark as junk");
-    const btn = host.querySelector('button[aria-label="Mark as junk"]');
-    expect(btn?.getAttribute("title")).toBe("Mark as junk");
+    expect(names()).not.toContain("Mark as junk");
+    expect(openMore().map((b) => (b.textContent ?? "").trim())).toContain("Mark as junk");
   });
 
   it("is absent when not offered (a message already in Junk offers Not junk instead)", () => {
     render({ onNotJunk: vi.fn() });
     expect(names()).toContain("Not junk");
-    expect(names()).not.toContain("Mark as junk");
+    expect(openMore().map((b) => (b.textContent ?? "").trim())).not.toContain("Mark as junk");
   });
 });
