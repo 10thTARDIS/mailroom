@@ -8,7 +8,7 @@ revision: 1
 Controls whether a message's remote images and other external content load.
 Two things are covered. A **remembered allow** (`RemoteAllow`) says "always load
 remote content for this sender address or this domain"; it is listed, kept
-until revoked, and synchronised like any other object. A **one-off request**
+until revoked, and synchronized like any other object. A **one-off request**
 (`RemoteContent/request`) says "load it for this one message, now" and is
 deliberately not remembered: the server holds it in memory for a short time and
 forgets it on restart.

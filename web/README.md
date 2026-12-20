@@ -10,7 +10,7 @@ runtime image serves it from `/srv/web` (`config.DefaultWebRoot`), so a type
 error fails the image build.
 
 **Accessibility** — the grid-with-an-active-descendant model, the one live
-region, the roles per surface and the keyboard maps are written down in
+region, the roles per screen and the keyboard maps are written down in
 [`ACCESSIBILITY.md`](ACCESSIBILITY.md). Most of that answer is invisible in a
 diff and easy to undo by accident, which is why it is a document and not a
 comment.
@@ -61,7 +61,7 @@ Query" and should be ratified (or reversed) by an ADR.**
 
 **Sync loop.** `SyncEngine` fetches the session, loads mailboxes/labels/
 identities, then polls `Email|Mailbox|Label|Identity|EmailSubmission /changes`
-with the per-type cursor. Only when the *Email* state actually moves does it
+with the per-type cursor. Only when the *Email* state moves does it
 re-run the current view's `Email/query` — the RFC 8620 §5.6 fallback the server
 requires (`Email/queryChanges` answers `cannotCalculateChanges` by design). It
 polls because the session's `eventSourceUrl` is advertised but not routed.
@@ -103,7 +103,7 @@ On Windows/Git Bash prefix with `MSYS_NO_PATHCONV=1`.
   CORS, no bearer token: the HttpOnly session cookie authenticates every request.
 - **Hash routing, deliberately.** The server serves the SPA with a plain
   `http.FileServer`, so a deep path (`/thread/abc`) would 404 on reload. Every
-  surface lives in the URL *hash* instead (`#/inbox`, `#/search/from:alice`,
+  screen lives in the URL *hash* instead (`#/inbox`, `#/search/from:alice`,
   `#/inbox?m=<id>`, `#/settings/rules`, `?compose=reply:<id>`) — parsed and
   formatted by `core/routes.ts`, driven by `app/routing.ts`.
 - **Auth.** An unauthenticated browser never loads this bundle — nor any asset of
@@ -111,8 +111,8 @@ On Windows/Git Bash prefix with `MSYS_NO_PATHCONV=1`.
   *server-rendered* sign-in page (`internal/auth/page.go`), deliberately NOT part
   of this bundle, because it must be servable to someone with no session and
   every byte here is behind the gate. JMAP answers 401 instead of redirecting,
-  which the client turns into a login redirect if the session expires mid-use.
-  Under dev-auth there is no login at all, and the sign-in page says so. The
+  which the client turns into a sign-in redirect if the session expires mid-use.
+  Under dev-auth there is no sign-in at all, and the sign-in page says so. The
   whole route table is asserted in `cmd/mailroom/gate_test.go`.
 
 ## What's real vs stub
@@ -135,10 +135,10 @@ On Windows/Git Bash prefix with `MSYS_NO_PATHCONV=1`.
 
 Until 2026-08-30 the rows above listed message bodies as **"NOT POSSIBLE YET"**,
 attachments as not downloadable, reply-all as impossible, PWA/Web Push as
-unimplemented, and the account-health panel as having no JMAP surface. Every one
+unimplemented, and the account-health panel as having no JMAP interface. Every one
 of those had shipped:
 
-| claimed missing | actually |
+| claimed missing | status |
 |---|---|
 | `bodyValues` / `textBody` / `htmlBody` / `attachments` | `internal/api/body.go` |
 | `to` / `cc` on a fetched Email | `internal/api/email.go` |
@@ -154,7 +154,7 @@ matters.
 This file was last touched 2026-07-12 and then described the client for roughly
 fifty releases without being read again. **The lesson is the format, not the
 content:** a hand-maintained "what's real vs stub" table in a README is a claim
-with no test behind it, and it fails silently. What the client actually supports
+with no test behind it, and it fails silently. What the client supports
 is the code, and what is missing is in the project's issues.
 
 ## CI

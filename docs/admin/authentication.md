@@ -5,7 +5,7 @@
 How people sign in to Mailroom, who is allowed in, and how to disable a user or recover from a wrong
 operator subject.
 
-**On this page:** [Set up OIDC](#set-up-oidc) · [Who may log in](#who-may-log-in) ·
+**On this page:** [Set up OIDC](#set-up-oidc) · [Who may sign in](#who-may-sign-in) ·
 [Sessions and signing out](#sessions-and-signing-out) · [What an anonymous visitor reaches](#what-an-anonymous-visitor-reaches) ·
 [The operator subject](#the-operator-subject) · [Recover from a wrong operator subject](#recover-from-a-wrong-operator-subject) ·
 [Disable and re-enable a user](#disable-and-re-enable-a-user) · [Dev-auth](#dev-auth-insecure-local-only)
@@ -42,7 +42,7 @@ A configured block with an empty client secret or session key fails with "OIDC i
 
 **The redirect URL's scheme matters.** `https://` marks session cookies `Secure` and enables HSTS.
 `http://` does neither, even behind a working TLS proxy. If the instance is really reached over
-plain http while the URL says `https://`, the browser never returns the login-state cookie and
+plain http while the URL says `https://`, the browser never returns the sign-in-state cookie and
 sign-in ends with `?error=expired`. There is no `MAILROOM_COOKIE_SECURE` setting.
 
 The default scopes are `openid profile email offline_access groups`.
@@ -60,17 +60,17 @@ the provider shows an error page on sign-out. The Mailroom session is already go
 because the local cookies are cleared first. A provider with no `end_session_endpoint`, or a session
 with no stored ID token, gives a purely local sign-out; there is nothing to configure.
 
-## Who may log in
+## Who may sign in
 
 - **The provider is the gate.** Anyone who completes the OIDC flow for this application is
-  authorised and auto-provisioned on first login from their token's `email` and
+  authorized and auto-provisioned on first sign-in from their token's `email` and
   `name`/`preferred_username`. Bind the application to the right users or groups at your provider.
   Each user gets an isolated mailbox with their own keys, blobs and search index. A new user starts
   syncing within about a minute.
 - **Admins come from a group.** Members of the `mailroom-admin` group (the `groups` claim) get the
-  admin role, re-evaluated on every login. The provider must emit a `groups` claim (in Authentik,
+  admin role, re-evaluated on every sign-in. The provider must emit a `groups` claim (in Authentik,
   add a groups scope mapping). With no groups claim there are no admins.
-- **A login is refused** (no session cookie; the sign-in page shows the reason) when the token has
+- **A sign-in is refused** (no session cookie; the sign-in page shows the reason) when the token has
   no email, when the user is disabled or deleted, or when the email already belongs to a different
   user. The last happens with a wrong operator subject, a provider that re-issued a subject, or an
   email changed to another user's. The log names the subjects, never the email.
@@ -80,14 +80,14 @@ with no stored ID token, gives a purely local sign-out; there is nothing to conf
 Sessions are server-side records; the cookie holds only a random secret. Signing out revokes the
 record. Disabling a user ends their sessions on the next request.
 
-- **With refresh tokens** (the provider honours `offline_access`), a session renews quietly with
+- **With refresh tokens** (the provider honors `offline_access`), a session renews quietly with
   the provider every 15 minutes of use. The idle limit is the provider's refresh-token validity
   (in Authentik, the provider's Refresh Token validity, for example `days=30`). Role and email
   are refreshed at each renewal.
 - **Without refresh tokens**, a session is refused 12 hours after sign-in. This is also the most a
   provider outage can cost.
 - A database error while checking a session answers 503, not 401, so open tabs are not bounced.
-- The session key now only signs the login-state cookie. Rotating it invalidates sign-ins in
+- The session key now only signs the sign-in-state cookie. Rotating it invalidates sign-ins in
   flight, not live sessions.
 - Settings → Privacy and security → Signed-in devices lists signed-in devices. Behind a proxy, set `MAILROOM_TRUSTED_PROXIES`
   so it shows real addresses.
@@ -100,7 +100,7 @@ them through the sign-in provider once more for that device, and the app then ho
 of tokens. It is a **device**: it appears under Signed-in devices, is checked with the provider
 every 15 minutes of use exactly like a browser session (so the provider must issue refresh
 tokens, or the device lasts 12 hours), and signing it out, disabling the user, or the provider
-refusing the user ends it on its very next request. A device has less authority than a browser:
+refusing the user ends it on its next request. A device has less authority than a browser:
 it cannot manage API keys or app connections, approve what an AI tool is holding, change
 identities or mail accounts, or set up forwards, auto-replies or filters. Reusing a refresh token
 signs the whole device out. Under dev-auth the provider step is skipped and a device is never
@@ -131,7 +131,7 @@ instance.
 
 > **Important:** if you set the subject, it must equal your provider's `sub` claim byte for byte.
 > A wrong one is worse than none: your declared accounts sync into a user you cannot sign in as,
-> and your real login is refused with "the account could not be set up".
+> and your real sign-in is refused with "the account could not be set up".
 
 Providers often use an opaque `sub` (Authentik uses a UUID, not your username). To read it without
 guessing, leave both variables unset, sign in once, then:
@@ -149,14 +149,14 @@ Do not just fix the variable and restart: boot would provision a second user who
 still holds, and the server refuses to start. Move the user that owns the mail first. It keeps its
 id, and with it every account and message.
 
-1. Read both subjects from the refused-login log:
+1. Read both subjects from the refused-sign-in log:
 
    ```sh
    docker compose -f deploy/compose.yml logs mailroom | grep -E 'login refused|login created a NEW user'
    ```
 
    `operator_subject` is the wrong value you configured. `token_subject` is what the provider
-   issued. If your provider's email differs from `MAILROOM_OPERATOR_EMAIL`, the login instead
+   issued. If your provider's email differs from `MAILROOM_OPERATOR_EMAIL`, the sign-in instead
    succeeds into a second, empty user and the log says `login created a NEW user`.
 2. **Confirm `token_subject` is your account** in the provider's own admin view. Anyone who can put
    your email on a provider account can produce that log line, and the next step hands everything
@@ -172,7 +172,7 @@ id, and with it every account and message.
    ```
 
    It prints `NOTICE: moved user <id> …` and `COMMIT`. On any refusal it prints an `ERROR` and
-   changes nothing. A second, empty user from your real login is retired first (disabled, its
+   changes nothing. A second, empty user from your real sign-in is retired first (disabled, its
    subject and email renamed). The script refuses if that user owns accounts or messages, because
    then there are two real users and choosing is your decision.
 4. Set `MAILROOM_OPERATOR_SUBJECT` to `token_subject` in `.env`, then

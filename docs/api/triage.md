@@ -89,7 +89,7 @@ The safety valve: discard the learned priority model (reset), or make an earlier
 
 ### Triage/correct
 
-One-click importance correction: tells the model, and the user's desk, that messages are important or not. Each message gets a feedback event and is placed above (`important`) or below (`notImportant`) the desk's line. Failures are per message; the method itself succeeds.
+One-click importance correction: tells the model, and the user's Inbox, that messages are important or not. Each message gets a feedback event and is placed above (`important`) or below (`notImportant`) the line. Failures are per message; the method itself succeeds.
 
 **Arguments**
 

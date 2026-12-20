@@ -47,7 +47,7 @@ multi-user instance.
 | `imap_host`, `smtp_host`, `username`, `password` | yes | Connection details. |
 | `imap_port`, `smtp_port` | no | Default `993` and `465` (implicit TLS). |
 | `provider_profile` | no | Provider preset: `generic`, `gmail`, `microsoft`, `fastmail` or `migadu`. Left out, it is detected from the IMAP and SMTP host (the provider's published hosts only), else `generic`. See [provider presets](#provider-presets). |
-| `smtp_username`, `smtp_password` | no | Separate submission login. Default: the IMAP login. |
+| `smtp_username`, `smtp_password` | no | Separate submission credentials. Default: the IMAP credentials. |
 | `identities` | no | Exact addresses this account may send as. Default: just the username. |
 | `wildcard_domains` | no | Domains where every address may be sent from. Only list what the provider has granted. |
 | `writeback_enabled` | no | `false` starts the account [ingest-only](#ingest-only-mode). Honoured only at creation. |
@@ -127,11 +127,11 @@ mradmin set-account-credentials --user-id <id> --account-id <id> \
   --password-file /run/secrets/new_password [--smtp-too]
 ```
 
-`--password-file` carries one password. When the account's stored SMTP login differs from its
-IMAP login, it keeps the SMTP pair and says `SMTP login KEPT`. Add `--smtp-too` to write the new
-password to the SMTP login as well (the SMTP username is kept). The web client has no such
-protection: it seals the IMAP login as the SMTP login too. `--from-accounts-file` writes the file's
-own SMTP login and refuses `--smtp-too`.
+`--password-file` carries one password. When the account's stored SMTP credentials differ from its
+IMAP credentials, the command keeps the SMTP pair and prints `SMTP login KEPT`. <!-- wording-ok: quotes the command's output -->
+Add `--smtp-too` to write the new password to the SMTP credentials as well (the SMTP username is
+kept). The web client has no such protection: it seals the IMAP credentials as the SMTP credentials
+too. `--from-accounts-file` writes the file's own SMTP credentials and refuses `--smtp-too`.
 
 ## Provider presets
 
@@ -170,7 +170,7 @@ mail from: 550 "5.7.1 sender address rejected: not allowed"
 Mailroom cannot detect this in advance. Compose accepts the identity, and the refusal arrives
 after the undo window, reported in the Outbox. Grant it per mailbox (a second mailbox on the
 same domain does not inherit it) and prove it with one send from a derived address to an external
-recipient that actually arrives.
+recipient that arrives.
 
 ## Gmail and Outlook (OAuth)
 

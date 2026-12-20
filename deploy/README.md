@@ -29,7 +29,7 @@ mailbox? Read the [first-mailbox runbook](../docs/production-cutover-runbook.md)
 ## 2. Get the image
 
 Pushing a `vX.Y.Z` tag publishes `ghcr.io/10thtardis/mailroom:X.Y.Z` to the GitHub Container
-Registry (public, no login). It is the same bytes CI tested, built only from a commit that had a
+Registry (public, no sign-in needed). It is the same bytes CI tested, built only from a commit that had a
 green run, with its version stamp checked. Pin it by digest. **Never use `:latest` in production.**
 
 ```sh
@@ -105,11 +105,11 @@ printf '%s' 'the-secret-your-provider-issued' > mailroom_oidc_client_secret.txt
 ```
 
 - The redirect URL's **scheme** sets `Secure` cookies and HSTS. Use `https://` behind your proxy.
-- Anyone who completes the flow is provisioned on first login, so bind the application to the right
+- Anyone who completes the flow is provisioned on first sign-in, so bind the application to the right
   users at your provider. Members of the `mailroom-admin` group (a `groups` claim) become admins.
 - Leave `MAILROOM_OPERATOR_SUBJECT` and `MAILROOM_OPERATOR_EMAIL` unset unless you declared accounts
   in step 4. If you set the subject it must equal the provider's `sub` exactly; read it from the
-  first login ([how](../docs/admin/authentication.md#the-operator-subject)).
+  first sign-in ([how](../docs/admin/authentication.md#the-operator-subject)).
 - No provider yet? Dev-auth turns authentication **off**: local, empty instances only
   ([dev-auth](../docs/admin/authentication.md#dev-auth-insecure-local-only)).
 
@@ -157,7 +157,7 @@ docker compose -f deploy/compose.yml logs mailroom | grep "attachment scanning" 
 
 ## 8. Sign in for the first time
 
-Open `https://mail.example.com/` (it sends you to `/auth/login`) and sign in. Your first login
+Open `https://mail.example.com/` (it sends you to `/auth/login`) and sign in. Your first sign-in
 provisions you. The log line shows your subject and user id:
 
 ```sh

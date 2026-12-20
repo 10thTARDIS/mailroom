@@ -7,7 +7,7 @@ spec wins — flag the conflict rather than resolving it silently.
 
 We use [`goose`](https://github.com/pressly/goose) (`github.com/pressly/goose/v3`,
 already a module dependency). Any of goose / golang-migrate / Atlas would
-satisfy spec §16 — the policy below is what actually matters, not the tool.
+satisfy spec §16 — the policy below is what matters, not the tool.
 goose was picked because it's a plain-SQL, single-binary tool with no code
 generation or extra DSL: migrations are files under `db/migrations/`, which
 keeps them reviewable as ordinary SQL diffs and keeps `db/schema.sql` (the
@@ -21,7 +21,7 @@ reference DDL) and the migration history in the same language.
   restore drill compares against, and what a human reads to understand "the
   schema" without replaying history.
 - **`db/migrations/*.sql`** — the forward-only, ordered delta history that
-  goose actually applies to real databases.
+  goose applies to real databases.
 
 **Rule: every schema change is both a new migration file AND a matching edit
 to `db/schema.sql`, in the same commit.** They describe the same database by
@@ -115,7 +115,7 @@ goose prints `OK` and moves on. `scripts/migrate-check.sh` cannot catch it
 either: it applies migrations to a freshly created, empty database, where
 every backfill's true row count is zero anyway.
 
-This actually shipped. Migration `00050`'s
+This shipped. Migration `00050`'s
 
     UPDATE app.desk_preferences SET setup_completed_at = updated_at;
 
@@ -124,9 +124,9 @@ and `00047`'s
     UPDATE app.messages SET flagged_at = received_at WHERE is_flagged AND flagged_at IS NULL;
 
 both matched zero rows on a deployed instance. `00050`'s backfill existed
-specifically so an established desk would never read `setup_completed_at`
+specifically so an established Inbox would never read `setup_completed_at`
 as NULL — the exact state the day-one wizard treats as "never set up" — and
-it silently left every existing login in that state. `00047` had no
+it silently left every existing user in that state. `00047` had no
 candidate rows on the instance at the time, so the identical defect was
 present, just invisible there.
 

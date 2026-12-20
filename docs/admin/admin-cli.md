@@ -2,7 +2,7 @@
 
 # Admin CLI (`mailroom-admin`)
 
-How to run `mailroom-admin`, and the commands an operator actually needs, grouped by task.
+How to run `mailroom-admin`, and the commands an operator needs, grouped by task.
 
 **On this page:** [Run a command](#run-a-command) · [Report first, then `--apply`](#report-first-then---apply) ·
 [Users](#users) · [Accounts](#accounts) · [Reports and health](#reports-and-health) ·
@@ -70,7 +70,7 @@ irreversible), `quarantine --release/--revoke`, `placement-report --reset-gate` 
 | `gmail-probe --user-id U --account-id A [--write --i-own-this-throwaway-account --alias ADDR --skip-smtp]` | Answers the open Gmail questions against a **throwaway** Gmail account (does a label change bump MODSEQ, what label create/rename/delete answer, what MOVE to Trash keeps, whether SMTP rewrites a From). Read-only unless `--write` **and** `--i-own-this-throwaway-account`. Prints answer, evidence and bound per question. See [OAuth providers](../oauth-providers.md). |
 | `mailbox-roles [--user U] [--verbose]` | Which special folders the provider advertises. Exits non-zero if drafts or sent is missing. |
 | `sieve-report --user-id U [--account NAME] [--show-active]` | What the provider's ManageSieve holds. Read-only. |
-| `provider-report --user-id U` | Per account: profile, its preset, and what the preset changes against the behaviour before presets. Profile names and counts only. Read-only. |
+| `provider-report --user-id U` | Per account: profile, its preset, and what the preset changes against the behavior before presets. Profile names and counts only. Read-only. |
 
 See [accounts](accounts.md).
 
@@ -80,7 +80,7 @@ See [accounts](accounts.md).
 |---|---|
 | `attachment-report [--user U] [--verbose] [--apply]` | Attachments by scan verdict and the re-scan queue (`due now`). `--apply` repairs only wrong attachment flags. |
 | `quarantine --user U [--release MSG:PART] [--revoke MSG:PART]` | What the download gate refuses; release or revoke one part. |
-| `jobs-report` | Background jobs per kind and state, and what the daily sweep would delete. |
+| `jobs-report` | Background jobs per kind and state, and what the daily cleanup would delete. |
 | `blob-report [--user U] [--verbose]` | Blob files versus database rows. |
 | `proxy-report --user-id U [--top N --fetch --prefetch-window D]` | Remote-image hosts, cache size and what prefetch would fetch. Counters live in `/metrics`. |
 | `auth-report --user-id U [--authserv] [--no-ar] [--dkim]` | Sender-authentication corpus. `--authserv` per id and month, for choosing a date bound. |
@@ -132,13 +132,13 @@ Keys, backup and DNS: [PGP keys](pgp-keys.md).
 | `area-plan --user-id U --plan F [--apply]` | Load an area plan; creates and updates, never deletes. |
 | `area-report --user-id U [--plan F]` | How mail would resolve into areas. Read-only. |
 | `materialize-area-labels --user-id U [--apply]` | Write an area's label onto mail that only landed there by verdict. |
-| `day-one --user-id U [--account-id A --window N --plan F --apply --undo RUN --runs]` | Turn a folder-sorted mailbox into a desk: census and preview first, `--undo` reverses a run. |
+| `day-one --user-id U [--account-id A --window N --plan F --apply --undo RUN --runs]` | Turn a folder-sorted mailbox into an Inbox: census and preview first, `--undo` reverses a run. |
 | `day-one-server-archive --user-id U [--apply --limit N]` | Move day-one archives still in INBOX on the server to Archive. |
 | `placement-report --user-id U [--reset-gate AREA]` | Learned sorting outcomes and correction gates. Read-only except `--reset-gate`. Placements made on a **single filing** and on a **recency run** are listed as their own "arrival" rows (open, kept, corrected), apart from the ordinary rule, and the verdict table splits confident keys by the evidence they rest on. |
 | `placement-measure --user-id U [--split-days N --window-days N --recent-days N --auth-scan-max N --no-headers]` | Measure learned sorting before changing it. Read-only counts: why arrivals were not placed (30 days), filed senders refused only for authentication, recency for mixed senders, the "opened and left alone" and "archived unread" signals scored on a time split, and the List-Id ceiling. |
-| `placement-backfill --user-id U [--exclude A] [--no-single] [--no-recency] [--apply] [--undo BATCH]` | Apply learned sorting to mail already on the desk. The plan splits its moves by evidence (ordinary, single filing, recency run), in total and per key; `--no-single` and `--no-recency` leave the weaker ones out, to backfill on the old rule. Backfilled moves are not gated, so read the split first. |
+| `placement-backfill --user-id U [--exclude A] [--no-single] [--no-recency] [--apply] [--undo BATCH]` | Apply learned sorting to mail already in the Inbox. The plan splits its moves by evidence (ordinary, single filing, recency run), in total and per key; `--no-single` and `--no-recency` leave the weaker ones out, to backfill on the old rule. Backfilled moves are not gated, so read the split first. |
 | `placement-explain --user-id U (--message-id M \| --sender A)` | Why learned sorting did or did not move a message: the evidence and the rule it rests on (ordinary, single filing, recency), whether the sender is trusted and whether trust was what let it through, and any Forget mark. |
-| `drawer-report --user-id U [--apply] [--enable\|--disable]` | Preview the drawer auto-archive sweep; flip its switch. |
+| `drawer-report --user-id U [--apply] [--enable\|--disable]` | Preview the drawer auto-archive; flip its switch. |
 | `suggest-rules`, `accept-rules`, `apply-rules --user-id U [--apply]` | Persist, accept and apply rules derived from your filing. `apply-rules --undo` reverses. |
 | `delete-label --user-id U --name N [--apply]` | Delete a label. |
 | `untangle-labels --user-id U --plan F [--apply]` | Batch label clean-up from a plan. |
@@ -158,13 +158,13 @@ Read-only, and it changes nothing about where mail goes. It prints counts and yo
    when it bit.
 3. **Recency.** For senders you file into more than one area, how many end in a run of the last
    2, 3 or 5 filings into one area, and how much mail they received lately.
-4. **"Left alone."** Desk placements you opened and did not move within 7 days, as a candidate
+4. **"Left alone."** Inbox placements you opened and did not move within 7 days, as a candidate
    signal: events from mail placed before the split day teach, later mail scores. Later mail
    from a taught sender falls into four classes: filed by you into the taught area (kept), filed
-   elsewhere or its label taken off (corrected), untouched with the desk already in the taught
-   area (agree: no change, left out of precision), and untouched with the desk elsewhere
-   (unresolved). Precision and its lower bound use kept and corrected only, and WOULD CHANGE
-   prints how many messages the signal would really have moved. An event needs its desk label
+   elsewhere or its label taken off (corrected), untouched and already in the taught
+   area (agree: no change, left out of precision), and untouched and in another
+   area (unresolved). Precision and its lower bound use kept and corrected only, and WOULD CHANGE
+   prints how many messages the signal would really have moved. An event needs its area label
    to be present now, so mail you moved after the split is missing; the report prints that
    count. Shown beside the same signal with "opened" dropped and the rate at which you move
    mail anyway.

@@ -11,7 +11,7 @@ fixed, and fixing one is announced in the changelog.
   (`/jmap/eventsource`, RFC 8620 §7.3) and Web Push (`urn:mailroom:push`).
 - **Quotas** (RFC 9425) and other JMAP extensions not listed in the session.
 
-## Behaviour a client should know
+## Behavior a client should know
 
 - **The session's URLs are absolute.** RFC 8620 allows relative URLs; Mailroom
   always sends absolute ones, so a stock client can use them as they are.
