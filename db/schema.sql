@@ -5545,6 +5545,9 @@ CREATE POLICY junk_evidence_isolation ON app.junk_evidence
   FOR ALL TO mailroom_app
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
+-- Append-only from the app: rows leave only with their account or message
+-- (ON DELETE CASCADE), or the reset that comes with the learning build.
+GRANT SELECT, INSERT ON app.junk_evidence TO mailroom_app;
 CREATE INDEX junk_evidence_by_account
   ON app.junk_evidence (user_id, account_id, created_at);
 -- Cascades from a message delete use this.

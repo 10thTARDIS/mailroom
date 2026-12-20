@@ -155,9 +155,9 @@ func (tx *UserTx) recordJunkMoveEvidence(ctx context.Context, msgID ulid.ULID, m
 func (tx *UserTx) insertJunkEvidence(ctx context.Context, msgID ulid.ULID, accountID, direction, source string) error {
 	if _, err := tx.tx.Exec(ctx, `
 		INSERT INTO app.junk_evidence (id, user_id, account_id, message_id, sender, direction, source)
-		SELECT $1, $2, $3, m.id, lower(btrim(COALESCE(m.from_address::text, ''))), $5, $6
+		SELECT $1::app.ulid, $2::app.ulid, $3::app.ulid, m.id, lower(btrim(COALESCE(m.from_address::text, ''))), $5::text, $6::text
 		  FROM app.messages m
-		 WHERE m.user_id = $2 AND m.id = $4`,
+		 WHERE m.user_id = $2::app.ulid AND m.id = $4::app.ulid`,
 		NewULID().String(), tx.userID.String(), accountID, msgID.String(), direction, source); err != nil {
 		return fmt.Errorf("store: record junk evidence: %w", err)
 	}
