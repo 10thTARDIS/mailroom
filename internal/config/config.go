@@ -498,6 +498,12 @@ const (
 	// value makes a warning quietly disappear.
 	EnvAuthservIDs = "MAILROOM_AUTHSERV_IDS"
 
+	// EnvLinkWarnSignals names the link signals (ADR-063) whose links WARN
+	// instead of annotating, comma-separated (#318). Empty, the default, is
+	// every signal annotating: Email/get with guardLinks then changes nothing.
+	// An unknown name is a startup error (api.ParseLinkWarnSignals).
+	EnvLinkWarnSignals = "MAILROOM_LINK_WARN_SIGNALS"
+
 	// EnvTrustedProxies lists the reverse proxies (IPs or CIDRs, comma-separated)
 	// whose X-Forwarded-For is believed when the signed-in devices list records
 	// the address a session last connected from (#937, ADR-048 section 6). Empty

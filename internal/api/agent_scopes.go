@@ -136,7 +136,10 @@ var keyPolicies = map[string]keyPolicy{
 	// the store (MessagesInAccounts, EmailQuery.RestrictAccounts); the /changes
 	// methods would enumerate ids across every account, so a restricted key is
 	// refused them.
-	"Email/get":          readRestricted(scopeMailRead),
+	"Email/get": readRestricted(scopeMailRead),
+	// Link findings (#318, ADR-063 section 9): agents get the real hrefs plus
+	// the findings, the same read as Email/get.
+	"Email/linkFindings": readRestricted(scopeMailRead),
 	"Email/query":        {needs: emailQueryNeeds, accountRestricted: true},
 	"Email/changes":      read(scopeMailRead),
 	"Email/queryChanges": notForKeys(whyNotOpened),

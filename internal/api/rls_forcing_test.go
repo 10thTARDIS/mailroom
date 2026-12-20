@@ -30,6 +30,7 @@ var crossUserProbedMethods = map[string]bool{
 	"Core/echo": true,
 
 	"Email/get":          true,
+	"Email/linkFindings": true,
 	"Email/query":        true,
 	"Email/queryChanges": true,
 	"Email/changes":      true,

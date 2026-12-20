@@ -50,6 +50,7 @@ func capabilityObjects() map[string]any {
 		capAPIKeys:         apiKeysCapability(),
 		capDevices:         map[string]any{},
 		capActivity:        activityCapability(),
+		capLinkWarnings:    linkWarningsCapability(),
 		// Whether this server can sign outbound mail at all is INSTANCE state (is
 		// a crypto process wired?), not something the code knows, so the session
 		// builder overwrites this entry — in BOTH the top-level and the
@@ -99,8 +100,11 @@ var capabilityStability = map[string]string{
 	capServerFilters: "experimental",
 	// The desk is to be reworked in the v2.5 milestone; marking it stable now
 	// would push every change of that rework onto a new URN.
-	capDesk:   "experimental",
-	capServer: "stable",
+	capDesk: "experimental",
+	// Link warnings stay experimental until at least one signal has been
+	// promoted to WARN and the shape has held for a release (ADR-063 section 5).
+	capLinkWarnings: "experimental",
+	capServer:       "stable",
 }
 
 // capabilityRevision is each capability's additive revision (ADR-060 section
@@ -324,6 +328,9 @@ var methodCapabilities = map[string]string{
 
 	// The merged Activity list (ADR-053, #45), read-only and session-only.
 	"Activity/list": capActivity,
+
+	// Link analysis at render (#318, ADR-063): the findings for a message's links.
+	"Email/linkFindings": capLinkWarnings,
 
 	// The desk (#442): the user's own arrangement of Areas (fed by tabs and/or
 	// labels), the desk-wide Surface/Drawer threshold and dwell periods, and
