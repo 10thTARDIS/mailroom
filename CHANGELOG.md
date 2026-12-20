@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Under the hood
+
+- **A report for link warnings.** `mailroom-admin link-report` measures, per kind of suspicious link and without fetching anything, how often a mailbox's links would be flagged, so each kind can be reviewed before any of them warns anyone.
+
 ### Fixes
 
 - **"Sign in again" clears as soon as you have.** After reconnecting an account the reminder disappears at once instead of waiting for a page reload, and it also clears if you reconnected in another tab or on another device once you come back to this one. Until the first sync after reconnecting finishes, the account's health card says "Reconnected; checking for mail…" rather than an old "synced" time.
