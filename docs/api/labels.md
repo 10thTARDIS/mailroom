@@ -7,7 +7,7 @@ revision: 1
 
 Labels are the user's own vocabulary for organizing mail: a name, an optional
 color, optional nesting under a parent label, and an optional mapping onto a
-Gmail category. A message carries its labels in `Email.labelIds`; this capability
+category. A message carries its labels in `Email.labelIds`; this capability
 exposes the labels themselves. Color, nesting and the tab mapping are kept
 only in Mailroom; just the keyword atom of a label that mirrors to IMAP is
 visible to other mail clients.
@@ -201,7 +201,7 @@ Creates, updates and destroys labels (RFC 8620 section 5.3). A create or update 
 | `parentId` | Id or null | no | The parent label, for nesting; `null` for a top-level label. |
 | `mirrorToImap` | Boolean | no | Whether the label is mirrored to an IMAP keyword on the mail server. |
 | `keyword` | String or null | yes | The IMAP keyword atom the server assigned; `null` for a local-only label. Immutable. |
-| `tab` | String or null | no | The Gmail category this label's mail feeds (see Vocabularies), or `null` when unmapped. See also `urn:mailroom:categorytabs`. |
+| `tab` | String or null | no | The category this label's mail feeds (see Vocabularies), or `null` when unmapped. See also `urn:mailroom:categorytabs`. |
 
 ## Vocabularies
 

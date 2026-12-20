@@ -28,7 +28,7 @@ const RULES = [
   { id: "retired:sweep", re: /\bsweep(s|ing)?\b/i, where: ["app", "docs"], say: 'use "auto-archive"' },
   { id: "retired:clears-after", re: /\bclears? after\b/i, where: ["app", "docs"], say: 'use "archives after"' },
   { id: "retired:server-filter", re: /\bserver filters?\b/i, where: ["app", "docs"], say: 'use "mail server rules"' },
-  { id: "retired:category-tab", re: /\bcategory tabs?\b/i, where: ["app", "docs"], say: 'use "Gmail category"' },
+  { id: "retired:category-tab", re: /\bcategory tabs?\b|\bgmail categor(y|ies)\b/i, where: ["app", "docs"], say: 'use "category" (Mailroom\'s own five, not Gmail\'s)' },
   { id: "retired:surface", re: /\b(on the surface|the surface|surfaced?)\b/i, where: ["app", "docs"], say: 'use "Important"' },
   { id: "retired:needs-you", re: /\bneeds you\b/i, where: ["app", "docs"], say: 'use "Important"' },
   { id: "retired:nag", re: /\bnag(s|ging)?\b/i, where: ["app", "docs"], say: 'use "remind"' },

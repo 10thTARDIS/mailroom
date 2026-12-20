@@ -7,7 +7,7 @@ revision: 2
 
 The Inbox is Mailroom's main view, and this capability (identified as `desk` in code) is its API: the
 user's **areas** (named places that mail is filed into, each fed by a label of its own and
-optionally by Gmail categories and further labels), a line that splits each area
+optionally by categories and further labels), a line that splits each area
 into **Important** (above the line, worth reading now) and **Not important** mail in
 **the drawer** (below it), learned sorting, follow-up reminders, Day-one setup, and display
 preferences.
@@ -865,7 +865,7 @@ Starts undoing a finished setup run. The run's `status` becomes `undoing`, then 
 | `name` | String | no | Display name, unique, at most 64 characters. |
 | `position` | Int | no | Order in the Inbox (ascending). |
 | `labelId` | Id | yes | The area's own label, which is its identity: mail carrying it is in the area. Immutable. |
-| `tabs` | String[] | no | Gmail categories that also feed the area (see Vocabularies). Always present. |
+| `tabs` | String[] | no | categories that also feed the area (see Vocabularies). Always present. |
 | `labelIds` | Id[] | no | Further labels that feed the area, not counting `labelId`. Always present. |
 | `autoArchive` | Boolean | no | Whether this area's drawer is swept at all. |
 | `autoArchiveDays` | Int or null | no | The drawer's dwell period in days; `null` means the user's `drawerDefaultDays`. It is a period, never an off switch. |

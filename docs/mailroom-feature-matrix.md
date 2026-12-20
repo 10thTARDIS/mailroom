@@ -241,7 +241,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Multiple signatures | Same row as per-identity signatures (§3) — see ADR-017 for why not an identities column | shipped |
 | Plus-addressing / catch-all awareness | Ties to alias logic. Sending *from* a derived catchall alias works only if the mail provider permits sending as any address on the domain, otherwise it refuses at `MAIL FROM` — now a documented deployment prerequisite; refusing such a From at compose time is still an undecided option | shipped |
 | Disposable-alias generation | Requires provider API; Migadu-specific | v3 — #17 |
-| Split inbox / multiple inboxes | The Inbox covers most of it: it already splits your mail (a tab for each area, with the line and its drawer inside it, and Gmail categories). Saved searches as Inbox sections remain | v2 — #41 |
+| Split inbox / multiple inboxes | The Inbox covers most of it: it already splits your mail (a tab for each area, with the line and its drawer inside it, and categories). Saved searches as Inbox sections remain | v2 — #41 |
 | Message pinning | | shipped |
 | Vacation / out-of-office responder | One Mailroom-owned ManageSieve script per account (`internal/outofoffice`), refused while another script is active, drift shown in Settings; the replies are sent by the provider and are outside the outbound ledger (ADR-034) | **shipped (v1.90.0)** |
 

@@ -3,7 +3,7 @@ urn: urn:mailroom:categorytabs
 stability: stable
 revision: 1
 ---
-# Gmail categories (`urn:mailroom:categorytabs`)
+# Categories (`urn:mailroom:categorytabs`)
 
 Gmail-style categories (Gmail's own Social, Promotions and so on) for the inbox. The set of tabs is fixed (five of
 them); a user may switch each tab on or off and reorder them. Mail from a
