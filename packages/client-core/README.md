@@ -1,9 +1,9 @@
 # @mailroom/client-core
 
-The Mailroom client-core: the JMAP client, the sync engine, the normalised
+The Mailroom client-core: the JMAP client, the sync engine, the normalized
 store with its optimistic overlay, the durable action queue, and the product
 rules that the web app and any native app share (how a spoofed sender is shown,
-what a signature state means, how search is parsed, what the desk shows).
+what a signature state means, how search is parsed, what the Inbox shows).
 
 It has **no DOM dependency**. The package compiles with `lib: ["ES2022"]` and no
 `DOM` (`tsconfig.json`), so a browser global is a type error. The few
@@ -25,7 +25,7 @@ resolve.
 | `@mailroom/client-core/jmap` | Wire types, the JMAP transport, blob and download helpers |
 | `@mailroom/client-core/sync` | Session and `/changes` cursors, the sync engine, the store, the action queue, every mutation, Undo, the send queue, the view model |
 | `@mailroom/client-core/host` | The key-value storage interface and its in-memory default, and the offline reading cache |
-| `@mailroom/client-core/mail` | The DOM-free product rules (hostile text, sender authentication, keys, search, the desk, and so on) |
+| `@mailroom/client-core/mail` | The DOM-free product rules (hostile text, sender authentication, keys, search, the Inbox, and so on) |
 
 ## Distribution
 
@@ -43,7 +43,7 @@ differs from the tag. `package.json` keeps `"private": true` so that an
 accidental `npm publish` is refused; `npm pack` is unaffected.
 
 The tarball holds compiled ES2022 JavaScript and `.d.ts` declarations (with
-their doc comments) under `dist/`, the licence and this README, and nothing else:
+their doc comments) under `dist/`, the license and this README, and nothing else:
 no `src/`, no `compat/`, no tests. It runs under plain Node ESM and
 non-Vite toolchains such as React Native's Metro.
 
@@ -67,6 +67,6 @@ npm run build -w @mailroom/client-core       # dist/ and LICENSE, as the tarball
 sh scripts/client-core-pack-check.sh         # pack, install into an empty project, import every entry point
 ```
 
-## Licence
+## License
 
 AGPL-3.0-only, as the rest of Mailroom (ADR-011).

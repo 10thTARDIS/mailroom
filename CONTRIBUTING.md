@@ -9,16 +9,16 @@ haven't seen, documentation, design feedback and code.
 - **Try it and tell us what broke.** Open an issue with what you did, what you
   expected and what happened. Mail providers differ in ways no test suite
   anticipates, so a report from a provider we don't cover is valuable on its own.
-- **Pick up an issue.** Issues labelled
+- **Pick up an issue.** Issues labeled
   [`good first issue`](https://github.com/10thTARDIS/mailroom/labels/good%20first%20issue),
   when there are some, are small and self-contained. Anything in the
   [1.x milestone](https://github.com/10thTARDIS/mailroom/milestone/2) is
-  current work. Issues labelled `needs-design` need a decision before code;
+  current work. Issues labeled `needs-design` need a decision before code;
   commenting with a proposal is the most useful contribution there.
 - **Improve the docs.** If something in [`deploy/README.md`](deploy/README.md)
   or [`docs/`](docs/) tripped you up, a fix is a perfect first pull request.
 - **Report a security problem privately.** See [SECURITY.md](SECURITY.md);
-  please don't open a public issue for a vulnerability.
+  do not open a public issue for a vulnerability.
 
 ## Wording
 
@@ -58,9 +58,9 @@ message, describe its structure or build a synthetic message that reproduces
 it. CI runs a portability check that rejects common leaks, but it can't catch
 everything.
 
-## Licence
+## License
 
 Mailroom is licensed under the
 [GNU Affero General Public License v3.0 only](LICENSE). By contributing, you
 agree that your contribution is licensed under the same terms. There is no
-contributor licence agreement.
+contributor license agreement.
