@@ -21,7 +21,7 @@ import (
 // approving browser is sent through the OIDC provider once more, with its own
 // state, nonce and PKCE verifier in a flow state of kind "device", so the device
 // gets its OWN provider refresh token and never shares a single-use token with
-// the browser (ADR-048 section 4). The callback recognises the kind and takes a
+// the browser (ADR-048 section 4). The callback recognizes the kind and takes a
 // separate branch that NEVER creates, replaces, revokes or re-issues a browser
 // session or its cookie: the login callback's anti-fixation rule would replace
 // the approving browser's session, which is exactly what must not happen here.

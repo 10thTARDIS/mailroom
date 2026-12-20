@@ -92,7 +92,7 @@ func TestAWritebackIntentStrandedByADeadWorkerIsReclaimed(t *testing.T) {
 	}
 
 	// NEGATIVE CONTROL: a FRESH claim is still someone's work. Re-claiming here
-	// would mean the query had simply stopped caring about state.
+	// would mean the query had stopped caring about state.
 	if err := s.UserTx(ctx, aID, func(tx *UserTx) error {
 		claimed, err := tx.ClaimPendingIntents(ctx, acctID, 50)
 		if err != nil {

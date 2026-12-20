@@ -17,7 +17,7 @@ import (
 // may complete a send while the fan-out is still being built. A plain variable
 // assigned later would be a data race; this is an atomic pointer.
 //
-// Until set is called, fire does nothing. That is the pre-#691 behaviour for a
+// Until set is called, fire does nothing. That is the pre-#691 behavior for a
 // send completing in the first instants of boot: its intents drain at the
 // account's next pass, which the boot catch-up pass is about to run anyway.
 type writebackNudgeHook struct {

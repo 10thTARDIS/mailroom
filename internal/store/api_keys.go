@@ -895,7 +895,7 @@ func keyAccountsSQL(alias, arr string) string {
 }
 
 // MessagesInAccounts reports which of ids are in one of accounts (keyAccountsSQL).
-// An id that is absent, another user's, or in another account is simply not in
+// An id that is absent, another user's, or in another account is not in
 // the result.
 func (tx *UserTx) MessagesInAccounts(ctx context.Context, ids, accounts []ulid.ULID) (map[ulid.ULID]bool, error) {
 	out := map[ulid.ULID]bool{}

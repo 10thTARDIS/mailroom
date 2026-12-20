@@ -16,7 +16,7 @@
 // INDEX of nine links to nine sheets. That solved the linking problem and left the
 // real one untouched: a list of nine headings tells you nothing about what your
 // mail client is currently doing, so finding a setting still meant opening things
-// until you recognised one — and adding a tenth sheet was still cheaper than
+// until you recognized one — and adding a tenth sheet was still cheaper than
 // deciding where a setting belonged.
 //
 // WHAT REPLACES IT. One page. A field at the top that matches on what a row SAYS
@@ -339,7 +339,7 @@ function ruleFacts(rules: Rule[] | null): StateFact[] {
 /**
  * `remote images: ask each time · 12 senders always allowed`.
  *
- * The first clause is the app's FIXED behaviour, not a setting — remote images are
+ * The first clause is the app's FIXED behavior, not a setting — remote images are
  * blocked until asked for, every time, and there is deliberately no control to
  * change that wholesale (ui/RemoteAllowsSheet.tsx says why). It is stated so a
  * reader who cannot find the control knows the answer is not hidden from them.

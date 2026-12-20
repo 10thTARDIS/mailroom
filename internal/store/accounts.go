@@ -96,7 +96,7 @@ type AccountRow struct {
 	// with no window in which it exists live.
 	//
 	// ⚠ An earlier version of this comment justified that by saying ingest-time
-	// rule labelling could enqueue an intent in the gap. That is FALSE and was
+	// rule labeling could enqueue an intent in the gap. That is FALSE and was
 	// corrected in review: every ingest-time rule arm writes directly
 	// (message_labels insert, keyword/flag UPDATE, moved_mailbox_id UPDATE) and
 	// none of them enqueues. The window is real for anything else that can

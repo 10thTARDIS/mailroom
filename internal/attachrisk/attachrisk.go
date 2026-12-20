@@ -27,7 +27,7 @@
 //
 // It reads the leading bytes only, and it does not open archives: the scan walk
 // does not enumerate archive members and this package adds no archive parsing, so a
-// .zip holding an .exe is not flagged, and a macro-enabled document is recognised
+// .zip holding an .exe is not flagged, and a macro-enabled document is recognized
 // by its extension or declared type, not by finding vbaProject.bin inside a zip.
 // Those limits are written in ADR-056 rather than discovered later.
 package attachrisk

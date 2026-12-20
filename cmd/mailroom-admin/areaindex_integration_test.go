@@ -43,7 +43,7 @@ func TestAreaIndexReportApplyAndIdempotence(t *testing.T) {
 	_ = labelFed
 	_ = tabFed
 
-	// Mail: some classified into the tab-fed area, some labelled into the label-fed
+	// Mail: some classified into the tab-fed area, some labeled into the label-fed
 	// one, some neither. Inserting them goes through the triggers, so the column
 	// starts CORRECT; the fixture then damages it the three ways a real column can
 	// be wrong: NULL where it should be set, set where it should be NULL, and the

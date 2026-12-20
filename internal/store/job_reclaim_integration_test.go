@@ -72,7 +72,7 @@ func TestAJobStrandedByADeadWorkerIsReclaimed(t *testing.T) {
 	}
 
 	// CONTROL: still inside the lease, the job must NOT be handed out again.
-	// Without this, a dequeue that simply ignored `state` would pass the
+	// Without this, a dequeue that ignored `state` would pass the
 	// reclaim assertion below and double-run every job in flight.
 	if err := s.SystemTx(ctx, func(tx *SystemTx) error {
 		jobs, err := tx.DequeueDueJobs(ctx, "another-live-worker", 50)

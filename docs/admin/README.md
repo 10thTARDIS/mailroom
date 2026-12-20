@@ -32,7 +32,7 @@ New here? Start with the [install guide](../../deploy/README.md), then work down
 
 - [Configuration](configuration.md): every environment variable and secret file.
 - [Accounts](accounts.md): the accounts file, aliases, OAuth, ingest-only mode and the writeback ledger.
-- [Authentication](authentication.md): OIDC, the login gate, users and dev-auth.
+- [Authentication](authentication.md): OIDC, the sign-in gate, users and dev-auth.
 - [Security](security.md): volume encryption, TLS, ClamAV, the crypto process and root keys.
 - [PGP keys](pgp-keys.md): generating, publishing and backing up keys.
 - [Upgrading](upgrading.md): new versions, post-upgrade commands and rollback.

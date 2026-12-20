@@ -222,7 +222,7 @@ func newLocalEntity(t *testing.T, email string) *openpgp.Entity {
 	return e
 }
 
-// armorPrivateEntity serialises an entity's private key, armored, for Import.
+// armorPrivateEntity serializes an entity's private key, armored, for Import.
 func armorPrivateEntity(t *testing.T, e *openpgp.Entity) string {
 	t.Helper()
 	var buf bytes.Buffer

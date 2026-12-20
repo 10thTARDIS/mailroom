@@ -20,7 +20,7 @@
 //
 // PURE, AND KEPT OUT OF THE COMPONENT ON PURPOSE. Each row hands over its own
 // `values` when it is built (SettingsRoute.tsx), so this module never has to
-// know what a rule or an area is — and the behaviour that decides whether the
+// know what a rule or an area is — and the behavior that decides whether the
 // user finds their setting is testable without rendering anything.
 
 /** What a row has to publish to be findable. The row's own `id` rides along so
@@ -35,7 +35,7 @@ export interface SearchableRow {
   /** Everything the row NAMES that is not in its state line: rule names, saved
    * search names, area and label names, allowed senders, aliases. Empty is
    * legitimate (the Data row names nothing) and is not the same as "not
-   * measured": a row with no values simply cannot be found by one. */
+   * measured": a row with no values cannot be found by one. */
   values: string[];
 }
 

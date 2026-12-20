@@ -185,7 +185,7 @@ func TestVouchedRotationIsKeyChangedWithVouchedBy(t *testing.T) {
 	if got["previousFingerprint"] != k.pFpr || got["fingerprint"] != k.nFpr {
 		t.Errorf("fingerprints = %v", got)
 	}
-	// CONTROL: the pinned key itself is simply verified, with no vouch fields.
+	// CONTROL: the pinned key itself is verified, with no vouch fields.
 	if v := h.sigFrom(t, k.p); v["state"] != "verified" || v["vouchedBy"] != nil {
 		t.Errorf("pinned key: %v", v)
 	}

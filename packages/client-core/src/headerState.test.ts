@@ -251,7 +251,7 @@ describe("headerState — only the clauses the health data carries", () => {
     );
     expect(withCadence).toMatchObject({ retryEverySeconds: 240 });
     // Which is what the app actually passes today: `Account/getHealth` reports
-    // what HAPPENED, not the cadence it will happen at, so the clause is simply
+    // what HAPPENED, not the cadence it will happen at, so the clause is
     // absent rather than filled with an interval nobody measured.
     const without = headerState(
       input({ accounts: [account({ status: "failing", retryEverySeconds: null })] }),

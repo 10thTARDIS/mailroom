@@ -32,7 +32,7 @@ import (
 //	        months NOAR also occurs in.
 //
 // It reads headers from the same blob the walk already parsed: no second pass.
-// It changes nothing: no writes, no behaviour.
+// It changes nothing: no writes, no behavior.
 //
 // PRIVACY: ids, counts, mail-infrastructure hostnames and address DOMAINS are
 // printed. No subject, body or full address is. IMAP folder names and account

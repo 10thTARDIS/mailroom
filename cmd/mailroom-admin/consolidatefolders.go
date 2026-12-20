@@ -207,7 +207,7 @@ func liveCountMap(rows []store.MailboxLiveCount) map[string]consolidate.Mailroom
 // ingestOnlyGate refuses --apply on an ingest-only account unless the operator
 // says --despite-ingest-only. ADR-028 made remote writes on a shadowed account
 // structurally impossible through the writeback path; this command does not go
-// through that path, so the switch has to be honoured here, explicitly, or it
+// through that path, so the switch has to be honored here, explicitly, or it
 // would be the one way round it nobody decided on. Both halves count, as
 // writeback-ledger reads them: the account's own column and the instance flag.
 func ingestOnlyGate(acct store.Account, instanceDisabled, apply, despite bool) error {

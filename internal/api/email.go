@@ -415,7 +415,7 @@ func (a *API) allEmailIDs(ctx context.Context, userID ulid.ULID) ([]string, *Met
 // ⚠ IT DOES NOT DEGRADE INTO SILENCE ON A TOTAL OUTAGE EITHER. If the blob store
 // is entirely down every message comes back marked, which is honest and visible,
 // rather than an empty reading pane. What must never happen is a message whose
-// body simply vanishes with no property saying so.
+// body vanishes with no property saying so.
 func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string]bool, args bodyArgs,
 	views map[ulid.ULID]store.EmailView, scans map[ulid.ULID][]store.PartScanState) (map[ulid.ULID]*emailBody, *MethodError) {
 
@@ -490,7 +490,7 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 	}
 
 	// Link analysis (#318): the known-domain set, once for the request, and only
-	// when links are analysed at all.
+	// when links are analyzed at all.
 	known, mErr := a.linkKnownDomains(ctx, userID, props, args)
 	if mErr != nil {
 		return nil, mErr
@@ -675,7 +675,7 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 		// They are not a weaker form of label. Nothing here affects keywords,
 		// mailboxes or what any other client sees — a suggestion is a question
 		// waiting for a person, and answering it goes through Email/set like any
-		// other labelling. Null when the model decided, had nothing to say, or a
+		// other labeling. Null when the model decided, had nothing to say, or a
 		// human already answered.
 		"suggestedLabels": suggestedLabels(ev.SuggestedLabels),
 		// listId (urn:mailroom:rules, #155) is the List-Id value, or null when
@@ -915,7 +915,7 @@ func decodeContributions(raw []byte) ([]map[string]any, bool) {
 // null when it has none.
 //
 // The rule is reported as an OBJECT rather than a bare id so a client can say
-// "labelled by Wayfair promos" from this property alone, without fetching every
+// "labeled by Wayfair promos" from this property alone, without fetching every
 // rule to resolve a name — and can still say something useful ("a rule that no
 // longer exists") when the rule was deleted and the id went NULL with it.
 func labelProvenance(ps []store.LabelProvenance) any {
@@ -941,7 +941,7 @@ func labelProvenance(ps []store.LabelProvenance) any {
 // there are none.
 //
 // Only the label ID travels, not its name: unlike rules, labels are part of the
-// client's ordinary sync, so it already holds every name and colour. Sending
+// client's ordinary sync, so it already holds every name and color. Sending
 // them again would be a second copy to disagree with the first the moment a
 // label is renamed.
 //
@@ -966,7 +966,7 @@ func labelProvenance(ps []store.LabelProvenance) any {
 // query orders on (max(ls.confidence) DESC NULLS LAST, jmap_email.go), and a
 // second ranking column would mean two queues instead of one merged by "most
 // worth a person's attention first". The number this produces is real and
-// correctly ordered; it is simply not a probability, and rendering it as one —
+// correctly ordered; it is not a probability, and rendering it as one —
 // a bare "67%" — would claim a precision the rule path never earned. `source`
 // is what lets a client tell the two apart and render each honestly, which is
 // exactly what web/src/app/ui/NeedsCategory.tsx's SuggestionStrip does: a
@@ -1142,7 +1142,7 @@ type emailFilter struct {
 // It exists because an unknown condition MUST be answered with unsupportedFilter
 // (RFC 8620 §5.5): silently ignoring one returns a SUPERSET of what the client
 // asked for, and the client cannot tell. (Before this list existed, a filter of
-// {"before": "..."} was decoded into a struct that had no such field and simply
+// {"before": "..."} was decoded into a struct that had no such field and
 // dropped — the query then returned the whole mailbox. See the report on #20.)
 var emailFilterConditions = map[string]bool{
 	// structured (Postgres)

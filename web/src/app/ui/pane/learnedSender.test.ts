@@ -52,9 +52,9 @@ describe("learnedSenderSentence", () => {
     ["none", "Nothing learned about this sender yet."],
     ["mixed", "You've filed this sender into more than one area, so it waits for you."],
     ["contradicted", "You moved mail from this sender out of where it was placed, so it waits for you."],
-    ["unauthenticated", "Mail from this sender can't be verified, so it isn't sorted automatically. If you know them, you can trust them for sorting."],
-    ["failed", "This message failed its sender check, so it isn't sorted automatically."],
-    ["blocked", "This domain is shared by many people, so its mail isn't sorted automatically."],
+    ["unauthenticated", "Mail from this sender can't be verified, so Mailroom doesn't sort it by type. If you know them, you can trust them for sorting."],
+    ["failed", "This message failed its sender check, so Mailroom doesn't sort it by type."],
+    ["blocked", "Many people share this domain, so Mailroom doesn't sort its mail by type."],
     ["off", "Learned sorting is turned off."],
   ])("reason %s", (reason, sentence) => {
     const s = sender({ address: { filings: reason === "none" ? 0 : 3, verdict: reason, reason } });
@@ -66,7 +66,7 @@ describe("learnedSenderSentence", () => {
   });
   it("an unknown reason still gets a plain sentence", () => {
     const s = sender({ address: { filings: 2, verdict: "confident", reason: "something-new" } });
-    expect(learnedSenderSentence(s, name)).toBe("Not sorted automatically yet.");
+    expect(learnedSenderSentence(s, name)).toBe("Not sorted by type yet.");
   });
 });
 

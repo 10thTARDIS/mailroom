@@ -145,7 +145,7 @@ func TestTrustedAt(t *testing.T) {
 // header's authserv-id — including the bare id and the literal `id<date`.
 //
 // Negative control (recorded in the PR): making trustedSet strip the bound so
-// the raw entry normalises to the bare id reddens this test.
+// the raw entry normalizes to the bare id reddens this test.
 func TestRawBoundedEntryNeverMatchesAHeader(t *testing.T) {
 	raw := []string{"aspmx1.example<2026-07-01"}
 	headers := []string{

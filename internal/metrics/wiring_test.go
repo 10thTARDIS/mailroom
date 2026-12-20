@@ -21,7 +21,7 @@ import (
 // "wired", when all four of its hits were a struct field of the same name in an
 // unrelated package.
 //
-// The per-metric behavioural tests are where the wiring is actually proven:
+// The per-metric behavioral tests are where the wiring is actually proven:
 // cmd/mailroom's dispatcher_metrics_test.go for the job counters, and
 // internal/jobs' dispatcher_test.go for depth-not-batch.
 var wiredBy = map[string]string{

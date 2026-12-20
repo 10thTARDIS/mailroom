@@ -19,8 +19,8 @@
 // has a login-wide default sweep period and a per-area override — and the honest
 // rendering of that is two words, not the broader of the two.
 //
-// It is a WORD, not a colour or a badge, and its sentence is printed beside it: colour is a second channel here at best
-// (tokens.css's "never colour alone"), and there is no icon that distinguishes a
+// It is a WORD, not a color or a badge, and its sentence is printed beside it: color is a second channel here at best
+// (tokens.css's "never color alone"), and there is no icon that distinguishes a
 // login from an account without being learned first.
 
 import type { JSX } from "react";

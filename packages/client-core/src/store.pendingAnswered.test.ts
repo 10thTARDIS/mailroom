@@ -2,7 +2,7 @@
 
 // "Change not yet confirmed by the server" must mean exactly that. The
 // `answered` overlay flag (a message left the needs-a-category queue) is a local
-// queue note that only a fresh query of that queue retires, so it must not make
+// queue marker that only a fresh query of that queue retires, so it must not make
 // a row look unconfirmed. In practice, relabelled-and-archived messages
 // all carried the pending dot after every write had been applied.
 

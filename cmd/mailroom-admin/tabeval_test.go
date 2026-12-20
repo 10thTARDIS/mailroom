@@ -40,7 +40,7 @@ func TestTabEvalExcludesWhatItCannotScore(t *testing.T) {
 	e := newTabEval()
 	// Unlabelled — the classifier's real workload, but nothing to score against.
 	e.record(evalMsg("a@example.com", 0, nil, kind.Facts{Subject: "hi"}))
-	// Labelled, but the label maps to no tab — a mapping gap, not a classifier
+	// Labeled, but the label maps to no tab — a mapping gap, not a classifier
 	// problem, and counted apart from the line above for that reason.
 	e.record(evalMsg("b@example.com", 1, nil, kind.Facts{Subject: "hi"}))
 	// Ambiguous: labels spanning two tabs. Every answer is both right and wrong,
@@ -165,7 +165,7 @@ func TestTabEvalRuleAttributionSeparatesFiredFromScored(t *testing.T) {
 
 // TestTabEvalListIDReconciliationCountsEveryMessage. The reader's question is
 // "which of my mail is RFC list traffic", and answering it only for mail they
-// have already labelled would under-report the very population they are being
+// have already labeled would under-report the very population they are being
 // asked to reconsider.
 func TestTabEvalListIDReconciliationCountsEveryMessage(t *testing.T) {
 	list := kind.Facts{ListID: "Foo Discussion <foo.example.org>", Subject: "[foo] hello"}

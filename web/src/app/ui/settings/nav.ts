@@ -8,7 +8,7 @@
 // they close it (core/routes.ts withAcct, listRouteOf). Every navigation inside the
 // page that built a route from scratch would drop it, so opening an account and
 // pressing Escape would land the user on "all accounts" when they had been scoped
-// to one. Nothing would look broken; the list would simply be wider than they left
+// to one. Nothing would look broken; the list would be wider than they left
 // it, and `rememberedFrom` would then write that widening into the per-device
 // memory (app/routing.ts).
 //

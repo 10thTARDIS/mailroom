@@ -209,7 +209,7 @@ func (tx *UserTx) compactOneChangeLogType(ctx context.Context, t ObjectType, cut
 	}
 
 	// OldestKept is well-defined whether or not apply actually deletes
-	// anything: it is simply the earliest surviving row under NewFloor,
+	// anything: it is the earliest surviving row under NewFloor,
 	// computed against the rows that exist right now (report and apply agree
 	// on this number by construction).
 	var oldestKept *time.Time

@@ -198,7 +198,7 @@ const (
 	//
 	// Separate from capSearch, which advertises the query SYNTAX and its operators. That
 	// is a property of the search engine; this is stored state the user authored. A
-	// server with no search index still holds saved searches (they simply fail to run,
+	// server with no search index still holds saved searches (they fail to run,
 	// exactly as typing the same text would), so tying them to capSearch would make a
 	// broken index look like missing folders.
 	capSavedSearches = "urn:mailroom:savedsearches"
@@ -210,7 +210,7 @@ const (
 	// because tabs and labels are two ORTHOGONAL axes — tabs are message FUNCTION
 	// (decided from public RFC facts), labels are TOPIC (decided from identity and
 	// rules). A client that manages labels and knows nothing about tabs is a
-	// coherent client, and under capability.go's fail-closed rule it simply cannot
+	// coherent client, and under capability.go's fail-closed rule it cannot
 	// reach the tab surface. Folding tabs into capLabels would make "I support
 	// labels" mean two unrelated things.
 	capCategoryTabs = "urn:mailroom:categorytabs"
@@ -254,7 +254,7 @@ const (
 	// exactly the way tabs and labels are already two orthogonal axes rather
 	// than one mechanism doing both jobs (capCategoryTabs' own comment). A
 	// client that manages tabs or labels without knowing about the desk is a
-	// coherent client, and under capability.go's fail-closed rule it simply
+	// coherent client, and under capability.go's fail-closed rule it
 	// cannot reach this surface.
 	capDesk = "urn:mailroom:desk"
 	// capOutOfOffice is the out-of-office reply (#50): OutOfOffice/get, /set
@@ -365,7 +365,7 @@ type API struct {
 	// store is configured: /jmap/download then finds nothing and /jmap/upload
 	// says so.
 	blobs BlobStore
-	// baseCtx bounds long-lived handlers (the EventSource stream). Cancelling it
+	// baseCtx bounds long-lived handlers (the EventSource stream). Canceling it
 	// — main cancels it on SIGINT/SIGTERM — makes every open push connection
 	// unwind at once, so graceful shutdown is not held hostage by them.
 	baseCtx context.Context
@@ -380,7 +380,7 @@ type API struct {
 	// dispatch takes no timings at all.
 	onTiming func(RequestTiming)
 	// remoteAsks records one-off "show remote content" clicks so the proxy can
-	// honour §3c's second clause. Nil when the proxy is off.
+	// honor §3c's second clause. Nil when the proxy is off.
 	remoteAsks *remoteRequests
 	// proxy serves GET /jmap/proxy and, when enabled, makes bodyValues park a
 	// same-origin proxy reference INSTEAD of the sender's URL (ADR-026 §3b).
@@ -439,8 +439,8 @@ type API struct {
 	scanner ScannerHealth
 	// writebackNudge asks the sync runner to drain this user's queued writeback
 	// intents now rather than at the next scheduled pass (#581). Nil means no
-	// runner is wired (tests, a read-only deployment): the intents then simply
-	// wait for the poll, which is the behaviour every release before this had.
+	// runner is wired (tests, a read-only deployment): the intents then
+	// wait for the poll, which is the behavior every release before this had.
 	//
 	// ⚠ It must NOT block the response. The installed implementation returns
 	// immediately and does the work on its own goroutines under the runner's
@@ -539,7 +539,7 @@ func (a *API) SetScanner(sc ScannerHealth) { a.scanner = sc }
 
 // SetWritebackNudge installs the "drain the writeback queue now" signal (#581).
 // Wired in cmd/mailroom once the sync runner exists; nil leaves the pre-#581
-// behaviour, where a user's action reaches the provider at the next poll.
+// behavior, where a user's action reaches the provider at the next poll.
 func (a *API) SetWritebackNudge(f func(userID ulid.ULID)) { a.writebackNudge = f }
 
 // nudgeWriteback signals the runner, if one is wired. Safe to call on every

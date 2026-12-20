@@ -466,7 +466,7 @@ func TestSettingADefaultSnippetEmitsTheSiblingsRow(t *testing.T) {
 // ⚠ IT TAKES TWO RUNS TO SHOW, which is why review missed it. Run 1 clears the
 // $draft flag (ClearDraftFlag appends the row) and queues the expunge; if that
 // expunge dead-letters, the next sync re-discovers the Drafts copy and restores
-// its provenance — documented, intended behaviour. Run 2 finds the message
+// its provenance — documented, intended behavior. Run 2 finds the message
 // stranded again, drops that restored provenance (a `mailboxIds` change), and
 // ClearDraftFlag no-ops because is_draft is already false. Net effect of run 2
 // before this fix: a JMAP-visible mutation with zero Email rows.

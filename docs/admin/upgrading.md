@@ -108,7 +108,7 @@ Skip this on an instance first installed recently.
   in `.env`, move them to `secrets/mailroom_session_key.txt` and `secrets/mailroom_oidc_client_secret.txt`.
   The variables are no longer read.
 - **Remove the old DSN volume.** Instances deployed before DSNs stopped being written to disk keep
-  a stale plaintext copy of the database login in a volume. After the upgraded stack is healthy:
+  a stale plaintext copy of the database credentials in a volume. After the upgraded stack is healthy:
   `docker volume rm <project>_runtime-secrets` (`docker volume ls` shows the real name).
 - **`pg_stat_statements`.** Postgres must restart once to load it and `role-bootstrap-owner` must
   run again to create it. `docker compose up -d` does both when the compose file changed.

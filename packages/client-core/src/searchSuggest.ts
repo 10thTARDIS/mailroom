@@ -60,7 +60,7 @@ export interface Suggestion {
  *
  * The list is duplicated from the session's `operators` deliberately: the server names
  * them, but only a human can say what each is FOR, and a suggestion with no explanation
- * teaches nothing. If the server ever advertises one that is missing here it simply is
+ * teaches nothing. If the server ever advertises one that is missing here it is
  * not suggested — which is the safe direction, since suggesting an operator the server
  * does not implement would produce a query that silently matches nothing. */
 export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [
@@ -72,7 +72,7 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [
   { op: "subject:", detail: "words in the subject" },
   { op: "body:", detail: "words in the message" },
   { op: "label:", detail: "one of your labels" },
-  { op: "area:", detail: "an area of your desk" },
+  { op: "area:", detail: "an area of your Inbox" },
   { op: "list:", detail: "a mailing list" },
   { op: "is:", detail: "unread, flagged, snoozed, important…" },
   { op: "has:", detail: "attachment, pdf, image, unsubscribe…" },
@@ -95,7 +95,7 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [
  * The values `is:` takes. Fixed, because they are states the server implements
  * — specifically, states `internal/search/parse.go`'s `flagAtom` accepts. It
  * used to also offer `unflagged`, `snoozed` and `pinned`, none of which
- * `flagAtom` recognises (#623): typing one of those three, or choosing it from
+ * `flagAtom` recognizes (#623): typing one of those three, or choosing it from
  * this very suggestion list, produced a query the parser falls back to `None{}`
  * for — a suggestion that always searched for nothing. suggest_vocab_test.go
  * (internal/search) reads this array and asserts every value it lists is one

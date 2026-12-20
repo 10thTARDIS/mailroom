@@ -17,7 +17,7 @@ import (
 // This file WRITES NOTHING. It is the report that has to exist before the bulk
 // import does (CLAUDE.md: "build the report before the fix"), and it is the
 // only thing the wizard's first screen renders. That constraint is why it does
-// not call ListAreas or ListLabels: both MATERIALISE — ListAreas creates the
+// not call ListAreas or ListLabels: both MATERIALIZE — ListAreas creates the
 // default area plan, and its change_log rows, on first contact — and a census
 // that quietly created five areas the first time somebody looked at it would
 // be a report with a side effect, which is the thing the discipline exists to
@@ -90,7 +90,7 @@ type FolderCensus struct {
 // That is acceptable ONLY because the client shows the counts beside the word:
 // DistinctSenders, DistinctDomains, SendersFor90 and BulkShare are all on the
 // row, so a wrong word is visible rather than authoritative, and the user's
-// decision rests on the numbers. Do not add a behaviour that depends on the
+// decision rests on the numbers. Do not add a behavior that depends on the
 // word alone.
 const (
 	// ShapeEmpty is a folder with no live mail at all — reported, never
@@ -411,13 +411,13 @@ func (tx *UserTx) censusExistingNames(ctx context.Context, out []FolderCensus) e
 
 // labelIDsByLowerName reads app.labels directly rather than through ListLabels
 // — it needs only (lower(name) -> id) and the projection ListLabels builds
-// (keyword atoms, tabs, colours) is work the census never looks at.
+// (keyword atoms, tabs, colors) is work the census never looks at.
 func (tx *UserTx) labelIDsByLowerName(ctx context.Context) (map[string]ulid.ULID, error) {
 	return tx.idsByLowerName(ctx, `SELECT id, name FROM app.labels WHERE user_id = $1`, "labels")
 }
 
 // areaIDsByLowerName reads app.areas DIRECTLY, and deliberately not through
-// ListAreas: that call MATERIALISES the default area plan (and appends its
+// ListAreas: that call MATERIALIZES the default area plan (and appends its
 // change_log rows) on first contact, and the census must write nothing at all.
 func (tx *UserTx) areaIDsByLowerName(ctx context.Context) (map[string]ulid.ULID, error) {
 	return tx.idsByLowerName(ctx, `SELECT id, name FROM app.areas WHERE user_id = $1`, "areas")

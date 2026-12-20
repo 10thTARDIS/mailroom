@@ -56,7 +56,7 @@ func newSourceHarness(t *testing.T) *sourceHarness {
 }
 
 // seedIndexUser creates a minimal user (no account/mailbox — IndexMessages
-// does not require one; attachIndexProvenance simply finds none) with the
+// does not require one; attachIndexProvenance finds none) with the
 // change machinery at seq 0/floor 0, then inserts the given subjects as
 // blob-backed messages with their own change_log 'created' rows starting at
 // seq 1.

@@ -18,7 +18,7 @@ import (
 // provider is refusing THIS SERVER's client registration (operator_error, the
 // operator's to fix). A held submission stays 'scheduled'; its smtp_response
 // carries one of the two fixed reasons below, which is how SubmissionHeldKind
-// (and so EmailSubmission.mailroomHeld) recognises it. Only the server writes
+// (and so EmailSubmission.mailroomHeld) recognizes it. Only the server writes
 // these strings.
 
 // HeldReconnectReason is the stored reason for a submission waiting on its

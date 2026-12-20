@@ -13,7 +13,7 @@ package api
 //     because the client decides which picker offers a snippet from exactly those two;
 //   - an UPDATE IS A FULL OBJECT and is treated as one, so a save that omits a field
 //     clears it rather than silently keeping the old value. That is the deal ADR-017
-//     makes with the client, and a half-honoured full-object write is the #170 bug
+//     makes with the client, and a half-honored full-object write is the #170 bug
 //     wearing a different hat;
 //   - a refused write comes back as a `notCreated`/`notUpdated` SetError with the
 //     offending property named, not as a method error that takes the whole request
@@ -284,8 +284,8 @@ func TestComposeSnippetDuplicateNameDoesNotPoisonTheBatch(t *testing.T) {
 }
 
 // HTML a snippet or an identity signature carries is inserted into the composer
-// (ADR-051), so it is sanitised like a draft body, both when it is written and when
-// it is read: a row stored before writes were sanitised must not be served raw.
+// (ADR-051), so it is sanitized like a draft body, both when it is written and when
+// it is read: a row stored before writes were sanitized must not be served raw.
 const hostileSigHTML = `<p>hi <b>there</b></p><img src="https://evil.example/t.png" onerror="alert(1)"><script>alert(2)</script>`
 
 func assertSanitisedSignature(t *testing.T, what, got string) {

@@ -15,7 +15,7 @@
 //  1. A display name that is itself an address. `From: "security@bank.example"
 //     <attacker@evil.example>` renders, in a list that shows the display name
 //     alone, as `security@bank.example` — a true-looking statement of an identity
-//     that is not this message's. Nothing is escaped wrongly; the row is simply
+//     that is not this message's. Nothing is escaped wrongly; the row is
 //     showing an attacker-chosen string in the place a user reads as "who".
 //
 //  2. A bidirectional control character. U+202E RIGHT-TO-LEFT OVERRIDE and its

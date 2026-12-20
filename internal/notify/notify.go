@@ -15,7 +15,7 @@
 //     every-message mode is silenced too — quiet hours are per USER, a
 //     statement about the person's night, not about one phone.
 //  3. Otherwise the device's MODE picks the count:
-//     all                every new message (today's behaviour and the default)
+//     all                every new message (today's behavior and the default)
 //     above_line         above the desk's line, or marked important by a rule
 //     vip                from a VIP
 //     above_line_or_vip  either
@@ -57,7 +57,7 @@ type Counts struct {
 // NeedsBreakdown reports whether deciding for these modes, with quiet hours
 // in force or not right now, needs anything beyond the plain count — so a
 // user with every device in every-message mode outside quiet hours costs no
-// extra query at all (today's behaviour, at today's cost).
+// extra query at all (today's behavior, at today's cost).
 func NeedsBreakdown(modes []Mode, quietNow bool) bool {
 	if quietNow {
 		return true
@@ -73,7 +73,7 @@ func NeedsBreakdown(modes []Mode, quietNow bool) bool {
 // Decide returns how many new messages a device in mode m is told about, given
 // the batch's counts and whether quiet hours are active right now. Zero means
 // send nothing. An unknown mode is treated as every message: the column's
-// CHECK makes it unreachable, and failing open to today's behaviour is the
+// CHECK makes it unreachable, and failing open to today's behavior is the
 // one choice that cannot lose a notification someone relied on.
 func Decide(m Mode, c Counts, quietNow, allowVIPWhenQuiet bool) int {
 	if quietNow {

@@ -75,7 +75,7 @@ export function htmlBodyTruncated(src: BodySource): boolean {
 /** A text/plain value, unflowed when the part is marked format=flowed (RFC
  * 3676, #890) so its soft wraps reflow on a narrow screen. The parameter is
  * case-insensitive here even though the server already lower-cases it: a part
- * fetched before the server understood the parameters simply has none. */
+ * fetched before the server understood the parameters has none. */
 function plainValue(p: EmailBodyPart, value: string): string {
   return typeOf(p) === "text/plain" && (p.format ?? "").toLowerCase() === "flowed"
     ? unflow(value, p.delSp === true)

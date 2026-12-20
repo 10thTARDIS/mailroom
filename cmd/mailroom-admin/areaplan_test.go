@@ -176,7 +176,7 @@ func TestDiffAreaPlanPositionChangeAloneIsAnUpdate(t *testing.T) {
 }
 
 // TestDiffAreaPlanStripsFeedsTheDefaultPlanHolds: the case the operator hits
-// on day one. The default plan (one area per tab) is materialised on first
+// on day one. The default plan (one area per tab) is materialized on first
 // contact, so the stored Primary and Updates areas already hold tab:primary
 // and tab:updates. A plan that gives those tabs to Personal and News, and
 // never mentions Primary or Updates, must take the tabs away from the kept

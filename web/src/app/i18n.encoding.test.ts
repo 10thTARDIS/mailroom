@@ -3,7 +3,7 @@
 // NO REPLACEMENT CHARACTERS IN THE INTERFACE'S WORDS. A dash once arrived as
 // U+FFFD ("Nothing remembered \uFFFD every message…") and shipped in Settings
 // for months: the string compiled, rendered, and read as garbage. The source is
-// checked, not the rendered strings, so a broken byte anywhere in the catalogue
+// checked, not the rendered strings, so a broken byte anywhere in the catalog
 // fails here.
 
 import { describe, expect, it } from "vitest";

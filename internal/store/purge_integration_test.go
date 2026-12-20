@@ -608,7 +608,7 @@ func TestMoveThatAlsoNamesTrashStaysTrashed(t *testing.T) {
 //
 // The mechanism is already in the schema: writeback_intents.message_id has a
 // foreign key with ON DELETE CASCADE, and HardDeleteMessage deletes the message
-// row BEFORE reclaiming the blob. The append path simply never set the column.
+// row BEFORE reclaiming the blob. The append path never set the column.
 //
 // Observed before the fix, on a real instance: every append intent
 // and expunge intent had a NULL message_id, while the flag/keyword/

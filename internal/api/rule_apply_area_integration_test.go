@@ -28,7 +28,7 @@ import (
 	"mailroom/internal/store"
 )
 
-// defaultAreas materialises the user's default area plan and returns it by
+// defaultAreas materializes the user's default area plan and returns it by
 // name — Primary at position 0 and Updates after Promotions, as shipped.
 func (h *apiHarness) defaultAreas(t *testing.T, f apiFixture) map[string]store.AreaView {
 	t.Helper()

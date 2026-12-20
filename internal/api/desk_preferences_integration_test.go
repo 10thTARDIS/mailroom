@@ -209,7 +209,7 @@ func TestClientPreferencesPerFamily(t *testing.T) {
 
 // READING COMFORT OVER THE WIRE (#514, migration 00052): the two new fields
 // round-trip, a value outside either enum is refused by NAME, and a row that
-// was materialised before the migration reads the defaults rather than an
+// was materialized before the migration reads the defaults rather than an
 // empty string.
 func TestClientPreferencesReadingComfort(t *testing.T) {
 	h := newAPIHarness(t)
@@ -230,7 +230,7 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 		return "", nil
 	}
 
-	// ---- the defaults are today's behaviour ------------------------------
+	// ---- the defaults are today's behavior ------------------------------
 	//
 	// A fresh row must read `m` / `oneLine`: the migration's job was to add two
 	// settings without changing what anybody is already looking at, and a
@@ -286,7 +286,7 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 		t.Errorf("textSize = %q after a refused patch, want xl", got)
 	}
 
-	// ---- a row materialised BEFORE the migration --------------------------
+	// ---- a row materialized BEFORE the migration --------------------------
 	//
 	// ⚠ THIS IS THE CASE `ALTER TABLE ... ADD COLUMN NOT NULL DEFAULT` EXISTS
 	// TO COVER, and it is the one an integration test against a fully migrated

@@ -177,7 +177,7 @@ func feedKey(f AreaFeed) string {
 	return "label:" + f.LabelID.String()
 }
 
-// ListAreas returns every area for the caller in position order, MATERIALISING
+// ListAreas returns every area for the caller in position order, MATERIALIZING
 // the default plan (one area per category tab) on first call — see
 // materialiseDefaultAreas.
 func (tx *UserTx) ListAreas(ctx context.Context) ([]AreaView, error) {
@@ -194,7 +194,7 @@ func (tx *UserTx) ListAreas(ctx context.Context) ([]AreaView, error) {
 }
 
 // GetAreas returns the area projections for the requested ids (RLS-scoped),
-// also materialising first so a client that syncs by id before ever listing
+// also materializing first so a client that syncs by id before ever listing
 // does not see an empty account (the same reasoning GetCategoryTabs gives).
 // Ids not returned were not found.
 func (tx *UserTx) GetAreas(ctx context.Context, ids []ulid.ULID) ([]AreaView, error) {
@@ -689,7 +689,7 @@ func (tx *UserTx) DeleteArea(ctx context.Context, id ulid.ULID) (found bool, err
 // keeps the naming in the one place AreaConfig (areas_resolve.go) and the
 // agreement test both already depend on.
 //
-// LABEL REUSE, NOT A SECOND "PROMOTIONS": an operator who labelled mail by
+// LABEL REUSE, NOT A SECOND "PROMOTIONS": an operator who labeled mail by
 // hand before areas ever existed plausibly already has a label named
 // Promotions or Social. Minting a fresh label of the same name would either
 // collide with labels' UNIQUE (user_id, name) outright, or — worse, where the
@@ -722,7 +722,7 @@ func (tx *UserTx) materialiseDefaultAreas(ctx context.Context) error {
 		}
 
 		// ON CONFLICT (user_id, label_id) is the whole concurrency story: two
-		// callers materialising the SAME user resolve the SAME label id
+		// callers materializing the SAME user resolve the SAME label id
 		// (labelForAreaName is itself insert-or-get), so they collide HERE
 		// rather than on the area name, and the loser's INSERT inserts
 		// nothing — no rollback, nothing to retry.
@@ -789,9 +789,9 @@ func (tx *UserTx) labelForAreaName(ctx context.Context, name string, t tabs.Tab)
 	if !errors.Is(err, ErrLabelNameTaken) {
 		return ulid.ULID{}, fmt.Errorf("store: create label for area %q: %w", name, err)
 	}
-	// Raced with a concurrent materialisation (or an exact-case label created
+	// Raced with a concurrent materialization (or an exact-case label created
 	// between the case-insensitive lookup above and this INSERT): the name now
-	// exists, so read it back instead of failing the whole materialisation.
+	// exists, so read it back instead of failing the whole materialization.
 	var raced string
 	if rerr := tx.tx.QueryRow(ctx,
 		`SELECT id FROM app.labels WHERE user_id = $1 AND name = $2`,

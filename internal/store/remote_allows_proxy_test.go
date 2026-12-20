@@ -180,7 +180,7 @@ func TestProxyMatchRefusesUnusableGrants(t *testing.T) {
 	// that cannot match a given loop's rule proves nothing about that loop. The
 	// first version used one address-shaped value for both; probing spliced
 	// "unknown kinds match too" into the DOMAIN loop and the test stayed green,
-	// because "news@example.com" can never normalise as a domain and so could
+	// because "news@example.com" can never normalize as a domain and so could
 	// not have matched there however broken the kind check was.
 	t.Run("unknown kind whose value is a valid ADDRESS", func(t *testing.T) {
 		allows := allowsFor([2]string{"everything", "news@example.com"})

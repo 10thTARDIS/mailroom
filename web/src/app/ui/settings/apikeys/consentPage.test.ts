@@ -8,12 +8,12 @@
 // output is committed as golden files (internal/oauthserver/testdata, checked
 // byte for byte by the Go tests), and this runs axe, the project's pinned
 // engine, over those exact files, as whole pages: landmarks, one h1, the
-// document title and language, every control labelled, and the rest of WCAG 2 A/AA.
+// document title and language, every control labeled, and the rest of WCAG 2 A/AA.
 //
 // WHAT jsdom CANNOT SEE, said here so the claim is as big as the check: it has
-// no layout, so colour contrast and target size are not measured. Contrast is
+// no layout, so color contrast and target size are not measured. Contrast is
 // checked on the page's palette by the Go test TestConsentPaletteContrast
-// (both colour schemes, WCAG AA); the browser accessibility lane measures the
+// (both color schemes, WCAG AA); the browser accessibility lane measures the
 // real rendering.
 //
 // THE CONTROLS: a page that breaks one rule at a time must be reported by the

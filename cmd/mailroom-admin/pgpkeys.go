@@ -361,7 +361,7 @@ func runPGPBind(ctx context.Context, args []string) error {
 // ⚠ THE HASH IS COMPUTED HERE, FROM THE BOUND IDENTITY'S OWN ADDRESS, and the
 // path built from it is printed. Publication's characteristic failure is not an
 // error, it is silence: a key published under the wrong directory name commits
-// cleanly, reports success, and is simply never found by anyone. The operator
+// cleanly, reports success, and is never found by anyone. The operator
 // cannot check that from a "published" message — they can check it by fetching
 // the URL below. So the URL is the output, and store.PublishKey independently
 // re-derives the same hash and refuses a mismatch.

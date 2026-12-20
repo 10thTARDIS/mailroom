@@ -72,7 +72,7 @@ func (p Peer) MatchesFrom(fromAddr string) bool {
 // `Autocrypt:` header the message carries, in order.
 //
 // It returns ErrIgnore for the cases Level 1 says are not usable, and a nil
-// error with ok=false when the message simply has no Autocrypt header. Callers
+// error with ok=false when the message has no Autocrypt header. Callers
 // treat both as "no key here" — the split exists so a report can tell "nobody
 // sends Autocrypt" from "senders do and we reject them", which are very
 // different findings.
@@ -81,7 +81,7 @@ func Parse(values []string) (Peer, bool, error) {
 		return Peer{}, false, nil
 	}
 	// ⚠ MORE THAN ONE HEADER MEANS IGNORE ALL OF THEM, per Level 1. Picking the
-	// first would let a sender append a second header that some clients honour
+	// first would let a sender append a second header that some clients honor
 	// and others don't, so two parties end up with different keys for the same
 	// person — the disagreement is the attack, not either key.
 	if len(values) > 1 {

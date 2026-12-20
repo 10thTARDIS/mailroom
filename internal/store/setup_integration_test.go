@@ -55,7 +55,7 @@ type setupFixture struct {
 
 	// updatesArea is an area fed by tab:updates, and updatesLabel is its own
 	// label. It exists so the INBOX arm of the apply has something to do: an
-	// INBOX message is labelled with its OWN RESOLVED AREA's label, and with no
+	// INBOX message is labeled with its OWN RESOLVED AREA's label, and with no
 	// tab-fed area at all that path would be exercised by nothing.
 	updatesArea  ulid.ULID
 	updatesLabel ulid.ULID
@@ -160,7 +160,7 @@ func newSetupFixture(t *testing.T) *setupFixture {
 	}
 
 	// The tab-fed area, created DIRECTLY (not through ListAreas, which would
-	// materialise the whole default plan and change every count in this file).
+	// materialize the whole default plan and change every count in this file).
 	ctx := context.Background()
 	if err := f.s.UserTx(ctx, f.userID, func(tx *UserTx) error {
 		// Position 1, after the area seedUser already seeds at position 0: area
@@ -220,7 +220,7 @@ func (f *setupFixture) provenance(t *testing.T, msg, mailbox ulid.ULID) {
 }
 
 // scan reads one value as the SUPERUSER (introspection only — every assertion
-// about behaviour goes through the app role).
+// about behavior goes through the app role).
 func (f *setupFixture) scan(t *testing.T, dst any, query string, args ...any) {
 	t.Helper()
 	if err := f.h.super.QueryRow(context.Background(), query, args...).Scan(dst); err != nil {
@@ -228,9 +228,9 @@ func (f *setupFixture) scan(t *testing.T, dst any, query string, args ...any) {
 	}
 }
 
-// plan is the mixed plan every test here uses: A labelled into a NEW area, B
-// labelled with NO area at all, C left completely alone, D brought to the desk,
-// INBOX labelled and archived.
+// plan is the mixed plan every test here uses: A labeled into a NEW area, B
+// labeled with NO area at all, C left completely alone, D brought to the desk,
+// INBOX labeled and archived.
 func (f *setupFixture) plan() SetupPlan {
 	return SetupPlan{
 		WindowDays: setupWindowDays,
@@ -317,11 +317,11 @@ func TestMailboxCensus(t *testing.T) {
 		}
 	}
 
-	// THE CENSUS MUST NOT HAVE MATERIALISED ANYTHING — it is a report. Compared
+	// THE CENSUS MUST NOT HAVE MATERIALIZED ANYTHING — it is a report. Compared
 	// against the count taken before the call rather than a hardcoded baseline,
 	// because the fixture's own area count is not the property under test: what
 	// matters is that the number did not MOVE. (Going through ListAreas or
-	// GetAreas instead of reading app.areas directly would have materialised the
+	// GetAreas instead of reading app.areas directly would have materialized the
 	// five-area default plan here, and its change rows with it.)
 	var areasAfter int
 	f.scan(t, &areasAfter, `SELECT count(*) FROM app.areas WHERE user_id=$1`, f.u.ID)
@@ -360,7 +360,7 @@ func TestSetupPreview(t *testing.T) {
 		{"Folder B", f.folderB, SetupActionLabelArchive, 20, 20, 20, 0},
 		{"Folder C", f.folderC, SetupActionLeave, 10, 0, 0, 0},
 		{"Folder D", f.folderD, SetupActionBringToDesk, 13, 13, 0, 13},
-		// INBOX: three older messages, all archived, but only ONE labelled — the
+		// INBOX: three older messages, all archived, but only ONE labeled — the
 		// other two resolve to no area at all (Needs sorting), and day-one does
 		// not invent a filing for them.
 		{"INBOX", f.inboxID, SetupActionLabelArchive, 3, 1, 3, 0},
@@ -570,7 +570,7 @@ func TestSetupApplyToCompletion(t *testing.T) {
 	}
 
 	// AREAS ARE LABELS: a message carrying the folder label resolves INTO the
-	// area the run created for it. This is the check that day-one's labelling and
+	// area the run created for it. This is the check that day-one's labeling and
 	// the desk's own resolver agree.
 	var areaA ulid.ULID
 	var areaAStr string
@@ -666,8 +666,8 @@ func TestSetupApplyToCompletion(t *testing.T) {
 	}
 
 	// EXACTLY ONE Email `updated` change row per touched message — not two for a
-	// message that was both labelled and moved, and not zero for one that was
-	// only labelled.
+	// message that was both labeled and moved, and not zero for one that was
+	// only labeled.
 	touched := append(append([]ulid.ULID{}, quiet...), f.messagesIn[f.folderD]...)
 	rows, err := f.h.super.Query(ctx, `
 		SELECT object_id, count(*) FROM app.change_log
@@ -783,7 +783,7 @@ func TestSetupArchivedMailIsOffTheDesk(t *testing.T) {
 
 	// The tabbed older INBOX message is the subject: give it a below-the-line
 	// score so it is a genuine drawer candidate, and let the desk preferences
-	// materialise at their defaults (threshold 0.5, 30-day drawer).
+	// materialize at their defaults (threshold 0.5, 30-day drawer).
 	mustExec(t, f.h, `INSERT INTO app.triage_scores (user_id, message_id, score, model_version)
 		VALUES ($1,$2,0.1,'v0')`, f.u.ID, f.inboxOlderTabbed.String())
 
@@ -866,7 +866,7 @@ func TestSetupArchivedMailIsOffTheDesk(t *testing.T) {
 	// THE TOTAL MOVES TWO WAYS IN ONE RUN, and both are exact. The three INBOX
 	// messages outside the window LEAVE the desk (desk_archived_at — the
 	// property under test). Folder D's thirteen ARRIVE: bringToDesk gives them a
-	// canonical placement in INBOX, and the desk honours canonical placement the
+	// canonical placement in INBOX, and the desk honors canonical placement the
 	// moment it is written, as every other view does (#648 follow-up).
 	//
 	// ⚠ THIS USED TO ASSERT THAT THE TOTAL DROPPED, which was only true while the
@@ -1211,7 +1211,7 @@ func TestDeskPreferencesSetupCompletedAt(t *testing.T) {
 	u := seedUser(t, h.super, "setupdone-"+NewULID().String())
 	userID := mustULID(t, u.ID)
 
-	// A login materialising its preferences AFTER migration 00050 starts out
+	// A login materializing its preferences AFTER migration 00050 starts out
 	// NULL: it has not been through day-one, so the desk opens to setup.
 	var prefs DeskPreferences
 	var afterCreate int64
@@ -1308,7 +1308,7 @@ func isSetupPlanInvalid(err error) bool { return errors.Is(err, ErrSetupPlanInva
 
 // A folder the user leaves unnamed in the plan takes the provider's folder name
 // as its label. That name is not the user's typing and may carry control or bidi
-// characters: it is sanitised into a clean label, and a folder whose name is
+// characters: it is sanitized into a clean label, and a folder whose name is
 // ONLY such characters is refused with a request for a labelName.
 //
 // NEGATIVE CONTROL: with textcheck.SanitizeName removed from the default, the

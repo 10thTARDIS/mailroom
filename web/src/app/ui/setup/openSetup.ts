@@ -9,7 +9,7 @@
 //
 //   too eager  — a wizard over somebody's mail on a login that is already set
 //                up, or before the mailboxes have loaded (which would offer to
-//                act on a folder list that is simply not there yet, and say
+//                act on a folder list that is not there yet, and say
 //                "Found 0 messages in 0 folders" while doing it, #176);
 //   too shy    — a fresh login lands on an empty desk with no folders feeding
 //                it and no explanation, which is the whole problem #446 exists

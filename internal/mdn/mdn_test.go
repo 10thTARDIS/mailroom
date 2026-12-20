@@ -223,7 +223,7 @@ func TestParseNotAnMDN(t *testing.T) {
 	}
 }
 
-// A malformed MDN is recognised but not Complete, so it is never recorded and
+// A malformed MDN is recognized but not Complete, so it is never recorded and
 // the message stays ordinary mail. None of these may panic.
 func TestParseMalformedDegrades(t *testing.T) {
 	cases := map[string]string{

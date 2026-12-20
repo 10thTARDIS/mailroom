@@ -14,7 +14,7 @@ import (
 //
 // ⚠ IT IS PAGED, NOT A SINGLE QUERY, and that is the whole reason this exists
 // rather than a `SELECT *`. The importer streams — "a 25 GB Takeout costs the
-// memory of ONE message, not of the archive" — and an exporter that materialised
+// memory of ONE message, not of the archive" — and an exporter that materialized
 // every row first would be the asymmetric half of a round trip: fine on the
 // a small mailbox, and fatal on the archive the import path was
 // deliberately built to survive.

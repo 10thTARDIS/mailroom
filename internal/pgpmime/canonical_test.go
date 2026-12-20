@@ -52,7 +52,7 @@ func TestCanonicalizeIsExact(t *testing.T) {
 }
 
 // TestCanonicalizeIsIdempotent is the property verification actually depends
-// on: the recipient canonicalises a part that has already been through this
+// on: the recipient canonicalizes a part that has already been through this
 // once. If the two runs disagree, every signature fails at the far end and
 // nowhere here.
 func TestCanonicalizeIsIdempotent(t *testing.T) {

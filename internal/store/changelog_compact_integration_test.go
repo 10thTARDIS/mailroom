@@ -422,7 +422,7 @@ func TestCompactChangeLogRLSIsolation(t *testing.T) {
 
 	// Both fixture users' seeded Email rows (seq 1,2) are backdated so both
 	// are equally eligible — isolation must come from user scoping, not from
-	// B simply not qualifying.
+	// B not qualifying.
 	for _, u := range []string{a.ID, b.ID} {
 		if _, err := h.super.Exec(ctx, `
 			UPDATE app.change_log SET created_at = now() - interval '100 days'

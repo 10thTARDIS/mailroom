@@ -46,9 +46,9 @@ var ErrLabelNotFound = errors.New("store: label not found")
 // ErrNameInvalid is returned when a label or area name has nothing usable left
 // after textcheck.SanitizeName (empty, or only control and invisible characters).
 // THE STORE IS THE BACKSTOP for names: whatever path a name arrives by (the API,
-// day-one, the CLI, a job), it is sanitised here, so a name saved in this
+// day-one, the CLI, a job), it is sanitized here, so a name saved in this
 // database never carries a control or bidi character. The API refuses a TYPED
-// bad name first, with a clear error; this sanitises rather than refuses so a
+// bad name first, with a clear error; this sanitizes rather than refuses so a
 // name that is not the user's typing (a provider's folder name, a plan stored
 // before this check) still goes through.
 var ErrNameInvalid = errors.New("store: name is empty or has no usable characters")

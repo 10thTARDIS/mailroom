@@ -145,7 +145,7 @@ export function TheLine({
     if (!mine) return;
     ev.preventDefault();
     // Stopped so the shell's chain does not ALSO act: Escape would otherwise close
-    // the open message as well as cancelling the pending line, and the arrows would
+    // the open message as well as canceling the pending line, and the arrows would
     // reach the grid and move the cursor (ui/Shell.tsx).
     ev.stopPropagation();
     if (busy) return;

@@ -76,7 +76,7 @@ var appTables = []string{
 // rows" — their rows exist only where app.current_user_id() IS NULL. They
 // cannot join appTables, whose suites seed per-user rows and query user_id, so
 // they are listed here instead. TableInventoryComplete counts them, test 6 pins
-// the shape that makes the exemption safe, and each has its own behavioural
+// the shape that makes the exemption safe, and each has its own behavioral
 // isolation test:
 //
 //	pgp_root_check   pgp_root_check_integration_test.go (#525)
@@ -360,7 +360,7 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 		NewULID().String(), u.ID, "smart-"+tag, "from:"+tag+"-watched@example.net is:unread")
 
 	// One category tab row (#219), so the RLS inventory covers app.category_tabs.
-	// Seeded rather than left to store.ListCategoryTabs's lazy materialisation: the
+	// Seeded rather than left to store.ListCategoryTabs's lazy materialization: the
 	// isolation suite reads these tables directly and must find a row that exists
 	// before any code path runs, not one a later test happens to create.
 	exec(`INSERT INTO app.category_tabs (id, user_id, tab, enabled, position)

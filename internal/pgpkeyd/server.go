@@ -202,7 +202,7 @@ func writeError(w http.ResponseWriter, log *slog.Logger, err error) {
 	_ = json.NewEncoder(w).Encode(pgpwire.ErrorBody{Error: werr})
 }
 
-// Serve listens on the Unix socket and serves h until ctx is cancelled.
+// Serve listens on the Unix socket and serves h until ctx is canceled.
 //
 // The socket is the boundary's access control: it is created 0600 and owned by
 // the process's own uid, so WHO MAY CONNECT is enforced by the kernel rather
@@ -217,7 +217,7 @@ func Serve(ctx context.Context, socketPath string, h http.Handler, log *slog.Log
 	if err != nil {
 		return fmt.Errorf("pgpkeyd: listen %q: %w", socketPath, err)
 	}
-	// Listen honours the process umask, which is not ours to assume. Narrow it
+	// Listen honors the process umask, which is not ours to assume. Narrow it
 	// explicitly, and fail rather than serve on a socket anyone could reach.
 	if err := os.Chmod(socketPath, 0o600); err != nil {
 		_ = ln.Close()

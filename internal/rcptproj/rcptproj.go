@@ -125,7 +125,7 @@ func fold(s string) string {
 // rejects NUL and invalid UTF-8, and the input is sender-controlled.
 func clip(s string, runes int) string {
 	s = strings.ToValidUTF8(strings.ReplaceAll(s, "\x00", ""), "\uFFFD")
-	// Cut at the byte offset of the rune limit, without materialising the whole
+	// Cut at the byte offset of the rune limit, without materializing the whole
 	// (sender-controlled, possibly megabyte) string as runes.
 	n := 0
 	for i := range s {

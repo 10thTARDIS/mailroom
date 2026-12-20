@@ -275,7 +275,7 @@ export function quotedText(parent: EffectiveEmail | null): string {
 /**
  * THE QUOTE'S FORMATTED FORM (ADR-051 §7, #92), or null when the quote stays the
  * plain one. Built from the HTML body value the server returned, which the
- * reader's sanitiser has already been through — never from a raw part.
+ * reader's sanitizer has already been through — never from a raw part.
  *
  * Null (today's escaped plain-text quote) for:
  *   - an original with no HTML body (`htmlBodyOf` is "");
@@ -621,7 +621,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
 
   /**
    * THE FORMATTED QUOTE, AS THE EDITOR READS IT. The seed string is reader-
-   * sanitised HTML this module has thinned; the editor's schema then drops what it
+   * sanitized HTML this module has thinned; the editor's schema then drops what it
    * does not define. Until the first edit the composer would still hold the
    * SEED, and an autosave or a send with no edit would put that, not the editor's
    * document, in the draft. So once the editor exists, an untouched formatted
@@ -1249,7 +1249,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       // The periodic save waits while an untouched formatted quote is still the raw
       // seed (an edit to the subject or recipients in the first moments would
       // otherwise save it). A flush on blur or close still saves, so no edit is
-      // lost: the server sanitises the body and reopening runs it through the editor.
+      // lost: the server sanitizes the body and reopening runs it through the editor.
       if (!onBlur && editorPendingRef.current) return;
       const snap = snapshotRef.current;
       const decision = autosaveDecision({
@@ -1415,7 +1415,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
    * trapsFocus): while the composer has the main area or the whole phone screen,
    * Tab must not walk out of it into a list nobody can see. In the PANE placement
    * the list is visibly beside the composer and Tab reaches it, which is the
-   * behaviour the layout promises.
+   * behavior the layout promises.
    */
   const trap = trapsFocus(placement);
   useEffect(() => {
@@ -1588,7 +1588,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     /**
      * UNDO SEND. Nothing else to reverse, even after Send & archive (#648): the
      * server archives only once the message has actually been sent, and a
-     * cancelled submission never is — so there is no archive to put back.
+     * canceled submission never is — so there is no archive to put back.
      */
     const unsend = async (): Promise<boolean> => {
       if (!submissionId) return false;

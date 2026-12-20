@@ -21,7 +21,7 @@ describe("gotoTarget", () => {
   it("makes `g 0` all accounts — a choice, not an absence", () => {
     // `acct: null` IS the widening, and the caller writes it to the per-device
     // memory outright, because "all accounts" cannot be read back off a route
-    // that simply carries no account.
+    // that carries no account.
     expect(gotoTarget("0", TWO)).toEqual({ kind: "scope", acct: null });
     // ...and it works with no accounts at all, which is what a fresh login is.
     expect(gotoTarget("0", [])).toEqual({ kind: "scope", acct: null });

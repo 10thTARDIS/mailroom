@@ -83,7 +83,7 @@ func TestUserKeyGetAndCrossUser(t *testing.T) {
 
 	// Negative control: the raw JSON carries none of the private material,
 	// however it might be spelled, nor its base64 form — nor the public key's,
-	// which this method also never serialises.
+	// which this method also never serializes.
 	rawStr := string(mustJSON(t, res))
 	forbidden := []string{
 		"privateKey", "private_key_ct", "dekId", "dek_id", "publicKey", "public_key",

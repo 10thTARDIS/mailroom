@@ -29,7 +29,7 @@ const (
 )
 
 // SetPlanCacheMode sets plan_cache_mode for the REST OF THIS TRANSACTION ONLY
-// (set_config with is_local = true, the parameterised form of SET LOCAL), so a
+// (set_config with is_local = true, the parameterized form of SET LOCAL), so a
 // pooled connection can never carry the mode into another request. Only the
 // three PlanCacheMode values are accepted. It applies to statements pgx has
 // prepared (its default statement cache): the mode is read when a prepared

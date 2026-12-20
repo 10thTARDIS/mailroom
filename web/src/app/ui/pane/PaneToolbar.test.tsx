@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 
 // REPLY ALL IS ON THE BAR AT EVERY WIDTH (#798, then the v1.105 review). The
-// phone's row once moved Reply all to the top of More, because six labelled
+// phone's row once moved Reply all to the top of More, because six labeled
 // buttons made it 416 px wide. A small desktop window is a phone to this code, so
 // a desktop user lost Reply all just by narrowing the window. The phone's row now
 // keeps all five actions as icons (named, so a screen reader still hears the word),
@@ -73,7 +73,7 @@ function openMore(): HTMLButtonElement[] {
 describe("PaneToolbar: Reply all on every device", () => {
   it("is on the phone's row, with all seven actions as named icons", () => {
     render(true);
-    expect(rowLabels()).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important", "More ▾"]);
+    expect(rowLabels()).toEqual(["Archive", "Star", "Snooze", "Reply", "Reply all", "Mark as important", "Not important", "More ▾"]);
     const replyAll = rowButton("Reply all");
     expect(replyAll?.classList.contains("is-icon")).toBe(true);
     expect(replyAll?.getAttribute("title")).toBe("Reply all");

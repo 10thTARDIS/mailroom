@@ -6,7 +6,7 @@
 // link to (the label menu, the snooze menu, the command palette).
 //
 // This was the bottom two-thirds of App.tsx and is transplanted, not rewritten:
-// the behaviour of every verb here is the behaviour it had. Two things did
+// the behavior of every verb here is the behavior it had. Two things did
 // change, and both are the point of the issue:
 //
 //   * WHICH MESSAGE IS OPEN IS NOW THE URL (`?m=<id>`), not local state. So a
@@ -162,7 +162,7 @@ export function ListRoute(): JSX.Element {
     setBulkRun(null);
     setCursor(null);
     // The batch-triage results belong to the queue that was on screen (#176).
-    // Keeping them would show "24 labelled Information" above a group in some
+    // Keeping them would show "24 labeled Information" above a group in some
     // other view that happens to share a key.
     setQueueBatch(null);
     setGroupOutcomes([]);
@@ -303,7 +303,7 @@ export function ListRoute(): JSX.Element {
     }
   }, [sync, view, pushToast]);
 
-  /** Note that a verb was just applied to these ids, when they are the
+  /** Records that a verb was just applied to these ids, when they are the
    * selection a TRUNCATED "select all matching" made (#769). This is the one
    * hook for the continuation: the verbs reach their ids through `targets`, so
    * recording there covers every verb (archive, trash, read, star, snooze, …)
@@ -453,7 +453,7 @@ export function ListRoute(): JSX.Element {
     clearSelection,
     // Opening the snooze menu is not snoozing: undo the note `verbTargets` just
     // made by putting back the run as it stood before this event (the render's
-    // value), so a cancelled menu neither counts a batch done nor forgets one a
+    // value), so a canceled menu neither counts a batch done nor forgets one a
     // previous verb really did. onSnoozed below records it when it happens.
     openSnoozeMenu: (list) => {
       setBulkRun(bulkRun);
@@ -561,20 +561,20 @@ export function ListRoute(): JSX.Element {
    *
    * The toast offers "Review rule" rather than applying anything: a candidate is
    * a proposal, and the numbers behind it belong in front of the user before it
-   * starts labelling their mail.
+   * starts labeling their mail.
    */
   const suggestRule = useCallback(
     (labelId: Id) => {
       // A BATCH ANSWER REPORTS IN PLACE, not as a toast (#176). The group header
       // the user just acted on is still on screen and is the natural home for
-      // "24 labelled Information, and a rule for alias = bank@ would catch
+      // "24 labeled Information, and a rule for alias = bank@ would catch
       // 26 more" — a toast would put the blast radius somewhere transient, and
       // this is the number the whole epic promises to show before anything
       // automatic starts.
       //
       // It also bypasses the once-per-label nag guard below, on purpose: the
-      // guard exists because nobody asked for a suggestion after labelling one
-      // message. Here they asked, explicitly, by labelling a group — and the
+      // guard exists because nobody asked for a suggestion after labeling one
+      // message. Here they asked, explicitly, by labeling a group — and the
       // next group's answer implies a DIFFERENT rule, so suppressing it would
       // hide the useful half of the workflow.
       const batch = queueBatch;

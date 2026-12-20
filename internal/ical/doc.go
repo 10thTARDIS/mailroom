@@ -9,7 +9,7 @@
 //   - Parse reads a bounded subset of RFC 5545 — content lines, parameters,
 //     components — into a generic tree, and refuses anything past its limits.
 //   - ExtractInvite turns that tree into an Invite: the fields a mail client shows
-//     on a card (summary, start and end, location, organiser, attendees and their
+//     on a card (summary, start and end, location, organizer, attendees and their
 //     PARTSTAT, sequence, UID, method, a recurrence SUMMARY) and nothing else.
 //   - BuildReply writes the iTIP REPLY that carries one attendee's answer.
 //   - FindInPart locates the calendar inside a parsed MIME message.
@@ -23,7 +23,7 @@
 //     components (MaxComponents), properties (MaxProperties), nesting (MaxDepth),
 //     parameters per property (MaxParams), attendees kept (MaxAttendees, and the
 //     number dropped is REPORTED, never silently lost);
-//   - a recurrence rule is SUMMARISED, never expanded — "repeats weekly, 10 times"
+//   - a recurrence rule is SUMMARIZED, never expanded — "repeats weekly, 10 times"
 //     costs the same whether COUNT is 10 or ten million;
 //   - nothing here fetches anything. URL, ATTACH, a TZURL, an ALTREP parameter —
 //     none of them is read, followed or returned. A VTIMEZONE is resolved from

@@ -104,7 +104,7 @@ func (a *Authenticator) stateCookie(value string, exp time.Time) *http.Cookie {
 // `/` in http(s) URLs, so `Location: /\evil.example` resolves to
 // https://evil.example/ — an open redirect that the "//" check above cannot
 // see. Any backslash or control character is therefore refused outright, and
-// the value returned is RE-SERIALISED from the parse (escaped path plus raw
+// the value returned is RE-SERIALIZED from the parse (escaped path plus raw
 // query) rather than echoed, so what reaches Location is what was checked.
 func sanitizeReturnTo(v string) string {
 	if v == "" || !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") {

@@ -51,7 +51,7 @@ func Rows(m *mime.Message) []store.AttachmentRow {
 			Filename: ap.Node.Filename,
 			// The DECLARED media type, not a sniffed one. The gap between what
 			// a part claims to be and what its bytes look like is itself a
-			// signal a scanner wants, so it must not be normalised away here.
+			// signal a scanner wants, so it must not be normalized away here.
 			ContentType: ap.Node.ContentType,
 			// OctetSize, not Size: the number of octets a client would
 			// download, before any charset transcoding.

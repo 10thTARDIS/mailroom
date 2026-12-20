@@ -222,7 +222,7 @@ func TestIngestOnlySuppressesEveryMutationClass(t *testing.T) {
 // enqueues must all become drainable work.
 //
 // Without this, every assertion above would still pass if EnqueueIntent had
-// simply stopped inserting rows, or if the fixture's ops were malformed.
+// stopped inserting rows, or if the fixture's ops were malformed.
 func TestWritebackEnabledStillQueuesEveryMutationClass(t *testing.T) {
 	f := newLiveFixture(t)
 	f.setWriteback(t, true) // explicit, not relying on the column default
@@ -640,7 +640,7 @@ func TestRepeatingAMutationWhileStillShadowedStaysSuppressed(t *testing.T) {
 // sync_scope='off' means "stop READING this folder", not "stop writing to it".
 //
 // #521 asked for this to be settled and noted no test covered it. It is
-// INTENDED behaviour — sync_scope is a read-cost control, and the reaper
+// INTENDED behavior — sync_scope is a read-cost control, and the reaper
 // explicitly reasons about a message moved into an unsynced folder
 // (internal/store/reaper.go:613) — so the test pins it rather than changing it.
 //

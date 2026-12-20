@@ -501,14 +501,14 @@ export function RuleForm({
 
   /** The display name of the label this rule applies, or "" — resolved the way
    * the server resolves an addLabel target, so a rule naming its label by
-   * keyword or name gets named after the label a person would recognise. */
+   * keyword or name gets named after the label a person would recognize. */
   const targetLabelName = (() => {
     const target = form.actions.find((a) => a.type === "addLabel" && (a.label ?? "").trim())?.label;
     return target ? (resolveTarget(target, state.labels)?.name ?? "") : "";
   })();
 
   // THE LABEL IS CHOSEN HERE, NOT AT PREFILL (#292), which is the whole reason
-  // the name cannot be finalised in suggestionsFor: at the moment the draft is
+  // the name cannot be finalized in suggestionsFor: at the moment the draft is
   // built there is no label to name it after. So the default name is recomputed
   // as the label and the conditions change — and it is written into the visible
   // field rather than substituted at save time, because a name the user never

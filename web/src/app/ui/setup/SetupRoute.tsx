@@ -93,7 +93,7 @@ export function SetupRoute(): JSX.Element | null {
   const importMailboxId: Id | null =
     route.page === "setup" ? route.importMailboxId ?? null : null;
 
-  // The draft, loaded once per login. `useReducer` with an initialiser rather
+  // The draft, loaded once per login. `useReducer` with an initializer rather
   // than an effect, so the very first render already has the plan the user built
   // instead of flashing the defaults and correcting.
   const [state, dispatch] = useReducer(
@@ -168,7 +168,7 @@ export function SetupRoute(): JSX.Element | null {
       // view because that was the last list would be answering a different
       // sentence. Escape is the one that goes back where you were.
       navigate({ page: "inbox", tab: null, ...(route.acct ? { acct: route.acct } : {}) });
-      // The desk has to be re-asked: the run has labelled and archived thousands
+      // The desk has to be re-asked: the run has labeled and archived thousands
       // of messages and the line may have moved, so every section and every count
       // on the screen we are about to show is stale.
       void sync.refreshDesk();

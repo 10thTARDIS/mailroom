@@ -7,8 +7,8 @@
 // for this prompt: its fixture stack holds no signed mail from a rotated key, and
 // making one needs a second mailbox and a certified key, which the fixture does
 // not have. This is the check that exists, and it says what it cannot see: jsdom
-// has no layout, so colour contrast and target size are not measured here (the
-// vouched prompt adds no colour of its own: it reuses `.button-primary` and the
+// has no layout, so color contrast and target size are not measured here (the
+// vouched prompt adds no color of its own: it reuses `.button-primary` and the
 // `.key-change` block the other states already pass in the browser lane's
 // composer and reader surfaces).
 //

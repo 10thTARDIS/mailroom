@@ -179,8 +179,8 @@ func (tx *UserTx) verifiedSent(ctx context.Context, msgID ulid.ULID) (bool, erro
 //  2. otherwise the nearest References ancestor (walking from the end) that is.
 //
 // Not "every inbound ancestor": a reply deep in a thread engages with the
-// message it answers, and labelling the whole history positive would hand one
-// conversation's sender a dozen positives for one act — sender memorisation
+// message it answers, and labeling the whole history positive would hand one
+// conversation's sender a dozen positives for one act — sender memorization
 // again (#169, #220). The direct parent is the honest unit.
 //
 // Message-IDs are stored bare (mime.Header strips angle brackets), but the
@@ -307,7 +307,7 @@ func (tx *UserTx) resolveInboundParent(ctx context.Context, selfID ulid.ULID, in
 	return ulid.ULID{}, ReplyParentMissing, nil
 }
 
-// feedbackOnceLock serialises the check-then-insert of a once-only feedback
+// feedbackOnceLock serializes the check-then-insert of a once-only feedback
 // event for one (user, action, message). A transaction-scoped advisory lock
 // rather than a unique index, so this needs no migration; the race it closes
 // (ingest of a sent copy and the backfill resolving the same original at the
@@ -407,7 +407,7 @@ const keyWrittenSQL = `(
 // appended bytes are the stored bytes, so ingest's findExisting hits the
 // content hash (and failing that superseded_content or dedup_hash) and records
 // only a provenance row. But a provider that rewrites the body on the way out
-// defeats all three and yields a second row, so a row is also recognised by its
+// defeats all three and yields a second row, so a row is also recognized by its
 // Message-ID matching a key-written message's (the Message-ID is ours, generated
 // under the sending identity's domain, so it is a reliable handle).
 func (tx *UserTx) SentByAPIKey(ctx context.Context, sentID ulid.ULID) (bool, error) {
@@ -567,8 +567,8 @@ func (tx *UserTx) OwnRepliesInThread(ctx context.Context, threadID ulid.ULID, ms
 // stable. UnverifiedOwnThreadedCount counts what the predicate excluded.
 //
 // Own-ness is decided in Go through IsOwnAddress, once per DISTINCT sender, so
-// a wildcard or subaddress identity is honoured exactly as the send path
-// honours it rather than re-implemented in SQL.
+// a wildcard or subaddress identity is honored exactly as the send path
+// honors it rather than re-implemented in SQL.
 func (tx *UserTx) OwnThreadedMessages(ctx context.Context) (ids []ulid.ULID, unverified int, err error) {
 	rows, err := tx.tx.Query(ctx, `
 		SELECT DISTINCT from_address::text
@@ -921,7 +921,7 @@ type TriageScoreSummary struct {
 	LastScored   time.Time
 }
 
-// TriageScoreSummaryByModel summarises stored scores of messages received at
+// TriageScoreSummaryByModel summarizes stored scores of messages received at
 // or after since, per model_version. Read-only.
 func (tx *UserTx) TriageScoreSummaryByModel(ctx context.Context, since time.Time) ([]TriageScoreSummary, error) {
 	rows, err := tx.tx.Query(ctx, `

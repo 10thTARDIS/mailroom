@@ -106,7 +106,7 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 
 `scripts/wording-check.cjs` reports, per rule, every line that uses a retired term, filler, British spelling or "click here" in app text and the docs in scope. A line that must keep a word (a quotation, a provider's own name for something) carries `wording-ok: <reason>` in a comment on the same line, or the file is listed in `scripts/wording-allow.txt` with a reason.
 
-Until the first wording review is finished, CI runs the check with `--report`, which prints the findings and passes. After the review, CI runs it without `--report`, and any finding fails the build.
+CI runs the check on every change, and any finding fails the build. Use `--report` locally to see the findings without failing.
 
 ```sh
 node scripts/wording-check.cjs --self-test   # every rule can fire; exemptions hold

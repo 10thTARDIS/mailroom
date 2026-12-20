@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 
-// THE SIDEBAR'S "VIEWS" GROUP (#162): Unread, In-tray and Snoozed, using the routes
+// THE SIDEBAR'S "VIEWS" GROUP (#162): Unread, Starred and Snoozed, using the routes
 // and searches that already exist, folded by default, and remembered per device.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,11 +50,11 @@ describe("the Views group", () => {
     expect(entries()).toEqual([]);
   });
 
-  it("opens to Unread, In-tray and Snoozed, in that order", () => {
+  it("opens to Unread, Starred and Snoozed, in that order", () => {
     render();
     flushSync(() => toggle().click());
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
-    expect(entries()).toEqual(["Unread", "In-tray", "Snoozed"]);
+    expect(entries()).toEqual(["Unread", "Starred", "Snoozed"]);
   });
 
   it("each entry goes to the route that already exists for it", () => {

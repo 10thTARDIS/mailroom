@@ -51,7 +51,7 @@ func TestPageRenders(t *testing.T) {
 		t2("signin.tagline"),
 		`href="/auth/start"`,
 		`<h1`,
-		`role="group"`, // the theme control, labelled
+		`role="group"`, // the theme control, labeled
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page does not contain %q", want)
@@ -144,7 +144,7 @@ func TestDeniedMessageIsHonest(t *testing.T) {
 // reaches this too, and nothing is misconfigured then.
 func TestUnprovisionableMessageIsHonest(t *testing.T) {
 	msg := t2("signin.error.unprovisionable")
-	for _, want := range []string{"was verified", "Signing in again will not fix it", "fixed on the server"} {
+	for _, want := range []string{"was verified", "Signing in again will not fix it", "fix it on the server"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("the unprovisionable message does not say %q: %q", want, msg)
 		}

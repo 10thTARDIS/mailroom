@@ -458,7 +458,7 @@ const (
 	DefaultDecryptPerSecond = 1.0
 	// DefaultDecryptConcurrency bounds decrypts in flight in the process. One
 	// call can hold several times pgpwire.MaxDecryptedBytes at peak, and the
-	// crypto container's memory limit is small; serialising to two keeps the
+	// crypto container's memory limit is small; serializing to two keeps the
 	// peak bounded no matter how many requests the application sends.
 	DefaultDecryptConcurrency = 2
 )

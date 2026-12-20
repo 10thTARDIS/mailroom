@@ -329,7 +329,7 @@ func (a *Authenticator) session(r *http.Request) (ref SessionRef, outcome sessio
 		return SessionRef{}, sessionUnauthenticated, nil
 	}
 	// A client that gave up while a renewal ran has nothing left to record, and a
-	// Touch on its cancelled context would only log an error per disconnect.
+	// Touch on its canceled context would only log an error per disconnect.
 	if r.Context().Err() == nil {
 		if err := a.cfg.SessionStore.Touch(r.Context(), ref, a.displayAddr(r), now); err != nil {
 			a.logger().ErrorContext(r.Context(), "recording session use failed", "err", err)

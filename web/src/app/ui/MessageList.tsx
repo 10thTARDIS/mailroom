@@ -364,7 +364,7 @@ export function MessageList(props: Props): JSX.Element {
           // too, and gets the same treatment.
           const subject = stripBidiControls(e.subject) || t("list.noSubject");
           // The bucket divider (#154). The list is already grouped — important
-          // first — so the boundary is simply where that flips, and the headers
+          // first — so the boundary is where that flips, and the headers
           // are rendered inline rather than by splitting the list, which would
           // mean two scroll regions and two "load more" buttons.
           const prev = i > 0 ? ordered[i - 1] : undefined;

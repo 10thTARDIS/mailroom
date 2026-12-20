@@ -134,7 +134,7 @@ resolve_dynamic() {
 # names, or nothing if it has none. Mirrors Docker's own rule: the first path
 # component of a reference is a registry host only if it contains a '.' or a
 # ':' (a port) or is exactly 'localhost' — otherwise it is a Docker Hub
-# organisation (`clamav/clamav`, not a host) or a bare Hub image
+# organization (`clamav/clamav`, not a host) or a bare Hub image
 # (`postgres:18`, no host at all).
 image_ref_host() {
   ref="$(resolve_dynamic "$1")" || return 0
@@ -222,7 +222,7 @@ function handle(line, startno,    is_yaml, is_dockerfile, is_env, is_sh, rest, r
   }
 
   # Site D: Dockerfile COPY --from= (a build-stage name has no '/', so it is
-  # examined and simply produces no host — see image_ref_host).
+  # examined and produces no host — see image_ref_host).
   if (is_dockerfile && match(line, /COPY[ \t]+--from=[^ \t]+/)) {
     m = substr(line, RSTART, RLENGTH)
     sub(/^COPY[ \t]+--from=/, "", m)
@@ -322,7 +322,7 @@ function firstarg(s,   q, rest, p, t) {
 # three tokens, not one — a known gap, harmless in practice because the
 # misattributed extra "argument" it produces has no dots and is never the
 # actual image, so the real image reference on that line — always a $VAR in
-# this repo — simply goes unexamined rather than misjudged) and the valflags
+# this repo — goes unexamined rather than misjudged) and the valflags
 # list is not exhaustive for every docker flag that ever takes a value.
 function firstrunarg(s,   valflags, tok, rest2) {
   valflags = " -e --env -v --volume -p --publish --name --network --network-alias --entrypoint --user -u -w --workdir --add-host --label -l --mount --env-file --username --password --platform "
@@ -651,7 +651,7 @@ if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
     case "$pat" in ''|\#*) continue ;; esac
     n=$((n + 1))
     # Held in a variable, not a temp file. CI cancels superseded runs (#346), a
-    # cancelled step gets SIGTERM, and a shell with no trap dies without
+    # canceled step gets SIGTERM, and a shell with no trap dies without
     # cleaning up — the exact mechanism that leaked containers into the CI
     # runner. Nothing to leak if nothing is written.
     if [ -n "$REV" ]; then

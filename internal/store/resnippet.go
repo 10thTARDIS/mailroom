@@ -255,7 +255,7 @@ func (tx *UserTx) CountMessagesWithAttachments(ctx context.Context) (int, error)
 // MessagesWithRows == 0 while MessagesFlagged > 0 means the projection does not
 // exist yet rather than that there is nothing to scan.
 type AttachmentCoverage struct {
-	// Rows per scan_status, exactly as stored. NOT normalised to a fixed set of
+	// Rows per scan_status, exactly as stored. NOT normalized to a fixed set of
 	// keys: an unexpected value is a finding, and mapping it into a known bucket
 	// would hide it.
 	ByScanStatus map[string]int

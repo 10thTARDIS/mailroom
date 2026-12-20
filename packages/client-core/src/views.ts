@@ -500,7 +500,7 @@ export function planFor(
       //
       // SCOPED TO THE INBOX, one query per account like a role view. The server
       // already refuses to queue drafts and junk, but `needsCategory` on its own
-      // is still "every untrashed message nothing has categorised" — which
+      // is still "every untrashed message nothing has categorized" — which
       // includes Sent (your own mail, unlabelled by definition) and Archive (mail
       // already dealt with). Neither belongs in a list that offers to batch-label
       // whatever is in it, and the 546-message figure this design was argued from
@@ -581,7 +581,7 @@ export function planFor(
       //
       // `role: null` and `snoozed: null`: this list is not a mailbox and does
       // not filter the snooze, so nothing here has a local half to apply. It
-      // does inherit the client-wide overlay behaviour that a message archived
+      // does inherit the client-wide overlay behavior that a message archived
       // FROM a role-less list leaves it until the next load (store.ts
       // visibleIds) — the same as Starred, Unread and a label view. Making all
       // mail the exception would be a second overlay rule to learn; the row is

@@ -133,8 +133,8 @@ export function areaProvenanceKey(by: string | null): MessageKey {
   }
 }
 
-/** The colour a chip is drawn in: the label's own, or one of the four palette
- * slots cycling by position (tokens.css --label-1..4). Colour is never the only
+/** The color a chip is drawn in: the label's own, or one of the four palette
+ * slots cycling by position (tokens.css --label-1..4). Color is never the only
  * signal — the name is printed on every chip — so a cycle that repeats past
  * four labels costs nothing. */
 export function labelColor(label: Label, index: number): string {

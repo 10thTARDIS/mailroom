@@ -15,7 +15,7 @@
 //
 //   * `role="list"` IS WRITTEN OUT even though a <ul> has it implicitly. Removing
 //     the bullets with `list-style: none` also removes list semantics in WebKit,
-//     which is a real and long-standing behaviour rather than a theory — so the
+//     which is a real and long-standing behavior rather than a theory — so the
 //     count a screen reader announces ("list, 3 items") depends on this attribute
 //     being here.
 //   * A THUMBNAIL STRIP WITH NO THUMBNAILS IN IT. Rendering one would mean

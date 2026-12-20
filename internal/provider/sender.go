@@ -331,7 +331,7 @@ func (s SMTPSender) authenticate(ctx context.Context, client *smtp.Client, req S
 // ErrSMTPAuthDisabled marks Microsoft's `535 5.7.139 Authentication
 // unsuccessful, SmtpClientAuthentication is disabled for the Tenant/Mailbox`
 // (exact wording UNVERIFIED; the enhanced code is what is matched): the
-// organisation has turned off authenticated SMTP — Security Defaults does
+// organization has turned off authenticated SMTP — Security Defaults does
 // it, or the tenant or mailbox setting. It is permanent until an
 // administrator changes it, so the account becomes RECEIVE-ONLY in Mailroom
 // (store.SendBlockedSMTPAuthDisabled) rather than retrying. It always comes
@@ -415,7 +415,7 @@ func tokenError(err error) error {
 }
 
 // auth resolves the request's mechanism: Auth when set, else AUTH PLAIN from
-// Username/Password (the pre-ADR-046 behaviour, unchanged), else nil — no AUTH.
+// Username/Password (the pre-ADR-046 behavior, unchanged), else nil — no AUTH.
 func (r SendRequest) auth() SMTPAuth {
 	if r.Auth != nil {
 		return r.Auth

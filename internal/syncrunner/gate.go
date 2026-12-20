@@ -67,7 +67,7 @@ func (r *Runner) gateFor(userID, accountID ulid.ULID) *syncGate {
 //     until no trigger is outstanding, before releasing the account.
 //
 // run must observe context itself; on cancellation it should return promptly.
-// It then re-runs at most once more (also returning promptly on the cancelled
+// It then re-runs at most once more (also returning promptly on the canceled
 // context), so teardown cannot deadlock or spin.
 //
 // gate.mu is NOT held while run executes — run does real IMAP and DB work and

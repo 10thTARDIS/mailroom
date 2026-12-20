@@ -13,7 +13,7 @@
 // address — and neither toggles anything in place.
 //
 // THE PHONE KEEPS THE SAME STRIP. It used to be a different component with its
-// own link pattern (a whole-row button); one set of links means one behaviour
+// own link pattern (a whole-row button); one set of links means one behavior
 // to learn, and the strip is slim enough to share a phone screen.
 //
 // WHEN THE WINDOW IS A BOUND, IT SAYS SO. The tray loads a generous page

@@ -12,7 +12,7 @@ package api
 //     accounts for it. A client's very first CategoryTab/get is what creates the
 //     rows, so a state read on the wrong side of that would hand back a cursor
 //     that replays five creates on the next /changes.
-//  2. THE SET IS FIXED. Create and destroy are refused per object, not honoured
+//  2. THE SET IS FIXED. Create and destroy are refused per object, not honored
 //     and not fatal — a client that tries either still gets its valid updates
 //     applied.
 //  3. PRIMARY CANNOT BE DISABLED, and the refusal names the property so a UI can
@@ -70,7 +70,7 @@ func TestCategoryTabStripExistsOnFirstContact(t *testing.T) {
 
 	// THE STATE MUST ALREADY COVER THE CREATES. A second /get with no intervening
 	// write must report the same state — if the first read had taken its state
-	// before materialising, this would move and every client would resync.
+	// before materializing, this would move and every client would resync.
 	firstState, _ := res["state"].(string)
 	again := call(t, h.api.categoryTabGet, a.UserID, map[string]any{})
 	if secondState, _ := again["state"].(string); secondState != firstState {

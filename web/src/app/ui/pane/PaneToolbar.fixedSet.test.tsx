@@ -8,7 +8,7 @@
 // squeeze test, which pinned the opposite (Reply all and Mute moved into More below
 // about 640 px).
 //
-// jsdom does no layout, so the row's width is stood in for: the labelled row needs
+// jsdom does no layout, so the row's width is stood in for: the labeled row needs
 // 560 px (each of the 7 elements 80 px) and the pane gives it `paneWidth`. What is
 // under test is the DECISION. The real widths are measured by scripts/a11y-check.cjs.
 
@@ -50,7 +50,7 @@ beforeEach(() => {
     configurable: true,
     get(this: HTMLElement) {
       if (this.getAttribute("role") !== "toolbar") return 0;
-      // Labelled buttons are 80 px, icon-only ones 40 px.
+      // Labeled buttons are 80 px, icon-only ones 40 px.
       const row = this;
       const buttons = row.querySelectorAll(":scope > button, :scope > .pane-more > button");
       let w = 0;
@@ -113,7 +113,7 @@ const resize = (w: number): void => {
   flushSync(() => observers.forEach((cb) => cb()));
 };
 
-const FIXED = ["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important"];
+const FIXED = ["Archive", "Star", "Snooze", "Reply", "Reply all", "Mark as important", "Not important"];
 
 describe("PaneToolbar: the seven actions are always on the bar", () => {
   it("shows words, and the fixed set in the fixed order, when there is room", () => {
@@ -156,7 +156,7 @@ describe("PaneToolbar: the seven actions are always on the bar", () => {
     paneWidth = 500;
     render();
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(true);
-    resize(700); // the labelled form needs 720 (back, seven actions, More at 80 each)
+    resize(700); // the labeled form needs 720 (back, seven actions, More at 80 each)
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(true);
     resize(800);
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(false);

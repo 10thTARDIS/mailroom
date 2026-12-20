@@ -12,7 +12,7 @@ import (
 
 // RECEIVE-ONLY ACCOUNTS (#52 increment 6, ADR-046 §12). A provider can refuse
 // to take mail from an account as a POLICY, for every message, until an
-// administrator changes it: Microsoft's `535 5.7.139` (the organisation has
+// administrator changes it: Microsoft's `535 5.7.139` (the organization has
 // turned off authenticated SMTP). The account then becomes receive-only:
 // EmailSubmission/set refuses a new send up front, and a submission already
 // queued fails with SendBlockedReason instead of dialling the provider again.
@@ -36,7 +36,7 @@ func SendBlockedReason(code string) string {
 	case SendBlockedSMTPAuthDisabled:
 		return "this account can receive mail but not send it: its organisation has turned off " +
 			"sending from apps (SMTP AUTH is disabled for the mailbox, Microsoft code 5.7.139). " +
-			"Ask your administrator to enable Authenticated SMTP for your mailbox, then reconnect " +
+			"Ask your administrator to enable Authenticated SMTP for your account, then reconnect " +
 			"the account in Settings, Accounts to check again"
 	}
 	return "this account cannot send mail: its provider refuses to accept mail from it"

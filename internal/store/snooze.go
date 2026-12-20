@@ -40,7 +40,7 @@ const SnoozeJobKind = "snooze_wake"
 // IDEMPOTENT BY CONSTRUCTION, which is the property that matters: a durable job
 // can fire more than once (a retry after a crash between the work and the
 // completion write, or two dispatchers racing a batch). The guard is the `<= now
-// AND IS NOT NULL` predicate — a second run simply matches nothing and appends
+// AND IS NOT NULL` predicate — a second run matches nothing and appends
 // nothing. Nothing here depends on the job having fired exactly once.
 //
 // It wakes by TIME rather than by an id list carried in the job payload, on

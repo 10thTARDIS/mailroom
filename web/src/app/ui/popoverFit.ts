@@ -20,7 +20,7 @@
 //
 // It touches STYLE ONLY: no DOM is added, moved or re-ordered, focus is never
 // moved, and no attribute a screen reader reads is written, so keyboard and aria
-// behaviour are exactly the component's own.
+// behavior are exactly the component's own.
 //
 // WHY A MutationObserver AND A SELECTOR LIST, NOT A HOOK IN EACH MENU: the next
 // menu someone adds is covered by adding one selector here (and the PHONEMENUS
@@ -31,7 +31,7 @@
 // item scrolls the page).
 
 /** The anchored pop-ups this rule covers. Dialogs (`.sheet`, `.palette`) are
- * centred and capped by their own CSS and are not anchored to anything. */
+ * centered and capped by their own CSS and are not anchored to anything. */
 export const FITTED_POPOVERS: readonly string[] = [
   ".pane-menu",
   ".desk-refile-menu",

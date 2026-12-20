@@ -126,7 +126,7 @@ func TestPrintPlacementExplainEscapesMailControlledValues(t *testing.T) {
 // tell the relaxed rule acted.
 //
 // NEGATIVE CONTROL: with matchLabel returning "yes (exact match)" for
-// DMARCOrgDomainMatch, or the clause line comparing the normalised names for
+// DMARCOrgDomainMatch, or the clause line comparing the normalized names for
 // equality as it did before #846, this goes red.
 func TestPrintPlacementExplainOrgDomainMatch(t *testing.T) {
 	updates := ulid.Make()

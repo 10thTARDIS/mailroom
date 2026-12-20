@@ -357,7 +357,7 @@ const INLINE_IMAGE_TYPES = new Set([
 
 export class JmapClient {
   private readonly sessionUrl: string;
-  /** Every request leaves through here: resolved against the origin, authorised
+  /** Every request leaves through here: resolved against the origin, authorized
    * by the AuthProvider, sent by the transport (see authorizedFetch). */
   private readonly doFetch: (url: string, init?: RequestInit) => Promise<Response>;
   private readonly auth: AuthProvider;
@@ -669,7 +669,7 @@ export class JmapClient {
 
   /** urn:mailroom:remotecontent (ADR-026 §3c): "the user clicked Show remote
    * content on THIS message". Not a stored object and not a grant — a
-   * short-lived, in-memory note the image proxy honours, so a one-off click
+   * short-lived, in-memory note the image proxy honors, so a one-off click
    * loads images without remembering the sender. */
   remoteContentRequest(args: {
     accountId: string;
@@ -696,7 +696,7 @@ export class JmapClient {
     ) as Promise<RulePreview>;
   }
   /**
-   * urn:mailroom:rules (#168): propose a rule from what the user has labelled —
+   * urn:mailroom:rules (#168): propose a rule from what the user has labeled —
    * or, since #446, from what the PROVIDER sorted into a folder.
    *
    * Writes nothing; the client saves an accepted candidate with Rule/set.
@@ -2031,7 +2031,7 @@ export class JmapClient {
    * ⚠ CAP_PGP RIDES ALONG ONLY WHEN THE SESSION ADVERTISES IT, exactly as
    * `userKeysGet` and `contactKeyCount` do. `Contact/get` itself is gated on
    * `urn:mailroom:contacts` (which IS in MAILROOM_USING), so this method works
-   * without the keys capability — it simply comes back with no `keys` property,
+   * without the keys capability — it comes back with no `keys` property,
    * which reads as "unknown" and is the truth. Naming an unadvertised URN in the
    * standing set would 400 the whole batch on every screen (see CAP_PGP in
    * types.ts), which is why it is added per call and never to MAILROOM_USING.
@@ -2494,7 +2494,7 @@ export class JmapClient {
    * cache changes that — so neither banner may claim more than it does.
    *
    * Defaults to FALSE when the server says nothing, which is the older, weaker
-   * behaviour: assuming the stronger one would overstate the protection to the
+   * behavior: assuming the stronger one would overstate the protection to the
    * user on exactly the servers that do not have it. */
   imageProxyEnabled(): boolean {
     const cap = this.session?.capabilities[CAP_REMOTE_CONTENT] as

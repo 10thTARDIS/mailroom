@@ -104,7 +104,7 @@ export const TRAY_PAGE = 200;
  *
  * Affordable because this list is cheap: no bodies, no snippets — the same
  * projection columns every other list fetches, over a set bounded by how much
- * mail the user has not categorised. When it is still not enough, the header
+ * mail the user has not categorized. When it is still not enough, the header
  * says so rather than asserting the count (MessageList `complete`).
  */
 export const QUEUE_PAGE_SIZE = 500;
@@ -129,7 +129,7 @@ const DEFAULT_POLL_MS = 10_000;
 
 /** Ask the server to ping the push stream this often (seconds). It keeps a proxy
  * from silently dropping an idle stream, which would otherwise look to us like a
- * connection that is up and simply has nothing to say. */
+ * connection that is up and has nothing to say. */
 const PUSH_PING_SECONDS = 30;
 
 /** SearchSnippet/get is capped server-side (internal/api/search.go maxSnippets). */
@@ -695,14 +695,14 @@ export class SyncEngine {
         // message-opens and the pane split before the first list is drawn, and
         // fetching it later would mean booting in one appearance and changing
         // to another in front of the user. `ids: null` returns all three
-        // families and MATERIALISES them server-side, which is what guarantees
+        // families and MATERIALIZES them server-side, which is what guarantees
         // the web row exists before anything tries to update it.
         { name: "ClientPreferences/get", args: { accountId, ids: null }, id: "cp" },
         // THE OUTBOX (#653). Submissions used to reach the store only from this
         // tab's own sends and from `/changes` — and `/changes` needs a cursor,
         // which only a send in this tab ever set. So a reload emptied the Outbox
         // and the rail's count: a failed send vanished without the user acting
-        // on it, and a Send Later could no longer be cancelled from the Outbox.
+        // on it, and a Send Later could no longer be canceled from the Outbox.
         // The query asks for exactly what the Outbox shows (`inOutbox`), the
         // get hydrates it through `#ids`, and the rest is paged below.
         ...outboxPageCalls(accountId, 0, "ob"),
@@ -774,7 +774,7 @@ export class SyncEngine {
             break;
           case "dp": {
             // A singleton: the list is one row, or empty on a server that has
-            // never materialised it. Absent leaves deskPreferences null, which
+            // never materialized it. Absent leaves deskPreferences null, which
             // is what stops the desk from inventing a line.
             const prefs = (res.list as DeskPreferences[])[0];
             if (prefs) this.store.setDeskPreferences(prefs);
@@ -1339,7 +1339,7 @@ export class SyncEngine {
       results = await this.sendDeskBatch(units, signal);
     } catch (err) {
       // A superseded load is not an error, whatever it threw: the abort that
-      // cancelled it, or a failure from a request nobody is waiting on.
+      // canceled it, or a failure from a request nobody is waiting on.
       if (signal.aborted || stale()) return;
       if (err instanceof JmapAuthError) {
         this.handleFatal(err);

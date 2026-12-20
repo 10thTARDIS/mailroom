@@ -40,7 +40,7 @@ func newEnv(t *testing.T) *env {
 	g := gmailtest.New(t)
 	g.StandardMailboxes()
 	e := &env{t: t, g: g, wire: &sync.WireCounter{}, foreign: map[uint64]string{}}
-	// A foreign message in INBOX and All Mail (labelled with a secret user
+	// A foreign message in INBOX and All Mail (labeled with a secret user
 	// label and flagged \Deleted: a bare EXPUNGE would take it), one in Trash,
 	// and Sent and Drafts mail (one Sent message that is NOT in All Mail).
 	e.plant(&gmailtest.Message{MsgID: 9001, Labels: []string{`\Inbox`, secretLabel}, Flags: []string{`\Deleted`}, MessageID: "foreign-1@elsewhere.test", Body: []byte("Subject: Foreign subject one\r\n\r\nx")}, "INBOX", boxAll)
@@ -466,7 +466,7 @@ func TestStopsWhenTheProbeMessageIdentityChanges(t *testing.T) {
 	}
 }
 
-// A cancelled run closes its connection; cleanup must reconnect and still
+// A canceled run closes its connection; cleanup must reconnect and still
 // remove the probe's labels and trash its message.
 func TestCleanupRunsAfterTheRunIsCancelled(t *testing.T) {
 	e := newEnv(t)

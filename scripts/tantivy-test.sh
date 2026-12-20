@@ -84,7 +84,7 @@ CID=$(docker create \
     # failed curl (404 on a bumped TANTIVY_VERSION, a proxy error page, a
     # truncated transfer) is masked by tar. Today tar happens to fail too on the
     # empty or malformed input, so nothing has ever slipped through — but that
-    # is an accident of tar behaviour, not a guarantee, and the failure this
+    # is an accident of tar behavior, not a guarantee, and the failure this
     # script exists to catch is "the CGO engine was not actually built".
     #
     # `set -o pipefail` is the usual answer and is NOT available here: the
@@ -107,7 +107,7 @@ CID=$(docker create \
     #
     # The ordinary lint job runs golangci-lint with build-tags
     # [integration, interop] (.golangci.yml) and deliberately WITHOUT tantivy,
-    # so internal/search/tantivy is analysed there as its `!tantivy || !cgo`
+    # so internal/search/tantivy is analyzed there as its `!tantivy || !cgo`
     # stub. Until now the real engine got `go vet` and nothing else — no
     # errcheck, no staticcheck, no unused — which is most of what golangci-lint
     # is for.
@@ -115,14 +115,14 @@ CID=$(docker create \
     # It has to run HERE rather than in the lint job, even though linting never
     # LINKS (so the 58 MB static library is not what makes the difference).
     # tantivy.go is `//go:build tantivy && cgo`: with CGO_ENABLED=0 the `cgo`
-    # tag is off, the engine file drops out and the STUB is analysed instead —
+    # tag is off, the engine file drops out and the STUB is analyzed instead —
     # green, fast, and about the wrong file. This container is the one place
     # where CGO_ENABLED=1 and a C toolchain are both guaranteed, so the tag
     # combination cannot silently degrade into linting nothing.
     #
     # --build-tags REPLACES the config set for this pass, which is intended: the
     # integration/interop files under ./internal/search/... are covered by the
-    # main lint job. Every file is analysed by one pass or the other.
+    # main lint job. Every file is analyzed by one pass or the other.
     echo "--- lint (tags: tantivy)"
     go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
     PATH="$(go env GOPATH)/bin:$PATH" \

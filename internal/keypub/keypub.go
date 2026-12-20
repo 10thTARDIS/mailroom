@@ -3,7 +3,7 @@
 // Package keypub serves the PUBLIC half of a user's PGP keys: Web Key Directory
 // lookups and a shareable key page (Forgejo #48, spec §9).
 //
-// # This is the first anonymous, cross-user, caller-parameterised surface
+// # This is the first anonymous, cross-user, caller-parameterized surface
 //
 // Everything else on this origin is either behind the login gate or a constant
 // (/healthz, /readyz, the sign-in page). WKD is none of those: a stranger with
@@ -15,7 +15,7 @@
 //     mailroom_wkd: a role that owns NO TABLES, holds column-level SELECT on
 //     exactly the public columns of app.identities and app.user_keys, and is
 //     used by nothing else in the database. private_key_ct, dek_id and
-//     envelope_ver are simply not granted, so rewriting the function body to
+//     envelope_ver are not granted, so rewriting the function body to
 //     select them fails at runtime with `permission denied`. Rewriting THIS file
 //     cannot widen it either: everything here goes through that one function.
 //

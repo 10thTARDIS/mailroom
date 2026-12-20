@@ -11,7 +11,7 @@ import (
 
 // The `tabs` report exists to SIZE increment 2 before it is written, so its
 // arithmetic is load-bearing: the number it prints for "unlabelled" is the
-// classifier's workload, and the number it prints for "labelled but unmapped" is
+// classifier's workload, and the number it prints for "labeled but unmapped" is
 // a mapping gap that no classifier would fix. Conflating them would send the
 // next increment after the wrong problem.
 
@@ -29,7 +29,7 @@ func TestTabStatsSeparatesTheTwoUnresolvedPopulations(t *testing.T) {
 	s.record(mapping(0), enabled)
 	s.record(mapping(0), enabled)
 	s.record(mapping(0), enabled)
-	// Labelled, but the label carries no tab.
+	// Labeled, but the label carries no tab.
 	s.record(mapping(1), enabled)
 	s.record(mapping(2), enabled)
 	// Decided.

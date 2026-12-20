@@ -1,7 +1,7 @@
 # MCP tools for agents
 
 Mailroom serves its mail tools over the **Model Context Protocol** (MCP), so any
-MCP-capable client, with any model, can search, read, organise, draft and (if you
+MCP-capable client, with any model, can search, read, organize, draft and (if you
 allow it) send and delete mail on your behalf. It uses the standard transport and
 standard authentication, with no client-specific extensions (ADR-044).
 
@@ -83,9 +83,9 @@ IPv6 address counts as its whole /64, and the server as a whole registers at
 most 30 apps a minute.
 The limit is by the address Mailroom sees, so behind a reverse proxy everyone
 shares one allowance and a stranger can use it up for all; if that matters, set
-`MAILROOM_OAUTH_DCR=off`. An app whose unused registration was cleaned up simply registers again.
+`MAILROOM_OAUTH_DCR=off`. An app whose unused registration was cleaned up registers again.
 
-An operator can turn the whole OAuth surface off with `MAILROOM_OAUTH=off`; keys
+An operator can turn all OAuth endpoints off with `MAILROOM_OAUTH=off`; keys
 are unaffected, and approved apps work again when it is turned back on.
 
 ### Clients that take a URL and headers
@@ -191,8 +191,8 @@ prompts may rely on them.
 | `apply_label` / `remove_label` | Add or remove a label, by id or exact name, on up to 50 messages | Label/get, Email/set | `labels:read`, `mail:move` |
 | `mark_read` / `mark_unread` | Set or clear "read" | Email/set | `mail:move` |
 | `archive` | Move to the Archive folder of each message's account | Email/get, Mailbox/get, Email/set | `mail:read`, `mail:move` |
-| `move_to_mailbox` | Move to a mailbox by id (not Trash: that is `delete_message`) | Mailbox/get, Email/set | `mail:read`, `mail:move` |
-| `list_areas` | The areas of your desk, in desk order | Area/get | `mail:read` |
+| `move_to_mailbox` | Move to a folder by id (not Trash: that is `delete_message`) | Mailbox/get, Email/set | `mail:read`, `mail:move` |
+| `list_areas` | The areas of your Inbox, in Inbox order | Area/get | `mail:read` |
 | `move_to_area` | File up to 50 messages into an area, by id or exact name; reports what moved, what was already there, and what another label keeps elsewhere | Area/get, Email/get, Email/set | `mail:read`, `mail:move` |
 | `draft_new` | Save a new draft; the body is Markdown (see below) | Email/set | `mail:draft` |
 | `draft_reply` | Save a reply draft: Re: subject, threading headers, reply-all optional | Email/get, Identity/get, Email/set | `mail:read`, `mail:draft` |
@@ -208,7 +208,7 @@ A key restricted to some of your accounts sees only those accounts' mail and
 mailboxes, and does not get the contact tools (contacts are built from every
 account's mail).
 
-Areas (the desk's partitions) can be listed and filled, but not created,
+Areas (the Inbox's sections) can be listed and filled, but not created,
 renamed or deleted. `move_to_area` files a message the way your own Re-file
 does: the message's other area labels come off and the area's own label goes
 on. Two things differ for a key:
@@ -256,7 +256,7 @@ request through the same checks a key's JMAP call meets (ADR-042). There is no
 second set of rules to drift from the first.
 
 - **Scopes, deny by default.** A key can do only what its scopes allow; the
-  presets are *Read only*, *Organise* (adds moving and labels), *Assistant* (adds
+  presets are *Read only*, *Organize* (adds moving and labels), *Assistant* (adds
   drafting), and sending and deleting are separate, deliberate choices. A key
   with both needs a typed confirmation.
 - **Deletes are always soft.** `delete_message` moves mail to Trash, where it

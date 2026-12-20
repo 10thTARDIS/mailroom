@@ -19,11 +19,11 @@ import (
 //
 // "This would have matched 37 of your messages, for example these" is the
 // difference between a rule system people use and one they are afraid of. The
-// alternative is saving a guess and discovering next week that it labelled six
+// alternative is saving a guess and discovering next week that it labeled six
 // months of mail.
 //
 // It is deliberately NOT a Rule/set flag: the rule being previewed usually does
-// not exist yet, and asking the user to save something in order to find out what
+// not exist yet, and asking the user to save something to find out what
 // it does is precisely the problem. The method takes a rule LITERAL and writes
 // nothing — no rule row, no labels, no change_log entry.
 //
@@ -95,7 +95,7 @@ type rulePreviewResult struct {
 	// ReadBodies reports that the scan had to open message blobs (the conditions
 	// test `to` or a named header), which is why its window is smaller.
 	ReadBodies bool `json:"readBodies"`
-	// Conflicts is how many matched messages the user has already labelled
+	// Conflicts is how many matched messages the user has already labeled
 	// something else by hand, and ConflictLabels names those labels (#156). Zero
 	// unless targetLabelId was given. This is the number that stops a rule being
 	// accepted, so it is reported separately from the raw match count.
@@ -287,7 +287,7 @@ func (a *API) factsFor(
 }
 
 // labelNames resolves label ids to names, for the sentence a conflict produces
-// ("3 of them you labelled Shopping"). An id that no longer resolves is dropped
+// ("3 of them you labeled Shopping"). An id that no longer resolves is dropped
 // rather than shown raw — a ULID in that sentence is noise.
 func (a *API) labelNames(ctx context.Context, userID ulid.ULID, ids map[string]bool) []string {
 	want := make([]ulid.ULID, 0, len(ids))

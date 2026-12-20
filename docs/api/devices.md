@@ -189,7 +189,7 @@ signed in").
 | Property | Type | Description |
 |---|---|---|
 | `id` | String | The session id. |
-| `description` | String | For a browser, "Browser on System" derived from its user agent, such as "Firefox on Linux" ("Unknown browser" when none is recognised); the raw user agent is never returned. For an app, "`clientName` on `deviceName`". |
+| `description` | String | For a browser, "Browser on System" derived from its user agent, such as "Firefox on Linux" ("Unknown browser" when none is recognized); the raw user agent is never returned. For an app, "`clientName` on `deviceName`". |
 | `createdAt` | UTCDate | When the device signed in. |
 | `lastSeenAt` | UTCDate | When it was last seen. |
 | `lastAddr` | String | The last network address it was seen from (may be empty). |

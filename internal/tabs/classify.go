@@ -24,7 +24,7 @@ import (
 // so a badly chosen rule shows up as a bad rule instead of hiding inside a
 // tab-level average.
 //
-// NO PER-USER BEHAVIOUR, DELIBERATELY. kind.Facts carries HasCorresponded, and
+// NO PER-USER BEHAVIOR, DELIBERATELY. kind.Facts carries HasCorresponded, and
 // this classifier does not set it. The entire justification for tabs is that
 // function is sender-independent BY CONSTRUCTION — the RFCs define what the
 // headers mean, so they mean the same thing for a sender never seen before, and
@@ -283,7 +283,7 @@ var rules = []rule{
 	},
 	{
 		// No bulk apparatus of any kind: not a list, no unsubscribe, no
-		// Precedence, no Feedback-ID, no recognised ESP, no bulk-stream subdomain.
+		// Precedence, no Feedback-ID, no recognized ESP, no bulk-stream subdomain.
 		// This is the POSITIVE Primary verdict, as distinct from the fallback.
 		//
 		// Expect it to be thin. #219 predicts that from the mailbox's own shape
@@ -315,7 +315,7 @@ func hasBulkApparatus(f kind.Facts) bool {
 	return kind.HasBulkStreamShape(f.FromDomain)
 }
 
-// autoSubmitted normalises the Auto-Submitted header: RFC 3834 allows
+// autoSubmitted normalizes the Auto-Submitted header: RFC 3834 allows
 // parameters after the keyword ("auto-replied; owner=…"), so the keyword is
 // taken up to the first ";".
 func autoSubmitted(f kind.Facts) string {

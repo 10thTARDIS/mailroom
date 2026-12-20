@@ -67,7 +67,7 @@ type fakeWriter struct {
 	// perfectly writable.
 	failCoords map[coord]error
 	// expungeForceZero makes Expunge report a removal count of ZERO for this
-	// coordinate WITHOUT consulting or mutating expungeHolds — modelling the
+	// coordinate WITHOUT consulting or mutating expungeHolds — modeling the
 	// #611 incident: the server actually still holds the message, but a UID
 	// EXPUNGE naming it reports nothing removed anyway (not strictly
 	// read-your-writes). expungeHolds alone cannot express this: a coordinate
@@ -180,7 +180,7 @@ type fakeStore struct {
 	provErr error
 	markErr error // when set, every mark call fails (infra-failure simulation)
 	// eligible controls the #555 apply-time re-check: nil means "still
-	// eligible", matching the pre-#555 behaviour every existing test was
+	// eligible", matching the pre-#555 behavior every existing test was
 	// written under, so only a test that opts in exercises the guard.
 	eligible    map[string]bool
 	eligibleErr error
@@ -1496,7 +1496,7 @@ func TestMoveFallbackReobservesWhenTheSourceExpungeReportsZero(t *testing.T) {
 // PurgeExpungeStillEligible fakes the #555 apply-time re-check.
 //
 // ⚠ THE DEFAULT IS "STILL ELIGIBLE". A nil map means every purge expunge is
-// still due, which is the behaviour every test written before #555 assumed —
+// still due, which is the behavior every test written before #555 assumed —
 // so adding the guard does not silently change what those tests exercise. A
 // test that wants the stale case says so explicitly.
 func (s *fakeStore) PurgeExpungeStillEligible(_ context.Context, messageID, accountID ulid.ULID) (bool, store.ExpungeSkip, error) {

@@ -114,7 +114,7 @@ func TestOAuthOffSwitch(t *testing.T) {
 		t.Fatalf("on: buildOAuthServer = %v, %v", s, err)
 	}
 
-	// Behaviour, through the real gate.
+	// Behavior, through the real gate.
 	token, _, _, err := auth.NewAPIToken()
 	if err != nil {
 		t.Fatal(err)

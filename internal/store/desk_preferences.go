@@ -14,7 +14,7 @@ import (
 // THE DESK'S TWO SETTINGS SURFACES (#442 increment 1, migration 00046): the
 // per-user desk singleton (the Surface/Drawer score threshold, drawer and tray
 // dwell periods) and per-client-family display preferences (theme, density,
-// pane split). Both materialise a default row lazily on first read — the same
+// pane split). Both materialize a default row lazily on first read — the same
 // posture ListCategoryTabs takes and for the same reason: there is no
 // Go-side user-provisioning step to hang a seed off, so the row and its
 // change_log row spring into being together the first time anything asks
@@ -29,14 +29,14 @@ type DeskPreferences struct {
 	// (migration 00048, #443), default false. internal/drawer's Sweep reads
 	// this FIRST and archives nothing while it is off, regardless of any
 	// area's own auto_archive — a per-area switch was not enough, because the
-	// default plan materialises five areas, all on (CLAUDE.md "build the
+	// default plan materializes five areas, all on (CLAUDE.md "build the
 	// report before the fix").
 	DrawerSweepEnabled bool
 	// SetupCompletedAt is when this login finished DAY-ONE SETUP (#446,
 	// migration 00050). NIL MEANS "NEVER" — the desk opens to the setup wizard
 	// rather than to the desk. Migration 00050 backfilled every row that
 	// existed before it to that row's updated_at, so no established desk is
-	// interrupted by a wizard; only a login materialising its preferences AFTER
+	// interrupted by a wizard; only a login materializing its preferences AFTER
 	// the migration starts out nil.
 	//
 	// It is not a boolean because "when" is the useful fact: a support question
@@ -145,7 +145,7 @@ func deskPreferencesDest(p *DeskPreferences) []any {
 		&p.UpdatedAt}
 }
 
-// GetDeskPreferences returns the caller's desk preferences, materialising the
+// GetDeskPreferences returns the caller's desk preferences, materializing the
 // default row (and appending its DeskPreferences created change row, with
 // object_id = the user's own id — there is exactly one desk per user in 0.5)
 // on first call.
@@ -173,7 +173,7 @@ func (tx *UserTx) GetDeskPreferences(ctx context.Context) (DeskPreferences, erro
 	if !isNoRows(err) {
 		return DeskPreferences{}, fmt.Errorf("store: materialise desk preferences: %w", err)
 	}
-	// Lost the race: another caller materialised it first.
+	// Lost the race: another caller materialized it first.
 	p, ok, err = tx.readDeskPreferences(ctx)
 	if err != nil {
 		return DeskPreferences{}, err
@@ -198,7 +198,7 @@ func (tx *UserTx) readDeskPreferences(ctx context.Context) (DeskPreferences, boo
 	return DeskPreferences{}, false, fmt.Errorf("store: get desk preferences: %w", err)
 }
 
-// UpdateDeskPreferences applies a partial update, materialising the default
+// UpdateDeskPreferences applies a partial update, materializing the default
 // row first if needed, and appends exactly one DeskPreferences updated change
 // row when something actually changed (a no-op patch appends none). A
 // CHECK-violating value surfaces as ErrDeskPreferencesInvalid; the surrounding
@@ -388,7 +388,7 @@ type ClientPreferencesPatch struct {
 const clientPreferencesColumns = `theme, density, message_opens, pane_split_pct, text_size, row_layout, updated_at`
 
 // GetClientPreferences returns the caller's preferences for family,
-// materialising the default row (and appending its ClientPreferences created
+// materializing the default row (and appending its ClientPreferences created
 // change row) on first call. Unlike DeskPreferences this is NOT a singleton —
 // a phone and a browser get their own row and their own change rows.
 func (tx *UserTx) GetClientPreferences(ctx context.Context, family ClientFamily) (ClientPreferences, error) {
@@ -421,7 +421,7 @@ func (tx *UserTx) GetClientPreferences(ctx context.Context, family ClientFamily)
 	if !isNoRows(err) {
 		return ClientPreferences{}, fmt.Errorf("store: materialise client preferences: %w", err)
 	}
-	// Lost the race: another caller materialised it first.
+	// Lost the race: another caller materialized it first.
 	p, ok, err = tx.readClientPreferences(ctx, family)
 	if err != nil {
 		return ClientPreferences{}, err
@@ -456,7 +456,7 @@ func (tx *UserTx) readClientPreferences(ctx context.Context, family ClientFamily
 	return p, true, nil
 }
 
-// UpdateClientPreferences applies a partial update for family, materialising
+// UpdateClientPreferences applies a partial update for family, materializing
 // the default row first if needed, and appends exactly one ClientPreferences
 // updated change row when something actually changed. A CHECK-violating value
 // surfaces as ErrClientPreferencesInvalid; the transaction survives either

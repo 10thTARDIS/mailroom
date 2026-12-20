@@ -222,7 +222,7 @@ export function HtmlBody({
   // records nothing.
   const [override, setOverride] = useState<boolean | null>(null);
   const allowRemote = override ?? allowedBy !== null;
-  // A click here only sets the override. With the image proxy on, the server has
+  // The click only sets the override. With the image proxy on, the server has
   // to be told the user asked for THIS message (ADR-026 §3c), and the effect
   // that fetches the images does that and WAITS for it (#667) — it used to be
   // fired from here and not awaited, so the first images could be asked for
@@ -335,7 +335,7 @@ export function HtmlBody({
       if (typeof data.height !== "number" || !Number.isFinite(data.height)) return;
       setHeight(Math.min(Math.max(Math.ceil(data.height), 0), MAX_FRAME_HEIGHT));
       // The natural width (#801), the same bounded-integer treatment; a message
-      // that does not send one (an older reporter) simply never scales.
+      // that does not send one (an older reporter) never scales.
       if (typeof data.width === "number" && Number.isFinite(data.width)) {
         setContentWidth(Math.min(Math.max(Math.ceil(data.width), 0), MAX_FRAME_WIDTH));
       }
@@ -414,7 +414,7 @@ export function HtmlBody({
     }
     let cancelled = false;
     void (async () => {
-      // A click on this message (one-off or "always allow") is authorised
+      // A click on this message (one-off or "always allow") is authorized
       // server-side by a request that must land BEFORE the first image is asked
       // for; a remembered grant needs none. fetchAllowedImages holds the order.
       const resolved = await fetchAllowedImages(html, {
@@ -927,7 +927,7 @@ export function AttachmentList({
  * Collapsed by default — it is diagnostic, not something to read every time.
  */
 /**
- * "Labelled by the rule X" (#155).
+ * "Labeled by the rule X" (#155).
  *
  * Only AUTOMATED labels are announced. A label the user applied needs no
  * explanation — they remember — and captioning every one of those would bury the
@@ -1316,7 +1316,7 @@ export function ThreadPane({
   // deliberately opened must stay open across that.
   //
   // ⚠ EXPANDING IS NOT READING. Clicking a folded line marks nothing: reading
-  // state is whatever the existing behaviour makes it, and a fold gesture that
+  // state is whatever the existing behavior makes it, and a fold gesture that
   // silently cleared unread would make the fold itself destructive.
   const [alsoExpanded, setAlsoExpanded] = useState<Set<Id>>(() => new Set());
   useEffect(() => {
@@ -1597,7 +1597,7 @@ export function ThreadPane({
                   htmlParts={m.htmlBody}
                   attachments={m.attachments}
                   scan={m.attachmentScan}
-                  // The un-normalised address is what the remembered-allow
+                  // The un-normalized address is what the remembered-allow
                   // matcher wants (#202): core/remoteAllows.ts lowercases and
                   // trims it itself, and comparing against the same value the
                   // store holds is the point. Bidi-stripped all the same — a

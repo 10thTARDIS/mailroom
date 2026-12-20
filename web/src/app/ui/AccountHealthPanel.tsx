@@ -582,7 +582,7 @@ function SearchStaleness({ staleness }: { staleness: number | undefined }): JSX.
  * queueing and are all applied on resume, so the user sees how many before
  * turning sync back on. Rendered only when paused AND there is something
  * waiting; while sync is on a live queue drains in moments and a flickering
- * number is noise. Plain text, so it does not depend on colour.
+ * number is noise. Plain text, so it does not depend on color.
  */
 export function PendingChanges({
   paused,

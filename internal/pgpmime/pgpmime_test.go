@@ -84,7 +84,7 @@ func newSigner(t *testing.T) *recordingSigner { return &recordingSigner{t: t} }
 // The parts are sliced out of the message rather than read through
 // mime/multipart, because a verifier needs each part's own header bytes exactly
 // as transmitted and multipart.Part hands back a parsed header map instead.
-// Re-serialising that map would be this test agreeing with itself.
+// Re-serializing that map would be this test agreeing with itself.
 type assembled struct {
 	header    mail.Header
 	mediaType string
@@ -150,7 +150,7 @@ func entityBody(t *testing.T, part []byte) []byte {
 	return part[i+4:]
 }
 
-// verifyPart is the recipient's job in one line: canonicalise what arrived,
+// verifyPart is the recipient's job in one line: canonicalize what arrived,
 // then check the detached signature against it with the PUBLIC key only.
 func verifyPart(t *testing.T, partOne, signature []byte) error {
 	t.Helper()
@@ -314,7 +314,7 @@ func TestOriginalBodyIsBytePreserved(t *testing.T) {
 
 // TestSignerReceivesTheCanonicalEntity looks at the bytes that were hashed,
 // which is the only place the RFC 3156 §5 rules can be checked directly. Every
-// other test here would still pass if the canonicalisation were skipped, so
+// other test here would still pass if the canonicalization were skipped, so
 // long as it were skipped consistently on both sides.
 func TestSignerReceivesTheCanonicalEntity(t *testing.T) {
 	s := newSigner(t)

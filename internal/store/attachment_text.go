@@ -87,11 +87,11 @@ func (tx *UserTx) AttachmentSearchEnabled(ctx context.Context) (bool, error) {
 // commits first and the purge deletes it, or the switch commits first and this
 // transaction sees it off and writes nothing.
 //
-// THE ROW IS MATERIALISED FIRST (GetDeskPreferences, which also appends the
+// THE ROW IS MATERIALIZED FIRST (GetDeskPreferences, which also appends the
 // DeskPreferences created change row, as every first read does). FOR SHARE on a
 // row that does not exist locks nothing, so a user who had never opened Settings
 // had no lock for a switch-off to wait on, and an extraction could commit text
-// after the purge had run. With the row there, the two serialise.
+// after the purge had run. With the row there, the two serialize.
 func (tx *UserTx) attachmentSearchEnabledForShare(ctx context.Context) (bool, error) {
 	if _, err := tx.GetDeskPreferences(ctx); err != nil {
 		return false, err
@@ -287,7 +287,7 @@ func (tx *UserTx) RecordTextOutcomes(ctx context.Context, messageID ulid.ULID, o
 			// read the verdict seconds ago, before the extraction; a re-scan that
 			// flagged the part (or a revoked release) since then has already run its
 			// drop, which only sees rows that are already 'extracted'. So the row is
-			// locked here (FOR UPDATE, serialising with writeVerdicts and the revoke)
+			// locked here (FOR UPDATE, serializing with writeVerdicts and the revoke)
 			// and the verdict re-read: a part that is held now is recorded refused,
 			// with no text and no change row.
 			var status string

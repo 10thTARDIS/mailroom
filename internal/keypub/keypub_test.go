@@ -306,7 +306,7 @@ func TestHUHandlerDomainIsAlwaysServerConfigured(t *testing.T) {
 
 // TestPolicyHandler pins the marker file's contract: the draft treats its
 // mere existence, with a 200, as the signal that the domain supports WKD. A
-// non-empty body or a wrong content type risks some clients not recognising
+// non-empty body or a wrong content type risks some clients not recognizing
 // the marker at all.
 func TestPolicyHandler(t *testing.T) {
 	t.Run("enabled", func(t *testing.T) {

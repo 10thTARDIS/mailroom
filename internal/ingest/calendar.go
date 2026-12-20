@@ -19,12 +19,12 @@ import (
 // indexCalendarInvite records an invitation or cancellation in
 // app.calendar_invites (#725, migration 00063), in the ingest transaction, so
 // the cards of the other messages of the same event can say "updated" or
-// "cancelled".
+// "canceled".
 //
 // STRICTLY FAIL-SOFT, like the rules and the classifier: the store call is
 // savepoint-guarded, and an error is logged and swallowed — indexing a
 // calendar can never abort the ingest of the mail it is about. A message whose
-// calendar is unreadable, too large, a REPLY, or names no organiser is simply
+// calendar is unreadable, too large, a REPLY, or names no organizer is
 // not indexed: its card still renders from the bytes.
 //
 // It never responds to anything. Answering is Email/replyToInvite, which only
@@ -48,7 +48,7 @@ func (in *Ingestor) indexCalendarInvite(ctx context.Context, tx *store.UserTx, m
 		Sequence: inv.Sequence,
 		Method:   inv.Method,
 		// Whether this message may change OTHER messages' cards: authenticated
-		// as the organiser by the trusted Authentication-Results (#725 review).
+		// as the organizer by the trusted Authentication-Results (#725 review).
 		Verified: ical.Verified(inv, parsed, ml.TrustedAt(in.trustedAuthservIDs, received)),
 	})
 	if err != nil && !errors.Is(err, store.ErrCalendarKeyInvalid) {

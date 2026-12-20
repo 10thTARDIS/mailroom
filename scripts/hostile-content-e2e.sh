@@ -83,7 +83,7 @@ cleanup() {
 # ⚠ INT and TERM are NOT decoration: a CI cancellation sends SIGTERM, and a
 # shell with only an EXIT trap dies WITHOUT running it. Measured in an alpine
 # container — `trap cleanup EXIT` left the marker unwritten on SIGTERM, while
-# `trap cleanup EXIT INT TERM` wrote it. That is how cancelled runs leaked
+# `trap cleanup EXIT INT TERM` wrote it. That is how canceled runs leaked
 # long-lived side containers into the runners (mailroom#346); three were found
 # aged 7h, 8h and 11h. cleanup is idempotent, so the EXIT trap firing again
 # after the TERM trap is harmless.
@@ -493,7 +493,7 @@ fi
 #
 # The FALSIFIABLE checks for this change are the unit tests, which were probed
 # red at both the constant level (cssPreludeDelims gaining '<') and the
-# behavioural level (a '</style>' prelude surviving into output). This is the
+# behavioral level (a '</style>' prelude surviving into output). This is the
 # cheap end-to-end backstop for all four failing at once, and it is worth having
 # on exactly those terms — not on stronger ones.
 if grep -qi 'breakout.gif' /tmp/body.json; then

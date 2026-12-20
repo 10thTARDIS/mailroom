@@ -23,7 +23,7 @@ import (
 // ⚠ PLAINTEXT IS NEVER PERSISTED, AND THIS FILE IS WHERE THAT IS TRUE OR NOT.
 // The crypto process returns a decrypted MIME entity; it lives in this
 // request's memory, is rendered through the SAME body pipeline as ordinary mail
-// (buildEmailBody: sanitised HTML, quarantine-aware bodyValues), and is
+// (buildEmailBody: sanitized HTML, quarantine-aware bodyValues), and is
 // dropped. Nothing here writes: no column, no blob, no search document, no
 // snippet, no ML feature, no cache. Email/get's snippet (`preview`) is the
 // Postgres projection ingest wrote from the CIPHERTEXT message, and stays so.

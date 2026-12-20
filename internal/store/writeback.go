@@ -401,7 +401,7 @@ func (tx *UserTx) EnqueueIntent(ctx context.Context, in IntentRow) (ulid.ULID, e
 // ⚠ THE SELECTION IS A MATERIALIZED CTE, NOT `id IN (SELECT ... LIMIT)` (ADR-028
 // amendment A9). With the subselect inline, a claim of 10 against 30 pending rows
 // MEASURED as 19 rows claimed: all moved to inflight, all with attempts
-// incremented, and the LIMIT not honoured. The mechanism is INFERRED, not traced:
+// incremented, and the LIMIT not honored. The mechanism is INFERRED, not traced:
 // Postgres is free to run a locking subselect more than once under an IN, and the
 // fix (MATERIALIZED forces a single evaluation) removes the symptom. Nothing in
 // production noticed because a queue rarely exceeds the batch size; a replayed
@@ -982,7 +982,7 @@ type SuppressedIntentRow struct {
 // ⚠ WHY THE SECOND DIMENSION IS THE POINT. The op-only breakdown counts a draft
 // autosave and a deliberate user action identically, so `--apply`'s headline
 // number cannot be read as "changes the user asked for". That is not a
-// cosmetic complaint: ingest-time rule labelling produces '+kw' in bulk, and on
+// cosmetic complaint: ingest-time rule labeling produces '+kw' in bulk, and on
 // a real corpus most intents are '+kw'. An operator deciding whether
 // to replay a shadow run's ledger onto a real mailbox is looking at a number
 // dominated by machinery, with no way to tell from the report.

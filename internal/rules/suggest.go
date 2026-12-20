@@ -37,7 +37,7 @@ import "strings"
 // row must put SOMETHING there. Storing a constant — 1.0, or 0.5 — would make
 // that max() identical for every suggested message, collapsing the whole sort to
 // its date tie-break: the queue would silently become "newest first" while still
-// being labelled most-confident-first, for every user whose suggestions come from
+// being labeled most-confident-first, for every user whose suggestions come from
 // rules. That is a surface asserting an order it does not have, which is worse
 // than an admittedly crude one.
 //
@@ -181,7 +181,7 @@ func fieldPhrase(c Condition) (subject, presence string, known bool) {
 		return "subject", "a subject", true
 	case FieldAlias:
 		// The alias is the user's own declaration of what a message is (see
-		// induce.go): under a catchall they categorised it at signup. It is named
+		// induce.go): under a catchall they categorized it at signup. It is named
 		// plainly for that reason — "alias is sub@example.com" is the whole
 		// explanation, and dressing it up as "addressed identity" would obscure it.
 		return "alias", "an alias", true

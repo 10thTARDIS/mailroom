@@ -292,7 +292,7 @@ func TestAttachmentsAreIsolatedBetweenUsers(t *testing.T) {
 // recurring fight with the software.
 //
 // ⚠ WHAT THIS TEST ASSERTS CHANGED IN #396, AND SO DID THE MECHANISM. §5
-// modelled `released` as a value of `scan_status`, protected by an
+// modeled `released` as a value of `scan_status`, protected by an
 // `IS DISTINCT FROM 'released'` clause every writer had to remember; the old
 // version of this test asserted the column still read `released` afterwards.
 // Migration 00044 moved the release to app.attachment_releases, keyed on the
@@ -454,7 +454,7 @@ func TestScanVerdictChangeRowsOnlyOnTransitions(t *testing.T) {
 
 // The four states a scan can actually record all round-trip. `scan_status` has
 // no CHECK constraint, so nothing but this test stands between a typo'd state
-// and a column full of values no reader recognises.
+// and a column full of values no reader recognizes.
 func TestSetScanVerdictsRoundTripsEveryScannerState(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()

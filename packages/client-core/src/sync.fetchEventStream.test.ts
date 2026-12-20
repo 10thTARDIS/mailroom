@@ -8,7 +8,7 @@ import { fetchEventStream } from "./sync";
 const enc = new TextEncoder();
 
 /** A Response whose body yields the given chunks, then stays open until
- * cancelled (like a live stream) when `hold` is set. */
+ * canceled (like a live stream) when `hold` is set. */
 function streamResponse(chunks: string[], hold = false) {
   const state = { cancelled: false };
   let i = 0;

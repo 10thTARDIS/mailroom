@@ -27,7 +27,7 @@ import (
 // control) is internal/ingest/learned_placement_keys_integration_test.go;
 // this file proves the API half: that a key's call IS attributed to the key.
 
-// areasOf materialises the user's default areas and returns name -> area.
+// areasOf materializes the user's default areas and returns name -> area.
 func (h *agentHarness) areasOf(t *testing.T, user ulid.ULID) map[string]store.AreaView {
 	t.Helper()
 	out := map[string]store.AreaView{}

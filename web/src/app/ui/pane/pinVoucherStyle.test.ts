@@ -2,7 +2,7 @@
 
 // The rule-8 sentence (ADR-054) in the reader sits on the warn palette, and the
 // browser lane (scripts/a11y-check.cjs, keychange surfaces) measured it at 5.3:1
-// because `.hint` gave it the muted colour. It has to take the block's colour.
+// because `.hint` gave it the muted color. It has to take the block's color.
 // A source scan, because jsdom has no layout and so no contrast; the lane is the
 // measurement and this is the guard that keeps the cause from coming back.
 

@@ -26,7 +26,7 @@ import (
 	"mailroom/internal/pgpwire"
 )
 
-// publicBinary serialises an entity's PUBLIC packets.
+// publicBinary serializes an entity's PUBLIC packets.
 func publicBinary(t *testing.T, e *openpgp.Entity) []byte {
 	t.Helper()
 	var buf bytes.Buffer

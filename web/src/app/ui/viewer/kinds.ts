@@ -100,7 +100,7 @@ export type HeldAction = "release" | "keep";
  *
  * ⚠ THE FLAGGED CASE'S PRIMARY IS `keep`, AND THAT IS THE WHOLE POINT OF THIS
  * FUNCTION EXISTING. Releasing a flagged file is a real risk to the device it
- * gets opened on, so the emphasised, focused, muscle-memory answer must be the
+ * gets opened on, so the emphasized, focused, muscle-memory answer must be the
  * safe one, and the release is a second, plainer control that then asks again.
  * The could-not-be-scanned case is the opposite: nothing has been found, the
  * usual cause is a password-protected archive, and making the user hunt for the

@@ -95,7 +95,7 @@ export type SendTone = "seal" | "warn" | "plain";
 
 /** One clause of the sentence, as an i18n key plus its parameters. The component
  * joins them with " · " — the separator is presentation, and a function that
- * returned a finished string could not be rendered with per-clause emphasis. */
+ * returned a finished string could not be rendered with per-clause emphasis.. */
 export interface SendLinePart {
   key: MessageKey;
   params?: Record<string, string | number>;

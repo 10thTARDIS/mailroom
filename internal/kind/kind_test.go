@@ -158,7 +158,7 @@ func TestVerdictExplainsItself(t *testing.T) {
 	}
 }
 
-// Classification must be deterministic. Go randomises map iteration, and a
+// Classification must be deterministic. Go randomizes map iteration, and a
 // classifier that disagreed with itself between runs would make every downstream
 // rule and stored kind unstable.
 func TestClassificationIsDeterministic(t *testing.T) {

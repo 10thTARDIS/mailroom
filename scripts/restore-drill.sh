@@ -442,7 +442,7 @@ umask 077
 #
 # Every docker object below used to be named `…-$$`. The startup cleanup further
 # down removes any object with those names before creating them — a guard added
-# so a cancelled run does not leave a stale network behind (#346). Put those two
+# so a canceled run does not leave a stale network behind (#346). Put those two
 # together and a PID collision is not a nuisance, it is one run REAPING
 # ANOTHER'S CONTAINERS AND NETWORK mid-restore.
 #
@@ -453,7 +453,7 @@ umask 077
 #
 # ⚠ AND CONCURRENT DRILLS ARE BY DESIGN. restore-drill.yml keys its concurrency
 # group on `github.ref` with `cancel-in-progress: false` — deliberately, because
-# cancelling a half-finished restore drill teaches you nothing. So two refs run
+# canceling a half-finished restore drill teaches you nothing. So two refs run
 # at once, for ten minutes each, and the collision window is the whole run.
 #
 # The suffix therefore carries randomness as well as the PID. /dev/urandom is
@@ -522,7 +522,7 @@ cleanup() {
 # ⚠ INT and TERM are NOT decoration: a CI cancellation sends SIGTERM, and a
 # shell with only an EXIT trap dies WITHOUT running it. Measured in an alpine
 # container — `trap cleanup EXIT` left the marker unwritten on SIGTERM, while
-# `trap cleanup EXIT INT TERM` wrote it. That is how cancelled runs leaked
+# `trap cleanup EXIT INT TERM` wrote it. That is how canceled runs leaked
 # long-lived side containers into the runners (mailroom#346); three were found
 # aged 7h, 8h and 11h. cleanup is idempotent, so the EXIT trap firing again
 # after the TERM trap is harmless.
@@ -542,7 +542,7 @@ if ! kill -0 "$EVPID" 2>/dev/null; then
   EVPID=""
 fi
 
-# mkcid ARGS... — create a labelled throwaway container and print its id.
+# mkcid ARGS... — create a labeled throwaway container and print its id.
 mkcid() { docker create --label "$LABEL" "$@"; }
 
 wait_pg() {
@@ -697,7 +697,7 @@ if [ "$MIGRATE_FWD" -eq 1 ]; then
   echo "=== fixture will be built from $OLD_REV (migration head $OLD_SRC_HEAD), not this checkout"
 fi
 
-# $$ is not unique across runner invocations, and a run cancelled mid-flight can
+# $$ is not unique across runner invocations, and a run canceled mid-flight can
 # leave its network behind — clear any stale one (and its containers) first.
 docker ps -aq --filter "network=$NET" 2>/dev/null | xargs -r docker rm -fv >/dev/null 2>&1 || true
 docker network rm "$NET" >/dev/null 2>&1 || true
@@ -727,7 +727,7 @@ if [ "$FIXTURE" -eq 1 ]; then
     # MAILROOM_AGE_IMAGE that already carries age (the Mailroom image does,
     # see the Dockerfile) must need no network here, and `apk add` fetches the
     # index even for an already-installed package, so skipping it is the whole
-    # point, not an optimisation.
+    # point, not an optimization.
     if command -v age >/dev/null 2>&1; then
       echo "age: preinstalled" >&2
     else
@@ -960,7 +960,7 @@ echo "=== 1/6 open the artifact (age) ==========================================
 OPENER=$(mkcid -w /work --entrypoint sh --user root "$AGE_IMAGE" -c "$NET_RETRY"'
 set -eu
 # Install ONLY when missing, and say which happened (#633) — see the keygen
-# step above for why this is not an optimisation: a pinned MAILROOM_AGE_IMAGE
+# step above for why this is not an optimization: a pinned MAILROOM_AGE_IMAGE
 # is supposed to make this whole step network-free.
 if command -v age >/dev/null 2>&1; then
   echo "age: preinstalled" >&2
@@ -1227,7 +1227,7 @@ exit "$rc"
 # every one of them passed. On a disaster-recovery day that is the worst output
 # this script could produce — it looks like the restore worked and then stops.
 #
-# The cause generalises beyond the host it was found on. `.git` was 58 MB of a
+# The cause generalizes beyond the host it was found on. `.git` was 58 MB of a
 # 73 MB tree that the build does not read (the container runs `go build`, never
 # `git`), and **a single unreadable file anywhere in the copied tree corrupts the
 # whole tar stream**: docker writes the member header, cannot read the body, and

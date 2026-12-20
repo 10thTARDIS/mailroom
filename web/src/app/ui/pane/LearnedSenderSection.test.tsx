@@ -86,7 +86,7 @@ describe("LearnedSenderSection", () => {
   it("Forget asks first and calls nothing until confirmed", async () => {
     await mount(acting("address"));
     await click(button("Forget what was learned")!);
-    expect(document.body.textContent).toContain("Forget what Mailroom learned about this sender? New mail from them will be sorted by the desk until you move one again.");
+    expect(document.body.textContent).toContain("Forget what Mailroom learned about this sender? Mailroom sorts their new mail by type until you move one again.");
     expect(forgetLearnedSender).not.toHaveBeenCalled();
     // Focus is on the safe choice.
     expect(document.activeElement).toBe(button("Keep it"));
@@ -143,7 +143,7 @@ describe("LearnedSenderSection", () => {
     trustLearnedSender.mockResolvedValueOnce(trustedNow);
     await mount(mk({ trustWouldHelp: true, address: ev({ filings: 3, verdict: "confident", reason: "unauthenticated" }) }));
     expect(document.body.textContent).toContain(
-      "Mail from this sender can't be verified, so it isn't sorted automatically. If you know them, you can trust them for sorting.",
+      "Mail from this sender can't be verified, so Mailroom doesn't sort it by type. If you know them, you can trust them for sorting.",
     );
     learnedSender.mockResolvedValueOnce(trustedNow); // the re-read with the message
     const sw = document.querySelector<HTMLInputElement>('input[role="switch"]')!;
@@ -163,7 +163,7 @@ describe("LearnedSenderSection", () => {
 
   it("says a failed sender check plainly and offers no trust", async () => {
     await mount(mk({ trustWouldHelp: false, decidedBy: "address", address: ev({ filings: 3, verdict: "confident", reason: "failed" }) }));
-    expect(document.body.textContent).toContain("This message failed its sender check, so it isn't sorted automatically.");
+    expect(document.body.textContent).toContain("This message failed its sender check, so Mailroom doesn't sort it by type.");
     expect(document.querySelector('input[role="switch"]')).toBeNull();
   });
 

@@ -3,13 +3,14 @@ urn: urn:mailroom:desk
 stability: experimental
 revision: 2
 ---
-# Desk (`urn:mailroom:desk`)
+# Inbox (`urn:mailroom:desk`)
 
-The desk is Mailroom's review-first arrangement of mail: the user's **areas**
-(named places that mail is filed into, each fed by a label of its own and
-optionally by category tabs and further labels), a line that splits each area
-into **Surface** (above the line, worth reading now) and **Drawer** (below it),
-learned sorting, follow-up nudges, day-one setup, and display preferences.
+The Inbox is Mailroom's main view, and this capability (identified as `desk` in code) is its API: the
+user's **areas** (named places that mail is filed into, each fed by a label of its own and
+optionally by categories and further labels), a line that splits each area
+into **Important** (above the line, worth reading now) and **Not important** mail in
+**the drawer** (below it), learned sorting, follow-up reminders, Day-one setup, and display
+preferences.
 
 **This capability is `experimental`.** It is to be reworked in a later milestone,
 so its methods, arguments and objects may change incompatibly in a MINOR
@@ -57,7 +58,7 @@ without reading the compatibility rules (`compatibility.md`).
 
 ### Area/get
 
-Returns areas in desk order.
+Returns areas in Inbox order.
 
 **Arguments**
 
@@ -147,7 +148,7 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 
 ### Area/getSummary
 
-The Surface, Drawer and unscored counts of every area, plus a row for mail that is in no area ("Needs sorting"). Read-only.
+The Important, drawer (Not important) and unscored counts of every area, plus a row for mail that is in no area ("Needs sorting"). Read-only.
 
 **Arguments**
 
@@ -155,7 +156,7 @@ The Surface, Drawer and unscored counts of every area, plus a row for mail that 
 |---|---|---|---|
 | `accountId` | Id | no | The caller's account id. |
 | `mailAccountId` | Id | no | Count only this connected mail account's messages. Not a valid id: `invalidArguments`. |
-| `threshold` | Number | no | The Surface/Drawer line, from 0 to 1. Absent: the user's `DeskPreferences.lineThreshold`. Out of range: `invalidArguments`. |
+| `threshold` | Number | no | The line between Important and Not important, from 0 to 1. Absent: the user's `DeskPreferences.lineThreshold`. Out of range: `invalidArguments`. |
 
 **Response**
 
@@ -164,7 +165,7 @@ The Surface, Drawer and unscored counts of every area, plus a row for mail that 
 | `accountId` | Id | The account id. |
 | `state` | String | The Area state the counts were taken at. |
 | `threshold` | Number | The threshold used. |
-| `list` | SummaryRow[] | One row per area in desk order, plus the Needs-sorting row (`areaId: null`). |
+| `list` | SummaryRow[] | One row per area in Inbox order, plus the Needs-sorting row (`areaId: null`). |
 
 **Errors:** `accountNotFound`, `invalidArguments`, `serverFail`.
 
@@ -181,7 +182,7 @@ The Surface, Drawer and unscored counts of every area, plus a row for mail that 
 
 ### Area/getDesk
 
-The whole desk in one call: the summary counts plus the first page of message ids for each requested section, taken from one consistent view. The ids are then hydrated with `Email/get` (typically through a result reference to `/sections/*/ids`).
+The whole Inbox in one call: the summary counts plus the first page of message ids for each requested section, taken from one consistent view. The ids are then hydrated with `Email/get` (typically through a result reference to `/sections/*/ids`).
 
 **Arguments**
 
@@ -189,7 +190,7 @@ The whole desk in one call: the summary counts plus the first page of message id
 |---|---|---|---|
 | `accountId` | Id | no | The caller's account id. |
 | `mailAccountId` | Id | no | Restrict to one connected mail account. |
-| `threshold` | Number | no | The Surface/Drawer line, 0 to 1; absent means the user's `lineThreshold`. |
+| `threshold` | Number | no | The line between Important and Not important, 0 to 1; absent means the user's `lineThreshold`. |
 | `sections` | Section[] | no | The sections to page, at most 100. Each is `{ "areaId": Id or null, "position": UnsignedInt, "limit": UnsignedInt }`. `areaId: null` means Needs sorting. `position` defaults to 0 (negative: `invalidArguments`); `limit` defaults to 50 and is capped at 500 (negative: `invalidArguments`). |
 
 **Response**
@@ -485,7 +486,7 @@ The measured quality of learned sorting: how many placements, how many the user 
 
 ### DeskPreferences/get
 
-The desk's per-user settings: one record whose id is the account id.
+The Inbox's per-user settings: one record whose id is the account id.
 
 **Arguments**
 
@@ -862,9 +863,9 @@ Starts undoing a finished setup run. The run's `status` becomes `undoing`, then 
 |---|---|---|---|
 | `id` | Id | yes | The area id. |
 | `name` | String | no | Display name, unique, at most 64 characters. |
-| `position` | Int | no | Order on the desk (ascending). |
+| `position` | Int | no | Order in the Inbox (ascending). |
 | `labelId` | Id | yes | The area's own label, which is its identity: mail carrying it is in the area. Immutable. |
-| `tabs` | String[] | no | Category tabs that also feed the area (see Vocabularies). Always present. |
+| `tabs` | String[] | no | categories that also feed the area (see Vocabularies). Always present. |
 | `labelIds` | Id[] | no | Further labels that feed the area, not counting `labelId`. Always present. |
 | `autoArchive` | Boolean | no | Whether this area's drawer is swept at all. |
 | `autoArchiveDays` | Int or null | no | The drawer's dwell period in days; `null` means the user's `drawerDefaultDays`. It is a period, never an off switch. |
@@ -880,7 +881,7 @@ A tab or label feeds at most one area.
 | `surface` | Int | Messages above the line. |
 | `drawer` | Int | Messages below the line. |
 | `unscored` | Int | Messages with no score yet. |
-| `archivedByDrawer` | Int | All-time count the drawer sweep archived from this area; always `0` for the Needs-sorting row. |
+| `archivedByDrawer` | Int | All-time count the drawer auto-archive archived from this area; always `0` for the Needs-sorting row. |
 
 ### LearnedSender
 
@@ -902,10 +903,10 @@ A tab or label feeds at most one area.
 | Property | Type | Server-set | Description |
 |---|---|---|---|
 | `id` | Id | yes | The account id (one record). |
-| `lineThreshold` | Number | no | The Surface/Drawer line, 0 to 1. |
+| `lineThreshold` | Number | no | The line between Important and Not important, 0 to 1. |
 | `drawerDefaultDays` | Int | no | The default drawer dwell period in days; positive. |
-| `trayNagDays` | Int | no | The tray reminder period in days; positive. The code reviewed does not say more about what it controls. |
-| `drawerSweepEnabled` | Boolean | no | The master switch of the drawer sweep: nothing is archived while it is `false`. |
+| `trayNagDays` | Int | no | The "Remind me after" period for starred messages, in days; positive. |
+| `drawerSweepEnabled` | Boolean | no | The master switch of the drawer auto-archive: nothing is archived while it is `false`. |
 | `setupCompletedAt` | UTCDate or null | no | When day-one setup finished; `null` means never (a client may open its setup wizard). |
 | `learnedPlacementEnabled` | Boolean | no | Learned placement on or off. |
 | `attachmentSearchEnabled` | Boolean | no | "Search inside attachments" on or off. |
@@ -952,7 +953,7 @@ An entry of `FollowUp/get`'s `list`.
 | `accountId` | Id | The connected mail account that owns it. (Not the JMAP account id.) |
 | `name` | String | Its display name, which day-one proposes as the label name. |
 | `role` | String | `""` for a plain folder, `inbox` for the inbox. |
-| `feedsDesk` | Boolean | Whether the folder already feeds the desk. |
+| `feedsDesk` | Boolean | Whether the folder already feeds the Inbox. |
 | `live` | Int | Live messages in it (not junk, trashed, vanished or drafts). |
 | `inWindow` | Int | Of `live`, those inside the window (never touched by setup). |
 | `older` | Int | `live - inWindow`: what setup would act on. |
@@ -968,9 +969,9 @@ An entry of `FollowUp/get`'s `list`.
 
 | Property | Type | Description |
 |---|---|---|
-| `labels` | Int | Messages that would be labelled. |
+| `labels` | Int | Messages that would be labeled. |
 | `archived` | Int | Messages that would be archived. |
-| `moves` | Int | Messages that would be moved to the desk's inbox. |
+| `moves` | Int | Messages that would be moved to the inbox in your other mail apps (the provider's INBOX). |
 | `leave` | Int | Messages left alone. |
 | `unclassified` | Int | Messages with no From address. |
 | `perFolder` | object[] | `{ mailboxId, name, action, older, labels, archived, moves }` per folder. |
@@ -1001,7 +1002,7 @@ Clients must tolerate unknown values in every vocabulary below, except where mar
 - `tabs` (and `Label.tab`): `primary`, `social`, `promotions`, `updates`, `forums`. Writes refuse any other value.
 - `ClientPreferences.family`: `web`, `phone`, `desktop`. Fixed set of three records.
 - `theme`: `system`, `light`, `dark`. `density`: `compact`, `normal`, `relaxed`. `messageOpens`: `beside`, `focused`. `textSize`: `xs`, `s`, `m`, `l`, `xl`. `rowLayout`: `oneLine`, `multiLine`. Writes refuse other values. The capability object lists them, so a client can read them there.
-- `SetupFolderChoice.action`: `labelArchive` (label and archive the folder's older mail, the default intent), `bringToDesk` (move it to the inbox so it joins the desk), `leave` (touch nothing). Writes refuse other values.
+- `SetupFolderChoice.action`: `labelArchive` (label and archive the folder's older mail, the default intent), `bringToDesk` (move it to the provider's INBOX so it joins the Inbox), `leave` (touch nothing). Writes refuse other values.
 - `FolderCensus.shape`: `empty`, `oneDomain`, `fewSenders`, `bulk`, `mixed`.
 - `SetupRun.status`: `queued`, `running`, `done`, `failed`, `undoing`, `undone`.
 - `Nudge.kind`: `outbound`, `inbound`.

@@ -50,7 +50,7 @@ func TestInduceDoesNotSweepReceiptsIntoPromotions(t *testing.T) {
 		{Facts: promo("deals@wayfair.example", "40% off everything", "<deals.wayfair.example>"), Positive: true},
 		{Facts: promo("deals@wayfair.example", "Flash sale ends tonight", "<deals.wayfair.example>"), Positive: true},
 
-		// Everything below is NOT labelled Promotions and must not be caught.
+		// Everything below is NOT labeled Promotions and must not be caught.
 		{Facts: transactional("orders@wayfair.example", "Your order has shipped")},
 		{Facts: transactional("orders@wayfair.example", "Order confirmation #55012")},
 		{Facts: transactional("orders@wayfair.example", "Your package was delivered")},
@@ -125,9 +125,9 @@ func TestInduceNeverOffersACandidateThatCollidesWithAnotherLabel(t *testing.T) {
 	}
 }
 
-// THE KNEE. Generalising from "this sender" to "this whole domain" is usually
+// THE KNEE. Generalizing from "this sender" to "this whole domain" is usually
 // right — but not when the domain sends a lot of OTHER bulk mail the user has
-// not labelled. Then the broader rule stops meaning "mail like the examples".
+// not labeled. Then the broader rule stops meaning "mail like the examples".
 //
 // This is the only test that exercises the stop-at-the-knee walk: in the Wayfair
 // fixture every surviving rung has zero collateral, so that test passes with the
@@ -138,7 +138,7 @@ func TestInduceStaysWithTheSenderWhenTheDomainWouldSweepMore(t *testing.T) {
 		{Facts: promo("deals@wayfair.example", "Flash sale", "<deals.wayfair.example>"), Positive: true},
 	}
 	// Plenty of other bulk mail from the SAME domain, on a different list, that
-	// the user has never called Promotions. Generalising to the domain would
+	// the user has never called Promotions. Generalizing to the domain would
 	// swallow all of it.
 	for _, subject := range []string{
 		"Rate your recent purchase", "How did we do?", "Tell us about delivery",
@@ -167,7 +167,7 @@ func TestInduceStaysWithTheSenderWhenTheDomainWouldSweepMore(t *testing.T) {
 	}
 }
 
-// Generalisation must still HAPPEN when it is safe. Two newsletters from
+// Generalization must still HAPPEN when it is safe. Two newsletters from
 // different senders on the same list should induce the list rule, not fail for
 // lack of a shared sender.
 func TestInduceGeneralisesAcrossSendersOnTheSameList(t *testing.T) {
@@ -211,7 +211,7 @@ func TestInduceReturnsNothingWhenExamplesShareNothing(t *testing.T) {
 }
 
 // Every candidate offered must explain ALL the evidence. A rule covering one of
-// two labelled messages is not an induction of what the user did.
+// two labeled messages is not an induction of what the user did.
 func TestInduceOnlyOffersCandidatesCoveringEveryPositive(t *testing.T) {
 	examples := []Example{
 		{Facts: promo("deals@wayfair.example", "Sale", "<deals.wayfair.example>"), Positive: true},
@@ -226,7 +226,7 @@ func TestInduceOnlyOffersCandidatesCoveringEveryPositive(t *testing.T) {
 }
 
 // THE REAL-DATA REGRESSION (#173). Built from the shape of a real Promotions
-// label, not a tidy fixture: 22 hand-labelled messages from 17 distinct senders
+// label, not a tidy fixture: 22 hand-labeled messages from 17 distinct senders
 // at 17 distinct domains, only 20 of which carry List-Unsubscribe.
 //
 // The first version of Induce asked what ALL of them had in common. The answer was
@@ -313,7 +313,7 @@ func usesField(c Condition, field string) bool {
 
 // THE ALIAS AS EVIDENCE (mailroom#177).
 //
-// A catchall user hands out a per-service address, which categorises the mail at
+// A catchall user hands out a per-service address, which categorizes the mail at
 // signup time. The label below spans three different sending domains — no
 // sender, domain or list is shared — so before the alias conjunct existed there
 // was nothing consistent to induce from and the inducer proposed NOTHING.
@@ -381,7 +381,7 @@ func TestInduceKeepsReceiptsOutWhenTheyShareTheAlias(t *testing.T) {
 		{Facts: promoAt("Deals of the day"), Positive: true},
 		{Facts: promoAt("Lightning deals end tonight"), Positive: true},
 
-		// Same alias, same domain, NOT labelled — and must not be swept in.
+		// Same alias, same domain, NOT labeled — and must not be swept in.
 		{Facts: receiptAt("Your order has shipped")},
 		{Facts: receiptAt("Order confirmation #55012")},
 		{Facts: receiptAt("Your refund is on the way")},

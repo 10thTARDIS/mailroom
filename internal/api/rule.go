@@ -22,7 +22,7 @@ import (
 // on the Email objects it labels/flags/diverts, through the core surface.
 //
 // Extensions add methods but NEVER change core method semantics (spec §13), so
-// Rule/get|query|changes|set live entirely alongside the RFC surface, modelled
+// Rule/get|query|changes|set live entirely alongside the RFC surface, modeled
 // exactly on Label/* (label.go): same shapes, same set-error handling, same
 // shared /changes handler.
 //

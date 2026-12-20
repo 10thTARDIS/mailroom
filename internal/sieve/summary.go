@@ -157,7 +157,7 @@ func countLines(s string) int {
 	return n
 }
 
-// lexSieve tokenises per RFC 5228 §8.1. String values are kept only so that
+// lexSieve tokenizes per RFC 5228 §8.1. String values are kept only so that
 // Summarize can read require's extension names; nothing else reads them.
 // It returns the tokens so far, plus the offset and a description on failure.
 func lexSieve(src string) ([]sieveTok, int, string) {

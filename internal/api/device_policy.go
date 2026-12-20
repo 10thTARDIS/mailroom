@@ -23,7 +23,7 @@ import (
 // TestEveryDeviceDecisionIsExplicit).
 //
 // A method with an ordinary key-reachable line (mail, labels, contacts, search)
-// is open to a device: reading and organising mail is what the app exists to do.
+// is open to a device: reading and organizing mail is what the app exists to do.
 // A denied method answers a typed method error, browserRequired, so the app can
 // say "do this in Mailroom in a browser" rather than fail obscurely.
 //
@@ -100,7 +100,7 @@ var devicePolicies = map[string]deviceDecision{
 	"SignedInDevice/get": deviceAllow(whyDevRead),
 	"SignedInDevice/set": deviceAllow(whyDevSelf),
 
-	// Organising and replying to mail.
+	// Organizing and replying to mail.
 	"Mailbox/set":         deviceAllow(whyDevOrg),
 	"Rule/set":            deviceAllow(whyDevOrg),
 	"Rule/apply":          deviceAllow(whyDevOrg),
@@ -151,7 +151,7 @@ var devicePolicies = map[string]deviceDecision{
 
 	// --- notForKeys lines the ADR's allow list does not name -------------------
 	// ADR-061 section 6a says each needs an explicit decision. These are reads
-	// and the app's own organisation and preferences (no credential, no forward,
+	// and the app's own organization and preferences (no credential, no forward,
 	// no send path, nothing that outlives the device in a way that reaches the
 	// outside); each is a one-line change to deny. RemoteAllow/set and
 	// ContactKey/refresh above are denied for the reasons given there.

@@ -6,7 +6,7 @@ package store
 
 // Signatures and templates (#56, ADR-017).
 //
-// The interesting behaviour is not storage, it is the DEFAULT SLOT. "At most one
+// The interesting behavior is not storage, it is the DEFAULT SLOT. "At most one
 // default" is really "at most one per (user, kind, identity)", and the identity part
 // includes the NULL binding as a slot of its own — which PostgreSQL's UNIQUE does not
 // give you, because it treats NULLs as distinct. That is why there are two partial

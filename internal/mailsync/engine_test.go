@@ -927,7 +927,7 @@ func TestSyncAccountCondStoreFlagPass(t *testing.T) {
 		},
 	}
 	st, ing := newFakeStore(), newFakeIngester()
-	// The server holds UIDs 1 and 3; we already hold both (UID 1 is simply unchanged
+	// The server holds UIDs 1 and 3; we already hold both (UID 1 is unchanged
 	// and so is never re-fetched).
 	st.seedRow("INBOX",
 		&storedRow{id: newULID(), syncScope: "full", uidValidity: 10, lastSeenUID: 5, highestModSeq: 100}, 1, 3)
@@ -1827,7 +1827,7 @@ func TestGapBelowTheCursorIsRefetched(t *testing.T) {
 }
 
 // FAIL CLOSED. A mailbox we KNOW we are missing a message from is a mailbox we
-// have an incomplete view of, and an incomplete view is not a licence to delete
+// have an incomplete view of, and an incomplete view is not a license to delete
 // rows from it. Nothing is reaped, nothing is stamped, and it is due again on the
 // very next pass — which is what makes recovery poll-speed rather than reap-speed.
 func TestOpenGapBlocksTheReapAndKeepsTheMailboxDue(t *testing.T) {
@@ -2315,7 +2315,7 @@ func TestVerifyAccountStopsAskingAfterARateLimitRefusal(t *testing.T) {
 	}
 }
 
-// THE CONTROL. Today's behaviour for every OTHER failure must survive: an
+// THE CONTROL. Today's behavior for every OTHER failure must survive: an
 // ordinary error on the 3rd mailbox is recorded against that mailbox and the
 // loop CONTINUES to the rest. Without this, "stop on refusal" could quietly
 // become "stop on any error" and one broken folder would stall the account.

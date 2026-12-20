@@ -232,7 +232,7 @@ func TestScannerOutageIngestsNothingAndNeverEscalates(t *testing.T) {
 }
 
 // Without a watcher configured (no probe) a pause still must not back off or
-// count: the account simply retries one interval later.
+// count: the account retries one interval later.
 func TestScannerPauseWithoutWatcherRetriesOneIntervalLater(t *testing.T) {
 	g := newScannerRig(t, false)
 	ctx := context.Background()

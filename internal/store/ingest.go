@@ -223,7 +223,7 @@ type MessageRow struct {
 	// its identity-bearing headers plus its body (ingest.DedupHash), which unlike
 	// ContentHash is unchanged by the trace metadata a mail path stamps on each
 	// delivery. Nil is legal and means "does not participate in re-delivery dedup",
-	// the behaviour of every message before migration 00023.
+	// the behavior of every message before migration 00023.
 	//
 	// It is NOT identity. Two rows CAN share it — that is the condition it exists to
 	// find — whereas two rows sharing ContentHash are the same bytes.
@@ -512,7 +512,7 @@ type RecordedFlags struct {
 // CONDSTORE-less flag sweep's comparison baseline (ADR-046 §12): read-only,
 // one query per swept range, served by the unique (mailbox_id, uidvalidity,
 // uid) index and, for the intent check, the partial writeback_pending index.
-// A UID with no live row is simply not in the map.
+// A UID with no live row is not in the map.
 func (tx *UserTx) LiveRemoteFlagsByUID(ctx context.Context, mailboxID ulid.ULID, uidValidity int64, uids []int64) (map[int64]RecordedFlags, error) {
 	out := make(map[int64]RecordedFlags, len(uids))
 	if len(uids) == 0 {

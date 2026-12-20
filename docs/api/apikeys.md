@@ -489,7 +489,7 @@ delete).
 |---|---|---|
 | `id` | String | The key id. |
 | `name` | String | The key's name. |
-| `tokenHint` | String\|null | `mr_` plus the first characters of the token, to recognise a key; `null` for a grant to an OAuth app, which has no token of its own. |
+| `tokenHint` | String\|null | `mr_` plus the first characters of the token, to recognize a key; `null` for a grant to an OAuth app, which has no token of its own. |
 | `kind` | String | `key` (made by hand) or `oauth` (a grant to a connected app). |
 | `scopes` | String[] | The scopes held, sorted. |
 | `accountIds` | String[]\|null | The accounts the key is restricted to; `null` is every account. |

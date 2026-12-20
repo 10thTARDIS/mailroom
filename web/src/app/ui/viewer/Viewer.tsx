@@ -5,7 +5,7 @@
 //
 // IT TAKES THE MAIN AREA THE WAY FOCUSED READING DOES, and that is the whole
 // difference from the lightbox it replaces (#200). That was a floating box
-// centred on a translucent `.modal-backdrop` — the same dimmed `rgba(0,0,0,0.45)`
+// centered on a translucent `.modal-backdrop` — the same dimmed `rgba(0,0,0,0.45)`
 // scrim this app's brief yes/no dialogs still use (AddAccountWizard, ConfirmDialog,
 // ReleaseConfirmDialog…), so this is not a blanket "no surface is ever
 // translucent" rule. The difference is DURATION and WHAT SITS BEHIND IT: a

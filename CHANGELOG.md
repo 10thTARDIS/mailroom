@@ -19,7 +19,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
-- **Links in a message can now be analysed when it is read.** Mailroom can list a message's links with notes such as "the address has a user name in front of the host" or "the host looks like a domain you know", and a new setting (`MAILROOM_LINK_WARN_SIGNALS`, empty by default) chooses which notes would route a click through a warning page. Nothing is fetched or looked up to judge a link, and with the default setting no link in any message changes. AI tools that read a message see the real links with the same notes. The warning page and the checks themselves arrive in later changes.
+- **Links in a message can now be analyzed when it is read.** Mailroom can list a message's links with notes such as "the address has a user name in front of the host" or "the host looks like a domain you know", and a new setting (`MAILROOM_LINK_WARN_SIGNALS`, empty by default) chooses which notes would route a click through a warning page. Nothing is fetched or looked up to judge a link, and with the default setting no link in any message changes. AI tools that read a message see the real links with the same notes. The warning page and the checks themselves arrive in later changes.
 - **A report for link warnings.** `mailroom-admin link-report` measures, per kind of suspicious link and without fetching anything, how often a mailbox's links would be flagged, so each kind can be reviewed before any of them warns anyone.
 - **A report for look-alike sender domains.** `mailroom-admin sender-report` now also counts, per user, how many messages come from a domain imitating one the user has written to or saved, and which domain pairs, so the warning can be reviewed before it is switched on.
 
@@ -40,15 +40,15 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Upgrading
 
-- A visible behaviour change: everyone, including existing users, starts with "Mark as read when archiving" on. Switch it off in Settings to keep the old behaviour. One small database migration adds the setting; no configuration changes.
+- A visible change in behavior: everyone, including existing users, starts with "Mark as read when archiving" on. Switch it off in Settings to keep the old behavior. One small database migration adds the setting; no configuration changes.
 
 ### What's new
 
-- **"Not important" is a button of its own.** When Mailroom puts a message above the line and you disagree, or you just want a message out of the way, you can now say so with one click: "Not important" sits beside "Mark as important" on the reading pane's action row, in the selection bar on the desk, in-tray and message lists, and in the command palette, and each has its own key (`!` and `n`) and its own Undo. A message already on a side shows that button as pressed rather than hiding it, a message Mailroom never scored can be marked too, and on a mixed selection only the messages that actually change are touched, and only those are restored by Undo.
+- **"Not important" is a button of its own.** When Mailroom puts a message above the line and you disagree, or you just want a message out of the way, you can now say so with one click: "Not important" sits beside "Mark as important" on the reading pane's action row, in the selection bar on the Inbox, Starred and message lists, and in the command palette, and each has its own key (`!` and `n`) and its own Undo. A message already on a side shows that button as pressed rather than hiding it, and on a mixed selection only the messages that change are touched, and only those are restored by Undo.
 
 ### What's new
 
-- **Mark as junk.** A message you know is junk can now be sent to the Junk folder from the selection bar on the list, the desk and the in-tray, from the reading pane's More menu, from the command palette, or with Shift+J. It is an ordinary move you can undo, and Undo puts the message back in the folder it came from. Afterwards Mailroom asks "Also block this sender?" and blocks them only if you say yes. Not junk now has an Undo too, so the two work as a pair.
+- **Mark as junk.** A message you know is junk can now be sent to the Junk folder from the selection bar on the list, the Inbox and Starred, from the reading pane's More menu, from the command palette, or with Shift+J. It is an ordinary move you can undo, and Undo puts the message back in the folder it came from. Afterwards Mailroom asks "Also block this sender?" and blocks them only if you say yes. Not junk now has an Undo too, so the two work as a pair.
 
 - **A private record of your own Junk decisions.** When you move a message into Junk, or out of it, Mailroom now keeps a private note of that decision, so junk learning has history to work from when it arrives. Moves made by AI tools, rules, blocks and your mail provider are never counted, and nothing changes in how your mail is filed today.
 

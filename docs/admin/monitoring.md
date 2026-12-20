@@ -48,7 +48,7 @@ The proxy or firewall is the only thing that scopes it.
 | `mailroom_proxy_cache_bytes{user,kind}`, `mailroom_proxy_cache_entries` | Kept-image size, `referenced` or `unreferenced`. Only `unreferenced` is cap-bounded. |
 | `mailroom_local_dkim_total{result}` | Outcomes of Mailroom's own DKIM check. |
 
-Other series cover the learned-placement decisions, the flag sweep, mailbox-count cache and
+Other series cover the learned-placement decisions, the flag re-check, mailbox-count cache and
 attachment re-scans; list them with `curl .../metrics | grep '^# HELP'`.
 
 Examples:
@@ -87,7 +87,7 @@ docker compose -f deploy/compose.yml logs mailroom | grep 'sync pass complete'
   0, is the check. A pass with nothing due logs `"accounts":0,"synced":0`, which looks calm and
   means nothing ran.
 - Once caught up, a pass reports `messages:0, flag_updates:0, bodies_fetched:0`. The first sync of a
-  multi-gigabyte mailbox can take hours, and the attachment sweep takes more.
+  multi-gigabyte mailbox can take hours, and the attachment re-check takes more.
 - `mailboxes_deferred` is not an error count: mailboxes the pass did not ask about because the
   server rate-limited `UID SEARCH`. They are due next pass. If it stays above 0 on an account with
   many folders, lower `MAILROOM_IMAP_SEARCH_RATE` (default 30 a minute): the provider answers fewer searches than that.
@@ -115,7 +115,7 @@ A rebuild writes a start and an end line, both with the user id:
 
 - `search: rebuilding index` (INFO) with `reason`, `have_version` and `want_version`.
 - `search: index rebuilt` (INFO) with `from_version`, `to_version`, `documents` written and `took`.
-- `search: index rebuild abandoned` (WARN) with the error, when a rebuild fails or is cancelled. The previous index keeps serving and the rebuild is retried on the next pass.
+- `search: index rebuild abandoned` (WARN) with the error, when a rebuild fails or is canceled. The previous index keeps serving and the rebuild is retried on the next pass.
 
 ## Find slow queries
 

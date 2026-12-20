@@ -6,9 +6,9 @@ import "strings"
 
 // PROVIDER PROFILES BEYOND THE POLL FLOOR (spec §16, #52 increment 6,
 // ADR-046 §12). Each table here is a STATED mapping, not a guess: a row exists
-// because the provider documents (or a probe showed) the behaviour, and every
+// because the provider documents (or a probe showed) the behavior, and every
 // row that rests on something unverified says so. A profile with no row gets
-// the generic behaviour.
+// the generic behavior.
 
 // ProfileMicrosoft is the provider_profile of an Outlook.com / Microsoft 365
 // account connected through OAuth (oauthmail's registry).

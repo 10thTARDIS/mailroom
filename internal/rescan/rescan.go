@@ -11,7 +11,7 @@
 // tiered by the age of the MAIL — recent mail is where nearly all the value is —
 // and every verdict carries the version it was made against.
 //
-// # ⚠ CHUNKING IS NOT AN OPTIMISATION HERE
+// # ⚠ CHUNKING IS NOT AN OPTIMIZATION HERE
 //
 // The job dispatcher is SEQUENTIAL: one goroutine, one job at a time. A re-scan
 // that ran the whole corpus in a single handler call would block `submit`, and
@@ -160,7 +160,7 @@ func (w *Worker) Handle(ctx context.Context, job store.Job) error {
 	}
 	if w.versionSink != nil {
 		// Every successful read, not just the first per boot: this is a per-user
-		// recurring job, so on a single-scanner deployment the gauges are simply
+		// recurring job, so on a single-scanner deployment the gauges are
 		// re-set to the same shared clamd's answer each time any user's pass
 		// fires, and a database clamd reloads is picked up at the next one.
 		w.versionSink(version)
@@ -186,7 +186,7 @@ func (w *Worker) Handle(ctx context.Context, job store.Job) error {
 	// that has stalled looks exactly like one that has finished.
 	//
 	// ⚠ AND `gave_up` SEPARATELY FROM `messages` (#409/#415). They used to be
-	// one number: a message the pass abandoned was simply not counted, so a
+	// one number: a message the pass abandoned was not counted, so a
 	// chunk that failed on all fifty logged `messages=0 remaining=N` — which is
 	// also what a chunk that ran out of time logs. Those are different faults
 	// with different fixes, and the operator cannot act on the difference until
@@ -376,7 +376,7 @@ func (w *Worker) recordAttempt(ctx context.Context, userID, messageID ulid.ULID,
 //
 // ⚠ A DECLINED RESCHEDULE MEANS THE CHAIN JUST STOPPED — the same trap
 // internal/purge and internal/ml carry the twin comment for (#351 B3, #357). It
-// is logged loudly because nothing else would notice: the queue simply goes
+// is logged loudly because nothing else would notice: the queue goes
 // quiet, and quiet is what success looks like.
 func (w *Worker) reschedule(ctx context.Context, userID, currentJobID ulid.ULID, in time.Duration) error {
 	return w.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
@@ -416,7 +416,7 @@ func EnsureScheduled(ctx context.Context, st *store.Store, userID ulid.ULID, fir
 //	        failure it exists to prevent, and runs a circuit breaker so one file
 //	        cannot halt the account.
 //	rescan  gives up on the message and returns the error, because the row it
-//	        was refreshing ALREADY has a verdict which simply stands. There is
+//	        was refreshing ALREADY has a verdict which stands. There is
 //	        nothing to refuse — but there WAS something to wedge, which is the
 //	        correction #415 made: the caller now records the give-up as an
 //	        attempt, so the same bytes are not re-offered to the daemon thirty

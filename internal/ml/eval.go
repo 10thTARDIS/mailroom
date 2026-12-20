@@ -171,7 +171,7 @@ func Evaluate(ctx context.Context, candidate Model, fx FeatureExtractor, holdout
 	return report, nil
 }
 
-// DecisionStats summarises what a FIXED operating band would actually do with
+// DecisionStats summarizes what a FIXED operating band would actually do with
 // a set of scored examples — the threshold-level truth AUC cannot express.
 //
 // AUC is a ranking number: a model can rank flawlessly and still put every

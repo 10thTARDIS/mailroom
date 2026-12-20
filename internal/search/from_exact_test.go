@@ -10,7 +10,7 @@ import "testing"
 func TestFromExactAddress(t *testing.T) {
 	ok := map[string]string{
 		"alice@example.com":   "alice@example.com",
-		"Alice@Example.com":   "alice@example.com", // normalised; callers compare to their key
+		"Alice@Example.com":   "alice@example.com", // normalized; callers compare to their key
 		"a.b+tag@mail.ex.org": "a.b+tag@mail.ex.org",
 	}
 	for in, want := range ok {

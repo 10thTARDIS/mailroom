@@ -505,7 +505,7 @@ const pgpRootCheckInfo = "mailroom-pgp-root-check-v1"
 // against a database (migration 00055, #525): EnsureRootCheck only inserts
 // when the table is empty and never overwrites a recorded value, so calling
 // it here from a fixture that has never run the crypto process is the same
-// trust-on-first-use step that boot would have taken — not a new behaviour.
+// trust-on-first-use step that boot would have taken — not a new behavior.
 //
 // seed never boots the crypto process, so without this call every fixture's
 // app.pgp_root_check stays empty forever, and `verify` step 5 could never
@@ -847,11 +847,11 @@ const (
 // own boot — without ever overwriting a value that is already recorded:
 // EnsureRootCheck only inserts when the table is empty.
 //
-// ⚠ IF THE ROW WAS ABSENT, THIS CALL RECORDS IT. That is not a new behaviour
+// ⚠ IF THE ROW WAS ABSENT, THIS CALL RECORDS IT. That is not a new behavior
 // invented for the drill: it is the exact trust-on-first-use step 00055's own
 // comment describes for a database's first boot, reused via the interface
 // pgpkeyd already exports for a second consumer. inserted == true is how
-// ABSENT is recognised — this call's own insert is what makes it observable,
+// ABSENT is recognized — this call's own insert is what makes it observable,
 // the same way a fresh boot's insert is what its log line reports as
 // "recorded" rather than "verified" (pgpkeyd.RootRecorded).
 func verifyRootCheckValue(ctx context.Context, check pgpkeyd.RootCheckStore, root []byte) (rootCheckStatus, error) {

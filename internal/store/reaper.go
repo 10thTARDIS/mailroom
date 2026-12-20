@@ -194,7 +194,7 @@ func (tx *UserTx) ReapMailbox(ctx context.Context, obs ReapObservation) (ReapRes
 //     membership from that column alone. Provenance is invisible to it. Deleting
 //     a provenance row therefore changes NOTHING a client can see: no change_log
 //     row, and — crucially — no soft-delete either. The user moved this message;
-//     the reaper's "it is nowhere" inference is simply not true of it, and the
+//     the reaper's "it is nowhere" inference is not true of it, and the
 //     placement is what keeps it visible while its writeback move lands (or, if
 //     the destination folder is not synced, forever).
 //   - Otherwise membership is the union of local_mailbox_id (a draft we have not
@@ -637,7 +637,7 @@ func (tx *UserTx) RetractVanished(ctx context.Context, messageID ulid.ULID) (boo
 // The reaper is what makes the guard reachable at all — before it existed, the
 // source row never went away and the "no other location" clause could never hold.
 // A message whose destination folder is not synced (sync_scope='off'), or whose
-// writeback move has not landed, simply never satisfies it and keeps its override,
+// writeback move has not landed, never satisfies it and keeps its override,
 // which is the correct conservative outcome.
 func (tx *UserTx) RetireCanonicalPlacements(ctx context.Context) (int64, error) {
 	tag, err := tx.tx.Exec(ctx, `

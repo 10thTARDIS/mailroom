@@ -734,7 +734,7 @@ func TestLiveExpungeMessage(t *testing.T) {
 // UIDPresent exists to answer the one question a UID EXPUNGE's own removal
 // count cannot when that count is zero (#611): did the server genuinely have
 // nothing to remove, or does it still hold the message? A fake cannot vouch
-// for this either — the property under test is a bare UID SEARCH's behaviour
+// for this either — the property under test is a bare UID SEARCH's behavior
 // against a real server across three states a message actually passes
 // through: present, \Deleted-but-not-yet-expunged (which still matches a
 // SEARCH — only EXPUNGE removes a message from the mailbox), and gone.
@@ -921,7 +921,7 @@ func TestLiveSearchMessageIDNamesExactlyOneCopy(t *testing.T) {
 
 	// The cleanup drain takes its OWN context: t.Cleanup runs after the test
 	// function returns, by which point this test's `defer cancel()` has already
-	// fired and a shared ctx would be cancelled.
+	// fired and a shared ctx would be canceled.
 	drain := func(ctx context.Context, when string) {
 		t.Helper()
 		_, uids, err := sess.LiveUIDs(ctx, mailboxArchive)

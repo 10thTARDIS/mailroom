@@ -11,12 +11,12 @@ import (
 	"github.com/oklog/ulid/v2"
 )
 
-// The per-label classifier: the long tail of automatic categorisation (spec §8,
+// The per-label classifier: the long tail of automatic categorization (spec §8,
 // mailroom#169, epic #156).
 //
 // Rules (#168/#173) cover mail that repeats — four newsletters from one shop
 // imply a rule for that shop. They cover NOTHING for a sender seen once. On the
-// real mailbox that is most of it: of the messages hand-labelled
+// real mailbox that is most of it: of the messages hand-labeled
 // Promotions, most came from senders appearing exactly once. No rule can be
 // induced from those, and they are precisely what this model is for.
 //
@@ -64,8 +64,8 @@ func LabelIDFromKind(kind string) (ulid.ULID, bool) {
 // never. An abstention costs a glance at a list they chose to open.
 //
 // These are STARTING points, not tuned constants. Tuning them means measuring
-// the confidence distribution over a user's own labelled mail, which needs a
-// corpus that exists only after they have labelled for a while (the same reason
+// the confidence distribution over a user's own labeled mail, which needs a
+// corpus that exists only after they have labeled for a while (the same reason
 // #154's threshold shipped unbuilt). Until then, err toward asking.
 const (
 	LabelApplyAbove = 0.80
@@ -112,17 +112,17 @@ func Decide(confidence float64, reasons []FeatureContribution) LabelVerdict {
 	return v
 }
 
-// MinLabelTrainSamples is the fewest hand-labelled examples a label needs before
+// MinLabelTrainSamples is the fewest hand-labeled examples a label needs before
 // its classifier is trained at all.
 //
 // Higher than the rule inducer's two, and for a different reason: a rule is
 // INSPECTED before it is accepted, so two examples plus a human reading the
-// blast radius is enough. A classifier is not inspected — it generalises from
+// blast radius is enough. A classifier is not inspected — it generalizes from
 // whatever it was given — so it needs enough examples to be about the category
 // rather than about the handful of messages it happened to see.
 //
-// Below this the label simply has no model, and every message abstains into the
-// needs-a-category surface. That is the correct behaviour, not a degraded one:
+// Below this the label has no model, and every message abstains into the
+// needs-a-category surface. That is the correct behavior, not a degraded one:
 // with too little evidence, asking IS the right answer.
 const MinLabelTrainSamples = 8
 
@@ -160,8 +160,8 @@ type LabelExample struct {
 // Exclusion is also what the model's charter says. A sender it already knows
 // is the rule inducer's job (`alias =` / `fromDomain =` rules); this model
 // exists solely for mail from senders it has NOT seen, where identity features
-// can contribute nothing but memorisation. Serving needs no change: a model
-// trained without these keys simply has no weight for them at score time.
+// can contribute nothing but memorization. Serving needs no change: a model
+// trained without these keys has no weight for them at score time.
 func labelModelFeatures(fv FeatureVector) FeatureVector {
 	out := make(FeatureVector, len(fv))
 	for k, v := range fv {
@@ -188,7 +188,7 @@ func labelModelFeatures(fv FeatureVector) FeatureVector {
 // positives-first with ~20x more negatives, and an unshuffled pass over that
 // ends every epoch with hundreds of consecutive negative updates: any feature
 // present in BOTH classes is driven net-negative while keys unique to the
-// training senders keep their positive gradient — sender memorisation is a
+// training senders keep their positive gradient — sender memorization is a
 // fixed point of that procedure, which is exactly the defect the grouped
 // holdout exists to catch. So each epoch walks the MAJORITY class once in a
 // fresh shuffled order, alternating every update with a member of the shuffled

@@ -23,7 +23,7 @@
 // THE VERBS ARE SHARED WITH ListRoute (ui/useListVerbs.ts). Archiving,
 // starring, pinning, snoozing, muting and the reading-pane advance behave
 // identically here because they ARE the same callbacks; a second copy would be
-// a second set of behaviours to learn.
+// a second set of behaviors to learn.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
@@ -787,7 +787,7 @@ export function DeskRoute(): JSX.Element {
    * appended for every client that is listening.
    *
    * ⚠ ABSOLUTE, NOT A TOGGLE, and that is what makes the undo honest. These
-   * two keys each say ONE side outright, so the inverse is simply the other
+   * two keys each say ONE side outright, so the inverse is the other
    * side, over the same ids, exactly as `doStar`'s is. (`doImportant` was once
    * the counter-example here: its first-row toggle made "the opposite" over a
    * selection unsendable, so it offered no undo. #921 pointed it the way this
@@ -1248,7 +1248,7 @@ export function DeskRoute(): JSX.Element {
           <p className="desk-section-error">{t("desk.section.error", { error: item.message })}</p>
         );
       case "line": {
-        // On an area's tab the line summarises THAT area's drawer and says what
+        // On an area's tab the line summarizes THAT area's drawer and says what
         // the drawer does on its own; everywhere else it says the total.
         const area = item.areaId ? state.areas[item.areaId] : undefined;
         const sweepEnabled = state.deskPreferences?.drawerSweepEnabled ?? false;
@@ -1317,7 +1317,7 @@ export function DeskRoute(): JSX.Element {
    * ("in Bills"), and Needs sorting names itself.
    *
    * FROM THE SECTION, not from `Email.area`: that property is body-only and
-   * opt-in (jmap/types.ts), so on a row fetched as part of a list it is simply
+   * opt-in (jmap/types.ts), so on a row fetched as part of a list it is
    * absent — the desk's lists learn a message's area from the QUERY that returned
    * it, and this is that query, read back. */
   function areaNameOfSection(key: string): string | null {
@@ -1348,7 +1348,7 @@ export function DeskRoute(): JSX.Element {
           label: rowNameFor(email, {
             areaName: areaNameOfSection(item.section),
             // The same condition the DOT is drawn under, so the word appears on
-            // exactly the rows that carry the colour and nowhere else.
+            // exactly the rows that carry the color and nowhere else.
             accountName: accountNameOf(email),
             threadCount: thread && thread.emailIds.length > 1 ? thread.emailIds.length : null,
             queued: state.overlay[item.id] !== undefined && state.queue.length > 0,

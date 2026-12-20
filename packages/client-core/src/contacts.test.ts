@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // The Contacts page's decisions (#816), against REAL #828 responses
-// (contactsFixtures.testdata.ts) wherever the server's behaviour is the thing
+// (contactsFixtures.testdata.ts) wherever the server's behavior is the thing
 // being followed.
 
 import { describe, expect, it } from "vitest";

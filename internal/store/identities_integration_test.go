@@ -221,7 +221,7 @@ func TestIdentityIsolation(t *testing.T) {
 		if _, err := tx.ResolveSendIdentity(ctx, "anything@a-private.example.com"); !errors.Is(err, ErrFromNotVerified) {
 			t.Fatalf("user B was authorized by user A's wildcard domain! err=%v", err)
 		}
-		// ...and cannot delete it (RLS hides the row, so it is simply not found).
+		// ...and cannot delete it (RLS hides the row, so it is not found).
 		found, err := tx.DeleteIdentity(ctx, aIdentity)
 		if err != nil {
 			return err

@@ -37,7 +37,7 @@ procedure. This document owns **the sequence you follow when the box is gone.**
 **The wrapped key store is inside `postgres.dump`.** In 0.5 the sealed key
 material is a set of columns — `app.accounts.credentials_ct`,
 `app.user_keys.private_key_ct`, `app.api_keys.api_key_ct` — not a separate store,
-so the dump carries it. (See §6 for an important caveat about how 0.5 actually
+so the dump carries it. (See §6 for an important caveat about how 0.5
 derives its keys.)
 
 ### What is deliberately NOT in the artifact
@@ -76,7 +76,7 @@ gets encrypted noise.
 > nothing decrypts and the blobs cannot even be located. Without the PGP root
 > the restore looks *perfect* — Postgres comes up, the blobs decrypt, search
 > rebuilds, the mailbox opens and reads — and the mail that arrived encrypted is
-> simply gone. That is why step 5 of the drill exists, and why
+> gone. That is why step 5 of the drill exists, and why
 > `restore-drill.sh` refuses to run without either `--pgp-root` or an explicit
 > `--no-pgp-root`.
 
@@ -157,7 +157,7 @@ docker compose -f deploy/compose.yml ps
 ```
 
 **Then, on the host, with a superuser DSN** (the default-project names shown
-below; substitute whatever `ps` above actually printed if you deployed with
+below; substitute whatever `ps` above printed if you deployed with
 `-p`):
 
 ```sh
@@ -228,7 +228,7 @@ before the thing that went wrong."
 the census tool (`/mailroom-census`) reports per-folder counts and bytes.
 An artifact is roughly the blob store's size plus a small Postgres dump (the
 search index is deliberately excluded — it is rebuildable). Choose `KEEP`
-against the volume you actually have, and against the true cost above: `KEEP`
+against the volume you have, and against the true cost above: `KEEP`
 full artifacts, not one plus deltas.
 
 Retention never fails a backup. If the dated copy cannot be made — no hard-link
@@ -284,7 +284,7 @@ Not in this repository, and left to the deployment's own automation:
 - handing the artifact to wherever this host's paths are already archived
   offsite, so that Mailroom's own restore unit is what gets shipped rather than
   a raw-volume snapshot that loses the schema-version manifest;
-- wiring `backup-freshness.sh` to whatever actually pages someone.
+- wiring `backup-freshness.sh` to whatever pages someone.
 
 ⚠ One trap for whoever writes that, now closed rather than merely noted: `backup.sh` seals the artifact by running `age` **inside a throwaway
 container**, named by `MAILROOM_AGE_IMAGE`.
@@ -298,7 +298,7 @@ container**, named by `MAILROOM_AGE_IMAGE`.
   not have to know this happened. Only works when
   `MAILROOM_BACKUP_BLOB_CONTAINER` (not `_BLOB_VOLUME`) names a live
   container — if not, or if `docker inspect` fails, the script falls back to
-  plain `alpine:3.20`, exactly the old behaviour, and needs egress at backup
+  plain `alpine:3.20`, exactly the old behavior, and needs egress at backup
   time (`apk add`).
 - **Set `MAILROOM_AGE_IMAGE` explicitly to pin something else** — a
   different digest, a vendored image — and that wins over both of the above.
@@ -424,7 +424,7 @@ that, you have the wrong key; you have not lost the blob store.
 ⚠ **This step was added late, and its absence is unrecoverable.** The
 crypto process unseals stored PGP keys **lazily, on first use**, so for a long
 time a wrong or freshly generated root produced no error at boot, no error at
-login, and a perfectly healthy-looking instance. It surfaced the first time
+sign-in, and a perfectly healthy-looking instance. The problem appeared the first time
 somebody signed or decrypted, possibly months later, when every stored private
 key was already unopenable and `pgp-export-wrapped` could not help either.
 
@@ -520,7 +520,7 @@ It proves the restore is **alive**, not merely present:
    and indexed;
 8. the **second escrowed root is present, well-formed, is not the master key
    again, matches this database's own recorded check value if it has one**
-   (`app.pgp_root_check`, migration 00055), **and actually unseals every
+   (`app.pgp_root_check`, migration 00055), **and unseals every
    PGP private key this user has stored** (ADR-024). Steps 1–7 all turn on one
    secret, and every one of them passes without this one — so a drill that
    stopped at 7 would print a clean bill of health over precisely the hole it
@@ -532,7 +532,7 @@ It proves the restore is **alive**, not merely present:
    plausible-looking bytes is not proof, a fingerprint match is. A mismatched
    check value is always a **hard failure**, checked *before* any key is
    opened: it means the escrowed root you were handed and the one this
-   database was actually built with have drifted apart, which is the disaster
+   database was built with have drifted apart, which is the disaster
    ADR-024 exists to catch, and unsealing with a root already known to be
    wrong would only repeat the same verdict less precisely. **Any stored key
    that then fails to unseal is also a hard failure** — the escrowed root and
@@ -540,7 +540,7 @@ It proves the restore is **alive**, not merely present:
    agreed, so mail encrypted to it is unrecoverable, and steps 1–7 passing
    tells you nothing about it.
 
-   Short of a hard failure, step 8 reports what it actually proved rather than
+   Short of a hard failure, step 8 reports what it proved rather than
    collapsing every case into one OK: **N keys unsealed and
    fingerprint-verified** is the strongest result and always attempted when
    there is anything to unseal, whether or not the check value matched too.
@@ -575,14 +575,14 @@ exactly **one** root — which silently deletes the only reason the crypto proce
 exists, because whoever holds the master key can then derive every PGP private
 key. Nothing at runtime reports it. The drill is the only thing that looks.
 
-`wrong-pgp-root` is the one whose fixture actually has stored keys to test
+`wrong-pgp-root` is the one whose fixture has stored keys to test
 against, but it no longer needs them to fail: it is caught by the
 check-value comparison (`app.pgp_root_check`) before any key is opened at
 all, the same way `no-pgp-root` and `same-root` are caught by presence and
 equality checks alone. All three now share that shape — a secret that is
 wrong is refused before it ever touches a stored key — and it is still the
 specific disaster ADR-024 exists to catch: the escrowed root and the one this
-database was actually built with have drifted apart, so mail encrypted to
+database was built with have drifted apart, so mail encrypted to
 that user's PGP keys is gone. Unsealing every stored key remains the
 *stronger* proof step 5 performs once the check value has matched (see §5's
 step 8 above) — `wrong-pgp-root` just no longer needs to reach it to fail.
@@ -665,9 +665,9 @@ rc=$(cat drill.rc)
 pipeline. A pipeline reports its *last* command's status, so `drill … | ts` would
 report the timestamper's success and a failed drill would read as a pass. This
 is the same failure that once produced a "CLEAN" report while `pg_restore` had
-actually died, and the same reason `--exit-on-error` is mandatory in step 3.
+died, and the same reason `--exit-on-error` is mandatory in step 3.
 
-## 6. Known divergence: the spec's key hierarchy vs. what 0.5 actually does
+## 6. Known divergence: the spec's key hierarchy vs. what 0.5 does
 
 Spec §9, ADR-005 and `key-escrow.md` describe:
 

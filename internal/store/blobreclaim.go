@@ -62,7 +62,7 @@ import (
 // caller can delete the FILE **inside the same transaction, before it commits**.
 // That ordering is the race proof spelled out in HardDeleteMessage: the row
 // delete is invisible to a concurrent ingest until commit, so the "not found by
-// content hash" window a byte-identical re-ingest needs in order to re-Put the
+// content hash" window a byte-identical re-ingest needs to re-Put the
 // bytes opens only AFTER the file is already gone, never during. A file-delete
 // failure aborts the transaction, so the failure mode is "retry", never a
 // canonical row that outlives its bytes.
@@ -93,7 +93,7 @@ import (
 // down when the cache was designed rather than found later by a corrupted read.
 //
 // It is safe to call with hashes that have no blob row at all (a caller that
-// does not know whether the bytes were ever stored): those simply do not come
+// does not know whether the bytes were ever stored): those do not come
 // back.
 func (tx *UserTx) reclaimUnreferencedBlobs(ctx context.Context, hashes [][]byte) ([][]byte, error) {
 	if len(hashes) == 0 {

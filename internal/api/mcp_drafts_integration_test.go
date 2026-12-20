@@ -391,7 +391,7 @@ func TestMCPMarkdownDraftBody(t *testing.T) {
 		t.Errorf("text/html carries active content: %s", html)
 	}
 	// The stored HTML part itself — what a recipient gets — not only the
-	// read path's sanitised view of it.
+	// read path's sanitized view of it.
 	lower := strings.ToLower(storedHTML)
 	if !strings.Contains(storedHTML, "<strong>Bob</strong>") || strings.Contains(lower, "javascript:") ||
 		strings.Contains(lower, "<script") {

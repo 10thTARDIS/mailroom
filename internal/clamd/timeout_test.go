@@ -16,7 +16,7 @@ import (
 // It exists to reproduce the one situation the real daemon cannot be asked for
 // on demand: a scan that runs past ScanTimeout while the service itself is
 // perfectly healthy. Everything else in this package is tested against captured
-// output from a real clamd (see clamd_test.go); this behaviour has no wire
+// output from a real clamd (see clamd_test.go); this behavior has no wire
 // string to capture, only a timing.
 type stallingClamd struct {
 	ln net.Listener
@@ -122,7 +122,7 @@ func TestAScanTimeoutIsPerFileNotAnOutage(t *testing.T) {
 }
 
 // The other half of the same context split: when the CALLER gives up — a
-// shutdown, a cancelled sync pass — that is neither a verdict nor an outage.
+// shutdown, a canceled sync pass — that is neither a verdict nor an outage.
 //
 // Reporting it as ErrDaemonUnreachable would make every restart during a scan
 // raise account health as "the malware scanner is unreachable", which is a false

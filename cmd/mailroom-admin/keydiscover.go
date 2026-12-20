@@ -73,7 +73,7 @@ func runKeyDiscover(ctx context.Context, args []string) error {
 
 	// Step 1: everything the DATABASE already knows, gathered in ONE short
 	// transaction that is closed before any network call. A WKD host can be
-	// slow, unreachable, or simply hostile; none of that should hold a
+	// slow, unreachable, or hostile; none of that should hold a
 	// database transaction — or the RLS session it carries — open.
 	var (
 		contacts []store.Contact

@@ -99,7 +99,7 @@ const SHEET_DISMISS_PX = 72;
 
 /** The why-here sentence, or null when the model recorded no reasons. Null is
  * not "no reasons found" — that is a claim the server never made (#176's rule
- * about `reasons === null`), and either way the line is simply absent. */
+ * about `reasons === null`), and either way the line is absent. */
 function whyHereLines(email: EffectiveEmail): string[] {
   const reasons = email.priorityReasons ?? [];
   if (reasons.length === 0) return [];
@@ -141,7 +141,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
    * `top`/`left` (ui/pane/popover.ts), and inline styles beat the stylesheet —
    * so a sheet whose position CSS owns would be dragged back to a coordinate
    * computed for a floating popover, which is the "renders perfectly and is
-   * simply unreadable" failure that module exists to prevent, reintroduced from
+   * unreadable" failure that module exists to prevent, reintroduced from
    * the other side.
    *
    * There is no hover on a phone either, so the whole open-on-rest machinery is

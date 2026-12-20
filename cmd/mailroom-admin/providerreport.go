@@ -76,7 +76,7 @@ type providerTarget struct {
 	SyncEnabled bool
 }
 
-// legacy is the provider-specific behaviour as the code had it before the
+// legacy is the provider-specific behavior as the code had it before the
 // preset table. FROZEN: do not edit to follow presets.go.
 type legacy struct {
 	PollFloor      time.Duration
@@ -125,7 +125,7 @@ func presetNonMail(p provider.Preset) string {
 	return strings.Join(n, ",")
 }
 
-// presetDiffs lists every behaviour field where the preset for profile differs
+// presetDiffs lists every behavior field where the preset for profile differs
 // from the pre-preset code. Empty means "an upgrade changes nothing".
 func presetDiffs(profile string) []string {
 	p, _ := provider.Lookup(profile)

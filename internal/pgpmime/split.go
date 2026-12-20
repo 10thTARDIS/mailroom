@@ -124,7 +124,7 @@ func SplitSigned(raw []byte) (SignedParts, error) {
 // precedes each delimiter removed (it belongs to the delimiter).
 //
 // Line endings are accepted as CRLF or bare LF. A transport that rewrote them
-// is exactly the case RFC 3156 canonicalisation exists to survive, so refusing
+// is exactly the case RFC 3156 canonicalization exists to survive, so refusing
 // such a message here would defeat the mechanism one step before it worked.
 func splitOnBoundary(body []byte, boundary string) ([][]byte, error) {
 	delim := "--" + boundary

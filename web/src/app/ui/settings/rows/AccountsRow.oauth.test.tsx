@@ -101,8 +101,8 @@ describe("an OAuth account's settings", () => {
     records = [{ ...MS, authState: "needs_reauth" }];
     health = [healthFor(MS.id, { auth: { kind: "oauth2", provider: "microsoft", state: "needs_reauth", reason: "invalid_grant", stateChangedAt: null, lastRefreshAt: null } })];
     await mount(MS.id);
-    expect(host.textContent).toContain("needs you to sign in again");
-    expect(host.textContent).toContain("nothing is lost");
+    expect(host.textContent).toContain("Sign in again to resume syncing");
+    expect(host.textContent).toContain("Nothing is lost");
     expect(host.textContent).toContain("invalid_grant");
     flushSync(() => button("Reconnect")!.click());
     await settle();
@@ -302,7 +302,7 @@ describe("an OAuth account's settings", () => {
       { name: "Account/getHealth", value: { list: [], operatorNotices: [{ provider: "microsoft", code: "invalid_client", since: "2026-10-27T09:00:00Z", lastSeenAt: "2026-10-27T10:00:00Z", accounts: 2 }] } },
     ]);
     await mount(null);
-    expect(host.querySelector(".setting-operator-notices")?.textContent).toContain("Microsoft is refusing this server's sign-in client (invalid_client)");
+    expect(host.querySelector(".setting-operator-notices")?.textContent).toContain("Microsoft is refusing this server's sign-in (invalid_client)");
     forgetAccounts();
     flushSync(() => root.unmount());
     root = createRoot(host);

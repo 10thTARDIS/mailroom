@@ -139,10 +139,10 @@ func TestMissingIntermediateMessage(t *testing.T) {
 // TestDuplicateMessageIDsDoNotMerge, which asserted the opposite. This is a
 // deliberate reversal of a tested decision, not a gap being filled (#210).
 //
-// The old behaviour isolated a duplicate Message-ID into its own thread, citing
+// The old behavior isolated a duplicate Message-ID into its own thread, citing
 // spoofing. That defence was never load-bearing: an attacker who knows a
 // Message-ID can already join its thread by naming it in References or
-// In-Reply-To, which is how replies work and which this threader honours. So
+// In-Reply-To, which is how replies work and which this threader honors. So
 // isolating duplicates prevented no attack and broke the common legitimate
 // case — RFC 5322 §3.6.4 makes a Message-ID globally unique, so two messages
 // bearing one are the same message.
@@ -152,7 +152,7 @@ func TestMissingIntermediateMessage(t *testing.T) {
 func TestDuplicateMessageIDsShareOneThread(t *testing.T) {
 	base := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	// Same Message-ID, no References between them — the shape bulk mail
-	// produces (data-model.md case 3), and the one the old behaviour split.
+	// produces (data-model.md case 3), and the one the old behavior split.
 	m1 := msg(t, base, 0, "dup@x", "Invoice #1", nil, nil)
 	m2 := msg(t, base, 1*time.Hour, "dup@x", "Totally unrelated", nil, nil)
 

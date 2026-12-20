@@ -100,7 +100,7 @@ describe("SelectionToolbar keeps one row (#162)", () => {
   it("has Archive, In-tray, Re-file, the importance verbs, More and Clear on the bar, and the bulk actions in More", () => {
     render();
     const bar = Array.from(host.querySelectorAll(".desk-toolbar button")).map((b) => b.textContent);
-    expect(bar).toEqual(["Archive", "In-tray", "Re-file ▾", "Mark as important", "Not important", "More ▾", "Clear"]);
+    expect(bar).toEqual(["Archive", "Star", "Re-file ▾", "Mark as important", "Not important", "More ▾", "Clear"]);
     click(button("More ▾"));
     const items = Array.from(host.querySelectorAll('[role="menuitem"]')).map((b) => b.getAttribute("aria-label"));
     expect(items).toEqual(["Mark read", "Mark unread", "Label…"]);

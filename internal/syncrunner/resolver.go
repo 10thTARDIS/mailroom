@@ -135,7 +135,7 @@ var ErrSyncHeld = errors.New("syncrunner: this account's sync is held off by the
 func NoSyncHold(string, string) (string, string, bool) { return "", "", false }
 
 // NewCredentialResolver builds a resolver over a master-key provider. Without
-// WithSearchRate it paces nothing, which is the pre-#638 behaviour.
+// WithSearchRate it paces nothing, which is the pre-#638 behavior.
 func NewCredentialResolver(keys crypto.KeyProvider, opts ...ResolverOption) *CredentialResolver {
 	r := &CredentialResolver{
 		keys: keys, limiters: map[ulid.ULID]sync.Limiter{},

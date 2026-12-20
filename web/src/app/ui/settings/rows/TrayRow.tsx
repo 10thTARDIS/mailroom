@@ -20,7 +20,7 @@
 // state line says it too (SettingsRoute.tsx trayFacts), and it is repeated here
 // because this is where someone comes looking for the setting that would change it.
 //
-// NOTHING ELSE OF THE TRAY'S IS HERE, deliberately. The tray's other behaviours —
+// NOTHING ELSE OF THE TRAY'S IS HERE, deliberately. The tray's other behaviors —
 // what goes in it, how the strip groups by wait — are the desk's, and a second
 // copy of them on this page would be a second answer to the same question. The
 // follow-up reminders (#58, rows/FollowUpSettings.tsx) sit at the foot of this

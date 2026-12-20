@@ -78,7 +78,7 @@ func (hd Header) Values(key string) (vals []string) {
 
 // FieldCount returns how many header fields named key the message carries —
 // EVERY one, including empty and unparsable ones, which Values drops after
-// sanitising. It is the question an authentication decision must ask before
+// sanitizing. It is the question an authentication decision must ask before
 // believing a parsed From (#725): a message with two From fields has two
 // claimed authors, and which one a receiving MTA's DMARC verdict was about
 // is not something From() can say. Never panics.

@@ -598,7 +598,7 @@ func openDeps(ctx context.Context) (*deps, error) {
 		return nil, fmt.Errorf("open store: %w", err)
 	}
 	// The instance-level ingest-only kill switch (ADR-028 §2,
-	// MAILROOM_WRITEBACK_DISABLED) is only honoured by whichever process calls
+	// MAILROOM_WRITEBACK_DISABLED) is only honored by whichever process calls
 	// Store.SetWritebackDisabled — it is not read from the environment inside
 	// EnqueueIntent itself. Before this call this CLI's UserTx never saw it, so
 	// apply-rules/untangle-labels/etc. would enqueue 'pending' (not
@@ -1482,11 +1482,11 @@ func resolveSecretFlag(value, path string) (string, error) {
 // The daily job does this by itself, but "wait a day and read the logs" is not a
 // way to find out whether a design works on real mail. This reports each label's
 // evidence, the AUC its candidate reached, and whether it was promoted — the
-// numbers that say whether a mailbox has enough hand-labelling to classify from,
+// numbers that say whether a mailbox has enough hand-labeling to classify from,
 // and the only honest basis for tuning the abstention band.
 //
 // DRY RUN BY DEFAULT, like rescore: it trains and evaluates without promoting,
-// so the shape can be inspected before any model starts labelling mail.
+// so the shape can be inspected before any model starts labeling mail.
 func runTrainLabels(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("train-labels", flag.ContinueOnError)
 	var (
@@ -1541,12 +1541,12 @@ func runTrainLabels(ctx context.Context, args []string) error {
 	// asking, since a sender it already knows is one an induced rule handles for
 	// free. NAIVE is the same model over the old class-only split, where its own
 	// training senders appear on both sides. A large gap means the model has
-	// memorised a lookup table of From addresses and generalised nothing, and
+	// memorized a lookup table of From addresses and generalized nothing, and
 	// reporting only the second is how such a model gets promoted.
 	// PRECLB IS THE COLUMN THE DECISION IS MADE ON (#169, #220). It is the bottom
 	// of a 95% interval on cross-validated precision at the apply threshold — the
 	// share of suggestions actually shown that would be right, read at the
-	// pessimistic end. AUC and NAIVE are printed beside it as the memorisation
+	// pessimistic end. AUC and NAIVE are printed beside it as the memorization
 	// diagnostic and decide nothing.
 	fmt.Printf("%-24s %8s %8s %7s %7s %7s %7s %9s  %s\n",
 		"LABEL", "POSITIVE", "NEGATIVE", "SENDERS", "AUC", "NAIVE", "PRECLB", "PROMOTED", "NOTE")
@@ -1694,10 +1694,10 @@ func truncate(s string, n int) string {
 // that no fixture can answer honestly:
 //
 //   - what the kind distribution over real mail actually looks like;
-//   - for each of the user's own labels, which kind its hand-labelled messages
+//   - for each of the user's own labels, which kind its hand-labeled messages
 //     share — which IS the evidence for a binding ("20 of your 22 Promotions
 //     look promotional");
-//   - which high-volume sending domains the ESP table does not recognise, so it
+//   - which high-volume sending domains the ESP table does not recognize, so it
 //     can be extended from reality rather than from memory.
 //
 // The weights in internal/kind are hand-set. #157 is the standing reminder of
@@ -1807,7 +1807,7 @@ func runClassify(ctx context.Context, args []string) error {
 			parsed++
 
 			facts := factsFromHeader(msg)
-			// Correspondence is the user's own behaviour, the per-user half of the
+			// Correspondence is the user's own behavior, the per-user half of the
 			// prior; look it up the same way the scorer does.
 			_ = d.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 				if sent, _, e := tx.OutboundCountForAddress(ctx, facts.FromAddress); e == nil {
@@ -1886,7 +1886,7 @@ func runClassify(ctx context.Context, args []string) error {
 		fmt.Println("\nUNRECOGNISED BULK SENDING DOMAINS  (candidates for the ESP table)")
 		// The From domain alone is NOT an ESP-table candidate. `e.shop.example` is a
 		// brand's own sending subdomain, and adding it would grow the table one
-		// retailer at a time forever. What the table can generalise on is the
+		// retailer at a time forever. What the table can generalize on is the
 		// INFRASTRUCTURE behind it — so the evidence that decides whether an entry
 		// is possible at all is printed next to each domain: the DKIM d= values
 		// and the Return-Path domain actually observed.

@@ -24,7 +24,7 @@ declare module "*.tsx?raw" {
   export default source;
 }
 
-// And plain TypeScript, for the i18n catalogue's encoding check
+// And plain TypeScript, for the i18n catalog's encoding check
 // (app/i18n.encoding.test.ts).
 declare module "*.ts?raw" {
   const source: string;

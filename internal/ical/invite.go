@@ -85,7 +85,7 @@ type Invite struct {
 	Method   string
 	UID      string
 	Sequence int
-	// Status is the VEVENT's STATUS (CANCELLED, CONFIRMED, TENTATIVE), or "".
+	// Status is the VEVENT's STATUS (CANCELED, CONFIRMED, TENTATIVE), or "".
 	Status   string
 	Summary  string
 	Location string

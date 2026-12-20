@@ -120,7 +120,7 @@ func TestSuggestReportUsesTheSharedFilter(t *testing.T) {
 	// its own explanatory prose, because the comment above the call site QUOTES
 	// the inline bar it replaced. A test that cannot tell code from a comment
 	// about code would fail every time someone documented the defect properly.
-	// Re-printing the parsed AST drops comments and normalises spacing, so what
+	// Re-printing the parsed AST drops comments and normalizes spacing, so what
 	// is scanned below is what the compiler sees.
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "suggestreport.go", nil, 0)

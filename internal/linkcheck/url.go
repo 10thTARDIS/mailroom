@@ -22,7 +22,7 @@ type parsedURL struct {
 	ip          bool
 }
 
-// normalizeHref applies the WHATWG pre-parse stripping the sanitiser does
+// normalizeHref applies the WHATWG pre-parse stripping the sanitizer does
 // (internal/api normalizeURL), WITHOUT lowercasing: leading and trailing C0
 // controls and spaces go, and a tab, LF or CR anywhere inside is removed.
 func normalizeHref(raw string) string {
@@ -36,7 +36,7 @@ func normalizeHref(raw string) string {
 }
 
 // httpScheme returns the lowercase scheme of s when it is http or https, and
-// the text after the colon. A protocol-relative URL is https, as the sanitiser
+// the text after the colon. A protocol-relative URL is https, as the sanitizer
 // pins it (safeLinkURL).
 func httpScheme(s string) (scheme, rest string, ok bool) {
 	if strings.HasPrefix(s, "//") {

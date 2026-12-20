@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Shared by the formatted-quote suites (ADR-051 §7): the fixture the server's
-// reader sanitiser wrote (internal/api/sanitize_quote_received_test.go), the
+// reader sanitizer wrote (internal/api/sanitize_quote_received_test.go), the
 // check that it is not stale, and the helpers that build a quote the way the
 // composer does.
 
@@ -17,7 +17,7 @@ export interface ReceivedCase {
   live: boolean;
   /** What the sender's message held. */
   source: string;
-  /** What the reader's sanitiser returned for it, the proxy on: the value a reply quotes. */
+  /** What the reader's sanitizer returned for it, the proxy on: the value a reply quotes. */
   html: string;
 }
 
@@ -25,7 +25,7 @@ export const RECEIVED = received as ReceivedCase[];
 export const SOURCES = sources as Array<{ name: string; group: string; live: boolean; html: string }>;
 
 /** The fixture is what the Go side wrote from today's sources: every hand-written
- * source is in it, unchanged. (That the sanitiser's output is current is the Go
+ * source is in it, unchanged. (That the sanitizer's output is current is the Go
  * test's check; this is the half it cannot make.) */
 export function staleness(): string[] {
   const problems: string[] = [];

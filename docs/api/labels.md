@@ -5,10 +5,10 @@ revision: 1
 ---
 # Labels (`urn:mailroom:labels`)
 
-Labels are the user's own vocabulary for organising mail: a name, an optional
-colour, optional nesting under a parent label, and an optional mapping onto a
-category tab. A message carries its labels in `Email.labelIds`; this capability
-exposes the labels themselves. Colour, nesting and the tab mapping are kept
+Labels are the user's own vocabulary for organizing mail: a name, an optional
+color, optional nesting under a parent label, and an optional mapping onto a
+category. A message carries its labels in `Email.labelIds`; this capability
+exposes the labels themselves. Color, nesting and the tab mapping are kept
 only in Mailroom; just the keyword atom of a label that mirrors to IMAP is
 visible to other mail clients.
 
@@ -197,11 +197,11 @@ Creates, updates and destroys labels (RFC 8620 section 5.3). A create or update 
 |---|---|---|---|
 | `id` | Id | yes | The label id. Immutable. |
 | `name` | String | no | The label's name, unique per user. |
-| `color` | String or null | no | A colour string chosen by the client (the server stores it as given); `null` when unset. |
+| `color` | String or null | no | A color string chosen by the client (the server stores it as given); `null` when unset. |
 | `parentId` | Id or null | no | The parent label, for nesting; `null` for a top-level label. |
 | `mirrorToImap` | Boolean | no | Whether the label is mirrored to an IMAP keyword on the mail server. |
 | `keyword` | String or null | yes | The IMAP keyword atom the server assigned; `null` for a local-only label. Immutable. |
-| `tab` | String or null | no | The category tab this label's mail feeds (see Vocabularies), or `null` when unmapped. See also `urn:mailroom:categorytabs`. |
+| `tab` | String or null | no | The category this label's mail feeds (see Vocabularies), or `null` when unmapped. See also `urn:mailroom:categorytabs`. |
 
 ## Vocabularies
 

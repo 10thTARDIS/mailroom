@@ -60,7 +60,7 @@ type Message struct {
 	WireLabels string
 	// LabelFault, when set, is how this message's X-GM-LABELS goes wrong on
 	// the wire whenever it is asked for (#52 review H1):
-	//   - LabelsOmitted:  the item is simply not in the response;
+	//   - LabelsOmitted:  the item is not in the response;
 	//   - LabelsSplit:    the response carries everything else, and a SECOND
 	//                     untagged FETCH for the same message carries the labels;
 	//   - LabelsTruncated: the response stops in the middle of the label list
@@ -128,7 +128,7 @@ type Server struct {
 	// CondStore advertises CONDSTORE and serves MODSEQ / HIGHESTMODSEQ.
 	CondStore bool
 	// LabelChangeBumpsModSeq makes SetLabels bump the message's MODSEQ —
-	// Gmail's behaviour, verified live (ADR-047 §8) and ADR-047 §4's primary
+	// Gmail's behavior, verified live (ADR-047 §8) and ADR-047 §4's primary
 	// change detection; switchable so a test can exercise the world where it
 	// does not (the label sweep is the safety net then).
 	LabelChangeBumpsModSeq bool

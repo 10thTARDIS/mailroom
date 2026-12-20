@@ -10,12 +10,12 @@ import "bytes"
 // Both rules exist because mail transport rewrites text. An MTA may convert
 // line endings, and gateways have long been known to strip or add trailing
 // whitespace; a signature over the bytes as they left here would then fail at
-// the recipient, for a reason nobody on this side can observe. Canonicalising
+// the recipient, for a reason nobody on this side can observe. Canonicalizing
 // means both ends hash the same thing even when the bytes on the wire differ.
 //
 // Two properties verification depends on, neither of which is optional:
 //
-//   - IDEMPOTENCE. The recipient canonicalises what it received, which has
+//   - IDEMPOTENCE. The recipient canonicalizes what it received, which has
 //     already been through this transformation once. Canonicalize(Canonicalize(x))
 //     must equal Canonicalize(x) or the two sides hash different bytes.
 //   - THE FINAL LINE ENDING IS PRESERVED, PRESENT OR ABSENT. "a\n" and "a" are

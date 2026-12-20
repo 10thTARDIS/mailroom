@@ -361,13 +361,13 @@ describe("a paste during IME composition", () => {
     m = await mountEditor("<p>draft</p>");
     const ev = await paste(m, { html: "<p>pasted</p>", text: "pasted" });
     expect(m.html()).toContain("pasted");
-    expect(ev.defaultPrevented).toBe(true); // ProseMirror cancelled the native paste itself
+    expect(ev.defaultPrevented).toBe(true); // ProseMirror canceled the native paste itself
   });
 });
 
 // ---- pasted styles (ADR-051 beta 2) ---------------------------------------
 //
-// Colour, highlight, font family, font size and indent are values copied from
+// Color, highlight, font family, font size and indent are values copied from
 // markup the user pasted. Each hostile one must leave the TEXT and lose the VALUE:
 // absent from getHTML(), absent from the live DOM's style attributes, and the
 // mark not applied at all (no empty span, no stray style). The values are built

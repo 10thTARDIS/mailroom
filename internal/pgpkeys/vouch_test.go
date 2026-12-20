@@ -123,7 +123,7 @@ func TestMergeDropsAStrangersCertification(t *testing.T) {
 
 // A certification by a key held for a DIFFERENT contact is a stranger's from
 // this contact's side: the store passes only this contact's keys, so the key is
-// simply not among the certifiers.
+// not among the certifiers.
 func TestMergeDropsACertificationByAnotherContactsKey(t *testing.T) {
 	now, held, n, stored := mergeFixture(t)
 	other := genKey(t, "other@example.com", now.Add(-50*day), 0) // another contact's key
@@ -216,7 +216,7 @@ func TestMergeOfAnUnchangedCertifiedCopyIsNoChange(t *testing.T) {
 		t.Errorf("with the certifier: changed=%v certs=%d err=%v; want unchanged and kept", changed, certsOver(t, merged), err)
 	}
 	// Without it the certification is stripped from the merged result. (changed
-	// stays false: both sides are normalised the same way, which is why every
+	// stays false: both sides are normalized the same way, which is why every
 	// route must pass the certifiers, or the stored copy is rewritten later.)
 	merged, _, err = Merge(stored, stored)
 	if err != nil || certsOver(t, merged) != 0 {

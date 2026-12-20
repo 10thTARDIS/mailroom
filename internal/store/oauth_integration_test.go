@@ -14,7 +14,7 @@ package store
 //  2. oauth_access_for_token answers only for a live access token of a live
 //     OAuth grant of a user who can sign in. Each predicate is exercised.
 //  3. A code and a refresh token are consumed once, even under concurrency, and
-//     a second use is reported (replay / reuse) rather than honoured.
+//     a second use is reported (replay / reuse) rather than honored.
 //  4. A user's live authorization requests are capped per user, evicting that
 //     user's oldest, and one user's requests never count against another's.
 //  5. The sweep deletes what it says, keeps the rest and reports every kind.

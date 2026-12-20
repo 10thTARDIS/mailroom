@@ -129,7 +129,7 @@ func (f Fingerprint) Matches(o Fingerprint) bool {
 }
 
 // LoadCheckpoint reads a checkpoint. A missing file is not an error (nil, nil):
-// there is simply nothing to resume from.
+// there is nothing to resume from.
 func LoadCheckpoint(path string) (*Checkpoint, error) {
 	b, err := os.ReadFile(path) //nolint:gosec // the state path is an operator argument
 	if err != nil {

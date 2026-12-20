@@ -15,7 +15,7 @@ import (
 //
 // The fixture is one linkSeed hostile link per signal plus ordinary
 // newsletter-style mail. The messages go through the SHIPPED MIME parser and the
-// SHIPPED sanitiser (addMessage), not a hand-built struct: a fixture that skips
+// SHIPPED sanitizer (addMessage), not a hand-built struct: a fixture that skips
 // them encodes our belief about what the parser hands over, which is the thing
 // under test.
 

@@ -303,8 +303,8 @@ var ErrDifferentKey = errors.New("pgpkeys: the two copies are not the same prima
 // most the newest per certifier and user ID. That is how a correspondent's old key vouches for their new one; see
 // keepCertification. No certifiers, no exception.
 //
-// changed compares the merged bytes against the stored copy NORMALISED the same
-// way (filtered and re-serialised), so a re-sighting of an identical key — or of
+// changed compares the merged bytes against the stored copy NORMALIZED the same
+// way (filtered and re-serialized), so a re-sighting of an identical key — or of
 // one that differs only in dropped material — is not a change and costs no
 // write. stored must be a key this package can read; incoming may be anything,
 // and is refused with an error rather than half-merged.
@@ -344,7 +344,7 @@ func Merge(stored, incoming []byte, certifiers ...[]byte) (merged []byte, change
 // keyBlock is one transferable public key reduced to what Merge keeps: the
 // primary key, its verified key-level signatures, and its user IDs and subkeys,
 // each with their verified self-signatures. Order is first-seen, so merging a
-// copy that adds nothing reproduces the normalised stored copy byte for byte.
+// copy that adds nothing reproduces the normalized stored copy byte for byte.
 type keyBlock struct {
 	primary *packet.PublicKey
 	// certifiers are the primary keys of the key(s) PINNED for the contact (a

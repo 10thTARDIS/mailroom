@@ -45,7 +45,7 @@ import (
 //   - the number of concurrent streams is capped (maxEventSourceConns); over the
 //     cap the server says 503 rather than accepting a connection it cannot serve.
 //   - it dies on client disconnect (r.Context()) and on server shutdown
-//     (API.baseCtx, cancelled by main on SIGINT/SIGTERM) — otherwise graceful
+//     (API.baseCtx, canceled by main on SIGINT/SIGTERM) — otherwise graceful
 //     shutdown would sit and wait for every open stream's deadline.
 
 const (

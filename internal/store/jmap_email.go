@@ -238,7 +238,7 @@ type LabelProvenance struct {
 	// AppliedBy is one of the LabelBy* constants.
 	AppliedBy string
 	// RuleID and RuleName identify the rule, when AppliedBy is LabelByRule and
-	// the rule still exists. A rule deleted after it labelled something leaves
+	// the rule still exists. A rule deleted after it labeled something leaves
 	// AppliedBy == "rule" with no id (ON DELETE SET NULL) — "an automation did
 	// this, and it is gone", which is the truth and better than naming a rule
 	// that no longer exists.
@@ -481,7 +481,7 @@ func (tx *UserTx) attachMailboxIDs(ctx context.Context, idStrs []string, views m
 // round trips on the hottest read path in the server for a property that is
 // almost free to carry here.
 //
-// The LEFT JOIN on app.rules is what makes "labelled by rule X" say X. It is a
+// The LEFT JOIN on app.rules is what makes "labeled by rule X" say X. It is a
 // left join because ON DELETE SET NULL means the rule may be gone; the label
 // then reports applied_by='rule' with no id, which is exactly what happened.
 func (tx *UserTx) attachLabelKeywords(ctx context.Context, idStrs []string, views map[ulid.ULID]*EmailView) error {
@@ -720,7 +720,7 @@ type EmailQuery struct {
 	// spoken must not promote mail.
 	Important *bool
 
-	// NeedsCategory selects mail NOTHING HAS CATEGORISED (#169/#176) — the review
+	// NeedsCategory selects mail NOTHING HAS CATEGORIZED (#169/#176) — the review
 	// queue. True means: an open suggestion about it, OR no label on it at all,
 	// and in neither case a dismissal saying it does not need one. False is the
 	// exact complement.
@@ -916,7 +916,7 @@ type EmailQuery struct {
 	// FromContains / SubjectContains: the header value CONTAINS the string,
 	// case-insensitively (RFC 8621 4.4.1). The sender is matched on the stored
 	// display name and address, the subject on the stored subject. These are
-	// substring matches, deliberately not the search index's tokenised ones.
+	// substring matches, deliberately not the search index's tokenized ones.
 	FromContains    string
 	SubjectContains string
 	// ToContains / CcContains / BccContains: the recipient names and addresses
@@ -1133,7 +1133,7 @@ func (tx *UserTx) QueryEmails(ctx context.Context, q EmailQuery) (ids []ulid.ULI
 //
 // areaCond, when non-nil, replaces AreaPredicate for InArea/Unsorted with an
 // equivalent condition over an area resolution the caller has ALREADY computed
-// (DeskSnapshot's materialised desk CTE) — the only thing it may change is
+// (DeskSnapshot's materialized desk CTE) — the only thing it may change is
 // WHERE the resolved area is read from, never what it is. Nil means the
 // ordinary, self-contained AreaPredicate.
 func (tx *UserTx) emailQueryWhere(ctx context.Context, q EmailQuery, bind func(any) string,
@@ -1396,7 +1396,7 @@ func (tx *UserTx) emailQueryWhere(ctx context.Context, q EmailQuery, bind func(a
 		conds = append(conds, cond)
 	}
 	if q.NeedsCategory != nil {
-		// "NOTHING HAS CATEGORISED THIS MESSAGE" — an open question about it, or
+		// "NOTHING HAS CATEGORIZED THIS MESSAGE" — an open question about it, or
 		// no label on it at all, and no dismissal saying it does not need one.
 		//
 		// The second arm is what makes the surface exist before a classifier does
@@ -1416,10 +1416,10 @@ func (tx *UserTx) emailQueryWhere(ctx context.Context, q EmailQuery, bind func(a
 		//
 		// DRAFTS AND JUNK ARE NEVER IN IT, whatever the caller asks. They are
 		// unlabelled and untrashed and so satisfy the arms above, and both are
-		// actively harmful here: the queue offers batch labelling, so junk in it
+		// actively harmful here: the queue offers batch labeling, so junk in it
 		// means one keystroke files spam into a real category — corpus poisoning
 		// through the surface built to grow the corpus — and a draft in it means
-		// being asked to categorise something you are still writing. A client can
+		// being asked to categorize something you are still writing. A client can
 		// narrow further (the web client scopes the view to the inbox); it cannot
 		// widen past this.
 		needs := `((EXISTS (SELECT 1 FROM app.label_suggestions ls
@@ -1440,7 +1440,7 @@ func (tx *UserTx) emailQueryWhere(ctx context.Context, q EmailQuery, bind func(a
 
 // orderTerm is one ORDER BY key: an expression plus its OWN direction and
 // NULLS placement (the priority bucket's DESC and the confidence bucket's
-// NULLS LAST do not simply follow the query's direction). Kept as a slice,
+// NULLS LAST do not merely follow the query's direction). Kept as a slice,
 // built ONCE by emailOrderTerms, rather than assembled as one string: when
 // q.CollapseThreads is set, the window that picks each thread's
 // representative and the outer SELECT that returns the page both have to
@@ -1707,7 +1707,7 @@ type EmailUpdate struct {
 	Junk *bool
 	// Pinned is the local-only pin (spec §6, #51). Unlike the flags above it
 	// generates NO writeback intent — there is no \Pinned IMAP flag, so §6's
-	// "with writeback where representable" simply does not reach it. It still
+	// "with writeback where representable" does not reach it. It still
 	// appends the Email change_log row, because it IS JMAP-visible state that
 	// other devices must see.
 	Pinned *bool
@@ -1762,7 +1762,7 @@ type EmailUpdate struct {
 	// The distinction is the whole reason this field exists. Taking a rule's
 	// label off one message says "this rule is wrong about this message", and
 	// #170 records it so the rule can be narrowed. Undoing a backfill that
-	// labelled four hundred messages says "I did not want that operation" — and
+	// labeled four hundred messages says "I did not want that operation" — and
 	// routing it through the same path would manufacture four hundred
 	// corrections and make a perfectly good rule look catastrophic, which is
 	// worse than recording nothing at all.
@@ -2100,7 +2100,7 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 	// 3b. Labels (message_labels), tracking which actually changed for writeback.
 	//
 	// DO NOTHING on conflict deliberately keeps the ORIGINAL attribution: if the
-	// user labelled a message by hand and a rule later matches it, the label was
+	// user labeled a message by hand and a rule later matches it, the label was
 	// the user's and stays theirs. Re-attributing it to the rule would tell them
 	// an automation did something they remember doing.
 	var addedLabels, removedLabels []ulid.ULID
@@ -2133,7 +2133,7 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 	// them queued would show the review surface a message the user has already
 	// dealt with, which is the fastest way to teach someone to ignore it.
 	//
-	// Only for the user's own labelling: a label the CLASSIFIER applied must not
+	// Only for the user's own labeling: a label the CLASSIFIER applied must not
 	// clear its own outstanding questions.
 	//
 	// ⚠ CLEARING THEM COUNTS AS A CHANGE (#299). The precondition is v1.34.1's
@@ -2191,7 +2191,7 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 		// is exactly the actor whose disagreement means something — unless the
 		// update is an API key's (byAgent, below).
 		//
-		// A rule deleted since it labelled leaves applied_by='rule' with a NULL id
+		// A rule deleted since it labeled leaves applied_by='rule' with a NULL id
 		// (ON DELETE SET NULL): the disagreement is real but there is no longer a
 		// rule to offer to narrow, so there is nothing to record.
 		//

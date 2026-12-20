@@ -90,7 +90,7 @@ func (tx *UserTx) SetLineSide(ctx context.Context, id ulid.ULID, side LineSide) 
 }
 
 // LineSides returns the placements the user has made among the given message
-// ids. A message with NO override is simply ABSENT from the map — the same
+// ids. A message with NO override is ABSENT from the map — the same
 // shape DrawerArchivedAt uses, and how Email.lineSide renders null: an
 // absence here means "the score decides", not "surface".
 func (tx *UserTx) LineSides(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]LineSide, error) {

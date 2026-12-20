@@ -96,7 +96,7 @@ const maxDelayedSend = 30 * 24 * time.Hour
 // strings it would then have to keep in step with the server's enum.
 //
 // The order is Gmail's own, which is also the default `position` a newly
-// materialised set of tabs gets; a user rearranges from there, and the per-tab
+// materialized set of tabs gets; a user rearranges from there, and the per-tab
 // `position` is what a client should actually sort on.
 func categoryTabsCapability() map[string]any {
 	names := make([]string, 0, len(tabs.All))
@@ -107,7 +107,7 @@ func categoryTabsCapability() map[string]any {
 }
 
 // deskCapability advertises the desk's (#442, #514) closed vocabularies —
-// client families, themes, densities, message-open behaviours, text sizes and
+// client families, themes, densities, message-open behaviors, text sizes and
 // row layouts — for
 // categoryTabsCapability's own reason: a client can render its settings UI
 // without hard-coding strings it would then have to keep in step with the

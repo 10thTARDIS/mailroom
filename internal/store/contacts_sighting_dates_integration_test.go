@@ -167,7 +167,7 @@ func TestContactSightingDraftDoesNotMoveDates(t *testing.T) {
 	}
 }
 
-// A sighting with no message behind it (a key import) keeps the old behaviour:
+// A sighting with no message behind it (a key import) keeps the old behavior:
 // stamped now.
 func TestContactSightingWithoutMessageIsNow(t *testing.T) {
 	h := newHarness(t)

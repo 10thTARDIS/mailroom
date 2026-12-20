@@ -17,8 +17,8 @@
 
 /** `@tiptap/*` packages the build may contain. Used directly: core, pm, react,
  * starter-kit, extension-image and extension-file-handler (beta 1), and, from
- * beta 2, extension-text-style (colour, background colour, font family and size;
- * background colour is used instead of extension-highlight, which would add a
+ * beta 2, extension-text-style (color, background color, font family and size;
+ * background color is used instead of extension-highlight, which would add a
  * package and write `<mark>` where mail clients expect a styled span),
  * extension-subscript and extension-superscript (the `<sub>` and `<sup>` marks), and,
  * from beta 4, extension-table (simple tables: Table, TableRow, TableHeader and

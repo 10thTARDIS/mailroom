@@ -766,7 +766,7 @@ func TestHeldAfterIndexingRemovesTheText(t *testing.T) {
 }
 
 // The switch-off race when the user has NO desk_preferences row: FOR SHARE on a
-// missing row locks nothing, so the write must materialise the row first. Two
+// missing row locks nothing, so the write must materialize the row first. Two
 // connections: an extraction holds its transaction open while a switch-off starts;
 // the switch-off must wait for it, and its purge must then remove what was written.
 func TestSwitchOffWaitsForAnInFlightExtractionEvenWithNoPreferencesRow(t *testing.T) {

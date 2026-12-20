@@ -224,7 +224,7 @@ var presets = map[string]Preset{
 
 // Lookup returns the preset for a profile. An unknown or empty profile gets
 // the generic preset, exactly as an unknown profile always got generic
-// behaviour; known is false for it so a report can say so.
+// behavior; known is false for it so a report can say so.
 func Lookup(profile string) (p Preset, known bool) {
 	if p, ok := presets[profile]; ok {
 		return p, true

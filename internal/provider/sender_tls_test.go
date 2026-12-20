@@ -35,7 +35,7 @@ import (
 // §3), so the guard is lifted here exactly as MAILROOM_ALLOW_PRIVATE_ACCOUNT_
 // HOSTS lifts it. ⚠ Without it every test below would pass for the WRONG reason
 // — "no AUTH was seen" is also true of a connection that was never made — so
-// the guard's own behaviour is tested separately, in sender_guard_test.go.
+// the guard's own behavior is tested separately, in sender_guard_test.go.
 var loopbackSender = SMTPSender{AllowPrivateHosts: true}
 
 // recordingSMTP is a plaintext ESMTP server that REMEMBERS every command it was

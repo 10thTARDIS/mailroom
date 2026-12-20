@@ -80,7 +80,7 @@ func rawUIDEntity(t *testing.T, id string) *openpgp.Entity {
 
 // Real keys (go-crypto makes the user ID packet from name and address): the
 // address list, NamesAddress and the display list agree, and the failure
-// closes. The negative control is the pre-fix behaviour, where the first
+// closes. The negative control is the pre-fix behavior, where the first
 // group "b" was the address.
 func TestUserIDWithBracketsInTheNameAgreesEverywhere(t *testing.T) {
 	cases := []struct {

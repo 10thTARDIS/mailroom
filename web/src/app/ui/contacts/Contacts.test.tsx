@@ -227,7 +227,7 @@ describe("the Contacts list (#816)", () => {
     pages = () => ({ list: [], total: 0, position: 0 });
     await renderList({ page: "contacts" });
     expect(document.querySelector(".contacts-empty")?.textContent).toBe(
-      "People you send mail to appear here automatically. Add anyone else with “Add to contacts” next to their address.",
+      "People you send mail to appear here. Add anyone else with “Add to contacts” next to their address.",
     );
   });
 

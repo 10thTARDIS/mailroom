@@ -29,7 +29,7 @@
 //      for the flag "if the Identity type carries one; check" — it does not, and
 //      inventing a field here would read as `undefined` forever (#155).
 //   2. A CATCH-ALL IDENTITY IS `*@domain` (`isWildcard`), i.e. "any local part
-//      at this domain". Choosing one keeps the old behaviour — the user types
+//      at this domain". Choosing one keeps the old behavior — the user types
 //      the local part — which is why it is its own group rather than a row that
 //      looks like an address you can send as.
 //

@@ -78,7 +78,7 @@ func TestCalendarInviteIndexAppendsOneChangeRowPerSibling(t *testing.T) {
 		t.Fatalf("a no-op re-record appended %d rows", got)
 	}
 
-	// A CANCEL for the same UID from a DIFFERENT organiser is a different
+	// A CANCEL for the same UID from a DIFFERENT organizer is a different
 	// event: it touches neither card.
 	before0, before1 := emailChangeRows(t, h, v0), emailChangeRows(t, h, v1)
 	if err := record(CalendarInviteRow{MessageID: foreign,
@@ -96,8 +96,8 @@ func TestCalendarInviteIndexAppendsOneChangeRowPerSibling(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// The organiser is matched case-insensitively (the column is citext; the
-	// key normalises), and the stranger's row is not among them.
+	// The organizer is matched case-insensitively (the column is citext; the
+	// key normalizes), and the stranger's row is not among them.
 	got := versions[key.norm()]
 	if len(got) != 3 {
 		t.Fatalf("versions = %+v, want v0, v1 and the unverified spoof", got)
@@ -255,7 +255,7 @@ func TestCalendarResponseOutlivesItsSentCopy(t *testing.T) {
 	}
 }
 
-// TestCalendarRowsAreUserIsolated is the behavioural RLS negative test for the
+// TestCalendarRowsAreUserIsolated is the behavioral RLS negative test for the
 // two queries (the table-level inventory in rls_test.go covers the tables).
 // B's fixture carries an indexed invitation and an answer; A asks for B's
 // exact key and must see neither — and the control proves B can.
@@ -333,7 +333,7 @@ func TestCalendarVersionsCapIsPerKeyAndKeepsTheDecisiveRows(t *testing.T) {
 	}
 
 	// The real event: an original (unverified, so only the per-key cap can
-	// keep it) and the organiser's verified CANCEL, OLDER than everything
+	// keep it) and the organizer's verified CANCEL, OLDER than everything
 	// seeded after (ULIDs order the seeding; received_at ties).
 	original := seedDSNMessage(t, ctx, h, a)
 	record(original, key, 0, CalendarRequest, false)

@@ -336,7 +336,7 @@ describe("cannotCalculateChanges", () => {
     const raw = await app.client.request([{ name: "Email/changes", args: { accountId, sinceState: "not-a-state" }, id: "x" }]);
     expect((raw[0]?.error as { type?: string } | undefined)?.type).toBe("cannotCalculateChanges");
 
-    // The engine: hand it a cursor the server cannot honour, change something from
+    // The engine: hand it a cursor the server cannot honor, change something from
     // the other client, and one poll must re-establish the cursor and show the change.
     const e = byEmailSubject(app, "Lunch");
     const cursor = { ...app.store.getState().cursor, Email: "not-a-state", Mailbox: "not-a-state" };

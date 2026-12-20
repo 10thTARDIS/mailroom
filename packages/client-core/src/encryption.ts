@@ -7,7 +7,7 @@
 // ⚠ HONEST WORDING IS THE REQUIREMENT, not decoration. The server holds the
 // key and decrypts the message to show it (ADR-024: Mailroom is NOT end-to-end
 // encrypted), so nothing here may say or imply "only you can read this". What
-// IS true, and worth saying: the message travelled encrypted, this server
+// IS true, and worth saying: the message traveled encrypted, this server
 // decrypted it to show it, and the decrypted text is not stored.
 //
 // The signature, inside or outside the encryption, is core/pgpSignature.ts.

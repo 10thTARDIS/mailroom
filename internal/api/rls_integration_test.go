@@ -82,7 +82,7 @@ type rlsUser struct {
 	// shared default like "primary".
 	// AreaID is B's one seeded area (#442), fed by B's own label ID — reusing
 	// LabelID rather than minting a second one, exactly as CategoryTabID is a
-	// single seeded row rather than left to lazy materialisation, so naming
+	// single seeded row rather than left to lazy materialization, so naming
 	// this id in a probe names a row that really exists. It also carries a
 	// TAB feed ("updates") shared with A's own area — the sharp case Area/set
 	// exists to probe: RLS scopes the tab-uniqueness index by user_id, so A
@@ -90,7 +90,7 @@ type rlsUser struct {
 	// learning B already holds it.
 	AreaID ulid.ULID
 	// ClientPrefWebID is B's seeded `web`-family ClientPreferences row (#442),
-	// seeded directly (not left to lazy materialisation) for the same reason
+	// seeded directly (not left to lazy materialization) for the same reason
 	// as AreaID/CategoryTabID.
 	ClientPrefWebID ulid.ULID
 	// UserKeyID is B's own seeded PGP key (#448/#374 increment 1, spec §9).
@@ -286,7 +286,7 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	      VALUES ($1, $2, $3, $4, true, 0)`,
 		savedID.String(), f.UserID.String(), savedName, savedQuery)
 
-	// ONE category tab row (#219), seeded rather than left to lazy materialisation
+	// ONE category tab row (#219), seeded rather than left to lazy materialization
 	// so naming this id in a probe names a row that really exists — the same
 	// reason this fixture seeds an identity and a submission. Deliberately NOT
 	// primary and deliberately in a non-default state (disabled, position 7): if a
@@ -300,7 +300,7 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	// The desk (#442): a seeded DeskPreferences row, ONE area (fed by this
 	// user's own label — the Area/set probe adds a TAB feed to B's area
 	// specifically, to set up its own sharp case), and ONE ClientPreferences
-	// row. All seeded directly rather than left to lazy materialisation, for
+	// row. All seeded directly rather than left to lazy materialization, for
 	// CategoryTabID's own reason.
 	exec(`INSERT INTO app.desk_preferences (user_id, line_threshold, drawer_default_days, tray_nag_days)
 	      VALUES ($1, 0.42, 21, 5)`, f.UserID.String())
@@ -346,7 +346,7 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	// first attempt reused f.LabelID and set applied_by='setup' on it, which made
 	// the undo probe real and broke the Rule/induce probe — that one needs the
 	// SAME row to say 'user', because induction learns only from the user's own
-	// labelling. Both were measured as red tests, and they are the point of
+	// labeling. Both were measured as red tests, and they are the point of
 	// applied_by: a run's label and a person's label are different facts about
 	// different rows, and undo must be able to tell them apart.
 	//
@@ -699,7 +699,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 
 	// #448/#374 increment 1: A's own keys list must show nothing of B's, and
 	// naming B's key id must not resolve — the same CategoryTab/get shape
-	// (a materialising whole-list read plus a by-id foreign lookup). B's
+	// (a materializing whole-list read plus a by-id foreign lookup). B's
 	// FINGERPRINT is in rlsUser.identifiers() too, so a leak of the value
 	// (not just the row id) is caught.
 	"UserKey/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
@@ -1008,7 +1008,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	},
 
 	// #219. A read must show A their OWN five tabs and nothing of B's. Note the
-	// shape peculiar to this object: A's read MATERIALISES A's own rows, so a
+	// shape peculiar to this object: A's read MATERIALIZES A's own rows, so a
 	// broken isolation would not be an empty list, it would be a list with a sixth
 	// entry — B's — mixed into A's. The blunt id check catches exactly that.
 	"CategoryTab/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
@@ -1065,7 +1065,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	// looks: silently revoking someone else's allow would not lose data, it would
 	// change what their mail client fetches from the network.
 	// ADR-026 §3c. The method records "the user asked for THIS message", which
-	// the image proxy then honours — so noting a request against ANOTHER user's
+	// the image proxy then honors — so noting a request against ANOTHER user's
 	// message would be a way to make the server fetch from mail A cannot see.
 	// It must refuse, and it must refuse the same way an id that never existed
 	// is refused.
@@ -1152,11 +1152,11 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		assertNoBLeak(t, "Rule/preview", res, b)
 	},
 
-	// Rule/induce (#168): learns a rule from labelled mail. The leak here is
+	// Rule/induce (#168): learns a rule from labeled mail. The leak here is
 	// subtler than a payload one — B's mail becoming EVIDENCE would let A be
 	// handed a rule derived from a stranger's correspondence, and the rule's own
 	// conditions (a sender, a domain, a List-Id) would carry that stranger's data
-	// out in a form no id-scan would recognise.
+	// out in a form no id-scan would recognize.
 	//
 	// Both users' seeded messages share a subject and sender, and both have a
 	// hand-applied label. A asks about ITS label: if RLS leaked, B's copy would be
@@ -1320,7 +1320,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	// A release is keyed on a CONTENT DIGEST rather than on a row, so the
 	// failure mode to exclude is specific: A releasing content that B also holds
 	// must not open B's gate. RLS gives each user their own attachment_releases
-	// rows, and this proves the store honours that rather than keying the gate
+	// rows, and this proves the store honors that rather than keying the gate
 	// on a digest alone.
 	//
 	// ⚠ THE FIRST VERSION OF THIS PROBE DID NOT TEST THAT, AND THE COMMENT WAS
@@ -2109,7 +2109,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 
 	// ---- the desk (#442) ---------------------------------------------------
 
-	// Area/get: A's read must show A's OWN area (materialised or, as here,
+	// Area/get: A's read must show A's OWN area (materialized or, as here,
 	// already seeded) and nothing of B's — the same CategoryTab/get shape,
 	// including the "a broken isolation looks like an extra entry, not an
 	// empty list" note.

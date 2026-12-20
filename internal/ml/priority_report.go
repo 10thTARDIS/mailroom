@@ -214,7 +214,7 @@ func (t *Trainer) BackfillReplies(ctx context.Context, userID ulid.ULID, c Reply
 	return inserted, nil
 }
 
-// EvalStats is one model's decision stats over a set of labelled examples at
+// EvalStats is one model's decision stats over a set of labeled examples at
 // PriorityGateThreshold, with Wilson 95% lower bounds.
 type EvalStats struct {
 	N, Positives              int
@@ -291,10 +291,10 @@ type ModelReport struct {
 	// would compute and where the leaked flag/correspondence features show.
 	AsOf EvalStats
 	Now  EvalStats
-	// OutOfSample: trained versions only — the examples labelled AFTER the
+	// OutOfSample: trained versions only — the examples labeled AFTER the
 	// snapshot, which it cannot have trained on. Nil for the cold start.
 	OutOfSample *EvalStats
-	InSample    int // examples labelled before the snapshot (possibly trained on)
+	InSample    int // examples labeled before the snapshot (possibly trained on)
 	TrainedOn   *LegacyTraining
 }
 
@@ -306,10 +306,10 @@ type PriorityReport struct {
 	Corpus        PriorityCorpus
 	Positives     int
 	Negatives     int
-	BySource      map[string]int // examples per labelling source (a message can count under several)
+	BySource      map[string]int // examples per labeling source (a message can count under several)
 	MarkReadTotal int            // distinct messages with a mark_read_no_open event
 	MarkReadOnPos int            // ...of which are engaged (positive) messages
-	MarkReadOnNeg int            // ...of which are labelled negative
+	MarkReadOnNeg int            // ...of which are labeled negative
 	ActiveVersion int
 	Models        []ModelReport
 	// Gate is the verdict the daily pass would reach today, on its own window

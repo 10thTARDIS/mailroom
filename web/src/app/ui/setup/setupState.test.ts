@@ -78,7 +78,7 @@ describe("defaultFolderChoice — what the wizard proposes before anybody touche
   });
 
   it("gives INBOX neither a label nor an area", () => {
-    // Its mail is labelled with each message's own resolved area label, and the
+    // Its mail is labeled with each message's own resolved area label, and the
     // server mints nothing for it. An area called "INBOX" would be this client
     // inventing a decision the server does not offer.
     expect(defaultFolderChoice(inboxRow)).toEqual({

@@ -145,7 +145,7 @@ func TestMalformedPathsDoNotSpendTheBudget(t *testing.T) {
 	}
 
 	// And the budget is intact for a real one: this is the positive control,
-	// without which the loop above would pass against a limiter that was simply
+	// without which the loop above would pass against a limiter that was
 	// disabled.
 	good := okLookup(t)
 	svc2, err := New(good, "example.org", testLogger())
@@ -167,7 +167,7 @@ func TestMalformedPathsDoNotSpendTheBudget(t *testing.T) {
 // this package is built to prevent.
 //
 // The limiter runs BEFORE the lookup, so this holds by construction — and this
-// test is what stops someone "optimising" it to after.
+// test is what stops someone "optimizing" it to after.
 func TestThrottleCannotEnumerate(t *testing.T) {
 	published := strings.Repeat("y", hashLen)
 	missing := strings.Repeat("a", hashLen)

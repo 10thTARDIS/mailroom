@@ -152,6 +152,6 @@ describe("moveToArea (#708)", () => {
     h.loadEmails.mockResolvedValueOnce({ notFound: [], failed: true });
     expect(await moveToArea(h.deps, ["x"], "A-WORK")).toBeNull();
     expect(h.relabel).not.toHaveBeenCalled();
-    expect(h.toasts).toEqual(["Could not read those messages, so nothing was moved."]);
+    expect(h.toasts).toEqual(["Couldn't read those messages, so nothing moved. Try again."]);
   });
 });

@@ -555,7 +555,7 @@ func TestEmailSubmissionSetHonoursTheAdvertisedSendLaterHorizon(t *testing.T) {
 }
 
 // An identity's htmlSignature is inserted into the composer (ADR-051), so it is
-// sanitised on write and again on read (a row stored before this was not).
+// sanitized on write and again on read (a row stored before this was not).
 func TestIdentityHTMLSignatureIsSanitised(t *testing.T) {
 	h := newComposeHarness(t)
 	a, _ := seedTwo(t, h.super)

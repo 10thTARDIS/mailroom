@@ -9,7 +9,7 @@ package auth
 // grant, then the same identity path as a login (ID token verification, the
 // UserInfo backfill, ResolveUser). Three things keep that safe:
 //
-//   - Serialised, not raced. Authentik treats a refresh token as single-use, so
+//   - Serialized, not raced. Authentik treats a refresh token as single-use, so
 //     two renewals of one session must never both present it. In this process a
 //     singleflight per session id collapses concurrent requests into one
 //     attempt; across processes SessionStore.Renew holds a per-session advisory

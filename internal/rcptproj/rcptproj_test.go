@@ -112,7 +112,7 @@ func TestColumnIsBoundedInBytes(t *testing.T) {
 	}
 }
 
-// clip cuts at a rune boundary without materialising a huge string as runes.
+// clip cuts at a rune boundary without materializing a huge string as runes.
 func TestClipIsRuneSafe(t *testing.T) {
 	if got := clip("äöü"+strings.Repeat("x", 1<<20), 2); got != "äö" {
 		t.Fatalf("clip = %q", got)

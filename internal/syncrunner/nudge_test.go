@@ -149,7 +149,7 @@ func TestNudgeWritebackCoalescesWhileADrainIsRunning(t *testing.T) {
 
 func TestNudgeWritebackWithoutAWritebackEngineDoesNothing(t *testing.T) {
 	// A deployment with no writeback wired must not dial, log an error, or panic
-	// when a user acts — it simply has nothing to push.
+	// when a user acts — it has nothing to push.
 	lister := &fakeLister{accts: accounts("a")}
 	r := New(lister, &fakeSyncer{}, idPrepare, WithLogger(discardLogger()))
 	r.NudgeWriteback(context.Background(), ulid.Make()) // no WithWriteback

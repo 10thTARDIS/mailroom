@@ -257,7 +257,7 @@ func TestCompareAccountsWritebackDeclaredMismatch(t *testing.T) {
 func TestCompareAccountsWritebackUndeclaredNoReport(t *testing.T) {
 	d := baseDeclared("work") // WritebackEnabled is nil
 	s := baseStored("work")
-	s.WritebackEnabled = false // shadowed; the file simply never said
+	s.WritebackEnabled = false // shadowed; the file never said
 
 	r := compareAccounts([]config.Account{d}, []storedAccount{s})
 
@@ -543,7 +543,7 @@ func TestAccountsReportNeverRendersTheSecret(t *testing.T) {
 // TestAccountsReportNeverRendersTheSecretEvenAsFileValue is the negative
 // control for the trap above: diff() DOES print file/stored values for
 // non-secret fields (imap_host etc). Confirm that mechanism actually renders
-// something so the marker's absence above is not simply because nothing was
+// something so the marker's absence above is not merely because nothing was
 // ever printed.
 func TestAccountsReportNeverRendersTheSecretEvenAsFileValueControl(t *testing.T) {
 	d := baseDeclared("work")

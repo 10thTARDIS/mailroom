@@ -8,7 +8,7 @@ package store
 //
 // Four properties are worth pinning, and only one of them is about tabs:
 //
-//  1. MATERIALISATION IS EXACTLY-ONCE. The five rows are created on first read
+//  1. MATERIALIZATION IS EXACTLY-ONCE. The five rows are created on first read
 //     (there is nowhere earlier to seed them — see the migration), and each
 //     carries a change_log row. A repeat read that emitted more would make every
 //     client resync forever; one that emitted none the first time would leave the
@@ -43,7 +43,7 @@ func TestCategoryTabsMaterialiseExactlyOnce(t *testing.T) {
 	userID := mustULID(t, u.ID)
 
 	// The fixture seeds ONE row (promotions) so the RLS inventory has one. That is
-	// also the sharpest starting point for this test: materialisation must fill in
+	// also the sharpest starting point for this test: materialization must fill in
 	// the other four and leave the seeded one alone, which is what ON CONFLICT DO
 	// NOTHING is for. A test starting from zero rows would not exercise it at all.
 	var (
@@ -98,7 +98,7 @@ func TestCategoryTabsMaterialiseExactlyOnce(t *testing.T) {
 	}
 
 	// The seeded row survived with ITS OWN position (2), rather than being reset to
-	// the default arrangement — a materialisation that overwrote existing rows would
+	// the default arrangement — a materialization that overwrote existing rows would
 	// silently undo the user's arrangement every time they opened the app.
 	for _, v := range first {
 		if v.Tab == tabs.Promotions && v.Position != 2 {
@@ -293,7 +293,7 @@ func TestPrimaryTabCannotBeDisabled(t *testing.T) {
 
 // TestMessageTabMappingIsAJoin is the property the whole design rests on:
 // re-pointing a label moves its mail with no backfill. It also pins the
-// distinction the report depends on — unlabelled mail and labelled-but-unmapped
+// distinction the report depends on — unlabelled mail and labeled-but-unmapped
 // mail are different populations with different fixes.
 func TestMessageTabMappingIsAJoin(t *testing.T) {
 	h := newHarness(t)
@@ -351,7 +351,7 @@ func TestMessageTabMappingIsAJoin(t *testing.T) {
 		return out
 	}
 
-	// LABELLED, BUT THE LABEL IS UNMAPPED. Not the same as unlabelled: this one is
+	// LABELED, BUT THE LABEL IS UNMAPPED. Not the same as unlabelled: this one is
 	// one mapping edit away, not a classifier's problem, and the report has to be
 	// able to tell them apart.
 	got := mappingFor(t, messageID)
@@ -502,7 +502,7 @@ func TestMessageTabFactsReadsTheFunctionSignalColumns(t *testing.T) {
 		t.Error("in_reply_to is set but IsReply is false")
 	}
 	// HasCorresponded is never populated — a tab decided by the user's own
-	// behaviour would forfeit sender-independence, which is the whole premise.
+	// behavior would forfeit sender-independence, which is the whole premise.
 	if got.Facts.HasCorresponded {
 		t.Error("HasCorresponded was populated; tabs are decided from public facts only")
 	}

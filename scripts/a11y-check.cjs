@@ -347,7 +347,7 @@ let axeVersion = "?";
 // bottom of the range rather than on a point estimate nobody re-reads.
 //
 // Set `A11Y_CONTRAST_REPORT=1` to measure instead of gate: every failure is
-// printed and grouped by class + colour pair at the end of the run, which is how
+// printed and grouped by class + color pair at the end of the run, which is how
 // this file was written in the first place (CLAUDE.md: build the report before the
 // fix). CI never sets it, and a run with it set marks its own final line so a
 // report can never be read as a pass.
@@ -373,7 +373,7 @@ function parseAllow(text) {
 const ALLOW = parseAllow(fs.readFileSync("/tmp/a11y-contrast.allow", "utf8"));
 const CONTRAST_REPORT = process.env["A11Y_CONTRAST_REPORT"] === "1";
 const PREFS_SET_DELAY_MS = Number(process.env["A11Y_PREFS_SET_DELAY_MS"] || "0");
-/** Every AAA failure seen in a reporting run, grouped by class + colour pair. */
+/** Every AAA failure seen in a reporting run, grouped by class + color pair. */
 const contrastReport = new Map();
 
 // ---------------------------------------------------------------------------
@@ -630,7 +630,7 @@ async function waitForDesk(page) {
 }
 
 /** The accessible node for one selector, via puppeteer's own snapshot: role,
- * name, value and the states it serialises (selected, expanded, focused,
+ * name, value and the states it serializes (selected, expanded, focused,
  * valuetext, valuemin/max). */
 async function axSnapshot(page, selector) {
   const handle = await page.$(selector);
@@ -1006,7 +1006,7 @@ async function axeContrastAAA(page, surface, theme) {
   }
 }
 
-/** What a reporting run prints at the end: one line per class + colour pair, with
+/** What a reporting run prints at the end: one line per class + color pair, with
  * the WORST ratio seen for it — which is the number an allowlist entry's floor has
  * to sit at or below. */
 function printContrastReport() {
@@ -1171,7 +1171,7 @@ async function chooseRowLayout(page, value) {
 
 /** The five-step control (a radio group), clicked
  *  because a click is what puppeteer can do without inventing a drag. The
- *  slider's own keyboard behaviour is unit-tested (web/src/app/
+ *  slider's own keyboard behavior is unit-tested (web/src/app/
  *  prefs.readingComfort.test.ts); what this lane is for is the RESULT. */
 async function chooseTextSize(page, size) {
   await gotoHash(page, "#/settings/appearance");
@@ -1405,7 +1405,7 @@ const SURFACES = [
     },
   },
   {
-    // THE COMPOSER'S COLOUR PALETTES AND FONT LIST (ADR-051 beta 2). Each is the
+    // THE COMPOSER'S COLOR PALETTES AND FONT LIST (ADR-051 beta 2). Each is the
     // formatting bar with one control IN USE: the palette is a row of named
     // swatches that exists only while open, and the font select is focused (a
     // native list is drawn by the browser, outside the DOM axe reads). The
@@ -1414,7 +1414,7 @@ const SURFACES = [
     name: "compose-text-colour-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await composerClick(page, "Text colour");
+        await composerClick(page, "Text color");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -1423,7 +1423,7 @@ const SURFACES = [
     name: "compose-highlight-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await composerClick(page, "Highlight colour");
+        await composerClick(page, "Highlight color");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -1737,7 +1737,7 @@ async function openFixtureDrawerTab(page) {
  *   * assertAttachmentThreadSingle(): the in-run control, asserted when the
  *     reading pane is about to be linted. If any path leaves a second message
  *     behind, the run fails HERE with the message count, instead of passing
- *     with a different pane or failing later on a colour nobody drew on purpose.
+ *     with a different pane or failing later on a color nobody drew on purpose.
  *
  * Chosen over forwarding a dedicated fixture message: that would be a fourteenth
  * message, and every count this lane prints and asserts (the desk's sections,
@@ -3333,8 +3333,8 @@ async function serverFiltersFill(page) {
   );
   const state = await page.evaluate(() => {
     const acct = document.querySelector(".sf-account");
-    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter");
-    if (!addBtn) return { ok: false, why: "no Add filter button in the first account block (is the account unsupported?)" };
+    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add rule");
+    if (!addBtn) return { ok: false, why: "no Add rule button in the first account block (is the account unsupported?)" };
     return { ok: true };
   });
   if (!state.ok) throw new Fail(39, "SERVERFILTERS NOFIXTURE " + state.why);
@@ -3342,7 +3342,7 @@ async function serverFiltersFill(page) {
   // Add a filter, point its first condition at another header, tick Move.
   await set(() => {
     const acct = document.querySelector(".sf-account");
-    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter").click();
+    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add rule").click();
   });
   await sleep(200);
   await set(() => {
@@ -3460,7 +3460,7 @@ async function serverFiltersSurfaces(page, cdp) {
   // refuses, and the refusal must be shown beside Save, in an alert.
   await page.evaluate(() => {
     const acct = document.querySelector(".sf-account");
-    [...acct.querySelectorAll("button")].find((b) => /^Save filters/.test((b.textContent || "").trim())).click();
+    [...acct.querySelectorAll("button")].find((b) => /^Save rules/.test((b.textContent || "").trim())).click();
   });
   let outcome = null;
   const t0 = Date.now();
@@ -4486,7 +4486,7 @@ async function keyLifecycleSurfaces(page, cdp) {
 //
 // The fixture: Ada saved by hand (the lane's own sender), the Grand Theatre's
 // list address blocked to Trash and never saved — the merge candidate, so the
-// preview has a block to carry over. The merge is CANCELLED: later steps (the
+// preview has a block to carry over. The merge is CANCELED: later steps (the
 // phone-width pass) measure these same views.
 
 async function contactsJmap(page, calls) {
@@ -4889,7 +4889,7 @@ async function announcementScript(page, cdp) {
   // would take it OUT. Step down to the first row that is not in the tray, so the
   // step tests what it claims: flagging puts a message in the tray. Bounded, and
   // a fixture with no such row fails loudly instead of testing the wrong thing.
-  for (let i = 0; row.name && row.name.indexOf("In the tray") >= 0; i++) {
+  for (let i = 0; row.name && row.name.indexOf("Starred") >= 0; i++) {
     if (i >= 10) {
       throw new Fail(9, "NOSTEP flag: no row within 10 steps of the cursor is outside the tray (last: " + JSON.stringify(row.name) + ")");
     }
@@ -4907,7 +4907,7 @@ async function announcementScript(page, cdp) {
   await page.keyboard.press("s");
   const flagged = await until("flag: the row's name gained \"In the tray\"", 20000, async () => {
     const r = await readActiveRow(page, cdp);
-    return !r.err && r.name && r.name.indexOf("In the tray") >= 0 ? r : false;
+    return !r.err && r.name && r.name.indexOf("Starred") >= 0 ? r : false;
   }, 7);
   // The COUNT is a server measurement, so it moves on the next desk refresh
   // rather than on the keystroke. Waited for, and the wait is reported.
@@ -5494,9 +5494,9 @@ async function untilOffline(page) {
   }
 }
 
-/** "12 in tray" out of the header sentence, or null. */
+/** "12 starred" out of the header sentence, or null. */
 function trayCountOf(sentence) {
-  const m = /(\d+) in tray/.exec(sentence || "");
+  const m = /(\d+) starred/.exec(sentence || "");
   return m ? Number(m[1]) : null;
 }
 /** "37 in drawers" out of the header sentence, or null. */
@@ -5535,7 +5535,7 @@ async function glyphButtonsAreWords(page, cdp) {
       // layout is not in the accessibility tree either, so CDP answers with an
       // ignored node and no name — which this check would read as "announced as
       // its glyph". The desk's ☰ is exactly that: `display: none` above the phone
-      // breakpoint, perfectly well labelled, and the first version of this check
+      // breakpoint, perfectly well labeled, and the first version of this check
       // reported it as a defect. What is not announced cannot be misannounced.
       if (b.getClientRects().length === 0) continue;
       if (getComputedStyle(b).visibility === "hidden") continue;
@@ -6000,7 +6000,7 @@ async function oauthSurfaces(page, cdp) {
           banner: (document.querySelector(".reconnect-banner") || {}).textContent || "",
           list: (document.querySelector(".setting-account-list") || {}).textContent || "",
         }));
-        if (facts.banner.indexOf("Work (Outlook) needs you to sign in again") < 0) problems.push("banner text: " + facts.banner);
+        if (facts.banner.indexOf("Sign in again to keep Work (Outlook) syncing") < 0) problems.push("banner text: " + facts.banner);
         if (facts.list.indexOf("needs reconnecting") < 0) problems.push("the list does not say the account needs reconnecting: " + facts.list);
         const group = await axCDP(cdp, ".setting-oauth-connect");
         if (!group || group.role !== "group" || group.name !== "Connect an account by signing in") problems.push("Connect group: " + JSON.stringify(group));
@@ -6064,7 +6064,7 @@ async function oauthSurfaces(page, cdp) {
         const first = await page.evaluate(() => (document.activeElement || {}).textContent);
         if (first !== "Cancel") problems.push("focus did not start on Cancel: " + first);
         const said = await page.evaluate(() => document.querySelector('.oauth-connect[role="dialog"]').textContent);
-        for (const want of ["read, send, organise and delete", "Whoever runs this Mailroom server", "unverified"]) {
+        for (const want of ["read, send, organize and delete", "Whoever runs this Mailroom server", "unverified"]) {
           if (said.indexOf(want) < 0) problems.push("the interstitial does not say " + JSON.stringify(want));
         }
         const trap = await dialogTrapProblems(page, '.oauth-connect[role="dialog"]');
@@ -6093,7 +6093,7 @@ async function oauthSurfaces(page, cdp) {
         });
         if (!f.signIn) problems.push("no Sign-in group on the account waiting to be reconnected");
         if (f.password || f.credentials) problems.push("an OAuth account offers a password or credentials editor");
-        for (const want of ["Signs in with Microsoft as work@example.com", "nothing is lost", "invalid_grant"]) {
+        for (const want of ["Signs in with Microsoft as work@example.com", "Nothing is lost", "invalid_grant"]) {
           if (f.text.indexOf(want) < 0) problems.push("the Sign-in group does not say " + JSON.stringify(want) + ": " + f.text);
         }
         if (f.signIn) {
@@ -6131,7 +6131,7 @@ async function oauthSurfaces(page, cdp) {
       page.goto(BASE + "/?oauth=denied&provider=google#/settings/accounts", { waitUntil: "networkidle2", timeout: 60000 }),
     );
     await until("oauth: the result message is shown", 30000, () =>
-      page.evaluate(() => /You cancelled at Google/.test((document.querySelector(".oauth-result") || {}).textContent || "")),
+      page.evaluate(() => /You canceled at Google/.test((document.querySelector(".oauth-result") || {}).textContent || "")),
       33,
     );
     await injectAxe(page);
@@ -6935,7 +6935,7 @@ async function composerEditorSurfaces(page, cdp) {
     const bad = root.querySelectorAll("script, style, iframe, object, embed, form, input, svg, meta, link, img:not(.ProseMirror-separator)");
     const attrs = [];
     // A style attribute is allowed on a span or a paragraph, and only as the editor
-    // writes it: a colour, a family or size from the lists, or a margin-left in em.
+    // writes it: a color, a family or size from the lists, or a margin-left in em.
     // (Written out here, not read from the app, so a loosened gate cannot loosen
     // this check with it.)
     const OWN = /^(?:(?:color|background-color): (?:#[0-9a-f]{6}|rgb\(\d{1,3}, \d{1,3}, \d{1,3}\))|font-family: (?:Arial, Helvetica, sans-serif|Georgia, ["']Times New Roman["'], serif|["']Courier New["'], Courier, monospace|Verdana, Geneva, sans-serif)|font-size: (?:12|18|24)px|margin-left: (?:2|4|6|8|10|12)em)$/;
@@ -6976,7 +6976,7 @@ async function composerEditorSurfaces(page, cdp) {
   if (afterPaste.length) fail("CSP violations after the paste: " + JSON.stringify(afterPaste));
 
   // ---- pasted STYLES in the real parser (ADR-051 beta 2) -----------------------
-  // Colour, highlight, family, size and indent now travel. A listed value is kept
+  // Color, highlight, family, size and indent now travel. A listed value is kept
   // (so this cannot pass by dropping everything); a url(), a size off the list and a
   // negative margin are not, and the words stay.
   await pasteHtml(
@@ -7012,7 +7012,7 @@ async function composerEditorSurfaces(page, cdp) {
   await page.keyboard.down("Control");
   await page.keyboard.press("a");
   await page.keyboard.up("Control");
-  await composerClick(page, "Text colour");
+  await composerClick(page, "Text color");
   await waitForSelectorD(page, 'section.compose .editor-palette button[aria-label="Red"]', { timeout: 10000 });
   await page.click('section.compose .editor-palette button[aria-label="Red"]');
   await until("the palette closed and focus returned to the body", 10000, () =>
@@ -7034,7 +7034,7 @@ async function composerEditorSurfaces(page, cdp) {
   // What jsdom cannot answer: the controls' names and unavailable state in the
   // accessibility tree, the caret moving between cells with the arrow keys (jsdom
   // has no layout), Tab leaving from the last cell without adding a row, and the
-  // style attributes exactly as the editor writes them (jsdom re-serialises them).
+  // style attributes exactly as the editor writes them (jsdom re-serializes them).
   const TABLE_ONLY = ["Add row above", "Add row below", "Add column left", "Add column right", "Delete row", "Delete column", "Header row", "Delete table"];
   // THE TABLE TOOLS ARE IN MORE, under a Table heading, ONLY WHILE THE CURSOR IS IN A
   // TABLE (#162). Outside one they are not offered at all; inside they are menu
@@ -7079,8 +7079,8 @@ async function composerEditorSurfaces(page, cdp) {
   expectControls(await controlState(), true, true, "inside a table");
 
   // (Tiptap writes a style as the browser's own "prop: value;" text, so the fixed
-  // #999 reads back as rgb(153, 153, 153): the same colour. Compared declaration by
-  // declaration, with the colour in that form.)
+  // #999 reads back as rgb(153, 153, 153): the same color. Compared declaration by
+  // declaration, with the color in that form.)
   const written = await page.evaluate(() => {
     const t = document.querySelector("section.compose .editor-surface table");
     const cells = [...t.querySelectorAll("td, th")];
@@ -7963,11 +7963,11 @@ async function phoneWidthSurfaces(page, contactIds) {
       // Reply all still on a row that overflows is the squeeze not happening; the
       // overflow check above names it, and this names the cause (measured on the
       // unfixed code: the row needed 574 px of 493, with Reply all on it).
-      // THE FIXED SET (#162): Archive, In-tray, Snooze, Reply and Reply all are on the
+      // THE FIXED SET (#162): Archive, Star, Snooze, Reply and Reply all are on the
       // bar at every width, in that order — words when there is room, icons with the
       // same names when there is not. (An icon's name is its aria-label.)
-      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Remove from in-tray$/, "In-tray"));
-      if (fixed.join("|") !== "Archive|In-tray|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
+      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Unstar$/, "Star"));
+      if (fixed.join("|") !== "Archive|Star|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
       if (bad.length) {
         failures.push(
           "PHONEWIDTH " + v.name + " at " + DESKTOP_SIZE.width + "x" + DESKTOP_SIZE.height + ": " + bad.length + " offender(s)\n  " + bad.join("\n  "),
@@ -7996,7 +7996,7 @@ async function phoneWidthSurfaces(page, contactIds) {
  *
  * ⚠ AXE CANNOT SEE THIS CLASS OF DEFECT, and neither can any other step in this
  * file. A menu hung 200 px below the bottom of the screen has a perfect role,
- * name, states and contrast; it is simply not there. #880 was exactly that: with
+ * name, states and contrast; it is not there. #880 was exactly that: with
  * several messages selected, the desk's Re-file menu opened below a toolbar that
  * a phone docks to the BOTTOM of the screen, so it was entirely off screen —
  * while this lane stayed green, because phone-width (exit 28) measures what is
@@ -8013,7 +8013,7 @@ async function phoneWidthSurfaces(page, contactIds) {
  *   * no ancestor that clips (overflow other than visible) cuts it;
  *   * when it is taller than its box it scrolls INSIDE itself (overflow-y auto or
  *     scroll), and after scrolling to the end its LAST item is on screen and is
- *     the topmost element at its centre — not under the bottom bar or toolbar;
+ *     the topmost element at its center — not under the bottom bar or toolbar;
  *   * the same for its first item before scrolling.
  *
  * Extra areas are created first (and destroyed after) so the Re-file and Move
@@ -8178,7 +8178,7 @@ async function phoneMenusSurfaces(page) {
     },
     {
       // The composer's More menu (#162): strike, code, picture, table, clear
-      // formatting, undo and redo, colours, indent... a long menu hung from a bar
+      // formatting, undo and redo, colors, indent... a long menu hung from a bar
       // near the top of a short screen.
       name: "composer-more",
       hash: "#/inbox/all",
@@ -8421,7 +8421,7 @@ async function phoneMenusSurfaces(page) {
 // WHAT IT MEASURES. At 1440, 1024, 768, 390 and 320 px, for each toolbar — the
 // composer's formatting bar, its Send row (new message, and a reply, which has
 // Send & archive), the reading toolbar, the desk's selection toolbar and the top
-// bar — the controls' vertical centres are clustered: more than one cluster is a
+// bar — the controls' vertical centers are clustered: more than one cluster is a
 // second line. And the row's own scrollWidth against its clientWidth: a row that
 // stayed on one line by running past its edge fails too.
 //
@@ -9202,7 +9202,7 @@ async function rescanOnOpenStep(page) {
 //   * the prompt's sentences removed          -> the wording check goes red
 //   * the group's accessible name removed     -> the tree check goes red
 //   * a nameless button added to the prompt   -> axe's button-name goes red here
-//   * the sentence's colour made pale         -> axe's color-contrast goes red here
+//   * the sentence's color made pale         -> axe's color-contrast goes red here
 // plus the same wording control on the composer's switch.
 
 const KC = JSON.parse(fs.readFileSync("/tmp/keychange.json", "utf8"));
@@ -9668,7 +9668,7 @@ const LS_SECTION = LS_CARD + " section.learned-sender";
 const LS_HEADING = "Learned sorting";
 const LS_FORGET = "Forget what was learned";
 const LS_QUESTION =
-  "Forget what Mailroom learned about this sender? New mail from them will be sorted by the desk until you move one again.";
+  "Forget what Mailroom learned about this sender? Mailroom sorts their new mail by type until you move one again.";
 const LS_SWITCH = "Trust this sender for sorting";
 const LS_HINT =
   "Only for senders you know, such as your own servers, whose mail no one else could plausibly fake. It changes sorting only; warnings still show.";
@@ -10112,7 +10112,7 @@ async function learnedSenderSurfaces(page, cdp) {
   await control("learned-axe-contrast", async () => {
     // The card floats over the message, and axe cannot resolve a background it
     // overlaps (it reports "incomplete" rather than a violation), so the sentence
-    // gets a plain white box of its own: pale grey on white is 1.7:1, a defect
+    // gets a plain white box of its own: pale gray on white is 1.7:1, a defect
     // axe can and must measure.
     await page.evaluate((sel) => {
       const p = document.querySelector(sel + " p[aria-live]");
@@ -10640,7 +10640,7 @@ async function designShots(page) {
           await sleep(1500);
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.
-          if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+          if (await page.evaluate(() => document.body.textContent.indexOf("Couldn't load your rules") >= 0)) {
             const timing = await page.evaluate(() =>
               "navs=" + performance.getEntriesByType("navigation").length + " now=" + Math.round(performance.now()) +
               " jmap: " + performance.getEntriesByType("resource").filter((e) => /\/jmap/.test(e.name)).map((e) =>
@@ -10798,7 +10798,7 @@ async function main() {
     await waitForDesk(page);
 
     // The sender card's Learned sorting section and Settings' status block (#167).
-    // BEFORE the matrix: it is read-only (the Forget question is cancelled, never
+    // BEFORE the matrix: it is read-only (the Forget question is canceled, never
     // confirmed, and nothing is trusted or untrusted), it needs no other step's
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
@@ -10829,7 +10829,7 @@ async function main() {
         // ⚠ RE-ASSERTED PER SURFACE, because every surface now starts from a cold
         // document and a theme that failed to survive the reload would make this
         // pass lint the light palette while its lines say "dark". One attribute
-        // read is cheap; a whole theme's results being about the wrong colours is
+        // read is cheap; a whole theme's results being about the wrong colors is
         // not detectable afterwards.
         const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
         if (shown !== theme.expect) {

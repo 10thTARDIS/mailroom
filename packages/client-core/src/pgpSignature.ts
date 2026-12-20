@@ -8,7 +8,7 @@
 // a key Mailroom holds for this sender address, that key names the address, and it
 // is a key the user may rely on. It is NOT a statement that the person is who they
 // say - and a changed key is exactly the case where that matters, so it is said in
-// a sentence rather than left to a colour.
+// a sentence rather than left to a color.
 
 import type { PgpSignature } from "./jmap/types";
 

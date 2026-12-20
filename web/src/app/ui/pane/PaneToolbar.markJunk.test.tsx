@@ -66,7 +66,7 @@ describe("PaneToolbar: Mark as junk (#310)", () => {
   it("is in More, after Mute, and the row keeps the fixed five and the importance pair", () => {
     const onMarkJunk = vi.fn();
     render({ onMarkJunk });
-    expect(names().slice(1)).toEqual(["Archive", "In-tray", "Snooze", "Reply", "Reply all", "Mark as important", "Not important"]);
+    expect(names().slice(1)).toEqual(["Archive", "Star", "Snooze", "Reply", "Reply all", "Mark as important", "Not important"]);
     const items = openMore();
     expect(items.map((b) => (b.textContent ?? "").trim()).slice(0, 2)).toEqual(["Mute conversation", "Mark as junk"]);
     flushSync(() => items[1]?.click());

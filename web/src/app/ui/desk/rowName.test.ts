@@ -63,7 +63,7 @@ describe("rowAccessibleName — the row as one sentence", () => {
         "Ada Lovelace",
         "Your invoice is ready",
         "09:14",
-        "In the tray",
+        "Starred",
         "Pinned",
         "Came back from a snooze",
         "Has an attachment",
@@ -79,8 +79,8 @@ describe("rowAccessibleName — the row as one sentence", () => {
   it("drops each mark independently when its fact is absent", () => {
     // One at a time, because a name built from the wrong field is usually right
     // about the OTHER fields — the interesting failure is the single swap.
-    expect(rowAccessibleName({ ...plain, flagged: true })).toContain("In the tray");
-    expect(rowAccessibleName({ ...plain, flagged: false })).not.toContain("In the tray");
+    expect(rowAccessibleName({ ...plain, flagged: true })).toContain("Starred");
+    expect(rowAccessibleName({ ...plain, flagged: false })).not.toContain("Starred");
     expect(rowAccessibleName({ ...plain, pinned: true })).toContain("Pinned");
     expect(rowAccessibleName({ ...plain, pinned: false })).not.toContain("Pinned");
     expect(rowAccessibleName({ ...plain, returned: true })).toContain("Came back from a snooze");
@@ -143,13 +143,13 @@ describe("rowNameFor — the same sentence, from a real row", () => {
 
   it("says Unread from `isSeen`, and the tray from `isFlagged`", () => {
     expect(rowNameFor(email({ isSeen: false }), CTX)).toContain("Unread");
-    expect(rowNameFor(email({ isFlagged: true }), CTX)).toContain("In the tray");
+    expect(rowNameFor(email({ isFlagged: true }), CTX)).toContain("Starred");
     // Both false on the same fixture, so neither can be reading the other.
-    expect(rowNameFor(email(), CTX)).not.toContain("In the tray");
+    expect(rowNameFor(email(), CTX)).not.toContain("Starred");
   });
 
   it("names the account only when the row draws its dot", () => {
-    // The dot is a colour and nothing else, so the account is a word on exactly the
+    // The dot is a color and nothing else, so the account is a word on exactly the
     // rows that carry one — and absent, not "unknown", on a single-account desk.
     expect(rowNameFor(email(), { ...CTX, accountName: "Personal" })).toContain(
       "Personal account",

@@ -93,11 +93,11 @@ func Classify(labels []string) Classified {
 // UTF-8 is replaced, and NUL plus every other C0/C1 control character is
 // removed — PostgreSQL's text type rejects NUL outright, and modified UTF-7
 // can encode one ("&AAA-" decodes to "\x00"), so one hostile label would
-// otherwise fail the message's ingest on every pass. A label that sanitises
+// otherwise fail the message's ingest on every pass. A label that sanitizes
 // to nothing is dropped. NIL STAYS NIL: nil means "no reading", which is not
 // the same as an empty label set, and nothing here may turn one into the other.
-// Altered returns the sanitised form of each raw label Sanitize CHANGED (an
-// invalid byte replaced, a control character dropped). A caller that sanitises
+// Altered returns the sanitized form of each raw label Sanitize CHANGED (an
+// invalid byte replaced, a control character dropped). A caller that sanitizes
 // early passes it on, so a later stage can tell that a name is no longer the
 // provider's own spelling (which decides whether it may be written back).
 func Altered(raw []string) []string {

@@ -553,7 +553,7 @@ func TestImportResumesWithoutDuplicating(t *testing.T) {
 	archive := writeMbox(t, dir, "long.mbox", 200)
 	state := filepath.Join(dir, "state.json")
 
-	// Interrupt after ~60 messages by cancelling the context from the progress
+	// Interrupt after ~60 messages by canceling the context from the progress
 	// callback — the same path a SIGINT takes.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

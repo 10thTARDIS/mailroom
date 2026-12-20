@@ -152,18 +152,18 @@ describe("desklineSentence — the one sentence about a screen not yet seen", ()
 
   it("states every measured clause", () => {
     expect(desklineSentence(full)).toBe(
-      "Your desk will open with: 0 in the tray · 21 to review · 107 in drawers · " +
+      "Your Inbox will open with: 0 starred · 21 to review · 107 in drawers · " +
         "4,276 in All mail by area and label · 55 in Needs sorting when you import Tech.",
     );
   });
 
-  it("keeps a measured zero — `0 in the tray` is a count somebody took", () => {
-    expect(desklineSentence(full)).toContain("0 in the tray");
+  it("keeps a measured zero — `0 starred` is a count somebody took", () => {
+    expect(desklineSentence(full)).toContain("0 starred");
   });
 
   it("omits a clause whose number is unknown rather than printing zero", () => {
     // A wizard opened from a pasted URL has never loaded the desk, so there is no
-    // tray count at all — and "0 in the tray" would read exactly like a tray that
+    // tray count at all — and "0 starred" would read exactly like a tray that
     // was counted and found empty.
     const noTray = desklineSentence({ ...full, tray: null }) as string;
     expect(noTray).not.toContain("in the tray");

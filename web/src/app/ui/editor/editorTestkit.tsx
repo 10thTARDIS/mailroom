@@ -111,7 +111,7 @@ export interface KeyInit {
   altKey?: boolean;
 }
 
-/** A keydown on the surface; the event, so a test can see if it was cancelled. */
+/** A keydown on the surface; the event, so a test can see if it was canceled. */
 export async function press(m: Mounted, init: KeyInit): Promise<KeyboardEvent> {
   const ev = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
   await act(async () => {

@@ -206,7 +206,7 @@ const MaxSignRequestBytes = 128 << 20
 // decrypt holds the JSON request, the decoded ciphertext, the plaintext and the
 // encoded response at once — roughly 5–6× the plaintext at peak. 32 MiB is above
 // every mainstream provider's message limit (25 MiB is common), and decrypts are
-// serialised (DefaultDecryptConcurrency) so the peak does not multiply. A larger
+// serialized (DefaultDecryptConcurrency) so the peak does not multiply. A larger
 // encrypted message shows as "could not be decrypted" (ADR-037).
 const MaxDecryptedBytes = 32 << 20
 
@@ -523,9 +523,9 @@ type SignRequest struct {
 	UserID string `json:"user_id"`
 	KeyID  string `json:"key_id"`
 	// Data is signed EXACTLY as given. The crypto process does no
-	// canonicalisation of its own, because RFC 3156 §5 canonicalisation is a
+	// canonicalization of its own, because RFC 3156 §5 canonicalization is a
 	// property of the MIME entity — only the caller knows where the entity
-	// starts and ends, and a second, well-meaning normalisation here would
+	// starts and ends, and a second, well-meaning normalization here would
 	// change bytes the caller already committed to transmitting.
 	Data []byte `json:"data"`
 }

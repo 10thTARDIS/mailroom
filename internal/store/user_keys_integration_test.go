@@ -410,7 +410,7 @@ func TestUserKeyRLSHidesTheRowNotJustTheQuery(t *testing.T) {
 	}
 
 	// And as A, the same query must find it: RLS filters by owner, it does not
-	// simply hide the table.
+	// hide the table.
 	if _, err := conn.Exec(ctx, `SELECT set_config('mailroom.user_id', $1, false)`, a.ID); err != nil {
 		t.Fatalf("set user: %v", err)
 	}

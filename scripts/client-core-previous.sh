@@ -19,7 +19,7 @@
 # with a tarball in X.0..X.Y is "the previous minor" and the latest with a tarball
 # in an earlier major is "the previous major". A patch-only tree is merely tested
 # against a package one release older than it strictly needs, which is stricter,
-# not looser. A minor or major with no tarball published is skipped in favour of
+# not looser. A minor or major with no tarball published is skipped in favor of
 # the one before it, and said so on stderr; no candidate at all prints nothing.
 #
 # Integrity is fail-closed: the tarball must match the release's .sha512 file

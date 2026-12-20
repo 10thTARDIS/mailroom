@@ -89,7 +89,7 @@ func TestIndexerSearchReturnsRankOrderWhateverTheEngineDoes(t *testing.T) {
 	}
 }
 
-// The timing hook sees every index read, labelled by kind, and nothing else.
+// The timing hook sees every index read, labeled by kind, and nothing else.
 func TestServiceTimingObservesSearchAndSnippet(t *testing.T) {
 	ctx := context.Background()
 	base, user, ids := serviceFixture(t)

@@ -18,7 +18,7 @@ import (
 var replyNow = time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 
 // TestReplyWireFormat pins the exact bytes of an iTIP REPLY (RFC 5546 §3.2.3):
-// what an organiser's calendar server actually receives.
+// what an organizer's calendar server actually receives.
 func TestReplyWireFormat(t *testing.T) {
 	inv := mustInvite(t, sample(t, "google_request.ics"))
 	raw, err := BuildReply(inv, Address{Name: "Bob", Email: "bob@example.net"}, PartStatAccepted, replyNow)

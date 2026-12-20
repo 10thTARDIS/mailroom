@@ -848,7 +848,7 @@ describe("the push subscription", () => {
 
   it("re-reads the appearance when it moves, and does NOT re-run the desk for it", async () => {
     // Appearance changes nothing about which mail is where. Re-running the desk
-    // for it would be a screenful of queries to repaint a colour.
+    // for it would be a screenful of queries to repaint a color.
     const h = harness({
       "Email/changes": () => ({
         value: { created: [], updated: [], destroyed: [], newState: "e1", hasMoreChanges: false },

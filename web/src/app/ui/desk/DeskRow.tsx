@@ -69,8 +69,8 @@ interface Drag {
   maxDy: number;
 }
 
-/** Which account tone a row's dot carries. Three, not one per account: colour
- * is an identity CUE beside a name (tokens.css "never colour alone"), and a
+/** Which account tone a row's dot carries. Three, not one per account: color
+ * is an identity CUE beside a name (tokens.css "never color alone"), and a
  * picker with a hue per account and nothing else is a matching game. */
 export type AccountTone = "1" | "2" | "off";
 
@@ -78,17 +78,17 @@ export interface RowAccount {
   name: string;
   tone: AccountTone;
   /**
-   * The account's CHOSEN colour (#374), or null to use the tone.
+   * The account's CHOSEN color (#374), or null to use the tone.
    *
-   * ⚠ AN INLINE STYLE, DELIBERATELY, and it is the one colour in this app that is
+   * ⚠ AN INLINE STYLE, DELIBERATELY, and it is the one color in this app that is
    * not a token. `Account.color` is a single stored `#RRGGBB` — it cannot be a
    * token, because a token resolves per theme and this value does not. The token
    * check scans CSS files, so a server value in a `style` prop is not a token
-   * violation; the CLASS is still rendered underneath it, so the dot has a colour
+   * violation; the CLASS is still rendered underneath it, so the dot has a color
    * either way.
    *
    * The dot keeps its `title`/`aria-label` regardless: this is a cue, never the
-   * carrier of the fact (tokens.css "never colour alone").
+   * carrier of the fact (tokens.css "never color alone").
    */
   color: string | null;
 }
@@ -117,7 +117,7 @@ export function DeskRow({
    * noise, and a pill on a thread we have not loaded would be a guess. */
   threadCount: number | null;
   /** The account cue, or null when the desk is scoped to one account or the
-   * user only has one — a dot that is always the same colour says nothing. */
+   * user only has one — a dot that is always the same color says nothing. */
   account: RowAccount | null;
   /**
    * This row's change has not reached the server yet (#375 increment 6): there
@@ -277,7 +277,7 @@ export function DeskRow({
   const alias = aliasOf(email.deliveredTo);
   // `senderWarnings` is a BODY property (jmap/types.ts EMAIL_BODY_PROPERTIES),
   // so on a row that has only ever been fetched as part of a list this is
-  // empty and the mark is simply absent. That is the honest behaviour for a
+  // empty and the mark is absent. That is the honest behavior for a
   // warning: never shown when it was not asked for, never invented.
   const [warning] = senderWarningsList(email.senderWarnings);
 
@@ -294,7 +294,7 @@ export function DeskRow({
     .join(" ");
 
   // What the row is currently ABOUT to do, so the reveal names the action
-  // rather than being a coloured shape. Null until the travel would actually
+  // rather than being a colored shape. Null until the travel would actually
   // commit, so a hesitant drag says nothing rather than promising an archive
   // it will not perform.
   const pending: SwipeAction | null =

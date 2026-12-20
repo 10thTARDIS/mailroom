@@ -44,7 +44,7 @@ func TestValidationRefusesARebindBetweenCheckAndDial(t *testing.T) {
 	if strings.Contains(err.Error(), spec.Password) {
 		t.Errorf("refusal leaks the password: %v", err)
 	}
-	// Same latch behaviour as the pre-dial refusal of the same condition.
+	// Same latch behavior as the pre-dial refusal of the same condition.
 	if latchesSync(err) {
 		t.Errorf("a dial-time policy refusal latches sync off, but the pre-dial refusal does not: %v", err)
 	}

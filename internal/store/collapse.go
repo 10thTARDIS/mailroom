@@ -69,7 +69,7 @@ type CollapseLoser struct {
 
 	ProvenanceRows int
 	// LabelsToUnion is how many of this loser's labels the KEEPER does not already
-	// have — the labelling that would actually be lost by a naive delete.
+	// have — the labeling that would actually be lost by a naive delete.
 	LabelsToUnion int
 	// LabelsToUpgrade is how many labels BOTH copies carry where this loser's
 	// attribution is the stronger one (collapseProvenanceOrder, #859) — most
@@ -437,7 +437,7 @@ func (tx *UserTx) CollapseDuplicateGroup(
 	//    a tie keeps the keeper's row untouched. This deliberately differs from the
 	//    DO NOTHING every other writer uses: there, a later automation must not
 	//    re-attribute a filing that already exists; here, both rows describe the SAME
-	//    message, and dropping the copy's 'user' row in favour of the keeper's
+	//    message, and dropping the copy's 'user' row in favor of the keeper's
 	//    'learned' one would delete the person's filing by subtraction.
 	//
 	// The casts are NOT decoration. $1 is both an inserted column value and a WHERE

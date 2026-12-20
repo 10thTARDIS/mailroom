@@ -179,7 +179,7 @@ func (tx *UserTx) ChangeState(ctx context.Context, t ObjectType) (int64, error) 
 // ⚠ IT EXISTS BECAUSE THE LOOP WAS A LOCK-HOLD, NOT BECAUSE IT WAS SLOW. Every
 // AppendChange takes the per-(user, type) `change_seq` row lock — the known hot
 // row — and that lock is held until the transaction commits. So a loop of N
-// calls does not merely cost 2N round trips: it holds a lock that SERIALISES
+// calls does not merely cost 2N round trips: it holds a lock that SERIALIZES
 // EVERY OTHER Email WRITER FOR THAT USER across all of them.
 //
 // ⚠ THE CASE THAT FORCED IT, MEASURED RATHER THAN IMAGINED. A quarantine flag

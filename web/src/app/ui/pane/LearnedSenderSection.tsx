@@ -8,7 +8,7 @@
 // FAILURE IS SILENCE for the read: a server without LearnedSender/get, or a
 // failed call, draws no section at all, never a heading with nothing under it.
 // Forget asks first (the confirm is inline, as the Block form is) and moves
-// focus onto "Keep it", the safe choice; cancelling returns it to Forget.
+// focus onto "Keep it", the safe choice; canceling returns it to Forget.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";

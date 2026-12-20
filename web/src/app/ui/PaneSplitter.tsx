@@ -93,7 +93,7 @@ export function PaneSplitter({
         el.removeEventListener("pointermove", move);
         el.removeEventListener("pointerup", end);
         el.removeEventListener("pointercancel", end);
-        // On pointercancel too: a cancelled gesture is still a gesture that
+        // On pointercancel too: a canceled gesture is still a gesture that
         // ended, and leaving the shell believing a drag is in flight would
         // silently swallow every later change from another device.
         onDragEnd?.();

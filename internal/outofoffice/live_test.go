@@ -158,7 +158,7 @@ func TestLiveRealServerRejectsABrokenScript(t *testing.T) {
 
 // TestLiveEmitScriptsForTheInterpreter writes three generated scripts (the
 // window now, already ended, not yet started) to MAILROOM_SIEVE_EMIT_DIR for
-// scripts/sieve-behaviour.sh, which runs them through Pigeonhole's sieve-test
+// scripts/sieve-behavior.sh, which runs them through Pigeonhole's sieve-test
 // in the dovecot container and asserts who gets a reply.
 func TestLiveEmitScriptsForTheInterpreter(t *testing.T) {
 	dir := os.Getenv("MAILROOM_SIEVE_EMIT_DIR")
@@ -361,7 +361,7 @@ func TestLiveFiltersTooLargeIsRefusedBeforeAnythingIsSent(t *testing.T) {
 }
 
 // TestLiveEmitFilterScriptsForTheInterpreter writes the generated scripts to
-// MAILROOM_SIEVE_EMIT_DIR for scripts/sieve-behaviour.sh, which runs them with
+// MAILROOM_SIEVE_EMIT_DIR for scripts/sieve-behavior.sh, which runs them with
 // Pigeonhole's sieve-test and asserts what each does to real messages.
 func TestLiveEmitFilterScriptsForTheInterpreter(t *testing.T) {
 	dir := os.Getenv("MAILROOM_SIEVE_EMIT_DIR")

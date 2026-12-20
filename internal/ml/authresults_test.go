@@ -116,7 +116,7 @@ func TestAuthResultsSeparatesAbsentDisagreeingAndFailed(t *testing.T) {
 // ⚠ THE REFACTOR MUST NOT HAVE MOVED THE SCORER'S SIGNAL.
 //
 // AuthResultsFail feeds the cold-start scorer (spec §8). Re-expressing it over
-// AuthResults was supposed to be behaviour-preserving; "supposed to" is not a
+// AuthResults was supposed to be behavior-preserving; "supposed to" is not a
 // check. This asserts the documented rule holds over the extracted results for
 // every combination of the three methods and the keywords that matter, which is
 // a stronger statement than the sixteen hand-written cases above.

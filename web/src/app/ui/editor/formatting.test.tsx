@@ -295,7 +295,7 @@ describe("font family and size", () => {
       await choose(m, "Font", f.css);
       expect(m.editor.getAttributes("textStyle")["fontFamily"]).toBe(f.css);
       const style = styleOf(m.html(), "span");
-      // The CSSOM's serialisation of the family list varies in its quoting
+      // The CSSOM's serialization of the family list varies in its quoting
       // (jsdom 31 drops quotes); compare the names, not the quotes.
       const unquoted = (v: string) => v.replace(/["']/g, "");
       expect(unquoted(style.fontFamily)).toBe(unquoted(f.css));
@@ -406,26 +406,26 @@ describe("colour palettes", () => {
   it("the text colour palette opens as a named group of named swatches plus Remove colour, and focus moves in", async () => {
     m = await mountEditor("<p>hello</p>");
     expect(panel(m)).toBeNull();
-    await click(trigger(m, "Text colour"));
+    await click(trigger(m, "Text color"));
     const p = panel(m)!;
     expect(p.getAttribute("role")).toBe("group");
-    expect(p.getAttribute("aria-label")).toBe("Text colour");
-    expect(swatchNames(m)).toEqual(["Black", "Dark grey", "Grey", "Red", "Orange", "Green", "Blue", "Dark blue", "Purple", "Brown", "Remove colour"]);
+    expect(p.getAttribute("aria-label")).toBe("Text color");
+    expect(swatchNames(m)).toEqual(["Black", "Dark gray", "Gray", "Red", "Orange", "Green", "Blue", "Dark blue", "Purple", "Brown", "Remove color"]);
     expect(document.activeElement).toBe(p.querySelector("button"));
   });
 
   it("the highlight palette is its own, named, list", async () => {
     m = await mountEditor("<p>hello</p>");
-    await click(trigger(m, "Highlight colour"));
-    expect(panel(m)!.getAttribute("aria-label")).toBe("Highlight colour");
-    expect(swatchNames(m)).toEqual(["Yellow", "Light green", "Light blue", "Light pink", "Light orange", "Light grey", "Light red", "Light purple", "Remove colour"]);
+    await click(trigger(m, "Highlight color"));
+    expect(panel(m)!.getAttribute("aria-label")).toBe("Highlight color");
+    expect(swatchNames(m)).toEqual(["Yellow", "Light green", "Light blue", "Light pink", "Light orange", "Light gray", "Light red", "Light purple", "Remove color"]);
   });
 
   for (const c of TEXT_COLOURS) {
     it(`text colour ${c.id} (${c.hex}) is applied and closes the palette`, async () => {
       m = await mountEditor("<p>hello</p>");
       await selectAll(m);
-      await click(trigger(m, "Text colour"));
+      await click(trigger(m, "Text color"));
       await click(panel(m)!.querySelector<HTMLElement>(`[data-colour="${c.hex}"]`)!);
       expect(m.editor.getAttributes("textStyle")["color"]).toBe(c.hex);
       expect(styleOf(m.html(), "span").color).not.toBe("");
@@ -436,7 +436,7 @@ describe("colour palettes", () => {
     it(`highlight ${c.id} (${c.hex}) is applied as a background colour`, async () => {
       m = await mountEditor("<p>hello</p>");
       await selectAll(m);
-      await click(trigger(m, "Highlight colour"));
+      await click(trigger(m, "Highlight color"));
       await click(panel(m)!.querySelector<HTMLElement>(`[data-colour="${c.hex}"]`)!);
       expect(m.editor.getAttributes("textStyle")["backgroundColor"]).toBe(c.hex);
       expect(styleOf(m.html(), "span").backgroundColor).not.toBe("");
@@ -446,14 +446,14 @@ describe("colour palettes", () => {
   it("Remove colour clears it and leaves no empty span", async () => {
     m = await mountEditor('<p><span style="color: #cc0000">hello</span></p>');
     await selectAll(m);
-    await click(trigger(m, "Text colour"));
+    await click(trigger(m, "Text color"));
     await click(panel(m)!.querySelector<HTMLElement>(".editor-swatch-remove")!);
     expect(m.html()).toBe("<p>hello</p>");
   });
 
   it("the arrow keys step through the swatches (one tab stop), wrapping; Home and End jump", async () => {
     m = await mountEditor("<p>hello</p>");
-    await click(trigger(m, "Text colour"));
+    await click(trigger(m, "Text color"));
     const buttons = Array.from(panel(m)!.querySelectorAll<HTMLButtonElement>("button"));
     expect(buttons.map((b) => b.tabIndex)).toEqual([0, ...Array(buttons.length - 1).fill(-1)]);
     const key = async (k: string) =>
@@ -464,7 +464,7 @@ describe("colour palettes", () => {
     expect(document.activeElement).toBe(buttons[1]);
     await key("ArrowLeft");
     await key("ArrowLeft");
-    expect(document.activeElement).toBe(buttons[buttons.length - 1]); // wraps to Remove colour
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]); // wraps to Remove color
     await key("Home");
     expect(document.activeElement).toBe(buttons[0]);
     await key("End");
@@ -473,21 +473,21 @@ describe("colour palettes", () => {
 
   it("Escape closes the palette and returns focus to its button", async () => {
     m = await mountEditor("<p>hello</p>");
-    await click(trigger(m, "Highlight colour"));
+    await click(trigger(m, "Highlight color"));
     await act(async () => {
       document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     });
     expect(panel(m)).toBeNull();
-    // The colour buttons live in More, so focus goes back to More.
+    // The color buttons live in More, so focus goes back to More.
     expect(document.activeElement).toBe(m.host.querySelector('button[data-tool="more"]'));
   });
 
   it("choosing the same colour item again closes the palette; choosing the other one switches", async () => {
     m = await mountEditor("<p>hello</p>");
-    await click(trigger(m, "Text colour"));
-    await click(trigger(m, "Highlight colour"));
-    expect(panel(m)!.getAttribute("aria-label")).toBe("Highlight colour");
-    await click(trigger(m, "Highlight colour"));
+    await click(trigger(m, "Text color"));
+    await click(trigger(m, "Highlight color"));
+    expect(panel(m)!.getAttribute("aria-label")).toBe("Highlight color");
+    await click(trigger(m, "Highlight color"));
     expect(panel(m)).toBeNull();
   });
 

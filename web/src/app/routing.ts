@@ -426,7 +426,7 @@ export function rememberedFrom(route: Route, current: RememberedScope): Remember
  * switcher writes when a scope is CHOSEN (#375).
  *
  * It exists because `rememberedFrom` cannot express "all accounts": a route
- * with no `acct` is indistinguishable from one that simply does not carry the
+ * with no `acct` is indistinguishable from one that does not carry the
  * scope, so clearing the memory from a route would clear it on every navigation
  * that happened not to mention an account. Picking "All accounts" is a
  * decision, and the only way a decision reaches durable memory is by being

@@ -577,10 +577,10 @@ func bodyPartObject(n *bodyNode, all map[*mime.Structure]*bodyNode, want map[str
 		// ⚠ BOTH NAMES, because either can be the one that matters. The download
 		// route (downloadName) saves the file as sanitizeFilename of the {name}
 		// the client put in the URL, else sanitizeFilename of THIS part's filename,
-		// so the sanitised name is what lands on disk (NULs dropped, length
+		// so the sanitized name is what lands on disk (NULs dropped, length
 		// bounded, extension kept): "invoice.pdf\x00.exe" is saved as
 		// "invoice.pdf.exe". The raw name is what a client that ignores the server
-		// would show. Risky if EITHER is; the reason comes from the sanitised name
+		// would show. Risky if EITHER is; the reason comes from the sanitized name
 		// when it is risky, otherwise from the raw one. (A client that picks its
 		// own URL {name} chooses its own file name; that is its own input.)
 		if r := classifyAttachment(st.Filename, sanitizeFilename(st.Filename), st.ContentType, st.Data); r.Risky {
@@ -659,7 +659,7 @@ func bodyValues(root *mime.Structure, all map[*mime.Structure]*bodyNode, text, h
 		}
 		data := string(n.st.Data)
 		if n.st.ContentType == "text/html" {
-			// ⚠ ONE CALL, TWO BEHAVIOURS, NEVER A THIRD. With no rewriter this is
+			// ⚠ ONE CALL, TWO BEHAVIORS, NEVER A THIRD. With no rewriter this is
 			// byte-identical to SanitizeHTML; with one, the parked value is a
 			// proxy path and the sender's URL never leaves the server. There is
 			// deliberately no path that emits BOTH.
@@ -734,8 +734,8 @@ func addressList(in []mime.Address) []map[string]any {
 	return out
 }
 
-// classifyAttachment is the either-name rule: risky if the sanitised name OR the
-// raw name is. The reason comes from the sanitised name when it is risky (it is
+// classifyAttachment is the either-name rule: risky if the sanitized name OR the
+// raw name is. The reason comes from the sanitized name when it is risky (it is
 // what is saved), otherwise from the raw one.
 func classifyAttachment(raw, sanitised, contentType string, data []byte) attachrisk.Result {
 	if r := attachrisk.Classify(sanitised, contentType, data); r.Risky {

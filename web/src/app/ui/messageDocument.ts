@@ -127,7 +127,7 @@ export const HEIGHT_MESSAGE_TYPE = "mailroom-height";
  * `style-src 'unsafe-inline'` permits inline CSS — which cannot script in any
  * modern browser — but permits NO url() source, so CSS cannot fetch either.
  *
- * NOTE that this document ALSO inherits the app shell's CSP (a `srcdoc` iframe
+ * This document ALSO inherits the app shell's CSP (a `srcdoc` iframe
  * inherits its embedder's policy container — CSP3 §7.4), and the two INTERSECT.
  * The shell's `script-src` therefore ALSO lists `'sha256-<reporter>'` (main.go's
  * appCSP) — without that, the intersection with the shell would ban our reporter

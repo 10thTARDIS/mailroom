@@ -183,7 +183,7 @@ func (f *fixture) lpFilingsOf(t *testing.T, from string) map[ulid.ULID]int {
 
 // lpWantFilings asserts the evidence query reports exactly n of the user's own
 // filings from `from` in area. A test that depends on filings calls this
-// BEFORE its behavioural assertion: a fixture whose filings recorded nothing
+// BEFORE its behavioral assertion: a fixture whose filings recorded nothing
 // (a Re-file into the area the desk already holds writes no row of its own)
 // would otherwise pass for the wrong reason (#848).
 func (f *fixture) lpWantFilings(t *testing.T, from string, area store.AreaView, n int) {
@@ -371,7 +371,7 @@ func TestLearnedPlacementCounterReportsAnError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_ = f.st.UserTx(context.Background(), f.userID, func(tx *store.UserTx) error {
-		// A cancelled context makes every read inside the decision fail.
+		// A canceled context makes every read inside the decision fail.
 		f.ing.applyLearnedPlacementAtIngest(ctx, tx, msg, ulid.ULID{}, placement.Sender{})
 		return nil
 	})

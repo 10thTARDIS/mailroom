@@ -2,7 +2,7 @@
 
 // EVERY MESSAGE FROM ONE SENDER, MOVED IN ONE ACT (#59 block, #53 clean-up).
 //
-// The #708 machinery, generalised past areas. The sender card's "Move all
+// The #708 machinery, generalized past areas. The sender card's "Move all
 // from … to…" (ui/pane/SenderPopover.tsx) asks the server for every message
 // from an EXACT address (`sync.allMatchingIds` over the `from:` search),
 // states the count, waits for a confirm, moves through the ordinary path with

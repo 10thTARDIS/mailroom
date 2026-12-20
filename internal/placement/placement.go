@@ -268,7 +268,7 @@ type FromHeaders struct {
 	// Fields is how many From header FIELDS the message carries, counted raw
 	// (mime.Header.FieldCount) — empty and unparsable ones included (#754).
 	// Raw cannot answer that: Values("From") drops a field that is empty once
-	// sanitised, so an empty `From:` beside a real one counted as ONE, while
+	// sanitized, so an empty `From:` beside a real one counted as ONE, while
 	// which of the two a receiving MTA's DMARC verdict was about is unknowable.
 	Fields int
 	// Raw is every From header field value, in message order

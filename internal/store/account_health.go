@@ -123,7 +123,7 @@ func (tx *UserTx) RecordSyncPaused(ctx context.Context, accountID ulid.ULID, rea
 }
 
 // AccountHealth returns the sync-health snapshot for each of accountIDs that has
-// one, keyed by account id. Accounts that have never been synced simply have no
+// one, keyed by account id. Accounts that have never been synced have no
 // entry (the caller renders them as "never synced"). The read is RLS-scoped, so
 // only the caller's own accounts can ever appear.
 func (tx *UserTx) AccountHealth(ctx context.Context, accountIDs []ulid.ULID) (map[ulid.ULID]AccountHealth, error) {

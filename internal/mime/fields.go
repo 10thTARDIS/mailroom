@@ -177,7 +177,7 @@ func UnfoldField(raw string) string {
 var wordDecoder = &stdmime.WordDecoder{CharsetReader: message.CharsetReader}
 
 // FieldText is RFC 8621 §4.1.2.2 "Text": unfolded, RFC 2047 encoded words
-// decoded, white space at both ends removed, normalised to Unicode NFC. A value
+// decoded, white space at both ends removed, normalized to Unicode NFC. A value
 // that is not valid UTF-8 after decoding has its bad bytes replaced rather than
 // refused.
 func FieldText(raw string) string {
@@ -268,7 +268,7 @@ type addrSegment struct {
 }
 
 // splitAddressList cuts an address list at its top-level commas and groups,
-// honouring quoted strings, comments and angle brackets. It does not validate
+// honoring quoted strings, comments and angle brackets. It does not validate
 // the pieces; emmail.ParseAddress does that.
 func splitAddressList(s string) (segs []addrSegment, ok bool) {
 	var (

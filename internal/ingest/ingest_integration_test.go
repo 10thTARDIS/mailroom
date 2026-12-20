@@ -378,7 +378,7 @@ const msgWithAttachment = "From: sender@example.com\r\n" +
 	"--bnd--\r\n"
 
 // withScanner rebuilds the fixture's Ingestor around a scanner. The fixture's
-// default Ingestor has none, which is the pre-#394 behaviour every other test
+// default Ingestor has none, which is the pre-#394 behavior every other test
 // in this file relies on.
 func (f *fixture) withScanner(t *testing.T, s Scanner) {
 	t.Helper()

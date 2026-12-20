@@ -27,7 +27,7 @@ package pgpkeyd
 // a finding, not an obstacle, and it is asserted rather than asserted-about:
 // TestSignIgnoresLegacyHashPreferences imports a key that declares MD5/SHA-1/
 // RIPEMD160 and nothing else, and pins that it still signs with SHA-256. If a
-// go-crypto upgrade ever starts honouring declared preferences, that test goes
+// go-crypto upgrade ever starts honoring declared preferences, that test goes
 // red and points here.
 //
 // A second measurement narrows it further. go-crypto's algorithm.HashById knows
@@ -265,7 +265,7 @@ func TestProductionUsesLibraryDetachSign(t *testing.T) {
 // key's declared hash preferences when choosing a detached-signature hash (see
 // this file's header). The test therefore documents a NEGATIVE result — the
 // vector is closed by the library, not by us — and is the canary for that
-// changing: if a future go-crypto starts honouring the preferences, this goes
+// changing: if a future go-crypto starts honoring the preferences, this goes
 // red and the refusal in Sign becomes the thing keeping the promise.
 func TestSignIgnoresLegacyHashPreferences(t *testing.T) {
 	h := startDaemon(t)

@@ -394,7 +394,7 @@ const unknownBrowser = "Unknown browser"
 
 // describeUserAgent reduces a User-Agent header to "Browser on System" for the
 // devices list: "Firefox on Linux", "Safari on iPhone". It is a convenience for
-// recognising your own devices, not a fingerprint, and it never echoes the raw
+// recognizing your own devices, not a fingerprint, and it never echoes the raw
 // string back (which is attacker-controlled text and can be long).
 func describeUserAgent(ua string) string {
 	browser := firstMatch(uaBrowsers, ua)

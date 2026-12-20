@@ -111,7 +111,7 @@ func TestSchemeSignals(t *testing.T) {
 	if check(t, c, "https://example.com/", "").Has(Insecure) {
 		t.Error("https must not be insecure")
 	}
-	// Protocol-relative is pinned to https, as the sanitiser does.
+	// Protocol-relative is pinned to https, as the sanitizer does.
 	r := check(t, c, "//example.com/x", "")
 	if !r.Parsed || r.Has(Insecure) || r.ASCIIHost != "example.com" {
 		t.Errorf("protocol-relative: %+v", r)
@@ -267,7 +267,7 @@ func TestExtractHTML(t *testing.T) {
 	<a name="x">no href</a><a href=" HTTP://Example.com/b ">  bankofexample.com </a></p>`
 	got := ExtractHTML(doc)
 	want := []Link{
-		{Href: "https://example.com/a", Text: "Click here", Anchor: true},
+		{Href: "https://example.com/a", Text: "Click here", Anchor: true}, // wording-ok: test input, the link text under test
 		{Href: "//cdn.example.com/x", Text: "proto", Anchor: true},
 		{Href: " HTTP://Example.com/b ", Text: "bankofexample.com", Anchor: true},
 	}

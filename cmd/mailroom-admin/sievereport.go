@@ -395,7 +395,7 @@ func renderSieveSummary(w io.Writer, name string, s sieve.Summary) {
 }
 
 // wf, wln and wbody are the ONLY ways this report writes, and each one
-// sanitises what it is given, so a new line cannot forget to (#50).
+// sanitizes what it is given, so a new line cannot forget to (#50).
 //
 // Almost everything the report prints can carry server-controlled bytes: the
 // IMPLEMENTATION and SASL capabilities, extension and script names, and every

@@ -21,7 +21,7 @@
 //
 // GMAIL'S FIVE TABS ARE ALL FUNCTION CATEGORIES. Gmail never claims to know that
 // a newsletter is about theatre; a theatre newsletter and a tech newsletter land
-// in the same tab. So the thing that blocked topic generalisation does not block
+// in the same tab. So the thing that blocked topic generalization does not block
 // tabs, and tabs need no embeddings and no corpus — only public RFC facts, which
 // spec §8 explicitly permits.
 //
@@ -65,7 +65,7 @@ const (
 )
 
 // All is the vocabulary in Gmail's own strip order, which is the default
-// position for a newly materialised set of tabs. A user rearranges it from
+// position for a newly materialized set of tabs. A user rearranges it from
 // there (app.category_tabs.position).
 var All = []Tab{Primary, Social, Promotions, Updates, Forums}
 
@@ -106,7 +106,7 @@ func Parse(s string) (Tab, bool) {
 // justified. Both are broad bulk classes and neither is obviously narrower;
 // #219 names Promotions vs Updates as the known-hard boundary for the classifier
 // too. It is tolerable because it currently fires on NOTHING: #223 left all 738
-// labelled messages with exactly one label each, so no message reaches this
+// labeled messages with exactly one label each, so no message reaches this
 // tie-break at all. `mailroom-admin tabs` counts how often each pair is actually
 // invoked, so if that stops being zero the choice can be revisited on evidence
 // instead of argument.

@@ -804,7 +804,7 @@ func TestSealedKeyCannotBeRelocated(t *testing.T) {
 }
 
 // TestGenerateRejectsBadInput keeps the validation honest: a user id the daemon
-// cannot recognise must not become the owner of a key.
+// cannot recognize must not become the owner of a key.
 func TestGenerateRejectsBadInput(t *testing.T) {
 	h := startDaemon(t)
 	ctx := context.Background()

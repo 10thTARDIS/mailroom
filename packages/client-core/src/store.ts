@@ -100,7 +100,7 @@ export interface EmailOverlay {
    * equality. */
   important?: boolean | undefined;
   /** True once the user has ANSWERED this message's open questions (#176) —
-   * either by labelling it or by dismissing them — and the server has not
+   * either by labeling it or by dismissing them — and the server has not
    * reflected that back yet.
    *
    * One flag for both gestures, because the queue only cares about one thing:
@@ -188,7 +188,7 @@ export type ConnState = "connecting" | "online" | "offline" | "unauthenticated" 
  * 6).
  *
  * `transport` — the request never produced a JMAP response: the network, a
- * 5xx, unparseable bytes (JmapTransportError). Nothing was refused; we simply
+ * 5xx, unparseable bytes (JmapTransportError). Nothing was refused; we
  * did not reach the server, and the honest sentence is "offline".
  * `server` — the server answered and said no (a method error, a summary that
  * came back with an error beside it). We are connected; one thing failed.
@@ -247,7 +247,7 @@ export interface MailState {
    *
    * EMPTY IS NOT "DEFAULTS". Before the first `ClientPreferences/get` this map
    * is `{}`, and the device runs on its own localStorage prefs — which is the
-   * correct behaviour offline. Applying a synced appearance is gated on the row
+   * correct behavior offline. Applying a synced appearance is gated on the row
    * being HERE, never on a default invented in its place. */
   clientPreferences: Record<string, ClientPreferences>;
   /** The last Area/getSummary answer for the desk's current scope, or null.
@@ -442,7 +442,7 @@ export class MailStore {
     try {
       this.storage.setItem(OVERLAY_KEY, JSON.stringify(this.state.overlay));
     } catch {
-      // A full/blocked storage must never break the UI: the overlay simply
+      // A full/blocked storage must never break the UI: the overlay
       // stops surviving reloads.
     }
   }
@@ -764,7 +764,7 @@ export class MailStore {
 
   /** Records a mute the server has already ACCEPTED (#51). Unlike the Email
    * overlay this is not optimistic — Thread/set is sent directly and awaited, so
-   * by the time this runs the change is real and simply needs reflecting until
+   * by the time this runs the change is real and needs reflecting until
    * the next Thread/get. */
   applyThreadMuted(id: Id, muted: boolean): void {
     const cur = this.state.threads[id];
@@ -1444,7 +1444,7 @@ export function effectiveEmail(state: MailState, id: Id): EffectiveEmail | null 
     // only intents the server can confirm. `answered` is NOT one of them. It is
     // a local "this left the needs-a-category queue" note, retired only by a
     // fresh query of that queue (setList), so counting it here left every
-    // labelled message marked unconfirmed in every other list until a reload,
+    // labeled message marked unconfirmed in every other list until a reload,
     // long after the server had applied the change. Seen in practice: messages
     // relabelled and archived, every write applied, every row dotted.
     pending:
@@ -1476,7 +1476,7 @@ function labelIdByAtom(labels: Record<Id, Label>): Map<string, Id> {
  *
  * Starts from the server's own `labelIds`. A server (or a projection) that did
  * not send it falls back to the mirrored labels readable from `keywords`,
- * which is honest about what is knowable: local labels are then simply unknown.
+ * which is honest about what is knowable: local labels are then unknown.
  * Pending KEYWORD changes to mirrored labels are folded in through their atoms,
  * and pending label-by-id changes on top — so a toggle shows on the keystroke
  * whichever path carried it.
@@ -1786,7 +1786,7 @@ export function isImportant(state: MailState, id: Id): boolean {
  * collide with it.
  *
  * An ANSWERED message reads as having none, which is what makes the queue's
- * order settle immediately when a row is labelled rather than shuffling once on
+ * order settle immediately when a row is labeled rather than shuffling once on
  * the keystroke and again on the next poll.
  */
 export function topConfidence(state: MailState, id: Id): number {

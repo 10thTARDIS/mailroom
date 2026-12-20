@@ -72,7 +72,7 @@ var plan = map[string]Entry{
 	//
 	// ⚠ THIS ENTRY EXISTS BECAUSE THE COVERAGE TEST DEMANDED IT. app.users is
 	// the delete's root and carries no user_id column, so an earlier version of
-	// this map simply did not mention it — and the export would have omitted
+	// this map did not mention it — and the export would have omitted
 	// the user's own account record while reporting success. Exactly the class
 	// of omission the catalog check is for.
 	"users": {Exported, "account.json (email address and display name)",
@@ -259,7 +259,7 @@ var plan = map[string]Entry{
 
 	// Rule-suggestion dismissals (migration 00085). DROPPED: a "Not now" on an
 	// offer that lapses by itself after 30 days and names an area id of this
-	// instance; on import it would hide an offer the user can simply decline again.
+	// instance; on import it would hide an offer the user can decline again.
 	"rule_suggestion_dismissals": {Dropped, "",
 		"\"Not now\" on a rule offer, which lapses by itself after 30 days and is keyed by " +
 			"this instance's area ids"},
@@ -354,7 +354,7 @@ var plan = map[string]Entry{
 	//
 	// What survives that refutation is what `submissions` is exported for:
 	//
-	//  1. A FAILED OR CANCELLED SEND LEAVES NO OTHER TRACE. state='failed' means
+	//  1. A FAILED OR CANCELED SEND LEAVES NO OTHER TRACE. state='failed' means
 	//     the message exports looking like an ordinary unsent draft, with
 	//     nothing recording that a send was attempted and what the server said.
 	//  2. THE ENVELOPE CAN DIVERGE FROM THE HEADERS. JMAP EmailSubmission/set

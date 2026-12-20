@@ -25,7 +25,7 @@ import (
 // each one, newest first. Two shapes:
 //
 //   - Stacked on one contact (A into C, then B into C). Undoing the older
-//     merge while a newer one stands cannot simply restore the older
+//     merge while a newer one stands cannot restore the older
 //     before-state: the newer merge's contribution is in the current value
 //     too (B's VIP, B's notes). So the value is REBUILT: the older record's
 //     before-state, combined again with each newer merge's `from` in order,

@@ -10,7 +10,7 @@ import (
 
 // CSRFGuard is the second CSRF layer for COOKIE-authenticated requests (#860).
 // The first is SameSite=Lax on the session cookie; this one does not depend on
-// the browser honouring it. For any state-changing method (everything except
+// the browser honoring it. For any state-changing method (everything except
 // GET, HEAD and OPTIONS):
 //
 //   - a request whose Sec-Fetch-Site header is present and is neither

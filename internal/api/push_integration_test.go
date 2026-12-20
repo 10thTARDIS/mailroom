@@ -36,7 +36,7 @@ func TestWebPushSubscriptionRoundTrip(t *testing.T) {
 				"endpoint":   endpoint,
 				"keys":       map[string]any{"p256dh": p256dh, "auth": auth1},
 				"deviceName": "Test Phone",
-				// Ignored since #59: it was never read, and honouring it now
+				// Ignored since #59: it was never read, and honoring it now
 				// would switch on a filter nobody chose. The mode is "all".
 				"importantOnly": true,
 			},

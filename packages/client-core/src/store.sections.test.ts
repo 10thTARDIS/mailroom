@@ -234,7 +234,7 @@ describe("a section's order", () => {
 
 describe("visibleIds is unchanged by the refactor", () => {
   // sectionIds took visibleIds' away-check, pin reading and comparator out into
-  // shared functions. These re-assert the single list's behaviour at the two
+  // shared functions. These re-assert the single list's behavior at the two
   // points where a shared helper could have changed it.
   it("still orders pinned first, then effective arrival", () => {
     store.putEmails([

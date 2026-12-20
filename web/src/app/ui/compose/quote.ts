@@ -4,7 +4,7 @@
 // original WITH its formatting.
 //
 // WHAT GOES IN is never the raw part. It is the HTML body value as the JMAP API
-// returns it, which the server's reader sanitiser (internal/api/body.go
+// returns it, which the server's reader sanitizer (internal/api/body.go
 // bodyValues) has already been through: active content is gone, CSS is
 // allowlisted, and remote pictures are PARKED (`data-mailroom-remote-src`,
 // `data-mailroom-blocked`, or a `/jmap/proxy/` path). This module is the second of
@@ -22,7 +22,7 @@
 // outerHTML everywhere), and the editor then parses that string into its own
 // schema, which drops everything it does not define.
 //
-// NOTHING HERE WIDENS A SANITISER. It only removes.
+// NOTHING HERE WIDENS A SANITIZER. It only removes.
 
 import type { BlobId } from "@mailroom/client-core/jmap";
 import { isInlineImageSrc } from "../editor/uri";
@@ -57,7 +57,7 @@ export interface QuotePart {
 }
 
 export interface QuoteInput {
-  /** The server-sanitised HTML of the original. */
+  /** The server-sanitized HTML of the original. */
   html: string;
   /** The server cut the body value short. */
   truncated: boolean;
@@ -90,7 +90,7 @@ export interface Quote {
 /** The path the server's image proxy parks a remote picture under. */
 export const PROXY_PATH_MARKER = "/jmap/proxy/";
 
-/** Attributes the reader sanitiser parks a picture's remote address under. Any one
+/** Attributes the reader sanitizer parks a picture's remote address under. Any one
  * of them on an <img> means the picture came from the web. */
 const PARKED_ATTRS = [
   "data-mailroom-remote-src",
@@ -308,8 +308,8 @@ function isHidden(el: Element): boolean {
   return false;
 }
 
-/** A colour's relative luminance (WCAG), for `#rgb`, `#rrggbb` and `rgb(r,g,b)`;
- * null for anything else (the editor keeps no other colour form). */
+/** A color's relative luminance (WCAG), for `#rgb`, `#rrggbb` and `rgb(r,g,b)`;
+ * null for anything else (the editor keeps no other color form). */
 function luminance(value: string): number | null {
   let rgb: number[] | null = null;
   let m = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
@@ -326,12 +326,12 @@ function luminance(value: string): number | null {
   return 0.2126 * lin[0]! + 0.7152 * lin[1]! + 0.0722 * lin[2]!;
 }
 
-/** Text colours at or above this luminance are dropped from a quote: near-white
+/** Text colors at or above this luminance are dropped from a quote: near-white
  * text on a mail's usual white page is invisible, so it would travel unseen in the
- * reply. The text stays, in the default colour. */
+ * reply. The text stays, in the default color. */
 export const QUOTE_NEAR_WHITE = 0.85;
 
-/** Removes what the sender hid, and near-white text colour. */
+/** Removes what the sender hid, and near-white text color. */
 function handleHidden(root: Element): void {
   for (const el of Array.from(root.querySelectorAll("*"))) {
     if (!root.contains(el)) continue;

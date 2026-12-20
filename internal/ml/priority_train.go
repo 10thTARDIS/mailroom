@@ -39,17 +39,17 @@ import (
 //     weights carry nothing to a held-out sender — except alias:, which crosses
 //     domains and would leak (labeler.go). A weight the gate cannot measure is
 //     a weight it cannot vouch for; the relationship itself is still carried by
-//     corr:/sent:, which generalise.
+//     corr:/sent:, which generalize.
 
 // priorityTrainPasses is how many balanced passes the fit makes over the
 // majority class.
 const priorityTrainPasses = 8
 
-// PriorityExample is one labelled message.
+// PriorityExample is one labeled message.
 type PriorityExample struct {
 	MessageID ulid.ULID
 	Positive  bool
-	// Sources are the actions (or "reply-derived") that labelled it, for the
+	// Sources are the actions (or "reply-derived") that labeled it, for the
 	// per-source report. A message can carry several.
 	Sources []string
 	// Group is the sender domain — the unit the cross-validation holds out.
@@ -59,22 +59,22 @@ type PriorityExample struct {
 	// would compute them (reported alongside, so the leak is visible).
 	AsOf FeatureVector
 	Now  FeatureVector
-	// At is when the example was labelled (the earliest labelling event).
+	// At is when the example was labeled (the earliest labeling event).
 	At time.Time
 }
 
-// PriorityCorpus is the labelled set plus the counts a report needs.
+// PriorityCorpus is the labeled set plus the counts a report needs.
 type PriorityCorpus struct {
 	Examples []PriorityExample
 	// Skipped counts messages with a label that could not be extracted
 	// (purged, or not visible).
 	Skipped int
-	// OwnSkipped counts labelled messages the user sent themselves. Priority
+	// OwnSkipped counts labeled messages the user sent themselves. Priority
 	// scores inbound mail; a trashed copy of your own reply says nothing about
 	// what you want to read.
 	OwnSkipped int
 	// Conflicted counts messages that carried both a positive and a negative
-	// signal; they are labelled positive (engagement wins).
+	// signal; they are labeled positive (engagement wins).
 	Conflicted int
 	// FlagMasked / CorrMasked count examples whose as-of-arrival features
 	// differ from today's: flagged:1 removed because the user flagged it, and
@@ -172,7 +172,7 @@ func (t *Trainer) loadPriorityCorpus(ctx context.Context, userID ulid.ULID, opt 
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i].Compare(ids[j]) < 0 })
 
-	// Facts for every labelled message and every replied-to message (the
+	// Facts for every labeled message and every replied-to message (the
 	// latter for the per-sender reply timeline), read in one pass.
 	type row struct {
 		facts MessageFacts

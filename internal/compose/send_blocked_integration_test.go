@@ -15,7 +15,7 @@ import (
 )
 
 // RECEIVE-ONLY (ADR-046 §12). A send the provider refuses with 5.7.139 (SMTP
-// AUTH disabled by the organisation) FAILS with the readable reason — it is
+// AUTH disabled by the organization) FAILS with the readable reason — it is
 // not held like a reconnect — and marks the account receive-only, so the next
 // queued submission fails WITHOUT dialling the provider again.
 //

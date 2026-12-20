@@ -14,7 +14,7 @@ import (
 )
 
 // The index schema v3 fields (#722/#723) against the REAL engine: list:,
-// has:unsubscribe, the attachment families, filename: (analysed, with the
+// has:unsubscribe, the attachment families, filename: (analyzed, with the
 // dotted-name phrase), larger:/smaller: (the size-prefix tokens), alias: /
 // deliveredto: and their domain view, and OR across them. The in-memory backend
 // answers the same cases in internal/search/operators_test.go; these are the

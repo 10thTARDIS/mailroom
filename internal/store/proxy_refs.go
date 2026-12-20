@@ -188,7 +188,7 @@ func (tx *UserTx) MessageInJunk(ctx context.Context, messageID ulid.ULID) (bool,
 	return junk, nil
 }
 
-// LockProxyCache serialises this user's cache-writing transactions — eviction,
+// LockProxyCache serializes this user's cache-writing transactions — eviction,
 // the prefetch's "already cached, add a reference" step, and storing a fetched
 // image — for the rest of the transaction (#922 review L1). Without it an
 // eviction whose snapshot predates a new reference could delete the entry the

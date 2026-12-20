@@ -10,7 +10,7 @@
 //
 // A SEPARATE ROUTE, NOT A MODE OF DeskRoute. The two surfaces share their
 // COMPONENTS (DeskRow, SelectionToolbar, VirtualList) and their VERBS
-// (ui/useListVerbs.ts) — which is where behaviour lives, and where a second
+// (ui/useListVerbs.ts) — which is where behavior lives, and where a second
 // copy would actually hurt — but almost nothing else. DeskRoute is a thousand
 // lines of tabs, the line, drawers, per-area sections, the preview debounce and
 // archive-all, none of which the tray has; the tray is groups by wait, which
@@ -516,7 +516,7 @@ export function TrayRoute(): JSX.Element {
 
   /**
    * Opens the account switcher — the health panel the stale sentence
-   * summarises, and the scope chooser the phone's header line is, are the same
+   * summarizes, and the scope chooser the phone's header line is, are the same
    * disclosure (ui/AccountSwitcher.tsx).
    */
   const openSwitcher = useCallback(() => {
@@ -862,7 +862,7 @@ export function TrayRoute(): JSX.Element {
           label: rowNameFor(email, {
             areaName: null,
             // The same condition the DOT is drawn under (`showAccountDot`), so the
-            // word appears on exactly the rows that carry the colour.
+            // word appears on exactly the rows that carry the color.
             accountName:
               showAccountDot && accountId ? accountsById.get(accountId)?.name ?? null : null,
             threadCount: thread && thread.emailIds.length > 1 ? thread.emailIds.length : null,
@@ -1031,7 +1031,7 @@ export function TrayRoute(): JSX.Element {
           onClose={() => setSnoozeIds(null)}
           // The tray LISTS snoozed mail (its query has no snooze condition), so
           // a snoozed row stays and the reading pane does not advance — the row
-          // simply gains its "returns …" cue.
+          // gains its "returns …" cue.
         />
       ) : null}
       {followUpSnooze ? (

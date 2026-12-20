@@ -11,7 +11,7 @@
 //
 // FAILING OPEN IS THE CONTRACT. Every public method resolves; none rejects.
 // IndexedDB can be absent (a private window in some browsers), blocked, full
-// (QuotaExceededError) or simply broken, and the app has to work without the
+// (QuotaExceededError) or broken, and the app has to work without the
 // cache in every one of those cases. A method that could not do its job
 // resolves with its "nothing" value and records `lastError`.
 //

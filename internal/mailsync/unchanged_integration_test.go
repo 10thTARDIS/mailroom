@@ -66,7 +66,7 @@ func TestLiveUnchangedFoldersAreSkippedUntilTheyChange(t *testing.T) {
 	archived := f.appendMsg(t, f.archive, "skip-archive-1")
 
 	// Pass 1: no baseline exists yet, so every folder is SELECTed and observed —
-	// exactly the behaviour before #620.
+	// exactly the behavior before #620.
 	sum, c := f.countingPass(t)
 	if len(sum.Errors) != 0 {
 		t.Fatalf("pass 1 errors: %v", sum.Errors)

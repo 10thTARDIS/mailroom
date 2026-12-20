@@ -38,7 +38,7 @@ export function UnsubscribePanel({ email }: { email: EffectiveEmail }): JSX.Elem
   const [sending, setSending] = useState(false);
 
   // WHICH ADDRESS THE UNSUBSCRIBE COMES FROM decides whether it works at all: a list
-  // keyed on the alias it mails will not recognise a request from a different address
+  // keyed on the alias it mails will not recognize a request from a different address
   // (spec §5's alias model). So it is the address this message was DELIVERED TO where
   // we know that, and a concrete identity otherwise.
   const from = useMemo(() => {
@@ -50,7 +50,7 @@ export function UnsubscribePanel({ email }: { email: EffectiveEmail }): JSX.Elem
   const unsub = email.unsubscribe;
   // Absent, or present with neither route usable: no control. The server already
   // refused everything it could not vouch for, so there is nothing to fall back to
-  // and nothing to apologise for — a message with no unsubscribe simply has none.
+  // and nothing to apologize for — a message with no unsubscribe has none.
   if (!unsub || (unsub.url === "" && !unsub.email)) return null;
 
   const sendUnsubscribeMail = async (): Promise<void> => {

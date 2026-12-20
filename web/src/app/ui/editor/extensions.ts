@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// The editor's schema and behaviour (ADR-051). Beta 1 kept exactly the features
+// The editor's schema and behavior (ADR-051). Beta 1 kept exactly the features
 // the execCommand editor had (bold, italic, underline, two kinds of list, links,
 // inline pictures) plus the block quote a reply quote needs. Beta 2 adds the new
 // formatting: strike-through, subscript, superscript, inline code, code blocks,
-// text and highlight colour, font family and size (each only from the fixed
+// text and highlight color, font family and size (each only from the fixed
 // lists in ./styleValues.ts) and paragraph indentation. Beta 4 adds simple tables
 // (./tables.ts). Everything else
 // StarterKit ships stays switched off (headings, rules, gap cursor), so the schema,
@@ -113,7 +113,7 @@ export function buildExtensions(hooks: EditorHooks, previews?: PreviewStore) {
     Image.extend({
       // EVERY parse path (paste, drop, the seed, insertContent) goes through this
       // rule, so a picture that is not inline is refused wherever it came from, not
-      // only on paste. The server's sanitiser strips them on send as well.
+      // only on paste. The server's sanitizer strips them on send as well.
       parseHTML() {
         return [
           {

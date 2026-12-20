@@ -9,7 +9,7 @@
 // takes each document through the whole path, asserting at EVERY stage that the
 // tag, the attributes and the style properties and values of every expectation
 // survive: SanitizeOutboundHTML, the MIME builder, parsing that MIME back as a
-// received message, and the reader's sanitiser. (internal/compose reads the same
+// received message, and the reader's sanitizer. (internal/compose reads the same
 // file for the plain-text half: an aligned table must survive format=flowed.)
 //
 // Drafts reopen: each case's HTML is also loaded back into the editor, and what
@@ -135,8 +135,8 @@ describe("editor output for the sanitiser round trip", () => {
     await record("inline code", P, (mm) => click(button(mm, "Inline code")), [{ tag: "code" }]);
     await record("code block", "<p>line one</p>", (mm) => click(button(mm, "Code block")), [{ tag: "code", within: "pre" }]);
     await record("block quote", P, (mm) => click(button(mm, "Block quote")), [{ tag: "blockquote" }]);
-    await record("text colour", P, (mm) => swatch(mm, "Text colour", "Red"), [{ tag: "span", style: { color: "rgb(204, 0, 0)" } }]);
-    await record("highlight colour", P, (mm) => swatch(mm, "Highlight colour", "Yellow"), [{ tag: "span", style: { "background-color": "rgb(255, 255, 0)" } }]);
+    await record("text colour", P, (mm) => swatch(mm, "Text color", "Red"), [{ tag: "span", style: { color: "rgb(204, 0, 0)" } }]);
+    await record("highlight colour", P, (mm) => swatch(mm, "Highlight color", "Yellow"), [{ tag: "span", style: { "background-color": "rgb(255, 255, 0)" } }]);
     await record("font Sans-serif", P, (mm) => choose(mm, "Font", "Arial, Helvetica, sans-serif"), [{ tag: "span", style: { "font-family": "Arial, Helvetica, sans-serif" } }]);
     await record("font Serif", P, (mm) => choose(mm, "Font", "Georgia, 'Times New Roman', serif"), [{ tag: "span", style: { "font-family": 'Georgia, "Times New Roman", serif' } }]);
     await record("font Monospace", P, (mm) => choose(mm, "Font", "'Courier New', Courier, monospace"), [{ tag: "span", style: { "font-family": '"Courier New", Courier, monospace' } }]);
@@ -176,8 +176,8 @@ describe("editor output for the sanitiser round trip", () => {
       "everything on one span, indent and strike on its paragraph",
       P,
       async (mm) => {
-        await swatch(mm, "Text colour", "Dark blue");
-        await swatch(mm, "Highlight colour", "Light green");
+        await swatch(mm, "Text color", "Dark blue");
+        await swatch(mm, "Highlight color", "Light green");
         await choose(mm, "Font", "Verdana, Geneva, sans-serif");
         await choose(mm, "Font size", "18px");
         await click(button(mm, "Strikethrough"));
@@ -196,7 +196,7 @@ describe("editor output for the sanitiser round trip", () => {
       "a quote holding an indented, coloured paragraph",
       "<blockquote><p>quoted</p></blockquote>",
       async (mm) => {
-        await swatch(mm, "Text colour", "Purple");
+        await swatch(mm, "Text color", "Purple");
         await click(button(mm, "Increase indent"));
       },
       [{ tag: "blockquote" }, { tag: "p", style: { "margin-left": "2em" }, within: "blockquote" }, { tag: "span", style: { color: "rgb(103, 78, 167)" } }],
@@ -248,7 +248,7 @@ describe("editor output for the sanitiser round trip", () => {
           mm.editor.commands.setTextSelection({ from: to - 4, to });
         });
         await click(button(mm, "Bold"));
-        await swatch(mm, "Text colour", "Red");
+        await swatch(mm, "Text color", "Red");
         await inCell(mm, 1, 1);
         await act(async () => {
           const to = mm.editor.state.selection.from;
@@ -301,7 +301,7 @@ describe("editor output for the sanitiser round trip", () => {
         const hits = Array.from(doc.querySelectorAll<HTMLElement>(e.within ? `${e.within} ${e.tag}` : e.tag));
         const ok = hits.some(
           (el) =>
-            // Quotes are not compared: a CSSOM may serialise a family list with
+            // Quotes are not compared: a CSSOM may serialize a family list with
             // double, single or no quotes (jsdom 31 writes none).
             Object.entries(e.style ?? {}).every(([p, v]) => unquoted(el.style.getPropertyValue(p)) === unquoted(v)) &&
             Object.entries(e.attrs ?? {}).every(([a, v]) => el.getAttribute(a) === v),
@@ -315,7 +315,7 @@ describe("editor output for the sanitiser round trip", () => {
 
   // DRAFTS REOPEN. A saved draft is the editor's own HTML put back into the
   // editor; what it writes again must be the same document, or opening a draft
-  // would change it. Compared after normalising (parsed and re-serialised by the
+  // would change it. Compared after normalizing (parsed and re-serialized by the
   // DOM, so attribute quoting and entity forms cannot make a difference).
   it("every case's HTML loads back into the editor and is written out as the same document", async () => {
     expect(cases.length).toBeGreaterThan(30);

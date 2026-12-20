@@ -4,7 +4,7 @@
 
 package store
 
-// THE DESK HONOURS THE CANONICAL PLACEMENT (#648 follow-up).
+// THE DESK HONORS THE CANONICAL PLACEMENT (#648 follow-up).
 //
 // Observed in practice: after an archive, moved_mailbox_id = Archive
 // and the provider really had moved the message, but its INBOX provenance row

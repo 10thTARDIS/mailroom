@@ -104,7 +104,7 @@ export function SelectionToolbar({
    * verb leads (see `trayAction`). */
   const junk: "junk"[] = onMarkJunk ? ["junk"] : [];
   // The two importance verbs (#392) sit last, so on a narrow bar they move into More
-  // (as labelled, checked items) before Re-file does.
+  // (as labeled, checked items) before Re-file does.
   const order: ("archive" | "junk" | "tray" | "refile" | "important" | "notImportant")[] =
     trayAction === "remove"
       ? ["tray", "archive", ...junk, "refile", "important", "notImportant"]

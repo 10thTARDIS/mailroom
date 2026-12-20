@@ -160,7 +160,7 @@ func SanitizeHTML(in string) string {
 //
 // HOW IT DIFFERS FROM THE READ PATH. Same parse-filter-reserialize machinery,
 // same element/attribute allowlists, same event-handler and CSS stripping — but
-// two behaviours are the read path's rendering policy, not a property of the
+// two behaviors are the read path's rendering policy, not a property of the
 // bytes, and are turned off for outbound mail (see sanitizeAttrs):
 //
 //   - A remote <img> src is DROPPED, not parked in data-mailroom-remote-src and
@@ -653,7 +653,7 @@ func classifyImageSrc(raw string) srcKind {
 		// A data: URL is bytes, not a fetch — but only an IMAGE one. data:text/html
 		// and data:image/svg+xml are scripting contexts wearing an <img> costume.
 		// DENY checks look at a MAXIMALLY stripped copy (every rune <= 0x20 and DEL
-		// removed: the old, greedy normalisation), because normalizeURL now strips
+		// removed: the old, greedy normalization), because normalizeURL now strips
 		// only what a browser does and an SVG that was refused when its interior
 		// spaces and controls were dropped must stay refused. ALLOW decisions keep
 		// the strict form.
@@ -728,7 +728,7 @@ func normalizeURL(raw string) string {
 }
 
 // greedyStrip removes every rune at or below 0x20 and DEL. It is the pre-#90
-// normalisation, kept for DENY checks only: stripping more than a browser can
+// normalization, kept for DENY checks only: stripping more than a browser can
 // only make a denylist refuse more.
 func greedyStrip(s string) string {
 	var b strings.Builder

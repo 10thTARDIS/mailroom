@@ -46,7 +46,7 @@ import (
 //
 // It is worth being precise about what collateral means now, because it changed.
 // While a mailbox is mostly unlabelled, collateral is a BLAST RADIUS — mail the
-// rule would newly label, most of which is probably correct and simply never got
+// rule would newly label, most of which is probably correct and never got
 // filed — and scoring it as error is meaningless (#175). On a mailbox that has
 // been worked through, unlabelled mail is genuinely unclassified, and collateral
 // approaches a real error count. So the threshold means different things at
@@ -300,7 +300,7 @@ func runAcceptRules(ctx context.Context, args []string) error {
 				Actions:    []rules.Action{{Type: rules.ActionAddLabel, Label: p.label.ID.String()}},
 				Enabled:    true,
 				// Recorded as system-suggested because that is what it is: this
-				// rule was derived from the user's labelling, not written by them.
+				// rule was derived from the user's labeling, not written by them.
 				// A rules list that cannot tell the two apart is one where nobody
 				// can answer "did I ask for this?".
 				SystemSuggested: true,
@@ -380,7 +380,7 @@ func reportDuplicateRules(saved []savedRule) {
 	// THE TWO KINDS ARE NOT INTERCHANGEABLE, and the advice differs. Identical
 	// rules are symmetric: either may go. Strict containment is not — the narrower
 	// one is the redundant one, and deleting the BROADER one would stop matching
-	// mail that is currently getting labelled. Telling someone to "delete either"
+	// mail that is currently getting labeled. Telling someone to "delete either"
 	// in that case is advice that loses coverage.
 	type pair struct {
 		broader, narrower savedRule
@@ -469,7 +469,7 @@ func savedRules(ctx context.Context, tx *store.UserTx) ([]savedRule, error) {
 				sr.labels[lid] = true
 			}
 		}
-		// A rule that applies no label cannot make a labelling proposal redundant,
+		// A rule that applies no label cannot make a labeling proposal redundant,
 		// whatever else it does.
 		if len(sr.labels) > 0 {
 			out = append(out, sr)
@@ -515,7 +515,7 @@ func isSuperset(a, b map[string]bool) bool {
 // keys on. It has to be BOTH readable in the rules list and distinct per
 // proposal — a label with three rules cannot have them all called "Shop
 // (suggested)", because the name is UNIQUE per user and the second create would
-// simply fail.
+// fail.
 func ruleName(label string, c rules.Condition) string {
 	desc := strings.TrimSuffix(strings.TrimPrefix(describe(c), "("), ")")
 	name := label + ": " + desc

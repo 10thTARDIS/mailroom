@@ -30,7 +30,7 @@ import (
 //     so it costs a list view nothing.
 //   - Email/replyToInvite — Accept / Maybe / Decline. It builds an iTIP REPLY
 //     (RFC 5546) as an iMIP message (RFC 6047) FROM the address the invitation
-//     was delivered to, TO the organiser, saves it as a draft and submits it
+//     was delivered to, TO the organizer, saves it as a draft and submits it
 //     through createSubmission — the same function EmailSubmission/set create
 //     runs — so the From check, the ingest-only refusal and Undo Send all apply
 //     exactly as they do to a message the user typed.
@@ -50,13 +50,13 @@ func calendarCapability() map[string]any {
 }
 
 // errCannotReply is the method-level error for an invitation that cannot be
-// answered: not an invitation, no organiser, cancelled, or not addressed to an
+// answered: not an invitation, no organizer, canceled, or not addressed to an
 // address the user can send from. An extension error type (RFC 8620 §3.6.2
 // allows them); the description is written for the person who clicked.
 const errCannotReply = "cannotReply"
 
 // calendarKeyOf is the index key for an invitation, or false when it cannot be
-// keyed (no UID or no organiser) — such an invitation still shows its card;
+// keyed (no UID or no organizer) — such an invitation still shows its card;
 // it just cannot be related to other messages.
 func calendarKeyOf(inv *ical.Invite) (store.CalendarKey, bool) {
 	if inv == nil || inv.UID == "" || inv.Organizer == nil {
@@ -160,7 +160,7 @@ func calendarInviteObject(ev store.EmailView, body *emailBody, cc *calendarConte
 		"recurrenceId":     calendarTime(inv.RecurrenceID),
 		"cancelled":        inv.Method == ical.MethodCancel || inv.Status == "CANCELLED",
 		// Whether THIS message is authenticated as coming from the person it
-		// speaks for (the organiser; for a REPLY, the attendee). An
+		// speaks for (the organizer; for a REPLY, the attendee). An
 		// unverified cancellation, update or reply still shows its own card,
 		// and a client says it could not be verified; it changes no other.
 		"verified":           body.calendarVerified,
@@ -225,7 +225,7 @@ func calendarInviteObject(ev store.EmailView, body *emailBody, cc *calendarConte
 	}
 	// What a client needs to offer the buttons, decided HERE so every client
 	// draws the same line: an invitation (not a cancellation or a reply), with
-	// an organiser to answer and a UID to answer about, not cancelled, and
+	// an organizer to answer and a UID to answer about, not canceled, and
 	// delivered to an address the user can send from. The reason is given when
 	// it cannot, so a client can say WHY rather than hide the buttons.
 	out["canReply"], out["cannotReplyReason"] = replyability(ev, inv, out["cancelled"] == true)
@@ -315,7 +315,7 @@ type replyToInviteArgs struct {
 	SendAt *string `json:"sendAt"`
 }
 
-// replySubjectPrefix is Outlook's and Google's convention, which organisers'
+// replySubjectPrefix is Outlook's and Google's convention, which organizers'
 // clients sort replies by.
 var replySubjectPrefix = map[string]string{
 	ical.PartStatAccepted:  "Accepted",
@@ -518,9 +518,9 @@ func cannotReplyText(reason any) string {
 	case "notAnInvitation":
 		return "Only an invitation can be answered; this message is a cancellation or a reply."
 	case "cancelled":
-		return "This event has been cancelled, so there is nothing to answer."
+		return "This event has been canceled, so there is nothing to answer."
 	case "noOrganizer":
-		return "This invitation does not name a valid organiser address, so there is nobody to send your answer to."
+		return "This invitation does not name a valid organizer address, so there is nobody to send your answer to."
 	case "noUid":
 		return "This invitation has no event identifier, so an answer could not be matched to it."
 	default:

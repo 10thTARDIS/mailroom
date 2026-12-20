@@ -249,7 +249,7 @@ func TestAgentNeverGetsAGoRoute(t *testing.T) {
 	if len(b.links) == 0 || b.links[0].Href != "https://bank.example@evil.example.net/login" || !b.links[0].warns() {
 		t.Errorf("agent findings = %+v", b.links)
 	}
-	// Asking with no property and no guardLinks analyses nothing.
+	// Asking with no property and no guardLinks analyzes nothing.
 	if a.linkRunFor(context.Background(), nil, "E1", map[string]bool{"bodyValues": true}, bodyArgs{}) != nil {
 		t.Error("link analysis ran for a request that asked for none")
 	}
@@ -268,7 +268,7 @@ func TestParseLinkWarnSignals(t *testing.T) {
 	}
 }
 
-// The compose path never sees link analysis: outbound sanitising keeps its
+// The compose path never sees link analysis: outbound sanitizing keeps its
 // anchors exactly and never produces a /go/ route.
 func TestOutboundSanitizeIsUnchangedByLinkAnalysis(t *testing.T) {
 	out := SanitizeOutboundHTML(hostileFixture)
@@ -371,7 +371,7 @@ func TestLinkWarnSignalsRefusesTheNeverWarnSignals(t *testing.T) {
 	}
 }
 
-// The warning page emphasises `domain`; it must be the public-suffix answer,
+// The warning page emphasizes `domain`; it must be the public-suffix answer,
 // private section included, never a two-label guess.
 func TestLinkEntryDomainIsThePublicSuffixAnswer(t *testing.T) {
 	for host, want := range map[string]string{

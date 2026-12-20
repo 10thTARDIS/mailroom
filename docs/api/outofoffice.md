@@ -8,7 +8,7 @@ revision: 1
 An automatic reply, run by the person's mail provider (as a Sieve script) so it
 keeps working when Mailroom is not running. There is **one OutOfOffice object
 per mail account**, and its `id` is the account's id. This is not RFC 8621's
-VacationResponse, which is one per JMAP account: a login can hold several mail
+VacationResponse, which is one per JMAP account: a user can hold several mail
 accounts, and each provider runs its own reply.
 
 `OutOfOffice/set` writes to the provider first and saves only what the provider

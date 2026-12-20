@@ -5,7 +5,7 @@ package api
 // TestCapabilityDocMatchesCode pins docs/openapi.yaml's Capabilities schema
 // against capabilityObjects() in capability.go, in BOTH directions (Forgejo
 // #408). Before this test, five URNs the server advertised — unsubscribe,
-// remotecontent, composesnippets, savedsearches, categorytabs — were simply
+// remotecontent, composesnippets, savedsearches, categorytabs — were
 // absent from the doc's Capabilities properties, silently, because nothing
 // checked the two against each other. That is exactly the kind of drift the
 // file's own header already warns can happen ("HAND-AUTHORED... deliberately

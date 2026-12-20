@@ -127,7 +127,7 @@ func TestDoRefusesSchemeNotPermitted(t *testing.T) {
 
 // TestDoPermitsHTTPWhenThePolicySaysSo is decision A: the proxy permits http,
 // and that widening must be reachable — otherwise "schemes come from the caller"
-// is a comment rather than a behaviour.
+// is a comment rather than a behavior.
 func TestDoPermitsHTTPWhenThePolicySaysSo(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))

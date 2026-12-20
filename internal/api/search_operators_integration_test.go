@@ -488,7 +488,7 @@ func TestSearchLimitArgument(t *testing.T) {
 		return out, nil
 	}
 
-	// No argument: today's behaviour, asserted — capped at the default.
+	// No argument: today's behavior, asserted — capped at the default.
 	res, mErr := q(map[string]any{"limit": 5000})
 	if mErr != nil {
 		t.Fatal(mErr)
@@ -535,7 +535,7 @@ func TestSearchLimitArgument(t *testing.T) {
 	}
 
 	// Clamped: below the default it is raised to it, so asking for less never
-	// shrinks the old behaviour; negative is a refusal.
+	// shrinks the old behavior; negative is a refusal.
 	res, mErr = q(map[string]any{"limit": 5000, "searchLimit": 10})
 	if mErr != nil || res.SearchCapped != search.DefaultLimit {
 		t.Errorf("searchLimit 10: err %v searchCapped %d, want %d", mErr, res.SearchCapped, search.DefaultLimit)

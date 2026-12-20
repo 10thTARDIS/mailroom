@@ -2,7 +2,7 @@
 
 // The toolbars' icons, for the width at which the words give way (PaneToolbar
 // `is-icons`, the composer's send row). Inline SVG drawn in `currentColor`, so they take the button's own text
-// colour in either theme and add no colour of their own. They are decorative: the
+// color in either theme and add no color of their own. They are decorative: the
 // button carries the accessible name and the tooltip.
 
 import type { JSX } from "react";

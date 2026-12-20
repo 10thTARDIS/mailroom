@@ -4,7 +4,7 @@
 //
 // Production 1.81.6: archive a message while reading it, the pane advances, and
 // a couple of seconds later the archived row REAPPEARS in the list, stays for a
-// few seconds, and goes again. Two things put it back, and both are modelled
+// few seconds, and goes again. Two things put it back, and both are modeled
 // here end to end through the real SyncEngine and MailStore:
 //
 //   1. THE RETIREMENT GAP. The local move overlay is what hides the row, and

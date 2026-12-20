@@ -49,7 +49,7 @@ type OpenRescanCounts struct {
 // version <= 0 means "the current version is not known yet": Stale stays zero,
 // which lets a caller skip the scanner round trip for mail that is not old.
 //
-// ⚠ A message that is not this user's (or does not exist) is simply ABSENT:
+// ⚠ A message that is not this user's (or does not exist) is ABSENT:
 // every predicate carries user_id, and row-level security says the same. That is
 // the ownership guarantee the callers lean on.
 func (tx *UserTx) OpenRescanCountsFor(ctx context.Context, messageIDs []ulid.ULID, version int) (map[ulid.ULID]OpenRescanCounts, error) {

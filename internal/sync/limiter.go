@@ -20,7 +20,7 @@ import (
 type Limiter interface {
 	// Wait blocks until one unit of the limiter's budget is available. A
 	// non-nil error means the caller MUST NOT issue the command; it is
-	// ctx.Err() for a cancelled or expired context.
+	// ctx.Err() for a canceled or expired context.
 	Wait(ctx context.Context) error
 }
 
@@ -110,7 +110,7 @@ func (b *tokenBucket) Wait(ctx context.Context) error {
 	return b.sleep(ctx, d)
 }
 
-// sleepContext waits d, or returns early with ctx's error. A cancelled wait is
+// sleepContext waits d, or returns early with ctx's error. A canceled wait is
 // an ordinary error the caller propagates — never a silently skipped pace, which
 // would hand the burst straight back to the server.
 func sleepContext(ctx context.Context, d time.Duration) error {
