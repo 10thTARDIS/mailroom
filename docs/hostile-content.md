@@ -771,6 +771,47 @@ door, and each has a test that goes red without it.
   REQUEST are returned whatever the cap, so newer rows sharing the UID cannot push
   the decisive one out (`TestCalendarVersionsCapIsPerKeyAndKeepsTheDecisiveRows`).
 
+### 2.12 A link out of a message: warnings (ADR-063, accepted; built in v2.1.0)
+
+> **Not built yet.** This records the mechanism ADR-063 proposes, so the next
+> change to the render path is made with it in view. Until it is accepted and
+> built, §3's entry on phishing links stands as written.
+
+**Two strengths.** Every `http`/`https` link gets zero or more findings
+(`userinfo`, `lookalikeKnown`, `textMismatch`, `confusableHost`, `punycode`,
+`ipLiteral`, `insecure`). Each signal is either **ANNOTATE** (data only, no
+friction) or **WARN** (the click goes through a Mailroom page first). Every
+signal starts as ANNOTATE and is promoted to WARN only after the per-signal
+`link-report` review, because friction on ordinary links trains people to click
+through.
+
+**The mechanism: the server rewrites WARN anchors on request, to an index
+route.** With `Email/get`'s `guardLinks: true` (the web client sets it), the
+sanitiser rewrites a WARN anchor's `href` to `/go/<emailId>/<partId>/<n>`. That
+page reads the message through the ordinary API as the signed-in user, looks
+up link `n`, and shows the real destination with a "Back to the message"
+default and an "Open anyway" anchor. It never redirects.
+
+- **Not an open redirect, by construction:** the route takes no URL and no
+  signature; it can only show a link the user's own stored message names.
+- **Fails closed:** the destination is no longer in the anchor, so click,
+  middle-click, "Open in new tab" and "Copy link address" all reach the page.
+- **The frame's one script is unchanged:** the reporter still only posts its height.
+- **Other clients are untouched:** without `guardLinks` the HTML is exactly as
+  today, with the findings alongside as data (`Email/linkFindings`).
+
+**Rejected — the reporter intercepting clicks.** It widens what the sandboxed
+script does and fails open: the browser's context menu ("Open in new tab",
+"Copy link address") never reaches the frame's script, and a reporter that does
+not run removes the warning silently. **Rejected — a signed redirect URL.** It
+needs a secret and an expiry and still takes a URL as input; the index route
+recovers the URL from the message instead. **Rejected — rewriting in the
+parent before the frame.** That parses hostile HTML in our origin; the server
+already holds the tree.
+
+**Nothing is fetched to judge a link:** no DNS, no HTTP, no reputation lookup,
+no shortener expansion; no click is recorded.
+
 ## 3. What is NOT defended
 
 Stated plainly, because a security document that only lists wins is a marketing
@@ -789,7 +830,8 @@ document.
   `rel="noopener noreferrer nofollow"` and `target="_blank"`, strip `javascript:`
   and friends, and send no referrer — but a user who clicks through to a
   convincing fake and types their password is not something the renderer can stop.
-  *Phishing / homograph-URL warnings are v2* (feature matrix §8).
+  *Phishing / homograph-URL warnings are v2* (feature matrix §8); the proposed
+  design is §2.12 (ADR-063).
 - **Malware in an attachment the user downloads and runs — narrowed, not closed.**
   ClamAV scanning shipped in v1.59–v1.61 (ADR-027). A part whose verdict is
   `flagged` or `unknown` is now **refused at the download route**, which is the
