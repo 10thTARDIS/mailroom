@@ -20,6 +20,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
+- **Older apps are now tested against every server.** The automatic compatibility test also runs the most recently released app package of the previous minor version (and of the previous major version once there is one) against the current server, after checking its published checksum, so a change that would break an app already on someone's phone turns the build red.
 - **S/MIME census.** An admin report counts S/MIME mail (encrypted, signed and detached-signed) per user, so the decision on supporting it rests on how much there is.
 
 - **Mail no longer waits out a long delay after the virus scanner restarts.** When Mailroom and its scanner restart together, an account whose first check found the scanner not ready is now checked again within seconds of the scanner answering, instead of waiting out a full back-off. While the scanner is down the account shows as paused for the scanner rather than as failing, nothing is delivered unscanned, and a long scanner outage no longer stretches the account's retry delay. On start-up Mailroom also waits briefly for the scanner before its first check.
