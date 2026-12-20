@@ -221,9 +221,9 @@ func TestSuggestionRefreshWorksWithinEachSource(t *testing.T) {
 // ⚠ REQUIRED SINCE THE #242 FOLLOW-UP, and worth reading before assuming it is
 // fixture noise. PutRuleSuggestion now writes NOTHING for a message that already
 // carries any label, because a suggestion row satisfies one arm of the
-// needs-a-category predicate and would drag already-categorised mail back into
+// needs-a-category predicate and would drag already-categorized mail back into
 // the review queue (a real share of them on a real mailbox — see
-// rule_suggestion_filed_integration_test.go, which is where that behaviour is
+// rule_suggestion_filed_integration_test.go, which is where that behavior is
 // asserted). seedUser files its message under a label, so without this every
 // PutRuleSuggestion below would be a silent no-op and this suite would be
 // testing precedence between one writer and nobody.

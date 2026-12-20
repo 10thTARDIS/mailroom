@@ -30,7 +30,7 @@ const inviteeAddr = "bob@example.net"
 
 // trustedID is the authserv-id the harness's ingest and API believe
 // (MAILROOM_AUTHSERV_IDS), so a message can be AUTHENTICATED as coming from
-// its organiser (ical.Verified) the way a real provider's header makes it.
+// its organizer (ical.Verified) the way a real provider's header makes it.
 const trustedID = "mx.example.test"
 
 // newCalendarHarness is the compose harness with the trusted authserv-id
@@ -54,7 +54,7 @@ func icsSample(t *testing.T, name string) string {
 
 // inviteMail wraps a calendar the way Google sends one: the text/calendar
 // alternative plus an invite.ics attachment of the same bytes, From the
-// samples' organiser and AUTHENTICATED (a trusted DMARC pass for its domain).
+// samples' organizer and AUTHENTICATED (a trusted DMARC pass for its domain).
 func inviteMail(cal, to, subject, msgID string) []byte {
 	return inviteMailFrom(cal, "Alice Example <alice@example.com>", "dmarc=pass header.from=example.com", to, subject, msgID)
 }
@@ -244,7 +244,7 @@ func TestCalendarUpdatesAndCancellationsLinkTheCards(t *testing.T) {
 		t.Fatalf("a stranger's CANCEL cancelled the card: %#v", c)
 	}
 
-	// The organiser's CANCEL does.
+	// The organizer's CANCEL does.
 	cancel := strings.Replace(icsSample(t, "google_update.ics"), "METHOD:REQUEST", "METHOD:CANCEL", 1)
 	cancel = strings.Replace(cancel, "SEQUENCE:1", "SEQUENCE:2", 1)
 	cancel = strings.Replace(cancel, "STATUS:CONFIRMED", "STATUS:CANCELLED", 1)
@@ -285,7 +285,7 @@ func TestReplyToInviteSendsAnITIPReplyThroughTheSubmissionPath(t *testing.T) {
 	}
 
 	// THE WIRE: the draft that will be sent is From the invited address, To
-	// the organiser, threaded to the invitation, and carries a text/calendar
+	// the organizer, threaded to the invitation, and carries a text/calendar
 	// METHOD:REPLY with exactly this attendee's PARTSTAT.
 	got := call(t, h.api.emailGet, a.UserID, map[string]any{
 		"ids":                []string{draftID},
@@ -392,8 +392,8 @@ func TestReplyToInviteRefusals(t *testing.T) {
 
 // TestSpoofedCancellationsAndUpdatesChangeNoOtherCard is the #725 security
 // review's case: a UID is in every copy of an invitation, so a message that
-// merely NAMES the UID and the organiser must not cancel or supersede the
-// genuine card. Only one authenticated as the organiser (From = ORGANIZER and
+// merely NAMES the UID and the organizer must not cancel or supersede the
+// genuine card. Only one authenticated as the organizer (From = ORGANIZER and
 // a trusted, aligned DMARC pass) may.
 func TestSpoofedCancellationsAndUpdatesChangeNoOtherCard(t *testing.T) {
 	h := newCalendarHarness(t)
@@ -413,20 +413,20 @@ func TestSpoofedCancellationsAndUpdatesChangeNoOtherCard(t *testing.T) {
 
 	before := rows(v0)
 	spoofs := []ulid.ULID{
-		// From the organiser's address, with no authentication at all.
+		// From the organizer's address, with no authentication at all.
 		ingestMail(t, h, a, inviteMailFrom(cancel, "Alice Example <alice@example.com>", "", inviteeAddr, "Cancelled", "s1@example.org")),
-		// From the organiser's address, failing DMARC.
+		// From the organizer's address, failing DMARC.
 		ingestMail(t, h, a, inviteMailFrom(cancel, "Alice Example <alice@example.com>", "dmarc=fail header.from=example.com", inviteeAddr, "Cancelled", "s2@example.org")),
 		// Authenticated perfectly, as SOMEBODY ELSE.
 		ingestMail(t, h, a, inviteMailFrom(cancel, "Mallory <mallory@example.org>", "dmarc=pass header.from=example.org", inviteeAddr, "Cancelled", "s3@example.org")),
 		// A pass claimed by an authserv-id nobody trusts.
 		ingestMail(t, h, a, []byte(strings.Replace(string(inviteMailFrom(cancel, "Alice Example <alice@example.com>", "", inviteeAddr, "Cancelled", "s4@example.org")),
 			"From:", "Authentication-Results: evil.example; dmarc=pass header.from=example.com\r\nFrom:", 1))),
-		// A colleague at the organiser's domain, authenticated, naming the
-		// organiser in Sender: DMARC vouches for the From domain, not Sender.
+		// A colleague at the organizer's domain, authenticated, naming the
+		// organizer in Sender: DMARC vouches for the From domain, not Sender.
 		ingestMail(t, h, a, []byte(strings.Replace(string(inviteMailFrom(cancel, "Eve <eve@example.com>", "dmarc=pass header.from=example.com", inviteeAddr, "Cancelled", "s6@example.com")),
 			"From:", "Sender: alice@example.com\r\nFrom:", 1))),
-		// Two From fields, the organiser's first, authenticated.
+		// Two From fields, the organizer's first, authenticated.
 		ingestMail(t, h, a, []byte(strings.Replace(string(inviteMail(cancel, inviteeAddr, "Cancelled", "s7@example.com")),
 			"\r\nTo:", "\r\nFrom: Mallory <mallory@example.org>\r\nTo:", 1))),
 		// An unverified UPDATE.
@@ -446,10 +446,10 @@ func TestSpoofedCancellationsAndUpdatesChangeNoOtherCard(t *testing.T) {
 		}
 	}
 	// Answering the genuine invitation is still possible: no spoof made it
-	// "cancelled" for the reply path either.
+	// "canceled" for the reply path either.
 	call(t, h.api.emailReplyToInvite, a.UserID, map[string]any{"emailId": v0.String(), "partstat": "tentative"})
 
-	// The organiser's AUTHENTICATED cancellation does cancel it.
+	// The organizer's AUTHENTICATED cancellation does cancel it.
 	before = rows(v0)
 	real := ingestMail(t, h, a, inviteMail(cancel, inviteeAddr, "Cancelled: Weekly sync", "real-cx@example.com"))
 	c = inviteObj(t, h, a, v0)

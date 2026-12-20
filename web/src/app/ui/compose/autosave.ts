@@ -155,7 +155,7 @@ export interface AutosaveState {
 /**
  * Whether to save right now.
  *
- * THE ORDER OF THE GUARDS IS THE BEHAVIOUR:
+ * THE ORDER OF THE GUARDS IS THE BEHAVIOR:
  *
  *   empty     — never save one, blur or not. THE SERVER WOULD ACCEPT IT:
  *               compose.Build only requires a From address (internal/compose

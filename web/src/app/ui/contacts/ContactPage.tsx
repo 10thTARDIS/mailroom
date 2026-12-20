@@ -203,7 +203,7 @@ function ContactBody({
   }, [editing]);
 
   // A fresh read replaces the field with what the server STORED (trimmed, line
-  // breaks normalised), so a saved note is not left looking unsaved.
+  // breaks normalized), so a saved note is not left looking unsaved.
   useEffect(() => setNotes(savedNotes), [savedNotes]);
 
   /** One Contact/set, then a fresh read. Resolves to whether it landed. */

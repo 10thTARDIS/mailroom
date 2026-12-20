@@ -50,7 +50,7 @@ import (
 // pages, and their verdict says so instead of naming a candidate
 // (planSelfPlanned). The
 // diagnostic needs a user whose desk has been opened at least once (areas and
-// desk preferences exist): materialising them is a write, which this command
+// desk preferences exist): materializing them is a write, which this command
 // refuses.
 func runPlanCheck(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("plan-check", flag.ContinueOnError)

@@ -9,7 +9,7 @@ import "testing"
 //
 // A per-label classifier will be used on mail from senders it has never seen —
 // a sender it already knows is one an induced `alias =` rule handles for free
-// and far more legibly. So "does this generalise?" means "does it work on an
+// and far more legibly. So "does this generalize?" means "does it work on an
 // unseen sender?", and a split that lets one sender sit on both sides answers a
 // different, much easier question and reports the answer as if it were the same
 // one. That mistake is why the classifier's auto-apply was removed.
@@ -26,7 +26,7 @@ func groupsOf(es []LabelExample) map[string]bool {
 	return out
 }
 
-// THE LOAD-BEARING PROPERTY. If this fails, the gate is measuring memorisation.
+// THE LOAD-BEARING PROPERTY. If this fails, the gate is measuring memorization.
 func TestGroupedSplitNeverPutsASenderOnBothSides(t *testing.T) {
 	var examples []LabelExample
 	for _, d := range []string{"a.com", "b.com", "c.com", "d.com", "e.com"} {
@@ -57,7 +57,7 @@ func TestClassOnlySplitDoesLeakSenders(t *testing.T) {
 	// My first version of this fixture grouped each sender's messages together,
 	// and the tail-cut happened to land exactly on a sender boundary — so the
 	// class-only split produced a clean sender split by accident and the test
-	// failed. That is worth keeping in mind about the OLD behaviour too: it does
+	// failed. That is worth keeping in mind about the OLD behavior too: it does
 	// not always leak, it leaks unpredictably depending on arrival order, which
 	// is worse than leaking reliably.
 	var examples []LabelExample

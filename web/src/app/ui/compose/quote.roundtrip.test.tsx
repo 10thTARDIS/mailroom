@@ -3,7 +3,7 @@
 
 // THE ROUND TRIP OF A QUOTE, per supported format (ADR-051 §7, with §3 and §6).
 //
-// For every document the server's reader sanitiser produced from a received
+// For every document the server's reader sanitizer produced from a received
 // message (quote-received.json: every format of betas 1 to 4, the hostile
 // payloads, and the layout fixtures):
 //
@@ -12,11 +12,11 @@
 //   2. what the editor writes is the draft that would be SAVED, and every format
 //      the original had is still in it (the same expectations the beta-4 harness
 //      uses, now required inside the quote);
-//   3. that draft REOPENS as the same document, after normalising;
+//   3. that draft REOPENS as the same document, after normalizing;
 //   4. the saved HTML is written to testdata/quote-roundtrip.json, which
 //      internal/api/sanitize_quote_roundtrip_test.go takes through the outbound
-//      sanitiser, the MIME builder, the received-message parser and the reader's
-//      sanitiser, asserting the same formats at every stage.
+//      sanitizer, the MIME builder, the received-message parser and the reader's
+//      sanitizer, asserting the same formats at every stage.
 //
 // Twin pattern of ../editor/roundTrip.test.tsx: this test fails when the file
 // differs from what the editor produces today. To regenerate after an intended
@@ -46,7 +46,7 @@ interface SavedCase {
   expect: Expectation[];
 }
 
-// Quotes are dropped: a font family list may be serialised with double, single
+// Quotes are dropped: a font family list may be serialized with double, single
 // or no quotes around a multi-word name (jsdom 31 writes none), and each names
 // the same family.
 const css = (s: string): string => s.toLowerCase().replace(/["']/g, "").replace(/\s+/g, "");

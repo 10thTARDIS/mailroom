@@ -11,7 +11,7 @@ import "testing"
 
 func TestVERPRequiresALabelBoundaryNotAStringSuffix(t *testing.T) {
 	// The bug: strings.HasSuffix("notexample.com", "example.com") is true, so an
-	// unrelated organisation whose domain merely ENDS with the From domain read
+	// unrelated organization whose domain merely ENDS with the From domain read
 	// as the sender's own infrastructure.
 	if !isVERP("<bounces-0000000000001234abcd@notexample.com>", "example.com") {
 		t.Error("a Return-Path at an UNRELATED domain that merely ends with the From domain was treated as same-org")

@@ -103,7 +103,7 @@ func TestTheScannerFixtureDoesReapWhenNothingFails(t *testing.T) {
 //
 // This is not a bug: a transient IMAP or database fault genuinely is
 // per-mailbox, and halting the whole account on one would be its own outage.
-// The point of the test is that it establishes the DEFAULT behaviour, so the
+// The point of the test is that it establishes the DEFAULT behavior, so the
 // scanner test below is measuring the sentinel and not the fixture. Delete the
 // sentinel branch from SyncAccountWith and the scanner test becomes this test.
 func TestAGenericIngestFailureStillLetsTheReaperRunElsewhere(t *testing.T) {

@@ -32,7 +32,7 @@ import (
 
 // EncryptTo is one recipient and the public key chosen for it.
 type EncryptTo struct {
-	// Address is the recipient, normalised.
+	// Address is the recipient, normalized.
 	Address string
 	// Fingerprint is the primary key fingerprint of the key chosen (uppercase
 	// hex), recorded so "which key did this go to" has an answer.
@@ -93,7 +93,7 @@ var (
 
 // MissingKeysError lists recipients that have no usable encryption key.
 type MissingKeysError struct {
-	// Addresses are normalised and sorted.
+	// Addresses are normalized and sorted.
 	Addresses []string
 }
 

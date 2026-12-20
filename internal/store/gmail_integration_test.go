@@ -461,7 +461,7 @@ func TestApplyGmailObservationIsolated(t *testing.T) {
 // local copy by that name (found again, not duplicated), is removed by the same
 // name, and a name with nothing usable left is skipped and counted without
 // failing the observation. The local copy is LOCAL-ONLY: the mapping stores no
-// provider name, so a mirrored label would write the sanitised name back to
+// provider name, so a mirrored label would write the sanitized name back to
 // Gmail as a different label; a plain label is mirrored as before (control).
 //
 // NEGATIVE CONTROL: with the lookup comparing raw names again, the second
@@ -543,7 +543,7 @@ func TestApplyGmailObservationSharedCanonicalLabel(t *testing.T) {
 // still mirrors (positive control).
 //
 // NEGATIVE CONTROLS, run and recorded in the PR: dropping the RuneError
-// condition turns the "already sanitised upstream" case red; dropping the
+// condition turns the "already sanitized upstream" case red; dropping the
 // altered-labels check turns the raw-byte cases red.
 func TestGmailLabelMirrorsOnlyWhenTheProviderNameSurvives(t *testing.T) {
 	f := newGmailFixture(t)
@@ -567,7 +567,7 @@ func TestGmailLabelMirrorsOnlyWhenTheProviderNameSurvives(t *testing.T) {
 	if mirrored("Ctlx") != 0 {
 		t.Errorf("a label whose provider name had a control character has a keyword atom")
 	}
-	// The same name arriving ALREADY sanitised (a caller that sanitised upstream,
+	// The same name arriving ALREADY sanitized (a caller that sanitized upstream,
 	// so `altered` cannot know): U+FFFD alone must keep it local-only.
 	if err := f.st.UserTx(context.Background(), f.user, func(tx *UserTx) error {
 		_, _, _, err := tx.ensureLabelsByName(context.Background(), []string{"Pre\ufffdsanitised"}, nil)

@@ -3,7 +3,7 @@
 package api
 
 // THE DESK'S CLOSED VOCABULARIES (#442, extended by #514) — client families,
-// themes, densities, message-open behaviours, text sizes and row layouts —
+// themes, densities, message-open behaviors, text sizes and row layouts —
 // defined ONCE here rather than derived from
 // internal/store/desk_preferences.go's CHECK constraints (spec §2's explicit
 // instruction). The store's CHECKs stay the LAST line of defence — the

@@ -26,9 +26,9 @@ import (
 // The compose editor's HTML is the input to SanitizeOutboundHTML before a draft
 // is saved or a message sent, and what that produces becomes the text/html part
 // of the message, which a recipient (or this server, reading its own Sent copy)
-// parses back and runs through the READER's sanitiser before it is shown. Every
+// parses back and runs through the READER's sanitizer before it is shown. Every
 // format of betas 1 to 4 (bold, italic, underline, lists, links, inline pictures,
-// strike-through, sub- and superscript, code, code blocks, quotes, colour,
+// strike-through, sub- and superscript, code, code blocks, quotes, color,
 // highlight, font family and size, paragraph and list indentation, tables) has to
 // come through EVERY stage of that path WITH its tag, its attributes and its
 // style properties and values, or the writer's formatting silently vanishes
@@ -37,18 +37,18 @@ import (
 // The stages, in order, each asserted on its own so that a failure names the one
 // that lost the format:
 //
-//	1. sanitise (outbound)   SanitizeOutboundHTML, the send path's sanitiser
+//	1. sanitize (outbound)   SanitizeOutboundHTML, the send path's sanitizer
 //	2. MIME build            compose.Build, read back with the standard library
 //	                         (net/mail + mime/multipart), independent of our parser
 //	3. MIME parse            internal/mime, how a received message is parsed
-//	4. sanitise (reader)     the read path's sanitiser, the HTML that is rendered
+//	4. sanitize (reader)     the read path's sanitizer, the HTML that is rendered
 //
 // The HTML is not written by hand here. web/src/app/ui/editor/roundTrip.test.tsx
 // builds each format through the real toolbar and commits the editor's getHTML()
 // output to testdata/sanitizer-roundtrip.json; that web test fails if the file is
 // stale, so this test always runs against what the editor writes today. (Twin
 // pattern of the consent-page goldens, with the web side as the writer.) If a
-// format does NOT survive a stage, NEITHER SANITISER IS WIDENED to make this pass:
+// format does NOT survive a stage, NEITHER SANITIZER IS WIDENED to make this pass:
 // the finding goes to the design (an editor change, or a deliberate allowlist
 // decision with its own review).
 
@@ -335,7 +335,7 @@ func TestSanitizeOutboundKeepsEveryEditorFormat(t *testing.T) {
 			for _, loss := range roundTripLosses(t, c, roundTripStages(c.Text)) {
 				t.Errorf("%s\n  in: %s", loss, c.HTML)
 			}
-			// Both sanitisers' outputs are still safe documents.
+			// Both sanitizers' outputs are still safe documents.
 			assertSafeDOM(t, c.HTML, SanitizeOutboundHTML(c.HTML))
 			assertSafeDOM(t, c.HTML, sanitizeHTMLWithProxy(SanitizeOutboundHTML(c.HTML), nil))
 		})
@@ -413,8 +413,8 @@ func TestEditorRoundTripNamesTheStageThatLostIt(t *testing.T) {
 	}
 }
 
-// The tests above could pass against a sanitiser that keeps everything. These show
-// the matcher can fail: a value that is NOT intact, a missing tag, and the sanitiser's own
+// The tests above could pass against a sanitizer that keeps everything. These show
+// the matcher can fail: a value that is NOT intact, a missing tag, and the sanitizer's own
 // removals, all go red through the same helpers.
 func TestEditorRoundTripCheckCanFail(t *testing.T) {
 	out := parseFragmentNodes(t, `<p><span style="color: rgb(204, 0, 0)">x</span></p>`)
@@ -437,7 +437,7 @@ func TestEditorRoundTripCheckCanFail(t *testing.T) {
 	if len(findMatching(out, roundTripExpect{Tag: "span", Within: "blockquote"}, nil)) != 0 {
 		t.Error("a span outside a blockquote was found inside one")
 	}
-	// What the sanitiser does remove really is gone from its output.
+	// What the sanitizer does remove really is gone from its output.
 	stripped := SanitizeOutboundHTML(`<span style="color:red;background:url(https://tracker.example/p.png)">x</span>`)
 	if strings.Contains(stripped, "tracker.example") {
 		t.Fatalf("control: the url() should be stripped: %s", stripped)

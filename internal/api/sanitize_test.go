@@ -454,7 +454,7 @@ func TestSanitizeHTML(t *testing.T) {
 			// case got it wrong. It used width="50%" height="1" — but 50 is not
 			// ≤ 1, so the case passed whether or not the parser stripped the "%",
 			// and probing found it green with a parser that did. At 1% the two
-			// behaviours finally differ: read as a number it is a 1×1 and gets
+			// behaviors finally differ: read as a number it is a 1×1 and gets
 			// suppressed; read correctly it is "no dimension declared" and renders.
 			//
 			// A percentage is a RESPONSIVE image — the opposite of a beacon — so
@@ -678,7 +678,7 @@ func TestSanitizeHTML(t *testing.T) {
 			// contain a space or start with NBSP), resolved against the app's own
 			// origin. No notWant on purpose: this case exists so the independent
 			// oracle in assertSafeDOM, which allows only http(s), mailto, tel and #
-			// hrefs, is what refuses a relative link if the sanitiser ever keeps one.
+			// hrefs, is what refuses a relative link if the sanitizer ever keeps one.
 			name: "links a browser would read as relative",
 			in: `<a href="java script:alert(1)">a</a>` +
 				`<a href="h t t p://example.com/">b</a>` +
@@ -970,14 +970,14 @@ func TestRemoteContentContract(t *testing.T) {
 
 // The explicit rule, with the backstop taken away from it.
 //
-// The first half is the ordinary behaviour and proves nothing on its own — it
+// The first half is the ordinary behavior and proves nothing on its own — it
 // passes with either lock alive. The second half is the NEGATIVE CONTROL: it
 // puts an `on*` key on allowedAttrs for the duration of the test, so the backstop
 // is now voting to KEEP the handler, and asserts it is dropped anyway. Only the
 // prefix rule can be doing that. Delete the rule and this goes red; that is the
 // whole point of writing it this way.
 func TestEventHandlersAreStrippedByTheirOwnRule(t *testing.T) {
-	// 1. The behaviour. A handler goes, its harmless neighbour stays — the
+	// 1. The behavior. A handler goes, its harmless neighbour stays — the
 	//    second half matters, because "sanitizeAttrs returned nothing" would
 	//    satisfy the first half forever.
 	got := sanitizeAttrs("div", []html.Attribute{
@@ -1490,7 +1490,7 @@ func hasAnyPrefix(s string, prefixes ...string) bool {
 // parser's pre-parse stripping: leading and trailing C0 controls and spaces go,
 // and an interior tab, LF or CR goes; an interior space, an interior control
 // other than those three, and a no-break space do not. The reference is a
-// browser, not our own earlier behaviour.
+// browser, not our own earlier behavior.
 func TestURLClassificationMatchesTheBrowser(t *testing.T) {
 	img := []struct {
 		name string

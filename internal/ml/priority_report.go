@@ -214,7 +214,7 @@ func (t *Trainer) BackfillReplies(ctx context.Context, userID ulid.ULID, c Reply
 	return inserted, nil
 }
 
-// EvalStats is one model's decision stats over a set of labelled examples at
+// EvalStats is one model's decision stats over a set of labeled examples at
 // PriorityGateThreshold, with Wilson 95% lower bounds.
 type EvalStats struct {
 	N, Positives              int
@@ -291,7 +291,7 @@ type ModelReport struct {
 	// would compute and where the leaked flag/correspondence features show.
 	AsOf EvalStats
 	Now  EvalStats
-	// OutOfSample: trained versions only — the examples labelled AFTER the
+	// OutOfSample: trained versions only — the examples labeled AFTER the
 	// snapshot, which it cannot have trained on. Nil for the cold start.
 	OutOfSample *EvalStats
 	InSample    int // examples labelled before the snapshot (possibly trained on)

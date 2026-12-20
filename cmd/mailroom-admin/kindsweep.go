@@ -31,7 +31,7 @@ import (
 // WHAT IT MEASURES, and why not accuracy. Kinds are NOT labels: they are
 // internal machinery that BINDS to the user's own labels (#175 is explicit that
 // kinds must never be user-facing categories). So "did the kind match the label"
-// is the wrong question. The right one is whether a label's hand-labelled mail
+// is the wrong question. The right one is whether a label's hand-labeled mail
 // concentrates on ONE kind strongly enough to offer a binding — which is exactly
 // two numbers:
 //
@@ -294,12 +294,12 @@ type labelDetail struct {
 	// rule a binding actually ships is the other direction — kind => apply label
 	// — whose error rate is 1 - P(label | kind). Promotions read "coverage 77%,
 	// purity 100%, BINDABLE" while `promotional` was the verdict on a third of
-	// the mailbox, so the rule it endorsed would have labelled hundreds of
+	// the mailbox, so the rule it endorsed would have labeled hundreds of
 	// messages the user never touched. rules.Induce has scored exactly this since
 	// #168 and calls it Collateral; this report simply dropped it.
 	Collateral int
 	// Precision is covers/(covers+collateral) — and it is a LOWER BOUND, not an
-	// estimate. Unlabelled mail is not known-negative: the user labelled only a
+	// estimate. Unlabelled mail is not known-negative: the user labeled only a
 	// small share of messages, so most collateral is unjudged rather than wrong.
 	Precision float64
 	bindable  bool

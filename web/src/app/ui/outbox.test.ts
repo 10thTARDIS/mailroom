@@ -339,7 +339,7 @@ describe("a permanently failed send", () => {
     expect(outboxRows({ [S2]: sent }, {}, {}, NOW)).toHaveLength(0);
   });
 
-  // ⚠ THE OTHER CONTROL. A cancelled send did not go and never will, but it is
+  // ⚠ THE OTHER CONTROL. A canceled send did not go and never will, but it is
   // not a failure and must not be reported as one.
   it("does NOT list a cancelled send", () => {
     const cancelled = submission({

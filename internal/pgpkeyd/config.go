@@ -24,7 +24,7 @@ const (
 	// application's master key, and never mounted into the application's
 	// container (ADR-024).
 	EnvRootKeyFile = "MAILROOM_PGP_ROOT_KEY_FILE"
-	// EnvDatabaseURL is the mailroom_app DSN, honouring the _FILE indirection
+	// EnvDatabaseURL is the mailroom_app DSN, honoring the _FILE indirection
 	// the rest of the stack uses. Keys live in app.user_keys under RLS, so the
 	// crypto process needs a database — see the note on Config.DatabaseURL for
 	// what that costs.
@@ -58,7 +58,7 @@ type Config struct {
 	//
 	// ⚠ This is a REQUIRED field and there is deliberately no fallback. An
 	// unset DSN could plausibly degrade to the in-memory vault, and that would
-	// be the worst behaviour available: keys would appear to be created, would
+	// be the worst behavior available: keys would appear to be created, would
 	// vanish on restart, and — because MemoryVault does not filter by owner —
 	// would lose the database's half of the cross-user isolation at the same
 	// time. All silently, on a process that reports itself healthy. Fail closed.
@@ -129,7 +129,7 @@ func envOr(name, fallback string) string {
 	return fallback
 }
 
-// envFileOr reads NAME, honouring the NAME_FILE Docker-secret indirection the
+// envFileOr reads NAME, honoring the NAME_FILE Docker-secret indirection the
 // rest of the stack uses. As of #537, deploy/compose.yml no longer composes a
 // password-bearing DSN onto a shared volume: EnvDatabaseURL carries no
 // password of its own, and FromEnv injects one separately from the file named

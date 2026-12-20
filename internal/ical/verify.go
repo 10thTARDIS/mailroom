@@ -12,10 +12,10 @@ import (
 // IS THIS CALENDAR MESSAGE REALLY FROM WHO IT SPEAKS FOR? (#725 security review)
 //
 // A CANCEL or a higher-SEQUENCE REQUEST changes what the user is shown about
-// OTHER messages: the genuine invitation's card goes "cancelled" or "out of
+// OTHER messages: the genuine invitation's card goes "canceled" or "out of
 // date". A UID is not a secret (it is in every copy of the invitation, and
 // every attendee has one), and ORGANIZER is a string the sender typed. So
-// matching on (UID, organiser) alone let anybody who had seen an invitation
+// matching on (UID, organizer) alone let anybody who had seen an invitation
 // cancel it on the card. Verified is the gate a message must pass before it
 // may affect another message's card.
 //
@@ -34,9 +34,9 @@ import (
 // unparsable fields included). With two, which author a receiving MTA's DMARC
 // verdict was about is unknowable from here, and From() picks among them.
 //
-// ⚠ THE Sender HEADER IS NOT HONOURED, deliberately, though RFC 6047 §3 lets
-// an organiser's delegate (an assistant) send on their behalf with the
-// organiser in From or the delegate in Sender. DMARC authenticates the From
+// ⚠ THE Sender HEADER IS NOT HONORED, deliberately, though RFC 6047 §3 lets
+// an organizer's delegate (an assistant) send on their behalf with the
+// organizer in From or the delegate in Sender. DMARC authenticates the From
 // DOMAIN, never the Sender mailbox, so accepting "Sender = ORGANIZER" would
 // let anyone at the From's domain — or any mailbox there at all — forge a
 // cancellation for any colleague's meeting. A delegated message therefore

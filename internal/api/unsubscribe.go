@@ -98,7 +98,7 @@ func parseListUnsubscribe(raw string) *unsubscribeTargets {
 			}
 		case strings.HasPrefix(lower, "https://"):
 			// FIRST https entry wins. Senders list the human-facing preference
-			// centre first and machine endpoints after it; picking the first is
+			// center first and machine endpoints after it; picking the first is
 			// both what other clients do and the one likeliest to explain itself
 			// to a person.
 			if out.URL == "" && validUnsubscribeURL(entry) {

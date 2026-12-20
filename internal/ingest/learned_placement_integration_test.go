@@ -9,7 +9,7 @@ package ingest
 // filed there at ingest, with every safeguard the "act
 // immediately" choice made mandatory. Each test drives the real ingest path
 // and the real Re-file write (store.ApplyEmailUpdate, the path Email/set
-// takes), never a hand-written label row where the behaviour under test is
+// takes), never a hand-written label row where the behavior under test is
 // the one that writes it.
 
 import (
@@ -31,7 +31,7 @@ var lpUID atomic.Int64
 
 func init() { lpUID.Store(70_000) }
 
-// lpAreas materialises the default area plan and returns name -> area.
+// lpAreas materializes the default area plan and returns name -> area.
 func (f *fixture) lpAreas(t *testing.T) map[string]store.AreaView {
 	t.Helper()
 	ctx := context.Background()

@@ -287,7 +287,7 @@ function FolderRow({
  *
  * REAL RADIOS IN A REAL FIELDSET, with the legend as the question. The cards are
  * clickable and the chosen one is marked, but the marking is a word and a border,
- * never colour alone: `aria-checked` comes free from the input, and the "chosen"
+ * never color alone: `aria-checked` comes free from the input, and the "chosen"
  * class only thickens what is already there.
  */
 function FeedDecisionCards({

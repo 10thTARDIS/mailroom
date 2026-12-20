@@ -65,7 +65,7 @@ type AuthResults struct {
 	// most risks misrepresenting as "verified".
 	Present bool
 	// Results maps method -> set of result keywords seen for it, for the
-	// three methods modelled (AuthMethods).
+	// three methods modeled (AuthMethods).
 	Results map[string]map[string]bool
 	// Clauses is every result clause, every method, in header order, each
 	// with its OWN properties (#714): what DMARCPassFor reads.
@@ -264,7 +264,7 @@ func allDigits(s string) bool {
 func AuthservIDOf(headerValue string) string { return authservIDOf(headerValue) }
 
 // IsTrustedAuthservID reports whether id (as AuthservIDOf returns it) is one
-// of trusted, under the same normalisation the trusted parses use.
+// of trusted, under the same normalization the trusted parses use.
 func IsTrustedAuthservID(id string, trusted []string) bool {
 	return id != "" && trustedSet(trusted)[normalizeAuthservID(id)]
 }

@@ -6,8 +6,8 @@ import "testing"
 
 // ⚠ EVERY STRING IN THIS TABLE IS A REAL CLAMD REPLY, captured from
 // clamav/clamav:latest on 2026-09-01 — not invented from documentation. That
-// matters because ADR-027 §5a's whole point is that the documented behaviour
-// and the actual behaviour differ: stock clamd returns plain OK for an
+// matters because ADR-027 §5a's whole point is that the documented behavior
+// and the actual behavior differ: stock clamd returns plain OK for an
 // encrypted archive, and only reports it once AlertEncrypted is enabled.
 func TestParseResponseMapsRealClamdReplies(t *testing.T) {
 	for _, tc := range []struct {
@@ -44,7 +44,7 @@ func TestParseResponseMapsRealClamdReplies(t *testing.T) {
 			want: Unknown,
 		},
 		{
-			// A protocol we do not recognise must never read as clean.
+			// A protocol we do not recognize must never read as clean.
 			name: "unrecognised", resp: "stream: something entirely new",
 			want: Unknown,
 		},
@@ -126,7 +126,7 @@ func TestSignatureOfStripsTheWireFraming(t *testing.T) {
 }
 
 // An oversize attachment must never reach the daemon: the pre-check is what
-// keeps the common case off the wire, and what makes the behaviour independent
+// keeps the common case off the wire, and what makes the behavior independent
 // of whether our limit matches clamd's.
 func TestScanRefusesOversizeWithoutContactingTheDaemon(t *testing.T) {
 	// Address is deliberately unroutable. If Scan tried to dial it, this test

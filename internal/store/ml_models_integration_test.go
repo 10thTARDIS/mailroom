@@ -8,7 +8,7 @@ package store
 // source (mailroom#35). Proves: version assignment + parent lineage, the
 // one-active DB invariant (activating a version deactivates the prior one, and
 // the partial unique index ml_models_one_active never lets two be active),
-// rollback validation, Prune's keep-N + always-active behaviour with unreferenced-
+// rollback validation, Prune's keep-N + always-active behavior with unreferenced-
 // blob reporting, ListFeedbackEvents time-ordering, and cross-user isolation.
 // Runs against the throwaway Postgres from scripts/integration-test.sh; skips
 // when absent.

@@ -196,7 +196,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
   // Enter picks the thing the user did not look at.
   useEffect(() => setActive(-1), [value, caret]);
 
-  // LIVE RESULTS (#724): a pending live search, cancelled by the next keystroke, by
+  // LIVE RESULTS (#724): a pending live search, canceled by the next keystroke, by
   // Enter (which runs the search itself), by clearing, and by unmounting.
   const liveTimer = useRef<number | undefined>(undefined);
   const cancelLive = (): void => {

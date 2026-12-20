@@ -570,7 +570,7 @@ func TestSweepSessions(t *testing.T) {
 
 // The structural half of the sweep probe: the owner policies exist, and the
 // SELECT one is what lets the DELETE see anything. TestSweepSessions is the
-// behavioural half (with the SELECT policy removed it goes red: every count is 0
+// behavioral half (with the SELECT policy removed it goes red: every count is 0
 // and every row survives, a zero-row "success").
 func TestSweepSessionsOwnerPolicies(t *testing.T) {
 	h := newHarness(t)

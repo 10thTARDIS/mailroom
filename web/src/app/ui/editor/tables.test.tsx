@@ -25,7 +25,7 @@ afterEach(async () => {
   m = null;
 });
 
-/** A style string as the DOM re-serialises it (jsdom, like a browser, parses shorthand values). */
+/** A style string as the DOM re-serializes it (jsdom, like a browser, parses shorthand values). */
 function styleText(css: string): string {
   const probe = document.createElement("div");
   probe.setAttribute("style", css);
@@ -265,7 +265,7 @@ describe("what a table writes: mail-client HTML", () => {
     await typeInto(m, "H");
     const doc = new DOMParser().parseFromString(m.html(), "text/html");
     const table = doc.querySelector("table")!;
-    // (Compared through the style object, since jsdom re-serialises shorthand values.)
+    // (Compared through the style object, since jsdom re-serializes shorthand values.)
     const want = styleText;
     expect(table.getAttribute("style")).toBeTruthy();
     expect((table as HTMLElement).style.cssText).toBe(want(TABLE_STYLE));

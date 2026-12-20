@@ -15,7 +15,7 @@ package main
 // thing here" is not "the signature checks out".
 //
 // So this is the measurement that closes increment 5, and it is READ-ONLY. It
-// writes nothing, stores no verdict, and changes no behaviour — per the
+// writes nothing, stores no verdict, and changes no behavior — per the
 // report-before-the-fix rule. What a verdict should DO (show a badge, gate a
 // display, feed triage) is a separate decision that wants this number first.
 //

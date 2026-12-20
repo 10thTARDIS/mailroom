@@ -113,7 +113,7 @@ func (r *Runner) DrainAccount(ctx context.Context, userID, accountID ulid.ULID, 
 		// That is not hypothetical: it is what this function did on first
 		// writing, and the probe caught it. Deleting the guard left
 		// TestIngestOnlyNeverDials passing, because the mode was being enforced
-		// by an accident of variable initialisation.
+		// by an accident of variable initialization.
 		pending, err = tx.PendingIntentCount(ctx, accountID)
 		return err
 	}); err != nil {

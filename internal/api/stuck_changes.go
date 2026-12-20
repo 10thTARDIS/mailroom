@@ -31,7 +31,7 @@ import (
 // UserTx, so another user's intents read as notFound. Neither appends a
 // change_log row: stuck changes are operational telemetry, not a JMAP-synced
 // object (store/writeback.go), and nothing a client syncs moves. Retry still
-// honours the writeback switches (store.RetryStuckIntents).
+// honors the writeback switches (store.RetryStuckIntents).
 
 type stuckArgs struct {
 	AccountID     string    `json:"accountId"`

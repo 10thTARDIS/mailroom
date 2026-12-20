@@ -213,7 +213,7 @@ var reKeywordConst = regexp.MustCompile(`export const (KEYWORD_[A-Z]+)\s*=\s*"([
 // server's parseEmailPatch switches on them (#528).
 //
 // A drifted atom does not fail loudly. setKeyword's `default:` arm treats any
-// name it does not recognise as a label atom or a RAW keyword, so a client that
+// name it does not recognize as a label atom or a RAW keyword, so a client that
 // sent `keywords/$Junk: null` would get success, a change_log row and a
 // writeback intent — and the message would stay in Junk. That is #351's exact
 // shape, where "Not junk" reported success and changed nothing because $junk had

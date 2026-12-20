@@ -48,7 +48,7 @@ func TestLiveIdleExistsNotification(t *testing.T) {
 	// Drain Junk to a clean baseline via the appender (the idler is about to be
 	// tied up in IDLE), and again on cleanup so the mailbox is left empty. Each
 	// call opens its OWN short context: the cleanup runs after the test's ctx has
-	// been cancelled, so it must not depend on it.
+	// been canceled, so it must not depend on it.
 	drain := func() {
 		dctx, dcancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer dcancel()

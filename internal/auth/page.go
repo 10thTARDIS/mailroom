@@ -42,7 +42,7 @@ import (
 // same rules: solid opaque surfaces (NO transparencies), light + dark with
 // system-follow AND a manual override that persists into the app (it writes the
 // same localStorage key app/prefs.ts reads), responsive, keyboard-navigable,
-// screen-reader-labelled, high-contrast aware.
+// screen-reader-labeled, high-contrast aware.
 //
 // # Refused logins
 //

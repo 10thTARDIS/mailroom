@@ -452,7 +452,7 @@ describe("viewForRoute — the one table onto the query layer", () => {
   });
 
   it("narrows EVERY list route to the account, not only the plain ones (#375)", () => {
-    // This is the behaviour that changed. `acct` used to be honoured only where
+    // This is the behavior that changed. `acct` used to be honored only where
     // nothing else narrowed the list, because a per-account view WAS the search
     // `account:<id>` and the server has no filter operators to intersect it
     // with a role, tab or label. `inAccount` is a structured condition on the
@@ -521,7 +521,7 @@ describe("viewForRoute — the one table onto the query layer", () => {
       { page: "all", area: AREA, acct: ACC },
       { page: "all", label: LBL },
       { page: "view", view: { kind: "starred" }, acct: ACC },
-      // `#/inbox` is the documented canonicalisation exception above — the role
+      // `#/inbox` is the documented canonicalization exception above — the role
       // view and the inbox PAGE are the same URL — so it is checked for the
       // view it resolves to, not for the route shape it comes back as.
       { page: "inbox", tab: null, acct: ACC },

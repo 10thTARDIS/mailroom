@@ -61,7 +61,7 @@ func TestSplitRecoversExactlyWhatWasSigned(t *testing.T) {
 				t.Fatalf("SplitSigned: %v", err)
 			}
 
-			// THE ASSERTION. Canonicalising what Split recovered must reproduce
+			// THE ASSERTION. Canonicalizing what Split recovered must reproduce
 			// the bytes Sign handed the signer, exactly.
 			if got := Canonicalize(parts.Entity); !bytes.Equal(got, canonical) {
 				t.Errorf("recovered entity does not canonicalise to what was signed\n"+
@@ -78,7 +78,7 @@ func TestSplitRecoversExactlyWhatWasSigned(t *testing.T) {
 	}
 }
 
-// TestSplitSurvivesLineEndingRewriting is the case RFC 3156 canonicalisation
+// TestSplitSurvivesLineEndingRewriting is the case RFC 3156 canonicalization
 // exists for. An MTA that rewrote CRLF to LF must not defeat verification one
 // step before it would have worked.
 func TestSplitSurvivesLineEndingRewriting(t *testing.T) {

@@ -76,7 +76,7 @@ func TestChangesAtFloorSucceedsBelowFloorFails(t *testing.T) {
 // So the guard here is structural, not a passing test that could go stale
 // silently: Changes() has exactly one `tx.tx.Query` call in its body (see the
 // function above), full stop. TestChangesAtFloorSucceedsBelowFloorFails is the
-// behavioural half — it fails if that one query's floor/state logic ever
+// behavioral half — it fails if that one query's floor/state logic ever
 // regresses — and the doc comment on Changes() is the other half, aimed at the
 // next person tempted to "simplify" it back into three round trips. Writing a
 // concurrency test that could not actually observe the old race (because

@@ -49,7 +49,7 @@ export type DropTarget =
    * areas' own labels out and the target's in (core/refile.ts), as Re-file does. */
   | { kind: "area"; areaId: string; labelId: string };
 
-/** The ids a drag is carrying, serialised for the DataTransfer. */
+/** The ids a drag is carrying, serialized for the DataTransfer. */
 export interface DragPayload {
   ids: string[];
 }
@@ -64,13 +64,13 @@ export function dragSet(draggedId: string, selected: Iterable<string>): string[]
   return [draggedId];
 }
 
-/** Serialises a payload for `DataTransfer.setData`. */
+/** Serializes a payload for `DataTransfer.setData`. */
 export function encodeDrag(ids: string[]): string {
   return JSON.stringify({ ids });
 }
 
 /**
- * Reads a payload back, returning [] for anything it does not recognise.
+ * Reads a payload back, returning [] for anything it does not recognize.
  *
  * TOTAL BY DESIGN: this parses a string that reached us through the platform's clipboard
  * machinery, so it can be absent, truncated, or something another application put there.
@@ -144,7 +144,7 @@ export interface InboxDropPlan {
  * The rule now follows WHERE THE DRAG STARTED, and within a view that is not a role, WHAT
  * EACH MESSAGE IS:
  *
- *   - from Trash: untrash, unchanged. Trash's restore is its own deliberate behaviour (it
+ *   - from Trash: untrash, unchanged. Trash's restore is its own deliberate behavior (it
  *     restores to Archive and the toast says so) and is not what this issue is about.
  *   - otherwise, a message in Junk: notJunk — clear the verdict AND move it, so a provider
  *     that tags junk sees the ham signal too. That includes a junk message dragged out of a

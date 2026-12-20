@@ -89,7 +89,7 @@ var _ imapsync.SyncSession = (*fakeCredentialCheckSession)(nil)
 
 // acceptingDialer returns a Dialer that succeeds only for the given
 // username/password (an IMAP LOGIN failure otherwise) — a real server's
-// behaviour, faked at the onboarding seam.
+// behavior, faked at the onboarding seam.
 func acceptingDialer(wantUsername, wantPassword string) onboarding.Dialer {
 	return func(_ context.Context, cfg imapsync.Config) (imapsync.ReadSession, error) {
 		if cfg.Username != wantUsername || cfg.Password != wantPassword {

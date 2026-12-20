@@ -867,7 +867,7 @@ func flagDelta(add bool, v string) (a, r []string) {
 //
 // The store enqueues one such intent per mailbox it knows a copy in, and on
 // Gmail the All Mail copy and the Drafts copy are the SAME message, so the
-// second of the pair finds nothing. Within one pass that is recognised
+// second of the pair finds nothing. Within one pass that is recognized
 // (gmailRetired) and applied as done; across passes it is the #268 rule — an
 // empty search is a failure — that holds.
 func (e *Engine) applyGmailHeaderExpunge(ctx context.Context, in store.Intent, p intentPayload, w IMAPWriter, g GmailWriter, st *pass) error {

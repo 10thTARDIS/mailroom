@@ -347,7 +347,7 @@ let axeVersion = "?";
 // bottom of the range rather than on a point estimate nobody re-reads.
 //
 // Set `A11Y_CONTRAST_REPORT=1` to measure instead of gate: every failure is
-// printed and grouped by class + colour pair at the end of the run, which is how
+// printed and grouped by class + color pair at the end of the run, which is how
 // this file was written in the first place (CLAUDE.md: build the report before the
 // fix). CI never sets it, and a run with it set marks its own final line so a
 // report can never be read as a pass.
@@ -373,7 +373,7 @@ function parseAllow(text) {
 const ALLOW = parseAllow(fs.readFileSync("/tmp/a11y-contrast.allow", "utf8"));
 const CONTRAST_REPORT = process.env["A11Y_CONTRAST_REPORT"] === "1";
 const PREFS_SET_DELAY_MS = Number(process.env["A11Y_PREFS_SET_DELAY_MS"] || "0");
-/** Every AAA failure seen in a reporting run, grouped by class + colour pair. */
+/** Every AAA failure seen in a reporting run, grouped by class + color pair. */
 const contrastReport = new Map();
 
 // ---------------------------------------------------------------------------
@@ -630,7 +630,7 @@ async function waitForDesk(page) {
 }
 
 /** The accessible node for one selector, via puppeteer's own snapshot: role,
- * name, value and the states it serialises (selected, expanded, focused,
+ * name, value and the states it serializes (selected, expanded, focused,
  * valuetext, valuemin/max). */
 async function axSnapshot(page, selector) {
   const handle = await page.$(selector);
@@ -1006,7 +1006,7 @@ async function axeContrastAAA(page, surface, theme) {
   }
 }
 
-/** What a reporting run prints at the end: one line per class + colour pair, with
+/** What a reporting run prints at the end: one line per class + color pair, with
  * the WORST ratio seen for it — which is the number an allowlist entry's floor has
  * to sit at or below. */
 function printContrastReport() {
@@ -1171,7 +1171,7 @@ async function chooseRowLayout(page, value) {
 
 /** The five-step control (a radio group), clicked
  *  because a click is what puppeteer can do without inventing a drag. The
- *  slider's own keyboard behaviour is unit-tested (web/src/app/
+ *  slider's own keyboard behavior is unit-tested (web/src/app/
  *  prefs.readingComfort.test.ts); what this lane is for is the RESULT. */
 async function chooseTextSize(page, size) {
   await gotoHash(page, "#/settings/appearance");
@@ -1405,7 +1405,7 @@ const SURFACES = [
     },
   },
   {
-    // THE COMPOSER'S COLOUR PALETTES AND FONT LIST (ADR-051 beta 2). Each is the
+    // THE COMPOSER'S COLOR PALETTES AND FONT LIST (ADR-051 beta 2). Each is the
     // formatting bar with one control IN USE: the palette is a row of named
     // swatches that exists only while open, and the font select is focused (a
     // native list is drawn by the browser, outside the DOM axe reads). The
@@ -1737,7 +1737,7 @@ async function openFixtureDrawerTab(page) {
  *   * assertAttachmentThreadSingle(): the in-run control, asserted when the
  *     reading pane is about to be linted. If any path leaves a second message
  *     behind, the run fails HERE with the message count, instead of passing
- *     with a different pane or failing later on a colour nobody drew on purpose.
+ *     with a different pane or failing later on a color nobody drew on purpose.
  *
  * Chosen over forwarding a dedicated fixture message: that would be a fourteenth
  * message, and every count this lane prints and asserts (the desk's sections,
@@ -4486,7 +4486,7 @@ async function keyLifecycleSurfaces(page, cdp) {
 //
 // The fixture: Ada saved by hand (the lane's own sender), the Grand Theatre's
 // list address blocked to Trash and never saved — the merge candidate, so the
-// preview has a block to carry over. The merge is CANCELLED: later steps (the
+// preview has a block to carry over. The merge is CANCELED: later steps (the
 // phone-width pass) measure these same views.
 
 async function contactsJmap(page, calls) {
@@ -5535,7 +5535,7 @@ async function glyphButtonsAreWords(page, cdp) {
       // layout is not in the accessibility tree either, so CDP answers with an
       // ignored node and no name — which this check would read as "announced as
       // its glyph". The desk's ☰ is exactly that: `display: none` above the phone
-      // breakpoint, perfectly well labelled, and the first version of this check
+      // breakpoint, perfectly well labeled, and the first version of this check
       // reported it as a defect. What is not announced cannot be misannounced.
       if (b.getClientRects().length === 0) continue;
       if (getComputedStyle(b).visibility === "hidden") continue;
@@ -6935,7 +6935,7 @@ async function composerEditorSurfaces(page, cdp) {
     const bad = root.querySelectorAll("script, style, iframe, object, embed, form, input, svg, meta, link, img:not(.ProseMirror-separator)");
     const attrs = [];
     // A style attribute is allowed on a span or a paragraph, and only as the editor
-    // writes it: a colour, a family or size from the lists, or a margin-left in em.
+    // writes it: a color, a family or size from the lists, or a margin-left in em.
     // (Written out here, not read from the app, so a loosened gate cannot loosen
     // this check with it.)
     const OWN = /^(?:(?:color|background-color): (?:#[0-9a-f]{6}|rgb\(\d{1,3}, \d{1,3}, \d{1,3}\))|font-family: (?:Arial, Helvetica, sans-serif|Georgia, ["']Times New Roman["'], serif|["']Courier New["'], Courier, monospace|Verdana, Geneva, sans-serif)|font-size: (?:12|18|24)px|margin-left: (?:2|4|6|8|10|12)em)$/;
@@ -6976,7 +6976,7 @@ async function composerEditorSurfaces(page, cdp) {
   if (afterPaste.length) fail("CSP violations after the paste: " + JSON.stringify(afterPaste));
 
   // ---- pasted STYLES in the real parser (ADR-051 beta 2) -----------------------
-  // Colour, highlight, family, size and indent now travel. A listed value is kept
+  // Color, highlight, family, size and indent now travel. A listed value is kept
   // (so this cannot pass by dropping everything); a url(), a size off the list and a
   // negative margin are not, and the words stay.
   await pasteHtml(
@@ -7034,7 +7034,7 @@ async function composerEditorSurfaces(page, cdp) {
   // What jsdom cannot answer: the controls' names and unavailable state in the
   // accessibility tree, the caret moving between cells with the arrow keys (jsdom
   // has no layout), Tab leaving from the last cell without adding a row, and the
-  // style attributes exactly as the editor writes them (jsdom re-serialises them).
+  // style attributes exactly as the editor writes them (jsdom re-serializes them).
   const TABLE_ONLY = ["Add row above", "Add row below", "Add column left", "Add column right", "Delete row", "Delete column", "Header row", "Delete table"];
   // THE TABLE TOOLS ARE IN MORE, under a Table heading, ONLY WHILE THE CURSOR IS IN A
   // TABLE (#162). Outside one they are not offered at all; inside they are menu
@@ -7079,8 +7079,8 @@ async function composerEditorSurfaces(page, cdp) {
   expectControls(await controlState(), true, true, "inside a table");
 
   // (Tiptap writes a style as the browser's own "prop: value;" text, so the fixed
-  // #999 reads back as rgb(153, 153, 153): the same colour. Compared declaration by
-  // declaration, with the colour in that form.)
+  // #999 reads back as rgb(153, 153, 153): the same color. Compared declaration by
+  // declaration, with the color in that form.)
   const written = await page.evaluate(() => {
     const t = document.querySelector("section.compose .editor-surface table");
     const cells = [...t.querySelectorAll("td, th")];
@@ -8013,7 +8013,7 @@ async function phoneWidthSurfaces(page, contactIds) {
  *   * no ancestor that clips (overflow other than visible) cuts it;
  *   * when it is taller than its box it scrolls INSIDE itself (overflow-y auto or
  *     scroll), and after scrolling to the end its LAST item is on screen and is
- *     the topmost element at its centre — not under the bottom bar or toolbar;
+ *     the topmost element at its center — not under the bottom bar or toolbar;
  *   * the same for its first item before scrolling.
  *
  * Extra areas are created first (and destroyed after) so the Re-file and Move
@@ -8178,7 +8178,7 @@ async function phoneMenusSurfaces(page) {
     },
     {
       // The composer's More menu (#162): strike, code, picture, table, clear
-      // formatting, undo and redo, colours, indent... a long menu hung from a bar
+      // formatting, undo and redo, colors, indent... a long menu hung from a bar
       // near the top of a short screen.
       name: "composer-more",
       hash: "#/inbox/all",
@@ -8421,7 +8421,7 @@ async function phoneMenusSurfaces(page) {
 // WHAT IT MEASURES. At 1440, 1024, 768, 390 and 320 px, for each toolbar — the
 // composer's formatting bar, its Send row (new message, and a reply, which has
 // Send & archive), the reading toolbar, the desk's selection toolbar and the top
-// bar — the controls' vertical centres are clustered: more than one cluster is a
+// bar — the controls' vertical centers are clustered: more than one cluster is a
 // second line. And the row's own scrollWidth against its clientWidth: a row that
 // stayed on one line by running past its edge fails too.
 //
@@ -9202,7 +9202,7 @@ async function rescanOnOpenStep(page) {
 //   * the prompt's sentences removed          -> the wording check goes red
 //   * the group's accessible name removed     -> the tree check goes red
 //   * a nameless button added to the prompt   -> axe's button-name goes red here
-//   * the sentence's colour made pale         -> axe's color-contrast goes red here
+//   * the sentence's color made pale         -> axe's color-contrast goes red here
 // plus the same wording control on the composer's switch.
 
 const KC = JSON.parse(fs.readFileSync("/tmp/keychange.json", "utf8"));
@@ -10112,7 +10112,7 @@ async function learnedSenderSurfaces(page, cdp) {
   await control("learned-axe-contrast", async () => {
     // The card floats over the message, and axe cannot resolve a background it
     // overlaps (it reports "incomplete" rather than a violation), so the sentence
-    // gets a plain white box of its own: pale grey on white is 1.7:1, a defect
+    // gets a plain white box of its own: pale gray on white is 1.7:1, a defect
     // axe can and must measure.
     await page.evaluate((sel) => {
       const p = document.querySelector(sel + " p[aria-live]");
@@ -10798,7 +10798,7 @@ async function main() {
     await waitForDesk(page);
 
     // The sender card's Learned sorting section and Settings' status block (#167).
-    // BEFORE the matrix: it is read-only (the Forget question is cancelled, never
+    // BEFORE the matrix: it is read-only (the Forget question is canceled, never
     // confirmed, and nothing is trusted or untrusted), it needs no other step's
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
@@ -10829,7 +10829,7 @@ async function main() {
         // ⚠ RE-ASSERTED PER SURFACE, because every surface now starts from a cold
         // document and a theme that failed to survive the reload would make this
         // pass lint the light palette while its lines say "dark". One attribute
-        // read is cheap; a whole theme's results being about the wrong colours is
+        // read is cheap; a whole theme's results being about the wrong colors is
         // not detectable afterwards.
         const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
         if (shown !== theme.expect) {

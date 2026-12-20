@@ -870,7 +870,7 @@ func TestDeleteLabelAppendsAnEmailChangeRowAndEnqueuesWriteback(t *testing.T) {
 // perfectly good rule look catastrophic — the case RemovalIsUndo exists for.
 //
 // This is the control on the fix above: it proves the fan-out reuses
-// ApplyEmailUpdate WITHOUT also inheriting the behaviour that would be wrong here.
+// ApplyEmailUpdate WITHOUT also inheriting the behavior that would be wrong here.
 func TestDeleteLabelDoesNotManufactureRuleCorrections(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()

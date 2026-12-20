@@ -68,7 +68,7 @@ const forwardedEncrypted = "From: a@example.com\r\nSubject: fwd\r\nMIME-Version:
 	"Content-Disposition: attachment; filename=\"r.pdf\"\r\n\r\n%PDF-1.4\r\n" +
 	"--o\r\nContent-Type: message/rfc822\r\n\r\n" + encryptedBody + "\r\n--o--\r\n"
 
-// Labelled signed-data, but the label is the sender's word (#405).
+// Labeled signed-data, but the label is the sender's word (#405).
 const opaqueSigned = "From: a@example.com\r\nSubject: s\r\nMIME-Version: 1.0\r\n" +
 	"Content-Type: application/pkcs7-mime; smime-type=signed-data; name=smime.p7m\r\n" +
 	"Content-Transfer-Encoding: base64\r\n\r\nMIIDVgYJKoZIhvcNAQcC\r\n"

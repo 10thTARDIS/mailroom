@@ -3,7 +3,7 @@
 
 // A DESTROYED EDITOR HANDED TO THE COMPOSER. Tiptap can hand over an instance it
 // has already destroyed while it rebuilds one (an identity change remounts the
-// editor as a reply opens). The composer read it to normalise the quote seed, which
+// editor as a reply opens). The composer read it to normalize the quote seed, which
 // threw "Cannot read properties of null (reading 'cached')" and took the reply
 // composer down intermittently. Here a stand-in editor hands over a destroyed
 // instance first and a live one after: the composer must survive and send.

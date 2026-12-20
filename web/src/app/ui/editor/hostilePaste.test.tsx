@@ -367,7 +367,7 @@ describe("a paste during IME composition", () => {
 
 // ---- pasted styles (ADR-051 beta 2) ---------------------------------------
 //
-// Colour, highlight, font family, font size and indent are values copied from
+// Color, highlight, font family, font size and indent are values copied from
 // markup the user pasted. Each hostile one must leave the TEXT and lose the VALUE:
 // absent from getHTML(), absent from the live DOM's style attributes, and the
 // mark not applied at all (no empty span, no stray style). The values are built

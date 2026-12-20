@@ -18,7 +18,7 @@ import (
 //
 // READ-ONLY. It verifies in-process (internal/dkimverify) the messages the
 // --no-ar walk already classifies, in the SAME corpus walk: no second pass over
-// the blobs. Nothing is stored and no behaviour changes.
+// the blobs. Nothing is stored and no behavior changes.
 //
 //	NOAR     every message in the NOAR population is verified;
 //	CONTROL  every Nth CONTROL message (--dkim-sample, default 20) is verified

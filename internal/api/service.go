@@ -365,7 +365,7 @@ type API struct {
 	// store is configured: /jmap/download then finds nothing and /jmap/upload
 	// says so.
 	blobs BlobStore
-	// baseCtx bounds long-lived handlers (the EventSource stream). Cancelling it
+	// baseCtx bounds long-lived handlers (the EventSource stream). Canceling it
 	// — main cancels it on SIGINT/SIGTERM — makes every open push connection
 	// unwind at once, so graceful shutdown is not held hostage by them.
 	baseCtx context.Context
@@ -380,7 +380,7 @@ type API struct {
 	// dispatch takes no timings at all.
 	onTiming func(RequestTiming)
 	// remoteAsks records one-off "show remote content" clicks so the proxy can
-	// honour §3c's second clause. Nil when the proxy is off.
+	// honor §3c's second clause. Nil when the proxy is off.
 	remoteAsks *remoteRequests
 	// proxy serves GET /jmap/proxy and, when enabled, makes bodyValues park a
 	// same-origin proxy reference INSTEAD of the sender's URL (ADR-026 §3b).
@@ -440,7 +440,7 @@ type API struct {
 	// writebackNudge asks the sync runner to drain this user's queued writeback
 	// intents now rather than at the next scheduled pass (#581). Nil means no
 	// runner is wired (tests, a read-only deployment): the intents then simply
-	// wait for the poll, which is the behaviour every release before this had.
+	// wait for the poll, which is the behavior every release before this had.
 	//
 	// ⚠ It must NOT block the response. The installed implementation returns
 	// immediately and does the work on its own goroutines under the runner's
@@ -539,7 +539,7 @@ func (a *API) SetScanner(sc ScannerHealth) { a.scanner = sc }
 
 // SetWritebackNudge installs the "drain the writeback queue now" signal (#581).
 // Wired in cmd/mailroom once the sync runner exists; nil leaves the pre-#581
-// behaviour, where a user's action reaches the provider at the next poll.
+// behavior, where a user's action reaches the provider at the next poll.
 func (a *API) SetWritebackNudge(f func(userID ulid.ULID)) { a.writebackNudge = f }
 
 // nudgeWriteback signals the runner, if one is wired. Safe to call on every

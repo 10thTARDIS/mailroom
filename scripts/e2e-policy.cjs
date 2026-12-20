@@ -87,7 +87,7 @@ function stringConst(src, name, what) {
  * The residue check at the end is the fail-closed part: if the expression grows
  * a function call, a raw backtick string or an identifier nobody told us about,
  * this throws rather than silently returning the literals it happened to
- * recognise — which would be a policy with directives missing. */
+ * recognize — which would be a policy with directives missing. */
 function goConcatConst(src, name, idents, what) {
   const lines = src.split(/\r?\n/);
   let i = lines.findIndex((l) => new RegExp("^const\\s+" + name + "\\s*=").test(l));

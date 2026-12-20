@@ -70,7 +70,7 @@ describe("candidateKey — accepting the same proposal twice is one rule", () =>
   it("treats a bare leaf and a single-child group as ONE rule", () => {
     // The inducer emits a BARE LEAF for a one-conjunct hypothesis while the editor
     // always wraps, and #446's proposals are mostly that shape — so this is the
-    // case a second canonicaliser would get wrong, and the reason this keys on
+    // case a second canonicalizer would get wrong, and the reason this keys on
     // core/ruleIdentity's own conditionKey rather than a fresh walk.
     const bare: RuleCondition = { field: "fromDomain", op: "equals", value: "creators.example" };
     expect(candidateKey({ all: [bare] }, "Creators")).toBe(candidateKey(bare, "Creators"));

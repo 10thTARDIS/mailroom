@@ -18,7 +18,7 @@
 //
 // * UNREAD LEADS because it is the fact that decides whether the reader cares
 //   about the rest, and because it is the one the SCREEN states by weight alone
-//   (`.desk-row.is-unread` is bold plus a dot — shape, not colour, but neither is
+//   (`.desk-row.is-unread` is bold plus a dot — shape, not color, but neither is
 //   a word). "Read" is not stated: the absence of "Unread" is the honest form,
 //   and a client that said "Read" on nine rows out of ten would be padding every
 //   announcement with the least interesting thing about it.
@@ -79,9 +79,9 @@ export interface RowNameInput {
    * Which account this arrived on, when the row shows the account DOT — and null
    * whenever it does not (one account, or a desk scoped to one).
    *
-   * ⚠ THE DOT IS A COLOUR AND NOTHING ELSE. It had an `aria-label` on a bare
+   * ⚠ THE DOT IS A COLOR AND NOTHING ELSE. It had an `aria-label` on a bare
    * `<span>`, which ARIA does not require anyone to expose, so the account was the
-   * one fact on the row carried by hue alone (tokens.css: never colour alone). It
+   * one fact on the row carried by hue alone (tokens.css: never color alone). It
    * is a word here, on exactly the rows that draw the dot.
    */
   accountName?: string | null;

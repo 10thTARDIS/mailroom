@@ -166,7 +166,7 @@ func (tx *UserTx) EvictProxyImages(ctx context.Context, maxBytes int64, ttl time
 	if maxBytes <= 0 && ttl <= 0 {
 		return nil, nil
 	}
-	// Serialised against the prefetch's reference step (LockProxyCache). A
+	// Serialized against the prefetch's reference step (LockProxyCache). A
 	// caller that writes cache rows first must already hold it — see there.
 	if err := tx.LockProxyCache(ctx); err != nil {
 		return nil, err

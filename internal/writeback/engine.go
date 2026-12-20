@@ -546,7 +546,7 @@ func (e *Engine) applyOne(ctx context.Context, in store.Intent, w IMAPWriter, st
 	// means "enqueued before migration 00057, actor unrecoverable", and sweeping
 	// unknown rows into the branch that decides whether to destroy mail is
 	// exactly the direction not to fail in. An unattributed row keeps the old
-	// behaviour rather than gaining a check it was never enqueued under.
+	// behavior rather than gaining a check it was never enqueued under.
 	//
 	// This closes the general case, including the one no cancel-on-restore can
 	// reach: when another client moves the copy out of Trash there is no local
@@ -762,7 +762,7 @@ func expungeOne(ctx context.Context, w IMAPWriter, mailbox string, uid imapsync.
 // defect; the copy surviving is only the symptom.
 //
 // So a header-addressed expunge is now enqueued ONLY when a copy is believed to
-// exist (store.RetireSentDraftCopy skips it entirely when it cancelled the
+// exist (store.RetireSentDraftCopy skips it entirely when it canceled the
 // APPEND that would have created one), and finding nothing is a transient
 // failure: retry, then dead-letter with a reason the operator can act on. The
 // dead reason names BOTH readings honestly, because from here they are genuinely

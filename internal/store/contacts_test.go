@@ -3,7 +3,7 @@
 package store
 
 // Unit tests (no database) for the pure helpers of the auto-derived contacts
-// layer. The upsert/change-log behaviour and the autocomplete query run against
+// layer. The upsert/change-log behavior and the autocomplete query run against
 // a real Postgres in contacts_integration_test.go.
 
 import "testing"

@@ -47,7 +47,7 @@ describe("identityPrecedence", () => {
   it("puts a disabled identity last, even a concrete one, and even under a catch-all", () => {
     // The direction that matters: a disabled concrete address cannot send, so
     // ranking it above a working catch-all would draw a precedence the server
-    // would not honour.
+    // would not honor.
     const groups = identityPrecedence([
       identity({ id: "i-off", email: "aaa@example.com", accountId: ACC_A, enabled: false }),
       identity({ id: "i-star", email: "*@example.com", accountId: ACC_A, isWildcard: true }),

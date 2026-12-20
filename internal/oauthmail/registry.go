@@ -48,7 +48,7 @@ type Client struct {
 // when its client is fully configured (ADR-046 §3).
 func (c Client) Configured() bool { return c.ID != "" && !c.Secret.Empty() }
 
-// Provider is one registry entry: data, not behaviour.
+// Provider is one registry entry: data, not behavior.
 type Provider struct {
 	// Name is ProviderGoogle or ProviderMicrosoft.
 	Name string

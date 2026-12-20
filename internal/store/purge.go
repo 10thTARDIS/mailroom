@@ -414,7 +414,7 @@ func (tx *UserTx) ExpungeableAccountIDs(ctx context.Context, messageID ulid.ULID
 // Reviving from 'dead' does mean a dead-lettered purge expunge is re-armed on
 // the next sweep instead of staying dead until an operator intervenes. That is
 // deliberate: the message is still sitting in the user's Trash asking to be
-// destroyed, an hourly retry is the behaviour they would expect, and the
+// destroyed, an hourly retry is the behavior they would expect, and the
 // alternative failure mode — never trying again — is the bug this comment is
 // about. Each failed re-attempt re-enters 'dead' with its reason, so the
 // account-health surface still sees it.
@@ -575,7 +575,7 @@ func (tx *UserTx) HardDeleteMessage(ctx context.Context, messageID ulid.ULID, no
 	// `updated`, never `destroyed`, even when that was the thread's last message:
 	// purge does not delete app.threads rows, so claiming the Thread was destroyed
 	// would be a lie a client could check. An emptied thread survives as an empty
-	// thread — pre-existing behaviour, deliberately not widened here (a purge that
+	// thread — pre-existing behavior, deliberately not widened here (a purge that
 	// started deleting threads would be a new delete, and mail safety says no).
 	//
 	// thread_id is nullable (ON DELETE SET NULL from app.threads), so a message

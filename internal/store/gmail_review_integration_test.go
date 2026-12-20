@@ -35,7 +35,7 @@ func TestApplyGmailObservationNilIsNoReading(t *testing.T) {
 	}
 }
 
-// H2 (4): a label name with NUL and control characters is sanitised before
+// H2 (4): a label name with NUL and control characters is sanitized before
 // it reaches PostgreSQL (whose text type rejects NUL outright).
 func TestApplyGmailObservationSanitisesLabels(t *testing.T) {
 	f := newGmailFixture(t)

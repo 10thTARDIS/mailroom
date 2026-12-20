@@ -12,7 +12,7 @@ package mailsync
 //
 // Every test below that asserts a skip has a sibling that asserts the work IS
 // done when one precondition is removed: a skip that fires too often loses mail,
-// and one that never fires is only a missed optimisation, so the fail-safe
+// and one that never fires is only a missed optimization, so the fail-safe
 // direction is the one pinned hardest.
 
 import (
@@ -155,7 +155,7 @@ func TestAnyMovedStatusFieldForcesTheSelect(t *testing.T) {
 	}
 }
 
-// Without LIST-STATUS there is no status to compare: today's behaviour exactly.
+// Without LIST-STATUS there is no status to compare: today's behavior exactly.
 func TestNoListStatusSelectsEveryFolder(t *testing.T) {
 	c := newSkipCase()
 	c.sess.mailboxes[0].Status = nil

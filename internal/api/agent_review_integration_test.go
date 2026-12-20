@@ -136,7 +136,7 @@ func TestAgentKeyReadsAreChargedByVolume(t *testing.T) {
 	if got := spent(key2); got != 1 {
 		t.Fatalf("a default-limit query cost %d, want 1 unit", got)
 	}
-	// Positive control for the cap: an explicit small limit is honoured and
+	// Positive control for the cap: an explicit small limit is honored and
 	// not echoed back as a server limit.
 	_, res = h.keyCall(t, tok2, "Email/query", map[string]any{"limit": 7})
 	if len(asArr(res["ids"])) != 7 || res["limit"] != nil {
@@ -195,7 +195,7 @@ func TestAgentKeySubmitsOnlyItsOwnDrafts(t *testing.T) {
 	if !ok {
 		t.Fatalf("a key's own draft was not sent: %v", res)
 	}
-	// The user's scheduled sends (and the key's own) cannot be changed or cancelled.
+	// The user's scheduled sends (and the key's own) cannot be changed or canceled.
 	for _, args := range []map[string]any{
 		{"update": map[string]any{sub["id"].(string): map[string]any{"undoStatus": "canceled"}}},
 		{"destroy": []string{sub["id"].(string)}},

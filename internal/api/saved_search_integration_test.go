@@ -10,7 +10,7 @@ package api
 // rests on:
 //
 //   1. THE QUERY SURVIVES VERBATIM. It is stored as the operator string precisely so a
-//      saved search runs through the same path as typing it; a server that normalised,
+//      saved search runs through the same path as typing it; a server that normalized,
 //      trimmed differently, or re-quoted anything would break that equivalence silently,
 //      and the client would keep showing the user text that no longer matched what ran.
 //   2. AN UPDATE IS A FULL OBJECT and behaves like one, so a partial write cannot move a
@@ -39,7 +39,7 @@ func TestSavedSearchKeepsTheQueryVerbatim(t *testing.T) {
 	h := newAPIHarness(t)
 	a, _ := seedTwo(t, h.super)
 
-	// A query with everything a normaliser might be tempted to touch: a quoted phrase
+	// A query with everything a normalizer might be tempted to touch: a quoted phrase
 	// with a space, a negation, mixed case, an operator with a colon in its value, and
 	// runs of internal whitespace.
 	query := `from:Alice@Example.com -label:"Big Project"  subject:"end of year" is:unread`

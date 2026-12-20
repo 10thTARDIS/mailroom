@@ -221,7 +221,7 @@
 #         A11Y_CONTRAST_REPORT=1 scripts/a11y-e2e.sh    # measure AAA, gate nothing
 #
 # A11Y_CONTRAST_REPORT=1 is how scripts/a11y-contrast.allow is (re)written: it
-# prints every `color-contrast-enhanced` failure grouped by class and colour pair
+# prints every `color-contrast-enhanced` failure grouped by class and color pair
 # with the worst ratio seen for each, which is the number an entry's floor has to
 # sit at or below (CLAUDE.md: build the report before the fix). It marks its own
 # final line REPORT-ONLY, so such a run can never be mistaken for a pass and this
@@ -300,7 +300,7 @@ cleanup() {
 # ⚠ INT and TERM are NOT decoration: a CI cancellation sends SIGTERM, and a shell
 # with only an EXIT trap dies WITHOUT running it. Measured in an alpine container
 # — `trap cleanup EXIT` left the marker unwritten on SIGTERM, while
-# `trap cleanup EXIT INT TERM` wrote it. That is how cancelled runs leaked
+# `trap cleanup EXIT INT TERM` wrote it. That is how canceled runs leaked
 # long-lived side containers into the runners (mailroom#346); three were found
 # aged 7h, 8h and 11h. cleanup is idempotent, so the EXIT trap firing again after
 # the TERM trap is harmless.
@@ -578,7 +578,7 @@ wait_for "dovecot TLS on 993 serving OUR certificate" 60 "$DV" dovecot_serves_ou
 #     `transactional_subject` sits ABOVE the promotional rule: "free shipping" is
 #     filed as a dispatch notice, which is correct and not what we want here.
 #   * PRIMARY needs NO bulk apparatus at all — no List-Unsubscribe, no List-Id, no
-#     Precedence, no Feedback-ID, no recognised ESP — which is the POSITIVE
+#     Precedence, no Feedback-ID, no recognized ESP — which is the POSITIVE
 #     Primary verdict (`no_bulk_markers`), not a fallback.
 #   * UPDATES is the transactional lexicon, and it exists here so a third area is
 #     populated: the ≥2-areas requirement then does not rest on one rule firing.
@@ -723,7 +723,7 @@ echo "delivered the unanswered follow-up message into $TESTUSER Sent"
 # The invitation card and its Accept / Maybe / Decline group. Archive for the
 # held message's reason: off the desk, so no count above changes. Addressed to
 # the login address, which the boot reconcile makes a verified identity, so the
-# card offers its buttons. The organiser is a reserved name nothing delivers
+# card offers its buttons. The organizer is a reserved name nothing delivers
 # to; the step that presses Accept undoes it inside the Undo Send window, so
 # nothing is ever submitted to SMTP.
 mkdir -p "$WORK/invite"
@@ -802,7 +802,7 @@ echo "delivered the two-message folded thread into $TESTUSER Archive"
 
 # --- A WIDE MARKETING NEWSLETTER (#798), filed in ARCHIVE ---------------------
 # The phone-width step's subject. Real bulk mail is not a paragraph: an ESP
-# template is a centred FIXED-WIDTH table (600-700 px; this one is 640) inside a
+# template is a centered FIXED-WIDTH table (600-700 px; this one is 640) inside a
 # 100%-wide background table, with a "view online" row, a logo, a 2x hero image
 # sized down by attribute, a row of two fixed-width cells, a bulletproof button
 # table, a footer with a postal address and a long tracking URL, and a 1x1 open

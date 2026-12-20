@@ -31,7 +31,7 @@ import (
 // labels" looked obviously right in increment 1's own design review and a
 // backfill that silently relabels a mailbox by the wrong plan is exactly the
 // shape of mistake that rule exists to catch. EVERY POPULATION IS A SEPARATE
-// LINE WITH ITS OWN DENOMINATOR — never one total — because "0 labelled"
+// LINE WITH ITS OWN DENOMINATOR — never one total — because "0 labeled"
 // cannot tell "nothing needed it" from "the plan matches nothing in this
 // mailbox" apart, and those need opposite reactions from an operator.
 func runMaterializeAreaLabels(ctx context.Context, args []string) error {
@@ -126,7 +126,7 @@ type areaPlan struct {
 	nameByID     map[ulid.ULID]string
 }
 
-// readStoredAreaPlan reads the CALLER'S STORED areas (materialising the
+// readStoredAreaPlan reads the CALLER'S STORED areas (materializing the
 // default plan on first contact, exactly as Area/get does) and the extra
 // per-area facts this report needs beyond AreaConfig's own Go resolver shape.
 func readStoredAreaPlan(ctx context.Context, st *store.Store, userID ulid.ULID) (areaPlan, error) {
@@ -363,7 +363,7 @@ func scanMaterializeStats(ctx context.Context, st *store.Store, userID ulid.ULID
 // row, small enough that a failure partway through loses at most one batch's
 // progress, the same trade-off collapse-duplicates and backfill-alias make
 // for their own per-group/per-batch transactions. Returns the per-area count
-// of messages actually labelled, keyed by area NAME (plan.nameByID) so the
+// of messages actually labeled, keyed by area NAME (plan.nameByID) so the
 // caller can print it straight alongside `candidates`.
 func applyMaterializeAreaLabels(ctx context.Context, st *store.Store, userID ulid.ULID, plan areaPlan, batch int) (map[string]int, error) {
 	applied := map[string]int{}

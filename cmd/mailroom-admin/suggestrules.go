@@ -38,7 +38,7 @@ import (
 // precisely the bug suggest-report shipped with (see suggestreport.go's
 // candidateMatches comment for the full account). So the BAR — suggestFilter —
 // is Conflicts (never acceptable: the user filed that mail under a different
-// label BY HAND) and Covers (not enough of the user's own labelling to trust),
+// label BY HAND) and Covers (not enough of the user's own labeling to trust),
 // and nothing else.
 //
 // RUN `accept-rules` FIRST, THEN THIS FOR THE REMAINDER (#294). The two
@@ -105,7 +105,7 @@ import (
 //
 // AND THE SKIPPED COUNT IS TWO POPULATIONS, REPORTED SEPARATELY (#291). Exclusion
 // (b) above reads as one number, and for one release it was printed as one:
-// "N already-categorised message(s) matched and are skipped". Decomposed
+// "N already-categorized message(s) matched and are skipped". Decomposed
 // against label provenance on a real corpus most were HAND-filed and a minority
 // RULE-filed, and only the rule-filed ones are what v1.34.1's guard prevents — so the single
 // figure overstated its own fix roughly fourfold. The 123 are the candidates'
@@ -703,7 +703,7 @@ func runSuggestRules(ctx context.Context, args []string) error {
 					}},
 					Enabled: true,
 					// System-suggested for the same reason accept-rules marks its own
-					// creates: this rule was derived from the user's labelling, not
+					// creates: this rule was derived from the user's labeling, not
 					// written by them, and a rules list that cannot tell the two apart
 					// is one nobody can audit.
 					SystemSuggested: true,
@@ -748,8 +748,8 @@ type workload struct {
 	// handFiled: at least one label the USER applied. This is the induction
 	// EVIDENCE population — the only labels rules.Induce is allowed to learn from.
 	handFiled int
-	// ruleFiled: labelled, but only by automation. ⚠ THIS ROW IS THE WHOLE BUG.
-	// It is categorised (so not a target) yet contributes no evidence, and the
+	// ruleFiled: labeled, but only by automation. ⚠ THIS ROW IS THE WHOLE BUG.
+	// It is categorized (so not a target) yet contributes no evidence, and the
 	// original code had no bucket for it: `len(UserLabelIDs) == 0` swept it in with
 	// the uncategorised, and a fair share of proposed suggestions on a real
 	// mailbox landed here. It gets its own printed number so that never again
@@ -784,7 +784,7 @@ const (
 	// filedByHand: at least one label the USER applied. Induction evidence, and
 	// never a suggestion target at any version of this command.
 	filedByHand
-	// filedByRule: labelled, but only by automation. Categorised, so not a
+	// filedByRule: labeled, but only by automation. Categorized, so not a
 	// target, yet contributing no evidence — the bucket whose absence was the
 	// #242 follow-up defect.
 	filedByRule
@@ -851,7 +851,7 @@ type backfillScan struct {
 	// no version of this command would ever have written it. skippedRule is mail
 	// automation filed: it is exactly what v1.34.1's guard prevents, and before
 	// that guard those rows WOULD have been written and would have dragged
-	// categorised mail back into the needs-a-category queue. Merged, the pair read
+	// categorized mail back into the needs-a-category queue. Merged, the pair read
 	// as the second thing — 165 where the truth was 42 — which overstates the fix
 	// fourfold and makes the guard look like it is doing four times the work it is.
 	skippedHand map[ulid.ULID]int
@@ -878,7 +878,7 @@ type backfillScan struct {
 // accepted rule had already filed as a target, and on a real mailbox a fair share of
 // proposed suggestions landed there. Since a suggestion row is itself one of
 // the two arms of the needs-a-category predicate, writing them would have dragged
-// already-categorised messages back into the review queue.
+// already-categorized messages back into the review queue.
 // store.PutRuleSuggestion refuses those writes; this function is what makes the
 // REPORT agree with the writes instead of over-promising.
 // TestScanBackfillSkipsEveryFiledMessage pins both halves.
@@ -986,7 +986,7 @@ func (s backfillScan) printPerLabel(kept []suggestion) {
 // is the #291 defect, and a fix applied to one surface only would leave the other
 // still overstating the guard's work fourfold.
 // ⚠ THE MERGED TOTAL IS NOT PRINTED AT ALL, not even as a headline above the
-// split. That is deliberate and it is the fix: "165 already-categorised
+// split. That is deliberate and it is the fix: "165 already-categorized
 // message(s) matched and are skipped" is read as the size of what the v1.34.1
 // guard prevents, and no decomposition printed underneath un-reads it — the
 // figure has already been taken by then. Per-case counts, never one total
@@ -1069,7 +1069,7 @@ func runSuggestBackfill(
 	// rows proven present. store.PutRuleSuggestion silently skips a message that
 	// gained a label between the scan above and this write, so a label applied
 	// mid-run makes this over-count by that many. The gap is bounded by concurrent
-	// labelling during one operator run — normally zero — and it errs in the safe
+	// labeling during one operator run — normally zero — and it errs in the safe
 	// direction (claiming a write that did not happen, never hiding one that did).
 	// Removing it entirely would mean a per-row read-back, which is not worth a
 	// round trip per message to restate what the scan already reported per label.

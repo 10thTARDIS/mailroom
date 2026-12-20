@@ -490,7 +490,7 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 	}
 
 	// Link analysis (#318): the known-domain set, once for the request, and only
-	// when links are analysed at all.
+	// when links are analyzed at all.
 	known, mErr := a.linkKnownDomains(ctx, userID, props, args)
 	if mErr != nil {
 		return nil, mErr
@@ -675,7 +675,7 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 		// They are not a weaker form of label. Nothing here affects keywords,
 		// mailboxes or what any other client sees — a suggestion is a question
 		// waiting for a person, and answering it goes through Email/set like any
-		// other labelling. Null when the model decided, had nothing to say, or a
+		// other labeling. Null when the model decided, had nothing to say, or a
 		// human already answered.
 		"suggestedLabels": suggestedLabels(ev.SuggestedLabels),
 		// listId (urn:mailroom:rules, #155) is the List-Id value, or null when
@@ -915,7 +915,7 @@ func decodeContributions(raw []byte) ([]map[string]any, bool) {
 // null when it has none.
 //
 // The rule is reported as an OBJECT rather than a bare id so a client can say
-// "labelled by Wayfair promos" from this property alone, without fetching every
+// "labeled by Wayfair promos" from this property alone, without fetching every
 // rule to resolve a name — and can still say something useful ("a rule that no
 // longer exists") when the rule was deleted and the id went NULL with it.
 func labelProvenance(ps []store.LabelProvenance) any {
@@ -941,7 +941,7 @@ func labelProvenance(ps []store.LabelProvenance) any {
 // there are none.
 //
 // Only the label ID travels, not its name: unlike rules, labels are part of the
-// client's ordinary sync, so it already holds every name and colour. Sending
+// client's ordinary sync, so it already holds every name and color. Sending
 // them again would be a second copy to disagree with the first the moment a
 // label is renamed.
 //

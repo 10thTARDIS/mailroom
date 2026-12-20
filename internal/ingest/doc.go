@@ -28,7 +28,7 @@
 //
 // The two are behaviourally aligned today, and whether JWZ should become the
 // running threader is an open decision (spec §4 asks for it; the shipped
-// behaviour is hint-matching with no cross-thread merge and no subject
+// behavior is hint-matching with no cross-thread merge and no subject
 // fallback). Until that is settled, believe this comment over the package.
 //
 // Attachment extraction and alias/identity resolution are deliberately out of

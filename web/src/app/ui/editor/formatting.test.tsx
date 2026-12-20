@@ -295,7 +295,7 @@ describe("font family and size", () => {
       await choose(m, "Font", f.css);
       expect(m.editor.getAttributes("textStyle")["fontFamily"]).toBe(f.css);
       const style = styleOf(m.html(), "span");
-      // The CSSOM's serialisation of the family list varies in its quoting
+      // The CSSOM's serialization of the family list varies in its quoting
       // (jsdom 31 drops quotes); compare the names, not the quotes.
       const unquoted = (v: string) => v.replace(/["']/g, "");
       expect(unquoted(style.fontFamily)).toBe(unquoted(f.css));
@@ -478,7 +478,7 @@ describe("colour palettes", () => {
       document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     });
     expect(panel(m)).toBeNull();
-    // The colour buttons live in More, so focus goes back to More.
+    // The color buttons live in More, so focus goes back to More.
     expect(document.activeElement).toBe(m.host.querySelector('button[data-tool="more"]'));
   });
 

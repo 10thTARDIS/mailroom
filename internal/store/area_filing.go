@@ -92,7 +92,7 @@ type AreaFilingStep struct {
 // AreaFilingTargetFor reports whether exactly one of labelIDs is an area's own
 // label that feeds that area — the definition of "this rule files into an
 // area". Two area labels in one rule have no single answer, so the rule is
-// treated as an ordinary labelling rule rather than guessed at.
+// treated as an ordinary labeling rule rather than guessed at.
 func (tx *UserTx) AreaFilingTargetFor(ctx context.Context, labelIDs []ulid.ULID) (AreaFilingTarget, bool, error) {
 	if len(labelIDs) == 0 {
 		return AreaFilingTarget{}, false, nil

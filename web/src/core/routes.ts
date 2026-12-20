@@ -186,7 +186,7 @@ export const DESK_ALL = "all";
  * only locally still has no route, and still must not have one.
  *
  * `replyAll` is #646's addition, spelled `replyall:<id>` in the query string
- * (URLs are case-normalised by some clients, so the param stays lowercase
+ * (URLs are case-normalized by some clients, so the param stays lowercase
  * while the TS key stays camelCase). It reconstructs the same way `reply`
  * does — from the parent's id — and differs only in which recipients
  * `ui/compose/recipients.ts` computes from it.
@@ -306,7 +306,7 @@ function decode(v: string): string {
   }
 }
 
-// -- compose serialisation ---------------------------------------------------
+// -- compose serialization ---------------------------------------------------
 
 /** `new` | `reply:<id>` | `replyall:<id>` | `forward:<id>` | `draft:<id>`. */
 export function composeParam(ref: ComposeRef): string {
@@ -372,7 +372,7 @@ function sharedFrom(q: Record<string, string>): Shared {
  * `decodeURIComponent`, which THROWS on a malformed escape (`#/search/%E0%A4%A`
  * — a truncated sequence, which is what a URL loses when it is copied out of a
  * chat client that ate the last character). Before routes existed that threw
- * inside a useState initialiser and the app rendered nothing at all. This is
+ * inside a useState initializer and the app rendered nothing at all. This is
  * now the only caller, so catching it here closes it everywhere; the fallback
  * is the same inbox an unrecognised hash gets, because a mangled link is a
  * link that no longer says where it was going.
@@ -647,7 +647,7 @@ export function listRouteOf(r: Route, previous?: Route): Route {
  * THE TABLE. One row per route form, each with the reason it maps where it does.
  *
  * ⚠ `acct` NARROWS EVERY LIST, and used not to. The old note here said it could
- * be honoured only on a "plain" list, because a per-account view WAS the search
+ * be honored only on a "plain" list, because a per-account view WAS the search
  * `account:<id>` and the server has no filter operators to intersect it with a
  * role, label or tab. That constraint is gone: `inAccount` is a structured
  * condition on the same flat filter (views.ts `Scoped`/`planFor`), so the scope

@@ -356,7 +356,7 @@ func dayOnePlanFromCensus(census []store.FolderCensus, lines []dayOnePlanLine, w
 		choice := store.SetupFolderChoice{MailboxID: c.MailboxID, Action: l.Action}
 		if l.Action != store.SetupActionLeave && c.Role != "inbox" {
 			// LabelName and AreaName stay blank where they would only copy the
-			// folder's name: the store derives them from it and sanitises them.
+			// folder's name: the store derives them from it and sanitizes them.
 			switch {
 			case l.HasArea:
 				choice.AreaName = l.Area // "" here means "no area", per dayOnePlanNoArea
@@ -365,7 +365,7 @@ func dayOnePlanFromCensus(census []store.FolderCensus, lines []dayOnePlanLine, w
 				choice.AreaID = &id
 			default:
 				// A new area named after the folder: blank would mean "no area",
-				// so the name is copied, sanitised (the store sanitises again).
+				// so the name is copied, sanitized (the store sanitizes again).
 				choice.AreaName = textcheck.SanitizeName(c.Name)
 			}
 		}
@@ -377,7 +377,7 @@ func dayOnePlanFromCensus(census []store.FolderCensus, lines []dayOnePlanLine, w
 // defaultDayOnePlan is the obvious choice, written down: EVERY folder is
 // labelArchive, its label is its own name, and its area is an existing area of
 // that name if there is one or a new area of that name if there is not. INBOX is
-// labelArchive too — step 2 applies to the inbox, whose older mail is labelled
+// labelArchive too — step 2 applies to the inbox, whose older mail is labeled
 // with its own resolved area's label rather than a folder name.
 //
 // It is the plan the report previews when no --plan file is given, so the
@@ -388,7 +388,7 @@ func defaultDayOnePlan(census []store.FolderCensus, windowDays int) store.SetupP
 	for _, c := range census {
 		choice := store.SetupFolderChoice{MailboxID: c.MailboxID, Action: store.SetupActionLabelArchive}
 		if c.Role != "inbox" {
-			// Blank names: the store derives them from the folder and sanitises.
+			// Blank names: the store derives them from the folder and sanitizes.
 			if c.ExistingAreaID != nil {
 				id := *c.ExistingAreaID
 				choice.AreaID = &id
@@ -534,7 +534,7 @@ func printDayOneRun(ctx context.Context, st *store.Store, userID, runID ulid.ULI
 	}
 	// A DISAGREEMENT IS A WARNING, NEVER HIDDEN (CLAUDE.md). The planned figures
 	// came from the preview and the actual ones from the run; they can legitimately
-	// differ (mail arrived, the user labelled something by hand in between), but
+	// differ (mail arrived, the user labeled something by hand in between), but
 	// the operator has to be told rather than left to compare two numbers.
 	if run.Status == store.SetupStatusDone &&
 		(run.LabelsWritten != run.PlannedLabels || run.Archived != run.PlannedArchived || run.Moved != run.PlannedMoves) {

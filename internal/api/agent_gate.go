@@ -32,7 +32,7 @@ import (
 //     user's own UserTx — a request with a key id and no policy is refused
 //     (keyPolicyGate and invoke both check, so neither alone is the control);
 //  2. the method has a key-reachable line in the scope table;
-//  3. a restricted key only reaches methods that honour the restriction;
+//  3. a restricted key only reaches methods that honor the restriction;
 //  4. the call's contents need no scope the key lacks;
 //  5. admission, under the key's row lock: still active, within rate and
 //     budget, not tripping an anomaly rule — and recorded in the audit before

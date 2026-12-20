@@ -11,7 +11,7 @@
 // tiered by the age of the MAIL — recent mail is where nearly all the value is —
 // and every verdict carries the version it was made against.
 //
-// # ⚠ CHUNKING IS NOT AN OPTIMISATION HERE
+// # ⚠ CHUNKING IS NOT AN OPTIMIZATION HERE
 //
 // The job dispatcher is SEQUENTIAL: one goroutine, one job at a time. A re-scan
 // that ran the whole corpus in a single handler call would block `submit`, and

@@ -300,7 +300,7 @@ func runAcceptRules(ctx context.Context, args []string) error {
 				Actions:    []rules.Action{{Type: rules.ActionAddLabel, Label: p.label.ID.String()}},
 				Enabled:    true,
 				// Recorded as system-suggested because that is what it is: this
-				// rule was derived from the user's labelling, not written by them.
+				// rule was derived from the user's labeling, not written by them.
 				// A rules list that cannot tell the two apart is one where nobody
 				// can answer "did I ask for this?".
 				SystemSuggested: true,
@@ -380,7 +380,7 @@ func reportDuplicateRules(saved []savedRule) {
 	// THE TWO KINDS ARE NOT INTERCHANGEABLE, and the advice differs. Identical
 	// rules are symmetric: either may go. Strict containment is not — the narrower
 	// one is the redundant one, and deleting the BROADER one would stop matching
-	// mail that is currently getting labelled. Telling someone to "delete either"
+	// mail that is currently getting labeled. Telling someone to "delete either"
 	// in that case is advice that loses coverage.
 	type pair struct {
 		broader, narrower savedRule
@@ -469,7 +469,7 @@ func savedRules(ctx context.Context, tx *store.UserTx) ([]savedRule, error) {
 				sr.labels[lid] = true
 			}
 		}
-		// A rule that applies no label cannot make a labelling proposal redundant,
+		// A rule that applies no label cannot make a labeling proposal redundant,
 		// whatever else it does.
 		if len(sr.labels) > 0 {
 			out = append(out, sr)

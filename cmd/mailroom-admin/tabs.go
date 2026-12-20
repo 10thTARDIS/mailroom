@@ -19,7 +19,7 @@ import (
 // label→tab mapping alone.
 //
 // THE REPORT BEFORE THE FIX. Increment 1 ships the state (migration 00028: the
-// enabled-tab set and the mapping) and the resolver's labelled half. The
+// enabled-tab set and the mapping) and the resolver's labeled half. The
 // classifier that decides UNLABELLED mail from the function signals is increment
 // 2, and this report exists to size it before it is written: the number it
 // prints under "no label is mapped" IS that classifier's workload, measured
@@ -29,14 +29,14 @@ import (
 //
 // PER-TAB COUNTS, NEVER ONE TOTAL, and the unresolved population SPLIT IN TWO.
 // #219 already requires per-tab reporting so a Forums recall of 0 cannot drag an
-// aggregate; the split matters for the same reason. "Unlabelled" and "labelled
+// aggregate; the split matters for the same reason. "Unlabelled" and "labeled
 // but the label is not mapped to a tab" both look like a message with no tab,
 // and they have OPPOSITE fixes — the first needs a classifier, the second needs
 // the operator to map one more label, which is one edit. A single "unresolved"
 // count would hide which.
 //
 // READ-ONLY WITH ONE EXCEPTION, stated in the output rather than buried here:
-// the first read of the tab strip MATERIALISES its five rows (store.ListCategoryTabs
+// the first read of the tab strip MATERIALIZES its five rows (store.ListCategoryTabs
 // — see migration 00028 for why there is nowhere earlier to seed them). That is
 // the same write the first JMAP CategoryTab/get performs, it happens once, and
 // the report says when it did.

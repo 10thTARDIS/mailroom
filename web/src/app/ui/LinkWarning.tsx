@@ -22,13 +22,13 @@ import { stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
 
-/** The part of a host to emphasise: its registrable domain, as the SERVER
+/** The part of a host to emphasize: its registrable domain, as the SERVER
  * computed it from the public suffix list (`domain`, ASCII). It is never guessed
- * here: a guess would emphasise `github.io` in `evil.github.io`, and this page
+ * here: a guess would emphasize `github.io` in `evil.github.io`, and this page
  * exists to show where a link really goes. The decoded host has the same number
  * of labels as its ASCII form, so the domain's label count picks the suffix of
  * the shown host. With no domain (an IP literal, an older server), or anything
- * that does not line up, the whole host is emphasised. */
+ * that does not line up, the whole host is emphasized. */
 export function emphasisedDomain(host: string, domain: string | undefined): { prefix: string; domain: string } {
   const h = host.replace(/\.$/, "");
   const d = (domain ?? "").replace(/\.$/, "");

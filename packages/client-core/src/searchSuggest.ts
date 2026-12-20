@@ -95,7 +95,7 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ op: string; detail: string }> = [
  * The values `is:` takes. Fixed, because they are states the server implements
  * — specifically, states `internal/search/parse.go`'s `flagAtom` accepts. It
  * used to also offer `unflagged`, `snoozed` and `pinned`, none of which
- * `flagAtom` recognises (#623): typing one of those three, or choosing it from
+ * `flagAtom` recognizes (#623): typing one of those three, or choosing it from
  * this very suggestion list, produced a query the parser falls back to `None{}`
  * for — a suggestion that always searched for nothing. suggest_vocab_test.go
  * (internal/search) reads this array and asserts every value it lists is one

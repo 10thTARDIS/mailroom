@@ -5,7 +5,7 @@
 package store
 
 // Integration coverage for the desk's two settings surfaces (#442 increment 1,
-// migration 00046): default materialisation with a created change row, an
+// migration 00046): default materialization with a created change row, an
 // actual update with exactly one updated row, a no-op with none, and an
 // out-of-range value surfacing as a typed error without poisoning the
 // transaction.
@@ -25,7 +25,7 @@ func TestDeskAndClientPreferencesMaterialiseAndUpdate(t *testing.T) {
 	userID := mustULID(t, u.ID)
 
 	// The fixture seeds one row of each directly (so the RLS inventory has
-	// one); delete both so the store's OWN materialisation path — not the
+	// one); delete both so the store's OWN materialization path — not the
 	// fixture — is what this test actually exercises.
 	if _, err := h.super.Exec(ctx, `DELETE FROM app.desk_preferences WHERE user_id = $1`, u.ID); err != nil {
 		t.Fatalf("clear fixture desk preferences: %v", err)
@@ -227,7 +227,7 @@ func TestDeskAndClientPreferencesMaterialiseAndUpdate(t *testing.T) {
 	}
 }
 
-// ArchiveMarksRead (#393, migration 00113): materialises true, one change row
+// ArchiveMarksRead (#393, migration 00113): materializes true, one change row
 // for a real change, none for a repeat.
 func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
 	h := newHarness(t)

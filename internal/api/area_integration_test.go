@@ -73,7 +73,7 @@ func TestAreaPlanExistsOnFirstContact(t *testing.T) {
 		}
 	}
 
-	// THE STATE MUST ALREADY COVER THE MATERIALISATION. A second /get with no
+	// THE STATE MUST ALREADY COVER THE MATERIALIZATION. A second /get with no
 	// intervening write must report the same state.
 	firstState, _ := res["state"].(string)
 	again := call(t, h.api.areaGet, a.UserID, map[string]any{})

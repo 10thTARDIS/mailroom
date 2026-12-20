@@ -108,7 +108,7 @@ func (a *API) recipientKeyLookup(ctx context.Context, userID ulid.ULID, rawArgs 
 	}
 	askWKD := args.WKD == nil || *args.WKD
 
-	// Normalised, de-duplicated, in request order. An address that is not an
+	// Normalized, de-duplicated, in request order. An address that is not an
 	// address is refused: it would otherwise be turned into a WKD URL.
 	addrs := make([]string, 0, len(args.Addresses))
 	seen := map[string]bool{}

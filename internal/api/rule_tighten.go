@@ -57,7 +57,7 @@ type ruleScope struct {
 	// Matched is everything in the window these conditions match.
 	Matched int `json:"matched"`
 	// Keeps is matched mail that still carries the label — what the rule is
-	// getting right. Drops is the rest of that mail: correctly labelled messages
+	// getting right. Drops is the rest of that mail: correctly labeled messages
 	// a proposal would stop matching, which is the PRICE of tightening and is
 	// reported even when it is zero.
 	Keeps int `json:"keeps"`
@@ -66,7 +66,7 @@ type ruleScope struct {
 	// reason this method was called; a proposal's is always zero, because one
 	// that still catches a rejected message is not offered at all.
 	Misfires int `json:"misfires"`
-	// Collateral is matched mail that is neither labelled nor corrected — mail
+	// Collateral is matched mail that is neither labeled nor corrected — mail
 	// nobody has judged. It is not an error count (an unlabelled message is not a
 	// wrong one), it is the blast radius.
 	Collateral int `json:"collateral"`
@@ -86,7 +86,7 @@ type tightenedRule struct {
 	// and a silent zero would be a promise rather than a measurement.
 	Conflicts      int      `json:"conflicts"`
 	ConflictLabels []string `json:"conflictLabels"`
-	// Samples are the messages this form would DROP — correctly labelled mail it
+	// Samples are the messages this form would DROP — correctly labeled mail it
 	// stops matching. Showing what it still catches would only confirm it covers
 	// what it was induced from, which is guaranteed; what a person needs to see
 	// before accepting a narrower rule is what they LOSE.
@@ -222,7 +222,7 @@ func (a *API) ruleTighten(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 	}
 	res.Complete = res.Scanned >= res.Total
 
-	// A message the user corrected and then labelled again BY HAND is not
+	// A message the user corrected and then labeled again BY HAND is not
 	// evidence against the rule any more — they changed their mind, and the later
 	// act is the one that counts. The correction row survives (it still records
 	// that the rule was once wrong) but it must not drive a proposal, or the
@@ -258,7 +258,7 @@ func (a *API) ruleTighten(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 		}
 		// KEPT is the rule's correct output: mail it matches that still carries
 		// the label. It is the thing a narrower form is judged on preserving, and
-		// it is deliberately not "everything labelled" — a message the user filed
+		// it is deliberately not "everything labeled" — a message the user filed
 		// by hand that this rule never matched is none of its business.
 		r.kept = r.labelled && rule.Conditions.Matches(r.facts)
 		rows = append(rows, r)
@@ -365,7 +365,7 @@ func scopeOf(cond rules.Condition, rows []tightenRow) ruleScope {
 	var s ruleScope
 	for _, r := range rows {
 		if !cond.Matches(r.facts) {
-			// Correctly labelled mail this form no longer catches. For the current
+			// Correctly labeled mail this form no longer catches. For the current
 			// rule this is 0 by construction (kept is defined by its own matches),
 			// which is why the field only means something on a proposal.
 			if r.kept {

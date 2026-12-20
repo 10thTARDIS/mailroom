@@ -708,7 +708,7 @@ func (ix *Indexer) setCursor(ui *userIndex, cursor int64) error {
 }
 
 // Run drives the user's index continuously: one catch-up immediately, then every
-// interval, until ctx is cancelled. Failures are logged and retried on the next
+// interval, until ctx is canceled. Failures are logged and retried on the next
 // tick — a search index that cannot keep up must degrade (stale results), never
 // take the process down.
 func (ix *Indexer) Run(ctx context.Context, userID ulid.ULID) error {

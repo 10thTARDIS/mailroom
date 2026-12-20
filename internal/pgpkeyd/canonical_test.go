@@ -74,7 +74,7 @@ func TestValidUserIDCanonicalises(t *testing.T) {
 	}
 
 	// Acceptance must not widen. Whitespace around an id was rejected before
-	// canonicalisation existed and stays rejected: canonicalising is about the
+	// canonicalization existed and stays rejected: canonicalizing is about the
 	// SPELLING of an id that parses, not about parsing more things.
 	for _, bad := range []string{"", "   ", "alice", " " + canon, canon + "\n"} {
 		if _, err := validUserID(bad); err == nil {
@@ -153,7 +153,7 @@ func TestGenerateStoresCanonicalUserID(t *testing.T) {
 		})
 	}
 
-	// ── NEGATIVE CONTROL. Canonicalisation folds spellings of ONE id together;
+	// ── NEGATIVE CONTROL. Canonicalization folds spellings of ONE id together;
 	// it must not fold two different ids. Without this, a validUserID that
 	// returned rec.UserID — or a comparison someone "simplified" away — would
 	// pass everything above and open the boundary.

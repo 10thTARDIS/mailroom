@@ -9,7 +9,7 @@ package api
 // about where it went — Area/getSummary's counts, Email/query's `onSurface`,
 // Email/changes' cursor and Email.lineSide.
 //
-// Modelled on email_desk_filters_integration_test.go (the same area-X fixture,
+// Modeled on email_desk_filters_integration_test.go (the same area-X fixture,
 // the same scored/unscored shapes, the same Email/query-vs-Area/getSummary
 // differential), because the property under test is exactly the agreement that
 // file already pins — now with a user's placement in the middle of it.
@@ -36,7 +36,7 @@ func TestLineSideMovesTheMessageAcrossTheLine(t *testing.T) {
 	mustExecAPI(t, h, `UPDATE app.messages SET trashed_at = now() WHERE user_id = $1 AND id = $2`,
 		a.UserID.String(), a.MessageID.String())
 
-	// Area X, with every fixture message labelled into it via its own label.
+	// Area X, with every fixture message labeled into it via its own label.
 	resAreas := call(t, h.api.areaSet, a.UserID, map[string]any{
 		"create": map[string]any{"x": map[string]any{"name": "AreaX"}},
 	})

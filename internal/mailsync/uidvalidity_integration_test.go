@@ -214,7 +214,7 @@ func TestLiveUIDValidityRollSoftDeletesTheOrphanAndAnnouncesIt(t *testing.T) {
 	// TWO change rows, not one — the #94 fix. Retiring the old generation
 	// (MarkMailboxProvenanceStale) drops the casualty out of the folder the instant
 	// it commits, so a client polling mid-roll must be told THEN (row 1); the
-	// reconcile then soft-deletes it (row 2). The old behaviour emitted only the
+	// reconcile then soft-deletes it (row 2). The old behavior emitted only the
 	// second, so a client that polled between the retire and the reconcile saw a
 	// briefly-empty folder with no /changes notification at all.
 	if got := f.emailChanges(t, casualty) - beforeCasualty; got != 2 {

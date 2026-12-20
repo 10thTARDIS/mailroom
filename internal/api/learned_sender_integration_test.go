@@ -324,7 +324,7 @@ func TestLearnedSenderGetWithAMessage(t *testing.T) {
 	if e = get(a.UserID, "robot@plain.example", plain); e["trustWouldHelp"] != true {
 		t.Errorf("control, no warning: %v", e)
 	}
-	// A message from another sender is ignored: unchanged behaviour.
+	// A message from another sender is ignored: unchanged behavior.
 	e = get(a.UserID, "carol@example.com", noPass)
 	if e["trustWouldHelp"] != false || trust3Reason(e) == "unauthenticated" {
 		t.Errorf("message from a different sender: %v", e)

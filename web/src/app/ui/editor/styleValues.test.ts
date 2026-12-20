@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 
-// The value gate for inline styles (ADR-051 beta 2): what a colour, highlight,
+// The value gate for inline styles (ADR-051 beta 2): what a color, highlight,
 // font family or font size may be, and what a paragraph indent may be. Pure
 // functions, so the cases are exhaustive here; the editor tests then show the
 // gate is wired into every path (paste, seed, commands, render).

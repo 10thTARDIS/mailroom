@@ -5,7 +5,7 @@
 //
 //   * send + delete together is refused CLIENT-SIDE until the phrase is typed:
 //     the Create button stays aria-disabled and a click sends nothing;
-//   * the token is shown once, in a labelled modal that only the Done button
+//   * the token is shown once, in a labeled modal that only the Done button
 //     closes (no ✕, Escape and the backdrop do nothing), and after Done it is
 //     nowhere: not in the DOM, not in storage, not in the URL, not in a log,
 //     and not in what `onCreated` was handed;

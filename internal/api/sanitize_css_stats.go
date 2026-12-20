@@ -19,7 +19,7 @@ import "sort"
 // SECOND implementation — code written by the same person, at the same time, to
 // agree with the same conclusion. This project has already paid for that once:
 // every number the classification epic was judged on for a month came from an
-// evaluation with four defects, so "structural features don't generalise" had
+// evaluation with four defects, so "structural features don't generalize" had
 // never actually been tested (#169, #220). A measurement is a claim about the
 // code that produced it.
 //

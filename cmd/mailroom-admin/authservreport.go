@@ -43,7 +43,7 @@ import (
 //
 // IT USES THE SHIPPED PARSER: ml.AuthservIDOf is the same extraction
 // TrustedAuthResults filters by, and ml.IsTrustedAuthservID the same
-// normalisation. A second regex here would measure itself.
+// normalization. A second regex here would measure itself.
 //
 // PRIVACY: authserv-ids are provider infrastructure hostnames, not personal
 // data, and are printed. No address, subject or header body is.
@@ -62,7 +62,7 @@ func trustedAuthservEntries() ([]string, error) {
 	return config.TrustedAuthservIDs(), nil
 }
 
-// maxAuthservRows bounds the per-id table; the remainder is summarised, never
+// maxAuthservRows bounds the per-id table; the remainder is summarized, never
 // dropped silently (a bounded list reports its bound).
 const maxAuthservRows = 40
 

@@ -82,7 +82,7 @@ type Service struct {
 	// substitution is governed by acceptableHashesToWrite, a hard-coded table
 	// of strong hashes keyed on algorithm and curve, and the key's declared
 	// preferences are never consulted on the detached-signature path (see the
-	// note on cfg in Sign; the behaviour is asserted by
+	// note on cfg in Sign; the behavior is asserted by
 	// TestSignIgnoresLegacyHashPreferences, which is the canary for it
 	// changing).
 	//
@@ -939,7 +939,7 @@ func (s *Service) publicInfo(rec Record) (pgpwire.KeyInfo, error) {
 //     rec.UserID, crypto.Open fails → internal, logged as store tampering
 //
 // Both alarms fire for something that is not a security event, and the key is
-// bricked either way. Canonicalising here is what makes "the id the daemon
+// bricked either way. Canonicalizing here is what makes "the id the daemon
 // sealed under" and "the id the database will report" the same string by
 // construction rather than by every caller remembering.
 //
@@ -950,7 +950,7 @@ func (s *Service) publicInfo(rec Record) (pgpwire.KeyInfo, error) {
 //
 // ⚠ The input is deliberately NOT trimmed before parsing. Whitespace around an
 // id was rejected before this change and stays rejected; widening what the
-// daemon accepts is not what canonicalisation means.
+// daemon accepts is not what canonicalization means.
 func validUserID(id string) (string, error) {
 	if strings.TrimSpace(id) == "" {
 		return "", pgpwire.Errorf(pgpwire.CodeInvalidRequest, "user_id is required")

@@ -87,7 +87,7 @@ func TestSuggestLabelRuleSuggestsButNeverApplies(t *testing.T) {
 	// deliberately: swapping this action's execution onto addLabel's arm makes the
 	// suggestion count 0 AND the label count 1, and a Fatalf on the first would
 	// hide the second — the report would say "the rule did not fire" when what
-	// actually happened is that it fired and labelled the message, which is the
+	// actually happened is that it fired and labeled the message, which is the
 	// opposite diagnosis. Measured, not assumed: that exact probe was run against
 	// an earlier draft of this test and produced exactly that misleading output.
 	suggestions := f.scalar(t, `SELECT count(*) FROM app.label_suggestions WHERE message_id=$1 AND label_id=$2`,
@@ -103,7 +103,7 @@ func TestSuggestLabelRuleSuggestsButNeverApplies(t *testing.T) {
 		res.MessageID.String(), labelID.String()); n != 0 {
 		t.Errorf("message_labels rows for (msg,label) = %d, want 0 — a suggestLabel rule applied the label", n)
 	}
-	// Nothing else got labelled either, in case a future arm resolves a different
+	// Nothing else got labeled either, in case a future arm resolves a different
 	// label id and attaches that.
 	if n := f.scalar(t, `SELECT count(*) FROM app.message_labels WHERE message_id=$1`,
 		res.MessageID.String()); n != 0 {

@@ -15,7 +15,7 @@ import (
 // TestEveryIntentRowLiteralSetsASource enumerates the enqueue sites and fails if
 // any of them does not say what asked for the intent (ADR-028 amendment A2).
 //
-// WHY A SOURCE SCAN AND NOT ONLY A BEHAVIOURAL TEST. A source-less enqueue is
+// WHY A SOURCE SCAN AND NOT ONLY A BEHAVIORAL TEST. A source-less enqueue is
 // legal SQL: the column is nullable on purpose (NULL means "enqueued before the
 // column existed"), so the CHECK constraint cannot object and nothing errors. The
 // row simply reads "unknown" in the report for ever, which is the failure that

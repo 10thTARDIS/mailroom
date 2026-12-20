@@ -10,7 +10,7 @@
 // The running threader is store.FindThreadByHints — one SQL query in
 // internal/store/ingest.go that matches Message-ID hints and takes the first
 // match. This package has ZERO importers (control: 186 tracked files import
-// internal/store), so editing it changes no behaviour whatsoever.
+// internal/store), so editing it changes no behavior whatsoever.
 //
 // That is not a hypothetical hazard: #210 identified a duplicate-Message-ID
 // defect and located it in container.go. The reading was reasonable — the

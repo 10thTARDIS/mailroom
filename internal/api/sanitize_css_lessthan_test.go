@@ -138,7 +138,7 @@ func TestTheLessThanProbeCanObserveAFailure(t *testing.T) {
 	}
 	// And the child combinator really does survive — otherwise "no '<'" would be
 	// trivially true because the whole rule was dropped, which is exactly the
-	// pre-#324 behaviour this change replaced.
+	// pre-#324 behavior this change replaced.
 	if got := sanitizeStylesheet(`td > p{color:red}`); got != `td > p{color:red}` {
 		t.Fatalf("the child combinator did not survive: %q — with the rule dropped, the "+
 			"absence of '<' says nothing about the new path", got)

@@ -46,7 +46,7 @@ func gaugeValues(t *testing.T, m *metrics.Metrics, allowEmpty bool) (rebuilding,
 			}
 		}
 	}
-	// Before any index has reported, the labelled series do not exist yet; that
+	// Before any index has reported, the labeled series do not exist yet; that
 	// is the only moment fewer than three are acceptable.
 	if seen != 3 && !allowEmpty {
 		t.Fatalf("expected 3 search-index series, found %d", seen)

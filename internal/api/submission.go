@@ -331,7 +331,7 @@ func (a *API) submissionChanges(ctx context.Context, userID ulid.ULID, rawArgs j
 // still need it. EmailSubmission/get with `ids: null` answers only the 100 most
 // recent (store.ListSubmissions' cap, silently), and nothing else lists them, so
 // the web client's Outbox was empty after every reload — a failed send vanished
-// without the user acting on it, and a Send Later could no longer be cancelled
+// without the user acting on it, and a Send Later could no longer be canceled
 // from the Outbox. The client now bootstraps with
 // `EmailSubmission/query {filter: {inOutbox: true}}` + `EmailSubmission/get`
 // through an RFC 8620 §3.7 `#ids` back-reference.
@@ -359,7 +359,7 @@ func (a *API) submissionChanges(ctx context.Context, userID ulid.ULID, rawArgs j
 const maxSubmissionQueryLimit = 500
 
 // submissionFilterConditions is every FilterCondition EmailSubmission/query
-// honours (see emailFilterConditions for why the list exists at all).
+// honors (see emailFilterConditions for why the list exists at all).
 var submissionFilterConditions = map[string]bool{
 	"undoStatus": true,
 	"emailIds":   true,
@@ -648,7 +648,7 @@ type submissionCreate struct {
 	ArchiveOnSuccess []string `json:"archiveOnSuccess"`
 	// Encrypt (Mailroom extension, urn:mailroom:pgp, #47 ADR-038) asks for the
 	// message to be signed and encrypted to every To/Cc recipient and to the
-	// sender. A request that cannot be honoured (a recipient with no key, a Bcc,
+	// sender. A request that cannot be honored (a recipient with no key, a Bcc,
 	// no crypto process, no key bound) is REFUSED with `cannotEncrypt`; it is never
 	// downgraded to a plaintext send.
 	Encrypt *bool           `json:"encrypt"`
@@ -901,7 +901,7 @@ func (a *API) createSubmission(ctx context.Context, tx *store.UserTx, userID uli
 	// from identityId, which is optional and is only ever cross-checked against
 	// what the bytes resolve to.
 	//
-	// ⚠ REFUSING AFTER Submit RETURNED WAS TOO LATE, and cancelling the
+	// ⚠ REFUSING AFTER Submit RETURNED WAS TOO LATE, and canceling the
 	// submission did not undo it. Submit signs the message for a PGP-keyed
 	// identity and REWRITES the Email's stored bytes in place (ADR-001's
 	// documented exception, compose.prepareOutbound), so a refused send left the
@@ -1064,8 +1064,8 @@ func submitSetError(err error) *SetError {
 //   - `undoStatus: "canceled"` — RFC 8621 §7.5's one mutation (Undo Send);
 //   - `dismissed: true` — the Mailroom extension (urn:mailroom:compose,
 //     migration 00059) that takes a permanently FAILED submission off the
-//     Outbox. Refused for any other state: a pending send is cancelled, not
-//     dismissed, and a sent or cancelled one is not in the Outbox to dismiss.
+//     Outbox. Refused for any other state: a pending send is canceled, not
+//     dismissed, and a sent or canceled one is not in the Outbox to dismiss.
 //
 // Everything else about a submission is server-owned.
 func updateSubmission(ctx context.Context, tx *store.UserTx, id ulid.ULID, patch json.RawMessage) *SetError {

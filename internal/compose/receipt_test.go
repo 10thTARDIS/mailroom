@@ -42,7 +42,7 @@ func TestRequestReceiptHeader(t *testing.T) {
 	}
 }
 
-// An MDN is a multipart/report that the reading side recognises, and it never
+// An MDN is a multipart/report that the reading side recognizes, and it never
 // carries a request of its own.
 func TestReceiptBodyIsAnMDN(t *testing.T) {
 	report, err := mdn.BuildReport(mdn.BuildInput{ReportingUA: "Mailroom", FinalRecipient: "me@example.com",

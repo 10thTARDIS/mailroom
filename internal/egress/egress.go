@@ -80,7 +80,7 @@ func (p Policy) check(a netip.Addr) error {
 }
 
 // Resolver is the DNS seam. *net.Resolver satisfies it; tests inject a fake so
-// that rebinding and multi-address behaviour can be exercised without DNS.
+// that rebinding and multi-address behavior can be exercised without DNS.
 type Resolver interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
@@ -173,7 +173,7 @@ func WithRequestCheck(ctx context.Context, check func(*url.URL) error) context.C
 }
 
 // RequestCheck runs the per-request check carried by ctx, if any. Client uses
-// it on every hop; it is exported so a test double of the client can honour
+// it on every hop; it is exported so a test double of the client can honor
 // the same contract.
 func RequestCheck(ctx context.Context, u *url.URL) error { return requestCheck(ctx, u) }
 

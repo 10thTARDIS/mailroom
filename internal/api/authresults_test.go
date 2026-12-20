@@ -110,8 +110,8 @@ func TestAuthResultsKeepsEveryResultForAMethod(t *testing.T) {
 }
 
 // TestAuthResultsOrderIsStable guards a defect that would surface only
-// intermittently. The parser holds results in a map and Go randomises map
-// iteration, so without the sort the SAME message could serialise differently on
+// intermittently. The parser holds results in a map and Go randomizes map
+// iteration, so without the sort the SAME message could serialize differently on
 // two consecutive Email/get calls — which reads to a client as the message
 // having changed, and to a test as a flake rather than a bug.
 //

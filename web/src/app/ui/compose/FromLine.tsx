@@ -4,7 +4,7 @@
 //
 // It replaced a <select> of every identity beside an editable address box. The
 // arithmetic — which address, which reason word, in what order the alternatives
-// come — is in ./from.ts, tested; this file is the markup and the one behaviour
+// come — is in ./from.ts, tested; this file is the markup and the one behavior
 // that is not pure: a catch-all keeps the "type the local part" box, because for a
 // wildcard identity the address IS the thing being typed.
 

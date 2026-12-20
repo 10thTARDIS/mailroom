@@ -888,7 +888,7 @@ func TestODSSpaceRunsInCellsAreNotAmplified(t *testing.T) {
 	if d > 30*time.Second || alloc > 256<<20 {
 		t.Errorf("%s, %d MiB: a space run is written to the cell at its claimed width", d, alloc>>20)
 	}
-	// Control: outside a cell the run is still honoured (and charged).
+	// Control: outside a cell the run is still honored (and charged).
 	odt := odtPackage(t)
 	_ = odt
 	content := xmlHead + `<office:document-content ` + odfNS + `><office:body><office:text><text:p>a<text:s text:c="3"/>b</text:p></office:text></office:body></office:document-content>`

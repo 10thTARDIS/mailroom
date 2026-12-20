@@ -173,7 +173,7 @@ type SetupFolderCounts struct {
 //
 // PER-FOLDER, NEVER ONE TOTAL (CLAUDE.md): a single number cannot tell "this
 // plan does nothing because the window covers everything" from "this plan does
-// nothing because every message is already labelled", and an operator would act
+// nothing because every message is already labeled", and an operator would act
 // on those two findings completely differently.
 type SetupCounts struct {
 	Labels   int
@@ -308,7 +308,7 @@ func (tx *UserTx) resolveSetupPlan(ctx context.Context, plan SetupPlan) ([]setup
 			// Either the mailbox does not exist for this caller (RLS makes those
 			// indistinguishable, deliberately) or it is a SPECIAL-USE folder,
 			// which the census excludes because those are "mapped without
-			// asking" — labelling Sent "Sent" is not a decision anybody should
+			// asking" — labeling Sent "Sent" is not a decision anybody should
 			// be asked to make.
 			return nil, fmt.Errorf("%w: mailbox %s is not a folder day-one setup can act on "+
 				"(unknown, or a special-use folder, which is mapped without asking)", ErrSetupPlanInvalid, ch.MailboxID)
@@ -332,13 +332,13 @@ func (tx *UserTx) resolveSetupPlan(ctx context.Context, plan SetupPlan) ([]setup
 			}
 			f.InboxID = &inbox
 		}
-		// INBOX gets no folder label: its mail is labelled with its own resolved
+		// INBOX gets no folder label: its mail is labeled with its own resolved
 		// area's label, per message (setupInboxLabels).
 		if c.Role != "inbox" && ch.Action != SetupActionLeave {
-			// Sanitised whichever way it arrived (the store is the backstop for
+			// Sanitized whichever way it arrived (the store is the backstop for
 			// names; a plan stored before the API checked them still resumes).
 			// The default is the provider's folder name, which may carry control
-			// or bidi characters: derived, so sanitised, never refused for the
+			// or bidi characters: derived, so sanitized, never refused for the
 			// folder's sake.
 			name := textcheck.SanitizeName(ch.LabelName)
 			if name == "" {
@@ -602,7 +602,7 @@ func (tx *UserTx) CreateSetupRun(ctx context.Context, plan SetupPlan, counts Set
 // the area that label feeds.
 //
 // THE FOLDER'S LABEL BECOMES THE AREA'S OWN LABEL when the area is new — which
-// is what makes "labelled Receipts" and "in the Receipts area" the same fact
+// is what makes "labeled Receipts" and "in the Receipts area" the same fact
 // ("areas are labels", #442) rather than two things that have to be kept in
 // step. When the line names an area that already exists, the label is added as
 // an ORDINARY FEED of it instead; the existing area's own label is never
@@ -1006,7 +1006,7 @@ func (tx *UserTx) SetupApplyChunk(ctx context.Context, runID ulid.ULID, limit in
 				labelID = &lid
 			} else {
 				// A Needs-sorting message gets NO label but IS still archived:
-				// day-one's promise is about the desk, not about labelling
+				// day-one's promise is about the desk, not about labeling
 				// everything, and inventing a label for mail no area claims
 				// would be filing it somewhere nobody asked for.
 				labelID = nil
@@ -1232,7 +1232,7 @@ func (tx *UserTx) finishSetupApply(ctx context.Context, run SetupRun) (SetupProg
 }
 
 // SetupUndoChunk reverses ONE chunk of a run, from its journal, newest journal
-// rows first — so a message that was labelled and then moved comes apart in the
+// rows first — so a message that was labeled and then moved comes apart in the
 // reverse order it was put together.
 //
 // PER JOURNAL ROW, and ONLY what the row records:

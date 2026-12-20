@@ -1307,7 +1307,7 @@ func prependHeader(raw []byte, name, value string) []byte {
 func (p PlannedSubmit) Recipients() []string { return append([]string(nil), p.rcpt...) }
 
 // HeaderRecipients are the To, Cc and Bcc header addresses of the planned
-// bytes, normalised, for a person approving a held send (#49 review). The
+// bytes, normalized, for a person approving a held send (#49 review). The
 // envelope (Recipients) is who actually receives it; these say how each was
 // addressed.
 func (p PlannedSubmit) HeaderRecipients() (to, cc, bcc []string) {
@@ -1332,7 +1332,7 @@ func (p PlannedSubmit) HeaderRecipients() (to, cc, bcc []string) {
 func (p PlannedSubmit) SendAt() time.Time { return p.req.SendAt }
 
 // ErrUnlistableAttachments means the planned bytes carry a part this listing
-// cannot account for, so they cannot be summarised honestly.
+// cannot account for, so they cannot be summarized honestly.
 var ErrUnlistableAttachments = errors.New("compose: the message carries a part whose attachments cannot be listed")
 
 // Attachments lists everything this send would transmit beyond the
@@ -1343,7 +1343,7 @@ var ErrUnlistableAttachments = errors.New("compose: the message carries a part w
 // ⚠ IT DOES NOT ASK WHICH PARTS "LOOK LIKE" ATTACHMENTS. The display
 // classification (attachproj.Rows, mime.IsAttachmentLeaf) leaves inline and
 // text parts out, so a blob attached as text/plain, inline, with a Content-ID
-// would be summarised as "no attachments" while it still went out. This
+// would be summarized as "no attachments" while it still went out. This
 // works from the shape Build writes instead: with attachments the message is
 // multipart/mixed, the FIRST child is the body and EVERY later child is one
 // attachment, whatever its type or disposition. Inside the body only bare

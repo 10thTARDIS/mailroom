@@ -23,7 +23,7 @@ import (
 //
 // ⚠ WHAT IT WRITES IS THE CLASSIFIER'S VERDICT, NOT A TAB. A message's tab stays
 // derived — COALESCE(mapping_tab, classified_tab) — with the mapping half read
-// live, so nothing here decides where labelled mail goes and re-running this can
+// live, so nothing here decides where labeled mail goes and re-running this can
 // never move it.
 //
 // WHY IT MATTERS THAT THIS RUNS AT ALL, in one sentence: a message with no

@@ -245,8 +245,8 @@ func (r *backfillRun) do(tx *store.UserTx) error {
 	//
 	// The first version of this asked only for the user's own labels plus the ones
 	// THIS rule had applied, and it was wrong in a way that took a run against
-	// a real mailbox to see: a message another rule has already labelled came out as
-	// "would be newly labelled", the apply then correctly changed nothing, and the
+	// a real mailbox to see: a message another rule has already labeled came out as
+	// "would be newly labeled", the apply then correctly changed nothing, and the
 	// next run said exactly the same thing. Fifteen predicted, three changed, and
 	// twelve reported forever. Two duplicate rules are enough to produce it, and
 	// this mailbox has three pairs.
@@ -867,7 +867,7 @@ func (r *backfillRun) printChanges(cs []backfillChange, flagName string) {
 	for _, c := range cs[:show] {
 		fmt.Printf("  %s  %-34s %s\n",
 			c.msg.ReceivedAt.Format("2006-01-02"), trunc(c.msg.From, 34), trunc(c.msg.Subject, 54))
-		// Both ids, both labelled, in full — not truncated. This row is what an
+		// Both ids, both labeled, in full — not truncated. This row is what an
 		// operator copies to go look at the message, and the id that resolves to a
 		// message must be the one printed as "msg", not the rule that touched it
 		// (#558: a reader had only the rule id and it resolved to nothing).

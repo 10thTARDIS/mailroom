@@ -96,7 +96,7 @@ func (tx *UserTx) insertAreaOwnLabel(ctx context.Context, msgID, areaID ulid.ULI
 // ApplyAreaLabelForNewMessage is the INGEST entry: the identical write, with
 // NO change_log row of its own — the ingest transaction appends the Email
 // `created` row for this message immediately after (internal/ingest/ingest.go),
-// and that row already covers the labelled state, exactly how a rule's
+// and that row already covers the labeled state, exactly how a rule's
 // ingest-time addLabel rides the same row rather than appending a second one
 // (applyRuleAction never calls AppendChange either).
 //

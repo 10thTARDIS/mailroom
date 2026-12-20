@@ -38,7 +38,7 @@ func TestTantivyV4AttachmentText(t *testing.T) {
 	defer func() { _ = b.Close() }()
 	at := time.Date(2026, 7, 12, 9, 0, 0, 0, time.UTC)
 	// Every document has the same number of tokens in every field, so BM25's
-	// length normalisation cannot decide the order: only the field weights can.
+	// length normalization cannot decide the order: only the field weights can.
 	const filler = "alpha beta gamma delta epsilon zeta eta theta iota"
 	docs := []search.Document{
 		{ID: v4id(1, "ATT"), Subject: "one two three", Body: filler, ReceivedAt: at,

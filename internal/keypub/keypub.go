@@ -3,7 +3,7 @@
 // Package keypub serves the PUBLIC half of a user's PGP keys: Web Key Directory
 // lookups and a shareable key page (Forgejo #48, spec §9).
 //
-// # This is the first anonymous, cross-user, caller-parameterised surface
+// # This is the first anonymous, cross-user, caller-parameterized surface
 //
 // Everything else on this origin is either behind the login gate or a constant
 // (/healthz, /readyz, the sign-in page). WKD is none of those: a stranger with

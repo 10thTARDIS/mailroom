@@ -2,7 +2,7 @@
 
 // What a PGP signature on the message means (#47, #626 section E, ADR-039), on a
 // plain message or inside a decrypted one. Silent for unsigned mail. Every state
-// is a sentence (never a colour alone); a changed key adds the decision. The
+// is a sentence (never a color alone); a changed key adds the decision. The
 // words and the judgement are core/pgpSignature.ts, under test.
 
 import { useState } from "react";

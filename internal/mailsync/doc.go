@@ -68,7 +68,7 @@
 // Accordingly the backfill is purely additive, it runs even when the reaper is
 // disabled (WithReapInterval(0) switches off deletion, not completeness), it runs
 // BEFORE any destructive phase, and a mailbox with an open gap is not reaped at all
-// — an incomplete view of a folder is not a licence to delete rows from it.
+// — an incomplete view of a folder is not a license to delete rows from it.
 //
 // # The observation is rationed by the server (#638)
 //

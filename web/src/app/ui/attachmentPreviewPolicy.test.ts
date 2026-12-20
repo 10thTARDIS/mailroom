@@ -2,7 +2,7 @@
 
 // Tests for what an attachment preview is allowed to render (#131).
 //
-// These are security assertions, not behaviour checks. The preview's whole safety
+// These are security assertions, not behavior checks. The preview's whole safety
 // argument is "we render only a short list of inert types, named by the server" —
 // so the thing worth pinning is the NEGATIVES: the types that must never become
 // renderable, no matter how a message declares itself. A regression here would not
@@ -34,7 +34,7 @@ const MUST_NEVER_RENDER = [
   "application/javascript",
   "text/javascript",
   // THE IMPORTANT ONE. internal/api/blob.go serves every type it does not
-  // recognise — including all of the above — as application/octet-stream. If
+  // recognize — including all of the above — as application/octet-stream. If
   // octet-stream were previewable, the server's downgrade would stop protecting
   // anything and every unlisted type would render.
   "application/octet-stream",

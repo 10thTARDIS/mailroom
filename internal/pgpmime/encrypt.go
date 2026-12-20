@@ -38,7 +38,7 @@ const encryptedPreamble = "This is an OpenPGP/MIME encrypted message (RFC 4880 a
 // level are replaced.
 //
 // ⚠ THE SUBJECT AND THE RECIPIENTS TRAVEL IN THE CLEAR. PGP/MIME without protected
-// headers (RFC 9788) encrypts the body only, and ADR-037 declines to honour them on
+// headers (RFC 9788) encrypts the body only, and ADR-037 declines to honor them on
 // the read side; writing them here without a reader would hide the Subject from the
 // recipient's client. Out of scope, and a documented property of the product.
 //

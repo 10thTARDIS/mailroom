@@ -277,7 +277,7 @@ func (tx *UserTx) PruneModelVersions(ctx context.Context, kind string, keepN int
 		candidates = append(candidates, h)
 	}
 	// Hashes with no app.blobs row at all come back empty rather than as an
-	// error, which is the documented behaviour of the guard — and it is the
+	// error, which is the documented behavior of the guard — and it is the
 	// reason `backfill-model-blobs` exists: an artifact written before #316 has
 	// no row, so pruning it here removes its ml_models row and correctly refuses
 	// to delete bytes this transaction cannot prove it owns. Those files are

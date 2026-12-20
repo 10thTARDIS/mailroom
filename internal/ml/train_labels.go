@@ -66,7 +66,7 @@ type LabelTrainResult struct {
 	// NaiveAUC is the same model over a class-only split, where its own training
 	// senders appear on both sides. Reported ALONGSIDE, never instead: the gap
 	// between the two is how much of the model's apparent skill is sender
-	// memorisation, and it is the number that decided this classifier may not
+	// memorization, and it is the number that decided this classifier may not
 	// file mail on its own (#169).
 	NaiveAUC float64
 	// Groups is how many distinct senders the label's positives span. One is not
@@ -82,7 +82,7 @@ type LabelTrainResult struct {
 // label's failure never stops the others, because a single malformed or
 // pathological label should not cost the user every other category.
 // dryRun trains and evaluates but promotes nothing — the shape can be inspected
-// before any model starts labelling mail.
+// before any model starts labeling mail.
 func (t *Trainer) TrainLabelModels(ctx context.Context, userID ulid.ULID, dryRun bool) ([]LabelTrainResult, error) {
 	var labels []ulid.ULID
 	if err := t.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
@@ -182,7 +182,7 @@ func (t *Trainer) trainOneLabel(ctx context.Context, userID, labelID ulid.ULID, 
 	// So: the cross-validation decides, and everything below it reports.
 	res.Gate = crossValidateExamples(ctx, labelID, examples, positives, negatives, labelPromotionFolds).Gate
 
-	// The single-split AUCs, purely as the MEMORISATION DIAGNOSTIC this issue
+	// The single-split AUCs, purely as the MEMORIZATION DIAGNOSTIC this issue
 	// exists to keep visible: the grouped number against the naive class-only one,
 	// where the model's own training senders appear on both sides. Best-effort —
 	// a split that cannot be formed leaves the AUCs at zero and changes no
@@ -222,7 +222,7 @@ func (t *Trainer) trainOneLabel(ctx context.Context, userID, labelID ulid.ULID, 
 
 	// PROMOTE A MODEL TRAINED ON ALL THE EVIDENCE, not the split-trained
 	// candidate. The cross-validation's job was to estimate how this label's
-	// model generalises to unseen senders; having answered that, withholding a
+	// model generalizes to unseen senders; having answered that, withholding a
 	// quarter of the evidence from the model that actually serves would be paying
 	// the estimator's cost twice.
 	final, err := TrainLabeler(labelID, examples, labelTrainEpochs)
@@ -254,8 +254,8 @@ func (t *Trainer) trainOneLabel(ctx context.Context, userID, labelID ulid.ULID, 
 // metric to promote on — see splitLabelExamplesByGroup, which is what the
 // trainer uses. This one is retained because the COMPARISON is the finding: the
 // gap between the two AUCs is the share of a model's apparent skill that is
-// sender memorisation, and reporting one without the other is how a model that
-// has learned nothing gets promoted for recognising `deals@shop.example`.
+// sender memorization, and reporting one without the other is how a model that
+// has learned nothing gets promoted for recognizing `deals@shop.example`.
 func splitLabelExamples(examples []LabelExample, frac float64) (fit, holdout []LabelExample) {
 	var pos, neg []LabelExample
 	for _, e := range examples {
@@ -290,8 +290,8 @@ func splitLabelExamples(examples []LabelExample, frac float64) (fit, holdout []L
 // used for is mail from senders it has never seen — a sender it already knows is
 // one an induced `alias =` or `fromDomain =` rule already handles for free, and
 // far more legibly. Scored against a holdout containing its own training
-// senders, a model that has memorised a lookup table of From addresses reports
-// near-perfect AUC and has generalised nothing.
+// senders, a model that has memorized a lookup table of From addresses reports
+// near-perfect AUC and has generalized nothing.
 //
 // That is not hypothetical: it is why the classifier's auto-apply was removed
 // (#169). A label with 8 messages from 4 senders scored ~0.99 by recall and
@@ -409,7 +409,7 @@ func hasBothClasses(es []LabelExample) bool {
 // score/label slices. Identity features are stripped exactly as at training
 // time (labelModelFeatures), so evaluation asks the model the same question
 // training answered — and an incumbent trained before the strip existed cannot
-// defend its seat with memorised sender weights the candidate is barred from
+// defend its seat with memorized sender weights the candidate is barred from
 // having.
 func labelScores(m Model, holdout []LabelExample) (scores, labels []float64) {
 	scores = make([]float64, 0, len(holdout))

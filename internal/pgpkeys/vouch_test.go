@@ -216,7 +216,7 @@ func TestMergeOfAnUnchangedCertifiedCopyIsNoChange(t *testing.T) {
 		t.Errorf("with the certifier: changed=%v certs=%d err=%v; want unchanged and kept", changed, certsOver(t, merged), err)
 	}
 	// Without it the certification is stripped from the merged result. (changed
-	// stays false: both sides are normalised the same way, which is why every
+	// stays false: both sides are normalized the same way, which is why every
 	// route must pass the certifiers, or the stored copy is rewritten later.)
 	merged, _, err = Merge(stored, stored)
 	if err != nil || certsOver(t, merged) != 0 {

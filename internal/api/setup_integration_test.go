@@ -108,7 +108,7 @@ func TestSetupCensusWireShape(t *testing.T) {
 		t.Errorf("INBOX role = %q, want %q — the inbox IS a census row", role, "inbox")
 	}
 
-	// A window the client offers explicitly is honoured; a non-positive one is
+	// A window the client offers explicitly is honored; a non-positive one is
 	// refused rather than defaulted.
 	res = call(t, fx.h.api.setupCensus, fx.f.UserID, map[string]any{"windowDays": 90})
 	if got, _ := res["windowDays"].(float64); got != 90 {

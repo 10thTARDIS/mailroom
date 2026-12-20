@@ -336,7 +336,7 @@ func (z *cssScanner) consumeString(quote rune) cssToken {
 }
 
 // consumeURL is §4.3.6, the UNQUOTED url( … ) form. Its result is always
-// rejected by the filter — it is modelled faithfully only so the scanner stays in
+// rejected by the filter — it is modeled faithfully only so the scanner stays in
 // step with the browser about where the token ENDS.
 func (z *cssScanner) consumeURL() cssToken {
 	for cssIsWhitespace(z.cur()) {
@@ -747,7 +747,7 @@ func cssASCIILower(s string) string {
 // contains nothing but the message. See rule 7 in docs/hostile-content.md — if
 // real mail is being destroyed, widen this list, do not weaken the policy.
 var cssAllowedProperties = map[string]bool{
-	// Colour and text.
+	// Color and text.
 	"color": true, "opacity": true, "visibility": true,
 	"font": true, "font-family": true, "font-size": true, "font-size-adjust": true,
 	"font-stretch": true, "font-style": true, "font-variant": true,
@@ -798,7 +798,7 @@ var cssAllowedProperties = map[string]bool{
 
 	// Background. background-image is NOT here; `background` is, under the value
 	// allowlist argued for above. The rest are inert on their own and only exist
-	// so a template that sets them alongside a colour is not half-mangled.
+	// so a template that sets them alongside a color is not half-mangled.
 	"background": true, "background-color": true, "background-position": true,
 	"background-repeat": true, "background-size": true, "background-attachment": true,
 	"background-clip": true, "background-origin": true,
@@ -812,7 +812,7 @@ var cssAllowedProperties = map[string]bool{
 	// #305 ran the shipped filter over a corpus of real messages and counted what it
 	// dropped, per property, with messages-affected kept separate from
 	// declaration counts. Everything below was losing real mail. Every one of
-	// them takes keywords, lengths, numbers or colours: none can name an
+	// them takes keywords, lengths, numbers or colors: none can name an
 	// external resource, so the selection rule above is unchanged and #297's
 	// guarantee does not move.
 	//
@@ -820,7 +820,7 @@ var cssAllowedProperties = map[string]bool{
 	// Entries marked (family) were NOT separately measured and are here because
 	// splitting a shorthand from its longhands renders one intent incoherently —
 	// allowing `gap` while dropping `row-gap` is arbitrary. They are additions on
-	// reasoning rather than evidence, and are labelled so the distinction
+	// reasoning rather than evidence, and are labeled so the distinction
 	// survives.
 
 	// Flex and alignment — the finding. Mail is laid out with flexbox now.

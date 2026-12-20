@@ -421,7 +421,7 @@ func (tx *UserTx) ExplainCandidates(ctx context.Context, messageID *ulid.ULID, a
 }
 
 // AreaNames maps every area id to its name, read-only (ListAreas would
-// materialise a fresh account's default plan).
+// materialize a fresh account's default plan).
 func (tx *UserTx) AreaNames(ctx context.Context) (map[ulid.ULID]string, error) {
 	rows, err := tx.tx.Query(ctx, `SELECT id, name FROM app.areas WHERE user_id = $1`, tx.userID.String())
 	if err != nil {

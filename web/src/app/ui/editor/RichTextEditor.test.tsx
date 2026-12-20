@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 
-// The compose editor's behaviour (ADR-051 beta 1): the features the execCommand
+// The compose editor's behavior (ADR-051 beta 1): the features the execCommand
 // editor had, through Tiptap. Each toolbar action is tested twice, once by the
 // button and once by its keyboard shortcut, because the shortcut is a separate
 // code path (a ProseMirror keymap) that a button test never touches.
@@ -214,7 +214,7 @@ describe("pictures", () => {
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(m.uploads).toEqual([file]);
-    // The serializer normalises the style declaration's spacing; same value.
+    // The serializer normalizes the style declaration's spacing; same value.
     expect(m.html()).toContain('<img src="cid:img-1@inline.mailroom" alt="cat.png" style="max-width: 100%;">');
   });
 

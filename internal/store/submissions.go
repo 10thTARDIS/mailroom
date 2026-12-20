@@ -68,7 +68,7 @@ type SubmissionRow struct {
 	// the client, one key per queued action; a repeat with the same key returns the
 	// submission that already exists instead of creating a second one.
 	//
-	// Empty is legal and means "not retry-safe" — the behaviour every caller had before
+	// Empty is legal and means "not retry-safe" — the behavior every caller had before
 	// 00025, and still correct for a CLI send that is never replayed.
 	IdempotencyKey string
 	// ArchiveOnSuccess is Send & archive (#648, migration 00059): the messages to
@@ -620,8 +620,8 @@ func (tx *UserTx) CancelSubmission(ctx context.Context, id ulid.ULID) error {
 
 // ErrSubmissionNotDismissable is returned by DismissSubmission for a submission
 // that is not 'failed'. Only a permanent failure is something the user is
-// asked to act on; a pending send is cancelled (Undo Send), and a sent or
-// cancelled one is not in the Outbox at all.
+// asked to act on; a pending send is canceled (Undo Send), and a sent or
+// canceled one is not in the Outbox at all.
 var ErrSubmissionNotDismissable = errors.New("store: only a failed submission can be dismissed")
 
 // DismissSubmission takes a permanently FAILED submission off the Outbox

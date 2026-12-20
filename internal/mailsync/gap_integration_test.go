@@ -191,7 +191,7 @@ func TestLiveSilentlyTruncatedFetchIsRecovered(t *testing.T) {
 // FAIL CLOSED, AND KEEP THE TWO CONCLUSIONS APART. A gap is evidence that OUR FETCH
 // was incomplete — never that anything was deleted. So while a gap stands open, the
 // mailbox is one we have a demonstrably incomplete view of, and an incomplete view
-// is not a licence to delete rows from it: the reaper does not touch that mailbox,
+// is not a license to delete rows from it: the reaper does not touch that mailbox,
 // even though the server really has expunged a message from it. Only once the gap
 // is closed does the reap run — and then it runs correctly.
 func TestLiveOpenGapBlocksTheReap(t *testing.T) {

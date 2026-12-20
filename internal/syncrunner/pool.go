@@ -50,7 +50,7 @@ func (r *Runner) checkoutPooled(userID, accountID ulid.ULID) *pooledSession {
 // it is then orphaned until the user's next reconcile or process exit — the same
 // benign teardown race the gates carry, except it costs one live connection, so
 // it can only happen for a pass that SUCCEEDED (only success returns to the pool)
-// after teardown, a window a cancelled shutdown pass never reaches.
+// after teardown, a window a canceled shutdown pass never reaches.
 func (r *Runner) returnPooled(userID, accountID ulid.ULID, sess sync.ReadSession) {
 	r.scheduleMu.Lock()
 	byAcct := r.pools[userID]
@@ -146,7 +146,7 @@ func (r *Runner) syncWithPool(ctx context.Context, userID ulid.ULID, acct store.
 	// stage must not regress. A FRESHLY-dialed session that failed is a genuine
 	// failure, not a stale-connection race, so it is NOT retried: that is the
 	// same single-attempt outcome the pool-disabled dial-per-pass path would have
-	// had. The retry is also skipped on shutdown (ctx cancelled), where re-running
+	// had. The retry is also skipped on shutdown (ctx canceled), where re-running
 	// would only fail again.
 	if !reused || ctx.Err() != nil {
 		return summary, err

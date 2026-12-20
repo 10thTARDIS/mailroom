@@ -954,7 +954,7 @@ export class OfflineMirror {
   }
 
   /** Why prefetching must not run right now, or null. `saveData` and "hidden
-   * too long" are conditions the user set or implied; they are honoured, not
+   * too long" are conditions the user set or implied; they are honored, not
    * worked around. */
   private blocked(): "off" | "saveData" | "hidden" | "offline" | null {
     const st = this.store.getState();

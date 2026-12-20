@@ -10,7 +10,7 @@ package ingest
 //
 // store.PutRuleSuggestion refuses to write for a message that already carries a
 // label, because a suggestion row satisfies one arm of the needs-a-category
-// predicate and would drag already-categorised mail back into the review queue
+// predicate and would drag already-categorized mail back into the review queue
 // (a real share of suggestions on a real mailbox). Its own store test proves the
 // SELECT sees a label committed earlier. This one proves the part that could
 // still be wrong in production and invisible there: whether it sees a label
@@ -148,7 +148,7 @@ func TestSuggestLabelRuleStaysQuietOnMailAnEarlierRuleJustFiled(t *testing.T) {
 		t.Errorf("label_suggestions rows for the UNFILED message = %d, want 1 — the suggestion rule "+
 			"produces nothing at all, so the zero above is a broken fixture rather than the guard", n)
 	}
-	// ...and nothing labelled it, since a suggestLabel action never applies a label.
+	// ...and nothing labeled it, since a suggestLabel action never applies a label.
 	if n := f.scalar(t, `SELECT count(*) FROM app.message_labels WHERE message_id=$1`,
 		resOnly.MessageID.String()); n != 0 {
 		t.Errorf("message_labels rows for the unfiled message = %d, want 0", n)
@@ -190,14 +190,14 @@ func TestSuggestLabelRuleStaysQuietOnMailAnEarlierRuleJustFiled(t *testing.T) {
 //
 // The fix was to stop depending on the order at all: ApplyRuleActions now applies
 // every suggestLabel in a second pass, after all other actions of the delivery.
-// So this test pins the INVERSION specifically — suggestion rule at 100, labelling
+// So this test pins the INVERSION specifically — suggestion rule at 100, labeling
 // rule at 200, suggestion rule therefore evaluated FIRST — and still expects
 // silence. If someone collapses that back into a single loop, this is the test
 // that goes red while the one above stays green.
 func TestSuggestLabelRuleStaysQuietEvenWhenItsRuleRunsFirst(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	// INVERTED: the suggestion rule now sorts BEFORE the labelling rule.
+	// INVERTED: the suggestion rule now sorts BEFORE the labeling rule.
 	filed, suggested := filedAndSuggestedRules(t, f, 200, 100)
 
 	both := rawMessage("Invoice 43", "inverted-both@example.com", nil)

@@ -19,7 +19,7 @@ package store
 //     attacker-supplied — internal/alias/derive.go). The test for this asserts
 //     that a forged header changes nothing, because the mechanism it would have
 //     exploited must not exist;
-//  3. a catchall user's behaviour is UNCHANGED. The fallback is last, after the
+//  3. a catchall user's behavior is UNCHANGED. The fallback is last, after the
 //     exact and wildcard matches, so introducing it must not move which identity
 //     an existing deployment resolves.
 

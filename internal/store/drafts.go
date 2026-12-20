@@ -234,7 +234,7 @@ type MessageBytesProjection struct {
 // bound on a known date, and of the messages in Sent, those dated on or after
 // that day disagreed with their own bytes while the older ones did not.
 //
-// The generalisation is the reason this is a struct and not a bool: content_hash
+// The generalization is the reason this is a struct and not a bool: content_hash
 // and size_bytes were updated because someone remembered them. Anything else
 // derived from the bytes has to be listed here, or it silently goes stale the
 // next time this is called.
@@ -309,7 +309,7 @@ func (tx *UserTx) ReplaceMessageBytes(ctx context.Context, messageID ulid.ULID, 
 		// row AND the file — with nothing anywhere that could ever find them again.
 		//
 		// ⚠ THE SUPERSEDED_CONTENT ROW IS NOT A REFERENT AND MUST NOT BE ONE. It maps
-		// hash -> message so ingest can recognise a stale IMAP copy of the old bytes
+		// hash -> message so ingest can recognize a stale IMAP copy of the old bytes
 		// (#260) and so RetireSentDraftCopy can cancel an APPEND that names them
 		// (#268). Both want the HASH; neither ever reads the bytes. Treating it as a
 		// referent would mean these blobs could never be reclaimed at all.
@@ -427,7 +427,7 @@ func (tx *UserTx) RetireDraft(ctx context.Context, id ulid.ULID) (reclaim [][]by
 	}
 	// ONLY A DRAFT THAT LIVES IN A DRAFTS FOLDER IS RETIRED (#49 review).
 	// Retiring deletes the row and its blobs and expunges every IMAP copy, so
-	// is_draft alone is not enough to authorise it: the flag is a mirror of
+	// is_draft alone is not enough to authorize it: the flag is a mirror of
 	// IMAP's \Draft and could be set on mail anywhere. Mailroom's own drafts are
 	// placed in the account's Drafts mailbox (SaveDraft's local_mailbox_id, then
 	// the APPENDed provenance), and another client's drafts sync from that same
@@ -463,7 +463,7 @@ func (tx *UserTx) RetireDraft(ctx context.Context, id ulid.ULID) (reclaim [][]by
 		return nil, ErrDraftSubmitted
 	}
 
-	// WHERE THIS VERSION'S BYTES WERE WRITTEN, read BEFORE anything is cancelled
+	// WHERE THIS VERSION'S BYTES WERE WRITTEN, read BEFORE anything is canceled
 	// or deleted — the append intents are about to be destroyed twice over, by
 	// cancelPendingAppend below and then by this message's ON DELETE CASCADE.
 	appendTargets, err := tx.draftAppendTargets(ctx, contentHash)
@@ -591,7 +591,7 @@ func (tx *UserTx) RetireDraft(ctx context.Context, id ulid.ULID) (reclaim [][]by
 	// a hypothetical superseded blob behind is a leak; reclaiming bytes a queued
 	// APPEND still names would be data loss. Leak, every time.
 	//
-	// The pending APPEND of exactly these bytes was cancelled above. An INFLIGHT
+	// The pending APPEND of exactly these bytes was canceled above. An INFLIGHT
 	// one is the exception, and this comment used to say the opposite — that it
 	// "has reached the server and is being expunged rather than re-read" (#691).
 	// It has been CLAIMED; whether the engine has read its body yet is a race.
@@ -682,7 +682,7 @@ func (tx *UserTx) RetireDraft(ctx context.Context, id ulid.ULID) (reclaim [][]by
 // Only DRAFTS-role mailboxes are touched. The Sent copy is never a target, and
 // the message row survives — it IS the sent message. With no Message-ID header
 // no expunge is queued (we cannot name the copy safely), though a queued APPEND
-// is still cancelled: refusing to guess costs us nothing there.
+// is still canceled: refusing to guess costs us nothing there.
 func (tx *UserTx) RetireSentDraftCopy(ctx context.Context, id, accountID ulid.ULID) (queued, provenanceDropped int, err error) {
 	var (
 		contentHash []byte
@@ -706,7 +706,7 @@ func (tx *UserTx) RetireSentDraftCopy(ctx context.Context, id, accountID ulid.UL
 	// time the send completes the row's content_hash is the SIGNED one while the
 	// APPEND enqueued at draft-save time still names the UNSIGNED one.
 	//
-	// Matching only the current hash therefore cancelled nothing on exactly the
+	// Matching only the current hash therefore canceled nothing on exactly the
 	// path that matters. That is how the leftover in #268 came to exist at all:
 	// the cancel missed, the APPEND ran seven seconds later and wrote an unsigned
 	// draft to the server, and the expunge that was supposed to clean it up
@@ -818,7 +818,7 @@ func (tx *UserTx) RetireSentDraftCopy(ctx context.Context, id, accountID ulid.UL
 		// A Drafts APPEND that has not run yet is dropped, so the copy is never
 		// created — the common case, since a send usually beats the writeback pass
 		// that would have filed the draft. This is safe with or without a
-		// Message-ID: cancelling our own queued write requires no guessing about
+		// Message-ID: canceling our own queued write requires no guessing about
 		// what is on the server.
 		//
 		// SCOPED TO THE MAILBOX, unlike cancelPendingAppend: the Sent copy names
@@ -835,7 +835,7 @@ func (tx *UserTx) RetireSentDraftCopy(ctx context.Context, id, accountID ulid.UL
 		// We just deleted the APPEND that would have put a copy in this mailbox,
 		// and sync has never seen one there. Queueing an expunge anyway used to be
 		// harmless because a search that matched nothing counted as success — but
-		// that is precisely the behaviour that let a REAL leftover go unnoticed, so
+		// that is precisely the behavior that let a REAL leftover go unnoticed, so
 		// an empty search is now a failure. Keeping this intent would therefore
 		// dead-letter a spurious "could not remove the draft" on every ordinary
 		// send. The honest thing is not to ask the server to remove a message we
@@ -917,7 +917,7 @@ func (tx *UserTx) RetireSentDraftCopy(ctx context.Context, id, accountID ulid.UL
 // ⚠ THE BUG THIS REPLACES NEEDED TWO RUNS TO APPEAR, which is why it survived
 // review. Run 1 clears the flag (ClearDraftFlag appends the row) and queues an
 // expunge; if that expunge dead-letters, the next sync re-discovers the Drafts
-// copy and restores its provenance — documented, intended behaviour. Run 2 then
+// copy and restores its provenance — documented, intended behavior. Run 2 then
 // finds the message stranded again, drops that restored provenance — changing
 // `Email.mailboxIds`, because membership is derived from live provenance — and
 // ClearDraftFlag no-ops because is_draft is already false. Net effect of run 2:

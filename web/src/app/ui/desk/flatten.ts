@@ -46,7 +46,7 @@ export type DeskItem =
    * must never render as an empty one: "this area has no mail" and "we could
    * not ask" are different facts, and only one of them is good news. */
   | { kind: "error"; section: string; message: string }
-  /** THE LINE. `areaId` is the area whose drawer it summarises on an area's
+  /** THE LINE. `areaId` is the area whose drawer it summarizes on an area's
    * own tab, and null where the summary is the whole desk's (All, and Needs
    * sorting, which has no drawer). */
   | { kind: "line"; areaId: Id | null }

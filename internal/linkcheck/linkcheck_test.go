@@ -111,7 +111,7 @@ func TestSchemeSignals(t *testing.T) {
 	if check(t, c, "https://example.com/", "").Has(Insecure) {
 		t.Error("https must not be insecure")
 	}
-	// Protocol-relative is pinned to https, as the sanitiser does.
+	// Protocol-relative is pinned to https, as the sanitizer does.
 	r := check(t, c, "//example.com/x", "")
 	if !r.Parsed || r.Has(Insecure) || r.ASCIIHost != "example.com" {
 		t.Errorf("protocol-relative: %+v", r)

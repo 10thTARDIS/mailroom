@@ -11,7 +11,7 @@ package store
 // sense — these columns are an envelope projection, not a JMAP-visible Email
 // property (see function_signals.go's file header) — so what these tests
 // assert instead is that NO change_log row is appended by either write path,
-// which is the deliberate, documented behaviour, not an oversight.
+// which is the deliberate, documented behavior, not an oversight.
 
 import (
 	"context"

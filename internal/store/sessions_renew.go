@@ -15,7 +15,7 @@ import (
 // Authentik treats a refresh token as single-use: presenting a used one again
 // is invalid_grant, which revokes the session. Two processes renewing the same
 // session at once would therefore sign the user out. RenewSessionLocked
-// serialises them with a per-session transaction-scoped advisory lock, held
+// serializes them with a per-session transaction-scoped advisory lock, held
 // across the provider call (which the caller bounds to a few seconds), and
 // re-reads the row after taking it so that the loser of the race uses the
 // winner's result instead of calling the provider.

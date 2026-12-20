@@ -165,7 +165,7 @@ func TestDayOneServerArchive(t *testing.T) {
 	var changesBefore int
 	f.scan(t, &changesBefore, `SELECT count(*) FROM app.change_log WHERE user_id=$1 AND object_type='Email'`, f.u.ID)
 
-	// The run honours its limit across batches, then finishes the rest, then
+	// The run honors its limit across batches, then finishes the rest, then
 	// has nothing left.
 	if moved, skipped := f.dayOneRun(t, 2, 1); moved != 2 || skipped != 0 {
 		t.Fatalf("run(limit 2, batch 1): moved %d skipped %d, want 2 and 0", moved, skipped)

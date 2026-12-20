@@ -52,12 +52,12 @@ export function acceptable(c: Coverage, threshold: number): boolean {
  * object that means the same thing. Nor by array index: the candidate order is
  * "biggest evidence first" and moves as the mailbox does.
  *
- * ⚠ THE CANONICALISATION IS `core/ruleIdentity.conditionKey`, NOT ONE OF THIS
+ * ⚠ THE CANONICALIZATION IS `core/ruleIdentity.conditionKey`, NOT ONE OF THIS
  * FILE'S OWN. That function already answers "do these two trees match the same
  * mail", it mirrors the Go inducer's own `conditionKey`, and it knows the one
  * thing a fresh implementation would get wrong: THE INDUCER EMITS A BARE LEAF for
  * a one-conjunct hypothesis while the editor always wraps (`all([X])`), and those
- * are one rule. A second canonicaliser here would key them differently — and
+ * are one rule. A second canonicalizer here would key them differently — and
  * #446's proposals are exactly the shape that comes back unwrapped, so the bug
  * would land on the most common candidate there is.
  */
@@ -86,7 +86,7 @@ export function isAccepted(
  * conditions as three dropdowns would be asking the user to review a form rather
  * than to read a claim.
  *
- * It is built out of the SAME message keys the editor's own selects are labelled
+ * It is built out of the SAME message keys the editor's own selects are labeled
  * from (`rules.field.*`, `rules.op.*`), which is what keeps the two surfaces
  * calling a condition the same thing — and what keeps this i18n-clean, where
  * porting the Go function's hard-coded English would not have been.

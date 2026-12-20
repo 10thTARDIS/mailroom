@@ -23,7 +23,7 @@ import type { SenderWarningRaw } from "./jmap/types";
 export type SenderWarningKind =
   "selfSpoof" | "multipleFrom" | "lookalikeDomain" | "punycodeDomain";
 
-/** One warning about a message's sending domain, normalised from the wire shape. */
+/** One warning about a message's sending domain, normalized from the wire shape. */
 export interface SenderWarning {
   kind: SenderWarningKind;
   /** The sending domain, exactly as the message presented it. */

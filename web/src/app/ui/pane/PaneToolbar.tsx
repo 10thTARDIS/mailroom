@@ -18,7 +18,7 @@
 // (Delete, Pin, Label, Create rule, Print, and Dismiss for a message the
 // classifier still has a question about). The PHONE's docked row (`compact`) is
 // no exception: it carries the same five actions, always as icons, because five
-// labelled buttons and More do not fit a phone (#798 measured 416 px). Reply all
+// labeled buttons and More do not fit a phone (#798 measured 416 px). Reply all
 // used to move to the top of More there; a small window is a phone to this code,
 // so a desktop user lost Reply all from the bar just by narrowing the window.
 //
@@ -226,7 +226,7 @@ export function PaneToolbar({
   // user's split leaves. A fixed breakpoint cannot know that width, so the row
   // measures itself: when its content is wider than the row, the labels collapse to
   // icons (nothing moves), and the labels come back once the row is at least as wide
-  // as the labelled form was measured to need (ui/overflow.ts nextCompact).
+  // as the labeled form was measured to need (ui/overflow.ts nextCompact).
   const rowRef = useRef<HTMLDivElement | null>(null);
   const [icons, setIcons] = useState(false);
   const measured = useRef<CompactState>({ compact: false, fullNeeds: 0 });

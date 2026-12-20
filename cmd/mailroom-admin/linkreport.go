@@ -147,9 +147,9 @@ func (a *linkAgg) merge(b *linkAgg) {
 	}
 }
 
-// addMessage examines one parsed message: the HTML part as the SANITISER shows
+// addMessage examines one parsed message: the HTML part as the SANITIZER shows
 // it (api.SanitizeHTML, so the report sees what a reader sees and nothing the
-// sanitiser strips), and the plain-text part's URLs.
+// sanitizer strips), and the plain-text part's URLs.
 func (a *linkAgg) addMessage(id string, c linkcheck.Checker, msg *mime.Message) {
 	a.messages++
 	perMsg := map[linkcheck.Signal]int{}

@@ -159,7 +159,7 @@ func TestUndoSendRaceIsExclusive(t *testing.T) {
 		t.Fatalf("claim-first: %v", err)
 	}
 
-	// Cancelling something that does not exist is notFound, not "cancelable".
+	// Canceling something that does not exist is notFound, not "cancelable".
 	if err := s.UserTx(ctx, aID, func(tx *UserTx) error {
 		err := tx.CancelSubmission(ctx, NewULID())
 		if !errors.Is(err, ErrSubmissionNotFound) {
@@ -171,7 +171,7 @@ func TestUndoSendRaceIsExclusive(t *testing.T) {
 	}
 }
 
-// Cancelling a submission must also kill its pending timer, or the job would
+// Canceling a submission must also kill its pending timer, or the job would
 // still fire (find nothing to claim, and do nothing — correct, but it would
 // leave a lie in the queue).
 func TestCancelSubmissionCancelsTheJob(t *testing.T) {

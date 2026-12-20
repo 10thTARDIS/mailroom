@@ -6,8 +6,8 @@
 // the same component, so the two cannot say different things.
 //
 // WHAT IT SAYS, IN ORDER: which key it is (both fingerprints, grouped in fours,
-// labelled in words), what that can mean (one sentence, with both readings), the
-// two decisions, and a way to compare the keys. Nothing here is conveyed by colour
+// labeled in words), what that can mean (one sentence, with both readings), the
+// two decisions, and a way to compare the keys. Nothing here is conveyed by color
 // alone: every state is a sentence, every control is a real button.
 //
 // THE DECISION IS NOT MADE HERE. `onDecide` is the caller's; it answers whether

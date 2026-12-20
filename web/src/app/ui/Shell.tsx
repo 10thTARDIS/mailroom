@@ -9,7 +9,7 @@
 //   ≥760px   sidebar │ message list or reading pane  (two panes)
 //   <760px   ONE pane at a time (nav ▸ list ▸ thread), with a back affordance.
 // Nothing is ever layered on top of anything else, and no surface is
-// translucent — panels are solid colours, separated by borders and (only for
+// translucent — panels are solid colors, separated by borders and (only for
 // genuinely floating things) an elevation shadow.
 //
 // This file was the top half of App.tsx. The route target goes inside it as

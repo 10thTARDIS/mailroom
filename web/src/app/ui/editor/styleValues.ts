@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// THE ONLY VALUES AN INLINE STYLE MAY CARRY (ADR-051 beta 2). Colour, highlight,
+// THE ONLY VALUES AN INLINE STYLE MAY CARRY (ADR-051 beta 2). Color, highlight,
 // font family and font size are the editor's first marks that write a CSS value
 // taken from markup the user pasted, so the value is never passed through: it is
-// matched against a fixed list (families, sizes) or a canonical form (colours),
+// matched against a fixed list (families, sizes) or a canonical form (colors),
 // and what comes out is OUR string, never the input. Anything else (`url()`,
 // `expression()`, `var()`, `@import`, an escape, a comment, `!important`, a font
 // list or a unit that is not ours) yields null, and the caller leaves the mark
@@ -11,7 +11,7 @@
 //
 // Pure functions with no editor import, so the plain-text conversion and the tests
 // can use them without pulling the editor into the main bundle. The server's
-// sanitiser (internal/api/sanitize_css.go) is still the boundary; this is the
+// sanitizer (internal/api/sanitize_css.go) is still the boundary; this is the
 // convenience layer in front of it.
 
 /** The font families the toolbar offers, as the exact CSS strings written out. */
@@ -80,7 +80,7 @@ export function normaliseFontSize(value: unknown): string | null {
 
 /** The last declaration of `prop` in an inline style attribute, as its raw value,
  * or null when there is none or it carries a priority. Read from the attribute
- * text and not from CSSOM: a parsed declaration has already been normalised or
+ * text and not from CSSOM: a parsed declaration has already been normalized or
  * dropped by the browser, and what a validator should judge is what was written.
  * The last declaration wins, as in CSS; if it is unusable, an earlier one is not
  * consulted. */
@@ -99,7 +99,7 @@ export function declaredValue(style: string | null | undefined, prop: string): s
 
 /** The value of `prop` for an element and, when it has none of its own, the
  * enclosing `<span>`s (nested spans are one mark in the schema, so an inner span
- * that sets only the size must not lose the outer one's colour). */
+ * that sets only the size must not lose the outer one's color). */
 export function spanStyle(el: Element, prop: string): string | null {
   for (let cur: Element | null = el; cur && cur.tagName === "SPAN"; cur = cur.parentElement) {
     const v = declaredValue(cur.getAttribute("style"), prop);

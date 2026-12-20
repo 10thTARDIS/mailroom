@@ -764,7 +764,7 @@ func submitJobCount(t *testing.T, h *composeHarness, userID ulid.ULID) int {
 // first durable side effect (PlanSubmit → gate → SubmitPlanned).
 //
 // ⚠ "THE SUBMISSION WAS NOT SCHEDULED" IS THE WRONG ASSERTION, and would pass
-// against the bug. The previous implementation ran Submit and then cancelled
+// against the bug. The previous implementation ran Submit and then canceled
 // it, so its artifact was a row in app.submissions with state='canceled' — a
 // send that was never permitted, recorded in the user's history — plus a
 // message whose stored bytes had been rewritten and a change_log row telling
@@ -929,7 +929,7 @@ func TestSubmissionRefusedWhenOnlyTheInstanceFlagIsSet(t *testing.T) {
 // on purpose.
 //
 // ⚠ THE METHOD CANNOT BE MADE TO RUN THESE IN A CHOSEN ORDER. args.Create is a
-// map[string]json.RawMessage and Go randomises map iteration, so a test that
+// map[string]json.RawMessage and Go randomizes map iteration, so a test that
 // went through submissionSet would exercise one of the two orders at random.
 // The order that matters is A-FIRST: if the refusal ever became a statement
 // that ERRORS (rather than the pure pre-flight SELECT it is today), the
@@ -1028,7 +1028,7 @@ func TestSubmissionRefusalDoesNotPoisonTheBatchTransaction(t *testing.T) {
 // ⚠ WHAT THIS DOES AND DOES NOT SHOW. It proves the WIRING — that a refusal on
 // one account does not stop the other being created and committed by the JMAP
 // method a client actually calls. It does NOT cover both orderings: `create` is
-// a JSON object, the handler ranges a Go map, and the runtime randomises that.
+// a JSON object, the handler ranges a Go map, and the runtime randomizes that.
 // It is run several times so an order-dependent break has a fair chance of
 // showing up here as well, but that is a bonus with no bound worth quoting —
 // the ordering guarantee is TestSubmissionRefusalDoesNotPoisonTheBatch-

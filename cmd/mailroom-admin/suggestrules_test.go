@@ -42,7 +42,7 @@ func TestSuggestFilterDropsConflicts(t *testing.T) {
 }
 
 // TestSuggestFilterDropsInsufficientCovers checks the other bar: too little
-// of the user's own labelling explains the candidate.
+// of the user's own labeling explains the candidate.
 func TestSuggestFilterDropsInsufficientCovers(t *testing.T) {
 	c := rules.Candidate{Conflicts: 0, Covers: 1, Positives: 1, Collateral: 0}
 	if got := suggestFilter(c, 2); got != suggestSkipCovers {
@@ -527,7 +527,7 @@ func saleSubjectSuggestion(label store.LabelView) suggestion {
 // rule had already filed answered "no user label", counted as a target, and got a
 // suggestion written on top of a category it already had; because a suggestion
 // row is one of the two arms of the needs-a-category predicate, that DRAGS an
-// already-categorised message back into the review queue. On a real
+// already-categorized message back into the review queue. On a real
 // mailbox a fair share of proposed suggestions landed there.
 //
 // So the fixture mixes all three populations and every one of them MATCHES the
@@ -559,7 +559,7 @@ func TestScanBackfillSkipsEveryFiledMessage(t *testing.T) {
 		// UNCATEGORISED — no label of any kind. The target population.
 		{ID: uncat1, From: "deals@shop.example", Subject: "Spring Sale"},
 		{ID: uncat2, From: "offers@shop.example", Subject: "Autumn Sale"},
-		// RULE-FILED — ⚠ THE WHOLE BUG. Categorised, but by automation, so it
+		// RULE-FILED — ⚠ THE WHOLE BUG. Categorized, but by automation, so it
 		// contributes NO UserLabelIDs. The old filter read this as uncategorised.
 		{ID: ruleFile, From: "deals@shop.example", Subject: "Winter Sale", HasAnyLabel: true},
 		// HAND-FILED. Both fields set, because that is the only shape the store can
@@ -660,7 +660,7 @@ func TestScanBackfillSkipsEveryFiledMessage(t *testing.T) {
 // ASYMMETRY is the entire test.
 //
 // THE DEFECT. The report printed one number for both filed populations: "165
-// already-categorised message(s) matched and are skipped". A reader takes that as
+// already-categorized message(s) matched and are skipped". A reader takes that as
 // the size of what v1.34.1's guard prevents. It is not. Decomposed by label
 // provenance on a real corpus, most of the filed mail (123 of 165 in the fixture) was HAND-filed — the candidates'
 // own positives, the mail each rule was induced FROM, excluded before v1.34.1 by
@@ -670,7 +670,7 @@ func TestScanBackfillSkipsEveryFiledMessage(t *testing.T) {
 //
 // ⚠ SO THE TWO BUCKETS ARE GIVEN DIFFERENT COUNTS ON PURPOSE: three hand-filed
 // messages against one rule-filed one. A test built with equal numbers, or one
-// asserting only their total, PASSES AGAINST THE MERGED BEHAVIOUR THIS FIXES —
+// asserting only their total, PASSES AGAINST THE MERGED BEHAVIOR THIS FIXES —
 // which is exactly how the defect survived a suite that already covered "filed
 // mail is skipped". Only the inequality can tell the two implementations apart.
 func TestScanBackfillSplitsHandFiledFromRuleFiledSkips(t *testing.T) {
@@ -718,7 +718,7 @@ func TestScanBackfillSplitsHandFiledFromRuleFiledSkips(t *testing.T) {
 		t.Errorf("skippedRule[Promotions] = %d, want %d", got, want)
 	}
 	// THE TOTAL IS UNCHANGED BY THE SPLIT — the buckets partition the old number
-	// rather than re-measuring it, so the guard's behaviour is provably untouched
+	// rather than re-measuring it, so the guard's behavior is provably untouched
 	// and only the attribution moved.
 	if got := scan.skippedHandMsgs + scan.skippedRuleMsgs; got != 4 {
 		t.Errorf("the two buckets total %d skipped message(s), want 4 — the split must PARTITION the "+
@@ -790,7 +790,7 @@ func TestScanBackfillOneRowPerLabel(t *testing.T) {
 // TestSplitWorkloadSeparatesRuleFiledFromUncategorised pins the three-way split,
 // and the middle bucket IS the bug.
 //
-// `ruleFiled` — labelled, but only by automation — has no evidence to give the
+// `ruleFiled` — labeled, but only by automation — has no evidence to give the
 // inducer and no need of a category, and before the #242 follow-up there was no
 // bucket for it: `len(UserLabelIDs) == 0` swept it in with the uncategorised, so
 // the denominator every percentage in this report is divided by counted mail
@@ -928,7 +928,7 @@ func emptyScan() backfillScan {
 // in the reporting — the guard it describes was already correct.
 //
 // THE FIXTURE USES THE SHAPE THAT EXPOSED IT. 123 hand-filed and 42 rule-filed stand
-// behind the single "165 already-categorised
+// behind the single "165 already-categorized
 // message(s) matched and are skipped" line. So the assertion is not only that
 // both parts appear, but that the MERGED figure does NOT: 165 is the number that
 // made the fix look four times larger than it is, and a surface that prints it

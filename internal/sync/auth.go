@@ -89,7 +89,7 @@ type authRefusedError struct {
 
 // ErrIMAPAccessRefused matches an XOAUTH2 refusal of a token the provider had
 // just issued in place of a refused one (ADR-046 §12). The grant is evidently
-// fine — the token endpoint honoured it — so the likely cause is IMAP itself
+// fine — the token endpoint honored it — so the likely cause is IMAP itself
 // being switched off for the mailbox: Outlook.com's "POP and IMAP" toggle is
 // off by default, and a Microsoft 365 administrator can disable IMAP per
 // mailbox. Callers turn it into the profile's hint

@@ -16,7 +16,7 @@ import (
 
 // SMTPCheck authenticates to the provider's SMTP server with a just-issued
 // access token and sends nothing (ADR-046 §12): the connect-time probe that
-// tells a Microsoft account whose organisation has turned SMTP AUTH off
+// tells a Microsoft account whose organization has turned SMTP AUTH off
 // (5.7.139) apart from one that can send. The default (nil) runs no check.
 type SMTPCheck func(ctx context.Context, p Provider, address string, token xoauth2.Secret) error
 

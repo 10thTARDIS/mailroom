@@ -228,11 +228,11 @@ func TestPutRuleSuggestionWritesWhatItPromisesWhenUnfiled(t *testing.T) {
 // follow-up, and these are the two questions it has to keep apart:
 //
 //	UserLabelIDs  answers "is this EVIDENCE?"  — whose opinion is it
-//	HasAnyLabel   answers "is this FILED?"     — is it categorised at all
+//	HasAnyLabel   answers "is this FILED?"     — is it categorized at all
 //
 // It also pins the IMPLICATION `len(UserLabelIDs) > 0 ⟹ HasAnyLabel`, which the
 // unit tests in cmd/mailroom-admin build their fixtures on. If the store could
-// ever return a hand-labelled candidate with HasAnyLabel false, scanBackfill
+// ever return a hand-labeled candidate with HasAnyLabel false, scanBackfill
 // would write a suggestion onto mail the user filed by hand and its unit test
 // would still be green — the fixture would simply be describing a shape the
 // store no longer produces.
@@ -293,7 +293,7 @@ func TestRulePreviewCandidateSeparatesEvidenceFromFiled(t *testing.T) {
 	}
 
 	// THE IMPLICATION, over every candidate the scan returned (which includes
-	// seedUser's own labelled fixture message, not just the four above).
+	// seedUser's own labeled fixture message, not just the four above).
 	for _, c := range cands {
 		if len(c.UserLabelIDs) > 0 && !c.HasAnyLabel {
 			t.Errorf("candidate %s has %d user label(s) but HasAnyLabel is false — the two fields "+

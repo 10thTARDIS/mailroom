@@ -81,7 +81,7 @@ func Parse(values []string) (Peer, bool, error) {
 		return Peer{}, false, nil
 	}
 	// ⚠ MORE THAN ONE HEADER MEANS IGNORE ALL OF THEM, per Level 1. Picking the
-	// first would let a sender append a second header that some clients honour
+	// first would let a sender append a second header that some clients honor
 	// and others don't, so two parties end up with different keys for the same
 	// person — the disagreement is the attack, not either key.
 	if len(values) > 1 {

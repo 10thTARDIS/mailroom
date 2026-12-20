@@ -20,7 +20,7 @@
 // override in a header would reorder the line around it, #307); Copy and Download
 // carry the bytes exactly as received.
 //
-// Modal: focus trapped, Escape and the backdrop close, labelled, focus goes to
+// Modal: focus trapped, Escape and the backdrop close, labeled, focus goes to
 // the dialog on open and back to the opener on close.
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";

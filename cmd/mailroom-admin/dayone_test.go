@@ -142,7 +142,7 @@ func TestDefaultDayOnePlan(t *testing.T) {
 		t.Errorf("naming both an existing area and a new area name is ambiguous, got %+v", reading)
 	}
 
-	// INBOX gets NO folder label and NO area: its older mail is labelled with
+	// INBOX gets NO folder label and NO area: its older mail is labeled with
 	// each message's own resolved area label instead, per message.
 	inbox := plan.Folders[2]
 	if inbox.LabelName != "" || inbox.AreaName != "" || inbox.AreaID != nil {

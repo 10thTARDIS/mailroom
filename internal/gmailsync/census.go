@@ -76,7 +76,7 @@ type LabelCount struct {
 type Report struct {
 	Mailboxes []MailboxCensus
 	// NotSelected are the listed folders the Gmail sync never selects (label
-	// views of All Mail), so the operator can see they were recognised.
+	// views of All Mail), so the operator can see they were recognized.
 	NotSelected []string
 
 	Messages int   // sum of EXISTS — exact
@@ -85,7 +85,7 @@ type Report struct {
 	Sampled  bool  // Limit cut at least one mailbox short
 	Limit    int
 	// EstimatedBytes is Bytes when not sampled; when sampled, Bytes scaled by
-	// Messages/Examined per mailbox — an ESTIMATE, labelled as one.
+	// Messages/Examined per mailbox — an ESTIMATE, labeled as one.
 	EstimatedBytes int64
 
 	// Folders counts where each examined message would land: All Mail copies

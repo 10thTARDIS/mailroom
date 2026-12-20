@@ -530,7 +530,7 @@ func TestAZeroByteUnknownIsNotRetriedByTheUnresolvedArm(t *testing.T) {
 //
 // ⚠ THE POINT IS NOT SPEED, IT IS A LOCK. Every AppendChange takes the
 // per-(user, type) `change_seq` row lock and holds it until commit, so a loop of
-// N calls serialises every other Email writer for that user across all of them.
+// N calls serializes every other Email writer for that user across all of them.
 // A quarantine flag propagates to every copy of the same content, and on a real
 // mailbox a newsletter logo sits on ten thousand messages — inside the ingest
 // transaction.

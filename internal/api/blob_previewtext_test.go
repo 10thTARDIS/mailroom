@@ -31,7 +31,7 @@ func TestOfficeExtractionSlotsAreCapped(t *testing.T) {
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("waited %s for a slot; the wait must be bounded by officeSlotWait", d)
 	}
-	// A cancelled request does not wait the full time either.
+	// A canceled request does not wait the full time either.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	officeSlotWait = time.Hour

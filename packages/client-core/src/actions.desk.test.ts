@@ -457,7 +457,7 @@ describe("undoing a whole archive-all (#375 increment 6)", () => {
   // ⚠ THIS IS THE OPTIMISTIC-APPLY TEST, NOT THE CHUNKING TEST, and the
   // difference was found by probing it: an inverse crippled to send only its
   // first chunk still passes here, because `applyMove` is called over the WHOLE
-  // set before a single request goes out. That is correct behaviour — the rows
+  // set before a single request goes out. That is correct behavior — the rows
   // have to come back at once — but it means the overlay says nothing about how
   // much was sent. What the server was actually asked is the test above.
   it("draws the whole sweep back at once, before any round trip", async () => {

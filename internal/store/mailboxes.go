@@ -209,7 +209,7 @@ var ErrUnknownSyncScope = errors.New("store: unknown sync scope")
 
 // ErrMailboxNotFound is returned when a mailbox id does not resolve for the
 // caller. RLS makes another user's mailbox indistinguishable from a missing one,
-// which is the intended behaviour: the API reports both as `notFound`.
+// which is the intended behavior: the API reports both as `notFound`.
 var ErrMailboxNotFound = errors.New("store: mailbox not found")
 
 // SetMailboxSyncScope turns a mailbox's syncing on or off (#62).

@@ -194,7 +194,7 @@ describe("saveClientPreferences", () => {
   });
 
   it("asks the server for the web row's id when it has not read one", async () => {
-    // A save can precede the reference-data load. `/get` MATERIALISES the row
+    // A save can precede the reference-data load. `/get` MATERIALIZES the row
     // server-side, so asking is always enough — and `create` would be refused.
     const h = harness({ seeded: false });
     expect(await h.actions.saveClientPreferences({ theme: "dark" })).toBe(true);

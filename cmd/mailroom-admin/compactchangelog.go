@@ -25,7 +25,7 @@ import (
 // per type per transaction), so a large first-run backlog on an old account
 // never sits behind one unbounded DELETE.
 //
-// Honours the same MinChangeLogRetention (7 days) floor config.Load enforces
+// Honors the same MinChangeLogRetention (7 days) floor config.Load enforces
 // on MAILROOM_CHANGE_LOG_RETENTION, for the same reason: a shorter window
 // would force every client, not just one genuinely offline a while, through
 // cannotCalculateChanges on a recurring basis.

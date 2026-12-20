@@ -6,7 +6,7 @@
 // This is a MOVE, not a rewrite: every callback below is the one ListRoute had,
 // with the same dependency list and the same comments, and ListRoute now calls
 // this hook instead of declaring them. What made the move worth doing is that
-// these are not helpers — they are behaviour a user learns once: that archiving
+// these are not helpers — they are behavior a user learns once: that archiving
 // the open message advances to the next one rather than dumping you back to the
 // list, that walking with `j` while the pane is open REPLACES the history entry,
 // that a multi-select star takes its direction from the first row so it acts as
@@ -15,7 +15,7 @@
 //
 // AND EVERY DESTRUCTIVE ONE NOW REGISTERS ITS INVERSE (#375 increment 6). The
 // undo log is reached through `useApp()` rather than passed in as an option,
-// because that is what the shared-behaviour argument above already implies: if
+// because that is what the shared-behavior argument above already implies: if
 // archiving offered an undo on the desk and not in the message list, that would
 // be one more thing a user has to learn per surface. Registering it here means
 // there is exactly one place the offer can be missing from, and it is the same

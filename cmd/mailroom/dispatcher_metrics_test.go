@@ -27,7 +27,7 @@ import (
 // alert on "jobs are dead-lettering" could not fire.
 //
 // The compile-time half of the wiring is guarded by the assertion below that
-// dispatcherMetrics satisfies jobs.Metrics; the behavioural half is that a
+// dispatcherMetrics satisfies jobs.Metrics; the behavioral half is that a
 // reported dead-letter actually moves the counter, per kind.
 var _ jobs.Metrics = dispatcherMetrics{}
 
@@ -70,7 +70,7 @@ mailroom_job_dead_letters_total{kind="purge_trash"} 2
 // honest measurement rather than a missing series.
 func TestJobDeadLettersIsRegisteredBeforeAnythingIsCounted(t *testing.T) {
 	m := metrics.New()
-	// Touching the label set is what materialises a *Vec child series.
+	// Touching the label set is what materializes a *Vec child series.
 	m.JobDeadLettersTotal.WithLabelValues("purge_trash")
 
 	if got := testutil.CollectAndCount(m.Registry(), "mailroom_job_dead_letters_total"); got != 1 {

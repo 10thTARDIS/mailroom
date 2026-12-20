@@ -222,7 +222,7 @@ export function AccountSwitcher({
               onClick={() => choose(option.acct)}
             >
               {option.entry ? (
-                // The chosen colour (#374) overrides the ordinal tone, and the
+                // The chosen color (#374) overrides the ordinal tone, and the
                 // class stays underneath it — see desk/DeskRow.tsx RowAccount.color.
                 // `aria-hidden` is right here and only here: this row prints the
                 // account's NAME beside the dot and its status word after it, so the

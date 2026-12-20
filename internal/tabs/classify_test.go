@@ -304,7 +304,7 @@ func TestClassifyIsTotal(t *testing.T) {
 // change any stored verdict, and forcing a version bump for it would train
 // whoever hits it to bump without thinking.
 //
-// ⚠ A closure's BEHAVIOUR can change without the fingerprint moving — tighten a
+// ⚠ A closure's BEHAVIOR can change without the fingerprint moving — tighten a
 // predicate in place and this test stays green. That is a real limit and it is
 // why the constant's own comment carries the instruction too; this guards the
 // common case, not every case.

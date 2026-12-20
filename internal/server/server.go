@@ -117,7 +117,7 @@ func (s *Server) Addr() string { return s.httpServer.Addr }
 // unauthenticated request reaches nothing but the sign-in page and the probes.
 func (s *Server) Handler() http.Handler { return s.httpServer.Handler }
 
-// Run starts the HTTP server and blocks until ctx is cancelled, then
+// Run starts the HTTP server and blocks until ctx is canceled, then
 // performs a graceful shutdown bounded by the configured shutdown timeout.
 // It returns a non-nil error only on an unrecoverable startup/shutdown
 // failure; context cancellation followed by a clean shutdown returns nil.
@@ -135,7 +135,7 @@ func (s *Server) Run(ctx context.Context) error {
 	select {
 	case err := <-serveErr:
 		// The server exited on its own (bind failure, etc.) before ctx was
-		// cancelled.
+		// canceled.
 		return err
 	case <-ctx.Done():
 	}

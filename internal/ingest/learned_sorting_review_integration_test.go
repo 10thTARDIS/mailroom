@@ -56,7 +56,7 @@ func TestPlacementBackfillBreaksMovesDownByEvidence(t *testing.T) {
 	}
 }
 
-// The plan honours Forget: what the user asked it to forget is not moved.
+// The plan honors Forget: what the user asked it to forget is not moved.
 func TestPlacementBackfillHonoursForget(t *testing.T) {
 	f := newFixture(t)
 	areas := f.lpAreas(t)

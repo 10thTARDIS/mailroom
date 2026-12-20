@@ -220,7 +220,7 @@ func (h *appHarness) resource(t *testing.T, scheme, token, proof, method, path s
 	return resp.StatusCode, body, resp.Header
 }
 
-// call is an authorised GET /jmap/session by the device, with a proof per o.
+// call is an authorized GET /jmap/session by the device, with a proof per o.
 func (d *dpopDevice) call(t *testing.T, o proofOpts) (int, http.Header) {
 	t.Helper()
 	if o.ath == "" {

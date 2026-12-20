@@ -16,8 +16,8 @@ import (
 // THE SERVER HALF OF THE FORMATTED QUOTE'S TESTS (ADR-051 §7, #92).
 //
 // A reply or forward quotes the original from the HTML body value the API
-// returns, which has been through THIS sanitiser. The web tests must therefore
-// start from what this sanitiser really produces for a received message, not from
+// returns, which has been through THIS sanitizer. The web tests must therefore
+// start from what this sanitizer really produces for a received message, not from
 // HTML a test author believes it produces (CLAUDE.md, fixture realism).
 //
 // This writes web/src/app/ui/compose/testdata/quote-received.json:
@@ -27,13 +27,13 @@ import (
 //	formats:  every editor format of betas 1 to 4, from the beta-4 fixture
 //
 // each one BUILT into a MIME message (compose.Build), PARSED as a received message
-// is (internal/mime), and sanitised for the reader with the image proxy ON, which
+// is (internal/mime), and sanitized for the reader with the image proxy ON, which
 // is the default and the form in which parked pictures reach the client.
 //
 // Twin pattern of the editor round-trip: this test fails when the committed file
-// is not what the sanitiser produces today; QUOTE_FIXTURE_UPDATE=1 rewrites it.
+// is not what the sanitizer produces today; QUOTE_FIXTURE_UPDATE=1 rewrites it.
 // The web suite fails when the file's sources are not the ones in
-// quote-sources.json. Neither sanitiser is widened to make a case pass.
+// quote-sources.json. Neither sanitizer is widened to make a case pass.
 
 const (
 	quoteSourcesFile  = "../../web/src/app/ui/compose/testdata/quote-sources.json"
@@ -117,7 +117,7 @@ func TestQuoteReceivedFixtureIsWhatTheReaderProducesToday(t *testing.T) {
 	}
 }
 
-// What the web suite relies on, stated here where the sanitiser is. If the reader
+// What the web suite relies on, stated here where the sanitizer is. If the reader
 // stopped parking pictures or kept an active element, the web quote tests would
 // still pass against a fixture that no longer shows the case.
 func TestQuoteReceivedFixtureShowsTheCasesItClaims(t *testing.T) {

@@ -45,7 +45,7 @@ var pushEndpointPolicy = egress.Policy{}
 // "above_line_or_vip" — and REPLACES importantOnly, which defaulted to true
 // and was never read by anything (#626 §E). importantOnly is no longer
 // returned, and an importantOnly in a create is ignored like any other unknown
-// key: honouring it now would turn on a filter every existing client sent by
+// key: honoring it now would turn on a filter every existing client sent by
 // default without anyone having chosen it.
 func pushObject(ps store.PushSubscription, props map[string]bool) map[string]any {
 	full := map[string]any{

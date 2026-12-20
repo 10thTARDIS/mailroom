@@ -43,7 +43,7 @@ import (
 // into rather than written again.
 const KeyDraftRepeatWindow = 10 * time.Minute
 
-// draftCanonical is the normalised content a key's create is fingerprinted
+// draftCanonical is the normalized content a key's create is fingerprinted
 // on: what the draft says and to whom, never when it was asked. Addresses are
 // lowercased and sorted (the same people in another order are the same
 // draft); text has its line endings unified and trailing whitespace dropped.

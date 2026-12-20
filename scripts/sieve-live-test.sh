@@ -73,7 +73,7 @@ done
 
 echo "--- running internal/sieve and internal/outofoffice live tests"
 # The generated out-of-office scripts land in a per-run volume that the
-# dovecot container then reads (scripts/sieve-behaviour.sh, below).
+# dovecot container then reads (scripts/sieve-behavior.sh, below).
 GOCID=$(docker create --network "$NET" -w /src \
   -v mailroom-gomod:/go/pkg/mod \
   -v mailroom-gobuild:/root/.cache/go-build \

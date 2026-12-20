@@ -32,7 +32,7 @@ func TestAreaStoreSetErrorMapsLabelCollisionToLabelIDAlone(t *testing.T) {
 }
 
 // TestAreaStoreSetErrorFeedTakenStillSniffsTabVsLabel guards the
-// pre-existing ErrFeedTaken behaviour: increment 3 must not have disturbed
+// pre-existing ErrFeedTaken behavior: increment 3 must not have disturbed
 // it while adding the two new sentinels above it.
 func TestAreaStoreSetErrorFeedTakenStillSniffsTabVsLabel(t *testing.T) {
 	tabErr := fmt.Errorf(`%w: tab "updates" already feeds %q`, store.ErrFeedTaken, "News")

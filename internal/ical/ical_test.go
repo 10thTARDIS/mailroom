@@ -392,7 +392,7 @@ func TestHostileCRLFInjectionInFields(t *testing.T) {
 		t.Fatalf("reply without UID: err = %v", err)
 	}
 
-	// An organiser address with anything but a plain addr-spec is no organiser.
+	// An organizer address with anything but a plain addr-spec is no organizer.
 	for _, org := range []string{
 		"mailto:org@example.com\\nBcc: x@example.com",
 		"mailto:Org <org@example.com>",

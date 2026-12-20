@@ -553,7 +553,7 @@ func seedSentSubmission(t *testing.T, h *harness, u fixtureUser, msgID, keyID st
 // through any of the three sources, while the same reply by a person does.
 // Four ways a reply can be a key's: a draft the key wrote, a submission the
 // key made, and a Sent copy that landed on its OWN row (a provider rewrote the
-// body, so no content hash matched) and is recognised by its Message-ID.
+// body, so no content hash matched) and is recognized by its Message-ID.
 //
 // NEGATIVE CONTROL: the identical reply by a person records exactly one row per
 // original on every source, so each zero is the key guard, not a dead probe.

@@ -68,7 +68,7 @@ func certificationSurvivesOnlyWithTheOldKey(t *testing.T, what string, got, oldP
 }
 
 // bareCopy is the key without third-party certifications: Merge with itself and
-// no certifiers normalises exactly that.
+// no certifiers normalizes exactly that.
 func bareCopy(pub []byte) ([]byte, error) {
 	m, _, err := pgpkeys.Merge(pub, pub)
 	return m, err

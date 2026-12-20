@@ -11,7 +11,7 @@
 //
 // Generic first (ADR-044, "no lock-in"): the URL and the header, which any
 // MCP client that speaks Streamable HTTP takes. The bridge and the two named
-// clients are EXAMPLES, labelled as such.
+// clients are EXAMPLES, labeled as such.
 
 /** The placeholders docs/mcp.md uses, so the test can render the doc's form. */
 export const DOC_ORIGIN = "https://mail.example.com";

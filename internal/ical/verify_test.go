@@ -31,7 +31,7 @@ func TestVerifiedRequiresTheOrganiserAndATrustedAlignedPass(t *testing.T) {
 	}{
 		{"organiser, trusted aligned pass", []string{pass, "From: Carol <carol@example.org>"}, trusted, true},
 		{"organiser address in another case", []string{pass, "From: CAROL@Example.org"}, trusted, true},
-		// A Sender is never honoured (RFC 6047 §3 delegation): DMARC vouches
+		// A Sender is never honored (RFC 6047 §3 delegation): DMARC vouches
 		// for the From domain, not the Sender mailbox.
 		{"same-domain Sender claiming to be the organiser", []string{pass, "From: Ops <ops@example.org>", "Sender: carol@example.org"}, trusted, false},
 		{"organiser in From with a delegate Sender still verifies", []string{pass, "From: carol@example.org", "Sender: assistant@example.org"}, trusted, true},
@@ -53,7 +53,7 @@ func TestVerifiedRequiresTheOrganiserAndATrustedAlignedPass(t *testing.T) {
 }
 
 // #846 relaxed DMARC alignment is for learned placement only: "Verified" stays
-// strict, so an organiser on a subdomain is not verified by a pass for its
+// strict, so an organizer on a subdomain is not verified by a pass for its
 // organisational domain.
 //
 // NEGATIVE CONTROL: Verified switched to ml.DMARCRelaxed turns the first case

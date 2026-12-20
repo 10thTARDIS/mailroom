@@ -25,7 +25,7 @@ package api
 // they move without a change_log row, exactly as Identity.signingKeyId does
 // (ADR-040 amendment).
 //
-// NEVER SERIALISED: PrivateKeyCT, DekID (there is no DEK for pgp rows — see
+// NEVER SERIALIZED: PrivateKeyCT, DekID (there is no DEK for pgp rows — see
 // InsertUserKey), EnvelopeVer, and the public key bytes themselves. A client
 // needs the FACTS (kind, fingerprint, whether it is published, whether it can
 // still sign, when it stops working), not the key material — exactly

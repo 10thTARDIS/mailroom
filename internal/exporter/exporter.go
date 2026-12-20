@@ -11,7 +11,7 @@
 // Identity in this system is SHA-256 of the raw RFC 5322 bytes (ADR-001), so an
 // export is only correct if it is BYTE-EXACT. mbox cannot promise that: its
 // "From " line stuffing is reversible only under a convention both ends agree
-// on, and any CRLF normalisation changes the hash — which means changes the
+// on, and any CRLF normalization changes the hash — which means changes the
 // message's identity. Maildir stores one message per file, verbatim, and has no
 // such transformation.
 //

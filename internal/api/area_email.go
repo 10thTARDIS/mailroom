@@ -82,7 +82,7 @@ func emailAreaProperty(r store.AreaResolution, ok bool) any {
 // it reaches the store: an id naming no area of this account must be
 // invalidArguments, not a silently empty result — the same reasoning
 // expandTabFilter (category_tab_email.go) gives for refusing a disabled tab
-// rather than answering with zero rows. GetAreas also materialises the
+// rather than answering with zero rows. GetAreas also materializes the
 // default plan, so a first-contact query against a freshly provisioned
 // account still resolves a real area rather than reporting a false negative.
 func (a *API) checkAreaExists(ctx context.Context, userID ulid.ULID, id ulid.ULID) *MethodError {

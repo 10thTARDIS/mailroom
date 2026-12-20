@@ -7,7 +7,7 @@
 // devDependency) over a component in the unit suite, so a nameless control or
 // a broken label reference in these screens fails `npm test` rather than
 // waiting for that lane. jsdom has no layout, so the rules that need one
-// (colour contrast, target size) are off here and left to the browser lane.
+// (color contrast, target size) are off here and left to the browser lane.
 
 import axe from "axe-core";
 

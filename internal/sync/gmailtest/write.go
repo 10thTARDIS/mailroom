@@ -4,7 +4,7 @@ package gmailtest
 
 // THE WRITE SIDE OF THE FAKE GMAIL (#52, ADR-047 §3, increment 5b).
 //
-// It models the Gmail behaviour the writeback engine depends on, from
+// It models the Gmail behavior the writeback engine depends on, from
 // Google's IMAP extension documentation, and records every command so a test
 // can assert on what reached the wire:
 //
@@ -251,7 +251,7 @@ func (s *Server) gmailMove(src *Mailbox, m *Message, to string, remove bool) uin
 		if hasAttr(dst, `\Trash`) {
 			// ADR-047 §8 (verified live): while a message is in Trash it
 			// carries no labels and is in no view; the labels are kept aside
-			// and come back with it. Spam is not modelled this way (not measured).
+			// and come back with it. Spam is not modeled this way (not measured).
 			moved.StashedLabels = append([]string(nil), m.Labels...)
 			moved.Labels = nil
 			moved.WireLabels = ""
@@ -262,7 +262,7 @@ func (s *Server) gmailMove(src *Mailbox, m *Message, to string, remove bool) uin
 		}
 		return s.add(dst, &moved).UID
 	case fromBin:
-		// Back into All Mail at a new UID, labelled by where it went, and
+		// Back into All Mail at a new UID, labeled by where it went, and
 		// into that view (INBOX or the label) too.
 		back := *m
 		back.Labels = append([]string(nil), m.Labels...)

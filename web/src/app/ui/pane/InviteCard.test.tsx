@@ -3,7 +3,7 @@
 
 // THE INVITATION CARD (#725), rendered for real: what it shows, what its
 // buttons are called and say about the recorded answer, what a click sends,
-// and that a cancelled card, a reply card and an unanswerable card offer no
+// and that a canceled card, a reply card and an unanswerable card offer no
 // buttons at all.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -188,7 +188,7 @@ describe("a cancellation", () => {
   });
 
   it("never offers buttons, even if a server claimed it could be answered", () => {
-    // The server already says canReply:false for a cancelled event; this is
+    // The server already says canReply:false for a canceled event; this is
     // the client's own rule, so it is tested on its own rather than through it.
     render(invite({ cancelled: true, canReply: true }));
     expect(group()).toBeNull();

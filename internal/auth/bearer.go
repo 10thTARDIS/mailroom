@@ -25,7 +25,7 @@ import (
 //
 // "mr_" followed by 52 characters of lowercase RFC 4648 base32 (no padding):
 // 32 bytes, 256 bits, from crypto/rand. The fixed prefix is what lets a secret
-// scanner recognise a leaked key; base32 keeps the token free of characters a
+// scanner recognize a leaked key; base32 keeps the token free of characters a
 // shell, a URL or a config file would need to escape. Only SHA-256 of the
 // whole token is stored. A slow password hash would buy nothing here: the
 // input is uniformly random, so there is no dictionary to slow down.
@@ -328,7 +328,7 @@ type BearerGate struct {
 	CheckDevice CheckDevice
 	// CheckDPoP verifies the proof of a request whose device token is bound to a
 	// key. Nil refuses every bound device (fail closed): a bound token is never
-	// honoured without a proof check.
+	// honored without a proof check.
 	CheckDPoP CheckDPoP
 	// ChallengePath and Challenge: a refusal on ChallengePath carries Challenge
 	// as its WWW-Authenticate value (the MCP resource-metadata challenge,

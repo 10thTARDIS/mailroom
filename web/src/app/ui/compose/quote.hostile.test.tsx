@@ -5,7 +5,7 @@
 // ones only a quote has (parked and proxied pictures, a cid: with no part, a
 // scripted link, a form, an iframe srcdoc, a style block, a base, a refresh), are
 // delivered as RECEIVED MAIL: built into a message, parsed, and run through the
-// server's real reader sanitiser (internal/api/sanitize_quote_received_test.go
+// server's real reader sanitizer (internal/api/sanitize_quote_received_test.go
 // writes the fixture). The reply is then opened in the real composer. Asserted,
 // for the live editor, the editor's getHTML(), what a send carries and what a
 // saved draft carries:

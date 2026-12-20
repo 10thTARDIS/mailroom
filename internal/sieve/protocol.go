@@ -17,7 +17,7 @@ import (
 // OK / NO / BYE line. Every line is a sequence of tokens — atoms, strings
 // (quoted or {n}/{n+} literal), and parentheses for response codes — ended by
 // CRLF. A literal's bytes may themselves contain CRLF, which is why the reader
-// tokenises rather than splitting on line breaks.
+// tokenizes rather than splitting on line breaks.
 
 // Bounds on what one server response may make us hold in memory. A script is
 // the only large thing the protocol carries; everything else is a short line.
@@ -100,7 +100,7 @@ func (e *ServerError) Error() string {
 // ErrProtocol marks a response that does not parse as RFC 5804.
 var ErrProtocol = errors.New("sieve: protocol error")
 
-// reader tokenises server responses. Every byte goes through readByte (or the
+// reader tokenizes server responses. Every byte goes through readByte (or the
 // literal path), which charges it against the current response's budget.
 type reader struct {
 	r      *bufio.Reader
@@ -337,7 +337,7 @@ func unexpectedEOF(err error) error {
 }
 
 // quote renders s as a ManageSieve string argument: a quoted string when it
-// can be one, otherwise a non-synchronising literal (RFC 5804 §4: the client
+// can be one, otherwise a non-synchronizing literal (RFC 5804 §4: the client
 // form is always "{n+}").
 func quote(s string) string {
 	if strings.ContainsAny(s, "\r\n\x00") || len(s) > 1024 {

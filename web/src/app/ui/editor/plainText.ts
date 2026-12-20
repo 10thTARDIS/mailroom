@@ -9,7 +9,7 @@
 //   * a list item gets a bullet, a nested one is indented under its parent;
 //   * a paragraph's indent (margin-left, ./indentValue.ts) becomes leading spaces,
 //     two per level;
-//   * strike-through, colour, highlight, font and size are dropped, and
+//   * strike-through, color, highlight, font and size are dropped, and
 //     subscript and superscript are kept as their text;
 //   * an image collapses to its alt text;
 //   * a table becomes aligned text (tableToText below).

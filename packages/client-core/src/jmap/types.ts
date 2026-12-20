@@ -458,7 +458,7 @@ export interface SuppressedRefusal {
   count: number;
 }
 
-/** A held send's attachments, as the server summarised them. */
+/** A held send's attachments, as the server summarized them. */
 export interface PendingAttachments {
   count: number;
   names: string[];
@@ -737,9 +737,9 @@ export interface Account {
   writebackEnabled: boolean;
   /**
    * The user-chosen tint for this account's dot (#374), as `#RRGGBB`, or null for
-   * "no colour — use the ordinal tone".
+   * "no color — use the ordinal tone".
    *
-   * ⚠ ONE STRING FOR BOTH THEMES. Every other colour in this app is a token that
+   * ⚠ ONE STRING FOR BOTH THEMES. Every other color in this app is a token that
    * resolves per theme (tokens.css); this one is stored, so whatever is picked is
    * the same hex on light and on dark. The picker's presets are chosen with that
    * in mind (ui/settings/accountColor.ts).
@@ -844,7 +844,7 @@ export interface GetArgs {
   ids?: Id[] | null;
   properties?: string[] | null;
   /**
-   * RFC 8621 §4.2's body-value arguments, honoured by `Email/get` only.
+   * RFC 8621 §4.2's body-value arguments, honored by `Email/get` only.
    *
    * They are on the shared shape rather than an Email-specific one because
    * `Email/get` is the only `/get` in this API with body parts at all, and the
@@ -859,7 +859,7 @@ export interface GetArgs {
   /**
    * urn:mailroom:linkwarnings (ADR-063): ask the server to rewrite the HTML
    * anchors that carry a `warn` finding to `/go/<emailId>/<partId>/<n>`, the
-   * warning page. Off by default; honoured by `Email/get` only, and a server
+   * warning page. Off by default; honored by `Email/get` only, and a server
    * with no signal set to warn returns the same HTML with or without it. Only
    * the reading pane names it: every other reader wants the real hrefs.
    */
@@ -1551,10 +1551,10 @@ export interface PriorityReason {
  *
  * Not a weak label. Nothing here affects keywords, mailboxes, or what any other
  * client sees — it is a question waiting for a person, and answering it goes
- * through Email/set like any other labelling.
+ * through Email/set like any other labeling.
  *
  * Only the id travels: labels are part of the ordinary sync, so the client
- * already holds every name and colour, and a second copy would disagree with the
+ * already holds every name and color, and a second copy would disagree with the
  * first the moment one is renamed.
  */
 /**
@@ -1821,7 +1821,7 @@ export interface CalendarInvite {
   recurrenceId?: CalendarTime | null;
   cancelled?: boolean;
   /** Whether THIS message is authenticated as coming from the person it speaks
-   * for (the organiser; for a REPLY, the attendee) — From matches and a
+   * for (the organizer; for a REPLY, the attendee) — From matches and a
    * trusted, aligned DMARC pass. An unverified cancellation, update or reply
    * still shows its own card, marked, and changes no other card. */
   verified?: boolean;
@@ -1829,7 +1829,7 @@ export interface CalendarInvite {
   newerEmailId?: Id | null;
   updatesEmailId?: Id | null;
   /** The user's own current answer to this event, or null. Undo Send takes it
-   * back (the server excludes a cancelled submission). */
+   * back (the server excludes a canceled submission). */
   response?: {
     partstat: "ACCEPTED" | "TENTATIVE" | "DECLINED";
     sequence: number;
@@ -2414,7 +2414,7 @@ export interface DeskPreferences {
    * tests for `null` exactly. The server always sends the property (migration
    * 00050 backfilled every login that already had preferences), so `null` means
    * "this login has not been through setup". `undefined` can only come from a
-   * server that predates #446, where the correct behaviour is to leave the user
+   * server that predates #446, where the correct behavior is to leave the user
    * on their desk rather than open a wizard against a server with no `Setup/*`
    * at all — fail closed.
    *
@@ -2507,7 +2507,7 @@ export interface QuietHours {
  * about density without fighting over one record.
  *
  * ⚠ THE THREE ROWS ALWAYS EXIST, AND A CLIENT NEVER CREATES ONE.
- * `ClientPreferences/get` MATERIALISES all three families before it answers
+ * `ClientPreferences/get` MATERIALIZES all three families before it answers
  * (clientPreferencesGet calls GetClientPreferences per family, which inserts on
  * first contact and appends the `created` change row), and
  * `clientPreferencesSet` REFUSES `create` outright — "the client families are a
@@ -2669,7 +2669,7 @@ export interface SetupFolderCounts {
  * What applying a plan would write — PER FOLDER as well as in total, which is
  * the whole point (CLAUDE.md): one number cannot tell "this plan does nothing
  * because the window covers everything" from "this plan does nothing because
- * everything is already labelled".
+ * everything is already labeled".
  */
 export interface SetupCounts {
   labels: number;
@@ -2911,7 +2911,7 @@ export interface RuleScope {
   matched: number;
   /** Matched mail still carrying the label — what the rule gets right. */
   keeps: number;
-  /** Correctly labelled mail a proposal would stop matching: the PRICE of
+  /** Correctly labeled mail a proposal would stop matching: the PRICE of
    * tightening. Always 0 for the current rule, by construction. */
   drops: number;
   /** Matched mail the user corrected. The current rule's is why you are here; a
@@ -2940,7 +2940,7 @@ export interface TightenedRule extends RuleScope {
  * arrived.
  *
  * `changed` is the number to show, not `matched`: matched includes mail that
- * already carried everything the rule applies, and reporting that as "labelled
+ * already carried everything the rule applies, and reporting that as "labeled
  * 47" would claim work that did not happen.
  */
 export interface RuleApplyResult {
@@ -3057,12 +3057,12 @@ export interface RulePreviewSample {
   receivedAt: string;
 }
 
-/** One rule Rule/induce proposes from what the user has labelled (#168). */
+/** One rule Rule/induce proposes from what the user has labeled (#168). */
 export interface InducedRule {
   conditions: RuleCondition;
   /** Everything it matches in the scanned window. */
   matched: number;
-  /** How many of the labelled examples that includes. */
+  /** How many of the labeled examples that includes. */
   covers: number;
   /** The rest — mail this rule would NEWLY label. This is the number that
    * matters: it is what the user has not already agreed to. */
@@ -3073,7 +3073,7 @@ export interface InducedRule {
   conflicts: number;
   conflictLabels: string[];
   /** Examples drawn from the COLLATERAL — what else this rule catches. Showing
-   * the labelled examples back would confirm only what is guaranteed. */
+   * the labeled examples back would confirm only what is guaranteed. */
   samples: RulePreviewSample[];
 }
 

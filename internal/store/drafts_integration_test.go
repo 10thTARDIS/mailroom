@@ -750,7 +750,7 @@ func TestRetireSentDraftCopyWorksBeforeTheDraftAppendHasRun(t *testing.T) {
 	// the draft" on every ordinary send.
 	//
 	// The race it was covering is still covered — by asking a better question.
-	// We know we cancelled the APPEND ourselves, so we know no copy exists; when
+	// We know we canceled the APPEND ourselves, so we know no copy exists; when
 	// we CANNOT cancel it (already inflight or applied) the expunge is still
 	// queued. See TestRetireSentDraftCopyStillExpungesWhenTheAppendAlreadyRan.
 	var expunges int
@@ -768,7 +768,7 @@ func TestRetireSentDraftCopyWorksBeforeTheDraftAppendHasRun(t *testing.T) {
 
 // The other half of the race, and the one that MUST still queue an expunge: the
 // Drafts APPEND is no longer pending — a writeback pass already claimed and
-// applied it — so the copy is on the server and cancelling is not an option.
+// applied it — so the copy is on the server and canceling is not an option.
 func TestRetireSentDraftCopyStillExpungesWhenTheAppendAlreadyRan(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
@@ -827,7 +827,7 @@ func TestRetireSentDraftCopyStillExpungesWhenTheAppendAlreadyRan(t *testing.T) {
 // content_hash is the SIGNED one — while the Drafts APPEND enqueued back at
 // draft-save time still names the UNSIGNED bytes it is going to write.
 //
-// Matching only the current hash therefore cancelled NOTHING on exactly the path
+// Matching only the current hash therefore canceled NOTHING on exactly the path
 // that matters. The append ran seconds later, wrote an unsigned draft to the
 // server, and the expunge that was supposed to clean it up reported success
 // without removing it. The operator was left with a stale draft that came back
@@ -1002,7 +1002,7 @@ func TestExpungeIntentStillCollapsesWhileStillPending(t *testing.T) {
 }
 
 // The sharp edge. The Sent APPEND names the SAME content hash as the draft's —
-// they are the same bytes — so cancelling a pending Drafts append by hash alone
+// they are the same bytes — so canceling a pending Drafts append by hash alone
 // would cancel the Sent append too, and the message would never be filed.
 func TestRetireSentDraftCopyCancelsOnlyTheDraftsAppend(t *testing.T) {
 	h := newHarness(t)

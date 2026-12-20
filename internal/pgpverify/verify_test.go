@@ -89,7 +89,7 @@ func TestVerifyRejectsTamperedContent(t *testing.T) {
 }
 
 // TestVerifySurvivesTransportRewriting is the point of RFC 3156
-// canonicalisation, and the automated form of the question the round-trip on
+// canonicalization, and the automated form of the question the round-trip on
 // a live instance could not answer: a signature must still verify after an
 // MTA has rewritten line endings.
 //
@@ -98,7 +98,7 @@ func TestVerifyRejectsTamperedContent(t *testing.T) {
 func TestVerifySurvivesTransportRewriting(t *testing.T) {
 	raw, pub := newSignedMessage(t, "body with an em=E2=80=94dash\r\n")
 
-	// A gateway that normalised CRLF to LF — the classic transport rewrite.
+	// A gateway that normalized CRLF to LF — the classic transport rewrite.
 	mangled := bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))
 	if bytes.Equal(mangled, raw) {
 		t.Fatal("the fixture was not actually rewritten")

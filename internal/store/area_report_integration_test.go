@@ -9,7 +9,7 @@ package store
 // built on: a message with nothing attached resolves to nothing — not the
 // classifier's Primary residue, the same "invisible until something has
 // looked at it" cost ADR-022 accepts for ResolveTabs (tab_resolve.go) — and a
-// message that IS labelled with a mapped label surfaces that mapping and its
+// message that IS labeled with a mapped label surfaces that mapping and its
 // live INBOX placement, the two facts internal/areas.Resolve needs before it
 // ever touches the database-independent package at all.
 

@@ -23,7 +23,7 @@ export interface HttpTransport {
 }
 
 /** The default transport: `globalThis.fetch`, looked up at call time so a runtime
- * (or a test) that installs its own after start-up is honoured. `impl` wraps a
+ * (or a test) that installs its own after start-up is honored. `impl` wraps a
  * specific fetch instead. */
 export function fetchTransport(impl?: (url: string, init?: RequestInit) => Promise<Response>): HttpTransport {
   if (impl) {
@@ -107,7 +107,7 @@ export interface Random {
   uuid(): string;
 }
 
-/** Normalises a ServerOrigin: trims whitespace and trailing slashes. */
+/** Normalizes a ServerOrigin: trims whitespace and trailing slashes. */
 export function normalizeOrigin(origin: ServerOrigin): string {
   return trimTrailingSlashes(origin.trim());
 }

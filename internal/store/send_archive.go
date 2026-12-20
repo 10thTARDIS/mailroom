@@ -21,7 +21,7 @@ import (
 //
 // So the archive now runs here, called by the send worker (internal/compose
 // send.go) INSIDE the transaction that records the submission as 'sent', and
-// nowhere else. Failed, cancelled and exhausted submissions never reach that
+// nowhere else. Failed, canceled and exhausted submissions never reach that
 // transaction, and this function additionally refuses to act on a submission
 // the database does not say is sent (ErrSubmissionNotSent) — so an archive for
 // an unsent message needs two independent mistakes, not one.

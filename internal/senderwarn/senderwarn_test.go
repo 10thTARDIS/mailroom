@@ -68,7 +68,7 @@ func TestCraftedLookalikesAreCaught(t *testing.T) {
 
 // ⚠ THE GAP, PINNED AS A TEST RATHER THAN LEFT AS A COMMENT. A domain that
 // CONTAINS a brand is not a confusable, and this package does not claim to
-// catch it. Asserting the current behaviour means a future change that starts
+// catch it. Asserting the current behavior means a future change that starts
 // catching it is a deliberate decision with a red test, not a silent widening
 // of the false-positive surface.
 func TestADomainThatMerelyContainsABrandIsNotCaught(t *testing.T) {
@@ -194,7 +194,7 @@ func has(ks []string, k string) bool {
 //
 // That is the same gap as the corpus measurement it came from: every real domain
 // produced a distinct skeleton, so a collision within the known set never
-// occurred and an absence was generalised into a property.
+// occurred and an absence was generalized into a property.
 func TestAKnownDomainIsNeverAccusedOfImitatingAnotherKnownDomain(t *testing.T) {
 	// ⚠ BOTH ORDERS, EXPLICITLY. store.SenderDomainsFor is a UNION with no
 	// ORDER BY, so which of a colliding pair reaches the index first was the

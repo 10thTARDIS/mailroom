@@ -59,7 +59,7 @@ func (tx *UserTx) AuthSelfFacts(ctx context.Context) (AuthSelfFacts, error) {
 	return out, nil
 }
 
-// OwnIdentityAddresses returns the user's fixed identity addresses, normalised.
+// OwnIdentityAddresses returns the user's fixed identity addresses, normalized.
 // REPORT-ONLY (#766): the auth-report counts mail From one of them that is not in
 // Sent or Drafts, to show what the self rule costs. The notice never reads it.
 func (tx *UserTx) OwnIdentityAddresses(ctx context.Context) (map[string]bool, error) {

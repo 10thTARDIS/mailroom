@@ -9,7 +9,7 @@
 // takes each document through the whole path, asserting at EVERY stage that the
 // tag, the attributes and the style properties and values of every expectation
 // survive: SanitizeOutboundHTML, the MIME builder, parsing that MIME back as a
-// received message, and the reader's sanitiser. (internal/compose reads the same
+// received message, and the reader's sanitizer. (internal/compose reads the same
 // file for the plain-text half: an aligned table must survive format=flowed.)
 //
 // Drafts reopen: each case's HTML is also loaded back into the editor, and what
@@ -301,7 +301,7 @@ describe("editor output for the sanitiser round trip", () => {
         const hits = Array.from(doc.querySelectorAll<HTMLElement>(e.within ? `${e.within} ${e.tag}` : e.tag));
         const ok = hits.some(
           (el) =>
-            // Quotes are not compared: a CSSOM may serialise a family list with
+            // Quotes are not compared: a CSSOM may serialize a family list with
             // double, single or no quotes (jsdom 31 writes none).
             Object.entries(e.style ?? {}).every(([p, v]) => unquoted(el.style.getPropertyValue(p)) === unquoted(v)) &&
             Object.entries(e.attrs ?? {}).every(([a, v]) => el.getAttribute(a) === v),
@@ -315,7 +315,7 @@ describe("editor output for the sanitiser round trip", () => {
 
   // DRAFTS REOPEN. A saved draft is the editor's own HTML put back into the
   // editor; what it writes again must be the same document, or opening a draft
-  // would change it. Compared after normalising (parsed and re-serialised by the
+  // would change it. Compared after normalizing (parsed and re-serialized by the
   // DOM, so attribute quoting and entity forms cannot make a difference).
   it("every case's HTML loads back into the editor and is written out as the same document", async () => {
     expect(cases.length).toBeGreaterThan(30);

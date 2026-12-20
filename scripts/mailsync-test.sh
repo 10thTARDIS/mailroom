@@ -69,7 +69,7 @@ mkdir -p "$WORK"
 WORK_HOST="$(cd "$WORK" && { pwd -W 2>/dev/null || pwd; })"
 
 NET="mailroom-mst-$UNIQ"
-# $$ is not unique across runner invocations, and a run cancelled mid-flight can
+# $$ is not unique across runner invocations, and a run canceled mid-flight can
 # leave its network behind â clear any stale one (and its containers) first.
 docker ps -aq --filter "network=$NET" 2>/dev/null | xargs -r docker rm -fv >/dev/null 2>&1 || true
 docker network rm "$NET" >/dev/null 2>&1 || true
@@ -87,7 +87,7 @@ cleanup() {
 # â  INT and TERM are NOT decoration: a CI cancellation sends SIGTERM, and a
 # shell with only an EXIT trap dies WITHOUT running it. Measured in an alpine
 # container â `trap cleanup EXIT` left the marker unwritten on SIGTERM, while
-# `trap cleanup EXIT INT TERM` wrote it. That is how cancelled runs leaked
+# `trap cleanup EXIT INT TERM` wrote it. That is how canceled runs leaked
 # long-lived side containers into the runners (mailroom#346); three were found
 # aged 7h, 8h and 11h. cleanup is idempotent, so the EXIT trap firing again
 # after the TERM trap is harmless.

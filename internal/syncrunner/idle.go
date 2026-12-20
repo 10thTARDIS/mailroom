@@ -76,7 +76,7 @@ var errIdleAwaitingReconnect = errors.New("syncrunner: the account must be recon
 // IDLE-triggered pass and a scheduled pass never overlap.
 //
 // It returns immediately when IDLE is disabled (poll-only). Otherwise it blocks
-// until ctx is cancelled, whereupon it cancels every watcher and waits for them
+// until ctx is canceled, whereupon it cancels every watcher and waits for them
 // to unwind — a clean drain barrier mirroring the supervisor's.
 //
 // IDLE is PURELY ADDITIVE and never a source of truth: a watcher only SELECTs
@@ -179,7 +179,7 @@ func (r *Runner) launchIdleWatcher(ctx context.Context, userID ulid.ULID, acct s
 
 // idleWatcher is one account's watcher: it holds an IDLE session for as long as
 // it can and, on any error, backs off and redials — forever, until ctx is
-// cancelled. The scheduler polls this account throughout, so every gap here is
+// canceled. The scheduler polls this account throughout, so every gap here is
 // a latency cost, never a mail-loss one.
 func (r *Runner) idleWatcher(ctx context.Context, userID ulid.ULID, acct store.Account) {
 	backoff := time.Duration(0)
@@ -443,7 +443,7 @@ func (r *Runner) TriggerAccountSync(ctx context.Context, userID, accountID ulid.
 		)
 		syncErr := r.syncAccount(ctx, userID, acct, idleTriggerPass, &sum, &mu)
 		if ctx.Err() != nil {
-			// Cancelled mid-pass: leave the schedule untouched so a restart does
+			// Canceled mid-pass: leave the schedule untouched so a restart does
 			// not inherit a spurious backoff (mirrors the scheduled path).
 			return
 		}

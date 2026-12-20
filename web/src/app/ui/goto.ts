@@ -15,8 +15,8 @@
 // does the one thing each kind means.
 //
 // Pure, and here rather than in Shell, so the claim the keys sheet makes can be
-// tested: "`g 3` with two accounts does nothing" is a sentence about behaviour,
-// and behaviour that lives inside a keydown closure cannot be asserted without
+// tested: "`g 3` with two accounts does nothing" is a sentence about behavior,
+// and behavior that lives inside a keydown closure cannot be asserted without
 // a DOM.
 
 import type { Id } from "@mailroom/client-core/jmap";

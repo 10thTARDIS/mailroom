@@ -177,7 +177,7 @@ func (w *Worker) Handle(ctx context.Context, job store.Job) error {
 }
 
 // Drain loops chunks — each in its OWN UserTx — until the run reports Done or
-// the context is cancelled. The direction is read ONCE, before the loop, from
+// the context is canceled. The direction is read ONCE, before the loop, from
 // the run's status; a run that flips to 'undoing' mid-apply is picked up by the
 // second job Setup/undo enqueued, not by this one changing its mind halfway.
 func (w *Worker) Drain(ctx context.Context, userID, runID ulid.ULID) (Result, error) {
@@ -208,7 +208,7 @@ func (w *Worker) Drain(ctx context.Context, userID, runID ulid.ULID) (Result, er
 
 	for {
 		if err := ctx.Err(); err != nil {
-			// A cancelled drain leaves the run mid-flight ON PURPOSE: every
+			// A canceled drain leaves the run mid-flight ON PURPOSE: every
 			// committed chunk is journaled, so the next job (a retry, or the
 			// operator's own re-apply) resumes from the cursor. Nothing is half
 			// written — a chunk is one transaction.

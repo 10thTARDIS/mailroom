@@ -25,7 +25,7 @@ import (
 // the queue. Both are worse than the question never being asked.
 //
 // It closes any open suggestions AND writes the tombstone that keeps the message
-// out of the queue. Both, because the queue is "nothing has categorised this",
+// out of the queue. Both, because the queue is "nothing has categorized this",
 // so an unlabelled message stays queued on the strength of that absence no
 // matter how many suggestions are deleted (store.DismissCategoryQuestions).
 //

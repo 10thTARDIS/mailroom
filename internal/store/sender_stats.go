@@ -54,7 +54,7 @@ import (
 //   - domain:  the From address's domain, exactly (no subdomain folding — subdomains
 //     are separate rows, and the client's actions use SenderStats/emailIds,
 //     which matches this exact key, so the count a confirm shows is the row's);
-//   - list:    the List-Id, normalised as search.normalizeListID does (the id
+//   - list:    the List-Id, normalized as search.normalizeListID does (the id
 //     inside the last <…>, lower-cased, '@' as '.', outer dots trimmed), so a
 //     row's key is exactly what `list:<key>` searches for. Mail with no List-Id
 //     is not in this grouping at all.
@@ -191,7 +191,7 @@ func SenderKeyActionable(g SenderGroup, key string) bool {
 		}
 		return true
 	case SenderByList:
-		// A List-Id key never holds '@' (normalised to '.') or '*' (trimmed);
+		// A List-Id key never holds '@' (normalized to '.') or '*' (trimmed);
 		// one that does did not come from the ranking.
 		return !strings.ContainsAny(key, "@*")
 	}
@@ -362,7 +362,7 @@ func (tx *UserTx) SenderStats(ctx context.Context, q SenderStatsQuery) (stats []
 
 // senderStatsPage runs the one ranking statement (see the file header).
 //
-// THE SHAPE: `mine` is the counted mail, read once (Postgres materialises a
+// THE SHAPE: `mine` is the counted mail, read once (Postgres materializes a
 // CTE referenced twice); `g` aggregates it by key; `page` ranks the groups and
 // cuts the window, carrying the full group count; `addr` / `ranked` / `named`
 // list up to maxGroupSenders addresses for the PAGE's keys only, with their

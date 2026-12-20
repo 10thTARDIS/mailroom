@@ -11,7 +11,7 @@ import (
 	"mailroom/internal/provider"
 )
 
-// The report's whole job is to make an upgrade's behaviour change visible
+// The report's whole job is to make an upgrade's behavior change visible
 // first. The four profiles that existed before presets must report NO change;
 // a profile that is new (or whose preset was edited away from the frozen
 // "before") must say exactly what changes.

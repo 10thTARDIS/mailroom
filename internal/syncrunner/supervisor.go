@@ -26,7 +26,7 @@ type UserLister interface {
 }
 
 // UserTask is one unit of per-user background work. The Supervisor starts it once
-// per user when it first sees that user, under a context that is cancelled when
+// per user when it first sees that user, under a context that is canceled when
 // the user is disabled/removed or the whole supervisor shuts down. A long-running
 // task (the sync loop, the search indexer) blocks until then; a one-shot task
 // (seeding a recurring Trash-purge job) simply returns early, which is fine.
@@ -92,8 +92,8 @@ func NewSupervisor(lister UserLister, tasks []UserTask, opts ...SupervisorOption
 }
 
 // Run discovers active users immediately, then every refresh interval, starting
-// each task per newly-seen user and cancelling a vanished user's tasks. It blocks
-// until ctx is cancelled, whereupon it cancels every per-user context and waits
+// each task per newly-seen user and canceling a vanished user's tasks. It blocks
+// until ctx is canceled, whereupon it cancels every per-user context and waits
 // for all task goroutines to unwind before returning ctx.Err() — so a caller that
 // waits on Run has a genuine clean-shutdown barrier for all per-user work.
 func (s *Supervisor) Run(ctx context.Context) error {
@@ -151,7 +151,7 @@ func (s *Supervisor) reconcile(ctx context.Context, active map[ulid.ULID]context
 	}
 
 	// Users that dropped out of the active set (disabled or deleted) get their
-	// loops cancelled. Their goroutines are still tracked by wg until they unwind.
+	// loops canceled. Their goroutines are still tracked by wg until they unwind.
 	for id, cancel := range active {
 		if _, ok := seen[id]; !ok {
 			s.log.Info("user fan-out: user no longer active; stopping its loops", "user_id", id.String())

@@ -120,7 +120,7 @@ func contains(ids []string, want ulid.ULID) bool {
 	return false
 }
 
-// THE QUEUE IS "NOTHING HAS CATEGORISED THIS" (#176), not "the classifier
+// THE QUEUE IS "NOTHING HAS CATEGORIZED THIS" (#176), not "the classifier
 // abstained".
 //
 // This is the change that makes the surface exist at all. On a fresh
@@ -530,7 +530,7 @@ func TestDismissCategoryClearsTheQueueWithoutLabelling(t *testing.T) {
 // This is most of a first-run backlog. If dismissal only deleted suggestion
 // rows, there would be nothing to delete and the message would stay queued on
 // the strength of being unlabelled — the button would visibly do nothing, and
-// the queue could never be emptied except by labelling every message in it.
+// the queue could never be emptied except by labeling every message in it.
 func TestDismissCategoryRemovesUnlabelledMailWithNoSuggestions(t *testing.T) {
 	h := newAPIHarness(t)
 	a, _ := seedTwo(t, h.super)
@@ -555,7 +555,7 @@ func TestDismissCategoryRemovesUnlabelledMailWithNoSuggestions(t *testing.T) {
 // "no label, not trashed" arm, and both are actively harmful in a list that
 // offers to batch-label whatever is in it: junk means one keystroke files spam
 // into a real category — poisoning the corpus this surface exists to grow — and
-// a draft means being asked to categorise something still being written.
+// a draft means being asked to categorize something still being written.
 func TestNeedsCategoryExcludesDraftsAndJunk(t *testing.T) {
 	h := newAPIHarness(t)
 	a, _ := seedTwo(t, h.super)

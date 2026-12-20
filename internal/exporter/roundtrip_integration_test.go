@@ -9,7 +9,7 @@ package exporter_test
 //
 // ⚠ WHY IT ASSERTS ON content_hash AND NOT ON "the files look right". Identity
 // in this system IS the SHA-256 of the raw RFC 5322 bytes (ADR-001). An export
-// that changed one byte — a CRLF normalised, a trailing newline added, an mbox
+// that changed one byte — a CRLF normalized, a trailing newline added, an mbox
 // "From " line unstuffed wrongly — would produce files that open fine in a mail
 // client and are a DIFFERENT MESSAGE to this system: re-importing them would
 // duplicate rather than deduplicate. Byte-exactness is not a quality bar here,
@@ -101,7 +101,7 @@ func TestExportRoundTripsByteExactThroughTheImportReader(t *testing.T) {
 		t.Fatalf("exported %d messages, seeded %d", res.Messages, len(seeds))
 	}
 
-	// The archive must be recognised by the import path's OWN detector, not by
+	// The archive must be recognized by the import path's OWN detector, not by
 	// this test's opinion of what a maildir looks like.
 	root := filepath.Join(out, "maildir")
 	kind, err := importer.Detect(root)

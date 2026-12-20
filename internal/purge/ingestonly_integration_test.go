@@ -575,7 +575,7 @@ func TestStaleProvenanceIsNotAWritebackTarget(t *testing.T) {
 // no second account as a target ever.
 // ⚠ B's copy must be in B's TRASH, not its INBOX. An earlier version of this
 // test seeded INBOX and went red under the physical predicate — correctly, and
-// that is the point: a live copy is not licence to destroy it, only a live copy
+// that is the point: a live copy is not license to destroy it, only a live copy
 // IN TRASH is. The control has to model a message whose deletion actually
 // reached the server.
 func TestLiveProvenanceInASecondAccountIsAWritebackTarget(t *testing.T) {

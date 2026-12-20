@@ -14,7 +14,7 @@ import (
 )
 
 // "The user has asked for THIS message" (ADR-026 §3c), which is the half of the
-// proxy's authorisation rule that a remembered grant does not cover.
+// proxy's authorization rule that a remembered grant does not cover.
 //
 // # Why this has to exist at all
 //

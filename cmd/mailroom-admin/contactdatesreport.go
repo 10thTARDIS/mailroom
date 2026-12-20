@@ -127,7 +127,7 @@ type sentStats struct {
 	unreadable int // own messages whose blob could not be read or parsed
 }
 
-// collectSent walks the user's messages and returns, per normalised recipient
+// collectSent walks the user's messages and returns, per normalized recipient
 // address, the span of messages the user sent to it (To, Cc and Bcc; one count
 // per message however many fields name it).
 func collectSent(ctx context.Context, st *store.Store, userID ulid.ULID, read rawReader, batch int) (map[string]*span, sentStats, error) {
@@ -194,7 +194,7 @@ func collectSent(ctx context.Context, st *store.Store, userID ulid.ULID, read ra
 	return sent, stats, nil
 }
 
-// recipientAddresses is the distinct normalised To/Cc/Bcc addresses of a header.
+// recipientAddresses is the distinct normalized To/Cc/Bcc addresses of a header.
 func recipientAddresses(h mime.Header) []string {
 	seen := map[string]bool{}
 	var out []string

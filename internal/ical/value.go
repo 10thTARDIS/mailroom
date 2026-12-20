@@ -98,7 +98,7 @@ func calAddress(v string) string {
 
 // ValidAddress returns addr if it is one plain RFC 5322 addr-spec and nothing
 // else, or "". It is exported because the reply path asks the same question of
-// the organiser address before it sends anything to it.
+// the organizer address before it sends anything to it.
 func ValidAddress(addr string) string {
 	if addr == "" || len(addr) > 320 || hasControl(addr) || strings.ContainsAny(addr, " <>\"(),;:") {
 		return ""
@@ -144,7 +144,7 @@ var errBadTime = errors.New("ical: malformed date or date-time")
 // parseDateOrDateTime reads a DATE (YYYYMMDD) or DATE-TIME (YYYYMMDDTHHMMSS[Z])
 // as a wall-clock time in a UTC-located time.Time, plus whether it was a date,
 // and whether it carried the Z suffix. The ranges are checked by round-trip, so
-// "20261340" is an error rather than a normalised February.
+// "20261340" is an error rather than a normalized February.
 func parseDateOrDateTime(v string, valueParam string) (wall time.Time, isDate, isUTC bool, err error) {
 	v = strings.TrimSpace(v)
 	if strings.EqualFold(valueParam, "DATE") || len(v) == 8 {

@@ -238,7 +238,7 @@ func newGmailRig(t *testing.T, budget int64, sweep time.Duration) *gmailRig {
 	return r
 }
 
-// add appends n All Mail messages of size bytes each, labelled per uid.
+// add appends n All Mail messages of size bytes each, labeled per uid.
 func (r *gmailRig) add(n, size int, labels func(i int) []string) {
 	for i := 0; i < n; i++ {
 		var l []string
@@ -443,7 +443,7 @@ func TestGmailBackfillFloorBoundsTheGapBackfill(t *testing.T) {
 }
 
 // TestGmailLabelChangeByModSeq: a label changed in Gmail bumps MODSEQ (the
-// UNVERIFIED behaviour, modelled on), and the CONDSTORE pass carries it.
+// UNVERIFIED behavior, modeled on), and the CONDSTORE pass carries it.
 func TestGmailLabelChangeByModSeq(t *testing.T) {
 	r := newGmailRig(t, 0, 0)
 	r.add(3, 100, func(int) []string { return []string{`\Inbox`} })

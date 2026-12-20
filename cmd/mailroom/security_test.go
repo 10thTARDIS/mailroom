@@ -582,7 +582,7 @@ func jsxOpeningTag(src string, at int) string {
 }
 
 // The message render sandbox, pinned. These are the exact tokens
-// ui/messageDocument.ts must carry; the behavioural proof is the real-browser
+// ui/messageDocument.ts must carry; the behavioral proof is the real-browser
 // run in scripts/hostile-content-e2e.sh, and this is the tripwire that fails in
 // CI (with no browser) the moment somebody relaxes one of them.
 //

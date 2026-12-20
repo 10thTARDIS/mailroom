@@ -10,7 +10,7 @@
 //   * the subject is isolated agent-written text: inside <bdi dir="auto">, its
 //     override character removed (and said so), its fake "(+0 more)" clause
 //     inert inside the bdi — the card's own counts are unchanged;
-//   * Approve opens a labelled, focus-trapping dialog that says exactly what
+//   * Approve opens a labeled, focus-trapping dialog that says exactly what
 //     will happen; the server's answer (or an expiry) is shown;
 //   * the list and the dialog pass axe.
 

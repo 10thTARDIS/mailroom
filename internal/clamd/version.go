@@ -14,7 +14,7 @@ package clamd
 // # ⚠ The failure this serves is the one that makes NO noise
 //
 // §5c gates every re-scan tier on "only if the database moved". That is an
-// optimisation which introduces the failure it was meant to prevent: when
+// optimization which introduces the failure it was meant to prevent: when
 // freshclam quietly stops updating — a CDN rate-limit, a full disk, an expired
 // certificate — the version never changes, so the entire re-scan system
 // suspends itself with no signal at all. clamd keeps answering. Scans keep

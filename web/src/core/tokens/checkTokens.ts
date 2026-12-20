@@ -15,7 +15,7 @@
 // app/prefs.ts's `style.setProperty` — so a page that loaded before that line ran
 // (or a print stylesheet, or a future consumer of the same custom property) saw
 // `initial`, not a real size. #372 pass 2 adds semantic tones (held, sealed,
-// returned) and per-account/per-label colours that all have to survive both themes
+// returned) and per-account/per-label colors that all have to survive both themes
 // at equal contrast, which is exactly the kind of fact a comment promises and a
 // build step actually keeps.
 //
@@ -30,7 +30,7 @@
 // value only its own children need, and promoting it into the global inventory
 // would turn a one-component implementation detail into a promise it never made.
 // So the "defined outside tokens.css" rule below only fires for the four
-// recognised shapes; declarations elsewhere are still tracked (so a var(--tab-
+// recognized shapes; declarations elsewhere are still tracked (so a var(--tab-
 // strip-h) USE is never wrongly reported as undefined) but are not part of the
 // token inventory the notes/contrast checks reason about.
 //
@@ -254,7 +254,7 @@ export function isTopLevelTokenBlock(d: Declaration): boolean {
 }
 
 /** Builds the inventory from tokens.css's own text: every TOP-LEVEL declaration
- *  in one of the four recognised block shapes, bucketed accordingly. A
+ *  in one of the four recognized block shapes, bucketed accordingly. A
  *  declaration in some other selector, or one of these four shapes nested
  *  deeper than depth 1, is ignored here — see isTopLevelTokenBlock. */
 export function buildInventory(tokensCssText: string): Inventory {
@@ -362,7 +362,7 @@ function splitPair(pair: string): [string, string] | null {
 const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /** Hex only (`#rgb` / `#rrggbb`) — the check cannot reason about `var(--x)`,
- *  `rgb(...)`, named colours, etc., so a pair whose value is not plain hex is an
+ *  `rgb(...)`, named colors, etc., so a pair whose value is not plain hex is an
  *  error (see checkTokens below), not a silently-skipped pair. */
 export function hexToRgb(hex: string): [number, number, number] | null {
   const m = HEX_RE.exec(hex.trim());
@@ -417,7 +417,7 @@ export function checkTokens(tokensFile: FileText, otherFiles: FileText[]): Check
   const tsxFiles = otherFiles.filter((f) => f.path.endsWith(".tsx"));
 
   // Every declaration in every OTHER css file: a rogue token if it sits in one of
-  // the four recognised shapes, and always recorded as a "local name" so a
+  // the four recognized shapes, and always recorded as a "local name" so a
   // legitimate component-scoped var (e.g. --tab-strip-h) never reads as an
   // undefined use below.
   const localNames = new Set<string>();

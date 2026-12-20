@@ -192,7 +192,7 @@ func (tx *UserTx) junkSQL(ctx context.Context, bind func(any) string) (string, e
 // a search becomes the area the resolver tests for. Another user's area is
 // invisible here (RLS plus the explicit user_id), so it resolves to nothing.
 //
-// It materialises the default areas first, as ListAreas and GetAreas do, so an
+// It materializes the default areas first, as ListAreas and GetAreas do, so an
 // account that has never listed its areas still finds the ones it would see.
 func (tx *UserTx) AreaIDByName(ctx context.Context, name string) (ulid.ULID, bool, error) {
 	if err := tx.materialiseDefaultAreas(ctx); err != nil {

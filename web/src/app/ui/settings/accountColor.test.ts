@@ -2,7 +2,7 @@
 
 // The failure worth guarding is not "the wrong blue". It is a PAUSED account that
 // goes on looking live because the user tinted it once — the dot is the rail's
-// only per-row statement about whether mail is arriving, and a colour that
+// only per-row statement about whether mail is arriving, and a color that
 // outranked it would quietly withdraw that statement.
 
 import { describe, expect, it } from "vitest";
@@ -33,7 +33,7 @@ describe("isHexColor", () => {
 describe("accountColorOrToken", () => {
   it("uses the chosen colour and still reports a token", () => {
     // Both, always: the class is the fallback if the inline style is ever dropped,
-    // so there is no state in which the dot has no colour at all.
+    // so there is no state in which the dot has no color at all.
     expect(accountColorOrToken({ color: "#3B6FB6", paused: false }, 0)).toEqual({
       tone: "1",
       color: "#3B6FB6",
@@ -69,7 +69,7 @@ describe("accountColorOrToken", () => {
 
   it("refuses a malformed colour instead of putting it in a style attribute", () => {
     // A value read back from a server is input. Falling back to the ordinal is
-    // what the dot looked like before colours existed, which is the safe answer.
+    // what the dot looked like before colors existed, which is the safe answer.
     expect(accountColorOrToken({ color: "not a colour", paused: false }, 0)).toEqual({
       tone: "1",
       color: null,

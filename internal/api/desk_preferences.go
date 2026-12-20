@@ -179,7 +179,7 @@ func (a *API) deskPreferencesGet(ctx context.Context, userID ulid.ULID, rawArgs 
 		prefs store.DeskPreferences
 	)
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		// Materialise BEFORE reading state, for categoryTabGet's ORDER MATTERS
+		// Materialize BEFORE reading state, for categoryTabGet's ORDER MATTERS
 		// reason: GetDeskPreferences appends a `created` row on first contact.
 		var e error
 		if prefs, e = tx.GetDeskPreferences(ctx); e != nil {
@@ -453,7 +453,7 @@ func (a *API) clientPreferencesGet(ctx context.Context, userID ulid.ULID, rawArg
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		all = make([]store.ClientPreferences, 0, len(clientFamilyOrder))
 		for _, fam := range clientFamilyOrder {
-			// Materialise each family BEFORE reading state, same ORDER
+			// Materialize each family BEFORE reading state, same ORDER
 			// MATTERS reason as everywhere else in this increment.
 			p, e := tx.GetClientPreferences(ctx, fam)
 			if e != nil {
@@ -617,7 +617,7 @@ func (a *API) clientPreferencesSet(ctx context.Context, userID ulid.ULID, rawArg
 				Description: "the client families are a fixed set; update one instead of destroying it"}
 		}
 
-		// Materialise (and identify) all three BEFORE applying any update, the
+		// Materialize (and identify) all three BEFORE applying any update, the
 		// same way /get does, so an update id can be matched to its family
 		// even on a caller's very first call.
 		famByID := make(map[string]store.ClientFamily, len(clientFamilyOrder))

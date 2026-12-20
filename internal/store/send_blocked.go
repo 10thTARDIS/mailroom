@@ -12,7 +12,7 @@ import (
 
 // RECEIVE-ONLY ACCOUNTS (#52 increment 6, ADR-046 §12). A provider can refuse
 // to take mail from an account as a POLICY, for every message, until an
-// administrator changes it: Microsoft's `535 5.7.139` (the organisation has
+// administrator changes it: Microsoft's `535 5.7.139` (the organization has
 // turned off authenticated SMTP). The account then becomes receive-only:
 // EmailSubmission/set refuses a new send up front, and a submission already
 // queued fails with SendBlockedReason instead of dialling the provider again.

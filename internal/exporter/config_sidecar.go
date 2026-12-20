@@ -71,7 +71,7 @@ type sidecarRule struct {
 // ⚠ THIS EXISTS BECAUSE THE LIVE RUN FOUND 12 DANGLING POINTERS AND THE TEST DID
 // NOT. `rules.Action.Label` holds a label's ULID — a real rule reads
 // `{"type":"addLabel","label":"01KYJ2CC0H…"}` — so exporting actions verbatim put
-// an internal id into rules.json for every labelling rule the user has. The
+// an internal id into rules.json for every labeling rule the user has. The
 // archive's own rule is that nothing in it may point into a database the reader
 // does not have, and a rule whose action names a ULID cannot be reconstructed
 // anywhere: the label it means is unfindable.

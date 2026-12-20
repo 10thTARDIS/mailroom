@@ -10,7 +10,7 @@ import (
 )
 
 // ExtractHTML returns the http(s) anchors of an HTML body, in document order.
-// Pass the SANITISER's view of the HTML (api.SanitizeHTML): that is what the
+// Pass the SANITIZER's view of the HTML (api.SanitizeHTML): that is what the
 // reader is shown, and what the render-time analysis sees. mailto, tel,
 // in-message anchors and anything else that is not http, https or
 // protocol-relative are not links for these signals and are not returned.

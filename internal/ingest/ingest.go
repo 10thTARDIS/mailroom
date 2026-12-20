@@ -96,7 +96,7 @@ type GmailReading struct {
 	MsgID  uint64
 	ThrID  uint64
 	Labels []string // decoded X-GM-LABELS; never nil for a real reading
-	// Altered names the labels (sanitised form) the sync layer's sanitiser
+	// Altered names the labels (sanitized form) the sync layer's sanitizer
 	// already changed, so the store can keep them local-only (see
 	// store.GmailObservation.Altered).
 	Altered []string
@@ -189,7 +189,7 @@ type Ingestor struct {
 	// scorer is the T1 priority scorer (#33); nil disables scoring — the common
 	// case for non-serving Ingestors (bulk import, the CLIs, the sync tests).
 	scorer *ml.Scorer
-	// classifier runs the per-label models (#169); nil disables categorisation,
+	// classifier runs the per-label models (#169); nil disables categorization,
 	// on the same terms as scorer.
 	classifier LabelClassifier
 	// scanner is the malware scanner (#394, ADR-027); nil disables scanning, on
@@ -258,11 +258,11 @@ func WithScorer(sc *ml.Scorer) Option {
 }
 
 // WithClassifier injects the per-label classifier (spec §8, #169). When set, the
-// LIVE ingest path categorises each new message: a confident label and an
+// LIVE ingest path categorizes each new message: a confident label and an
 // uncertain one BOTH queue a question for the user (differing only in where they
 // sort), and confident rejections do nothing. Like WithScorer it is opt-in, so
 // the many non-serving callers (bulk
-// import, the admin CLIs, the sync tests) categorise nothing — a mass import
+// import, the admin CLIs, the sync tests) categorize nothing — a mass import
 // must not run a model over a decade of mail, nor fill the review queue with a
 // decade of questions.
 func WithClassifier(c LabelClassifier) Option {
@@ -277,7 +277,7 @@ func WithTrustedAuthservIDs(ids []string) Option {
 	return func(in *Ingestor) { in.trustedAuthservIDs = ids }
 }
 
-// LabelClassifier is the per-label categorisation ingest depends on, named as an
+// LabelClassifier is the per-label categorization ingest depends on, named as an
 // interface rather than taking *ml.Classifier directly.
 //
 // It is here so the SUGGEST-ONLY INVARIANT is testable. That path had no test at
@@ -580,7 +580,7 @@ func (in *Ingestor) IngestArchive(ctx context.Context, userID ulid.ULID, dek []b
 			}
 			// A message we imported on an earlier (interrupted) pass. Re-attaching
 			// its labels is idempotent and closes the crash window between creating
-			// the message and labelling it.
+			// the message and labeling it.
 			return in.attachLabels(ctx, tx, existingID, arc.LabelIDs)
 		}
 		mailbox := arc.MailboxID
@@ -863,7 +863,7 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	flags.Keywords = nonNil(flags.Keywords)
 	if err := tx.InsertMessage(ctx, store.MessageRow{
 		ID: msgID, ContentHash: sum[:], ThreadID: threadID,
-		// Recorded on every new message so the NEXT delivery of it is recognised
+		// Recorded on every new message so the NEXT delivery of it is recognized
 		// (#206). Computed here from the same raw bytes rather than threaded in
 		// from the caller, so no ingest path can forget it and quietly stop
 		// participating.
@@ -954,7 +954,7 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	}
 	// CALENDAR INVITATIONS (#725): index an invitation or cancellation by its
 	// event, so an earlier message's card can say it was updated or
-	// cancelled. Fail-soft and on both paths — an imported mailbox's history
+	// canceled. Fail-soft and on both paths — an imported mailbox's history
 	// of invitations links up the same way a live one does.
 	// ⚠ The received time a date-bounded authserv-id entry is judged at (#766)
 	// is provider evidence only: an IMAP INTERNALDATE. An archive row
@@ -1021,7 +1021,7 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	// MAIL-SAFE: a broken rule is rolled back to a savepoint and skipped, and the
 	// message ingests normally — a rule can never abort the ingest or lose mail.
 	// BLOCK SENDER (#59) is decided FIRST and, when it applies, INSTEAD OF
-	// everything below: rules, mute, scoring, categorisation, learned placement
+	// everything below: rules, mute, scoring, categorization, learned placement
 	// and the desk's area label. A blocked sender's mail is not mail the user
 	// wants sorted, scored or placed, and a rule or a learned placement must
 	// not be able to file it back into view. The move itself happens after the
@@ -1055,7 +1055,7 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 		// rides along with the Email-create change_log row appended below (it is
 		// operational data and appends no change_log row of its own).
 		in.scoreMessage(ctx, tx, userID, msgID, proj, parsed, prov, addressed)
-		// AUTOMATIC CATEGORISATION (spec §8, #169). Same placement and the same
+		// AUTOMATIC CATEGORIZATION (spec §8, #169). Same placement and the same
 		// contract as the two above: LIVE path only, before provenance, strictly
 		// fail-soft. Additive by construction — it can apply a label or queue a
 		// question, and it has no vocabulary for moving or archiving anything.
@@ -1261,7 +1261,7 @@ func (in *Ingestor) divertIfMuted(ctx context.Context, tx *store.UserTx, msgID, 
 // lines below spells out why v.Apply stopped writing a label, and the code has no
 // branch that could. A doc comment that contradicts its own body is worse than
 // none — it is the version a reader trusts, and here it described the exact
-// behaviour #156's invariant forbids. (Fixed with #242, which adds the OTHER
+// behavior #156's invariant forbids. (Fixed with #242, which adds the OTHER
 // producer of suggestion rows and made the disagreement impossible to keep
 // ignoring.)
 //
@@ -1296,7 +1296,7 @@ func (in *Ingestor) classifyMessage(
 		// v.Apply used to write the label straight onto the message with
 		// LabelByML attribution and no human anywhere in the path. That violated
 		// the epic's stated rule — "nothing is applied without the blast radius
-		// being visible first" — which the rules path honours (Induce reports
+		// being visible first" — which the rules path honors (Induce reports
 		// Collateral and a person accepts) and this path did not.
 		//
 		// It is not a hypothetical concern at this data volume. The promotion
@@ -1328,7 +1328,7 @@ func (in *Ingestor) classifyMessage(
 			// WHY, stored with the question (#176). ml.Decide has always filled
 			// Reasons; until migration 00019 there was nowhere to put it, so it was
 			// read and thrown away right here — which made the review surface's
-			// explainability contract impossible to honour. A question whose
+			// explainability contract impossible to honor. A question whose
 			// reasoning is unavailable is one the user can only accept or ignore.
 			Reasons: suggestionReasons(ctx, v.Reasons),
 			// STATED, not left to the column default (#242). This row's Confidence
@@ -1661,7 +1661,7 @@ func projectionFrom(m *mime.Message) projection {
 // disagree about fan-out.
 //
 // HasCorresponded is deliberately never set: a tab decided partly by the user's
-// own behaviour would forfeit sender-independence, which is what makes a tab
+// own behavior would forfeit sender-independence, which is what makes a tab
 // right on a stranger's FIRST message.
 func tabFactsFor(p projection, recipientCount int) kind.Facts {
 	domain := ""

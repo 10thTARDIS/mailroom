@@ -118,7 +118,7 @@ cleanup() {
   docker network rm "$NET" >/dev/null 2>&1 || true
   rm -rf "$TMP" "$PREVIOUS_DIR"
 }
-# ⚠ INT and TERM are NOT decoration (a cancelled CI run sends SIGTERM and a shell
+# ⚠ INT and TERM are NOT decoration (a canceled CI run sends SIGTERM and a shell
 # with only an EXIT trap dies without running it); see scripts/integration-test.sh.
 trap cleanup EXIT INT TERM
 

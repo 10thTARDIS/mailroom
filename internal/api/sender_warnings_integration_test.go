@@ -103,7 +103,7 @@ func TestSenderWarningsAreSilentForOrdinaryMail(t *testing.T) {
 	}
 	// A domain that is merely unfamiliar is ALSO silent. This is the rule that
 	// measurement removed: on a catch-all mailbox 99.4% of mail is from a
-	// stranger, so "we have not seen this domain before" is a background colour.
+	// stranger, so "we have not seen this domain before" is a background color.
 	stranger := seedMessageFrom(t, h, a, "hello@somewhere-new.example")
 	if got := warningKinds(t, h, a, stranger); len(got) != 0 {
 		t.Errorf("mail from an unfamiliar domain produced %v — external-sender marking was "+

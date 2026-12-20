@@ -321,7 +321,7 @@ func TestCollapseSetupJournalConflictRule(t *testing.T) {
 	})
 }
 
-// A copy with neither record: behaviour unchanged, nothing invented on the keeper.
+// A copy with neither record: behavior unchanged, nothing invented on the keeper.
 func TestCollapseWithoutRecordsIsUnchanged(t *testing.T) {
 	f := seedRecords(t, "rec-none")
 	res, ok := f.collapse(t)

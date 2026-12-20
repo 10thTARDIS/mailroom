@@ -4,7 +4,7 @@
 // mailroom#175): what sort of mail this is, judged from headers alone, on the
 // first message ever seen from a sender.
 //
-// WHY THIS EXISTS. Automatic categorisation has a cold-start problem, and the
+// WHY THIS EXISTS. Automatic categorization has a cold-start problem, and the
 // prior art is unanimous about the shape of the solution: every shipped system
 // pairs a GLOBAL model with a per-user delta. Gmail's Priority Inbox sums frozen
 // global log-odds with a personal model that only encodes how the user differs;
@@ -69,7 +69,7 @@ const (
 	// Unknown is the honest answer. Nothing scored high enough, or two kinds were
 	// too close to separate. It is a first-class outcome, not a failure: mail
 	// whose kind is unclear is exactly what the needs-a-category surface is for
-	// (#176), and guessing here is how a categoriser loses a user's trust.
+	// (#176), and guessing here is how a categorizer loses a user's trust.
 	Unknown Kind = "unknown"
 )
 
@@ -93,7 +93,7 @@ func (k Kind) Valid() bool {
 // Facts is the header projection the classifier reads. It is deliberately
 // header-only: no body, no bytes beyond what a mail server already had to parse.
 // That keeps this cheap enough to run on every delivery, and it matches the
-// privacy posture SaneBox ships (headers and behaviour only).
+// privacy posture SaneBox ships (headers and behavior only).
 type Facts struct {
 	FromAddress string // the From address, lowercased by the caller or not
 	FromDomain  string
@@ -129,7 +129,7 @@ type Facts struct {
 
 	// HasCorresponded is true when the user has written to this sender, and
 	// IsReply when the message is a reply in a thread. Both are strong personal
-	// evidence and both come from the user's OWN behaviour — the per-user half
+	// evidence and both come from the user's OWN behavior — the per-user half
 	// of the prior, available even on a cold start.
 	HasCorresponded bool
 	IsReply         bool
@@ -205,7 +205,7 @@ func Classify(f Facts) Verdict {
 }
 
 // Decide turns per-kind scores into a verdict at the given thresholds. It is
-// exported and parameterised so a THRESHOLD SWEEP over real mail runs the exact
+// exported and parameterized so a THRESHOLD SWEEP over real mail runs the exact
 // decision the serve path runs (mailroom#175): a sweep that could disagree with
 // Classify would be measuring something nobody ships, which is worse than not
 // measuring at all.
@@ -236,7 +236,7 @@ func Decide(scores map[Kind]float64, min, margin float64) (decided, leader Kind,
 }
 
 // ranked fixes the iteration order so a tie is broken deterministically rather
-// than by Go's randomised map order — two runs over the same message must never
+// than by Go's randomized map order — two runs over the same message must never
 // disagree.
 var ranked = []Kind{Personal, Transactional, Promotional, Notification, List, Automated}
 
@@ -305,7 +305,7 @@ var signals = []rule{
 		// lead on any message ever written; the sweep's leader table showed it at
 		// a flat 0.0%. A kind that cannot win by construction is not a
 		// conservative kind, it is a bug. (Bounces, the other classic member, are
-		// recognised earlier and separately by internal/dsn — spec §4 — so they
+		// recognized earlier and separately by internal/dsn — spec §4 — so they
 		// never needed to be this kind's job.)
 		name: "auto_replied",
 		test: func(f Facts) bool {
@@ -497,7 +497,7 @@ var signals = []rule{
 		deltas: map[Kind]float64{Notification: 1.3, Promotional: -0.4, Transactional: -0.2},
 	},
 
-	// -- the user's own behaviour (the per-user half of the prior) -----------
+	// -- the user's own behavior (the per-user half of the prior) -----------
 	{
 		// The user has WRITTEN to this sender. The strongest personal signal
 		// available, and it costs nothing to compute — it is the same
@@ -541,8 +541,8 @@ const (
 // was not written for, so it is worth saying why it belongs here rather than as
 // a copy in internal/ml.
 //
-// The per-label classifier does not generalise across senders: measured by
-// grouped 5-fold CV over a set of hand-labelled messages, every label except one
+// The per-label classifier does not generalize across senders: measured by
+// grouped 5-fold CV over a set of hand-labeled messages, every label except one
 // swung 0.5–0.7 AUC depending on which senders were held out. Its subject signal
 // is RAW TOKENS (`subtok:verge`, `subtok:patreon`), and raw tokens are partly
 // sender identity in disguise — hold the sender out and its vocabulary goes with
@@ -624,7 +624,7 @@ var (
 	opaqueLocalPart = regexp.MustCompile(`[0-9a-f]{12,}`)
 )
 
-// autoSubmittedValue normalises the Auto-Submitted header for comparison. RFC
+// autoSubmittedValue normalizes the Auto-Submitted header for comparison. RFC
 // 3834 allows parameters after the keyword ("auto-replied; owner=..."), so the
 // keyword is taken up to the first ";".
 func autoSubmittedValue(f Facts) string {
@@ -676,7 +676,7 @@ func isVERP(returnPath, fromDomain string) bool {
 // sameOrSubdomain reports whether `domain` is `parent` or a subdomain of it.
 //
 // A BARE HasSuffix IS NOT THIS. `strings.HasSuffix("notexample.com",
-// "example.com")` is true, so a Return-Path at an unrelated organisation whose
+// "example.com")` is true, so a Return-Path at an unrelated organization whose
 // domain merely ENDS with the From domain read as same-org — and isVERP's
 // same-org check is an early return, so the effect was a silently missed VERP
 // signal rather than a spurious one. Suffix matching on domains needs the label

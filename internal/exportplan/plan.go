@@ -354,7 +354,7 @@ var plan = map[string]Entry{
 	//
 	// What survives that refutation is what `submissions` is exported for:
 	//
-	//  1. A FAILED OR CANCELLED SEND LEAVES NO OTHER TRACE. state='failed' means
+	//  1. A FAILED OR CANCELED SEND LEAVES NO OTHER TRACE. state='failed' means
 	//     the message exports looking like an ordinary unsent draft, with
 	//     nothing recording that a send was attempted and what the server said.
 	//  2. THE ENVELOPE CAN DIVERGE FROM THE HEADERS. JMAP EmailSubmission/set

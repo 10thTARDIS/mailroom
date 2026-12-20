@@ -47,7 +47,7 @@ export function TabStrip({
 
   // Ordered by the SHARED comparator, not one of its own: the settings sheet
   // rearranges this list, and a strip that sorted differently would send the
-  // user back to a panel whose order it does not honour.
+  // user back to a panel whose order it does not honor.
   const enabled = stripOrder(tabs).filter((t) => t.enabled);
 
   // Nothing to choose between is not a strip. One enabled tab means every

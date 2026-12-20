@@ -102,7 +102,7 @@ type PinVoucher struct {
 // PinVoucherFor reads rule 8 for the key pinned for a contact. keys are the
 // contact's held keys. It only reads: nothing here, and nothing that shows the
 // result, changes the pin. A failure to read means no notice is shown, which is
-// today's behaviour.
+// today's behavior.
 func PinVoucherFor(ctx context.Context, tx *store.UserTx, contactID ulid.ULID, keys []store.ContactKey, pin string, now time.Time) (PinVoucher, error) {
 	if pin == "" || len(keys) < 2 {
 		return PinVoucher{}, nil

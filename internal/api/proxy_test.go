@@ -434,7 +434,7 @@ func TestProxyEveryRefusalIsCountedUnderItsOwnReason(t *testing.T) {
 			seen[tc.reason] = true
 		})
 	}
-	// Reasons driven elsewhere: disabled and unauthorized (below), cancelled, and
+	// Reasons driven elsewhere: disabled and unauthorized (below), canceled, and
 	// the resolve_* ones that need a store. Every other constant must be covered.
 	for _, r := range []string{reasonAccount, reasonBadMessage, reasonBadToken, reasonRateLimited,
 		reasonEgressRefused, reasonSchemeRefused, reasonTooManyRedirect, reasonUpstreamTimeout,

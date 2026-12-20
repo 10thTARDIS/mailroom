@@ -73,7 +73,7 @@ var ErrScannerUnavailable = errors.New("ingest: paused: the malware scanner is u
 // errors.Is(err, ErrScannerUnavailable) and errors.Is(err, clamd.ErrDaemonUnreachable).
 type ScannerUnavailableError struct {
 	// Cause is the scanner client's own error, kept so the operator reads
-	// "connection refused" rather than a sanitised summary.
+	// "connection refused" rather than a sanitized summary.
 	Cause error
 	// Consecutive is how many attempts have now failed on THIS message with the
 	// daemon proven alive beforehand — the circuit breaker's count. It is in
@@ -170,7 +170,7 @@ func (in *Ingestor) scanVersion(ctx context.Context) *store.ScanStamp {
 // verdict in app.attachments inside it. ⚠ It RECORDS a verdict; nothing
 // acts on one until ADR-027 §8's download gate (increment 5).
 //
-// ⚠ UNSET IS NOT A DEGRADED MODE, it is the pre-#394 behaviour: rows keep the
+// ⚠ UNSET IS NOT A DEGRADED MODE, it is the pre-#394 behavior: rows keep the
 // 'unscanned' default, which §5d's aggregate reports as its own state rather
 // than folding into "clean". Like WithScorer and WithClassifier, the many
 // non-serving Ingestors (the drill, the CLIs, the sync tests) construct

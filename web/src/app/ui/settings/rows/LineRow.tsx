@@ -67,8 +67,8 @@ export function LineBody(): JSX.Element {
    * — and feeding it back into the input would rewrite the field on every
    * keystroke: typing `0.` becomes `0`, the point disappears, and `0.65` is
    * unreachable by hand. So the text is what the user typed and `pending` is what it
-   * parsed to, and the two are only re-synchronised by the ± buttons and by
-   * cancelling.
+   * parsed to, and the two are only re-synchronized by the ± buttons and by
+   * canceling.
    */
   const [text, setText] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ review: number; drawers: number } | null>(null);

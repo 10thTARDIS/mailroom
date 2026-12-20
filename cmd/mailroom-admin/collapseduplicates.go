@@ -13,7 +13,7 @@ package main
 //
 //   - DRY RUN IS THE DEFAULT, and the dry run prints every group it would touch along
 //     with what moves — provenance, labels the keeper lacks, feedback events — so an
-//     operator can see the blast radius before authorising it.
+//     operator can see the blast radius before authorizing it.
 //   - FAIL CLOSED. A group with anything unaccounted for is SKIPPED and reported, never
 //     partially collapsed: a half-merged group is worse than an un-merged one, because
 //     the duplicate is still visible AND its provenance has moved.

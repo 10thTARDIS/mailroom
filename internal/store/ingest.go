@@ -223,7 +223,7 @@ type MessageRow struct {
 	// its identity-bearing headers plus its body (ingest.DedupHash), which unlike
 	// ContentHash is unchanged by the trace metadata a mail path stamps on each
 	// delivery. Nil is legal and means "does not participate in re-delivery dedup",
-	// the behaviour of every message before migration 00023.
+	// the behavior of every message before migration 00023.
 	//
 	// It is NOT identity. Two rows CAN share it — that is the condition it exists to
 	// find — whereas two rows sharing ContentHash are the same bytes.

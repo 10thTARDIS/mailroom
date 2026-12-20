@@ -813,7 +813,7 @@ func (r *Runner) runScheduledPass(ctx context.Context, userID ulid.ULID, pass in
 		"concurrency", r.concurrency, "user_id", userID.String())
 
 	sum := r.dispatch(ctx, userID, pass, due, disabled, func(acct store.Account, syncErr error) {
-		// A cancelled pass is a shutdown, not an account failure: leave the
+		// A canceled pass is a shutdown, not an account failure: leave the
 		// schedule untouched so a restart does not inherit a spurious backoff.
 		if ctx.Err() != nil {
 			return
@@ -844,7 +844,7 @@ func (r *Runner) dispatch(ctx context.Context, userID ulid.ULID, pass int, accts
 dispatch:
 	for i := range accts {
 		acct := accts[i]
-		// Acquire a slot, or stop dispatching if the pass is being cancelled.
+		// Acquire a slot, or stop dispatching if the pass is being canceled.
 		select {
 		case <-ctx.Done():
 			break dispatch
@@ -1215,7 +1215,7 @@ func (r *Runner) recordFailure(ctx context.Context, mu *stdsync.Mutex, sum *Pass
 // telemetry (mailroom#43). It is FAIL-SOFT by contract: any error is logged and
 // swallowed, because a telemetry write must never fail — or mask — the real sync
 // outcome the caller already recorded. It is a no-op when no recorder is
-// installed (the unit-test configuration) and is skipped on a cancelled pass, so
+// installed (the unit-test configuration) and is skipped on a canceled pass, so
 // a shutdown is never mis-recorded as an account-health failure.
 func (r *Runner) recordHealth(ctx context.Context, userID ulid.ULID, acct store.Account, pass int, syncErr error) {
 	if r.health == nil || ctx.Err() != nil {
@@ -1258,7 +1258,7 @@ func pushCount(summary mailsync.Summary) int {
 // notifyPush fires the new-mail Web Push for one account. It is FAIL-SOFT by
 // contract, exactly like recordHealth: any error is logged and swallowed, because
 // a push must never fail — or mask — the sync outcome already recorded. It is a
-// no-op when no notifier is installed and is skipped on a cancelled pass.
+// no-op when no notifier is installed and is skipped on a canceled pass.
 func (r *Runner) notifyPush(ctx context.Context, userID ulid.ULID, acct store.Account, pass, newMessages int, ids []ulid.ULID) {
 	if r.push == nil || ctx.Err() != nil {
 		return

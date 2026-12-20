@@ -468,7 +468,7 @@ func usingSet(using []string) map[string]bool {
 // It never was. capUnsubscribe's comment in service.go was the one that got this
 // right; #310 made the others match it rather than making the code match them —
 // real per-property gating is a signature change across every handler AND a
-// behaviour change for existing under-declaring clients (they would start losing
+// behavior change for existing under-declaring clients (they would start losing
 // properties they receive today), bought for no security gain, since RLS already
 // provides the property this would be pretending to provide.
 func mayCall(using map[string]bool, name string) bool {

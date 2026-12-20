@@ -99,7 +99,7 @@ func (tx *UserTx) ContactIDForAddress(ctx context.Context, addr string) (ulid.UL
 // written only when the merge adds something. Merging rather than replacing is
 // what stops a replayed old copy stripping a revocation. A copy that cannot be
 // merged (unreadable, a different primary key, a result that would not parse)
-// leaves the stored key exactly as it was — the pre-v1.93 behaviour — rather
+// leaves the stored key exactly as it was — the pre-v1.93 behavior — rather
 // than failing the caller's transaction.
 //
 // Same fingerprint means same pin: nothing here touches app.contact_key_pins,
@@ -395,7 +395,7 @@ func (tx *UserTx) allContactKeys(ctx context.Context, includeRemoved bool) ([]Co
 //
 // PublicKey stays on this struct for the callers that already read it (the
 // exporter, key discovery's own de-dup checks) — but Contact/get (#448/#374)
-// MUST NOT serialise it: the client needs the FACT that a key is held, not the
+// MUST NOT serialize it: the client needs the FACT that a key is held, not the
 // key material, and `internal/api/contact.go`'s renderer builds its JSON object
 // field-by-field rather than round-tripping this struct, precisely so a future
 // `json` tag added here cannot leak it by accident.

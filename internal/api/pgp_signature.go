@@ -258,7 +258,7 @@ type sigKeys struct {
 	now        time.Time
 }
 
-// fromAddress is the single From address of a message, normalised, or "".
+// fromAddress is the single From address of a message, normalized, or "".
 func fromAddress(outer []byte) string {
 	if m, _ := mime.ParseBytes(outer); m != nil {
 		if f := m.Header.From(); len(f) == 1 {

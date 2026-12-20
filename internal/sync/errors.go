@@ -171,7 +171,7 @@ func classifyRefusal(op string, err error) (ErrorKind, time.Duration) {
 		case imap.ResponseCodeLimit:
 			// RFC 5530 [LIMIT]: the command ran up against a server-imposed
 			// limit. This is the STANDARD way to say "you asked too often", so
-			// it is honoured on any op and without inspecting the text — a
+			// it is honored on any op and without inspecting the text — a
 			// server that bothers to send the code has already told us plainly.
 			// Verified present in the pinned dependency:
 			// github.com/emersion/go-imap/v2@v2.0.0-beta.8 response.go:35.

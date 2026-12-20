@@ -242,7 +242,7 @@ func appViewFor(req store.NewOAuthRequest, rawID, errMsg string) appConsentView 
 }
 
 // The app consent page (ADR-061 section 1 step 5; the full page of increment 2).
-// The facts the person decides on, each labelled: the app's verified name and
+// The facts the person decides on, each labeled: the app's verified name and
 // the host that publishes its document, the device name marked as the app's own
 // words, where they return to; what signing in allows and what it never allows;
 // and the one check only the person can make, that they started this on their

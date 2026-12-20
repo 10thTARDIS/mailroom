@@ -5,7 +5,7 @@
 package store
 
 // Integration coverage for the areas store layer (#442 increment 1, migration
-// 00046): default materialisation, the "a feed belongs to at most one area"
+// 00046): default materialization, the "a feed belongs to at most one area"
 // invariant, and change-log discipline on create/update/delete. The resolver
 // agreement test and AreaSummary live in areas_resolve_integration_test.go.
 
@@ -107,7 +107,7 @@ func TestAreasMaterialiseDefaultPlanExactlyOnce(t *testing.T) {
 
 	// The four minted labels are MirrorToIMAP false and carry the matching tab
 	// mapping; the reused "promotions" label is left exactly as the operator
-	// made it (MirrorToIMAP true here), which materialisation must not touch.
+	// made it (MirrorToIMAP true here), which materialization must not touch.
 	if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
 		views, e := tx.GetLabels(ctx, otherLabelIDs)
 		if e != nil {
@@ -285,7 +285,7 @@ func TestAreaFeedsAtMostOneArea(t *testing.T) {
 
 // TestAreaCreateUpdateDeleteChangeLog pins the load-bearing invariant for
 // areas: exactly one change row per actual mutation, none for a no-op, and a
-// delete that keeps the area's own label (and everything it labelled) intact.
+// delete that keeps the area's own label (and everything it labeled) intact.
 func TestAreaCreateUpdateDeleteChangeLog(t *testing.T) {
 	h := newHarness(t)
 	s := h.appStore()

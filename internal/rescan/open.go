@@ -558,7 +558,7 @@ type stalePartScan struct {
 // timeout and keeps its stored verdict; the loop continues. An error that is not
 // a deadline is the scanner failing, not a part being slow: the loop stops (the
 // next part would meet the same dead scanner) and the caller counts one breaker
-// failure. If the caller's own context was cancelled, the error is returned.
+// failure. If the caller's own context was canceled, the error is returned.
 func (o *OpenRescan) scanStale(ctx context.Context, parsed *mime.Message, stale map[string]bool, first string, deadline time.Time) (stalePartScan, error) {
 	var out stalePartScan
 	if parsed == nil {

@@ -72,7 +72,7 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
   const r = inv.response;
   // PRESSED IS THE SERVER'S RECORD FOR THIS VERSION. An answer to an earlier
   // version is reported in words (responseText) but presses nothing: the
-  // organiser changed something, and the honest state is "not answered yet".
+  // organizer changed something, and the honest state is "not answered yet".
   const current = r && r.sequence >= (inv.sequence ?? 0) ? r.partstat : null;
   const notSent =
     r?.submissionId != null && state.submissions[r.submissionId]?.mailroomState === "failed";

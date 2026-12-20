@@ -44,7 +44,7 @@ func TestPlanCheckRunsEveryPathAndWritesNothing(t *testing.T) {
 	h := newUntangleHarness(t)
 	ctx := context.Background()
 	userID := seedUntangleUser(t, h.super, "plancheck-"+store.NewULID().String())
-	// plan-check cannot materialise the default areas and desk preferences (it
+	// plan-check cannot materialize the default areas and desk preferences (it
 	// is read-only), so open the desk once, as a client would.
 	if err := h.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		if _, err := tx.ListAreas(ctx); err != nil {
@@ -119,7 +119,7 @@ func TestPlanCheckRunsEveryPathAndWritesNothing(t *testing.T) {
 }
 
 // A user who never opened the desk makes plan-check fail loudly (the read-only
-// transaction refuses the materialising write), not report an empty success.
+// transaction refuses the materializing write), not report an empty success.
 func TestPlanCheckRefusesAnUnopenedDesk(t *testing.T) {
 	h := newUntangleHarness(t)
 	userID := seedUntangleUser(t, h.super, "plancheckfresh-"+store.NewULID().String())

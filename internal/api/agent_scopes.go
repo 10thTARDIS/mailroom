@@ -89,7 +89,7 @@ type keyPolicy struct {
 	needs func(ctx context.Context, a *API, userID ulid.ULID, p *keyPrincipal, args json.RawMessage) (keyNeeds, *MethodError)
 	// isSet costs the call by its object count rather than 1.
 	isSet bool
-	// accountRestricted: the method honours a key's account restriction inside
+	// accountRestricted: the method honors a key's account restriction inside
 	// its own query/get/set path. A restricted key is refused every method
 	// without it.
 	accountRestricted bool
@@ -132,7 +132,7 @@ const (
 var keyPolicies = map[string]keyPolicy{
 	"Core/echo": read(),
 
-	// Mail: read. Email/get and Email/query honour the account restriction in
+	// Mail: read. Email/get and Email/query honor the account restriction in
 	// the store (MessagesInAccounts, EmailQuery.RestrictAccounts); the /changes
 	// methods would enumerate ids across every account, so a restricted key is
 	// refused them.
@@ -152,7 +152,7 @@ var keyPolicies = map[string]keyPolicy{
 	"Identity/get":       readRestricted(scopeMailRead),
 	"Identity/changes":   read(scopeMailRead),
 
-	// Mail: write. One Email/set can draft, organise and delete at once, so it
+	// Mail: write. One Email/set can draft, organize and delete at once, so it
 	// needs every scope its contents need (emailSetNeeds), and a key's destroy is
 	// always the soft delete to Trash (ADR-009; emailSet's destroy loop).
 	"Email/set":           {needs: emailSetNeeds, accountRestricted: true},
@@ -165,7 +165,7 @@ var keyPolicies = map[string]keyPolicy{
 
 	// Labels are the user's own vocabulary, not mail of any account, so reading
 	// them is open to a restricted key; changing them would change every
-	// account's organisation, so writing them is not.
+	// account's organization, so writing them is not.
 	"Label/get":     readRestricted(scopeLabelsRead),
 	"Label/query":   readRestricted(scopeLabelsRead),
 	"Label/changes": readRestricted(scopeLabelsRead),
@@ -685,7 +685,7 @@ func submissionSetNeeds(_ context.Context, _ *API, _ ulid.ULID, p *keyPrincipal,
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return keyNeeds{}, &MethodError{Type: errInvalidArguments, Description: err.Error()}
 	}
-	// Changing or cancelling a submission — the user's scheduled sends and
+	// Changing or canceling a submission — the user's scheduled sends and
 	// Undo-Send windows included — is not available to keys (#49 review); a key
 	// can only create a submission, and only from a draft it wrote itself
 	// (createSubmission, app.api_key_drafts).

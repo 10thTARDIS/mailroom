@@ -252,7 +252,7 @@ func TestSieveReportSanitisesEveryServerString(t *testing.T) {
 // TestSieveReportWritesOnlyThroughTheSanitisingHelpers keeps the guarantee
 // above from depending on memory: outside wf, wln and wbody, sievereport.go
 // never calls a fmt print function, so a new line has to go through a helper
-// that sanitises it.
+// that sanitizes it.
 func TestSieveReportWritesOnlyThroughTheSanitisingHelpers(t *testing.T) {
 	src, err := os.ReadFile("sievereport.go")
 	if err != nil {
@@ -284,7 +284,7 @@ func TestSieveReportWritesOnlyThroughTheSanitisingHelpers(t *testing.T) {
 }
 
 // hostileSieveReader is a sieve.Reader that hands the report RAW hostile strings,
-// bypassing internal/sieve's own sanitising, so the test below exercises the
+// bypassing internal/sieve's own sanitizing, so the test below exercises the
 // report's layer on its own: whatever a future client change lets through,
 // the report must still not print it raw.
 type hostileSieveReader struct{}

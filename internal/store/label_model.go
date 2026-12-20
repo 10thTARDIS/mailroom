@@ -28,15 +28,15 @@ type LabelTrainingRow struct {
 	// GROUPING KEY the holdout split needs (#169).
 	//
 	// Without it the only split available is by class, which lets the same sender
-	// sit on both sides: a model that has memorised `deals@shop.example → Promotions`
+	// sit on both sides: a model that has memorized `deals@shop.example → Promotions`
 	// then scores near-perfectly on a holdout full of the senders it trained on,
-	// and the promotion gate reads that as generalisation. It is not, and the
+	// and the promotion gate reads that as generalization. It is not, and the
 	// difference decides whether the model is allowed to act.
 	SenderDomain string
 }
 
 // LabelTrainingRows returns the evidence for one label's classifier: every
-// message the user hand-labelled with it (positive), plus a bounded sample of
+// message the user hand-labeled with it (positive), plus a bounded sample of
 // their other recent mail (negative).
 //
 // POSITIVES ARE HAND-APPLIED ONLY. A label a rule or this very model applied is
@@ -48,7 +48,7 @@ type LabelTrainingRow struct {
 // NEGATIVES COME FROM TWO POOLS, interleaved half-and-half up to the bound
 // (either pool's shortfall is filled from the other):
 //
-//   - HARD negatives: mail the user hand-labelled with some OTHER label. These
+//   - HARD negatives: mail the user hand-labeled with some OTHER label. These
 //     are uncontaminated by construction — the user looked at the message,
 //     made a filing decision, and did not choose this label. (Labels are not
 //     mutually exclusive, so this is strong evidence rather than proof, but it
@@ -56,7 +56,7 @@ type LabelTrainingRow struct {
 //   - UNLABELLED mail, sampled uniformly across the WHOLE corpus. This pool is
 //     the approximation worth naming: some of it is mail the user WOULD label
 //     this way and simply has not got to. It stays in the mix anyway, because
-//     hand-labelled mail alone would train the model on a world where every
+//     hand-labeled mail alone would train the model on a world where every
 //     message has a category, which is not the world; the abstention band is
 //     what absorbs the resulting noise.
 //
@@ -70,7 +70,7 @@ type LabelTrainingRow struct {
 // which random() would break.
 //
 // Negatives EXCLUDE anything carrying the label by any provenance, so a message
-// this model already labelled is never fed back as a counter-example to itself.
+// this model already labeled is never fed back as a counter-example to itself.
 func (tx *UserTx) LabelTrainingRows(ctx context.Context, labelID ulid.ULID, negativeLimit int) ([]LabelTrainingRow, error) {
 	if negativeLimit <= 0 {
 		negativeLimit = 500
@@ -238,7 +238,7 @@ type LabelSuggestion struct {
 	//
 	// An EMPTY Source on the way IN defaults to SuggestionSourceModel in
 	// PutLabelSuggestion, so the pre-existing classifier caller is unchanged in
-	// behaviour by this field appearing. On the way OUT it is always populated —
+	// behavior by this field appearing. On the way OUT it is always populated —
 	// the column is NOT NULL with the same default.
 	Source string
 }
@@ -347,7 +347,7 @@ func (tx *UserTx) PutLabelSuggestion(ctx context.Context, s LabelSuggestion) err
 //	EXISTS (label_suggestions …)  OR  NOT EXISTS (message_labels …)
 //
 // so a suggestion written on top of a rule-applied label satisfies the FIRST arm
-// and drags an already-categorised message into the review queue. MEASURED on the
+// and drags an already-categorized message into the review queue. MEASURED on the
 // a real mailbox before this guard existed: of the suggestions
 // `suggest-rules --backfill` would have written, a fair share landed on mail a rule had
 // already filed, and the queue would have grown — a review surface
@@ -369,7 +369,7 @@ func (tx *UserTx) PutLabelSuggestion(ctx context.Context, s LabelSuggestion) err
 // whether a classifier should also stay quiet about filed mail is its own
 // question with its own evidence, which nobody has gathered. Quietly changing the
 // model path's population while fixing the rule path's would be an untested
-// behaviour change smuggled in under a bug fix.
+// behavior change smuggled in under a bug fix.
 //
 // AT INGEST THE ORDERING IS WHAT MAKES THIS WORK, and it is guaranteed by
 // ApplyRuleActions rather than by priority. That function applies every
@@ -401,7 +401,7 @@ func (tx *UserTx) PutLabelSuggestion(ctx context.Context, s LabelSuggestion) err
 // TWO HONEST LIMITS, written down rather than left to be found:
 //   - IT DOES NOT SWEEP. A suggestion written while the message was uncategorised
 //     survives a label arriving later, unless a HUMAN applies it — that path calls
-//     ClearLabelSuggestions. A rule labelling a message after the fact (apply-rules
+//     ClearLabelSuggestions. A rule labeling a message after the fact (apply-rules
 //     over stored mail) leaves the old question standing. That repair belongs with
 //     the label write, not with this one.
 //   - IT IS READ COMMITTED, so a label committed by a CONCURRENT transaction
@@ -668,7 +668,7 @@ func (tx *UserTx) DismissCategoryQuestions(ctx context.Context, msgIDs []ulid.UL
 	for id := range changed {
 		dismissed = append(dismissed, id)
 	}
-	// Deterministic order: ranging a Go map is randomised, and this value is
+	// Deterministic order: ranging a Go map is randomized, and this value is
 	// rendered into a JMAP response and asserted on by tests. (The same defect
 	// that flipped kind-sweep's dominant-kind tie-break between runs, #175.)
 	sort.Slice(dismissed, func(i, j int) bool {
@@ -782,7 +782,7 @@ func (tx *UserTx) SuggestionsForMessages(ctx context.Context, ids []ulid.ULID) (
 	return out, rows.Err()
 }
 
-// HandAppliedLabels returns, for each message the user has labelled BY HAND, the
+// HandAppliedLabels returns, for each message the user has labeled BY HAND, the
 // labels they applied. It is the evidence set for kind-bindings (#175): "20 of
 // your 22 Promotions look promotional".
 //

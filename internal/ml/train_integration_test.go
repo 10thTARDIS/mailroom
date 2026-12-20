@@ -9,7 +9,7 @@ package ml
 // activates it ONLY when it passes the gate against the cold start
 // (priority_gate.go):
 //
-//   - a generalising candidate that catches what the cold start misses PASSES;
+//   - a generalizing candidate that catches what the cold start misses PASSES;
 //   - too few positives, or no recall gain, is REFUSED and the cold start serves;
 //   - a trained model in service that the gate no longer supports is REVERTED;
 //   - every decision is written to the audit log.
@@ -89,7 +89,7 @@ func newTrainFixture(t *testing.T) *trainFixture {
 	return f
 }
 
-// seedLabelled seeds one labelled message: a blob, a message from `sender`
+// seedLabelled seeds one labeled message: a blob, a message from `sender`
 // (optionally carrying List-Unsubscribe), and one feedback_events row with
 // `action` at createdAt. received_at is fixed so hour: is constant. It returns
 // the message id.
@@ -166,7 +166,7 @@ func (f *trainFixture) gateAudit(t *testing.T) []string {
 	return out
 }
 
-// A candidate that generalises across senders and catches the engaged mail the
+// A candidate that generalizes across senders and catches the engaged mail the
 // cold start misses PASSES the gate, is activated, and the decision is logged.
 // It is the negative control for the two refusal tests below: they differ from
 // it by the number of positives, or by the one feature that separates the

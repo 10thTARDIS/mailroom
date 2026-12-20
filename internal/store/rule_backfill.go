@@ -63,7 +63,7 @@ func (tx *UserTx) BackfillUpdate(ctx context.Context, rule rules.Rule) (EmailUpd
 			// Resolved through the store, exactly as ingest does: the target may be
 			// a label id, a keyword atom or a name, and a target that no longer
 			// resolves is a no-op rather than an error — the same rule would simply
-			// have labelled nothing at ingest either.
+			// have labeled nothing at ingest either.
 			lid, ok, err := tx.ResolveRuleLabel(ctx, act.Label)
 			if err != nil {
 				return EmailUpdate{}, nil, err
@@ -169,7 +169,7 @@ func (tx *UserTx) LabelsAppliedByRule(
 // is already wrong confirm itself. This is the opposite question — "what is on
 // the message" rather than "what did the person decide" — and the two must not be
 // confused. It exists because a predictor built from UserLabelIDs alone reports
-// mail that another rule has already labelled as about to be newly labelled,
+// mail that another rule has already labeled as about to be newly labeled,
 // which never converges: the count stays the same on every run, and the report
 // disagrees with the apply it claims to predict (mailroom#193).
 func (tx *UserTx) LabelsOnMessages(

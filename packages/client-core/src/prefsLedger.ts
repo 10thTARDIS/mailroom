@@ -38,7 +38,7 @@
 // that rides beside that write's own `/set` — calls in one request run in
 // order (RFC 8620 §3.2), so it is served after the set. The caller says so with
 // `confirms`, which is how "stores what the SERVER says it holds" keeps holding
-// for the write's own answer, including a value the server normalised.
+// for the write's own answer, including a value the server normalized.
 //
 // WHAT THIS DELIBERATELY KEEPS:
 //   * SERVER WINS AT LOAD. With no write of this device's unanswered, every
@@ -161,7 +161,7 @@ export class PrefsLedger {
       if (!shadow) continue;
       if (confirms.includes(shadow.seq)) {
         // Served after the write: the server's word for this field, including
-        // any value it normalised. Remembered as the write's value, so a read
+        // any value it normalized. Remembered as the write's value, so a read
         // still in flight from BEFORE it is held to what the server stored.
         shadow.value = (record as unknown as Record<string, unknown>)[field];
         continue;

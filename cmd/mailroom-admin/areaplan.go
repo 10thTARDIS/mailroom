@@ -71,7 +71,7 @@ func runAreaPlan(ctx context.Context, args []string) error {
 	)
 	if err := d.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		var e error
-		// ListAreas, not GetAreas: materialises the default plan on first
+		// ListAreas, not GetAreas: materializes the default plan on first
 		// contact (exactly as Area/get does), so a first-ever area-plan run
 		// diffs against something rather than an empty inventory.
 		if stored, e = tx.ListAreas(ctx); e != nil {
@@ -178,13 +178,13 @@ type areaPlanDiff struct {
 	// Strips are feeds a stored-but-not-in-plan area must GIVE UP because the
 	// plan assigns them elsewhere. The area itself stays; only the feed moves.
 	// Without this the operator's very first plan could never be applied: the
-	// default plan materialised on first contact already holds every tab
+	// default plan materialized on first contact already holds every tab
 	// (Primary holds tab:primary, Updates holds tab:updates, ...), so a plan
 	// line `Personal = tab:primary` would hit ErrFeedTaken in pass 3 against an
 	// area the plan never mentions. A plan says where each feed goes; an area
 	// it omits keeps existing, but cannot keep a feed the plan has spoken for.
 	Strips []areaPlanStrip
-	// Conflicts are claims the plan makes that cannot be honoured without
+	// Conflicts are claims the plan makes that cannot be honored without
 	// deleting an area: the plan names, as a feed, the OWN label of a stored
 	// area it does not mention. The own label is never a removable feed, so
 	// --apply refuses up front (before any write) rather than failing mid-way.
@@ -575,7 +575,7 @@ func applyAreaPlanDiff(ctx context.Context, st *store.Store, userID ulid.ULID, d
 // findOrNilLabelByName looks for an existing label matching name
 // case-insensitively — the reuse rule materialiseDefaultAreas already applies
 // for the compiled default plan (areas.go), restated here for an
-// operator-supplied one: an operator who labelled mail by hand before giving
+// operator-supplied one: an operator who labeled mail by hand before giving
 // it an area plausibly already has a label of the same name, and minting a
 // second one would either collide outright or leave two labels meaning the
 // same thing. Returns nil (mint one) when nothing matches.

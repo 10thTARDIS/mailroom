@@ -124,7 +124,7 @@ export interface OpenPane {
  *
  * `archiving` is true only for a Send & archive the client ACCEPTED: sent now
  * with the server's echo of the archive (`archivePending` — the same word the
- * toast waits for), or held offline with the archive travelling with it. A
+ * toast waits for), or held offline with the archive traveling with it. A
  * plain Send, a refused send, or a server that ignored the archive request
  * pass false, and the pane stays where it is.
  *
@@ -151,7 +151,7 @@ export interface PendingPaneLeave {
   at: number;
 }
 
-/** How long a note is honoured. Closing the composer is a navigation that
+/** How long a note is honored. Closing the composer is a navigation that
  * lands in milliseconds; a note nobody acted on by now belongs to a surface
  * that was not mounted, and must not fire later on a message the user opens
  * again. */

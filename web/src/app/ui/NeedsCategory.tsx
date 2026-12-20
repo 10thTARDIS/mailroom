@@ -7,7 +7,7 @@
 // rule inducer and the deterministic kind layer are all downstream of how much
 // mail the user has actually filed by hand, and none of them is measurable at 43
 // examples. Everything here is therefore designed around one number: how many
-// labelled messages does one decision produce?
+// labeled messages does one decision produce?
 //
 // A per-message queue answers "one". An alias-grouped queue answers "as many as
 // arrived at that address" — and it does it while asking an EASIER question,
@@ -78,7 +78,7 @@ export interface QueueGroupOutcome {
   /** The QueueGroup.key this outcome belongs to — its React identity, and what
    * keeps a second answer to the same group from stacking up a second card. */
   key: string;
-  /** How many messages the batch labelled. */
+  /** How many messages the batch labeled. */
   count: number;
   labelName: string;
   /**
@@ -91,7 +91,7 @@ export interface QueueGroupOutcome {
    * wrong diagnosis in a feature whose entire premise is not doing that.
    */
   verdict: "pending" | "rule" | "tooFewExamples" | "noRule" | "unsettled" | "unavailable";
-  /** The rule the labelling implies (Rule/induce), when there is one.
+  /** The rule the labeling implies (Rule/induce), when there is one.
    * `complete` is whether it was measured over the whole mailbox or only the
    * window the server scanned — without it, "matches nothing else you have" is
    * an absolute claim made from a bounded count. */
@@ -183,7 +183,7 @@ export function QueueGroupHeader({
 
 /**
  * What the answered batches DID — the payoff, and the whole reason this surface
- * is worth using rather than labelling twenty-four messages by hand.
+ * is worth using rather than labeling twenty-four messages by hand.
  *
  * ABOVE the list, not in the group's old position, because by the time there is
  * an outcome the group is GONE: answering clears every message's open questions,

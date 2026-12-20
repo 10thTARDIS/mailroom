@@ -552,7 +552,7 @@ export class MailActions {
    * transport failure being retried). The caller must not then report the batch
    * as undone — the label is still on the mail, and the rows are still gone.
    *
-   * It cannot restore suggestions the original labelling cleared: a user-applied
+   * It cannot restore suggestions the original labeling cleared: a user-applied
    * label calls ClearLabelSuggestions server-side and those rows are deleted.
    * The message comes back as merely uncategorised, which is enough for the
    * queue to ask about it again.
@@ -573,14 +573,14 @@ export class MailActions {
    * The verbs return as soon as an intent is QUEUED, which is the right shape
    * for a keystroke — nothing should block on a round trip. It is the wrong
    * shape for the batch-triage flow, which immediately asks `Rule/induce` what a
-   * labelling implies, and induce learns from the PERSISTED hand-applied labels
+   * labeling implies, and induce learns from the PERSISTED hand-applied labels
    * (internal/api/rule_induce.go). Asked against the queued-but-undrained state
    * it sees no new examples, falls under minInduceExamples and returns no
    * candidates — which reads as "these have too little in common". A false
    * diagnosis of the very number the flow exists to produce.
    *
    * FALSE means the writes are still queued (offline, or a transport failure
-   * being retried). A caller must not go on to state what the labelling implies:
+   * being retried). A caller must not go on to state what the labeling implies:
    * the server has not seen it, and anything it says would be about a different
    * set of examples.
    */
@@ -602,7 +602,7 @@ export class MailActions {
    * the most confusing thing to have replayed later. If it fails, the questions
    * are still there and the next poll simply puts the row back, which is a
    * truthful outcome; a dismissal that lands hours later, against a message the
-   * user has since labelled, is not.
+   * user has since labeled, is not.
    *
    * Optimistic regardless: the row leaves now, and the retirement rule in
    * putEmails restores it if the server disagrees.
@@ -781,12 +781,12 @@ export class MailActions {
    * reads "You accepted" from the server's record rather than from a guess.
    *
    * ⚠ NOT QUEUED OFFLINE, deliberately unlike sendMessage: an answer replayed
-   * later, after the event changed or was cancelled, would be an answer to a
+   * later, after the event changed or was canceled, would be an answer to a
    * question nobody is asking any more. A failure says so and the user can
    * press the button again.
    *
    * Returns null on any failure, having said why (the server's sentence for a
-   * refusal — "this invitation does not name a valid organiser…" — is shown
+   * refusal — "this invitation does not name a valid organizer…" — is shown
    * verbatim, because it is written for the person who clicked).
    */
   async replyToInvite(
@@ -1403,7 +1403,7 @@ export class MailActions {
 
   /**
    * Writes the login's DESK PREFERENCES — the line, the default drawer period,
-   * the tray nag (#375, generalised for #374's settings page).
+   * the tray nag (#375, generalized for #374's settings page).
    *
    * ⚠ THIS USED TO BE `setLineThreshold` AND ONLY THAT, and every word of the
    * reasoning below was written for the line. It applies unchanged to the other
@@ -1509,7 +1509,7 @@ export class MailActions {
   //
   // `setupCensus` and `setupPreview` write nothing, so a failure yields `null`
   // and the wizard says the number could not be measured rather than printing a
-  // zero — "0 messages would be labelled" and "we could not ask" are different
+  // zero — "0 messages would be labeled" and "we could not ask" are different
   // facts and only one of them is a reason to press the button (#159/#176).
   //
   // `setupApply` is the only write, and its refusal is not a toast: `setupRunBusy`
@@ -1656,7 +1656,7 @@ export class MailActions {
    * WARNING: `update`, NEVER `create`, AND THAT IS THE SERVER'S RULE RATHER
    * THAN A PREFERENCE. `clientPreferencesSet` refuses every `create` outright
    * — "the client families are a fixed set; update one instead of creating a
-   * row" — and it does not need one: `ClientPreferences/get` MATERIALISES all
+   * row" — and it does not need one: `ClientPreferences/get` MATERIALIZES all
    * three families before it answers (GetClientPreferences inserts on first
    * contact), so by the time this app has an id to name, the row exists. When
    * the id is not known yet — a save before the reference-data load finished —
@@ -2029,7 +2029,7 @@ export class MailActions {
   // is precisely the claim that must not be made until it is true.
 
   /**
-   * Changes one mail account — its name, its colour, whether it syncs, or its
+   * Changes one mail account — its name, its color, whether it syncs, or its
    * connection settings (#374, spec §12).
    *
    * ⚠ A CONNECTION CHANGE IS NOT A PARTIAL PATCH. internal/api/account.go treats
@@ -2528,7 +2528,7 @@ export class MailActions {
           }
           return res.created?.["new"] ?? null;
         }
-        // Only a NAME COLLISION is retryable, and it is recognised by the
+        // Only a NAME COLLISION is retryable, and it is recognized by the
         // structured SetError fields rather than by its English description —
         // see nameTakenBy, which also explains why the name we sent has to be
         // part of that judgement.
@@ -2820,7 +2820,7 @@ export class MailActions {
    * and "we could not look" must not read the same, because the first is an
    * answer and the second is a broken feature that looks like one.
    *
-   * This is called speculatively after labelling, so a failure is deliberately
+   * This is called speculatively after labeling, so a failure is deliberately
    * NOT surfaced as an error toast: the user asked to label a message, they did
    * not ask for a suggestion, and interrupting them with the failure of
    * something they never requested is noise.
@@ -3403,7 +3403,7 @@ export class MailActions {
    * with no `sendAt`, which the server defaults to now + its undo window.
    *
    * ⚠ ONE `EmailSubmission/set`, NOT TWO ROUND TRIPS, and that is a safety
-   * property rather than an optimisation. Two calls have a window in which the
+   * property rather than an optimization. Two calls have a window in which the
    * first succeeded and the second never happened: cancel-then-create can lose the
    * message, and create-then-cancel leaves TWO live submissions for one draft and
    * mails the recipient twice. One call is one transaction. The server runs its
@@ -3417,7 +3417,7 @@ export class MailActions {
    * the original schedule untouched, which is the safe failure. Reusing the
    * original submission's key would be actively wrong — the server would answer
    * with the submission it already made (compose.Submit's `created == false`
-   * branch), i.e. the one this call just cancelled.
+   * branch), i.e. the one this call just canceled.
    */
   async sendNow(submissionId: Id): Promise<SendOutcome | null> {
     const state = this.store.getState();
@@ -3575,8 +3575,8 @@ export class MailActions {
    * `void drain()` and only wanted "make sure one is happening" — but a caller
    * that AWAITS it wants "the queue is settled", and a bare `return` hands that
    * back a resolved promise while the writes are still in flight. That is how
-   * the batch-triage flow came to ask the server what a labelling implied before
-   * the labelling had left the client.
+   * the batch-triage flow came to ask the server what a labeling implied before
+   * the labeling had left the client.
    */
   async drain(): Promise<void> {
     if (this.draining) return this.draining;

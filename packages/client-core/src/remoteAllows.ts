@@ -22,7 +22,7 @@
 // already made inert. docs/hostile-content.md §2.3.
 //
 // FAIL CLOSED. Every uncertain input — no From, a malformed address, an empty
-// list, an allow whose kind we do not recognise — resolves to "keep blocking and
+// list, an allow whose kind we do not recognize — resolves to "keep blocking and
 // ask". The safe answer is the one that costs a click.
 
 /** A remembered decision. Mirrors the RemoteAllow JMAP object. */
@@ -45,7 +45,7 @@ export function addressDomain(address: string): string {
   return address.slice(at + 1).toLowerCase();
 }
 
-/** Normalises a From for comparison: trimmed and lowercased.
+/** Normalizes a From for comparison: trimmed and lowercased.
  *
  * Addresses are case-insensitive in practice and the server stores the value as
  * `citext`, so News@Example.com and news@example.com are one decision. Doing it in
@@ -83,7 +83,7 @@ export function isRemoteAllowed(
  * A preview that silently behaves differently for one sender than another is the
  * kind of thing that erodes trust in the default. Returns the first match, exact
  * address before domain, because that is the more specific reason and the one a
- * user is likelier to recognise. */
+ * user is likelier to recognize. */
 export function matchingRemoteAllow(
   from: string | null | undefined,
   allows: readonly RemoteAllow[] | null | undefined,

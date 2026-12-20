@@ -6,7 +6,7 @@ package gmailtest
 //
 // What the probe needs beyond the sync and writeback models: APPEND (with
 // Gmail's meaning: the message lands in the named view AND in All Mail, with a
-// fresh X-GM-MSGID), RENAME and DELETE of a label, a LIST that honours its
+// fresh X-GM-MSGID), RENAME and DELETE of a label, a LIST that honors its
 // pattern, and a record of which MESSAGE every mutating command actually
 // touched. The last is the point: Commands() records what was typed, Touched()
 // records what the server did it to, so "no STORE, MOVE or EXPUNGE ever

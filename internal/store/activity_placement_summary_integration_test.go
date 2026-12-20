@@ -9,10 +9,10 @@ package store
 //
 //  1. The entries are the ones the old per-message grouping produced: same
 //     time, id, direction and count (the oracle is that grouping, run in SQL).
-//  2. Summarising history written before the summaries is report-first, writes
+//  2. Summarizing history written before the summaries is report-first, writes
 //     nothing without apply, fills exactly the gap, and is idempotent.
 //  3. The read does not look at the per-message rows: delete the journal rows
-//     after summarising and the entries do not change (the probe that a summary
+//     after summarizing and the entries do not change (the probe that a summary
 //     read cannot pass by accident of still grouping the journal).
 //  4. MEASURE: the first page's cost before (the grouping) and after, on a
 //     synthetic history. MAILROOM_BACKFILL_ROWS sets the size (default 3000;
@@ -95,7 +95,7 @@ func TestPlacementActivityReadsSummariesAndEntriesAreUnchanged(t *testing.T) {
 	base := time.Now().UTC().Add(-48 * time.Hour).Truncate(time.Second)
 
 	// History written BEFORE summaries: three batches, two directions, plus a
-	// partly summarised one (2 of 5 rows already covered) and another user's.
+	// partly summarized one (2 of 5 rows already covered) and another user's.
 	b1, b2, b3, b4 := NewULID().String(), NewULID().String(), NewULID().String(), NewULID().String()
 	seedJournalRows(t, h, a.ID, b1, backfillActionMove, 40, base)
 	seedJournalRows(t, h, a.ID, b1, backfillActionUndo, 7, base.Add(time.Hour))

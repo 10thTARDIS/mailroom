@@ -5,7 +5,7 @@
 //
 // Applied as data-* attributes on <html>, which is what styles.css keys off.
 // No transparency anywhere in the palettes (spec §12): every surface is a solid
-// colour, so text never sits on a blend of two layers.
+// color, so text never sits on a blend of two layers.
 
 export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "cozy" | "compact";

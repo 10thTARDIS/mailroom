@@ -127,7 +127,7 @@ type linkEntry struct {
 	// Domain is the host's registrable domain (public suffix plus one label, by
 	// the public suffix list including its private section, so evil.github.io is
 	// its own domain), ASCII form; "" for an IP literal or an unparsable host.
-	// The warning page emphasises it: a client must not guess it from the host.
+	// The warning page emphasizes it: a client must not guess it from the host.
 	Domain   string        `json:"domain"`
 	Findings []linkFinding `json:"findings"`
 }
@@ -158,22 +158,22 @@ func (r *linkRun) entryFor(partID, typ string, idx int, l linkcheck.Link) linkEn
 	return e
 }
 
-// scannedAnchor is one http(s) anchor found in sanitised HTML.
+// scannedAnchor is one http(s) anchor found in sanitized HTML.
 type scannedAnchor struct {
 	tok  int // index of its start tag in the token list
 	href string
 	text string
 }
 
-// scanHTML tokenises the SANITISED HTML of one part and returns every token's
+// scanHTML tokenizes the SANITIZED HTML of one part and returns every token's
 // raw bytes (so the document can be reassembled byte for byte) and the http(s)
 // anchors in document order. The anchors' position in the result IS the route's
 // n, so the findings and the rewrite both come through here and nowhere else.
 //
-// It reads the sanitiser's output, never the sender's bytes, so what it indexes
-// is exactly what the client renders. It tokenises rather than re-parsing and
-// re-serialising, because a parse/render round trip is not the sanitiser's own
-// serialisation (it reorders attributes and rewrites raw-text elements) and the
+// It reads the sanitizer's output, never the sender's bytes, so what it indexes
+// is exactly what the client renders. It tokenizes rather than re-parsing and
+// re-serializing, because a parse/render round trip is not the sanitizer's own
+// serialization (it reorders attributes and rewrites raw-text elements) and the
 // ADR promises that only the flagged hrefs change.
 func scanHTML(sanitized string) (raw []string, anchors []scannedAnchor) {
 	z := html.NewTokenizer(strings.NewReader(sanitized))
@@ -213,7 +213,7 @@ func scanHTML(sanitized string) (raw []string, anchors []scannedAnchor) {
 	}
 }
 
-// htmlLinkEntries analyses the SANITISED HTML of one part.
+// htmlLinkEntries analyzes the SANITIZED HTML of one part.
 func (r *linkRun) htmlLinkEntries(sanitized, partID string) []linkEntry {
 	_, anchors := scanHTML(sanitized)
 	return r.entriesOf(anchors, partID)
@@ -326,7 +326,7 @@ func linkWarningsCapability() map[string]any {
 	return map[string]any{"signals": names}
 }
 
-// wantsLinkAnalysis reports whether this Email/get analyses links: the
+// wantsLinkAnalysis reports whether this Email/get analyzes links: the
 // linkFindings property, or guardLinks from a caller allowed to use it.
 func wantsLinkAnalysis(ctx context.Context, props map[string]bool, args bodyArgs) bool {
 	return props["linkFindings"] || guardAllowed(ctx, args)
@@ -372,7 +372,7 @@ func (a *API) linkRunFor(ctx context.Context, known *linkcheck.Known, emailID st
 
 // emailLinkFindings is Email/linkFindings: the findings for the given messages
 // and nothing else. It is Email/get for ["id", "linkFindings"], so it reads,
-// decrypts and honours the account restriction exactly as Email/get does.
+// decrypts and honors the account restriction exactly as Email/get does.
 func (a *API) emailLinkFindings(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
 	var in struct {
 		AccountID string    `json:"accountId"`

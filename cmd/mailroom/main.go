@@ -105,7 +105,7 @@ import (
 // version is stamped via -ldflags "-X main.version=..." at release time; the
 // Dockerfile threads it in from the MAILROOM_VERSION build arg. The default is
 // deliberately NOT a version number: an unstamped build (CI's image job, a
-// local `docker build`) must be honestly labelled as not-a-release rather than
+// local `docker build`) must be honestly labeled as not-a-release rather than
 // claiming to be one. Go's own VCS stamping can't serve here — .dockerignore
 // excludes .git, and a commit hash isn't the tag anyway (#134).
 var version = "0.0.0-dev"
@@ -135,7 +135,7 @@ const (
 const blobPathInfo = "mailroom-blob-path-v1"
 
 // syncStopTimeout bounds how long shutdown waits for an in-flight sync pass to
-// notice the cancelled context and unwind.
+// notice the canceled context and unwind.
 const syncStopTimeout = 15 * time.Second
 
 func main() {
@@ -301,7 +301,7 @@ func run() error {
 	}
 
 	// Out of office (#50): ONE manager, shared by OutOfOffice/set and the
-	// timer job, so its per-account lock serialises a save against a timer
+	// timer job, so its per-account lock serializes a save against a timer
 	// firing for the same account. The ManageSieve dial obeys the same
 	// private-host switch as the account's IMAP and SMTP dials.
 	oof := outofoffice.NewManager(st, outofoffice.KeyCredentials{Keys: keys},
@@ -954,7 +954,7 @@ func apiRateLimitConfig(cfg *config.Config) api.RateLimitConfig {
 func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, operatorID ulid.ULID, composer *compose.Composer, searchSvc *search.Service, keys crypto.KeyProvider, registry *ml.Registry, scanner *clamd.Client, oof *outofoffice.Manager, oa oauthWiring, m *metrics.Metrics, logger *slog.Logger) (http.Handler, *api.API, error) {
 	// The run context bounds the long-lived handlers: an EventSource stream holds
 	// its HTTP request open indefinitely, so without this the graceful shutdown
-	// would wait out its whole timeout on every connected client. Cancelling ctx
+	// would wait out its whole timeout on every connected client. Canceling ctx
 	// (SIGINT/SIGTERM) closes them all.
 	opts := []api.Option{api.WithBaseContext(ctx)}
 	if composer != nil {
@@ -986,7 +986,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// MAILROOM_RATE_LIMIT_BURST). Without this call api.New's compiled default
 	// (DefaultRateLimit*) applies no matter what the operator configured (#624
 	// §3) — config.Load seeds cfg.RateLimit* with that SAME default, so wiring it
-	// here changes behaviour only when the operator actually sets the env var,
+	// here changes behavior only when the operator actually sets the env var,
 	// including setting either to 0: RateLimitConfig.Enabled() treats a
 	// non-positive rate OR burst as "disable limiting entirely" (NewRateLimiter
 	// then returns a nil *RateLimiter, and Allow on a nil limiter admits every
@@ -2150,7 +2150,7 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	//
 	// Installed HERE rather than at api.New because the handler is built before
 	// the runner exists. The closure captures the PROCESS context on purpose:
-	// a drain must not be cancelled when the HTTP response is written.
+	// a drain must not be canceled when the HTTP response is written.
 	if apiSvc != nil {
 		apiSvc.SetWritebackNudge(func(userID ulid.ULID) { runner.NudgeWriteback(ctx, userID) })
 		// A check the person asks for (#251): same process context, for the

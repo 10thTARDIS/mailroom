@@ -79,7 +79,7 @@ func TestGoldenFiltersOnly(t *testing.T) {
 }
 
 // TestGoldenReplyOnlyIsTheOldScript: with no filter the script is the one
-// ADR-034 shipped, apart from its header comment (the reply's behaviour and
+// ADR-034 shipped, apart from its header comment (the reply's behavior and
 // guards are unchanged).
 func TestGoldenReplyOnlyIsTheOldScript(t *testing.T) {
 	b := mustBuild(t, baseSettings(), 0)

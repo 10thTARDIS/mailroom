@@ -113,9 +113,9 @@ func New(q Queue, cfg Config) *Dispatcher {
 // twice replaces the handler. Call before Run.
 func (d *Dispatcher) Register(kind string, h Handler) { d.handlers[kind] = h }
 
-// Run drives the dispatcher until ctx is cancelled. It runs one pass
+// Run drives the dispatcher until ctx is canceled. It runs one pass
 // immediately (catch-up on boot), then one pass per PollInterval. Run returns
-// nil on a clean shutdown (ctx cancelled) and only errors on an unexpected
+// nil on a clean shutdown (ctx canceled) and only errors on an unexpected
 // failure it cannot recover from.
 func (d *Dispatcher) Run(ctx context.Context) error {
 	d.cfg.Logger.Info("dispatcher starting", "worker", d.cfg.Worker,

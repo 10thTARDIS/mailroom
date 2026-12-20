@@ -209,7 +209,7 @@ func (a *API) remoteAllowSet(ctx context.Context, userID ulid.ULID, rawArgs json
 
 // createRemoteAllow parses one create patch and records the grant.
 //
-// The store normalises and validates: a value with a wildcard, a space, a leading
+// The store normalizes and validates: a value with a wildcard, a space, a leading
 // dot, or the wrong shape for its kind is refused there rather than stored, and
 // comes back here as a clean invalidProperties SetError. A repeat of an existing
 // grant is NOT an error — it is the same decision, so the existing row is returned

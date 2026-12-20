@@ -8,7 +8,7 @@
 //   - DetectRequest decides whether an incoming message ASKS for a receipt
 //     (Disposition-Notification-To) and whether the request passes RFC 8098's
 //     checks, so a client can offer to answer it. It never answers anything.
-//   - Parse recognises an incoming MDN (a multipart/report whose report-type is
+//   - Parse recognizes an incoming MDN (a multipart/report whose report-type is
 //     disposition-notification) and recovers what it says: which message it is
 //     about, who answered, and the disposition (displayed, deleted, ...).
 //   - BuildReport writes the machine-readable part of an MDN Mailroom sends,
@@ -176,7 +176,7 @@ type Report struct {
 // message it answers and a disposition type.
 func (r Report) Complete() bool { return r.OriginalMessageID != "" && r.Type != "" }
 
-// Parse recognises an MDN and recovers what it says. ok is false when m is not
+// Parse recognizes an MDN and recovers what it says. ok is false when m is not
 // an MDN at all. A malformed MDN returns ok true with whatever was recovered;
 // the caller records it only when Complete. Parse never panics.
 func Parse(m *mime.Message) (rep Report, ok bool) {

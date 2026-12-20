@@ -16,12 +16,12 @@ import (
 // (quote-received.json, written by sanitize_quote_received_test.go from the
 // reader's own output) in the real editor and writes what a SAVED DRAFT would
 // carry to quote-roundtrip.json. Here that goes through the same four stages as
-// the beta-4 editor round trip (outbound sanitiser, MIME build, MIME parse, reader
-// sanitiser), with every format required inside the quote at every stage, and every
+// the beta-4 editor round trip (outbound sanitizer, MIME build, MIME parse, reader
+// sanitizer), with every format required inside the quote at every stage, and every
 // case, hostile ones included, is checked for the payloads that must not be in a
 // sent message.
 //
-// If a format does not survive a stage NEITHER SANITISER IS WIDENED to make this
+// If a format does not survive a stage NEITHER SANITIZER IS WIDENED to make this
 // pass: the finding goes to the design.
 
 const quoteRoundTripFile = "../../web/src/app/ui/compose/testdata/quote-roundtrip.json"

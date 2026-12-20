@@ -20,7 +20,7 @@ import (
 // ingest path would not make (ADR-023 §2).
 //
 // IT WRITES NOTHING. It reads areas directly rather than through ListAreas,
-// which would materialise a fresh account's default plan (and its change
+// which would materialize a fresh account's default plan (and its change
 // rows), and it reads outcomes through effectiveOutcomeSQL rather than ageing
 // them with resolveAgedPlacements.
 

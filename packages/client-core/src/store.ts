@@ -100,7 +100,7 @@ export interface EmailOverlay {
    * equality. */
   important?: boolean | undefined;
   /** True once the user has ANSWERED this message's open questions (#176) —
-   * either by labelling it or by dismissing them — and the server has not
+   * either by labeling it or by dismissing them — and the server has not
    * reflected that back yet.
    *
    * One flag for both gestures, because the queue only cares about one thing:
@@ -247,7 +247,7 @@ export interface MailState {
    *
    * EMPTY IS NOT "DEFAULTS". Before the first `ClientPreferences/get` this map
    * is `{}`, and the device runs on its own localStorage prefs — which is the
-   * correct behaviour offline. Applying a synced appearance is gated on the row
+   * correct behavior offline. Applying a synced appearance is gated on the row
    * being HERE, never on a default invented in its place. */
   clientPreferences: Record<string, ClientPreferences>;
   /** The last Area/getSummary answer for the desk's current scope, or null.
@@ -1444,7 +1444,7 @@ export function effectiveEmail(state: MailState, id: Id): EffectiveEmail | null 
     // only intents the server can confirm. `answered` is NOT one of them. It is
     // a local "this left the needs-a-category queue" note, retired only by a
     // fresh query of that queue (setList), so counting it here left every
-    // labelled message marked unconfirmed in every other list until a reload,
+    // labeled message marked unconfirmed in every other list until a reload,
     // long after the server had applied the change. Seen in practice: messages
     // relabelled and archived, every write applied, every row dotted.
     pending:
@@ -1786,7 +1786,7 @@ export function isImportant(state: MailState, id: Id): boolean {
  * collide with it.
  *
  * An ANSWERED message reads as having none, which is what makes the queue's
- * order settle immediately when a row is labelled rather than shuffling once on
+ * order settle immediately when a row is labeled rather than shuffling once on
  * the keystroke and again on the next poll.
  */
 export function topConfidence(state: MailState, id: Id): number {

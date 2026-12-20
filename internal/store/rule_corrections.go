@@ -23,7 +23,7 @@ import (
 // happens — #170's own constraint, and the same principle that keeps Rule/induce
 // a proposal rather than a write.
 
-// RuleCorrection is one message a rule labelled and the user un-labelled.
+// RuleCorrection is one message a rule labeled and the user un-labeled.
 type RuleCorrection struct {
 	MessageID ulid.ULID
 	LabelID   ulid.ULID

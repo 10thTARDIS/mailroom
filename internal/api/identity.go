@@ -58,8 +58,8 @@ func identityObject(id store.Identity, props map[string]bool) map[string]any {
 		"replyTo":       nil,
 		"bcc":           nil,
 		"textSignature": "",
-		// Sanitised on the way out as well as in: rows stored before the write
-		// path sanitised them are served clean too (ADR-051; the composer inserts
+		// Sanitized on the way out as well as in: rows stored before the write
+		// path sanitized them are served clean too (ADR-051; the composer inserts
 		// this HTML into the editor).
 		"htmlSignature": SanitizeOutboundHTML(id.SignatureHTML),
 		"mayDelete":     true,

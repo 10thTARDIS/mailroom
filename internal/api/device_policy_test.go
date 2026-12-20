@@ -525,7 +525,7 @@ func itoa(n int) string {
 // is only about keys); this fails until a person has looked and updated the list.
 func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 	reviewed := map[string]int{
-		// Key-only behaviour (restrictions, paging, key-specific refusals): a
+		// Key-only behavior (restrictions, paging, key-specific refusals): a
 		// device acts as a session here, which is the intent.
 		"changes.go": 1, "contact.go": 2, "decrypt.go": 1, "email.go": 9, "label.go": 1, "mailbox.go": 1,
 		"session.go": 2, "submission.go": 2, "agent_restrict.go": 2,

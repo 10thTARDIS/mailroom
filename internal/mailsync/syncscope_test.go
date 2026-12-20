@@ -206,7 +206,7 @@ func TestScopeBackToFullAfterUIDValidityRoll(t *testing.T) {
 	// The old generation is retired and the mailbox re-read from scratch, which is
 	// the existing UIDVALIDITY machinery doing its job — the point of the test is
 	// that being off did not put the mailbox into a state that machinery cannot
-	// recognise.
+	// recognize.
 	if len(st.staleCalls) == 0 {
 		t.Error("the stale generation was not retired after a roll that happened while off")
 	}

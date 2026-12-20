@@ -35,7 +35,7 @@ function byId(list: CategoryTabState[]): Record<string, CategoryTabState> {
   return out;
 }
 
-// Gmail's default arrangement, which is what the server materialises.
+// Gmail's default arrangement, which is what the server materializes.
 const seeded = byId([
   tab("t-pri", "primary", 0),
   tab("t-soc", "social", 1),

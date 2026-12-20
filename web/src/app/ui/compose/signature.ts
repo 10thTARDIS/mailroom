@@ -8,7 +8,7 @@
 // `opening` ref (what compose seeded the body with) and the From-change effect
 // that re-seeds it while the body is `untouched`. This module answers the same
 // question a manual pick has to ask — "is the signature I put there still what
-// I put there?" — but generalised: not "is the WHOLE body untouched" but "is
+// I put there?" — but generalized: not "is the WHOLE body untouched" but "is
 // THIS BLOCK, byte for byte, still somewhere in it", because typing elsewhere
 // in the body (above the signature, in the quote's blank line) must not turn a
 // legitimate replace into a destructive insert.

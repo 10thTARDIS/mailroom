@@ -6,7 +6,7 @@
 // harmful" and "nothing has managed to look at this file" are different findings,
 // and a single "withheld" panel would tell a user the scanner caught something it
 // never opened. So the two get different tones, different sentences, and — the
-// part that is behaviour rather than wording — DIFFERENT PRIMARY BUTTONS:
+// part that is behavior rather than wording — DIFFERENT PRIMARY BUTTONS:
 //
 //   could not be scanned   Release and open is the primary. The usual cause is a
 //                          password-protected archive or PDF; making someone hunt
@@ -14,7 +14,7 @@
 //                          treating "unchecked" as "guilty".
 //   flagged                Keep held is the primary, and releasing asks again.
 //                          Releasing a flagged file is a real risk to the device
-//                          it gets opened on, so the emphasised answer is the safe
+//                          it gets opened on, so the emphasized answer is the safe
 //                          one and the release is deliberately two decisions.
 //
 // Which of those applies is decided in ./kinds.ts heldPanelSpec, where a test can

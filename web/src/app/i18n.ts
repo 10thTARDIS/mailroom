@@ -459,7 +459,7 @@ const en = {
   // Encrypted mail (#47 6b, ADR-037). ⚠ HONEST, NOT REASSURING: the server
   // holds the key and decrypts to show the message (ADR-024: not end-to-end
   // encrypted), so no string here may imply only the reader can see it. What is
-  // true: it travelled encrypted, Mailroom decrypted it to show it, and the
+  // true: it traveled encrypted, Mailroom decrypted it to show it, and the
   // decrypted text is not stored. Failure says no more than that it failed —
   // the server deliberately gives no reason (one opaque error, by design).
   "thread.encryption.decrypted":

@@ -44,7 +44,7 @@ export function HeaderSentence({
   now: number;
   /** Offline only: ask again now. */
   onRetry: () => void;
-  /** Stale only: open the account health the sentence is summarising. */
+  /** Stale only: open the account health the sentence is summarizing. */
   onDetails: () => void;
 }): JSX.Element {
   const all = [...parts, ...headerStateParts(state, now)];

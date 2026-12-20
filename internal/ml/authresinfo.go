@@ -27,7 +27,7 @@ import (
 // `dkim=pass` (legal in RFC 5321) put `smtp.mailfrom=dkim=pass@x.example`
 // into the provider's own, trusted header, and the regex reported a DKIM
 // pass. Here, comments are removed first, and a `method=result` pair is only
-// recognised as a TOKEN of its own whose name has no '.', so a property value
+// recognized as a TOKEN of its own whose name has no '.', so a property value
 // can never start a clause.
 //
 // Fail closed throughout: anything that does not parse as a clause is
@@ -93,7 +93,7 @@ func resultKeyword(v string) string {
 	return v
 }
 
-// stripComments removes RFC 5322 comments, nested ones included, honouring
+// stripComments removes RFC 5322 comments, nested ones included, honoring
 // quoted strings and quoted-pairs (a '(' inside quotes is text). An
 // unterminated comment swallows the rest of the value: fail closed.
 func stripComments(v string) string {
@@ -242,7 +242,7 @@ func NormalizeAuthDomain(d string) string {
 
 // DMARCAlignment is how a DMARC pass's header.from may relate to the From
 // domain a caller acts on. There is no default: every caller names one, so no
-// caller changes behaviour by accident. The zero value is not a mode and
+// caller changes behavior by accident. The zero value is not a mode and
 // matches nothing (fail closed).
 type DMARCAlignment int
 
@@ -289,7 +289,7 @@ const (
 //     fails the label-boundary test;
 //   - any Public Suffix List error, and any name that is not a valid IDNA
 //     lookup hostname in its A-label form, refuses (the exact branch keeps its
-//     old, compare-only behaviour).
+//     old, compare-only behavior).
 //
 // An unknown mode (the zero value included) matches nothing, exact included.
 //

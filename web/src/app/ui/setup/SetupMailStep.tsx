@@ -6,7 +6,7 @@
 // carefully around the report:
 //
 //   the window        7 / 14 / 30 / 90 days, and how much would stay on the desk
-//   everything older  labelled and archived IN MAILROOM, with nothing moved
+//   everything older  labeled and archived IN MAILROOM, with nothing moved
 //   per folder        an override each: label and archive / bring to the desk
 //                     (which IS a move on the server, said in those words) /
 //                     leave alone, to import later

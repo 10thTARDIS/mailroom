@@ -162,7 +162,7 @@ func (s *sweepStates) get(id ulid.ULID, validity int64) *sweepState {
 // pass uses.
 //
 // ⚠ THE COMPARISON IS WHAT MAKES THE SWEEP AS SAFE AS CONDSTORE, not an
-// optimisation. RefreshFlags recomputes a message's flags from its copies'
+// optimization. RefreshFlags recomputes a message's flags from its copies'
 // remote flags, so applying an UNCHANGED server reading would overwrite a
 // local edit whose writeback has not reached the server yet (a message marked
 // read here a moment ago would turn unread again). The CONDSTORE pass never

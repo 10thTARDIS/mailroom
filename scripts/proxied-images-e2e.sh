@@ -33,7 +33,7 @@
 #      after "Show remote content", INSIDE the sandboxed message frame the image
 #      has decoded, its src is a data:image/ URL, and nothing in the frame
 #      references /jmap/proxy/ (the app fetched it; the frame fetched nothing).
-#   3. THE NEGATIVE CONTROL — the pre-fix behaviour, reproduced on purpose. A
+#   3. THE NEGATIVE CONTROL — the pre-fix behavior, reproduced on purpose. A
 #      frame with the same sandbox tokens is handed the same proxy path as an
 #      <img src>. It must NOT decode, while the same path fetched by the parent
 #      with credentials is a 200 image, and the SAME BYTES as a data: URL decode
@@ -50,7 +50,7 @@
 #   6. NEWSLETTER IMAGES (ADR-026's latest amendment, #26). One message with a
 #      <table background>, a <td background>, a protocol-relative <img>, images the
 #      host labels application/octet-stream and image/jpg, a <picture> with a
-#      remote <source srcset> and a fallback <img>, and an SVG labelled image/png.
+#      remote <source srcset> and a fallback <img>, and an SVG labeled image/png.
 #      Before remote content is allowed the sender's host sees ZERO requests of
 #      any kind. After one click every element loads THROUGH THE PROXY (a
 #      non-zero natural size, or a computed background that is a data: URL), the
@@ -159,7 +159,7 @@ cleanup() {
 # ⚠ INT and TERM are NOT decoration: a CI cancellation sends SIGTERM, and a
 # shell with only an EXIT trap dies WITHOUT running it. Measured in an alpine
 # container — `trap cleanup EXIT` left the marker unwritten on SIGTERM, while
-# `trap cleanup EXIT INT TERM` wrote it. That is how cancelled runs leaked
+# `trap cleanup EXIT INT TERM` wrote it. That is how canceled runs leaked
 # long-lived side containers into the runners (mailroom#346); three were found
 # aged 7h, 8h and 11h. cleanup is idempotent, so the EXIT trap firing again
 # after the TERM trap is harmless.
@@ -472,8 +472,8 @@ EOF
 #
 # ⚠ grant-b IS A SEPARATE MESSAGE ON PURPOSE. A click on a message — either
 # button — also tells the server "the user asked for THIS message", and the proxy
-# honours that for half an hour (remote_request.go). Re-opening the message that
-# was clicked would therefore be authorised twice over, and the run could not say
+# honors that for half an hour (remote_request.go). Re-opening the message that
+# was clicked would therefore be authorized twice over, and the run could not say
 # the remembered grant did anything. grant-b has never been clicked: the only
 # thing that can load its image is the grant.
 #
