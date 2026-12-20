@@ -55,7 +55,7 @@ Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Window
 | `Ctrl/⌘+Enter` | Send the message you are writing |
 | `Ctrl/⌘+Shift+Enter` | Send, and archive the conversation you are replying to or forwarding |
 
-## The Inbox
+## Inbox
 
 | Keys | Does |
 |---|---|

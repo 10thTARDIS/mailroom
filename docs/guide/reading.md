@@ -16,7 +16,7 @@ The toolbar above an open message always has the same buttons, in the same order
 | Button | Does |
 |---|---|
 | **Archive** | Archives the conversation. In Junk it is **Not junk** instead. |
-| **Star** | Stars it, so it waits on the Starred page. **Remove the star** takes it off. |
+| **Star** | Stars it, so it waits on the Starred page. **Unstar** takes it off. |
 | **Snooze** | Hides it until a time you choose. |
 | **Reply** / **Reply all** | Starts a reply. |
 | **Mark as important** / **Not important** | Moves it above or below the line. The current choice shows as pressed. |

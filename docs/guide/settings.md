@@ -24,7 +24,7 @@ Every section of Settings on one page, with where to read more.
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Areas and drawers** | A table of your areas: what feeds each one, when its drawer archives, whether it is in the sidebar. Also the default drawer period, **Add area**, **Day-one setup** and the Gmail categories. Every area's **Fed by** checkboxes are on the page. | [The Inbox and areas](desk-and-areas.md) |
+| **Areas and drawers** | A table of your areas: what feeds each one, when its drawer archives, whether it is in the sidebar. Also the default drawer period, **Add area**, **Day-one setup** and the categories. Every area's **Fed by** checkboxes are on the page. | [The Inbox and areas](desk-and-areas.md) |
 | **The line** | Where the line is, with a preview of its effect | [The Inbox and areas](desk-and-areas.md#move-the-line) |
 | **Learned sorting** | The switch for sorting new mail by learning from your moves, what it filed lately, and the senders it is not learning | [Sorting](sorting.md#learned-sorting) |
 | **Rules** | Two parts side by side. **Mailroom rules**: create, order, preview and apply rules. **Mail server rules**: rules that run on your mail provider's server, one block per account. | [Rules](sorting.md#rules) and [Mail server rules](sorting.md#mail-server-rules) |

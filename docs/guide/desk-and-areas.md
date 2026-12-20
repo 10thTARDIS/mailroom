@@ -52,7 +52,7 @@ An area is a section of your Inbox, such as **Primary**, **Updates** or **Promot
 | Column | What you can change |
 |---|---|
 | **Area** | **Rename**, reorder with **↑** and **↓**, or **Delete**. Delete asks first. The area's label stays on its mail; only the area goes, so its mail moves to **Needs sorting**. |
-| **Fed by** | The Gmail categories and labels that feed the area, as checkboxes. |
+| **Fed by** | The categories and labels that feed the area, as checkboxes. |
 | **Drawer archives after** | How long the area's drawer waits before auto-archive. |
 | **In sidebar** | Clear it to remove the area from the sidebar but keep it in the Inbox. |
 
@@ -84,7 +84,7 @@ The line, or the drawer's heading, says how long its mail waits ("archives after
 - A drawer only archives. It never deletes and never marks mail read. Archived mail stays in **All mail** and in search.
 - Set how long each area waits in Settings → **Sorting** → **Areas and drawers**: **Drawer archives after** in the area's row, or **Default drawer period** above the table.
 
-If you see "Auto-archive is off for this sign-in", drawers do not archive by themselves until you choose a drawer period in Day-one setup. Your server's operator can also turn it on.
+If you see "Auto-archive is off", drawers do not archive by themselves, whatever their periods say. Choosing a drawer period in [Day-one setup](#day-one-setup) turns auto-archive on; your operator can turn it on too.
 
 ## Starred
 
@@ -92,7 +92,7 @@ Star a message you need to come back to. Press `s` on a message, or choose **Sta
 
 Open **Starred** in the sidebar to see all starred mail, grouped as **Today**, **This week**, **Over a week** and **Over a month**. Your [follow-ups](#follow-ups) are listed above it.
 
-The strip above the Inbox's tabs links to this page. Set when it starts reminding you in Settings → **Sorting** → **Starred** (**Remind me about starred mail after**). Starring never moves or deletes anything.
+The strip above the Inbox's tabs links to this page. Set when it starts reminding you in Settings → **Sorting** → **Starred** (**Remind me after**). Starring never moves or deletes anything.
 
 ## Follow-ups
 
@@ -114,7 +114,7 @@ The first time you sign in with mail, a four-step setup sorts your folders into 
 3. **Rules, learned from your folders**: proposed rules, each showing what it would have done.
 4. **The line and the drawers, to start**.
 
-Choose **Skip setup, open the Inbox** at any time. To run it again, or to import one folder later, go to Settings → **Sorting** → **Areas and drawers** → **Day-one setup**.
+Choose **Skip setup** at any time. To run it again, or to import one folder later, go to Settings → **Sorting** → **Areas and drawers** → **Day-one setup**.
 
 ## Related
 
