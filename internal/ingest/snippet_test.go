@@ -192,3 +192,25 @@ func TestSnippetFromRawEmptyInput(t *testing.T) {
 		t.Errorf("SnippetFromRaw(empty) = %q, want empty", got)
 	}
 }
+
+// An S/MIME message has no readable text: the encrypted or opaque-signed
+// content is one binary part, and the preview must not be built from it
+// (#431). A signed message keeps its body's preview.
+func TestSnippetForSMIME(t *testing.T) {
+	head := "From: a@example.com\r\nTo: b@example.com\r\nSubject: s\r\nMIME-Version: 1.0\r\n"
+	for name, ct := range map[string]string{
+		"encrypted":     "application/pkcs7-mime; smime-type=enveloped-data; name=smime.p7m",
+		"opaque signed": "application/pkcs7-mime; smime-type=signed-data; name=smime.p7m",
+	} {
+		raw := head + "Content-Type: " + ct + "\r\nContent-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n"
+		if got := SnippetFromRaw([]byte(raw)); got != "" {
+			t.Errorf("%s: snippet = %q, want none", name, got)
+		}
+	}
+	signed := head + "Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; boundary=B\r\n\r\n" +
+		"--B\r\nContent-Type: text/plain\r\n\r\nHello there.\r\n" +
+		"--B\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\nContent-Transfer-Encoding: base64\r\n\r\nSGVsbG8gd29ybGQ=\r\n--B--\r\n"
+	if got := SnippetFromRaw([]byte(signed)); got != "Hello there." {
+		t.Errorf("signed: snippet = %q, want the body's text only", got)
+	}
+}

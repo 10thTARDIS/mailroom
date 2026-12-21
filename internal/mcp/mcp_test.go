@@ -438,3 +438,45 @@ func containsAny(list []any, want string) bool {
 	}
 	return false
 }
+
+// read_message gives an AI assistant Mailroom's own S/MIME wording, and never
+// reads a signed message as verified (#431). The negative-control half proves
+// the wording check can see a claim of verification.
+func TestReadMessageSaysWhatItDoesNotDoWithSMIME(t *testing.T) {
+	claimsChecked := func(note string) bool {
+		n := strings.ToLower(note)
+		return strings.Contains(n, "verified") || strings.Contains(n, "checks out") || strings.Contains(n, "signed by")
+	}
+	if !claimsChecked("Signed by Alice, verified.") {
+		t.Fatal("CONTROL FAILED: the check does not see a claim of verification")
+	}
+	for form, want := range map[string]string{
+		"signed":       "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.",
+		"encrypted":    "Encrypted with S/MIME.",
+		"opaqueSigned": "Signed with S/MIME in a form Mailroom can't open.",
+	} {
+		f := &fakeBackend{allowed: map[string]bool{"Email/get": true}}
+		var asked map[string]any
+		f.answer = func(c Invocation) Invocation {
+			_ = json.Unmarshal(c.Args, &asked)
+			return inv("Email/get", c.CallID, map[string]any{"list": []any{map[string]any{
+				"id": "m1", "subject": "s", "smime": map[string]any{"form": form, "signaturePartId": nil}}}})
+		}
+		s := connect(t, f)
+		res, err := s.Call(context.Background(), "read_message", map[string]any{"emailId": "m1"})
+		if err != nil || res.IsError {
+			t.Fatalf("%s: read_message: %v %+v", form, err, res)
+		}
+		if props, _ := asked["properties"].([]any); !containsAny(props, "smime") {
+			t.Errorf("%s: read_message did not ask for smime: %v", form, asked["properties"])
+		}
+		sm, _ := res.Object()["smime"].(map[string]any)
+		note, _ := sm["note"].(string)
+		if !strings.HasPrefix(note, want) {
+			t.Errorf("%s: note = %q, want it to start %q", form, note, want)
+		}
+		if claimsChecked(note) || sm["signatureChecked"] != false {
+			t.Errorf("%s: presented as checked: %v", form, sm)
+		}
+	}
+}

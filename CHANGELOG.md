@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### What's new
+
+- **S/MIME mail says what it is.** A message signed with S/MIME shows "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.", with its signature file listed as the signature instead of as an attachment. An encrypted one says Mailroom can't open it, tells you to open it in a mail app that has your S/MIME certificate, and keeps `smime.p7m` available to download. Mailroom never shows S/MIME mail as verified, and AI assistants are told the same thing.
+
 ### Under the hood
 
 - **The link report shows which hits can warn.** `mailroom-admin link-report` now counts, for each kind of suspicious link, how many messages have it in a link in a formatted (HTML) message. Only those can open the warning page: a web address in plain text is never made into a link, so it only gets a note.

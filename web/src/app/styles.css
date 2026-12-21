@@ -3041,3 +3041,21 @@ kbd {
 .receipts-line { list-style: none; margin: 6px 0; padding: 0; }
 .receipt-unverified { opacity: 0.8; font-style: italic; }
 .compose-receipt { margin: 6px 0; }
+
+/* S/MIME (#431): a plain note. No warn palette and no success palette, because
+   Mailroom checks nothing here and neither color would be true. */
+.smime-line {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+  color: var(--fg);
+  font-size: 0.9286rem;
+}
+.smime-line p {
+  margin: 0;
+}
+.smime-line .smime-signature {
+  margin-top: 6px;
+}

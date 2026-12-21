@@ -46,6 +46,7 @@ import { senderIdentity, stripBidiControls } from "@mailroom/client-core/mail";
 import { mailroomVerified, senderAuthNotice } from "@mailroom/client-core/mail";
 import { encryptionNotice } from "@mailroom/client-core/mail";
 import { SignatureLine } from "./pane/SignatureLine";
+import { SmimeLine } from "./pane/SmimeLine";
 import { senderWarningsList } from "@mailroom/client-core/mail";
 import type {
   Email,
@@ -1534,6 +1535,8 @@ export function ThreadPane({
               <EncryptionLine email={m} />
               {/* PGP signature (#47, ADR-039): verified / bad / unknown / changed key. */}
               <SignatureLine email={m} />
+              {/* S/MIME (#431): what it is and what Mailroom does not do. Never verified. */}
+              <SmimeLine email={m} />
               {m.to?.length ? (
                 <p className="message-meta">
                   {t("thread.to")}:{" "}

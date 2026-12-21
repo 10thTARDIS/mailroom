@@ -783,6 +783,12 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 		} else {
 			full["pgpSignature"] = nil
 		}
+		// urn:mailroom:pgp revision 2 (#431): the S/MIME form, or null.
+		if body.smime != nil {
+			full["smime"] = body.smime
+		} else {
+			full["smime"] = nil
+		}
 	}
 
 	// A nil property set means "every property this object has" — what Email/set

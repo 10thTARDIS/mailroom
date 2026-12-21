@@ -183,6 +183,12 @@
 #                                 generated script off screen, a disclosure, or
 #                                 Save with no visible outcome. The lane has no
 #                                 ManageSieve server: only the refusal is run.
+#    41  SMIME                  — the S/MIME notice on an encrypted message
+#                                 (#431), in light and dark: wording not exactly
+#                                 the app's, missing or repeated, any word or
+#                                 mark of verification, smime.p7m not
+#                                 downloadable, a contrast failure, or an in-run
+#                                 negative control staying green
 #    40  LINKWARN               — the link warning page and the reader's note
 #                                 (#418): the note missing, repeated or a live
 #                                 region; the flagged link's name not its
@@ -811,6 +817,29 @@ docker cp "$WORK_HOST/linkwarn/linkwarn.eml" "$DV:/tmp/linkwarn.eml" >/dev/null
 docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/linkwarn.eml"
 echo "delivered the link warning message into $TESTUSER Archive"
 
+# --- AN S/MIME ENCRYPTED MESSAGE (#431), filed in ARCHIVE ----------------------
+# The reader's S/MIME notice. The body is synthetic base64 in one
+# application/pkcs7-mime part: Mailroom cannot open it, so the reader shows the
+# notice and keeps smime.p7m downloadable. Archive for the held message's reason:
+# off the desk, so no count above changes.
+mkdir -p "$WORK/smime"
+cat > "$WORK/smime/smime.eml" <<EOF
+From: Sender <sender@example.org>
+To: Reader <$TESTUSER>
+Subject: S/MIME fixture: encrypted
+Message-ID: <a11y-smime@example.test>
+Date: Mon, 07 Sep 2026 11:05:00 +0000
+MIME-Version: 1.0
+Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"
+Content-Disposition: attachment; filename="smime.p7m"
+Content-Transfer-Encoding: base64
+
+U3ludGhldGljIGZpeHR1cmUgYnl0ZXMsIG5vdCByZWFsIGNpcGhlcnRleHQu
+EOF
+docker cp "$WORK_HOST/smime/smime.eml" "$DV:/tmp/smime.eml" >/dev/null
+docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/smime.eml"
+echo "delivered the S/MIME message into $TESTUSER Archive"
+
 # --- A THREAD WITH A FOLDED MESSAGE (#759), filed in ARCHIVE -----------------
 # The pane folds every READ message that is not the one opened, so the fixture
 # below marks the first of these two read and the check opens the second. It
@@ -1204,6 +1233,8 @@ const NEED = [
   "urn:mailroom:triage",
   // The link warning message's linkFindings (#418).
   "urn:mailroom:linkwarnings",
+  // The S/MIME message's smime property (#431).
+  "urn:mailroom:pgp",
 ];
 
 let USING = NEED;
@@ -1373,6 +1404,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   );
   if (lwFound.length !== 1) {
     console.log("NOFIXTURE the link warning message's HTML part has " + lwFound.length + " userinfo link(s), want 1: " + JSON.stringify(linkWarn.linkFindings));
+    process.exit(5);
+  }
+
+  // ---- the S/MIME message (#431), in Archive --------------------------------
+  // Waited for like the link warning message. It must read as the encrypted
+  // form: a fixture that did not would make the notice assertions run over an
+  // ordinary message.
+  let smimeMsg = null;
+  for (const t0 = Date.now(); !smimeMsg; ) {
+    const [sq] = await jmap([["Email/query", { accountId, filter: {}, limit: 80 }, "sq"]]);
+    const [sg] = await jmap([
+      ["Email/get", { accountId, ids: sq[1].ids || [], properties: ["subject", "smime"] }, "sg"],
+    ]);
+    smimeMsg = (sg[1].list || []).find((m) => m.subject === "S/MIME fixture: encrypted") || null;
+    if (smimeMsg) break;
+    if (Date.now() - t0 > 120000) {
+      console.log("NOFIXTURE the S/MIME message never synced from Archive");
+      process.exit(5);
+    }
+    await sleep(2000);
+  }
+  if (!smimeMsg.smime || smimeMsg.smime.form !== "encrypted") {
+    console.log("NOFIXTURE the S/MIME message is not the encrypted form: " + JSON.stringify(smimeMsg.smime));
     process.exit(5);
   }
 
@@ -1743,6 +1797,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     heldInline: { id: held.id, subject: held.subject, name: "banner.png" },
     invite: { id: invite.id, subject: invite.subject, title: "Accessibility review" },
     linkWarn: { id: linkWarn.id, subject: linkWarn.subject, linkText: "Review your account", plainText: "Example website" },
+    smime: { id: smimeMsg.id, subject: smimeMsg.subject },
     folded: { openId: fold2.id, foldedId: fold1.id, subject: fold2.subject },
     newsletter: { id: newsletter.id, subject: newsletter.subject },
     risky,

@@ -469,6 +469,13 @@ const en = {
   // out" is deliberately the weaker claim: the content matches a key Mailroom
   // holds for this sender, which is not proof of who they are - and the
   // changed-key wording says the one thing that matters about that out loud.
+  // S/MIME (#431). Mailroom does not check S/MIME signatures or open S/MIME mail,
+  // so no string here may say "verified", name a signer or imply trust.
+  "thread.smime.signed": "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.",
+  "thread.smime.encrypted":
+    "Encrypted with S/MIME. Mailroom can't open it. Open it in a mail app that has your S/MIME certificate.",
+  "thread.smime.opaqueSigned": "Signed with S/MIME in a form Mailroom can't open.",
+  "thread.smime.signatureFile": "S/MIME signature:",
   "thread.signature.region": "Signature",
   "thread.signature.verified":
     "Signed, and the signature checks out against key {fingerprint}, the key you have for this sender.",
