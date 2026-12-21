@@ -400,7 +400,7 @@ func (in *Ingestor) Ingest(ctx context.Context, userID ulid.ULID, dek []byte, de
 		// the same reasons: new messages only (so a replay is idempotent) and
 		// strictly best-effort. The MDN stays ordinary mail either way.
 		trustTime := prov.InternalDate
-		in.maybeRecordMDN(ctx, tx, res.MessageID, proj, parsed, dkimOutcome.row, trustTime)
+		in.maybeRecordMDN(ctx, tx, res.MessageID, proj, parsed, dkimOutcome.row, trustTime, prov)
 		in.maybeQueueImagePrefetch(ctx, tx, &res, proj, parsed, prov)
 		return nil
 	})
@@ -485,12 +485,13 @@ func (in *Ingestor) maybeRecordDSN(ctx context.Context, tx *store.UserTx, dsnMes
 // store.RecordMDN runs under a SAVEPOINT, so a malformed or hostile MDN degrades
 // to an ordinary message and never disturbs the ingest of the message carrying
 // it. Nothing is recorded unless the MDN names a message we sent and an address
-// it went to (store.RecordMDN).
+// it went to (store.RecordMDN). A VERIFIED receipt is also filed out of the
+// Inbox there; an unverified claim stays where it arrived.
 //
 // WHAT THE RECEIPT PROVES is decided in store.RecordMDN from Authenticated and
 // the From address: the report's Final-Recipient is the sender's claim.
 func (in *Ingestor) maybeRecordMDN(ctx context.Context, tx *store.UserTx, mdnMessageID ulid.ULID, proj projection,
-	parsed *mime.Message, local *store.LocalDKIM, trustTime time.Time) {
+	parsed *mime.Message, local *store.LocalDKIM, trustTime time.Time, prov Provenance) {
 	if parsed == nil {
 		return
 	}
@@ -503,6 +504,8 @@ func (in *Ingestor) maybeRecordMDN(ctx context.Context, tx *store.UserTx, mdnMes
 		FinalRecipient:    report.FinalRecipient,
 		OriginalRecipient: report.OriginalRecipient,
 		Disposition:       report.Type,
+		AccountID:         prov.AccountID,
+		ArrivingMailboxID: prov.MailboxID,
 		ActionMode:        report.ActionMode,
 		SendingMode:       report.SendingMode,
 		// The From is authenticated by the verdicts already stored for this

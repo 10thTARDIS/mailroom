@@ -610,34 +610,43 @@ func (tx *UserTx) ResolveRuleLabel(ctx context.Context, s string) (ulid.ULID, bo
 // rule path ignores it; the mute path needs the state, not the write, because
 // "this muted reply is not in the inbox" is what decides its push (mailsync).
 func (tx *UserTx) skipInboxForNewMessage(ctx context.Context, msgID, accountID, arrivingMailboxID ulid.ULID) (inArchive bool, err error) {
+	inArchive, _, err = tx.skipInboxPlace(ctx, msgID, accountID, arrivingMailboxID)
+	return inArchive, err
+}
+
+// skipInboxPlace is skipInboxForNewMessage that also reports whether THIS call
+// changed the message's placement (moved). A caller filing a message AFTER its
+// create row was appended needs that: it owes exactly one update row for a real
+// move and none for a no-op.
+func (tx *UserTx) skipInboxPlace(ctx context.Context, msgID, accountID, arrivingMailboxID ulid.ULID) (inArchive, moved bool, err error) {
 	if arrivingMailboxID != (ulid.ULID{}) {
 		role, _, err := tx.MailboxRole(ctx, arrivingMailboxID)
 		if err != nil {
-			return false, err
+			return false, false, err
 		}
 		if role != "inbox" {
-			return false, nil
+			return false, false, nil
 		}
 	}
 	if accountID == (ulid.ULID{}) {
-		return false, nil
+		return false, false, nil
 	}
 	arch, ok, err := tx.MailboxForRole(ctx, accountID, "archive")
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if !ok {
-		return false, nil
+		return false, false, nil
 	}
 	tag, err := tx.tx.Exec(ctx, `
 		UPDATE app.messages SET moved_mailbox_id = $3
 		 WHERE user_id = $1 AND id = $2 AND moved_mailbox_id IS NULL`,
 		tx.userID.String(), msgID.String(), arch.ID.String())
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if tag.RowsAffected() > 0 {
-		return true, nil
+		return true, true, nil
 	}
 	// Already placed by an earlier writer in this ingest. Read what it chose
 	// rather than assume it was Archive: today the only earlier writer is a
@@ -649,11 +658,11 @@ func (tx *UserTx) skipInboxForNewMessage(ctx context.Context, msgID, accountID, 
 		 WHERE user_id = $1 AND id = $2`,
 		tx.userID.String(), msgID.String(), arch.ID.String()).Scan(&there); err != nil {
 		if isNoRows(err) {
-			return false, nil
+			return false, false, nil
 		}
-		return false, err
+		return false, false, err
 	}
-	return there, nil
+	return there, false, nil
 }
 
 // DivertMutedArrival is what makes mute do something (spec §6, #51): a NEW
