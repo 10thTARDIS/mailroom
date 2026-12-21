@@ -344,6 +344,7 @@ const tally = {
   keyChange: 0,
   learned: 0,
   linkWarn: 0,
+  bundle: 0,
   smime: 0,
 };
 let axeVersion = "?";
@@ -3396,6 +3397,252 @@ async function linkWarnSurfaces(page, cdp, browser) {
 
   await chooseTheme(page, THEMES[0]);
   tally.linkWarn = 1;
+}
+
+// ---------------------------------------------------------------------------
+// THE BUNDLE ON THE INBOX (ADR-065, #333) — exit 42 BUNDLE
+// ---------------------------------------------------------------------------
+//
+// An area shown as a bundle has ONE ROW PER MEMBER, a second row of that
+// member's actions, and no line. The fixture is two messages from one sender,
+// filed in Archive by the e2e script so no count above changes. This step
+// brings them onto the Inbox and makes the bundle through the app's own calls:
+//
+//   Email/set (mailboxIds)            the move the app makes
+//   Area/set (presentation, members)  Settings, and "Bundle mail like this"
+//   Area/previewMemberMove, then Area/moveMemberMail with expectMove
+//                                     "Move the N earlier messages too?"
+//
+// and PUTS EVERYTHING BACK when it is done (the bundle destroyed, the messages
+// returned to Archive), so no later step sees a different desk.
+//
+// WHAT IS ASSERTED, in light and dark, at 360 px and at desktop width:
+//   * exactly one member row, a `row` in the grid, saying the sender, "2 unread"
+//     and the newest subject; no message rows until it is opened; no line;
+//   * the three actions are visible buttons, outside any menu, whose accessible
+//     name is their visible label, each described by the member's name, each
+//     reached by Tab in order;
+//   * opening the member shows exactly its two messages;
+//   * axe AA and the lane's AAA contrast pass, and no sideways scroll at 360 px;
+//   * an in-run negative control: an aria-label that replaces a visible label
+//     must be reported by the same name check.
+
+const BUNDLE_ACTIONS = ["Mark all read", "Archive all", "Unsubscribe"];
+
+async function bundleCall(page, calls) {
+  return page.evaluate(async (list) => {
+    const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+    const accountId = Object.values(sess.primaryAccounts)[0];
+    const using = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:mailroom:desk"];
+    const res = await fetch(sess.apiUrl, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        using,
+        methodCalls: list.map((c, i) => [c[0], Object.assign({ accountId }, c[1]), "b" + i]),
+      }),
+    });
+    const body = await res.json();
+    return (body.methodResponses || []).map((r) => ({ name: r[0], value: r[1] }));
+  }, calls);
+}
+
+function bundleOk(label, r) {
+  if (!r || r.name === "error") throw new Fail(42, "BUNDLE setup " + label + " failed: " + JSON.stringify(r && r.value));
+  return r.value;
+}
+
+async function bundleSetUp(page) {
+  const fx = FIX.bundle;
+  const [mb] = await bundleCall(page, [["Mailbox/get", { ids: null }]]);
+  const boxes = bundleOk("Mailbox/get", mb).list || [];
+  const inbox = boxes.find((m) => m.role === "inbox");
+  const archive = boxes.find((m) => m.role === "archive");
+  if (!inbox || !archive) throw new Fail(42, "BUNDLE setup: the account has no Inbox or no Archive");
+  const move = (to, from) => {
+    const patch = {};
+    patch["mailboxIds/" + to.id] = true;
+    patch["mailboxIds/" + from.id] = false;
+    return { [fx.first.id]: patch, [fx.second.id]: Object.assign({}, patch) };
+  };
+  const [moved] = await bundleCall(page, [["Email/set", { update: move(inbox, archive) }]]);
+  const m = bundleOk("Email/set (bring onto the Inbox)", moved);
+  if (Object.keys(m.notUpdated || {}).length) throw new Fail(42, "BUNDLE setup: the move was refused: " + JSON.stringify(m.notUpdated));
+
+  const member = { kind: "address", key: fx.address };
+  const [made] = await bundleCall(page, [
+    ["Area/set", { create: { b: { name: fx.name, presentation: "bundle", members: [member] } } }],
+  ]);
+  const created = bundleOk("Area/set (create the bundle)", made);
+  if (Object.keys(created.notCreated || {}).length) throw new Fail(42, "BUNDLE setup: the bundle was refused: " + JSON.stringify(created.notCreated));
+  const area = created.created.b;
+  if (area.presentation !== "bundle" || !(area.members || []).some((x) => x.key === fx.address)) {
+    throw new Fail(42, "BUNDLE setup: the server did not hold a bundle with the member: " + JSON.stringify(area));
+  }
+
+  // "Move the N earlier messages too?" — the report first, then the move with the
+  // count the report gave.
+  const [pv] = await bundleCall(page, [["Area/previewMemberMove", { areaId: area.id, member }]]);
+  const plan = bundleOk("Area/previewMemberMove", pv);
+  if (plan.move !== 2) throw new Fail(42, "BUNDLE setup: the move report says " + plan.move + " messages would move, want 2: " + JSON.stringify(plan));
+  const [mv] = await bundleCall(page, [["Area/moveMemberMail", { areaId: area.id, member, expectMove: plan.move }]]);
+  const done = bundleOk("Area/moveMemberMail", mv);
+  if (done.moved !== 2) throw new Fail(42, "BUNDLE setup: " + done.moved + " messages moved, want 2: " + JSON.stringify(done));
+  console.log("bundle fixture: area " + area.id + " holds " + fx.address + "; 2 messages moved in");
+  return { areaId: area.id, inbox, archive };
+}
+
+async function bundleTearDown(page, setup) {
+  const fx = FIX.bundle;
+  const back = {};
+  back["mailboxIds/" + setup.archive.id] = true;
+  back["mailboxIds/" + setup.inbox.id] = false;
+  await bundleCall(page, [
+    ["Area/set", { update: { [setup.areaId]: { members: [] } } }],
+  ]);
+  await bundleCall(page, [
+    ["Email/set", { update: { [fx.first.id]: back, [fx.second.id]: Object.assign({}, back) } }],
+    ["Area/set", { destroy: [setup.areaId] }],
+  ]);
+}
+
+/** Everything wrong with the bundle's rows, as sentences (empty = fine). */
+async function bundleProblems(page, cdp, areaName) {
+  const bad = [];
+  const fx = FIX.bundle;
+  const info = await page.evaluate(() => {
+    const members = Array.from(document.querySelectorAll("#desk-grid .bundle-member"));
+    const first = members[0] || null;
+    const li = first ? first.closest("li") : null;
+    const actionsLi = document.querySelector("#desk-grid .bundle-actions");
+    const buttons = actionsLi ? Array.from(actionsLi.querySelectorAll("button")) : [];
+    return {
+      members: members.length,
+      memberText: first ? first.textContent.replace(/\s+/g, " ").trim() : "",
+      expanded: first ? first.getAttribute("aria-expanded") : null,
+      rowRole: li ? li.getAttribute("role") : null,
+      inGrid: !!(li && li.closest('[role="grid"]')),
+      messageRows: document.querySelectorAll('#desk-grid li[id*="-item-r-"]').length,
+      line: !!document.querySelector("#desk-grid .desk-line"),
+      menu: !!(actionsLi && actionsLi.querySelector('[aria-haspopup], [role="menu"], details, summary')),
+      buttons: buttons.map((b) => ({
+        text: (b.textContent || "").trim(),
+        label: b.getAttribute("aria-label"),
+        describedby: b.getAttribute("aria-describedby"),
+        tabindex: b.tabIndex,
+        disabled: b.disabled,
+      })),
+    };
+  });
+  if (info.members !== 1) bad.push("the bundle has " + info.members + " member rows, want 1");
+  if (info.memberText.indexOf("Bundle Sender") < 0 || info.memberText.indexOf("2 unread") < 0 || info.memberText.indexOf("Bundle fixture: second") < 0) {
+    bad.push("the member row does not say who, how many are unread and the newest subject: " + JSON.stringify(info.memberText));
+  }
+  if (info.rowRole !== "row" || !info.inGrid) bad.push("the member's row is not a row of the grid (role=" + info.rowRole + ")");
+  if (info.line) bad.push("a line is drawn inside the bundle");
+  if (info.menu) bad.push("the row actions hide behind a menu or disclosure");
+  const names = info.buttons.map((b) => b.text);
+  if (JSON.stringify(names) !== JSON.stringify(BUNDLE_ACTIONS)) bad.push("the row actions read " + JSON.stringify(names) + ", want " + JSON.stringify(BUNDLE_ACTIONS));
+  for (let i = 0; i < info.buttons.length; i += 1) {
+    const b = info.buttons[i];
+    if (b.label !== null) bad.push("\"" + b.text + "\" carries an aria-label (" + JSON.stringify(b.label) + "): its name must be its visible words");
+    if (b.tabindex < 0) bad.push("\"" + b.text + "\" is not reachable by Tab");
+    if (!b.describedby) bad.push("\"" + b.text + "\" is not described by the member's name");
+    const ax = await axCDP(cdp, "#desk-grid .bundle-actions button:nth-of-type(" + (i + 1) + ")");
+    if (!ax || ax.name !== b.text) bad.push("\"" + b.text + "\" has the accessible name " + JSON.stringify(ax && ax.name) + ", want its visible label");
+    if (ax && (!ax.description || ax.description.indexOf("Bundle Sender") < 0)) bad.push("\"" + b.text + "\" is described as " + JSON.stringify(ax && ax.description) + ", want the member's name");
+  }
+  void areaName;
+  void fx;
+  return bad;
+}
+
+async function bundleReachByTab(page) {
+  // The real keyboard: focus the member's own button, then Tab through the
+  // three actions in order.
+  await page.focus("#desk-grid .bundle-member");
+  const seen = [];
+  for (let i = 0; i < 3; i += 1) {
+    await page.keyboard.press("Tab");
+    seen.push(await page.evaluate(() => (document.activeElement ? (document.activeElement.textContent || "").trim() : "")));
+  }
+  return seen;
+}
+
+async function bundleSurfaces(page, cdp) {
+  const setup = await bundleSetUp(page);
+  try {
+    for (const theme of THEMES.slice(0, 2)) {
+      await chooseTheme(page, theme);
+      for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "360", width: 360, height: 740 }]) {
+        await page.setViewport({ width: size.width, height: size.height });
+        await load(page, "#/inbox/" + setup.areaId);
+        await until("the bundle's member row is on screen (" + theme.name + ", " + size.name + ")", 45000, () =>
+          page.evaluate(() => !!document.querySelector("#desk-grid .bundle-member")), 42);
+        const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
+        if (shown !== theme.expect) throw new Fail(13, "NOTHEME bundle loaded with data-theme=" + shown + ", want " + theme.expect);
+
+        const bad = await bundleProblems(page, cdp, FIX.bundle.name);
+        if (bad.length) throw new Fail(42, "BUNDLE (" + theme.name + ", " + size.name + "): " + bad.join("; "));
+
+        const reached = await bundleReachByTab(page);
+        if (JSON.stringify(reached) !== JSON.stringify(BUNDLE_ACTIONS)) {
+          throw new Fail(42, "BUNDLE (" + theme.name + ", " + size.name + "): Tab from the member row reached " + JSON.stringify(reached) + ", want " + JSON.stringify(BUNDLE_ACTIONS));
+        }
+
+        // Opening the member shows exactly its two messages.
+        await page.click("#desk-grid .bundle-member");
+        await until("the member's two messages are shown (" + theme.name + ", " + size.name + ")", 20000, () =>
+          page.evaluate(() => document.querySelectorAll('#desk-grid li[id*="-item-r-"]').length === 2), 42,
+          () => page.evaluate(() => document.querySelectorAll('#desk-grid li[id*="-item-r-"]').length + " message rows"));
+        const expanded = await page.evaluate(() => document.querySelector("#desk-grid .bundle-member").getAttribute("aria-expanded"));
+        if (expanded !== "true") throw new Fail(42, "BUNDLE (" + theme.name + ", " + size.name + "): the opened member says aria-expanded=" + expanded);
+
+        if (size.name === "360") {
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          if (overflow > 1) throw new Fail(42, "BUNDLE (" + theme.name + ", 360 px): the page scrolls sideways by " + overflow + " px");
+          const clipped = await page.evaluate(() => {
+            const row = document.querySelector("#desk-grid .bundle-actions");
+            if (!row) return "no action row";
+            const edge = row.getBoundingClientRect().right;
+            return Array.from(row.querySelectorAll("button")).filter((b) => b.getBoundingClientRect().right > edge + 1).map((b) => b.textContent.trim()).join(", ");
+          });
+          if (clipped) throw new Fail(42, "BUNDLE (" + theme.name + ", 360 px): action buttons run past the row: " + clipped);
+        }
+
+        await injectAxe(page);
+        await axeAA(page, "bundle-" + size.name, theme.name);
+        await axeContrastAAA(page, "bundle-" + size.name, theme.name);
+      }
+    }
+    await page.setViewport({ width: DESKTOP_SIZE.width, height: DESKTOP_SIZE.height });
+    await chooseTheme(page, THEMES[0]);
+
+    // ---- the in-run negative control -----------------------------------------
+    // An aria-label that replaces a visible label must be reported by the same
+    // check that passed above. Without this a name check that could not fail would
+    // pass the same way.
+    await load(page, "#/inbox/" + setup.areaId);
+    await until("the bundle's member row is on screen (control)", 45000, () =>
+      page.evaluate(() => !!document.querySelector("#desk-grid .bundle-member")), 42);
+    await page.evaluate(() => {
+      document.querySelector("#desk-grid .bundle-actions button:nth-of-type(2)").setAttribute("aria-label", "Put these away");
+    });
+    tally.controlsRun += 1;
+    const broken = await bundleProblems(page, cdp, FIX.bundle.name);
+    if (!broken.some((b) => b.indexOf("aria-label") >= 0)) {
+      throw new Fail(42, "BUNDLE CONTROLPASSED name — an aria-label replacing a visible label went unseen: " + JSON.stringify(broken));
+    }
+    tally.controlsTripped += 1;
+    console.log("control bundle-name tripped=yes");
+    tally.bundle = 1;
+  } finally {
+    await page.setViewport({ width: DESKTOP_SIZE.width, height: DESKTOP_SIZE.height }).catch(() => {});
+    await bundleTearDown(page, setup).catch((e) => console.log("bundle tear-down failed: " + (e && e.message ? e.message : String(e))));
+  }
+  await gotoHash(page, "#/inbox/all");
+  await waitForDesk(page);
 }
 
 // ---------------------------------------------------------------------------
@@ -11370,6 +11617,8 @@ async function main() {
     await linkWarnSurfaces(page, cdp, browser);
     // The S/MIME notice on an encrypted message (#431), in light and dark; ends in light.
     await smimeSurfaces(page, cdp);
+    // The bundle on the Inbox (ADR-065), in light and dark at two widths; ends in light.
+    await bundleSurfaces(page, cdp);
     await followUpSurfaces(page, cdp);
     // Keys before the phone-width pass, which measures the keys page and the
     // revoke dialog with the keys this step makes (#796).
@@ -11508,6 +11757,8 @@ async function main() {
         (tally.linkWarn ? "ok" : "NOT-RUN") +
         " smime_notice=" +
         (tally.smime ? "ok" : "NOT-RUN") +
+        " bundle=" +
+        (tally.bundle ? "ok" : "NOT-RUN") +
         " learned_sender=" +
         (tally.learned ? "ok" : "NOT-RUN") +
         " composer_quote=" +

@@ -12,6 +12,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### What's new
 
+- **Bundles.** A bundle is an area that shows one row for each sender or mailing list instead of one row for each message, with the unread count and the newest subject. Under each row, **Mark all read**, **Archive all** and **Unsubscribe** are buttons you can see, and Undo takes back the first two. Unsubscribe still asks before it does anything. Open any message and choose **Bundle mail like this** to pick a bundle or make one, then Mailroom asks whether to move that sender's earlier messages too, with the exact count. **Stop bundling** takes a sender back out. In Settings, under **Areas and drawers**, you can show an area as a bundle or as a list, turn **Notify me** on for a bundle (it is off by default), and see and remove each bundle's senders.
+
 - **S/MIME mail says what it is.** A message signed with S/MIME shows "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.", with its signature file listed as the signature instead of as an attachment. An encrypted one says Mailroom can't open it, tells you to open it in a mail app that has your S/MIME certificate, and keeps `smime.p7m` available to download. Mailroom never shows S/MIME mail as verified, and AI assistants are told the same thing.
 
 ### Under the hood
