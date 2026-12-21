@@ -12,6 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### What's new
 
+- **The categories have new names.** Mailroom's categories are now called Personal, Social, Promotional, Notifications and Forums, so they no longer share names with your Inbox areas. Your areas keep their names.
 - **S/MIME mail says what it is.** A message signed with S/MIME shows "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.", with its signature file listed as the signature instead of as an attachment. An encrypted one says Mailroom can't open it, tells you to open it in a mail app that has your S/MIME certificate, and keeps `smime.p7m` available to download. Mailroom never shows S/MIME mail as verified, and AI assistants are told the same thing.
 
 ### Under the hood

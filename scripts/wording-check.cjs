@@ -29,6 +29,9 @@ const RULES = [
   { id: "retired:clears-after", re: /\bclears? after\b/i, where: ["app", "docs"], say: 'use "archives after"' },
   { id: "retired:server-filter", re: /\bserver filters?\b/i, where: ["app", "docs"], say: 'use "mail server rules"' },
   { id: "retired:category-tab", re: /\bcategory tabs?\b|\bgmail categor(y|ies)\b/i, where: ["app", "docs"], say: 'use "category" (Mailroom\'s own five, not Gmail\'s)' },
+  // The categories were renamed so they do not share names with the areas (Primary, Updates,
+  // Promotions stay right for areas, so only the exact phrases that name a category are retired).
+  { id: "retired:category-name", re: /\b(primary|promotions|updates) categor(y|ies)\b|\bcategor(y|ies) (primary|promotions|updates)\b/i, where: ["app", "docs"], say: 'the categories are Personal, Promotional and Notifications (areas keep Primary, Promotions and Updates)' },
   { id: "retired:surface", re: /\b(on the surface|the surface|surfaced?)\b/i, where: ["app", "docs"], say: 'use "Important"' },
   { id: "retired:needs-you", re: /\bneeds you\b/i, where: ["app", "docs"], say: 'use "Important"' },
   { id: "retired:nag", re: /\bnag(s|ging)?\b/i, where: ["app", "docs"], say: 'use "remind"' },
@@ -239,9 +242,11 @@ function selfTest() {
     '  "g": "Pick a colour",',
     '  "g2": "Add emphasis",',
     '  "h": "Gmail calls it Spam", // wording-ok: the provider\'s own folder name',
+    '  "cat1": "Mail in the Promotions category",',
     '  "desk.key": "Archive",',
   ].join("\n"));
   w("docs/guide/x.md", "Simply click here to organise mail.\n```\ndesk inside a code block\n```\nUse `desk` in code.\n");
+  w("docs/guide/area.md", "The Promotions area is fed by Promotional mail. Updates is an area, and so is Primary.\n");
   w("docs/api/fm.md", "---\nurn: urn:mailroom:desk\n---\n# Inbox\n");
   w("docs/guide/links.md", "See [the Inbox](desk-and-areas.md) and ![The Inbox](images/desk-light.png).\nSee [the desk](inbox.md).\n<img src=\"images/desk-dark.png\" alt=\"The Inbox\">\n");
   w("docs/adr/ADR-001-x.md", "The desk, in a historical record.\n");
@@ -251,6 +256,8 @@ function selfTest() {
   const cases = [
     ["retired:desk fires in app text", has("retired:desk", "web/src/app/locales/en.ts")],
     ["retired:in-tray fires", has("retired:in-tray")],
+    ["retired:category-name fires on a category phrase", has("retired:category-name", "web/src/app/locales/en.ts")],
+    ["retired:category-name leaves an area name alone", !got.some((f) => f.rule === "retired:category-name" && f.file === "docs/guide/area.md")],
     ["retired:clears-after fires", has("retired:clears-after")],
     ["retired:server-filter fires", has("retired:server-filter")],
     ["retired:login fires", has("retired:login")],
