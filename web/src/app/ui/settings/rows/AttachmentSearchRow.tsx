@@ -27,8 +27,9 @@ import type { JSX } from "react";
 import type { AttachmentSearchStatus } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
+import { formatNumber } from "../../../format";
 
-const num = (n: number): string => n.toLocaleString("en-US");
+const num = (n: number): string => formatNumber(n);
 
 /** "1,240 of 3,500 attachments searched so far", or the sentence for none yet. */
 export function progressLine(s: AttachmentSearchStatus): string {

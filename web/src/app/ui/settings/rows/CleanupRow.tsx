@@ -42,6 +42,7 @@ import { AreaMenu } from "../../AreaMenu";
 import { SenderBulkPanel, useSenderBulk } from "../../SenderBulk";
 import { UnsubscribePanel } from "../../UnsubscribePanel";
 import { looksLikeAddress } from "../../compose/chips";
+import { formatDate, formatNumber } from "../../../format";
 
 /** The windows offered, in days; null is all time. */
 export const CLEANUP_WINDOWS: ReadonlyArray<number | null> = [30, 90, 365, null];
@@ -140,7 +141,7 @@ export function CleanupBody(): JSX.Element {
   }, [client, accountId, groupBy, sort, sinceDays, pages, tick]);
 
   const groupWord = (n: number): string =>
-    t(`cleanup.count.${groupBy}.${n === 1 ? "one" : "other"}`, { count: n.toLocaleString("en-US") });
+    t(`cleanup.count.${groupBy}.${n === 1 ? "one" : "other"}`, { count: formatNumber(n) });
 
   return (
     <>
@@ -201,7 +202,7 @@ export function CleanupBody(): JSX.Element {
             ? t("cleanup.loading")
             : result.total === 0
               ? t("cleanup.none")
-              : t("cleanup.showing", { shown: result.list.length.toLocaleString("en-US"), total: groupWord(result.total) })}
+              : t("cleanup.showing", { shown: formatNumber(result.list.length), total: groupWord(result.total) })}
       </p>
       <p className="field-hint">{t("cleanup.ignoredMeans")}</p>
 
@@ -316,7 +317,7 @@ function CleanupItem({
   const last = new Date(stat.lastReceivedAt);
   const lastText = Number.isNaN(last.getTime())
     ? ""
-    : last.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    : formatDate(last, { day: "numeric", month: "short", year: "numeric" }, "en-GB");
 
   return (
     <li className="cleanup-item">
@@ -326,8 +327,8 @@ function CleanupItem({
       {stat.displayName && stat.displayName !== stat.key ? <span className="senders-address">{stat.key}</span> : null}
       <span className="senders-where cleanup-facts">
         {t("cleanup.facts", {
-          total: stat.total.toLocaleString("en-US"),
-          unread: stat.unread.toLocaleString("en-US"),
+          total: formatNumber(stat.total),
+          unread: formatNumber(stat.unread),
           ignored: sharePercent(stat.neglectShare),
           last: lastText,
         })}

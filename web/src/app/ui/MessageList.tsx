@@ -26,6 +26,7 @@ import { QueueEmptyState, QueueGroupHeader, QueueOutcomes, SuggestionStrip } fro
 import type { QueueGroupOutcome } from "./NeedsCategory";
 import { AreaMenu } from "./AreaMenu";
 import type { RefileTarget } from "./desk/SelectionToolbar";
+import { formatDate as formatDateIntl } from "../format";
 
 interface Props {
   ids: Id[];
@@ -173,8 +174,8 @@ function formatDate(iso: string): string {
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate();
   return sameDay
-    ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    ? formatDateIntl(d, { hour: "numeric", minute: "2-digit" })
+    : formatDateIntl(d, { month: "short", day: "numeric" });
 }
 
 export function MessageList(props: Props): JSX.Element {

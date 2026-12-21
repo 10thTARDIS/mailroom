@@ -31,6 +31,7 @@ import { effectiveEmail } from "@mailroom/client-core/sync";
 import type { SyncEngine } from "@mailroom/client-core/sync";
 import { t } from "../i18n";
 import type { Toast } from "../state";
+import { formatNumber } from "../format";
 
 /** Email/get is asked for this many ids at a time, well under the server's
  * `maxObjectsInGet`, so a 1,000-message move is five reads rather than one
@@ -60,7 +61,7 @@ export interface MoveOutcome {
   truncated: boolean;
 }
 
-const fmt = (n: number): string => n.toLocaleString("en-US");
+const fmt = (n: number): string => formatNumber(n);
 
 /** The sentence the toast shows. Exported so the tests assert the words a
  * person reads rather than a re-derivation of them. */

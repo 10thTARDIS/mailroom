@@ -253,11 +253,11 @@ func TestDevAuthPageSaysTheInstanceAuthenticatesNobody(t *testing.T) {
 
 // "i18n-ready" (spec §12) means ONE catalog a translator can find, not two that
 // quietly disagree. The page's strings live in Go (a Go binary cannot call a
-// TypeScript t()), but the SAME keys must exist in web/src/app/i18n.ts — so the
+// TypeScript t()), but the SAME keys must exist in web/src/app/locales/en.ts — so the
 // web catalog stays the canonical, complete list of every user-facing string in
 // the product, sign-in page included. This test is what keeps that true.
 func TestSignInCatalogMatchesTheWebCatalog(t *testing.T) {
-	const webCatalog = "../../web/src/app/i18n.ts"
+	const webCatalog = "../../web/src/app/locales/en.ts"
 
 	src, err := os.ReadFile(webCatalog)
 	if err != nil {

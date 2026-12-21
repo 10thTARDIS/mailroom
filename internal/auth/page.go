@@ -272,7 +272,7 @@ func alertFor(r *http.Request) (msg, kind string) {
 // --- Strings -----------------------------------------------------------------
 
 // t looks up a user-facing string. The keys and the {param} convention mirror
-// web/src/app/i18n.ts exactly, and page_i18n_test.go FAILS if the two catalogs'
+// web/src/app/locales/en.ts exactly, and page_i18n_test.go FAILS if the two catalogs'
 // signin.* keys ever drift apart — so "i18n-ready" (spec §12) means one catalog
 // a translator can actually find, not two that quietly disagree.
 //

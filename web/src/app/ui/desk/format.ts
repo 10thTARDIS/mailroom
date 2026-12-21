@@ -14,6 +14,7 @@
 import { syncedAgoSeconds } from "@mailroom/client-core/mail";
 import type { HeaderState } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../i18n";
+import { formatDate, formatDecimal } from "../../format";
 
 const MINUTE_S = 60;
 const HOUR_S = 60 * 60;
@@ -120,11 +121,11 @@ export function rowTime(iso: string, now: number): string {
   if (Number.isNaN(d.getTime())) return "";
   const nowDate = new Date(now);
   if (sameDay(d, nowDate)) {
-    return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+    return formatDate(d, { hour: "2-digit", minute: "2-digit", hour12: false });
   }
   const yesterday = new Date(now - DAY_MS);
   if (sameDay(d, yesterday)) return t("desk.time.yesterday");
-  const month = d.toLocaleDateString(undefined, { month: "short" });
+  const month = formatDate(d, { month: "short" });
   if (d.getFullYear() === nowDate.getFullYear()) return `${d.getDate()} ${month}`;
   return `${d.getDate()} ${month} ${d.getFullYear()}`;
 }
@@ -147,14 +148,14 @@ export function rowTime(iso: string, now: number): string {
 export function bytesText(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${formatDecimal(bytes / (1024 * 1024), 1)} MB`;
 }
 
 /** The line's threshold, always two decimals, so `0.6` and `0.60` are not two
  * different-looking answers to the same question and the number is never
  * hidden behind the words beside it. */
 export function thresholdText(value: number): string {
-  return value.toFixed(2);
+  return formatDecimal(value, 2);
 }
 
 /** A line being considered, and what the server said it would do — the third
@@ -255,7 +256,7 @@ export function durationText(seconds: number): string {
 export function clockText(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+  return formatDate(d, { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 /**

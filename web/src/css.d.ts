@@ -73,4 +73,7 @@ interface ImportMeta {
     patterns: string | string[],
     options: { query: "?raw"; import: "default"; eager: true },
   ): Record<string, string>;
+  // Lazy: one loader per matching module (the locale catalogs, app/i18n.ts).
+  glob<T>(patterns: string | string[]): Record<string, () => Promise<T>>;
+  glob<T>(patterns: string | string[], options: { eager: true }): Record<string, T>;
 }

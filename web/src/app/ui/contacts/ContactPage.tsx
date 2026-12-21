@@ -53,6 +53,7 @@ import type { ContactsApi, RecentMail } from "./api";
 import { MergeDialog } from "./MergeDialog";
 import { SeparateDialog } from "./SeparateDialog";
 import { contactErrorText, separateOutcomeText } from "./text";
+import { formatNumber } from "../../format";
 
 type Reading =
   | { kind: "asking" }
@@ -541,8 +542,8 @@ function ContactBody({
         />
         <p id={notesCountId} className={notesOver ? "field-error contact-notes-count" : "field-hint contact-notes-count"}>
           {notesOver
-            ? t("contacts.notes.over", { count: notesCount.toLocaleString("en-US"), max: MAX_NOTES.toLocaleString("en-US") })
-            : t("contacts.notes.count", { count: notesCount.toLocaleString("en-US"), max: MAX_NOTES.toLocaleString("en-US") })}
+            ? t("contacts.notes.over", { count: formatNumber(notesCount), max: formatNumber(MAX_NOTES) })
+            : t("contacts.notes.count", { count: formatNumber(notesCount), max: formatNumber(MAX_NOTES) })}
         </p>
         {notesError ? (
           <p className="field-error" role="alert">

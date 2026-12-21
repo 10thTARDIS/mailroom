@@ -11,6 +11,7 @@
 
 import type { OutOfOffice, OutOfOfficeUpdate } from "@mailroom/client-core/jmap";
 import { t } from "../../i18n";
+import { formatDate, formatNumber } from "../../format";
 
 /** The editable half of the object, as the form holds it. */
 export interface OutOfOfficeForm {
@@ -103,7 +104,7 @@ export function statusLine(o: OutOfOffice): { text: string; warn: boolean } {
   if (!o.isEnabled) return { text: o.serverDetail || t("oof.state.off"), warn: false };
   const until = o.toDate ? new Date(new Date(o.toDate).getTime() - 1) : null;
   const from = o.fromDate ? new Date(o.fromDate) : null;
-  const day = (d: Date): string => d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const day = (d: Date): string => formatDate(d, { weekday: "short", day: "numeric", month: "short" });
   if (from && from.getTime() > Date.now()) {
     return {
       text: until
@@ -118,7 +119,7 @@ export function statusLine(o: OutOfOffice): { text: string; warn: boolean } {
 /** The contacts-only bound, stated: "Replies to 1,412 of 2,650 contacts". */
 export function contactsLine(o: OutOfOffice): string | null {
   if (!o.contactsOnly || o.contactsIncluded === null || o.contactsTotal === null) return null;
-  const n = (v: number): string => v.toLocaleString("en-US");
+  const n = (v: number): string => formatNumber(v);
   if (o.contactsIncluded < o.contactsTotal) {
     return t("oof.contacts.capped", { included: n(o.contactsIncluded), total: n(o.contactsTotal) });
   }

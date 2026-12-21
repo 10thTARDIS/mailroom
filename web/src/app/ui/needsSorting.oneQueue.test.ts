@@ -13,7 +13,7 @@ import { viewKey } from "@mailroom/client-core/sync";
 import { GOTO_VIEWS } from "./goto";
 import { t } from "../i18n";
 
-const catalog = import.meta.glob("../i18n.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const catalog = import.meta.glob("../locales/en.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 describe("Needs sorting is the only name of the queue", () => {
   it("the palette, the sidebar and the shortcut all say Needs sorting", () => {
