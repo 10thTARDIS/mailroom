@@ -1156,6 +1156,13 @@ mark { background: var(--mark-bg); color: var(--mark-fg); padding: 0 1px; }
   background: var(--bg-sunken);
 }
 
+/* The note that a message has links Mailroom will stop on (#319). It borrows the
+   quiet banner's box, but not its muted text: it is a safety notice, and muted
+   text measured 5.3:1 where the reader's other text meets 7:1 (#418). */
+.link-guard-note {
+  color: var(--fg);
+}
+
 /* The remembered-senders list (#202). The list is half the feature: a grant nobody
    can see or revoke is the permanent consent the blocking default prevents. */
 .remote-allow-list { list-style: none; margin: 10px 0 0; padding: 0; }

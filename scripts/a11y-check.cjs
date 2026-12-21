@@ -255,6 +255,15 @@
 //                                 in reading order under Tab, a control under the minimum target size, a
 //                                 fixture that did not produce the state it is for, or
 //                                 an in-run negative control staying green
+//    40  LINKWARN <what>        — the link warning page and the reader's note
+//                                 (#418): the note missing, repeated or a live
+//                                 region; the flagged link's name not its visible
+//                                 text; the ordinary link changed; a click or
+//                                 Enter not landing on the page; no single h1 and
+//                                 main landmark; focus not on Back to the message;
+//                                 Escape not returning to the message; sideways
+//                                 scroll at 360 px; a target under the minimum
+//                                 size; or an in-run negative control staying green
 //    37  LEARNED <what>         — the sender card's Learned sorting section and
 //                                 Settings' status block (#167): a sentence that
 //                                 is not exactly what the server's answer says,
@@ -327,6 +336,7 @@ const tally = {
   rescan: 0,
   keyChange: 0,
   learned: 0,
+  linkWarn: 0,
 };
 let axeVersion = "?";
 
@@ -3017,6 +3027,367 @@ async function invitePressedProblems(cdp, want) {
     if (pressed !== expect) bad.push({ button: names[i], pressed, want: expect });
   }
   return bad;
+}
+
+// ---------------------------------------------------------------------------
+// THE LINK WARNING PAGE AND THE READER'S NOTE (#418, ADR-063) — exit 40 LINKWARN
+// ---------------------------------------------------------------------------
+//
+// The server runs with MAILROOM_LINK_WARN_SIGNALS=userinfo, and the fixture
+// message holds one link with a user name in front of the host next to one
+// ordinary link. What is asserted:
+//
+//   * the reader: ONE note above the message, a note and not a live region (so it
+//     is read where the reader finds it, once, and never again when the pane
+//     updates); the flagged link's accessible name is its visible text (the small
+//     sign after it has an empty alternative); the ordinary link's address is the
+//     one the sender wrote.
+//   * the page: opened by a click AND by Enter on the focused link (both open a
+//     new tab, because the server forces target="_blank" on every link). On it:
+//     axe AA, the lane's AAA contrast pass and axe's target-size rule, in light
+//     and dark; exactly one h1 and one main landmark; focus on "Back to the
+//     message"; Escape back to the message; no sideways scroll at 360 px.
+//   * two in-run negative controls: with the warning signal off the server leaves
+//     the link as the sender wrote it, and the "lands on the warning page" check
+//     must trip; and an aria-label that replaces the visible words must be
+//     reported by the name check.
+//
+// THE CONTROL FOR "SIGNAL OFF" IS NOT A SECOND SERVER. A second app container
+// would need its own sync of the same mailbox. What the signal off changes, for
+// the browser, is that the link's address stays the sender's own; the control
+// writes exactly that into the frame (a non-web address, so no request leaves
+// the browser) and asks the same question of it.
+//
+// WHAT IS REPORTED RATHER THAN ASSERTED: Escape on the page returns to the message
+// in the page's own tab, so focus cannot return to the link (it lives in the
+// original tab's message frame). The step prints where focus lands.
+
+const LW_LINK = 'a[href*="/#/go/"]';
+
+/** The message frame of the open message, or null. */
+async function lwFrame(page) {
+  const handle = await page.$("iframe.message-html");
+  if (!handle) return null;
+  try {
+    return await handle.contentFrame();
+  } catch (_e) {
+    return null;
+  }
+}
+
+async function openTheLinkWarnMessage(page) {
+  await load(page, "#/all?m=" + FIX.linkWarn.id);
+  await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
+  await until("the open message is the link warning fixture", 30000, () =>
+    page.evaluate((subject) => {
+      const h = document.querySelector("h1.thread-subject");
+      return !!h && h.textContent.indexOf(subject) >= 0;
+    }, FIX.linkWarn.subject),
+  );
+  await until(
+    "the message frame holds the flagged link",
+    30000,
+    async () => {
+      const f = await lwFrame(page);
+      if (!f) return false;
+      try {
+        return await f.evaluate((sel) => !!document.querySelector(sel), LW_LINK);
+      } catch (_e) {
+        return false;
+      }
+    },
+    40,
+  );
+}
+
+/** The computed name and role of a node INSIDE the message frame, through CDP:
+ *  the frame's document is reached by piercing the iframe element. */
+async function lwAxInFrame(cdp, selector) {
+  const doc = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+  let inner = null;
+  const walk = (n) => {
+    if (inner || !n) return;
+    if (n.nodeName === "IFRAME" && (n.attributes || []).some((a) => String(a).split(" ").includes("message-html")) && n.contentDocument) {
+      inner = n.contentDocument;
+      return;
+    }
+    for (const c of n.children || []) walk(c);
+    if (n.contentDocument) walk(n.contentDocument);
+  };
+  walk(doc.root);
+  if (!inner) return null;
+  const found = await cdp.send("DOM.querySelector", { nodeId: inner.nodeId, selector });
+  if (!found.nodeId) return null;
+  const described = await cdp.send("DOM.describeNode", { nodeId: found.nodeId });
+  const tree = await cdp.send("Accessibility.getPartialAXTree", { nodeId: found.nodeId, fetchRelatives: false });
+  const node =
+    (tree.nodes || []).find((n) => n.backendDOMNodeId === described.node.backendNodeId) ||
+    (tree.nodes || [])[(tree.nodes || []).length - 1];
+  if (!node) return null;
+  return { role: node.role && node.role.value, name: node.name && node.name.value };
+}
+
+/** Everything wrong with the reader's marker, as sentences (empty = fine). */
+async function lwReaderProblems(page, cdp) {
+  const bad = [];
+  const note = await page.evaluate(() => {
+    const notes = Array.from(document.querySelectorAll(".link-guard-note"));
+    const first = notes[0] || null;
+    const live = first ? first.closest("[aria-live], [role=status], [role=alert], [role=log]") : null;
+    const text = first ? (first.textContent || "").replace(/\s+/g, " ").trim() : "";
+    const pane = ((document.querySelector("aside.thread-pane") || {}).innerText || "").replace(/\s+/g, " ");
+    return {
+      count: notes.length,
+      role: first ? first.getAttribute("role") : null,
+      live: !!live || (first ? first.hasAttribute("aria-live") : false),
+      text,
+      times: text ? pane.split(text).length - 1 : 0,
+    };
+  });
+  if (note.count !== 1) bad.push("the pane has " + note.count + " link notes, want 1");
+  if (note.count >= 1) {
+    if (note.role !== "note") bad.push("the note's role is " + JSON.stringify(note.role) + ", want note");
+    if (note.live) bad.push("the note is a live region, so it would be announced again when the pane updates");
+    if (!note.text) bad.push("the note has no text");
+    if (note.times !== 1) bad.push("the note's words are on screen " + note.times + " times, want 1");
+    const ax = await axCDP(cdp, ".link-guard-note");
+    if (!ax || ax.ignored || ax.role !== "note") bad.push("the accessibility tree does not expose the note: " + JSON.stringify(ax && { role: ax.role, ignored: ax.ignored }));
+  }
+  const frame = await lwFrame(page);
+  if (!frame) return bad.concat(["no message frame"]);
+  const links = await frame.evaluate(
+    (sel, plainText, flaggedText) => {
+      const pick = (text) => Array.from(document.querySelectorAll("a")).find((a) => (a.textContent || "").trim() === text) || null;
+      const f = pick(flaggedText);
+      const o = pick(plainText);
+      return {
+        flagged: f && {
+          text: (f.textContent || "").trim(),
+          href: f.getAttribute("href"),
+          matches: f.matches(sel),
+          ariaLabel: f.getAttribute("aria-label"),
+          labelledby: f.getAttribute("aria-labelledby"),
+          title: f.getAttribute("title"),
+          after: getComputedStyle(f, "::after").content,
+        },
+        ordinary: o && { href: o.getAttribute("href"), matches: o.matches(sel), after: getComputedStyle(o, "::after").content },
+      };
+    },
+    LW_LINK,
+    FIX.linkWarn.plainText,
+    FIX.linkWarn.linkText,
+  );
+  if (!links.flagged) return bad.concat(["the flagged link " + JSON.stringify(FIX.linkWarn.linkText) + " is not in the frame"]);
+  if (!links.flagged.matches || !/\/#\/go\/[^/]+\/[^/]+\/\d+$/.test(links.flagged.href || "")) {
+    bad.push("the flagged link goes to " + JSON.stringify(links.flagged.href) + ", want the warning page's /#/go/<message>/<part>/<n>");
+  }
+  if ((links.flagged.href || "").indexOf("evil.example") >= 0) bad.push("the flagged link's address still names the destination");
+  if (links.flagged.ariaLabel || links.flagged.labelledby || links.flagged.title) {
+    bad.push("the flagged link carries aria-label/aria-labelledby/title: " + JSON.stringify({ a: links.flagged.ariaLabel, b: links.flagged.labelledby, t: links.flagged.title }));
+  }
+  if (!links.flagged.after || links.flagged.after === "none" || links.flagged.after === "normal") {
+    bad.push("the flagged link has no sign after it (::after content " + JSON.stringify(links.flagged.after) + ")");
+  }
+  const ax = await lwAxInFrame(cdp, LW_LINK);
+  if (!ax || ax.role !== "link" || ax.name !== FIX.linkWarn.linkText) {
+    bad.push("the flagged link's computed name is " + JSON.stringify(ax) + ", want a link named " + JSON.stringify(FIX.linkWarn.linkText));
+  }
+  if (!links.ordinary) bad.push("the ordinary link is not in the frame");
+  else {
+    if (links.ordinary.href !== "https://example.com/" || links.ordinary.matches) {
+      bad.push("the ordinary link goes to " + JSON.stringify(links.ordinary.href) + ", want https://example.com/ untouched");
+    }
+    if (links.ordinary.after && links.ordinary.after !== "none" && links.ordinary.after !== "normal") {
+      bad.push("the ordinary link carries the warning sign (::after content " + JSON.stringify(links.ordinary.after) + ")");
+    }
+  }
+  return bad;
+}
+
+/** Opens the flagged link by `how` ("click" or "enter") and returns the tab that
+ *  lands on the warning page, or null when none did within `ms`. Every tab this
+ *  call opened that is not that tab is closed before it returns. */
+async function lwOpenLink(page, browser, how, ms) {
+  const before = new Set(await browser.pages());
+  const waiting = browser
+    .waitForTarget((t) => t.type() === "page" && t.url().indexOf("/#/go/") >= 0, { timeout: ms })
+    .catch(() => null);
+  const frame = await lwFrame(page);
+  const flagged = frame ? await frame.$(LW_LINK + ", a[data-lw-control]") : null;
+  if (!frame || !flagged) throw new Fail(40, "LINKWARN the message frame has no link to open");
+  if (how === "click") {
+    await flagged.click();
+  } else {
+    await flagged.focus();
+    await page.keyboard.press("Enter");
+  }
+  const target = await waiting;
+  let tab = null;
+  if (target) tab = await target.page();
+  for (const p of await browser.pages()) {
+    if (!before.has(p) && p !== tab) await p.close().catch(() => {});
+  }
+  return tab;
+}
+
+/** axe's target-size rule (WCAG 2.2, 2.5.8) over the warning page's own content,
+ *  as keychange's does; `examined` is printed because a rule that looked at
+ *  nothing says nothing. */
+async function lwTargetSize(tab) {
+  return tab.evaluate(
+    (shared) =>
+      window.axe
+        .run(document, Object.assign({}, shared, { runOnly: { type: "rule", values: ["target-size"] }, elementRef: true }))
+        .then((r) => {
+          const inside = (n) => !!n.element && !!n.element.closest("#go-page");
+          return {
+            bad: r.violations.flatMap((v) => v.nodes.filter(inside).map((n) => String(n.target[0]) + " " + (n.failureSummary || "").replace(/\s+/g, " ").slice(0, 160))),
+            passed: r.passes.flatMap((v) => v.nodes.filter(inside)).length,
+            incomplete: r.incomplete.flatMap((v) => v.nodes.filter(inside)).length,
+          };
+        }),
+    AXE_SHARED,
+  );
+}
+
+/** The facts of the warning page, as sentences when wrong. */
+async function lwPageProblems(tab) {
+  const f = await tab.evaluate(() => ({
+    h1: document.querySelectorAll("h1").length,
+    main: document.querySelectorAll("main, [role=main]").length,
+    heading: (document.querySelector("h1") || {}).textContent || "",
+    focus: document.activeElement ? (document.activeElement.textContent || "").trim() : "",
+    focusTag: document.activeElement ? document.activeElement.tagName : "",
+  }));
+  const bad = [];
+  if (f.h1 !== 1) bad.push(f.h1 + " h1 elements, want 1");
+  if (f.main !== 1) bad.push(f.main + " main landmarks, want 1");
+  if (f.focusTag !== "BUTTON" || f.focus !== "Back to the message") {
+    bad.push("focus is on " + f.focusTag + " " + JSON.stringify(f.focus) + ", want the button Back to the message");
+  }
+  return bad;
+}
+
+/** The page's width at the phone: nothing scrolls sideways and no control sits
+ *  past the right edge. Restores the desktop size. */
+async function lwPhoneProblems(tab) {
+  await tab.setViewport({ width: 360, height: 740 });
+  await sleep(300);
+  const r = await tab.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const out = [];
+    for (const el of document.querySelectorAll("#go-page *")) {
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && b.right > w + 1) out.push(el.tagName.toLowerCase() + "." + el.className + " right=" + Math.round(b.right));
+    }
+    return { w, sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth, out: out.slice(0, 5) };
+  });
+  await tab.setViewport(DESKTOP_SIZE);
+  const bad = [];
+  if (r.sw > r.w + 1 || r.bw > r.w + 1) bad.push("at 360px the page scrolls sideways (scrollWidth " + r.sw + ", body " + r.bw + ", viewport " + r.w + ")");
+  if (r.out.length) bad.push("at 360px these are past the right edge: " + r.out.join("; "));
+  return bad;
+}
+
+async function lwCheckPage(tab, how, theme) {
+  await tab.setViewport(DESKTOP_SIZE);
+  await until(
+    "the " + how + " tab shows the warning page (" + theme.name + ")",
+    30000,
+    () => tab.evaluate(() => !!document.querySelector("main#go-page h1#go-heading")),
+    40,
+    () => tab.evaluate(() => location.href + " " + ((document.body || {}).innerText || "").slice(0, 200)),
+  );
+  const shown = await tab.evaluate(() => document.documentElement.dataset["theme"]);
+  if (shown !== theme.expect) throw new Fail(13, "NOTHEME link warning page (" + how + ") loaded with data-theme=" + shown + ", want " + theme.expect);
+  const bad = await lwPageProblems(tab);
+  if (bad.length) throw new Fail(40, "LINKWARN page (" + how + ", " + theme.name + "): " + bad.join("; "));
+  if (how === "click") {
+    await injectAxe(tab);
+    await axeAA(tab, "link-warning-page", theme.name);
+    await axeContrastAAA(tab, "link-warning-page", theme.name);
+    const ts = await lwTargetSize(tab);
+    console.log("axe link-warning-page " + theme.name + " target-size passed=" + ts.passed + " incomplete=" + ts.incomplete + " violations=" + ts.bad.length);
+    if (ts.bad.length) throw new Fail(40, "LINKWARN target size (WCAG 2.2, 2.5.8) on the page, " + theme.name + ": " + ts.bad.join(" | "));
+    if (ts.passed + ts.incomplete === 0) throw new Fail(40, "LINKWARN the target-size rule examined nothing on the page");
+    const phone = await lwPhoneProblems(tab);
+    if (phone.length) throw new Fail(40, "LINKWARN " + theme.name + ": " + phone.join("; "));
+  }
+}
+
+async function linkWarnSurfaces(page, cdp, browser) {
+  for (const theme of THEMES.slice(0, 2)) {
+    await chooseTheme(page, theme);
+    await openTheLinkWarnMessage(page);
+    const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
+    if (shown !== theme.expect) throw new Fail(13, "NOTHEME link warning reader loaded with data-theme=" + shown + ", want " + theme.expect);
+    const readerBad = await lwReaderProblems(page, cdp);
+    if (readerBad.length) throw new Fail(40, "LINKWARN reader (" + theme.name + "): " + readerBad.join("; "));
+    await injectAxe(page);
+    await axeAA(page, "link-warning-reader", theme.name);
+    await axeContrastAAA(page, "link-warning-reader", theme.name);
+
+    for (const how of ["click", "enter"]) {
+      const tab = await lwOpenLink(page, browser, how, 30000);
+      if (!tab) throw new Fail(40, "LINKWARN " + how + " on the flagged link (" + theme.name + ") did not land on the warning page");
+      try {
+        await lwCheckPage(tab, how, theme);
+        if (how === "click") {
+          // Escape: back to the message, in this tab.
+          await tab.keyboard.press("Escape");
+          await until(
+            "Escape on the warning page returns to the message (" + theme.name + ")",
+            30000,
+            () => tab.evaluate((id) => !document.querySelector("#go-page") && location.hash.indexOf("m=" + id) >= 0 && !!document.querySelector("aside.thread-pane"), FIX.linkWarn.id),
+            40,
+            () => tab.evaluate(() => location.hash + " " + !!document.querySelector("#go-page")),
+          );
+          const focus = await tab.evaluate(() => (document.activeElement ? document.activeElement.tagName + " " + (document.activeElement.className || "") : "none"));
+          console.log("link warning escape " + theme.name + " back at the message; focus is on " + focus.trim() + " (the page opens in its own tab, so focus does not return to the link; reported, not asserted)");
+        }
+      } finally {
+        await tab.close().catch(() => {});
+      }
+      console.log("link warning " + theme.name + " opened by " + how + ": lands on the warning page");
+    }
+  }
+
+  // ---- the in-run negative controls (light) ---------------------------------
+  await chooseTheme(page, THEMES[0]);
+  await openTheLinkWarnMessage(page);
+
+  // 1. The warning signal off: the server leaves the link as the sender wrote it.
+  // The same open-and-land question must say no. The stand-in address is not a web
+  // address, so nothing leaves the browser.
+  const frame = await lwFrame(page);
+  await frame.evaluate((sel) => {
+    const a = document.querySelector(sel);
+    a.setAttribute("href", "about:blank#warning-signal-off");
+    a.setAttribute("data-lw-control", "1");
+  }, LW_LINK);
+  tally.controlsRun += 1;
+  const stray = await lwOpenLink(page, browser, "click", 4000);
+  if (stray) {
+    await stray.close().catch(() => {});
+    throw new Fail(40, "LINKWARN CONTROLPASSED signal-off — a link the server left alone was reported as landing on the warning page");
+  }
+  tally.controlsTripped += 1;
+  console.log("control link-warning-signal-off tripped=yes");
+
+  // 2. A name that replaces the visible words must be reported by the name check.
+  await openTheLinkWarnMessage(page);
+  const frame2 = await lwFrame(page);
+  await frame2.evaluate((sel) => document.querySelector(sel).setAttribute("aria-label", "Open"), LW_LINK);
+  tally.controlsRun += 1;
+  const broken = await lwReaderProblems(page, cdp);
+  if (!broken.some((b) => b.indexOf("aria-label") >= 0 || b.indexOf("computed name") >= 0)) {
+    throw new Fail(40, "LINKWARN CONTROLPASSED link-name — an aria-label replacing the visible words went unseen: " + JSON.stringify(broken));
+  }
+  tally.controlsTripped += 1;
+  console.log("control link-warning-name tripped=yes");
+
+  await chooseTheme(page, THEMES[0]);
+  tally.linkWarn = 1;
 }
 
 async function openTheInvitation(page) {
@@ -10878,6 +11249,8 @@ async function main() {
     await riskyScreenshots(page);
     await rescanOnOpenStep(page);
     await inviteSurfaces(page, cdp);
+    // The link warning page and the reader's note (#418), in light and dark; ends in light.
+    await linkWarnSurfaces(page, cdp, browser);
     await followUpSurfaces(page, cdp);
     // Keys before the phone-width pass, which measures the keys page and the
     // revoke dialog with the keys this step makes (#796).
@@ -11012,6 +11385,8 @@ async function main() {
         (tally.rescan ? "ok" : "NOT-RUN") +
         " key_change=" +
         (tally.keyChange ? "ok" : "NOT-RUN") +
+        " link_warning=" +
+        (tally.linkWarn ? "ok" : "NOT-RUN") +
         " learned_sender=" +
         (tally.learned ? "ok" : "NOT-RUN") +
         " composer_quote=" +
