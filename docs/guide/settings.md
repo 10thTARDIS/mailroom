@@ -67,7 +67,7 @@ Every section of Settings on one page, with where to read more.
 
 **What offline reading keeps:** the last 200 messages you opened, and up to 200 that arrived in the last 14 days, so a reload with no network still shows them.
 
-- New mail is saved Important first: mail from VIPs and Important mail before promotions.
+- New mail is saved Important first: mail from VIPs and Important mail before promotional mail.
 - Encrypted messages are never saved readable. Attachments and remote images are never saved.
 - Anyone who can open this browser profile can read what is saved.
 - Turning the switch off removes it at once. Signing out, or being signed out from **Signed-in devices**, removes it too.

@@ -62,7 +62,7 @@ It could not reach its server. If **Retry** does not help, reload the page. If y
 
 ## Can I read my mail without a connection?
 
-Yes: the mail Mailroom saved on this device. It keeps your last 200 opened messages and up to 200 that arrived in the last 14 days, Important first (mail from VIPs and Important mail before promotions).
+Yes: the mail Mailroom saved on this device. It keeps your last 200 opened messages and up to 200 that arrived in the last 14 days, Important first (mail from VIPs and Important mail before promotional mail).
 
 - With no network, you can reload the page, read those messages and queue actions on them. The page says "Offline: showing mail saved on this device".
 - Encrypted messages are never saved readable. Attachments and remote images are never saved.

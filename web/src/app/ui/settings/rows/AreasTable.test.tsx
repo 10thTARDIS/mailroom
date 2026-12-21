@@ -108,7 +108,7 @@ describe("the Areas table", () => {
 
   it("Fed by is a short read-only line per area, and the grid below the table is always on screen", () => {
     const summaryOf = (id: string): string | null | undefined => host.querySelector(`#area-feeds-${id}`)?.textContent;
-    expect(summaryOf("A1")).toBe("Promotions, Gym");
+    expect(summaryOf("A1")).toBe("Promotional, Gym");
     expect(summaryOf("A2")).toBe("only its own label");
     expect(host.querySelector("table [aria-expanded], table input[type=checkbox][aria-label^='Feeds']")).toBeNull();
     const grid = host.querySelector(".feed-grid") as HTMLElement;
@@ -116,14 +116,14 @@ describe("the Areas table", () => {
     // One row per tab (five) and per label that is not an area's own (two), each choosing ONE area.
     expect(grid.querySelectorAll("select").length).toBe(7);
     expect((named("Area fed by Newsletters") as HTMLSelectElement).value).toBe("A3");
-    expect((named("Area fed by Promotions") as HTMLSelectElement).value).toBe("A1");
+    expect((named("Area fed by Promotional") as HTMLSelectElement).value).toBe("A1");
     expect((named("Area fed by Social") as HTMLSelectElement).value).toBe("");
     // An area's own label is not a row: nothing can be fed to a different area.
     expect([...grid.querySelectorAll(".feed-row-name")].map((n) => n.textContent)).toEqual([
-      "Primary",
+      "Personal",
       "Social",
-      "Promotions",
-      "Updates",
+      "Promotional",
+      "Notifications",
       "Forums",
       "Gym",
       "Newsletters",
@@ -155,7 +155,7 @@ describe("the Areas table", () => {
   });
 
   it("choosing No area takes the feed away and gives it to nobody", async () => {
-    await pick("Area fed by Promotions", "");
+    await pick("Area fed by Promotional", "");
     expect(updateArea).toHaveBeenCalledTimes(1);
     expect(updateArea.mock.calls[0]?.[0]).toBe("A1");
     expect(updateArea.mock.calls[0]?.[1]).toEqual({ tabs: [], labelIds: ["L-GYM"] });
@@ -164,7 +164,7 @@ describe("the Areas table", () => {
   it("a refused move puts the feed back, so it is never left with nobody, and says why", async () => {
     updateArea.mockResolvedValueOnce({ ok: true } as never);
     updateArea.mockResolvedValueOnce({ ok: false, refusal: "no such area" } as never);
-    await pick("Area fed by Promotions", "A3");
+    await pick("Area fed by Promotional", "A3");
     expect(updateArea.mock.calls.map((c) => c[0])).toEqual(["A1", "A3", "A1"]);
     expect(updateArea.mock.calls[2]?.[1]).toEqual({ tabs: ["promotions"], labelIds: ["L-GYM"] });
     expect(host.querySelector(".feed-grid [role=alert]")?.textContent).toContain("no such area");
@@ -219,6 +219,25 @@ describe("the Areas table", () => {
     const confirm = [...document.querySelectorAll("button")].find((b) => b.textContent === "Delete the area") as HTMLElement;
     await click(confirm);
     expect(destroyArea).toHaveBeenCalledWith("A2");
+  });
+
+  it("an area named Promotions fed by the promotions category reads \"Promotional\", never \"Promotions\" (the category and the area do not share a name)", () => {
+    const store = new MailStore(null);
+    store.setSession({ capabilities: {} } as never, "U1");
+    store.putLabels([label("L-P1", "Promotions"), label("L-P2", "Updates")]);
+    store.putAreas(
+      [area("P1", "Promotions", 1, { labelId: "L-P1", tabs: ["promotions"] }), area("P2", "Updates", 2, { labelId: "L-P2", tabs: ["updates", "primary"] })],
+      true,
+    );
+    store.setDeskPreferences(prefs());
+    state = store.getState();
+    flushSync(() => root.render(<AreasBody rules={[]} areaId={null} />));
+    const summaryOf = (id: string): string | null | undefined => host.querySelector(`#area-feeds-${id}`)?.textContent;
+    expect(summaryOf("P1")).toBe("Promotional");
+    expect(summaryOf("P2")).toBe("Personal, Notifications");
+    // The area keeps its own name, and the picker names the category the new way.
+    expect(rows().map((r) => r.querySelector(".setting-area-name")?.textContent)).toEqual(["Promotions", "Updates"]);
+    expect((named("Area fed by Promotional") as HTMLSelectElement).value).toBe("P1");
   });
 
   it("a refusal lands on the row it belongs to", async () => {
