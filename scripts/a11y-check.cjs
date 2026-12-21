@@ -264,6 +264,13 @@
 //                                 Escape not returning to the message; sideways
 //                                 scroll at 360 px; a target under the minimum
 //                                 size; or an in-run negative control staying green
+//    41  SMIME <what>           — the S/MIME notice on an encrypted message (#431),
+//                                 in light and dark: not exactly the wording the
+//                                 app renders, missing, repeated or not a status
+//                                 note, any word of verification or check mark
+//                                 beside it, the smime.p7m download missing, a
+//                                 contrast failure, or an in-run negative
+//                                 control staying green
 //    37  LEARNED <what>         — the sender card's Learned sorting section and
 //                                 Settings' status block (#167): a sentence that
 //                                 is not exactly what the server's answer says,
@@ -337,6 +344,7 @@ const tally = {
   keyChange: 0,
   learned: 0,
   linkWarn: 0,
+  smime: 0,
 };
 let axeVersion = "?";
 
@@ -3388,6 +3396,115 @@ async function linkWarnSurfaces(page, cdp, browser) {
 
   await chooseTheme(page, THEMES[0]);
   tally.linkWarn = 1;
+}
+
+// ---------------------------------------------------------------------------
+// The S/MIME notice on an encrypted message (#431)
+// ---------------------------------------------------------------------------
+
+const SMIME_ENCRYPTED_TEXT =
+  "Encrypted with S/MIME. Mailroom can't open it. Open it in a mail app that has your S/MIME certificate.";
+
+async function openTheSmimeMessage(page) {
+  await load(page, "#/all?m=" + FIX.smime.id);
+  await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
+  await until("the open message is the S/MIME fixture", 30000, () =>
+    page.evaluate((subject) => {
+      const h = document.querySelector("h1.thread-subject");
+      return !!h && h.textContent.indexOf(subject) >= 0;
+    }, FIX.smime.subject),
+  );
+  await until("the S/MIME notice is on screen", 30000, () => page.evaluate(() => !!document.querySelector(".smime-line")), 40);
+}
+
+/** Everything wrong with the S/MIME notice, as sentences (empty = fine). */
+async function smimeProblems(page, cdp) {
+  const bad = [];
+  const info = await page.evaluate(() => {
+    const notes = Array.from(document.querySelectorAll(".smime-line"));
+    const first = notes[0] || null;
+    const status = first ? first.querySelector('[role="status"]') : null;
+    const text = first ? (first.textContent || "").replace(/\s+/g, " ").trim() : "";
+    const pane = ((document.querySelector("aside.thread-pane") || {}).innerText || "").replace(/\s+/g, " ");
+    // A file is listed either as a link or, when the scanner could not read
+    // it (an encrypted S/MIME part cannot be scanned), as a withheld chip with
+    // its own Release control. Both carry .attachment-name.
+    const att = Array.from(document.querySelectorAll("ul.attachments li")).map((li) => {
+      const name = ((li.querySelector(".attachment-name") || {}).textContent || "").trim();
+      const link = !!li.querySelector("a[href]");
+      const held = !!li.querySelector(".attachment-withheld");
+      const release = held && !!li.querySelector(".attachment-withheld button");
+      return { name, link, held, release };
+    });
+    return {
+      count: notes.length,
+      status: status ? (status.textContent || "").trim() : null,
+      text,
+      times: text ? pane.split(text).length - 1 : 0,
+      verifiedWords: /verified|checks out|trusted|signed by|✓|✔|☑/i.test(text),
+      verifiedClass: !!(first && first.querySelector('[class*="verified"],[class*="trusted"],[class*="success"]')),
+      attachments: att,
+    };
+  });
+  if (info.count !== 1) bad.push("the pane has " + info.count + " S/MIME notices, want 1");
+  if (info.count >= 1) {
+    if (info.status !== SMIME_ENCRYPTED_TEXT) bad.push("the notice reads " + JSON.stringify(info.status) + ", want " + JSON.stringify(SMIME_ENCRYPTED_TEXT));
+    if (info.times !== 1) bad.push("the notice's words are on screen " + info.times + " times, want 1");
+    if (info.verifiedWords || info.verifiedClass) bad.push("the notice carries a word, mark or class of verification: " + JSON.stringify(info.text));
+    const ax = await axCDP(cdp, '.smime-line [role="status"]');
+    if (!ax || ax.ignored || ax.role !== "status") bad.push("the accessibility tree does not expose the notice as a status: " + JSON.stringify(ax && { role: ax.role, ignored: ax.ignored }));
+  }
+  // Downloadable means a link, or a withheld chip whose Release button leads to
+  // the download (the scanner's own rule for a file it cannot read).
+  const p7m = info.attachments.find((a) => a.name.indexOf("smime.p7m") >= 0);
+  if (!p7m || !(p7m.link || p7m.release)) bad.push("smime.p7m is not downloadable (no link, and no withheld chip with Release): " + JSON.stringify(info.attachments));
+  return bad;
+}
+
+async function smimeSurfaces(page, cdp) {
+  for (const theme of THEMES.slice(0, 2)) {
+    await chooseTheme(page, theme);
+    await openTheSmimeMessage(page);
+    const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
+    if (shown !== theme.expect) throw new Fail(13, "NOTHEME S/MIME reader loaded with data-theme=" + shown + ", want " + theme.expect);
+    const bad = await smimeProblems(page, cdp);
+    if (bad.length) throw new Fail(41, "SMIME notice (" + theme.name + "): " + bad.join("; "));
+    await injectAxe(page);
+    await axeAA(page, "smime-reader", theme.name);
+    await axeContrastAAA(page, "smime-reader", theme.name);
+    console.log("smime notice " + theme.name + " ok");
+  }
+
+  // ---- the in-run negative controls (light) ---------------------------------
+  await chooseTheme(page, THEMES[0]);
+  await openTheSmimeMessage(page);
+
+  // 1. A notice that claims verification must be reported.
+  await page.evaluate(() => {
+    const p = document.querySelector('.smime-line [role="status"]');
+    p.textContent = "Signed, and the signature is verified.";
+  });
+  tally.controlsRun += 1;
+  const claimed = await smimeProblems(page, cdp);
+  if (!claimed.some((b) => b.indexOf("verification") >= 0)) {
+    throw new Fail(41, "SMIME CONTROLPASSED verified-claim: a notice saying verified went unseen: " + JSON.stringify(claimed));
+  }
+  tally.controlsTripped += 1;
+  console.log("control smime-verified-claim tripped=yes");
+
+  // 2. A missing notice must be reported.
+  await openTheSmimeMessage(page);
+  await page.evaluate(() => document.querySelector(".smime-line").remove());
+  tally.controlsRun += 1;
+  const gone = await smimeProblems(page, cdp);
+  if (!gone.some((b) => b.indexOf("S/MIME notices") >= 0)) {
+    throw new Fail(41, "SMIME CONTROLPASSED missing-notice: a pane with no notice went unseen: " + JSON.stringify(gone));
+  }
+  tally.controlsTripped += 1;
+  console.log("control smime-missing-notice tripped=yes");
+
+  await chooseTheme(page, THEMES[0]);
+  tally.smime = 1;
 }
 
 async function openTheInvitation(page) {
@@ -11251,6 +11368,8 @@ async function main() {
     await inviteSurfaces(page, cdp);
     // The link warning page and the reader's note (#418), in light and dark; ends in light.
     await linkWarnSurfaces(page, cdp, browser);
+    // The S/MIME notice on an encrypted message (#431), in light and dark; ends in light.
+    await smimeSurfaces(page, cdp);
     await followUpSurfaces(page, cdp);
     // Keys before the phone-width pass, which measures the keys page and the
     // revoke dialog with the keys this step makes (#796).
@@ -11387,6 +11506,8 @@ async function main() {
         (tally.keyChange ? "ok" : "NOT-RUN") +
         " link_warning=" +
         (tally.linkWarn ? "ok" : "NOT-RUN") +
+        " smime_notice=" +
+        (tally.smime ? "ok" : "NOT-RUN") +
         " learned_sender=" +
         (tally.learned ? "ok" : "NOT-RUN") +
         " composer_quote=" +

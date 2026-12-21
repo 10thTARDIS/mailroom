@@ -2478,6 +2478,17 @@ components:
             signedAt: { type: string, description: "reason keyExpired only; UTCDate the signature claims it was made." }
             keyExpiredAt: { type: string, description: "reason keyExpired only; UTCDate the signing key expired." }
             validWhenSigned: { type: boolean, description: "reason keyExpired only; signedAt is before keyExpiredAt. Context for wording, never an upgrade to verified: the date is the signer's own claim." }
+        smime:
+          type: [object, "null"]
+          description: |
+            urn:mailroom:pgp revision 2: which S/MIME form the message shows,
+            or null. Requested with the body properties. It is the sender's
+            label, never a verdict: Mailroom does not check S/MIME signatures or
+            open S/MIME mail, and nothing is fetched. There is no verified,
+            signer or trust field. See docs/api/pgp.md.
+          properties:
+            form: { type: string, enum: [signed, encrypted, opaqueSigned] }
+            signaturePartId: { type: [string, "null"], description: "signed only; the partId of the signature part (smime.p7s)." }
         sender: { type: [array, "null"], items: { $ref: "#/components/schemas/EmailAddress" }, description: Present only when body properties were requested. }
         to: { type: [array, "null"], items: { $ref: "#/components/schemas/EmailAddress" } }
         cc: { type: [array, "null"], items: { $ref: "#/components/schemas/EmailAddress" } }

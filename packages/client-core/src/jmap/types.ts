@@ -63,6 +63,21 @@ export const CAP_COMPOSE_SNIPPETS = "urn:mailroom:composesnippets";
  * it could not vouch for before sending it. */
 export const CAP_UNSUBSCRIBE = "urn:mailroom:unsubscribe";
 /**
+ * The S/MIME form of a message (`smime`, urn:mailroom:pgp revision 2, #431).
+ *
+ * - `signed`: multipart/signed with a pkcs7 signature; the body is readable and
+ *   `signaturePartId` names the signature part (smime.p7s).
+ * - `encrypted`: application/pkcs7-mime, enveloped-data or unlabeled.
+ * - `opaqueSigned`: application/pkcs7-mime, signed-data.
+ *
+ * There is no verified state, signer or trust field, on purpose.
+ */
+export interface SmimeInfo {
+  form: "signed" | "encrypted" | "opaqueSigned";
+  signaturePartId?: string | null;
+}
+
+/**
  * What a PGP signature on a message means (`pgpSignature`, #47, #626 section E,
  * ADR-039) - on the message itself, or inside its decrypted entity.
  *
@@ -1964,6 +1979,10 @@ export interface Email {
   /** urn:mailroom:pgp (#47, ADR-039): the verdict on a PGP/MIME signature - on the
    * message, or inside its decrypted entity - or null when unsigned. Body-only. */
   pgpSignature?: PgpSignature | null;
+  /** urn:mailroom:pgp revision 2 (#431): which S/MIME form the message shows, or
+   * null. The sender's label, never a verdict: Mailroom does not check S/MIME
+   * signatures or open S/MIME mail. Body-only. */
+  smime?: SmimeInfo | null;
   /** Mailroom extension (urn:mailroom:attachmentscan, #396/#412): the malware
    * scanner's verdict on every projected part of this message, or `null` for a
    * message with no projected parts (never a signal that everything is clean —
@@ -2179,6 +2198,8 @@ export const EMAIL_BODY_PROPERTIES = [
   "encrypted",
   "decrypted",
   "pgpSignature",
+  // urn:mailroom:pgp revision 2 (#431): the S/MIME form, from the stored bytes.
+  "smime",
   // urn:mailroom:attachmentscan (#396/#412): opt-in, same body-only reasoning —
   // the reading pane is the only surface that shows it, so asking for it on
   // every row scrolled past would cost a batched quarantine-state read nobody

@@ -363,3 +363,32 @@ func signatureTags(raw []byte) []sigTag {
 	}
 	return out
 }
+
+// Signature is what one DKIM-Signature header says about itself: the signing
+// domain, the selector and the signed header names (h=, lower-cased, in order).
+// It is READ from the header; nothing here says the signature is valid.
+type Signature struct {
+	Domain, Selector string
+	Headers          []string
+}
+
+// Signatures returns every DKIM-Signature header of raw in header order. No
+// network is used; it parses text only.
+func Signatures(raw []byte) []Signature {
+	tags := signatureTags(raw)
+	out := make([]Signature, len(tags))
+	for i, t := range tags {
+		out[i] = Signature{Domain: t.domain, Selector: t.selector, Headers: t.headers}
+	}
+	return out
+}
+
+// Covers reports whether the signature's h= lists header (case-insensitive).
+func (s Signature) Covers(header string) bool {
+	for _, h := range s.Headers {
+		if strings.EqualFold(h, header) {
+			return true
+		}
+	}
+	return false
+}

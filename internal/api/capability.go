@@ -116,6 +116,8 @@ var capabilityRevision = map[string]int{
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	capCompose: 2,
+	// 2: Email.smime, the S/MIME form of a message (2.2.0).
+	capPGP: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability

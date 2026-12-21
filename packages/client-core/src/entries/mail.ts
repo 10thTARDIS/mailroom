@@ -9,6 +9,7 @@ export * from "../senderWarnings";
 export * from "../remoteAllows";
 export * from "../pgpSignature";
 export * from "../encryption";
+export * from "../smime";
 export * from "../keyLifecycle";
 export * from "../keyWarnings";
 export * from "../keyImport";
