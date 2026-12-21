@@ -82,6 +82,7 @@ import { releasedNote } from "./viewer/kinds";
 import { useShell } from "./shellContext";
 import { focusMessageListSoon } from "./focusTrap";
 import { UnsubscribePanel } from "./UnsubscribePanel";
+import { BundlePanel } from "./BundlePanel";
 import { bytesText, rowTime } from "./desk/format";
 import { MessageLabels } from "./pane/MessageLabels";
 import { BlobNotice, GuardedBlobLink, useBlobGuard } from "./blobGuard";
@@ -1443,6 +1444,10 @@ export function ThreadPane({
             row: it is a thing you do to a SENDER, not to this message, and the action
             row is where per-message verbs live. */}
         <UnsubscribePanel email={email} />
+        {/* Bundle mail like this / Stop bundling (ADR-065): also about the
+            sender, so it sits beside Unsubscribe, visible rather than in the
+            More menu. */}
+        <BundlePanel email={email} />
         {email.isSnoozed && email.snoozedUntil ? (
           // Say it in the pane, like the mute banner: a message you are reading
           // that is also scheduled to come back is a state worth stating, not

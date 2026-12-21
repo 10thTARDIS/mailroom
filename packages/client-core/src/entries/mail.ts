@@ -28,6 +28,7 @@ export * from "../needsCategory";
 export * from "../categoryTabs";
 export * from "../folderGroups";
 export * from "../desk";
+export * from "../bundles";
 export * from "../ruleIdentity";
 export * from "../ruleFromMessage";
 export * from "../searchQuery";

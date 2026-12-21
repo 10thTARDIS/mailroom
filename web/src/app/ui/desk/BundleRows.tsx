@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// A BUNDLE'S ROWS ON THE INBOX (ADR-065 section 1).
+//
+// An area shown as a bundle has one row per member (a sender or a list) in place
+// of one row per message: who it is, how many are unread, the newest subject and
+// when. Each member then has a second row with its three actions, every one a
+// visible, labeled button: Mark all read, Archive all, Unsubscribe. Nothing hides
+// behind a menu.
+//
+// TWO ROWS, NOT ONE. The virtualised list needs every item exactly one row tall
+// (ui/desk/flatten.ts), and three labeled buttons do not fit beside a name and a
+// subject at 360px. A kind that needs more room becomes two items.
+//
+// THE ACTION LABELS ARE THE ACCESSIBLE NAMES. Three rows of "Archive all" are
+// three buttons a reader cannot tell apart, so each points `aria-describedby` at
+// its member's name instead of changing its own name: the name stays equal to the
+// visible label, and the description says whose it is.
+
+import type { JSX } from "react";
+
+import type { BundleGroup } from "@mailroom/client-core/mail";
+
+import { t, tCount } from "../../i18n";
+import { rowTime } from "./format";
+
+/** The DOM id of a member's name, which its actions are described by. */
+function nameId(group: BundleGroup): string {
+  return `bundle-member-${group.id.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
+}
+
+/** The member's row: a button that shows or hides that member's messages. */
+export function BundleMemberRow({
+  group,
+  expanded,
+  now,
+  onToggle,
+}: {
+  group: BundleGroup;
+  expanded: boolean;
+  now: number;
+  onToggle: () => void;
+}): JSX.Element {
+  const unread = group.unreadIds.length;
+  return (
+    <button
+      type="button"
+      className="bundle-member"
+      aria-expanded={expanded}
+      onClick={onToggle}
+    >
+      <span className="bundle-member-name" id={nameId(group)}>
+        {group.name}
+      </span>
+      <span className="bundle-member-unread">
+        {unread > 0 ? tCount("bundle.unread", unread) : t("bundle.allRead")}
+      </span>
+      <span className="bundle-member-subject">{group.newestSubject || t("list.noSubject")}</span>
+      <span className="bundle-member-time">{rowTime(group.newestAt, now)}</span>
+    </button>
+  );
+}
+
+/** The member's three actions. Unsubscribe is the existing affordance: it opens
+ * a dialog that explains and asks, and never acts on its own. */
+export function BundleMemberActions({
+  group,
+  onMarkRead,
+  onArchive,
+  onUnsubscribe,
+}: {
+  group: BundleGroup;
+  onMarkRead: () => void;
+  onArchive: () => void;
+  onUnsubscribe: () => void;
+}): JSX.Element {
+  const by = nameId(group);
+  return (
+    <div className="bundle-actions">
+      <button
+        type="button"
+        className="button"
+        aria-describedby={by}
+        disabled={group.unreadIds.length === 0}
+        onClick={onMarkRead}
+      >
+        {t("bundle.markAllRead")}
+      </button>
+      <button type="button" className="button" aria-describedby={by} onClick={onArchive}>
+        {t("bundle.archiveAll")}
+      </button>
+      <button type="button" className="button" aria-describedby={by} onClick={onUnsubscribe}>
+        {t("unsubscribe.open")}
+      </button>
+    </div>
+  );
+}
+
+/** Said once when a bundle's pages are not all loaded: the rows count what is
+ * loaded, and the actions act on the same. */
+export function BundlePartialNote({ loaded, total }: { loaded: number; total: number }): JSX.Element {
+  return <p className="bundle-partial">{t("bundle.partial", { loaded, total })}</p>;
+}

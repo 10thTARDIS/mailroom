@@ -97,6 +97,7 @@
 .desk-preview 5.1 the desk row's preview text, including on a hovered row (--bg-hover)
 .desk-alias 5.1 the desk row's "arrived at" alias, including on a hovered row
 .desk-time 5.1 the desk row's time, including on a hovered row
+.bundle-member-time 5.1 a bundle row's time, the same decision as the message row's (.desk-time)
 .sender 5.1 a READ message-list row's sender (unread is --fg), including on a hovered row
 .subject 5.1 a READ message-list row's subject, including on a hovered row
 .preview 5.1 the message-list row's preview text, including on a hovered row

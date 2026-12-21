@@ -19,6 +19,7 @@
 // nothing that knows a pixel.
 
 import type { Id } from "@mailroom/client-core/jmap";
+import type { BundleGroup } from "@mailroom/client-core/mail";
 
 /**
  * One drawn row of the desk, whatever kind of thing it is.
@@ -54,7 +55,17 @@ export type DeskItem =
    * space below the one line. Not a control that opens anything: the rows are
    * there already. */
   | { kind: "drawer"; areaId: Id }
-  | { kind: "empty"; view: string };
+  | { kind: "empty"; view: string }
+  /** A BUNDLE'S ROW (ADR-065): one member, in place of that member's messages.
+   * `group` is the member's id (`BundleGroup.id`); the group itself is on the
+   * section. `expanded` is whether the member's messages follow it. */
+  | { kind: "member"; section: string; group: string; expanded: boolean }
+  /** The member's three actions, on a row of their own: a row is one height, and
+   * three labeled buttons do not fit beside a name and a subject at 360px. */
+  | { kind: "memberActions"; section: string; group: string }
+  /** Said once per bundle whose pages are not all loaded: the rows count what is
+   * loaded, not what the server holds (bundles.ts bundleCoverage). */
+  | { kind: "bundlePartial"; section: string; loaded: number; total: number };
 
 /** One surface section — an area's, or Needs sorting's (`areaId: null`) — as
  * the store currently has it. */
@@ -70,6 +81,16 @@ export interface SectionView {
   /** What the label prints (Area/getSummary through desk.areaCounts). */
   count: number;
   error: string | null;
+  /** Set for a bundle (ADR-065): the section is drawn as one row per member. Its
+   * `ids` are then the bundle's WHOLE mail, the part above the line and the part
+   * in the drawer together, since a bundle has no Important / Not important
+   * line; `total` is the two totals added. */
+  bundle?: {
+    groups: BundleGroup[];
+    /** The section "Show more" should grow: the first of the two that is not
+     * fully loaded, or null when both are. */
+    moreKey: string | null;
+  };
 }
 
 /** One area's drawer. Its rows are fetched when the tab that shows it is
@@ -99,6 +120,14 @@ export interface DeskModel {
   sections: SectionView[];
   /** The drawers the tab shows, in area order. Empty on Needs sorting. */
   drawers: DrawerView[];
+  /** The members whose messages are shown under their row, as
+   * `${section}|${group}` (`expandedKey`). */
+  expanded?: ReadonlySet<string>;
+}
+
+/** The key `DeskModel.expanded` holds for one member of one section. */
+export function expandedKey(section: string, group: string): string {
+  return `${section}|${group}`;
 }
 
 /**
@@ -153,6 +182,34 @@ export function flatten(model: DeskModel): DeskItem[] {
         items.push({ kind: "error", section: section.key, message: section.error });
         continue;
       }
+      if (section.bundle) {
+        for (const group of section.bundle.groups) {
+          const expanded = model.expanded?.has(expandedKey(section.key, group.id)) ?? false;
+          items.push({ kind: "member", section: section.key, group: group.id, expanded });
+          items.push({ kind: "memberActions", section: section.key, group: group.id });
+          if (expanded) {
+            for (const id of group.ids) {
+              items.push({ kind: "row", id, section: section.key, below: false });
+            }
+          }
+        }
+        if (section.ids.length < section.total) {
+          items.push({
+            kind: "bundlePartial",
+            section: section.key,
+            loaded: section.ids.length,
+            total: section.total,
+          });
+          if (section.bundle.moreKey !== null) {
+            items.push({
+              kind: "more",
+              section: section.bundle.moreKey,
+              remaining: section.total - section.ids.length,
+            });
+          }
+        }
+        continue;
+      }
       for (const id of section.ids) {
         items.push({ kind: "row", id, section: section.key, below: false });
       }
@@ -171,7 +228,10 @@ export function flatten(model: DeskModel): DeskItem[] {
   }
 
   const single = !labelled && model.drawers.length === 1 ? (model.drawers[0] as DrawerView) : null;
-  items.push({ kind: "line", areaId: single ? single.areaId : null });
+  // A bundle on its own tab has no line: Important / Not important does not
+  // apply inside a bundle (ADR-065 section 1).
+  const bundleOnly = !labelled && model.sections.length === 1 && model.sections[0]?.bundle !== undefined;
+  if (!bundleOnly) items.push({ kind: "line", areaId: single ? single.areaId : null });
 
   for (const drawer of model.drawers) {
     const has = drawer.ids.length > 0 || drawer.error !== null || drawer.count > 0;

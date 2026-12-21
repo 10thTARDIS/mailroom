@@ -183,6 +183,14 @@
 #                                 generated script off screen, a disclosure, or
 #                                 Save with no visible outcome. The lane has no
 #                                 ManageSieve server: only the refusal is run.
+#    42  BUNDLE                 — the bundle on the Inbox (ADR-065), in light and
+#                                 dark, at 360 px and at desktop width: not one
+#                                 row per member, a line inside the bundle, a row
+#                                 action without a visible label equal to its
+#                                 accessible name or not reachable by Tab, the
+#                                 member's messages not shown on open, sideways
+#                                 scroll at 360 px, a contrast failure, or an
+#                                 in-run negative control staying green
 #    41  SMIME                  — the S/MIME notice on an encrypted message
 #                                 (#431), in light and dark: wording not exactly
 #                                 the app's, missing or repeated, any word or
@@ -840,6 +848,29 @@ docker cp "$WORK_HOST/smime/smime.eml" "$DV:/tmp/smime.eml" >/dev/null
 docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/smime.eml"
 echo "delivered the S/MIME message into $TESTUSER Archive"
 
+# --- TWO MESSAGES FROM ONE SENDER, FOR THE BUNDLE ROWS, filed in ARCHIVE ------
+# The bundle step (exit 42) makes a bundle holding this sender and brings these
+# two messages onto the Inbox through the app's own calls, then puts everything
+# back. They are filed in Archive so no desk count above changes before then.
+mkdir -p "$WORK/bundle"
+for n in first second; do
+  if [ "$n" = first ]; then day="Mon, 07 Sep 2026 11:10:00 +0000"; else day="Mon, 07 Sep 2026 11:20:00 +0000"; fi
+  cat > "$WORK/bundle/bundle-$n.eml" <<BUNDLEEML
+From: Bundle Sender <bundle-sender@example.org>
+To: Reader <$TESTUSER>
+Subject: Bundle fixture: $n
+Message-ID: <a11y-bundle-$n@example.test>
+Date: $day
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Synthetic bundle fixture message ($n).
+BUNDLEEML
+  docker cp "$WORK_HOST/bundle/bundle-$n.eml" "$DV:/tmp/bundle-$n.eml" >/dev/null
+  docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/bundle-$n.eml"
+done
+echo "delivered the two bundle fixture messages into $TESTUSER Archive"
+
 # --- A THREAD WITH A FOLDED MESSAGE (#759), filed in ARCHIVE -----------------
 # The pane folds every READ message that is not the one opened, so the fixture
 # below marks the first of these two read and the check opens the second. It
@@ -1430,6 +1461,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     process.exit(5);
   }
 
+  // ---- the two bundle messages, in Archive ---------------------------------
+  // Waited for like the S/MIME message. They are the same sender, so one member
+  // holds both; the browser stage brings them onto the Inbox and bundles them.
+  let bundleFirst = null;
+  let bundleSecond = null;
+  for (const t0 = Date.now(); !(bundleFirst && bundleSecond); ) {
+    const [bq] = await jmap([["Email/query", { accountId, filter: {}, limit: 80 }, "bq"]]);
+    const [bg] = await jmap([
+      ["Email/get", { accountId, ids: bq[1].ids || [], properties: ["subject", "mailboxIds"] }, "bg"],
+    ]);
+    const list = bg[1].list || [];
+    bundleFirst = list.find((m) => m.subject === "Bundle fixture: first") || null;
+    bundleSecond = list.find((m) => m.subject === "Bundle fixture: second") || null;
+    if (bundleFirst && bundleSecond) break;
+    if (Date.now() - t0 > 120000) {
+      console.log("NOFIXTURE the two bundle messages never synced from Archive");
+      process.exit(5);
+    }
+    await sleep(2000);
+  }
+
   // ---- the folded thread (#759), in Archive -------------------------------
   // Waited for like the held message. The FIRST message is marked read through
   // Email/set, so the pane opened on the second folds it; the check asserts
@@ -1798,6 +1850,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     invite: { id: invite.id, subject: invite.subject, title: "Accessibility review" },
     linkWarn: { id: linkWarn.id, subject: linkWarn.subject, linkText: "Review your account", plainText: "Example website" },
     smime: { id: smimeMsg.id, subject: smimeMsg.subject },
+    bundle: {
+      address: "bundle-sender@example.org",
+      name: "Bundle fixture",
+      first: { id: bundleFirst.id, subject: bundleFirst.subject, mailboxIds: bundleFirst.mailboxIds },
+      second: { id: bundleSecond.id, subject: bundleSecond.subject, mailboxIds: bundleSecond.mailboxIds },
+    },
     folded: { openId: fold2.id, foldedId: fold1.id, subject: fold2.subject },
     newsletter: { id: newsletter.id, subject: newsletter.subject },
     risky,

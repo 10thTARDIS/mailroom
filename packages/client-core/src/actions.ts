@@ -46,6 +46,9 @@ import type {
   RuleApplyResult,
   RuleCondition,
   RuleInduceResult,
+  AreaMember,
+  AreaMemberMovePreview,
+  AreaMemberMoveResult,
   AreaRuleSuggestion,
   LearnedSender,
   LearnedSortingStatus,
@@ -2852,6 +2855,81 @@ export class MailActions {
       return await this.client.areaRuleSuggestion({ accountId, areaId, address });
     } catch {
       return null;
+    }
+  }
+
+  // -- bundles (ADR-065) ------------------------------------------------------
+
+  /**
+   * Makes a bundle holding one member: an `Area/set` create with
+   * `presentation: "bundle"`. Refusals come back on the result, as for
+   * `createArea`.
+   */
+  async createBundle(name: string, member: AreaMember): Promise<AreaWrite> {
+    const accountId = this.store.getState().accountId;
+    const trimmed = name.trim();
+    if (trimmed === "") return { ok: false, refusal: "A bundle needs a name." };
+    try {
+      const res = await this.client.areaSet({
+        accountId,
+        create: { new: { name: trimmed, presentation: "bundle", members: [member] } },
+      });
+      const refusal = res.notCreated?.["new"];
+      if (refusal) return { ok: false, refusal: describeSetError(refusal, "Refused") };
+      const created = (res.created?.["new"] ?? null) as Area | null;
+      if (!created) return { ok: false, refusal: "The server did not say the bundle was created." };
+      await this.refreshAreas();
+      return { ok: true, refusal: null, area: created };
+    } catch (err) {
+      this.events.onError?.(describeError(err, "Could not create the bundle"));
+      return { ok: false, refusal: null };
+    }
+  }
+
+  /**
+   * Adds or removes ONE member. `members` is replace-all server-side, so this
+   * reads the set the store holds, changes one entry and sends the whole set;
+   * sending only the changed member would remove every other one.
+   */
+  async setBundleMember(areaId: Id, member: AreaMember, present: boolean): Promise<AreaWrite> {
+    const area = this.store.getState().areas[areaId];
+    if (!area) return { ok: false, refusal: "That bundle no longer exists." };
+    const rest = (area.members ?? []).filter((m) => !(m.kind === member.kind && m.key === member.key));
+    const members = present ? [...rest, member] : rest;
+    return this.updateArea(areaId, { members });
+  }
+
+  /** How many earlier messages adding `member` to the bundle would move. Null on
+   * any failure: it is a question asked after a write that already succeeded, so
+   * a failure is not an error toast. */
+  async previewMemberMove(areaId: Id, member: AreaMember): Promise<AreaMemberMovePreview | null> {
+    const accountId = this.store.getState().accountId;
+    try {
+      return await this.client.areaPreviewMemberMove({ accountId, areaId, member });
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Moves the member's earlier mail into the bundle, expecting the count the user
+   * was shown. `stale` means the count changed since: nothing moved, and the
+   * caller reports again and asks again. Any other failure toasts.
+   */
+  async moveMemberMail(
+    areaId: Id,
+    member: AreaMember,
+    expectMove: number,
+  ): Promise<{ result: AreaMemberMoveResult | null; stale: boolean }> {
+    const accountId = this.store.getState().accountId;
+    try {
+      const result = await this.client.areaMoveMemberMail({ accountId, areaId, member, expectMove });
+      void this.sync.refreshDesk();
+      return { result, stale: false };
+    } catch (err) {
+      if (err instanceof JmapMethodError && err.type === "stateMismatch") return { result: null, stale: true };
+      this.events.onError?.(describeError(err, "Could not move the earlier messages"));
+      return { result: null, stale: false };
     }
   }
 

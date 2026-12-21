@@ -3,7 +3,7 @@
 
 Mailroom sorts your Inbox into areas and puts the Important mail in each area first.
 
-**On this page:** [The Inbox](#the-inbox) · [Areas](#areas) · [The line](#move-the-line) · [Drawers](#drawers) · [Starred](#starred) · [Follow-ups](#follow-ups) · [Day-one setup](#day-one-setup)
+**On this page:** [The Inbox](#the-inbox) · [Areas](#areas) · [The line](#move-the-line) · [Drawers](#drawers) · [Bundles](#bundles) · [Starred](#starred) · [Follow-ups](#follow-ups) · [Day-one setup](#day-one-setup)
 
 ## The Inbox
 
@@ -86,6 +86,40 @@ The line, or the drawer's heading, says how long its mail waits ("archives after
 - Set how long each area waits in Settings → **Sorting** → **Areas and drawers**: **Drawer archives after** in the area's row, or **Default drawer period** above the table.
 
 If you see "Auto-archive is off", drawers do not archive by themselves, whatever their periods say. Choosing a drawer period in [Day-one setup](#day-one-setup) turns auto-archive on; your operator can turn it on too.
+
+## Bundles
+
+A bundle is an area that groups newsletters and similar mail by sender, so you read them in one place. A bundle shows one row for each sender or mailing list instead of one row for each message.
+
+Each row shows:
+
+- who it is from, or the name of the mailing list;
+- how many messages are unread;
+- the subject and time of the newest message.
+
+A bundle has no Important and Not important line, because the bundle is already where mail that can wait goes. Open a row to see that sender's messages, and open a message as usual.
+
+**Row actions.** Under each row are three buttons:
+
+- **Mark all read** marks that sender's unread messages as read.
+- **Archive all** archives that sender's messages.
+- **Unsubscribe** opens the same unsubscribe window as the message view. It explains that unsubscribing tells the sender your address is real, and it does nothing until you choose a way to unsubscribe. If the sender's newest message has no unsubscribe link, the window says so.
+
+Mark all read and Archive all offer **Undo**.
+
+If a bundle holds more messages than the Inbox has loaded, a line above **Show more** says how many are loaded. The counts and the two actions cover only those messages until you load the rest.
+
+**Bundle a sender.** Open a message and choose **Bundle mail like this**. Pick a bundle, or make a new one by choosing **A new bundle** and naming it. From then on, new mail from that sender, or from that mailing list if the message came from one, goes to the bundle. Mailroom then asks "Move the 34 earlier messages too?" with the real count. Choose **Move** to move them, or **Not now** to leave them where they are. Messages you filed in another area yourself stay there.
+
+To take a sender out, open one of its messages and choose **Stop bundling**.
+
+**Set up bundles in Settings.** Go to Settings → **Sorting** → **Areas and drawers** → **Bundles**. For each area you can:
+
+- choose whether it shows as a **List** or a **Bundle**. A bundle that still has senders in it cannot go back to a list. Remove its senders first;
+- turn **Notify me** on or off for a bundle. It is off by default, so a bundle does not buzz your phone. A sender you marked as VIP always notifies;
+- see the senders and lists in a bundle, **Remove** one, or add one by typing its address or its mailing list ID.
+
+A sender or list can be in only one bundle. Your block list and your own rules win over a bundle, so a blocked sender's mail never goes into one.
 
 ## Starred
 
