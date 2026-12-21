@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 2
+revision: 3
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -23,6 +23,7 @@ without reading the compatibility rules (`compatibility.md`).
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.1.0 | `DeskPreferences.archiveMarksRead`. |
+| 3 | 2.2.0 | `Area.presentation`, `Area.notify` and `Area.members` (bundles), and the same three in `Area/set`. |
 
 ## Capability object
 
@@ -43,7 +44,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 1, "stability": "experimental"
+  "getDesk": true, "revision": 3, "stability": "experimental"
 }
 ```
 
@@ -87,7 +88,8 @@ Returns areas in Inbox order.
 ["Area/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:30",
   "list": [ { "id": "01J0EXAMPLEAREA00000001", "name": "Family", "position": 0,
     "labelId": "01J0EXAMPLELABEL000000010", "tabs": [], "labelIds": [],
-    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false } ],
+    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false,
+    "presentation": "list", "notify": false, "members": [] } ],
   "notFound": [] }, "a1"]
 ```
 
@@ -115,8 +117,8 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 |---|---|---|---|
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails the whole call with `stateMismatch` when it is not the current state. |
-| `create` | Id[object] | no | Creation id to an area. `name` is required; `position` defaults to after the last area; `labelId` reuses an existing label as the area's own label (absent: a new one named like the area is made); `tabs` and `labelIds` give extra feeds; `autoArchive` defaults to `true`; `autoArchiveDays` positive or `null`; `hiddenFromRail` defaults to `false`. |
-| `update` | Id[PatchObject] | no | Area id to a patch of `name`, `position`, `tabs`, `labelIds`, `autoArchive`, `autoArchiveDays` (positive integer or `null`), `hiddenFromRail`. `tabs` and `labelIds` replace the whole set of that kind; the other kind is kept when only one is sent. `id` and `labelId` are immutable. |
+| `create` | Id[object] | no | Creation id to an area. `name` is required; `position` defaults to after the last area; `labelId` reuses an existing label as the area's own label (absent: a new one named like the area is made); `tabs` and `labelIds` give extra feeds; `autoArchive` defaults to `true`; `autoArchiveDays` positive or `null`; `hiddenFromRail` defaults to `false`; `presentation` is `"list"` (default) or `"bundle"`; `notify` defaults to `false`; `members` is an array of `{ kind, key }` and needs `presentation: "bundle"`. |
+| `update` | Id[PatchObject] | no | Area id to a patch of `name`, `position`, `tabs`, `labelIds`, `autoArchive`, `autoArchiveDays` (positive integer or `null`), `hiddenFromRail`, `presentation`, `notify`, `members`. `tabs` and `labelIds` replace the whole set of that kind; the other kind is kept when only one is sent. `members` replaces the whole member set too (the same rule, so a client holds the set from `Area/get`, and `ifInState` guards a lost update); sending the set it already has changes nothing. `id` and `labelId` are immutable. |
 | `destroy` | Id[] | no | Area ids to destroy. |
 
 **Response:** the `/set` shape described in Conventions; `created` maps creation ids to Area objects.
@@ -125,7 +127,7 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 
 | Type | When |
 |---|---|
-| `invalidProperties` | A missing or empty `name`; a `name` over 64 characters or with disallowed characters, or already used (`properties: ["name"]`); a `labelId` that is not a valid id, names no label of the user (`properties: ["labelId"]`), or is already another area's own label; a `tabs` entry that is not a tab value (see Vocabularies); a `labelIds` entry that is invalid, unknown, or the area's own label; a tab or label already feeding another area (`properties` names `tabs` or `labelIds`); `autoArchiveDays` not a positive integer or `null`; a value of the wrong type; an unknown property in a patch; `id` or `labelId` in a patch. |
+| `invalidProperties` | A missing or empty `name`; a `name` over 64 characters or with disallowed characters, or already used (`properties: ["name"]`); a `labelId` that is not a valid id, names no label of the user (`properties: ["labelId"]`), or is already another area's own label; a `tabs` entry that is not a tab value (see Vocabularies); a `labelIds` entry that is invalid, unknown, or the area's own label; a tab or label already feeding another area (`properties` names `tabs` or `labelIds`); `autoArchiveDays` not a positive integer or `null`; a `presentation` that is neither `"list"` nor `"bundle"`, or a bundle that still holds members becoming a list (`properties: ["presentation"]`); a `members` value that is not an array of `{ kind, key }`, a `kind` other than `list` or `address`, a key that is empty, over 320 characters, contains whitespace, is not an address (kind `address`), more than 2000 members, members on an area whose `presentation` is not `"bundle"`, or a key already in another bundle (all `properties: ["members"]`); a value of the wrong type; an unknown property in a patch; `id` or `labelId` in a patch. |
 | `invalidPatch` | A patch that is not a JSON object. |
 | `notFound` | An update or destroy target that does not exist. |
 | `forbidden` | The store refused for another reason; the description says why. The code does not enumerate these. |
@@ -141,7 +143,8 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 ["Area/set", { "accountId": "01J0EXAMPLEUSER000000000A", "oldState": "s:30", "newState": "s:32",
   "created": { "k1": { "id": "01J0EXAMPLEAREA00000003", "name": "Family", "position": 2,
     "labelId": "01J0EXAMPLELABEL000000011", "tabs": ["social"], "labelIds": [],
-    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false } },
+    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false,
+    "presentation": "list", "notify": false, "members": [] } },
   "updated": { "01J0EXAMPLEAREA00000002": null }, "destroyed": [],
   "notCreated": {}, "notUpdated": {}, "notDestroyed": {} }, "a3"]
 ```
@@ -870,8 +873,20 @@ Starts undoing a finished setup run. The run's `status` becomes `undoing`, then 
 | `autoArchive` | Boolean | no | Whether this area's drawer is swept at all. |
 | `autoArchiveDays` | Int or null | no | The drawer's dwell period in days; `null` means the user's `drawerDefaultDays`. It is a period, never an off switch. |
 | `hiddenFromRail` | Boolean | no | Whether the area is left out of the navigation rail. |
+| `presentation` | String | no | How the area is shown: `"list"` (the default) or `"bundle"` (one row per member). Placement, counts and the resolved area are the same either way. A client that does not know a value shows the area as an ordinary one. |
+| `notify` | Boolean | no | A bundle's own notification setting, `false` by default. Stored and returned for every area; only a bundle uses it. |
+| `members` | AreaMember[] | no | The senders and lists a bundle holds, ordered by `kind` then `key`. Always present, empty unless `presentation` is `"bundle"`. |
 
-A tab or label feeds at most one area.
+A tab or label feeds at most one area. A key (an `AreaMember`) is in at most one bundle.
+
+### AreaMember
+
+| Property | Type | Description |
+|---|---|---|
+| `kind` | String | `list` (a mailing list) or `address` (a From address). |
+| `key` | String | For `list`, the list key: the id inside the last `<...>` of the List-Id header (or the whole value), lower-cased, `@` as `.`, with outer dots, angle brackets and `*` trimmed. For `address`, the lower-cased address. The server normalizes what it is sent and returns the normalized form, so `"<News.Example.com>"` is stored as `"news.example.com"`. This is the key the clean-up assistant ranks senders by. |
+
+Adding or removing members changes the Area, so it appears in `Area/changes` as one `updated` entry however many members changed, and a patch that changes nothing appears as none.
 
 ### SummaryRow
 

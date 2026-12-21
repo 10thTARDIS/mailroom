@@ -57,6 +57,12 @@ func areaObject(v store.AreaView) map[string]any {
 	if v.AutoArchiveDays != nil {
 		autoArchiveDays = *v.AutoArchiveDays
 	}
+	// members is always present, possibly empty, never null (a bundle's set; a
+	// list area holds none). Ordered by kind then key.
+	members := make([]map[string]string, 0, len(v.Members))
+	for _, m := range v.Members {
+		members = append(members, map[string]string{"kind": string(m.Kind), "key": m.Key})
+	}
 	return map[string]any{
 		"id":       v.ID.String(),
 		"name":     v.Name,
@@ -71,7 +77,39 @@ func areaObject(v store.AreaView) map[string]any {
 		"autoArchive":     v.AutoArchive,
 		"autoArchiveDays": autoArchiveDays,
 		"hiddenFromRail":  v.HiddenFromRail,
+		// presentation and notify are the bundle properties (ADR-065): how the
+		// area is shown, and whether a bundle notifies (stored for every area,
+		// read only for a bundle). members is a bundle's membership.
+		"presentation": v.Presentation,
+		"notify":       v.Notify,
+		"members":      members,
 	}
+}
+
+// areaMemberArg is one entry of `members` in a create or update.
+type areaMemberArg struct {
+	Kind *string `json:"kind"`
+	Key  *string `json:"key"`
+}
+
+// parseAreaMembers parses a `members` value into store members. Normalization
+// and validation of the keys themselves is the store's (store.NormalizeAreaMember),
+// so the one rule is applied to every writer.
+func parseAreaMembers(raw json.RawMessage) ([]store.AreaMember, *SetError) {
+	var args []areaMemberArg
+	if err := json.Unmarshal(raw, &args); err != nil || args == nil {
+		return nil, &SetError{Type: setInvalidProps,
+			Description: "members must be an array of {kind, key} objects", Properties: []string{"members"}}
+	}
+	out := make([]store.AreaMember, 0, len(args))
+	for _, m := range args {
+		if m.Kind == nil || m.Key == nil {
+			return nil, &SetError{Type: setInvalidProps,
+				Description: "each member needs a kind and a key", Properties: []string{"members"}}
+		}
+		out = append(out, store.AreaMember{Kind: store.AreaMemberKind(*m.Kind), Key: *m.Key})
+	}
+	return out, nil
 }
 
 // ---- Area/get ---------------------------------------------------------
@@ -160,6 +198,12 @@ type areaCreate struct {
 	AutoArchive     *bool `json:"autoArchive"`
 	AutoArchiveDays *int  `json:"autoArchiveDays"`
 	HiddenFromRail  *bool `json:"hiddenFromRail"`
+	// Presentation ("list" by default or "bundle"), Notify (false by default) and
+	// Members are the bundle properties (ADR-065); Members is raw so a malformed
+	// entry is refused naming `members` rather than failing the whole decode.
+	Presentation *string         `json:"presentation"`
+	Notify       *bool           `json:"notify"`
+	Members      json.RawMessage `json:"members"`
 }
 
 // validateAreaFeeds parses and validates a create/update's `tabs` and
@@ -259,6 +303,13 @@ func areaStoreSetError(err error) *SetError {
 	if errors.Is(err, store.ErrAreaLabelTaken) {
 		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"labelId"}}
 	}
+	if errors.Is(err, store.ErrAreaMemberTaken) || errors.Is(err, store.ErrAreaMemberInvalid) ||
+		errors.Is(err, store.ErrAreaMembersNeedBundle) {
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"members"}}
+	}
+	if errors.Is(err, store.ErrAreaPresentationInvalid) || errors.Is(err, store.ErrAreaBundleHasMembers) {
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"presentation"}}
+	}
 	return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"name", "labelId"}}
 }
 
@@ -352,6 +403,19 @@ func createArea(ctx context.Context, tx *store.UserTx, raw json.RawMessage, next
 	if c.HiddenFromRail != nil {
 		row.HiddenFromRail = *c.HiddenFromRail
 	}
+	if c.Presentation != nil {
+		row.Presentation = *c.Presentation
+	}
+	if c.Notify != nil {
+		row.Notify = *c.Notify
+	}
+	if len(c.Members) > 0 {
+		members, serr := parseAreaMembers(c.Members)
+		if serr != nil {
+			return nil, ulid.ULID{}, serr
+		}
+		row.Members = members
+	}
 
 	feeds, serr := validateAreaFeeds(ctx, tx, c.Tabs, c.LabelIDs, ownLabel)
 	if serr != nil {
@@ -378,6 +442,11 @@ func createArea(ctx context.Context, tx *store.UserTx, raw json.RawMessage, next
 // message in the area is applying that label), so repointing it would
 // silently change what "this area" means to a client already syncing it —
 // making a new area is how you use a different label.
+//
+// `members` is REPLACE-ALL too, the same shape as `tabs` and `labelIds`: the
+// client already holds the whole set from Area/get, `ifInState` guards a lost
+// update, and one rule (the whole set) is easier to document and test than a
+// second add/remove vocabulary. Only a bundle may have members.
 //
 // `tabs`/`labelIds` are REPLACE-ALL when either is present in the patch: the
 // one not mentioned keeps its current value (read fresh, since a batch update
@@ -458,6 +527,27 @@ func updateArea(ctx context.Context, tx *store.UserTx, id ulid.ULID, raw json.Ra
 					Description: "hiddenFromRail must be a boolean", Properties: []string{"hiddenFromRail"}}
 			}
 			p.HiddenFromRail = &b
+		case "presentation":
+			var str string
+			if err := json.Unmarshal(val, &str); err != nil {
+				return &SetError{Type: setInvalidProps,
+					Description: "presentation must be \"list\" or \"bundle\"", Properties: []string{"presentation"}}
+			}
+			p.Presentation = &str
+		case "notify":
+			var b bool
+			if err := json.Unmarshal(val, &b); err != nil {
+				return &SetError{Type: setInvalidProps,
+					Description: "notify must be a boolean", Properties: []string{"notify"}}
+			}
+			p.Notify = &b
+		case "members":
+			members, serr := parseAreaMembers(val)
+			if serr != nil {
+				return serr
+			}
+			p.SetMembers = true
+			p.Members = members
 		case "id", "labelId":
 			return &SetError{Type: setInvalidProps,
 				Description: key + " is immutable: an area's own label is its identity; " +

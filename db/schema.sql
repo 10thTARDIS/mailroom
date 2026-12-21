@@ -3791,7 +3791,14 @@ CREATE TABLE app.areas (
   -- Whether this drawer auto-archives at all (migration 00048, #443), default
   -- ON. Declared LAST to match ALTER TABLE ... ADD COLUMN's append order —
   -- migrate-check diffs the two schemas column-for-column, order included.
-  auto_archive      boolean NOT NULL DEFAULT true
+  auto_archive      boolean NOT NULL DEFAULT true,
+  -- How the area is shown (migration 00116, ADR-065): 'list' or 'bundle'. Also
+  -- declared in ADD COLUMN order.
+  presentation      text NOT NULL DEFAULT 'list'
+    CONSTRAINT areas_presentation CHECK (presentation IN ('list', 'bundle')),
+  -- Whether a bundle notifies (ADR-065 section 4); stored for every area, read
+  -- only for a bundle.
+  notify            boolean NOT NULL DEFAULT false
 );
 CREATE UNIQUE INDEX areas_user_lower_name ON app.areas (user_id, lower(name));
 ALTER TABLE app.areas ENABLE ROW LEVEL SECURITY;
@@ -3821,6 +3828,27 @@ CREATE INDEX area_feeds_area ON app.area_feeds (user_id, area_id);
 ALTER TABLE app.area_feeds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.area_feeds FORCE ROW LEVEL SECURITY;
 CREATE POLICY area_feeds_isolation ON app.area_feeds
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+-- Who a bundle holds (migration 00116, ADR-065 section 2): the normalized list
+-- key or the lower-cased From address. A key belongs to at most one bundle per
+-- user (area_members_once, which is also the ingest lookup). A member is part
+-- of the owning Area object: the store appends that Area's change_log row, and
+-- app.object_type has no 'AreaMember' value. Inserted and deleted, never edited.
+CREATE TABLE app.area_members (
+  user_id    app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  area_id    app.ulid NOT NULL REFERENCES app.areas(id) ON DELETE CASCADE,
+  key_kind   text NOT NULL CONSTRAINT area_members_kind CHECK (key_kind IN ('list', 'address')),
+  key        text NOT NULL CONSTRAINT area_members_key CHECK (key <> '' AND length(key) <= 320),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, area_id, key_kind, key),
+  CONSTRAINT area_members_once UNIQUE (user_id, key_kind, key)
+);
+ALTER TABLE app.area_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.area_members FORCE ROW LEVEL SECURITY;
+CREATE POLICY area_members_isolation ON app.area_members
   FOR ALL TO mailroom_app
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
@@ -5419,6 +5447,9 @@ GRANT SELECT, INSERT ON app.learned_sender_events TO mailroom_app;
 -- when the setting goes off.
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.attachment_text TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.mdn_events TO mailroom_app;
+
+-- Bundle members (migration 00116): inserted and deleted, never edited.
+GRANT SELECT, INSERT, DELETE ON app.area_members TO mailroom_app;
 
 -- Local DKIM verdicts (#776): written once with the message, gone with it; no UPDATE.
 GRANT SELECT, INSERT, DELETE ON app.message_local_auth TO mailroom_app;

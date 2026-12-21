@@ -142,6 +142,18 @@ type sidecarArea struct {
 	AutoArchive     bool `json:"auto_archive"`
 	AutoArchiveDays *int `json:"auto_archive_days,omitempty"`
 	HiddenFromRail  bool `json:"hidden_from_rail,omitempty"`
+	// Presentation, Notify and Members are a bundle's settings and the keys it
+	// holds (ADR-065): "list" or "bundle", whether the bundle notifies, and its
+	// members as {kind, key}. A key is a list key or a From address, never an id.
+	Presentation string          `json:"presentation,omitempty"`
+	Notify       bool            `json:"notify,omitempty"`
+	Members      []sidecarMember `json:"members,omitempty"`
+}
+
+// sidecarMember is one bundle member in areas.json.
+type sidecarMember struct {
+	Kind string `json:"kind"`
+	Key  string `json:"key"`
 }
 
 // sidecarDeskPreferences is the desk-wide settings singleton (#442).
@@ -492,6 +504,10 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		e := sidecarArea{
 			Name: v.Name, Label: labelName[v.LabelID.String()], Position: v.Position,
 			AutoArchive: v.AutoArchive, AutoArchiveDays: v.AutoArchiveDays, HiddenFromRail: v.HiddenFromRail,
+			Presentation: v.Presentation, Notify: v.Notify,
+		}
+		for _, m := range v.Members {
+			e.Members = append(e.Members, sidecarMember{Kind: string(m.Kind), Key: m.Key})
 		}
 		for _, f := range v.Feeds {
 			switch {

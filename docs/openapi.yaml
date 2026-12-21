@@ -1407,7 +1407,8 @@ components:
         the objects and methods it gates.
 
         **Area** — `{id, name, position, labelId, tabs, labelIds,
-        autoArchive, autoArchiveDays, hiddenFromRail}`. An area OWNS a label
+        autoArchive, autoArchiveDays, hiddenFromRail, presentation, notify,
+        members}`. An area OWNS a label
         (`labelId`, immutable — placing a message in the area IS applying
         that label, "areas are labels") plus any number of ADDITIONAL feeds:
         `tabs` (category tabs whose mail lands here) and `labelIds` (other
@@ -1419,7 +1420,8 @@ components:
         `autoArchive: false`. Area/get and /changes are the ordinary
         RFC 8620 §5.1/§5.2 shapes; Area/set creates, patches (a full
         replace-all of `tabs`/`labelIds` when either is present in the
-        patch) and destroys — an area's own label survives its destruction,
+        patch; `members` replaces the whole bundle member set the same way) and
+        destroys — an area's own label survives its destruction,
         and every message that carried it keeps the label.
 
         **Area/getSummary** — a Mailroom Type/verb extension, not a get/

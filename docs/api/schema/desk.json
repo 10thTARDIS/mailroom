@@ -78,6 +78,39 @@
                 },
                 "hiddenFromRail": {
                   "type": "boolean"
+                },
+                "presentation": {
+                  "type": "string",
+                  "enum": [
+                    "list",
+                    "bundle"
+                  ]
+                },
+                "notify": {
+                  "type": "boolean"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "address"
+                        ]
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "key"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
@@ -234,6 +267,39 @@
                 },
                 "hiddenFromRail": {
                   "type": "boolean"
+                },
+                "presentation": {
+                  "type": "string",
+                  "enum": [
+                    "list",
+                    "bundle"
+                  ]
+                },
+                "notify": {
+                  "type": "boolean"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "address"
+                        ]
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "key"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
@@ -280,6 +346,39 @@
                 },
                 "hiddenFromRail": {
                   "type": "boolean"
+                },
+                "presentation": {
+                  "type": "string",
+                  "enum": [
+                    "list",
+                    "bundle"
+                  ]
+                },
+                "notify": {
+                  "type": "boolean"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "address"
+                        ]
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "key"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "additionalProperties": true
