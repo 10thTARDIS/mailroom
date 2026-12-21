@@ -1820,11 +1820,15 @@ html[data-row-layout="multiLine"] .desk-preview {
   white-space: nowrap;
 }
 
+/* The unread count is information the row exists to give, so it is full
+   strength; the time is secondary, as on a message row (.desk-time). */
 .bundle-member-unread,
 .bundle-member-time {
-  color: var(--fg-muted);
   font-size: 0.9286rem;
   white-space: nowrap;
+}
+.bundle-member-time {
+  color: var(--fg-muted);
 }
 
 .bundle-member-subject {
