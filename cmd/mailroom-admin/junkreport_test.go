@@ -209,3 +209,18 @@ func TestJunkReportTotalSumsAccounts(t *testing.T) {
 		t.Errorf("TOTAL must sum both users:\n%s", text)
 	}
 }
+
+// An account name is the user's own text; a control sequence in it must not
+// reach the operator's terminal.
+func TestJunkReportStripsControlCharactersFromAccountNames(t *testing.T) {
+	data := jrFixture()
+	data.Accounts[0].Name = "work\x1b[2J\x07"
+	var buf bytes.Buffer
+	renderJunkReport(&buf, []junkUserReport{buildJunkReport(store.NewULID(), data, jrNow)}, jrNow)
+	if strings.ContainsAny(buf.String(), "\x1b\x07") {
+		t.Fatalf("control characters reached the output: %q", buf.String())
+	}
+	if !strings.Contains(buf.String(), "account work") {
+		t.Fatalf("the account's name is gone: %q", buf.String())
+	}
+}

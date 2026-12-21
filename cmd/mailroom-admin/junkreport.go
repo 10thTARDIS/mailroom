@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"mailroom/internal/sieve"
 	"os"
 	"sort"
 	"time"
@@ -342,7 +343,9 @@ func renderJunkReport(w io.Writer, reps []junkUserReport, now time.Time) {
 				days, r.First.UTC().Format("2006-01-02"))
 		}
 		for i, name := range r.Accounts {
-			renderJunkCounts(w, "account "+name, r.PerAccount[i], r.PerAccount[i].HistoryDays, r.AnyCorrected)
+			// The account name is the user's own text: drop control characters so
+			// it cannot drive the operator's terminal (as sieve-report does).
+			renderJunkCounts(w, "account "+sieve.Printable(name), r.PerAccount[i], r.PerAccount[i].HistoryDays, r.AnyCorrected)
 			total.add(r.PerAccount[i])
 		}
 	}
