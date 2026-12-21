@@ -98,11 +98,15 @@ type linkSample struct {
 }
 
 type signalAgg struct {
-	messages   int
-	links      int
-	hosts      map[string]bool
-	maxPerMsg  int
-	sampleSeen int // hits seen, so the bound can be stated
+	messages int
+	// htmlMessages counts messages with a hit in an HTML link. Plain-text URLs
+	// are never made into links (ADR-063 §6), so only these can reach the
+	// warning page; a signal's plain-text hits only add a note.
+	htmlMessages int
+	links        int
+	hosts        map[string]bool
+	maxPerMsg    int
+	sampleSeen   int // hits seen, so the bound can be stated
 }
 
 type linkAgg struct {
@@ -136,6 +140,7 @@ func (a *linkAgg) merge(b *linkAgg) {
 	for s, sa := range b.signals {
 		t := a.signals[s]
 		t.messages += sa.messages
+		t.htmlMessages += sa.htmlMessages
 		t.links += sa.links
 		t.sampleSeen += sa.sampleSeen
 		if sa.maxPerMsg > t.maxPerMsg {
@@ -153,6 +158,7 @@ func (a *linkAgg) merge(b *linkAgg) {
 func (a *linkAgg) addMessage(id string, c linkcheck.Checker, msg *mime.Message) {
 	a.messages++
 	perMsg := map[linkcheck.Signal]int{}
+	inHTML := map[linkcheck.Signal]bool{}
 	hit := false
 	judge := func(where string, links []linkcheck.Link) {
 		for _, l := range links {
@@ -173,6 +179,9 @@ func (a *linkAgg) addMessage(id string, c linkcheck.Checker, msg *mime.Message) 
 					seen[f.Signal] = true
 					sa.links++
 					perMsg[f.Signal]++
+					if where == "html" {
+						inHTML[f.Signal] = true
+					}
 					sa.hosts[r.Host] = true
 					sa.sampleSeen++
 					if len(a.samples[f.Signal]) < linkSampleLimit {
@@ -191,6 +200,9 @@ func (a *linkAgg) addMessage(id string, c linkcheck.Checker, msg *mime.Message) 
 	}
 	if msg.Text != "" {
 		judge("text", linkcheck.ExtractText(msg.Text))
+	}
+	for s := range inHTML {
+		a.signals[s].htmlMessages++
 	}
 	for s, n := range perMsg {
 		sa := a.signals[s]
@@ -308,15 +320,17 @@ func (a *linkAgg) print(w io.Writer, label string, listSamples bool) {
 	}
 
 	p("\n=== %s: per signal (never one total) ===\n", label)
-	p("  %-18s %9s %9s %14s %12s\n", "signal", "messages", "links", "distinct hosts", "max in a msg")
+	p("  %-18s %9s %9s %9s %14s %12s\n", "signal", "messages", "in HTML", "links", "distinct hosts", "max in a msg")
 	for _, s := range linkcheck.Signals {
 		sa := a.signals[s]
 		note := ""
 		if s == linkcheck.TextMismatchBroad {
 			note = "  (measurement only, not an ADR-063 signal)"
 		}
-		p("  %-18s %9d %9d %14d %12d%s\n", s, sa.messages, sa.links, len(sa.hosts), sa.maxPerMsg, note)
+		p("  %-18s %9d %9d %9d %14d %12d%s\n", s, sa.messages, sa.htmlMessages, sa.links, len(sa.hosts), sa.maxPerMsg, note)
 	}
+	p("  \"in HTML\": messages with a hit in an HTML link. Only those can reach the\n")
+	p("    warning page; plain-text URLs are never made into links, so they only get a note.\n")
 	p("  messages with a precise-signal hit (userinfo, lookalikeKnown, textMismatch,\n")
 	p("    confusableHost, ipLiteral)         %d of %d\n", a.messagesHit, a.messages)
 	if a.messagesHit == 0 {

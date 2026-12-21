@@ -224,3 +224,33 @@ func TestLinkReportVerboseSampleIsBounded(t *testing.T) {
 		t.Errorf("the bound is not stated:\n%s", out.String())
 	}
 }
+
+// "in HTML" counts only messages whose hit is in an HTML link, because only
+// those can reach the warning page (plain-text URLs are never made into links).
+// The seeded HTML signals count there; the plain-text-only IP literal does not.
+// A message carrying the same link in both parts counts once in each column.
+func TestLinkReportCountsHTMLHitsApart(t *testing.T) {
+	agg := runLinkFixture(t, linkcheck.Checker{Known: linkcheck.NewKnown(linkFixtureKnown)})
+	for _, s := range []linkcheck.Signal{linkcheck.UserInfo, linkcheck.LookalikeKnown, linkcheck.TextMismatch, linkcheck.ConfusableHost} {
+		if sa := agg.signals[s]; sa.messages != 1 || sa.htmlMessages != 1 {
+			t.Errorf("%s: messages=%d in HTML=%d, want 1 and 1", s, sa.messages, sa.htmlMessages)
+		}
+	}
+	if sa := agg.signals[linkcheck.IPLiteral]; sa.messages != 1 || sa.htmlMessages != 0 {
+		t.Errorf("plain-text IP literal: messages=%d in HTML=%d, want 1 and 0", sa.messages, sa.htmlMessages)
+	}
+
+	both := "From: sender@example.org\r\nTo: you@example.com\r\nSubject: s\r\nMIME-Version: 1.0\r\n" +
+		"Content-Type: multipart/alternative; boundary=b\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSign in: https://bankofexample.com@evil-one.test/login\r\n" +
+		"--b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<a href=\"https://bankofexample.com@evil-one.test/login\">Sign in</a>\r\n--b--\r\n"
+	msg, err := mime.ParseBytes([]byte(both))
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := newLinkAgg()
+	one.addMessage(strings.Repeat("0", 26), linkcheck.Checker{}, msg)
+	if sa := one.signals[linkcheck.UserInfo]; sa.messages != 1 || sa.htmlMessages != 1 || sa.links != 2 {
+		t.Errorf("same link in both parts: messages=%d in HTML=%d links=%d, want 1, 1, 2", sa.messages, sa.htmlMessages, sa.links)
+	}
+}

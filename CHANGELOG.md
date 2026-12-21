@@ -10,9 +10,9 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
-### Fixes
+### Under the hood
 
-- **A web address in a plain-text message is no longer read together with the email address beside it.** When a plain-text message wrote a web address and an email address with only a comma, a bracket or a semicolon between them (common in signatures), Mailroom read them as one link with a user name in front of the website. That link was then noted as suspicious, and its website was the email address's domain. Links in formatted (HTML) messages are not affected.
+- **The link report shows which hits can warn.** `mailroom-admin link-report` now counts, for each kind of suspicious link, how many messages have it in a link in a formatted (HTML) message. Only those can open the warning page: a web address in plain text is never made into a link, so it only gets a note.
 
 ## [2.1.0-rc.1] — 2026-12-21
 
