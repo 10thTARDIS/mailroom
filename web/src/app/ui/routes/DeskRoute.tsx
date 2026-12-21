@@ -26,6 +26,7 @@
 // a second set of behaviors to learn.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFetchMissingOpen } from "./fetchOpen";
 import type { JSX } from "react";
 
 import { effectiveEmail, sectionIds } from "@mailroom/client-core/sync";
@@ -133,6 +134,7 @@ export function DeskRoute(): JSX.Element {
   const tab: DeskTab = "review";
   const scope: Id | null = listRoute.acct ?? null;
   const openId: Id | null = listRoute.m ?? null;
+  useFetchMissingOpen(openId, openId !== null && state.emails[openId] !== undefined, sync);
 
   const paneRef = useRef<HTMLElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
