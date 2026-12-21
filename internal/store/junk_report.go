@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/kind"
 )
 
 // THE JUNK REPORT'S DATA (#312, mailroom-admin junk-report): what the user's own
@@ -52,6 +54,10 @@ type JunkReportCorrection struct {
 	CreatedAt time.Time
 	Sender    string // lowercased From address; "" when the message had none
 	Signals   JunkReportSignals
+	// Facts is the stored header state the category tabs classify from, built the
+	// way MessageTabFactsAfter builds it (HasCorresponded is never set). The
+	// report derives the kind and ESP class from it; neither is a stored column.
+	Facts kind.Facts
 }
 
 // JunkReportArrival is one message from a corrected sender, with where it sits now.
@@ -113,6 +119,13 @@ func (tx *UserTx) JunkReport(ctx context.Context) (JunkReportData, error) {
 		          WHERE o.user_id = e.user_id AND o.id <> m.id
 		            AND o.received_at < m.received_at
 		            AND lower(btrim(COALESCE(o.from_address::text, ''))) = e.sender),
+		       COALESCE(m.from_address::text, ''), COALESCE(m.subject, ''),
+		       COALESCE(m.list_id, ''), COALESCE(m.list_unsubscribe, ''),
+		       COALESCE(m.list_unsubscribe_post, ''), COALESCE(m.auto_submitted, ''),
+		       COALESCE(m.precedence, ''), COALESCE(m.feedback_id, ''),
+		       COALESCE(m.dkim_domains, '{}'::text[]), COALESCE(m.return_path, ''),
+		       COALESCE(m.recipient_count, 0),
+		       (m.in_reply_to IS NOT NULL AND m.in_reply_to <> ''),
 		       e.sender <> '' AND EXISTS (
 		         SELECT 1 FROM app.contact_addresses ca
 		           JOIN app.contacts c ON c.user_id = ca.user_id AND c.id = ca.contact_id
@@ -131,7 +144,11 @@ func (tx *UserTx) JunkReport(ctx context.Context) (JunkReportData, error) {
 		s := &c.Signals
 		if err := rows.Scan(&acct, &c.Direction, &c.Source, &c.CreatedAt, &c.Sender,
 			&s.AuthFail, &s.DKIMSigned, &s.ListID, &s.ListUnsubscribe, &s.BulkPrecedence,
-			&s.AutoSubmitted, &s.MultiRecipient, &s.FirstTimeSender, &s.SavedContact); err != nil {
+			&s.AutoSubmitted, &s.MultiRecipient, &s.FirstTimeSender,
+			&c.Facts.FromAddress, &c.Facts.Subject, &c.Facts.ListID, &c.Facts.ListUnsubscribe,
+			&c.Facts.ListUnsubscribePost, &c.Facts.AutoSubmitted, &c.Facts.Precedence,
+			&c.Facts.FeedbackID, &c.Facts.DKIMDomains, &c.Facts.ReturnPath,
+			&c.Facts.RecipientCount, &c.Facts.IsReply, &s.SavedContact); err != nil {
 			rows.Close()
 			return out, fmt.Errorf("store: junk report (scan evidence): %w", err)
 		}
@@ -139,6 +156,7 @@ func (tx *UserTx) JunkReport(ctx context.Context) (JunkReportData, error) {
 			rows.Close()
 			return out, fmt.Errorf("store: junk report (evidence account id): %w", err)
 		}
+		c.Facts.FromDomain = addressDomain(c.Facts.FromAddress)
 		out.Corrections = append(out.Corrections, c)
 	}
 	rows.Close()

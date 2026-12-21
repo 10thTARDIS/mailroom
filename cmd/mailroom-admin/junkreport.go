@@ -14,6 +14,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/kind"
 	"mailroom/internal/store"
 )
 
@@ -85,7 +86,6 @@ func junkSignalOf(s store.JunkReportSignals, i int) bool {
 var junkSignalsNotAvailable = []string{
 	"SPF, DKIM and DMARC results one by one (only the combined failure verdict is stored)",
 	"Mailroom's own DKIM check and From-domain alignment",
-	"message kind (derived when read, not stored)",
 	"replied-to threads",
 	"link signals",
 	"only in Bcc",
@@ -111,10 +111,57 @@ type junkCounts struct {
 	Signal      [len(junkSignalNames)][2]int
 	Recurrence  [2]junkRecur
 	Sources     map[string]int
-	HistoryDays int // 0 when unknown (total section)
+	Kind        map[string]*[2]int // computed from stored headers, per kind value
+	ESP         map[string]*[2]int // computed from stored headers, per ESP class
+	HistoryDays int                // 0 when unknown (total section)
+}
+
+// junkKindOf is the kind and ESP class of a corrected message, computed from its
+// stored header facts the way the category tabs compute them (HasCorresponded is
+// never set, so the answer does not depend on the user's own behavior).
+func junkKindOf(f kind.Facts) (string, string) {
+	return string(kind.Classify(f).Kind), junkESPName(kind.ESPClassOf(f))
+}
+
+func junkESPName(e kind.ESPClass) string {
+	switch e {
+	case kind.ESPMarketing:
+		return "marketing"
+	case kind.ESPTransactional:
+		return "transactional"
+	case kind.ESPNewsletter:
+		return "newsletter"
+	case kind.ESPMixed:
+		return "mixed"
+	}
+	return "none"
+}
+
+func bump(m *map[string]*[2]int, key string, d int) {
+	if *m == nil {
+		*m = map[string]*[2]int{}
+	}
+	if (*m)[key] == nil {
+		(*m)[key] = &[2]int{}
+	}
+	(*m)[key][d]++
 }
 
 func (c *junkCounts) add(o junkCounts) {
+	for k, v := range o.Kind {
+		for d := 0; d < 2; d++ {
+			for i := 0; i < v[d]; i++ {
+				bump(&c.Kind, k, d)
+			}
+		}
+	}
+	for k, v := range o.ESP {
+		for d := 0; d < 2; d++ {
+			for i := 0; i < v[d]; i++ {
+				bump(&c.ESP, k, d)
+			}
+		}
+	}
 	for w := range c.Window {
 		for d := range c.Window[w] {
 			c.Window[w][d] += o.Window[w][d]
@@ -192,6 +239,9 @@ func buildJunkReport(uid ulid.ULID, data store.JunkReportData, now time.Time) ju
 				pc.Signal[s][d]++
 			}
 		}
+		kn, esp := junkKindOf(c.Facts)
+		bump(&pc.Kind, kn, d)
+		bump(&pc.ESP, esp, d)
 		if c.Sender == "" {
 			pc.Recurrence[d].NoSender++
 			continue
@@ -295,6 +345,33 @@ func renderJunkCounts(w io.Writer, name string, c junkCounts, historyDays int, h
 				p("        %-42s %d of %d\n", label, c.Signal[s][d], n)
 			} else {
 				p("        %-42s %d of %d (%s)\n", label, c.Signal[s][d], n, junkPct(c.Signal[s][d], n))
+			}
+		}
+	}
+	p("      kind and ESP class are computed now from stored headers, the same way the category tabs compute them:\n")
+	for d := 0; d < 2; d++ {
+		n := c.All[d]
+		if n == 0 {
+			continue
+		}
+		p("        %s:\n", junkReportDirName[d])
+		for _, grp := range []struct {
+			label string
+			m     map[string]*[2]int
+		}{{"kind", c.Kind}, {"ESP class", c.ESP}} {
+			keys := make([]string, 0, len(grp.m))
+			for k, v := range grp.m {
+				if v[d] > 0 {
+					keys = append(keys, k)
+				}
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				if n < junkReportGate {
+					p("          %-9s %-14s %d of %d\n", grp.label, k, grp.m[k][d], n)
+				} else {
+					p("          %-9s %-14s %d of %d (%s)\n", grp.label, k, grp.m[k][d], n, junkPct(grp.m[k][d], n))
+				}
 			}
 		}
 	}

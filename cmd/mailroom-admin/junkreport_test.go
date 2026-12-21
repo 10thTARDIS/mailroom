@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"mailroom/internal/kind"
 	"mailroom/internal/store"
 )
 
@@ -38,6 +39,13 @@ func jrFixture() store.JunkReportData {
 			corr(into, "s4@example.com", 400, store.JunkReportSignals{}),
 		},
 	}
+	// s1 is a list (List-Id, List-Unsubscribe with one-click post, bulk); s3 is a
+	// person with a plain message.
+	d.Corrections[0].Facts = kind.Facts{FromAddress: "s1@example.com", FromDomain: "example.com",
+		ListID: "<news.example.com>", ListUnsubscribe: "<mailto:u@example.com>",
+		ListUnsubscribePost: "List-Unsubscribe=One-Click", Precedence: "bulk", RecipientCount: 1}
+	d.Corrections[2].Facts = kind.Facts{FromAddress: "s3@example.com", FromDomain: "example.com",
+		Subject: "lunch?", RecipientCount: 1, IsReply: true}
 	add := func(acct store.JunkReportAccount, sender string, days int, inJunk bool) {
 		d.Arrivals = append(d.Arrivals, store.JunkReportArrival{AccountID: acct.ID, Sender: sender, ReceivedAt: jrAgo(days), InJunk: inJunk})
 	}
@@ -127,7 +135,7 @@ func TestJunkReportPrintsHistoryAndTheBound(t *testing.T) {
 	for _, want := range []string{
 		"recording began when this instance reached 2.1.0; 400 days of history",
 		"fewer than 40 corrections: rates are not meaningful",
-		"not available: message kind",
+		"not available: link signals",
 		"senders corrected into Junk: 3",
 	} {
 		if !strings.Contains(text, want) {
@@ -222,5 +230,38 @@ func TestJunkReportStripsControlCharactersFromAccountNames(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "account work") {
 		t.Fatalf("the account's name is gone: %q", buf.String())
+	}
+}
+
+func TestJunkReportCountsKindFromStoredHeaders(t *testing.T) {
+	rep := buildJunkReport(store.NewULID(), jrFixture(), jrNow)
+	a := rep.PerAccount[0]
+	list := junkKindWant(t, jrFixture().Corrections[0].Facts)
+	if list == string(kind.Personal) {
+		t.Fatalf("fixture list mail classified as personal")
+	}
+	if got := a.Kind[list]; got == nil || got[jrInto] != 1 || got[jrOut] != 0 {
+		t.Errorf("kind %q = %v, want 1 into Junk, 0 out", list, got)
+	}
+	if got := a.Kind[string(kind.Personal)]; got == nil || got[jrOut] != 1 || got[jrInto] != 0 {
+		t.Errorf("kind personal = %v, want 0 into Junk, 1 out", got)
+	}
+	var buf bytes.Buffer
+	renderJunkReport(&buf, []junkUserReport{rep}, jrNow)
+	for _, want := range []string{"computed now from stored headers, the same way the category tabs compute them", "kind      personal"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, buf.String())
+		}
+	}
+}
+
+func junkKindWant(t *testing.T, f kind.Facts) string {
+	t.Helper()
+	return string(kind.Classify(f).Kind)
+}
+
+func TestJunkESPNames(t *testing.T) {
+	if junkESPName(kind.ESPNewsletter) != "newsletter" || junkESPName(kind.ESPNone) != "none" {
+		t.Error("ESP class names")
 	}
 }
