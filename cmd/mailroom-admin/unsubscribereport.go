@@ -331,6 +331,7 @@ type unsubAgg struct {
 	examined   int // messages classified
 	unreadable int // blob or MIME failure: NOT classified
 	skipped    int // drafts and mail Mailroom wrote
+	fromUser   int // from one of the user's own addresses (not a sender)
 	unkeyed    int // no List-Id and no From: the ranking skips these, so does this
 
 	msgs    [numUnsubForms]int
@@ -350,6 +351,7 @@ func (a *unsubAgg) merge(b *unsubAgg) {
 	a.examined += b.examined
 	a.unreadable += b.unreadable
 	a.skipped += b.skipped
+	a.fromUser += b.fromUser
 	a.unkeyed += b.unkeyed
 	for i := range a.msgs {
 		a.msgs[i] += b.msgs[i]
@@ -393,6 +395,10 @@ func unsubSenderKey(ref store.UnsubRef) string {
 func (a *unsubAgg) addMessage(ref store.UnsubRef, msg *mime.Message, raw []byte, trusted []string) {
 	if ref.Draft || ref.LocallyAuthored {
 		a.skipped++
+		return
+	}
+	if ref.FromUser {
+		a.fromUser++
 		return
 	}
 	key := unsubSenderKey(ref)
@@ -485,6 +491,10 @@ func unsubReportForUser(ctx context.Context, d *deps, userID ulid.ULID, trusted 
 				agg.skipped++
 				continue
 			}
+			if ref.FromUser {
+				agg.fromUser++
+				continue
+			}
 			raw, err := readMailBlob(ctx, blobs, userID, dek, ref.ContentHash)
 			if err != nil {
 				agg.unreadable++
@@ -508,6 +518,7 @@ func (a *unsubAgg) print(w io.Writer, label string, trustedIDs, top int) {
 	p("\n=== %s: corpus ===\n", label)
 	p("  messages examined                %d\n", a.examined)
 	p("  skipped (drafts, mail Mailroom wrote)  %d\n", a.skipped)
+	p("  skipped (from your own addresses) %d\n", a.fromUser)
 	p("  skipped (no List-Id and no From) %d\n", a.unkeyed)
 	if a.examined == 0 {
 		p("  — no messages examined; every count below is vacuous (0 of 0).\n")

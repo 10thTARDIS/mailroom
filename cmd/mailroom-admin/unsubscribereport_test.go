@@ -239,3 +239,25 @@ func TestUnsubscribeReportAggregatesPerSender(t *testing.T) {
 		}
 	}
 }
+
+// Mail from the user's own address is not a sender: it is skipped and counted,
+// as the clean-up ranking excludes "me". A copy of a newsletter the user
+// forwarded to themselves must not appear as an unsubscribe candidate.
+func TestUnsubscribeReportSkipsTheUsersOwnAddresses(t *testing.T) {
+	agg := newUnsubAgg()
+	raw := unsubMail(unsubAR(arPassSnd), unsubSig("sender.example", unsubAllHeaders), hdrBoth, hdrOneClk)
+	msg, err := mime.ParseBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := unsubRef("me@example.com", "")
+	mine.FromUser = true
+	agg.addMessage(mine, msg, raw, unsubTrustedIDs)
+	if agg.fromUser != 1 || len(agg.senders) != 0 {
+		t.Fatalf("own-address message: fromUser=%d senders=%d, want 1 and 0", agg.fromUser, len(agg.senders))
+	}
+	agg.addMessage(unsubRef("news@sender.example", ""), msg, raw, unsubTrustedIDs)
+	if len(agg.senders) != 1 {
+		t.Fatalf("an ordinary sender must still count: senders=%d", len(agg.senders))
+	}
+}

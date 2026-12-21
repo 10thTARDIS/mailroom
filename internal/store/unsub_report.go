@@ -25,6 +25,10 @@ type UnsubRef struct {
 	// carries no unsubscribe header worth measuring.
 	LocallyAuthored bool
 	Draft           bool
+	// FromUser: From is one of the user's own fixed addresses, or under one of
+	// their wildcard domains: the same "me" the clean-up ranking excludes
+	// (myAddressesAndDomains). A copy of the user's own mail is not a sender.
+	FromUser bool
 }
 
 // UnsubRefsAfter walks the caller's messages in ascending id order (a keyset
@@ -39,14 +43,20 @@ func (tx *UserTx) UnsubRefsAfter(ctx context.Context, after ulid.ULID, limit int
 	if err != nil {
 		return nil, err
 	}
+	myAddrs, myDomains, err := tx.myAddressesAndDomains(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := tx.tx.Query(ctx, `
 		SELECT m.id, m.content_hash, COALESCE(`+key+`, ''), COALESCE(lower(m.from_address::text), ''),
-		       m.received_at, m.local_mailbox_id IS NOT NULL, m.is_draft
+		       m.received_at, m.local_mailbox_id IS NOT NULL, m.is_draft,
+		       COALESCE(lower(m.from_address::text) = ANY($4::text[])
+		             OR lower(split_part(m.from_address::text, '@', 2)) = ANY($5::text[]), false)
 		  FROM app.messages m
 		 WHERE m.user_id = $1 AND m.id > $2
 		 ORDER BY m.id
 		 LIMIT $3`,
-		tx.userID.String(), after.String(), limit)
+		tx.userID.String(), after.String(), limit, myAddrs, myDomains)
 	if err != nil {
 		return nil, fmt.Errorf("store: walk unsubscribe refs: %w", err)
 	}
@@ -57,7 +67,7 @@ func (tx *UserTx) UnsubRefsAfter(ctx context.Context, after ulid.ULID, limit int
 			r     UnsubRef
 			idStr string
 		)
-		if err := rows.Scan(&idStr, &r.ContentHash, &r.ListKey, &r.FromAddress, &r.ReceivedAt, &r.LocallyAuthored, &r.Draft); err != nil {
+		if err := rows.Scan(&idStr, &r.ContentHash, &r.ListKey, &r.FromAddress, &r.ReceivedAt, &r.LocallyAuthored, &r.Draft, &r.FromUser); err != nil {
 			return nil, fmt.Errorf("store: scan unsubscribe ref: %w", err)
 		}
 		if r.ID, err = ulid.Parse(idStr); err != nil {
