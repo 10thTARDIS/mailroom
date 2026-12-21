@@ -12,6 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
+- **A report on junk corrections.** `mailroom-admin junk-report` shows, per account, how often each user marked mail as junk or as not junk, whether those senders kept writing afterwards and where their later mail landed, and which stored signals the corrected mail shared. It changes nothing, says "no corrections" instead of printing zero rates, and says when there are too few corrections to read a rate.
 - **The link report shows which hits can warn.** `mailroom-admin link-report` now counts, for each kind of suspicious link, how many messages have it in a link in a formatted (HTML) message. Only those can open the warning page: a web address in plain text is never made into a link, so it only gets a note.
 
 ## [2.1.0-rc.1] — 2026-12-21
