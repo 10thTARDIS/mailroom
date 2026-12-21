@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:pgp
 stability: stable
-revision: 1
+revision: 2
 ---
 # OpenPGP keys (`urn:mailroom:pgp`)
 
@@ -22,6 +22,7 @@ devices may not call them.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.2.0 | The `smime` Email property: which S/MIME form a message shows. |
 
 ## Capability object
 
@@ -40,8 +41,42 @@ builder in both the top-level `capabilities` and the per-account
 under-promises rather than promising a signature it cannot produce.
 
 ```json
-"urn:mailroom:pgp": { "signing": true, "encrypt": true, "keyManagement": true, "keyExpiryWarningDays": 30, "revision": 1, "stability": "stable" }
+"urn:mailroom:pgp": { "signing": true, "encrypt": true, "keyManagement": true, "keyExpiryWarningDays": 30, "revision": 2, "stability": "stable" }
 ```
+
+## Email property: smime
+
+`Email/get` accepts `smime` in `properties`. It says which S/MIME form the message
+shows, so an app can say the same thing the web app does. Like the other body
+properties it is read from the stored message when a body property is asked for.
+Nothing is fetched, checked or opened.
+
+| Value | Meaning |
+|---|---|
+| `null` | The message shows no S/MIME form. |
+| `{ "form": "signed", "signaturePartId": "2" }` | `multipart/signed` with `protocol=application/pkcs7-signature`. The body is readable. `signaturePartId` is the `partId` of the signature part (`smime.p7s`), so an app can list it as the signature. It is still an entry of `attachments`. It is `null` when the container has no signature part. |
+| `{ "form": "encrypted", "signaturePartId": null }` | `application/pkcs7-mime` with `smime-type=enveloped-data`, no `smime-type`, or the name `smime.p7m`. Mailroom cannot open it. The `smime.p7m` part stays downloadable, and the message has no preview and no search text. |
+| `{ "form": "opaqueSigned", "signaturePartId": null }` | `application/pkcs7-mime` with `smime-type=signed-data`. Mailroom cannot open it. The `smime.p7m` part stays downloadable. |
+
+**The value is the sender's label, never a verdict.** Mailroom does not check
+S/MIME signatures and does not open S/MIME mail, so the property has no
+`verified`, signer or trust field, and an app must not show one. The
+`smime-type` parameter is written by the sender. Where one message has several
+forms, the outermost one is reported. Other `smime-type` values (for example
+`certs-only`) give `null`.
+
+Suggested wording, the same as the web app:
+
+| Form | Text |
+|---|---|
+| `signed` | Signed with S/MIME. Mailroom doesn't check S/MIME signatures. |
+| `encrypted` | Encrypted with S/MIME. Mailroom can't open it. Open it in a mail app that has your S/MIME certificate. |
+| `opaqueSigned` | Signed with S/MIME in a form Mailroom can't open. |
+
+An AI assistant that reads a message through `read_message` gets the same
+wording in its `smime` field, with `signatureChecked: false`.
+
+Operators can count the forms in their own mail with `mailroom-admin smime-report`.
 
 ## Methods
 

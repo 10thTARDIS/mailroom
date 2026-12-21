@@ -78,6 +78,9 @@ var rawProperties = map[string]bool{
 	// body property (or pgpSignature) triggers a decryption; see
 	// decryptPropertyWanted.
 	"encrypted": true, "decrypted": true, "pgpSignature": true,
+	// smime (urn:mailroom:pgp, revision 2, #431): which S/MIME form the bytes
+	// show. A fact about the MIME tree; nothing is checked, opened or fetched.
+	"smime": true,
 }
 
 // defaultEmailProperties is the property set Email/get returns when the client
@@ -296,6 +299,9 @@ type emailBody struct {
 	// pgpSignature is the verdict on a PGP/MIME signature, on the message itself
 	// or inside its decrypted entity (pgp_signature.go), or nil when unsigned.
 	pgpSignature *pgpSignature
+	// smime is the S/MIME form the message shows (#431), nil for none. It is the
+	// sender's label and never a verdict: Mailroom does not check S/MIME.
+	smime *smimeInfo
 }
 
 // bodyNode is one MIME part with the JMAP identity assigned to it: its partId
@@ -373,6 +379,7 @@ func buildEmailBody(raw []byte, contentHash []byte, args bodyArgs) *emailBody {
 		localDKIM:      args.localDKIM,
 		fromFields:     parsed.Header.FieldCount("From"),
 	}
+	b.smime = smimeFor(parsed.Structure, nodes)
 	if args.wantReceipt {
 		b.receiptRequest, b.hasReceiptRequest = mdn.DetectRequest(parsed)
 	}

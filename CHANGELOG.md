@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### What's new
+
+- **S/MIME mail says what it is.** A message signed with S/MIME shows "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.", with its signature file listed as the signature instead of as an attachment. An encrypted one says Mailroom can't open it, tells you to open it in a mail app that has your S/MIME certificate, and keeps `smime.p7m` available to download. Mailroom never shows S/MIME mail as verified, and AI assistants are told the same thing.
+
 ### Under the hood
 
 - **A report for one-click unsubscribe.** `mailroom-admin unsubscribe-report` counts, for each sender, how many messages could be unsubscribed from with one click and a trustworthy signature, how many only offer a link or an email address, and how many offer nothing. It only reads your mail and changes nothing; it is the measurement before the feature itself.

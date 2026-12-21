@@ -114,3 +114,17 @@ describe("fetchableInlineRefs (#675)", () => {
     expect(refs.map((r) => r.blobId)).toEqual(["B.2", "B.3"]);
   });
 });
+
+describe("the S/MIME signature part (#431)", () => {
+  const p = (partId: string, name: string) =>
+    ({ partId, blobId: `B${partId}`, name, type: "application/octet-stream", size: 1 }) as never;
+
+  it("is left out of the list for a signed message, and only that part", () => {
+    const attachments = [p("2", "smime.p7s"), p("3", "report.pdf")];
+    expect(
+      listedParts({ attachments, smime: { form: "signed", signaturePartId: "2" } }).map((a) => a.partId),
+    ).toEqual(["3"]);
+    // Without the property the same parts all stay listed.
+    expect(listedParts({ attachments }).map((a) => a.partId)).toEqual(["2", "3"]);
+  });
+});
