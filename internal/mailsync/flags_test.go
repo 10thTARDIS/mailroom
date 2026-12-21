@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"mailroom/internal/ingest"
 	"mailroom/internal/sync"
 )
 
@@ -29,6 +30,70 @@ func (o *recordingObserver) RecoveredArrival(path, outcome string, n int) {
 func (o *recordingObserver) FlagsAbsent(path string, n int)        { o.absent[path] += n }
 func (o *recordingObserver) FlagRefreshAborted(path string, n int) { o.aborted[path] += n }
 func (o *recordingObserver) FlagSweep(read, applied int)           { o.sweepRead += read; o.sweepApp += applied }
+
+// ---- ADR-065 section 4: a quiet bundle's arrival stays out of the push ------
+
+// arrivalOf is the one decision, as a table. The VIP and notify-on cases never
+// reach it as BundleQuiet (ingest leaves the flag false), so they are the same
+// row as ordinary mail.
+func TestArrivalOf(t *testing.T) {
+	cases := []struct {
+		name string
+		res  ingest.Result
+		want arrival
+	}{
+		{"ordinary mail", ingest.Result{}, arrivalNotify},
+		{"a bundle that notifies, or a VIP's bundled mail (flag false)", ingest.Result{BundleQuiet: false}, arrivalNotify},
+		{"a quiet bundle", ingest.Result{BundleQuiet: true}, arrivalBundled},
+		{"muted", ingest.Result{Muted: true}, arrivalMuted},
+		{"blocked", ingest.Result{Blocked: true}, arrivalBlocked},
+		{"muted and in a quiet bundle counts once, as muted", ingest.Result{Muted: true, BundleQuiet: true}, arrivalMuted},
+		{"blocked and in a quiet bundle counts once, as blocked", ingest.Result{Blocked: true, BundleQuiet: true}, arrivalBlocked},
+	}
+	for _, tc := range cases {
+		if got := arrivalOf(tc.res); got != tc.want {
+			t.Errorf("%s: arrivalOf = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A bundled arrival recovered by the gap backfill is counted as bundled and is
+// NOT a notify id, like a blocked one (#908's lesson for the new counter).
+//
+// PROBE: delete the `b.bundled` line from ingestBatch.add and this goes red
+// (MessagesBundled 0, NotifyIDs unchanged).
+func TestRecoveredArrivalsCarryBundled(t *testing.T) {
+	sess := &fakeSession{
+		mailboxes: []sync.Mailbox{inbox()},
+		boxes: map[string]*fakeBox{
+			"INBOX": {
+				status: sync.MailboxStatus{UIDValidity: 10, UIDNext: 5, NumMessages: 4},
+				msgs: []sync.Message{msg(1, 0, "a"), msg(2, 0, "lost-normal"),
+					msg(3, 0, "lost-bundled"), msg(4, 0, "d")},
+			},
+		},
+	}
+	st, ing := newFakeStore(), newFakeIngester()
+	ing.quietBundleBodies = map[string]bool{"lost-bundled": true}
+	st.seedRow("INBOX", &storedRow{id: newULID(), syncScope: "full", uidValidity: 10, lastSeenUID: 4}, 1, 4)
+	obs := newRecordingObserver()
+	ing.st = st
+	e := New(st, ing, factoryFor(sess), WithObserver(obs))
+
+	sum, err := e.SyncAccount(context.Background(), testReq())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sum.NotifyIDs) != 1 {
+		t.Errorf("NotifyIDs = %d, want 1: only the ordinary recovered arrival pushes", len(sum.NotifyIDs))
+	}
+	if sum.MessagesBundled != 1 {
+		t.Errorf("MessagesBundled = %d, want 1: a gap-recovered quiet-bundle arrival must count", sum.MessagesBundled)
+	}
+	if obs.recovered["gap/bundled"] != 1 {
+		t.Errorf("recovered counters = %v, want gap/bundled 1", obs.recovered)
+	}
+}
 
 // ---- #908: recovered arrivals carry notify and blocked ----------------------
 

@@ -1539,6 +1539,16 @@ components:
         (re-dismissing refreshes it). An unknown area is `invalidArguments`.
         Closed to API keys.
 
+        **Area/previewMemberMove** and **Area/moveMemberMail** — moving a bundle
+        member's EXISTING mail into the bundle, report first: `{accountId, areaId,
+        member: {kind, key}}` → `{accountId, areaId, member, total, considered,
+        capped, move, alreadyThere, contestedByUser, contestedByRule,
+        contestedOther}`. The preview is read-only. The move also takes
+        `expectMove` (the `move` count the preview gave) and returns `moved` and
+        `alreadyDone`; a count that no longer matches fails with `stateMismatch`
+        and moves nothing. Mail you or a rule filed in another area stays put.
+        Closed to API keys. See docs/api/desk.md.
+
         **LearnedPlacement/getStatus** — the status line under Settings,
         Learned sorting: `{accountId}` → `{accountId, enabled, placed,
         corrected, kept, open, senders, moreSenders, sendersTruncated}`.

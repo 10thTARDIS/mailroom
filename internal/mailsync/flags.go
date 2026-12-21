@@ -80,6 +80,9 @@ func (e *Engine) recordRecovered(path string, b ingestBatch) {
 	if b.blocked > 0 {
 		e.obs.RecoveredArrival(path, "blocked", b.blocked)
 	}
+	if b.bundled > 0 {
+		e.obs.RecoveredArrival(path, "bundled", b.bundled)
+	}
 }
 
 // FlagSweepConfig configures the CONDSTORE-less flag sweep.

@@ -192,6 +192,8 @@ var devicePolicies = map[string]deviceDecision{
 	"Area/getDesk":               deviceAllow(whyDevRead),
 	"Area/ruleSuggestion":        deviceAllow(whyDevRead),
 	"Area/dismissRuleSuggestion": deviceAllow(whyDevOrg),
+	"Area/previewMemberMove":     deviceAllow(whyDevRead),
+	"Area/moveMemberMail":        deviceAllow(whyDevOrg),
 	"LearnedPlacement/getStatus": deviceAllow(whyDevRead),
 	"AttachmentSearch/getStatus": deviceAllow(whyDevRead),
 	"LearnedSender/get":          deviceAllow(whyDevRead),

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 3
+revision: 4
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -24,6 +24,7 @@ without reading the compatibility rules (`compatibility.md`).
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.1.0 | `DeskPreferences.archiveMarksRead`. |
 | 3 | 2.2.0 | `Area.presentation`, `Area.notify` and `Area.members` (bundles), and the same three in `Area/set`. |
+| 4 | 2.2.0 | `Area/previewMemberMove` and `Area/moveMemberMail`: moving a bundle member's existing mail into the bundle, report first. |
 
 ## Capability object
 
@@ -44,7 +45,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 3, "stability": "experimental"
+  "getDesk": true, "revision": 4, "stability": "experimental"
 }
 ```
 
@@ -280,6 +281,76 @@ The "Not now" answer to `Area/ruleSuggestion`: the offer is not made again for t
 ```
 ```json
 ["Area/dismissRuleSuggestion", { "accountId": "01J0EXAMPLEUSER000000000A" }, "a7"]
+```
+
+### Area/previewMemberMove
+
+"If I add this sender or list to the bundle, how many messages already in the mailbox would move?" Read-only: it writes nothing, and the key does not have to be a member yet. The messages counted are the ones the clean-up assistant counts for that key (not in Trash or Junk, not drafts, not from you). An address leaves out mail whose list belongs to another bundle, because the list wins.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | The caller's account id. |
+| `areaId` | Id | yes | The bundle. An unknown area, or an area that is not a bundle: `invalidArguments`. |
+| `member` | Object | yes | `{ "kind": "list" or "address", "key": String }`, as in `Area.members`. An invalid member: `invalidArguments`. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId`, `areaId` | Id | As asked. |
+| `member` | Object | The member in stored form (an address lower-cased, a list key normalized). |
+| `total` | Int | Every message the key matches. |
+| `considered` | Int | How many the plan looked at: at most 1000, newest first. |
+| `capped` | Boolean | `true` when `total` is larger than `considered`; the counts below are then a lower bound. |
+| `move` | Int | Messages that would move into the bundle. |
+| `alreadyThere` | Int | Messages already in the bundle. |
+| `contestedByUser` | Int | Messages you filed in another area yourself. They stay there. |
+| `contestedByRule` | Int | Messages a rule filed in another area. They stay there. |
+| `contestedOther` | Int | Messages something else routes to another area (a label that feeds an area). They stay there. |
+
+**Errors:** `accountNotFound`, `invalidArguments`, `serverFail`.
+
+**Who may call it:** a person in a browser; a first-party app device. An API key is refused.
+
+```json
+["Area/previewMemberMove", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" } }, "a8"]
+```
+```json
+["Area/previewMemberMove", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" }, "total": 40, "considered": 40, "capped": false,
+  "move": 34, "alreadyThere": 0, "contestedByUser": 6, "contestedByRule": 0, "contestedOther": 0 }, "a8"]
+```
+
+### Area/moveMemberMail
+
+Moves the member's existing mail into the bundle: the action behind "Move the 34 earlier messages too?". It runs the same plan as `Area/previewMemberMove` and takes the `move` count that report gave. If the plan no longer gives that count, nothing moves and the call fails with `stateMismatch`, so report again and ask again. Messages you or a rule filed in another area stay where they are. Each message that moves appends one Email change; a message already in the bundle appends none. No mail is moved on the mail server.
+
+**Arguments:** as in `Area/previewMemberMove`, plus:
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `expectMove` | Int | yes | The `move` count the user was shown. Missing or negative: `invalidArguments`. |
+
+The key must already be a member of the bundle; otherwise `invalidArguments`.
+
+**Response:** the same properties as `Area/previewMemberMove` (the plan as it stood), plus `moved` (Int: messages that changed) and `alreadyDone` (Int: planned messages a no-op update found already in place). At most 1000 messages move per call; `capped` says more remain, and a second report and move continue.
+
+**Errors:** `accountNotFound`, `invalidArguments`, `stateMismatch`, `serverFail`.
+
+**Who may call it:** a person in a browser; a first-party app device. An API key is refused.
+
+```json
+["Area/moveMemberMail", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" }, "expectMove": 34 }, "a9"]
+```
+```json
+["Area/moveMemberMail", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" }, "total": 40, "considered": 40, "capped": false,
+  "move": 34, "alreadyThere": 0, "contestedByUser": 6, "contestedByRule": 0, "contestedOther": 0,
+  "moved": 34, "alreadyDone": 0 }, "a9"]
 ```
 
 ### LearnedPlacement/getStatus

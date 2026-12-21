@@ -241,6 +241,10 @@ func TestPushLeavesOutMutedArrivals(t *testing.T) {
 		{"one blocked arrival and one ordinary message", mailsync.Summary{MessagesIngested: 2, MessagesBlocked: 1}, []int{1}},
 		{"only a blocked arrival", mailsync.Summary{MessagesIngested: 1, MessagesBlocked: 1}, nil},
 		{"one muted, one blocked, one ordinary", mailsync.Summary{MessagesIngested: 3, MessagesMuted: 1, MessagesBlocked: 1}, []int{1}},
+		// ADR-065 section 4: a quiet bundle's arrival is left out the same way.
+		{"one quiet-bundle arrival and one ordinary message", mailsync.Summary{MessagesIngested: 2, MessagesBundled: 1}, []int{1}},
+		{"only a quiet-bundle arrival", mailsync.Summary{MessagesIngested: 1, MessagesBundled: 1}, nil},
+		{"muted, blocked, bundled and one ordinary", mailsync.Summary{MessagesIngested: 4, MessagesMuted: 1, MessagesBlocked: 1, MessagesBundled: 1}, []int{1}},
 		{"nothing muted (control)", mailsync.Summary{MessagesIngested: 2}, []int{2}},
 	}
 	for _, tc := range cases {
