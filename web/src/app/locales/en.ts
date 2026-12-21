@@ -3206,7 +3206,8 @@ export const en = {
   "pane.area.title": "Area: {area} — {how}",
   "pane.area.by.user": "you placed it",
   "pane.area.by.rule": "by rule",
-  "pane.area.by.desk": "by Day-one setup",
+  "pane.area.by.desk": "by type",
+  "pane.area.by.setup": "by Day-one setup",
   // #714: Learned sorting filed it, from the user's own earlier Re-files of
   // this sender. Says WHOSE evidence it was, because "why is this here" is the
   // question, and the answer is "because you put this sender's mail here".

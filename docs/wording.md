@@ -89,8 +89,8 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 | **Mail server rules** | Rules that run on your mail server, even when Mailroom is not open. | server filters, Sieve (in app text) | |
 | **Suggested rules** | Rules Mailroom offers from what you do. | | |
 | **Learned sorting** | Mailroom placing mail in areas, learned from where you move it. | learned placement | |
-| **Day-one setup** | The first sorting of your mail into areas. | the desk's plan | |
-| **by type** | A reason a message is in an area: Mailroom's built-in sorting by what the mail is (a receipt, a newsletter). | automatically | Vague. |
+| **Day-one setup** | The first sorting of your mail into areas. A message it placed shows **by Day-one setup**. | | |
+| **by type** | A reason a message is in an area: Mailroom's built-in sorting by what the mail is (a receipt, a newsletter). | automatically, the desk's plan | Vague; "the desk's plan" was this reason's old wording, not Day-one setup's. |
 
 ### Everything else
 
