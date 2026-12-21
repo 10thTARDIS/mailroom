@@ -8,7 +8,7 @@ How Mailroom writes: in the app, in the docs, and in code comments. Use the fewe
 
 | Applies to | Notes |
 |---|---|
-| App text (`web/src/app/i18n.ts`, server-generated text the user sees) | Every rule, and the length limits |
+| App text (`web/src/app/locales/*.ts`, server-generated text the user sees) | Every rule, and the length limits |
 | User guide, admin docs, API docs, development docs, README files | Every rule except the length limits |
 | Code comments | Every rule. Comments explain why the code is the way it is; identifiers are quoted as they are |
 | Changelog and release notes | Every rule, plus the release-notes rules in `CLAUDE.md` |

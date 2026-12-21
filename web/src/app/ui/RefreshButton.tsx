@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { t } from "../i18n";
 import { useApp } from "../state";
+import { formatDate } from "../format";
 
 /** How long after asking before the follow-up poll: long enough for a pass to
  * bring in new mail, short enough to feel like an answer. Pushed changes arrive
@@ -37,7 +38,7 @@ export function RefreshButton() {
       if (res.started.length === 0) {
         const waits = Object.values(res.notBefore).sort();
         if (waits.length > 0) {
-          const at = new Date(waits[0]!).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+          const at = formatDate(new Date(waits[0]!), { hour: "numeric", minute: "2-digit" });
           next = { kind: "wait", at };
         }
       }

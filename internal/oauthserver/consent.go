@@ -33,7 +33,7 @@ import (
 // ScopeWords is each scope in plain words, the primary text of the consent
 // screen (the raw name is shown beside it, secondary).
 //
-// TWIN: these are web/src/app/i18n.ts's "apiKeys.scope.*" entries, which the
+// TWIN: these are web/src/app/locales/en.ts's "apiKeys.scope.*" entries, which the
 // key dialog shows. Change one, change the other: a test in internal/api
 // compares this table with the closed scope set (ADR-042) and with those
 // entries, so neither can drift.
@@ -50,7 +50,7 @@ var ScopeWords = map[string]string{
 	"mail:delete":    "Delete mail (to Trash)",
 }
 
-// Wording shared with the key dialog (i18n.ts "apiKeys.create.*"), copied
+// Wording shared with the key dialog (locales/en.ts "apiKeys.create.*"), copied
 // exactly.
 const (
 	wordsAskFirstFor  = "Ask me before it can: "                                                                                // apiKeys.create.askFirstFor

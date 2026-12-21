@@ -96,6 +96,7 @@ import { ViewSourceDialog } from "./ViewSourceDialog";
 import { SenderPopover } from "./pane/SenderPopover";
 import { conversationIds, foldPlan } from "./pane/fold";
 import { lineSideSentence } from "./pane/lineSide";
+import { formatDateTime, formatDecimal } from "../format";
 
 /** Hard cap on the auto-height frame (#100). A message taller than this keeps its
  * own scrollbar past the cap, so a pathological body cannot produce a mile-tall
@@ -1134,7 +1135,7 @@ function PriorityPanel({ email }: { email: EffectiveEmail }): JSX.Element | null
       {open && !unscored ? (
         <div className="priority-reasons">
           <p className="priority-score">
-            {t("priority.whyTitle", { score: (score as number).toFixed(2) })}
+            {t("priority.whyTitle", { score: formatDecimal(score as number, 2) })}
           </p>
           {reasons.length === 0 ? (
             <p className="hint">{t("priority.learning")}</p>
@@ -1515,7 +1516,7 @@ export function ThreadPane({
                     <span className="message-address">&lt;{from.address}&gt;</span>
                   ) : null}
                 </div>
-                <time dateTime={m.receivedAt}>{new Date(m.receivedAt).toLocaleString()}</time>
+                <time dateTime={m.receivedAt}>{formatDateTime(new Date(m.receivedAt))}</time>
               </header>
               {/* Sender authentication (#55). Directly under the name it qualifies,
                   because it is a statement ABOUT that name — and rendered for the

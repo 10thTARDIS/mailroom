@@ -132,6 +132,7 @@ import { pickSignatureFor } from "./compose/signature";
 import { nextCompact } from "./overflow";
 import type { CompactState } from "./overflow";
 import { ToolbarIcon } from "./pane/toolbarIcons";
+import { formatDateTime } from "../format";
 
 /**
  * What the composer was opened to do.
@@ -254,7 +255,7 @@ function htmlBodyOf(email: EffectiveEmail | null): string {
 /** The attribution line above a quote. */
 function quoteHeader(parent: EffectiveEmail): string {
   const who = parent.from?.[0]?.name || parent.from?.[0]?.email || "";
-  return t("compose.quoteHeader", { who, date: new Date(parent.receivedAt).toLocaleString() });
+  return t("compose.quoteHeader", { who, date: formatDateTime(new Date(parent.receivedAt)) });
 }
 
 /** The plain-text quoted body of the message being replied to or forwarded, when

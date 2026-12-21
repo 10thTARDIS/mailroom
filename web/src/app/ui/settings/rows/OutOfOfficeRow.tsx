@@ -29,6 +29,7 @@ import { t } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 import { contactsLine, formFrom, statusLine, updateFrom } from "../outOfOffice";
 import type { OutOfOfficeForm } from "../outOfOffice";
+import { formatNumber } from "../../../format";
 
 export interface OutOfOfficeState {
   /** null until read, or when this server has no out-of-office API. */
@@ -196,7 +197,7 @@ function AccountReply({ initial, onSaved }: { initial: OutOfOffice; onSaved: (o:
         {t("oof.contactsOnly")}
       </label>
       <p id={`${id}-contacts`} className="menu-note">
-        {t("oof.hint.contacts", { max: obj.maxContacts.toLocaleString("en-US") })}
+        {t("oof.hint.contacts", { max: formatNumber(obj.maxContacts) })}
         {contacts ? ` ${contacts}` : ""}
       </p>
       {error && (
