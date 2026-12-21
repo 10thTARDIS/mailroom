@@ -168,6 +168,7 @@
 //	sender-report      --user [--verbose]   (mailroom#397 sender warnings)
 //	smime-report       [--user U] [--verbose] [--batch N]   (mailroom#323 how much S/MIME mail there is)
 //	link-report        --user [--verbose]   (ADR-063 link signals per signal, read-only)
+//	bundle-report      [--user U] [--days N] [--read-rate R]   (mailroom#330 newsletter bundle signals and false-bundle risk, read-only)
 //	contact-dates-report --user-id [--sample N] [--batch N]   (mailroom#816 stored vs true
 //	                   first/last mail per contact address, read-only)
 //	contact-dates-backfill --user-id [--apply] [--list] [--contacts-per-batch N]
@@ -488,6 +489,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"sender-report":                runSenderReport,
 	"smime-report":                 runSMIMEReport,
 	"link-report":                  runLinkReport,
+	"bundle-report":                runBundleReport,
 	"contact-dates-report":         runContactDatesReport,
 	"contact-dates-backfill":       runContactDatesBackfill,
 	"contact-names-clean":          runContactNamesClean,
