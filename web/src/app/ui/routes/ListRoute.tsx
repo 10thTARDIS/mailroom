@@ -20,6 +20,7 @@
 //     where they were rather than at the top.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFetchMissingOpen } from "./fetchOpen";
 import type { JSX } from "react";
 
 import { followSelection, latestRevision, repairCursor } from "@mailroom/client-core/mail";
@@ -140,6 +141,7 @@ export function ListRoute(): JSX.Element {
 
   /** The open message is the URL's, not a piece of state (#373). */
   const openId: Id | null = listRoute.m ?? null;
+  useFetchMissingOpen(openId, openId !== null && state.emails[openId] !== undefined, sync);
 
   // -- where this list was ---------------------------------------------------
 

@@ -26,6 +26,7 @@
 // below re-asserts it for the same reason DeskRoute's does.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFetchMissingOpen } from "./fetchOpen";
 import type { JSX } from "react";
 
 import { effectiveEmail, sectionIds } from "@mailroom/client-core/sync";
@@ -119,6 +120,7 @@ export function TrayRoute(): JSX.Element {
 
   const scope: Id | null = listRoute.acct ?? null;
   const openId: Id | null = listRoute.m ?? null;
+  useFetchMissingOpen(openId, openId !== null && state.emails[openId] !== undefined, sync);
 
   const paneRef = useRef<HTMLElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
