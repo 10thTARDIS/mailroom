@@ -105,7 +105,8 @@ function loadAllow(root) {
 
 // Each source yields {file, line, text, where}.
 function* appText(root) {
-  const file = "web/src/app/i18n.ts";
+  // English only: the other locales are other languages, and the wording rules are English words.
+  const file = "web/src/app/locales/en.ts";
   let lines;
   try {
     lines = fs.readFileSync(path.join(root, file), "utf8").split("\n");
@@ -228,7 +229,7 @@ function selfTest() {
     fs.mkdirSync(path.dirname(path.join(tmp, p)), { recursive: true });
     fs.writeFileSync(path.join(tmp, p), s);
   };
-  w("web/src/app/i18n.ts", [
+  w("web/src/app/locales/en.ts", [
     '  "a": "Open the desk",',
     '  "b": "Put it in the in-tray",',
     '  "c": "Drawer clears after 7 days",',
@@ -248,18 +249,18 @@ function selfTest() {
   const got = check(tmp);
   const has = (rule, file) => got.some((f) => f.rule === rule && (!file || f.file === file));
   const cases = [
-    ["retired:desk fires in app text", has("retired:desk", "web/src/app/i18n.ts")],
+    ["retired:desk fires in app text", has("retired:desk", "web/src/app/locales/en.ts")],
     ["retired:in-tray fires", has("retired:in-tray")],
     ["retired:clears-after fires", has("retired:clears-after")],
     ["retired:server-filter fires", has("retired:server-filter")],
     ["retired:login fires", has("retired:login")],
     ["filler:please fires", has("filler:please")],
-    ["spelling fires in app text", has("spelling", "web/src/app/i18n.ts")],
+    ["spelling fires in app text", has("spelling", "web/src/app/locales/en.ts")],
     ["a word that only looks British (emphasis) is not a spelling finding", !got.some((f) => f.rule === "spelling" && /emphasis/i.test(f.match))],
     ["filler and link-text and spelling fire in docs", has("filler", "docs/guide/x.md") && has("link-text", "docs/guide/x.md") && has("spelling", "docs/guide/x.md")],
     ["spelling and filler fire in comments", has("spelling", "internal/x/x.go") && has("filler", "internal/x/x.go")],
-    ["wording-ok exempts its line", !got.some((f) => f.file === "web/src/app/i18n.ts" && f.match.toLowerCase() === "spam")],
-    ["an i18n key is never checked", !got.some((f) => f.file === "web/src/app/i18n.ts" && f.line === 9)],
+    ["wording-ok exempts its line", !got.some((f) => f.file === "web/src/app/locales/en.ts" && f.match.toLowerCase() === "spam")],
+    ["an i18n key is never checked", !got.some((f) => f.file === "web/src/app/locales/en.ts" && f.line === 9)],
     ["code blocks and inline code in docs are not prose", got.filter((f) => f.file === "docs/guide/x.md" && f.rule === "retired:desk").length === 0],
     ["ADRs are historical records", !got.some((f) => f.file.startsWith("docs/adr/"))],
     ["YAML front matter holds identifiers, not prose", !got.some((f) => f.file === "docs/api/fm.md")],

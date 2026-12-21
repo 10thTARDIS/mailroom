@@ -75,6 +75,7 @@ import { KeyConfirmDialog } from "../keys/KeyDialog";
 import { canDisconnect, canReconnect, isOAuthAccount, revocationKind } from "../../../../core/oauth";
 import { startOAuth } from "../../oauthReturn";
 import { providerName, startErrorText } from "../../oauthWords";
+import { formatDate, formatDateTime, formatDecimal, formatNumber } from "../../../format";
 
 /** The status word beside a name — the same three the state line uses, so the row
  * heading and the row body cannot describe an account differently. An OAuth
@@ -124,7 +125,7 @@ function OperatorNotices(): JSX.Element | null {
           {t("settings.operator.notice", {
             provider: providerName(n.provider),
             code: n.code,
-            since: new Date(n.since).toLocaleString(),
+            since: formatDateTime(new Date(n.since)),
             accounts: n.accounts,
           })}
         </p>
@@ -148,7 +149,7 @@ function AppClientChanges(): JSX.Element | null {
             {t("settings.operator.appChange", {
               app: c.newName || c.oldName,
               client: c.clientId,
-              when: new Date(c.changedAt).toLocaleString(),
+              when: formatDateTime(new Date(c.changedAt)),
             })}
           </p>
           {c.oldName !== c.newName ? (
@@ -284,18 +285,18 @@ function stateSentence(entry: AccountEntry): string {
  */
 function gmailImportSentence(progress: AccountGmailImport): string {
   if (progress.historyComplete) return t("settings.account.gmailImport.done");
-  const done = progress.messagesImported.toLocaleString();
+  const done = formatNumber(progress.messagesImported);
   const sentence =
     progress.messagesOnServer === null
       ? t("settings.account.gmailImport.progressUnknownTotal", { done })
       : t("settings.account.gmailImport.progress", {
           done,
-          total: progress.messagesOnServer.toLocaleString(),
+          total: formatNumber(progress.messagesOnServer),
         });
   if (progress.pausedForBudget && progress.resumesAt) {
     const at = Date.parse(progress.resumesAt);
     if (!Number.isNaN(at)) {
-      const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      const time = formatDate(new Date(at), { hour: "numeric", minute: "2-digit" });
       return `${sentence} ${t("settings.account.gmailImport.paused", { time })}`;
     }
   }
@@ -310,7 +311,7 @@ function gmailImportSentence(progress: AccountGmailImport): string {
 /** A byte count in whole megabytes, or gigabytes with one decimal from 1 GB. */
 function gmailSizeText(bytes: number): string {
   if (bytes >= 1_000_000_000) {
-    return t("settings.account.gmailImport.sizeGb", { n: (bytes / 1_000_000_000).toFixed(1) });
+    return t("settings.account.gmailImport.sizeGb", { n: formatDecimal(bytes / 1_000_000_000, 1) });
   }
   return t("settings.account.gmailImport.sizeMb", { n: Math.max(1, Math.round(bytes / 1_000_000)) });
 }
@@ -324,7 +325,7 @@ function gmailCensusSentences(progress: AccountGmailImport): string[] | null {
   const census = progress.census ?? null;
   if (census === null || progress.messagesImported > 0 || progress.historyComplete) return null;
   const size = gmailSizeText(census.estimatedBytes);
-  const count = census.messages.toLocaleString();
+  const count = formatNumber(census.messages);
   const first = census.sampled
     ? t("settings.account.gmailImport.censusSampled", { count, size })
     : t("settings.account.gmailImport.census", { count, size });

@@ -23,11 +23,12 @@ import type { OfflineMirror } from "@mailroom/client-core/host";
 import { t, tCount } from "../../../i18n";
 import { offlineMirror } from "../../../offline";
 import { useApp } from "../../../state";
+import { formatDecimal } from "../../../format";
 
 /** "12 KB" / "3.4 MB", rounded the way a person would say it. */
 export function offlineSize(bytes: number): string {
   if (bytes < 1024 * 1024) return t("settings.offline.size.kb", { n: Math.max(1, Math.round(bytes / 1024)) });
-  return t("settings.offline.size.mb", { n: (bytes / (1024 * 1024)).toFixed(1) });
+  return t("settings.offline.size.mb", { n: formatDecimal(bytes / (1024 * 1024), 1) });
 }
 
 /** The line under the switch, from the stats. Pure, for the test. */
