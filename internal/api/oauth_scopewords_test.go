@@ -37,10 +37,10 @@ func TestConsentScopeWordsMatchTheClosedSet(t *testing.T) {
 	}
 }
 
-// The words are the web key dialog's: web/src/app/i18n.ts "apiKeys.scope.*".
+// The words are the web key dialog's: web/src/app/locales/en.ts "apiKeys.scope.*".
 // Both are read here so editing one without the other fails.
 func TestConsentScopeWordsMatchTheKeyDialog(t *testing.T) {
-	src, err := os.ReadFile("../../web/src/app/i18n.ts")
+	src, err := os.ReadFile("../../web/src/app/locales/en.ts")
 	if err != nil {
 		t.Fatalf("cannot read the web strings to compare against: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestConsentScopeWordsMatchTheKeyDialog(t *testing.T) {
 		web[m[1]] = m[2]
 	}
 	if len(web) == 0 {
-		t.Fatal("found no apiKeys.scope.* strings in i18n.ts; the pattern or the file moved")
+		t.Fatal("found no apiKeys.scope.* strings in locales/en.ts; the pattern or the file moved")
 	}
 	for sc, w := range oauthserver.ScopeWords {
 		if web[sc] != w {
