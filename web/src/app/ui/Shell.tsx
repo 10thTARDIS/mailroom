@@ -54,6 +54,7 @@ import {
   textSizeFromServer,
 } from "../prefs";
 import type { PaneLayout } from "../prefs";
+import { migrateLegacyReceiptChoice } from "../receiptPolicy";
 import { rememberSearch } from "../searchHistory";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { AddAccountWizard } from "./AddAccountWizard";
@@ -378,6 +379,21 @@ export function Shell({
     markOffered();
     navigate({ page: "setup", step: 1, ...(route.acct ? { acct: route.acct } : {}) });
   }, [state.deskPreferences, state.mailboxes, accounts.length, route]);
+
+  // THE READ-RECEIPT CHOICE MOVES TO THE SERVER ONCE (#417): a value an older
+  // version left in this browser is written to DeskPreferences only when the
+  // server is still at its default, then forgotten. The ref keeps the refresh the
+  // write triggers from starting a second run while the first is in flight.
+  const migratingReceipt = useRef(false);
+  useEffect(() => {
+    if (migratingReceipt.current) return;
+    migratingReceipt.current = true;
+    void migrateLegacyReceiptChoice(state.deskPreferences, (patch) =>
+      actions.updateDeskPreferences(patch, t("settings.receipts.failed")),
+    ).finally(() => {
+      migratingReceipt.current = false;
+    });
+  }, [state.deskPreferences, actions]);
 
   const beginPaneDrag = useCallback(() => {
     dragging.current = true;

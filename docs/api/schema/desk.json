@@ -1952,6 +1952,13 @@
                 "archiveMarksRead": {
                   "type": "boolean"
                 },
+                "readReceiptPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "never",
+                    "ask"
+                  ]
+                },
                 "quietHours": {
                   "type": "object",
                   "properties": {
@@ -2158,6 +2165,13 @@
                 },
                 "archiveMarksRead": {
                   "type": "boolean"
+                },
+                "readReceiptPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "never",
+                    "ask"
+                  ]
                 },
                 "setupCompletedAt": {
                   "oneOf": [

@@ -28,16 +28,22 @@ import type { JSX } from "react";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
-import { loadReceiptPolicy, saveReceiptPolicy } from "../prefs";
+import { receiptPolicyOf } from "../receiptPolicy";
 import type { ReceiptPolicy } from "../prefs";
 
 /** The incoming read-receipt setting: Never (default) or Ask each time. There is
  * no "always"; a receipt is a tracking signal like a remote image. */
 function ReadReceiptSetting(): JSX.Element {
-  const [policy, setPolicy] = useState<ReceiptPolicy>(() => loadReceiptPolicy());
+  const { actions } = useApp();
+  const policy = receiptPolicyOf(useMailState().deskPreferences);
+  const [busy, setBusy] = useState(false);
+  // Written from the server's answer, not optimistically: the radio shows what the
+  // server holds, so it can never claim a choice that did not save.
   const pick = (p: ReceiptPolicy): void => {
-    saveReceiptPolicy(p);
-    setPolicy(p);
+    setBusy(true);
+    void actions
+      .updateDeskPreferences({ readReceiptPolicy: p }, t("settings.receipts.failed"))
+      .finally(() => setBusy(false));
   };
   return (
     <fieldset className="menu-group">
@@ -50,6 +56,7 @@ function ReadReceiptSetting(): JSX.Element {
             name="read-receipts"
             value={v}
             checked={policy === v}
+            disabled={busy}
             onChange={() => pick(v)}
           />
           {t(`settings.receipts.${v}` as MessageKey)}

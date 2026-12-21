@@ -361,3 +361,48 @@ func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
 		t.Errorf("a non-boolean archiveMarksRead must be refused: %#v", res)
 	}
 }
+
+// readReceiptPolicy (#417): default "never", settable to "ask", one change row
+// per real change and none for a no-op, and so synced through
+// DeskPreferences/changes to another session; "always" is refused.
+func TestDeskPreferencesReadReceiptPolicy(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+
+	get := func() map[string]any {
+		res := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})
+		list, _ := res["list"].([]any)
+		obj, _ := list[0].(map[string]any)
+		return obj
+	}
+	if got, _ := get()["readReceiptPolicy"].(string); got != "never" {
+		t.Fatalf("readReceiptPolicy = %v, want never by default", get()["readReceiptPolicy"])
+	}
+	state, _ := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})["state"].(string)
+
+	set := func(v any) map[string]any {
+		return call(t, h.api.deskPreferencesSet, a.UserID, map[string]any{
+			"update": map[string]any{a.UserID.String(): map[string]any{"readReceiptPolicy": v}},
+		})
+	}
+	if res := set("ask"); res["updated"] == nil {
+		t.Fatalf("readReceiptPolicy update refused: %#v", res)
+	}
+	if got, _ := get()["readReceiptPolicy"].(string); got != "ask" {
+		t.Errorf("readReceiptPolicy after set = %q, want ask", got)
+	}
+	changes := call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state})
+	if upd, _ := changes["updated"].([]any); len(upd) != 1 {
+		t.Errorf("changes since the old state: updated = %v, want exactly the one desk record", changes["updated"])
+	}
+	state2, _ := changes["newState"].(string)
+	set("ask")
+	changes = call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state2})
+	if upd, _ := changes["updated"].([]any); len(upd) != 0 {
+		t.Errorf("a no-op readReceiptPolicy write produced a change: %v", changes["updated"])
+	}
+	res := set("always")
+	if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
+		t.Errorf(`"always" must be refused: %#v`, res)
+	}
+}
