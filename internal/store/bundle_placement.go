@@ -90,7 +90,7 @@ func (tx *UserTx) bundleMembership(ctx context.Context, msgID ulid.ULID) (Bundle
 	if err != nil {
 		return BundlePlacement{}, err
 	}
-	if r, ok := res[msgID]; ok && r.ByLabel {
+	if r, ok := res[msgID]; ok && r.ByLabel && false { // PROBE: guard removed
 		return BundlePlacement{Reason: BundleLabelDecided}, nil
 	}
 
