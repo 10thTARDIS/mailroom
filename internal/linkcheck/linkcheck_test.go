@@ -315,3 +315,35 @@ func TestExtractTextIsBoundedAndLinear(t *testing.T) {
 		t.Fatalf("an over-long URL was analysed (%d links)", n)
 	}
 }
+
+// A plain-text URL glued to the address beside it is not a URL with a user name
+// in front of the host. The link report found ordinary newsletter signatures
+// flagged userinfo this way, with the email address's domain as the host.
+// Genuine userinfo (no glue character in front of the "@") is still flagged.
+func TestExtractTextGluedNeighborIsNotUserinfo(t *testing.T) {
+	c := Checker{}
+	for text, want := range map[string]string{
+		"Visit https://www.example.org,info@example.org today": "https://www.example.org",
+		"See [https://www.example.org]info@example.org":        "https://www.example.org",
+		"(https://www.example.org)(info@example.org)":          "https://www.example.org",
+		"https://www.example.org;mailto:info@example.org":      "https://www.example.org",
+	} {
+		got := ExtractText(text)
+		if len(got) != 1 || got[0].Href != want {
+			t.Errorf("%q: got %+v, want one link %q", text, got, want)
+			continue
+		}
+		if r := c.Check(got[0]); r.Has(UserInfo) || r.Host != "www.example.org" {
+			t.Errorf("%q: host %q findings %v, want www.example.org and no userinfo", text, r.Host, r.Findings)
+		}
+	}
+	for _, text := range []string{
+		"Log in at https://bank.example@evil.example/ now",
+		"https://user:secret@evil.example/path",
+	} {
+		got := ExtractText(text)
+		if len(got) != 1 || !c.Check(got[0]).Has(UserInfo) {
+			t.Errorf("%q: genuine userinfo no longer flagged: %+v", text, got)
+		}
+	}
+}

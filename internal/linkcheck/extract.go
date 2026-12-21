@@ -78,6 +78,7 @@ func ExtractText(text string) []Link {
 		if len(m) > MaxURLBytes {
 			continue
 		}
+		m = cutTextAuthority(m)
 		m = strings.TrimRight(m, ".,;:!?'\"")
 		opens, closes := strings.Count(m, "("), strings.Count(m, ")")
 		for closes > opens && strings.HasSuffix(m, ")") {
@@ -90,4 +91,32 @@ func ExtractText(text string) []Link {
 		}
 	}
 	return out
+}
+
+// textAuthorityStop ends a plain-text URL's authority (the part between "://"
+// and the first "/", "?" or "#"). Written mail glues a URL to its neighbor with
+// these: "https://www.example.org,info@example.org", "[https://…]info@…",
+// "https://…;mailto:…". Left in, the neighbor's "@" made the URL read as one with
+// a user name in front of the host, so an ordinary signature was flagged
+// userinfo and its host was the email address's domain. RFC 3986 allows some of
+// these in a userinfo, but a link a person meant to send does not use them there.
+// Plain text only: an HTML href is an explicit address and is judged as written.
+const textAuthorityStop = ",;()[]{}|\\^"
+
+// cutTextAuthority cuts m at the first textAuthorityStop character inside its
+// authority. A URL whose authority holds none is returned unchanged.
+func cutTextAuthority(m string) string {
+	start := strings.Index(m, "://")
+	if start < 0 {
+		return m
+	}
+	start += len("://")
+	end := len(m)
+	if i := strings.IndexAny(m[start:], "/?#"); i >= 0 {
+		end = start + i
+	}
+	if i := strings.IndexAny(m[start:end], textAuthorityStop); i >= 0 {
+		return m[:start+i]
+	}
+	return m
 }

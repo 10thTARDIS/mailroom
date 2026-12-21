@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **A web address in a plain-text message is no longer read together with the email address beside it.** When a plain-text message wrote a web address and an email address with only a comma, a bracket or a semicolon between them (common in signatures), Mailroom read them as one link with a user name in front of the website. That link was then noted as suspicious, and its website was the email address's domain. Links in formatted (HTML) messages are not affected.
+
 ## [2.1.0-rc.1] — 2026-12-21
 
 Mailroom 2.1 helps you deal with mail you don't want and protects you from links that aren't what they seem. You can mark a message as junk or as not important with one click, and archiving now marks mail as read. Read receipts are sent only when you choose to send them. Operators can turn on a warning page for suspicious links. Every word in the app and the guide was also reviewed for clarity, so several familiar names have changed: the main view is now **Inbox**, and the in-tray is now **Starred**. <!-- wording-ok: the old name, quoted to explain the rename -->
