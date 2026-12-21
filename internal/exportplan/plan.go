@@ -169,6 +169,8 @@ var plan = map[string]Entry{
 	"areas": {Exported, "areas.json", ""},
 	"area_feeds": {Exported, "areas.json (nested feeds under their area)",
 		"part of the Area object above; same file, same reasoning"},
+	"area_members": {Exported, "areas.json (nested members under their bundle)",
+		"part of the Area object above; the user's own choice of which senders and lists a bundle holds"},
 	"desk_preferences":   {Exported, "desk_preferences.json", ""},
 	"client_preferences": {Exported, "client_preferences.json", ""},
 	// Out of office (#50, migration 00065): the user's own reply text and

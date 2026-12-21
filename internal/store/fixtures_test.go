@@ -43,7 +43,7 @@ var appTables = []string{
 	"blobs", "messages", "threads", "message_provenance", "attachments",
 	"attachment_releases", "attachment_text",
 	"labels", "message_labels", "label_keyword_map", "category_tabs",
-	"areas", "area_feeds", "desk_preferences", "client_preferences", "drawer_archives",
+	"areas", "area_feeds", "area_members", "desk_preferences", "client_preferences", "drawer_archives",
 	"setup_runs", "setup_journal",
 	"learned_placements", "learned_placement_gate_resets", "learned_placement_abstentions",
 	"learned_sender_trust", "learned_sender_forgotten",
@@ -379,6 +379,14 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.area_feeds (id, user_id, area_id, label_id)
 	      VALUES ($1, $2, $3, $4)`,
 		NewULID().String(), u.ID, areaID, labelID)
+
+	// One bundle member (#331, migration 00116), so the RLS inventory has an
+	// area_members row to probe. The area is made a bundle first, as the store
+	// requires; the key is a synthetic, per-user address.
+	exec(`UPDATE app.areas SET presentation = 'bundle' WHERE id = $1`, areaID)
+	exec(`INSERT INTO app.area_members (user_id, area_id, key_kind, key)
+	      VALUES ($1, $2, 'address', $3)`,
+		u.ID, areaID, tag+"-member@example.net")
 
 	// The desk's settings singleton (#442): defaults are enough to give the RLS
 	// inventory a desk_preferences row.

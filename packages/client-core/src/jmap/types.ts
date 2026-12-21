@@ -2341,6 +2341,29 @@ export interface Area {
    * the desk and its mail still resolves here — only the navigation entry goes
    * away — so nothing may treat this as "the area does not exist". */
   hiddenFromRail: boolean;
+  /** How the area is shown: `"list"` (the default) or `"bundle"` (one row per
+   * member sender or list). Placement, counts and the resolved area are the
+   * same either way. A client that does not know `"bundle"` should show it as
+   * an ordinary area. Absent from a server older than 2.2, which means `"list"`;
+   * the three bundle fields are optional for that reason. */
+  presentation?: AreaPresentation;
+  /** A bundle's own notification setting (default false). Stored for every
+   * area, but only a bundle uses it. */
+  notify?: boolean;
+  /** The senders and lists a bundle holds, by kind then key. Always present,
+   * empty unless `presentation` is `"bundle"`. A key belongs to at most one
+   * bundle. */
+  members?: AreaMember[];
+}
+
+/** `Area.presentation` (ADR-065). */
+export type AreaPresentation = "list" | "bundle";
+
+/** One member of a bundle: `key` is the normalized list key (`kind: "list"`) or
+ * a lower-cased From address (`kind: "address"`). */
+export interface AreaMember {
+  kind: "list" | "address";
+  key: string;
 }
 
 /** One row of `Area/getSummary` (#375/#442): how much mail an area holds, split

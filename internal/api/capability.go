@@ -112,7 +112,8 @@ var capabilityStability = map[string]string{
 // listed in the extensions reference. A capability not named here is at 1.
 var capabilityRevision = map[string]int{
 	// 2: DeskPreferences.archiveMarksRead (2.1.0).
-	capDesk: 2,
+	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.2.0).
+	capDesk: 3,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	capCompose: 2,
