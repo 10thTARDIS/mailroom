@@ -12,6 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
+- **A report on which senders could be bundled.** `mailroom-admin bundle-report` measures, per signal and for all signals together, how many senders look like newsletters (List-Id, unsubscribe link, kind, sending service, never written to, rarely read) and how many of those you have replied to or starred, so any future bundle suggestion can be judged against real mail first. It only reads; nothing is moved or changed.
 - **The link report shows which hits can warn.** `mailroom-admin link-report` now counts, for each kind of suspicious link, how many messages have it in a link in a formatted (HTML) message. Only those can open the warning page: a web address in plain text is never made into a link, so it only gets a note.
 
 ## [2.1.0-rc.1] — 2026-12-21
