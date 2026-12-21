@@ -842,12 +842,14 @@ async function axeAA(page, surface, theme) {
  * BEFORE `rules: {enabled:true}` is consulted: enabling it in the AA run would
  * have looked like it worked and measured nothing.
  */
-async function axeContrastAAA(page, surface, theme) {
+async function axeContrastAAA(page, surface, theme, scope) {
+  // `scope` (a selector) limits the run to one region, for a step whose page also
+  // shows chrome other steps own; without it the whole document is measured.
   const res = await page.evaluate(
-    (shared, allow) =>
+    (shared, allow, scope) =>
       window.axe
         .run(
-          document,
+          scope ? { include: [[scope]] } : document,
           Object.assign({}, shared, {
             runOnly: { type: "rule", values: ["color-contrast-enhanced"] },
             // The node axe actually measured, not a re-query of its selector
@@ -908,6 +910,7 @@ async function axeContrastAAA(page, surface, theme) {
         }),
     AXE_SHARED,
     ALLOW,
+    scope || null,
   );
   tally.axeRuns += 1;
 
@@ -3613,7 +3616,9 @@ async function bundleSurfaces(page, cdp) {
 
         await injectAxe(page);
         await axeAA(page, "bundle-" + size.name, theme.name);
-        await axeContrastAAA(page, "bundle-" + size.name, theme.name);
+        // The bundle's own rows only: at 360 px the page also shows the Inbox
+        // tabs and the phone's bottom bar, which this step does not own.
+        await axeContrastAAA(page, "bundle-" + size.name, theme.name, "#desk-grid");
       }
     }
     await page.setViewport({ width: DESKTOP_SIZE.width, height: DESKTOP_SIZE.height });
