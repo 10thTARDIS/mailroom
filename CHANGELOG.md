@@ -48,6 +48,7 @@ Buttons now start with a verb, error messages say what to do next, and spelling 
 ### Fixes
 
 - **"Sign in again" clears as soon as you sign in.** After you reconnect an account, the reminder disappears at once, also in other tabs and on other devices when you return to them. Until the first sync after reconnecting finishes, the account's card says "Reconnected; checking for mail…".
+- **A link to a message opens it, wherever it is filed.** A pasted link, a reload, or **Back to the message** from the link warning page now shows the message even when it isn't in the list you land on, such as an archived message under your Inbox. Before, the list opened with nothing shown.
 - **Mail no longer waits after the virus scanner restarts.** When Mailroom and its scanner restart together, an account is checked again within seconds of the scanner answering, instead of waiting out a full back-off. While the scanner is down, the account shows as paused for the scanner, not as failing, and nothing is delivered unscanned.
 
 ### Under the hood
