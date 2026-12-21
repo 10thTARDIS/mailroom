@@ -1635,7 +1635,7 @@ components:
         **DeskPreferences** — the desk-wide settings SINGLETON:
         `{id, lineThreshold, drawerDefaultDays, trayNagDays,
         drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled,
-        attachmentSearchEnabled, archiveMarksRead}`,
+        attachmentSearchEnabled, archiveMarksRead, readReceiptPolicy}`,
         where `id` is the user's own id (there is
         exactly one record). `lineThreshold` is the Surface/Drawer score
         cutoff Area/getSummary defaults to. `drawerSweepEnabled` is
@@ -1650,6 +1650,9 @@ components:
         `archiveMarksRead` (default `true`) is "Mark as read when archiving": the
         Mailroom clients' Archive verb also sets `$seen` in the same change when
         it is on. The server does not apply it; Email/set is unchanged.
+        `readReceiptPolicy` (`never` or `ask`, default `never`) is what the
+        clients do when a message asks for a read receipt; the server stores it
+        and does not act on it.
         DeskPreferences/set accepts only
         `update`; create and destroy are `forbidden` — the record cannot be
         created or removed, only changed.

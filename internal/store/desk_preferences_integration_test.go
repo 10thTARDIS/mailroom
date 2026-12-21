@@ -282,3 +282,68 @@ func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
 		t.Errorf("a no-op appended %d change rows, want 0", d)
 	}
 }
+
+// ReadReceiptPolicy (#417, migration 00117): materializes "never", one change
+// row for a real change, none for a repeat, and the CHECK refuses other values
+// without poisoning the transaction.
+func TestDeskPreferencesReadReceiptPolicy(t *testing.T) {
+	h := newHarness(t)
+	s := h.appStore()
+	ctx := context.Background()
+	u := seedUser(t, h.super, "rcpt-"+NewULID().String())
+	userID := mustULID(t, u.ID)
+
+	state := func() int64 {
+		var n int64
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			var e error
+			n, e = tx.ChangeState(ctx, ObjectDeskPreferences)
+			return e
+		}); err != nil {
+			t.Fatalf("state: %v", err)
+		}
+		return n
+	}
+	get := func() string {
+		var v string
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			p, e := tx.GetDeskPreferences(ctx)
+			v = p.ReadReceiptPolicy
+			return e
+		}); err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		return v
+	}
+	update := func(v string) error {
+		return s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{ReadReceiptPolicy: &v})
+		})
+	}
+	if got := get(); got != ReadReceiptNever {
+		t.Fatalf("ReadReceiptPolicy defaults %q, want never", got)
+	}
+	before := state()
+	if err := update(ReadReceiptAsk); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(); got != ReadReceiptAsk {
+		t.Errorf("ReadReceiptPolicy = %q after setting ask", got)
+	}
+	if d := state() - before; d != 1 {
+		t.Errorf("a real change appended %d change rows, want 1", d)
+	}
+	before = state()
+	if err := update(ReadReceiptAsk); err != nil {
+		t.Fatal(err)
+	}
+	if d := state() - before; d != 0 {
+		t.Errorf("a no-op appended %d change rows, want 0", d)
+	}
+	if err := update("always"); !errors.Is(err, ErrDeskPreferencesInvalid) {
+		t.Errorf("update(always) = %v, want ErrDeskPreferencesInvalid", err)
+	}
+	if got := get(); got != ReadReceiptAsk {
+		t.Errorf("a refused value changed the setting to %q", got)
+	}
+}

@@ -852,10 +852,19 @@ func envelopeAddressError(prop string) *SetError {
 // function's job is to translate the JMAP shape and map the failures onto
 // RFC 8621 §7.5's error types.
 func (a *API) createSubmission(ctx context.Context, tx *store.UserTx, userID ulid.ULID, raw json.RawMessage) (map[string]any, ulid.ULID, ulid.ULID, *SetError) {
+	return a.createSubmissionAs(ctx, tx, userID, raw, false)
+}
+
+// createSubmissionAs is createSubmission with the null-sender fact. nullSender
+// comes from Go code only: the read receipt send path passes true, every other
+// caller goes through createSubmission (false). parseSubmitRequest never reads
+// it from the request, so an EmailSubmission/set cannot ask for MAIL FROM:<>.
+func (a *API) createSubmissionAs(ctx context.Context, tx *store.UserTx, userID ulid.ULID, raw json.RawMessage, nullSender bool) (map[string]any, ulid.ULID, ulid.ULID, *SetError) {
 	req, serr := parseSubmitRequest(raw)
 	if serr != nil {
 		return nil, ulid.ULID{}, ulid.ULID{}, serr
 	}
+	req.NullSender = nullSender
 	emailID := req.EmailID
 	// A key's send is recorded as the key's (#49, migration 00076), so
 	// the archive the worker performs after it is the key's too and never

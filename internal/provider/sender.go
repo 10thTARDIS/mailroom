@@ -50,6 +50,12 @@ type SendRequest struct {
 	// the user's verified identities (spec §5); this layer transmits, it does
 	// not authorize.
 	MailFrom string
+	// NullSender sends MAIL FROM:<> (the null reverse-path) instead of MailFrom.
+	// RFC 8098 section 2.1 wants it on a read receipt so one can never bounce
+	// into another. It is a typed field, not an empty MailFrom: an empty
+	// MailFrom stays an error, so a caller cannot reach a null sender by
+	// accident. Only the read receipt send path sets it.
+	NullSender bool
 	// RcptTo is the envelope recipient set (To + Cc + Bcc).
 	RcptTo []string
 	// Data is the RFC 5322 message, with any Bcc header already stripped.
@@ -137,7 +143,7 @@ var _ Sender = SMTPSender{}
 // abandoned rather than authenticated (the one exception, AllowInsecureNoTLS,
 // exists for the in-process test server and is never set in production).
 func (s SMTPSender) Send(ctx context.Context, req SendRequest) (SendResult, error) {
-	if req.MailFrom == "" {
+	if req.MailFrom == "" && !req.NullSender {
 		return SendResult{}, errors.New("provider: submission has no MAIL FROM")
 	}
 	if len(req.RcptTo) == 0 {
@@ -167,7 +173,11 @@ func (s SMTPSender) Send(ctx context.Context, req SendRequest) (SendResult, erro
 		return SendResult{}, err
 	}
 
-	if err := client.Mail(req.MailFrom); err != nil {
+	from := req.MailFrom
+	if req.NullSender {
+		from = "" // net/smtp writes MAIL FROM:<>
+	}
+	if err := client.Mail(from); err != nil {
 		return SendResult{}, classifySMTP(fmt.Errorf("provider: mail from: %w", err), err)
 	}
 	for _, rcpt := range req.RcptTo {

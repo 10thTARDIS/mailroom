@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 4
+revision: 5
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -25,6 +25,7 @@ without reading the compatibility rules (`compatibility.md`).
 | 2 | 2.1.0 | `DeskPreferences.archiveMarksRead`. |
 | 3 | 2.2.0 | `Area.presentation`, `Area.notify` and `Area.members` (bundles), and the same three in `Area/set`. |
 | 4 | 2.2.0 | `Area/previewMemberMove` and `Area/moveMemberMail`: moving a bundle member's existing mail into the bundle, report first. |
+| 5 | 2.2.0 | `DeskPreferences.readReceiptPolicy`: the incoming read-receipt setting, so the choice follows you to every device. |
 
 ## Capability object
 
@@ -45,7 +46,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 4, "stability": "experimental"
+  "getDesk": true, "revision": 5, "stability": "experimental"
 }
 ```
 
@@ -581,7 +582,7 @@ The Inbox's per-user settings: one record whose id is the account id.
 ```json
 ["DeskPreferences/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:8", "list": [ { "id": "01J0EXAMPLEUSER000000000A",
   "lineThreshold": 0.7, "drawerDefaultDays": 14, "trayNagDays": 7, "drawerSweepEnabled": false, "setupCompletedAt": null,
-  "learnedPlacementEnabled": true, "attachmentSearchEnabled": true, "archiveMarksRead": true,
+  "learnedPlacementEnabled": true, "attachmentSearchEnabled": true, "archiveMarksRead": true, "readReceiptPolicy": "never",
   "quietHours": { "enabled": false, "start": 1320, "end": 420, "days": [0,1,2,3,4,5,6], "timeZone": "Europe/London", "allowVip": true },
   "followUp": { "outbound": true, "inbound": false, "inboundDays": 3 } } ], "notFound": [] }, "d1"]
 ```
@@ -611,7 +612,7 @@ Updates the preferences record. It cannot be created or destroyed: those fail wi
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails with `stateMismatch` when not current. |
 | `create` | Id[object] | no | Always rejected. |
-| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled`, `archiveMarksRead` (Booleans), `setupCompletedAt` (UTCDate or `null`), `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
+| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled`, `archiveMarksRead` (Booleans), `readReceiptPolicy` (`"never"` or `"ask"`), `setupCompletedAt` (UTCDate or `null`), `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
 | `destroy` | Id[] | no | Always rejected. |
 
 **Response:** the `/set` shape in Conventions.
@@ -997,6 +998,7 @@ Adding or removing members changes the Area, so it appears in `Area/changes` as 
 | `learnedPlacementEnabled` | Boolean | no | Learned placement on or off. |
 | `attachmentSearchEnabled` | Boolean | no | "Search inside attachments" on or off. |
 | `archiveMarksRead` | Boolean | no | "Mark as read when archiving", default `true`. It is read by the Mailroom clients' Archive verb, which then also sets `$seen` in the same change. The server does not apply it: `Email/set` moving a message into Archive does exactly what it says and nothing more. |
+| `readReceiptPolicy` | String | no | What the Mailroom clients do when an incoming message asks for a read receipt: `"never"` (default), which shows nothing and sends nothing, or `"ask"`, which shows a prompt with Send and Don't send. There is no always. The server only stores it: `MDN/send` is manual either way. Any other value is `invalidProperties`. |
 | `quietHours` | QuietHours | no | See below. |
 | `followUp` | FollowUpSettings | no | See below. |
 

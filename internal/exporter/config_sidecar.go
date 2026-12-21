@@ -177,6 +177,9 @@ type sidecarDeskPreferences struct {
 	// ArchiveMarksRead is "Mark as read when archiving" (migration 00113),
 	// default true, exported for the same reason.
 	ArchiveMarksRead bool `json:"archive_marks_read"`
+	// ReadReceiptPolicy is the incoming read-receipt setting (migration 00117),
+	// "never" or "ask", exported so a migrated user keeps their choice.
+	ReadReceiptPolicy string `json:"read_receipt_policy"`
 	// QuietHours (#59, migration 00061): the user's own setting, exported for
 	// learned_placement_enabled's reason — a migrated user must not find
 	// their nights noisy again.
@@ -536,6 +539,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		LearnedPlacementEnabled: deskPrefs.LearnedPlacementEnabled,
 		AttachmentSearchEnabled: deskPrefs.AttachmentSearchEnabled,
 		ArchiveMarksRead:        deskPrefs.ArchiveMarksRead,
+		ReadReceiptPolicy:       deskPrefs.ReadReceiptPolicy,
 		QuietHours: sidecarQuietHours{
 			Enabled: deskPrefs.QuietHours.Enabled, Start: deskPrefs.QuietHours.Start, End: deskPrefs.QuietHours.End,
 			Days: deskPrefs.QuietHours.Days, Timezone: deskPrefs.QuietHours.Timezone, AllowVIP: deskPrefs.QuietHours.AllowVIP,

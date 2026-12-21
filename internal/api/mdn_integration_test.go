@@ -17,6 +17,8 @@ import (
 	"testing"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/store"
 )
 
 func requestMail(returnPath, id string) []byte {
@@ -108,6 +110,10 @@ func TestMDNSendIsManualOnlyAndMarksAnswered(t *testing.T) {
 	}
 	if d := mdnCountRows(t, h, `SELECT count(*) FROM app.change_log WHERE object_type='Email' AND object_id=$1`, id.String()) - before; d != 1 {
 		t.Fatalf("sending appended %d change rows to the answered message, want 1", d)
+	}
+	// RFC 8098 section 2.1: the receipt's send job carries the null-sender fact.
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.jobs WHERE user_id=$1 AND kind='submit' AND payload->>'null_sender' = 'true'`, a.UserID.String()); n != 1 {
+		t.Fatalf("%d submit jobs flagged null-sender, want exactly the receipt's", n)
 	}
 	props := receiptProps(t, h, a, id)
 	kw, _ := props["keywords"].(map[string]any)
@@ -302,5 +308,84 @@ func TestMalformedOrUnmatchedMDNDegradesToOrdinaryMail(t *testing.T) {
 		"Content-Type: multipart/report; report-type=disposition-notification; boundary=B\r\n\r\n--B\r\nContent-Type: message/disposition-notification\r\n\r\n:::\r\n--B--\r\n"))
 	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.mdn_events WHERE user_id=$1`, a.UserID.String()); n != 0 {
 		t.Fatalf("%d mdn_events recorded for unmatched or malformed MDNs", n)
+	}
+}
+
+// Matched, verified receipts leave the Inbox; everything else stays. Real
+// ingest, real placement, real Email/query.
+func TestMatchedReceiptLeavesTheInboxAndOthersStay(t *testing.T) {
+	h := newCalendarHarness(t)
+	a, _ := seedTwo(t, h.super)
+	seedSendable(t, h.super, a, inviteeAddr, "")
+	ctx := context.Background()
+	archive := store.NewULID()
+	// Each statement gets exactly the parameters it uses: Postgres refuses a bound
+	// parameter it cannot type (SQLSTATE 42P18), as CI found.
+	if _, err := h.super.Exec(ctx, `UPDATE app.mailboxes SET special_use = '\Inbox' WHERE id = $1`, a.InboxID.String()); err != nil {
+		t.Fatalf("seed inbox role: %v", err)
+	}
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.mailboxes (id, user_id, account_id, imap_name, display_name, special_use)
+		 VALUES ($1, $2, $3, 'Archive', 'Archive', '\Archive')`, archive.String(), a.UserID.String(), a.AccountID.String()); err != nil {
+		t.Fatalf("seed archive: %v", err)
+	}
+	emailID, _ := sendWithReceiptOption(t, h, a, true)
+	orig := sentMessageID(t, h, a, emailID)
+
+	moved := func(id ulid.ULID) string {
+		var m string
+		if err := h.super.QueryRow(ctx, `SELECT COALESCE(moved_mailbox_id::text, '') FROM app.messages WHERE id = $1`, id.String()).Scan(&m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	updates := func(id ulid.ULID) int {
+		return mdnCountRows(t, h, `SELECT count(*) FROM app.change_log WHERE object_type='Email' AND object_id=$1 AND op='updated'`, id.String())
+	}
+
+	// NEGATIVE CONTROLS: never hidden. Unmatched, unverified (forged) and
+	// authenticated-but-not-a-recipient receipts all stay in the Inbox.
+	unmatched := ingestMail(t, h, a, mdnMail("Reader <reader@example.net>", "dmarc=pass header.from=example.net", "reader@example.net", "nobody-sent-this@example.com", "displayed", "mdn-un@example.net"))
+	forged := ingestMail(t, h, a, mdnMail("Attacker <attacker@example.invalid>", "", "reader@example.net", orig, "displayed", "mdn-fg@example.invalid"))
+	stranger := ingestMail(t, h, a, mdnMail("Mallory <mallory@example.org>", "dmarc=pass header.from=example.org", "mallory@example.org", orig, "displayed", "mdn-st@example.org"))
+	for name, id := range map[string]ulid.ULID{"unmatched": unmatched, "forged": forged, "stranger": stranger} {
+		if m := moved(id); m != "" {
+			t.Errorf("%s MDN was filed out of the Inbox (moved_mailbox_id=%s); it must stay visible", name, m)
+		}
+		if n := updates(id); n != 0 {
+			t.Errorf("%s MDN has %d update rows, want 0", name, n)
+		}
+	}
+
+	// The real, authenticated receipt is recorded and filed to Archive, with one
+	// update row (ingest's own create row already exists).
+	real := ingestMail(t, h, a, mdnMail("Reader <reader@example.net>", "dmarc=pass header.from=example.net", "reader@example.net", orig, "displayed", "mdn-ok@example.net"))
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.mdn_events WHERE user_id=$1 AND mdn_message_id=$2 AND verified`, a.UserID.String(), real.String()); n != 1 {
+		t.Fatalf("verified receipt not recorded: %d rows", n)
+	}
+	if m := moved(real); m != archive.String() {
+		t.Fatalf("matched receipt moved_mailbox_id=%q, want Archive %s", m, archive)
+	}
+	if n := updates(real); n != 1 {
+		t.Fatalf("matched receipt has %d update rows, want exactly 1", n)
+	}
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.writeback_intents WHERE message_id=$1`, real.String()); n != 0 {
+		t.Fatalf("%d writeback intents for the filed receipt; filing is Mailroom-only", n)
+	}
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.messages WHERE id=$1`, real.String()); n != 1 {
+		t.Fatal("the filed receipt is gone; it must stay stored")
+	}
+}
+
+// NEGATIVE CONTROL: an ordinary send's job is never flagged null-sender.
+func TestOrdinarySendJobIsNotNullSender(t *testing.T) {
+	h := newCalendarHarness(t)
+	a, _ := seedTwo(t, h.super)
+	seedSendable(t, h.super, a, inviteeAddr, "")
+	sendWithReceiptOption(t, h, a, false)
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.jobs WHERE user_id=$1 AND kind='submit'`, a.UserID.String()); n != 1 {
+		t.Fatalf("%d submit jobs, want the one ordinary send (the control is vacuous otherwise)", n)
+	}
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.jobs WHERE user_id=$1 AND kind='submit' AND payload ? 'null_sender'`, a.UserID.String()); n != 0 {
+		t.Fatalf("an ordinary send's job carries null_sender (%d)", n)
 	}
 }

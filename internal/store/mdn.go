@@ -60,6 +60,11 @@ type MDNRecord struct {
 	SendingMode string
 	// ReportedAt is the MDN's own Date, clamped to now by RecordMDN.
 	ReportedAt time.Time
+	// AccountID and ArrivingMailboxID say where the MDN message arrived. When
+	// both are set and the receipt is VERIFIED, RecordMDN files the MDN message
+	// out of the Inbox (see fileMatchedMDN). Zero values file nothing.
+	AccountID         ulid.ULID
+	ArrivingMailboxID ulid.ULID
 }
 
 var mdnDispositions = map[string]bool{
@@ -98,10 +103,23 @@ func (tx *UserTx) RecordMDN(ctx context.Context, mdnMessageID ulid.ULID, rec MDN
 	if err != nil {
 		return false, nil
 	}
-	recorded, err := recordMDNUnder(ctx, outer, tx.userID, mdnMessageID, rec)
+	recorded, verified, err := recordMDNUnder(ctx, outer, tx.userID, mdnMessageID, rec)
 	if err != nil || !recorded {
 		_ = outer.Rollback(ctx) // ROLLBACK TO SAVEPOINT — ingest tx stays usable
 		return false, nil
+	}
+	// FILE A MATCHED RECEIPT OUT OF THE INBOX, under the same savepoint, so a
+	// failure here rolls the whole record back rather than half of it.
+	//
+	// ONLY A VERIFIED RECEIPT IS FILED. An unverified one is a claim anyone could
+	// forge by knowing a Message-ID, and hiding it would let a forger bury mail
+	// of their choosing; it stays in the Inbox as ordinary mail, where the user
+	// can see it. An unmatched or malformed MDN never reaches this point.
+	if mdnFilesOutOfInbox(verified, rec.AccountID) {
+		if err := tx.fileMatchedMDN(ctx, mdnMessageID, rec.AccountID, rec.ArrivingMailboxID); err != nil {
+			_ = outer.Rollback(ctx)
+			return false, nil
+		}
 	}
 	if err := outer.Commit(ctx); err != nil { // RELEASE SAVEPOINT
 		return false, nil
@@ -109,10 +127,30 @@ func (tx *UserTx) RecordMDN(ctx context.Context, mdnMessageID ulid.ULID, rec MDN
 	return true, nil
 }
 
-func recordMDNUnder(ctx context.Context, q pgx.Tx, userID, mdnMessageID ulid.ULID, rec MDNRecord) (bool, error) {
+// mdnFilesOutOfInbox is the one rule for which recorded receipts leave the
+// Inbox: a verified one, with an account to file it in. It is pure so the rule
+// is tested without a database, and so a test can show that an unverified or
+// unplaced receipt is never hidden.
+func mdnFilesOutOfInbox(verified bool, accountID ulid.ULID) bool {
+	return verified && accountID != (ulid.ULID{})
+}
+
+// fileMatchedMDN keeps a recorded receipt out of the Inbox: the local placement
+// a skipInbox rule makes (skipInboxPlace), never a provider delete or move, so
+// the server copy stays where it is. The create row ingest already wrote reports
+// the arrival, so a real move owes exactly one update row; a no-op owes none.
+func (tx *UserTx) fileMatchedMDN(ctx context.Context, mdnMessageID, accountID, arrivingMailboxID ulid.ULID) error {
+	_, moved, err := tx.skipInboxPlace(ctx, mdnMessageID, accountID, arrivingMailboxID)
+	if err != nil || !moved {
+		return err
+	}
+	return tx.AppendChanges(ctx, ObjectEmail, []ulid.ULID{mdnMessageID}, OpUpdated)
+}
+
+func recordMDNUnder(ctx context.Context, q pgx.Tx, userID, mdnMessageID ulid.ULID, rec MDNRecord) (recorded, verified bool, err error) {
 	originMsgID, err := resolveOriginMessage(ctx, q, userID, rec.OriginalMessageID)
 	if err != nil || originMsgID == nil {
-		return false, err
+		return false, false, err
 	}
 	// The message must have been SENT through Mailroom: the newest submission for
 	// it, and the addresses it went to.
@@ -127,19 +165,19 @@ func recordMDNUnder(ctx context.Context, q pgx.Tx, userID, mdnMessageID ulid.ULI
 		 LIMIT 1`,
 		userID.String(), originMsgID.String()).Scan(&subIDStr, &rcpts)
 	if isNoRows(err) {
-		return false, nil
+		return false, false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("store: mdn resolve submission: %w", err)
+		return false, false, fmt.Errorf("store: mdn resolve submission: %w", err)
 	}
 	subID, err := ulid.Parse(subIDStr)
 	if err != nil {
-		return false, fmt.Errorf("store: parse submission id %q: %w", subIDStr, err)
+		return false, false, fmt.Errorf("store: parse submission id %q: %w", subIDStr, err)
 	}
 
 	recipient, verified := mdnVerdict(rec, rcpts)
 	if recipient == "" {
-		return false, nil
+		return false, false, nil
 	}
 
 	at := rec.ReportedAt.UTC()
@@ -155,18 +193,18 @@ func recordMDNUnder(ctx context.Context, q pgx.Tx, userID, mdnMessageID ulid.ULI
 		NewULID().String(), userID.String(), originMsgID.String(), subID.String(), mdnMessageID.String(),
 		recipient, rec.Disposition, nullStr(boundStr(rec.ActionMode, 64)), nullStr(boundStr(rec.SendingMode, 64)), at, verified)
 	if err != nil {
-		return false, nil // contained: a constraint refusal is "nothing recorded"
+		return false, false, nil // contained: a constraint refusal is "nothing recorded"
 	}
 	if tag.RowsAffected() == 0 {
-		return false, nil // a replay: already recorded, nothing changed
+		return false, false, nil // a replay: already recorded, nothing changed
 	}
 	if err := appendChangeVia(ctx, q, userID, ObjectEmailSubmission, subID, OpUpdated); err != nil {
-		return false, err
+		return false, false, err
 	}
 	if err := appendChangeVia(ctx, q, userID, ObjectEmail, *originMsgID, OpUpdated); err != nil {
-		return false, err
+		return false, false, err
 	}
-	return true, nil
+	return true, verified, nil
 }
 
 func boundStr(s string, n int) string {

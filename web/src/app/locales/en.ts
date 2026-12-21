@@ -2214,6 +2214,7 @@ export const en = {
   "settings.receipts.legend": "When a message asks for a read receipt",
   "settings.receipts.never": "Never send one, and don't show the request",
   "settings.receipts.ask": "Ask me each time",
+  "settings.receipts.failed": "Couldn't save your read receipt choice.",
 
   // Calendar invitations (#725). The card above a message that carries an
   // invitation, a cancelation or an attendee's reply. "Maybe" is the button;

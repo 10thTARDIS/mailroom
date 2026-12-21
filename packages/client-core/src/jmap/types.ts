@@ -2515,6 +2515,10 @@ export interface DeskPreferences {
    * a server before this setting does not send it; absent reads as on (the
    * default), which is also what the server would have said. */
   archiveMarksRead?: boolean;
+  /** THE INCOMING READ-RECEIPT SETTING (#417): "never" (default) or "ask". The
+   * server only stores it. Optional because a server before this setting does
+   * not send it; absent reads as "never", the safe direction. */
+  readReceiptPolicy?: "never" | "ask";
   /** QUIET HOURS (#59), per login and server-enforced: while in force only VIP
    * pushes go through (and only with `allowVip`). Optional for a server before
    * #59 — absent means the setting does not exist there. */
