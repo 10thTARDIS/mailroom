@@ -152,12 +152,16 @@ func (tx *UserTx) bundleMoveCandidates(ctx context.Context, areaID ulid.ULID, m 
 	}
 	args := []any{tx.userID.String(), nil, BundleMoveMax, 0, mine, wild}
 	args = append(args, excl.args...)
-	args = append(args, areaID.String(), m.Key)
-	areaPH := fmt.Sprintf("$%d", len(args)-1)
-	keyPH := fmt.Sprintf("$%d", len(args))
+	// Every placeholder is typed and used: an untyped one compared with the
+	// app.ulid domain, or one the statement never mentions, is SQLSTATE 42P18
+	// ("could not determine data type of parameter"), as CI found.
+	args = append(args, m.Key)
+	keyPH := fmt.Sprintf("$%d::text", len(args))
 
 	keyExpr := listKey
 	if m.Kind == AreaMemberAddress {
+		args = append(args, areaID.String())
+		areaPH := fmt.Sprintf("$%d::app.ulid", len(args))
 		// The list key wins at ingest, so mail whose list belongs to another
 		// bundle is that bundle's, not this address's.
 		keyExpr = `CASE WHEN ` + listKey + ` IN (
