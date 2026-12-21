@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { formatDate, formatDateTime, formatDecimal, formatNumber } from "./format";
-import { availableLocales, formatLocale, negotiateLocale, registerLocale, setLocale, t, tCount } from "./i18n";
+import { availableLocales, canonicalTag, formatLocale, negotiateLocale, registerLocale, setLocale, t, tCount } from "./i18n";
 import type { MessageKey } from "./i18n";
 import { checkCatalog, paramsOf } from "./localeCheck";
 import { en } from "./locales/en";
@@ -149,5 +149,27 @@ describe("formatters", () => {
     expect(formatNumber(1234567)).toBe("1.234.567");
     expect(formatDecimal(2.46, 1)).toBe("2,5");
     expect(formatDate(new Date(2026, 11, 21), { day: "numeric", month: "short", year: "numeric" }, "en-GB")).toMatch(/^21\. Dez/);
+  });
+});
+
+// A locale tag can come from the page address (?locale=) or storage. An invalid one
+// would make every Intl formatter throw on each render, so a crafted link could
+// break the app. It is skipped in negotiation and dropped by setLocale.
+describe("invalid locale tags never reach the formatters", () => {
+  afterEach(() => setLocale("en"));
+  it("canonicalizes valid tags and rejects invalid ones", () => {
+    expect(canonicalTag("en-gb")).toBe("en-GB");
+    expect(canonicalTag("en-!!x")).toBeUndefined();
+    expect(canonicalTag("")).toBeUndefined();
+  });
+  it("skips an invalid setting and falls through to the browser, then English", () => {
+    expect(negotiateLocale("en-!!x", [])).toEqual({ locale: "en", tag: "en" });
+    expect(negotiateLocale("zz_bad tag", ["en-GB"])).toEqual({ locale: "en", tag: "en-GB" });
+  });
+  it("setLocale drops an invalid tag, and formatting still works", () => {
+    setLocale("en", "en-!!x");
+    expect(formatLocale()).toBeUndefined();
+    expect(() => formatNumber(1234)).not.toThrow();
+    expect(() => formatDate(new Date(0))).not.toThrow();
   });
 });

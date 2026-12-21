@@ -46,6 +46,9 @@ let formatTag: string | undefined;
 export function setLocale(locale: string, tag?: string): void {
   if (locale === PSEUDO_LOCALE && !catalogs[locale]) catalogs[locale] = pseudoCatalog(en as Catalog);
   if (!catalogs[locale]) return;
+  // A tag reaches here from the page address or storage; an invalid one would make
+  // every Intl formatter throw (a RangeError on each render), so it is dropped.
+  tag = tag === undefined ? undefined : canonicalTag(tag);
   active = locale;
   formatTag = locale === "en" ? tag : locale === PSEUDO_LOCALE ? "en" : (tag ?? locale);
   if (typeof document !== "undefined") {
@@ -100,13 +103,26 @@ export function negotiateLocale(
       available.find((a) => a.toLowerCase() === lower.split("-")[0])
     );
   };
-  for (const tag of [setting, ...browser]) {
-    if (!tag || tag === "auto") continue;
+  for (const raw of [setting, ...browser]) {
+    if (!raw || raw === "auto") continue;
+    // The pseudo-locale is not a BCP 47 tag; everything else must be one, or it
+    // is skipped (a link with ?locale=<garbage> must not break the app).
+    const tag = raw === PSEUDO_LOCALE ? raw : canonicalTag(raw);
+    if (!tag) continue;
     const hit = find(tag);
     // A browser language never selects the pseudo-locale; only the setting or the dev flag does.
-    if (hit && (hit !== PSEUDO_LOCALE || tag === setting)) return { locale: hit, tag };
+    if (hit && (hit !== PSEUDO_LOCALE || raw === setting)) return { locale: hit, tag };
   }
   return { locale: "en", tag: "en" };
+}
+
+/** A BCP 47 tag in canonical form, or undefined when it is not a valid tag. */
+export function canonicalTag(tag: string): string | undefined {
+  try {
+    return Intl.getCanonicalLocales(tag)[0];
+  } catch {
+    return undefined;
+  }
 }
 
 // TODO(#298, #300): the language preference is not a synced per-user setting yet.
