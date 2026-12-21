@@ -4237,7 +4237,11 @@ CREATE TABLE app.desk_preferences (
   -- "MARK AS READ WHEN ARCHIVING" (migration 00113, #393). Read by the clients'
   -- Archive verb; Email/set is unaffected. Default ON. Declared LAST (ADD
   -- COLUMN append order; migrate-check).
-  archive_marks_read boolean NOT NULL DEFAULT true
+  archive_marks_read boolean NOT NULL DEFAULT true,
+  -- THE INCOMING READ-RECEIPT SETTING (migration 00117, #417): 'never' or 'ask'.
+  -- Read by the clients' receipt prompt; the server does not act on it. Default
+  -- 'never'. Declared LAST (ADD COLUMN append order; migrate-check).
+  read_receipt_policy text NOT NULL DEFAULT 'never' CHECK (read_receipt_policy IN ('never', 'ask'))
 );
 ALTER TABLE app.desk_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.desk_preferences FORCE ROW LEVEL SECURITY;

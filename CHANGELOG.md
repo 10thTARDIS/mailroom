@@ -14,6 +14,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **S/MIME mail says what it is.** A message signed with S/MIME shows "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.", with its signature file listed as the signature instead of as an attachment. An encrypted one says Mailroom can't open it, tells you to open it in a mail app that has your S/MIME certificate, and keeps `smime.p7m` available to download. Mailroom never shows S/MIME mail as verified, and AI assistants are told the same thing.
 
+- **Your read-receipt choice now follows you to your other devices.** Whether Mailroom asks before sending a read receipt ("Never" or "Ask me each time") is now saved with your account instead of in one browser, so it is the same on every device and app. A choice you made earlier in this browser moves to your account the first time you open the app, unless you already chose something else on another device. If Mailroom can't tell what you chose, it behaves as Never.
 - **Read receipts no longer pile up in your Inbox.** When someone's confirmed read receipt arrives for a message you sent, Mailroom shows it on that message and files the receipt itself under Archive. Receipts that Mailroom can't confirm, or that don't match a message you sent, stay in your Inbox so you can see them. Nothing is deleted from your mail provider.
 
 ### Under the hood

@@ -64,7 +64,11 @@ type DeskPreferences struct {
 	// default true. It governs the clients' Archive verb only; the server's
 	// Email/set does not read it.
 	ArchiveMarksRead bool
-	UpdatedAt        time.Time
+	// ReadReceiptPolicy is what the clients do when an incoming message asks
+	// for a read receipt (migration 00117): "never" (default) or "ask". The
+	// server stores it and does not act on it.
+	ReadReceiptPolicy string
+	UpdatedAt         time.Time
 }
 
 // FollowUpSettings mirrors the desk_preferences nudge_* columns: "no one
@@ -122,7 +126,16 @@ type DeskPreferencesPatch struct {
 	AttachmentSearchEnabled *bool
 	// ArchiveMarksRead switches "Mark as read when archiving" on or off.
 	ArchiveMarksRead *bool
+	// ReadReceiptPolicy is "never" or "ask"; anything else is refused as
+	// ErrDeskPreferencesInvalid.
+	ReadReceiptPolicy *string
 }
+
+// Values of DeskPreferences.ReadReceiptPolicy.
+const (
+	ReadReceiptNever = "never"
+	ReadReceiptAsk   = "ask"
+)
 
 // ErrDeskPreferencesInvalid wraps a CHECK-constraint failure on desk
 // preferences (line_threshold outside [0,1], a dwell period <= 0) as a typed
@@ -131,7 +144,7 @@ var ErrDeskPreferencesInvalid = errors.New("store: invalid desk preferences")
 
 const deskPreferencesColumns = `line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at, learned_placement_enabled, ` +
 	`quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days, quiet_hours_timezone, quiet_hours_allow_vip, ` +
-	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, updated_at`
+	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, read_receipt_policy, updated_at`
 
 // deskPreferencesDest is the Scan destination list matching
 // deskPreferencesColumns, in one place so the two reads cannot drift.
@@ -141,7 +154,7 @@ func deskPreferencesDest(p *DeskPreferences) []any {
 		&p.QuietHours.Enabled, &p.QuietHours.Start, &p.QuietHours.End, &p.QuietHours.Days,
 		&p.QuietHours.Timezone, &p.QuietHours.AllowVIP,
 		&p.FollowUp.Outbound, &p.FollowUp.Inbound, &p.FollowUp.InboundDays,
-		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead,
+		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead, &p.ReadReceiptPolicy,
 		&p.UpdatedAt}
 }
 
@@ -230,6 +243,10 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 	if patch.ArchiveMarksRead != nil {
 		nArchiveRead = *patch.ArchiveMarksRead
 	}
+	nReceipt := current.ReadReceiptPolicy
+	if patch.ReadReceiptPolicy != nil {
+		nReceipt = *patch.ReadReceiptPolicy
+	}
 	nSetupDone := current.SetupCompletedAt
 	if patch.SetSetupCompletedAt {
 		nSetupDone = patch.SetupCompletedAt
@@ -272,7 +289,7 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		       quiet_hours_enabled = $8, quiet_hours_start = $9, quiet_hours_end = $10,
 		       quiet_hours_days = $11, quiet_hours_timezone = $12, quiet_hours_allow_vip = $13,
 		       nudge_outbound_enabled = $14, nudge_inbound_enabled = $15, nudge_inbound_days = $16,
-		       attachment_search_enabled = $17, archive_marks_read = $18,
+		       attachment_search_enabled = $17, archive_marks_read = $18, read_receipt_policy = $19,
 		       updated_at = now()
 		 WHERE user_id = $1
 		   AND (line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at,
@@ -280,14 +297,14 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		        quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days,
 		        quiet_hours_timezone, quiet_hours_allow_vip,
 		        nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days,
-		        attachment_search_enabled, archive_marks_read)
+		        attachment_search_enabled, archive_marks_read, read_receipt_policy)
 		       IS DISTINCT FROM ($2, $3, $4, $5, $6::timestamptz, $7,
 		        $8::boolean, $9::smallint, $10::smallint, $11::smallint, $12::text, $13::boolean,
-		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean)
+		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean, $19::text)
 		RETURNING user_id`,
 		tx.userID.String(), nThreshold, nDrawer, nNag, nSweep, setupArg, nLearned,
 		nQuiet.Enabled, nQuiet.Start, nQuiet.End, nQuiet.Days, nQuiet.Timezone, nQuiet.AllowVIP,
-		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead).Scan(&touched)
+		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead, nReceipt).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			// A true no-op: no SQL error occurred, so RELEASE rather than ROLLBACK.

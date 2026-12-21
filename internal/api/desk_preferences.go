@@ -50,6 +50,9 @@ func deskPreferencesObject(userID ulid.ULID, p store.DeskPreferences) map[string
 		// archiveMarksRead (#393): "Mark as read when archiving", default true.
 		// Read by the clients' Archive verb; Email/set does not consult it.
 		"archiveMarksRead": p.ArchiveMarksRead,
+		// readReceiptPolicy (#417): "never" or "ask", what the clients do when
+		// a message asks for a read receipt. Stored, not enforced, by the server.
+		"readReceiptPolicy": p.ReadReceiptPolicy,
 		// quietHours (#59): off by default. See quietHoursObject.
 		"quietHours": quietHoursObject(p.QuietHours),
 		// followUp (#58): the follow-up nudges. See followUpObject.
@@ -288,6 +291,14 @@ func updateDeskPreferences(ctx context.Context, tx *store.UserTx, raw json.RawMe
 					Properties:  []string{"archiveMarksRead"}}
 			}
 			p.ArchiveMarksRead = &b
+		case "readReceiptPolicy":
+			var v string
+			if err := json.Unmarshal(val, &v); err != nil || (v != store.ReadReceiptNever && v != store.ReadReceiptAsk) {
+				return &SetError{Type: setInvalidProps,
+					Description: `readReceiptPolicy must be "never" or "ask"`,
+					Properties:  []string{"readReceiptPolicy"}}
+			}
+			p.ReadReceiptPolicy = &v
 		case "quietHours":
 			q, serr := parseQuietHours(val)
 			if serr != nil {
