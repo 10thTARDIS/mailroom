@@ -9,11 +9,11 @@ Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Window
 
 | Keys | Does |
 |---|---|
-| `j` / `k` / `↑` / `↓` | Next / previous message |
+| `j` / `k` / `↑` / `↓` | Next / previous message (in a [digest](desk-and-areas.md#bundles), `j` / `k` step between its messages) |
 | `Home` / `End` | First / last message in the list |
 | `PageUp` / `PageDown` | A screenful of messages at a time |
 | `Enter` / `o` | Open the selected message |
-| `u` / `Esc` | Back to the list |
+| `u` / `Esc` | Back to the list, or out of a digest |
 | `g` then `i` / `p` / `n` / `s` / `b` / `e` / `d` / `t` / `a` | Go to Inbox / Important / Needs sorting / Starred / Snoozed / Sent / Drafts / Trash / Archive |
 | `g` then `g` | Open the account switcher |
 | `g` then `0`–`9` | Show all accounts / only the Nth account |
@@ -25,7 +25,7 @@ Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Window
 
 | Keys | Does |
 |---|---|
-| `e` | Archive |
+| `e` | Archive (in a digest: the message you are on) |
 | `#` | Delete |
 | `Shift+J` | Mark as junk (moves it to Junk) |
 | `s` | Star / remove the star |
@@ -34,7 +34,8 @@ Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Window
 | `!` | Mark as important |
 | `n` | Mark as not important (`g` then `n` still goes to Needs sorting) |
 | `m` | Mute / unmute the conversation |
-| `Shift+I` / `Shift+U` | Mark read / mark unread |
+| `Shift+I` / `Shift+U` | Mark read / mark unread (also in a digest) |
+| `Shift+E` | Archive all read messages (in a digest) |
 | `l` | Label |
 | `l` then `1`–`9` | Apply one of your first nine labels |
 | `-` | Does not need sorting (in Needs sorting) |

@@ -91,4 +91,15 @@ describe("the shortcut sheet", () => {
     const s = Array.from(host.querySelectorAll(".shortcut")).find((r) => r.querySelector("kbd")?.textContent === "s");
     expect(s?.querySelector("dd")?.textContent).toContain("Star");
   });
+
+  it("lists the digest's keys in the sheet and the guide (#334)", () => {
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
+    const rows = Array.from(host.querySelectorAll(".shortcut")).map((r) => [r.querySelector("kbd")?.textContent, r.querySelector("dd")?.textContent]);
+    expect(rows).toContainEqual(["Shift+E", "Archive all read messages (in a digest)"]);
+    expect(rows.find(([k]) => k === "e")?.[1]).toContain("in a digest");
+    expect(rows.find(([k]) => k === "j / k / ↑ / ↓")?.[1]).toContain("digest");
+    expect(rows.find(([k]) => k === "u / Esc")?.[1]).toContain("digest");
+    const guide = Object.values(guides)[0] ?? "";
+    expect(guide).toContain("| `Shift+E` | Archive all read messages (in a digest) |");
+  });
 });

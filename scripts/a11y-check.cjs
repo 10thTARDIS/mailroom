@@ -345,6 +345,7 @@ const tally = {
   learned: 0,
   linkWarn: 0,
   bundle: 0,
+  digest: 0,
   smime: 0,
 };
 let axeVersion = "?";
@@ -775,11 +776,12 @@ const AXE_SHARED = {
   resultTypes: ["violations", "passes", "incomplete"],
 };
 
-async function axeAA(page, surface, theme) {
+async function axeAA(page, surface, theme, scope) {
+  // `scope` (a selector) limits the run to one region, as axeContrastAAA's does.
   const res = await page.evaluate(
-    (tags, shared) =>
+    (tags, shared, scope) =>
       window.axe
-        .run(document, Object.assign({}, shared, { runOnly: { type: "tag", values: tags } }))
+        .run(scope ? { include: [[scope]] } : document, Object.assign({}, shared, { runOnly: { type: "tag", values: tags } }))
         .then((r) => ({
           violations: r.violations.map((v) => ({
             id: v.id,
@@ -792,6 +794,7 @@ async function axeAA(page, surface, theme) {
         })),
     AA_TAGS,
     AXE_SHARED,
+    scope || null,
   );
   tally.axeRuns += 1;
   tally.passes += res.passes;
@@ -3407,7 +3410,7 @@ async function linkWarnSurfaces(page, cdp, browser) {
 // ---------------------------------------------------------------------------
 //
 // An area shown as a bundle has ONE ROW PER MEMBER, a second row of that
-// member's actions, and no line. The fixture is two messages from one sender,
+// member's actions (including Read as digest, which the digest step uses), and no line. The fixture is two messages from one sender,
 // filed in Archive by the e2e script so no count above changes. This step
 // brings them onto the Inbox and makes the bundle through the app's own calls:
 //
@@ -3422,7 +3425,7 @@ async function linkWarnSurfaces(page, cdp, browser) {
 // WHAT IS ASSERTED, in light and dark, at 360 px and at desktop width:
 //   * exactly one member row, a `row` in the grid, saying the sender, "2 unread"
 //     and the newest subject; no message rows until it is opened; no line;
-//   * the three actions are visible buttons, outside any menu, whose accessible
+//   * the four actions are visible buttons, outside any menu, whose accessible
 //     name is their visible label, each described by the member's name, each
 //     reached by Tab in order;
 //   * opening the member shows exactly its two messages;
@@ -3430,7 +3433,7 @@ async function linkWarnSurfaces(page, cdp, browser) {
 //   * an in-run negative control: an aria-label that replaces a visible label
 //     must be reported by the same name check.
 
-const BUNDLE_ACTIONS = ["Mark all read", "Archive all", "Unsubscribe"];
+const BUNDLE_ACTIONS = ["Mark all read", "Archive all", "Unsubscribe", "Read as digest"];
 
 async function bundleCall(page, calls) {
   return page.evaluate(async (list) => {
@@ -3563,10 +3566,10 @@ async function bundleProblems(page, cdp, areaName) {
 
 async function bundleReachByTab(page) {
   // The real keyboard: focus the member's own button, then Tab through the
-  // three actions in order.
+  // actions in order.
   await page.focus("#desk-grid .bundle-member");
   const seen = [];
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < BUNDLE_ACTIONS.length; i += 1) {
     await page.keyboard.press("Tab");
     seen.push(await page.evaluate(() => (document.activeElement ? (document.activeElement.textContent || "").trim() : "")));
   }
@@ -3648,6 +3651,403 @@ async function bundleSurfaces(page, cdp) {
   }
   await gotoHash(page, "#/inbox/all");
   await waitForDesk(page);
+}
+
+// ---------------------------------------------------------------------------
+// THE DIGEST (ADR-065 section 5, #334) — exit 43 DIGEST
+// ---------------------------------------------------------------------------
+//
+// "Read as digest" shows a bundle's, or one member's, unread messages one after
+// another in one scroll. The fixture is the bundle step's two messages from one
+// sender (each with an HTML part holding a remote image and a List-Unsubscribe
+// header), brought onto the Inbox in a bundle by the same calls and put back
+// afterwards (the messages also get their unread state back).
+//
+// WHAT IS ASSERTED, in light and dark, at 360 px and at desktop width:
+//   * Read as digest on the bundle's row opens a modal dialog named by an h2,
+//     with one h3 per message under it (newest first) and each message an
+//     article named by its own h3; on a member's row it opens the same;
+//   * every message has Mark as read and Archive, each a visible label equal to
+//     its accessible name and described by the message's heading, and
+//     Unsubscribe where the message offers it; Archive all read is disabled
+//     while nothing is marked read; Close digest and Back to Inbox are there;
+//   * EVERY MESSAGE FRAME has exactly the reader's sandbox (no same-origin, no
+//     top navigation, no forms), no src, and a referrer policy; and from INSIDE
+//     each frame (a script that got through, which the policy exists to stop)
+//     the page, the top window, a sibling frame and local storage are all
+//     refused with a SecurityError;
+//   * Tab stays inside the digest, visits each message's controls in order, and
+//     wraps; j and k move between messages; scrolling to the bottom marks nothing
+//     read; Escape closes it from inside it and from the page, and focus goes
+//     back to the button that opened it;
+//   * Show remote content on one message leaves the other's still blocked;
+//   * axe AA and the lane's AAA contrast pass on the digest's own region; no
+//     sideways scroll and no control off the screen at 360 px;
+//   * in-run negative control: a frame without a sandbox, added to the digest,
+//     must be reported by the same sandbox check and by the reach probe.
+// Then once, in light at desktop width, the verbs: Shift+I marks the current
+// message read, Archive all read (Shift+E) archives exactly it, e archives the
+// current one, and the digest says there is nothing left.
+
+const DIGEST_SANDBOX = ["allow-popups", "allow-popups-to-escape-sandbox", "allow-scripts"];
+const DIGEST_ORDER = ["Bundle fixture: second", "Bundle fixture: first"];
+
+async function digestInfo(page) {
+  return page.evaluate(() => {
+    const d = document.querySelector(".digest");
+    if (!d) return null;
+    const text = (id) => {
+      const el = id ? document.getElementById(id) : null;
+      return el ? el.textContent.trim() : null;
+    };
+    return {
+      role: d.getAttribute("role"),
+      modal: d.getAttribute("aria-modal"),
+      name: text(d.getAttribute("aria-labelledby")),
+      headings: Array.from(d.querySelectorAll("h1,h2,h3,h4,h5,h6")).map((h) => ({
+        level: Number(h.tagName.slice(1)),
+        text: h.textContent.trim(),
+      })),
+      articles: Array.from(d.querySelectorAll("article.digest-message")).map((a) => ({
+        name: text(a.getAttribute("aria-labelledby")),
+        labelledby: a.getAttribute("aria-labelledby"),
+        buttons: Array.from(a.querySelectorAll("button")).map((b) => ({
+          text: b.textContent.trim(),
+          label: b.getAttribute("aria-label"),
+          describedby: b.getAttribute("aria-describedby"),
+        })),
+        frames: a.querySelectorAll("iframe").length,
+      })),
+      frames: Array.from(d.querySelectorAll("iframe")).map((f) => ({
+        sandbox: f.getAttribute("sandbox"),
+        referrer: f.getAttribute("referrerpolicy"),
+        hasSrc: f.hasAttribute("src"),
+        title: f.getAttribute("title"),
+      })),
+      header: Array.from(d.querySelectorAll(".digest-header button")).map((b) => ({ text: b.textContent.trim(), disabled: b.disabled })),
+      foot: Array.from(d.querySelectorAll(".digest-done")).map((b) => b.textContent.trim()),
+    };
+  });
+}
+
+/** Everything wrong with the open digest's structure and frames, as sentences. */
+async function digestProblems(page, cdp, title) {
+  const bad = [];
+  const info = await digestInfo(page);
+  if (!info) return ["no digest is open"];
+  if (info.role !== "dialog" || info.modal !== "true") bad.push("the digest is not a modal dialog (role=" + info.role + ", aria-modal=" + info.modal + ")");
+  if (info.name !== "Digest: " + title) bad.push("the digest is named " + JSON.stringify(info.name) + ", want " + JSON.stringify("Digest: " + title));
+  const levels = info.headings.map((h) => h.level);
+  if (JSON.stringify(levels) !== JSON.stringify([2, 3, 3])) bad.push("the headings are at levels " + JSON.stringify(levels) + ", want the digest at 2 and each message at 3 under it");
+  const subjects = info.headings.slice(1).map((h) => h.text);
+  if (JSON.stringify(subjects) !== JSON.stringify(DIGEST_ORDER)) bad.push("the messages read " + JSON.stringify(subjects) + ", want newest first " + JSON.stringify(DIGEST_ORDER));
+  if (info.articles.length !== 2) bad.push("the digest has " + info.articles.length + " articles, want 2");
+  info.articles.forEach((a, i) => {
+    if (a.name !== DIGEST_ORDER[i]) bad.push("article " + (i + 1) + " is named " + JSON.stringify(a.name) + ", want its heading " + JSON.stringify(DIGEST_ORDER[i]));
+    const names = a.buttons.map((b) => b.text);
+    for (const want of ["Mark as read", "Archive", "Unsubscribe"]) {
+      if (names.indexOf(want) < 0) bad.push("article " + (i + 1) + " has no " + want + " button (has " + JSON.stringify(names) + ")");
+    }
+    if (names.indexOf("Mark as read") > names.indexOf("Archive")) bad.push("article " + (i + 1) + " puts Archive before Mark as read");
+    for (const b of a.buttons) {
+      if (b.label !== null) bad.push("\"" + b.text + "\" in article " + (i + 1) + " carries an aria-label (" + JSON.stringify(b.label) + ")");
+      if ((b.text === "Mark as read" || b.text === "Archive") && b.describedby !== a.labelledby) bad.push("\"" + b.text + "\" in article " + (i + 1) + " is not described by its message's heading");
+    }
+    if (a.frames !== 1) bad.push("article " + (i + 1) + " has " + a.frames + " message frames, want 1");
+  });
+  if (info.frames.length !== 2) bad.push("the digest has " + info.frames.length + " frames, want 2");
+  info.frames.forEach((f, i) => {
+    const tokens = (f.sandbox === null ? [] : f.sandbox.split(/\s+/).filter(Boolean)).sort();
+    if (f.sandbox === null) bad.push("frame " + (i + 1) + " has no sandbox attribute");
+    else if (JSON.stringify(tokens) !== JSON.stringify(DIGEST_SANDBOX)) bad.push("frame " + (i + 1) + " sandbox is " + JSON.stringify(f.sandbox) + ", want the reader's " + JSON.stringify(DIGEST_SANDBOX.join(" ")));
+    if (f.referrer !== "no-referrer") bad.push("frame " + (i + 1) + " referrer policy is " + JSON.stringify(f.referrer));
+    if (f.hasSrc) bad.push("frame " + (i + 1) + " loads from an address");
+    if (!f.title) bad.push("frame " + (i + 1) + " has no title");
+  });
+  const head = info.header.map((b) => b.text);
+  if (JSON.stringify(head) !== JSON.stringify(["Archive all read", "Close digest"])) bad.push("the digest header's buttons read " + JSON.stringify(head));
+  if (info.header[0] && info.header[0].disabled !== true) bad.push("Archive all read is enabled while nothing is marked read");
+  if (JSON.stringify(info.foot) !== JSON.stringify(["Back to Inbox"])) bad.push("the digest's last control reads " + JSON.stringify(info.foot) + ", want Back to Inbox");
+  for (let i = 0; i < info.articles.length; i += 1) {
+    for (const [n, text] of [[1, "Mark as read"], [2, "Archive"]]) {
+      const ax = await axCDP(cdp, ".digest-body > article:nth-of-type(" + (i + 1) + ") .digest-actions button:nth-of-type(" + n + ")");
+      if (!ax || ax.name !== text) bad.push("\"" + text + "\" in article " + (i + 1) + " has the accessible name " + JSON.stringify(ax && ax.name) + ", want its visible label");
+      if (ax && (!ax.description || ax.description.indexOf(DIGEST_ORDER[i]) < 0)) bad.push("\"" + text + "\" in article " + (i + 1) + " is described as " + JSON.stringify(ax && ax.description) + ", want its message's subject");
+    }
+  }
+  return bad;
+}
+
+/** From INSIDE each frame: what a script that got past the policy could reach.
+ * Runs in the frame's own context (CDP), so it sees exactly what such a script
+ * would: the origin the sandbox gave the frame. Every answer must be a refusal. */
+async function digestReach(page) {
+  const bad = [];
+  const handles = await page.$$(".digest iframe");
+  if (handles.length === 0) return ["there are no digest frames to probe"];
+  let siblings = 0;
+  for (let i = 0; i < handles.length; i += 1) {
+    const frame = await handles[i].contentFrame();
+    if (!frame) {
+      bad.push("frame " + (i + 1) + " has no browsing context to probe");
+      continue;
+    }
+    const r = await frame.evaluate(() => {
+      const probe = (fn) => {
+        try {
+          fn();
+          return "REACHED";
+        } catch (e) {
+          return e && e.name === "SecurityError" ? "refused" : "ERR " + (e && e.name);
+        }
+      };
+      const out = {
+        page: probe(() => parent.document.title),
+        top: probe(() => top.document.title),
+        storage: probe(() => window.localStorage.length),
+        cookie: probe(() => document.cookie.length),
+        siblings: [],
+      };
+      for (let j = 0; j < parent.frames.length; j += 1) {
+        if (parent.frames[j] === window) continue;
+        out.siblings.push(probe(() => parent.frames[j].document.title));
+      }
+      return out;
+    });
+    if (r.page !== "refused") bad.push("frame " + (i + 1) + ": REACHED the page (" + r.page + ")");
+    if (r.top !== "refused") bad.push("frame " + (i + 1) + ": REACHED the top window (" + r.top + ")");
+    if (r.storage !== "refused") bad.push("frame " + (i + 1) + ": REACHED local storage (" + r.storage + ")");
+    if (r.cookie !== "refused") bad.push("frame " + (i + 1) + ": REACHED the page's cookies (" + r.cookie + ")");
+    for (const s of r.siblings) {
+      siblings += 1;
+      if (s !== "refused") bad.push("frame " + (i + 1) + ": REACHED a sibling frame (" + s + ")");
+    }
+  }
+  if (handles.length > 1 && siblings === 0) bad.push("no sibling frame was probed, so the sibling check proved nothing");
+  return bad;
+}
+
+/** Tab through the open digest from its first message. */
+async function digestTabProblems(page) {
+  const bad = [];
+  const first = await page.evaluate(() => {
+    const a = document.activeElement;
+    const arts = Array.from(document.querySelectorAll(".digest article.digest-message"));
+    return arts.indexOf(a);
+  });
+  if (first !== 0) bad.push("the digest opened with focus on article index " + first + ", want the first message");
+  const seen = [];
+  for (let i = 0; i < 40; i += 1) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate(() => {
+      const a = document.activeElement;
+      if (!a) return { inDigest: false, label: "", art: -1 };
+      const art = a.closest ? a.closest("article.digest-message") : null;
+      const arts = Array.from(document.querySelectorAll(".digest article.digest-message"));
+      return {
+        inDigest: !!(a.closest && a.closest(".digest")),
+        label: (a.tagName === "IFRAME" ? "frame:" + a.getAttribute("title") : (a.textContent || "").trim()),
+        art: art ? arts.indexOf(art) : -1,
+      };
+    });
+    seen.push(at);
+    if (!at.inDigest) {
+      bad.push("Tab left the digest after " + (i + 1) + " presses, onto " + JSON.stringify(at.label));
+      break;
+    }
+    if (at.label === "Close digest") break; // wrapped
+  }
+  const labels = seen.map((s) => s.label);
+  const arts = seen.filter((s) => s.art >= 0).map((s) => s.art);
+  if (labels[0] !== "Mark as read") bad.push("the first Tab from a message reached " + JSON.stringify(labels[0]) + ", want its Mark as read");
+  if (labels[1] !== "Archive") bad.push("the second Tab reached " + JSON.stringify(labels[1]) + ", want Archive");
+  for (let i = 1; i < arts.length; i += 1) if (arts[i] < arts[i - 1]) bad.push("Tab went back from message " + (arts[i - 1] + 1) + " to " + (arts[i] + 1));
+  if (arts.indexOf(1) < 0) bad.push("Tab never reached the second message's controls: " + JSON.stringify(labels));
+  if (labels.indexOf("Back to Inbox") < 0) bad.push("Tab never reached Back to Inbox: " + JSON.stringify(labels));
+  if (labels[labels.length - 1] !== "Close digest") bad.push("Tab did not wrap to the start of the digest: " + JSON.stringify(labels));
+  return bad;
+}
+
+async function digestOpenFrom(page, buttonSelector, label, ms) {
+  await until("the digest's opening button is on screen (" + label + ")", 45000, () =>
+    page.evaluate((sel) => !!document.querySelector(sel), buttonSelector), 43);
+  await page.click(buttonSelector);
+  await until("the digest is open with both messages and both frames (" + label + ")", ms || 45000, () =>
+    page.evaluate(() => document.querySelectorAll(".digest article.digest-message").length === 2 && document.querySelectorAll(".digest iframe").length === 2), 43,
+    () => page.evaluate(() => (document.querySelector(".digest") ? document.querySelectorAll(".digest article").length + " articles, " + document.querySelectorAll(".digest iframe").length + " frames" : "no digest")));
+}
+
+async function digestClosedWithFocusOn(page, label, selector) {
+  await until("the digest is closed (" + label + ")", 20000, () => page.evaluate(() => !document.querySelector(".digest")), 43);
+  await until("focus is back on the opening button (" + label + ")", 10000, () =>
+    page.evaluate((sel) => { const a = document.activeElement; return !!(a && a.matches && a.matches(sel)); }, selector), 43,
+    () => page.evaluate(() => { const a = document.activeElement; return a ? a.tagName + " " + (a.textContent || "").trim().slice(0, 40) : "nothing"; }));
+}
+
+async function digestSurfaces(page, cdp) {
+  const fx = FIX.bundle;
+  const setup = await bundleSetUp(page);
+  const HEAD_BTN = "#desk-grid .bundle-head button";
+  const MEMBER_BTN = "#desk-grid .bundle-actions button:nth-of-type(4)";
+  try {
+    for (const theme of THEMES.slice(0, 2)) {
+      await chooseTheme(page, theme);
+      for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "360", width: 360, height: 740 }]) {
+        const where = theme.name + ", " + size.name;
+        await page.setViewport({ width: size.width, height: size.height });
+        await load(page, "#/inbox/" + setup.areaId);
+        await until("the bundle's member row is on screen (" + where + ")", 45000, () =>
+          page.evaluate(() => !!document.querySelector("#desk-grid .bundle-member")), 43);
+        const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
+        if (shown !== theme.expect) throw new Fail(13, "NOTHEME digest loaded with data-theme=" + shown + ", want " + theme.expect);
+
+        // ---- from the bundle's own row ---------------------------------------
+        const headText = await page.evaluate(() => (document.querySelector("#desk-grid .bundle-head") || { textContent: "" }).textContent.replace(/\s+/g, " ").trim());
+        if (headText.indexOf(fx.name) < 0 || headText.indexOf("2 unread") < 0 || headText.indexOf("Read as digest") < 0) {
+          throw new Fail(43, "DIGEST (" + where + "): the bundle's row reads " + JSON.stringify(headText) + ", want its name, 2 unread and Read as digest");
+        }
+        await digestOpenFrom(page, HEAD_BTN, where);
+        const bad = await digestProblems(page, cdp, fx.name);
+        const reach = await digestReach(page);
+        if (bad.length || reach.length) throw new Fail(43, "DIGEST (" + where + "): " + bad.concat(reach).join("; "));
+
+        const tabs = await digestTabProblems(page);
+        if (tabs.length) throw new Fail(43, "DIGEST (" + where + "): " + tabs.join("; "));
+
+        // j and k, and no marking by scrolling.
+        await page.focus(".digest article.digest-message");
+        await page.keyboard.press("j");
+        const afterJ = await page.evaluate(() => Array.from(document.querySelectorAll(".digest article.digest-message")).indexOf(document.activeElement));
+        await page.keyboard.press("k");
+        const afterK = await page.evaluate(() => Array.from(document.querySelectorAll(".digest article.digest-message")).indexOf(document.activeElement));
+        if (afterJ !== 1 || afterK !== 0) throw new Fail(43, "DIGEST (" + where + "): j then k put focus on messages " + afterJ + " then " + afterK + ", want 1 then 0");
+        await page.evaluate(() => { const b = document.querySelector(".digest-body"); b.scrollTop = b.scrollHeight; });
+        await sleep(400);
+        const states = await page.evaluate(() => Array.from(document.querySelectorAll(".digest-state")).map((s) => s.textContent.trim()));
+        if (JSON.stringify(states) !== JSON.stringify(["Unread", "Unread"])) throw new Fail(43, "DIGEST (" + where + "): after scrolling to the bottom the messages read " + JSON.stringify(states) + ", want both still Unread");
+
+        // Remote content, per message. The newest is first.
+        await page.evaluate(() => { const b = document.querySelector(".digest-body"); b.scrollTop = 0; });
+        const remote = await page.evaluate(() => Array.from(document.querySelectorAll(".digest article.digest-message")).map((a) => Array.from(a.querySelectorAll("button")).filter((b) => b.textContent.trim() === "Show remote content").length));
+        if (JSON.stringify(remote) !== JSON.stringify([1, 1])) throw new Fail(43, "DIGEST (" + where + "): Show remote content appears " + JSON.stringify(remote) + " times per message, want once on each");
+
+        // ---- the sandbox control for this very surface ----------------------
+        // Axe first, on the clean digest (banners and all), then the click.
+        await injectAxe(page);
+        await axeAA(page, "digest-" + size.name, theme.name, ".digest");
+        await axeContrastAAA(page, "digest-" + size.name, theme.name, ".digest");
+
+        if (size.name === "360") {
+          const over = await page.evaluate(() => {
+            const w = document.documentElement.clientWidth;
+            const body = document.querySelector(".digest-body");
+            const off = Array.from(document.querySelectorAll(".digest button")).filter((b) => { const r = b.getBoundingClientRect(); return r.right > w + 1 || r.left < -1; }).map((b) => b.textContent.trim());
+            return { doc: document.documentElement.scrollWidth - w, body: body.scrollWidth - body.clientWidth, off };
+          });
+          if (over.doc > 1 || over.body > 1 || over.off.length) throw new Fail(43, "DIGEST (" + where + "): sideways overflow of " + over.doc + " px (page), " + over.body + " px (digest), controls off screen: " + JSON.stringify(over.off));
+        }
+
+        await page.click(".digest-body > article:nth-of-type(1) .remote-banner button");
+        await until("the first message's remote-content choice shows (" + where + ")", 20000, () =>
+          page.evaluate(() => Array.from(document.querySelectorAll(".digest article.digest-message")).map((a) => Array.from(a.querySelectorAll("button")).filter((b) => b.textContent.trim() === "Show remote content").length).join(",") === "0,1"), 43,
+          () => page.evaluate(() => Array.from(document.querySelectorAll(".digest article.digest-message")).map((a) => Array.from(a.querySelectorAll("button")).filter((b) => b.textContent.trim() === "Show remote content").length).join(",")));
+        const docs = await page.evaluate(() => Array.from(document.querySelectorAll(".digest iframe")).map((f) => f.srcdoc));
+        if (docs[1].indexOf(' src="https://images.example.net/') >= 0) throw new Fail(43, "DIGEST (" + where + "): allowing the first message's images restored the second's");
+        console.log("digest remote content " + where + ": first message " + (docs[0].indexOf(' src="https://images.example.net/') >= 0 ? "loads its image directly" : "loads through the image proxy or not at all") + "; second still blocked");
+
+        // ---- Escape, from inside and from the page --------------------------
+        await page.focus(".digest article.digest-message");
+        await page.keyboard.press("Escape");
+        await digestClosedWithFocusOn(page, where + ", Escape inside", ".bundle-head button");
+        await digestOpenFrom(page, HEAD_BTN, where + " again");
+        await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+        await page.keyboard.press("Escape");
+        await digestClosedWithFocusOn(page, where + ", Escape from the page", ".bundle-head button");
+
+        // ---- from one member's row ------------------------------------------
+        await digestOpenFrom(page, MEMBER_BTN, where + " member");
+        const memberInfo = await digestInfo(page);
+        if (!memberInfo || memberInfo.name !== "Digest: Bundle Sender") throw new Fail(43, "DIGEST (" + where + "): the member's digest is named " + JSON.stringify(memberInfo && memberInfo.name) + ", want \"Digest: Bundle Sender\"");
+        const mbad = await digestProblems(page, cdp, "Bundle Sender");
+        if (mbad.length) throw new Fail(43, "DIGEST (" + where + ", member): " + mbad.join("; "));
+        await page.focus(".digest article.digest-message");
+        await page.keyboard.press("Escape");
+        await digestClosedWithFocusOn(page, where + ", member Escape", "#desk-grid .bundle-actions button");
+      }
+    }
+    await page.setViewport({ width: DESKTOP_SIZE.width, height: DESKTOP_SIZE.height });
+    await chooseTheme(page, THEMES[0]);
+
+    // ---- the in-run negative control -----------------------------------------
+    // A frame with no sandbox, put into the digest, must be reported by the
+    // sandbox check and by the probe from inside it, which here REACHES the page.
+    await load(page, "#/inbox/" + setup.areaId);
+    await digestOpenFrom(page, HEAD_BTN, "control");
+    await page.evaluate(() => {
+      const f = document.createElement("iframe");
+      f.title = "rogue frame";
+      f.srcdoc = "<p>rogue</p>";
+      document.querySelector(".digest-body > article").appendChild(f);
+    });
+    await until("the rogue frame has loaded", 10000, () =>
+      page.evaluate(() => { const f = document.querySelector('.digest iframe[title="rogue frame"]'); return !!(f && f.contentDocument && f.contentDocument.readyState === "complete"); }), 43);
+    tally.controlsRun += 1;
+    const cBad = await digestProblems(page, cdp, FIX.bundle.name);
+    const cReach = await digestReach(page);
+    if (!cBad.some((b) => b.indexOf("has no sandbox attribute") >= 0)) {
+      throw new Fail(43, "DIGEST CONTROLPASSED sandbox — a frame with no sandbox attribute went unseen: " + JSON.stringify(cBad));
+    }
+    if (!cReach.some((b) => b.indexOf("REACHED the page") >= 0)) {
+      throw new Fail(43, "DIGEST CONTROLPASSED reach — a frame that can read the page went unseen: " + JSON.stringify(cReach));
+    }
+    tally.controlsTripped += 1;
+    console.log("control digest-sandbox tripped=yes");
+
+    // ---- the verbs, once ---------------------------------------------------
+    await load(page, "#/inbox/" + setup.areaId);
+    await digestOpenFrom(page, HEAD_BTN, "verbs");
+    await page.focus(".digest article.digest-message");
+    await page.keyboard.press("j");
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("I");
+    await page.keyboard.up("Shift");
+    await until("the second message reads Read after Shift+I", 20000, () =>
+      page.evaluate(() => Array.from(document.querySelectorAll(".digest-state")).map((s) => s.textContent.trim()).join(",") === "Unread,Read"), 43,
+      () => page.evaluate(() => Array.from(document.querySelectorAll(".digest-state")).map((s) => s.textContent.trim()).join(",")));
+    const progress = await page.evaluate(() => document.querySelector(".digest-progress").textContent.trim());
+    const enabled = await page.evaluate(() => !Array.from(document.querySelectorAll(".digest-header button")).find((b) => b.textContent.trim() === "Archive all read").disabled);
+    if (progress !== "1 of 2 read" || !enabled) throw new Fail(43, "DIGEST verbs: after marking one read the digest says " + JSON.stringify(progress) + " and Archive all read is " + (enabled ? "enabled" : "disabled"));
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("E");
+    await page.keyboard.up("Shift");
+    await until("Archive all read took exactly the read message", 20000, () =>
+      page.evaluate(() => Array.from(document.querySelectorAll(".digest article.digest-message h3")).map((h) => h.textContent.trim()).join("|") === "Bundle fixture: second"), 43,
+      () => page.evaluate(() => Array.from(document.querySelectorAll(".digest article.digest-message h3")).map((h) => h.textContent.trim()).join("|")));
+    await untilToast(page, "the digest's archive offers Undo", "rchived");
+    await page.keyboard.press("e");
+    await until("the digest says nothing is left", 20000, () =>
+      page.evaluate(() => { const e = document.querySelector(".digest-empty"); return !!e && e.textContent.trim() === "Nothing unread to read here."; }), 43);
+    await page.keyboard.press("Escape");
+    await until("the digest closed after the last archive", 10000, () => page.evaluate(() => !document.querySelector(".digest")), 43);
+
+    tally.digest = 1;
+  } finally {
+    await page.setViewport({ width: DESKTOP_SIZE.width, height: DESKTOP_SIZE.height }).catch(() => {});
+    await digestResetMessages(page, setup).catch(() => {});
+    await bundleTearDown(page, setup).catch((e) => console.log("digest tear-down failed: " + (e && e.message ? e.message : String(e))));
+  }
+  await gotoHash(page, "#/inbox/all");
+  await waitForDesk(page);
+}
+
+/** Back to the fixture's start: unread, and on the Inbox. (The verbs step
+ * archives and reads them; the bundle's own tear-down puts them in Archive.) */
+async function digestResetMessages(page, setup) {
+  const fx = FIX.bundle;
+  const patch = { "keywords/$seen": null };
+  patch["mailboxIds/" + setup.inbox.id] = true;
+  patch["mailboxIds/" + setup.archive.id] = false;
+  await bundleCall(page, [["Email/set", { update: { [fx.first.id]: patch, [fx.second.id]: Object.assign({}, patch) } }]]);
 }
 
 // ---------------------------------------------------------------------------
@@ -11624,6 +12024,8 @@ async function main() {
     await smimeSurfaces(page, cdp);
     // The bundle on the Inbox (ADR-065), in light and dark at two widths; ends in light.
     await bundleSurfaces(page, cdp);
+    // The digest of that bundle (ADR-065 section 5), in light and dark at two widths; ends in light.
+    await digestSurfaces(page, cdp);
     await followUpSurfaces(page, cdp);
     // Keys before the phone-width pass, which measures the keys page and the
     // revoke dialog with the keys this step makes (#796).
@@ -11764,6 +12166,8 @@ async function main() {
         (tally.smime ? "ok" : "NOT-RUN") +
         " bundle=" +
         (tally.bundle ? "ok" : "NOT-RUN") +
+        " digest=" +
+        (tally.digest ? "ok" : "NOT-RUN") +
         " learned_sender=" +
         (tally.learned ? "ok" : "NOT-RUN") +
         " composer_quote=" +

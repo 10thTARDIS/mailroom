@@ -99,13 +99,27 @@ Each row shows:
 
 A bundle has no Important and Not important line, because the bundle is already where mail that can wait goes. Open a row to see that sender's messages, and open a message as usual.
 
-**Row actions.** Under each row are three buttons:
+**Row actions.** Under each row are four buttons:
 
 - **Mark all read** marks that sender's unread messages as read.
 - **Archive all** archives that sender's messages.
 - **Unsubscribe** opens the same unsubscribe window as the message view. It explains that unsubscribing tells the sender your address is real, and it does nothing until you choose a way to unsubscribe. If the sender's newest message has no unsubscribe link, the window says so.
+- **Read as digest** reads that sender's unread messages in one scroll, as described below.
 
 Mark all read and Archive all offer **Undo**.
+
+**Read as digest.** To read a bundle's newsletters without opening them one at a time, choose **Read as digest**. It is on the bundle's own row, which reads for example "Newsletters: 3 unread", and under each sender's row. The first reads all the bundle's unread messages and the second only that sender's. It does nothing when there is nothing unread.
+
+A digest shows those messages one after another in one scroll, newest first. It is a window over the Inbox, so close it when you are done.
+
+- Each message appears as it does when you open it on its own: the same sandboxed view, with remote images blocked until you choose **Show remote content** for that one message. Allowing one message's images does not allow another's.
+- Each message has its sender, subject and date, **Mark as read**, **Archive**, and **Unsubscribe** where the message offers it.
+- A message counts as read when you mark it. Scrolling past it does not.
+- **Archive all read** archives the messages you have marked read in this digest. **Archive** and **Archive all read** offer **Undo**.
+- It shows 10 messages, then **Show more** with how many are left. A message's text loads as you scroll to it.
+- Press `j` and `k` for the next and previous message, `e` to archive the one you are on, `Shift+I` to mark it read, `Shift+E` for **Archive all read**, and `Esc` to close the digest and return to the button you used.
+
+If the Inbox has not loaded all of a bundle, the digest says how many messages it covers.
 
 If a bundle holds more messages than the Inbox has loaded, a line above **Show more** says how many are loaded. The counts and the two actions cover only those messages until you load the rest.
 

@@ -222,3 +222,13 @@
 # native, neither with a face of its own, so both take the browser's: white on #6b6b6b in the
 # dark theme (5.32:1: AA passes, as for the key-change buttons above; the light theme's black on
 # #efefef is far above 7:1). Each is named by its words or its label.
+
+# The digest (ADR-065 section 5, #334): the same --fg-muted tone as the labels above,
+# on the digest's own faces (the sunken header strip and the raised message card).
+# Held to AA, which check-tokens.mjs asserts for the token on every face; the floor
+# is 4.5 until a reporting run (A11Y_CONTRAST_REPORT=1) measures these and a later
+# change raises it to what was seen.
+.digest-progress 4.5 the digest's "N of M read" line
+.digest-keys 4.5 the digest's one-line list of its keys
+.digest-when>time 4.5 a digest message's date
+.digest-state 4.5 a digest message's Read or Unread

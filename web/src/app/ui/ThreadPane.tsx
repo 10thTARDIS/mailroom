@@ -590,6 +590,54 @@ export function HtmlBody({
   );
 }
 
+/** A message's body as the reading pane draws it: the sandboxed HTML frame when
+ * the message has a text/html part, else the text, else the server's preview.
+ *
+ * ONE COMPONENT FOR EVERY READER. The reading pane and the digest both draw a
+ * body through this, so the digest cannot render a message differently from the
+ * pane (ADR-065 section 5), and the sandbox, the remote-content gate and the
+ * per-message "Show remote content" control are the same code in both. */
+export function MessageBody({ m }: { m: EffectiveEmail }): JSX.Element {
+  const from = senderIdentity(m.from?.[0]);
+  const text = bodyText(m, m.textBody);
+  // HTML only when a text/html part exists (#871): a lone text/plain
+  // part is also listed in htmlBody, and in the frame it lost its breaks.
+  const html = htmlToRender(m as Email);
+  return html ? (
+      // Prefer HTML whenever the message has it (Forgejo #99). Almost
+      // every real message is multipart/alternative, and the text/plain
+      // twin is a degraded fallback — showing it instead of the HTML
+      // hid layout, inline images, and the remote-content banner. The
+      // HTML renders ONLY inside the sandboxed, opaque-origin iframe
+      // with the strict CSP (messageDocument.ts, #39); that sandbox is
+      // the whole reason we can default to it. (A future "view plain
+      // text" toggle can expose `text`; the DEFAULT is HTML-when-present.)
+      <HtmlBody
+        html={html}
+        // The frame's accessible name. It is an ATTRIBUTE, so no CSS
+        // isolate reaches it — stripping is the only thing that does.
+        title={stripBidiControls(m.subject) || t("list.noSubject")}
+        htmlParts={m.htmlBody}
+        attachments={m.attachments}
+        scan={m.attachmentScan}
+        // The un-normalized address is what the remembered-allow
+        // matcher wants (#202): core/remoteAllows.ts lowercases and
+        // trims it itself, and comparing against the same value the
+        // store holds is the point. Bidi-stripped all the same — a
+        // control character in an address is not part of the address.
+        senderAddress={from.address}
+        messageId={m.id}
+      />
+    ) : text ? (
+      <pre className="message-text">{text}</pre>
+    ) : (
+      // The body has not been fetched yet (the reading-pane Email/get is
+      // in flight), or the message genuinely has no text: the server's
+      // own preview is the honest thing to show meanwhile.
+      <p className="message-preview">{stripBidiControls(m.preview)}</p>
+    );
+}
+
 /** The decoded text of the first body part that has a value. */
 function bodyText(email: Email | EffectiveEmail, parts: EmailBodyPart[] | undefined): string {
   const values = (email as Email).bodyValues ?? {};
@@ -1469,10 +1517,6 @@ export function ThreadPane({
           // that, and senderIdentity removes the control outright; neither alone
           // covers the aria-label, which is a plain string with no box at all.
           const from = senderIdentity(m.from?.[0]);
-          const text = bodyText(m, m.textBody);
-          // HTML only when a text/html part exists (#871): a lone text/plain
-          // part is also listed in htmlBody, and in the frame it lost its breaks.
-          const html = htmlToRender(m as Email);
           // Attachments PLUS the inline images the body will not show — held
           // by the quarantine, or referenced by nothing (#675). The viewer pages
           // through the same list.
@@ -1589,39 +1633,9 @@ export function ThreadPane({
               <ReceiptPrompt email={m} />
               <ReceiptsLine email={m} />
 
-              {html ? (
-                // Prefer HTML whenever the message has it (Forgejo #99). Almost
-                // every real message is multipart/alternative, and the text/plain
-                // twin is a degraded fallback — showing it instead of the HTML
-                // hid layout, inline images, and the remote-content banner. The
-                // HTML renders ONLY inside the sandboxed, opaque-origin iframe
-                // with the strict CSP (messageDocument.ts, #39); that sandbox is
-                // the whole reason we can default to it. (A future "view plain
-                // text" toggle can expose `text`; the DEFAULT is HTML-when-present.)
-                <HtmlBody
-                  html={html}
-                  // The frame's accessible name. It is an ATTRIBUTE, so no CSS
-                  // isolate reaches it — stripping is the only thing that does.
-                  title={stripBidiControls(m.subject) || t("list.noSubject")}
-                  htmlParts={m.htmlBody}
-                  attachments={m.attachments}
-                  scan={m.attachmentScan}
-                  // The un-normalized address is what the remembered-allow
-                  // matcher wants (#202): core/remoteAllows.ts lowercases and
-                  // trims it itself, and comparing against the same value the
-                  // store holds is the point. Bidi-stripped all the same — a
-                  // control character in an address is not part of the address.
-                  senderAddress={from.address}
-                  messageId={m.id}
-                />
-              ) : text ? (
-                <pre className="message-text">{text}</pre>
-              ) : (
-                // The body has not been fetched yet (the reading-pane Email/get is
-                // in flight), or the message genuinely has no text: the server's
-                // own preview is the honest thing to show meanwhile.
-                <p className="message-preview">{stripBidiControls(m.preview)}</p>
-              )}
+              {/* The body: one component, shared with the digest (ui/desk/DigestView.tsx),
+                  so a message is drawn the same way wherever it is read. */}
+              <MessageBody m={m} />
 
               {attachments.length > 0 ? (
                 <AttachmentList
