@@ -2110,6 +2110,11 @@ export const EMAIL_LIST_PROPERTIES = [
   "preview",
   "hasAttachment",
   "from",
+  // urn:mailroom:rules (#155): the List-Id value. A LIST property since bundles
+  // (ADR-065): a bundle's rows are grouped by list key, else by From, exactly as
+  // membership is keyed, and a client cannot group a section by a value it does
+  // not have. A short plain string, so it costs a row almost nothing.
+  "listId",
   "messageId",
   "inReplyTo",
   "references",
@@ -2180,9 +2185,6 @@ export const EMAIL_BODY_PROPERTIES = [
   // ONE open message, and carrying an attribution array for every row scrolled
   // past would pay for an answer nobody asked for.
   "labelProvenance",
-  // Same extension: what "create a rule from this mailing list" keys on. Only
-  // needed for the message someone is actually looking at.
-  "listId",
   // urn:mailroom:unsubscribe (#58): body-only for the same reason. "How do I get
   // off this list?" is asked of the message in front of you, and most real mail
   // carries the header — putting a URL on every row scrolled past would ship a
@@ -2364,6 +2366,33 @@ export type AreaPresentation = "list" | "bundle";
 export interface AreaMember {
   kind: "list" | "address";
   key: string;
+}
+
+/** `Area/previewMemberMove` (ADR-065): what adding a sender or list to a bundle
+ * would do to mail already in the mailbox. Read-only. */
+export interface AreaMemberMovePreview {
+  accountId: AccountId;
+  areaId: Id;
+  member: AreaMember;
+  /** Every message the key matches. */
+  total: number;
+  /** How many the plan looked at: at most 1000, newest first. */
+  considered: number;
+  /** True when `total` is larger than `considered`, so the counts below are a
+   * lower bound. */
+  capped: boolean;
+  /** Messages that would move into the bundle. */
+  move: number;
+  alreadyThere: number;
+  contestedByUser: number;
+  contestedByRule: number;
+  contestedOther: number;
+}
+
+/** `Area/moveMemberMail`: the plan as it stood, plus what changed. */
+export interface AreaMemberMoveResult extends AreaMemberMovePreview {
+  moved: number;
+  alreadyDone: number;
 }
 
 /** One row of `Area/getSummary` (#375/#442): how much mail an area holds, split

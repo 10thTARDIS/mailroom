@@ -39,6 +39,7 @@ import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { useApp, useMailState } from "../../../state";
 import { LearnedPlacementToggle } from "./LearnedPlacementToggle";
+import { BundlesSection } from "./BundlesSection";
 import type { Area, CategoryTab, DeskPreferences, Id, Label, Rule } from "@mailroom/client-core/jmap";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
 import { feedPatch, labelsInNoArea, movedByOne, rulesForArea } from "../areaFeeds";
@@ -985,6 +986,8 @@ export function AreasBody({
       )}
 
       <FeedGrid areas={areas} labels={labels} />
+
+      <BundlesSection areas={areas} />
 
       <div className="areas-tools">
       <HomelessLabels labels={labels} areas={areas} />

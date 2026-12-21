@@ -1781,3 +1781,103 @@ html[data-row-layout="multiLine"] .desk-preview {
   }
   .sender-popover .desk-refile-menu { z-index: 32; }
 }
+
+/* ---- a bundle's rows (ADR-065) ------------------------------------------- */
+
+/* A member's row: who, how many are unread, the newest subject, when. The whole
+   row is one button that shows or hides that member's messages. One row tall,
+   like every item (flatten.ts), so the window arithmetic holds. */
+.bundle-member {
+  display: grid;
+  grid-template-columns: minmax(9em, 22%) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg-read);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.bundle-member:hover {
+  background: var(--bg-hover);
+}
+
+.bundle-member:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.bundle-member-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The unread count is information the row exists to give, so it is full
+   strength; the time is secondary, as on a message row (.desk-time). */
+.bundle-member-unread,
+.bundle-member-time {
+  font-size: 0.9286rem;
+  white-space: nowrap;
+}
+.bundle-member-time {
+  color: var(--fg-muted);
+}
+
+.bundle-member-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bundle-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 12px;
+  background: var(--bg-read);
+  overflow: hidden;
+}
+
+.bundle-actions .button {
+  min-height: 44px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.bundle-partial {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 0 12px;
+  color: var(--fg-muted);
+  font-size: 0.9286rem;
+  overflow: hidden;
+}
+
+/* Phone: the member's row drops the subject column's width to what is left, and
+   the three action buttons keep their labels at a size that fits 360px. */
+@media (max-width: 759px) {
+  .bundle-member {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name unread"
+      "subject time";
+    row-gap: 2px;
+  }
+  .bundle-member-name { grid-area: name; }
+  .bundle-member-unread { grid-area: unread; }
+  .bundle-member-subject { grid-area: subject; }
+  .bundle-member-time { grid-area: time; }
+  .bundle-actions { gap: 6px; padding: 0 8px; }
+  .bundle-actions .button { font-size: 0.8571rem; padding-inline: 8px; }
+}

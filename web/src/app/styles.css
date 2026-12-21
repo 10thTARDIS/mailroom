@@ -3059,3 +3059,15 @@ kbd {
 .smime-line .smime-signature {
   margin-top: 6px;
 }
+
+/* ---- bundle mail like this (ADR-065) ------------------------------------- */
+.bundle-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+  max-width: 36rem;
+}
+.bundle-panel p { margin: 0; }
+.bundle-panel .field { display: flex; flex-direction: column; gap: 4px; }
+.bundle-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }

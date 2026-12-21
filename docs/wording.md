@@ -60,7 +60,7 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 | **Area** | A section of your Inbox, such as Primary, Updates or Promotions. | | Do not explain areas as labels in app text or the user guide. |
 | **Label** | A tag on a message. A message can have several. | tag | |
 | **Folder** | A folder on your mail provider. | mailbox | |
-| **Category** | One of Mailroom's five built-in categories: Primary, Social, Promotions, Updates and Forums. Each sorts mail by what it is and can feed an area. | category tab, Gmail category | Not the Inbox's area tabs, and not Gmail's own categories. |
+| **Category** | One of Mailroom's five built-in categories: Personal, Social, Promotional, Notifications and Forums. Each sorts mail by what it is and can feed an area. Areas keep their own names (by default Primary, Updates and Promotions), so a category never shares a name with an area. | category tab, Gmail category; the old category names Primary, Promotions and Updates | Not the Inbox's area tabs, and not Gmail's own categories. The old category names clash with area names: "Promotions is fed by Promotions" names two things. Primary, Promotions and Updates remain right for areas. |
 | **Needs sorting** | Mail that no area has claimed yet. | unsorted | |
 | **Junk** | Mail you or your provider marked as junk. Show a provider's own folder name as it is (for example Gmail's "Spam"). | spam (in our own wording) | One word for the concept. |
 | **Archive**, **Trash** | | | |

@@ -20,7 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { UNSORTED, cursorAfterRemoval, flatten, nextRowId, positionOf, rowIds, rowIndexOf } from "./flatten";
+import { UNSORTED, cursorAfterRemoval, expandedKey, flatten, nextRowId, positionOf, rowIds, rowIndexOf } from "./flatten";
 import type { DeskItem, DeskModel, DrawerView, SectionView } from "./flatten";
 
 function section(key: string, areaId: string | null, over: Partial<SectionView> = {}): SectionView {
@@ -358,5 +358,60 @@ describe("cursorAfterRemoval", () => {
     // The surviving neighbour is the first FORMER successor still present,
     // wherever the new list put it.
     expect(cursorAfterRemoval(before, ["d", "a", "b"], "c")).toBe("d");
+  });
+});
+
+describe("flatten: a bundle (ADR-065)", () => {
+  const group = (id: string, ids: string[]) => ({
+    id,
+    member: { kind: "address" as const, key: id },
+    isMember: true,
+    name: id,
+    ids,
+    unreadIds: ids,
+    newestId: ids[0] as string,
+    newestSubject: "s",
+    newestAt: "2026-12-01T00:00:00Z",
+  });
+  const bundle = (over: Partial<SectionView> = {}): SectionView =>
+    section("s/B", "B", {
+      ids: ["1", "2", "3"],
+      total: 3,
+      count: 3,
+      bundle: { groups: [group("a@example.com", ["1", "2"]), group("b@example.com", ["3"])], moreKey: null },
+      ...over,
+    });
+
+  it("draws one row per member plus its actions, and none of the messages until a member is opened", () => {
+    const items = flatten(model({ view: "B", sections: [bundle()] }));
+    expect(kinds(items)).toEqual(["member", "memberActions", "member", "memberActions"]);
+  });
+
+  it("has NO line on a bundle's own tab, and opening a member shows exactly its messages", () => {
+    const expanded = new Set([expandedKey("s/B", "a@example.com")]);
+    const items = flatten(model({ view: "B", sections: [bundle()], expanded }));
+    expect(kinds(items)).toEqual(["member", "memberActions", "row", "row", "member", "memberActions"]);
+    expect(items.filter((i) => i.kind === "line")).toHaveLength(0);
+    expect(rowIds(items)).toEqual(["1", "2"]);
+  });
+
+  it("keeps the line on the All tab, which still holds other areas", () => {
+    const items = flatten(
+      model({ sections: [bundle(), section("s/C", "C", { ids: ["9"], total: 1, count: 1 })] }),
+    );
+    expect(items.filter((i) => i.kind === "line")).toHaveLength(1);
+  });
+
+  it("says when the pages are not all loaded, and offers to load more (a bound is reported)", () => {
+    const items = flatten(
+      model({ view: "B", sections: [bundle({ total: 10, bundle: { groups: [group("a@example.com", ["1"])], moreKey: "s/B" } })] }),
+    );
+    expect(items.some((i) => i.kind === "bundlePartial" && i.loaded === 3 && i.total === 10)).toBe(true);
+    expect(items.some((i) => i.kind === "more" && i.remaining === 7)).toBe(true);
+  });
+
+  it("says nothing about coverage when every message is loaded (negative control)", () => {
+    const items = flatten(model({ view: "B", sections: [bundle()] }));
+    expect(items.some((i) => i.kind === "bundlePartial" || i.kind === "more")).toBe(false);
   });
 });

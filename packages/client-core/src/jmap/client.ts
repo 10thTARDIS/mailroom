@@ -77,6 +77,9 @@ import type {
   RuleApplyResult,
   RuleCondition,
   RuleInduceResult,
+  AreaMember,
+  AreaMemberMovePreview,
+  AreaMemberMoveResult,
   AreaRuleSuggestion,
   LearnedSender,
   LearnedSortingStatus,
@@ -985,6 +988,23 @@ export class JmapClient {
     address: string;
   }): Promise<AreaRuleSuggestion> {
     return this.call("Area/ruleSuggestion", args as unknown as Record<string, unknown>) as Promise<AreaRuleSuggestion>;
+  }
+  /** urn:mailroom:desk: how many earlier messages adding this member would move into the bundle. Read-only. */
+  areaPreviewMemberMove(args: {
+    accountId: string;
+    areaId: string;
+    member: AreaMember;
+  }): Promise<AreaMemberMovePreview> {
+    return this.call("Area/previewMemberMove", args as unknown as Record<string, unknown>) as Promise<AreaMemberMovePreview>;
+  }
+  /** urn:mailroom:desk: moves the member's earlier mail into the bundle; `expectMove` is the count the user was shown. */
+  areaMoveMemberMail(args: {
+    accountId: string;
+    areaId: string;
+    member: AreaMember;
+    expectMove: number;
+  }): Promise<AreaMemberMoveResult> {
+    return this.call("Area/moveMemberMail", args as unknown as Record<string, unknown>) as Promise<AreaMemberMoveResult>;
   }
   /** urn:mailroom:desk: learned placement's 30-day status and unlearned senders. Read-only. */
   learnedPlacementGetStatus(args: { accountId: string }): Promise<LearningStatus> {

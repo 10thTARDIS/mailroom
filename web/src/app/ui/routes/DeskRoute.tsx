@@ -40,6 +40,7 @@ import {
   syncedAgoSeconds,
   trayStats,
 } from "@mailroom/client-core/mail";
+import { bundleCoverage, groupBundle } from "@mailroom/client-core/mail";
 import type { DeskTab } from "@mailroom/client-core/mail";
 import { KEYWORD_FLAGGED } from "@mailroom/client-core/jmap";
 import type { Area, Id } from "@mailroom/client-core/jmap";
@@ -74,7 +75,10 @@ import { DESK_GRID_ID, DESK_PANEL_ID, DeskTabs, deskTabId } from "../desk/DeskTa
 import { AreaLabel } from "../desk/AreaLabel";
 import { ArchiveAll, DrawerRow } from "../desk/DrawerRow";
 import { DeskStrip } from "../desk/DeskStrip";
-import { UNSORTED } from "../desk/flatten";
+import { UNSORTED, expandedKey } from "../desk/flatten";
+import { BundleMemberActions, BundleMemberRow, BundlePartialNote } from "../desk/BundleRows";
+import { BundleUnsubscribe } from "../desk/BundleUnsubscribe";
+import type { BundleGroup } from "@mailroom/client-core/mail";
 import { buildTabs, resolveTab, stepTab } from "../desk/tabModel";
 import { ShadowBanners } from "../desk/ShadowBanner";
 import { KeyExpiryBanners, useOwnKeysForBanner } from "../desk/KeyExpiryBanner";
@@ -150,6 +154,11 @@ export function DeskRoute(): JSX.Element {
   const [snoozeIds, setSnoozeIds] = useState<Id[] | null>(null);
   const [confirm, setConfirm] = useState<{ areaId: Id; name: string; count: number } | null>(null);
   const [archiving, setArchiving] = useState(false);
+  // A bundle's members whose messages are shown under their row (flatten.ts
+  // expandedKey). Opening a row is how you read what a member sent.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // The member whose "Unsubscribe" is open: the existing affordance, in a dialog.
+  const [unsubscribeFor, setUnsubscribeFor] = useState<BundleGroup | null>(null);
   // The line being considered, and what the server says it would show. Nothing
   // moves until Apply — see ui/desk/TheLine.tsx.
   const [pendingLine, setPendingLine] = useState<number | null>(null);
@@ -268,15 +277,61 @@ export function DeskRoute(): JSX.Element {
       .map((section) => {
         const key = sectionKey(section.kind, section.areaId, scope);
         const stored = state.sections[key];
-        return {
+        const surfaceIds = sectionIds(state, key, { move: "inbox" });
+        const base = {
           key,
           areaId: section.areaId,
-          ids: sectionIds(state, key, { move: "inbox" }),
+          ids: surfaceIds,
           total: stored?.total ?? 0,
           // The label prints what the SUMMARY says the area holds, never the
           // number of rows fetched.
           count: areaCounts(summaryRows, section.areaId).review,
           error: stored?.error ?? null,
+        };
+        const area = section.areaId === null ? undefined : state.areas[section.areaId];
+        if (!area || area.presentation !== "bundle") return base;
+
+        // A BUNDLE IS ONE LIST (ADR-065 section 1): no Important / Not important
+        // line inside it, so its mail above the line and in its drawer are
+        // grouped together, and the total is the two server totals added.
+        const drawerKey = sectionKey("drawer", area.id, scope);
+        const drawerStored = state.sections[drawerKey];
+        const drawerIds = sectionIds(state, drawerKey, { move: "inbox" });
+        const ids = [...surfaceIds, ...drawerIds.filter((id) => !surfaceIds.includes(id))];
+        const messages = ids.flatMap((id) => {
+          const e = effectiveEmail(state, id);
+          return e
+            ? [
+                {
+                  id,
+                  listId: e.listId ?? null,
+                  fromEmail: e.from?.[0]?.email ?? null,
+                  fromName: e.from?.[0]?.name ?? null,
+                  isSeen: e.isSeen,
+                  receivedAt: e.receivedAt,
+                  subject: e.subject,
+                },
+              ]
+            : [];
+        });
+        const groups = groupBundle(messages, area.members ?? []);
+        // Until the drawer has loaded its own total, the summary's count stands
+        // in for it, so the bundle does not read as complete while a part of it
+        // has not been asked for.
+        const drawerTotal = drawerStored?.total ?? areaCounts(summaryRows, area.id).drawer;
+        const total = (stored?.total ?? 0) + drawerTotal;
+        const moreKey =
+          surfaceIds.length < (stored?.total ?? 0)
+            ? key
+            : drawerIds.length < drawerTotal
+              ? drawerKey
+              : null;
+        return {
+          ...base,
+          ids,
+          total: Math.max(total, ids.length),
+          error: base.error ?? drawerStored?.error ?? null,
+          bundle: { groups, moreKey },
         };
       });
   }, [view, areas, scope, state, summaryRows]);
@@ -308,9 +363,15 @@ export function DeskRoute(): JSX.Element {
     return out;
   }, [drawers]);
 
+  /** The drawers that are drawn below the line: a bundle's drawer is part of the
+   * bundle's own rows (above), so it has no place under the line. */
+  const lineDrawers = useMemo(
+    () => drawers.filter((d) => state.areas[d.areaId]?.presentation !== "bundle"),
+    [drawers, state.areas],
+  );
   const items: DeskItem[] = useMemo(
-    () => flatten({ view, sections, drawers }),
-    [view, sections, drawers],
+    () => flatten({ view, sections, drawers: lineDrawers, expanded }),
+    [view, sections, lineDrawers, expanded],
   );
   /** The rows, flattened across every section — what `j`/`k` walk and what the
    * reading pane advances through. */
@@ -377,6 +438,7 @@ export function DeskRoute(): JSX.Element {
     setAnchor(null);
     setCursor(null);
     setRefileOpen(false);
+    setExpanded(new Set());
   }, [view, scope]);
 
   /**
@@ -419,8 +481,14 @@ export function DeskRoute(): JSX.Element {
 
   // -- selection --------------------------------------------------------------
 
+  /** The messages a bundle member's action is about, for the length of that one
+   * call (`runOnIds`). The verbs below read their targets synchronously before
+   * their first await, so setting this and calling one is the existing bulk path
+   * (and its Undo) with the member's messages as the selection. */
+  const forcedTargets = useRef<Id[] | null>(null);
   const targets = useCallback(
     (id?: Id | null): Id[] => {
+      if (forcedTargets.current) return forcedTargets.current;
       if (selected.size > 0) return [...selected];
       const one = id ?? cursor;
       return one ? [one] : [];
@@ -452,6 +520,26 @@ export function DeskRoute(): JSX.Element {
     },
     [anchor, ids],
   );
+
+  /** Runs one of the list verbs on exactly `list`. */
+  const runOnIds = useCallback((list: Id[], run: () => Promise<void> | void): void => {
+    forcedTargets.current = list;
+    try {
+      void run();
+    } finally {
+      forcedTargets.current = null;
+    }
+  }, []);
+
+  const toggleMember = useCallback((section: string, group: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      const key = expandedKey(section, group);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
 
   const clearSelection = useCallback(() => {
     setSelected(new Set());
@@ -1302,6 +1390,32 @@ export function DeskRoute(): JSX.Element {
           />
         );
       }
+      case "member": {
+        const group = bundleGroupOf(item.section, item.group);
+        if (!group) return null;
+        return (
+          <BundleMemberRow
+            group={group}
+            expanded={item.expanded}
+            now={now}
+            onToggle={() => toggleMember(item.section, item.group)}
+          />
+        );
+      }
+      case "memberActions": {
+        const group = bundleGroupOf(item.section, item.group);
+        if (!group) return null;
+        return (
+          <BundleMemberActions
+            group={group}
+            onMarkRead={() => runOnIds(group.unreadIds, () => doRead(true))}
+            onArchive={() => runOnIds(group.ids, () => doArchive())}
+            onUnsubscribe={() => setUnsubscribeFor(group)}
+          />
+        );
+      }
+      case "bundlePartial":
+        return <BundlePartialNote loaded={item.loaded} total={item.total} />;
       case "empty":
         return (
           <p className="desk-nothing">
@@ -1314,6 +1428,12 @@ export function DeskRoute(): JSX.Element {
         );
     }
   };
+
+  /** One member's row, found from the section it was drawn in. */
+  function bundleGroupOf(section: string, group: string): BundleGroup | null {
+    const sec = sections.find((x) => x.key === section);
+    return sec?.bundle?.groups.find((g) => g.id === group) ?? null;
+  }
 
   /** Which area's section a row was drawn in — the row's name says it in words
    * ("in Bills"), and Needs sorting names itself.
@@ -1394,6 +1514,12 @@ export function DeskRoute(): JSX.Element {
         return "line";
       case "drawer":
         return `d:${item.areaId}`;
+      case "member":
+        return `bm:${item.section}:${item.group}`;
+      case "memberActions":
+        return `ba:${item.section}:${item.group}`;
+      case "bundlePartial":
+        return `bp:${item.section}`;
       case "empty":
         return `empty:${index}`;
     }
@@ -1577,6 +1703,9 @@ export function DeskRoute(): JSX.Element {
           hasSelection={selected.size > 0 || cursor !== null}
           onPrint={open ? () => window.print() : undefined}
         />
+      ) : null}
+      {unsubscribeFor ? (
+        <BundleUnsubscribe group={unsubscribeFor} onClose={() => setUnsubscribeFor(null)} />
       ) : null}
       {confirm ? (
         <ConfirmDialog
