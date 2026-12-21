@@ -14,8 +14,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **S/MIME mail says what it is.** A message signed with S/MIME shows "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.", with its signature file listed as the signature instead of as an attachment. An encrypted one says Mailroom can't open it, tells you to open it in a mail app that has your S/MIME certificate, and keeps `smime.p7m` available to download. Mailroom never shows S/MIME mail as verified, and AI assistants are told the same thing.
 
+- **Read receipts no longer pile up in your Inbox.** When someone's confirmed read receipt arrives for a message you sent, Mailroom shows it on that message and files the receipt itself under Archive. Receipts that Mailroom can't confirm, or that don't match a message you sent, stay in your Inbox so you can see them. Nothing is deleted from your mail provider.
+
 ### Under the hood
 
+- **Read receipts you send use the standard empty sender.** A read receipt now goes out with an empty envelope sender, as the read receipt standard asks, so a receipt can't bounce back as another receipt. Messages you write are sent exactly as before, and a receipt still counts toward your account's daily sending limit.
 - **Ready for more languages.** The app's text now lives in one file per language, with English as the source and other languages loaded only when chosen, and plurals, dates, numbers and sizes follow the chosen language. A development language with accented, longer text shows any text that skips the translation system. English users notice nothing.
 
 - **The groundwork for bundles.** An area can now be marked as a bundle and can hold a list of the senders and mailing lists that belong to it, each in at most one bundle, plus a setting for whether the bundle notifies you. Nothing in the app shows or uses this yet; it only gives later releases a place to keep your choices.
