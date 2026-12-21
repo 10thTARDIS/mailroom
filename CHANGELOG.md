@@ -17,6 +17,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
+- **A guide for translators.** `docs/translating.md` explains how to add a language to the app, how plurals and parameters work, and what a reviewer checks.
+
 - **Ready for more languages.** The app's text now lives in one file per language, with English as the source and other languages loaded only when chosen, and plurals, dates, numbers and sizes follow the chosen language. A development language with accented, longer text shows any text that skips the translation system. English users notice nothing.
 
 - **The groundwork for bundles.** An area can now be marked as a bundle and can hold a list of the senders and mailing lists that belong to it, each in at most one bundle, plus a setting for whether the bundle notifies you. Nothing in the app shows or uses this yet; it only gives later releases a place to keep your choices.
