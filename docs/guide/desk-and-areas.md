@@ -53,7 +53,7 @@ An area is a section of your Inbox, such as **Primary**, **Updates** or **Promot
 | Column | What you can change |
 |---|---|
 | **Area** | **Rename**, reorder with **↑** and **↓**, or **Delete**. Delete asks first. The area's label stays on its mail; only the area goes, so its mail moves to **Needs sorting**. |
-| **Fed by** | The categories and labels that feed the area, as checkboxes. |
+| **Fed by** | The categories (Personal, Social, Promotional, Notifications and Forums) and labels that feed the area. |
 | **Drawer archives after** | How long the area's drawer waits before auto-archive. |
 | **In sidebar** | Clear it to remove the area from the sidebar but keep it in the Inbox. |
 

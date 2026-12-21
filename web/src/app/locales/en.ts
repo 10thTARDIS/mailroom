@@ -29,7 +29,7 @@ export const en = {
   "settings.offline.excluded":
     "Encrypted messages are never saved readable, and attachments and remote images are never saved.",
   "settings.offline.order":
-    "New mail is saved in this order: VIPs, Important mail, then promotions.",
+    "New mail is saved in this order: VIPs, Important mail, then promotional mail.",
   "settings.offline.state.on": "on",
   "settings.offline.state.off": "off",
   "settings.offline.stored.one": "1 message stored: {opened} recently opened, {fresh} new. About {size}.",
@@ -72,10 +72,10 @@ export const en = {
   // The category-tab strip (#228). "Primary" is the inbox itself, so it is the
   // strip label rather than a separate destination.
   "tabs.strip": "Categories",
-  "tabs.primary": "Primary",
+  "tabs.primary": "Personal",
   "tabs.social": "Social",
-  "tabs.promotions": "Promotions",
-  "tabs.updates": "Updates",
+  "tabs.promotions": "Promotional",
+  "tabs.updates": "Notifications",
   "tabs.forums": "Forums",
   // Arranging the strip and the mapping (#228). The wording carries two facts a
   // user cannot see for themselves: that a label BEATS the automatic sorting,
@@ -89,8 +89,8 @@ export const en = {
   "tabs.feed.none": "No labels point here; filled by sorting alone.",
   "tabs.feed.one": "1 label points here.",
   "tabs.feed.many": "{count} labels point here.",
-  "tabs.feed.whileOff": "While it is off, that mail appears in Primary.",
-  "tabs.stripHidden": "Only Primary is switched on, so no strip is shown above your Inbox.",
+  "tabs.feed.whileOff": "While it is off, that mail appears in Personal.",
+  "tabs.stripHidden": "Only Personal is switched on, so no strip is shown above your Inbox.",
   "tabs.moveUp": "Move {tab} earlier",
   "tabs.moveDown": "Move {tab} later",
   "tabs.mapping.heading": "What each label feeds",
