@@ -5865,9 +5865,9 @@ async function untilOffline(page) {
   }
 }
 
-/** "12 in tray" out of the header sentence, or null. */
+/** "12 starred" out of the header sentence, or null. */
 function trayCountOf(sentence) {
-  const m = /(\d+) in tray/.exec(sentence || "");
+  const m = /(\d+) starred/.exec(sentence || "");
   return m ? Number(m[1]) : null;
 }
 /** "37 in drawers" out of the header sentence, or null. */
@@ -6464,7 +6464,7 @@ async function oauthSurfaces(page, cdp) {
         });
         if (!f.signIn) problems.push("no Sign-in group on the account waiting to be reconnected");
         if (f.password || f.credentials) problems.push("an OAuth account offers a password or credentials editor");
-        for (const want of ["Signs in with Microsoft as work@example.com", "nothing is lost", "invalid_grant"]) {
+        for (const want of ["Signs in with Microsoft as work@example.com", "Nothing is lost", "invalid_grant"]) {
           if (f.text.indexOf(want) < 0) problems.push("the Sign-in group does not say " + JSON.stringify(want) + ": " + f.text);
         }
         if (f.signIn) {

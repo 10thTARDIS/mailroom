@@ -94,7 +94,9 @@ func (f junkEvFixture) emailChanges(t *testing.T) int {
 	t.Helper()
 	var n int
 	if err := f.h.super.QueryRow(context.Background(),
-		`SELECT count(*) FROM app.change_log WHERE user_id = $1`, f.user.ID).Scan(&n); err != nil {
+		// Email rows only: a move also writes Mailbox count rows (counts_only),
+		// which are the mailboxes' own changes, not the message's.
+		`SELECT count(*) FROM app.change_log WHERE user_id = $1 AND object_type = 'Email'`, f.user.ID).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

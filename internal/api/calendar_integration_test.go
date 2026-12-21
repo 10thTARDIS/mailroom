@@ -364,10 +364,10 @@ func TestReplyToInviteRefusals(t *testing.T) {
 
 	noOrg := strings.Replace(icsSample(t, "google_request.ics"), "ORGANIZER;CN=Alice Example:mailto:alice@example.com\r\n", "", 1)
 	refused(ingestMail(t, h, a, inviteMail(noOrg, inviteeAddr, "No organiser", "no-org@example.com")),
-		"accepted", errCannotReply, "does not name a valid organiser")
+		"accepted", errCannotReply, "does not name a valid organizer")
 	badOrg := strings.Replace(icsSample(t, "google_request.ics"), "mailto:alice@example.com\r\n", "mailto:alice@example.com,mallory@example.org\r\n", 1)
 	refused(ingestMail(t, h, a, inviteMail(badOrg, inviteeAddr, "Bad organiser", "bad-org@example.com")),
-		"accepted", errCannotReply, "does not name a valid organiser")
+		"accepted", errCannotReply, "does not name a valid organizer")
 	refused(ingestMail(t, h, a, inviteMail(icsSample(t, "outlook_cancel.ics"), inviteeAddr, "Cancelled", "cx2@example.com")),
 		"accepted", errCannotReply, "Only an invitation can be answered")
 	refused(ingestMail(t, h, a, inviteMail(icsSample(t, "google_request.ics"), "someone-else@example.org", "Not for me", "nfm@example.com")),
