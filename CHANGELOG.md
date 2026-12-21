@@ -12,6 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
+- **A report for one-click unsubscribe.** `mailroom-admin unsubscribe-report` counts, for each sender, how many messages could be unsubscribed from with one click and a trustworthy signature, how many only offer a link or an email address, and how many offer nothing. It only reads your mail and changes nothing; it is the measurement before the feature itself.
 - **The link report shows which hits can warn.** `mailroom-admin link-report` now counts, for each kind of suspicious link, how many messages have it in a link in a formatted (HTML) message. Only those can open the warning page: a web address in plain text is never made into a link, so it only gets a note.
 
 ## [2.1.0-rc.1] — 2026-12-21
