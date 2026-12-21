@@ -1366,9 +1366,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     await sleep(2000);
   }
-  const lwFound = (linkWarn.linkFindings || []).filter((l) => (l.findings || []).some((f) => f.signal === "userinfo"));
+  // Findings are per body part, and the message has a text and an HTML part
+  // with the same links: count the HTML part, the one the reader shows.
+  const lwFound = (linkWarn.linkFindings || []).filter(
+    (l) => l.type === "text/html" && (l.findings || []).some((f) => f.signal === "userinfo"),
+  );
   if (lwFound.length !== 1) {
-    console.log("NOFIXTURE the link warning message has " + lwFound.length + " userinfo link(s), want 1: " + JSON.stringify(linkWarn.linkFindings));
+    console.log("NOFIXTURE the link warning message's HTML part has " + lwFound.length + " userinfo link(s), want 1: " + JSON.stringify(linkWarn.linkFindings));
     process.exit(5);
   }
 
