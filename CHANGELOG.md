@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Under the hood
+
+- **The link report shows which hits can warn.** `mailroom-admin link-report` now counts, for each kind of suspicious link, how many messages have it in a link in a formatted (HTML) message. Only those can open the warning page: a web address in plain text is never made into a link, so it only gets a note.
+
 ## [2.1.0-rc.1] — 2026-12-21
 
 Mailroom 2.1 helps you deal with mail you don't want and protects you from links that aren't what they seem. You can mark a message as junk or as not important with one click, and archiving now marks mail as read. Read receipts are sent only when you choose to send them. Operators can turn on a warning page for suspicious links. Every word in the app and the guide was also reviewed for clarity, so several familiar names have changed: the main view is now **Inbox**, and the in-tray is now **Starred**. <!-- wording-ok: the old name, quoted to explain the rename -->
