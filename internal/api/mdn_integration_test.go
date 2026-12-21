@@ -319,14 +319,14 @@ func TestMatchedReceiptLeavesTheInboxAndOthersStay(t *testing.T) {
 	seedSendable(t, h.super, a, inviteeAddr, "")
 	ctx := context.Background()
 	archive := store.NewULID()
-	for _, q := range []string{
-		`UPDATE app.mailboxes SET special_use = '\Inbox' WHERE id = $2`,
-		`INSERT INTO app.mailboxes (id, user_id, account_id, imap_name, display_name, special_use)
-		 VALUES ($1, $3, $4, 'Archive', 'Archive', '\Archive')`,
-	} {
-		if _, err := h.super.Exec(ctx, q, archive.String(), a.InboxID.String(), a.UserID.String(), a.AccountID.String()); err != nil {
-			t.Fatalf("seed archive: %v", err)
-		}
+	// Each statement gets exactly the parameters it uses: Postgres refuses a bound
+	// parameter it cannot type (SQLSTATE 42P18), as CI found.
+	if _, err := h.super.Exec(ctx, `UPDATE app.mailboxes SET special_use = '\Inbox' WHERE id = $1`, a.InboxID.String()); err != nil {
+		t.Fatalf("seed inbox role: %v", err)
+	}
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.mailboxes (id, user_id, account_id, imap_name, display_name, special_use)
+		 VALUES ($1, $2, $3, 'Archive', 'Archive', '\Archive')`, archive.String(), a.UserID.String(), a.AccountID.String()); err != nil {
+		t.Fatalf("seed archive: %v", err)
 	}
 	emailID, _ := sendWithReceiptOption(t, h, a, true)
 	orig := sentMessageID(t, h, a, emailID)
