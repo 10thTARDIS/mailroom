@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **The reason a message is in its area is right again.** The message pane says why a message is in its area. Mail that Mailroom sorted by what it is now says **by type**, and mail that Day-one setup placed says **by Day-one setup**. In 2.1.0-rc.1 the two were swapped.
+
 ### Under the hood
 
 - **The link report shows which hits can warn.** `mailroom-admin link-report` now counts, for each kind of suspicious link, how many messages have it in a link in a formatted (HTML) message. Only those can open the warning page: a web address in plain text is never made into a link, so it only gets a note.

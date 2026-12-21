@@ -172,7 +172,10 @@ describe("area provenance (#714)", () => {
   it("keeps every other producer's words, and a default for one it does not know", () => {
     expect(t(areaProvenanceKey("user"))).toBe("you placed it");
     expect(t(areaProvenanceKey("rule"))).toBe("by rule");
-    expect(t(areaProvenanceKey("desk"))).toBe("by Day-one setup");
+    // Mailroom's own sorting by category is "by type"; day-one setup's is
+    // "by Day-one setup" (docs/guide/desk-and-areas.md). These were swapped.
+    expect(t(areaProvenanceKey("desk"))).toBe("by type");
+    expect(t(areaProvenanceKey("setup"))).toBe("by Day-one setup");
     expect(t(areaProvenanceKey("agent"))).toBe("filed by an AI assistant");
     expect(t(areaProvenanceKey("something-new"))).toBe("by type");
     expect(t(areaProvenanceKey(null))).toBe("by type");

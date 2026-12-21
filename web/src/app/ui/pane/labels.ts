@@ -120,8 +120,13 @@ export function areaProvenanceKey(by: string | null): MessageKey {
       return "pane.area.by.user";
     case "rule":
       return "pane.area.by.rule";
+    // "desk" is Mailroom's own placement from the message's category (store
+    // LabelByDesk); "setup" is day-one setup's (LabelBySetup). They read
+    // "by type" and "by Day-one setup", as the user guide's table says.
     case "desk":
       return "pane.area.by.desk";
+    case "setup":
+      return "pane.area.by.setup";
     case "learned":
       return "pane.area.by.learned";
     // A move made through an API key (#49): never "automatically", which would
