@@ -3426,7 +3426,16 @@ async function smimeProblems(page, cdp) {
     const status = first ? first.querySelector('[role="status"]') : null;
     const text = first ? (first.textContent || "").replace(/\s+/g, " ").trim() : "";
     const pane = ((document.querySelector("aside.thread-pane") || {}).innerText || "").replace(/\s+/g, " ");
-    const att = Array.from(document.querySelectorAll("ul.attachments a")).map((a) => (a.textContent || "").replace(/\s+/g, " ").trim());
+    // A file is listed either as a link or, when the scanner could not read
+    // it (an encrypted S/MIME part cannot be scanned), as a withheld chip with
+    // its own Release control. Both carry .attachment-name.
+    const att = Array.from(document.querySelectorAll("ul.attachments li")).map((li) => {
+      const name = ((li.querySelector(".attachment-name") || {}).textContent || "").trim();
+      const link = !!li.querySelector("a[href]");
+      const held = !!li.querySelector(".attachment-withheld");
+      const release = held && !!li.querySelector(".attachment-withheld button");
+      return { name, link, held, release };
+    });
     return {
       count: notes.length,
       status: status ? (status.textContent || "").trim() : null,
@@ -3445,7 +3454,10 @@ async function smimeProblems(page, cdp) {
     const ax = await axCDP(cdp, '.smime-line [role="status"]');
     if (!ax || ax.ignored || ax.role !== "status") bad.push("the accessibility tree does not expose the notice as a status: " + JSON.stringify(ax && { role: ax.role, ignored: ax.ignored }));
   }
-  if (!info.attachments.some((a) => a.indexOf("smime.p7m") >= 0)) bad.push("smime.p7m is not downloadable: " + JSON.stringify(info.attachments));
+  // Downloadable means a link, or a withheld chip whose Release button leads to
+  // the download (the scanner's own rule for a file it cannot read).
+  const p7m = info.attachments.find((a) => a.name.indexOf("smime.p7m") >= 0);
+  if (!p7m || !(p7m.link || p7m.release)) bad.push("smime.p7m is not downloadable (no link, and no withheld chip with Release): " + JSON.stringify(info.attachments));
   return bad;
 }
 
