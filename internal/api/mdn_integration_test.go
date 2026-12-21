@@ -111,6 +111,10 @@ func TestMDNSendIsManualOnlyAndMarksAnswered(t *testing.T) {
 	if d := mdnCountRows(t, h, `SELECT count(*) FROM app.change_log WHERE object_type='Email' AND object_id=$1`, id.String()) - before; d != 1 {
 		t.Fatalf("sending appended %d change rows to the answered message, want 1", d)
 	}
+	// RFC 8098 section 2.1: the receipt's send job carries the null-sender fact.
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.jobs WHERE user_id=$1 AND kind='submit' AND payload->>'null_sender' = 'true'`, a.UserID.String()); n != 1 {
+		t.Fatalf("%d submit jobs flagged null-sender, want exactly the receipt's", n)
+	}
 	props := receiptProps(t, h, a, id)
 	kw, _ := props["keywords"].(map[string]any)
 	found := false
@@ -369,5 +373,19 @@ func TestMatchedReceiptLeavesTheInboxAndOthersStay(t *testing.T) {
 	}
 	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.messages WHERE id=$1`, real.String()); n != 1 {
 		t.Fatal("the filed receipt is gone; it must stay stored")
+	}
+}
+
+// NEGATIVE CONTROL: an ordinary send's job is never flagged null-sender.
+func TestOrdinarySendJobIsNotNullSender(t *testing.T) {
+	h := newCalendarHarness(t)
+	a, _ := seedTwo(t, h.super)
+	seedSendable(t, h.super, a, inviteeAddr, "")
+	sendWithReceiptOption(t, h, a, false)
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.jobs WHERE user_id=$1 AND kind='submit'`, a.UserID.String()); n != 1 {
+		t.Fatalf("%d submit jobs, want the one ordinary send (the control is vacuous otherwise)", n)
+	}
+	if n := mdnCountRows(t, h, `SELECT count(*) FROM app.jobs WHERE user_id=$1 AND kind='submit' AND payload ? 'null_sender'`, a.UserID.String()); n != 0 {
+		t.Fatalf("an ordinary send's job carries null_sender (%d)", n)
 	}
 }

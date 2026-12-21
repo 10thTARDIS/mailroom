@@ -309,11 +309,16 @@ func (f *sendGateFixture) getSubmission(t *testing.T, id ulid.ULID) store.Submis
 // job builds the durable-job row Handle unmarshals — the same
 // `{"submission_id":"..."}` shape send.go's own deferForQuota enqueues.
 func (f *sendGateFixture) job(subID ulid.ULID) store.Job {
+	return f.jobWith(subID, false)
+}
+
+// jobWith builds the job as the submit path writes it, null-sender flag included.
+func (f *sendGateFixture) jobWith(subID ulid.ULID, nullSender bool) store.Job {
 	return store.Job{
 		ID:      store.NewULID(),
 		UserID:  &f.userID,
 		Kind:    SubmitJobKind,
-		Payload: []byte(`{"submission_id":"` + subID.String() + `"}`),
+		Payload: submitPayloadJSON(subID, nullSender),
 	}
 }
 
@@ -494,5 +499,45 @@ func (f *sendGateFixture) markDraft(t *testing.T, id ulid.ULID) {
 		`UPDATE app.messages SET is_draft = true WHERE user_id = $1 AND id = $2`,
 		f.userID.String(), id.String()); err != nil {
 		t.Fatalf("mark draft: %v", err)
+	}
+}
+
+// A read receipt's job carries the null-sender fact and the provider is asked
+// for MAIL FROM:<>; an ordinary job is not (the negative control). Both sends
+// are still drawn against the account's sending-limits ledger.
+func TestReceiptJobSendsWithNullSenderAndIsCounted(t *testing.T) {
+	f := newSendGateFixture(t)
+	f.setAccountWriteback(t, true)
+
+	ledger := func() int {
+		var n int
+		if err := f.super.QueryRow(context.Background(),
+			`SELECT COALESCE(sum(sent_count), 0) FROM app.outbound_ledger WHERE account_id = $1`,
+			f.account.String()).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for _, tc := range []struct {
+		name string
+		null bool
+	}{{"ordinary", false}, {"receipt", true}} {
+		before := ledger()
+		msg := f.seedMessage(t, tc.name, []byte("raw bytes: "+tc.name))
+		subID := f.seedSubmission(t, msg, "rcpt@example.com")
+		sender := &fakeSender{}
+		w := NewSendWorker(f.st, f.blobs, fakeKeys{}, sender, nil)
+		if err := w.Handle(context.Background(), f.jobWith(subID, tc.null)); err != nil {
+			t.Fatalf("%s: Handle: %v", tc.name, err)
+		}
+		if sender.callCount() != 1 {
+			t.Fatalf("%s: %d sends, want 1", tc.name, sender.callCount())
+		}
+		if got := sender.calls[0].NullSender; got != tc.null {
+			t.Errorf("%s: NullSender = %v, want %v", tc.name, got, tc.null)
+		}
+		if got := ledger() - before; got != 1 {
+			t.Errorf("%s: the sending-limits ledger moved by %d, want 1 (a receipt counts)", tc.name, got)
+		}
 	}
 }

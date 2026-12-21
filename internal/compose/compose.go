@@ -492,6 +492,11 @@ type SubmitRequest struct {
 	// recorded on the submission so the archive the worker performs after
 	// the send is attributed to the key (store.ArchiveAfterSend).
 	APIKeyID *ulid.ULID
+	// NullSender sends with MAIL FROM:<> (RFC 8098 section 2.1). ONLY the read
+	// receipt send path sets it; parseSubmitRequest never does, so no request
+	// for an ordinary message can ask for it. It is recorded in the submit job's
+	// payload (no schema column) and the send worker reads it from there.
+	NullSender bool
 }
 
 // SubmitResult reports the scheduled submission.
@@ -764,7 +769,7 @@ func (c *Composer) SubmitPlanned(ctx context.Context, tx *store.UserTx, userID u
 	}
 
 	jobID, err := tx.EnqueueJob(ctx, SubmitJobKind, sendAt,
-		[]byte(`{"submission_id":"`+subID.String()+`"}`), "submit:"+subID.String())
+		submitPayloadJSON(subID, req.NullSender), "submit:"+subID.String())
 	if err != nil {
 		return SubmitResult{}, err
 	}
