@@ -124,7 +124,7 @@ func (tx *UserTx) bundleMembership(ctx context.Context, msgID ulid.ULID) (Bundle
 		return BundlePlacement{}, fmt.Errorf("store: bundle area id %q: %w", areaStr, err)
 	}
 
-	applied, err := tx.insertAreaOwnLabel(ctx, msgID, areaID, DeskLabelSource())
+	applied, err := tx.insertAreaOwnLabel(ctx, msgID, areaID, BundleLabelSource())
 	if err != nil {
 		return BundlePlacement{}, err
 	}

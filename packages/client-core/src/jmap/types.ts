@@ -2027,7 +2027,7 @@ export interface Email {
   area?: Id | null;
   /** Mailroom extension (urn:mailroom:desk, #714): who put this message in its
    * area — the `applied_by` of the resolved area's OWN label ("user", "rule",
-   * "desk", "setup", "learned", ...), or null when it is in no area or is there
+   * "desk", "setup", "learned", "bundle", ...), or null when it is in no area or is there
    * without its own label. OPT-IN and body-only, like `area`.
    *
    * It exists because an area's own label is LOCAL-ONLY (ADR-031) and so has
@@ -3045,7 +3045,7 @@ export interface RuleAreaFiling {
 /** One automatically applied area label an area-filing apply removed. */
 export interface RemovedAreaLabel {
   labelId: Id;
-  appliedBy: "desk" | "setup";
+  appliedBy: "desk" | "setup" | "bundle";
 }
 
 /** What Rule/tighten reports (#170). */
@@ -3265,7 +3265,7 @@ export interface RuleInduceResult {
 export interface LabelProvenance {
   /** The label's keyword atom, as it appears in Email.keywords. */
   keyword: string;
-  appliedBy: "user" | "rule" | "ml" | "agent" | "desk" | "setup" | "learned";
+  appliedBy: "user" | "rule" | "ml" | "agent" | "desk" | "setup" | "learned" | "bundle";
   /** The rule that did it, or null — including when a rule DID it but has since
    * been deleted (the attribution is dropped, the label is not). */
   rule: { id: Id; name: string } | null;

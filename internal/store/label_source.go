@@ -84,7 +84,44 @@ const (
 	// recorded (ApplyEmailUpdate), which removing a desk label is not. NOT
 	// LabelByRule: there is no rule to point at or to narrow.
 	LabelByLearned = "learned"
+	// LabelByBundle: BUNDLE MEMBERSHIP filed this message into the bundle that
+	// owns this label (ADR-065 section 3), because the user put the message's
+	// list or sender in that bundle.
+	//
+	// NOT LabelByDesk: the desk means "the tab verdict put it here, by what
+	// the mail is", which would be a false reason for mail the user bundled
+	// by hand, and the desk's labels are the ones automation may overwrite
+	// as tentative. A bundle label is the user's explicit choice carried out,
+	// so it is DECIDED wherever a rule's label is: learned placement and the
+	// desk's own label never override it (AutomaticAreaPlacement is false for
+	// it), and day-one setup never moves it. NOT LabelByUser either: the label
+	// was not applied by hand on this message, so it is not evidence of a
+	// filing, and removing it is not a correction of anything.
+	// Only a member move or a rule that files into another area may swap it
+	// (SwappableAreaLabel); the user can always remove it.
+	LabelByBundle = "bundle"
 )
+
+// AutomaticAreaPlacement reports whether applied_by names a placement that
+// Mailroom made from what a message IS (the desk's tab verdict, day-one setup)
+// and that learned placement may therefore replace. Every other attribution
+// (the user, a rule, a bundle, an earlier learned placement, an API key) is a
+// decision. The ONE list the placement backfill and its report read.
+func AutomaticAreaPlacement(by string) bool {
+	return by == LabelByDesk || by == LabelBySetup
+}
+
+// automaticAreaPlacements is AutomaticAreaPlacement as a list, for the queries
+// that need it in SQL.
+var automaticAreaPlacements = []string{LabelByDesk, LabelBySetup}
+
+// SwappableAreaLabel reports whether an area-filing move (a rule that files
+// into an area, a bundle member's move) may take this area label off a message
+// to put another area's on: an automatic placement, or a bundle label (the
+// message moves from one bundle to another). Never a user's or a rule's.
+func SwappableAreaLabel(by string) bool {
+	return AutomaticAreaPlacement(by) || by == LabelByBundle
+}
 
 // LabelSource attributes a label application. The ZERO VALUE means the user did
 // it by hand — the right default, because the JMAP path is a person acting
@@ -115,6 +152,12 @@ func SetupLabelSource() LabelSource {
 // documented on LabelByDesk above.
 func DeskLabelSource() LabelSource {
 	return LabelSource{Kind: LabelByDesk}
+}
+
+// BundleLabelSource attributes a label to bundle membership,
+// documented on LabelByBundle above.
+func BundleLabelSource() LabelSource {
+	return LabelSource{Kind: LabelByBundle}
 }
 
 // LearnedLabelSource attributes a label to learned placement (#714),

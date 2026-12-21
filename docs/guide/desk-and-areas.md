@@ -43,6 +43,7 @@ An area is a section of your Inbox, such as **Primary**, **Updates** or **Promot
 | you placed it | You moved it there. |
 | by rule | One of your rules. |
 | Learned sorting | [Learned sorting](sorting.md#learned-sorting) placed it. |
+| in a bundle you made | The message's sender or mailing list is in one of your bundles. |
 | by Day-one setup | [Day-one setup](#day-one-setup) placed it. |
 | filed by an AI tool (API key) | An [AI assistant](ai-assistants.md) moved it. |
 | by type | Mailroom's built-in sorting by what the mail is, such as a receipt or a newsletter. |

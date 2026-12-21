@@ -55,6 +55,8 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 |---|---|---|---|
 | **Inbox** | Mailroom's main view: your mail, sorted into areas. | desk | One name for the place you read mail. |
 | **the inbox in your other mail apps** | A provider's own INBOX folder, as other apps show it. | (bare) inbox | Keeps it apart from Mailroom's Inbox. |
+| **Bundle** | An area that groups newsletters and similar mail by sender, so you read them in one place. | digest (for the area) | New in 2.2. |
+| **Digest** | Reading several of a bundle's messages in one scroll. | | New in 2.2. |
 | **Area** | A section of your Inbox, such as Primary, Updates or Promotions. | | Do not explain areas as labels in app text or the user guide. |
 | **Label** | A tag on a message. A message can have several. | tag | |
 | **Folder** | A folder on your mail provider. | mailbox | |

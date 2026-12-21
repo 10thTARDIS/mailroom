@@ -3213,6 +3213,8 @@ export const en = {
   "pane.area.by.learned": "Learned sorting",
   // An API key filed it (#49, K2 records areaProvenance "agent").
   "pane.area.by.agent": "filed by an AI assistant",
+  // ADR-065: the user put this sender or list in a bundle, and the message went in with it.
+  "pane.area.by.bundle": "in a bundle you made",
   "pane.area.by.auto": "by type",
   "pane.label.title": "Label: {label}",
   // Email.lineSide (#464): the user's own placement relative to the line,

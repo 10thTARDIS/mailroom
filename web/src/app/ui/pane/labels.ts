@@ -124,6 +124,8 @@ export function areaProvenanceKey(by: string | null): MessageKey {
       return "pane.area.by.desk";
     case "learned":
       return "pane.area.by.learned";
+    case "bundle":
+      return "pane.area.by.bundle";
     // A move made through an API key (#49): never "automatically", which would
     // credit Mailroom with an agent's decision.
     case "agent":

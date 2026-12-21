@@ -138,9 +138,9 @@ func TestBundleMemberMessageLandsInItsBundle(t *testing.T) {
 	if n := f.bundleOwn(t, res.MessageID, shop); n != 1 {
 		t.Fatalf("bundle own label rows = %d, want 1", n)
 	}
-	if n := f.scalar(t, `SELECT count(*) FROM app.message_labels WHERE message_id=$1 AND label_id=$2 AND applied_by='desk'`,
+	if n := f.scalar(t, `SELECT count(*) FROM app.message_labels WHERE message_id=$1 AND label_id=$2 AND applied_by='bundle'`,
 		res.MessageID.String(), shop.LabelID.String()); n != 1 {
-		t.Errorf("bundle label attributed to the desk = %d, want 1 (insertAreaOwnLabel's desk source)", n)
+		t.Errorf("bundle label attributed to 'bundle' = %d, want 1", n)
 	}
 	resolver, stored := f.resolved(t, res.MessageID)
 	if resolver == nil || *resolver != shop.ID {
@@ -291,6 +291,9 @@ func TestBundleBeatsLearnedPlacement(t *testing.T) {
 	msg := f.lpIngest(t, "alice@example.com")
 	if n := f.bundleOwn(t, msg, shop); n != 1 {
 		t.Fatalf("bundle label = %d, want 1", n)
+	}
+	if n := f.lpLabelBy(t, msg, shop, store.LabelByBundle); n != 1 {
+		t.Errorf("bundle label applied_by = 'bundle' rows = %d, want 1", n)
 	}
 	if n := f.lpLabelBy(t, msg, areas["Updates"], store.LabelByLearned); n != 0 {
 		t.Errorf("learned label over the bundle = %d, want 0", n)

@@ -235,7 +235,7 @@ func (tx *UserTx) ApplyBundleMove(ctx context.Context, areaID ulid.ULID, member 
 			}
 			up := EmailUpdate{
 				AddLabelIDs: []ulid.ULID{plan.Target.LabelID},
-				LabelSource: DeskLabelSource(),
+				LabelSource: BundleLabelSource(),
 			}
 			for _, r := range step.Remove {
 				up.RemoveLabelIDs = append(up.RemoveLabelIDs, r.LabelID)

@@ -167,6 +167,11 @@ func TestBundleMoveReportsThenApplies(t *testing.T) {
 			t.Errorf("message %d: resolved %v, stored %q, want the bundle %s", i, resolved, stored, shop.ID)
 		}
 	}
+	for _, i := range []int{0, 1, 3} {
+		if n := count(`SELECT count(*) FROM app.message_labels WHERE message_id=$1 AND label_id=$2 AND applied_by='bundle'`, ids[i].String(), shop.LabelID.String()); n != 1 {
+			t.Errorf("message %d: bundle label applied_by 'bundle' rows = %d, want 1", i, n)
+		}
+	}
 	// The desk's old label on message 3 was swapped out, not stacked.
 	if n := count(`SELECT count(*) FROM app.message_labels WHERE message_id=$1 AND label_id=$2`, ids[3].String(), other.LabelID.String()); n != 0 {
 		t.Errorf("message 3 still carries the old area's label (%d)", n)
