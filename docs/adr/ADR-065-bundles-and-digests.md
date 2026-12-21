@@ -1,6 +1,6 @@
 # ADR-065: Bundles and digests
 
-- **Status:** Proposed (2026-12-21). The maintainer's answers to Q141–Q143 decide sections 1, 4 and 5; the rest follow from them.
+- **Status:** Accepted (2026-12-21, maintainer answers Q141–Q143; one change from the proposal, in section 4).
 - **Issue:** #329 (parent #7)
 - **Amends:** spec §8 and §17 ("bundling and digest views"), feature matrix §6.
 - **Builds on:** ADR-049 (the stored resolved area), ADR-032 (learned placement, and the rule that an inferred placement never overrides an explicit one), #59 (block sender), `internal/kind` (a kind may suggest, never act), #41 (saved searches as Inbox sections, v2.5.0).
@@ -54,9 +54,15 @@ block → rules → mute → scoring, categorization → BUNDLE MEMBERSHIP → l
 - **The mechanism is the bundle area's own label**, written exactly as learned placement writes it (`insertAreaOwnLabel`). The message then resolves to the bundle by label, the stored resolved area stays correct, and writeback needs nothing new.
 - **Existing mail** from a new member moves only when the user asks ("Move the 34 earlier messages too?"), with a count first, as block and the clean-up assistant already do.
 
-### 4. Bundled mail does not notify (Q142)
+### 4. Each bundle has its own notification setting (Q142)
 
-A message placed in a bundle sends no push and no notification. VIP senders are the exception: a VIP's message notifies wherever it lands. A bundle is where you put mail you've decided can wait. A buzz for it would undo that decision.
+Each bundle has a **Notify me** setting:
+- **Off by default.** A bundle is where you put mail you've decided can wait, so a new bundle doesn't buzz.
+- **On, per bundle,** for someone who wants one bundle (say "Shopping", for delivery notices) to notify as ordinary mail does.
+
+VIP senders notify wherever they land, whatever the setting. The setting is part of the Area object (`notify`, a Boolean; ignored unless `presentation` is `"bundle"`), so changing it writes the Area change row.
+
+*The proposal was "never notify, VIP excepted". The maintainer chose a per-bundle setting instead.*
 
 ### 5. The digest is a reading view; scheduled delivery is deferred (Q143)
 
@@ -97,8 +103,16 @@ Actions: **Bundle mail like this**, **Stop bundling**, **Read as digest**.
 ## Consequences
 
 - #331 (membership) adds one table, keyed `(user_id, area_id, key_kind, key)` with FORCE RLS and an isolation test. Area/get returns the members and Area/set changes them, through the Area change row.
-- #332 adds the membership step at the place section 3 gives, plus the "move existing mail" report before its apply.
+- #332 adds the membership step at the place section 3 gives, the per-bundle notification setting (section 4), and the "move existing mail" report before its apply.
 - #333 and #334 are the web views. The a11y lane covers both, and the digest's sandbox has a negative control.
 - #335 waits for the bundle report's numbers.
 - #336 leaves v2.2.0.
 - A third-party app that doesn't know `presentation` shows a bundle as an ordinary area, which stays correct.
+
+## Decisions recorded (2026-12-21)
+
+| Question | Answer |
+|---|---|
+| Q141: is a bundle an area, or a new kind of object? | An area, shown as a bundle (as proposed). |
+| Q142: does bundled mail notify? | A per-bundle setting (changed from the proposal); off by default, VIPs always notify. |
+| Q143: what is a digest? | The reading view in 2.2.0; scheduled delivery later (as proposed). |
