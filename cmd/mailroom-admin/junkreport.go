@@ -117,7 +117,7 @@ type junkCounts struct {
 }
 
 // junkKindOf is the kind and ESP class of a corrected message, computed from its
-// stored header facts the way the category tabs compute them (HasCorresponded is
+// stored header facts the way Mailroom computes categories (HasCorresponded is
 // never set, so the answer does not depend on the user's own behavior).
 func junkKindOf(f kind.Facts) (string, string) {
 	return string(kind.Classify(f).Kind), junkESPName(kind.ESPClassOf(f))
@@ -348,7 +348,7 @@ func renderJunkCounts(w io.Writer, name string, c junkCounts, historyDays int, h
 			}
 		}
 	}
-	p("      kind and ESP class are computed now from stored headers, the same way the category tabs compute them:\n")
+	p("      kind and ESP class are computed now from stored headers, the same way Mailroom computes categories:\n")
 	for d := 0; d < 2; d++ {
 		n := c.All[d]
 		if n == 0 {

@@ -248,7 +248,7 @@ func TestJunkReportCountsKindFromStoredHeaders(t *testing.T) {
 	}
 	var buf bytes.Buffer
 	renderJunkReport(&buf, []junkUserReport{rep}, jrNow)
-	for _, want := range []string{"computed now from stored headers, the same way the category tabs compute them", "kind      personal"} {
+	for _, want := range []string{"computed now from stored headers, the same way Mailroom computes categories", "kind      personal"} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, buf.String())
 		}
