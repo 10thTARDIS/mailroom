@@ -3206,13 +3206,16 @@ export const en = {
   "pane.area.title": "Area: {area} — {how}",
   "pane.area.by.user": "you placed it",
   "pane.area.by.rule": "by rule",
-  "pane.area.by.desk": "by Day-one setup",
+  "pane.area.by.desk": "by type",
+  "pane.area.by.setup": "by Day-one setup",
   // #714: Learned sorting filed it, from the user's own earlier Re-files of
   // this sender. Says WHOSE evidence it was, because "why is this here" is the
   // question, and the answer is "because you put this sender's mail here".
   "pane.area.by.learned": "Learned sorting",
   // An API key filed it (#49, K2 records areaProvenance "agent").
   "pane.area.by.agent": "filed by an AI assistant",
+  // ADR-065: the user put this sender or list in a bundle, and the message went in with it.
+  "pane.area.by.bundle": "in a bundle you made",
   "pane.area.by.auto": "by type",
   "pane.label.title": "Label: {label}",
   // Email.lineSide (#464): the user's own placement relative to the line,

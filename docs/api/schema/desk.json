@@ -841,6 +841,216 @@
         "additionalProperties": true
       }
     },
+    "Area/previewMemberMove": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "areaId",
+          "member"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          },
+          "total": {
+            "type": "integer"
+          },
+          "considered": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "move": {
+            "type": "integer"
+          },
+          "alreadyThere": {
+            "type": "integer"
+          },
+          "contestedByUser": {
+            "type": "integer"
+          },
+          "contestedByRule": {
+            "type": "integer"
+          },
+          "contestedOther": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "areaId",
+          "member",
+          "total",
+          "considered",
+          "capped",
+          "move",
+          "alreadyThere",
+          "contestedByUser",
+          "contestedByRule",
+          "contestedOther"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/moveMemberMail": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          },
+          "expectMove": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "areaId",
+          "member",
+          "expectMove"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          },
+          "total": {
+            "type": "integer"
+          },
+          "considered": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "move": {
+            "type": "integer"
+          },
+          "alreadyThere": {
+            "type": "integer"
+          },
+          "contestedByUser": {
+            "type": "integer"
+          },
+          "contestedByRule": {
+            "type": "integer"
+          },
+          "contestedOther": {
+            "type": "integer"
+          },
+          "moved": {
+            "type": "integer"
+          },
+          "alreadyDone": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "areaId",
+          "member",
+          "total",
+          "considered",
+          "capped",
+          "move",
+          "alreadyThere",
+          "contestedByUser",
+          "contestedByRule",
+          "contestedOther",
+          "moved",
+          "alreadyDone"
+        ],
+        "additionalProperties": true
+      }
+    },
     "LearnedPlacement/getStatus": {
       "arguments": {
         "type": "object",

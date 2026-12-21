@@ -113,7 +113,8 @@ var capabilityStability = map[string]string{
 var capabilityRevision = map[string]int{
 	// 2: DeskPreferences.archiveMarksRead (2.1.0).
 	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.2.0).
-	capDesk: 3,
+	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.2.0).
+	capDesk: 4,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	capCompose: 2,
@@ -349,6 +350,9 @@ var methodCapabilities = map[string]string{
 	// "Always put mail from X in <area>?" after a manual move, and its "Not now".
 	"Area/ruleSuggestion":        capDesk,
 	"Area/dismissRuleSuggestion": capDesk,
+	// Moving a bundle member's EXISTING mail into it, report first (ADR-065 section 3).
+	"Area/previewMemberMove":     capDesk,
+	"Area/moveMemberMail":        capDesk,
 	"LearnedPlacement/getStatus": capDesk,
 	// Search inside attachments: the progress line (ADR-058 §9).
 	"AttachmentSearch/getStatus": capDesk,

@@ -14,7 +14,7 @@ func TestCollapseProvenanceOrder(t *testing.T) {
 	if collapseProvenanceOrder[0] != LabelByUser {
 		t.Fatalf("strongest attribution = %q, want %q", collapseProvenanceOrder[0], LabelByUser)
 	}
-	all := []string{LabelByUser, LabelByRule, LabelByML, LabelByAgent, LabelByDesk, LabelBySetup, LabelByLearned}
+	all := []string{LabelByUser, LabelByRule, LabelByML, LabelByAgent, LabelByDesk, LabelBySetup, LabelByLearned, LabelByBundle}
 	seen := map[string]bool{}
 	for _, by := range collapseProvenanceOrder {
 		if seen[by] {
@@ -29,7 +29,7 @@ func TestCollapseProvenanceOrder(t *testing.T) {
 	}
 	sql := collapseProvenanceRankSQL("x.applied_by")
 	if !strings.HasPrefix(sql, "(CASE x.applied_by WHEN 'user' THEN 0 ") ||
-		!strings.HasSuffix(sql, " ELSE 7 END)") {
+		!strings.HasSuffix(sql, " ELSE 8 END)") {
 		t.Errorf("rank SQL = %s", sql)
 	}
 }

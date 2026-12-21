@@ -163,6 +163,13 @@ type Result struct {
 	// set on a dedup hit or on bulk archive import.
 	Blocked bool
 
+	// BundleQuiet is set on a NEW message that bundle membership placed in a
+	// bundle whose Notify setting is off and whose sender is not a VIP (ADR-065
+	// section 4). Like Muted it keeps the message out of the new-mail push; a VIP
+	// or a bundle that notifies leaves it false. Live path only; never set on a
+	// dedup hit or on bulk archive import.
+	BundleQuiet bool
+
 	// LeftAlone is set only by IngestArchive: the archived bytes deduplicated
 	// onto a message that IMAP SYNC ALREADY OWNS (it has live provenance), so the
 	// archive copy adds nothing and the message was not touched at all. See
@@ -1060,6 +1067,18 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 		// fail-soft. Additive by construction — it can apply a label or queue a
 		// question, and it has no vocabulary for moving or archiving anything.
 		in.classifyMessage(ctx, tx, userID, msgID, proj, parsed, addressed)
+		// BUNDLE MEMBERSHIP (ADR-065 section 3). After mute, scoring and
+		// categorization, BEFORE learned placement: membership is an explicit
+		// choice and learned placement is inferred, so an inferred placement
+		// never overrides it. Block already decided above (this block does not
+		// run for a blocked sender) and a rule's area label is already on the
+		// message, which the store checks: a rule's label wins. Written as the
+		// bundle area's own label, through the same store write learned placement
+		// uses, so the message resolves to the bundle by label and learned
+		// placement below sees a label-decided area and leaves it alone. Live
+		// path only; STRICTLY FAIL-SOFT; NEVER a provider move (no writeback).
+		// res.BundleQuiet keeps the message out of the new-mail push.
+		res.BundleQuiet = in.applyBundleMembershipAtIngest(ctx, tx, msgID)
 		// LEARNED PLACEMENT (#714, ADR-032). AFTER applyRules, so a rule's area
 		// label is already on the message and learned placement leaves it
 		// alone (it never acts over a label-decided area). BEFORE the desk's
@@ -1355,6 +1374,26 @@ func (in *Ingestor) applyAreaLabelAtIngest(ctx context.Context, tx *store.UserTx
 		slog.WarnContext(ctx, "ingest: applying the area's own label failed",
 			"message_id", msgID.String(), "err", err)
 	}
+}
+
+// applyBundleMembershipAtIngest wraps store.UserTx.BundleMembershipForNewMessage
+// in the fail-soft log-and-swallow shape of its neighbours: an error is logged
+// (the store ran it under a savepoint, so the ingest transaction is untouched)
+// and the message ingests normally. It reports whether the message went into a
+// bundle that must not push (the bundle's notify is off and the sender is no
+// VIP); an error reports false, so a failure never silences mail.
+func (in *Ingestor) applyBundleMembershipAtIngest(ctx context.Context, tx *store.UserTx, msgID ulid.ULID) bool {
+	p, err := tx.BundleMembershipForNewMessage(ctx, msgID)
+	if err != nil {
+		slog.WarnContext(ctx, "ingest: bundle membership failed; the message is placed as usual",
+			"message_id", msgID.String(), "err", err)
+		return false
+	}
+	if p.Placed() {
+		slog.DebugContext(ctx, "ingest: bundle membership filed the message",
+			"message_id", msgID.String(), "area_id", p.AreaID.String(), "notify", p.Notify, "vip", p.VIP)
+	}
+	return p.Quiet()
 }
 
 // applyLearnedPlacementAtIngest wraps store.UserTx.LearnedPlacementForNewMessage

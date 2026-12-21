@@ -101,7 +101,7 @@ func areaLabelsToRestore(
 			continue
 		}
 		for _, r := range list {
-			if r.AppliedBy != store.LabelByDesk && r.AppliedBy != store.LabelBySetup {
+			if !store.SwappableAreaLabel(r.AppliedBy) {
 				continue
 			}
 			l, err := ulid.Parse(r.LabelID)

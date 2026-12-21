@@ -2322,6 +2322,41 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// Area/previewMemberMove and Area/moveMemberMail: A naming B's area is
+	// answered exactly as an area that does not exist, never as B's real area.
+	// The control is A's OWN area, which exists (and is a list, not a bundle), so
+	// the answer differs: "no such area" against B's, "not a bundle" against A's.
+	"Area/previewMemberMove": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		member := map[string]any{"kind": "address", "key": "friend@example.com"}
+		_, mErr := invokeAs(t, h, "Area/previewMemberMove", a.UserID, map[string]any{
+			"areaId": b.AreaID.String(), "member": member})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description != "no such area" {
+			t.Fatalf("Area/previewMemberMove naming B's area: got %+v, want invalidArguments \"no such area\"", mErr)
+		}
+		_, mErr = invokeAs(t, h, "Area/previewMemberMove", a.UserID, map[string]any{
+			"areaId": a.AreaID.String(), "member": member})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description == "no such area" {
+			t.Errorf("Area/previewMemberMove on A's own list area: got %+v, want a not-a-bundle refusal (the control)", mErr)
+		}
+		if _, mErr := invokeAs(t, h, "Area/previewMemberMove", a.UserID, map[string]any{
+			"accountId": b.UserID.String(), "areaId": a.AreaID.String(), "member": member}); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Fatalf("Area/previewMemberMove naming B's account: got %+v, want accountNotFound", mErr)
+		}
+	},
+	"Area/moveMemberMail": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		member := map[string]any{"kind": "address", "key": "friend@example.com"}
+		_, mErr := invokeAs(t, h, "Area/moveMemberMail", a.UserID, map[string]any{
+			"areaId": b.AreaID.String(), "member": member, "expectMove": 0})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description != "no such area" {
+			t.Fatalf("Area/moveMemberMail naming B's area: got %+v, want invalidArguments \"no such area\"", mErr)
+		}
+		_, mErr = invokeAs(t, h, "Area/moveMemberMail", a.UserID, map[string]any{
+			"areaId": a.AreaID.String(), "member": member, "expectMove": 0})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description == "no such area" {
+			t.Errorf("Area/moveMemberMail on A's own list area: got %+v, want a refusal that is not \"no such area\" (the control)", mErr)
+		}
+	},
+
 	// AttachmentSearch/getStatus (ADR-058 §9): counts of the caller's own
 	// attachments. B has an Office attachment; A's status must count none of it and
 	// B's own must count it (the control that proves the probe can see the row).
