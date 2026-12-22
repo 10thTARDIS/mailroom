@@ -1923,12 +1923,14 @@ html[data-row-layout="multiLine"] .desk-preview {
   font-size: 1.1429rem;
   overflow-wrap: anywhere;
 }
+/* "N of M read" is information, so full strength; the key hints are secondary
+   (muted, allowed at their measured ratio in scripts/a11y-contrast.allow). */
 .digest-progress,
 .digest-keys {
   margin: 0;
-  color: var(--fg-muted);
   font-size: 0.9286rem;
 }
+.digest-keys { color: var(--fg-muted); }
 .digest-header-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1966,7 +1968,7 @@ html[data-row-layout="multiLine"] .desk-preview {
   display: flex;
   gap: 12px;
 }
-.digest-state { font-weight: 600; }
+.digest-state { font-weight: 600; color: var(--fg); }
 .digest-actions {
   display: flex;
   flex-wrap: wrap;

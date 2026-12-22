@@ -1142,7 +1142,9 @@ mark { background: var(--mark-bg); color: var(--mark-fg); padding: 0 1px; }
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
-  color: var(--fg-muted);
+  /* Full strength: it says why images are missing and what to do. Measured
+     for the first time in the digest (#334) at 5.3-5.9:1 when muted. */
+  color: var(--fg);
   font-size: 0.9286rem;
 }
 
