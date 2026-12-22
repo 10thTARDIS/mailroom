@@ -3459,7 +3459,9 @@ function bundleOk(label, r) {
   return r.value;
 }
 
-async function bundleSetUp(page) {
+// `name` is the bundle area's name. A destroyed area keeps its own label (as it
+// does for a user), so a second step cannot reuse the first step's name.
+async function bundleSetUp(page, name = FIX.bundle.name) {
   const fx = FIX.bundle;
   const [mb] = await bundleCall(page, [["Mailbox/get", { ids: null }]]);
   const boxes = bundleOk("Mailbox/get", mb).list || [];
@@ -3478,7 +3480,7 @@ async function bundleSetUp(page) {
 
   const member = { kind: "address", key: fx.address };
   const [made] = await bundleCall(page, [
-    ["Area/set", { create: { b: { name: fx.name, presentation: "bundle", members: [member] } } }],
+    ["Area/set", { create: { b: { name, presentation: "bundle", members: [member] } } }],
   ]);
   const created = bundleOk("Area/set (create the bundle)", made);
   if (Object.keys(created.notCreated || {}).length) throw new Fail(42, "BUNDLE setup: the bundle was refused: " + JSON.stringify(created.notCreated));
@@ -3886,7 +3888,8 @@ async function digestClosedWithFocusOn(page, label, selector) {
 
 async function digestSurfaces(page, cdp) {
   const fx = FIX.bundle;
-  const setup = await bundleSetUp(page);
+  const digestName = FIX.bundle.name + " digest";
+  const setup = await bundleSetUp(page, digestName);
   const HEAD_BTN = "#desk-grid .bundle-head button";
   const MEMBER_BTN = "#desk-grid .bundle-actions button:nth-of-type(4)";
   try {
@@ -3903,11 +3906,11 @@ async function digestSurfaces(page, cdp) {
 
         // ---- from the bundle's own row ---------------------------------------
         const headText = await page.evaluate(() => (document.querySelector("#desk-grid .bundle-head") || { textContent: "" }).textContent.replace(/\s+/g, " ").trim());
-        if (headText.indexOf(fx.name) < 0 || headText.indexOf("2 unread") < 0 || headText.indexOf("Read as digest") < 0) {
+        if (headText.indexOf(digestName) < 0 || headText.indexOf("2 unread") < 0 || headText.indexOf("Read as digest") < 0) {
           throw new Fail(43, "DIGEST (" + where + "): the bundle's row reads " + JSON.stringify(headText) + ", want its name, 2 unread and Read as digest");
         }
         await digestOpenFrom(page, HEAD_BTN, where);
-        const bad = await digestProblems(page, cdp, fx.name);
+        const bad = await digestProblems(page, cdp, digestName);
         const reach = await digestReach(page);
         if (bad.length || reach.length) throw new Fail(43, "DIGEST (" + where + "): " + bad.concat(reach).join("; "));
 
@@ -3992,7 +3995,7 @@ async function digestSurfaces(page, cdp) {
     await until("the rogue frame has loaded", 10000, () =>
       page.evaluate(() => { const f = document.querySelector('.digest iframe[title="rogue frame"]'); return !!(f && f.contentDocument && f.contentDocument.readyState === "complete"); }), 43);
     tally.controlsRun += 1;
-    const cBad = await digestProblems(page, cdp, FIX.bundle.name);
+    const cBad = await digestProblems(page, cdp, digestName);
     const cReach = await digestReach(page);
     if (!cBad.some((b) => b.indexOf("has no sandbox attribute") >= 0)) {
       throw new Fail(43, "DIGEST CONTROLPASSED sandbox — a frame with no sandbox attribute went unseen: " + JSON.stringify(cBad));

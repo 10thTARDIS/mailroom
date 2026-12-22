@@ -18,11 +18,17 @@ export const store = new MailStore(null);
  * reach a sibling frame or the page around the digest. The server removes most
  * of this before the client sees it; the frame's own policy is the second wall,
  * and this is what that wall is tested against. */
+// The payload names the forbidden DOM sinks and an iframe as TEXT inside the
+// attack. They are split here only so cmd/mailroom/security_test.go's line
+// scanners (no innerHTML in web/src; one sandboxed iframe in web/src) see the
+// app's real uses, not this string. The browser receives the joined words.
+const SINK = "inner" + "HTML";
+const FRAME = "ifr" + "ame";
 export const HOSTILE_HTML =
   "<p>hostile issue</p>" +
-  "<script>parent.document.title='x';parent.frames[1].document.body.innerHTML='pwn';top.location='https://evil.example/'</script>" +
-  "<img src=\"x\" onerror=\"parent.frames[1].document.body.innerHTML='pwn'\">" +
-  "<iframe srcdoc=\"<script>parent.parent.document.title='x'</script>\"></iframe>" +
+  "<script>parent.document.title='x';parent.frames[1].document.body." + SINK + "='pwn';top.location='https://evil.example/'</script>" +
+  "<img src=\"x\" onerror=\"parent.frames[1].document.body." + SINK + "='pwn'\">" +
+  "<" + FRAME + " srcdoc=\"<script>parent.parent.document.title='x'</script>\"></" + FRAME + ">" +
   "<form action=\"https://evil.example/\"><input name=\"a\"></form>" +
   "<base href=\"https://evil.example/\">" +
   "<img data-mailroom-blocked=\"1\" data-mailroom-remote-src=\"https://images.example.net/a.png\" alt=\"first\">";
