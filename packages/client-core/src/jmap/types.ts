@@ -1980,6 +1980,9 @@ export interface Email {
    * message asks for, or null when it asks for none (or is the user's own).
    * `answerable` false means it must not be offered (`problem` says why). */
   receiptRequest?: ReceiptRequest | null;
+  /** urn:mailroom:compose (#456): the original a draft quotes, or null. Asked for with
+   * the body, so a resumed reply or forward finds its original. */
+  quoteOf?: { emailId: Id; kind: "reply" | "forward" } | null;
   /** Mailroom extension (urn:mailroom:compose): for a message the user sent, the
    * receipts that came back, newest first. Only a `verified` one may be shown as
    * fact; the rest are claims. */
@@ -2210,6 +2213,8 @@ export const EMAIL_BODY_PROPERTIES = [
   // pane shows either. Reading them sends nothing.
   "receiptRequest",
   "receipts",
+  // urn:mailroom:compose (#456): the original a draft quotes, for resuming it.
+  "quoteOf",
   "sender",
   "to",
   "cc",
@@ -3628,6 +3633,19 @@ export interface EmailCreate {
   htmlBody?: { partId: string; type: string }[];
   /** urn:mailroom:compose: ask recipients for a read receipt (RFC 8098). */
   requestReceipt?: boolean;
+  /** urn:mailroom:compose (#456): the server builds the quoted original. */
+  quoteOf?: QuoteOfInput;
+}
+
+/** `quoteOf` on a draft create: the message a reply or forward is about, and the
+ * attribution text (one string per line, in the user's language). */
+export interface QuoteOfInput {
+  emailId: Id;
+  kind: "reply" | "forward";
+  attribution?: string[];
+  /** The user's explicit choice to send the original as plain text when it could
+   * not be sent exactly as it arrived. */
+  acceptPlain?: boolean;
 }
 
 export interface SubmissionCreate {

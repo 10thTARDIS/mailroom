@@ -239,6 +239,8 @@ const en = {
   // #582. The composer for this shipped in #448; nothing outside the attachment
   // viewer opened it, so a message with no attachment could not be forwarded.
   "action.forward": "Forward",
+  // #456. The original goes along unchanged as an attached .eml file.
+  "action.forwardAsAttachment": "Forward as attachment",
   "action.compose": "Compose",
   "action.refresh": "Check for new mail",
   "refresh.checking": "Checking for new mail…",
@@ -997,6 +999,22 @@ const en = {
   // different lengths — the sentence explains, the word labels — and sharing one
   // would make every row of the list a paragraph.
   "compose.forwardTitle": "Forward",
+  // #456. The original below the editor: read-only, sent exactly as it arrived.
+  "compose.original": "Original message",
+  "compose.removeOriginal": "Remove the original",
+  "compose.originalHint": "Sent exactly as it arrived. You can't edit it here.",
+  "compose.originalPlain": "The original can't be sent exactly as it arrived, because its formatting could not be checked as safe. Send it as an attachment instead, or send it as plain text.",
+  "compose.originalPlainAccepted": "The original will be sent as plain text.",
+  "compose.forwardAttachedInstead": "Forward as attachment instead",
+  "compose.sendPlainOriginal": "Send the original as plain text",
+  "compose.originalGone": "The original message is no longer here, so it won't be included.",
+  "compose.forwardedHeader": "---------- Forwarded message ----------",
+  "compose.forwardedFrom": "From: {value}",
+  "compose.forwardedDate": "Date: {value}",
+  "compose.forwardedSubject": "Subject: {value}",
+  "compose.forwardedTo": "To: {value}",
+  "compose.forwardAttachedFallbackName": "Forwarded message",
+  "compose.forwardAttachedTitle": "Forward as attachment",
   "compose.draftTitle": "Draft",
   "compose.bcc": "Bcc",
   "compose.addCc": "Add Cc",
@@ -2648,6 +2666,7 @@ const en = {
   "shortcuts.reply": "Reply",
   "shortcuts.replyAll": "Reply all",
   "shortcuts.forward": "Forward",
+  "shortcuts.forwardAsAttachment": "Forward as attachment",
   "shortcuts.compose": "Compose",
   "shortcuts.search": "Search",
   "shortcuts.palette": "Command palette",

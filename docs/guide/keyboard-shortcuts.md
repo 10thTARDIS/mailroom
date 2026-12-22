@@ -52,6 +52,7 @@ Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Window
 | `r` | Reply |
 | `a` | Reply all |
 | `f` | Forward |
+| `Shift+F` | Forward as attachment |
 | `Ctrl/⌘+Enter` | Send the message you are writing |
 | `Ctrl/⌘+Shift+Enter` | Send, and archive the conversation you are replying to or forwarding |
 

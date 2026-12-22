@@ -335,6 +335,11 @@ func (a *API) emailGetWith(ctx context.Context, userID ulid.ULID, args emailGetA
 			// asked gets an answer for every message.
 			obj["receiptRequest"] = receiptRequestObject(ev, bodies[id], junkBoxes[id])
 		}
+		if props["quoteOf"] {
+			// Null for a message that quotes nothing, so a client that asked gets
+			// an answer for every message.
+			obj["quoteOf"] = quoteOfObject(bodies[id])
+		}
 		if receiptEvents != nil {
 			obj["receipts"] = receiptsObject(receiptEvents[id])
 		}
@@ -511,6 +516,7 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		ba.trustedAuthservIDs = a.trustedAuthservIDs
 		ba.wantCalendar = props["calendarInvite"]
 		ba.wantReceipt = props["receiptRequest"]
+		ba.wantQuoteOf = props["quoteOf"]
 		ba.links = a.linkRunFor(ctx, known, id.String(), props, args)
 		if a.proxy != nil && a.proxy.cfg.Enabled {
 			// Per MESSAGE: the reference has to name the message it came from,

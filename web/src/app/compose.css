@@ -608,3 +608,21 @@
   gap: 8px;
   margin: 6px 0 0;
 }
+
+/* The original a reply or forward carries (ADR-051 section 8): read-only, below the
+   editor, in the reader's own frame. */
+.compose-original {
+  border-top: 1px solid var(--border, #d0d0d0);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.compose-original-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* What happens to the original you are sending (ADR-051 section 8) is information,
+   not secondary help: full strength, not the muted .hint color (#456). */
+.compose-original .hint { color: var(--fg); }

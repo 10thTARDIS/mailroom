@@ -88,6 +88,7 @@ export const SHORTCUT_GROUPS: { id: string; heading: MessageKey; keys: Row[] }[]
       // `g a` (Archive), a two-key sequence Shell consumes before a bare `a`.
       ["a", "shortcuts.replyAll"],
       ["f", "shortcuts.forward"],
+      ["Shift+F", "shortcuts.forwardAsAttachment"],
       ["Ctrl/⌘+Enter", "shortcuts.sendCompose"],
       // #648. Only does anything on a reply/reply-all/forward.
       ["Ctrl/⌘+Shift+Enter", "shortcuts.sendArchiveCompose"],

@@ -10,6 +10,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **Replies and forwards keep the original exactly as it arrived.** Forwarding a booking, receipt or statement used to lose its layout and its pictures from the web, and cut long messages. Now the original is shown read-only below your own text and added to the message as it came: tables, styles and pictures intact, nothing cut, with scripts and other active content removed. **Remove the original** sends only your words. Encrypted messages are quoted as before.
+- **Forward as attachment.** The message's **More** menu (and `Shift+F`) now has **Forward as attachment**. It attaches the original unchanged as a `.eml` file, so the recipient gets it exactly as you received it, with its layout and pictures intact.
+
 ## [2.1.0-rc.2] — 2026-12-22
 
 The second release candidate for 2.1 fixes what the first one's retest found: **Not important** now works on every message above the line, and the reason under a message's area is the right way round again. The user guide also now says where to find the read-receipt setting.

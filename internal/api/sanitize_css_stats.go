@@ -45,6 +45,10 @@ import "sort"
 // thing this class of report exists to prevent (#155, #176, #177), so a drop
 // reason with no counter would be exactly the gap being complained about.
 type cssStats struct {
+	// scopedOversize is set when a quoted original's stylesheet is over the token
+	// cap (sanitizeStylesheetScoped): not a corpus counter, a refusal signal.
+	scopedOversize bool
+
 	// --- declarations -------------------------------------------------------
 
 	// PropNotAllowed counts declarations dropped because the property is not on
@@ -380,7 +384,7 @@ type CSSMeasurement struct {
 // "the report measures what the renderer does" would be an assertion.
 func MeasureHTMLCSS(in string) (string, CSSMeasurement) {
 	st := newCSSStats()
-	out := sanitizeFragment(in, false, st, nil)
+	out := sanitizeFragment(in, modeRead, st, nil)
 	return out, CSSMeasurement{
 		PropNotAllowed:           st.PropNotAllowed,
 		ValueRejected:            st.ValueRejected,

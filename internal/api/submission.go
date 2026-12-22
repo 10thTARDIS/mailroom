@@ -1045,6 +1045,8 @@ func submitSetError(err error) *SetError {
 	case errors.Is(err, store.ErrFromNotVerified):
 		return &SetError{Type: setForbiddenFrom,
 			Description: "the From address of this message is not a verified address for your account"}
+	case errors.Is(err, compose.ErrQuoteNeedsPlainConsent):
+		return &SetError{Type: setInvalidEmail, Description: quotePlainRefusal}
 	case errors.Is(err, compose.ErrNoRecipients):
 		return &SetError{Type: setNoRecipients,
 			Description: "the message has no recipients"}

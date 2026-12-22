@@ -59,6 +59,7 @@ import type {
   SetupCounts,
   SetupPlan,
   SetupRun,
+  QuoteOfInput,
 } from "./jmap/types";
 import { ERR_SETUP_RUN_BUSY, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./jmap/types";
 import { maxCallsInRequest } from "./session";
@@ -149,6 +150,9 @@ export interface SendOutcome {
    * A FOURTH state, not "sent" (#692) — callers keep the composer open.
    */
   refused?: boolean;
+  /** The refused draft quoted its original as plain text, which the server will not
+   * send without the user's say-so (#456): the composer offers the choice. */
+  quoteFallback?: boolean;
   /**
    * WHEN THE MESSAGE ACTUALLY GOES (#375 increment 6): the submission's own
    * `sendAt`, as the server set it.
@@ -183,7 +187,7 @@ export interface SendOutcome {
  * would be aimed at a draft the server no longer has.
  */
 export type DraftSaveOutcome =
-  | { ok: true; draftId: Id; retiredPrevious: boolean }
+  | { ok: true; draftId: Id; retiredPrevious: boolean; quoteFallback?: boolean }
   | { ok: false; reason: string; retiredPrevious: boolean };
 
 /**
@@ -3099,6 +3103,10 @@ export class MailActions {
     /** Ask recipients for a read receipt (RFC 8098). Off unless the user turned
      * it on for THIS message. */
     requestReceipt?: boolean;
+    /** REPLY/FORWARD (#456): the original this message quotes. The SERVER builds
+     * the quoted original into the body from its own stored bytes; the client
+     * sends only the user's own text. */
+    quoteOf?: QuoteOfInput;
   }): Promise<SendOutcome | null> {
     const accountId = this.store.getState().accountId;
 
@@ -3126,6 +3134,7 @@ export class MailActions {
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.requestReceipt ? { requestReceipt: true } : {}),
+      ...(input.quoteOf ? { quoteOf: input.quoteOf } : {}),
     };
 
     // Generated HERE, before the first attempt — not at the moment of queueing.
@@ -3206,7 +3215,13 @@ export class MailActions {
     const notSent = sub.notCreated?.["s"];
     if (notSent) {
       this.events.onError?.(describeSetError(notSent, "The message was not sent"));
-      return { emailId: created.id, submissionId: null, refused: true };
+      const quoteFallback = (created as { quoteFallback?: unknown }).quoteFallback === true;
+      return {
+        emailId: created.id,
+        submissionId: null,
+        refused: true,
+        ...(quoteFallback ? { quoteFallback } : {}),
+      };
     }
     const submission = sub.created?.["s"];
     if (submission) this.store.putSubmissions([submission]);
@@ -3287,6 +3302,8 @@ export class MailActions {
       disposition?: "inline" | "attachment";
     }[];
     requestReceipt?: boolean;
+    /** See `sendMessage`. */
+    quoteOf?: QuoteOfInput;
   }): Promise<DraftSaveOutcome> {
     const accountId = this.store.getState().accountId;
     const html = input.html && input.html.trim() !== "" ? input.html : null;
@@ -3306,6 +3323,7 @@ export class MailActions {
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.requestReceipt ? { requestReceipt: true } : {}),
+      ...(input.quoteOf ? { quoteOf: input.quoteOf } : {}),
     };
 
     let res: SetResult<Email>;
@@ -3351,7 +3369,10 @@ export class MailActions {
     // Polled rather than assumed: the Drafts mailbox counts moved, the rail shows
     // them, and the retired revision has to leave the list it was in.
     void this.sync.poll();
-    return { ok: true, draftId: created.id, retiredPrevious };
+    // The server could not verify the original safe as HTML and quoted it as
+    // plain text (#456): the composer says so.
+    const quoteFallback = (created as { quoteFallback?: unknown }).quoteFallback === true;
+    return { ok: true, draftId: created.id, retiredPrevious, ...(quoteFallback ? { quoteFallback } : {}) };
   }
 
   /**

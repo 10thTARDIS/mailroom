@@ -196,6 +196,7 @@ export type ComposeRef =
   | { reply: Id }
   | { replyAll: Id }
   | { forward: Id }
+  | { forwardAttached: Id }
   | { draft: Id };
 
 /**
@@ -308,12 +309,13 @@ function decode(v: string): string {
 
 // -- compose serialization ---------------------------------------------------
 
-/** `new` | `reply:<id>` | `replyall:<id>` | `forward:<id>` | `draft:<id>`. */
+/** `new` | `reply:<id>` | `replyall:<id>` | `forward:<id>` | `forwardeml:<id>` | `draft:<id>`. */
 export function composeParam(ref: ComposeRef): string {
   if (ref === "new") return "new";
   if ("reply" in ref) return `reply:${encodeURIComponent(ref.reply)}`;
   if ("replyAll" in ref) return `replyall:${encodeURIComponent(ref.replyAll)}`;
   if ("forward" in ref) return `forward:${encodeURIComponent(ref.forward)}`;
+  if ("forwardAttached" in ref) return `forwardeml:${encodeURIComponent(ref.forwardAttached)}`;
   return `draft:${encodeURIComponent(ref.draft)}`;
 }
 
@@ -328,6 +330,7 @@ export function parseComposeParam(raw: string | undefined): ComposeRef | undefin
   if (kind === "reply") return { reply: id };
   if (kind === "replyall") return { replyAll: id };
   if (kind === "forward") return { forward: id };
+  if (kind === "forwardeml") return { forwardAttached: id };
   if (kind === "draft") return { draft: id };
   return undefined;
 }

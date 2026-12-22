@@ -350,5 +350,5 @@ var knownEmailProperties = sync.OnceValue(func() map[string]bool {
 var emailGetExtraProperties = []string{
 	"categoryTab", "area", "areaProvenance", "drawerArchivedAt", "deskArchivedAt",
 	"lineSide", "attachmentScan", "senderWarnings", "calendarInvite", "linkFindings", "headersTruncated",
-	"receiptRequest", "receipts",
+	"receiptRequest", "receipts", "quoteOf",
 }
