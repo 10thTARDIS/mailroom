@@ -68,7 +68,11 @@ type DeskPreferences struct {
 	// for a read receipt (migration 00117): "never" (default) or "ask". The
 	// server stores it and does not act on it.
 	ReadReceiptPolicy string
-	UpdatedAt         time.Time
+	// Language is the user's saved language (migration 00118): a canonical BCP
+	// 47 tag or the development pseudo-locale, or nil to follow the browser. The
+	// server's own pages and emails and the web app's language choice read it.
+	Language  *string
+	UpdatedAt time.Time
 }
 
 // FollowUpSettings mirrors the desk_preferences nudge_* columns: "no one
@@ -129,6 +133,13 @@ type DeskPreferencesPatch struct {
 	// ReadReceiptPolicy is "never" or "ask"; anything else is refused as
 	// ErrDeskPreferencesInvalid.
 	ReadReceiptPolicy *string
+	// SetLanguage is the guard for Language, the three-state shape
+	// SetSetupCompletedAt uses: nil is itself a value ("follow the browser"), so
+	// a nil pointer cannot also mean "leave it". False leaves the column alone;
+	// true writes Language, including nil. The caller validates the tag
+	// (servertext.ValidSetting); the CHECK is only a backstop for its shape.
+	SetLanguage bool
+	Language    *string
 }
 
 // Values of DeskPreferences.ReadReceiptPolicy.
@@ -144,7 +155,7 @@ var ErrDeskPreferencesInvalid = errors.New("store: invalid desk preferences")
 
 const deskPreferencesColumns = `line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at, learned_placement_enabled, ` +
 	`quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days, quiet_hours_timezone, quiet_hours_allow_vip, ` +
-	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, read_receipt_policy, updated_at`
+	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, read_receipt_policy, language, updated_at`
 
 // deskPreferencesDest is the Scan destination list matching
 // deskPreferencesColumns, in one place so the two reads cannot drift.
@@ -154,7 +165,7 @@ func deskPreferencesDest(p *DeskPreferences) []any {
 		&p.QuietHours.Enabled, &p.QuietHours.Start, &p.QuietHours.End, &p.QuietHours.Days,
 		&p.QuietHours.Timezone, &p.QuietHours.AllowVIP,
 		&p.FollowUp.Outbound, &p.FollowUp.Inbound, &p.FollowUp.InboundDays,
-		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead, &p.ReadReceiptPolicy,
+		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead, &p.ReadReceiptPolicy, &p.Language,
 		&p.UpdatedAt}
 }
 
@@ -247,6 +258,10 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 	if patch.ReadReceiptPolicy != nil {
 		nReceipt = *patch.ReadReceiptPolicy
 	}
+	nLanguage := current.Language
+	if patch.SetLanguage {
+		nLanguage = patch.Language
+	}
 	nSetupDone := current.SetupCompletedAt
 	if patch.SetSetupCompletedAt {
 		nSetupDone = patch.SetupCompletedAt
@@ -289,7 +304,7 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		       quiet_hours_enabled = $8, quiet_hours_start = $9, quiet_hours_end = $10,
 		       quiet_hours_days = $11, quiet_hours_timezone = $12, quiet_hours_allow_vip = $13,
 		       nudge_outbound_enabled = $14, nudge_inbound_enabled = $15, nudge_inbound_days = $16,
-		       attachment_search_enabled = $17, archive_marks_read = $18, read_receipt_policy = $19,
+		       attachment_search_enabled = $17, archive_marks_read = $18, read_receipt_policy = $19, language = $20,
 		       updated_at = now()
 		 WHERE user_id = $1
 		   AND (line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at,
@@ -297,14 +312,14 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		        quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days,
 		        quiet_hours_timezone, quiet_hours_allow_vip,
 		        nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days,
-		        attachment_search_enabled, archive_marks_read, read_receipt_policy)
+		        attachment_search_enabled, archive_marks_read, read_receipt_policy, language)
 		       IS DISTINCT FROM ($2, $3, $4, $5, $6::timestamptz, $7,
 		        $8::boolean, $9::smallint, $10::smallint, $11::smallint, $12::text, $13::boolean,
-		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean, $19::text)
+		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean, $19::text, $20::text)
 		RETURNING user_id`,
 		tx.userID.String(), nThreshold, nDrawer, nNag, nSweep, setupArg, nLearned,
 		nQuiet.Enabled, nQuiet.Start, nQuiet.End, nQuiet.Days, nQuiet.Timezone, nQuiet.AllowVIP,
-		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead, nReceipt).Scan(&touched)
+		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead, nReceipt, nLanguage).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			// A true no-op: no SQL error occurred, so RELEASE rather than ROLLBACK.
@@ -549,4 +564,23 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 		return err
 	}
 	return nil
+}
+
+// DeskLanguage is the caller's saved language, or "" when none is saved (follow
+// the browser). It is a plain read: unlike GetDeskPreferences it never creates
+// the preferences row, so a page that only needs the language appends no change
+// row. A user with no row has no saved language.
+func (tx *UserTx) DeskLanguage(ctx context.Context) (string, error) {
+	var lang *string
+	err := tx.tx.QueryRow(ctx, `SELECT language FROM app.desk_preferences WHERE user_id = $1`, tx.userID.String()).Scan(&lang)
+	if err != nil {
+		if isNoRows(err) {
+			return "", nil
+		}
+		return "", fmt.Errorf("store: read desk language: %w", err)
+	}
+	if lang == nil {
+		return "", nil
+	}
+	return *lang, nil
 }

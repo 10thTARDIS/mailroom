@@ -406,3 +406,58 @@ func TestDeskPreferencesReadReceiptPolicy(t *testing.T) {
 		t.Errorf(`"always" must be refused: %#v`, res)
 	}
 }
+
+// language (#298): null by default, settable to a tag (stored in canonical form),
+// "pseudo" and back to null, one change per real change and none for a repeat, and
+// so synced through DeskPreferences/changes; anything that is not a tag is refused.
+func TestDeskPreferencesLanguage(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+
+	get := func() map[string]any {
+		res := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})
+		list, _ := res["list"].([]any)
+		obj, _ := list[0].(map[string]any)
+		return obj
+	}
+	if v, present := get()["language"]; !present || v != nil {
+		t.Fatalf("language = %v (present %v), want null by default", v, present)
+	}
+	state, _ := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})["state"].(string)
+	set := func(v any) map[string]any {
+		return call(t, h.api.deskPreferencesSet, a.UserID, map[string]any{
+			"update": map[string]any{a.UserID.String(): map[string]any{"language": v}},
+		})
+	}
+	if res := set("pt-br"); res["updated"] == nil {
+		t.Fatalf("language update refused: %#v", res)
+	}
+	if got, _ := get()["language"].(string); got != "pt-BR" {
+		t.Errorf("language after set(pt-br) = %q, want the canonical pt-BR", got)
+	}
+	changes := call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state})
+	if upd, _ := changes["updated"].([]any); len(upd) != 1 {
+		t.Errorf("changes since the old state: updated = %v, want exactly the one desk record", changes["updated"])
+	}
+	state2, _ := changes["newState"].(string)
+	set("pt-BR")
+	changes = call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state2})
+	if upd, _ := changes["updated"].([]any); len(upd) != 0 {
+		t.Errorf("a no-op language write produced a change: %v", changes["updated"])
+	}
+	if res := set("pseudo"); res["updated"] == nil {
+		t.Errorf("the pseudo-locale was refused: %#v", res)
+	}
+	if res := set(nil); res["updated"] == nil {
+		t.Errorf("clearing the language was refused: %#v", res)
+	}
+	if v := get()["language"]; v != nil {
+		t.Errorf("language after clearing = %v, want null", v)
+	}
+	for _, bad := range []any{"english", "pt_BR", "", 7, true, []string{"de"}} {
+		res := set(bad)
+		if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
+			t.Errorf("language %#v must be refused: %#v", bad, res)
+		}
+	}
+}

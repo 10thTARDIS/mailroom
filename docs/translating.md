@@ -2,7 +2,7 @@
 
 How to add a language to the web app, and what a reviewer checks. English is the source of truth: every other language is a file of translations checked against it.
 
-Server-made text (the sign-in and error pages, emails Mailroom sends, Activity entries) is not covered here yet. It follows in a later step (#298).
+Server-made text (the sign-in, error and app-approval pages, and the emails Mailroom sends) is translated from the same files: translate its keys like any other. Which keys, how the server picks a language, and what stays English on purpose are in `docs/server-text.md`. Activity entries are sentences the app writes from facts the server stores, so they are ordinary keys here.
 
 ## Where the words are
 
@@ -29,7 +29,8 @@ Server-made text (the sign-in and error pages, emails Mailroom sends, Activity e
    The file only has to exist: the app finds it by name and loads it the first time someone picks the language.
 2. Translate keys in any order. **A key you leave out shows in English**, one key at a time, so a half-done file is usable and nothing breaks.
 3. Run the checks (next section).
-4. Try it: open the app with `?locale=<tag>` on the address, for example `https://mail.example.com/?locale=de`. A picker in Settings comes with the first shipped language (#300).
+4. Run `cd web && npm run gen:server-catalog` and commit the changed `internal/servertext/catalog.gen.json`. It is the server's copy of the keys it uses, and CI fails when it is stale.
+5. Try it: open the app with `?locale=<tag>` on the address, for example `https://mail.example.com/?locale=de`. The sign-in page takes the same flag. Once a second language exists, Settings, Look and feel shows a Language picker; the choice is saved with the account, so the server's pages and emails use it too.
 
 ## The checks
 
@@ -89,7 +90,7 @@ Record the review in the file's first comment (who and when).
 - **Text that isn't translatable:** anything still in plain English was written directly in the code instead of the catalog. Report it.
 - **Layouts that break** when text gets longer.
 
-A test renders screens in the pseudo-locale and fails if visible text skips the catalog.
+A test renders screens in the pseudo-locale and fails if visible text skips the catalog. The same is done for the server's pages and emails (`?pseudo` on the sign-in page).
 
 ## Adding context for translators
 

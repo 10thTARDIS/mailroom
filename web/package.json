@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check:tokens": "node scripts/check-tokens.mjs",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "gen:server-catalog": "node scripts/gen-server-catalog.mjs",
+    "check:server-catalog": "node scripts/gen-server-catalog.mjs --check"
   },
   "dependencies": {
     "@mailroom/client-core": "*",

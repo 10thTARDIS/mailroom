@@ -33,6 +33,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/compose"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 )
 
@@ -51,49 +52,53 @@ type deviceAlertText struct {
 	Title, Subject, Body string
 }
 
-func deviceAlertWords(action string, n store.DeviceNames, found bool) deviceAlertText {
-	app := "An app"
+// deviceAlertWords is one alert's words in loc's language. The words are the
+// catalog's "server.deviceAlert.*" keys (web/src/app/locales/en.ts); the device
+// name is quoted and never reaches a subject or title.
+func deviceAlertWords(loc servertext.Locale, action string, n store.DeviceNames, found bool) deviceAlertText {
+	app := loc.T("server.deviceAlert.anApp")
 	device := ""
 	if found {
 		app = n.ClientName
-		device = fmt.Sprintf(" on the device called %q (name given by the app)", n.DeviceName)
+		device = loc.T("server.deviceAlert.deviceClause", "name", fmt.Sprintf("%q", n.DeviceName))
 	}
-	check := "\n\nYou can see and sign out every signed-in device in Mailroom: Settings, Signed-in devices."
+	check := "\n\n" + loc.T("server.deviceAlert.check")
+	subject := func(key string) string {
+		return loc.T("server.deviceAlert.subjectPrefix", "text", loc.T(key, "app", app))
+	}
+	body := func(p1, p2 string) string {
+		return loc.T(p1, "app", app, "device", device) + "\n\n" + loc.T(p2) + check
+	}
 	switch action {
 	case store.DeviceAuditSignIn:
 		return deviceAlertText{
-			Title:   "A new device signed in",
-			Subject: "Mailroom: " + app + " was signed in",
-			Body: app + " was signed in to your Mailroom" + device + ".\n\n" +
-				"If this was you, there is nothing to do. If it was not, sign it out now and change your password with your sign-in provider." + check,
+			Title:   loc.T("server.deviceAlert.signIn.title"),
+			Subject: subject("server.deviceAlert.signIn.subject"),
+			Body:    body("server.deviceAlert.signIn.p1", "server.deviceAlert.signIn.p2"),
 		}
 	case store.DeviceAuditReuse:
 		return deviceAlertText{
-			Title:   "An app was signed out for your safety",
-			Subject: "Mailroom: " + app + " was signed out for your safety",
-			Body: app + device + " was signed out because an old sign-in token for it was used again.\n\n" +
-				"If you did not just sign it in again yourself, someone may have copied it. Sign in again from the app, and check your signed-in devices." + check,
+			Title:   loc.T("server.deviceAlert.safety.title"),
+			Subject: subject("server.deviceAlert.safety.subject"),
+			Body:    body("server.deviceAlert.reuse.p1", "server.deviceAlert.reuse.p2"),
 		}
 	case store.DeviceAuditReplay:
 		return deviceAlertText{
-			Title:   "An app was signed out for your safety",
-			Subject: "Mailroom: " + app + " was signed out for your safety",
-			Body: app + device + " was signed out because its sign-in code was used twice.\n\n" +
-				"Sign in again from the app. If you did not start a sign-in just now, check your signed-in devices." + check,
+			Title:   loc.T("server.deviceAlert.safety.title"),
+			Subject: subject("server.deviceAlert.safety.subject"),
+			Body:    body("server.deviceAlert.replay.p1", "server.deviceAlert.replay.p2"),
 		}
 	case store.DeviceAuditDPoPMismatch:
 		return deviceAlertText{
-			Title:   "An app was signed out for your safety",
-			Subject: "Mailroom: " + app + " was signed out for your safety",
-			Body: app + device + " was signed out because its sign-in token was used without the device's own key, which is what a copied token looks like.\n\n" +
-				"Sign in again from the app. If you did not just reinstall or restore the app, check your signed-in devices." + check,
+			Title:   loc.T("server.deviceAlert.safety.title"),
+			Subject: subject("server.deviceAlert.safety.subject"),
+			Body:    body("server.deviceAlert.dpop.p1", "server.deviceAlert.dpop.p2"),
 		}
 	default: // store.DeviceAuditRefused
 		return deviceAlertText{
-			Title:   "An app was signed out",
-			Subject: "Mailroom: " + app + " was signed out",
-			Body: app + device + " was signed out because your sign-in provider ended the session.\n\n" +
-				"Sign in again from the app if you still use it." + check,
+			Title:   loc.T("server.deviceAlert.refused.title"),
+			Subject: subject("server.deviceAlert.refused.subject"),
+			Body:    body("server.deviceAlert.refused.p1", "server.deviceAlert.refused.p2"),
 		}
 	}
 }
@@ -122,17 +127,23 @@ func (a *API) DeviceAlertHandler(log *slog.Logger) func(context.Context, store.J
 		lg := log.With("user_id", userID.String(), "session", sessionID.String(), "action", pl.Action)
 
 		var (
-			names store.DeviceNames
-			found bool
+			names   store.DeviceNames
+			found   bool
+			setting string
 		)
 		if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 			var err error
-			names, found, err = tx.DeviceNamesFor(ctx, sessionID)
+			if names, found, err = tx.DeviceNamesFor(ctx, sessionID); err != nil {
+				return err
+			}
+			// The alert is written in the user's saved language. A job has no browser,
+			// so with none saved it is English.
+			setting, err = tx.DeskLanguage(ctx)
 			return err
 		}); err != nil {
 			return fmt.Errorf("api: device alert: %w", err)
 		}
-		words := deviceAlertWords(pl.Action, names, found)
+		words := deviceAlertWords(servertext.Negotiate(setting, ""), pl.Action, names, found)
 
 		// The email first: it is idempotent (keyed by the alert), so a retry
 		// after a failed push cannot send it twice.
