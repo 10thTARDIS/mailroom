@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:accounts
 stability: stable
-revision: 1
+revision: 2
 ---
 # Mail accounts (`urn:mailroom:accounts`)
 
@@ -20,6 +20,7 @@ or logged.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.2.0 | `Account.learnAsJunkMailboxId`, `learnAsNotJunkMailboxId`, `junkFeedbackEnabled` and `learnFolderSuggestions`: junk feedback through learning folders. |
 
 ## Capability object
 
@@ -30,7 +31,7 @@ or logged.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:accounts": { "oauthProviders": ["google", "microsoft"], "revision": 1, "stability": "stable" }
+"urn:mailroom:accounts": { "oauthProviders": ["google", "microsoft"], "revision": 2, "stability": "stable" }
 ```
 
 ## Methods
@@ -179,13 +180,15 @@ A create object:
 | `color` | String | no | `#RRGGBB`. |
 
 A patch may contain: `name`, `syncEnabled`, `writebackEnabled`, `notifyPush`,
+`learnAsJunkMailboxId`, `learnAsNotJunkMailboxId` (each `null` clears it),
 `color` (`null` clears it), all editable without a network call; and the
 connection properties `providerProfile`, `imapHost`, `imapPort`, `smtpHost`,
 `smtpPort`, `username`, `password`. A patch that touches any connection property
 must re-supply `name`, `imapHost`, `smtpHost`, `username` and `password` in full
 (the server never keeps the old plaintext), and is re-validated. `id`,
 `authKind`, `authState`, `authProvider`, `authAddress`, `writebackEffective`,
-`writebackHeldBy` and `outboundDailyQuota` are read-only. Switching writeback off
+`writebackHeldBy`, `junkFeedbackEnabled`, `learnFolderSuggestions` and
+`outboundDailyQuota` are read-only. Switching writeback off
 suppresses the account's outstanding queued writeback in the same transaction.
 Destroying an account removes the messages that lived only in it, and revokes an
 OAuth account's grant at the provider (best effort, after the commit).
@@ -521,6 +524,9 @@ device); `accountNotFound`; `serverFail`.
 | `writebackEffective` | Boolean | Read-only: whether writeback happens (the switch, the instance-wide switch and provider holds combined). |
 | `writebackHeldBy` | String\|null | Read-only: when `writebackEffective` is false, which switch holds it: `account`, `instance` or `provider`; `null` when effective. |
 | `notifyPush` | Boolean | Whether new mail here sends Web Push. Settable. |
+| `learnAsJunkMailboxId`, `learnAsNotJunkMailboxId` | String\|null | The two learning folders of junk feedback (see below): the folder a message is also copied into on Mark as junk, and on Not junk. Settable, each `null` when unset. Each must be a folder of this account that is not its Inbox, Junk or Trash, and the two must differ; otherwise the update is refused with `invalidProperties` naming the property. |
+| `junkFeedbackEnabled` | Boolean | Read-only: `true` when both learning folders are set. |
+| `learnFolderSuggestions` | Object | Read-only: `{asJunk, asNotJunk}`, each a list of lower-case folder names this provider's documentation gives for its learning folders (empty for a provider without them). A client may offer an existing folder of that name as the starting choice; the server never creates a folder. |
 | `outboundDailyQuota` | UnsignedInt | Read-only: the provider's per-account daily send cap. The live meter is `EmailSubmission/getSendQuota`. |
 | `color` | String\|null | `#RRGGBB` or `null`. Settable. |
 | `authKind` | String | Read-only: `password` or `oauth2`. |
@@ -529,6 +535,17 @@ device); `accountNotFound`; `serverFail`.
 | `authAddress` | String\|null | Read-only: the address the provider vouched for; `null` without a grant. |
 
 The username and password are never returned.
+
+**Junk feedback through learning folders.** Some providers train their junk
+filter only from folders the user names for it, never from a move or a keyword.
+When both learning folders are set, the user's own Mark as junk copies the
+message into the first and Not junk into the second, alongside the ordinary move
+(a copy, never a move: the message's own place does not change). The copy is
+written back to the provider like any other change and shows as a stuck change,
+with Retry and Dismiss, if it fails. Moves made by rules, assistants, blocks or
+the provider never copy. The copy is provider-side only: it creates no object and
+no change of its own, and the next sync recognizes the copy as the same message.
+Changing the folders is an ordinary Account change.
 
 ### AccountHealth (an entry of `Account/getHealth`.`list`)
 

@@ -121,6 +121,9 @@ var capabilityRevision = map[string]int{
 	capCompose: 2,
 	// 2: Email.smime, the S/MIME form of a message (2.2.0).
 	capPGP: 2,
+	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
+	// and learnFolderSuggestions, junk feedback through learning folders (2.2.0).
+	capAccounts: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability

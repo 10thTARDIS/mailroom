@@ -140,3 +140,22 @@ func TestPresetHostsAreUnique(t *testing.T) {
 		}
 	}
 }
+
+// Learning folders (#414): only Fastmail names them, and the names are
+// lower-case so a client can compare them without regard to case.
+func TestLearnFolderNames(t *testing.T) {
+	fm, _ := Lookup(ProfileFastmail)
+	if len(fm.LearnFolders.AsJunk) == 0 || len(fm.LearnFolders.AsNotJunk) == 0 {
+		t.Fatalf("fastmail learning folders = %+v, want both named", fm.LearnFolders)
+	}
+	for _, p := range Presets() {
+		for _, n := range append(append([]string{}, p.LearnFolders.AsJunk...), p.LearnFolders.AsNotJunk...) {
+			if n != strings.ToLower(n) {
+				t.Errorf("%s: learning folder name %q is not lower-case", p.Profile, n)
+			}
+		}
+		if p.Profile != ProfileFastmail && (len(p.LearnFolders.AsJunk) > 0 || len(p.LearnFolders.AsNotJunk) > 0) {
+			t.Errorf("%s names learning folders without a documented source", p.Profile)
+		}
+	}
+}

@@ -14,6 +14,7 @@ import (
 
 	"mailroom/internal/oauthmail"
 	"mailroom/internal/onboarding"
+	"mailroom/internal/provider"
 	"mailroom/internal/store"
 )
 
@@ -116,6 +117,17 @@ func accountObject(a store.Account, g *store.OAuthGrant, instanceWritebackDisabl
 		// notifyPush (#59): whether new mail in this account sends Web Push to
 		// the user's devices at all. Settable; default true.
 		"notifyPush": a.NotifyPush,
+		// Junk feedback through learning folders (#414, capability revision 2):
+		// the two folders a Mark as junk / Not junk also copies into, for a
+		// provider that trains only from such folders. Settable; null when unset.
+		"learnAsJunkMailboxId":    idOrNull(a.LearnJunkMailboxID),
+		"learnAsNotJunkMailboxId": idOrNull(a.LearnNotJunkMailboxID),
+		// Read-only: the option is on only when both are set.
+		"junkFeedbackEnabled": store.JunkFeedbackOn(a),
+		// Read-only: the folder names this provider's documentation gives for
+		// its learning folders, lower-case. A client may offer a folder of that
+		// name as the starting choice; the server never creates one.
+		"learnFolderSuggestions": learnFolderSuggestions(a.ProviderProfile),
 	}
 	// outboundDailyQuota is the provider's static per-account send cap, exposed
 	// READ-ONLY (the live send meter is EmailSubmission/getSendQuota, 0.9.0), so
@@ -142,6 +154,24 @@ func accountObject(a store.Account, g *store.OAuthGrant, instanceWritebackDisabl
 		}
 	}
 	return out
+}
+
+// idOrNull renders an optional id for JSON: null when unset.
+func idOrNull(id *ulid.ULID) any {
+	if id == nil {
+		return nil
+	}
+	return id.String()
+}
+
+// learnFolderSuggestions is the profile's junk learning folder names, always
+// with both lists present (empty when the provider has none).
+func learnFolderSuggestions(profile string) map[string]any {
+	p, _ := provider.Lookup(profile)
+	return map[string]any{
+		"asJunk":    append([]string{}, p.LearnFolders.AsJunk...),
+		"asNotJunk": append([]string{}, p.LearnFolders.AsNotJunk...),
+	}
 }
 
 // Account auth states as Account/get reports them (authState). The first three
@@ -536,6 +566,12 @@ func (a *API) accountSet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 						Description: "an account with that name already exists", Properties: []string{"name"}}
 					continue
 				}
+				var lerr *store.LearningFolderError
+				if errors.As(uerr, &lerr) {
+					res.NotUpdated[id] = SetError{Type: setInvalidProps,
+						Description: lerr.Reason, Properties: []string{lerr.Property}}
+					continue
+				}
 				if errors.Is(uerr, store.ErrOAuthConnectionImmutable) {
 					// The store's guarantee behind the earlier refusal in
 					// prepareAccountUpdate (an account that became OAuth in
@@ -736,14 +772,16 @@ func (a *API) prepareAccountUpdate(ctx context.Context, userID ulid.ULID, id str
 	var connKeys []string
 	for key := range raw {
 		switch key {
-		case "name", "syncEnabled", "color", "writebackEnabled", "notifyPush":
+		case "name", "syncEnabled", "color", "writebackEnabled", "notifyPush",
+			"learnAsJunkMailboxId", "learnAsNotJunkMailboxId":
 		case "providerProfile", "imapHost", "imapPort", "smtpHost", "smtpPort", "username", "password":
 			connChange = true
 			connKeys = append(connKeys, key)
 		case "id":
 			return preparedUpdate{err: &SetError{Type: setInvalidProps,
 				Description: "id is immutable", Properties: []string{"id"}}}
-		case "authKind", "authState", "authProvider", "authAddress":
+		case "authKind", "authState", "authProvider", "authAddress",
+			"junkFeedbackEnabled", "learnFolderSuggestions":
 			return preparedUpdate{err: &SetError{Type: setInvalidProps,
 				Description: key + " is read-only: it changes by connecting, reconnecting or disconnecting the account",
 				Properties:  []string{key}}}
@@ -796,6 +834,34 @@ func (a *API) prepareAccountUpdate(ctx context.Context, userID ulid.ULID, id str
 				Description: "notifyPush must be a boolean", Properties: []string{"notifyPush"}}}
 		}
 		patch.NotifyPush = &b
+	}
+	for _, lf := range []struct {
+		key string
+		set *bool
+		dst **ulid.ULID
+	}{
+		{"learnAsJunkMailboxId", &patch.SetLearnJunk, &patch.LearnJunkMailboxID},
+		{"learnAsNotJunkMailboxId", &patch.SetLearnNotJunk, &patch.LearnNotJunkMailboxID},
+	} {
+		v, ok := raw[lf.key]
+		if !ok {
+			continue
+		}
+		*lf.set = true
+		if isJSONNull(v) {
+			continue
+		}
+		var s string
+		bad := &SetError{Type: setInvalidProps,
+			Description: lf.key + " must be null or the id of a folder of this account", Properties: []string{lf.key}}
+		if err := json.Unmarshal(v, &s); err != nil {
+			return preparedUpdate{err: bad}
+		}
+		u, err := ulid.Parse(s)
+		if err != nil {
+			return preparedUpdate{err: bad}
+		}
+		*lf.dst = &u
 	}
 	if v, ok := raw["color"]; ok {
 		// Present in the patch: apply it. null clears the color; a string must be
