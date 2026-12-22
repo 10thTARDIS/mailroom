@@ -105,8 +105,14 @@
 .digest-keys 5.3 the digest's one-line list of its keys (secondary help; measured 5.34 on the header strip)
 .digest-when>time 5.9 a digest message's date, the same decision as a message row's time (measured 5.94)
 .desk-header 5.9 the desk's one live region, the header sentence
-.desk-tab-count 5.9 the count printed inside a desk tab
-.desk-tab 5.9 a desk tab's label, selected or not
+# ⚠ THE TWO TAB ENTRIES MOVED 5.9 -> 5.3 BY EXPLANATION, NOT BY LOWERING (#448). At
+# 360 px the tabs are pills on a TRACK (desk.css, the phone block), and the track is
+# --bg-sunken (#f1f3f4), not the page face. The muted tone (a dimmed tab, and every
+# tab's count) is 5.34:1 there, computed from tokens.css (5.95:1 on white, which is
+# where 5.9 came from at desktop width). Dark on the same track is 7.36:1. The pair is
+# AA-held by check-tokens.mjs, which now declares @contrast fg-muted/bg-sunken.
+.desk-tab-count 5.3 the count printed inside a desk tab (on the phone's sunken track, 5.34:1)
+.desk-tab 5.3 a desk tab's label, selected or not; a dimmed tab on the phone's sunken track is 5.34:1
 .field-label 5.9 a form field's visible label
 .field-hint 5.3 explanatory text under a control (first seen on the day-one wizard's step 1, when it has only an inbox to report on; 5.34:1 on Settings' grey fieldset face, where Learned sorting's status sits, 5.94:1 on white)
 .setup-step-n 5.9 a not-yet-current step's number in the day-one wizard's step list (--fg-muted; the current step is --fg, see .setup-step.is-current)
@@ -161,6 +167,21 @@
 .desk-line-move 6.6 the line's "stricter"/"looser"
 .compose-button 6.6 the rail's Compose button (--accent-fg on --accent)
 .button-primary 6.6 a primary button (--accent-fg on --accent)
+
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 2b. THE PHONE'S BOTTOM BAR (#448). Drawn on --bg-raised below 760 px. No darker
+#    accent shade exists among the tokens (--seal is the cryptographic tone and
+#    would mislead), and inventing one for a label that already clears AA by 2 is
+#    not worth a new token in both themes; the current item also carries a heavier
+#    weight and an inset bar, so colour is not its only channel. Floors are the
+#    computed light-theme ratios (the lowest of the two themes), rounded down:
+#    --accent on --bg-raised 6.62 light / 6.96 dark; --fg-muted on --bg-raised
+#    5.95 light (measured 5.94) / 6.32 dark. First-match wins, so the current item
+#    is listed first.
+# ---------------------------------------------------------------------------
+.bottom-bar-item.is-current 6.6 the bottom bar's current item (--accent on --bg-raised)
+.bottom-bar-item 5.9 the bottom bar's other items (--fg-muted on --bg-raised)
 
 # ---------------------------------------------------------------------------
 # 3. THE WARNING TONE (--danger on --bg-raised). It is never the only carrier:
