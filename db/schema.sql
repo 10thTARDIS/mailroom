@@ -5627,3 +5627,13 @@ CREATE INDEX junk_evidence_by_account
 -- Cascades from a message delete use this.
 CREATE INDEX junk_evidence_by_message
   ON app.junk_evidence (user_id, message_id);
+
+-- Junk feedback through learning folders (migration 00119, #414): the folder a
+-- message is copied into on Mark as junk, and the one on Not junk. Both
+-- nullable; the option is on only when both are set. An ALTER here because
+-- app.mailboxes is created after app.accounts. Columns on an RLS table: the
+-- accounts policy already covers them. NOTE: this block sits after the 00117
+-- objects; 00118's (Inbox language) schema lines go before it once that merges.
+ALTER TABLE app.accounts
+  ADD COLUMN learn_junk_mailbox_id app.ulid REFERENCES app.mailboxes(id) ON DELETE SET NULL,
+  ADD COLUMN learn_not_junk_mailbox_id app.ulid REFERENCES app.mailboxes(id) ON DELETE SET NULL;

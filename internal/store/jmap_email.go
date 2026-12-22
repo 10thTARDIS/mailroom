@@ -2285,6 +2285,9 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 	if err != nil {
 		return false, 0, err
 	}
+	// The user's own junk decisions this update recorded evidence for; they
+	// also drive the learning-folder copy (junk_learning_folders.go).
+	var junkDecisions []JunkDecision
 	moveRole := up.MoveToRole
 	moveTarget := up.MoveToMailboxID
 	switch {
@@ -2316,7 +2319,8 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 			// before the placement is overwritten (junk_evidence.go). Never
 			// for an automation's update, whatever the caller set.
 			if up.RecordJunkEvidence && !up.Trash && !byAgent && (up.LabelSource.Kind == "" || up.LabelSource.Kind == LabelByUser) {
-				if err := tx.recordJunkMoveEvidence(ctx, id, movedMailbox, *placement, up.Junk != nil && !*up.Junk); err != nil {
+				junkDecisions, err = tx.recordJunkMoveEvidence(ctx, id, movedMailbox, *placement, up.Junk != nil && !*up.Junk)
+				if err != nil {
 					return false, 0, err
 				}
 			}
@@ -2406,6 +2410,12 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 	// copy in the folder it is leaving, because the MOVE carries whatever
 	// keywords that copy still has.
 	if err := tx.enqueueJunkVerdictIntents(ctx, action, intentSource, id, up, moveRole); err != nil {
+		return false, 0, err
+	}
+	// The learning-folder copy (#414), also BEFORE the move for the same
+	// reason: it copies from the folder the message is leaving. Driven only by
+	// the user's own recorded Mark as junk / Not junk decisions.
+	if err := tx.enqueueJunkLearningCopies(ctx, action, intentSource, id, junkDecisions); err != nil {
 		return false, 0, err
 	}
 	for _, kw := range up.AddKeywords {
