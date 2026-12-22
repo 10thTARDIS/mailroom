@@ -110,6 +110,7 @@ export interface ListVerbs {
   replyTo: (email: EffectiveEmail) => void;
   replyAllTo: (email: EffectiveEmail) => void;
   forwardOn: (email: EffectiveEmail) => void;
+  forwardAsAttachment: (email: EffectiveEmail) => void;
 }
 
 export interface ListVerbsOptions {
@@ -542,6 +543,18 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
     [route],
   );
 
+  /**
+   * Forward a message as an attachment (#456): the composer opens with `Fwd: …`
+   * as its subject, an empty body, and the original attached unchanged as
+   * `message/rfc822`. Its own route kind, so it survives a reload like a forward.
+   */
+  const forwardAsAttachment = useCallback(
+    (email: EffectiveEmail) => {
+      navigate(withCompose(route, { forwardAttached: email.id }));
+    },
+    [route],
+  );
+
   /** Reply to a message — a route now (`?compose=reply:<id>`), so a half-written
    * reply survives a reload and the composer can be linked to. */
   const replyTo = useCallback(
@@ -562,6 +575,7 @@ export function useListVerbs(opts: ListVerbsOptions): ListVerbs {
 
   return {
     forwardOn,
+    forwardAsAttachment,
     openMessage,
     closeMessage,
     advancePastOpen,

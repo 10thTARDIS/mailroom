@@ -239,6 +239,8 @@ const en = {
   // #582. The composer for this shipped in #448; nothing outside the attachment
   // viewer opened it, so a message with no attachment could not be forwarded.
   "action.forward": "Forward",
+  // #456. The original goes along unchanged as an attached .eml file.
+  "action.forwardAsAttachment": "Forward as attachment",
   "action.compose": "Compose",
   "action.refresh": "Check for new mail",
   "refresh.checking": "Checking for new mail…",
@@ -997,6 +999,8 @@ const en = {
   // different lengths — the sentence explains, the word labels — and sharing one
   // would make every row of the list a paragraph.
   "compose.forwardTitle": "Forward",
+  "compose.forwardAttachedFallbackName": "Forwarded message",
+  "compose.forwardAttachedTitle": "Forward as attachment",
   "compose.draftTitle": "Draft",
   "compose.bcc": "Bcc",
   "compose.addCc": "Add Cc",
@@ -2648,6 +2652,7 @@ const en = {
   "shortcuts.reply": "Reply",
   "shortcuts.replyAll": "Reply all",
   "shortcuts.forward": "Forward",
+  "shortcuts.forwardAsAttachment": "Forward as attachment",
   "shortcuts.compose": "Compose",
   "shortcuts.search": "Search",
   "shortcuts.palette": "Command palette",

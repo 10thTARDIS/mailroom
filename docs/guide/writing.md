@@ -35,8 +35,11 @@ Settings → **Accounts** → **Addresses and signatures** lists your addresses 
 | Reply | **Reply** | `r` |
 | Reply to everyone | **Reply all** | `a` |
 | Forward | **Forward** | `f` |
+| Forward as an attached file | **Forward as attachment** | `Shift+F` |
 
 The reply is sent from the address the original was sent to, so replies keep coming back to the same place.
+
+**Forward as attachment** opens a new message with the subject `Fwd: …`, an empty body for your own note, and the original attached unchanged as a `.eml` file. Choose it when the original must arrive exactly as it was received. It is in the message's **More** menu, beside **Forward**.
 
 ## Drafts
 

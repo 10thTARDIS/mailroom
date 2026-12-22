@@ -118,6 +118,8 @@ interface Props {
   /** Forward this message (#582) — from the More menu, because Reply is the row's
    * one primary action and forwarding is the weekly verb, not the constant one. */
   onForward: () => void;
+  /** Forward the message as an attachment (#456), beside Forward in the More menu. */
+  onForwardAsAttachment: () => void;
   /** "Not junk" (#528). Required of every route that opens a message, not just the
    * Junk list's: a message in Junk can be opened from a search or from the tray,
    * and the pane decides whether to offer it (core/junk.ts isInJunk), not the
@@ -1234,6 +1236,7 @@ export function ThreadPane({
   onReply,
   onReplyAll,
   onForward,
+  onForwardAsAttachment,
   onArchive,
   onNotJunk,
   onMarkJunk,
@@ -1342,6 +1345,7 @@ export function ThreadPane({
     // only way to reach the forward composer at all was the attachment viewer —
     // so a message with no attachment could not be forwarded.
     { key: "forward", label: t("action.forward"), onSelect: onForward },
+    { key: "forwardAttached", label: t("action.forwardAsAttachment"), onSelect: onForwardAsAttachment },
     { key: "trash", label: t("action.trash"), onSelect: onTrash },
     {
       key: "pin",

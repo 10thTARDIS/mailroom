@@ -148,6 +148,7 @@ export type ComposeIntent =
   | { kind: "reply"; parent: EffectiveEmail }
   | { kind: "replyAll"; parent: EffectiveEmail }
   | { kind: "forward"; parent: EffectiveEmail }
+  | { kind: "forwardAttached"; parent: EffectiveEmail }
   | { kind: "draft"; draft: EffectiveEmail };
 
 interface Props {
@@ -401,6 +402,14 @@ function asAddress(chip: Chip): EmailAddress {
   return { name: chip.name, email: chip.address };
 }
 
+/** The file name of a message attached whole (#456): `<subject>.eml`, with the
+ * characters a file name cannot hold replaced and a bound on the length. */
+export function emlFileName(subject: string | null | undefined): string {
+  // eslint-disable-next-line no-control-regex
+  const clean = (subject ?? "").replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  return `${(clean || t("compose.forwardAttachedFallbackName")).slice(0, 120)}.eml`;
+}
+
 /** `Fwd: x` / `Re: x`, added only when it is not already there. */
 function prefixedSubject(subject: string, prefix: "Re" | "Fwd"): string {
   const re = prefix === "Re" ? /^re:/i : /^fwd?:/i;
@@ -471,9 +480,15 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   const allIdentities = useMemo(() => Object.values(state.identities), [state.identities]);
 
   const parent =
-    intent.kind === "reply" || intent.kind === "replyAll" || intent.kind === "forward"
+    intent.kind === "reply" ||
+    intent.kind === "replyAll" ||
+    intent.kind === "forward" ||
+    intent.kind === "forwardAttached"
       ? intent.parent
       : null;
+  // What the body quotes. A forward as attachment (#456) carries the original
+  // as an attached file and quotes none of it.
+  const quoteParent = intent.kind === "forwardAttached" ? null : parent;
   // Send & archive is offered only for a parent that is IN THE INBOX (#648;
   // ./compose/sendArchive.ts says why): computed once for the button and the
   // Ctrl/Cmd+Shift+Enter shortcut, so the two can never disagree.
@@ -556,7 +571,9 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     if (intent.kind === "reply" || intent.kind === "replyAll") {
       return prefixedSubject(intent.parent.subject, "Re");
     }
-    if (intent.kind === "forward") return prefixedSubject(intent.parent.subject, "Fwd");
+    if (intent.kind === "forward" || intent.kind === "forwardAttached") {
+      return prefixedSubject(intent.parent.subject, "Fwd");
+    }
     return "";
   });
 
@@ -586,11 +603,11 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
    * ago. So the picker is passed `untouched && not a resumed draft`, and the two
    * meanings are kept apart rather than sharing one boolean.
    */
-  const quote = useMemo(() => formattedQuoteOf(parent), [parent]);
+  const quote = useMemo(() => formattedQuoteOf(quoteParent), [quoteParent]);
   const opening = useRef(
     resumed
       ? { text: plainTextOf(resumed), html: htmlBodyOf(resumed) }
-      : openingBodies(parent, automaticSignatureBody(snippets, initialIdentity), quote),
+      : openingBodies(quoteParent, automaticSignatureBody(snippets, initialIdentity), quote),
   );
   const [body, setBody] = useState(opening.current.text); // plain-mode text
   const [htmlBody, setHtmlBody] = useState(opening.current.html); // rich-mode html
@@ -671,6 +688,20 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   }, [state.session]);
 
   const [attached, setAttached] = useState<Attached[]>(() =>
+    // FORWARD AS ATTACHMENT (#456): the original goes along as one file, named
+    // by its subject, carried by its own blob reference. The server resolves the
+    // bare blob id through the same ownership and scan gate as any attachment and
+    // copies its bytes, so nothing of the original passes through the browser.
+    intent.kind === "forwardAttached"
+      ? [
+          {
+            blobId: intent.parent.blobId,
+            name: emlFileName(intent.parent.subject),
+            type: "message/rfc822",
+            size: intent.parent.size,
+          },
+        ]
+      :
     // A RESUMED DRAFT'S ATTACHMENTS ARE ALREADY ON THE SERVER, so they come back
     // as blob references rather than as uploads to repeat — the same by-reference
     // path a forward uses.
@@ -966,7 +997,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       (richMode ? htmlBody === opening.current.html : body === opening.current.text);
     if (!isUntouched || resumed) return;
     const nextSig = automaticSignatureBody(snippets, identity);
-    const next = openingBodies(parent, nextSig, quote);
+    const next = openingBodies(quoteParent, nextSig, quote);
     opening.current = next;
     // A MANUAL PICK SURVIVES THIS (#649): reaching this line at all requires
     // `isUntouched`, i.e. the body still equals `opening.current` from before —
@@ -1629,9 +1660,11 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
         ? t("compose.replyAllTitle")
         : intent.kind === "forward"
           ? t("compose.forwardTitle")
-          : intent.kind === "draft"
-            ? t("compose.draftTitle")
-            : t("compose.title");
+          : intent.kind === "forwardAttached"
+            ? t("compose.forwardAttachedTitle")
+            : intent.kind === "draft"
+              ? t("compose.draftTitle")
+              : t("compose.title");
 
   const saveText =
     saveState.kind === "saving"

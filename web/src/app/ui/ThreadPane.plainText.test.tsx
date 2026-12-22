@@ -86,6 +86,7 @@ async function mount(e: unknown): Promise<void> {
         onReply={noop}
         onReplyAll={noop}
         onForward={noop}
+        onForwardAsAttachment={noop}
         onArchive={noop}
         onNotJunk={noop}
         onTrash={noop}
