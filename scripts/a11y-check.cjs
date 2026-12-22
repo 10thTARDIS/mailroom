@@ -3656,6 +3656,43 @@ async function bundleSurfaces(page, cdp) {
 }
 
 // ---------------------------------------------------------------------------
+// THE INBOX AT 360 PX, WHOLE PAGE, AAA (#448) — exit 12 CONTRAST
+// ---------------------------------------------------------------------------
+//
+// The bundle and digest steps scope their AAA run to their own rows, and the
+// matrix steps measure at desktop width, so before this step the phone's own
+// chrome (the bottom bar, the Inbox tabs drawn as pills on the sunken track) was
+// measured by nobody. This step owns it: the Inbox at 360 px, unscoped, once per
+// theme (light, dark). A failure takes the ordinary contrast path (exit 12): the
+// element is fixed or named in scripts/a11y-contrast.allow with a measured floor.
+// The precondition makes the step unable to pass vacuously: if the bottom bar or
+// the tabs are not on the page, nothing phone-specific was measured.
+async function phoneInboxContrastSurfaces(page) {
+  try {
+    for (const theme of THEMES.slice(0, 2)) {
+      await chooseTheme(page, theme);
+      await page.setViewport({ width: 360, height: 740 });
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
+      if (shown !== theme.expect) throw new Fail(13, "NOTHEME phone-inbox loaded with data-theme=" + shown + ", want " + theme.expect);
+      const chrome = await page.evaluate(() => ({
+        bar: document.querySelectorAll(".bottom-bar .bottom-bar-item").length,
+        tabs: document.querySelectorAll(".desk-tabs .desk-tab").length,
+      }));
+      if (chrome.bar < 2 || chrome.tabs < 1) {
+        throw new Fail(12, "CONTRAST phone-inbox (" + theme.name + "): the phone chrome is not on the page (bottom bar items " + chrome.bar + ", tabs " + chrome.tabs + "), so nothing phone-specific was measured");
+      }
+      await injectAxe(page);
+      await axeContrastAAA(page, "phone-inbox", theme.name);
+    }
+  } finally {
+    await page.setViewport({ width: DESKTOP_SIZE.width, height: DESKTOP_SIZE.height }).catch(() => {});
+  }
+  await chooseTheme(page, THEMES[0]);
+}
+
+// ---------------------------------------------------------------------------
 // THE DIGEST (ADR-065 section 5, #334) — exit 43 DIGEST
 // ---------------------------------------------------------------------------
 //
@@ -12069,6 +12106,8 @@ async function main() {
     // Every pop-up menu on a phone (#880), after the API-key requests are denied
     // so no banner shifts the layout it measures.
     await phoneMenusSurfaces(page);
+    // The whole Inbox at 360 px, AAA, light and dark (#448): the phone chrome's owner.
+    await phoneInboxContrastSurfaces(page);
     // The desk's pictures, when screenshots were asked for (A11Y_SHOT_DIR).
     await deskShots(page);
     // No toolbar wraps, at five widths (#162); with its own negative controls.
