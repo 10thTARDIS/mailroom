@@ -545,16 +545,23 @@ func (z *cssScanner) next() cssToken {
 // cssTokenize runs the scanner to exhaustion. Over cssMaxTokens it returns a
 // single cssBad, which drops everything downstream.
 func cssTokenize(s string) []cssToken {
+	toks, _ := cssTokenizeCapped(s)
+	return toks
+}
+
+// cssTokenizeCapped is cssTokenize that also says whether the cap was hit, so a
+// caller that must not lose a stylesheet silently (a quoted original) can refuse.
+func cssTokenizeCapped(s string) ([]cssToken, bool) {
 	z := newCSSScanner(s)
 	out := make([]cssToken, 0, 64)
 	for {
 		t := z.next()
 		if t.kind == cssEOF {
-			return out
+			return out, false
 		}
 		out = append(out, t)
 		if len(out) > cssMaxTokens {
-			return []cssToken{{kind: cssBad}}
+			return []cssToken{{kind: cssBad}}, true
 		}
 	}
 }
@@ -1487,8 +1494,21 @@ func sanitizeStyleAttrStats(css string, st *cssStats) string {
 
 // sanitizeStylesheetScoped is sanitizeStylesheetStats with every selector confined
 // to the quoted original's container (forwarded-original policy).
-func sanitizeStylesheetScoped(css string, st *cssStats) string {
-	return cssFilterStylesheetScoped(cssTokenize(sanitizeCSSInput(css)), 0, st, true)
+//
+// oversize is true when the stylesheet, before or AFTER the selectors were
+// prefixed, would pass cssMaxTokens: the filter (here or on a later pass over its
+// own output) drops such a sheet whole, which for a quoted original would be a
+// silent alteration, so the caller refuses it instead.
+func sanitizeStylesheetScoped(css string, st *cssStats) (out string, oversize bool) {
+	toks, capped := cssTokenizeCapped(sanitizeCSSInput(css))
+	if capped {
+		return "", true
+	}
+	out = cssFilterStylesheetScoped(toks, 0, st, true)
+	if _, capped := cssTokenizeCapped(out); capped {
+		return "", true
+	}
+	return out, false
 }
 
 // sanitizeStyleAttrForwarded is sanitizeStyleAttrStats for a quoted original.

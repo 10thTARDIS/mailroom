@@ -4,8 +4,11 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -107,34 +110,72 @@ type quotedMessage struct {
 	Fallback bool
 }
 
-// assembleQuotedBody builds the outgoing HTML and plain bodies from the user's
-// own text and the original's stored bytes. It is pure over its inputs (blocked
-// reports a part the quarantine refuses, by part path; nil means none), so the
-// assembly is tested without a database.
-//
-// userHTML must already be outbound-sanitized. limit bounds the whole body plus
-// the copied parts (0 means unbounded); over it, errQuoteTooLarge.
-func assembleQuotedBody(raw []byte, kind string, attribution []string, userHTML, userText string,
-	blocked func(partPath string) bool, limit int64) (quotedMessage, error) {
+// maxOriginalHTMLBytes bounds the HTML of an original the server will quote. The
+// scoping pass can grow a stylesheet of tiny rules about twelvefold, and the
+// sanitizer, the fixed-point loop and the check each walk the result, inside the
+// Email/set transaction and again on every autosave: an original over this is
+// refused (Forward as attachment has no such limit).
+const maxOriginalHTMLBytes = 2 << 20
+
+// preparedOriginal is everything about a quoted original that does not depend on
+// the user's own text: the sanitized, verified body (or its escaped plain-text
+// fallback), the plain text, the attribution and the copied pictures. It is the
+// expensive part, so it is built once and cached (quoteCache).
+type preparedOriginal struct {
+	Body     string
+	Plain    string
+	Lines    []string
+	Fallback bool
+	Inline   []compose.Attachment
+}
+
+func (p *preparedOriginal) size() int64 {
+	n := int64(len(p.Body) + len(p.Plain))
+	for _, at := range p.Inline {
+		n += int64(len(at.Data))
+	}
+	return n
+}
+
+// prepareOriginal parses the original's stored bytes and builds its quotable
+// form. blocked reports a part the quarantine refuses, by part path (nil: none).
+// limit bounds the body plus the copied parts (0: unbounded).
+func prepareOriginal(raw []byte, kind string, attribution []string, blocked func(partPath string) bool,
+	limit int64) (*preparedOriginal, error) {
 	parsed, _ := mime.ParseBytes(raw)
 	if parsed == nil || parsed.Structure == nil {
-		return quotedMessage{}, errors.New("the original message could not be read")
+		return nil, errors.New("the original message could not be read")
 	}
 	nodes := assignPartIDs(parsed.Structure, "", "")
 	var text, htmlParts, attach []*bodyNode
 	parseStructure([]*mime.Structure{parsed.Structure}, nodes, "", false, &text, &htmlParts, &attach)
 	refused := func(n *bodyNode) bool { return blocked != nil && n.partID != "" && blocked(n.partID) }
 
+	// The HTML parts, in document order. A text/plain part that sits outside a
+	// multipart/alternative is listed with them (parseStructure), and is rendered
+	// here as escaped text in its place, so the HTML recipient gets what the
+	// preview shows.
 	var origHTML, origText strings.Builder
 	for _, n := range htmlParts {
-		if n.st.ContentType == "text/html" && !refused(n) {
+		if refused(n) {
+			continue
+		}
+		switch n.st.ContentType {
+		case "text/html":
 			origHTML.Write(n.st.Data)
+		case "text/plain":
+			if strings.TrimSpace(string(n.st.Data)) != "" {
+				origHTML.WriteString(textToHTMLBlock(string(n.st.Data)))
+			}
 		}
 	}
 	for _, n := range text {
 		if n.st.ContentType == "text/plain" && !refused(n) {
 			origText.Write(n.st.Data)
 		}
+	}
+	if origHTML.Len() > maxOriginalHTMLBytes {
+		return nil, errQuoteTooLarge
 	}
 
 	// The original's HTML under the forwarded-original policy, made a FIXED POINT of
@@ -145,11 +186,14 @@ func assembleQuotedBody(raw []byte, kind string, attribution []string, userHTML,
 	// original content next to the user's own words. An original with no HTML part
 	// is quoted from its text, escaped. A fragment that does not converge, or an
 	// assembly that fails the check below, is quoted as escaped plain text instead:
-	// an unverified assembly is never built.
+	// an unverified assembly is never built. One that is too big, or whose
+	// stylesheet cannot be kept whole, is refused: it is never quietly cut.
 	body, fallback := "", false
 	if strings.TrimSpace(origHTML.String()) != "" {
-		var stable bool
-		if body, stable = stableForwardedHTML(origHTML.String()); !stable {
+		var res stableResult
+		if body, res = stableForwardedHTML(origHTML.String(), limit); res == stableTooLarge {
+			return nil, errQuoteTooLarge
+		} else if res == stableNo {
 			fallback = true
 		}
 	} else if t := origText.String(); strings.TrimSpace(t) != "" {
@@ -175,20 +219,54 @@ func assembleQuotedBody(raw []byte, kind string, attribution []string, userHTML,
 		lines = defaultAttribution(parsed, kind)
 	}
 
-	full := assembleHTML(userHTML, kind, lines, body)
-	if !verifyAssembly(full, userHTML, kind, lines, body) {
+	// The wrapper's structure is verified once, here, with no user part; assemble
+	// checks the user's part against a placeholder body.
+	check := func(b string) bool {
+		return verifyAssembly(assembleHTML("", kind, lines, b), "", kind, lines, b)
+	}
+	if !check(body) {
 		if fallback {
-			return quotedMessage{}, errors.New("the message could not be assembled safely")
+			return nil, errors.New("the message could not be assembled safely")
 		}
 		fallback = true
 		if plain == "" {
 			plain = strings.TrimSpace(htmlToPlain(body))
 		}
 		body = textToHTMLBlock(plain)
-		full = assembleHTML(userHTML, kind, lines, body)
-		if !verifyAssembly(full, userHTML, kind, lines, body) {
-			return quotedMessage{}, errors.New("the message could not be assembled safely")
+		if !check(body) {
+			return nil, errors.New("the message could not be assembled safely")
 		}
+	}
+
+	out := &preparedOriginal{Body: body, Plain: plain, Lines: lines, Fallback: fallback}
+	if !fallback {
+		for _, cid := range cidsIn(body) {
+			n := findCIDPart(parsed.Structure, nodes, cid)
+			if n == nil || refused(n) || !carriableImage(n.st) {
+				continue
+			}
+			out.Inline = append(out.Inline, compose.Attachment{
+				Name: n.st.Filename, Type: n.st.ContentType, Data: n.st.Data,
+				ContentID: n.st.ContentID, Inline: true,
+			})
+		}
+	}
+	if limit > 0 && out.size() > limit {
+		return nil, errQuoteTooLarge
+	}
+	return out, nil
+}
+
+// assemble puts the user's own parts in front of the prepared original.
+// userHTML must already be outbound-sanitized.
+func (p *preparedOriginal) assemble(kind, userHTML, userText string, limit int64) (quotedMessage, error) {
+	full := assembleHTML(userHTML, kind, p.Lines, p.Body)
+	// The user's part against a placeholder body: the original was verified
+	// whole in prepareOriginal, so this is what the user's HTML could still break
+	// (an open element swallowing the wrapper), and it is cheap.
+	const placeholder = "<p>x</p>"
+	if !verifyAssembly(assembleHTML(userHTML, kind, p.Lines, placeholder), userHTML, kind, p.Lines, placeholder) {
+		return quotedMessage{}, errors.New("the message could not be assembled safely")
 	}
 
 	var t strings.Builder
@@ -196,35 +274,35 @@ func assembleQuotedBody(raw []byte, kind string, attribution []string, userHTML,
 	if strings.TrimSpace(userText) != "" {
 		t.WriteString("\n\n")
 	}
-	t.WriteString(strings.Join(lines, "\n") + "\n")
+	t.WriteString(strings.Join(p.Lines, "\n") + "\n")
 	if kind == quoteKindReply {
-		for _, l := range strings.Split(plain, "\n") {
+		for _, l := range strings.Split(p.Plain, "\n") {
 			t.WriteString("> " + strings.TrimRight(l, "\r") + "\n")
 		}
 	} else {
-		t.WriteString("\n" + plain + "\n")
+		t.WriteString("\n" + p.Plain + "\n")
 	}
-
-	out := quotedMessage{HTML: full, Text: t.String(), Fallback: fallback}
+	out := quotedMessage{HTML: full, Text: t.String(), Fallback: p.Fallback, Inline: p.Inline}
 	total := int64(len(out.HTML) + len(out.Text))
-	for _, cid := range cidsIn(body) {
-		if fallback {
-			break
-		}
-		n := findCIDPart(parsed.Structure, nodes, cid)
-		if n == nil || refused(n) || !carriableImage(n.st) {
-			continue
-		}
-		total += int64(len(n.st.Data))
-		out.Inline = append(out.Inline, compose.Attachment{
-			Name: n.st.Filename, Type: n.st.ContentType, Data: n.st.Data,
-			ContentID: n.st.ContentID, Inline: true,
-		})
+	for _, at := range p.Inline {
+		total += int64(len(at.Data))
 	}
 	if limit > 0 && total > limit {
 		return quotedMessage{}, errQuoteTooLarge
 	}
 	return out, nil
+}
+
+// assembleQuotedBody builds the outgoing HTML and plain bodies from the user's
+// own text and the original's stored bytes: prepareOriginal, then assemble. It is
+// pure over its inputs, so the assembly is tested without a database.
+func assembleQuotedBody(raw []byte, kind string, attribution []string, userHTML, userText string,
+	blocked func(partPath string) bool, limit int64) (quotedMessage, error) {
+	p, err := prepareOriginal(raw, kind, attribution, blocked, limit)
+	if err != nil {
+		return quotedMessage{}, err
+	}
+	return p.assemble(kind, userHTML, userText, limit)
 }
 
 // splitUserHTML is the inverse the client performs on resume, kept here so the
@@ -275,18 +353,26 @@ func (a *API) quoteForDraft(ctx context.Context, tx *store.UserTx, userID ulid.U
 			Description: "this message is encrypted and cannot be quoted by the server",
 			Properties:  []string{"quoteOf"}}
 	}
-	blocked := func(partPath string) bool {
-		b, _, gerr := a.attachmentBlocked(ctx, userID, id, partPath)
-		// Fail closed: a gate that cannot answer refuses the part.
-		return b || gerr != nil
-	}
-	out, err := assembleQuotedBody(orig, q.Kind, q.Attribution, userHTML, userText, blocked, maxAttachmentBytes)
-	if err != nil {
-		typ := setInvalidProps
-		if errors.Is(err, errQuoteTooLarge) {
-			typ = setTooLarge
+	// The expensive part (parse, sanitize to a fixed point, verify) depends on the
+	// original and the attribution, not on what the user typed, so an autosave
+	// every few seconds reuses it (quoteCache).
+	key := quoteCacheKey(userID, id, ref.ContentHash, q)
+	prep, ok := quotePrepCache.get(key)
+	if !ok {
+		blocked := func(partPath string) bool {
+			b, _, gerr := a.attachmentBlocked(ctx, userID, id, partPath)
+			// Fail closed: a gate that cannot answer refuses the part.
+			return b || gerr != nil
 		}
-		return quotedMessage{}, "", &SetError{Type: typ, Description: err.Error(), Properties: []string{"quoteOf"}}
+		var perr error
+		if prep, perr = prepareOriginal(orig, q.Kind, q.Attribution, blocked, maxAttachmentBytes); perr != nil {
+			return quotedMessage{}, "", quoteSetError(perr)
+		}
+		quotePrepCache.put(key, prep)
+	}
+	out, err := prep.assemble(q.Kind, userHTML, userText, maxAttachmentBytes)
+	if err != nil {
+		return quotedMessage{}, "", quoteSetError(err)
 	}
 	header := id.String() + " " + q.Kind
 	if out.Fallback {
@@ -541,25 +627,44 @@ var quoteForceUnstable = false
 var divContext = &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 var bodyContext = &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
 
+type stableResult int
+
+const (
+	stableYes stableResult = iota
+	// stableNo: it did not converge; the original is quoted as plain text.
+	stableNo
+	// stableTooLarge: the sanitized original, or one of its stylesheets, is over
+	// the limit; the original is refused.
+	stableTooLarge
+)
+
 // stableForwardedHTML sanitizes an original under the forwarded policy and
-// repeats until the output stops changing (at most maxStabilityRounds). It
-// reports false when it does not converge.
-func stableForwardedHTML(in string) (string, bool) {
-	out := SanitizeForwardedOriginalHTML(in)
+// repeats until the output stops changing (at most maxStabilityRounds). The size
+// is checked after the FIRST pass against limit, and a stylesheet that would be
+// dropped on a later pass for its token count is refused on that first pass, so
+// the loop can never "converge" on a quietly stripped original.
+func stableForwardedHTML(in string, limit int64) (string, stableResult) {
+	out, over := sanitizeForwardedChecked(in)
+	if over || (limit > 0 && int64(len(out)) > limit) {
+		return "", stableTooLarge
+	}
 	if quoteForceUnstable {
-		return "", false
+		return "", stableNo
 	}
 	if quoteChecksOff {
-		return out, true
+		return out, stableYes
 	}
 	for i := 0; i < maxStabilityRounds; i++ {
-		next := SanitizeForwardedOriginalHTML(out)
+		next, over := sanitizeForwardedChecked(out)
+		if over {
+			return "", stableTooLarge
+		}
 		if next == out {
-			return out, true
+			return out, stableYes
 		}
 		out = next
 	}
-	return "", false
+	return "", stableNo
 }
 
 // assembleHTML is the outgoing HTML: the user's part, then the wrapper holding
@@ -571,7 +676,7 @@ func assembleHTML(userHTML, kind string, lines []string, body string) string {
 	b.WriteString(userHTML)
 	b.WriteString("<div " + originalMarkerAttr + `="` + kind + `" style="` + quoteWrapperStyle + `">`)
 	b.WriteString("<p>" + strings.Join(escapeAll(lines), "<br>") + "</p>")
-	boxed := "<div " + originalBodyAttr + ">" + body + "</div>"
+	boxed := `<div class="` + originalBodyClass + `" ` + originalBodyAttr + ">" + body + "</div>"
 	if kind == quoteKindReply {
 		b.WriteString("<blockquote>" + boxed + "</blockquote>")
 	} else {
@@ -681,7 +786,8 @@ func verifyAssembly(full, userHTML, kind string, lines []string, bodyHTML string
 	if err != nil {
 		return false
 	}
-	if countAttr(top, originalMarkerAttr) != 1 || countAttr(top, originalBodyAttr) != 1 {
+	if countAttr(top, originalMarkerAttr) != 1 || countAttr(top, originalBodyAttr) != 1 ||
+		countClass(top, originalBodyClass) != 1 {
 		return false
 	}
 	// The wrapper is the last non-blank top-level node.
@@ -725,7 +831,7 @@ func verifyAssembly(full, userHTML, kind string, lines []string, bodyHTML string
 	if box.Type != html.ElementNode || box.Data != "div" {
 		return false
 	}
-	if _, ok := elemAttr(box, originalBodyAttr); !ok {
+	if _, ok := elemAttr(box, originalBodyAttr); !ok || !hasClass(box, originalBodyClass) {
 		return false
 	}
 	var kids []*html.Node
@@ -733,4 +839,125 @@ func verifyAssembly(full, userHTML, kind string, lines []string, bodyHTML string
 		kids = append(kids, c)
 	}
 	return normalizeFragment(renderNodes(kids)) == normalizeFragment(bodyHTML)
+}
+
+func hasClass(n *html.Node, class string) bool {
+	v, _ := elemAttr(n, "class")
+	for _, f := range strings.Fields(v) {
+		if strings.EqualFold(f, class) {
+			return true
+		}
+	}
+	return false
+}
+
+// countClass counts the elements carrying class anywhere in the trees.
+func countClass(ns []*html.Node, class string) int {
+	c := 0
+	var walk func(n *html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode && hasClass(n, class) {
+			c++
+		}
+		for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
+			walk(ch)
+		}
+	}
+	for _, n := range ns {
+		walk(n)
+	}
+	return c
+}
+
+func quoteSetError(err error) *SetError {
+	typ := setInvalidProps
+	if errors.Is(err, errQuoteTooLarge) {
+		typ = setTooLarge
+	}
+	return &SetError{Type: typ, Description: err.Error(), Properties: []string{"quoteOf"}}
+}
+
+// ── the prepared-original cache ──────────────────────────────────────────────
+
+// quotePrepCache keeps prepared originals in memory so an autosave (a new draft
+// create every few seconds while the user types) does not parse, sanitize and
+// verify the same original again. Chosen over "skip reassembly when quoteOf is
+// unchanged" because that needs the previous draft's stored bytes read back and
+// trusted inside the transaction, and the cache is keyed on the original's own
+// content hash, so a changed original can never be served stale.
+//
+// Bounded three ways: entries, bytes, and age (the quarantine state a cid part
+// was checked against can change, and a release should show within minutes).
+var quotePrepCache = newQuoteCache(16, 48<<20, 2*time.Minute)
+
+type quoteCacheEntry struct {
+	key  string
+	prep *preparedOriginal
+	size int64
+	at   time.Time
+}
+
+type quoteCache struct {
+	mu         sync.Mutex
+	entries    []*quoteCacheEntry // most recently used last
+	maxEntries int
+	maxBytes   int64
+	ttl        time.Duration
+	bytes      int64
+}
+
+func newQuoteCache(maxEntries int, maxBytes int64, ttl time.Duration) *quoteCache {
+	return &quoteCache{maxEntries: maxEntries, maxBytes: maxBytes, ttl: ttl}
+}
+
+func (c *quoteCache) get(key string) (*preparedOriginal, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, e := range c.entries {
+		if e.key != key {
+			continue
+		}
+		if time.Since(e.at) > c.ttl {
+			c.removeLocked(i)
+			return nil, false
+		}
+		c.entries = append(append(c.entries[:i:i], c.entries[i+1:]...), e)
+		return e.prep, true
+	}
+	return nil, false
+}
+
+func (c *quoteCache) put(key string, p *preparedOriginal) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	size := p.size() + 1024
+	if size > c.maxBytes {
+		return
+	}
+	for i, e := range c.entries {
+		if e.key == key {
+			c.removeLocked(i)
+			break
+		}
+	}
+	c.entries = append(c.entries, &quoteCacheEntry{key: key, prep: p, size: size, at: time.Now()})
+	c.bytes += size
+	for len(c.entries) > c.maxEntries || c.bytes > c.maxBytes {
+		c.removeLocked(0)
+	}
+}
+
+func (c *quoteCache) removeLocked(i int) {
+	c.bytes -= c.entries[i].size
+	c.entries = append(c.entries[:i:i], c.entries[i+1:]...)
+}
+
+func quoteCacheKey(userID, emailID ulid.ULID, contentHash []byte, q quoteOfReq) string {
+	h := sha256.New()
+	for _, l := range q.Attribution {
+		_, _ = h.Write([]byte(l))
+		_, _ = h.Write([]byte{0})
+	}
+	return userID.String() + "|" + emailID.String() + "|" + hex.EncodeToString(contentHash) + "|" + q.Kind + "|" +
+		hex.EncodeToString(h.Sum(nil))
 }

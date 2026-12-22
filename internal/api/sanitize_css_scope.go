@@ -13,8 +13,8 @@ import "strings"
 // rewrites every selector of every rule, including those inside @media and
 // @supports, to sit under the original's own container:
 //
-//	p, .a > b          ->  [data-mailroom-body] p, [data-mailroom-body] .a > b
-//	html, body, :root  ->  [data-mailroom-body]
+//	p, .a > b          ->  .mailroom-original-body p, .mailroom-original-body .a > b
+//	html, body, :root  ->  .mailroom-original-body
 //
 // The rightmost compound of a prefixed selector is always a descendant of the
 // container, so no rule can match anything outside it (a combinator can only move
@@ -51,11 +51,17 @@ func scopeSelectors(prelude []cssToken) []cssToken {
 	return out
 }
 
+// originalBodyClass is the class of the container, and the scope's selector:
+// `.mailroom-original-body`. A class, because attribute selectors are the least
+// reliable selector form in mail engines (Gmail is the notable one). The
+// forwarded-original and outbound sanitizers strip this class name from every
+// element, so neither an original nor the user's HTML can forge it.
+const originalBodyClass = "mailroom-original-body"
+
 func scopeToken() []cssToken {
 	return []cssToken{
-		{kind: cssLBracket},
-		{kind: cssIdent, value: originalBodyAttr},
-		{kind: cssRBracket},
+		{kind: cssDelim, delim: '.'},
+		{kind: cssIdent, value: originalBodyClass},
 	}
 }
 
@@ -188,25 +194,52 @@ const quoteWrapperStyle = "overflow:hidden;position:relative;isolation:isolate;c
 
 // alreadyScoped reports whether sel already starts at the container, so that
 // scoping is idempotent (the quoted HTML is sanitized to a fixed point, and a
-// second pass must not nest the prefix). Only a selector that goes DOWN from the
-// container (or stays on it) counts: a sibling combinator right after it would
-// reach out of the container, so that one is prefixed again, which makes it match
-// nothing.
+// second pass must not nest the prefix). It scans the WHOLE leading compound
+// (the class, then any `.x`, `#x`, `[..]`, `:pseudo` and `:fn(..)` with balanced
+// brackets) to the first top-level combinator, and accepts only a selector whose
+// combinator goes DOWN from the container (descendant whitespace or `>`) or that
+// has none. A sibling combinator after the compound (`.c:not(.x) ~ p`) would reach
+// out of the container, so that selector is prefixed again, which matches nothing.
 func alreadyScoped(sel []cssToken) bool {
 	sc := scopeToken()
 	if len(sel) < len(sc) {
 		return false
 	}
 	for i, t := range sc {
-		if sel[i].kind != t.kind || sel[i].value != t.value {
+		if sel[i].kind != t.kind || sel[i].value != t.value || sel[i].delim != t.delim {
 			return false
 		}
 	}
-	for _, t := range sel[len(sc):] {
-		if t.kind == cssWhitespace {
+	depth := 0
+	for i := len(sc); i < len(sel); i++ {
+		t := sel[i]
+		switch t.kind {
+		case cssFunction, cssLParen, cssLBracket:
+			depth++
+			continue
+		case cssRParen, cssRBracket:
+			if depth > 0 {
+				depth--
+			}
 			continue
 		}
-		return t.kind != cssDelim || (t.delim != '+' && t.delim != '~')
+		if depth > 0 {
+			continue
+		}
+		switch {
+		case t.kind == cssWhitespace:
+			// Descendant, unless an explicit combinator follows the whitespace.
+			j := i
+			for j < len(sel) && sel[j].kind == cssWhitespace {
+				j++
+			}
+			if j < len(sel) && isCombinatorDelim(sel[j]) {
+				return sel[j].delim == '>'
+			}
+			return true
+		case isCombinatorDelim(t):
+			return t.delim == '>'
+		}
 	}
 	return true
 }

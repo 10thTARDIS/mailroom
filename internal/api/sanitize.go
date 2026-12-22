@@ -158,7 +158,17 @@ const (
 // The one difference is that remote images are NOT parked: they stay as the
 // sender wrote them, so they load in the recipient's mail app.
 func SanitizeForwardedOriginalHTML(in string) string {
-	return sanitizeFragment(in, modeForwarded, nil, nil)
+	out, _ := sanitizeForwardedChecked(in)
+	return out
+}
+
+// sanitizeForwardedChecked is the forwarded policy that also reports whether a
+// stylesheet of the original was too large to keep (before or after scoping). The
+// caller refuses such an original; it is never quietly stripped of its styles.
+func sanitizeForwardedChecked(in string) (string, bool) {
+	st := newCSSStats()
+	out := sanitizeFragment(in, modeForwarded, st, nil)
+	return out, st.scopedOversize
 }
 
 // SanitizeHTML returns a safe rendering of one HTML message body on the READ
@@ -384,7 +394,11 @@ func writeStyleElement(n *html.Node, b *strings.Builder, st *cssStats, mode sani
 	var css string
 	if mode == modeForwarded {
 		// The original's rules may only reach the original (sanitize_css_scope.go).
-		css = sanitizeStylesheetScoped(raw.String(), st)
+		var over bool
+		css, over = sanitizeStylesheetScoped(raw.String(), st)
+		if over && st != nil {
+			st.scopedOversize = true
+		}
 	} else {
 		css = sanitizeStylesheetStats(raw.String(), st)
 	}
@@ -612,6 +626,18 @@ func sanitizeAttrs(elem string, in []html.Attribute, mode sanitizeMode, st *cssS
 			// nor a quoted original can forge a second marker.
 			if mode == modeRead && elem == "div" && (a.Val == quoteKindReply || a.Val == quoteKindForward) {
 				out = append(out, html.Attribute{Key: originalMarkerAttr, Val: a.Val})
+			}
+			continue
+
+		case "class":
+			// The container's class is the scope's selector (sanitize_css_scope.go);
+			// only the read path keeps it, so an original or the user's own HTML can
+			// never carry it.
+			if mode == modeRead {
+				break // the ordinary allowlisted attribute, below
+			}
+			if val := stripClass(a.Val, originalBodyClass); strings.TrimSpace(val) != "" {
+				out = append(out, html.Attribute{Key: "class", Val: val})
 			}
 			continue
 
@@ -1018,4 +1044,17 @@ var allowedAttrs = map[string]bool{
 // the render path that every message every user opens depends on.
 func sanitizeHTMLWithProxy(in string, px proxyURLFn) string {
 	return sanitizeFragment(in, modeRead, nil, px)
+}
+
+// stripClass removes one class name from a class attribute value, ignoring case
+// (a mail engine in quirks mode matches class selectors case-insensitively).
+func stripClass(val, name string) string {
+	fields := strings.Fields(val)
+	kept := fields[:0]
+	for _, f := range fields {
+		if !strings.EqualFold(f, name) {
+			kept = append(kept, f)
+		}
+	}
+	return strings.Join(kept, " ")
 }

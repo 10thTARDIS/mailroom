@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 	"golang.org/x/net/html"
@@ -444,12 +445,12 @@ func TestOriginalsStylesAreScopedToItsContainer(t *testing.T) {
 
 	// The user's words and the attribution come before the container, and the
 	// <style> is inside it: the rules below can match only what follows it.
-	box := strings.Index(h, "<div "+originalBodyAttr+">")
+	box := strings.Index(h, `<div class="`+originalBodyClass+`" `+originalBodyAttr+">")
 	if box < 0 || strings.Index(h, "THE-USERS-WORDS") > box || strings.Index(h, "wrote:") > box || i < box {
 		t.Fatalf("layout wrong (box %d, style %d):\n%s", box, i, h)
 	}
 	// Every selector of every rule, at any depth, starts at the container.
-	scope := "[data-mailroom-body]"
+	scope := "." + originalBodyClass
 	for _, sel := range selectorsOf(t, css) {
 		if !strings.HasPrefix(sel, scope) {
 			t.Errorf("selector %q is not scoped to the original's container:\n%s", sel, css)
@@ -532,7 +533,7 @@ func splitTop(s string) []string {
 func TestUnscopedOriginalStylesWouldBeCaught(t *testing.T) {
 	unscoped := sanitizeStylesheetStats(`p{display:none}body{font-size:0}`, nil)
 	for _, sel := range selectorsOf(t, unscoped) {
-		if strings.HasPrefix(sel, "[data-mailroom-body]") {
+		if strings.HasPrefix(sel, "."+originalBodyClass) {
 			t.Fatalf("CONTROL FAILED: %q is scoped without scoping", sel)
 		}
 	}
@@ -807,5 +808,220 @@ func TestTheFirstPartWithAContentIDInDocumentOrderIsCarried(t *testing.T) {
 	raw = cidMessage(cidPart{"image/svg+xml", "x@example.com", []byte("<svg/>")}, cidPart{"image/png", "x@example.com", pngTwo})
 	if got := carried(t, raw); len(got) != 0 {
 		t.Errorf("a later part was substituted for a refused first one: %q", got[0].Data)
+	}
+}
+
+// ── the class scope, its idempotence, and who may carry it (#456) ────────────
+
+func writeSel(toks []cssToken) string {
+	var b strings.Builder
+	cssWriteTokens(&b, toks)
+	return b.String()
+}
+
+func scopedSel(sel string) string { return writeSel(scopeSelectors(cssTokenize(sel))) }
+
+func TestTheScopeClassCannotBeForged(t *testing.T) {
+	in := `<p class="a ` + originalBodyClass + ` b">x</p><p class="` + strings.ToUpper(originalBodyClass) + `">y</p>`
+	for name, out := range map[string]string{
+		"forwarded original": SanitizeForwardedOriginalHTML(in),
+		"the user's own":     SanitizeOutboundHTML(in),
+	} {
+		if strings.Contains(strings.ToLower(out), originalBodyClass) {
+			t.Errorf("%s kept the container's class: %s", name, out)
+		}
+		if !strings.Contains(out, `class="a b"`) {
+			t.Errorf("%s: the other classes must survive: %s", name, out)
+		}
+	}
+	// CONTROL: the reader keeps it, so the scoped styles still apply when a sent
+	// message is read; and the assembly carries it exactly once, on the container.
+	if !strings.Contains(SanitizeHTML(`<div class="`+originalBodyClass+`">z</div>`), originalBodyClass) {
+		t.Error("CONTROL FAILED: the reader must keep the container's class")
+	}
+	raw := relatedMessage(`<div class="`+originalBodyClass+`"><p>x</p></div>`, "plain")
+	q, err := assembleQuotedBody(raw, quoteKindReply, nil, SanitizeOutboundHTML(`<p class="`+originalBodyClass+`">u</p>`), "u", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(q.HTML, originalBodyClass); n != 1 {
+		t.Errorf("the class appears %d times in the assembly, want exactly once:\n%s", n, q.HTML)
+	}
+}
+
+func TestVerifyAssemblyWantsTheClassExactlyOnceOnTheContainer(t *testing.T) {
+	lines := []string{"a wrote:"}
+	good := assembleHTML("<p>u</p>", quoteKindForward, lines, "<p>o</p>")
+	if !verifyAssembly(good, "<p>u</p>", quoteKindForward, lines, "<p>o</p>") {
+		t.Fatal("CONTROL FAILED: the good assembly does not verify")
+	}
+	twice := strings.Replace(good, "<p>o</p>", `<p class="`+originalBodyClass+`">o</p>`, 1)
+	if verifyAssembly(twice, "<p>u</p>", quoteKindForward, lines, `<p class="`+originalBodyClass+`">o</p>`) {
+		t.Error("a second element with the class was accepted")
+	}
+	none := strings.Replace(good, `class="`+originalBodyClass+`" `, "", 1)
+	if verifyAssembly(none, "<p>u</p>", quoteKindForward, lines, "<p>o</p>") {
+		t.Error("a container without the class was accepted")
+	}
+}
+
+func TestScopingIsIdempotentOnlyForSelectorsThatGoDown(t *testing.T) {
+	c := "." + originalBodyClass
+	for _, sel := range []string{c, c + " p", c + " > p", c + ".x p", c + ":not(.x) p", c + "[a] > p", c + ":has(p) p"} {
+		if got := scopedSel(sel); got != sel {
+			t.Errorf("%q is already scoped and must not be prefixed again, got %q", sel, got)
+		}
+	}
+	// A sibling combinator after the (whole, balanced) leading compound reaches out
+	// of the container: such a selector is prefixed AGAIN, so it matches nothing.
+	for _, sel := range []string{c + ":not(.x) ~ p", c + "[a] ~ p", c + ":has(p) ~ p", c + " + p", c + ":is(a, b)~p"} {
+		if got := scopedSel(sel); !strings.HasPrefix(got, c+" "+c) {
+			t.Errorf("%q must be prefixed again, got %q", sel, got)
+		}
+	}
+	// A combinator INSIDE the parens is not the compound's combinator.
+	if got := scopedSel(c + ":not(a ~ b) p"); got != c+":not(a ~ b) p" {
+		t.Errorf("a ~ inside :not() must not count: %q", got)
+	}
+}
+
+// ── size, cost and a stylesheet that is never silently lost (#456) ───────────
+
+func originalWithStyle(selectors int, extraHTML string) []byte {
+	return relatedMessage("<style>"+strings.Repeat("a,", selectors)+"a{color:#112233}</style>"+extraHTML, "plain")
+}
+
+func TestAStylesheetThatCannotBeKeptWholeIsRefusedNeverSilentlyDropped(t *testing.T) {
+	// CONTROL: a big sheet that fits after scoping arrives whole.
+	q, err := assembleQuotedBody(originalWithStyle(20000, "<p>o</p>"), quoteKindForward, nil, "", "", nil, 0)
+	if err != nil || !strings.Contains(q.HTML, "color:#112233") {
+		t.Fatalf("CONTROL FAILED: a sheet under the cap was lost or refused (%v)", err)
+	}
+	// Over the cap only AFTER the prefixes are added: 90000 selectors are about
+	// 180k tokens raw and over 500k scoped. It was dropped on the second pass and
+	// the loop then "converged" without it; it must be refused on the first.
+	_, err = assembleQuotedBody(originalWithStyle(90000, "<p>o</p>"), quoteKindForward, nil, "", "", nil, 0)
+	if !errors.Is(err, errQuoteTooLarge) {
+		t.Fatalf("a stylesheet over the token cap after scoping: err = %v, want errQuoteTooLarge", err)
+	}
+	if !strings.Contains(err.Error(), "Forward as attachment") {
+		t.Errorf("the refusal must name Forward as attachment: %q", err)
+	}
+	// And over the cap before scoping (the filter's own cap), the same.
+	if _, err = assembleQuotedBody(originalWithStyle(150000, ""), quoteKindForward, nil, "", "", nil, 0); !errors.Is(err, errQuoteTooLarge) {
+		t.Errorf("a stylesheet over the raw token cap: err = %v", err)
+	}
+}
+
+func TestAnOriginalOverTheHTMLCapIsRefusedBeforeAnyWork(t *testing.T) {
+	big := strings.Repeat("<p>filler filler filler filler</p>", maxOriginalHTMLBytes/30+10)
+	_, err := assembleQuotedBody(relatedMessage(big, "plain"), quoteKindForward, nil, "", "", nil, 0)
+	if !errors.Is(err, errQuoteTooLarge) {
+		t.Fatalf("err = %v, want errQuoteTooLarge", err)
+	}
+	// The scoped size is checked against the limit before the fixed-point and verify
+	// stages: an original that fits the HTML cap but not the message limit.
+	mid := strings.Repeat("<p>filler filler filler filler</p>", 20000)
+	if _, err := assembleQuotedBody(relatedMessage(mid, "plain"), quoteKindForward, nil, "", "", nil, 100_000); !errors.Is(err, errQuoteTooLarge) {
+		t.Errorf("over the message limit: err = %v", err)
+	}
+}
+
+// worstCaseOriginal is the most expensive original that still passes the caps: a
+// stylesheet just under the token cap after scoping, and HTML up to the byte cap.
+func worstCaseOriginal() []byte {
+	cell := "<td style=\"padding:1px\"><b><i>cell</i></b></td>"
+	rows := strings.Repeat("<tr>"+strings.Repeat(cell, 10)+"</tr>", (maxOriginalHTMLBytes-400_000)/(10*len(cell)+9))
+	return originalWithStyle(30000, "<table role=\"presentation\">"+rows+"</table>")
+}
+
+// worstCaseBudget is the time a worst-case original may take to prepare and
+// assemble. Before the caps a 7.7 MB original cost about 16 s of CPU and 15 GB of
+// allocation; at the cap it measures well under a second on a laptop, so five
+// seconds leaves room for a loaded CI runner and still fails on any quadratic
+// regression.
+const worstCaseBudget = 5 * time.Second
+
+func TestAWorstCaseOriginalAtTheCapAssemblesWithinTheBudget(t *testing.T) {
+	raw := worstCaseOriginal()
+	start := time.Now()
+	q, err := assembleQuotedBody(raw, quoteKindReply, nil, "<p>u</p>", "u", nil, 0)
+	took := time.Since(start)
+	if err != nil {
+		t.Fatalf("the worst case within the caps must assemble: %v", err)
+	}
+	t.Logf("worst case: %d bytes in, %d out, %v", len(raw), len(q.HTML), took)
+	if took > worstCaseBudget {
+		t.Errorf("took %v, budget %v", took, worstCaseBudget)
+	}
+}
+
+func BenchmarkWorstCaseOriginal(b *testing.B) {
+	raw := worstCaseOriginal()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		if _, err := assembleQuotedBody(raw, quoteKindReply, nil, "<p>u</p>", "u", nil, 0); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestAnAutosaveReusesThePreparedOriginal(t *testing.T) {
+	c := newQuoteCache(2, 1<<20, time.Minute)
+	p := &preparedOriginal{Body: "<p>x</p>"}
+	c.put("a", p)
+	if got, ok := c.get("a"); !ok || got != p {
+		t.Fatal("a second autosave must find the prepared original")
+	}
+	// Bounded: entries, bytes and age.
+	c.put("b", &preparedOriginal{Body: "b"})
+	c.put("c", &preparedOriginal{Body: "c"})
+	if _, ok := c.get("a"); ok {
+		t.Error("the least recently used entry must be evicted past the entry bound")
+	}
+	small := newQuoteCache(8, 2000, time.Minute)
+	small.put("big", &preparedOriginal{Body: strings.Repeat("x", 5000)})
+	if _, ok := small.get("big"); ok {
+		t.Error("an entry over the byte bound must not be kept")
+	}
+	old := newQuoteCache(8, 1<<20, time.Nanosecond)
+	old.put("o", p)
+	time.Sleep(time.Millisecond)
+	if _, ok := old.get("o"); ok {
+		t.Error("an entry past its age must not be served")
+	}
+	// The key follows the original's content, the kind and the attribution.
+	u, e := ulid.Make(), ulid.Make()
+	k := quoteCacheKey(u, e, []byte{1}, quoteOfReq{Kind: "reply", Attribution: []string{"a"}})
+	for name, other := range map[string]string{
+		"content":     quoteCacheKey(u, e, []byte{2}, quoteOfReq{Kind: "reply", Attribution: []string{"a"}}),
+		"kind":        quoteCacheKey(u, e, []byte{1}, quoteOfReq{Kind: "forward", Attribution: []string{"a"}}),
+		"attribution": quoteCacheKey(u, e, []byte{1}, quoteOfReq{Kind: "reply", Attribution: []string{"b"}}),
+		"user":        quoteCacheKey(ulid.Make(), e, []byte{1}, quoteOfReq{Kind: "reply", Attribution: []string{"a"}}),
+	} {
+		if other == k {
+			t.Errorf("the cache key ignores the %s", name)
+		}
+	}
+}
+
+// ── a text/plain part outside an alternative (#456) ──────────────────────────
+
+func TestAPlainPartOutsideAnAlternativeIsRenderedInDocumentOrder(t *testing.T) {
+	raw := []byte("From: a@example.com\r\nTo: b@example.net\r\nSubject: s\r\nDate: Mon, 06 Jan 2025 10:00:00 +0000\r\n" +
+		"MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"m\"\r\n\r\n" +
+		"--m\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>FIRST-HTML</p>\r\n" +
+		"--m\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSECOND <plain> & text\r\n" +
+		"--m\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>THIRD-HTML</p>\r\n--m--\r\n")
+	q, err := assembleQuotedBody(raw, quoteKindForward, nil, "", "", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i1, i2, i3 := strings.Index(q.HTML, "FIRST-HTML"), strings.Index(q.HTML, "SECOND &lt;plain&gt; &amp; text"), strings.Index(q.HTML, "THIRD-HTML")
+	if i1 < 0 || i2 < i1 || i3 < i2 {
+		t.Fatalf("the plain part must sit between the HTML parts, escaped (%d %d %d):\n%s", i1, i2, i3, q.HTML)
+	}
+	if strings.Contains(q.HTML, "<plain>") {
+		t.Error("the plain part must be escaped")
 	}
 }
