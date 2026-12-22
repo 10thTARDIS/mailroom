@@ -28,6 +28,11 @@ const DefaultTrashRetention = 30 * 24 * time.Hour
 // Store owns the database pool. The pool must connect as mailroom_app —
 // a non-owner role without BYPASSRLS, so FORCE ROW LEVEL SECURITY applies
 // to every statement issued through it.
+// Connected reports whether the store has a database behind it. A zero Store, which
+// some wiring tests build, has none. Callers that only want a best-effort read (a
+// page's language) check it so they fall back instead of dereferencing a nil pool.
+func (s *Store) Connected() bool { return s != nil && s.pool != nil }
+
 type Store struct {
 	pool *pgxpool.Pool
 	// trashRetention is stamped onto purge_after when a message is soft-deleted

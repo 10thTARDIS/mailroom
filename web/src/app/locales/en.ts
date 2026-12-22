@@ -2144,6 +2144,16 @@ export const en = {
   "settings.archive.explain":
     "When this is on, archiving a message also marks it read, and Undo puts back whatever it was before. Turn it off to archive without changing whether a message is read.",
   "settings.archive.failed": "Couldn't change this setting. Try again.",
+
+  // The language picker in Settings, under Look and feel. It appears only when the
+  // app has more than one language to offer. The language names themselves ("Deutsch")
+  // are not keys: the browser writes each in its own language. The choice is saved
+  // with the account (DeskPreferences.language), so the server's own pages and emails
+  // use it too.
+  "settings.language.legend": "Language",
+  "settings.language.auto": "Match my browser",
+  "settings.language.explain": "Also used for the sign-in and approval pages and the emails Mailroom sends you.",
+  "settings.language.failed": "Couldn't save your language. Try again.",
   // The long form of the state line's clause. True today, and the reason it is said
   // at all: a holding area suspected of losing things is worse than one that admits
   // what it does not collect.
@@ -2683,9 +2693,10 @@ export const en = {
   // The sign-in landing page. It is NOT part of this bundle — it is rendered by
   // the Go server (internal/auth/page.go), because it has to be servable to an
   // UNAUTHENTICATED visitor and every byte of this bundle sits behind the login
-  // gate. Its strings live here anyway, and internal/auth's page_test.go FAILS if
-  // the two catalogs' signin.* keys ever drift apart: a translator gets one
-  // catalog with every user-facing string in the product, front door included.
+  // gate. Its strings live here anyway, and the server reads them from a generated
+  // copy (internal/servertext/catalog.gen.json) that CI checks is current: a
+  // translator gets one catalog with every user-facing string in the product,
+  // front door included.
   "signin.title": "Sign in — Mailroom",
   "signin.tagline": "Your mail, on hardware you control.",
   "signin.heading": "Sign in",
@@ -2710,6 +2721,164 @@ export const en = {
   "signin.theme.system": "Match system",
   "signin.theme.light": "Light",
   "signin.theme.dark": "Dark",
+
+  // ---- Words the SERVER says (#298) ----
+  // The pages and emails below are rendered by the Go server, not by this bundle:
+  // the app-approval and error pages, and the device-alert email. The server reads
+  // them from a generated copy of this file (internal/servertext/catalog.gen.json,
+  // rebuilt by `npm run gen:server-catalog`; CI fails when it is stale), in the
+  // language the user saved in Settings, or else the browser's, per key, falling
+  // back to English. Only keys starting `signin.` or `server.` (and the
+  // `apiKeys.scope.*` words and the two `apiKeys.create.askFirst*` keys it shares)
+  // reach the server. Server text has no plural forms. Admin and operator output
+  // (mailroom-admin, logs, API error descriptions) stays English: docs/server-text.md.
+
+  // Pages that show an error.
+  "server.page.errorTitle": "This request cannot continue - Mailroom",
+  "server.page.errorHeading": "This request cannot continue",
+  "server.page.tooLongTitle": "Mailroom",
+  "server.page.tooLongHeading": "This request is too long to continue",
+  "server.page.tooLongBody": "Start again from the app you were connecting.",
+  "server.error.formUnreadable": "The form could not be read.",
+  "server.error.approvalInvalid": "This approval is no longer valid. Start again from the app.",
+  "server.error.approvalExpired": "This approval has expired or was already used. Start again from the app.",
+  "server.error.tooManyAttempts": "Too many failed attempts. Wait a moment and start again from the app.",
+  "server.error.fault": "Something went wrong on our side. Try again in a moment.",
+  "server.error.faultShort": "Something went wrong on our side.",
+  "server.error.pageFailed": "The page could not be shown.",
+  "server.error.returnInvalid": "The return address is not valid.",
+  // {name} is the name of a query parameter that appeared twice, such as "scope".
+  "server.error.repeatsParam": "The request repeats a parameter ({name}), so it cannot be trusted.",
+  "server.error.otherAccount": "This application is registered to a different account.",
+  "server.error.returnNotRegistered":
+    "The address this application asked to be sent back to is not one it registered, so the request was refused.",
+  "server.error.providerIncomplete":
+    "Signing in with your provider did not finish, so this device cannot be approved. Start again from the app.",
+  "server.error.clientNotRegistered": "This application is not registered.",
+  "server.error.clientMissing": "The application did not say who it is (client_id is missing).",
+  // {why} is a short technical reason in English (a malformed web address); it is not translated.
+  "server.error.clientUnverifiedWhy": "This application could not be verified: {why}.",
+  "server.error.clientUnverified": "This application could not be verified, so it cannot be approved.",
+  "server.error.clientRateLimited": "Too many applications were checked in a short time. Wait a moment and try again.",
+  "server.error.clientPinChanged":
+    "This application's registered return addresses no longer match what the operator approved, so it cannot be approved.",
+
+  // The approval page for an app that asks for scopes (AI tools and other apps).
+  "server.consent.title": "Approve an app - Mailroom",
+  // {client} is the app's name, shown as the app gave it.
+  "server.consent.heading": "Approve {client}?",
+  "server.consent.verified": "{client} from {host} wants to use your mail.",
+  "server.consent.manual": "{client} is an app you registered yourself.",
+  "server.consent.unverified": "{client} wants to use your mail.",
+  "server.consent.unverifiedNote": "Name given by the app, not verified.",
+  // {host} is where the person is sent after deciding.
+  "server.consent.redirect": "After you decide, you are sent back to {host}.",
+  "server.consent.loopback":
+    "This app receives the approval on this computer. Approve only if you started this from an app you trust.",
+  // {new} is the word shown as a badge beside a newly requested scope: server.consent.newBadge.
+  "server.consent.reauth":
+    "This app is already connected. The settings below are its current ones; scopes marked {new} are newly requested.",
+  "server.consent.newBadge": "new",
+  "server.consent.newTag": "(new)",
+  "server.consent.alsoAllow": "Also allow",
+  "server.consent.alsoAllowHint": "The app did not ask for these. Tick any you want it to have.",
+  "server.consent.groupRead": "What it may read",
+  "server.consent.groupReadHint": "Looking only; nothing is changed.",
+  "server.consent.groupChange": "What it may change",
+  "server.consent.groupChangeHint": "Changes your mail, labels and contacts, but never sends or deletes.",
+  "server.consent.groupDestructive": "Sending and deleting",
+  "server.consent.groupDestructiveHint":
+    "These have the most effect, so each can wait for your approval before it happens.",
+  "server.consent.ackLegend": "Sending and deleting together",
+  "server.consent.ackHelp":
+    "Only needed if you allow both sending and deleting. An app with both can mail anyone as you and then remove the trace.",
+  // {phrase} is the words to type, server.consent.ackPhrase. Typing the English words is also accepted.
+  "server.consent.ackLabel": "To allow both, type: {phrase}",
+  "server.consent.ackPhrase": "send and delete",
+  // {scopes} is a list of scope names such as mail:read, which are never translated.
+  "server.consent.unavailable": "Asked for, but not available here: {scopes}",
+  "server.consent.accountsLegend": "Which accounts",
+  "server.consent.accountsAll": "Every account",
+  "server.consent.accountsSome": "Only these accounts",
+  "server.consent.limitsLegend": "Limits",
+  "server.consent.rate": "Calls per minute",
+  "server.consent.budget": "Calls per 24 hours",
+  // {max} is the largest number the field takes.
+  "server.consent.range": "1 to {max}.",
+  "server.consent.suspend": "Suspend the app automatically if it misbehaves",
+  "server.consent.approve": "Approve",
+  "server.consent.deny": "Deny",
+  "server.consent.scopeNotRequested": "That scope was not part of the request: {scope}.",
+  "server.consent.chooseOne": "Choose at least one thing the app may do.",
+  "server.consent.chooseAccountsFromList": "Choose the accounts from the list.",
+  "server.consent.chooseAnAccount": "Choose at least one account, or allow all of them.",
+  "server.consent.rateNumber": "Calls per minute must be a number.",
+  "server.consent.budgetNumber": "Calls per day must be a number.",
+  "server.consent.ackRequired": "To allow both sending and deleting, type: {phrase}",
+
+  // The approval page for signing in one of Mailroom's own apps on a device.
+  "server.app.title": "Sign in an app - Mailroom",
+  "server.app.heading": "Sign in {client} on this device?",
+  "server.app.lead": "{client} asks to sign in to your Mailroom.",
+  "server.app.factApp": "App",
+  "server.app.factPublisher": "Published by",
+  "server.app.publisherChecked": "(checked: this site publishes the app's details)",
+  "server.app.factDevice": "Device",
+  "server.app.deviceNote": "(name given by the app)",
+  "server.app.factKind": "Kind of device",
+  "server.app.factAfter": "After you decide",
+  "server.app.after": "You go back to {where}",
+  "server.app.allowsHeading": "What signing in allows",
+  "server.app.allowsLead":
+    "This app will be signed in as you on this device, with access to your mail, until you sign it out.",
+  "server.app.allowsDo": "It can read, organize, send and delete your mail.",
+  "server.app.allowsNot":
+    "It cannot create AI-tool keys, change your server filters, auto-reply or sending addresses, manage your private keys, or sign out your other devices.",
+  "server.app.allowsSignOut":
+    "You can sign it out at any time in Settings, under Signed-in devices. It stops working at once.",
+  "server.app.warn":
+    "Only continue if you started signing in on your own device just now. If you did not, choose Deny.",
+  "server.app.approve": "Sign in this device",
+  "server.app.deny": "Deny",
+  // Product and platform names, kept as the platforms write them.
+  "server.app.platform.ios": "iOS",
+  "server.app.platform.android": "Android",
+  "server.app.platform.macos": "macOS",
+  "server.app.platform.windows": "Windows",
+  "server.app.platform.linux": "Linux",
+  "server.app.platform.unlisted": "another system",
+
+  // The email and push notification about a signed-in device (device alerts).
+  // {app} is the app's verified name, or "An app" when it is not known.
+  // {device} is server.deviceAlert.deviceClause, or nothing.
+  // The device name is the app's own words, so it never appears in a subject or title.
+  "server.deviceAlert.anApp": "An app",
+  // {name} is the device name in quotation marks, as the app named it.
+  "server.deviceAlert.deviceClause": " on the device called {name} (name given by the app)",
+  "server.deviceAlert.subjectPrefix": "Mailroom: {text}",
+  "server.deviceAlert.check":
+    "You can see and sign out every signed-in device in Mailroom: Settings, Signed-in devices.",
+  "server.deviceAlert.signIn.title": "A new device signed in",
+  "server.deviceAlert.signIn.subject": "{app} was signed in",
+  "server.deviceAlert.signIn.p1": "{app} was signed in to your Mailroom{device}.",
+  "server.deviceAlert.signIn.p2":
+    "If this was you, there is nothing to do. If it was not, sign it out now and change your password with your sign-in provider.",
+  "server.deviceAlert.safety.title": "An app was signed out for your safety",
+  "server.deviceAlert.safety.subject": "{app} was signed out for your safety",
+  "server.deviceAlert.reuse.p1": "{app}{device} was signed out because an old sign-in token for it was used again.",
+  "server.deviceAlert.reuse.p2":
+    "If you did not just sign it in again yourself, someone may have copied it. Sign in again from the app, and check your signed-in devices.",
+  "server.deviceAlert.replay.p1": "{app}{device} was signed out because its sign-in code was used twice.",
+  "server.deviceAlert.replay.p2":
+    "Sign in again from the app. If you did not start a sign-in just now, check your signed-in devices.",
+  "server.deviceAlert.dpop.p1":
+    "{app}{device} was signed out because its sign-in token was used without the device's own key, which is what a copied token looks like.",
+  "server.deviceAlert.dpop.p2":
+    "Sign in again from the app. If you did not just reinstall or restore the app, check your signed-in devices.",
+  "server.deviceAlert.refused.title": "An app was signed out",
+  "server.deviceAlert.refused.subject": "{app} was signed out",
+  "server.deviceAlert.refused.p1": "{app}{device} was signed out because your sign-in provider ended the session.",
+  "server.deviceAlert.refused.p2": "Sign in again from the app if you still use it.",
 
   // ---- T0 rules (#155) ----
   "rules.title": "Rules",

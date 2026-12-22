@@ -49,3 +49,27 @@ func TestDeskPreferencesReadReceiptPolicyRejectsOtherValues(t *testing.T) {
 		}
 	}
 }
+
+// language (#298) takes a well-formed BCP 47 tag, "pseudo" or null, validated before
+// the store is touched (a nil tx panics if validation is skipped).
+func TestDeskPreferencesLanguageRejectsOtherValues(t *testing.T) {
+	for _, raw := range []string{
+		`{"language":"english"}`,
+		`{"language":"pt_BR"}`,
+		`{"language":""}`,
+		`{"language":"en-"}`,
+		`{"language":7}`,
+		`{"language":true}`,
+		`{"language":["de"]}`,
+		`{"language":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
+	} {
+		serr := updateDeskPreferences(context.Background(), nil, json.RawMessage(raw))
+		if serr == nil {
+			t.Errorf("%s: accepted, want invalidProperties", raw)
+			continue
+		}
+		if serr.Type != setInvalidProps || len(serr.Properties) != 1 || serr.Properties[0] != "language" {
+			t.Errorf("%s: got %+v, want invalidProperties naming language", raw, serr)
+		}
+	}
+}

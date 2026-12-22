@@ -389,7 +389,7 @@ func (s *Server) resolveApp(ctx context.Context, entry AppClient, allowFetch fun
 	allowCustom := s.apps.customScheme[entry.ID]
 	check := func(d appDocument) (Client, error) {
 		if entry.PinSHA256 != "" && RedirectsPin(d.RedirectURIs) != entry.PinSHA256 {
-			return Client{}, errClient{"This application's registered return addresses no longer match what the operator approved, so it cannot be approved."}
+			return Client{}, errClient{key: "server.error.clientPinChanged"}
 		}
 		return Client{ID: entry.ID, Name: d.Name, Kind: store.OAuthClientCIMD, Class: store.OAuthClassApp, RedirectURIs: d.RedirectURIs}, nil
 	}
@@ -402,7 +402,7 @@ func (s *Server) resolveApp(ctx context.Context, entry AppClient, allowFetch fun
 		}
 	}
 	if allowFetch != nil && !allowFetch() {
-		return Client{}, errClient{"Too many applications were checked in a short time. Wait a moment and try again."}
+		return Client{}, errClient{key: "server.error.clientRateLimited"}
 	}
 	return s.fetchApp(ctx, entry, allowCustom, check)
 }
@@ -416,7 +416,7 @@ func (s *Server) fetchApp(ctx context.Context, entry AppClient, allowCustom bool
 	}
 	if err != nil {
 		s.log.InfoContext(ctx, "oauth: first-party client metadata refused", "client_id_host", hostOf(entry.ID), "err", err)
-		return Client{}, errClient{"This application's identity could not be verified, so it cannot be approved."}
+		return Client{}, errClient{key: "server.error.clientUnverified"}
 	}
 	// Seed the comparison from the last document seen by ANY process (the cache,
 	// under "<client_id>#last": a client_id never contains '#'), so a change made
@@ -478,7 +478,7 @@ func (s *Server) RefreshAppClients(ctx context.Context) (fetched, refused int) {
 		entry := s.apps.byID[id]
 		if _, err := s.fetchApp(ctx, entry, s.apps.customScheme[id], func(d appDocument) (Client, error) {
 			if entry.PinSHA256 != "" && RedirectsPin(d.RedirectURIs) != entry.PinSHA256 {
-				return Client{}, errClient{"pin"}
+				return Client{}, errClient{key: "server.error.clientPinChanged"}
 			}
 			return Client{}, nil
 		}); err != nil {

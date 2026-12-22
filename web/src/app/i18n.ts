@@ -13,7 +13,8 @@
 //   localeCheck.ts  what CI checks of a catalog against English.
 //
 // The locale is chosen by negotiateLocale: the user's setting, then the browser's
-// languages, then English.
+// languages, then English. The setting is DeskPreferences.language, which syncs
+// across devices (applyLanguageSetting); until it has loaded the browser decides.
 
 import { en } from "./locales/en";
 import { pseudoCatalog } from "./pseudoLocale";
@@ -42,6 +43,23 @@ let active = "en";
 // is what the app used before locales existed, so English output is unchanged.
 let formatTag: string | undefined;
 
+// Components read t() while rendering and do not subscribe to anything, so a
+// language change has to be announced for the app to draw itself again. The
+// version moves whenever the active language or its formatting tag does.
+let version = 0;
+const listeners = new Set<() => void>();
+
+/** For useSyncExternalStore: call back when the active language changes. */
+export function subscribeLocale(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** A number that changes whenever the active language does. */
+export function localeVersion(): number {
+  return version;
+}
+
 /** Switch to a locale whose catalog is already loaded (English and the pseudo-locale always are). */
 export function setLocale(locale: string, tag?: string): void {
   if (locale === PSEUDO_LOCALE && !catalogs[locale]) catalogs[locale] = pseudoCatalog(en as Catalog);
@@ -49,8 +67,13 @@ export function setLocale(locale: string, tag?: string): void {
   // A tag reaches here from the page address or storage; an invalid one would make
   // every Intl formatter throw (a RangeError on each render), so it is dropped.
   tag = tag === undefined ? undefined : canonicalTag(tag);
+  const before = `${active}|${formatTag}`;
   active = locale;
   formatTag = locale === "en" ? tag : locale === PSEUDO_LOCALE ? "en" : (tag ?? locale);
+  if (`${active}|${formatTag}` !== before) {
+    version += 1;
+    listeners.forEach((l) => l());
+  }
   if (typeof document !== "undefined") {
     document.documentElement.lang = locale === PSEUDO_LOCALE ? "en" : (tag ?? locale);
   }
@@ -125,14 +148,17 @@ export function canonicalTag(tag: string): string | undefined {
   }
 }
 
-// TODO(#298, #300): the language preference is not a synced per-user setting yet.
-// Until it is, it is read from this device only. Replace this one function with the
-// synced read; nothing else changes.
-function storedLocaleSetting(): string | null {
+/** Locales a person can choose between: the real ones, never the development pseudo-locale. */
+export function pickableLocales(available: readonly string[] = availableLocales()): string[] {
+  return available.filter((l) => l !== PSEUDO_LOCALE);
+}
+
+/** A language's own name ("Deutsch"), for the picker. Falls back to the tag. */
+export function languageName(tag: string): string {
   try {
-    return globalThis.localStorage?.getItem("mailroom.locale") ?? null;
+    return new Intl.DisplayNames([tag], { type: "language" }).of(tag) ?? tag;
   } catch {
-    return null;
+    return tag;
   }
 }
 
@@ -143,13 +169,43 @@ function devLocaleFlag(search: string): string | null {
   return q.get("locale");
 }
 
-/** Negotiate and load the locale at startup. English needs no load. */
+function browserLanguages(): readonly string[] {
+  return typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
+}
+
+function pageSearch(): string {
+  return typeof location === "undefined" ? "" : location.search;
+}
+
+/**
+ * Negotiate and load the locale at startup. The user's saved language is not known
+ * yet (it comes with the desk preferences, after sign-in), so only the page address
+ * flag and the browser decide here; applyLanguageSetting corrects it once it has loaded.
+ * English needs no load.
+ */
 export async function initLocale(): Promise<string> {
-  const search = typeof location === "undefined" ? "" : location.search;
-  const browser = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
-  const { locale, tag } = negotiateLocale(devLocaleFlag(search) ?? storedLocaleSetting(), browser);
+  const { locale, tag } = negotiateLocale(devLocaleFlag(pageSearch()), browserLanguages());
   if (locale !== "en" || tag !== "en") await loadLocale(locale, tag);
   return active;
+}
+
+/**
+ * Apply the user's saved language (DeskPreferences.language: a BCP 47 tag, "pseudo",
+ * or null/undefined for "follow the browser"). The development flag on the page
+ * address still wins, so `?pseudo` works for a person with a saved language. Returns
+ * whether the active language changed. A language this build has no file for falls
+ * through to the browser's, then English, like any other unavailable setting.
+ */
+export async function applyLanguageSetting(
+  setting: string | null | undefined,
+  available: readonly string[] = availableLocales(),
+): Promise<boolean> {
+  const { locale, tag } = negotiateLocale(devLocaleFlag(pageSearch()) ?? setting, browserLanguages(), available);
+  const before = `${active}|${formatTag}`;
+  // Plain English with nothing asked for keeps the browser's own formatting
+  // (formatTag undefined), exactly as before there were locales.
+  if (!(await loadLocale(locale, locale === "en" && tag === "en" ? undefined : tag))) return false;
+  return `${active}|${formatTag}` !== before;
 }
 
 const pluralRules = new Map<string, Intl.PluralRules>();
