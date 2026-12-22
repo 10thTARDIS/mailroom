@@ -1471,14 +1471,16 @@ const SURFACES = [
     },
   },
   {
-    // A REPLY QUOTING A REAL ESP NEWSLETTER WITH ITS FORMATTING (ADR-051 beta 5,
-    // #92). The fixture newsletter is 640 px of nested presentation tables, a
-    // remote logo, a 1x1 tracking pixel and an inline hero picture, which is the
-    // shape of mail a reply is most often made to. The plain "compose" surface
-    // has an empty body, so on its own it would pass for a quote that violated
-    // every rule. Not typed in and not saved (a draft would thread onto the
-    // newsletter and every later surface would measure two messages): the save
-    // is checked by quotedReplyCarry, last.
+    // A REPLY TO A REAL ESP NEWSLETTER, THE ORIGINAL KEPT AS IT ARRIVED (ADR-051
+    // section 8, #456). The fixture newsletter is 640 px of nested presentation
+    // tables, a remote logo, a 1x1 tracking pixel and an inline hero picture, which
+    // is the shape of mail a reply is most often made to. The editor holds only the
+    // user's text; below it the original is a read-only preview in the reader's own
+    // frame, with Remove the original. This surface measures that composer (axe AA
+    // and AAA, light and dark, run on it by the loop around every surface). Not
+    // typed in and not saved (a draft would thread onto the newsletter and every
+    // later surface would measure two messages): the save is checked by
+    // quotedReplyCarry, last.
     name: "compose-reply-quoted-newsletter",
     async open(page) {
       await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
@@ -1487,8 +1489,11 @@ const SURFACES = [
       await waitForQuote(page);
     },
     async after(page) {
-      const bad = await quoteChecks(page, "section.compose .editor-surface");
-      if (bad.length) throw new Fail(33, "COMPOSER quote of the newsletter: " + bad.join("; "));
+      const bad = [
+        ...(await quoteChecks(page, "section.compose .editor-surface")),
+        ...(await previewChecks(page, null)),
+      ];
+      if (bad.length) throw new Fail(33, "COMPOSER original of the newsletter: " + bad.join("; "));
       tally.quote += 1;
     },
   },
@@ -6778,53 +6783,176 @@ function phoneWidthProbe(limit) {
 }
 
 /**
- * THE QUOTE OF THE FIXTURE NEWSLETTER, waited for and checked (ADR-051 beta 5).
- * The reply composer has no new control; what is new is the document, so what is
- * measured is the document: the original's headings and words are there, inside a
- * blockquote; no layout table was left behind (every table in the fixture is
- * presentational); the remote logo is a note and not a picture, and the tracking
- * pixel is nothing; the hero, which the message itself carries, is kept; and
- * nothing in the surface points at the newsletter's hosts.
+ * THE ORIGINAL OF THE FIXTURE NEWSLETTER, waited for and checked (ADR-051 section
+ * 8, #456). A reply never alters the original: the EDITOR holds only the user's
+ * text (no blockquote, none of the newsletter's words, no table, no picture), and
+ * the original is a read-only PREVIEW below it, in the reader's own sandboxed
+ * frame, with a Remove the original button.
  */
 const QUOTE_HOST = "theatre.example.com";
+const NEWSLETTER_WORDS = ["Six productions", "October", "November", "Choose your seats", "Grand Theatre"];
 async function waitForQuote(page) {
-  await until("the reply's quote of the newsletter is in the editor", 30000, () =>
+  await until("the reply's preview of the newsletter is shown below the editor", 30000, () =>
     page.evaluate(() => {
-      const el = document.querySelector("section.compose .editor-surface blockquote");
-      return !!el && el.textContent.indexOf("Six productions") >= 0;
+      const f = document.querySelector("section.compose section.compose-original iframe.message-html");
+      return !!f && (f.getAttribute("srcdoc") || "").indexOf("Six productions") >= 0;
     }),
   33);
 }
+
+/** ASSERTION 1: the editor holds only the user's text. */
 async function quoteChecks(page, rootSelector) {
-  return page.evaluate((root, host) => {
+  return page.evaluate((root, words) => {
     const bad = [];
     const el = document.querySelector(root);
     if (!el) return ["no " + root];
-    const q = el.querySelector("blockquote");
-    if (!q) return ["the reply has no blockquote"];
-    const text = q.textContent;
-    for (const want of ["Six productions", "October", "November", "Choose your seats", "[picture not included]"]) {
-      if (text.indexOf(want) < 0) bad.push("the quote lacks " + JSON.stringify(want));
+    if (el.querySelector("blockquote")) bad.push("the editor holds a blockquote");
+    const text = el.textContent;
+    for (const w of words) if (text.indexOf(w) >= 0) bad.push("the editor holds the newsletter's words (" + JSON.stringify(w) + ")");
+    if (el.querySelector("table")) bad.push("the editor holds a table");
+    if (el.querySelector("img:not(.ProseMirror-separator)")) bad.push("the editor holds a picture");
+    return bad;
+  }, rootSelector, NEWSLETTER_WORDS);
+}
+
+/** ASSERTIONS 2 and 3 (the preview and the button). readerSandbox is the sandbox
+ * of the READER's frame in this run, or null to skip the comparison. */
+async function previewChecks(page, readerSandbox) {
+  return page.evaluate((words, readerSb) => {
+    const bad = [];
+    const sec = document.querySelector("section.compose section.compose-original");
+    if (!sec) return ["there is no preview of the original below the editor"];
+    if (sec.closest(".editor-surface")) bad.push("the preview is inside the editor");
+    const label = sec.getAttribute("aria-label") || "";
+    if (!label.trim()) bad.push("the preview has no label");
+    const frames = sec.querySelectorAll("iframe");
+    if (frames.length !== 1) bad.push("the preview has " + frames.length + " frames, want exactly one");
+    const f = frames[0];
+    if (f) {
+      if (!f.classList.contains("message-html")) bad.push("the preview frame is not the reader's frame (class message-html)");
+      if (!(f.getAttribute("title") || "").trim()) bad.push("the preview frame has no title");
+      const sb = f.getAttribute("sandbox");
+      if (sb === null) bad.push("the preview frame has no sandbox");
+      else if (readerSb !== null && sb !== readerSb) bad.push("the preview's sandbox differs from the reader's: " + JSON.stringify(sb) + " vs " + JSON.stringify(readerSb));
+      const doc = f.getAttribute("srcdoc") || "";
+      for (const w of words.slice(0, 4)) if (doc.indexOf(w) < 0) bad.push("the newsletter's words are not in the preview (" + JSON.stringify(w) + ")");
+      // Remote pictures are parked, as in the reader: none is a live src.
+      if (/<img[^>]+\ssrc="https?:/i.test(doc)) bad.push("the preview frame has a remote picture that is not parked");
     }
-    if (el.querySelector("table")) bad.push("a layout table was left in the quote");
-    const imgs = [...el.querySelectorAll("img:not(.ProseMirror-separator)")];
-    const srcs = imgs.map((i) => i.getAttribute("src") || "");
-    // The live DOM shows the message's own picture as a data: URL (the document
-    // itself says cid:, which the saved-draft check below reads). A cid: src or a
-    // remote one in the live DOM is wrong: the CSP refuses the first, the second leaks.
-    if (!srcs.some((x) => /^data:image\//i.test(x))) bad.push("the message's own hero picture is not shown (" + JSON.stringify(srcs.map((x) => x.slice(0, 20))) + ")");
-    for (const x of srcs) if (!/^data:image\//i.test(x)) bad.push("a picture that is not the message's own: " + x.slice(0, 80));
-    const markup = new XMLSerializer().serializeToString(el);
-    if (markup.indexOf(host) >= 0 && !/href="https:\/\/news\.theatre/.test(markup)) bad.push("the surface names " + host + " somewhere other than a link");
-    if (/data-mailroom|\/jmap\/proxy\//.test(markup)) bad.push("a parked or proxied picture reached the editor");
-    for (const e of el.querySelectorAll("*")) {
-      for (const a of e.attributes) {
-        if (/^on/i.test(a.name)) bad.push("handler attribute " + a.name);
-        if ((a.name === "src" || a.name === "href") && /^javascript:/i.test(a.value)) bad.push("javascript: URL");
-      }
+    if (sec.querySelector("input, textarea, [contenteditable='true']")) bad.push("the preview is editable");
+    const btn = [...sec.querySelectorAll("button")].find((b) => b.textContent.trim() === "Remove the original");
+    if (!btn) bad.push("there is no Remove the original button");
+    else {
+      const name = (btn.getAttribute("aria-label") || btn.textContent).trim();
+      if (name !== btn.textContent.trim()) bad.push("the button's name " + JSON.stringify(name) + " differs from its text");
+      if (btn.disabled || btn.tabIndex < 0) bad.push("the button is not keyboard-reachable (disabled or tabindex<0)");
     }
     return bad;
-  }, rootSelector, QUOTE_HOST);
+  }, NEWSLETTER_WORDS, readerSandbox);
+}
+
+/** ASSERTION 3, the keyboard half: Tab from the editor reaches the button (within
+ * a bounded number of presses), and returns the button's text. */
+async function tabToRemoveOriginal(page) {
+  await page.focus("section.compose .editor-surface");
+  for (let i = 0; i < 80; i += 1) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate(() => {
+      const a = document.activeElement;
+      return a && a.closest("section.compose-original") ? (a.textContent || "").trim() : "";
+    });
+    if (at) return at;
+  }
+  return "";
+}
+
+/** MIME, just enough to read a draft's raw bytes: leaf parts with their type,
+ * Content-ID, disposition and decoded text (quoted-printable and base64). */
+function mimeLeaves(raw) {
+  const split = (t) => {
+    const m = /\r?\n\r?\n/.exec(t);
+    return m ? [t.slice(0, m.index), t.slice(m.index + m[0].length)] : [t, ""];
+  };
+  const header = (h, name) => {
+    const m = new RegExp("^" + name + ":[ \\t]*((?:.*(?:\\r?\\n[ \\t].*)*))", "im").exec(h);
+    return m ? m[1].replace(/\r?\n[ \t]+/g, " ").trim() : "";
+  };
+  const out = [];
+  const walk = (t) => {
+    const [h, body] = split(t);
+    const ct = header(h, "Content-Type") || "text/plain";
+    const b = /boundary="?([^";\s]+)"?/i.exec(ct);
+    if (/^multipart\//i.test(ct) && b) {
+      for (const part of body.split("--" + b[1]).slice(1)) {
+        if (/^--/.test(part)) break;
+        walk(part.replace(/^\r?\n/, ""));
+      }
+      return;
+    }
+    const cte = header(h, "Content-Transfer-Encoding").toLowerCase();
+    let text = body;
+    if (cte === "quoted-printable") {
+      text = body
+        .replace(/=\r?\n/g, "")
+        .replace(/=([0-9A-F]{2})/gi, (_, x) => String.fromCharCode(parseInt(x, 16)));
+      text = Buffer.from(text, "latin1").toString("utf8");
+    } else if (cte === "base64") {
+      text = Buffer.from(body.replace(/\s+/g, ""), "base64").toString("latin1");
+    }
+    out.push({
+      type: ct.split(";")[0].trim().toLowerCase(),
+      cid: header(h, "Content-ID").replace(/[<>]/g, ""),
+      disposition: header(h, "Content-Disposition").split(";")[0].trim().toLowerCase(),
+      text,
+    });
+  };
+  walk(raw);
+  return out;
+}
+
+/** ASSERTION 4: what the server stored for the saved reply. `html` is the draft's
+ * text/html part, `leaves` its parts. */
+function draftChecks(html, leaves, userText) {
+  const bad = [];
+  const MARK = "data-mailroom-original";
+  const marks = html.split(MARK + "=").length - 1;
+  if (marks !== 1) bad.push(marks + " original wrappers, want exactly one");
+  const mi = html.indexOf("<div " + MARK + "=");
+  if (mi < 0) return bad.concat(["no wrapper div"]);
+  const before = html.slice(0, mi);
+  if (before.indexOf(userText) < 0) bad.push("the user's text is not first (before the wrapper)");
+  for (const w of NEWSLETTER_WORDS) if (before.indexOf(w) >= 0) bad.push("the newsletter's words are before the wrapper");
+  const wrapper = html.slice(mi);
+  const att = /^<div [^>]*>\s*<p>([^<]*(?:<br>[^<]*)*)<\/p>/.exec(wrapper);
+  if (!att) bad.push("the attribution paragraph does not follow the wrapper's opening tag");
+  else if (!/Grand Theatre|updates@news\.theatre\.example\.com/.test(att[1])) bad.push("the attribution does not name the sender: " + att[1].slice(0, 80));
+  const cls = wrapper.split('class="mailroom-original-body"').length - 1;
+  if (cls !== 1) bad.push(cls + " containers with class mailroom-original-body, want exactly one");
+  const ci = wrapper.indexOf('class="mailroom-original-body"');
+  if (ci >= 0 && att && ci < wrapper.indexOf("</p>")) bad.push("the container comes before the attribution");
+  const box = ci >= 0 ? wrapper.slice(ci) : "";
+  const tables = (box.match(/<table/g) || []).length;
+  if (tables < 4) bad.push("the layout tables were not kept (" + tables + " of 4)");
+  if ((box.match(/role="presentation"/g) || []).length < 4) bad.push("the tables lost role=presentation");
+  if (box.indexOf('src="https://news.theatre.example.com/img/logo-640.png"') < 0) bad.push("the remote logo's src is not the original's address as written");
+  if (box.indexOf('src="cid:hero-autumn@news.theatre.example.com"') < 0) bad.push("the hero is not a cid: picture");
+  if (!leaves.some((l) => l.cid === "hero-autumn@news.theatre.example.com" && l.disposition === "inline" && l.type === "image/png" && l.text.length > 0)) {
+    bad.push("the hero's inline part is not in the message");
+  }
+  if (box.indexOf('src="https://t.news.theatre.example.com/open/8f3a2c91d7e04b6aa1c3.gif"') < 0) bad.push("the tracking pixel was not kept");
+  const styles = [...box.matchAll(/<style>([\s\S]*?)<\/style>/g)];
+  if (!styles.length) bad.push("the original's <style> block is gone");
+  for (const m of styles) {
+    for (const rule of m[1].replace(/\/\*[\s\S]*?\*\//g, "").split("}")) {
+      const sel = rule.split("{")[0];
+      if (!rule.includes("{")) continue;
+      for (const one of sel.split(",")) {
+        if (!one.trim().startsWith(".mailroom-original-body")) bad.push("a selector is not scoped: " + JSON.stringify(one.trim()));
+      }
+    }
+  }
+  if (/data-mailroom-remote|\/jmap\/proxy\//.test(html)) bad.push("a parked or proxied picture is in the saved HTML");
+  return bad;
 }
 
 /** Waits until `count` pictures in the composer's editor are DRAWN (a decoded
@@ -6851,20 +6979,26 @@ function picturesDrawn(page, root, count) {
 }
 
 /**
- * A REPLY TO THE NEWSLETTER, SAVED (ADR-051 beta 5, #92), against the real server.
- * What jsdom cannot say: that the server ACCEPTS the original's own inline picture
- * as an attachment of the reply (a blob of another message of the same account),
- * and that what is saved is the formatted quote with nothing from the web in it.
+ * A REPLY TO THE NEWSLETTER, SAVED (ADR-051 section 8, #456), against the real
+ * server. What jsdom cannot say: that the server builds the original into the
+ * saved draft from its own stored bytes, intact, and that nothing leaves Mailroom.
  *
- *   1. open the reply, wait for the quote, with a CSP listener and a request
- *      listener (the newsletter's host) armed before the page loads;
- *   2. type one character, and require the first autosave to land;
- *   3. read what was sent and what came back: the create names the hero as an
- *      INLINE attachment with its cid, the server created it (no notCreated), and
- *      the draft read back lists that part; the saved HTML holds the quote's text
- *      and no table, no remote picture, no proxy path;
- *   4. discard it and wait for the destroy, so nothing later sees the draft;
- *   5. the checks above can fail: the same function on a planted document, and a
+ *   1. read the READER's frame sandbox on the newsletter, then open the reply with
+ *      a CSP listener and a request listener armed before the page loads;
+ *   2. the editor holds only the user's text; the preview below it is the reader's
+ *      frame, with exactly the reader's sandbox, and has Remove the original, which
+ *      Tab reaches and whose name is its text;
+ *   3. type one character, and require the first autosave to land: the create
+ *      names the original (quoteOf) and carries none of it;
+ *   4. read the stored draft back (Email/get, and its raw bytes through the
+ *      download route): the user's text, then ONE wrapper with the attribution,
+ *      then the container, with the tables, the remote logo as written, the cid
+ *      hero and its inline part, the tracking pixel, every selector scoped, and
+ *      nothing parked or proxied;
+ *   5. Remove the original with the keyboard: the preview goes, and the next save
+ *      names nothing and holds no wrapper;
+ *   6. discard it and wait for the destroy, so nothing later sees the draft;
+ *   7. the checks above can fail: the same functions on planted documents, and a
  *      request to the newsletter's host put into the page, are both seen.
  *
  * Last in the run, because a draft in the newsletter's thread would change what
@@ -6876,10 +7010,9 @@ async function quotedReplyCarry(page) {
   };
   const requested = [];
   const onRequest = (req) => {
-    // Only a fetch over the network counts: the cid: picture's own (refused) attempt
-    // is reported by the browser as a request too, and names the newsletter's id.
-    // Any network fetch that leaves Mailroom's own origin counts, not only one to the
-    // newsletter's host: compared as parsed origins, never as substrings.
+    // Only a fetch over the network counts. Any network fetch that leaves
+    // Mailroom's own origin counts, not only one to the newsletter's host:
+    // compared as parsed origins, never as substrings.
     if (!/^https?:/i.test(req.url())) return;
     let origin = "";
     try {
@@ -6896,56 +7029,62 @@ async function quotedReplyCarry(page) {
       window.__cspQuote.push(e.effectiveDirective + " " + e.blockedURI + " " + e.sourceFile);
     });
   });
+  const createWith = (test) =>
+    page.waitForResponse(
+      (r) => {
+        const d = r.request().postData() || "";
+        return r.request().method() === "POST" && /"Email\/set"/.test(d) && /"create"/.test(d) && test(d);
+      },
+      { timeout: 40000 },
+    );
+  const createOf = (res) => {
+    const sent = JSON.parse(res.request().postData() || "{}");
+    const call = (sent.methodCalls || []).find((c) => c[0] === "Email/set" && c[1] && c[1].create);
+    return call ? Object.values(call[1].create)[0] : null;
+  };
   try {
+    // The READER's frame, in this same run: the sandbox the preview must equal.
+    await load(page, "#/all?m=" + FIX.newsletter.id);
+    await waitForSelectorD(page, "iframe.message-html", { timeout: 30000 });
+    const readerSandbox = await page.evaluate(() => document.querySelector("iframe.message-html").getAttribute("sandbox"));
+    if (!readerSandbox) fail("the reader's frame has no sandbox to compare with");
+
     await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
     await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
     await waitForEditor(page);
     await waitForQuote(page);
-    const bad = await quoteChecks(page, "section.compose .editor-surface");
-    if (bad.length) fail("the reply's quote: " + bad.join("; "));
+    const bad = [...(await quoteChecks(page, "section.compose .editor-surface")), ...(await previewChecks(page, readerSandbox))];
+    if (bad.length) fail("the reply: " + bad.join("; "));
+    // Keyboard: Tab from the editor reaches Remove the original.
+    const reached = await tabToRemoveOriginal(page);
+    if (reached !== "Remove the original") fail("Tab from the editor did not reach Remove the original (reached " + JSON.stringify(reached) + ")");
 
-    const saved = page.waitForResponse(
-      (r) => r.request().method() === "POST" && /"Email\/set"/.test(r.request().postData() || "") && /"create"/.test(r.request().postData() || ""),
-      { timeout: 30000 },
-    );
-    // Not a click: the hero is now DRAWN, so a click in the middle of the surface
-    // lands on the picture and selects it, and typing would replace it. Focus the
-    // surface and go to the end of the document instead.
+    const saved = createWith(() => true);
+    // The hero is not in the editor any more, so a click is safe, but go to the end
+    // of the document by keyboard all the same.
     await page.focus("section.compose .editor-surface");
     await page.keyboard.down("Control");
     await page.keyboard.press("End");
     await page.keyboard.up("Control");
     await page.keyboard.type("x");
     const res = await saved;
-    const sent = JSON.parse(res.request().postData() || "{}");
-    const call = (sent.methodCalls || []).find((c) => c[0] === "Email/set" && c[1] && c[1].create);
-    const created = call ? Object.values(call[1].create)[0] : null;
+    const created = createOf(res);
     if (!created) fail("the autosave carried no create: " + (res.request().postData() || "").slice(0, 300));
-    const attachments = created.attachments || [];
-    const hero = attachments.find((a) => a.cid && a.cid.indexOf("hero-autumn@") === 0);
-    if (!hero || hero.disposition !== "inline" || !hero.blobId) {
-      fail("the draft does not carry the hero as an inline attachment: " + JSON.stringify(attachments));
+    if (!created.quoteOf || created.quoteOf.emailId !== FIX.newsletter.id || created.quoteOf.kind !== "reply") {
+      fail("the create does not name the original: " + JSON.stringify(created.quoteOf));
     }
-    if (attachments.length !== 1) fail("the draft carries more than the hero: " + JSON.stringify(attachments));
+    const sentHtml = Object.values(created.bodyValues || {}).map((v) => v.value).join("\n");
+    if (/data-mailroom|Six productions|<blockquote|<table/.test(sentHtml)) fail("the create carries the original itself: " + sentHtml.slice(0, 200));
+    if ((created.attachments || []).length) fail("the create carries attachments the user did not add: " + JSON.stringify(created.attachments));
     const answer = await res.json();
     const set = (answer.methodResponses || []).find((r) => r[0] === "Email/set");
     const made = set && set[1] && set[1].created ? Object.values(set[1].created)[0] : null;
     if (!made || (set[1].notCreated && Object.keys(set[1].notCreated).length)) {
-      fail("the server did not accept the original's picture as an attachment: " + JSON.stringify(set && set[1] && set[1].notCreated));
+      fail("the server did not accept the reply: " + JSON.stringify(set && set[1] && set[1].notCreated));
     }
-    const htmlPart = Object.values(created.bodyValues || {}).map((v) => v.value).find((v) => /<blockquote/.test(v)) || "";
-    for (const [name, re] of [
-      ["a table", /<table/i],
-      ["a proxy path", /\/jmap\/proxy\//],
-      ["a parked picture", /data-mailroom/],
-      ["a remote picture", /<img[^>]+src="https?:/i],
-      ["an xmlns attribute", /xmlns/],
-    ]) {
-      if (re.test(htmlPart)) fail("the saved HTML holds " + name + ": " + htmlPart.slice(0, 200));
-    }
-    if (!/src="cid:hero-autumn/.test(htmlPart)) fail("the saved HTML does not keep the hero as cid: " + htmlPart.slice(0, 200));
-    if (htmlPart.indexOf("Six productions") < 0) fail("the saved HTML lost the quote: " + htmlPart.slice(0, 200));
-    // What the server stored: read it back.
+    if (made.quoteFallback) fail("the server fell back to plain text for the fixture newsletter");
+
+    // What the server stored: the draft read back over JMAP, and its raw bytes.
     const back = await page.evaluate(async (id) => {
       const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
       const accountId = Object.values(sess.primaryAccounts)[0];
@@ -6955,24 +7094,29 @@ async function quotedReplyCarry(page) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
-          methodCalls: [["Email/get", { accountId, ids: [id], properties: ["attachments", "htmlBody"] }, "g"]],
+          methodCalls: [["Email/get", { accountId, ids: [id], properties: ["blobId", "quoteOf"] }, "g"]],
         }),
       });
-      const b = await r.json();
-      return b.methodResponses[0][1].list[0] || null;
+      const email = (await r.json()).methodResponses[0][1].list[0] || null;
+      if (!email) return null;
+      const url = sess.downloadUrl
+        .replace("{accountId}", encodeURIComponent(accountId))
+        .replace("{blobId}", encodeURIComponent(email.blobId))
+        .replace("{name}", "draft.eml")
+        .replace("{type}", encodeURIComponent("message/rfc822"));
+      const raw = await (await fetch(url, { credentials: "include" })).text();
+      return { quoteOf: email.quoteOf, raw };
     }, made.id);
-    // An inline picture is listed in htmlBody, not in attachments (RFC 8621 §4.1.4).
-    const stored = [...((back && back.attachments) || []), ...((back && back.htmlBody) || [])].find(
-      (a) => a.cid && a.cid.indexOf("hero-autumn@") === 0,
-    );
-    if (!stored || stored.disposition !== "inline" || !stored.blobId) fail("the stored draft does not list the hero as inline: " + JSON.stringify(back));
-
-    // THE PICTURES ARE SHOWN, AND NOTHING IS TOLERATED. The editor's document names
-    // an inline picture as `cid:...`, which the shell's `img-src 'self' data: https:`
-    // refuses; the editor therefore DISPLAYS a data: URL (a node view fed by a
-    // preview store) while the document keeps cid:. So any CSP violation at all
-    // fails here, a cid: refusal included, and the pictures must really be drawn.
-    await pictureChecks(page, "the quoted hero", 1, fail);
+    if (!back || !back.raw) fail("the stored draft could not be read back");
+    if (!back.quoteOf || back.quoteOf.emailId !== FIX.newsletter.id || back.quoteOf.kind !== "reply") {
+      fail("the stored draft does not name its original: " + JSON.stringify(back.quoteOf));
+    }
+    const leaves = mimeLeaves(back.raw);
+    const storedHtml = leaves.filter((l) => l.type === "text/html").map((l) => l.text).join("");
+    const draftBad = draftChecks(storedHtml, leaves, "x");
+    if (/data-mailroom-remote|\/jmap\/proxy\//.test(back.raw.replace(/X-Mailroom-Quote-Of:[^\r\n]*/i, ""))) draftBad.push("a parked or proxied picture is in the stored message");
+    if (draftBad.length) fail("the stored draft: " + draftBad.join("; "));
+    console.log("composer original: the stored draft is the assembled message (" + leaves.length + " parts)");
 
     // A picture the user inserts is shown the same way, and the saved draft still
     // says cid: for it. The file is made in the page (the browser may not share a
@@ -6991,7 +7135,7 @@ async function quotedReplyCarry(page) {
       input.files = dt.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await pictureChecks(page, "the inserted picture", 2, fail);
+    await pictureChecks(page, "the inserted picture", 1, fail);
     const again = await savedAgain;
     const againHtml = again.request().postData() || "";
     if (/data:image/.test(againHtml)) fail("the saved draft holds a data: URL: " + againHtml.slice(0, 200));
@@ -7000,6 +7144,28 @@ async function quotedReplyCarry(page) {
     if (csp.length) fail("CSP violations: " + JSON.stringify(csp));
     console.log("composer quote csp: no violation, the quoted and the inserted picture are drawn from data: URLs");
     if (requested.length) fail("a request left Mailroom's origin (the quoted newsletter names " + QUOTE_HOST + "): " + requested.join(", "));
+
+    // REMOVE THE ORIGINAL, by keyboard: Tab to it, Enter. The preview goes; the
+    // composer keeps what was written and offers nothing to put the original back
+    // (removing it is an explicit choice, not a toggle); the next save names no
+    // original and holds no wrapper.
+    const gone = createWith((d) => !/quoteOf/.test(d));
+    const at = await tabToRemoveOriginal(page);
+    if (at !== "Remove the original") fail("Tab did not reach Remove the original again (reached " + JSON.stringify(at) + ")");
+    await page.keyboard.press("Enter");
+    await until("the preview of the original is gone", 10000, () => page.evaluate(() => !document.querySelector("section.compose-original")), 33);
+    const after = await page.evaluate(() => ({
+      text: (document.querySelector("section.compose .editor-surface") || { textContent: "" }).textContent,
+      restore: [...document.querySelectorAll("section.compose button")].map((b) => b.textContent.trim()).filter((t) => /original|undo|restore/i.test(t)),
+    }));
+    if (after.text.indexOf("x") < 0) fail("removing the original lost what was written: " + JSON.stringify(after.text.slice(0, 80)));
+    if (after.restore.length) fail("the composer offers a way back that the design does not have: " + JSON.stringify(after.restore));
+    const resGone = await gone;
+    const createdGone = createOf(resGone);
+    const goneHtml = Object.values((createdGone && createdGone.bodyValues) || {}).map((v) => v.value).join("\n");
+    if (!createdGone || createdGone.quoteOf) fail("the save after removal still names the original");
+    if (/data-mailroom-original|Six productions/.test(goneHtml)) fail("the save after removal still holds the original: " + goneHtml.slice(0, 200));
+    console.log("composer original: removed with the keyboard; the next save names nothing");
 
     // Discard it, and wait for the destroy itself.
     const destroyed = page.waitForResponse(
@@ -7013,14 +7179,15 @@ async function quotedReplyCarry(page) {
 
     // ---- the checks can fail -------------------------------------------------
     await control("composer-quote-check", async () => {
+      // A blockquote holding the newsletter's text, in a stand-in for the editor:
+      // assertion 1 must report it (not typed into the live editor, which would
+      // save it).
       await page.evaluate(() => {
         const box = document.createElement("div");
         box.id = "__quoteControl";
         const q = document.createElement("blockquote");
         q.appendChild(document.createElement("table"));
-        const img = document.createElement("img");
-        img.setAttribute("src", "https://t.news.theatre.example.com/open/x.gif");
-        q.appendChild(img);
+        q.appendChild(document.createElement("img"));
         q.appendChild(document.createTextNode("Six productions"));
         box.appendChild(q);
         document.body.appendChild(box);
@@ -7028,7 +7195,59 @@ async function quotedReplyCarry(page) {
       const found = await quoteChecks(page, "#__quoteControl");
       await page.evaluate(() => document.getElementById("__quoteControl").remove());
       console.log("composer quote control: " + found.length + " finding(s)");
-      return found.some((f) => /layout table/.test(f)) && found.some((f) => /not the message's own/.test(f)) && found.some((f) => /lacks/.test(f));
+      return (
+        found.some((f) => /holds a blockquote/.test(f)) &&
+        found.some((f) => /newsletter's words/.test(f)) &&
+        found.some((f) => /holds a table/.test(f)) &&
+        found.some((f) => /holds a picture/.test(f))
+      );
+    });
+    await control("composer-preview-check", async () => {
+      // A section with no frame, no label and no button; then a frame whose sandbox
+      // is not the reader's.
+      await page.evaluate(() => {
+        const host = document.createElement("section");
+        host.className = "compose";
+        host.id = "__previewHost";
+        const sec = document.createElement("section");
+        sec.className = "compose-original";
+        sec.id = "__previewControl";
+        host.appendChild(sec);
+        document.body.appendChild(host);
+      });
+      const empty = await previewChecks(page, "allow-popups");
+      await page.evaluate(() => {
+        const f = document.createElement("iframe");
+        f.className = "message-html";
+        f.setAttribute("sandbox", "allow-scripts allow-same-origin");
+        f.setAttribute("srcdoc", "<p>nothing</p><img src=\"https://t.news.theatre.example.com/x.gif\">");
+        document.getElementById("__previewControl").appendChild(f);
+      });
+      const wrong = await previewChecks(page, "allow-popups");
+      await page.evaluate(() => document.getElementById("__previewHost").remove());
+      return (
+        empty.some((f) => /no label/.test(f)) &&
+        empty.some((f) => /no Remove the original button/.test(f)) &&
+        wrong.some((f) => /sandbox differs/.test(f)) &&
+        wrong.some((f) => /not parked/.test(f)) &&
+        wrong.some((f) => /newsletter's words are not in the preview/.test(f))
+      );
+    });
+    await control("composer-draft-check", async () => {
+      // The saved-draft checks on a planted document: logo parked and proxied,
+      // selectors unscoped, no container.
+      const planted =
+        '<p>x</p><div data-mailroom-original="reply"><p>On a day, someone wrote:</p><div class="mailroom-original-body"><table><img data-mailroom-remote-src="/jmap/proxy/a/b/c">' +
+        "<style>table{color:red}</style></div></div>";
+      const found = draftChecks(planted, [], "x");
+      console.log("composer draft control: " + found.length + " finding(s)");
+      return (
+        found.some((f) => /layout tables were not kept/.test(f)) &&
+        found.some((f) => /selector is not scoped/.test(f)) &&
+        found.some((f) => /remote logo/.test(f)) &&
+        found.some((f) => /parked or proxied/.test(f)) &&
+        found.some((f) => /hero/.test(f))
+      );
     });
     await control("composer-quote-request-listener", async () => {
       requested.length = 0;
@@ -7876,8 +8095,9 @@ async function phoneWidthSurfaces(page, contactIds) {
       hash: "#/inbox/all?compose=new",
       ready: (p) => waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 }),
     },
-    // A reply quoting the wide newsletter (ADR-051 beta 5): the quote is the
-    // newsletter flattened to paragraphs, so it must fit the phone like any text.
+    // A reply to the wide newsletter (ADR-051 section 8): the original is a
+    // read-only preview in the reader's frame, scaled to the phone like the
+    // reader's own, so the composer must still fit the phone.
     {
       name: "compose-reply-newsletter",
       hash: "#/inbox/all?compose=reply:" + FIX.newsletter.id,
