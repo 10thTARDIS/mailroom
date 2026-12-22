@@ -68,11 +68,13 @@ export function BundleMemberActions({
   onMarkRead,
   onArchive,
   onUnsubscribe,
+  onDigest,
 }: {
   group: BundleGroup;
   onMarkRead: () => void;
   onArchive: () => void;
   onUnsubscribe: () => void;
+  onDigest: () => void;
 }): JSX.Element {
   const by = nameId(group);
   return (
@@ -91,6 +93,46 @@ export function BundleMemberActions({
       </button>
       <button type="button" className="button" aria-describedby={by} onClick={onUnsubscribe}>
         {t("unsubscribe.open")}
+      </button>
+      <button
+        type="button"
+        className="button"
+        aria-describedby={by}
+        disabled={group.unreadIds.length === 0}
+        onClick={onDigest}
+      >
+        {t("digest.open")}
+      </button>
+    </div>
+  );
+}
+
+/** The bundle's own row: its name and how many messages are unread, with the one
+ * button that reads all of them as a digest. The sentence describes the button
+ * (as each member's name describes its actions), so the button's name stays its
+ * visible label. */
+export function BundleHeadRow({
+  sectionKey,
+  name,
+  unread,
+  onDigest,
+}: {
+  sectionKey: string;
+  name: string;
+  unread: number;
+  onDigest: () => void;
+}): JSX.Element {
+  const id = `bundle-head-${sectionKey.replace(/[^A-Za-z0-9_-]+/g, "-")}`;
+  return (
+    <div className="bundle-head">
+      <span className="bundle-head-name" id={id}>
+        {t("digest.bundleRow", {
+          name,
+          unread: unread > 0 ? tCount("bundle.unread", unread) : t("bundle.allRead"),
+        })}
+      </span>
+      <button type="button" className="button" aria-describedby={id} disabled={unread === 0} onClick={onDigest}>
+        {t("digest.open")}
       </button>
     </div>
   );

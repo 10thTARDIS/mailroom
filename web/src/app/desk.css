@@ -1864,6 +1864,122 @@ html[data-row-layout="multiLine"] .desk-preview {
   overflow: hidden;
 }
 
+/* The bundle's own row: its name and unread count, and Read as digest. One row
+   tall, like every item. */
+.bundle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 100%;
+  padding: 0 12px;
+  background: var(--bg-read);
+  overflow: hidden;
+}
+.bundle-head-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bundle-head .button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* ---- the digest (ADR-065 section 5, #334) --------------------------------- */
+
+/* The whole screen, above the Inbox and its sheets (z 11-12) and under the undo
+   toast (z 14), which has to stay reachable. The header stays put and the
+   messages scroll under it: one scroll. */
+.digest-backdrop {
+  z-index: 13;
+  background: transparent;
+}
+.digest {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+}
+.digest:focus-visible,
+.digest-message:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.digest-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 10px 16px;
+  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--border);
+}
+.digest-title {
+  margin: 0;
+  font-size: 1.1429rem;
+  overflow-wrap: anywhere;
+}
+/* "N of M read" is information, so full strength; the key hints are secondary
+   (muted, allowed at their measured ratio in scripts/a11y-contrast.allow). */
+.digest-progress,
+.digest-keys {
+  margin: 0;
+  font-size: 0.9286rem;
+}
+.digest-keys { color: var(--fg-muted); }
+.digest-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.digest-header-actions .button { min-height: 44px; }
+.digest-keys,
+.digest-partial { flex-basis: 100%; }
+.digest-partial { height: auto; padding: 0; }
+.digest-body {
+  flex: 1;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+  padding: 16px;
+}
+.digest-empty { margin: 0; color: var(--fg-muted); }
+.digest-message-header {
+  display: block;
+}
+.digest-subject {
+  margin: 0 0 2px;
+  font-size: 1.1429rem;
+  overflow-wrap: anywhere;
+}
+.digest-from,
+.digest-when {
+  margin: 0;
+  font-size: 0.9286rem;
+}
+.digest-when {
+  color: var(--fg-muted);
+  display: flex;
+  gap: 12px;
+}
+.digest-state { font-weight: 600; color: var(--fg); }
+.digest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.digest-actions .button { min-height: 44px; }
+.digest-message[data-current="true"] { border-color: var(--accent); }
+.digest-more { width: 100%; min-height: 44px; margin-bottom: 16px; }
+.digest-done { min-height: 44px; margin-bottom: 16px; }
+
 /* Phone: the member's row drops the subject column's width to what is left, and
    the three action buttons keep their labels at a size that fits 360px. */
 @media (max-width: 759px) {
@@ -1879,5 +1995,17 @@ html[data-row-layout="multiLine"] .desk-preview {
   .bundle-member-subject { grid-area: subject; }
   .bundle-member-time { grid-area: time; }
   .bundle-actions { gap: 6px; padding: 0 8px; }
-  .bundle-actions .button { font-size: 0.8571rem; padding-inline: 8px; }
+  /* Four labeled buttons share 360px: each takes an equal share and wraps its
+     words onto two lines rather than running past the row or hiding behind a menu. */
+  .bundle-actions .button {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.8571rem;
+    padding-inline: 6px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .bundle-head { padding: 0 8px; }
+  .digest-body { padding: 12px 8px; }
+  .digest-header { padding: 8px; }
 }

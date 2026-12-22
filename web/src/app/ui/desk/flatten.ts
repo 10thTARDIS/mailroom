@@ -65,7 +65,10 @@ export type DeskItem =
   | { kind: "memberActions"; section: string; group: string }
   /** Said once per bundle whose pages are not all loaded: the rows count what is
    * loaded, not what the server holds (bundles.ts bundleCoverage). */
-  | { kind: "bundlePartial"; section: string; loaded: number; total: number };
+  | { kind: "bundlePartial"; section: string; loaded: number; total: number }
+  /** A bundle's own row, first in its section: how many of its messages are
+   * unread, and "Read as digest" for all of them (ADR-065 section 5). */
+  | { kind: "bundleHead"; section: string; unread: number };
 
 /** One surface section — an area's, or Needs sorting's (`areaId: null`) — as
  * the store currently has it. */
@@ -183,6 +186,8 @@ export function flatten(model: DeskModel): DeskItem[] {
         continue;
       }
       if (section.bundle) {
+        const unread = section.bundle.groups.reduce((n, g) => n + g.unreadIds.length, 0);
+        items.push({ kind: "bundleHead", section: section.key, unread });
         for (const group of section.bundle.groups) {
           const expanded = model.expanded?.has(expandedKey(section.key, group.id)) ?? false;
           items.push({ kind: "member", section: section.key, group: group.id, expanded });

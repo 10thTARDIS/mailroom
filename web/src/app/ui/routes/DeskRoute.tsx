@@ -76,7 +76,10 @@ import { AreaLabel } from "../desk/AreaLabel";
 import { ArchiveAll, DrawerRow } from "../desk/DrawerRow";
 import { DeskStrip } from "../desk/DeskStrip";
 import { UNSORTED, expandedKey } from "../desk/flatten";
-import { BundleMemberActions, BundleMemberRow, BundlePartialNote } from "../desk/BundleRows";
+import { BundleHeadRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "../desk/BundleRows";
+import { DigestView } from "../desk/DigestView";
+import { digestIds } from "../desk/digest";
+import { focusMessageListSoon } from "../focusTrap";
 import { BundleUnsubscribe } from "../desk/BundleUnsubscribe";
 import type { BundleGroup } from "@mailroom/client-core/mail";
 import { buildTabs, resolveTab, stepTab } from "../desk/tabModel";
@@ -159,6 +162,15 @@ export function DeskRoute(): JSX.Element {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // The member whose "Unsubscribe" is open: the existing affordance, in a dialog.
   const [unsubscribeFor, setUnsubscribeFor] = useState<BundleGroup | null>(null);
+  // The open digest (ui/desk/DigestView.tsx): what it is of, and the unread
+  // messages it was opened on, kept as they were so marking one read does not
+  // take it out of the view. `opener` is the control to hand focus back to.
+  const [digest, setDigest] = useState<{
+    title: string;
+    ids: Id[];
+    partial: { loaded: number; total: number } | null;
+  } | null>(null);
+  const digestOpener = useRef<HTMLElement | null>(null);
   // The line being considered, and what the server says it would show. Nothing
   // moves until Apply — see ui/desk/TheLine.tsx.
   const [pendingLine, setPendingLine] = useState<number | null>(null);
@@ -530,6 +542,35 @@ export function DeskRoute(): JSX.Element {
       forcedTargets.current = null;
     }
   }, []);
+
+  /** Opens a digest on `unread`, the messages it is of. */
+  const openDigest = (
+    title: string,
+    unread: Id[],
+    partial: { loaded: number; total: number } | null,
+  ): void => {
+    digestOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setDigest({ title, ids: digestIds(unread), partial });
+  };
+
+  /** Closes it and goes back to where the reader came from: the button that
+   * opened it, or the list when that button is gone (its member has nothing
+   * unread left, so it is disabled). */
+  const closeDigest = (): void => {
+    const back = digestOpener.current;
+    digestOpener.current = null;
+    setDigest(null);
+    requestAnimationFrame(() => {
+      if (back?.isConnected) back.focus();
+      if (!back || document.activeElement !== back) focusMessageListSoon();
+    });
+  };
+
+  /** What a bundle's section has not loaded, or null when it has all of it. */
+  function bundlePartialOf(sectionKey: string): { loaded: number; total: number } | null {
+    const sec = sections.find((x) => x.key === sectionKey);
+    return sec && sec.ids.length < sec.total ? { loaded: sec.ids.length, total: sec.total } : null;
+  }
 
   const toggleMember = useCallback((section: string, group: string) => {
     setExpanded((prev) => {
@@ -1205,6 +1246,11 @@ export function DeskRoute(): JSX.Element {
     listKeys.current = {
       openPalette: () => setPaletteOpen(true),
       closeTopPopover: () => {
+        // The digest covers the whole screen, so it is the innermost layer.
+        if (digest) {
+          closeDigest();
+          return true;
+        }
         // Innermost first. The confirm dialog is modal and traps focus, so it
         // normally consumes its own Escape; this is the fallback for the case
         // where focus is somehow outside it.
@@ -1235,7 +1281,7 @@ export function DeskRoute(): JSX.Element {
         clearSelection();
         return true;
       },
-      blocksVerbs: () => paletteOpen || snoozeIds !== null || confirm !== null,
+      blocksVerbs: () => paletteOpen || snoozeIds !== null || confirm !== null || digest !== null,
       handleVerb,
     };
     return () => {
@@ -1411,6 +1457,33 @@ export function DeskRoute(): JSX.Element {
             onMarkRead={() => runOnIds(group.unreadIds, () => doRead(true))}
             onArchive={() => runOnIds(group.ids, () => doArchive())}
             onUnsubscribe={() => setUnsubscribeFor(group)}
+            onDigest={() =>
+              openDigest(
+                group.name,
+                group.unreadIds,
+                // A member's own digest is whole when the Inbox holds all of its
+                // section; the bundle's note says otherwise on the bundle row.
+                bundlePartialOf(item.section),
+              )
+            }
+          />
+        );
+      }
+      case "bundleHead": {
+        const sec = sections.find((x) => x.key === item.section);
+        const groups = sec?.bundle?.groups ?? [];
+        return (
+          <BundleHeadRow
+            sectionKey={item.section}
+            name={areaName(sec?.areaId ?? null)}
+            unread={item.unread}
+            onDigest={() =>
+              openDigest(
+                areaName(sec?.areaId ?? null),
+                groups.flatMap((g) => g.unreadIds),
+                bundlePartialOf(item.section),
+              )
+            }
           />
         );
       }
@@ -1520,6 +1593,8 @@ export function DeskRoute(): JSX.Element {
         return `ba:${item.section}:${item.group}`;
       case "bundlePartial":
         return `bp:${item.section}`;
+      case "bundleHead":
+        return `bh:${item.section}`;
       case "empty":
         return `empty:${index}`;
     }
@@ -1702,6 +1777,18 @@ export function DeskRoute(): JSX.Element {
           onSearch={shell.submitSearch}
           hasSelection={selected.size > 0 || cursor !== null}
           onPrint={open ? () => window.print() : undefined}
+        />
+      ) : null}
+      {digest ? (
+        <DigestView
+          title={digest.title}
+          ids={digest.ids.filter((id) => sections.some((sec) => sec.ids.includes(id)))}
+          partial={digest.partial}
+          // The app's own verbs, on exactly these messages: set-seen and archive,
+          // each with its Undo and its change rows.
+          onSetRead={(id, seen) => runOnIds([id], () => doRead(seen))}
+          onArchive={(list) => runOnIds(list, () => doArchive())}
+          onClose={closeDigest}
         />
       ) : null}
       {unsubscribeFor ? (

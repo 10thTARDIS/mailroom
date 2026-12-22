@@ -44,10 +44,13 @@ vi.mock("../../state", () => ({
   useApp: () => ({ actions, sync, pushToast: () => {}, offerUndo }),
   useMailState: () => useSyncExternalStore(store.subscribe, store.getState),
 }));
+const shellKeys = vi.hoisted(() => ({
+  current: null as null | { blocksVerbs: () => boolean; closeTopPopover: () => boolean },
+}));
 vi.mock("../shellContext", () => ({
   useShell: () =>
     new Proxy(
-      { paneLayout: "right", paneSplit: 0.5 },
+      { paneLayout: "right", paneSplit: 0.5, listKeys: shellKeys },
       { get: (target, key) => (key in target ? target[key as keyof typeof target] : () => {}) },
     ),
 }));
@@ -62,7 +65,12 @@ vi.mock("../desk/DeskHeader", () => ({ DeskHeader: () => null }));
 vi.mock("../desk/ShadowBanner", () => ({ ShadowBanners: () => null }));
 vi.mock("../desk/DeskStrip", async (orig) => ({ ...(await orig<object>()), DeskStrip: () => null }));
 vi.mock("../PaneSplitter", () => ({ PaneSplitter: () => null }));
-vi.mock("../ThreadPane", () => ({ ThreadPane: () => null }));
+vi.mock("../ThreadPane", () => ({
+  ThreadPane: () => null,
+  // The digest draws bodies with the pane's own component; its isolation is
+  // tested in ui/desk/DigestView.test.tsx against the real one.
+  MessageBody: ({ m }: { m: { id: string } }) => <p className="stub-body">{`body of ${m.id}`}</p>,
+}));
 vi.mock("../UnsubscribePanel", () => ({ UnsubscribePanel: () => <p>unsubscribe panel</p> }));
 
 import { navigate } from "../../routing";
@@ -257,5 +265,100 @@ describe("a bundle on the Inbox", () => {
     await mount(10);
     const note = document.querySelector(".bundle-partial");
     expect(note?.textContent).toContain("Showing 4 of 10 conversations");
+  });
+});
+
+describe("Read as digest", () => {
+  let root: Root;
+
+  async function mount(): Promise<void> {
+    restore = [];
+    window.sessionStorage.clear();
+    for (const f of [actions.archiveTracked, actions.setSeen, actions.restoreToInbox, offerUndo, sync.loadEmails]) f.mockClear();
+    seed();
+    stubGeometry();
+    navigate({ page: "inbox", tab: "AR1" }, { replace: true });
+    const app = document.createElement("div");
+    document.body.replaceChildren(app);
+    root = createRoot(app);
+    flushSync(() => root.render(<DeskRoute />));
+    await settle();
+    await settle();
+  }
+
+  afterEach(() => {
+    flushSync(() => root.unmount());
+    for (const undo of restore) undo();
+    navigate({ page: "inbox", tab: null }, { replace: true });
+  });
+
+  const digestRows = (): string[] =>
+    [...document.querySelectorAll("article.digest-message h3")].map((h) => h.textContent ?? "");
+  const digestButton = (name: string): HTMLButtonElement | null =>
+    [...document.querySelectorAll<HTMLButtonElement>(".digest button")].find((b) => b.textContent === name) ?? null;
+
+  it("on the bundle opens all its unread messages, newest first, and not the read one", async () => {
+    await mount();
+    const head = document.querySelector(".bundle-head")!;
+    expect(head.textContent).toContain("Newsletters: 3 unread");
+    await click(button("Read as digest", head));
+    expect(document.querySelector(".digest h2")?.textContent).toBe("Digest: Newsletters");
+    expect(digestRows()).toEqual(["Subject m1", "Subject m2", "Subject m4"]);
+  });
+
+  it("on a member opens only that member's unread messages", async () => {
+    await mount();
+    const actionsRow = document.querySelector(".bundle-actions")!;
+    await click(button("Read as digest", actionsRow));
+    expect(document.querySelector(".digest h2")?.textContent).toBe("Digest: Example News");
+    expect(digestRows()).toEqual(["Subject m1", "Subject m2"]);
+  });
+
+  it("marking one read uses the app's set-seen action and leaves the message in the view", async () => {
+    await mount();
+    await click(button("Read as digest", document.querySelector(".bundle-actions")!));
+    await click(digestButton("Mark as read"));
+    expect(actions.setSeen).toHaveBeenCalledWith(["m1"], true);
+    expect(digestRows()).toEqual(["Subject m1", "Subject m2"]);
+  });
+
+  it("Archive archives exactly that message, with the ordinary Undo, and it leaves the view", async () => {
+    await mount();
+    await click(button("Read as digest", document.querySelector(".bundle-actions")!));
+    await click(digestButton("Archive"));
+    expect(actions.archiveTracked).toHaveBeenCalledWith(["m1"]);
+    expect(offerUndo).toHaveBeenCalledOnce();
+  });
+
+  it("Escape closes it and puts focus back on the button that opened it", async () => {
+    await mount();
+    const opener = button("Read as digest", document.querySelector(".bundle-actions")!)!;
+    opener.focus();
+    await click(opener);
+    expect(document.querySelector(".digest")).not.toBeNull();
+    const first = document.querySelector<HTMLElement>("article.digest-message")!;
+    first.focus();
+    flushSync(() => {
+      first.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await settle();
+    expect(document.querySelector(".digest")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("stands the Inbox's own keys down while open, and the shell's Escape closes it", async () => {
+    await mount();
+    expect(shellKeys.current?.blocksVerbs()).toBe(false);
+    const opener = button("Read as digest", document.querySelector(".bundle-actions")!)!;
+    opener.focus();
+    await click(opener);
+    expect(shellKeys.current?.blocksVerbs()).toBe(true);
+    flushSync(() => {
+      expect(shellKeys.current?.closeTopPopover()).toBe(true);
+    });
+    await settle();
+    expect(document.querySelector(".digest")).toBeNull();
+    expect(shellKeys.current?.blocksVerbs()).toBe(false);
+    expect(document.activeElement).toBe(opener);
   });
 });
