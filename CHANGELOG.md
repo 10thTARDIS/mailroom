@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.1.0-rc.2] — 2026-12-22
+
+The second release candidate for 2.1 fixes what the first one's retest found: **Not important** now works on every message above the line, and the reason under a message's area is the right way round again. The user guide also now says where to find the read-receipt setting.
+
 ### Fixes
 
 - **Not important works on every message above the line.** It did nothing on mail scored just above your own line, and on mail with no score yet. Both buttons now judge a message by where the Inbox shows it: your own placement first, then its score against your line.
