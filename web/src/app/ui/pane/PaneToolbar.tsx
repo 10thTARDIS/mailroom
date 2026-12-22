@@ -93,7 +93,9 @@ export interface PaneToolbarProps {
   onReplyAll: () => void;
   /** Whether the message is above the line now (#392): the matching verb is
    * shown pressed. */
-  important: boolean;
+  /** Which side of the line the message is on (importanceSide): null when it
+   * has none, and then neither verb shows pressed. */
+  important: boolean | null;
   /** Say which side of the line the message belongs on. Two verbs on the row,
    * "Mark as important" and "Not important", each always offered. */
   onImportant: (important: boolean) => void;
@@ -323,13 +325,13 @@ export function PaneToolbar({
         label: t("priority.markImportant"),
         icon: "important",
         onClick: () => onImportant(true),
-        pressed: important,
+        pressed: important === true,
       })}
       {action({
         label: t("priority.markNotImportant"),
         icon: "notImportant",
         onClick: () => onImportant(false),
-        pressed: !important,
+        pressed: important === false,
       })}
       <span className="pane-more">
         <button
