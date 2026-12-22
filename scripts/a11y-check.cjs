@@ -6816,11 +6816,13 @@ async function quoteChecks(page, rootSelector) {
 }
 
 /** ASSERTIONS 2 and 3 (the preview and the button). readerSandbox is the sandbox
- * of the READER's frame in this run, or null to skip the comparison. */
-async function previewChecks(page, readerSandbox) {
-  return page.evaluate((words, readerSb) => {
+ * of the READER's frame in this run, or null to skip the comparison. sectionSelector
+ * is what is checked: the composer's own preview by default, a planted stand-in in
+ * the negative control (the same code path, a different root). */
+async function previewChecks(page, readerSandbox, sectionSelector = "section.compose section.compose-original") {
+  return page.evaluate((words, readerSb, selector) => {
     const bad = [];
-    const sec = document.querySelector("section.compose section.compose-original");
+    const sec = document.querySelector(selector);
     if (!sec) return ["there is no preview of the original below the editor"];
     if (sec.closest(".editor-surface")) bad.push("the preview is inside the editor");
     const label = sec.getAttribute("aria-label") || "";
@@ -6837,7 +6839,7 @@ async function previewChecks(page, readerSandbox) {
       const doc = f.getAttribute("srcdoc") || "";
       for (const w of words.slice(0, 4)) if (doc.indexOf(w) < 0) bad.push("the newsletter's words are not in the preview (" + JSON.stringify(w) + ")");
       // Remote pictures are parked, as in the reader: none is a live src.
-      if (/<img[^>]+\ssrc="https?:/i.test(doc)) bad.push("the preview frame has a remote picture that is not parked");
+      if (/<img\b[^>]*\ssrc="https?:/i.test(doc)) bad.push("the preview frame has a remote picture that is not parked");
     }
     if (sec.querySelector("input, textarea, [contenteditable='true']")) bad.push("the preview is editable");
     const btn = [...sec.querySelectorAll("button")].find((b) => b.textContent.trim() === "Remove the original");
@@ -6848,7 +6850,7 @@ async function previewChecks(page, readerSandbox) {
       if (btn.disabled || btn.tabIndex < 0) bad.push("the button is not keyboard-reachable (disabled or tabindex<0)");
     }
     return bad;
-  }, NEWSLETTER_WORDS, readerSandbox);
+  }, NEWSLETTER_WORDS, readerSandbox, sectionSelector);
 }
 
 /** ASSERTION 3, the keyboard half: Tab from the editor reaches the button (within
@@ -7203,35 +7205,40 @@ async function quotedReplyCarry(page) {
       );
     });
     await control("composer-preview-check", async () => {
-      // A section with no frame, no label and no button; then a frame whose sandbox
-      // is not the reader's.
+      // The SAME check, aimed at a planted stand-in: a section with no label, frame
+      // or button; then one whose frame has a sandbox that is not the reader's, a
+      // live remote picture as the frame's FIRST attribute and none of the
+      // newsletter's words. Each defect must be named.
+      const sel = "#__previewControl";
       await page.evaluate(() => {
-        const host = document.createElement("section");
-        host.className = "compose";
-        host.id = "__previewHost";
         const sec = document.createElement("section");
         sec.className = "compose-original";
         sec.id = "__previewControl";
-        host.appendChild(sec);
-        document.body.appendChild(host);
+        document.body.appendChild(sec);
       });
-      const empty = await previewChecks(page, "allow-popups");
+      const empty = await previewChecks(page, "allow-popups", sel);
       await page.evaluate(() => {
         const f = document.createElement("iframe");
         f.className = "message-html";
         f.setAttribute("sandbox", "allow-scripts allow-same-origin");
-        f.setAttribute("srcdoc", "<p>nothing</p><img src=\"https://t.news.theatre.example.com/x.gif\">");
+        f.setAttribute("srcdoc", '<p>nothing</p><img src="https://t.news.theatre.example.com/x.gif">');
         document.getElementById("__previewControl").appendChild(f);
       });
-      const wrong = await previewChecks(page, "allow-popups");
-      await page.evaluate(() => document.getElementById("__previewHost").remove());
-      return (
-        empty.some((f) => /no label/.test(f)) &&
-        empty.some((f) => /no Remove the original button/.test(f)) &&
-        wrong.some((f) => /sandbox differs/.test(f)) &&
-        wrong.some((f) => /not parked/.test(f)) &&
-        wrong.some((f) => /newsletter's words are not in the preview/.test(f))
-      );
+      const wrong = await previewChecks(page, "allow-popups", sel);
+      await page.evaluate(() => document.getElementById("__previewControl").remove());
+      const want = [
+        [empty, /no label/],
+        [empty, /0 frames, want exactly one/],
+        [empty, /no Remove the original button/],
+        [wrong, /no title/],
+        [wrong, /sandbox differs/],
+        [wrong, /not parked/],
+        [wrong, /newsletter's words are not in the preview/],
+        [wrong, /no Remove the original button/],
+      ];
+      const missing = want.filter(([found, re]) => !found.some((f) => re.test(f))).map(([, re]) => String(re));
+      console.log("composer preview control: " + empty.length + " + " + wrong.length + " finding(s), missing " + JSON.stringify(missing));
+      return missing.length === 0;
     });
     await control("composer-draft-check", async () => {
       // The saved-draft checks on a planted document: logo parked and proxied,
