@@ -138,6 +138,8 @@ const (
 // all of them.
 type sanitizeMode int
 
+func (m sanitizeMode) isForwarded() bool { return m == modeForwarded || m == modeForwardedAgain }
+
 const (
 	// modeRead parks remote content for the reader's "show remote content" step.
 	modeRead sanitizeMode = iota
@@ -147,6 +149,12 @@ const (
 	// section 8): the read path's rules with only the remote-image parking
 	// turned off, so a remote <img src> and a remote background= stay as written.
 	modeForwarded
+	// modeForwardedAgain is modeForwarded over OUR OWN output (a later pass of the
+	// fixed-point loop): the same policy, except that a selector already starting
+	// at the container is left alone, which makes scoping idempotent. The first
+	// pass is never this mode: untrusted input may already contain such selectors
+	// (an original that is itself a Mailroom reply), and they must be prefixed too.
+	modeForwardedAgain
 )
 
 // SanitizeForwardedOriginalHTML sanitizes the original message's HTML part for a
@@ -166,8 +174,13 @@ func SanitizeForwardedOriginalHTML(in string) string {
 // stylesheet of the original was too large to keep (before or after scoping). The
 // caller refuses such an original; it is never quietly stripped of its styles.
 func sanitizeForwardedChecked(in string) (string, bool) {
+	return sanitizeForwardedMode(in, modeForwarded)
+}
+
+// sanitizeForwardedMode runs the forwarded policy in the given mode.
+func sanitizeForwardedMode(in string, mode sanitizeMode) (string, bool) {
 	st := newCSSStats()
-	out := sanitizeFragment(in, modeForwarded, st, nil)
+	out := sanitizeFragment(in, mode, st, nil)
 	return out, st.scopedOversize
 }
 
@@ -228,7 +241,7 @@ func sanitizeFragment(in string, mode sanitizeMode, st *cssStats, px proxyURLFn)
 	// in a <div> (quote.go), and parsing it in that context is what keeps the
 	// result a fixed point under the recipient's own reparse.
 	ctx := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
-	if mode == modeForwarded {
+	if mode.isForwarded() {
 		ctx = &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 	}
 	nodes, err := html.ParseFragmentWithOptions(
@@ -392,10 +405,10 @@ func writeStyleElement(n *html.Node, b *strings.Builder, st *cssStats, mode sani
 	}
 	before := st.markRuleDrops()
 	var css string
-	if mode == modeForwarded {
+	if mode.isForwarded() {
 		// The original's rules may only reach the original (sanitize_css_scope.go).
 		var over bool
-		css, over = sanitizeStylesheetScoped(raw.String(), st)
+		css, over = sanitizeStylesheetScoped(raw.String(), st, mode == modeForwardedAgain)
 		if over && st != nil {
 			st.scopedOversize = true
 		}
@@ -425,7 +438,7 @@ func sanitizeAttrs(elem string, in []html.Attribute, mode sanitizeMode, st *cssS
 	// link attributes); modeForwarded then differs only where a branch below
 	// names it.
 	outbound := mode != modeRead
-	forwarded := mode == modeForwarded
+	forwarded := mode.isForwarded()
 
 	for _, a := range in {
 		// Namespaced attributes (xlink:href, xml:*) only reach us on foreign

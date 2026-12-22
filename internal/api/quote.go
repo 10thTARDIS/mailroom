@@ -692,7 +692,7 @@ func stableForwardedHTML(in string, limit int64) (string, stableResult) {
 		return out, stableYes
 	}
 	for i := 0; i < maxStabilityRounds; i++ {
-		next, over := sanitizeForwardedChecked(out)
+		next, over := sanitizeForwardedMode(out, modeForwardedAgain)
 		if over {
 			return "", stableTooLarge
 		}

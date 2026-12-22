@@ -819,7 +819,7 @@ func writeSel(toks []cssToken) string {
 	return b.String()
 }
 
-func scopedSel(sel string) string { return writeSel(scopeSelectors(cssTokenize(sel))) }
+func scopedSel(sel string) string { return writeSel(scopeSelectors(cssTokenize(sel), true)) }
 
 func TestTheScopeClassCannotBeForged(t *testing.T) {
 	in := `<p class="a ` + originalBodyClass + ` b">x</p><p class="` + strings.ToUpper(originalBodyClass) + `">y</p>`
@@ -1063,5 +1063,72 @@ func TestACachedOriginalDoesNotCarryAPictureQuarantinedSinceItWasCached(t *testi
 	q, err := p2.assemble(quoteKindForward, "", "", 0)
 	if err != nil || len(q.Inline) != 0 {
 		t.Errorf("the assembled message carries a refused picture: %v", err)
+	}
+}
+
+// ── nested quotes: the original is itself a Mailroom reply or forward (#456) ──
+
+// hideRules lists the selector of every rule that hides something, in the
+// scoped CSS of an assembly.
+func hideRules(t *testing.T, html string) []string {
+	t.Helper()
+	var out []string
+	rest := html
+	for {
+		i := strings.Index(rest, "<style>")
+		if i < 0 {
+			return out
+		}
+		j := strings.Index(rest[i:], "</style>")
+		css := rest[i+len("<style>") : i+j]
+		rest = rest[i+j:]
+		for _, rule := range strings.Split(css, "}") {
+			sel, decl, ok := strings.Cut(rule, "{")
+			if ok && strings.Contains(decl, "display:none") {
+				out = append(out, strings.TrimSpace(sel[strings.LastIndex(sel, "{")+1:]))
+			}
+		}
+	}
+}
+
+func TestAnOriginalThatIsItselfAReplyCannotAimItsStylesAtTheMiddleAuthor(t *testing.T) {
+	c := "." + originalBodyClass
+	hostile := "<style>" + c + " p{display:none}</style><p>INNER-ATTACKER</p>"
+
+	// (a) The middle author's message, as Mailroom itself assembled it from the
+	// attacker's, then quoted again by the user.
+	m1, err := assembleQuotedBody(relatedMessage(hostile, "plain"), quoteKindForward, nil,
+		"<p>MIDDLE-AUTHOR</p>", "MIDDLE-AUTHOR", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// (b) The same, hand-built the way an attacker would, with the rule written
+	// against the scope class itself and no scoping of any kind in front of it.
+	m2html := "<p>MIDDLE-AUTHOR</p><style>" + c + " p{display:none}</style><p>INNER-ATTACKER</p>"
+
+	for name, middle := range map[string]string{"assembled by Mailroom": m1.HTML, "hand-built": m2html} {
+		q, err := assembleQuotedBody(relatedMessage(middle, "plain"), quoteKindForward, nil,
+			"<p>THE-USERS-WORDS</p>", "THE-USERS-WORDS", nil, 0)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if q.Fallback {
+			t.Errorf("%s: the fixed point must still converge (it fell back to plain text)", name)
+		}
+		rules := hideRules(t, q.HTML)
+		if len(rules) == 0 {
+			t.Fatalf("%s: the hostile rule did not arrive at all, so the check below proves nothing:\n%s", name, q.HTML)
+		}
+		// Exactly one element carries the class, so a selector with the class twice
+		// in a row (a container inside a container) can match nothing. One with it
+		// once would match every paragraph of the middle author.
+		for _, sel := range rules {
+			if !strings.HasPrefix(sel, c+" "+c) {
+				t.Errorf("%s: %q can match the middle author's text", name, sel)
+			}
+		}
+		if n := strings.Count(q.HTML, `class="`+originalBodyClass+`"`); n != 1 {
+			t.Errorf("%s: %d containers, want 1", name, n)
+		}
 	}
 }

@@ -35,14 +35,14 @@ const originalBodyAttr = "data-mailroom-body"
 
 // scopeSelectors rewrites one rule's selector list (a prelude) so that it only
 // matches inside the container. It returns nil when no selector survives.
-func scopeSelectors(prelude []cssToken) []cssToken {
+func scopeSelectors(prelude []cssToken, idem bool) []cssToken {
 	var out []cssToken
 	for _, sel := range splitSelectorList(prelude) {
 		sel = cssTrimWhitespace(sel)
 		if len(sel) == 0 || isCombinatorDelim(sel[0]) {
 			continue
 		}
-		scoped := scopeOne(sel)
+		scoped := scopeOne(sel, idem)
 		if len(out) > 0 {
 			out = append(out, cssToken{kind: cssComma}, cssToken{kind: cssWhitespace})
 		}
@@ -110,8 +110,15 @@ func rootCompound(toks []cssToken) int {
 // scopeOne scopes a single complex selector. A leading html/body/:root (and a
 // chain of them, `html body`, `html > body`) becomes the container itself; any
 // other selector becomes a descendant of it.
-func scopeOne(sel []cssToken) []cssToken {
-	if alreadyScoped(sel) {
+func scopeOne(sel []cssToken, idem bool) []cssToken {
+	// ONLY a later pass over our own output may trust a leading scope class. On the
+	// first pass the input is the original's, which may itself be a Mailroom reply
+	// or forward whose stylesheet already holds `.mailroom-original-body p{...}`
+	// written by its own, hostile, innermost author: left alone, that rule would
+	// match the NEW container's descendants (the middle author's text). Prefixed, it
+	// becomes `.c .c p`, which matches nothing, because the inner class is stripped
+	// from the markup.
+	if idem && alreadyScoped(sel) {
 		return sel
 	}
 	pos := 0

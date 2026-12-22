@@ -1249,6 +1249,9 @@ type cssParser struct {
 	// scoped confines every rule's selectors to the quoted original's container
 	// (scopeSelectors, sanitize_css_scope.go). False on the read and outbound paths.
 	scoped bool
+	// idem lets scoping leave a selector that already starts at the container
+	// alone: only for a later pass over our own output, never for untrusted input.
+	idem bool
 }
 
 func (p *cssParser) done() bool { return p.i >= len(p.toks) }
@@ -1333,17 +1336,17 @@ const cssMaxNesting = 4
 // cssFilterStylesheet filters a list of rules — the contents of a <style>
 // element, or of an allowed at-rule's block.
 func cssFilterStylesheet(toks []cssToken, depth int, st *cssStats) string {
-	return cssFilterStylesheetScoped(toks, depth, st, false)
+	return cssFilterStylesheetScoped(toks, depth, st, false, false)
 }
 
 // cssFilterStylesheetScoped is cssFilterStylesheet with the option of confining
 // every selector to the quoted original's container (the forwarded-original
 // policy, ADR-051 section 8). The allowlists are the same either way.
-func cssFilterStylesheetScoped(toks []cssToken, depth int, st *cssStats, scoped bool) string {
+func cssFilterStylesheetScoped(toks []cssToken, depth int, st *cssStats, scoped, idem bool) string {
 	if depth > cssMaxNesting {
 		return ""
 	}
-	p := &cssParser{toks: toks, scoped: scoped}
+	p := &cssParser{toks: toks, scoped: scoped, idem: idem}
 	var out []string
 	for !p.done() {
 		switch t := p.toks[p.i]; t.kind {
@@ -1395,7 +1398,7 @@ func (p *cssParser) atRule(depth int, st *cssStats) string {
 			return ""
 		}
 	}
-	inner := cssFilterStylesheetScoped(block, depth+1, st, p.scoped)
+	inner := cssFilterStylesheetScoped(block, depth+1, st, p.scoped, p.idem)
 	if inner == "" {
 		st.atRuleEmptyInner(name)
 		return ""
@@ -1434,7 +1437,7 @@ func (p *cssParser) qualifiedRule(st *cssStats) string {
 		}
 	}
 	if p.scoped {
-		prelude = scopeSelectors(prelude)
+		prelude = scopeSelectors(prelude, p.idem)
 		if len(prelude) == 0 {
 			return ""
 		}
@@ -1499,12 +1502,12 @@ func sanitizeStyleAttrStats(css string, st *cssStats) string {
 // prefixed, would pass cssMaxTokens: the filter (here or on a later pass over its
 // own output) drops such a sheet whole, which for a quoted original would be a
 // silent alteration, so the caller refuses it instead.
-func sanitizeStylesheetScoped(css string, st *cssStats) (out string, oversize bool) {
+func sanitizeStylesheetScoped(css string, st *cssStats, idem bool) (out string, oversize bool) {
 	toks, capped := cssTokenizeCapped(sanitizeCSSInput(css))
 	if capped {
 		return "", true
 	}
-	out = cssFilterStylesheetScoped(toks, 0, st, true)
+	out = cssFilterStylesheetScoped(toks, 0, st, true, idem)
 	if _, capped := cssTokenizeCapped(out); capped {
 		return "", true
 	}
