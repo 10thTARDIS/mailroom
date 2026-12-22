@@ -40,6 +40,9 @@
 /* @contrast fg-muted/bg */
 /* @contrast fg/bg-raised */
 /* @contrast fg/bg-sunken */
+/* The phone's tab track and every other sunken face a muted label sits on (#448):
+ * 5.34:1 in light, 7.36:1 in dark. */
+/* @contrast fg-muted/bg-sunken */
 /* @contrast fg/bg-selected */
 /* ⚠ ADDED BY MEASUREMENT, NOT BY ANTICIPATION (#447). `--fg-muted` on
  * `--bg-selected` was a pair NOBODY HAD DECLARED and it failed WCAG AA in dark
