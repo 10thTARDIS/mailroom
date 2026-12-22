@@ -384,13 +384,13 @@ describe("flatten: a bundle (ADR-065)", () => {
 
   it("draws one row per member plus its actions, and none of the messages until a member is opened", () => {
     const items = flatten(model({ view: "B", sections: [bundle()] }));
-    expect(kinds(items)).toEqual(["member", "memberActions", "member", "memberActions"]);
+    expect(kinds(items)).toEqual(["bundleHead", "member", "memberActions", "member", "memberActions"]);
   });
 
   it("has NO line on a bundle's own tab, and opening a member shows exactly its messages", () => {
     const expanded = new Set([expandedKey("s/B", "a@example.com")]);
     const items = flatten(model({ view: "B", sections: [bundle()], expanded }));
-    expect(kinds(items)).toEqual(["member", "memberActions", "row", "row", "member", "memberActions"]);
+    expect(kinds(items)).toEqual(["bundleHead", "member", "memberActions", "row", "row", "member", "memberActions"]);
     expect(items.filter((i) => i.kind === "line")).toHaveLength(0);
     expect(rowIds(items)).toEqual(["1", "2"]);
   });

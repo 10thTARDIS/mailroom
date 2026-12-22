@@ -102,6 +102,8 @@
 .subject 5.1 a READ message-list row's subject, including on a hovered row
 .preview 5.1 the message-list row's preview text, including on a hovered row
 .row-meta>time 5.1 the message-list row's time, including on a hovered row
+.digest-keys 5.3 the digest's one-line list of its keys (secondary help; measured 5.34 on the header strip)
+.digest-when>time 5.9 a digest message's date, the same decision as a message row's time (measured 5.94)
 .desk-header 5.9 the desk's one live region, the header sentence
 .desk-tab-count 5.9 the count printed inside a desk tab
 .desk-tab 5.9 a desk tab's label, selected or not
@@ -222,3 +224,4 @@
 # native, neither with a face of its own, so both take the browser's: white on #6b6b6b in the
 # dark theme (5.32:1: AA passes, as for the key-change buttons above; the light theme's black on
 # #efefef is far above 7:1). Each is named by its words or its label.
+

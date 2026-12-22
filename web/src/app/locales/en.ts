@@ -2631,7 +2631,7 @@ export const en = {
   "shortcuts.group.writing": "Writing",
   "shortcuts.group.desk": "Inbox",
   "shortcuts.dismiss": "Does not need sorting (in the Needs sorting queue)",
-  "shortcuts.navigate": "Next / previous message",
+  "shortcuts.navigate": "Next / previous message (in a digest, j / k step between its messages)",
   // #447. The list is a grid now, so it owns the arrows, the ends and the page
   // keys while focus is in it — and the halves are switched on the tabs
   // themselves rather than by Tab, which used to be swallowed inside the list and
@@ -2639,8 +2639,9 @@ export const en = {
   "shortcuts.listEnds": "First / last message in the list",
   "shortcuts.listPage": "A screenful of messages at a time",
   "shortcuts.open": "Open the selected message",
-  "shortcuts.back": "Back to the list",
-  "shortcuts.archive": "Archive",
+  "shortcuts.back": "Back to the list, or out of a digest",
+  "shortcuts.archive": "Archive (in a digest: the message you are on)",
+  "shortcuts.digestArchiveRead": "Archive all read messages (in a digest)",
   "shortcuts.trash": "Delete",
   "shortcuts.markJunk": "Mark as junk (move to Junk)",
   // Toggles the same flag everywhere; the word differs by surface (`flagWord` in
@@ -2660,7 +2661,7 @@ export const en = {
   // doRead(true) / doRead(false) in ui/useListVerbs.ts — so pressing the same one
   // twice does nothing the second time, unlike every other key on this sheet
   // that says "toggle".
-  "shortcuts.read": "Mark read / mark unread",
+  "shortcuts.read": "Mark read / mark unread (also in a digest)",
   // Space is the desk's and the in-tray's own key (ui/desk/gridKeys.ts): the
   // message list has no general Space shortcut, only the native behavior of a
   // focused checkbox.
@@ -3196,6 +3197,20 @@ export const en = {
   "bundle.partial":
     "Showing {loaded} of {total} conversations. Counts and actions cover only these. Show more to include the rest.",
   "bundle.loading": "Loading…",
+  // The digest (ADR-065 section 5): a bundle's or a member's unread messages, one after another.
+  "digest.open": "Read as digest",
+  "digest.bundleRow": "{name}: {unread}",
+  "digest.title": "Digest: {name}",
+  "digest.progress": "{read} of {total} read",
+  "digest.archiveRead": "Archive all read",
+  "digest.close": "Close digest",
+  "digest.done": "Back to Inbox",
+  "digest.empty": "Nothing unread to read here.",
+  "digest.more": "Show more ({remaining} left)",
+  "digest.partial": "This digest covers the {loaded} messages the Inbox has loaded, out of {total}. Close it and choose Show more on the Inbox to include the rest.",
+  "digest.state.read": "Read",
+  "digest.state.unread": "Unread",
+  "digest.keys": "j and k move between messages, e archives this one, Shift+I marks it read, Shift+E archives all read, Esc closes.",
   "bundle.unsubscribe.title": "Unsubscribe from {name}",
   "bundle.unsubscribe.none": "The newest message from this sender doesn't offer a way to unsubscribe.",
   // The message view.

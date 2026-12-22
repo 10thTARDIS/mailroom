@@ -63,6 +63,9 @@ export const SHORTCUT_GROUPS: { id: string; heading: MessageKey; keys: Row[] }[]
       ["n", "shortcuts.notImportant"],
       ["m", "shortcuts.mute"],
       ["Shift+I / Shift+U", "shortcuts.read"],
+      // The digest's own key (ui/desk/DigestView.tsx); its other keys are the
+      // ones above, doing the same job on the message you are on.
+      ["Shift+E", "shortcuts.digestArchiveRead"],
       ["l", "action.label"],
       ["l then 1–9", "shortcuts.labelFast"],
       // The Needs sorting queue's own key (core/needsCategory, ListRoute).

@@ -183,6 +183,21 @@
 #                                 generated script off screen, a disclosure, or
 #                                 Save with no visible outcome. The lane has no
 #                                 ManageSieve server: only the refusal is run.
+#    43  DIGEST                 — the digest of a bundle's unread messages (ADR-065
+#                                 section 5), in light and dark, at 360 px and at
+#                                 desktop width: the dialog, its heading and one
+#                                 heading per message out of order, a message
+#                                 frame without exactly the reader's sandbox or
+#                                 able to read the page or a sibling frame (probed
+#                                 from inside each frame), a control without a
+#                                 visible label equal to its accessible name, Tab
+#                                 leaving the digest or visiting messages out of
+#                                 order, j / k, Shift+I, Shift+E or Escape not
+#                                 doing their job, one message's remote-content
+#                                 choice reaching another, sideways scroll at
+#                                 360 px, an axe AA or AAA contrast failure in
+#                                 the digest, or an in-run negative control (an
+#                                 unsandboxed frame) staying green
 #    42  BUNDLE                 — the bundle on the Inbox (ADR-065), in light and
 #                                 dark, at 360 px and at desktop width: not one
 #                                 row per member, a line inside the bundle, a row
@@ -852,6 +867,9 @@ echo "delivered the S/MIME message into $TESTUSER Archive"
 # The bundle step (exit 42) makes a bundle holding this sender and brings these
 # two messages onto the Inbox through the app's own calls, then puts everything
 # back. They are filed in Archive so no desk count above changes before then.
+# The digest step (exit 43) reads the same two messages. Each has an HTML part
+# with a remote image (so the frame and the per-message remote-content control
+# exist) and a List-Unsubscribe header (so Unsubscribe is offered).
 mkdir -p "$WORK/bundle"
 for n in first second; do
   if [ "$n" = first ]; then day="Mon, 07 Sep 2026 11:10:00 +0000"; else day="Mon, 07 Sep 2026 11:20:00 +0000"; fi
@@ -861,10 +879,19 @@ To: Reader <$TESTUSER>
 Subject: Bundle fixture: $n
 Message-ID: <a11y-bundle-$n@example.test>
 Date: $day
+List-Unsubscribe: <https://news.example.org/leave/$n>
 MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="bundle-bnd-$n"
+
+--bundle-bnd-$n
 Content-Type: text/plain; charset=utf-8
 
 Synthetic bundle fixture message ($n).
+--bundle-bnd-$n
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Synthetic bundle fixture message ($n).</p><img src="https://images.example.net/$n.png" alt="Fixture picture $n" width="20" height="20"><p>The digest step reads this in a sandboxed frame.</p></body></html>
+--bundle-bnd-$n--
 BUNDLEEML
   docker cp "$WORK_HOST/bundle/bundle-$n.eml" "$DV:/tmp/bundle-$n.eml" >/dev/null
   docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/bundle-$n.eml"

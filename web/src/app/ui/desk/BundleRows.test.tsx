@@ -11,7 +11,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
 import type { BundleGroup } from "@mailroom/client-core/mail";
-import { BundleMemberActions, BundleMemberRow, BundlePartialNote } from "./BundleRows";
+import { BundleHeadRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "./BundleRows";
 
 const group: BundleGroup = {
   id: "address:news@example.com",
@@ -64,12 +64,12 @@ describe("BundleMemberRow", () => {
 });
 
 describe("BundleMemberActions", () => {
-  const mount = (g: BundleGroup, fns = { read: vi.fn(), arch: vi.fn(), unsub: vi.fn() }) => {
+  const mount = (g: BundleGroup, fns = { read: vi.fn(), arch: vi.fn(), unsub: vi.fn(), digest: vi.fn() }) => {
     flushSync(() =>
       root.render(
         <>
           <span id="bundle-member-address-news-example-com">{g.name}</span>
-          <BundleMemberActions group={g} onMarkRead={fns.read} onArchive={fns.arch} onUnsubscribe={fns.unsub} />
+          <BundleMemberActions group={g} onMarkRead={fns.read} onArchive={fns.arch} onUnsubscribe={fns.unsub} onDigest={fns.digest} />
         </>,
       ),
     );
@@ -77,9 +77,9 @@ describe("BundleMemberActions", () => {
   };
   const buttons = (): HTMLButtonElement[] => [...host.querySelectorAll("button")];
 
-  it("shows three visible labeled buttons, with no menu, each named by its label", () => {
+  it("shows four visible labeled buttons, with no menu, each named by its label", () => {
     mount(group);
-    expect(buttons().map((b) => b.textContent)).toEqual(["Mark all read", "Archive all", "Unsubscribe"]);
+    expect(buttons().map((b) => b.textContent)).toEqual(["Mark all read", "Archive all", "Unsubscribe", "Read as digest"]);
     for (const b of buttons()) {
       expect(b.getAttribute("aria-label")).toBeNull();
       expect(b.getAttribute("aria-haspopup")).toBeNull();
@@ -93,12 +93,34 @@ describe("BundleMemberActions", () => {
     expect(fns.read).toHaveBeenCalledOnce();
     expect(fns.arch).toHaveBeenCalledOnce();
     expect(fns.unsub).toHaveBeenCalledOnce();
+    expect(fns.digest).toHaveBeenCalledOnce();
   });
 
   it("disables Mark all read when nothing is unread (and keeps the others)", () => {
     mount({ ...group, unreadIds: [] });
     expect(buttons()[0]?.disabled).toBe(true);
     expect(buttons()[1]?.disabled).toBe(false);
+    // Nothing unread: nothing for a digest to show.
+    expect(buttons()[3]?.disabled).toBe(true);
+  });
+});
+
+describe("BundleHeadRow", () => {
+  it("says how many are unread and has one visible Read as digest button described by it", () => {
+    const onDigest = vi.fn();
+    flushSync(() => root.render(<BundleHeadRow sectionKey="review:A1" name="News" unread={3} onDigest={onDigest} />));
+    const b = host.querySelector("button")!;
+    expect(b.textContent).toBe("Read as digest");
+    expect(b.getAttribute("aria-label")).toBeNull();
+    expect(document.getElementById(b.getAttribute("aria-describedby")!)?.textContent).toBe("News: 3 unread");
+    b.click();
+    expect(onDigest).toHaveBeenCalledOnce();
+  });
+
+  it("disables the button when nothing is unread", () => {
+    flushSync(() => root.render(<BundleHeadRow sectionKey="review:A1" name="News" unread={0} onDigest={() => {}} />));
+    expect(host.querySelector("button")?.disabled).toBe(true);
+    expect(host.textContent).toContain("News: All read");
   });
 });
 
