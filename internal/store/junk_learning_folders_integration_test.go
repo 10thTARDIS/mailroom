@@ -217,16 +217,19 @@ func TestLearningFoldersNeverCopyForAutomation(t *testing.T) {
 		}
 	}
 
-	// Positive control: the user's own action, same fixture, does copy.
-	f.apply(t, f.moveTo(f.junk, "junk"))
+	// Positive control: the user's own action, same fixture, does copy. The block
+	// above left the message IN Junk, so a user move into Junk would be a no-op
+	// (no evidence, rightly no copy); the user's move OUT of Junk is Not junk
+	// evidence and must copy to the learn-as-not-junk folder.
+	f.apply(t, f.moveTo(f.archive, "archive"))
 	found := false
 	for _, in := range f.intents(t) {
-		if in == "copy:learn as spam" {
+		if in == "copy:learn as not spam" {
 			found = true
 		}
 	}
 	if !found {
-		t.Error("positive control: the user's Mark as junk did not copy")
+		t.Error("positive control: the user's Not junk did not copy")
 	}
 }
 
