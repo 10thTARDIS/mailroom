@@ -1959,6 +1959,16 @@
                     "ask"
                   ]
                 },
+                "language": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "quietHours": {
                   "type": "object",
                   "properties": {
@@ -2171,6 +2181,16 @@
                   "enum": [
                     "never",
                     "ask"
+                  ]
+                },
+                "language": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "setupCompletedAt": {

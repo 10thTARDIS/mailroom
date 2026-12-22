@@ -3,23 +3,32 @@
 package api
 
 import (
-	"os"
-	"regexp"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 
-	"mailroom/internal/oauthserver"
+	"mailroom/internal/servertext"
 )
 
-// The consent screen describes each scope with oauthserver.ScopeWords. That
-// table must cover ADR-042's closed scope set exactly (allScopes, the table the
-// gate enforces), or a scope would reach the screen without words, or the
+// The consent screen describes each scope with the catalog's "apiKeys.scope.<scope>"
+// words. They must cover ADR-042's closed scope set exactly (allScopes, the table
+// the gate enforces), or a scope would reach the screen without words, or the
 // screen would describe one the gate no longer has.
+//
+// The key dialog in the web app shows the very same keys, so the two cannot drift:
+// the old test that compared the server's own table with the web catalog is gone
+// because the table is gone. The catalog copy is itself checked current in CI
+// (web/src/app/serverCatalog.test.ts).
 func TestConsentScopeWordsMatchTheClosedSet(t *testing.T) {
+	const prefix = "apiKeys.scope."
 	var words []string
-	for sc, w := range oauthserver.ScopeWords {
-		if w == "" {
+	for _, k := range servertext.Keys() {
+		if !strings.HasPrefix(k, prefix) {
+			continue
+		}
+		sc := strings.TrimPrefix(k, prefix)
+		if servertext.EnglishLocale.T(k) == "" || servertext.EnglishLocale.T(k) == k {
 			t.Errorf("scope %s has empty words", sc)
 		}
 		words = append(words, sc)
@@ -34,32 +43,5 @@ func TestConsentScopeWordsMatchTheClosedSet(t *testing.T) {
 	pol := OAuthPolicy()
 	if !slices.Equal(pol.Scopes, allScopes) {
 		t.Errorf("OAuthPolicy scopes %v differ from the closed set %v", pol.Scopes, allScopes)
-	}
-}
-
-// The words are the web key dialog's: web/src/app/locales/en.ts "apiKeys.scope.*".
-// Both are read here so editing one without the other fails.
-func TestConsentScopeWordsMatchTheKeyDialog(t *testing.T) {
-	src, err := os.ReadFile("../../web/src/app/locales/en.ts")
-	if err != nil {
-		t.Fatalf("cannot read the web strings to compare against: %v", err)
-	}
-	re := regexp.MustCompile(`"apiKeys\.scope\.([a-z]+:[a-z]+)":\s*"([^"]*)"`)
-	web := map[string]string{}
-	for _, m := range re.FindAllStringSubmatch(string(src), -1) {
-		web[m[1]] = m[2]
-	}
-	if len(web) == 0 {
-		t.Fatal("found no apiKeys.scope.* strings in locales/en.ts; the pattern or the file moved")
-	}
-	for sc, w := range oauthserver.ScopeWords {
-		if web[sc] != w {
-			t.Errorf("scope %s: consent says %q, the key dialog says %q", sc, w, web[sc])
-		}
-	}
-	for sc := range web {
-		if _, ok := oauthserver.ScopeWords[sc]; !ok {
-			t.Errorf("the key dialog words scope %s but the consent screen does not", sc)
-		}
 	}
 }

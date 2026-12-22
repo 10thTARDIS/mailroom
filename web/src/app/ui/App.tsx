@@ -18,10 +18,12 @@
 // the one legacy hash that has to be rewritten, and the per-device scope this
 // browser was last using.
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { JSX } from "react";
 
 import { legacyRedirect } from "../../core/routes";
+import { applyLanguageSetting, localeVersion, subscribeLocale } from "../i18n";
+import { useMailState } from "../state";
 import { applyRemembered, loadScope, navigate, saveScope, useListRoute, useRoute } from "../routing";
 import { Shell } from "./Shell";
 import { DeskRoute } from "./routes/DeskRoute";
@@ -37,6 +39,20 @@ import { SetupRoute } from "./setup/SetupRoute";
 export function App(): JSX.Element {
   const route = useRoute();
   const listRoute = useListRoute();
+
+  // THE USER'S LANGUAGE (#298) is a synced setting, DeskPreferences.language, so it
+  // can only be applied once the preferences have loaded; until then the browser
+  // decided. A change redraws the app: components read t() as they render and do
+  // not subscribe to the language, so the shell below is keyed on it. It happens at
+  // sign-in when the saved language differs from the browser's and when the person
+  // picks another, so losing a transient UI state then is the same as a reload.
+  const prefs = useMailState().deskPreferences;
+  const prefsLoaded = prefs != null;
+  const language = prefs?.language ?? null;
+  useEffect(() => {
+    if (prefsLoaded) void applyLanguageSetting(language);
+  }, [prefsLoaded, language]);
+  const languageKey = useSyncExternalStore(subscribeLocale, localeVersion);
 
   // `#/m/<id>` named a message with no list around it. It becomes the list this
   // tab was last on, with that message open — replacing the entry rather than
@@ -96,6 +112,7 @@ export function App(): JSX.Element {
 
   return (
     <Shell
+      key={languageKey}
       overlays={<SettingsSheets />}
       // Not an overlay: the composer takes the reading-pane column, which means it
       // is a child of the workspace grid (ui/Shell.tsx says why the two are

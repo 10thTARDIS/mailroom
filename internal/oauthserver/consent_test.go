@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 )
 
@@ -30,35 +31,41 @@ func testServer() *Server {
 // test (web/src/app/ui/settings/apikeys/consentPage.test.tsx) render: the full
 // screen, a read-only screen, and the error page. Synthetic data only.
 func consentSamples() map[string]func(w *httptest.ResponseRecorder) {
+	return consentSamplesIn(servertext.EnglishLocale)
+}
+
+// consentSamplesIn renders the same pages in loc's language. The pseudo-locale
+// run (pseudo_test.go) uses it to find any phrase that skipped the catalog.
+func consentSamplesIn(loc servertext.Locale) map[string]func(w *httptest.ResponseRecorder) {
 	s := testServer()
 	acct := []accountRow{{ID: "01J00000000000000000000001", Name: "Personal"}, {ID: "01J00000000000000000000002", Name: "Work", Checked: true}}
 	return map[string]func(*httptest.ResponseRecorder){
 		"consent-full": func(w *httptest.ResponseRecorder) {
-			groups, also, hint := s.groupsFor([]string{"mail:read", "mail:send", "mail:delete"}, store.APIKey{Scopes: []string{"mail:read", "mail:send"},
+			groups, also, hint := s.groupsFor(loc, []string{"mail:read", "mail:send", "mail:delete"}, store.APIKey{Scopes: []string{"mail:read", "mail:send"},
 				ConfirmScopes: []string{}}, true)
-			renderConsent(w, 422, consentView{RequestID: "req-0123", ClientName: "Example Assistant", Verified: true,
+			renderConsent(w, 422, loc, consentView{RequestID: "req-0123", ClientName: "Example Assistant", Verified: true,
 				ClientHost: "app.example.com", RedirectHost: "127.0.0.1", LoopbackWarning: true, Reauth: true,
 				Groups: groups, AlsoGroups: also, ShowAck: true, AskHint: hint, Unavailable: []string{"admin:all"}, Accounts: acct, Restricted: true,
 				Rate: 60, Budget: 500, Suspend: true, MaxRate: 600, MaxBudget: 20000,
-				Error: "To allow both sending and deleting, type: send and delete"})
+				Error: loc.T("server.consent.ackRequired", "phrase", loc.T("server.consent.ackPhrase"))})
 		},
 		"consent-readonly": func(w *httptest.ResponseRecorder) {
-			groups, also, hint := s.groupsFor([]string{"mail:read", "search:read"}, store.APIKey{}, false)
-			renderConsent(w, 200, consentView{RequestID: "req-4567", ClientName: "Unverified Tool",
+			groups, also, hint := s.groupsFor(loc, []string{"mail:read", "search:read"}, store.APIKey{}, false)
+			renderConsent(w, 200, loc, consentView{RequestID: "req-4567", ClientName: "Unverified Tool",
 				RedirectHost: "tool.example.com", Groups: groups, AlsoGroups: also, ShowAck: true, AskHint: hint, Accounts: acct[:1],
 				Rate: 60, Budget: 500, Suspend: true, MaxRate: 600, MaxBudget: 20000})
 		},
 		"app-consent": func(w *httptest.ResponseRecorder) {
-			renderAppConsent(w, 200, appConsentView{RequestID: "req-8910", ClientName: "Mailroom for iPhone",
-				ClientHost: "apps.example.com", DeviceName: "Kitchen iPad", Platform: "iOS", ReturnTo: "apps.example.com"})
+			renderAppConsent(w, 200, loc, appConsentView{RequestID: "req-8910", ClientName: "Mailroom for iPhone",
+				ClientHost: "apps.example.com", DeviceName: "Kitchen iPad", Platform: "ios", ReturnTo: "apps.example.com"})
 		},
 		"app-consent-error": func(w *httptest.ResponseRecorder) {
-			renderAppConsent(w, 422, appConsentView{RequestID: "req-8911", ClientName: "Mailroom for Android",
-				ClientHost: "apps.example.com", DeviceName: "Work phone", Platform: "Android", ReturnTo: "apps.example.com",
-				Error: "This approval needs you to sign in again first. Start again from the app."})
+			renderAppConsent(w, 422, loc, appConsentView{RequestID: "req-8911", ClientName: "Mailroom for Android",
+				ClientHost: "apps.example.com", DeviceName: "Work phone", Platform: "android", ReturnTo: "apps.example.com",
+				Error: loc.T("server.error.providerIncomplete")})
 		},
 		"error": func(w *httptest.ResponseRecorder) {
-			errorPage(w, 400, "This approval has expired or was already used. Start again from the app.")
+			errorPage(w, loc, 400, loc.T("server.error.approvalExpired"))
 		},
 	}
 }
@@ -100,7 +107,7 @@ func TestConsentPageContent(t *testing.T) {
 
 	// Every scope in plain words with the raw name secondary, in its group.
 	for _, sc := range testClosedSet {
-		words := ScopeWords[sc]
+		words := scopeWords(servertext.EnglishLocale, sc)
 		if words == "" || !strings.Contains(full, "> "+words+" <code>"+sc+"</code>") {
 			t.Errorf("scope %s is not shown as %q with the raw name beside it", sc, words)
 		}

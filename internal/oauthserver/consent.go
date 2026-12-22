@@ -17,6 +17,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/auth"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 )
 
@@ -30,40 +31,32 @@ import (
 // 'self' would break every approval there. With no script and every value
 // escaped by html/template there is no injection to exploit it through.
 
-// ScopeWords is each scope in plain words, the primary text of the consent
-// screen (the raw name is shown beside it, secondary).
-//
-// TWIN: these are web/src/app/locales/en.ts's "apiKeys.scope.*" entries, which the
-// key dialog shows. Change one, change the other: a test in internal/api
-// compares this table with the closed scope set (ADR-042) and with those
-// entries, so neither can drift.
-var ScopeWords = map[string]string{
-	"mail:read":      "Read mail",
-	"search:read":    "Search mail",
-	"labels:read":    "See labels",
-	"contacts:read":  "See contacts",
-	"mail:move":      "Move, mark and label mail",
-	"labels:write":   "Create and edit labels",
-	"mail:draft":     "Write drafts",
-	"contacts:write": "Edit contacts",
-	"mail:send":      "Send mail",
-	"mail:delete":    "Delete mail (to Trash)",
-}
+// A scope in plain words is the catalog's "apiKeys.scope.<scope>" entry, the same
+// words the key dialog in the web app shows (one key, so they cannot drift), in
+// the reader's language. The raw name is shown beside it, secondary.
 
-// Wording shared with the key dialog (locales/en.ts "apiKeys.create.*"), copied
-// exactly.
-const (
-	wordsAskFirstFor  = "Ask me before it can: "                                                                                // apiKeys.create.askFirstFor
-	wordsAskFirstHint = "Each request waits for you to approve or deny it here. Unanswered requests are denied after 24 hours." // apiKeys.create.askFirstHint
-)
-
-// scopeWords is a scope in words; the raw name for one the table lacks, so a
+// scopeWords is a scope in words; the raw name for one the catalog lacks, so a
 // new scope is shown rather than hidden.
-func scopeWords(scope string) string {
-	if w, ok := ScopeWords[scope]; ok {
-		return w
+func scopeWords(loc servertext.Locale, scope string) string {
+	if k := "apiKeys.scope." + scope; servertext.Has(k) {
+		return loc.T(k)
 	}
 	return scope
+}
+
+// localeFor is the language for a signed-in user's request: their saved language
+// (DeskPreferences.language), then the browser's Accept-Language, then English.
+// A failed read of the setting is not a failed page: it falls back to the browser's.
+func (s *Server) localeFor(r *http.Request, userID ulid.ULID) servertext.Locale {
+	var setting string
+	if s.st.Connected() {
+		_ = s.st.UserTx(r.Context(), userID, func(tx *store.UserTx) error {
+			var err error
+			setting, err = tx.DeskLanguage(r.Context())
+			return err
+		})
+	}
+	return servertext.FromRequest(r, setting)
 }
 
 // The page's palette is CSS custom properties, light first and dark under
@@ -116,6 +109,7 @@ type scopeRow struct {
 	Words       string
 	Checked     bool
 	New         bool
+	NewTag      string // "(new)" in the reader's language, shown when New
 	Destructive bool
 	AskChecked  bool
 	AskLabel    string
@@ -163,73 +157,85 @@ type consentView struct {
 
 const groupTmpl = `{{define "group"}}<fieldset><legend>{{.Title}}</legend>
 <p class="hint">{{.Hint}}</p>
-{{range .Rows}}<label><input type="checkbox" name="scope" value="{{.Name}}"{{if .Checked}} checked{{end}}> {{.Words}} <code>{{.Name}}</code>{{if .New}} <span class="new">(new)</span>{{end}}</label>
+{{range .Rows}}<label><input type="checkbox" name="scope" value="{{.Name}}"{{if .Checked}} checked{{end}}> {{.Words}} <code>{{.Name}}</code>{{if .New}} <span class="new">{{.NewTag}}</span>{{end}}</label>
 {{if .Destructive}}<label class="ask"><input type="checkbox" name="confirm" value="{{.Name}}"{{if .AskChecked}} checked{{end}}> {{.AskLabel}}</label>
 {{end}}{{end}}
 {{if .Destructive}}<p class="hint">{{.AskHint}}</p>{{end}}
 </fieldset>{{end}}`
 
+// consentPage is what the consent template renders: the view, the language, and
+// the sentences that carry markup around a value, built once per render.
+type consentPage struct {
+	consentView
+	L           servertext.Locale
+	Intro       template.HTML
+	Redirect    template.HTML
+	ReauthText  template.HTML
+	AckLabel    template.HTML
+	Unavailable template.HTML
+}
+
 var consentTmpl = template.Must(template.Must(template.New("consent").Parse(groupTmpl)).Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="{{.L.HTMLLang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="referrer" content="no-referrer"><title>Approve an app - Mailroom</title><style>{{.CSS}}</style></head>
+<meta name="referrer" content="no-referrer"><title>{{.L.H "server.consent.title"}}</title><style>{{.CSS}}</style></head>
 <body><main>
-<h1>Approve {{.ClientName}}?</h1>
+<h1>{{.L.H "server.consent.heading" "client" .ClientName}}</h1>
 {{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}
-{{if .Verified}}<p><strong>{{.ClientName}}</strong> from <strong>{{.ClientHost}}</strong> wants to use your mail.</p>
-{{else if eq .Registered "manual"}}<p><strong>{{.ClientName}}</strong> is an app you registered yourself.</p>
-{{else}}<p><strong>{{.ClientName}}</strong> wants to use your mail. <em>Name given by the app, not verified.</em></p>{{end}}
-<p>After you decide, you are sent back to <strong>{{.RedirectHost}}</strong>.</p>
-{{if .LoopbackWarning}}<p class="warn" role="note">This app receives the approval on this computer. Approve only if you started this from an app you trust.</p>{{end}}
-{{if .Reauth}}<p>This app is already connected. The settings below are its current ones; scopes marked <span class="new">new</span> are newly requested.</p>{{end}}
+<p>{{.Intro}}</p>
+<p>{{.Redirect}}</p>
+{{if .LoopbackWarning}}<p class="warn" role="note">{{.L.H "server.consent.loopback"}}</p>{{end}}
+{{if .Reauth}}<p>{{.ReauthText}}</p>{{end}}
 <form method="post" action="/oauth/consent">
 <input type="hidden" name="request" value="{{.RequestID}}">
 {{range $g := .Groups}}{{template "group" $g}}{{end}}
-{{if .AlsoGroups}}<h2>Also allow</h2>
-<p class="hint">The app did not ask for these. Tick any you want it to have.</p>
+{{if .AlsoGroups}}<h2>{{.L.H "server.consent.alsoAllow"}}</h2>
+<p class="hint">{{.L.H "server.consent.alsoAllowHint"}}</p>
 {{range $g := .AlsoGroups}}{{template "group" $g}}{{end}}{{end}}
-{{if .ShowAck}}<fieldset><legend>Sending and deleting together</legend>
-<p class="hint" id="ack-help">Only needed if you allow both sending and deleting. An app with both can mail anyone as you and then remove the trace.</p>
-<label for="ack">To allow both, type: <code>send and delete</code></label>
+{{if .ShowAck}}<fieldset><legend>{{.L.H "server.consent.ackLegend"}}</legend>
+<p class="hint" id="ack-help">{{.L.H "server.consent.ackHelp"}}</p>
+<label for="ack">{{.AckLabel}}</label>
 <input type="text" id="ack" name="ack" autocomplete="off" spellcheck="false" aria-describedby="ack-help">
 </fieldset>{{end}}
-{{if .Unavailable}}<p class="hint">Asked for, but not available here: {{range $i, $s := .Unavailable}}{{if $i}}, {{end}}<code>{{$s}}</code>{{end}}</p>{{end}}
-<fieldset><legend>Which accounts</legend>
-<label><input type="radio" name="accounts_mode" value="all"{{if not .Restricted}} checked{{end}}> Every account</label>
-<label><input type="radio" name="accounts_mode" value="some"{{if .Restricted}} checked{{end}}> Only these accounts</label>
+{{if .Unavailable}}<p class="hint">{{.Unavailable}}</p>{{end}}
+<fieldset><legend>{{.L.H "server.consent.accountsLegend"}}</legend>
+<label><input type="radio" name="accounts_mode" value="all"{{if not .Restricted}} checked{{end}}> {{.L.H "server.consent.accountsAll"}}</label>
+<label><input type="radio" name="accounts_mode" value="some"{{if .Restricted}} checked{{end}}> {{.L.H "server.consent.accountsSome"}}</label>
 {{range .Accounts}}<label class="sub"><input type="checkbox" name="account" value="{{.ID}}"{{if .Checked}} checked{{end}}> {{.Name}}</label>{{end}}
 </fieldset>
-<fieldset><legend>Limits</legend>
-<label for="rate">Calls per minute</label>
+<fieldset><legend>{{.L.H "server.consent.limitsLegend"}}</legend>
+<label for="rate">{{.L.H "server.consent.rate"}}</label>
 <input type="number" id="rate" name="rate" min="1" max="{{.MaxRate}}" value="{{.Rate}}" aria-describedby="rate-help">
-<p class="hint" id="rate-help">1 to {{.MaxRate}}.</p>
-<label for="budget">Calls per 24 hours</label>
+<p class="hint" id="rate-help">{{.L.H "server.consent.range" "max" (printf "%d" .MaxRate)}}</p>
+<label for="budget">{{.L.H "server.consent.budget"}}</label>
 <input type="number" id="budget" name="budget" min="1" max="{{.MaxBudget}}" value="{{.Budget}}" aria-describedby="budget-help">
-<p class="hint" id="budget-help">1 to {{.MaxBudget}}.</p>
-<label><input type="checkbox" name="suspend" value="1"{{if .Suspend}} checked{{end}}> Suspend the app automatically if it misbehaves</label>
+<p class="hint" id="budget-help">{{.L.H "server.consent.range" "max" (printf "%d" .MaxBudget)}}</p>
+<label><input type="checkbox" name="suspend" value="1"{{if .Suspend}} checked{{end}}> {{.L.H "server.consent.suspend"}}</label>
 </fieldset>
-<div class="actions"><button type="submit" class="primary" name="action" value="approve">Approve</button>
-<button type="submit" class="secondary" name="action" value="deny">Deny</button></div>
+<div class="actions"><button type="submit" class="primary" name="action" value="approve">{{.L.H "server.consent.approve"}}</button>
+<button type="submit" class="secondary" name="action" value="deny">{{.L.H "server.consent.deny"}}</button></div>
 </form></main></body></html>`))
 
 var errorTmpl = template.Must(template.New("err").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="{{.L.HTMLLang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>This request cannot continue - Mailroom</title><style>{{.CSS}}</style></head><body><main><h1>This request cannot continue</h1><p class="err" role="alert">{{.Msg}}</p></main></body></html>`))
+<title>{{.L.H "server.page.errorTitle"}}</title><style>{{.CSS}}</style></head><body><main><h1>{{.L.H "server.page.errorHeading"}}</h1><p class="err" role="alert">{{.Msg}}</p></main></body></html>`))
 
 func setPageHeaders(w http.ResponseWriter) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
+	h.Set("Vary", "Accept-Language")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy", pageCSP)
 }
 
-func errorPage(w http.ResponseWriter, status int, msg string) {
+// errorPage shows msg, already in the reader's language (loc.T).
+func errorPage(w http.ResponseWriter, loc servertext.Locale, status int, msg string) {
 	var buf bytes.Buffer
-	if err := errorTmpl.Execute(&buf, map[string]any{"CSS": template.CSS(pageCSS), "Msg": msg}); err != nil {
+	if err := errorTmpl.Execute(&buf, map[string]any{"CSS": template.CSS(pageCSS), "Msg": msg, "L": loc}); err != nil {
 		http.Error(w, "error", http.StatusInternalServerError)
 		return
 	}
@@ -238,11 +244,34 @@ func errorPage(w http.ResponseWriter, status int, msg string) {
 	_, _ = w.Write(buf.Bytes())
 }
 
-func renderConsent(w http.ResponseWriter, status int, v consentView) {
+func renderConsent(w http.ResponseWriter, status int, loc servertext.Locale, v consentView) {
 	v.CSS = template.CSS(pageCSS)
+	page := consentPage{consentView: v, L: loc}
+	switch {
+	case v.Verified:
+		page.Intro = loc.HTML("server.consent.verified", servertext.Strong("client", v.ClientName), servertext.Strong("host", v.ClientHost))
+	case v.Registered == "manual":
+		page.Intro = loc.HTML("server.consent.manual", servertext.Strong("client", v.ClientName))
+	default:
+		page.Intro = loc.HTML("server.consent.unverified", servertext.Strong("client", v.ClientName)) +
+			" <em>" + loc.H("server.consent.unverifiedNote") + "</em>"
+	}
+	page.Redirect = loc.HTML("server.consent.redirect", servertext.Strong("host", v.RedirectHost))
+	page.ReauthText = loc.HTML("server.consent.reauth", servertext.Span("new", "new", loc.T("server.consent.newBadge")))
+	page.AckLabel = loc.HTML("server.consent.ackLabel", servertext.Code("phrase", loc.T("server.consent.ackPhrase")))
+	if len(v.Unavailable) > 0 {
+		var list template.HTML
+		for i, sc := range v.Unavailable {
+			if i > 0 {
+				list += ", "
+			}
+			list += template.HTML("<code>" + template.HTMLEscapeString(sc) + "</code>")
+		}
+		page.Unavailable = loc.HTML("server.consent.unavailable", servertext.Raw("scopes", list))
+	}
 	var buf bytes.Buffer
-	if err := consentTmpl.Execute(&buf, v); err != nil {
-		errorPage(w, http.StatusInternalServerError, "The page could not be shown.")
+	if err := consentTmpl.Execute(&buf, page); err != nil {
+		errorPage(w, loc, http.StatusInternalServerError, loc.T("server.error.pageFailed"))
 		return
 	}
 	setPageHeaders(w)
@@ -288,11 +317,11 @@ func (s *Server) preticked(requested, grantScopes []string) []string {
 // from this one function so they cannot drift. Unknown scopes are not in it.
 func (s *Server) ceiling() []string { return s.policy.Scopes }
 
-func (s *Server) buildConsent(ctx context.Context, tx *store.UserTx, req store.NewOAuthRequest, rawID, errMsg string) (consentView, error) {
-	return s.consentFor(ctx, tx, req.ClientID, req.ClientName, req.ClientKind, req.RedirectHost, req.AllLoopback, req.Scopes, rawID, errMsg)
+func (s *Server) buildConsent(ctx context.Context, tx *store.UserTx, loc servertext.Locale, req store.NewOAuthRequest, rawID, errMsg string) (consentView, error) {
+	return s.consentFor(ctx, tx, loc, req.ClientID, req.ClientName, req.ClientKind, req.RedirectHost, req.AllLoopback, req.Scopes, rawID, errMsg)
 }
 
-func (s *Server) consentFor(ctx context.Context, tx *store.UserTx, clientID, name, kind, redirectHost string, loopback bool, requested []string, rawID, errMsg string) (consentView, error) {
+func (s *Server) consentFor(ctx context.Context, tx *store.UserTx, loc servertext.Locale, clientID, name, kind, redirectHost string, loopback bool, requested []string, rawID, errMsg string) (consentView, error) {
 	known, unknown := s.offered(requested)
 	v := consentView{RequestID: rawID, ClientName: name, RedirectHost: redirectHost, LoopbackWarning: loopback,
 		Unavailable: unknown, Rate: s.policy.DefaultRate, Budget: s.policy.DefaultBudget, Suspend: s.policy.DefaultSuspend,
@@ -318,7 +347,7 @@ func (s *Server) consentFor(ctx context.Context, tx *store.UserTx, clientID, nam
 		v.Rate, v.Budget, v.Suspend = grant.RatePerMin, grant.DailyBudget, grant.SuspendOnAnomaly
 		v.Restricted = grant.AccountIDs != nil
 	}
-	v.Groups, v.AlsoGroups, v.AskHint = s.groupsFor(scopes, grant, hasGrant)
+	v.Groups, v.AlsoGroups, v.AskHint = s.groupsFor(loc, scopes, grant, hasGrant)
 	v.ShowAck = len(s.policy.Destructive) > 0
 	for _, a := range accounts {
 		row := accountRow{ID: a.ID.String(), Name: a.Name}
@@ -339,21 +368,21 @@ func (s *Server) consentFor(ctx context.Context, tx *store.UserTx, clientID, nam
 // it. Scopes in ticked go in the first list, ticked; every other scope goes in
 // the second, unticked ("Also allow"). A destructive scope's ask-first box starts
 // ticked wherever it is, so ticking the scope holds it for approval by default.
-func (s *Server) groupsFor(ticked []string, grant store.APIKey, hasGrant bool) (main, also []scopeGroup, hint string) {
+func (s *Server) groupsFor(loc servertext.Locale, ticked []string, grant store.APIKey, hasGrant bool) (main, also []scopeGroup, hint string) {
 	build := func(want bool) []scopeGroup {
 		groups := []*scopeGroup{
-			{Title: "What it may read", Hint: "Looking only; nothing is changed."},
-			{Title: "What it may change", Hint: "Changes your mail, labels and contacts, but never sends or deletes."},
-			{Title: "Sending and deleting", Destructive: true,
-				Hint: "These have the most effect, so each can wait for your approval before it happens.", AskHint: wordsAskFirstHint},
+			{Title: loc.T("server.consent.groupRead"), Hint: loc.T("server.consent.groupReadHint")},
+			{Title: loc.T("server.consent.groupChange"), Hint: loc.T("server.consent.groupChangeHint")},
+			{Title: loc.T("server.consent.groupDestructive"), Destructive: true,
+				Hint: loc.T("server.consent.groupDestructiveHint"), AskHint: loc.T("apiKeys.create.askFirstHint")},
 		}
 		for _, sc := range s.policy.Scopes {
 			if slices.Contains(ticked, sc) != want {
 				continue
 			}
-			row := scopeRow{Name: sc, Words: scopeWords(sc), Checked: want}
+			row := scopeRow{Name: sc, Words: scopeWords(loc, sc), Checked: want}
 			if want && hasGrant && !slices.Contains(grant.Scopes, sc) {
-				row.New = true
+				row.New, row.NewTag = true, loc.T("server.consent.newTag")
 			}
 			g := groups[1]
 			switch {
@@ -362,7 +391,7 @@ func (s *Server) groupsFor(ticked []string, grant store.APIKey, hasGrant bool) (
 				// Destructive scopes start as "ask me first", and keep the grant's
 				// own choice on re-authorization when it already holds the scope.
 				row.Destructive, row.AskChecked = true, true
-				row.AskLabel = wordsAskFirstFor + scopeWords(sc)
+				row.AskLabel = loc.T("apiKeys.create.askFirstFor", "scope", scopeWords(loc, sc))
 				if hasGrant && slices.Contains(grant.Scopes, sc) {
 					row.AskChecked = slices.Contains(grant.ConfirmScopes, sc)
 				}
@@ -379,7 +408,7 @@ func (s *Server) groupsFor(ticked []string, grant store.APIKey, hasGrant bool) (
 		}
 		return out
 	}
-	return build(true), build(false), wordsAskFirstHint
+	return build(true), build(false), loc.T("apiKeys.create.askFirstHint")
 }
 
 var errRefused = errors.New("oauthserver: decision refused")
@@ -396,15 +425,16 @@ func (s *Server) Consent() http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		loc := s.localeFor(r, userID)
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if err := r.ParseForm(); err != nil {
-			errorPage(w, http.StatusBadRequest, "The form could not be read.")
+			errorPage(w, loc, http.StatusBadRequest, loc.T("server.error.formUnreadable"))
 			return
 		}
 		rawID := r.PostForm.Get("request")
 		action := r.PostForm.Get("action")
 		if rawID == "" || (action != "approve" && action != "deny") {
-			errorPage(w, http.StatusBadRequest, "This approval is no longer valid. Start again from the app.")
+			errorPage(w, loc, http.StatusBadRequest, loc.T("server.error.approvalInvalid"))
 			return
 		}
 		hash := hashOf(rawID)
@@ -434,7 +464,7 @@ func (s *Server) Consent() http.Handler {
 					gone = true
 					return errRefused
 				}
-				rd, aerr := s.appDecision(r.Context(), tx, userID, req, action, &refusal, &gone, &deniedCT)
+				rd, aerr := s.appDecision(r.Context(), tx, loc, userID, req, action, &refusal, &gone, &deniedCT)
 				redirect = rd
 				return aerr
 			}
@@ -449,7 +479,7 @@ func (s *Server) Consent() http.Handler {
 				redirect = "deny"
 				return nil
 			}
-			in, msg := s.parseDecision(r, req, s.ceiling())
+			in, msg := s.parseDecision(r, loc, req, s.ceiling())
 			if msg != "" {
 				refusal = msg
 				return errRefused
@@ -487,10 +517,10 @@ func (s *Server) Consent() http.Handler {
 		case errors.Is(err, errRefused) && gone && refusal != "":
 			// A request whose provider round trip never completed (app branch): it
 			// cannot be approved, and the message says why.
-			errorPage(w, http.StatusBadRequest, refusal)
+			errorPage(w, loc, http.StatusBadRequest, refusal)
 			return
 		case errors.Is(err, errRefused) && gone:
-			errorPage(w, http.StatusBadRequest, "This approval has expired or was already used. Start again from the app.")
+			errorPage(w, loc, http.StatusBadRequest, loc.T("server.error.approvalExpired"))
 			return
 		case errors.Is(err, errRefused):
 			// The request is still undecided (the transaction rolled back):
@@ -498,19 +528,19 @@ func (s *Server) Consent() http.Handler {
 			var v consentView
 			verr := s.st.UserTx(r.Context(), userID, func(tx *store.UserTx) error {
 				var e error
-				v, e = s.consentFor(r.Context(), tx, req.ClientID, req.ClientName, req.ClientKind, req.RedirectHost,
+				v, e = s.consentFor(r.Context(), tx, loc, req.ClientID, req.ClientName, req.ClientKind, req.RedirectHost,
 					req.AllLoopback, req.Scopes, rawID, refusal)
 				return e
 			})
 			if verr != nil {
-				errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
+				errorPage(w, loc, http.StatusServiceUnavailable, loc.T("server.error.fault"))
 				return
 			}
-			renderConsent(w, http.StatusUnprocessableEntity, v)
+			renderConsent(w, http.StatusUnprocessableEntity, loc, v)
 			return
 		default:
 			s.log.ErrorContext(r.Context(), "oauth: consent", "err", err)
-			errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
+			errorPage(w, loc, http.StatusServiceUnavailable, loc.T("server.error.fault"))
 			return
 		}
 		if redirect == "deny" {
@@ -527,20 +557,20 @@ func (s *Server) Consent() http.Handler {
 // parseDecision turns the posted form into a grant approval, enforcing the
 // ceiling: a grant can hold only scopes in the closed set, however the form was
 // crafted. The request decides only what the page pre-ticks.
-func (s *Server) parseDecision(r *http.Request, req store.OAuthRequest, offered []string) (GrantApproval, string) {
+func (s *Server) parseDecision(r *http.Request, loc servertext.Locale, req store.OAuthRequest, offered []string) (GrantApproval, string) {
 	f := r.PostForm
 	in := GrantApproval{ClientID: req.ClientID, ClientName: req.ClientName, ClientKind: req.ClientKind,
 		RedirectHost: req.RedirectHost}
 	for _, sc := range f["scope"] {
 		if !slices.Contains(offered, sc) {
-			return in, "That scope was not part of the request: " + sc + "."
+			return in, loc.T("server.consent.scopeNotRequested", "scope", sc)
 		}
 		if !slices.Contains(in.Scopes, sc) {
 			in.Scopes = append(in.Scopes, sc)
 		}
 	}
 	if len(in.Scopes) == 0 {
-		return in, "Choose at least one thing the app may do."
+		return in, loc.T("server.consent.chooseOne")
 	}
 	in.ConfirmScopes = []string{}
 	for _, sc := range f["confirm"] {
@@ -552,20 +582,20 @@ func (s *Server) parseDecision(r *http.Request, req store.OAuthRequest, offered 
 		in.AccountIDs = []string{}
 		for _, id := range f["account"] {
 			if _, err := ulid.Parse(id); err != nil {
-				return in, "Choose the accounts from the list."
+				return in, loc.T("server.consent.chooseAccountsFromList")
 			}
 			in.AccountIDs = append(in.AccountIDs, id)
 		}
 		if len(in.AccountIDs) == 0 {
-			return in, "Choose at least one account, or allow all of them."
+			return in, loc.T("server.consent.chooseAnAccount")
 		}
 	}
 	var err error
 	if in.RatePerMinute, err = strconv.Atoi(strings.TrimSpace(f.Get("rate"))); err != nil {
-		return in, "Calls per minute must be a number."
+		return in, loc.T("server.consent.rateNumber")
 	}
 	if in.DailyBudget, err = strconv.Atoi(strings.TrimSpace(f.Get("budget"))); err != nil {
-		return in, "Calls per day must be a number."
+		return in, loc.T("server.consent.budgetNumber")
 	}
 	in.SuspendOnAnomaly = f.Get("suspend") == "1"
 	hasBoth := true
@@ -573,8 +603,12 @@ func (s *Server) parseDecision(r *http.Request, req store.OAuthRequest, offered 
 		hasBoth = hasBoth && slices.Contains(in.Scopes, sc)
 	}
 	if hasBoth && len(s.policy.Destructive) > 0 {
-		if strings.ToLower(strings.Join(strings.Fields(f.Get("ack")), " ")) != "send and delete" {
-			return in, "To allow both sending and deleting, type: send and delete"
+		// The phrase to type is shown in the reader's language; the English words
+		// are accepted too, so a page that fell back to English still works.
+		typed := strings.ToLower(strings.Join(strings.Fields(f.Get("ack")), " "))
+		phrase := loc.T("server.consent.ackPhrase")
+		if typed != strings.ToLower(phrase) && typed != strings.ToLower(servertext.EnglishLocale.T("server.consent.ackPhrase")) {
+			return in, loc.T("server.consent.ackRequired", "phrase", phrase)
 		}
 		in.AcknowledgeSendAndDelete = true
 	}

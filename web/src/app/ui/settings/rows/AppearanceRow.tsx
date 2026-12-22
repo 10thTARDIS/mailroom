@@ -56,6 +56,7 @@ import type { Density, PaneLayout, RowLayout, TextSize, Theme } from "../../../p
 import { useApp, useMailState } from "../../../state";
 import { useShell } from "../../shellContext";
 import { APPEARANCE_DEFAULTS, changedControls } from "../changed";
+import { LanguageSetting } from "./LanguageSetting";
 import type { AppearanceControl, AppearanceState } from "../changed";
 
 /**
@@ -280,6 +281,7 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
 
   return (
     <>
+      <LanguageSetting />
       <fieldset className="menu-group">
         <legend>
           {t("settings.theme")}
