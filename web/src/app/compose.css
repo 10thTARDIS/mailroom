@@ -622,3 +622,7 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* What happens to the original you are sending (ADR-051 section 8) is information,
+   not secondary help: full strength, not the muted .hint color (#456). */
+.compose-original .hint { color: var(--fg); }
