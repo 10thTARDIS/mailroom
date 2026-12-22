@@ -308,7 +308,9 @@ the user writes, and wrong for a message the user is passing on.
    refresh, and CSS expressions or `url()` other than an `https` image. The
    original's styles are scoped to its wrapper, so they cannot change the user's
    own text. The original's layout cannot leave its wrapper, and the assembled
-   message is re-parsed and checked before it is saved or sent. **`cid:`
+   message is re-parsed and checked before it is saved or sent. If the original
+   cannot be sent exactly, Mailroom asks before sending it as plain text, and
+   offers Forward as attachment. **`cid:`
    pictures** are carried as inline parts copied from the original by the
    server, with no client-side byte cap.
 4. **No cut.** There is no text or element budget on the original. If the whole

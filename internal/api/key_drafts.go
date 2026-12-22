@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -91,9 +92,9 @@ func draftCanonical(c emailCreate) []byte {
 		// QuoteOf changes the assembled bytes (the original's text and pictures
 		// follow the user's own), so two creates that differ only here are two
 		// drafts (#456).
-		QuoteOf [4]string `json:"quoteOf"`
+		QuoteOf [5]string `json:"quoteOf"`
 	}{
-		V: 3, From: addrs(c.From), To: addrs(c.To), Cc: addrs(c.Cc), Bcc: addrs(c.Bcc),
+		V: 4, From: addrs(c.From), To: addrs(c.To), Cc: addrs(c.Cc), Bcc: addrs(c.Bcc),
 		Subject: strings.TrimSpace(c.Subject), InReplyTo: firstMsgID(c.InReplyTo), References: trimMsgIDs(c.References),
 		Text: text(bodyText(c.BodyValues, c.TextBody)), HTML: text(bodyText(c.BodyValues, c.HTMLBody)),
 		Attachments: atts, QuoteOf: quoteFingerprint(c.QuoteOf),
@@ -103,12 +104,12 @@ func draftCanonical(c emailCreate) []byte {
 
 // quoteFingerprint is the quoteOf part of a draft's fingerprint: the original's
 // id, the kind, and the attribution lines (joined, since they change the bytes).
-func quoteFingerprint(q *quoteOfReq) [4]string {
+func quoteFingerprint(q *quoteOfReq) [5]string {
 	if q == nil {
-		return [4]string{}
+		return [5]string{}
 	}
 	attr, _ := json.Marshal(q.Attribution)
-	return [4]string{"1", strings.TrimSpace(q.EmailID), strings.TrimSpace(q.Kind), string(attr)}
+	return [5]string{"1", strings.TrimSpace(q.EmailID), strings.TrimSpace(q.Kind), string(attr), strconv.FormatBool(q.AcceptPlain)}
 }
 
 // keyDraftRefusal is why a key may not replace or discard a message, in words

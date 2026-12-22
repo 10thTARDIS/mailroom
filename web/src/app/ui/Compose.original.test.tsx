@@ -73,7 +73,7 @@ const HTML = '<table role="presentation"><tr><td><img src="https://img.example.c
 
 function parentOf(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id: "P1", threadId: "T1", mailboxIds: {}, keywords: {}, isSeen: true,
+    id: "P1", blobId: "BLOBP1", size: 999, threadId: "T1", mailboxIds: {}, keywords: {}, isSeen: true,
     messageId: ["<p1@example.com>"], references: [],
     from: [{ name: "Alice", email: "alice@example.net" }],
     to: [{ name: null, email: "me@example.com" }], cc: [],
@@ -112,7 +112,7 @@ async function openDraft(draft: Record<string, unknown>): Promise<void> {
   await until(() => host.querySelector(".ProseMirror") !== null, "the editor");
 }
 
-type Sent = { html?: string; text?: string; quoteOf?: { emailId: string; kind: string; attribution?: string[] }; attachments?: unknown[] };
+type Sent = { html?: string; text?: string; quoteOf?: { emailId: string; kind: string; attribution?: string[]; acceptPlain?: boolean }; attachments?: unknown[] };
 async function sent(): Promise<Sent> {
   actions.sendMessage.mockClear();
   const form = host.querySelector("form") as HTMLFormElement;
@@ -294,5 +294,45 @@ describe("when the server could not verify the original as HTML", () => {
     const saved = (actions.saveDraft.mock.calls[0] as unknown as [{ quoteOf?: { emailId: string } }])[0];
     expect(saved.quoteOf?.emailId).toBe("P1");
     await until(() => host.textContent?.includes(t("compose.originalPlain")) === true, "the note");
+  });
+});
+
+describe("an original that cannot be sent exactly as it arrived (#456)", () => {
+  const refusedOnce = (): void => {
+    actions.sendMessage.mockResolvedValueOnce({ emailId: "X1", submissionId: null, refused: true, quoteFallback: true } as never);
+  };
+
+  it("a refused send shows the choice, and does not send quietly", async () => {
+    refusedOnce();
+    await open("reply", parentOf());
+    await sent();
+    expect(host.textContent).toContain(t("compose.originalPlain"));
+    expect(button(t("compose.forwardAttachedInstead"))).toBeDefined();
+    expect(button(t("compose.sendPlainOriginal"))).toBeDefined();
+  });
+
+  it("Send the original as plain text: the next send carries acceptPlain", async () => {
+    refusedOnce();
+    await open("reply", parentOf());
+    expect((await sent()).quoteOf?.acceptPlain).toBeUndefined();
+    await act(async () => {
+      button(t("compose.sendPlainOriginal"))?.click();
+    });
+    expect(host.textContent).toContain(t("compose.originalPlainAccepted"));
+    expect(button(t("compose.sendPlainOriginal"))).toBeUndefined();
+    expect((await sent()).quoteOf?.acceptPlain).toBe(true);
+  });
+
+  it("Forward as attachment instead: the original goes as a .eml and is no longer quoted", async () => {
+    refusedOnce();
+    await open("reply", parentOf());
+    await sent();
+    await act(async () => {
+      button(t("compose.forwardAttachedInstead"))?.click();
+    });
+    expect(host.querySelector("section.compose-original")).toBeNull();
+    const out = await sent();
+    expect(out.quoteOf).toBeUndefined();
+    expect(out.attachments).toEqual([{ blobId: "BLOBP1", type: "message/rfc822", name: "the plan.eml" }]);
   });
 });

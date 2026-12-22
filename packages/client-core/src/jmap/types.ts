@@ -3643,6 +3643,9 @@ export interface QuoteOfInput {
   emailId: Id;
   kind: "reply" | "forward";
   attribution?: string[];
+  /** The user's explicit choice to send the original as plain text when it could
+   * not be sent exactly as it arrived. */
+  acceptPlain?: boolean;
 }
 
 export interface SubmissionCreate {

@@ -3,6 +3,7 @@
 package compose
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -30,5 +31,47 @@ func TestQuoteOfHeaderIsStoredAndNeverTransmitted(t *testing.T) {
 	plain := mustBuild(t, Draft{From: Address{Email: "me@example.com"}, TextBody: "hi"})
 	if strings.Contains(string(plain.Raw), QuoteOfHeader) {
 		t.Fatal("a draft that quotes nothing must not carry the header")
+	}
+}
+
+// A draft that quotes its original as plain text needs the user's acceptance
+// before it is sent (#456); the stored header says which state it is in.
+func TestQuotePlainConsentIsReadFromTheStoredDraft(t *testing.T) {
+	const id = "01JABCDEFGHJKMNPQRSTVWXYZ0"
+	build := func(quote string) []byte {
+		return mustBuild(t, Draft{From: Address{Email: "me@example.com"}, To: []Address{{Email: "f@example.net"}},
+			TextBody: "hi", QuoteOf: quote}).Raw
+	}
+	for name, tc := range map[string]struct {
+		quote string
+		want  bool
+	}{
+		"no quote":                {"", false},
+		"quoted as HTML":          {id + " reply", false},
+		"plain, not accepted":     {id + " forward " + QuotePlainValue(false), true},
+		"plain, user accepted it": {id + " forward " + QuotePlainValue(true), false},
+	} {
+		if got := QuoteNeedsConsent(build(tc.quote)); got != tc.want {
+			t.Errorf("%s: QuoteNeedsConsent = %v, want %v", name, got, tc.want)
+		}
+	}
+	// A "plain" word in the BODY is not the header.
+	body := mustBuild(t, Draft{From: Address{Email: "me@example.com"}, TextBody: QuoteOfHeader + ": " + id + " reply plain"}).Raw
+	if QuoteNeedsConsent(body) {
+		t.Error("only the header counts, not a line of the body")
+	}
+}
+
+// The send-time check must stay in PlanSubmit (the integration test that sends a
+// fallback draft needs a database; this fails without one).
+func TestPlanSubmitChecksQuoteConsent(t *testing.T) {
+	src, err := os.ReadFile("compose.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	i := strings.Index(s, "func (c *Composer) PlanSubmit(")
+	if i < 0 || !strings.Contains(s[i:i+4000], "if QuoteNeedsConsent(raw) {") {
+		t.Fatal("PlanSubmit no longer refuses a plain-text fallback the user has not accepted")
 	}
 }

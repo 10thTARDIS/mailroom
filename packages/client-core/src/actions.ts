@@ -150,6 +150,9 @@ export interface SendOutcome {
    * A FOURTH state, not "sent" (#692) — callers keep the composer open.
    */
   refused?: boolean;
+  /** The refused draft quoted its original as plain text, which the server will not
+   * send without the user's say-so (#456): the composer offers the choice. */
+  quoteFallback?: boolean;
   /**
    * WHEN THE MESSAGE ACTUALLY GOES (#375 increment 6): the submission's own
    * `sendAt`, as the server set it.
@@ -3212,7 +3215,13 @@ export class MailActions {
     const notSent = sub.notCreated?.["s"];
     if (notSent) {
       this.events.onError?.(describeSetError(notSent, "The message was not sent"));
-      return { emailId: created.id, submissionId: null, refused: true };
+      const quoteFallback = (created as { quoteFallback?: unknown }).quoteFallback === true;
+      return {
+        emailId: created.id,
+        submissionId: null,
+        refused: true,
+        ...(quoteFallback ? { quoteFallback } : {}),
+      };
     }
     const submission = sub.created?.["s"];
     if (submission) this.store.putSubmissions([submission]);

@@ -324,9 +324,7 @@ func (a *API) resolveAttachments(ctx context.Context, userID ulid.ULID, in []jma
 		// blind-copied. Received mail has no Bcc, so it stays byte-identical.
 		// Done here so every JMAP client is covered, with the function the SMTP
 		// path already uses for outgoing mail.
-		if isMessage && ref.part == "" {
-			data = compose.SendPayload(data)
-		}
+		data = attachedBytes(data, isMessage, ref.part)
 		total += int64(len(data))
 		if total > maxAttachmentBytes {
 			return nil, &SetError{Type: setTooLarge,
@@ -356,6 +354,18 @@ func (a *API) resolveAttachments(ctx context.Context, userID ulid.ULID, in []jma
 		})
 	}
 	return out, nil
+}
+
+// attachedBytes is what an attachment's stored bytes become on the wire. A whole
+// stored message (isMessage, no part) goes out without its Bcc field, through the
+// function outgoing mail already uses (compose.SendPayload); a part, or an upload
+// that is not a message, is untouched. Received mail has no Bcc, so it stays
+// byte-identical.
+func attachedBytes(data []byte, isMessage bool, part string) []byte {
+	if isMessage && part == "" {
+		return compose.SendPayload(data)
+	}
+	return data
 }
 
 // maxAttachmentBytes is the session's advertised maxSizeAttachmentsPerEmail

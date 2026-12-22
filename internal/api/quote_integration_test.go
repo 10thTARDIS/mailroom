@@ -78,3 +78,50 @@ func TestQuotingAnEncryptedOriginalIsRefused(t *testing.T) {
 		t.Errorf("error = %#v, want invalidProperties", e)
 	}
 }
+
+// NO SILENT ALTERATION ON SEND (#456): a draft whose original had to fall back to
+// plain text is saved (and says so), but its send is refused until the user
+// accepts the plain text. Negative control: with acceptPlain the same draft sends.
+func TestSendOfAPlainTextFallbackNeedsTheUsersAcceptance(t *testing.T) {
+	h := newComposeHarness(t)
+	a, _ := seedTwo(t, h.super)
+	seedSendable(t, h.super, a, "me@example.com", "")
+	orig := seedRawMessage(t, h, a, relatedMessage(bookingHTML, "Booking ABC123 is confirmed."))
+	quoteForceUnstable = true
+	defer func() { quoteForceUnstable = false }()
+
+	create := func(accept bool) (string, map[string]any) {
+		res := call(t, h.api.emailSet, a.UserID, map[string]any{"create": map[string]any{"q": map[string]any{
+			"from":    []map[string]any{{"email": "me@example.com"}},
+			"to":      []map[string]any{{"email": "friend@example.net"}},
+			"subject": "Fwd: Your booking",
+			"quoteOf": map[string]any{"emailId": orig.String(), "kind": "forward", "acceptPlain": accept},
+		}}})
+		obj, _ := res["created"].(map[string]any)["q"].(map[string]any)
+		id, _ := obj["id"].(string)
+		if id == "" || obj["quoteFallback"] != true {
+			t.Fatalf("the save must succeed and say it fell back: %#v", res)
+		}
+		return id, res
+	}
+	submit := func(id string) map[string]any {
+		return call(t, h.api.submissionSet, a.UserID, map[string]any{"create": map[string]any{"s": map[string]any{
+			"emailId": id,
+		}}})
+	}
+
+	id, _ := create(false)
+	res := submit(id)
+	if created, _ := res["created"].(map[string]any); len(created) != 0 {
+		t.Fatalf("a plain-text fallback was SENT without the user's acceptance: %#v", res)
+	}
+	e := setError(t, res, "notCreated", "s")
+	if d, _ := e["description"].(string); !strings.Contains(d, "Send it as an attachment instead, or send it as plain text") {
+		t.Errorf("the refusal must say what to do: %q", d)
+	}
+
+	id2, _ := create(true)
+	if res := submit(id2); len(res["created"].(map[string]any)) != 1 {
+		t.Fatalf("CONTROL FAILED: the accepted draft was not sent: %#v", res)
+	}
+}

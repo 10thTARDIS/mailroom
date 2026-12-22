@@ -55,7 +55,15 @@ type quoteOfReq struct {
 	// language (the client owns the wording). Optional: the server falls back to
 	// English. It is escaped as text; it never carries markup.
 	Attribution []string `json:"attribution"`
+	// AcceptPlain is the user's explicit choice to send the original as plain text
+	// when it could not be sent exactly as it arrived. Without it such a draft is
+	// saved (and says so, quoteFallback) but its send is refused.
+	AcceptPlain bool `json:"acceptPlain"`
 }
+
+// quotePlainRefusal is what a send answers for a draft that quotes its original
+// as plain text without the user's acceptance.
+const quotePlainRefusal = "The original can't be sent exactly as it arrived. Send it as an attachment instead, or send it as plain text."
 
 // quoteOfRef is what a stored draft says it quotes.
 type quoteOfRef struct {
@@ -65,7 +73,8 @@ type quoteOfRef struct {
 
 // parseQuoteOfHeader reads compose.QuoteOfHeader's "<emailId> <kind>".
 func parseQuoteOfHeader(v string) *quoteOfRef {
-	id, kind, ok := strings.Cut(strings.TrimSpace(v), " ")
+	id, rest, ok := strings.Cut(strings.TrimSpace(v), " ")
+	kind, _, _ := strings.Cut(rest, " ")
 	if !ok || (kind != quoteKindReply && kind != quoteKindForward) {
 		return nil
 	}
@@ -202,8 +211,8 @@ func assembleQuotedBody(raw []byte, kind string, attribution []string, userHTML,
 		if fallback {
 			break
 		}
-		n := findCIDPart(nodes, cid)
-		if n == nil || refused(n) || n.st.ContentType == "" {
+		n := findCIDPart(parsed.Structure, nodes, cid)
+		if n == nil || refused(n) || !carriableImage(n.st) {
 			continue
 		}
 		total += int64(len(n.st.Data))
@@ -279,7 +288,12 @@ func (a *API) quoteForDraft(ctx context.Context, tx *store.UserTx, userID ulid.U
 		}
 		return quotedMessage{}, "", &SetError{Type: typ, Description: err.Error(), Properties: []string{"quoteOf"}}
 	}
-	return out, id.String() + " " + q.Kind, nil
+	header := id.String() + " " + q.Kind
+	if out.Fallback {
+		// Recorded in the draft itself, so the SEND (not only this save) knows.
+		header += " " + compose.QuotePlainValue(q.AcceptPlain)
+	}
+	return out, header, nil
 }
 
 // ── text helpers ─────────────────────────────────────────────────────────────
@@ -393,13 +407,50 @@ func normalizeCID(s string) string {
 	return strings.ToLower(strings.Trim(strings.TrimSpace(s), "<>"))
 }
 
-func findCIDPart(nodes map[*mime.Structure]*bodyNode, cid string) *bodyNode {
-	for st, n := range nodes {
-		if st.Data != nil && st.ContentID != "" && normalizeCID(st.ContentID) == cid {
-			return n
+// findCIDPart returns the FIRST leaf part, in document order, whose Content-ID is
+// cid: the part the reader's preview resolves is the part that is sent. (A map
+// walk would pick any of two parts sharing an id.)
+func findCIDPart(root *mime.Structure, nodes map[*mime.Structure]*bodyNode, cid string) *bodyNode {
+	var found *bodyNode
+	var walk func(st *mime.Structure)
+	walk = func(st *mime.Structure) {
+		if st == nil || found != nil {
+			return
+		}
+		if len(st.SubParts) == 0 && st.Data != nil && st.ContentID != "" && normalizeCID(st.ContentID) == cid {
+			found = nodes[st]
+			return
+		}
+		for _, c := range st.SubParts {
+			walk(c)
 		}
 	}
-	return nil
+	walk(root)
+	return found
+}
+
+// carriableImages are the raster types a cid: part may be copied as. Never
+// image/svg+xml (a scripting context in a costume) and no non-image type,
+// whatever the original's <img> says.
+var carriableImages = map[string]bool{
+	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true,
+	"image/avif": true, "image/bmp": true,
+}
+
+// carriableImage reports whether a part may be copied into the outgoing message
+// as an inline picture: an allowlisted raster type whose bytes ARE that type
+// (the proxy's magic-number sniff, sniffProxyImageType), so an executable or an
+// SVG labeled image/png is dropped.
+func carriableImage(st *mime.Structure) bool {
+	declared := strings.ToLower(strings.TrimSpace(st.ContentType))
+	if !carriableImages[declared] {
+		return false
+	}
+	head := st.Data
+	if len(head) > 64 {
+		head = head[:64]
+	}
+	return sniffProxyImageType(head) == declared
 }
 
 // htmlToPlain is the plain-text rendering of HTML: visible text, block
@@ -483,6 +534,10 @@ const maxStabilityRounds = 3
 // them (a negative control); nothing else sets it.
 var quoteChecksOff = false
 
+// quoteForceUnstable makes stableForwardedHTML report "did not converge", so a
+// test can reach the plain-text fallback with a real pipeline. Tests only.
+var quoteForceUnstable = false
+
 var divContext = &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
 var bodyContext = &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
 
@@ -491,6 +546,9 @@ var bodyContext = &html.Node{Type: html.ElementNode, Data: "body", DataAtom: ato
 // reports false when it does not converge.
 func stableForwardedHTML(in string) (string, bool) {
 	out := SanitizeForwardedOriginalHTML(in)
+	if quoteForceUnstable {
+		return "", false
+	}
 	if quoteChecksOff {
 		return out, true
 	}

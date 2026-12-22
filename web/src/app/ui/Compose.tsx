@@ -669,6 +669,8 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   /** The server quoted the original as plain text (it could not verify the HTML
    * safe): said beside the preview. */
   const [quotePlain, setQuotePlain] = useState(false);
+  /** The user chose to send the original as plain text (never the default). */
+  const [acceptPlain, setAcceptPlain] = useState(false);
   /** A resumed draft's original was looked for and the server said it is gone. */
   const [originalGone, setOriginalGone] = useState(false);
   /** A resumed draft's original was asked for and the answer is in (whatever it
@@ -707,9 +709,10 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       emailId: quoteTarget.id,
       kind: quoteTarget.kind,
       ...(attribution ? { attribution } : {}),
+      ...(acceptPlain ? { acceptPlain: true } : {}),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quoteTarget?.id, quoteTarget?.kind, originalRemoved, originalGone, original, originalReady]);
+  }, [quoteTarget?.id, quoteTarget?.kind, originalRemoved, originalGone, original, originalReady, acceptPlain]);
   const quoteInputRef = useRef(quoteInput);
   quoteInputRef.current = quoteInput;
 
@@ -1269,8 +1272,9 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       attachmentIds: outgoingAttachments(tiles, inlineImages, htmlOut).map((a) => a.blobId),
       // Removing the original changes what would be saved.
       quoted: quoteInput !== undefined,
+      plainOk: acceptPlain,
     }),
-    [fromAddress, to, cc, bcc, subject, textOut, htmlOut, tiles, inlineImages, quoteInput],
+    [fromAddress, to, cc, bcc, subject, textOut, htmlOut, tiles, inlineImages, quoteInput, acceptPlain],
   );
 
   /** The snapshot last SAVED, and when a save was last attempted. Refs rather than
@@ -1544,6 +1548,30 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
 
   // -- send -------------------------------------------------------------------
 
+  /** The original cannot be sent exactly as it arrived: switch THIS draft to a
+   * forward as attachment, keeping what the user wrote (#456). */
+  const forwardAsAttachmentInstead = (): void => {
+    if (!original) return;
+    markTouched();
+    setOriginalRemoved(true);
+    setQuotePlain(false);
+    setAttached((cur) => [
+      ...cur,
+      {
+        blobId: original.blobId,
+        name: emlFileName(original.subject),
+        type: "message/rfc822",
+        size: original.size,
+      },
+    ]);
+  };
+
+  /** The user's explicit choice to send the original as plain text. */
+  const acceptPlainText = (): void => {
+    markTouched();
+    setAcceptPlain(true);
+  };
+
   const removeOriginal = (): void => {
     markTouched();
     setOriginalRemoved(true);
@@ -1619,6 +1647,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       if (leave) requestPaneLeave(leave);
     };
 
+    if (res.refused && res.quoteFallback) setQuotePlain(true);
     if (res.refused) {
       // REFUSED (#692): the server said no (noRecipients, forbiddenFrom, ...) and
       // `sendMessage` already toasted its words. Nothing was sent, so nothing is
@@ -1964,7 +1993,21 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
               </button>
             </div>
             <p className="hint">{t("compose.originalHint")}</p>
-            {quotePlain ? <p className="hint" role="status">{t("compose.originalPlain")}</p> : null}
+            {quotePlain ? (
+              <div className="hint" role="status">
+                <p>{acceptPlain ? t("compose.originalPlainAccepted") : t("compose.originalPlain")}</p>
+                {!acceptPlain ? (
+                  <p className="compose-original-choices">
+                    <button type="button" className="button" onClick={forwardAsAttachmentInstead}>
+                      {t("compose.forwardAttachedInstead")}
+                    </button>
+                    <button type="button" className="button" onClick={acceptPlainText}>
+                      {t("compose.sendPlainOriginal")}
+                    </button>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {originalGone ? (
               <p className="hint">{t("compose.originalGone")}</p>
             ) : original && originalReady ? (

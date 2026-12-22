@@ -410,12 +410,13 @@ func TestDraftFingerprintCoversQuoteOf(t *testing.T) {
 		"another email":  {EmailID: "01JBBBBBBBBBBBBBBBBBBBBBBB", Kind: "reply"},
 		"another kind":   {EmailID: a.EmailID, Kind: "forward"},
 		"an attribution": {EmailID: a.EmailID, Kind: "reply", Attribution: []string{"x wrote:"}},
+		"acceptPlain":    {EmailID: a.EmailID, Kind: "reply", AcceptPlain: true},
 	} {
 		if bytes.Equal(base(a), base(other)) {
 			t.Errorf("a create differing only in quoteOf (%s) fingerprints the same", name)
 		}
 	}
-	if !strings.Contains(string(base(nil)), `"v":3`) {
+	if !strings.Contains(string(base(nil)), `"v":4`) {
 		t.Error("the fingerprint version must be bumped")
 	}
 }
@@ -735,5 +736,76 @@ func TestLayoutStripIsWhatRemovesTheNegativeMargin(t *testing.T) {
 	}
 	if got := sanitizeStyleAttrForwarded("margin-top:-500px;color:#112233", nil); strings.Contains(got, "-500") || !strings.Contains(got, "color:#112233") {
 		t.Errorf("forwarded filter = %q", got)
+	}
+}
+
+// ── which cid: parts are copied (#456) ───────────────────────────────────────
+
+type cidPart struct {
+	ctype string
+	cid   string
+	data  []byte
+}
+
+func cidMessage(parts ...cidPart) []byte {
+	var b strings.Builder
+	b.WriteString("From: a@example.com\r\nTo: b@example.net\r\nSubject: s\r\nDate: Mon, 06 Jan 2025 10:00:00 +0000\r\n" +
+		"MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"rel\"\r\n\r\n" +
+		"--rel\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Hi</p><img src=\"cid:x@example.com\" alt=\"x\">\r\n")
+	for _, p := range parts {
+		b.WriteString("--rel\r\nContent-Type: " + p.ctype + "\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <" + p.cid +
+			">\r\nContent-Disposition: inline\r\n\r\n" + quoteB64(p.data) + "\r\n")
+	}
+	b.WriteString("--rel--\r\n")
+	return []byte(b.String())
+}
+
+var (
+	pngBytes = []byte("\x89PNG\r\n\x1a\nAAAA-first")
+	pngTwo   = []byte("\x89PNG\r\n\x1a\nBBBB-second")
+)
+
+func carried(t *testing.T, raw []byte) []compose.Attachment {
+	t.Helper()
+	q, err := assembleQuotedBody(raw, quoteKindForward, nil, "", "", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return q.Inline
+}
+
+func TestOnlyRasterImagesWhoseBytesMatchAreCopied(t *testing.T) {
+	// CONTROL: a genuine PNG with that id is carried, so every refusal below is
+	// attributable to the part and not to the fixture.
+	if got := carried(t, cidMessage(cidPart{"image/png", "x@example.com", pngBytes})); len(got) != 1 || !bytes.Equal(got[0].Data, pngBytes) {
+		t.Fatalf("CONTROL FAILED: a real PNG was not carried: %#v", got)
+	}
+	for name, p := range map[string]cidPart{
+		"svg":                    {"image/svg+xml", "x@example.com", []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`)},
+		"png label, executable":  {"image/png", "x@example.com", []byte("MZ\x90\x00\x03\x00\x00\x00 an executable")},
+		"png label, svg bytes":   {"image/png", "x@example.com", []byte(`<svg onload="alert(1)"/>`)},
+		"jpeg label, png bytes":  {"image/jpeg", "x@example.com", pngBytes},
+		"non-image with that id": {"application/pdf", "x@example.com", []byte("%PDF-1.4 hostile")},
+		"html with that id":      {"text/html", "x@example.com", []byte("<script>alert(1)</script>")},
+	} {
+		if got := carried(t, cidMessage(p)); len(got) != 0 {
+			t.Errorf("%s: a part that is not a matching raster image was carried: %q", name, got[0].Type)
+		}
+	}
+}
+
+func TestTheFirstPartWithAContentIDInDocumentOrderIsCarried(t *testing.T) {
+	raw := cidMessage(cidPart{"image/png", "x@example.com", pngBytes}, cidPart{"image/png", "x@example.com", pngTwo})
+	for i := 0; i < 30; i++ {
+		got := carried(t, raw)
+		if len(got) != 1 || !bytes.Equal(got[0].Data, pngBytes) {
+			t.Fatalf("run %d: the part sent is not the first in document order: %v", i, got)
+		}
+	}
+	// A refused first part does not let the second stand in for it: the id still
+	// names the first, which the reader previewed.
+	raw = cidMessage(cidPart{"image/svg+xml", "x@example.com", []byte("<svg/>")}, cidPart{"image/png", "x@example.com", pngTwo})
+	if got := carried(t, raw); len(got) != 0 {
+		t.Errorf("a later part was substituted for a refused first one: %q", got[0].Data)
 	}
 }
