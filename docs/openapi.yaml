@@ -1635,7 +1635,7 @@ components:
         **DeskPreferences** — the desk-wide settings SINGLETON:
         `{id, lineThreshold, drawerDefaultDays, trayNagDays,
         drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled,
-        attachmentSearchEnabled, archiveMarksRead, readReceiptPolicy}`,
+        attachmentSearchEnabled, archiveMarksRead, readReceiptPolicy, language}`,
         where `id` is the user's own id (there is
         exactly one record). `lineThreshold` is the Surface/Drawer score
         cutoff Area/getSummary defaults to. `drawerSweepEnabled` is
@@ -1653,6 +1653,9 @@ components:
         `readReceiptPolicy` (`never` or `ask`, default `never`) is what the
         clients do when a message asks for a read receipt; the server stores it
         and does not act on it.
+        `language` (a BCP 47 tag or `pseudo`, or `null` to follow the browser) is
+        the user's language: the web app uses it, and the server uses it for the
+        pages and emails it writes itself.
         DeskPreferences/set accepts only
         `update`; create and destroy are `forbidden` — the record cannot be
         created or removed, only changed.

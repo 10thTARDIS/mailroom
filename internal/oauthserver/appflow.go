@@ -18,6 +18,7 @@ import (
 
 	"mailroom/internal/auth"
 	"mailroom/internal/dpop"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 )
 
@@ -43,10 +44,10 @@ const (
 
 const maxDeviceNameRunes = 100
 
-// platformLabels are the closed set of platforms an app may name (anything else is
-// "other"), and how the consent page shows them.
-var platformLabels = map[string]string{
-	"ios": "iOS", "android": "Android", "macos": "macOS", "windows": "Windows", "linux": "Linux", "other": "another system",
+// platformCodes are the closed set of platforms an app may name (anything else is
+// "other"). The consent page shows each as the catalog's "server.app.platform.<code>".
+var platformCodes = map[string]bool{
+	"ios": true, "android": true, "macos": true, "windows": true, "linux": true, "other": true,
 }
 
 // cleanDeviceName is a client-supplied device name made safe to show: control,
@@ -66,9 +67,18 @@ func cleanDeviceName(s string) string {
 	return s
 }
 
+// platformKey is the catalog key of a platform's label. A platform the closed set
+// does not name is "another system".
+func platformKey(platform string) string {
+	if c := cleanPlatform(platform); c != "other" {
+		return "server.app.platform." + c
+	}
+	return "server.app.platform.unlisted"
+}
+
 func cleanPlatform(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
-	if _, ok := platformLabels[s]; ok {
+	if platformCodes[s] {
 		return s
 	}
 	return "other"
@@ -78,11 +88,11 @@ func cleanPlatform(s string) string {
 
 // authorizeApp is the app branch of GET /oauth/authorize. The caller has resolved
 // client as a first-party one (class app) for the signed-in user.
-func (s *Server) authorizeApp(w http.ResponseWriter, r *http.Request, userID ulid.ULID, limitKey string, client Client, refuse func(int, string)) {
+func (s *Server) authorizeApp(w http.ResponseWriter, r *http.Request, loc servertext.Locale, userID ulid.ULID, limitKey string, client Client, refuse func(int, string)) {
 	q := r.URL.Query()
 	redirectURI := q.Get("redirect_uri")
 	if redirectURI == "" || !MatchAppRedirectURI(client.RedirectURIs, redirectURI, hostOf(client.ID), s.apps.customScheme[client.ID]) {
-		refuse(http.StatusBadRequest, "The address this application asked to be sent back to is not one it registered, so the request was refused.")
+		refuse(http.StatusBadRequest, loc.T("server.error.returnNotRegistered"))
 		return
 	}
 	state := q.Get("state")
@@ -122,7 +132,7 @@ func (s *Server) authorizeApp(w http.ResponseWriter, r *http.Request, userID uli
 	}
 	raw, hash, err := randomSecret("mrq_")
 	if err != nil {
-		errorPage(w, http.StatusInternalServerError, "Something went wrong on our side.")
+		errorPage(w, loc, http.StatusInternalServerError, loc.T("server.error.faultShort"))
 		return
 	}
 	req := store.NewOAuthRequest{ID: store.NewULID(), Hash: hash, ClientID: client.ID, ClientName: client.Name,
@@ -133,20 +143,20 @@ func (s *Server) authorizeApp(w http.ResponseWriter, r *http.Request, userID uli
 		return tx.CreateOAuthRequest(r.Context(), req)
 	}); err != nil {
 		s.log.ErrorContext(r.Context(), "oauth: authorize (app)", "err", err)
-		errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
+		errorPage(w, loc, http.StatusServiceUnavailable, loc.T("server.error.fault"))
 		return
 	}
 	if s.dev.RoundTrip == nil {
 		// Dev-auth (ADR-061 section 9): there is no provider to check. The device
 		// is created with no provider token and never renewed.
-		renderAppConsent(w, http.StatusOK, appViewFor(req, raw, ""))
+		renderAppConsent(w, http.StatusOK, loc, appViewFor(req, raw, ""))
 		return
 	}
 	// ADR-061 section 1 step 4: a device-specific provider round trip, with its own
 	// flow state. The callback comes back through CompleteDeviceRoundTrip.
 	if err := s.dev.RoundTrip(w, r, userID, req.ID, raw); err != nil {
 		s.log.ErrorContext(r.Context(), "oauth: start the device provider round trip", "err", err)
-		errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
+		errorPage(w, loc, http.StatusServiceUnavailable, loc.T("server.error.fault"))
 	}
 }
 
@@ -170,6 +180,7 @@ func appReturnDisplay(redirectURI, clientID string) string {
 // page, never into a URL). The browser's session is not touched.
 func (s *Server) CompleteDeviceRoundTrip(w http.ResponseWriter, r *http.Request, rt auth.DeviceRoundTrip) {
 	ctx := r.Context()
+	loc := s.localeFor(r, rt.UserID)
 	var view appConsentView
 	gone := false
 	err := s.st.UserTx(ctx, rt.UserID, func(tx *store.UserTx) error {
@@ -209,12 +220,12 @@ func (s *Server) CompleteDeviceRoundTrip(w http.ResponseWriter, r *http.Request,
 	})
 	switch {
 	case err == nil:
-		renderAppConsent(w, http.StatusOK, view)
+		renderAppConsent(w, http.StatusOK, loc, view)
 	case gone:
-		errorPage(w, http.StatusBadRequest, "This approval has expired or was already used. Start again from the app.")
+		errorPage(w, loc, http.StatusBadRequest, loc.T("server.error.approvalExpired"))
 	default:
 		s.log.ErrorContext(ctx, "oauth: complete the device provider round trip", "err", err)
-		errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
+		errorPage(w, loc, http.StatusServiceUnavailable, loc.T("server.error.fault"))
 	}
 }
 
@@ -231,14 +242,14 @@ type appConsentView struct {
 	ClientName string
 	ClientHost string
 	DeviceName string
-	Platform   string
+	Platform   string // a platformCodes key; the page shows its label
 	ReturnTo   string
 	Error      string
 }
 
 func appViewFor(req store.NewOAuthRequest, rawID, errMsg string) appConsentView {
 	return appConsentView{RequestID: rawID, ClientName: req.ClientName, ClientHost: hostOf(req.ClientID),
-		DeviceName: req.DeviceName, Platform: platformLabels[cleanPlatform(req.Platform)], ReturnTo: req.RedirectHost, Error: errMsg}
+		DeviceName: req.DeviceName, Platform: cleanPlatform(req.Platform), ReturnTo: req.RedirectHost, Error: errMsg}
 }
 
 // The app consent page (ADR-061 section 1 step 5; the full page of increment 2).
@@ -251,39 +262,51 @@ func appViewFor(req store.NewOAuthRequest, rawID, errMsg string) appConsentView 
 // There is no scope choice. The page's real output is a golden file
 // (testdata/app-consent.html) that the web lane runs axe over.
 var appConsentTmpl = template.Must(template.New("appconsent").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="{{.L.HTMLLang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="referrer" content="no-referrer"><title>Sign in an app - Mailroom</title><style>{{.CSS}}</style></head>
+<meta name="referrer" content="no-referrer"><title>{{.L.H "server.app.title"}}</title><style>{{.CSS}}</style></head>
 <body><main>
-<h1>Sign in {{.ClientName}} on this device?</h1>
+<h1>{{.L.H "server.app.heading" "client" .ClientName}}</h1>
 {{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}
-<p><strong>{{.ClientName}}</strong> asks to sign in to your Mailroom.</p>
+<p>{{.Lead}}</p>
 <dl class="facts">
-<dt>App</dt><dd>{{.ClientName}}</dd>
-<dt>Published by</dt><dd>{{.ClientHost}} <span class="hint">(checked: this site publishes the app's details)</span></dd>
-<dt>Device</dt><dd>{{.DeviceName}} <span class="hint">(name given by the app)</span></dd>
-<dt>Kind of device</dt><dd>{{.Platform}}</dd>
-<dt>After you decide</dt><dd>You go back to {{.ReturnTo}}</dd>
+<dt>{{.L.H "server.app.factApp"}}</dt><dd>{{.ClientName}}</dd>
+<dt>{{.L.H "server.app.factPublisher"}}</dt><dd>{{.ClientHost}} <span class="hint">{{.L.H "server.app.publisherChecked"}}</span></dd>
+<dt>{{.L.H "server.app.factDevice"}}</dt><dd>{{.DeviceName}} <span class="hint">{{.L.H "server.app.deviceNote"}}</span></dd>
+<dt>{{.L.H "server.app.factKind"}}</dt><dd>{{.PlatformLabel}}</dd>
+<dt>{{.L.H "server.app.factAfter"}}</dt><dd>{{.L.H "server.app.after" "where" .ReturnTo}}</dd>
 </dl>
-<h2>What signing in allows</h2>
-<p>This app will be signed in as you on this device, with access to your mail, until you sign it out.</p>
+<h2>{{.L.H "server.app.allowsHeading"}}</h2>
+<p>{{.L.H "server.app.allowsLead"}}</p>
 <ul>
-<li>It can read, organise, send and delete your mail.</li>
-<li>It cannot create AI-tool keys, change your server filters, auto-reply or sending addresses, manage your private keys, or sign out your other devices.</li>
-<li>You can sign it out at any time in Settings, under Signed-in devices. It stops working at once.</li>
+<li>{{.L.H "server.app.allowsDo"}}</li>
+<li>{{.L.H "server.app.allowsNot"}}</li>
+<li>{{.L.H "server.app.allowsSignOut"}}</li>
 </ul>
-<p class="warn" role="note">Only continue if you started signing in on your own device just now. If you did not, choose Deny.</p>
+<p class="warn" role="note">{{.L.H "server.app.warn"}}</p>
 <form method="post" action="/oauth/consent">
 <input type="hidden" name="request" value="{{.RequestID}}">
-<div class="actions"><button type="submit" class="primary" name="action" value="approve">Sign in this device</button>
-<button type="submit" class="secondary" name="action" value="deny">Deny</button></div>
+<div class="actions"><button type="submit" class="primary" name="action" value="approve">{{.L.H "server.app.approve"}}</button>
+<button type="submit" class="secondary" name="action" value="deny">{{.L.H "server.app.deny"}}</button></div>
 </form></main></body></html>`))
 
-func renderAppConsent(w http.ResponseWriter, status int, v appConsentView) {
+// appConsentPage is what the template renders: the view, the language, and the
+// strings built from them.
+type appConsentPage struct {
+	appConsentView
+	L             servertext.Locale
+	Lead          template.HTML
+	PlatformLabel string
+}
+
+func renderAppConsent(w http.ResponseWriter, status int, loc servertext.Locale, v appConsentView) {
 	v.CSS = template.CSS(pageCSS)
+	page := appConsentPage{appConsentView: v, L: loc,
+		Lead:          loc.HTML("server.app.lead", servertext.Strong("client", v.ClientName)),
+		PlatformLabel: loc.T(platformKey(v.Platform))}
 	var buf bytes.Buffer
-	if err := appConsentTmpl.Execute(&buf, v); err != nil {
-		errorPage(w, http.StatusInternalServerError, "The page could not be shown.")
+	if err := appConsentTmpl.Execute(&buf, page); err != nil {
+		errorPage(w, loc, http.StatusInternalServerError, loc.T("server.error.pageFailed"))
 		return
 	}
 	setPageHeaders(w)
@@ -294,7 +317,7 @@ func renderAppConsent(w http.ResponseWriter, status int, v appConsentView) {
 // appDecision is the app branch of POST /oauth/consent, inside the user's own
 // transaction. It reports the redirect: "deny", or the code. A returned errRefused
 // with gone == false leaves the request undecided and re-renders it with refusal.
-func (s *Server) appDecision(ctx context.Context, tx *store.UserTx, userID ulid.ULID, req store.OAuthRequest, action string,
+func (s *Server) appDecision(ctx context.Context, tx *store.UserTx, loc servertext.Locale, userID ulid.ULID, req store.OAuthRequest, action string,
 	refusal *string, gone *bool, deniedCT *[]byte) (string, error) {
 	if action == "deny" {
 		decided, err := tx.DecideOAuthRequest(ctx, req.ID)
@@ -317,7 +340,7 @@ func (s *Server) appDecision(ctx context.Context, tx *store.UserTx, userID ulid.
 	// Approve refuses a request whose provider round trip did not complete
 	// (ADR-061 section 1 step 6). Under dev-auth there is none to complete.
 	if s.dev.RoundTrip != nil && req.ProviderCheckedAt == nil {
-		*refusal = "Signing in with your provider did not finish, so this device cannot be approved. Start again from the app."
+		*refusal = loc.T("server.error.providerIncomplete")
 		*gone = true
 		return "", errRefused
 	}

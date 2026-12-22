@@ -26,6 +26,7 @@ import (
 
 	"mailroom/internal/auth"
 	"mailroom/internal/dpop"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 )
 
@@ -322,9 +323,18 @@ type Client struct {
 }
 
 // errClient is a client that cannot be used; its text is safe to show.
-type errClient struct{ msg string }
+// errClient is a client the page cannot go on with: a catalog key and its
+// parameters, shown to the person in their language.
+type errClient struct {
+	key string
+	kv  []string
+}
 
-func (e errClient) Error() string { return e.msg }
+// Error is the English text, for logs and tests.
+func (e errClient) Error() string { return servertext.EnglishLocale.T(e.key, e.kv...) }
+
+// text is the message in loc's language.
+func (e errClient) text(loc servertext.Locale) string { return loc.T(e.key, e.kv...) }
 
 // resolveClient decides by SHAPE first: an https URL is a metadata-document
 // client and is never looked up among registered clients; a minted id
@@ -333,13 +343,13 @@ func (s *Server) resolveClient(ctx context.Context, id string, allowFetch func()
 	if entry, listed := s.apps.listed(id); listed {
 		// A listed client resolves ONLY as first-party, whatever else it could be.
 		if s.appOff {
-			return Client{}, errClient{"This application is not registered."}
+			return Client{}, errClient{key: "server.error.clientNotRegistered"}
 		}
 		return s.resolveApp(ctx, entry, allowFetch)
 	}
 	switch {
 	case id == "":
-		return Client{}, errClient{"The application did not say who it is (client_id is missing)."}
+		return Client{}, errClient{key: "server.error.clientMissing"}
 	case IsCIMDClientID(id):
 		return s.resolveCIMD(ctx, id, allowFetch)
 	case manualClientID.MatchString(id):
@@ -348,16 +358,16 @@ func (s *Server) resolveClient(ctx context.Context, id string, allowFetch func()
 			return Client{}, err
 		}
 		if !found {
-			return Client{}, errClient{"This application is not registered."}
+			return Client{}, errClient{key: "server.error.clientNotRegistered"}
 		}
 		return Client{ID: c.ID, Name: c.Name, Kind: c.Kind, RedirectURIs: c.RedirectURIs, OwnerID: c.OwnerID}, nil
 	}
-	return Client{}, errClient{"This application is not registered."}
+	return Client{}, errClient{key: "server.error.clientNotRegistered"}
 }
 
 func (s *Server) resolveCIMD(ctx context.Context, id string, allowFetch func() bool) (Client, error) {
 	if _, err := validCIMDURL(id); err != nil {
-		return Client{}, errClient{"This application's identity could not be verified: " + err.Error() + "."}
+		return Client{}, errClient{key: "server.error.clientUnverifiedWhy", kv: []string{"why", err.Error()}}
 	}
 	if raw, _, found, err := s.st.GetCIMDDocument(ctx, id); err != nil {
 		return Client{}, err
@@ -369,12 +379,12 @@ func (s *Server) resolveCIMD(ctx context.Context, id string, allowFetch func() b
 	}
 	// A cache miss causes an outbound request: that is charged.
 	if allowFetch != nil && !allowFetch() {
-		return Client{}, errClient{"Too many applications were checked in a short time. Wait a moment and try again."}
+		return Client{}, errClient{key: "server.error.clientRateLimited"}
 	}
 	doc, ttl, err := s.fetchCIMD(ctx, id)
 	if err != nil {
 		s.log.InfoContext(ctx, "oauth: client metadata refused", "client_id_host", hostOf(id), "err", err)
-		return Client{}, errClient{"This application's identity could not be verified, so it cannot be approved."}
+		return Client{}, errClient{key: "server.error.clientUnverified"}
 	}
 	raw, _ := json.Marshal(doc)
 	if _, err := s.st.PutCIMDDocument(ctx, id, raw, time.Now().Add(ttl)); err != nil {

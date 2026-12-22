@@ -5,11 +5,10 @@ package auth
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
-	"sort"
 	"strings"
 	"testing"
+
+	"mailroom/internal/servertext"
 )
 
 func testPage(t *testing.T) *Page {
@@ -251,51 +250,16 @@ func TestDevAuthPageSaysTheInstanceAuthenticatesNobody(t *testing.T) {
 
 // --- i18n --------------------------------------------------------------------
 
-// "i18n-ready" (spec §12) means ONE catalog a translator can find, not two that
-// quietly disagree. The page's strings live in Go (a Go binary cannot call a
-// TypeScript t()), but the SAME keys must exist in web/src/app/locales/en.ts — so the
-// web catalog stays the canonical, complete list of every user-facing string in
-// the product, sign-in page included. This test is what keeps that true.
-func TestSignInCatalogMatchesTheWebCatalog(t *testing.T) {
-	const webCatalog = "../../web/src/app/locales/en.ts"
-
-	src, err := os.ReadFile(webCatalog)
-	if err != nil {
-		t.Fatalf("read %s: %v", webCatalog, err)
-	}
-	re := regexp.MustCompile(`"(signin\.[A-Za-z.]+)"\s*:`)
-
-	web := map[string]bool{}
-	for _, m := range re.FindAllStringSubmatch(string(src), -1) {
-		web[m[1]] = true
-	}
-
-	var missing, extra []string
-	for k := range enSignIn {
-		if !web[k] {
-			missing = append(missing, k)
-		}
-	}
-	for k := range web {
-		if _, ok := enSignIn[k]; !ok {
-			extra = append(extra, k)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(extra)
-
-	if len(missing) > 0 {
-		t.Errorf("these sign-in page strings are missing from %s: %v", webCatalog, missing)
-	}
-	if len(extra) > 0 {
-		t.Errorf("%s has signin.* keys the page does not use: %v", webCatalog, extra)
-	}
-}
+// The page's words are the web catalog's "signin.*" keys, read through
+// internal/servertext from the generated copy. The old test that compared a
+// hand-kept Go map with en.ts is replaced by servertext's own checks: the copy is
+// current (web/src/app/serverCatalog.test.ts), and every key the Go code names
+// exists and every server key is used (servertext's TestEveryKeyIsUsedAndDefined).
 
 // --- helpers -----------------------------------------------------------------
 
 // t2 is the package's t(), renamed so it does not shadow *testing.T inside tests.
-func t2(key string) string { return t(key) }
+func t2(key string) string { return servertext.EnglishLocale.T(key) }
 
 func firstWords(s string, n int) string {
 	f := strings.Fields(s)

@@ -4241,7 +4241,15 @@ CREATE TABLE app.desk_preferences (
   -- THE INCOMING READ-RECEIPT SETTING (migration 00117, #417): 'never' or 'ask'.
   -- Read by the clients' receipt prompt; the server does not act on it. Default
   -- 'never'. Declared LAST (ADD COLUMN append order; migrate-check).
-  read_receipt_policy text NOT NULL DEFAULT 'never' CHECK (read_receipt_policy IN ('never', 'ask'))
+  read_receipt_policy text NOT NULL DEFAULT 'never' CHECK (read_receipt_policy IN ('never', 'ask')),
+  -- THE USER'S LANGUAGE (migration 00118, #298): a canonical BCP 47 tag or the
+  -- development pseudo-locale; NULL follows the browser. The server's own pages and
+  -- emails and the web app's language negotiation read it. Declared LAST (ADD
+  -- COLUMN append order; migrate-check).
+  language text CHECK (language IS NULL OR language = 'pseudo' OR (
+    length(language) <= 35
+    AND language ~ '^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*$'
+  ))
 );
 ALTER TABLE app.desk_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.desk_preferences FORCE ROW LEVEL SECURITY;

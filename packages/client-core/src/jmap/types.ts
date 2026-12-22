@@ -2519,6 +2519,12 @@ export interface DeskPreferences {
    * server only stores it. Optional because a server before this setting does
    * not send it; absent reads as "never", the safe direction. */
   readReceiptPolicy?: "never" | "ask";
+  /** THE USER'S LANGUAGE (#298): a canonical BCP 47 tag, or "pseudo" (the
+   * development language), or null to follow the browser. The web app reads it as
+   * the user's setting when it picks its language, and the server uses it for the
+   * pages and emails it writes itself. Optional because a server before this
+   * setting does not send it; absent reads as null. */
+  language?: string | null;
   /** QUIET HOURS (#59), per login and server-enforced: while in force only VIP
    * pushes go through (and only with `allowVip`). Optional for a server before
    * #59 — absent means the setting does not exist there. */

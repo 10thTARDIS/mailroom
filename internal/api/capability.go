@@ -115,7 +115,8 @@ var capabilityRevision = map[string]int{
 	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.2.0).
 	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.2.0).
 	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.2.0).
-	capDesk: 5,
+	// 6: DeskPreferences.language, the synced language (2.2.0).
+	capDesk: 6,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	capCompose: 2,

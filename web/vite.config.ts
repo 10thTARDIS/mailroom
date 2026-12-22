@@ -56,7 +56,7 @@ export default defineConfig({
     // The workspace's own packages and its lockfile are read the same way: the
     // client-core's source (symlinked into node_modules, resolved to its real
     // path) and the root lockfile that supplyChain/checkLock.test.ts checks.
-    fs: { allow: [".", "../docs", "../internal/oauthserver/testdata", "../cmd/mailroom", "../packages", "../package-lock.json"] },
+    fs: { allow: [".", "../docs", "../internal/oauthserver/testdata", "../internal/servertext", "../cmd/mailroom", "../packages", "../package-lock.json"] },
     proxy: {
       "/jmap": { target, changeOrigin: false },
       "/.well-known/jmap": { target, changeOrigin: false },

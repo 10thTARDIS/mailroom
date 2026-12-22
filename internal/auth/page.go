@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"mailroom/internal/servertext"
 )
 
 // The sign-in page: the ONE surface an unauthenticated visitor is allowed to
@@ -119,9 +121,6 @@ type PageConfig struct {
 	// because the instance authenticates NOBODY. The page says that in as many
 	// words rather than offering a button that cannot do anything.
 	DevAuth bool
-
-	// Lang is the BCP-47 language tag for <html lang>. Defaults to "en".
-	Lang string
 }
 
 // Page renders the sign-in landing page. Build it with NewPage and serve its
@@ -138,9 +137,6 @@ func NewPage(cfg PageConfig) (*Page, error) {
 	}
 	if cfg.AppPath == "" {
 		cfg.AppPath = "/"
-	}
-	if cfg.Lang == "" {
-		cfg.Lang = "en"
 	}
 	if !cfg.DevAuth && cfg.StartPath == "" {
 		return nil, fmt.Errorf("auth: NewPage: StartPath is required (the route that starts the OIDC flow)")
@@ -184,8 +180,12 @@ type pageData struct {
 // user needs to read. The refusal itself already failed with the right status at
 // the callback, and is logged there.
 func (p *Page) Handler(w http.ResponseWriter, r *http.Request) {
+	// No one is signed in yet, so there is no saved language to read: the page
+	// follows the browser's Accept-Language (the ?pseudo development flag aside).
+	loc := servertext.FromRequest(r, servertext.DevFlag(r))
+	t := loc.T
 	d := pageData{
-		Lang:        p.cfg.Lang,
+		Lang:        loc.HTMLLang(),
 		Title:       t("signin.title"),
 		ProductName: p.cfg.ProductName,
 		Tagline:     t("signin.tagline"),
@@ -208,7 +208,7 @@ func (p *Page) Handler(w http.ResponseWriter, r *http.Request) {
 		JS:  template.JS(pageJS),
 	}
 	d.SignInURL = p.signInURL(r)
-	d.Alert, d.AlertKind = alertFor(r)
+	d.Alert, d.AlertKind = alertFor(r, loc)
 	d.AlertRole = "status"
 	if d.AlertKind == "error" {
 		d.AlertRole = "alert"
@@ -225,6 +225,7 @@ func (p *Page) Handler(w http.ResponseWriter, r *http.Request) {
 	// A sign-in page must never be cached: its content depends on the query
 	// (error/notice) and it is the page a shared browser lands on after logout.
 	h.Set("Cache-Control", "no-store")
+	h.Set("Vary", "Accept-Language")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy", p.csp)
@@ -251,7 +252,8 @@ func (p *Page) signInURL(r *http.Request) string {
 // page will show. An unrecognized code is treated as no code at all (never
 // echoed), so a crafted link cannot put text of an attacker's choosing on the
 // sign-in page.
-func alertFor(r *http.Request) (msg, kind string) {
+func alertFor(r *http.Request, loc servertext.Locale) (msg, kind string) {
+	t := loc.T
 	q := r.URL.Query()
 	switch q.Get(pageErrorParam) {
 	case ErrorDenied:
@@ -271,66 +273,9 @@ func alertFor(r *http.Request) (msg, kind string) {
 
 // --- Strings -----------------------------------------------------------------
 
-// t looks up a user-facing string. The keys and the {param} convention mirror
-// web/src/app/locales/en.ts exactly, and page_i18n_test.go FAILS if the two catalogs'
-// signin.* keys ever drift apart — so "i18n-ready" (spec §12) means one catalog
-// a translator can actually find, not two that quietly disagree.
-//
-// The duplication is deliberate and bounded: a Go binary cannot call a
-// TypeScript t(), and the alternative (a shared JSON catalog) would either drag
-// the web build into the Go package tree or the Go package into web/, for eleven
-// strings. The drift test buys the important half of the guarantee.
-func t(key string) string {
-	if s, ok := enSignIn[key]; ok {
-		return s
-	}
-	return key
-}
-
-var enSignIn = map[string]string{
-	"signin.title":   "Sign in — Mailroom",
-	"signin.tagline": "Your mail, on hardware you control.",
-	"signin.heading": "Sign in",
-	"signin.button":  "Sign in",
-	"signin.subheading": "Mailroom uses your sign-in provider. " +
-		"You go there to sign in, then come straight back.",
-
-	// #574: this used to claim the account was wrong ("not the account this
-	// instance is configured for") and that Mailroom "never creates one
-	// automatically" — false on both counts for what actually reaches
-	// ErrorDenied: a disabled/soft-deleted user, or a token with no email
-	// claim to provision from. Since #98, ANY identity that completes OIDC is
-	// auto-provisioned; a same-email collision with a DIFFERENT existing user
-	// is a distinct, more specific refusal — see signin.error.unprovisionable.
-	"signin.error.denied": "That account cannot use this Mailroom. It is disabled here, " +
-		"or your sign-in provider sent no email address for it. " +
-		"Ask whoever runs this instance for help.",
-	"signin.error.expired": "That sign-in took too long and expired. Start again.",
-	"signin.error.failed": "Mailroom could not finish signing you in, so it created no session. " +
-		"Try again.",
-	// #574: reached when the server's OWN records — not anything about
-	// the user's credentials — stops it from setting up the account (the
-	// token's email already belongs to a different existing user, most often
-	// because MAILROOM_OPERATOR_SUBJECT names the wrong subject). Says so
-	// plainly rather than folding it into the generic denial, because
-	// retrying or picking a different account cannot fix it.
-	"signin.error.unprovisionable": "Your sign-in was verified, but Mailroom could not set up your account: " +
-		"its email address already belongs to another account on this server. " +
-		"Signing in again will not fix it. Whoever runs this Mailroom must fix it on the server; " +
-		"its log has the details.",
-	"signin.notice.signedOut": "You are signed out.",
-
-	"signin.devauth.title": "This instance has no authentication",
-	"signin.devauth.body": "Dev-auth is enabled: every request that reaches this server is treated as the operator, " +
-		"with no sign-in and no session. It must not be reachable from an untrusted network. " +
-		"Configure the OIDC block to turn it off.",
-	"signin.devauth.open": "Open Mailroom",
-
-	"signin.theme":        "Theme",
-	"signin.theme.system": "System",
-	"signin.theme.light":  "Light",
-	"signin.theme.dark":   "Dark",
-}
+// The words are the "signin.*" keys of web/src/app/locales/en.ts, read through
+// internal/servertext in the language negotiated for the request. There is no
+// second catalog here to keep in step.
 
 // --- Content-Security-Policy -------------------------------------------------
 
