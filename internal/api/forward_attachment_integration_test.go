@@ -92,3 +92,50 @@ func TestForwardAsAttachmentCarriesTheStoredOriginalByteForByte(t *testing.T) {
 		t.Fatal("CONTROL FAILED: two different messages compared equal")
 	}
 }
+
+// A forwarded SENT message must not tell the forward's recipients who was
+// blind-copied: the user's own copy keeps its Bcc field, and the attachment
+// drops it (and nothing else). Negative control: the same message with the
+// field in place proves the oracle sees a Bcc when one is there.
+func TestForwardAsAttachmentDropsTheBccOfASentCopy(t *testing.T) {
+	h := newComposeHarness(t)
+	a, _ := seedTwo(t, h.super)
+	seedSendable(t, h.super, a, "me@example.com", "")
+	sent := "From: me@example.com\r\nTo: friend@example.net\r\nBcc: hidden@example.org\r\n" +
+		"Subject: Plans\r\nDate: Mon, 6 Jan 2025 10:00:00 +0000\r\nMIME-Version: 1.0\r\n" +
+		"Content-Type: text/plain; charset=utf-8\r\n\r\nSee you there.\r\n"
+	want := strings.Replace(sent, "Bcc: hidden@example.org\r\n", "", 1)
+	msgID := seedRawMessage(t, h, a, []byte(sent))
+	messageBlob, _ := partBlobIDs(t, h, a, msgID)
+
+	res := call(t, h.api.emailSet, a.UserID, map[string]any{"create": map[string]any{"c1": map[string]any{
+		"from": []map[string]any{{"email": "me@example.com"}},
+		"to":   []map[string]any{{"email": "other@example.net"}},
+		"attachments": []any{map[string]any{
+			"blobId": messageBlob, "type": "message/rfc822", "name": "Plans.eml",
+		}},
+	}}})
+	id, _ := res["created"].(map[string]any)["c1"].(map[string]any)["id"].(string)
+	if id == "" {
+		t.Fatalf("draft not created: %#v", res)
+	}
+	types, data := decodedParts(t, storedBytes(t, h, h.blobs, a.UserID, id))
+	var got []byte
+	for i, mt := range types {
+		if mt == "message/rfc822" {
+			got = data[i]
+		}
+	}
+	if got == nil {
+		t.Fatalf("no message/rfc822 part (parts %v)", types)
+	}
+	if bytes.Contains(bytes.ToLower(got), []byte("bcc:")) {
+		t.Fatalf("the forwarded copy still carries a Bcc field:\n%s", got)
+	}
+	if string(got) != want {
+		t.Fatalf("everything but Bcc must be unchanged.\n got: %q\nwant: %q", got, want)
+	}
+	if !bytes.Contains([]byte(sent), []byte("Bcc:")) {
+		t.Fatal("CONTROL FAILED: the fixture has no Bcc to remove")
+	}
+}

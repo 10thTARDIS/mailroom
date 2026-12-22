@@ -94,3 +94,19 @@ func TestMessageAttachedWholeIsByteIdentical(t *testing.T) {
 		t.Error("HasAttachments must be true for a forward as attachment")
 	}
 }
+
+// The Bcc strip a forwarded message goes through (internal/api resolveAttachments)
+// is compose.SendPayload: a sent copy loses only its Bcc field, a received
+// message (no Bcc) is returned byte for byte.
+func TestSendPayloadForAForwardedMessage(t *testing.T) {
+	received := []byte("From: a@example.net\r\nTo: me@example.com\r\nSubject: x\r\n\r\nbody\r\n")
+	if !bytes.Equal(SendPayload(received), received) {
+		t.Fatal("a received message must stay byte-identical")
+	}
+	sent := []byte("From: me@example.com\r\nBcc: hidden@example.org,\r\n other@example.org\r\nSubject: x\r\n\r\nBcc: in the body stays\r\n")
+	got := string(SendPayload(sent))
+	want := "From: me@example.com\r\nSubject: x\r\n\r\nBcc: in the body stays\r\n"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

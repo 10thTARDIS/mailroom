@@ -214,7 +214,7 @@ func (a *API) resolveAttachments(ctx context.Context, userID ulid.ULID, in []jma
 					"content is never stored, so it cannot be attached",
 				Properties: []string{"attachments"}}
 		}
-		owned, _, _, messageID, err := a.blobOwnedByUser(ctx, userID, ref.hash)
+		owned, _, isMessage, messageID, err := a.blobOwnedByUser(ctx, userID, ref.hash)
 		if err != nil {
 			return nil, &SetError{Type: setInvalidProps, Description: err.Error()}
 		}
@@ -271,6 +271,15 @@ func (a *API) resolveAttachments(ctx context.Context, userID ulid.ULID, in []jma
 		if err != nil {
 			return nil, &SetError{Type: setNotFound,
 				Description: "no such blob: " + at.BlobID, Properties: []string{"attachments"}}
+		}
+		// ⚠ A WHOLE MESSAGE GOES OUT WITHOUT ITS Bcc FIELD (forward as attachment,
+		// ADR-051 section 8). The user's own Sent copy keeps Bcc (compose.Build),
+		// and attaching it unfiltered would tell the forward's recipients who was
+		// blind-copied. Received mail has no Bcc, so it stays byte-identical.
+		// Done here so every JMAP client is covered, with the function the SMTP
+		// path already uses for outgoing mail.
+		if isMessage && ref.part == "" {
+			data = compose.SendPayload(data)
 		}
 		total += int64(len(data))
 		if total > maxAttachmentBytes {

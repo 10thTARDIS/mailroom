@@ -316,9 +316,11 @@ the user writes, and wrong for a message the user is passing on.
    text rendering of its HTML.
 6. **The user may remove the whole original** ("Remove the original"), an explicit
    choice. They may not edit inside it.
-7. **Forward as attachment** attaches the original unchanged, as `message/rfc822`
-   (the same bytes as View source), copied by the server from the original's blob,
-   with the user's text as the body.
+7. **Forward as attachment** attaches the original as `message/rfc822`:
+   unchanged, except that a Bcc header (present only on the user's own sent copy)
+   is removed, as for any outgoing message. Otherwise the same bytes as View
+   source, copied by the server from the original's blob, with the user's text as
+   the body.
 8. **Encrypted originals** keep ADR-037's rules: a decrypted body is never
    persisted. A reply or forward of an encrypted message keeps today's behavior
    (an escaped plain-text quote, built client-side and never stored decrypted),
