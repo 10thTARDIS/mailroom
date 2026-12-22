@@ -42,7 +42,7 @@ import { ThreadPane } from "../ThreadPane";
 import { CommandPalette } from "../CommandPalette";
 import { LabelMenu } from "../LabelMenu";
 import { RefilePicker } from "../RefilePicker";
-import { allOnSide } from "../importantVerb";
+import { allOnSide, importanceSide } from "../importantVerb";
 import { moveToArea } from "../moveToArea";
 import { offerRuleSuggestion } from "../ruleSuggestion";
 import type { RefileTarget } from "../desk/SelectionToolbar";
@@ -975,7 +975,7 @@ export function ListRoute(): JSX.Element {
   // (#769) and is "event handlers only — never called while rendering". A
   // label is read on every render; one that recorded the batch would
   // setBulkRun on every render of a truncated all-matching selection.
-  const importantFlags = targets().map((id) => effectiveEmail(state, id)?.isImportant ?? false);
+  const importantFlags = targets().map((id) => importanceSide(effectiveEmail(state, id), state.deskPreferences?.lineThreshold));
   const importantSides = {
     important: allOnSide(importantFlags, true),
     notImportant: allOnSide(importantFlags, false),

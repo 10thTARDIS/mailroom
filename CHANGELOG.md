@@ -12,6 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
+- **Not important works on every message above the line.** It did nothing on mail scored just above your own line, and on mail with no score yet. Both buttons now judge a message by where the Inbox shows it: your own placement first, then its score against your line.
 - **The reason a message is in its area is right again.** The message pane says why a message is in its area. Mail that Mailroom sorted by what it is now says **by type**, and mail that Day-one setup placed says **by Day-one setup**. In 2.1.0-rc.1 the two were swapped.
 
 ### Under the hood

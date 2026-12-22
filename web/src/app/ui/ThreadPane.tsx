@@ -34,7 +34,7 @@
 // picks the copy that says so); with it off, the click fetches directly from the
 // sender and the banner says that instead.
 
-import { effectiveImportant } from "./importantVerb";
+import { importanceSide } from "./importantVerb";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
@@ -1415,7 +1415,7 @@ export function ThreadPane({
         onMute={onMute}
         onReply={onReply}
         onReplyAll={onReplyAll}
-        important={effectiveImportant(email)}
+        important={importanceSide(email, state.deskPreferences?.lineThreshold)}
         onImportant={onImportant}
         menu={menu}
       />
