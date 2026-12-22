@@ -1025,3 +1025,43 @@ func TestAPlainPartOutsideAnAlternativeIsRenderedInDocumentOrder(t *testing.T) {
 		t.Error("the plain part must be escaped")
 	}
 }
+
+// A cached prepared original must not outlive a scan verdict (#456): a picture
+// that passed the quarantine gate when it was cached is asked about again on every
+// hit, and an entry whose picture is refused now is rebuilt without it.
+func TestACachedOriginalDoesNotCarryAPictureQuarantinedSinceItWasCached(t *testing.T) {
+	raw := cidMessage(cidPart{"image/png", "x@example.com", pngBytes})
+	c := newQuoteCache(4, 1<<20, time.Minute)
+	builds := 0
+	build := func(blocked func(string) bool) func() (*preparedOriginal, error) {
+		return func() (*preparedOriginal, error) {
+			builds++
+			return prepareOriginal(raw, quoteKindForward, nil, blocked, 0)
+		}
+	}
+	// Cached while clean: the picture is carried.
+	p1, err := cachedPrepared(c, "k", func(string) bool { return false }, build(func(string) bool { return false }))
+	if err != nil || len(p1.Inline) != 1 || len(p1.InlinePaths) != 1 {
+		t.Fatalf("CONTROL FAILED: the clean original must carry its picture (%v, %d)", err, len(p1.Inline))
+	}
+	// A hit while it is still clean reuses the entry (no rebuild).
+	if _, err := cachedPrepared(c, "k", func(string) bool { return false }, build(nil)); err != nil || builds != 1 {
+		t.Fatalf("CONTROL FAILED: an unchanged entry must be reused (builds %d)", builds)
+	}
+	// A rescan flags the part: the next assembly does not carry it.
+	flagged := func(path string) bool { return path == p1.InlinePaths[0] }
+	p2, err := cachedPrepared(c, "k", flagged, build(flagged))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p2.Inline) != 0 {
+		t.Fatalf("a picture flagged after it was cached was carried: %d part(s)", len(p2.Inline))
+	}
+	if builds != 2 {
+		t.Errorf("the stale entry must be rebuilt (builds %d)", builds)
+	}
+	q, err := p2.assemble(quoteKindForward, "", "", 0)
+	if err != nil || len(q.Inline) != 0 {
+		t.Errorf("the assembled message carries a refused picture: %v", err)
+	}
+}

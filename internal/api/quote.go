@@ -127,6 +127,44 @@ type preparedOriginal struct {
 	Lines    []string
 	Fallback bool
 	Inline   []compose.Attachment
+	// InlinePaths are the part paths Inline was copied from, parallel to it, so a
+	// cache hit can ask the quarantine gate about each again.
+	InlinePaths []string
+}
+
+// stillClean reports whether none of the carried pictures is refused by the
+// quarantine gate NOW. A cached entry was checked when it was built; a rescan may
+// have flagged a part since, and a send must not carry it.
+func (p *preparedOriginal) stillClean(blocked func(partPath string) bool) bool {
+	if blocked == nil {
+		return true
+	}
+	for _, path := range p.InlinePaths {
+		if blocked(path) {
+			return false
+		}
+	}
+	return true
+}
+
+// cachedPrepared returns the prepared original for key from the cache, or builds
+// and caches it. A hit is used only if its carried pictures pass the gate again;
+// otherwise the entry is stale and is rebuilt (the simplest sound choice: the
+// rebuild drops the refused part exactly as a fresh preparation does).
+func cachedPrepared(c *quoteCache, key string, blocked func(partPath string) bool,
+	build func() (*preparedOriginal, error)) (*preparedOriginal, error) {
+	if prep, ok := c.get(key); ok {
+		if prep.stillClean(blocked) {
+			return prep, nil
+		}
+		c.drop(key)
+	}
+	prep, err := build()
+	if err != nil {
+		return nil, err
+	}
+	c.put(key, prep)
+	return prep, nil
 }
 
 func (p *preparedOriginal) size() int64 {
@@ -245,6 +283,7 @@ func prepareOriginal(raw []byte, kind string, attribution []string, blocked func
 			if n == nil || refused(n) || !carriableImage(n.st) {
 				continue
 			}
+			out.InlinePaths = append(out.InlinePaths, n.partID)
 			out.Inline = append(out.Inline, compose.Attachment{
 				Name: n.st.Filename, Type: n.st.ContentType, Data: n.st.Data,
 				ContentID: n.st.ContentID, Inline: true,
@@ -357,18 +396,16 @@ func (a *API) quoteForDraft(ctx context.Context, tx *store.UserTx, userID ulid.U
 	// original and the attribution, not on what the user typed, so an autosave
 	// every few seconds reuses it (quoteCache).
 	key := quoteCacheKey(userID, id, ref.ContentHash, q)
-	prep, ok := quotePrepCache.get(key)
-	if !ok {
-		blocked := func(partPath string) bool {
-			b, _, gerr := a.attachmentBlocked(ctx, userID, id, partPath)
-			// Fail closed: a gate that cannot answer refuses the part.
-			return b || gerr != nil
-		}
-		var perr error
-		if prep, perr = prepareOriginal(orig, q.Kind, q.Attribution, blocked, maxAttachmentBytes); perr != nil {
-			return quotedMessage{}, "", quoteSetError(perr)
-		}
-		quotePrepCache.put(key, prep)
+	blocked := func(partPath string) bool {
+		b, _, gerr := a.attachmentBlocked(ctx, userID, id, partPath)
+		// Fail closed: a gate that cannot answer refuses the part.
+		return b || gerr != nil
+	}
+	prep, perr := cachedPrepared(quotePrepCache, key, blocked, func() (*preparedOriginal, error) {
+		return prepareOriginal(orig, q.Kind, q.Attribution, blocked, maxAttachmentBytes)
+	})
+	if perr != nil {
+		return quotedMessage{}, "", quoteSetError(perr)
 	}
 	out, err := prep.assemble(q.Kind, userHTML, userText, maxAttachmentBytes)
 	if err != nil {
@@ -944,6 +981,17 @@ func (c *quoteCache) put(key string, p *preparedOriginal) {
 	c.bytes += size
 	for len(c.entries) > c.maxEntries || c.bytes > c.maxBytes {
 		c.removeLocked(0)
+	}
+}
+
+func (c *quoteCache) drop(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, e := range c.entries {
+		if e.key == key {
+			c.removeLocked(i)
+			return
+		}
 	}
 }
 
