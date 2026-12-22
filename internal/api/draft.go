@@ -56,6 +56,10 @@ type emailCreate struct {
 	// moves to Trash in the same transaction (keyCreateDraft). Refused to a
 	// session, which destroys the old version itself.
 	ReplacesEmailID string `json:"replacesEmailId"`
+	// QuoteOf is a Mailroom extension (urn:mailroom:compose, #456): this draft is
+	// a reply to or forward of the named message, and the SERVER builds the
+	// quoted original into the body from that message's own stored bytes.
+	QuoteOf *quoteOfReq `json:"quoteOf"`
 	// RequestReceipt is a Mailroom extension (urn:mailroom:compose): add
 	// Disposition-Notification-To (RFC 8098) naming the From address. Absent or
 	// false (the default) leaves the header out.
@@ -108,6 +112,11 @@ func (a *API) createDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 		return nil, ulid.ULID{}, &SetError{Type: setInvalidProps, Description: err.Error()}
 	}
 
+	// ⚠ BEFORE ANYTHING IS READ: an API key never quotes a message.
+	if serr := quoteOfRefusedToKey(ctx, c.QuoteOf); serr != nil {
+		return nil, ulid.ULID{}, serr
+	}
+
 	req := compose.DraftRequest{
 		Subject:        c.Subject,
 		To:             toComposeAddrs(c.To),
@@ -157,6 +166,33 @@ func (a *API) createDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 	}
 	req.Attachments = attachments
 
+	quoteFallback := false
+	if c.QuoteOf != nil {
+		userHTML, userText := req.HTML, req.Text
+		if userHTML == "" && strings.TrimSpace(userText) != "" {
+			// The user wrote plain text: it leads the HTML body as paragraphs.
+			userHTML = textToParagraphs(userText)
+		}
+		q, header, serr := a.quoteForDraft(ctx, tx, userID, *c.QuoteOf, userHTML, userText)
+		if serr != nil {
+			return nil, ulid.ULID{}, serr
+		}
+		var sum int64
+		for _, at := range attachments {
+			sum += int64(len(at.Data))
+		}
+		for _, at := range q.Inline {
+			sum += int64(len(at.Data))
+		}
+		if sum > maxAttachmentBytes {
+			return nil, ulid.ULID{}, &SetError{Type: setTooLarge,
+				Description: errQuoteTooLarge.Error(), Properties: []string{"quoteOf"}}
+		}
+		req.HTML, req.Text, req.QuoteOf = q.HTML, q.Text, header
+		quoteFallback = q.Fallback
+		req.Attachments = append(req.Attachments, q.Inline...)
+	}
+
 	res, err := a.composer.SaveDraft(ctx, tx, userID, req)
 	if err != nil {
 		return nil, ulid.ULID{}, draftSetError(err)
@@ -164,13 +200,23 @@ func (a *API) createDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 
 	views, err := tx.GetEmails(ctx, []ulid.ULID{res.EmailID})
 	if err != nil || len(views) == 0 {
-		return map[string]any{"id": res.EmailID.String()}, res.EmailID, nil
+		obj := map[string]any{"id": res.EmailID.String()}
+		if quoteFallback {
+			obj["quoteFallback"] = true
+		}
+		return obj, res.EmailID, nil
 	}
 	// nil properties = every property of the object the server just created (RFC
 	// 8620 §5.3); nil body because the client wrote this message's body — it does
 	// not need the server to read it back out of the blob to tell it what it just
 	// said, and doing so would mean a blob read inside the /set transaction.
-	return emailObject(views[0], nil, nil), res.EmailID, nil
+	obj := emailObject(views[0], nil, nil)
+	if quoteFallback {
+		// The original could not be verified safe as HTML and was quoted as escaped
+		// plain text (quote.go); the composer says so.
+		obj["quoteFallback"] = true
+	}
+	return obj, res.EmailID, nil
 }
 
 // setTooLarge is RFC 8621 §4.6's per-object error for a message whose

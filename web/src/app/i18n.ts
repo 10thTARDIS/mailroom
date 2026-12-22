@@ -999,6 +999,17 @@ const en = {
   // different lengths — the sentence explains, the word labels — and sharing one
   // would make every row of the list a paragraph.
   "compose.forwardTitle": "Forward",
+  // #456. The original below the editor: read-only, sent exactly as it arrived.
+  "compose.original": "Original message",
+  "compose.removeOriginal": "Remove the original",
+  "compose.originalHint": "Sent exactly as it arrived. You can't edit it here.",
+  "compose.originalPlain": "The original will be sent as plain text, because its formatting could not be checked as safe.",
+  "compose.originalGone": "The original message is no longer here, so it won't be included.",
+  "compose.forwardedHeader": "---------- Forwarded message ----------",
+  "compose.forwardedFrom": "From: {value}",
+  "compose.forwardedDate": "Date: {value}",
+  "compose.forwardedSubject": "Subject: {value}",
+  "compose.forwardedTo": "To: {value}",
   "compose.forwardAttachedFallbackName": "Forwarded message",
   "compose.forwardAttachedTitle": "Forward as attachment",
   "compose.draftTitle": "Draft",

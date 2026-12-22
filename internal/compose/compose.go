@@ -170,6 +170,10 @@ type DraftRequest struct {
 	// and TestJMAPDraftPathNeverKeepsTheMessageID keeps it that way.
 	KeepMessageID string
 
+	// QuoteOf is the "<emailId> <kind>" a reply or forward draft quotes (#456),
+	// stored in the draft's QuoteOfHeader field.
+	QuoteOf string
+
 	// Attachments are the parts to attach, already RESOLVED to their bytes by
 	// the caller (internal/api resolves each JMAP blobId to bytes it has proven
 	// the user owns — this package never sees a blobId and can therefore never
@@ -299,6 +303,7 @@ func (c *Composer) SaveDraft(ctx context.Context, tx *store.UserTx, userID ulid.
 		Attachments: req.Attachments,
 		Calendar:    req.Calendar,
 		Receipt:     req.Receipt,
+		QuoteOf:     req.QuoteOf,
 
 		RequestReceipt: req.RequestReceipt,
 	})

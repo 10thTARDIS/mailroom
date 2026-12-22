@@ -1146,7 +1146,9 @@ func cssTrimWhitespace(toks []cssToken) []cssToken {
 
 // cssFilterDeclaration turns one `prop: value` token run into the text to emit,
 // or "" if it does not survive.
-func cssFilterDeclaration(toks []cssToken, st *cssStats) string {
+// cssFilterDeclarationMode filters one declaration; forwarded additionally drops
+// the declarations that could move a box out of its place (forwardedLayoutBad).
+func cssFilterDeclarationMode(toks []cssToken, st *cssStats, forwarded bool) string {
 	toks = cssTrimWhitespace(toks)
 	if len(toks) == 0 {
 		// ⚠ AN EMPTY SPAN IS NOT A DECLARATION AND MUST NOT BE COUNTED AS ONE
@@ -1186,6 +1188,10 @@ func cssFilterDeclaration(toks []cssToken, st *cssStats) string {
 			return ""
 		}
 	}
+	if forwarded && forwardedLayoutBad(prop, value) {
+		st.valueRejected(prop)
+		return ""
+	}
 	st.declKept(prop)
 	var b strings.Builder
 	// The property name is OUR spelling from the allowlist, not the sender's.
@@ -1198,11 +1204,15 @@ func cssFilterDeclaration(toks []cssToken, st *cssStats) string {
 // cssFilterDeclarationList filters a declaration list — the contents of a
 // style="" attribute, or of one rule's { } block.
 func cssFilterDeclarationList(toks []cssToken, st *cssStats) string {
+	return cssFilterDeclarationListMode(toks, st, false)
+}
+
+func cssFilterDeclarationListMode(toks []cssToken, st *cssStats, forwarded bool) string {
 	var kept []string
 	depth := 0
 	start := 0
 	flush := func(end int) {
-		if d := cssFilterDeclaration(toks[start:end], st); d != "" {
+		if d := cssFilterDeclarationMode(toks[start:end], st, forwarded); d != "" {
 			kept = append(kept, d)
 		}
 	}
@@ -1229,6 +1239,9 @@ func cssFilterDeclarationList(toks []cssToken, st *cssStats) string {
 type cssParser struct {
 	toks []cssToken
 	i    int
+	// scoped confines every rule's selectors to the quoted original's container
+	// (scopeSelectors, sanitize_css_scope.go). False on the read and outbound paths.
+	scoped bool
 }
 
 func (p *cssParser) done() bool { return p.i >= len(p.toks) }
@@ -1313,10 +1326,17 @@ const cssMaxNesting = 4
 // cssFilterStylesheet filters a list of rules — the contents of a <style>
 // element, or of an allowed at-rule's block.
 func cssFilterStylesheet(toks []cssToken, depth int, st *cssStats) string {
+	return cssFilterStylesheetScoped(toks, depth, st, false)
+}
+
+// cssFilterStylesheetScoped is cssFilterStylesheet with the option of confining
+// every selector to the quoted original's container (the forwarded-original
+// policy, ADR-051 section 8). The allowlists are the same either way.
+func cssFilterStylesheetScoped(toks []cssToken, depth int, st *cssStats, scoped bool) string {
 	if depth > cssMaxNesting {
 		return ""
 	}
-	p := &cssParser{toks: toks}
+	p := &cssParser{toks: toks, scoped: scoped}
 	var out []string
 	for !p.done() {
 		switch t := p.toks[p.i]; t.kind {
@@ -1368,7 +1388,7 @@ func (p *cssParser) atRule(depth int, st *cssStats) string {
 			return ""
 		}
 	}
-	inner := cssFilterStylesheet(block, depth+1, st)
+	inner := cssFilterStylesheetScoped(block, depth+1, st, p.scoped)
 	if inner == "" {
 		st.atRuleEmptyInner(name)
 		return ""
@@ -1406,7 +1426,13 @@ func (p *cssParser) qualifiedRule(st *cssStats) string {
 			return ""
 		}
 	}
-	decls := cssFilterDeclarationList(block, st)
+	if p.scoped {
+		prelude = scopeSelectors(prelude)
+		if len(prelude) == 0 {
+			return ""
+		}
+	}
+	decls := cssFilterDeclarationListMode(block, st, p.scoped)
 	if decls == "" {
 		// The selector was fine and the allowlist took every declaration — a
 		// different cause from a refused selector token, and the pair is what
@@ -1457,6 +1483,17 @@ func sanitizeStylesheet(css string) string { return sanitizeStylesheetStats(css,
 
 func sanitizeStyleAttrStats(css string, st *cssStats) string {
 	return cssFilterDeclarationList(cssTokenize(sanitizeCSSInput(css)), st)
+}
+
+// sanitizeStylesheetScoped is sanitizeStylesheetStats with every selector confined
+// to the quoted original's container (forwarded-original policy).
+func sanitizeStylesheetScoped(css string, st *cssStats) string {
+	return cssFilterStylesheetScoped(cssTokenize(sanitizeCSSInput(css)), 0, st, true)
+}
+
+// sanitizeStyleAttrForwarded is sanitizeStyleAttrStats for a quoted original.
+func sanitizeStyleAttrForwarded(css string, st *cssStats) string {
+	return cssFilterDeclarationListMode(cssTokenize(sanitizeCSSInput(css)), st, true)
 }
 
 func sanitizeStylesheetStats(css string, st *cssStats) string {

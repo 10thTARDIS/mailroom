@@ -380,7 +380,7 @@ type CSSMeasurement struct {
 // "the report measures what the renderer does" would be an assertion.
 func MeasureHTMLCSS(in string) (string, CSSMeasurement) {
 	st := newCSSStats()
-	out := sanitizeFragment(in, false, st, nil)
+	out := sanitizeFragment(in, modeRead, st, nil)
 	return out, CSSMeasurement{
 		PropNotAllowed:           st.PropNotAllowed,
 		ValueRejected:            st.ValueRejected,

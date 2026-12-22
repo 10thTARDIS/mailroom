@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:compose
 stability: stable
-revision: 2
+revision: 3
 ---
 # Compose extensions (`urn:mailroom:compose`)
 
@@ -19,6 +19,7 @@ list here).
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.1.0 | Read receipts: `requestReceipt` on an `Email` create, and the read-only `Email` properties `receiptRequest` and `receipts`. |
+| 3 | 2.1.1 | Replies and forwards that keep the original exactly as it arrived: `quoteOf` on an `Email` create, and the read-only `Email` property `quoteOf`. |
 
 ## Capability object
 
@@ -30,8 +31,35 @@ list here).
 It carries no other property.
 
 ```json
-"urn:mailroom:compose": { "revision": 2, "stability": "stable" }
+"urn:mailroom:compose": { "revision": 3, "stability": "stable" }
 ```
+
+## Quoting the original: `quoteOf`
+
+An `Email` create may name the message it replies to or forwards, and the **server** builds the quoted original into the body from that message's own stored bytes. The original never passes through the client.
+
+| Property | Type | Description |
+|---|---|---|
+| `quoteOf.emailId` | Id | The message to quote. It must be the caller's own; another user's message is `notFound`. |
+| `quoteOf.kind` | String | `"reply"` or `"forward"`. |
+| `quoteOf.attribution` | String[] | Optional. The attribution line or lines (at most 8, 500 characters each), as plain text in the user's language. Without it the server writes an English one. |
+
+The body the server stores and sends is, in order: the create's own HTML body (sanitized as for every draft), then a wrapper `<div data-mailroom-original="reply|forward">` holding the attribution and the original's HTML part (inside a `<blockquote>` for a reply). The original passes through the forwarded-original policy: the reader's element, attribute and CSS rules with remote pictures kept as written, and scripts, event handlers, `javascript:` and similar schemes, forms, frames, `<base>`, meta refresh and CSS expressions or `url()` removed. Pictures the original references with `cid:` are copied as inline parts of the new message, with no client-side size cap. There is no cut of the original's text. The plain-text alternative is the create's text, then the original's own `text/plain` part (each line prefixed with `> ` for a reply), or the text rendering of its HTML when it has none.
+
+The original sits in its own container, `<div data-mailroom-body>`, after the attribution. Its `<style>` rules are rewritten so every selector (including those inside `@media` and `@supports`) starts at that container, and `html`, `body` and `:root` selectors become the container itself, so the original's styles cannot change the user's own text or the attribution.
+
+The `data-mailroom-original` marker is written only by the server; it is removed from any HTML a client supplies. A client resumes a draft by splitting its HTML body at the marker.
+
+Errors, as a per-object `notCreated` entry:
+
+- `notFound`: the message does not exist or is not the caller's.
+- `invalidProperties`: `kind` is not `reply` or `forward`, `emailId` is not an id, or the original is encrypted (the server never quotes an encrypted original).
+- `tooLarge`: the original, with its copied pictures and the create's own attachments, would exceed the maximum message size. The error text names Forward as attachment.
+- `forbidden`: the caller is an API key. A key never quotes a message, whatever its scopes: the original's content would otherwise reach mail the key sends without the key being able to read it.
+
+**Verified before it is stored.** The server re-parses the assembled body the way a recipient's mail app will and checks that the original sits entirely inside its wrapper, after the user's own part. If the original's HTML does not pass, it is quoted as escaped plain text instead and the created object carries `quoteFallback: true`. An assembly that cannot be verified at all is refused. The original's layout cannot leave its wrapper: negative margins, `position`, `transform`, `z-index` and `inset` are removed from its styles, and the wrapper clips its content.
+
+**Reading it back.** `Email/get` on a draft returns the read-only property `quoteOf` (`{ "emailId", "kind" }`, or `null`) when asked for it. It is read from a stored header, `X-Mailroom-Quote-Of`, which the server removes from the bytes it transmits. A message attached whole (a blob id with no part) also has its `Bcc` header removed.
 
 ## Methods
 

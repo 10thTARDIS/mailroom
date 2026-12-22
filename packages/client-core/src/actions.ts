@@ -59,6 +59,7 @@ import type {
   SetupCounts,
   SetupPlan,
   SetupRun,
+  QuoteOfInput,
 } from "./jmap/types";
 import { ERR_SETUP_RUN_BUSY, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./jmap/types";
 import { maxCallsInRequest } from "./session";
@@ -183,7 +184,7 @@ export interface SendOutcome {
  * would be aimed at a draft the server no longer has.
  */
 export type DraftSaveOutcome =
-  | { ok: true; draftId: Id; retiredPrevious: boolean }
+  | { ok: true; draftId: Id; retiredPrevious: boolean; quoteFallback?: boolean }
   | { ok: false; reason: string; retiredPrevious: boolean };
 
 /**
@@ -3099,6 +3100,10 @@ export class MailActions {
     /** Ask recipients for a read receipt (RFC 8098). Off unless the user turned
      * it on for THIS message. */
     requestReceipt?: boolean;
+    /** REPLY/FORWARD (#456): the original this message quotes. The SERVER builds
+     * the quoted original into the body from its own stored bytes; the client
+     * sends only the user's own text. */
+    quoteOf?: QuoteOfInput;
   }): Promise<SendOutcome | null> {
     const accountId = this.store.getState().accountId;
 
@@ -3126,6 +3131,7 @@ export class MailActions {
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.requestReceipt ? { requestReceipt: true } : {}),
+      ...(input.quoteOf ? { quoteOf: input.quoteOf } : {}),
     };
 
     // Generated HERE, before the first attempt — not at the moment of queueing.
@@ -3287,6 +3293,8 @@ export class MailActions {
       disposition?: "inline" | "attachment";
     }[];
     requestReceipt?: boolean;
+    /** See `sendMessage`. */
+    quoteOf?: QuoteOfInput;
   }): Promise<DraftSaveOutcome> {
     const accountId = this.store.getState().accountId;
     const html = input.html && input.html.trim() !== "" ? input.html : null;
@@ -3306,6 +3314,7 @@ export class MailActions {
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.requestReceipt ? { requestReceipt: true } : {}),
+      ...(input.quoteOf ? { quoteOf: input.quoteOf } : {}),
     };
 
     let res: SetResult<Email>;
@@ -3351,7 +3360,10 @@ export class MailActions {
     // Polled rather than assumed: the Drafts mailbox counts moved, the rail shows
     // them, and the retired revision has to leave the list it was in.
     void this.sync.poll();
-    return { ok: true, draftId: created.id, retiredPrevious };
+    // The server could not verify the original safe as HTML and quoted it as
+    // plain text (#456): the composer says so.
+    const quoteFallback = (created as { quoteFallback?: unknown }).quoteFallback === true;
+    return { ok: true, draftId: created.id, retiredPrevious, ...(quoteFallback ? { quoteFallback } : {}) };
   }
 
   /**

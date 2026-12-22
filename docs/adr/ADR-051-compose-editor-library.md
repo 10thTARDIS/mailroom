@@ -305,7 +305,10 @@ the user writes, and wrong for a message the user is passing on.
 
    Active content is removed exactly as on the read path: scripts, event
    handlers, `javascript:` and similar schemes, forms, frames, `<base>`, meta
-   refresh, and CSS expressions or `url()` other than an `https` image. **`cid:`
+   refresh, and CSS expressions or `url()` other than an `https` image. The
+   original's styles are scoped to its wrapper, so they cannot change the user's
+   own text. The original's layout cannot leave its wrapper, and the assembled
+   message is re-parsed and checked before it is saved or sent. **`cid:`
    pictures** are carried as inline parts copied from the original by the
    server, with no client-side byte cap.
 4. **No cut.** There is no text or element budget on the original. If the whole
