@@ -3735,6 +3735,22 @@ async function digestInfo(page) {
 /** Everything wrong with the open digest's structure and frames, as sentences. */
 async function digestProblems(page, cdp, title) {
   const bad = [];
+  // A message's body and its Unsubscribe load when it comes near the screen (by
+  // design: DigestView's "wanted"). At 360 px the second message starts far
+  // below, so bring each into view in turn, as a reader scrolling would, then
+  // return to the top so the focus checks that follow start where they expect.
+  const count = await page.evaluate(() => document.querySelectorAll(".digest article").length);
+  for (let i = 0; i < count; i++) {
+    await page.evaluate((n) => {
+      const a = document.querySelectorAll(".digest article")[n];
+      if (a) a.scrollIntoView({ block: "center" });
+    }, i);
+    await sleep(400);
+  }
+  await page.evaluate(() => {
+    const body = document.querySelector(".digest-body");
+    if (body) body.scrollTop = 0;
+  });
   const info = await digestInfo(page);
   if (!info) return ["no digest is open"];
   if (info.role !== "dialog" || info.modal !== "true") bad.push("the digest is not a modal dialog (role=" + info.role + ", aria-modal=" + info.modal + ")");
