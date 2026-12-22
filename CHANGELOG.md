@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.1.0-rc.3] — 2026-12-22
+
+The third release candidate for 2.1 makes replies and forwards keep the original message exactly as it arrived, so nothing in it is lost or changed on the way, and adds **Forward as attachment**.
+
 ### Fixes
 
 - **Replies and forwards keep the original exactly as it arrived.** Forwarding a booking, receipt or statement used to lose its layout and its pictures from the web, and cut long messages. Now the original is shown read-only below your own text and added to the message as it came: tables, styles and pictures intact, nothing cut, with scripts and other active content removed. **Remove the original** sends only your words. Encrypted messages are quoted as before.
