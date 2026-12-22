@@ -35,10 +35,12 @@ Every section of Settings on one page, with where to read more.
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Accounts** | Add, pause, reconnect or remove a mail account; account health and color; which folders sync; **Ingest only** | [Getting started](getting-started.md#add-a-mail-account) |
+| **Accounts** | Add, pause, reconnect or remove a mail account; account health and color; which folders sync; **Junk learning folders**; **Ingest only** | [Getting started](getting-started.md#add-a-mail-account) |
 | **Addresses and signatures** | The addresses you send from, signatures and templates | [Writing](writing.md#signatures-and-templates) |
 | **Out of office** | An automatic reply, per account | [Contacts and calendar](contacts-and-calendar.md#out-of-office) |
 | **Notifications** | Push on this device, what notifies you, **Quiet hours**, which accounts notify | [Getting started](getting-started.md#turn-on-notifications) |
+
+**Junk learning folders.** Some providers, Fastmail for one, learn what is junk only from folders you name for it, and ignore a move into or out of Junk. Open the account, then under **Junk learning folders** choose a **Folder for Mark as junk** and a **Folder for Not junk**, and **Save junk learning folders**. Once both are set, Mark as junk and Not junk also copy the message into the matching folder, and the message itself moves as usual. Create the two folders at your provider first; Mailroom never creates them. If a copy fails, it shows under **Stuck changes** with **Retry** and **Dismiss**. Mail moved by your rules, assistants or blocks is never copied. Set-up steps are in [Junk feedback to providers](../provider-junk-feedback.md#setting-it-up-learning-folders-414).
 
 ## Privacy and security
 

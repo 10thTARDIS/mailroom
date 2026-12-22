@@ -73,6 +73,11 @@ func (tx *UserTx) checkLearningFolders(ctx context.Context, id ulid.ULID, n Acco
 		if mb == nil {
 			return nil
 		}
+		if n.ProviderProfile == "gmail" {
+			// Gmail has no folders a copy could be filed in; the writeback
+			// engine would dead-letter every copy (writeback/gmail.go).
+			return &LearningFolderError{prop, "Gmail does not use learning folders"}
+		}
 		var imapName, specialUse, account string
 		err := tx.tx.QueryRow(ctx, `
 			SELECT imap_name, COALESCE(special_use, ''), account_id FROM app.mailboxes

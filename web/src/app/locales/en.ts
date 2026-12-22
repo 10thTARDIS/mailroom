@@ -1231,6 +1231,7 @@ export const en = {
   "health.stuck.op.+kw": "Add a label",
   "health.stuck.op.-kw": "Remove a label",
   "health.stuck.op.append": "Save a copy to a folder",
+  "health.stuck.op.copy": "Copy a message to a learning folder",
   "health.stuck.op.expunge": "Delete a message for good",
   "health.stuck.op.label-rename": "Rename a label in Gmail",
   "health.stuck.op.label-delete": "Delete a label in Gmail",
@@ -1895,6 +1896,20 @@ export const en = {
     "This account has no folders beyond the standard ones, which always sync.",
   "settings.account.folders.syncing": "syncing",
   "settings.account.folders.paused": "paused",
+
+  "settings.account.learn": "Junk learning folders",
+  "settings.account.learn.explain":
+    "Some providers learn what is junk only from folders you name for it: when you set both, Mark as junk and Not junk also copy the message into the matching folder, and the message itself moves as usual.",
+  "settings.account.learn.junk": "Folder for Mark as junk",
+  "settings.account.learn.notJunk": "Folder for Not junk",
+  "settings.account.learn.none": "None",
+  "settings.account.learn.on": "On: Mark as junk and Not junk also copy the message into these folders.",
+  "settings.account.learn.off": "Off: choose both folders to turn it on.",
+  "settings.account.learn.suggested":
+    "Suggested from the folder names this provider uses. Nothing is saved until you choose Save.",
+  "settings.account.learn.save": "Save junk learning folders",
+  "settings.account.learn.failed": "Couldn't save the junk learning folders",
+  "settings.account.learn.unread": "This account's settings could not be read.",
 
   "settings.account.identities": "Addresses",
   "settings.account.identities.open": "Open Addresses and signatures",

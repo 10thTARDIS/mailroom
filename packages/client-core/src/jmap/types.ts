@@ -769,6 +769,23 @@ export interface Account {
    * a server before #59; absent reads as "cannot say". */
   notifyPush?: boolean;
   /**
+   * Junk feedback through learning folders (#414, `urn:mailroom:accounts`
+   * revision 2): the folders a Mark as junk and a Not junk also COPY the message
+   * into, for a provider that learns only from such folders. Each is a folder of
+   * this account, or null. Optional for a server before revision 2; absent reads
+   * as "not set". The option is on only when both are set.
+   */
+  learnAsJunkMailboxId?: Id | null;
+  learnAsNotJunkMailboxId?: Id | null;
+  /** Read-only: both learning folders are set. */
+  junkFeedbackEnabled?: boolean;
+  /**
+   * Read-only: the lower-case folder names this provider's documentation gives
+   * for its learning folders. A client may offer an existing folder of that name
+   * as the starting choice; nothing is ever created.
+   */
+  learnFolderSuggestions?: { asJunk: string[]; asNotJunk: string[] };
+  /**
    * How the account signs in (#52, internal/api/account.go accountAuthProps),
    * all four READ-ONLY. Optional for a server before v1.96; absent reads as "a
    * password account", which is all an older server had.

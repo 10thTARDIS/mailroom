@@ -1010,6 +1010,114 @@ function FoldersControl({ accountId }: { accountId: Id }): JSX.Element {
 }
 
 // ---------------------------------------------------------------------------
+// 4a. Junk learning folders (#414)
+// ---------------------------------------------------------------------------
+
+/**
+ * The pure half of the junk learning folders control: which folder to show in
+ * each picker. The stored choice wins; with nothing stored, a folder of this
+ * account whose name equals one the provider's documentation gives (compared
+ * without regard to case) is the starting choice. It only RESOLVES a name to a
+ * folder that exists: nothing is created, and nothing is saved until the user
+ * chooses Save.
+ */
+export function learnFolderChoice(
+  folders: readonly { id: Id; name: string }[],
+  stored: Id | null | undefined,
+  suggested: readonly string[] | undefined,
+): { id: Id | ""; suggested: boolean } {
+  if (stored && folders.some((f) => f.id === stored)) return { id: stored, suggested: false };
+  const want = new Set((suggested ?? []).map((n) => n.toLowerCase()));
+  const hit = folders.find((f) => want.has(f.name.toLowerCase()));
+  return hit ? { id: hit.id, suggested: true } : { id: "", suggested: false };
+}
+
+// Not shown for Gmail: it trains from its own Spam label, and has no folders a
+// copy could be filed in (the server refuses the setting there too).
+function LearnFoldersControl({ entry }: { entry: AccountEntry }): JSX.Element {
+  const { actions } = useApp();
+  const { reload } = useAccounts();
+  const state = useMailState();
+  const [busy, setBusy] = useState(false);
+  const record = entry.record;
+  const folders = foldersForAccount(Object.values(state.mailboxes), entry.id);
+  const sug = record?.learnFolderSuggestions;
+  const junkChoice = learnFolderChoice(folders, record?.learnAsJunkMailboxId, sug?.asJunk);
+  const notChoice = learnFolderChoice(folders, record?.learnAsNotJunkMailboxId, sug?.asNotJunk);
+  // The user's edits, until saved; null means "show the stored or suggested one".
+  const [junk, setJunk] = useState<Id | "" | null>(null);
+  const [notJunk, setNotJunk] = useState<Id | "" | null>(null);
+  const shownJunk = junk ?? junkChoice.id;
+  const shownNot = notJunk ?? notChoice.id;
+  const storedJunk = record?.learnAsJunkMailboxId ?? "";
+  const storedNot = record?.learnAsNotJunkMailboxId ?? "";
+  const dirty = shownJunk !== storedJunk || shownNot !== storedNot;
+  const suggestedShown =
+    (junk === null && junkChoice.suggested) || (notJunk === null && notChoice.suggested);
+
+  const save = (): void => {
+    setBusy(true);
+    void (async () => {
+      const ok = await actions.updateAccount(
+        entry.id,
+        {
+          learnAsJunkMailboxId: shownJunk === "" ? null : shownJunk,
+          learnAsNotJunkMailboxId: shownNot === "" ? null : shownNot,
+        },
+        t("settings.account.learn.failed"),
+      );
+      if (ok) {
+        await reload();
+        setJunk(null);
+        setNotJunk(null);
+      }
+      setBusy(false);
+    })();
+  };
+
+  const picker = (
+    id: string,
+    label: string,
+    value: Id | "",
+    set: (v: Id | "") => void,
+  ): JSX.Element => (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} disabled={busy} onChange={(e) => set(e.target.value)}>
+        <option value="">{t("settings.account.learn.none")}</option>
+        {folders.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  return (
+    <fieldset className="menu-group">
+      <legend>{t("settings.account.learn")}</legend>
+      <p className="field-hint">{t("settings.account.learn.explain")}</p>
+      {record === null ? (
+        <p className="field-hint">{t("settings.account.learn.unread")}</p>
+      ) : (
+        <>
+          <p className="menu-note" role="status">
+            {t(record.junkFeedbackEnabled ? "settings.account.learn.on" : "settings.account.learn.off")}
+          </p>
+          {picker("learn-junk-" + entry.id, t("settings.account.learn.junk"), shownJunk, setJunk)}
+          {picker("learn-notjunk-" + entry.id, t("settings.account.learn.notJunk"), shownNot, setNotJunk)}
+          {suggestedShown ? <p className="field-hint">{t("settings.account.learn.suggested")}</p> : null}
+          <button type="button" className="button button-quiet" disabled={busy || !dirty} onClick={save}>
+            {t("settings.account.learn.save")}
+          </button>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // 5. Identities
 // ---------------------------------------------------------------------------
 
@@ -1083,6 +1191,7 @@ export function AccountsBody({ accountId }: { accountId: Id | null }): JSX.Eleme
       <ColourControl entry={entry} />
       <ServerControl entry={entry} />
       <FoldersControl accountId={entry.id} />
+      {entry.record?.providerProfile === "gmail" ? null : <LearnFoldersControl entry={entry} />}
       <IdentitiesControl accountId={entry.id} />
     </>
   );
