@@ -73,6 +73,7 @@ export const SHEET: GroupSpec[] = [
       { of: ["labels.nthLabel"], text: "shortcuts.labelFast" },
       { of: ["queue.dismiss"], text: "shortcuts.dismiss" },
       { of: ["desk.select", "grid.select"], text: "shortcuts.select" },
+      { of: ["desk.selectRange", "grid.selectRange"], text: "shortcuts.selectRangeKeys" },
       { gesture: "Shift+click", text: "shortcuts.selectRange" },
       { gesture: "Ctrl/⌘+click", text: "shortcuts.selectOne" },
       { of: ["anywhere.undo"], text: "shortcuts.undo" },

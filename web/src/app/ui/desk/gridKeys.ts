@@ -65,10 +65,10 @@ export function gridKeyIntent(ev: KeyLike): GridIntent | null {
       return { kind: "edge", to: "last" };
     case "open":
       return { kind: "open" };
-    // Shift+Space extends the selection to here: a range is the one thing a
-    // keyboard user cannot build any other way.
     case "select":
-      return { kind: "select", extend: ev.shiftKey === true };
+      return { kind: "select", extend: false };
+    case "selectRange":
+      return { kind: "select", extend: true };
     default:
       return null;
   }

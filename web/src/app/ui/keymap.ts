@@ -31,8 +31,7 @@ export interface Binding<C extends string = string> {
   command: C;
   /** Match either case, for keys where Shift or Caps Lock should not matter. */
   fold?: true;
-  /** Required Shift state. Absent means either: most handlers do not care, and
-   * the ones that do (`x`, Space) read it off the event. */
+  /** Required Shift state. Absent means either. */
   shift?: boolean;
   /** Absent: only with no Ctrl, ⌘ or Alt. `true`: only with Ctrl or ⌘. `"any"`:
    * whatever is held. */
@@ -72,7 +71,10 @@ const MAIL_VERBS = [
   { key: "!", command: "important" },
   { key: "n", command: "notImportant" },
   { key: "m", command: "mute" },
-  { key: "x", command: "select" },
+  // Two bindings, because Shift turns "x" into "X" (#475). Folded, so that Caps Lock,
+  // which turns it back, still selects a range.
+  { key: "x", command: "select", shift: false },
+  { key: "X", command: "selectRange", fold: true, shift: true },
   { key: "r", command: "reply" },
   // `a` rather than Shift+R (#646): the capital letters here are corrections, not
   // alternates. `g a` cannot reach it, because a pending `g` takes the next key.
@@ -151,7 +153,8 @@ export const KEYMAP = {
     { key: "PageDown", command: "pageDown", shift: false },
     { key: "Enter", command: "open", shift: false },
     { key: "o", command: "open", shift: false },
-    { key: " ", command: "select" },
+    { key: " ", command: "select", shift: false },
+    { key: " ", command: "selectRange", shift: true },
   ],
   /** The Inbox's tabs while one has focus. */
   tabs: [
