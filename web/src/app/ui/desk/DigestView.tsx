@@ -45,6 +45,7 @@ import { useApp, useMailState } from "../../state";
 import { trapTab } from "../focusTrap";
 import { MessageBody } from "../ThreadPane";
 import { UnsubscribePanel } from "../UnsubscribePanel";
+import { dispatch } from "../keymap";
 import { DIGEST_PAGE, readIds, stepIndex } from "./digest";
 import type { BundlePartial } from "./flatten";
 
@@ -129,37 +130,24 @@ export function DigestView({ title, ids, partial, onSetRead, onArchive, onClose 
       // A key pressed on a control is that control's own, as in the Inbox.
       const onButton = (ev.target as HTMLElement | null)?.closest?.("button, a, summary") != null;
       const id = visible[index];
-      switch (ev.key) {
-        case "j":
-          ev.preventDefault();
-          move(1);
-          return;
-        case "k":
-          ev.preventDefault();
-          move(-1);
-          return;
-        case "e":
-          if (id === undefined) return;
-          ev.preventDefault();
+      dispatch("digest", ev, {
+        next: () => move(1),
+        previous: () => move(-1),
+        archive: () => {
+          if (id === undefined) return false;
           wantFocus.current = true;
           onArchive([id]);
-          return;
-        case "I":
-          if (id === undefined || onButton) return;
-          ev.preventDefault();
+        },
+        markRead: () => {
+          if (id === undefined || onButton) return false;
           onSetRead(id, true);
-          return;
-        case "U":
-          if (id === undefined || onButton) return;
-          ev.preventDefault();
+        },
+        markUnread: () => {
+          if (id === undefined || onButton) return false;
           onSetRead(id, false);
-          return;
-        case "E":
-          ev.preventDefault();
-          archiveRead();
-          return;
-        default:
-      }
+        },
+        archiveRead,
+      });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

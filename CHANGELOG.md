@@ -29,6 +29,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Show more keeps going in a large area.** In an Inbox area with more than 500 Important conversations, **Show more** stopped adding any after the first 500. It now carries on to the end.
 - **Not important mail says when it couldn't load.** If the messages in an area's Not important section failed to load, their rows could be missing with nothing to say why. The section now shows the error.
+- **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown. No shortcut has changed.
 
 ## [2.1.0-rc.4] — 2026-12-24
 

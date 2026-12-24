@@ -2664,32 +2664,32 @@ export const en = {
   "shortcuts.group.acting": "Acting on mail",
   "shortcuts.group.writing": "Writing",
   "shortcuts.group.desk": "Inbox",
-  "shortcuts.dismiss": "Does not need sorting (in the Needs sorting queue)",
-  "shortcuts.navigate": "Next / previous message (in a digest, j / k step between its messages)",
+  "shortcuts.dismiss": "Does not need sorting (in Needs sorting)",
+  "shortcuts.navigate": "Next / previous message (↑ / ↓: in the Inbox and Starred lists; j / k: also in a digest)",
   // #447. The list is a grid now, so it owns the arrows, the ends and the page
   // keys while focus is in it — and the halves are switched on the tabs
   // themselves rather than by Tab, which used to be swallowed inside the list and
   // therefore made every heading, drawer and line control unreachable.
-  "shortcuts.listEnds": "First / last message in the list",
-  "shortcuts.listPage": "A screenful of messages at a time",
+  "shortcuts.listEnds": "First / last message (in the Inbox and Starred lists)",
+  "shortcuts.listPage": "A screenful of messages at a time (in the Inbox and Starred lists)",
   "shortcuts.open": "Open the selected message",
-  "shortcuts.back": "Back to the list, or out of a digest",
+  "shortcuts.back": "Back to the list (Esc also leaves a digest)",
   "shortcuts.archive": "Archive (in a digest: the message you are on)",
   "shortcuts.digestArchiveRead": "Archive all read messages (in a digest)",
   "shortcuts.trash": "Delete",
-  "shortcuts.markJunk": "Mark as junk (move to Junk)",
+  "shortcuts.markJunk": "Mark as junk (moves it to Junk)",
   // Toggles the same flag everywhere; the word differs by surface (`flagWord` in
   // ui/useListVerbs.ts) — "star" in the message list, "in-tray" on the desk and
   // the tray page, which is why both are named here.
-  "shortcuts.star": "Star or unstar",
-  "shortcuts.sendCompose": "Send the message you are composing",
+  "shortcuts.star": "Star / remove the star",
+  "shortcuts.sendCompose": "Send the message you are writing",
   // #648, only meaningful on a reply/reply-all/forward (offersSendAndArchive) —
   // listed unconditionally like every other context-dependent key on this sheet.
-  "shortcuts.sendArchiveCompose": "Send & archive the conversation you are replying to or forwarding",
-  "shortcuts.pin": "Toggle pin",
-  "shortcuts.snooze": "Snooze (in the Snoozed view: bring it back)",
+  "shortcuts.sendArchiveCompose": "Send, and archive the conversation you are replying to or forwarding",
+  "shortcuts.pin": "Pin / unpin",
+  "shortcuts.snooze": "Snooze (in Snoozed: bring it back)",
   "shortcuts.important": "Mark as important",
-  "shortcuts.notImportant": "Not important",
+  "shortcuts.notImportant": "Mark as not important",
   "shortcuts.mute": "Mute / unmute the conversation",
   // NOT A TOGGLE (#624 §1): Shift+I and Shift+U each set an absolute state —
   // doRead(true) / doRead(false) in ui/useListVerbs.ts — so pressing the same one
@@ -2699,9 +2699,9 @@ export const en = {
   // Space is the desk's and the in-tray's own key (ui/desk/gridKeys.ts): the
   // message list has no general Space shortcut, only the native behavior of a
   // focused checkbox.
-  "shortcuts.select": "Toggle selection (Space: Inbox and Starred lists only)",
+  "shortcuts.select": "Select / clear (Space: in the Inbox and Starred lists only)",
   "shortcuts.selectRange": "Select a range",
-  "shortcuts.selectOne": "Add or remove one message from the selection (Inbox and Starred lists)",
+  "shortcuts.selectOne": "Add or remove one message from the selection (in the Inbox and Starred lists)",
   "shortcuts.reply": "Reply",
   "shortcuts.replyAll": "Reply all",
   "shortcuts.forward": "Forward",
@@ -2709,16 +2709,13 @@ export const en = {
   "shortcuts.compose": "Compose",
   "shortcuts.search": "Search",
   "shortcuts.palette": "Command palette",
-  // Every letter ui/goto.ts's GOTO_VIEWS binds — nine, the same set and order as
-  // the kbd label below ("g then i/p/n/s/b/e/d/t/a"), not GOTO_VIEWS's own object
-  // order. A review found "needs a category" and "archive" missing here (#624
-  // §1), which made this the one place `g n` and `g a` were undiscoverable.
+  // One name per place in ui/shortcutSheet.ts's `shortcuts.goto` row, in its order.
   "shortcuts.goto":
     "Go to Inbox / Important / Needs sorting / Starred / Snoozed / Sent / Drafts / Trash / Archive",
   "shortcuts.refile": "Re-file into the Nth area (in Needs sorting: place it there)",
-  "shortcuts.undoToast": "Move to the Undo button (the countdown pauses there)",
-  "shortcuts.deskTabs": "Switch between the Inbox tabs (with a tab focused)",
-  "shortcuts.deskTabStep": "Go to the previous / next tab: All, then each area",
+  "shortcuts.undoToast": "Move to the Undo button (its countdown pauses there)",
+  "shortcuts.deskTabs": "Previous / next tab, while a tab is focused",
+  "shortcuts.deskTabStep": "Previous / next tab (All, then each area)",
   "shortcuts.switcher": "Open the account switcher",
   "shortcuts.scope": "Show all accounts / only the Nth account",
   "shortcuts.help": "This help",
@@ -3103,7 +3100,7 @@ export const en = {
   "rules.appliedBy.ml": "Labeled by type",
   "rules.appliedBy.agent": "Labeled by an AI assistant",
 
-  "shortcuts.labelFast": "Apply one of the first nine labels without leaving the keyboard",
+  "shortcuts.labelFast": "Apply one of the first nine labels shown",
   "shortcuts.undo": "Undo the last thing you did",
 
   "labels.filter": "Filter labels",
@@ -3818,8 +3815,8 @@ export const en = {
   "undo.toSurface.other": "Made {n} messages Important",
   "undo.toDrawer.one": "Moved 1 message to the drawer",
   "undo.toDrawer.other": "Moved {n} messages to the drawer",
-  "shortcuts.toSurface": "Move above the line and make it Important",
-  "shortcuts.toDrawer": "Move to the drawer and make it Not important",
+  "shortcuts.toSurface": "Move above the line: this is Important",
+  "shortcuts.toDrawer": "Move below the line: this belongs in the drawer",
 
   // Whether a message opens BESIDE the list or replaces it (#375). Synced per
   // client family, unlike the orientation above it, which is this device's.

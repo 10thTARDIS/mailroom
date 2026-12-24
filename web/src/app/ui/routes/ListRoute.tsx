@@ -54,6 +54,7 @@ import { useListVerbs } from "../useListVerbs";
 import { useOpenDwell } from "../useOpenDwell";
 import { draftRuleFrom } from "../ruleDraft";
 import { SearchSort } from "../SearchSort";
+import { dispatch } from "../keymap";
 
 /** How many a "select all matching" takes at once, and how many each "select the
  * next" takes: allMatchingIds' own cap. */
@@ -764,151 +765,53 @@ export function ListRoute(): JSX.Element {
 
   const handleVerb = useCallback(
     (ev: KeyboardEvent): boolean => {
-      switch (ev.key) {
-        case "j": {
-          ev.preventDefault();
-          const i = cursor ? ids.indexOf(cursor) : -1;
-          const next = ids[Math.min(i + 1, ids.length - 1)];
-          if (next) {
-            setCursor(next);
-            if (openId) openMessage(next, { replace: true });
-          }
-          return true;
-        }
-        case "k": {
-          ev.preventDefault();
-          const i = cursor ? ids.indexOf(cursor) : 0;
-          const prev = ids[Math.max(i - 1, 0)];
-          if (prev) {
-            setCursor(prev);
-            if (openId) openMessage(prev, { replace: true });
-          }
-          return true;
-        }
-        case "Enter":
-        case "o":
-          if (cursor) {
-            ev.preventDefault();
-            openRow(cursor);
-          }
-          return true;
-        case "e":
-          ev.preventDefault();
-          void doArchive();
-          return true;
-        case "#":
-          ev.preventDefault();
-          void doTrash();
-          return true;
-        case "s":
-          ev.preventDefault();
-          void doStar();
-          return true;
-        case "p":
-          ev.preventDefault();
-          void doPin();
-          return true;
-        case "b":
-          ev.preventDefault();
-          doSnooze();
-          return true;
-        case "!":
-          // Shift+1: "Mark as important" (#392 — a verb, no longer a toggle).
-          ev.preventDefault();
-          void doImportant(true);
-          return true;
-        case "n":
-          // "Not important" (#392). `g n` is consumed by the shell's goto
-          // sequence before a bare `n` reaches this chain.
-          ev.preventDefault();
-          void doImportant(false);
-          return true;
-        case "m":
-          ev.preventDefault();
-          void doMute();
-          return true;
-        case "x":
-          if (cursor) {
-            ev.preventDefault();
-            toggleSelect(cursor, ev.shiftKey);
-          }
-          return true;
-        case "r": {
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            replyTo(target);
-          }
-          return true;
-        }
-        // Reply all (#646), beside Reply. `a` rather than shift-r (Gmail's own
-        // choice) because this app's shift-key verbs are corrections (`!` for
-        // importance), not alternates — and `a` is free: `g a` (Archive) is a
-        // two-key sequence Shell consumes entirely before this switch ever sees
-        // the second keystroke (ui/goto.ts).
-        case "a": {
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            replyAllTo(target);
-          }
-          return true;
-        }
-        case "f": {
-          // Forward (#582), next to reply: the composer takes ONE parent, so this
-          // acts on the open message or the cursor row, never the selection.
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            forwardOn(target);
-          }
-          return true;
-        }
-        case "F": {
-          // Forward as attachment (#456), Shift+F beside Forward's `f`.
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            forwardAsAttachment(target);
-          }
-          return true;
-        }
-        case "l":
-          ev.preventDefault();
-          setLabelMenuOpen(true);
-          return true;
-        case "-":
-          // "This does not need a category" (#176), next to `l`: the queue's two
-          // answers are "it is this" and "it is nothing", and only one of them
-          // had a key. A punctuation key rather than a letter, so it does not
-          // compete with the navigation verbs and reads as subtraction.
-          //
-          // ONLY IN THE QUEUE. Everywhere else it would be a global keystroke
-          // that permanently removes whatever is selected from the only surface
-          // that would ever ask about it again — and unlike every neighbouring
-          // verb, one the user never went looking for.
-          if (!inNeedsCategory) return false;
-          ev.preventDefault();
-          doDismiss();
-          return true;
-        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
-        // different ev.key), and it follows Shift+I / Shift+U, the other
-        // capital-letter verbs. `!` was taken by Mark important.
-        case "J":
-          ev.preventDefault();
-          void doMarkJunk();
-          return true;
-        case "I":
-          ev.preventDefault();
-          void doRead(true);
-          return true;
-        case "U":
-          ev.preventDefault();
-          void doRead(false);
-          return true;
-        default:
-          return false;
-      }
+      // The composer takes ONE parent, so these act on the open message or the
+      // cursor row, never the selection.
+      const onTarget = (run: (email: EffectiveEmail) => void) => () => {
+        const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+        if (!target) return false;
+        run(target);
+      };
+      const goTo = (id: Id): void => {
+        setCursor(id);
+        if (openId) openMessage(id, { replace: true });
+      };
+      return dispatch(inNeedsCategory ? "queue" : "list", ev, {
+        next: () => {
+          const next = ids[Math.min((cursor ? ids.indexOf(cursor) : -1) + 1, ids.length - 1)];
+          if (next) goTo(next);
+        },
+        previous: () => {
+          const previous = ids[Math.max((cursor ? ids.indexOf(cursor) : 0) - 1, 0)];
+          if (previous) goTo(previous);
+        },
+        open: () => {
+          if (!cursor) return false;
+          openRow(cursor);
+        },
+        archive: () => void doArchive(),
+        trash: () => void doTrash(),
+        star: () => void doStar(),
+        pin: () => void doPin(),
+        snooze: () => doSnooze(),
+        important: () => void doImportant(true),
+        notImportant: () => void doImportant(false),
+        mute: () => void doMute(),
+        select: () => {
+          if (!cursor) return false;
+          toggleSelect(cursor, ev.shiftKey);
+        },
+        reply: onTarget(replyTo),
+        replyAll: onTarget(replyAllTo),
+        forward: onTarget(forwardOn),
+        forwardAsAttachment: onTarget(forwardAsAttachment),
+        label: () => setLabelMenuOpen(true),
+        markJunk: () => void doMarkJunk(),
+        markRead: () => void doRead(true),
+        markUnread: () => void doRead(false),
+        // Bound only in the queue (ui/keymap.ts).
+        dismiss: () => doDismiss(),
+      });
     },
     [
       cursor,

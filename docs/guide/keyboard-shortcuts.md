@@ -1,19 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Generated from web/src/app/ui/keymap.ts by `npm run gen:shortcuts` in web/. Do not edit by hand. -->
 # Keyboard shortcuts
 
 Every shortcut in Mailroom. Press `?` in the app for the same list, in the same four groups.
 
-Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and Linux, and ⌘ on a Mac.
+Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and Linux, and ⌘ on a Mac. A few keys also work in an open [digest](desk-and-areas.md#bundles), and their rows say so.
 
 ## Moving around
 
 | Keys | Does |
 |---|---|
-| `j` / `k` / `↑` / `↓` | Next / previous message (in a [digest](desk-and-areas.md#bundles), `j` / `k` step between its messages) |
-| `Home` / `End` | First / last message in the list |
-| `PageUp` / `PageDown` | A screenful of messages at a time |
+| `j` / `k` / `↑` / `↓` | Next / previous message (↑ / ↓: in the Inbox and Starred lists; j / k: also in a digest) |
+| `Home` / `End` | First / last message (in the Inbox and Starred lists) |
+| `PageUp` / `PageDown` | A screenful of messages at a time (in the Inbox and Starred lists) |
 | `Enter` / `o` | Open the selected message |
-| `u` / `Esc` | Back to the list, or out of a digest |
+| `u` / `Esc` | Back to the list (Esc also leaves a digest) |
 | `g` then `i` / `p` / `n` / `s` / `b` / `e` / `d` / `t` / `a` | Go to Inbox / Important / Needs sorting / Starred / Snoozed / Sent / Drafts / Trash / Archive |
 | `g` then `g` | Open the account switcher |
 | `g` then `0`–`9` | Show all accounts / only the Nth account |
@@ -32,18 +33,18 @@ Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Window
 | `p` | Pin / unpin |
 | `b` | Snooze (in Snoozed: bring it back) |
 | `!` | Mark as important |
-| `n` | Mark as not important (`g` then `n` still goes to Needs sorting) |
+| `n` | Mark as not important |
 | `m` | Mute / unmute the conversation |
 | `Shift+I` / `Shift+U` | Mark read / mark unread (also in a digest) |
 | `Shift+E` | Archive all read messages (in a digest) |
 | `l` | Label |
-| `l` then `1`–`9` | Apply one of your first nine labels |
+| `l` then `1`–`9` | Apply one of the first nine labels shown |
 | `-` | Does not need sorting (in Needs sorting) |
-| `x` / `Space` | Select / clear (`Space`: in the Inbox and Starred lists only) |
+| `x` / `Space` | Select / clear (Space: in the Inbox and Starred lists only) |
 | `Shift`+click | Select a range |
 | `Ctrl/⌘`+click | Add or remove one message from the selection (in the Inbox and Starred lists) |
 | `Ctrl/⌘+Z` | Undo the last thing you did |
-| `g` then `u` | Move to the **Undo** button (its countdown pauses there) |
+| `g` then `u` | Move to the Undo button (its countdown pauses there) |
 
 ## Writing
 
