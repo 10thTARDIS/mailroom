@@ -1408,6 +1408,12 @@ const SURFACES = [
     async open(page) {
       await load(page, "#/settings/senders");
       await waitForSelectorD(page, ".settings-page #setting-body-senders", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-reading-section",
+    async open(page) {
+      await load(page, "#/settings/reading");
       await waitForSelectorD(page, ".settings-page #setting-body-reading", { timeout: 30000 });
     },
   },
@@ -11697,7 +11703,7 @@ const SETTINGS_SIZES = [
 
 /** The sections measured for width use: a table, many-panel sections, a two-panel
  * section, and plain ones. */
-const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "senders", "appearance", "cleanup", "rules", "accounts"];
+const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "senders", "reading", "appearance", "cleanup", "rules", "accounts"];
 
 /** In the page. How much of the Settings page the panels use, and what is around it. */
 function settingsFitProbe() {
@@ -12066,7 +12072,7 @@ async function designShots(page) {
   if (all) {
     sections.length = 0;
     sections.push(["00-top", "#/settings"]);
-    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance", "offline"]) {
+    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "reading", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance", "offline"]) {
       sections.push([id, "#/settings/" + id]);
       // The Rules page again with one server filter built through it.
       if (id === "rules") sections.push(["rules-filled", "#/settings/rules", serverFiltersFill]);

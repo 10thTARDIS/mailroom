@@ -38,14 +38,15 @@ describe("the section mapping", () => {
     const ids = (g: string): string[] => (SETTINGS_GROUPS.find((x) => x.id === g)?.sections ?? []).map((s) => s.id);
     expect(ids("sorting")).toEqual(["areas", "labels", "line", "learned", "rules", "saved-searches", "tray"]);
     expect(ids("accounts")).toEqual(["accounts", "identities", "out-of-office", "notifications"]);
-    expect(ids("privacy")).toEqual(["senders", "search", "keys", "api-keys", "activity", "devices"]);
+    expect(ids("privacy")).toEqual(["senders", "reading", "search", "keys", "api-keys", "activity", "devices"]);
     expect(ids("data")).toEqual(["cleanup", "data"]);
     expect(ids("device")).toEqual(["appearance", "offline"]);
   });
 
-  it("puts the rows that moved where their section is", () => {
-    expect(sectionOfRow("reading")?.id).toBe("senders");
-    expect(sectionById("reading")?.id).toBe("senders");
+  it("gives Reading and safety its own section, under its own name (#462)", () => {
+    expect(sectionOfRow("reading")?.id).toBe("reading");
+    expect(sectionById("reading")?.name).toBe("settings.reading");
+    expect(sectionById("senders")?.rows).toEqual(["senders"]);
     expect(sectionById(null)).toBeNull();
   });
 
@@ -93,12 +94,12 @@ describe("searching across sections", () => {
     expect(sectionsMatching(rows, "dark theme").map((s) => s.id)).toEqual(["appearance"]);
   });
 
-  it("finds a section through a row that shares it (Reading lives in Senders)", () => {
-    expect(sectionsMatching(rows, "images.example").map((s) => s.id)).toEqual(["senders"]);
+  it("finds Reading and safety by a sender whose images load", () => {
+    expect(sectionsMatching(rows, "images.example").map((s) => s.id)).toEqual(["reading"]);
   });
 
   it("returns sections in page order and none for a miss", () => {
-    expect(sectionsMatching(rows, "e").map((s) => s.id)).toEqual(["areas", "rules", "senders", "keys", "appearance"]);
+    expect(sectionsMatching(rows, "e").map((s) => s.id)).toEqual(["areas", "rules", "reading", "keys", "appearance"]);
     expect(sectionsMatching(rows, "zzzz")).toEqual([]);
   });
 });

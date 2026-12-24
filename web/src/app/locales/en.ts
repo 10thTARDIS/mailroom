@@ -1323,6 +1323,7 @@ export const en = {
   "settings.panel.outOfOffice": "Automatic replies",
   "settings.panel.notifications": "Delivery and quiet hours",
   "settings.panel.senders": "Marked senders",
+  "settings.panel.reading": "Read receipts and images",
   "settings.panel.keys": "Your keys and theirs",
   "settings.panel.apiKeys": "Keys, approvals and setup",
   "settings.panel.activity": "Recent activity",

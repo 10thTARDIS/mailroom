@@ -46,7 +46,8 @@ Every section of Settings on one page, with where to read more.
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Senders** | VIPs and blocked senders, and, under **Reading and safety**, **Senders whose images load** | [Contacts](contacts-and-calendar.md#vips-and-blocking), [Reading safely](reading.md#remote-images) |
+| **Senders** | VIPs and blocked senders | [Contacts](contacts-and-calendar.md#vips-and-blocking) |
+| **Reading and safety** | Read receipts, and **Senders whose images load** | [Read receipts](reading.md#read-receipts), [Remote images](reading.md#remote-images) |
 | **Search** | One switch, **Search inside attachments** (on by default, for every device); what is never searched; and progress, such as "1,240 of 3,500 attachments searched so far" | [Search](search.md#searching-inside-attachments) |
 | **Keys** | Your PGP keys and your correspondents' keys | [Encryption](encryption.md) |
 | **AI tools** | API keys, connected apps and approvals, with a link to **Activity** | [AI assistants](ai-assistants.md) |
@@ -74,7 +75,7 @@ Every section of Settings on one page, with where to read more.
 - Anyone who can open this browser profile can read what is saved.
 - Turning the switch off removes it at once. Signing out, or being signed out from **Signed-in devices**, removes it too.
 
-**Old links still work.** **Reading and safety** is now inside **Senders**. The old `remote-content`, `snippets` and `category-tabs` links open **Senders**, **Addresses and signatures** and **Areas and drawers**.
+**Old links still work.** The old `remote-content`, `snippets` and `category-tabs` links open **Reading and safety**, **Addresses and signatures** and **Areas and drawers**.
 
 ## Signed-in devices
 

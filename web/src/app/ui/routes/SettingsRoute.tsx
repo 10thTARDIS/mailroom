@@ -678,7 +678,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     reading: row({
       id: "reading",
-      title: t("settings.reading"),
+      title: t("settings.panel.reading"),
       name: t("settings.reading"),
       scopes: ["login"],
       facts: readingFacts(remoteAllows.length),
