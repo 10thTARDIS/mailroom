@@ -69,7 +69,7 @@ describe("the shortcut sheet", () => {
   it("lists the next-tab keys in the sheet and in the guide, and no longer names the old halves (#151)", () => {
     flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
     const text = host.textContent ?? "";
-    expect(text).toContain("previous / next tab");
+    expect(text).toContain("Previous / next tab");
     expect(text).not.toContain("Review first");
     expect(text).not.toContain("Everything else");
     const guide = Object.values(guides)[0] ?? "";

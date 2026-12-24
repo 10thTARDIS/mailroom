@@ -40,6 +40,7 @@ import { useEffect, useRef } from "react";
 import type { JSX } from "react";
 
 import { t } from "../../i18n";
+import { commandFor } from "../keymap";
 import type { TabSpec } from "./tabModel";
 
 /** The DOM id of the desk's list (a `role="grid"`). */
@@ -98,18 +99,18 @@ export function DeskTabs({
       0,
       tabs.findIndex((tab) => tab.id === selected),
     );
-    let to = -1;
-    switch (ev.key) {
-      case "ArrowRight":
+    let to: number;
+    switch (commandFor("tabs", ev)?.command) {
+      case "nextTab":
         to = Math.min(tabs.length - 1, from + 1);
         break;
-      case "ArrowLeft":
+      case "previousTab":
         to = Math.max(0, from - 1);
         break;
-      case "Home":
+      case "firstTab":
         to = 0;
         break;
-      case "End":
+      case "lastTab":
         to = tabs.length - 1;
         break;
       default:

@@ -25,6 +25,7 @@ import { effectiveEmail } from "@mailroom/client-core/sync";
 import type { Id, Label } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
+import { dispatch } from "./keymap";
 import { moveToArea } from "./moveToArea";
 import { offerRuleSuggestion } from "./ruleSuggestion";
 
@@ -145,14 +146,14 @@ export function LabelMenu({
               // Digits act on the FILTERED list, so "wo" then 1 is the first
               // Work-ish label rather than the first label overall — the number
               // always means what is on screen.
-              if (/^[1-9]$/.test(ev.key)) {
-                const target = shown[Number(ev.key) - 1];
-                if (target) {
-                  ev.preventDefault();
+              const digit = dispatch("labels", ev, {
+                nthLabel: (_ev, n) => {
+                  const target = shown[n - 1];
+                  if (!target) return false;
                   toggle(target);
-                }
-                return;
-              }
+                },
+              });
+              if (digit) return;
               // Enter applies the only remaining match: the natural end of
               // typing a label's name.
               const only = shown.length === 1 ? shown[0] : undefined;

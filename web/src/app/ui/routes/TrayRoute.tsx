@@ -74,6 +74,7 @@ import { rowNameFor } from "../desk/rowName";
 import { cursorAfterRemoval, nextRowId, positionOf, rowIds, rowIndexOf } from "../desk/flatten";
 import type { SwipeAction } from "../desk/swipe";
 import { moreText } from "../desk/format";
+import { dispatch } from "../keymap";
 
 /** How often the header sentence re-states how long ago the last sync was —
  * the same cadence the desk ticks at, and for the same reason: the sentence's
@@ -579,141 +580,53 @@ export function TrayRoute(): JSX.Element {
 
   const handleVerb = useCallback(
     (ev: KeyboardEvent): boolean => {
-      switch (ev.key) {
-        case "j":
-          ev.preventDefault();
-          moveCursor(1);
-          return true;
-        case "k":
-          ev.preventDefault();
-          moveCursor(-1);
-          return true;
-        case "Enter":
-        case "o":
-          if (cursor) {
-            ev.preventDefault();
-            openMessage(cursor);
-          }
-          return true;
-        case "e":
-          ev.preventDefault();
-          void doArchive();
-          return true;
-        case "#":
-          ev.preventDefault();
-          void doTrash();
-          return true;
-        // `s` is the tray's own key here — on the desk it puts mail in; here it
-        // takes mail out. It used to share this case with `f`, which is
-        // Forward's key everywhere else (#582) and made Forward's own
-        // `case "f":` below unreachable: the first matching case in a switch
-        // wins, so every `f` in the tray ran this removal and the later
-        // Forward case was dead code the compiler never flagged
-        // (`noFallthroughCasesInSwitch` checks for a missing break, not a
-        // repeated label). #624 §1 gave `f` back to Forward everywhere; `s`
-        // alone is now this surface's toggle.
-        case "s":
-          ev.preventDefault();
-          void removeFromTray();
-          return true;
-        case "p":
-          ev.preventDefault();
-          void doPin();
-          return true;
-        case "b":
-          ev.preventDefault();
-          doSnooze();
-          return true;
-        // Importance, as two verbs (#392): `!` (Shift+1) marks important, `n`
-        // marks not important. `g n` is consumed by the shell's goto sequence
-        // before a bare `n` reaches this chain.
-        case "!":
-          ev.preventDefault();
-          void doImportant(true);
-          return true;
-        case "n":
-          ev.preventDefault();
-          void doImportant(false);
-          return true;
-        case "m":
-          ev.preventDefault();
-          void doMute();
-          return true;
-        case "x":
-          if (cursor) {
-            ev.preventDefault();
-            toggleSelect(cursor, ev.shiftKey);
-          }
-          return true;
-        case "r": {
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            replyTo(target);
-          }
-          return true;
-        }
-        // Reply all (#646), beside Reply — see ListRoute's case for why `a` and
-        // not shift-r, and why it cannot collide with `g a` (Archive).
-        case "a": {
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            replyAllTo(target);
-          }
-          return true;
-        }
-        case "f": {
-          // Forward (#582), next to reply: the composer takes ONE parent, so this
-          // acts on the open message or the cursor row, never the selection.
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            forwardOn(target);
-          }
-          return true;
-        }
-        case "F": {
-          // Forward as attachment (#456), Shift+F beside Forward's `f`.
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            forwardAsAttachment(target);
-          }
-          return true;
-        }
-        case "l":
-          ev.preventDefault();
-          setLabelMenuOpen(true);
-          return true;
-        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
-        // different ev.key), and it follows Shift+I / Shift+U, the other
-        // capital-letter verbs. `!` was taken by Mark important.
-        case "J":
-          ev.preventDefault();
-          void doMarkJunk();
-          return true;
-        case "I":
-          ev.preventDefault();
-          void doRead(true);
-          return true;
-        case "U":
-          ev.preventDefault();
-          void doRead(false);
-          return true;
-        default: {
-          // `1`–`9` re-file to the Nth area in position order, as on the desk —
-          // the same key for the same write, so the shortcut does not have to be
-          // relearned per screen. It does NOT remove the row: mail can be in the
-          // tray and in an area at once, and those are different statements.
-          if (!/^[1-9]$/.test(ev.key)) return false;
-          const area = areas[Number(ev.key) - 1];
-          if (!area) return true;
-          ev.preventDefault();
+      // The composer takes ONE parent, so these act on the open message or the
+      // cursor row, never the selection.
+      const onTarget = (run: (email: EffectiveEmail) => void) => () => {
+        const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+        if (!target) return false;
+        run(target);
+      };
+      return dispatch("tray", ev, {
+        next: () => moveCursor(1),
+        previous: () => moveCursor(-1),
+        open: () => {
+          if (!cursor) return false;
+          openMessage(cursor);
+        },
+        archive: () => void doArchive(),
+        trash: () => void doTrash(),
+        star: () => void removeFromTray(),
+        pin: () => void doPin(),
+        snooze: () => doSnooze(),
+        important: () => void doImportant(true),
+        notImportant: () => void doImportant(false),
+        mute: () => void doMute(),
+        select: () => {
+          if (!cursor) return false;
+          toggleSelect(cursor, false);
+        },
+        selectRange: () => {
+          if (!cursor) return false;
+          toggleSelect(cursor, true);
+        },
+        reply: onTarget(replyTo),
+        replyAll: onTarget(replyAllTo),
+        forward: onTarget(forwardOn),
+        forwardAsAttachment: onTarget(forwardAsAttachment),
+        label: () => setLabelMenuOpen(true),
+        markJunk: () => void doMarkJunk(),
+        markRead: () => void doRead(true),
+        markUnread: () => void doRead(false),
+        // The Nth area in position order, through the same `refile` as the menu, so
+        // the keyboard swaps labels exactly as the menu does (#704).
+        // It does not remove the row: mail can be starred and in an area at once.
+        refile: (_ev, n) => {
+          const area = areas[n - 1];
+          if (!area) return false;
           refile(area.id);
-          return true;
-        }
-      }
+        },
+      });
     },
     [
       items,
