@@ -30,6 +30,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Show more keeps going in a large area.** In an Inbox area with more than 500 Important conversations, **Show more** stopped adding any after the first 500. It now carries on to the end.
 - **Not important mail says when it couldn't load.** If the messages in an area's Not important section failed to load, their rows could be missing with nothing to say why. The section now shows the error.
 
+### Under the hood
+
+- **Search quality is now measured.** An invented mailbox of 522 messages and 154 searches with known answers shows how well search does, for exact words and for searches by meaning. Nothing changes in your search today. It is there so that a future search by meaning has to prove it helps, and that the searches you already rely on don't get worse.
+
 ## [2.1.0-rc.4] — 2026-12-24
 
 The fourth release candidate for 2.1 fixes replying and forwarding, which 2.1.0-rc.3 broke: the original message no longer overlaps the box you write in. It also makes a few buttons and notices easier to read.

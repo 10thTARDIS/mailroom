@@ -124,7 +124,7 @@ var topics = []topic{
 				"Dear customer,\n\nOur surveyor has valued the property at 318,000, which puts your loan-to-value at 61%. No further inspection is needed and your application now moves to underwriting."},
 		},
 		mention: "Owen has found us a cheaper remortgage deal, so the monthly payment will not jump after June after all.",
-		about:   [2]string{"refinancing home loans", "house finance borrowing interest"},
+		about:   [2]string{"refinancing home debt", "house finance borrowing interest"},
 		mixed:   [2]string{"remortgage refinancing house", "lenders borrowing interest"},
 		exact: [2]lookup{
 			{q: "remortgage", letters: []int{1}, mention: true},
@@ -196,7 +196,7 @@ var topics = []topic{
 				"Thank you. Your self-assessment return was received on 22 January. Your reference is SA-7731-0940. Any refund is sent to the bank account on file within ten working days."},
 		},
 		mention: "Greta filed my self-assessment with nine days to spare, which is a personal record.",
-		about:   [2]string{"income taxes", "fiscal accountant declaration"},
+		about:   [2]string{"income taxes", "fiscal bookkeeper declaration"},
 		mixed:   [2]string{"freelance income taxes", "allowance fiscal declaration"},
 		exact: [2]lookup{
 			{q: "SA-7731-0940", letters: []int{2}},
@@ -254,7 +254,7 @@ var topics = []topic{
 		mixed:   [2]string{"swiftlark package delivery", "lamp shipment delivered"},
 		exact: [2]lookup{
 			{q: "9920418837", letters: []int{0}, reply: true},
-			{q: "brass desk lamp", letters: []int{1}},
+			{q: "brass desk lamp", letters: []int{1}, mention: true},
 		},
 	},
 	{
@@ -321,7 +321,7 @@ var topics = []topic{
 			{"Joaquin Vestergaard", "joaquin@vestergaard.example", "hand-me-downs",
 				"Does anyone still have a cot, a pram, or those tiny white vests? We have been given eleven stuffed giraffes and not one blanket. I can collect with the van on Saturday."},
 		},
-		mention: "Hanne and Joaquin brought little Astrid round, and she slept through lunch under a stuffed giraffe.",
+		mention: "Hanne and Joaquin brought little Astrid round, and she slept through lunch among the stuffed giraffes.",
 		about:   [2]string{"newborn baby", "pregnancy childbirth infant"},
 		mixed:   [2]string{"hanne pregnancy baby", "astrid newborn infant"},
 		exact: [2]lookup{
