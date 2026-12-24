@@ -116,7 +116,8 @@ var capabilityRevision = map[string]int{
 	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.2.0).
 	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.2.0).
 	// 6: DeskPreferences.language, the synced language (2.2.0).
-	capDesk: 6,
+	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.2.0).
+	capDesk: 7,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1.x): the server builds a reply's or forward's quoted original

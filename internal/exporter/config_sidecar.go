@@ -183,6 +183,8 @@ type sidecarDeskPreferences struct {
 	// Language is the user's saved language (migration 00118), a BCP 47 tag or
 	// null to follow the browser, exported so a migrated user keeps their choice.
 	Language *string `json:"language"`
+	// Shortcuts is the user's keyboard shortcuts (migration 00120).
+	Shortcuts store.Shortcuts `json:"shortcuts"`
 	// QuietHours (#59, migration 00061): the user's own setting, exported for
 	// learned_placement_enabled's reason — a migrated user must not find
 	// their nights noisy again.
@@ -544,6 +546,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		ArchiveMarksRead:        deskPrefs.ArchiveMarksRead,
 		ReadReceiptPolicy:       deskPrefs.ReadReceiptPolicy,
 		Language:                deskPrefs.Language,
+		Shortcuts:               deskPrefs.Shortcuts,
 		QuietHours: sidecarQuietHours{
 			Enabled: deskPrefs.QuietHours.Enabled, Start: deskPrefs.QuietHours.Start, End: deskPrefs.QuietHours.End,
 			Days: deskPrefs.QuietHours.Days, Timezone: deskPrefs.QuietHours.Timezone, AllowVIP: deskPrefs.QuietHours.AllowVIP,

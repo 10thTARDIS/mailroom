@@ -71,8 +71,19 @@ type DeskPreferences struct {
 	// Language is the user's saved language (migration 00118): a canonical BCP
 	// 47 tag or the development pseudo-locale, or nil to follow the browser. The
 	// server's own pages and emails and the web app's language choice read it.
-	Language  *string
+	Language *string
+	// Shortcuts is the user's keyboard shortcuts (migration 00120, #368). The
+	// server stores them and does not act on them.
+	Shortcuts Shortcuts
 	UpdatedAt time.Time
+}
+
+// Shortcuts is what a user changed about the keyboard: SingleKey switches every
+// single-character shortcut on or off, and Keys maps a command to its key, or to
+// nil for none. A command that is absent has its default key.
+type Shortcuts struct {
+	SingleKey bool               `json:"singleKey"`
+	Keys      map[string]*string `json:"keys"`
 }
 
 // FollowUpSettings mirrors the desk_preferences nudge_* columns: "no one
@@ -140,6 +151,9 @@ type DeskPreferencesPatch struct {
 	// (servertext.ValidSetting); the CHECK is only a backstop for its shape.
 	SetLanguage bool
 	Language    *string
+	// Shortcuts replaces the whole shortcuts setting when non-nil (#368). The
+	// caller validates it; the CHECK is only a backstop for its shape.
+	Shortcuts *Shortcuts
 }
 
 // Values of DeskPreferences.ReadReceiptPolicy.
@@ -155,7 +169,7 @@ var ErrDeskPreferencesInvalid = errors.New("store: invalid desk preferences")
 
 const deskPreferencesColumns = `line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at, learned_placement_enabled, ` +
 	`quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days, quiet_hours_timezone, quiet_hours_allow_vip, ` +
-	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, read_receipt_policy, language, updated_at`
+	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, read_receipt_policy, language, shortcuts, updated_at`
 
 // deskPreferencesDest is the Scan destination list matching
 // deskPreferencesColumns, in one place so the two reads cannot drift.
@@ -165,7 +179,7 @@ func deskPreferencesDest(p *DeskPreferences) []any {
 		&p.QuietHours.Enabled, &p.QuietHours.Start, &p.QuietHours.End, &p.QuietHours.Days,
 		&p.QuietHours.Timezone, &p.QuietHours.AllowVIP,
 		&p.FollowUp.Outbound, &p.FollowUp.Inbound, &p.FollowUp.InboundDays,
-		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead, &p.ReadReceiptPolicy, &p.Language,
+		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead, &p.ReadReceiptPolicy, &p.Language, &p.Shortcuts,
 		&p.UpdatedAt}
 }
 
@@ -262,6 +276,13 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 	if patch.SetLanguage {
 		nLanguage = patch.Language
 	}
+	nShortcuts := current.Shortcuts
+	if patch.Shortcuts != nil {
+		nShortcuts = *patch.Shortcuts
+	}
+	if nShortcuts.Keys == nil {
+		nShortcuts.Keys = map[string]*string{} // null would fail the CHECK
+	}
 	nSetupDone := current.SetupCompletedAt
 	if patch.SetSetupCompletedAt {
 		nSetupDone = patch.SetupCompletedAt
@@ -305,6 +326,7 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		       quiet_hours_days = $11, quiet_hours_timezone = $12, quiet_hours_allow_vip = $13,
 		       nudge_outbound_enabled = $14, nudge_inbound_enabled = $15, nudge_inbound_days = $16,
 		       attachment_search_enabled = $17, archive_marks_read = $18, read_receipt_policy = $19, language = $20,
+		       shortcuts = $21,
 		       updated_at = now()
 		 WHERE user_id = $1
 		   AND (line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at,
@@ -312,14 +334,14 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		        quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days,
 		        quiet_hours_timezone, quiet_hours_allow_vip,
 		        nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days,
-		        attachment_search_enabled, archive_marks_read, read_receipt_policy, language)
+		        attachment_search_enabled, archive_marks_read, read_receipt_policy, language, shortcuts)
 		       IS DISTINCT FROM ($2, $3, $4, $5, $6::timestamptz, $7,
 		        $8::boolean, $9::smallint, $10::smallint, $11::smallint, $12::text, $13::boolean,
-		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean, $19::text, $20::text)
+		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean, $19::text, $20::text, $21::jsonb)
 		RETURNING user_id`,
 		tx.userID.String(), nThreshold, nDrawer, nNag, nSweep, setupArg, nLearned,
 		nQuiet.Enabled, nQuiet.Start, nQuiet.End, nQuiet.Days, nQuiet.Timezone, nQuiet.AllowVIP,
-		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead, nReceipt, nLanguage).Scan(&touched)
+		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead, nReceipt, nLanguage, nShortcuts).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			// A true no-op: no SQL error occurred, so RELEASE rather than ROLLBACK.

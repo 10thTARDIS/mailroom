@@ -29,6 +29,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Show more keeps going in a large area.** In an Inbox area with more than 500 Important conversations, **Show more** stopped adding any after the first 500. It now carries on to the end.
 - **Not important mail says when it couldn't load.** If the messages in an area's Not important section failed to load, their rows could be missing with nothing to say why. The section now shows the error.
+
+### Under the hood
+
+- **Mailroom can remember your own keyboard shortcuts.** Your account can now hold a different key for a command, or no key at all, and a switch that turns off every single-character shortcut. The web app follows them on every device. There is no page to change them yet; apps can set them through the API.
 - **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
 - **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown.
 

@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -447,5 +448,73 @@ func TestDeskPreferencesLanguage(t *testing.T) {
 	}
 	if got := deskLanguage(); got != "pseudo" {
 		t.Errorf("a refused value changed the setting to %q", got)
+	}
+}
+
+// Shortcuts (#368): the defaults, a round trip, one change row for a real change and
+// none for a repeat (jsonb ignores key order), and a shape the CHECK refuses without
+// costing the transaction.
+func TestDeskPreferencesShortcuts(t *testing.T) {
+	h := newHarness(t)
+	s := h.appStore()
+	ctx := context.Background()
+	userID := mustULID(t, seedUser(t, h.super, "keys-"+NewULID().String()).ID)
+
+	get := func() Shortcuts {
+		var p DeskPreferences
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) (err error) {
+			p, err = tx.GetDeskPreferences(ctx)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return p.Shortcuts
+	}
+	changes := func() (n int) {
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.tx.QueryRow(ctx, `SELECT count(*) FROM app.change_log WHERE object_type = 'DeskPreferences'`).Scan(&n)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	set := func(v Shortcuts) error {
+		return s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{Shortcuts: &v})
+		})
+	}
+	if got := get(); !got.SingleKey || len(got.Keys) != 0 {
+		t.Fatalf("default shortcuts = %+v, want single keys on and nothing changed", got)
+	}
+	y := "y"
+	before := changes()
+	for range 2 {
+		if err := set(Shortcuts{SingleKey: false, Keys: map[string]*string{"mail.mute": nil, "mail.archive": &y}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d := changes() - before; d != 1 {
+		t.Errorf("a change and its repeat appended %d change rows, want 1", d)
+	}
+	got := get()
+	mute, muteSet := got.Keys["mail.mute"]
+	if got.SingleKey || len(got.Keys) != 2 || got.Keys["mail.archive"] == nil || *got.Keys["mail.archive"] != "y" || !muteSet || mute != nil {
+		t.Errorf("shortcuts after the write = %+v", got)
+	}
+	if err := set(Shortcuts{SingleKey: true}); err != nil {
+		t.Errorf("a reset with no map was refused: %v", err)
+	}
+	if got := get(); !got.SingleKey || len(got.Keys) != 0 {
+		t.Errorf("shortcuts after a reset = %+v", got)
+	}
+	long := strings.Repeat("k", 9000)
+	if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+		if err := tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{Shortcuts: &Shortcuts{Keys: map[string]*string{long: nil}}}); !errors.Is(err, ErrDeskPreferencesInvalid) {
+			t.Errorf("an oversized setting: %v, want ErrDeskPreferencesInvalid", err)
+		}
+		_, err := tx.GetDeskPreferences(ctx)
+		return err
+	}); err != nil {
+		t.Errorf("the refused write cost the transaction: %v", err)
 	}
 }

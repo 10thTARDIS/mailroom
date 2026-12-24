@@ -26,6 +26,7 @@ import { applyLanguageSetting, localeVersion, subscribeLocale } from "../i18n";
 import { useMailState } from "../state";
 import { applyRemembered, loadScope, navigate, saveScope, useListRoute, useRoute } from "../routing";
 import { Shell } from "./Shell";
+import { applyShortcuts } from "./shortcuts";
 import { DeskRoute } from "./routes/DeskRoute";
 import { ListRoute } from "./routes/ListRoute";
 import { OutboxRoute } from "./routes/OutboxRoute";
@@ -52,6 +53,10 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (prefsLoaded) void applyLanguageSetting(language);
   }, [prefsLoaded, language]);
+  // The user's own keys (#368). Until the preferences load, and with a server that
+  // does not send them, the defaults hold.
+  const shortcuts = prefs?.shortcuts;
+  useEffect(() => applyShortcuts(shortcuts), [shortcuts]);
   const languageKey = useSyncExternalStore(subscribeLocale, localeVersion);
 
   // `#/m/<id>` named a message with no list around it. It becomes the list this

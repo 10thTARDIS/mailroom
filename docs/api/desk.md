@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 6
+revision: 7
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -27,6 +27,7 @@ without reading the compatibility rules (`compatibility.md`).
 | 4 | 2.2.0 | `Area/previewMemberMove` and `Area/moveMemberMail`: moving a bundle member's existing mail into the bundle, report first. |
 | 5 | 2.2.0 | `DeskPreferences.readReceiptPolicy`: the incoming read-receipt setting, so the choice follows you to every device. |
 | 6 | 2.2.0 | `DeskPreferences.language`: the language the web app and the server's own pages and emails use, so the choice follows you to every device. |
+| 7 | 2.2.0 | `DeskPreferences.shortcuts`: the keyboard shortcuts the user changed, and the switch for single-character shortcuts. |
 
 ## Capability object
 
@@ -47,7 +48,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 6, "stability": "experimental"
+  "getDesk": true, "revision": 7, "stability": "experimental"
 }
 ```
 
@@ -584,6 +585,7 @@ The Inbox's per-user settings: one record whose id is the account id.
 ["DeskPreferences/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:8", "list": [ { "id": "01J0EXAMPLEUSER000000000A",
   "lineThreshold": 0.7, "drawerDefaultDays": 14, "trayNagDays": 7, "drawerSweepEnabled": false, "setupCompletedAt": null,
   "learnedPlacementEnabled": true, "attachmentSearchEnabled": true, "archiveMarksRead": true, "readReceiptPolicy": "never", "language": null,
+  "shortcuts": { "singleKey": true, "keys": {} },
   "quietHours": { "enabled": false, "start": 1320, "end": 420, "days": [0,1,2,3,4,5,6], "timeZone": "Europe/London", "allowVip": true },
   "followUp": { "outbound": true, "inbound": false, "inboundDays": 3 } } ], "notFound": [] }, "d1"]
 ```
@@ -613,7 +615,7 @@ Updates the preferences record. It cannot be created or destroyed: those fail wi
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails with `stateMismatch` when not current. |
 | `create` | Id[object] | no | Always rejected. |
-| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled`, `archiveMarksRead` (Booleans), `readReceiptPolicy` (`"never"` or `"ask"`), `language` (a BCP 47 tag, `"pseudo"` or `null`), `setupCompletedAt` (UTCDate or `null`), `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
+| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled`, `archiveMarksRead` (Booleans), `readReceiptPolicy` (`"never"` or `"ask"`), `language` (a BCP 47 tag, `"pseudo"` or `null`), `setupCompletedAt` (UTCDate or `null`), `shortcuts`, `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
 | `destroy` | Id[] | no | Always rejected. |
 
 **Response:** the `/set` shape in Conventions.
@@ -1001,6 +1003,7 @@ Adding or removing members changes the Area, so it appears in `Area/changes` as 
 | `archiveMarksRead` | Boolean | no | "Mark as read when archiving", default `true`. It is read by the Mailroom clients' Archive verb, which then also sets `$seen` in the same change. The server does not apply it: `Email/set` moving a message into Archive does exactly what it says and nothing more. |
 | `readReceiptPolicy` | String | no | What the Mailroom clients do when an incoming message asks for a read receipt: `"never"` (default), which shows nothing and sends nothing, or `"ask"`, which shows a prompt with Send and Don't send. There is no always. The server only stores it: `MDN/send` is manual either way. Any other value is `invalidProperties`. |
 | `language` | String\|null | no | The language the user chose, or `null` (the default) to follow the browser. It is a well-formed BCP 47 language tag, which the server stores in canonical form (`"pt-br"` is saved as `"pt-BR"`), or `"pseudo"`, a development language that is accented and lengthened so untranslated text shows. Any other value is `invalidProperties`. The web app reads it as the user's setting when it picks its language. The server reads it for the words it says itself: the sign-in, error and app-approval pages, and the emails Mailroom sends, falling back to the browser's `Accept-Language` and then to English, one phrase at a time. A language the server has no words for behaves as English. Changing it is one `DeskPreferences` change. |
+| `shortcuts` | Object | no | The user's keyboard shortcuts: `singleKey` (Boolean, default `true`) and `keys` (String[String\|null], default empty). `keys` maps a command, two names joined by a dot such as `"mail.archive"`, to one printable character that is not a digit or a space, or to `null` for no key; at most 100 commands. A command that is absent has its default key. When `singleKey` is `false`, clients act on no single-character shortcut. The server stores the object and does not know the commands or whether two of them clash: a client refuses a clash before it writes, ignores a saved key it can't use, and keeps commands it does not know when it writes the object back. |
 | `quietHours` | QuietHours | no | See below. |
 | `followUp` | FollowUpSettings | no | See below. |
 

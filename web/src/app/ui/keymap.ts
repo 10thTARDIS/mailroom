@@ -195,10 +195,18 @@ function matches(b: Binding, ev: KeyLike): boolean {
   return !ev.ctrlKey && !ev.metaKey && !ev.altKey;
 }
 
+/** The keys in force: the table above, or the user's version of it, which
+ * ui/shortcuts.ts builds (#368). One for the whole app, like the window's one key
+ * listener: a key means the same thing to every surface that asks. */
+let inForce: Record<Scope, readonly Binding[]> = KEYMAP;
+
+export function putInForce(keymap: Record<Scope, readonly Binding[]>): void {
+  inForce = keymap;
+}
+
 /** What a keystroke means in a scope, or null when the scope does not bind it. */
 export function commandFor<S extends Scope>(scope: S, ev: KeyLike): { command: CommandIn<S>; n: number } | null {
-  const bindings: readonly Binding[] = KEYMAP[scope];
-  const hit = bindings.find((b) => matches(b, ev));
+  const hit = inForce[scope].find((b) => matches(b, ev));
   return hit ? { command: hit.command as CommandIn<S>, n: hit.n ?? 0 } : null;
 }
 
