@@ -225,6 +225,51 @@ describe("loading: a page at a time, and a message when it is near", () => {
     await act(async () => observers.find((o) => o.el === third)!.fire());
     expect(sync.loadEmails.mock.calls.map((c) => (c as unknown[])[0])).toEqual([["N1"], ["N3"]]);
   });
+
+  // The digest scrolls inside its own box, and a root margin does not reach past
+  // a nested scroll container: watched against the page, the 600px did nothing.
+  it("watches each message against the digest's own scroll box, so the margin loads ahead", async () => {
+    const seen: Array<IntersectionObserverInit | undefined> = [];
+    class FakeIO {
+      constructor(_cb: IntersectionObserverCallback, init?: IntersectionObserverInit) {
+        seen.push(init);
+      }
+      observe(): void {}
+      disconnect(): void {}
+      unobserve(): void {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeIO);
+    await mount(seedMany(3));
+    const scroller = document.querySelector(".digest-body");
+    expect(scroller).not.toBeNull();
+    expect(seen).toHaveLength(3);
+    for (const init of seen) {
+      expect(init?.root).toBe(scroller);
+      expect(init?.rootMargin).toBe("600px 0px");
+    }
+  });
+
+  it("watches a message whose data arrives after the digest opened", async () => {
+    const watched: Element[] = [];
+    class FakeIO {
+      observe(el: Element): void {
+        watched.push(el);
+      }
+      disconnect(): void {}
+      unobserve(): void {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeIO);
+    // One more than any test here seeds: the store outlives a test.
+    const late = DIGEST_PAGE * 2 + 6;
+    await mount(["D1", `N${late}`]);
+    expect(articles()).toHaveLength(1);
+    expect(watched).toEqual([articles()[0]]);
+    await act(async () => {
+      seedMany(late);
+    });
+    expect(articles()).toHaveLength(2);
+    expect(watched).toContain(articles()[1]);
+  });
 });
 
 describe("when a message counts as read: when the reader says so", () => {

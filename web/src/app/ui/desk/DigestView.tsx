@@ -242,14 +242,22 @@ export function DigestView({ title, ids, partial, onSetRead, onArchive, onClose 
   );
 }
 
-/** Whether `el` is within `margin` px of the viewport, once, and then never
- * again: a message near the screen is fetched, and stays fetched. Without an
- * IntersectionObserver (an old browser, a test) everything counts as near. */
-function useNear(ref: { current: HTMLElement | null }, margin: number): boolean {
+/** Whether the element is within `margin` px of being visible, once, and then
+ * never again: a message near the screen is fetched, and stays fetched. Without
+ * an IntersectionObserver (an old browser, a test) everything counts as near.
+ *
+ * THE ROOT IS THE DIGEST'S OWN SCROLL BOX, not the page. A root margin does not
+ * reach past a nested scroll container, so against the page the margin did
+ * nothing: a message was fetched only once it was visible, and one pushed out of
+ * view by the message above it stayed blank until the reader scrolled to it.
+ *
+ * `present` is whether the element is drawn yet: a message whose data arrives
+ * after the digest opens has nothing to watch until then. */
+function useNear(ref: { current: HTMLElement | null }, margin: number, present: boolean): boolean {
   const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
   useEffect(() => {
     const el = ref.current;
-    if (near || !el) return;
+    if (near || !present || !el) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -257,11 +265,11 @@ function useNear(ref: { current: HTMLElement | null }, margin: number): boolean 
           io.disconnect();
         }
       },
-      { rootMargin: `${margin}px 0px` },
+      { root: el.closest(".digest-body"), rootMargin: `${margin}px 0px` },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [near, ref, margin]);
+  }, [near, ref, margin, present]);
   return near;
 }
 
@@ -283,8 +291,8 @@ function DigestMessage({
   const { sync } = useApp();
   const state = useMailState();
   const box = useRef<HTMLElement | null>(null);
-  const near = useNear(box, 600);
   const email: EffectiveEmail | null = effectiveEmail(state, id);
+  const near = useNear(box, 600, email !== null);
   const wanted = near || current;
 
   useEffect(() => {
