@@ -1933,7 +1933,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           />
         </label>
 
-        <div className="field field-grow">
+        <div className={quoteTarget && !originalRemoved ? "field field-grow has-original" : "field field-grow"}>
           <div className="editor-head">
             <span className="field-label">{t("compose.body")}</span>
             <button type="button" className="link-button editor-mode-toggle" onClick={toggleRich}>

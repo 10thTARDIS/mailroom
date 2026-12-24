@@ -108,7 +108,9 @@ describe("the composer body is a fixed-size, internally scrolling region", () =>
       // it the surface grows to its content and nothing scrolls.
       expect(css($(".editor-body"), "min-height")).toBe("0px");
       expect(css(surface, "min-height")).toBe("0px");
-      expect(css(field, "min-height")).toBe("0px");
+      // The field itself has a floor, the editor's 12rem and the label line: at 0 it
+      // shrank below the editor, which then lay under whatever came next (#459).
+      expect(css(field, "min-height")).toMatch(/^(14\.5rem|232px)$/);
       // A usable floor on a short window (the form scrolls instead).
       expect(css(editor, "min-height")).toMatch(/^(12rem|192px)$/); // jsdom resolves rem at 16px
     });
