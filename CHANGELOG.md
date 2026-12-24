@@ -12,7 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
-- **You can write in a reply or forward again.** In 2.1.0-rc.3 the original message covered the box you type in, so you couldn't click into it. The box now keeps its own space above the original, and grows as you write.
+- **You can write in a reply or forward again.** In 2.1.0-rc.3 the original message and the box you type in were drawn over each other, so you couldn't see what you were writing or use the buttons above the original. The box now keeps its own space above the original, and grows as you write.
 - **Nothing shows below the Send bar.** The message behind it used to reappear in a thin strip along the bottom edge.
 - **A new message in a short window** no longer has its attachment area drawn over the text. The form scrolls instead.
 - **The notice that images from the web were blocked** now has stronger contrast, so it is easier to read. Its buttons now match the rest of the app, as do a few in the saved search, snippet and unsubscribe panels.

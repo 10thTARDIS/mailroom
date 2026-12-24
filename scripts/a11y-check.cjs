@@ -6855,11 +6855,14 @@ async function previewChecks(page, readerSandbox, sectionSelector = "section.com
 }
 
 /**
- * THE EDITOR CAN BE WRITTEN IN (#459). The preview once took all of the form's
- * height: the body field shrank to nothing and the editor lay under the preview,
- * where the keyboard still reached it (so every check here passed) and a pointer
- * did not. Measured on the drawn page: the editor ends above the original, keeps a
- * usable height, and what is under the pointer all over it is the editor.
+ * THE EDITOR AND THE ORIGINAL ARE EACH USABLE (#459). The preview once took all of
+ * the form's height: the body field shrank to nothing and the two were drawn over
+ * each other. The keyboard still reached the editor, so every check here passed,
+ * but the text could not be read, and the editor took the clicks meant for the
+ * original's buttons. Measured on the drawn page: the editor ends above the
+ * original and keeps a usable height, what is under the pointer all over it is the
+ * editor, and what is under the pointer on each of the original's buttons is that
+ * button.
  */
 async function writableChecks(page) {
   return page.evaluate(() => {
@@ -6880,6 +6883,16 @@ async function writableChecks(page) {
         if (!at || !surface.contains(at)) {
           bad.push("a click at " + fx + "," + fy + " of the writing area lands on " + (at ? at.tagName.toLowerCase() + "." + at.className : "nothing"));
         }
+      }
+    }
+    const buttons = [...original.querySelectorAll("button")];
+    if (!buttons.length) bad.push("the original has no button to measure");
+    for (const button of buttons) {
+      button.scrollIntoView({ block: "center" });
+      const b = button.getBoundingClientRect();
+      const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (!at || !button.contains(at)) {
+        bad.push("a click on the original's " + JSON.stringify(button.textContent.trim()) + " lands on " + (at ? at.tagName.toLowerCase() + "." + at.className : "nothing"));
       }
     }
     return bad;
@@ -7090,8 +7103,8 @@ async function quotedReplyCarry(page) {
     await waitForQuote(page);
     const bad = [...(await quoteChecks(page, "section.compose .editor-surface")), ...(await previewChecks(page, readerSandbox))];
     if (bad.length) fail("the reply: " + bad.join("; "));
-    // The mouse reaches the editor, on a wide window and on a phone's, and the check
-    // sees the old layout when it is put back.
+    // The mouse reaches the editor and the original's buttons, on a wide window and
+    // on a phone's, and the check sees the old layout when it is put back.
     const viewport = page.viewport();
     for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
       await page.setViewport({ ...viewport, ...size });
@@ -7113,11 +7126,11 @@ async function quotedReplyCarry(page) {
       await page.evaluate(() => {
         document.adoptedStyleSheets = window.__sheetsBefore;
       });
-      console.log("composer writable control: " + found.length + " finding(s)");
-      return found.some((f) => /the original covers/.test(f)) && found.some((f) => /lands on/.test(f));
+      console.log("composer writable control: " + found.length + " finding(s): " + found.join("; "));
+      return found.some((f) => /the original covers/.test(f)) && found.some((f) => /a click on the original's/.test(f));
     });
     await page.setViewport(viewport);
-    console.log("composer original: the editor above it can be clicked, wide and phone");
+    console.log("composer original: the editor above it and its own buttons can be clicked, wide and phone");
     // Keyboard: Tab from the editor reaches Remove the original.
     const reached = await tabToRemoveOriginal(page);
     if (reached !== "Remove the original") fail("Tab from the editor did not reach Remove the original (reached " + JSON.stringify(reached) + ")");
