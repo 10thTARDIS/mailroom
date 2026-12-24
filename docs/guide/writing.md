@@ -35,8 +35,13 @@ Settings → **Accounts** → **Addresses and signatures** lists your addresses 
 | Reply | **Reply** | `r` |
 | Reply to everyone | **Reply all** | `a` |
 | Forward | **Forward** | `f` |
+| Forward as an attached file | **Forward as attachment** | `Shift+F` |
 
 The reply is sent from the address the original was sent to, so replies keep coming back to the same place.
+
+**A reply or forward keeps the original exactly as it arrived.** Below the box you type in, Mailroom shows the original message, read-only, the way the reading pane shows it. When you send, Mailroom adds the original to your message from its own stored copy: your words first, then who wrote it and when, then the message with its layout, pictures and styles. Scripts and other active content are removed, and pictures from the web stay as the sender wrote them, so they load in the recipient's mail app and never through Mailroom. Nothing is cut. The original stays as it is; you cannot edit inside it. Choose **Remove the original** to send only your own words. If the original is too large to send, Mailroom says so and suggests **Forward as attachment**. If Mailroom cannot be sure the original's formatting is safe, it says so and does not send quietly: choose **Forward as attachment instead**, or **Send the original as plain text**. An encrypted message is still quoted as plain text in the box you type in.
+
+**Forward as attachment** opens a new message with the subject `Fwd: …`, an empty body for your own note, and the original attached unchanged as a `.eml` file. Choose it when the original must arrive exactly as it was received. It is in the message's **More** menu, beside **Forward**.
 
 ## Drafts
 

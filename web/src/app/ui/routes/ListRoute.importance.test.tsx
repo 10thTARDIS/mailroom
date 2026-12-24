@@ -24,7 +24,9 @@ const store = new MailStore(null);
 const view: View = { kind: "role", role: "inbox" };
 
 const eid = (i: number): string => `e${i}`;
-/** e0 important, e1 not, e2 important, e3 not, e4 NEVER SCORED (no isImportant at all). */
+/** e0 important, e1 not, e2 important, e3 not, e4 NEVER SCORED (no score at all).
+ * Scores are realistic: isImportant is derived from priorityScore on the server,
+ * and the verbs judge a row's side by its score (ui/importantVerb importanceSide). */
 const server: Email[] = [];
 
 const setImportant = vi.fn(async (ids: Id[], important: boolean) => {
@@ -69,7 +71,7 @@ function email(i: number, important: boolean | undefined): Email {
     subject: `Message ${i}`,
     preview: "",
     hasAttachment: false,
-    ...(important === undefined ? {} : { isImportant: important }),
+    ...(important === undefined ? {} : { isImportant: important, priorityScore: important ? 0.9 : 0.2 }),
   } as unknown as Email;
 }
 
@@ -84,6 +86,9 @@ function seed(): void {
   server.length = 0;
   server.push(email(0, true), email(1, false), email(2, true), email(3, false), email(4, undefined));
   store.putEmails(server);
+  // The store is shared by every test here; an importance override left by the
+  // previous test (an Undo really places e4 now) must not leak into the next.
+  store.revertImportance(server.map((e) => e.id));
   store.setList({
     key: viewKey(view),
     ids: server.map((e) => e.id),
@@ -138,17 +143,18 @@ describe("Mark as important / Not important in the classic list (#392)", () => {
   it("a mixed selection marked Not important sends only the important rows, and Undo restores exactly those", async () => {
     await selectPage();
     await click(bar("Not important"));
-    // e0 and e2 were important. e1, e3 (not) and e4 (never scored) are already there.
+    // e0 and e2 were important, and e4 (never scored) has no side, so it is
+    // placed too. e1 and e3 are already not important.
     expect(setImportant).toHaveBeenCalledTimes(1);
-    expect(setImportant.mock.calls[0]).toEqual([[eid(0), eid(2)], false]);
+    expect(setImportant.mock.calls[0]).toEqual([[eid(0), eid(2), eid(4)], false]);
     expect([0, 1, 2, 3, 4].map((i) => isImp(eid(i)))).toEqual([false, false, false, false, false]);
     expect(undos).toHaveLength(1);
-    expect(undos[0]!.label).toBe("Marked 2 as not important");
+    expect(undos[0]!.label).toBe("Marked 3 as not important");
     await undos[0]!.inverse();
-    // NEGATIVE CONTROL: Undo sent back the same two rows only. A row that was already
-    // not important (e1, e3, and the never-scored e4) must not be flipped to important.
-    expect(setImportant.mock.calls[1]).toEqual([[eid(0), eid(2)], true]);
-    expect([0, 1, 2, 3, 4].map((i) => isImp(eid(i)))).toEqual([true, false, true, false, false]);
+    // NEGATIVE CONTROL: Undo sent back the same three rows only. A row that was
+    // already not important (e1, e3) must not be flipped to important.
+    expect(setImportant.mock.calls[1]).toEqual([[eid(0), eid(2), eid(4)], true]);
+    expect([0, 1, 2, 3].map((i) => isImp(eid(i)))).toEqual([true, false, true, false]);
   });
 
   it("Mark as important on the same mixed selection sends only the rows that are not important", async () => {
@@ -165,22 +171,22 @@ describe("Mark as important / Not important in the classic list (#392)", () => {
     const boxes = [...document.querySelectorAll<HTMLInputElement>('.message-list input[type="checkbox"], #messages input[type="checkbox"]')];
     const row4 = boxes.find((b) => (b.getAttribute("aria-label") ?? "").includes("Message 4")) ?? boxes[boxes.length - 1]!;
     await click(row4);
-    // Already on that side (never scored reads as not important): pressed, still there.
-    expect(bar("Not important").getAttribute("aria-pressed")).toBe("true");
+    // A never-scored message is on NEITHER side: neither verb is pressed.
+    expect(bar("Not important").getAttribute("aria-pressed")).toBe("false");
     expect(bar("Mark as important").getAttribute("aria-pressed")).toBe("false");
-    // Pressing an already-pressed verb changes nothing and offers no Undo.
+    // Pressing Not important places it (the rc.1 retest: it used to send nothing).
     await click(bar("Not important"));
-    expect(setImportant).not.toHaveBeenCalled();
-    expect(undos).toHaveLength(0);
+    expect(setImportant.mock.calls[0]).toEqual([[eid(4)], false]);
+    expect(undos).toHaveLength(1);
   });
 
   it("the keys: ! marks important, n marks not important, each with its own Undo", async () => {
     await selectPage();
     await press("n");
-    expect(setImportant.mock.calls[0]).toEqual([[eid(0), eid(2)], false]);
+    expect(setImportant.mock.calls[0]).toEqual([[eid(0), eid(2), eid(4)], false]);
     await press("!");
     // After n every row is not important, so ! sends all five.
     expect(setImportant.mock.calls[1]).toEqual([server.map((e) => e.id), true]);
-    expect(undos.map((u) => u.label)).toEqual(["Marked 2 as not important", "Marked 5 as important"]);
+    expect(undos.map((u) => u.label)).toEqual(["Marked 3 as not important", "Marked 5 as important"]);
   });
 });

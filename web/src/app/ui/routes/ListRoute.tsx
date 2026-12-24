@@ -42,7 +42,7 @@ import { ThreadPane } from "../ThreadPane";
 import { CommandPalette } from "../CommandPalette";
 import { LabelMenu } from "../LabelMenu";
 import { RefilePicker } from "../RefilePicker";
-import { allOnSide } from "../importantVerb";
+import { allOnSide, importanceSide } from "../importantVerb";
 import { moveToArea } from "../moveToArea";
 import { offerRuleSuggestion } from "../ruleSuggestion";
 import type { RefileTarget } from "../desk/SelectionToolbar";
@@ -446,6 +446,7 @@ export function ListRoute(): JSX.Element {
     replyTo,
     replyAllTo,
     forwardOn,
+    forwardAsAttachment,
   } = useListVerbs({
     ids,
     openId,
@@ -863,6 +864,15 @@ export function ListRoute(): JSX.Element {
           }
           return true;
         }
+        case "F": {
+          // Forward as attachment (#456), Shift+F beside Forward's `f`.
+          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+          if (target) {
+            ev.preventDefault();
+            forwardAsAttachment(target);
+          }
+          return true;
+        }
         case "l":
           ev.preventDefault();
           setLabelMenuOpen(true);
@@ -912,6 +922,7 @@ export function ListRoute(): JSX.Element {
       replyTo,
       replyAllTo,
       forwardOn,
+      forwardAsAttachment,
       toggleSelect,
       doArchive,
       doMarkJunk,
@@ -975,7 +986,7 @@ export function ListRoute(): JSX.Element {
   // (#769) and is "event handlers only — never called while rendering". A
   // label is read on every render; one that recorded the batch would
   // setBulkRun on every render of a truncated all-matching selection.
-  const importantFlags = targets().map((id) => effectiveEmail(state, id)?.isImportant ?? false);
+  const importantFlags = targets().map((id) => importanceSide(effectiveEmail(state, id), state.deskPreferences?.lineThreshold));
   const importantSides = {
     important: allOnSide(importantFlags, true),
     notImportant: allOnSide(importantFlags, false),
@@ -1062,6 +1073,7 @@ export function ListRoute(): JSX.Element {
               onReply={() => replyTo(open)}
               onReplyAll={() => replyAllTo(open)}
               onForward={() => forwardOn(open)}
+              onForwardAsAttachment={() => forwardAsAttachment(open)}
               onArchive={() => void doArchive(open.id)}
               onNotJunk={() => void doNotJunk(open.id)}
               onMarkJunk={() => void doMarkJunk(open.id)}

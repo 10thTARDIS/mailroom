@@ -529,6 +529,8 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 		// device acts as a session here, which is the intent.
 		"changes.go": 1, "contact.go": 2, "decrypt.go": 1, "email.go": 9, "label.go": 1, "mailbox.go": 1,
 		"session.go": 2, "submission.go": 2, "agent_restrict.go": 2,
+		// quoteOf is refused to every key; a device acts as a session (#456).
+		"quote.go": 1,
 		// guardLinks is ignored for a key: an agent always reads real hrefs (#318).
 		"link_findings.go": 1,
 		// Session-only guards, each paired with deviceGuard / sessionOnlyGuard.

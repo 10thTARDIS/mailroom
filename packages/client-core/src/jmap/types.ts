@@ -2016,6 +2016,9 @@ export interface Email {
    * message asks for, or null when it asks for none (or is the user's own).
    * `answerable` false means it must not be offered (`problem` says why). */
   receiptRequest?: ReceiptRequest | null;
+  /** urn:mailroom:compose (#456): the original a draft quotes, or null. Asked for with
+   * the body, so a resumed reply or forward finds its original. */
+  quoteOf?: { emailId: Id; kind: "reply" | "forward" } | null;
   /** Mailroom extension (urn:mailroom:compose): for a message the user sent, the
    * receipts that came back, newest first. Only a `verified` one may be shown as
    * fact; the rest are claims. */
@@ -2156,6 +2159,14 @@ export const EMAIL_LIST_PROPERTIES = [
   // row scrolled past.
   "isImportant",
   "priorityScore",
+  // urn:mailroom:desk (#464): the user's own placement relative to the line.
+  // In the LIST set since 2.1.0 (it was body-only): the Important / Not
+  // important verbs act on SELECTED rows, and a row's side is the user's
+  // placement first, then the score against the user's line (ui/importantVerb
+  // importanceSide). Without it a list row could not tell that Not important
+  // had already been applied, and its local override had nothing to retire
+  // against. One batched query per Email/get (api/line_side_email.go).
+  "lineSide",
   // urn:mailroom:rules (#176). In the LIST set, unlike priorityReasons, for two
   // reasons. The needs-a-category view is a list view whose every row is about
   // its suggestions — the label being offered and how sure the model is are the
@@ -2233,12 +2244,6 @@ export const EMAIL_BODY_PROPERTIES = [
   "area",
   // urn:mailroom:desk (#714): who put it in that area, for the same chip.
   "areaProvenance",
-  // urn:mailroom:desk (#464): the user's own placement relative to the line,
-  // when they made one. Body-only for the same reason as `area` — the only
-  // surface that says "you placed this yourself" is the reading pane, and
-  // the desk's lists already know a message's effective side from the query
-  // that returned it (`onSurface`) without asking per message.
-  "lineSide",
   // urn:mailroom:calendar (#725): the invitation card. Body-only — it costs a
   // calendar-part search of the blob loadBodies already parsed, and only the
   // reading pane shows it.
@@ -2248,6 +2253,8 @@ export const EMAIL_BODY_PROPERTIES = [
   // pane shows either. Reading them sends nothing.
   "receiptRequest",
   "receipts",
+  // urn:mailroom:compose (#456): the original a draft quotes, for resuming it.
+  "quoteOf",
   "sender",
   "to",
   "cc",
@@ -3726,6 +3733,19 @@ export interface EmailCreate {
   htmlBody?: { partId: string; type: string }[];
   /** urn:mailroom:compose: ask recipients for a read receipt (RFC 8098). */
   requestReceipt?: boolean;
+  /** urn:mailroom:compose (#456): the server builds the quoted original. */
+  quoteOf?: QuoteOfInput;
+}
+
+/** `quoteOf` on a draft create: the message a reply or forward is about, and the
+ * attribution text (one string per line, in the user's language). */
+export interface QuoteOfInput {
+  emailId: Id;
+  kind: "reply" | "forward";
+  attribution?: string[];
+  /** The user's explicit choice to send the original as plain text when it could
+   * not be sent exactly as it arrived. */
+  acceptPlain?: boolean;
 }
 
 export interface SubmissionCreate {

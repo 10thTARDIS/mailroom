@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { allOnSide, effectiveImportant, importantChange } from "./importantVerb";
+import { allOnSide, importanceSide, importantChange } from "./importantVerb";
 
 describe("importantChange (#392)", () => {
   it("Mark as important sends only the rows that are not important", () => {
@@ -23,9 +23,10 @@ describe("importantChange (#392)", () => {
     expect(importantChange(["a", "b"], [false, false], false).changed).toEqual([]);
     expect(importantChange(["a", "b"], [true, true], true).changed).toEqual([]);
   });
-  it("a missing flag (never-scored, unknown row) counts as not important", () => {
-    expect(importantChange(["a", "b"], [true], false).changed).toEqual(["a"]);
-    expect(importantChange(["a", "b"], [true], true).changed).toEqual(["b"]);
+  it("a row with no side (unscored) changes either way: the server records the placement", () => {
+    expect(importantChange(["a", "b"], [true, null], false).changed).toEqual(["a", "b"]);
+    expect(importantChange(["a", "b"], [true, null], true).changed).toEqual(["b"]);
+    expect(importantChange(["a"], [null], false).changed).toEqual(["a"]);
   });
 });
 
@@ -36,20 +37,37 @@ describe("allOnSide (#392)", () => {
     expect(allOnSide([false, false], false)).toBe(true);
     expect(allOnSide([true, false], false)).toBe(false);
   });
+  it("is false when any row has no side, so neither verb shows pressed for it", () => {
+    expect(allOnSide([null], false)).toBe(false);
+    expect(allOnSide([false, null], false)).toBe(false);
+  });
   it("is false for an empty selection on either side", () => {
     expect(allOnSide([], true)).toBe(false);
     expect(allOnSide([], false)).toBe(false);
   });
 });
 
-describe("effectiveImportant (#392)", () => {
+describe("importanceSide: the side the Inbox draws (2.1.0-rc.1 retest)", () => {
   it("the user's own placement wins over the score", () => {
-    expect(effectiveImportant({ isImportant: false, lineSide: "surface" })).toBe(true);
-    expect(effectiveImportant({ isImportant: true, lineSide: "drawer" })).toBe(false);
+    expect(importanceSide({ priorityScore: 0.1, lineSide: "surface" }, 0.5)).toBe(true);
+    expect(importanceSide({ priorityScore: 0.9, lineSide: "drawer" }, 0.5)).toBe(false);
   });
-  it("with no placement, the score decides", () => {
-    expect(effectiveImportant({ isImportant: true, lineSide: null })).toBe(true);
-    expect(effectiveImportant({ isImportant: false })).toBe(false);
-    expect(effectiveImportant(null)).toBe(false);
+  it("with no placement, the score is compared with the USER'S line, not isImportant's fixed 0.6", () => {
+    // The retest's case: above the user's line (0.4) but below 0.6, so
+    // isImportant is false. It is Important, and Not important must act on it.
+    const e = { priorityScore: 0.5, isImportant: false, lineSide: null };
+    expect(importanceSide(e, 0.4)).toBe(true);
+    expect(importantChange(["m"], [importanceSide(e, 0.4)], false).changed).toEqual(["m"]);
+    expect(importanceSide({ priorityScore: 0.3, isImportant: false }, 0.4)).toBe(false);
+    expect(importanceSide({ priorityScore: 0.4 }, 0.4)).toBe(true);
+  });
+  it("an unscored message has no side", () => {
+    expect(importanceSide({ priorityScore: null, isImportant: false }, 0.4)).toBeNull();
+    expect(importanceSide({}, 0.4)).toBeNull();
+    expect(importanceSide(null, 0.4)).toBeNull();
+  });
+  it("without a known threshold, it falls back to isImportant", () => {
+    expect(importanceSide({ priorityScore: 0.7, isImportant: true }, null)).toBe(true);
+    expect(importanceSide({ priorityScore: 0.5, isImportant: false }, undefined)).toBe(false);
   });
 });
