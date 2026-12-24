@@ -38,7 +38,7 @@ Many emails load pictures from the internet. Doing so tells the sender you opene
 
 - Choose **Show remote content** to load them for this message. They load through your own server, so the sender learns that you opened it but not where you are.
 - Choose **Always allow this sender** to load images from that sender from now on. **Always allow anyone at** the domain is broader, so it also covers senders you have not seen yet.
-- To undo, choose **Stop allowing** on the message, or go to Settings → **Privacy and security** → **Senders**, under **Reading and safety**, where **Senders whose images load** lists everything you have allowed. The sender card's **Images** button does the same for one sender (see [The sender card](#the-sender-card)).
+- To undo, choose **Stop allowing** on the message, or go to Settings → **Privacy and security** → **Reading and safety**, where **Senders whose images load** lists everything you have allowed. The sender card's **Images** button does the same for one sender (see [The sender card](#the-sender-card)).
 
 ## Tracking pixels
 
@@ -64,7 +64,7 @@ Messages with a warning are never sorted into an area by [learned sorting](sorti
 
 Some senders ask to be told when you open their message. A read receipt tells them you did, so Mailroom never sends one by itself.
 
-- **Choose what happens:** Settings → **Privacy and security** → **Senders**, under **Reading and safety**. Or search Settings for "read receipt".
+- **Choose what happens:** Settings → **Privacy and security** → **Reading and safety**. Or search Settings for "read receipt".
   - **Never** (the default): no question, and nothing is sent.
   - **Ask me each time:** a message that asks shows "Sender asked for a read receipt" with **Send** and **Don't send**. Nothing is sent until you press **Send**, and either answer stops the question on every device.
 - **Never offered** for junk, trashed messages, or a request that looks suspicious (a receipt address that isn't the sender's).

@@ -10,10 +10,10 @@
 // named (core/routes.ts parseRoute already rewrote the three #373 ids to rows).
 //
 // WHY THE SECTION ID IS A ROW ID. A section is named by the first of its rows, so
-// `#/settings/senders` is the Senders section and `#/settings/reading` — the row that
-// now shares that section — resolves to it through `sectionOfRow`. Nothing needs a
-// second URL vocabulary, and a link to a row that moved lands on the section holding
-// it rather than on nothing.
+// `#/settings/senders` is the Senders section and `#/settings/reading` is Reading and
+// safety. A row that shares a section resolves to it through `sectionOfRow`, so
+// nothing needs a second URL vocabulary, and a link to a row that moved lands on the
+// section holding it rather than on nothing.
 //
 // PURE, AND KEPT OUT OF THE COMPONENT, because the failure it guards is silent: a row
 // that no section lists is a URL that opens a page with the wrong thing on it, or
@@ -69,7 +69,10 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
     id: "privacy",
     name: "settings.group.privacy",
     sections: [
-      { id: "senders", name: "settings.senders", rows: ["senders", "reading"] },
+      { id: "senders", name: "settings.senders", rows: ["senders"] },
+      // Its own section (#462): read receipts and remote images are about
+      // reading any message, and a name the sidebar never shows is not findable.
+      { id: "reading", name: "settings.reading", rows: ["reading"] },
       { id: "search", name: "settings.search", rows: ["search"] },
       { id: "keys", name: "settings.keys", rows: ["keys"] },
       { id: "api-keys", name: "settings.aiTools", rows: ["api-keys"] },
