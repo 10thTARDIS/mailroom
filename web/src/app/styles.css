@@ -1809,7 +1809,12 @@ li.ProseMirror-selectednode::after {
 
 /* ---- buttons / inputs --------------------------------------------------- */
 
-.button {
+/* .button-quiet is used on its own in about ten places (the reader's remote-
+   content banner, sheets, search). Without the base rules those fell back to
+   the browser's own button face, which in Chromium's dark scheme is #6b6b6b
+   (5.3:1 with white text, and off-theme), found by the digest lane (#334). */
+.button,
+.button-quiet {
   min-height: 2.4286rem;
   padding: 6px 12px;
   border: 1px solid var(--border-strong);
@@ -1819,7 +1824,8 @@ li.ProseMirror-selectednode::after {
   font: inherit;
   cursor: pointer;
 }
-.button:hover { background: var(--bg-hover); }
+.button:hover,
+.button-quiet:hover { background: var(--bg-hover); }
 .button-primary {
   background: var(--accent);
   color: var(--accent-fg);
@@ -1831,7 +1837,14 @@ li.ProseMirror-selectednode::after {
    measured on the keys page's "Check for an updated key" (v1.93 C2). */
 .button-primary:hover { background: var(--accent); }
 .button-quiet { border-color: var(--border); }
-.button:disabled { color: var(--fg-muted); cursor: not-allowed; }
+/* .button-danger is declared earlier, so the base color above would win and a
+   Delete or "Release anyway" would look like an ordinary button. */
+.button.button-danger,
+.button-quiet.button-danger { border-color: var(--danger); color: var(--danger); }
+.button.button-danger:hover,
+.button-quiet.button-danger:hover { background: var(--warn-bg); }
+.button:disabled,
+.button-quiet:disabled { color: var(--fg-muted); cursor: not-allowed; }
 
 .icon-button {
   min-width: 2.4286rem;
