@@ -11701,9 +11701,14 @@ const SETTINGS_SIZES = [
   { name: "4k-3840", width: 3840, height: 2160, mobile: false },
 ];
 
-/** The sections measured for width use: a table, many-panel sections, a two-panel
- * section, and plain ones. */
-const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "senders", "reading", "appearance", "cleanup", "rules", "accounts"];
+/** The sections measured for width use: a table, long lists, and panels of several
+ * groups. */
+const SETTINGS_WIDTH_SECTIONS = ["areas", "identities", "reading", "appearance", "cleanup", "rules", "accounts"];
+
+/** Sections that are one panel of prose and a few controls. web/STYLE.md caps these
+ * at 46rem instead of stretching them into an empty card, so the claim about them is
+ * the cap, not the share of the page. */
+const SETTINGS_CAPPED_SECTIONS = ["senders"];
 
 /** In the page. How much of the Settings page the panels use, and what is around it. */
 function settingsFitProbe() {
@@ -11868,6 +11873,20 @@ async function settingsIntegratedSurfaces(page) {
             failures.push(
               "WIDTHUSE " + size.name + " " + id + ": the panels span " + w.span + "px of a " + w.pageW + "px page (" +
                 (w.ratio * 100).toFixed(0) + "%, want at least 70%)",
+            );
+          }
+        }
+        for (const id of SETTINGS_CAPPED_SECTIONS) {
+          await gotoHash(page, "#/settings/" + id);
+          await sleep(700);
+          measured += 1;
+          const w = await page.evaluate(settingsFitProbe);
+          const cap = 46 * (await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)));
+          nums.push(id + "=" + w.span + "px/capped");
+          // Half the cap as a floor, so a collapsed or missing panel is not a pass.
+          if (w.panels !== 1 || w.span > cap + 1 || w.span < cap / 2) {
+            failures.push(
+              "WIDTHUSE " + size.name + " " + id + ": " + w.panels + " panel(s) spanning " + w.span + "px, want one panel capped at " + cap + "px",
             );
           }
         }

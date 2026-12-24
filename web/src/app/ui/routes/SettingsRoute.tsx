@@ -679,6 +679,8 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     reading: row({
       id: "reading",
       title: t("settings.panel.reading"),
+      // Two independent groups: the read-receipt choice, and the senders whose images load.
+      blocks: true,
       name: t("settings.reading"),
       scopes: ["login"],
       facts: readingFacts(remoteAllows.length),
