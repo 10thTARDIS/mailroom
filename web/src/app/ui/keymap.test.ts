@@ -3,7 +3,7 @@
 // WHAT EVERY KEY DOES, WRITTEN OUT BY HAND (#367).
 //
 // The table below is the inventory taken from the seven switches the registry
-// replaced. It repeats ui/keymap.ts on purpose: read off the registry, it could
+// replaced, plus what has been added since. It repeats ui/keymap.ts on purpose: read off the registry, it could
 // only ever agree with it. Everything not in it must do nothing, which the sweep
 // checks for every printable key and every named one, under every modifier.
 
@@ -35,7 +35,9 @@ const verbs: Entry[] = [
   ["!", "important"],
   ["n", "notImportant"],
   ["m", "mute"],
-  ["x", "select"],
+  ["x", "select", false],
+  ["X", "selectRange", true],
+  ["x", "selectRange", true], // Shift with Caps Lock on
   ["r", "reply"],
   ["a", "replyAll"],
   ["f", "forward"],
@@ -101,7 +103,8 @@ const INVENTORY: Record<Scope, Entry[]> = {
     ["End", "last", false],
     ["Enter", "open", false],
     ["o", "open", false],
-    [" ", "select"],
+    [" ", "select", false],
+    [" ", "selectRange", true],
   ],
   tabs: [
     ["ArrowRight", "nextTab", null, "any"],
@@ -156,7 +159,7 @@ function expected(scope: Scope, ev: Required<KeyLike>): { command: string; n: nu
 }
 
 describe("the keymap", () => {
-  it.each(SCOPES)("%s binds exactly the keys it always had, and nothing else", (scope) => {
+  it.each(SCOPES)("%s binds exactly the keys in the inventory, and nothing else", (scope) => {
     const wrong = EVENTS.flatMap((ev) => {
       const got = commandFor(scope, ev);
       const want = expected(scope, ev);
@@ -166,12 +169,6 @@ describe("the keymap", () => {
     // The sweep reached every row, so agreeing was not agreeing about nothing.
     const reached = new Set(EVENTS.flatMap((ev) => commandFor(scope, ev)?.command ?? []));
     expect([...reached].sort()).toEqual([...new Set(INVENTORY[scope].map(([, c]) => c))].sort());
-  });
-
-  // KNOWN AND KEPT: the handlers read Shift for a range, but Shift+x arrives as "X",
-  // which nothing binds. The registry move changed no key, so this one is still dead.
-  it("still has no Shift+x", () => {
-    for (const scope of ROUTE_SCOPES) expect(commandFor(scope, { key: "X", shiftKey: true })).toBeNull();
   });
 });
 

@@ -799,7 +799,11 @@ export function ListRoute(): JSX.Element {
         mute: () => void doMute(),
         select: () => {
           if (!cursor) return false;
-          toggleSelect(cursor, ev.shiftKey);
+          toggleSelect(cursor, false);
+        },
+        selectRange: () => {
+          if (!cursor) return false;
+          toggleSelect(cursor, true);
         },
         reply: onTarget(replyTo),
         replyAll: onTarget(replyAllTo),

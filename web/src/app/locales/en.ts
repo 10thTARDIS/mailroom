@@ -2701,6 +2701,7 @@ export const en = {
   // focused checkbox.
   "shortcuts.select": "Select / clear (Space: in the Inbox and Starred lists only)",
   "shortcuts.selectRange": "Select a range",
+  "shortcuts.selectRangeKeys": "Select a range from the last message you selected (Space: in the Inbox and Starred lists only)",
   "shortcuts.selectOne": "Add or remove one message from the selection (in the Inbox and Starred lists)",
   "shortcuts.reply": "Reply",
   "shortcuts.replyAll": "Reply all",

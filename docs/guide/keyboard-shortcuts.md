@@ -41,6 +41,7 @@ Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Window
 | `l` then `1`–`9` | Apply one of the first nine labels shown |
 | `-` | Does not need sorting (in Needs sorting) |
 | `x` / `Space` | Select / clear (Space: in the Inbox and Starred lists only) |
+| `Shift+X` / `Shift+Space` | Select a range from the last message you selected (Space: in the Inbox and Starred lists only) |
 | `Shift`+click | Select a range |
 | `Ctrl/⌘`+click | Add or remove one message from the selection (in the Inbox and Starred lists) |
 | `Ctrl/⌘+Z` | Undo the last thing you did |
