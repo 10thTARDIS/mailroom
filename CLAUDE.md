@@ -280,8 +280,7 @@ paths, production) are not committed: they live in the gitignored
   - A change to a stable capability is additive, bumps its revision and updates `docs/api/` (the reference test fails otherwise). # session; ADR-060
   - A new or changed migration is forward-only and `sh scripts/migrate-check.sh` passes. # from CLAUDE.md conventions; ci.yml job migrate-check
 - **generated artifacts:**
-  - `web/src/app/ui/editor/testdata/sanitizer-roundtrip.json`, `web/src/app/ui/compose/testdata/quote-roundtrip.json`: written by the web round-trip tests (`npx vitest run -u` in `web/` regenerates them); the Go sanitiser tests read them. # from web/src/app/ui/editor/roundTrip.test.tsx, quote.roundtrip.test.tsx
-  - `web/src/app/ui/compose/testdata/quote-received.json`: `QUOTE_FIXTURE_UPDATE=1 go test ./internal/api -run TestQuoteReceivedFixture`. # from internal/api/sanitize_quote_received_test.go
+  - `web/src/app/ui/editor/testdata/sanitizer-roundtrip.json`: written by the web round-trip test (`npx vitest run -u` in `web/` regenerates it); the Go sanitiser tests read it. # from web/src/app/ui/editor/roundTrip.test.tsx
   - `docs/api/` against the server: checked by `go test ./internal/api -run TestExtensionsReferenceMatchesServer`. # session
 - **never:**
   - push with `--no-verify`, or without `core.hooksPath=scripts/hooks` (the pre-push denylist gate) # from CLAUDE.md
