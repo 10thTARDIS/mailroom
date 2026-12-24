@@ -1447,8 +1447,10 @@ components:
         threshold?, sections?: [{areaId, position?, limit?}]}` — `areaId`
         is an area's id, or `null` for Needs sorting; `position` defaults to
         `0`, `limit` to `50`, and a `limit` above `500` (maxObjectsInGet) is
-        clamped and reported. At most 100 sections; omitted or empty asks
-        for the counts alone. Response `{accountId, mailAccountId?, state,
+        clamped and reported. To read past that, name the same area again
+        with a later `position`: the windows are answered from one
+        snapshot. At most 100 sections; omitted or empty asks for the
+        counts alone. Response `{accountId, mailAccountId?, state,
         queryState, threshold, list, sections: [{areaId, position, total,
         ids, limit?}], notFound}`: `state`, `threshold` and `list` are
         exactly Area/getSummary's (the Area state; the line actually used),

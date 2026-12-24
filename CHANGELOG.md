@@ -25,6 +25,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Read receipts no longer pile up in your Inbox.** When someone's confirmed read receipt arrives for a message you sent, Mailroom shows it on that message and files the receipt itself under Archive. Receipts that Mailroom can't confirm, or that don't match a message you sent, stay in your Inbox so you can see them. Nothing is deleted from your mail provider.
 - **Teach your provider what is junk, even when it only learns from folders.** Some providers, Fastmail for one, ignore a move into or out of Junk and learn only from folders you name for it. In Settings, under Accounts, choose a **Folder for Mark as junk** and a **Folder for Not junk** for that account. Once both are set, Mark as junk and Not junk also copy the message into the matching folder, while the message itself moves exactly as before. If a copy fails, it shows under Stuck changes with Retry and Dismiss. Mail moved by your rules, assistants or blocks is never copied, and nothing is set up unless you choose both folders. Mailroom never creates the folders for you; on Fastmail it offers a folder named "learn as spam" or "learn as not spam" as the starting choice if you already have one. <!-- wording-ok: a provider's own folder or quoted help title -->
 
+### Fixes
+
+- **Show more keeps going in a large area.** In an Inbox area with more than 500 Important conversations, **Show more** stopped adding any after the first 500. It now carries on to the end.
+- **Not important mail says when it couldn't load.** If the messages in an area's Not important section failed to load, their rows could be missing with nothing to say why. The section now shows the error.
+
 ## [2.1.0-rc.4] — 2026-12-24
 
 The fourth release candidate for 2.1 fixes replying and forwarding, which 2.1.0-rc.3 broke: the original message no longer overlaps the box you write in. It also makes a few buttons and notices easier to read.

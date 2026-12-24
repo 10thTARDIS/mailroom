@@ -1309,8 +1309,18 @@ export class SyncEngine {
             // No `threshold`: the STORED line, as for Area/getSummary below.
             // The sections ask in the order they are drawn; each window is the
             // one this section has grown to (sectionLimit), so `deskMore`
-            // works exactly as it does per section.
-            sections: deskPlanned.map((p) => ({ areaId: p.section.areaId, limit: p.limit })),
+            // works exactly as it does per section. The server clamps ONE
+            // section to maxObjectsInGet ids, so a window grown past that is
+            // asked for as consecutive windows of the same area (#471); one
+            // answer is one snapshot, so they join up without gaps or repeats.
+            sections: deskPlanned.flatMap((p) => {
+              const windows: { areaId: Id | null; position?: number; limit: number }[] = [];
+              for (let at = 0; at < p.limit; at += getMax) {
+                const limit = Math.min(getMax, p.limit - at);
+                windows.push({ areaId: p.section.areaId, ...(at > 0 ? { position: at } : {}), limit });
+              }
+              return windows;
+            }),
           },
           id: "desk",
         },
@@ -1481,7 +1491,11 @@ export class SyncEngine {
         }
         if (signal.aborted || stale()) return;
       }
-      const answered = new Map(desk.sections.map((s) => [s.areaId ?? "", s]));
+      const answered = new Map<string, { ids: Id[]; total: number }>();
+      for (const s of desk.sections) {
+        const before = answered.get(s.areaId ?? "");
+        answered.set(s.areaId ?? "", { ids: [...(before?.ids ?? []), ...s.ids], total: s.total });
+      }
       const gone = new Set(desk.notFound ?? []);
       for (const p of deskPlanned) {
         const s = answered.get(p.section.areaId ?? "");
@@ -1702,7 +1716,7 @@ export class SyncEngine {
     }
 
     const loadedAt = Date.now();
-    let getFailed = false;
+    let getError: string | null = null;
     let patch: (Partial<SectionState> & { key: string }) | null = null;
     const emails: Email[] = [];
     for (const r of results) {
@@ -1725,10 +1739,7 @@ export class SyncEngine {
         continue;
       }
       if (r.error) {
-        getFailed = true;
-        if (r.error.type !== "invalidResultReference" && !patch) {
-          patch = { key, loading: false, error: r.error.message };
-        }
+        getError = r.error.message;
         continue;
       }
       if (r.value) emails.push(...((r.value as unknown as GetResult<Email>).list ?? []));
@@ -1736,8 +1747,10 @@ export class SyncEngine {
     // The account switcher moved while this was out: its sections were dropped,
     // and writing one back would leave the other account's rows behind.
     if (this.desk?.scope !== scope) return;
-    // Ids without their messages would count as loaded and draw nothing.
-    if (keepOnError && (getFailed || !patch || patch.error)) patch = { key, loading: false, error: null };
+    // Ids without their messages would count as loaded and draw nothing. When the
+    // query failed too, its error is the reason and the get's only follows it.
+    if (getError !== null && !patch?.error) patch = { key, loading: false, error: getError };
+    if (keepOnError && (!patch || patch.error)) patch = { key, loading: false, error: null };
     this.store.putEmails(emails);
     if (patch) this.store.setSection(patch);
     this.store.setLastSyncAt(loadedAt);

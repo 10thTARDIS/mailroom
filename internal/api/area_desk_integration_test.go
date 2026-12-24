@@ -177,6 +177,26 @@ func TestAreaGetDeskMatchesTheCallsItReplaces(t *testing.T) {
 		t.Errorf("Y = %v, want areaId %s and limit 500 (clamped)", y, yID)
 	}
 
+	// One area asked for as consecutive windows: how a client reads past the
+	// clamp. Joined, they are the rows one larger window returns, in its order.
+	win := asArr(call(t, h.api.areaGetDesk, a.UserID, map[string]any{"sections": []map[string]any{
+		{"areaId": xID, "limit": 1}, {"areaId": xID, "position": 1, "limit": 2}, {"areaId": xID, "limit": 3},
+	}})["sections"])
+	if len(win) != 3 {
+		t.Fatalf("three windows of X asked, got %v", win)
+	}
+	ids := make([][]any, len(win))
+	for i := range win {
+		w, _ := win[i].(map[string]any)
+		ids[i] = asArr(w["ids"])
+		if w["total"] != float64(3) {
+			t.Errorf("window %d of X: total %v, want 3", i, w["total"])
+		}
+	}
+	if joined := append(append([]any{}, ids[0]...), ids[1]...); len(ids[2]) != 3 || !reflect.DeepEqual(joined, ids[2]) {
+		t.Errorf("X in two windows = %v, in one = %v", joined, ids[2])
+	}
+
 	// Malformed arguments are refused, not guessed at.
 	for _, bad := range []map[string]any{
 		{"threshold": 1.5},
