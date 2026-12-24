@@ -22,6 +22,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Read receipts no longer pile up in your Inbox.** When someone's confirmed read receipt arrives for a message you sent, Mailroom shows it on that message and files the receipt itself under Archive. Receipts that Mailroom can't confirm, or that don't match a message you sent, stay in your Inbox so you can see them. Nothing is deleted from your mail provider.
 - **Teach your provider what is junk, even when it only learns from folders.** Some providers, Fastmail for one, ignore a move into or out of Junk and learn only from folders you name for it. In Settings, under Accounts, choose a **Folder for Mark as junk** and a **Folder for Not junk** for that account. Once both are set, Mark as junk and Not junk also copy the message into the matching folder, while the message itself moves exactly as before. If a copy fails, it shows under Stuck changes with Retry and Dismiss. Mail moved by your rules, assistants or blocks is never copied, and nothing is set up unless you choose both folders. Mailroom never creates the folders for you; on Fastmail it offers a folder named "learn as spam" or "learn as not spam" as the starting choice if you already have one. <!-- wording-ok: a provider's own folder or quoted help title -->
 
+## [2.1.0-rc.4] — 2026-12-24
+
+The fourth release candidate for 2.1 fixes replying and forwarding, which 2.1.0-rc.3 broke: the original message no longer overlaps the box you write in. It also makes a few buttons and notices easier to read.
+
 ### Fixes
 
 - **You can write in a reply or forward again.** In 2.1.0-rc.3 the original message and the box you type in were drawn over each other, so you couldn't see what you were writing or use the buttons above the original. The box now keeps its own space above the original, and grows as you write.
@@ -178,7 +182,6 @@ Buttons now start with a verb, error messages say what to do next, and spelling 
 - **Two database migrations run on start** (app sign-in and key-bound tokens). They add tables and columns, relax a few constraints and replace some database functions; no existing data is rewritten.
 - **No configuration change is needed.** With `MAILROOM_APP_CLIENTS` empty (the default), app sign-in is off and the server behaves as 1.108 did. To try an app, list its build's client metadata document in `MAILROOM_APP_CLIENTS`. `MAILROOM_APP_SIGNIN=off` stops new app sign-ins without signing out existing ones, and `MAILROOM_APP_CLIENTS_ALLOW_CUSTOM_SCHEME` is only for apps that cannot use a claimed https return address. The configuration guide explains each.
 - **Clients already talking to the API keep working.** Nothing was removed or renamed; capabilities only gained the revision and stability fields.
-
 
 ## [2.0.0-rc.1] — 2026-12-14
 
