@@ -121,7 +121,7 @@ A digest shows those messages one after another in one scroll, newest first. It 
 
 If the Inbox has not loaded all of a bundle, the digest says how many messages it covers.
 
-If a bundle holds more messages than the Inbox has loaded, a line above **Show more** says how many are loaded. The counts and the two actions cover only those messages until you load the rest.
+The Inbox loads all of a bundle by itself, up to 500 Important and 500 Not important conversations, so the counts and the two actions cover the whole bundle. If a bundle holds more than that, a line under it says how many are loaded. The counts and the actions then cover only those, and the rest appear as you archive them. If part of a bundle could not be loaded, **Show more** tries again.
 
 **Bundle a sender.** Open a message and choose **Bundle mail like this**. Pick a bundle, or make a new one by choosing **A new bundle** and naming it. From then on, new mail from that sender, or from that mailing list if the message came from one, goes to the bundle. Mailroom then asks "Move the 34 earlier messages too?" with the real count. Choose **Move** to move them, or **Not now** to leave them where they are. Messages you filed in another area yourself stay there.
 

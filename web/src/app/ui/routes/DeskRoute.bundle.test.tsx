@@ -14,7 +14,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import { MailStore } from "@mailroom/client-core/sync";
+import { BUNDLE_LIMIT, MailStore } from "@mailroom/client-core/sync";
 import { sectionKey } from "@mailroom/client-core/mail";
 import type { Area, Email, Mailbox } from "@mailroom/client-core/jmap";
 
@@ -36,6 +36,8 @@ const sync = {
   refreshDesk: vi.fn(async () => {}),
   loadThread: vi.fn(async () => {}),
   loadDrawer: vi.fn(async () => {}),
+  fillBundles: vi.fn(async () => {}),
+  fillBundle: vi.fn(async () => {}),
   loadEmails: vi.fn(async () => {}),
   poll: vi.fn(async () => {}),
 };
@@ -84,7 +86,9 @@ const MAIL: Array<{ id: string; from: string; name: string; seen: boolean; list?
   { id: "m4", from: "shop@example.com", name: "Example Shop", seen: false },
 ];
 
-function seed(total = MAIL.length): void {
+function seed(total = MAIL.length, loaded = MAIL.length): void {
+  // More of the last sender's mail, for a bundle at its limit.
+  const mail = Array.from({ length: loaded }, (_, i) => MAIL[i] ?? { ...MAIL[3]!, id: `x${i}` });
   store.setSession({ capabilities: {} } as never, "U1");
   store.putMailboxes(
     [{ id: "mb-in", accountId: "A1", name: "Inbox", parentId: null, role: "inbox", sortOrder: 0 }] as unknown as Mailbox[],
@@ -107,7 +111,7 @@ function seed(total = MAIL.length): void {
     true,
   );
   store.putEmails(
-    MAIL.map(
+    mail.map(
       (m, i) =>
         ({
           id: m.id,
@@ -126,7 +130,7 @@ function seed(total = MAIL.length): void {
   );
   store.setSection({
     key: sectionKey("surface", "AR1", null),
-    ids: MAIL.map((m) => m.id),
+    ids: mail.map((m) => m.id),
     total,
     limit: 50,
     loading: false,
@@ -189,11 +193,11 @@ const button = (text: string, within: ParentNode = document): HTMLButtonElement 
 describe("a bundle on the Inbox", () => {
   let root: Root;
 
-  async function mount(total?: number): Promise<void> {
+  async function mount(total?: number, loaded?: number): Promise<void> {
     restore = [];
     window.sessionStorage.clear();
-    for (const f of [actions.archiveTracked, actions.setSeen, actions.restoreToInbox, offerUndo]) f.mockClear();
-    seed(total);
+    for (const f of [actions.archiveTracked, actions.setSeen, actions.restoreToInbox, offerUndo, sync.fillBundles, sync.fillBundle]) f.mockClear();
+    seed(total, loaded);
     stubGeometry();
     navigate({ page: "inbox", tab: "AR1" }, { replace: true });
     const app = document.createElement("div");
@@ -265,6 +269,39 @@ describe("a bundle on the Inbox", () => {
     await mount(10);
     const note = document.querySelector(".bundle-partial");
     expect(note?.textContent).toContain("Showing 4 of 10 conversations");
+    expect(note?.textContent).toContain("Show more");
+  });
+
+  it("loads the rest of itself, and asks for nothing when it has it all", async () => {
+    await mount();
+    expect(sync.fillBundles).not.toHaveBeenCalled();
+    flushSync(() => root.unmount());
+    await mount(10);
+    expect(sync.fillBundles).toHaveBeenCalledWith(["AR1"]);
+  });
+
+  it("an archive on its way out does not make a whole bundle read as partly loaded", async () => {
+    await mount();
+    restore.push(() => store.revertMove(["m4"])); // the store outlives this test
+    flushSync(() => void store.applyMove(["m4"], "archive"));
+    await settle();
+    expect(memberRows()).toHaveLength(1); // the row did leave
+    expect(document.querySelector(".bundle-partial")).toBeNull();
+  });
+
+  it("Show more on a bundle tries its missing part again", async () => {
+    await mount(10);
+    await click(button("Show more"));
+    expect(sync.fillBundle).toHaveBeenCalledWith("AR1");
+  });
+
+  it("at the limit it says the rest comes later, offers no Show more and asks for nothing", async () => {
+    await mount(BUNDLE_LIMIT + 20, BUNDLE_LIMIT);
+    const note = document.querySelector(".bundle-partial");
+    expect(note?.textContent).toContain("Showing 500 of 520 conversations");
+    expect(note?.textContent).toContain("as you archive these");
+    expect(document.querySelector(".desk-more")).toBeNull();
+    expect(sync.fillBundles).not.toHaveBeenCalled();
   });
 });
 

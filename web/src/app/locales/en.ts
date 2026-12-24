@@ -3233,6 +3233,10 @@ export const en = {
   "bundle.archiveAll": "Archive all",
   "bundle.partial":
     "Showing {loaded} of {total} conversations. Counts and actions cover only these. Show more to include the rest.",
+  // More than the Inbox loads for one bundle, so there is no Show more to press.
+  "bundle.partialAtLimit":
+    "Showing {loaded} of {total} conversations. Counts and actions cover only these. The rest appear as you archive these.",
+  "bundle.more": "Show more",
   "bundle.loading": "Loading…",
   // The digest (ADR-065 section 5): a bundle's or a member's unread messages, one after another.
   "digest.open": "Read as digest",
@@ -3245,6 +3249,7 @@ export const en = {
   "digest.empty": "Nothing unread to read here.",
   "digest.more": "Show more ({remaining} left)",
   "digest.partial": "This digest covers the {loaded} messages the Inbox has loaded, out of {total}. Close it and choose Show more on the Inbox to include the rest.",
+  "digest.partialAtLimit": "This digest covers the {loaded} messages the Inbox has loaded, out of {total}. The rest appear on the Inbox as you archive these.",
   "digest.state.read": "Read",
   "digest.state.unread": "Unread",
   "digest.keys": "j and k move between messages, e archives this one, Shift+I marks it read, Shift+E archives all read, Esc closes.",

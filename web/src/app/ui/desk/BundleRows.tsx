@@ -22,6 +22,7 @@ import type { JSX } from "react";
 import type { BundleGroup } from "@mailroom/client-core/mail";
 
 import { t, tCount } from "../../i18n";
+import type { BundlePartial } from "./flatten";
 import { rowTime } from "./format";
 
 /** The DOM id of a member's name, which its actions are described by. */
@@ -140,6 +141,10 @@ export function BundleHeadRow({
 
 /** Said once when a bundle's pages are not all loaded: the rows count what is
  * loaded, and the actions act on the same. */
-export function BundlePartialNote({ loaded, total }: { loaded: number; total: number }): JSX.Element {
-  return <p className="bundle-partial">{t("bundle.partial", { loaded, total })}</p>;
+export function BundlePartialNote({ loaded, total, atLimit }: BundlePartial): JSX.Element {
+  return (
+    <p className="bundle-partial">
+      {t(atLimit ? "bundle.partialAtLimit" : "bundle.partial", { loaded, total })}
+    </p>
+  );
 }

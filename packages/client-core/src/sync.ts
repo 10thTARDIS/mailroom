@@ -109,6 +109,18 @@ export const TRAY_PAGE = 200;
  */
 export const QUEUE_PAGE_SIZE = 500;
 
+/**
+ * The most conversations the desk loads by itself for one side of a bundle
+ * (#470), above the line or below it.
+ *
+ * A bundle is GROUPED AND COUNTED like the needs-a-category queue: "12 unread
+ * from this sender" and "Archive all" have to be true of the bundle, not of its
+ * first page. 500 is the server's own ceiling for one desk section and for one
+ * Email/get, so a larger number could not be answered in one request. Past it
+ * the bundle says what it covers.
+ */
+export const BUNDLE_LIMIT = 500;
+
 function pageSizeFor(view: View): number {
   return view.kind === "needsCategory" ? QUEUE_PAGE_SIZE : PAGE_SIZE;
 }
@@ -348,6 +360,9 @@ export class SyncEngine {
   private noDeskSnapshot = false;
   /** The open-drawer pass in progress, if any — see refreshOpenDrawers(). */
   private drawerPass: { promise: Promise<void>; again: boolean } | null = null;
+  /** The bundles on screen, and whether a pass over them is running (fillBundles). */
+  private bundlesWanted: Id[] = [];
+  private fillingBundles = false;
   /** A poll was asked for while one was running — see poll(). */
   private pollAgain = false;
   /**
@@ -1578,7 +1593,70 @@ export class SyncEngine {
     const accountId = this.store.getState().accountId;
     const section: DeskSection = { kind: "drawer", areaId };
     const key = sectionKey(section.kind, section.areaId, desk.scope);
-    const limit = this.sectionLimit(key, PAGE_SIZE, opts.more ? key : undefined);
+    await this.loadSection(section, desk.scope, this.sectionLimit(key, PAGE_SIZE, opts.more ? key : undefined));
+  }
+
+  /**
+   * Loads the rest of each bundle in `areaIds` (#470), one section at a time.
+   *
+   * Safe to call on every render: a call during a pass only replaces what the
+   * pass is working through, and a section is asked for again only when its total
+   * calls for a LARGER window than it was last asked for. The window never passes
+   * BUNDLE_LIMIT, so a load that failed, or that brought fewer rows than its
+   * total promised, is not repeated and the pass always ends.
+   */
+  async fillBundles(areaIds: Id[]): Promise<void> {
+    this.bundlesWanted = areaIds;
+    if (this.fillingBundles) return;
+    this.fillingBundles = true;
+    try {
+      while (await this.fillNext(this.bundlesWanted, false));
+    } finally {
+      this.fillingBundles = false;
+    }
+  }
+
+  /** "Show more" on a bundle: asks for its missing part again, including after a
+   * load that failed, which fillBundles does not repeat. */
+  async fillBundle(areaId: Id): Promise<void> {
+    await this.fillNext([areaId], true);
+  }
+
+  /** Fills the first section that needs it. False when none does. */
+  private async fillNext(areaIds: Id[], again: boolean): Promise<boolean> {
+    const desk = this.desk;
+    if (!desk) return false;
+    const st = this.store.getState();
+    const bound = Math.min(BUNDLE_LIMIT, maxObjectsInGet(st.session));
+    for (const areaId of areaIds) {
+      for (const kind of ["surface", "drawer"] as const) {
+        const cur = st.sections[sectionKey(kind, areaId, desk.scope)];
+        // Not loaded yet, loading, or failed: the desk's own loads own it.
+        if (!cur || cur.loadedAt == null || cur.loading || cur.error !== null) continue;
+        if (cur.ids.length >= Math.min(cur.total, bound)) continue;
+        const want = Math.min(bound, Math.ceil(cur.total / PAGE_SIZE) * PAGE_SIZE);
+        if (!again && want <= cur.limit) continue;
+        await this.loadSection({ kind, areaId }, desk.scope, Math.max(want, Math.min(cur.limit, bound)), true);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * One section's query and its messages. `keepOnError` leaves a section that
+   * already has rows as it was when the request fails: a bundle that could not
+   * load its rest is still a bundle, and an error row in its place would take
+   * away mail the reader could see a moment ago.
+   */
+  private async loadSection(
+    section: DeskSection,
+    scope: Id | null,
+    limit: number,
+    keepOnError = false,
+  ): Promise<void> {
+    const accountId = this.store.getState().accountId;
+    const key = sectionKey(section.kind, section.areaId, scope);
     this.store.setSection({ key, loading: true, error: null, limit });
     const epoch = this.store.moveEpoch(); // before the request leaves (#685)
 
@@ -1589,7 +1667,7 @@ export class SyncEngine {
           name: "Email/query",
           args: {
             accountId,
-            filter: sectionFilter(section, desk.scope),
+            filter: sectionFilter(section, scope),
             sort: DEFAULT_SORT,
             position: 0,
             limit,
@@ -1618,12 +1696,13 @@ export class SyncEngine {
         return;
       }
       const message = err instanceof Error ? err.message : String(err);
-      this.store.setSection({ key, loading: false, error: message });
+      this.store.setSection({ key, loading: false, error: keepOnError ? null : message });
       this.store.setSyncError(message, SyncEngine.errorKind(err));
       return;
     }
 
     const loadedAt = Date.now();
+    let getFailed = false;
     let patch: (Partial<SectionState> & { key: string }) | null = null;
     const emails: Email[] = [];
     for (const r of results) {
@@ -1646,6 +1725,7 @@ export class SyncEngine {
         continue;
       }
       if (r.error) {
+        getFailed = true;
         if (r.error.type !== "invalidResultReference" && !patch) {
           patch = { key, loading: false, error: r.error.message };
         }
@@ -1653,6 +1733,11 @@ export class SyncEngine {
       }
       if (r.value) emails.push(...((r.value as unknown as GetResult<Email>).list ?? []));
     }
+    // The account switcher moved while this was out: its sections were dropped,
+    // and writing one back would leave the other account's rows behind.
+    if (this.desk?.scope !== scope) return;
+    // Ids without their messages would count as loaded and draw nothing.
+    if (keepOnError && (getFailed || !patch || patch.error)) patch = { key, loading: false, error: null };
     this.store.putEmails(emails);
     if (patch) this.store.setSection(patch);
     this.store.setLastSyncAt(loadedAt);

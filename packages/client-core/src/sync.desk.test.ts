@@ -28,7 +28,7 @@ import type { Call, CallResult, JmapClient } from "./jmap/client";
 import type { Area, Email } from "./jmap/types";
 import { CHANGE_TYPES, PUSH_TYPES, emptySyncCursor } from "./session";
 import { MailStore } from "./store";
-import { PAGE_SIZE, SyncEngine, TRAY_PAGE } from "./sync";
+import { BUNDLE_LIMIT, PAGE_SIZE, SyncEngine, TRAY_PAGE } from "./sync";
 
 const ACCOUNT = "U1";
 
@@ -885,5 +885,122 @@ describe("the push subscription", () => {
     expect(h.store.getState().clientPreferences["web"]?.paneSplitPct).toBe(44);
     expect(h.store.getState().clientPreferences["web"]?.textSize).toBe("l");
     expect(h.store.getState().cursor.ClientPreferences).toBe("cp2");
+  });
+});
+
+describe("a bundle loads the rest of itself (#470)", () => {
+  /** A server holding `held` conversations on each side of A1. Every other
+   * section is empty, so only the bundle has anything left to load. */
+  function bundleHarness(held: { surface: number; drawer: number }, over: Record<string, Responder> = {}) {
+    const h = harness({
+      "Email/query": (c) => {
+        const f = c.args["filter"] as Record<string, unknown>;
+        const side = f["onSurface"] === false ? "drawer" : "surface";
+        const total = f["inArea"] === "A1" ? held[side] : 0;
+        const n = Math.min(total, c.args["limit"] as number);
+        const ids = Array.from({ length: n }, (_, i) => `A1-${side}-${i}`);
+        return { value: { ids, total, queryState: "q1", position: 0 } };
+      },
+      ...over,
+    });
+    h.store.setSession(
+      { capabilities: { "urn:ietf:params:jmap:core": { maxCallsInRequest: 64, maxObjectsInGet: 500 } } } as never,
+      ACCOUNT,
+    );
+    const at = (kind: "surface" | "drawer") => h.store.getState().sections[sectionKey(kind, "A1", null)];
+    const open = async (): Promise<void> => {
+      await h.engine.loadDesk("review", null);
+      await h.engine.loadDrawer("A1");
+      h.client.requests.length = 0;
+    };
+    const limits = (): unknown[] => h.client.requests.map((r) => (r[0] as Call).args["limit"]);
+    return { ...h, at, open, limits };
+  }
+
+  it("asks once per side, for a window that holds the server's total", async () => {
+    const h = bundleHarness({ surface: 120, drawer: 210 });
+    await h.open();
+    expect(h.at("surface")?.ids).toHaveLength(PAGE_SIZE); // what there is to fix
+    await h.engine.fillBundles(["A1"]);
+    expect(h.limits()).toEqual([150, 250]);
+    expect(h.at("surface")?.ids).toHaveLength(120);
+    expect(h.at("drawer")?.ids).toHaveLength(210);
+  });
+
+  it("asks for nothing when all of it is loaded", async () => {
+    const h = bundleHarness({ surface: PAGE_SIZE, drawer: 3 });
+    await h.open();
+    await h.engine.fillBundles(["A1"]);
+    expect(h.client.requests).toHaveLength(0);
+  });
+
+  it("stops at the limit, and does not ask again however often it is called", async () => {
+    const h = bundleHarness({ surface: 800, drawer: 0 });
+    await h.open();
+    for (let i = 0; i < 3; i += 1) await h.engine.fillBundles(["A1"]);
+    expect(h.limits()).toEqual([BUNDLE_LIMIT]);
+    expect(h.at("surface")?.ids).toHaveLength(BUNDLE_LIMIT);
+    expect(h.at("surface")?.total).toBe(800);
+  });
+
+  it("has one request out at a time, however many callers", async () => {
+    const h = bundleHarness({ surface: 120, drawer: 120 });
+    await h.open();
+    const real = h.client.request.bind(h.client);
+    let out = 0;
+    let most = 0;
+    h.client.request = async (calls) => {
+      most = Math.max(most, ++out);
+      const answer = await real(calls);
+      out -= 1;
+      return answer;
+    };
+    await Promise.all([h.engine.fillBundles(["A1"]), h.engine.fillBundles(["A1"]), h.engine.fillBundles(["A1"])]);
+    expect(h.limits()).toEqual([150, 150]);
+    expect(most).toBe(1);
+  });
+
+  it.each(["Email/query", "Email/get"])(
+    "keeps the rows it had when %s fails, does not repeat it, and Show more tries again",
+    async (method) => {
+      let broken = false;
+      const h = bundleHarness({ surface: 120, drawer: 0 });
+      const real = h.client.request.bind(h.client);
+      h.client.request = async (calls) =>
+        (await real(calls)).map((r) =>
+          broken && r.name === method
+            ? { ...r, value: null, error: new JmapMethodError(r.id, { type: "serverFail" }) }
+            : r,
+        );
+      await h.open();
+      broken = true;
+      await h.engine.fillBundles(["A1"]);
+      await h.engine.fillBundles(["A1"]);
+      expect(h.client.requests).toHaveLength(1);
+      expect(h.at("surface")).toMatchObject({ error: null, loading: false, total: 120 });
+      expect(h.at("surface")?.ids).toHaveLength(PAGE_SIZE);
+
+      broken = false;
+      await h.engine.fillBundle("A1");
+      expect(h.at("surface")?.ids).toHaveLength(120);
+    },
+  );
+
+  it("drops an answer that lands after the account was switched", async () => {
+    const h = bundleHarness({ surface: 120, drawer: 0 });
+    await h.open();
+    const real = h.client.request.bind(h.client);
+    let release = (): void => {};
+    const held = new Promise<void>((r) => (release = r));
+    h.client.request = async (calls) => {
+      const out = await real(calls);
+      if ((calls[0] as Call).args["limit"] === 150) await held;
+      return out;
+    };
+    const filling = h.engine.fillBundles(["A1"]);
+    await h.engine.loadDesk("review", "ACC2");
+    release();
+    await filling;
+    expect(h.at("surface")).toBeUndefined();
   });
 });
