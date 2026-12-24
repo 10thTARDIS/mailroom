@@ -126,7 +126,14 @@ describe("BundleHeadRow", () => {
 
 describe("BundlePartialNote", () => {
   it("reports its bound", () => {
-    flushSync(() => root.render(<BundlePartialNote loaded={50} total={120} />));
+    flushSync(() => root.render(<BundlePartialNote loaded={50} total={120} atLimit={false} />));
     expect(host.textContent).toContain("Showing 50 of 120 conversations");
+    expect(host.textContent).toContain("Show more to include the rest");
+  });
+
+  it("does not offer Show more at the limit, where there is none", () => {
+    flushSync(() => root.render(<BundlePartialNote loaded={500} total={620} atLimit />));
+    expect(host.textContent).toContain("Showing 500 of 620 conversations");
+    expect(host.textContent).not.toContain("Show more");
   });
 });

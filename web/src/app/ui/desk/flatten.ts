@@ -64,11 +64,19 @@ export type DeskItem =
    * three labeled buttons do not fit beside a name and a subject at 360px. */
   | { kind: "memberActions"; section: string; group: string }
   /** Said once per bundle whose pages are not all loaded: the rows count what is
-   * loaded, not what the server holds (bundles.ts bundleCoverage). */
-  | { kind: "bundlePartial"; section: string; loaded: number; total: number }
+   * loaded, not what the server holds (bundles.ts bundleCoverage). `atLimit`:
+   * the bundle holds more than the Inbox loads, so there is no "Show more". */
+  | ({ kind: "bundlePartial"; section: string } & BundlePartial)
   /** A bundle's own row, first in its section: how many of its messages are
    * unread, and "Read as digest" for all of them (ADR-065 section 5). */
   | { kind: "bundleHead"; section: string; unread: number };
+
+/** What a bundle says when the Inbox has not loaded all of it. */
+export interface BundlePartial {
+  loaded: number;
+  total: number;
+  atLimit: boolean;
+}
 
 /** One surface section — an area's, or Needs sorting's (`areaId: null`) — as
  * the store currently has it. */
@@ -91,7 +99,7 @@ export interface SectionView {
   bundle?: {
     groups: BundleGroup[];
     /** The section "Show more" should grow: the first of the two that is not
-     * fully loaded, or null when both are. */
+     * fully loaded and is under BUNDLE_LIMIT, or null when neither is. */
     moreKey: string | null;
   };
 }
@@ -204,6 +212,7 @@ export function flatten(model: DeskModel): DeskItem[] {
             section: section.key,
             loaded: section.ids.length,
             total: section.total,
+            atLimit: section.bundle.moreKey === null,
           });
           if (section.bundle.moreKey !== null) {
             items.push({

@@ -44,7 +44,7 @@ import { bundleCoverage, groupBundle } from "@mailroom/client-core/mail";
 import type { DeskTab } from "@mailroom/client-core/mail";
 import { KEYWORD_FLAGGED } from "@mailroom/client-core/jmap";
 import type { Area, Id } from "@mailroom/client-core/jmap";
-import { PAGE_SIZE } from "@mailroom/client-core/sync";
+import { BUNDLE_LIMIT, PAGE_SIZE } from "@mailroom/client-core/sync";
 import { invertChanges, refileChanges } from "@mailroom/client-core/mail";
 import { offerRuleSuggestion } from "../ruleSuggestion";
 import { formatRoute, withCompose } from "../../../core/routes";
@@ -100,7 +100,7 @@ import {
   rowIds,
   rowIndexOf,
 } from "../desk/flatten";
-import type { DeskItem, DrawerView, SectionView } from "../desk/flatten";
+import type { BundlePartial, DeskItem, DrawerView, SectionView } from "../desk/flatten";
 import type { SwipeAction } from "../desk/swipe";
 import { lineSummaryText, moreText } from "../desk/format";
 
@@ -168,7 +168,7 @@ export function DeskRoute(): JSX.Element {
   const [digest, setDigest] = useState<{
     title: string;
     ids: Id[];
-    partial: { loaded: number; total: number } | null;
+    partial: BundlePartial | null;
   } | null>(null);
   const digestOpener = useRef<HTMLElement | null>(null);
   // The line being considered, and what the server says it would show. Nothing
@@ -331,17 +331,22 @@ export function DeskRoute(): JSX.Element {
         // in for it, so the bundle does not read as complete while a part of it
         // has not been asked for.
         const drawerTotal = drawerStored?.total ?? areaCounts(summaryRows, area.id).drawer;
-        const total = (stored?.total ?? 0) + drawerTotal;
-        const moreKey =
-          surfaceIds.length < (stored?.total ?? 0)
-            ? key
-            : drawerIds.length < drawerTotal
-              ? drawerKey
-              : null;
+        // What the server holds and has not sent. Counted against the ids it DID
+        // send, not the rows on screen: an archive on its way out hides rows, and
+        // a whole bundle must not read as partly loaded until it settles.
+        const sent = new Set([...(stored?.ids ?? []), ...(drawerStored?.ids ?? [])]).size;
+        const missing = Math.max(0, (stored?.total ?? 0) + drawerTotal - sent);
+        // At BUNDLE_LIMIT there is nothing more to ask for.
+        const canGrow = (loaded: number, held: number): boolean => loaded < held && loaded < BUNDLE_LIMIT;
+        const moreKey = canGrow(stored?.ids.length ?? 0, stored?.total ?? 0)
+          ? key
+          : canGrow(drawerStored?.ids.length ?? 0, drawerTotal)
+            ? drawerKey
+            : null;
         return {
           ...base,
           ids,
-          total: Math.max(total, ids.length),
+          total: ids.length + missing,
           error: base.error ?? drawerStored?.error ?? null,
           bundle: { groups, moreKey },
         };
@@ -476,6 +481,17 @@ export function DeskRoute(): JSX.Element {
     }
   }, [drawers, state.sections, state.accountId, areasReady, scope, sync]);
 
+  /** A BUNDLE ON SCREEN LOADS ALL OF ITSELF (#470), up to BUNDLE_LIMIT: its
+   * counts and its actions are about the whole bundle, so the first page is not
+   * enough. The engine decides what is missing and never repeats a load that did
+   * not help (core/sync.ts fillBundles). */
+  useEffect(() => {
+    const partial = sections.flatMap((s) =>
+      s.bundle && s.bundle.moreKey !== null && s.areaId !== null ? [s.areaId] : [],
+    );
+    if (partial.length > 0) void sync.fillBundles(partial);
+  }, [sections, sync]);
+
   // Keep the cursor pointing at a row that still exists — and when its row
   // leaves, on the row that took its place rather than the first one, or
   // archive-and-advance scrolls the list twice (#685, desk/flatten.ts
@@ -547,7 +563,7 @@ export function DeskRoute(): JSX.Element {
   const openDigest = (
     title: string,
     unread: Id[],
-    partial: { loaded: number; total: number } | null,
+    partial: BundlePartial | null,
   ): void => {
     digestOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDigest({ title, ids: digestIds(unread), partial });
@@ -567,9 +583,11 @@ export function DeskRoute(): JSX.Element {
   };
 
   /** What a bundle's section has not loaded, or null when it has all of it. */
-  function bundlePartialOf(sectionKey: string): { loaded: number; total: number } | null {
+  function bundlePartialOf(sectionKey: string): BundlePartial | null {
     const sec = sections.find((x) => x.key === sectionKey);
-    return sec && sec.ids.length < sec.total ? { loaded: sec.ids.length, total: sec.total } : null;
+    return sec && sec.ids.length < sec.total
+      ? { loaded: sec.ids.length, total: sec.total, atLimit: sec.bundle?.moreKey === null }
+      : null;
   }
 
   const toggleMember = useCallback((section: string, group: string) => {
@@ -713,6 +731,11 @@ export function DeskRoute(): JSX.Element {
 
   const loadMore = useCallback(
     (sectionKeyName: string) => {
+      const bundle = sections.find((s) => s.bundle?.moreKey === sectionKeyName);
+      if (bundle && bundle.areaId !== null) {
+        void sync.fillBundle(bundle.areaId);
+        return;
+      }
       const areaId = drawerByKey.get(sectionKeyName);
       if (areaId !== undefined) {
         void sync.loadDrawer(areaId, { more: true });
@@ -720,7 +743,7 @@ export function DeskRoute(): JSX.Element {
       }
       void sync.loadDesk(tab, scope, { more: sectionKeyName });
     },
-    [drawerByKey, sync, tab, scope],
+    [sections, drawerByKey, sync, tab, scope],
   );
 
   // -- the line ---------------------------------------------------------------
@@ -1382,7 +1405,10 @@ export function DeskRoute(): JSX.Element {
             className="button desk-more"
             onClick={() => loadMore(item.section)}
           >
-            {moreText(item.remaining, PAGE_SIZE, sectionTotalOf(item.section))}
+            {/* A bundle's loads all the rest at once, so it names no page. */}
+            {sections.some((s) => s.bundle?.moreKey === item.section)
+              ? t("bundle.more")
+              : moreText(item.remaining, PAGE_SIZE, sectionTotalOf(item.section))}
           </button>
         );
       case "error":
@@ -1499,7 +1525,7 @@ export function DeskRoute(): JSX.Element {
         );
       }
       case "bundlePartial":
-        return <BundlePartialNote loaded={item.loaded} total={item.total} />;
+        return <BundlePartialNote loaded={item.loaded} total={item.total} atLimit={item.atLimit} />;
       case "empty":
         return (
           <p className="desk-nothing">

@@ -46,6 +46,7 @@ import { trapTab } from "../focusTrap";
 import { MessageBody } from "../ThreadPane";
 import { UnsubscribePanel } from "../UnsubscribePanel";
 import { DIGEST_PAGE, readIds, stepIndex } from "./digest";
+import type { BundlePartial } from "./flatten";
 
 export interface DigestViewProps {
   /** The bundle's or the member's name. */
@@ -53,7 +54,7 @@ export interface DigestViewProps {
   /** The messages, newest first, that are still in the Inbox. */
   ids: Id[];
   /** Set when the Inbox has not loaded all of a bundle: the digest says so. */
-  partial: { loaded: number; total: number } | null;
+  partial: BundlePartial | null;
   /** Mark one message read or unread (the app's own set-seen action). */
   onSetRead: (id: Id, seen: boolean) => void;
   /** Archive these messages (the app's own archive action, with its Undo). */
@@ -197,7 +198,7 @@ export function DigestView({ title, ids, partial, onSetRead, onArchive, onClose 
             </button>
           </div>
           <p className="digest-keys">{t("digest.keys")}</p>
-          {partial ? <p className="bundle-partial digest-partial">{t("digest.partial", partial)}</p> : null}
+          {partial ? <p className="bundle-partial digest-partial">{t(partial.atLimit ? "digest.partialAtLimit" : "digest.partial", { loaded: partial.loaded, total: partial.total })}</p> : null}
         </header>
 
         <div className="digest-body">

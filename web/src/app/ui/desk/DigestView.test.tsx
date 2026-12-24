@@ -39,6 +39,7 @@ vi.mock("../shellContext", () => ({ useShell: () => ({ openViewer: vi.fn(), pane
 
 import { DigestView } from "./DigestView";
 import { DIGEST_PAGE } from "./digest";
+import type { BundlePartial } from "./flatten";
 
 let host: HTMLElement;
 let root: Root;
@@ -46,7 +47,7 @@ const onSetRead = vi.fn();
 const onArchive = vi.fn();
 const onClose = vi.fn();
 
-async function mount(ids: string[], partial: { loaded: number; total: number } | null = null): Promise<void> {
+async function mount(ids: string[], partial: BundlePartial | null = null): Promise<void> {
   await act(async () => {
     root.render(
       <DigestView title="Newsletters" ids={ids} partial={partial} onSetRead={onSetRead} onArchive={onArchive} onClose={onClose} />,
@@ -112,8 +113,17 @@ describe("the digest's structure", () => {
   });
 
   it("says when the Inbox has not loaded the whole bundle", async () => {
-    await mount(DIGEST_IDS, { loaded: 3, total: 40 });
-    expect(document.querySelector(".digest-partial")?.textContent).toContain("3 messages the Inbox has loaded, out of 40");
+    await mount(DIGEST_IDS, { loaded: 3, total: 40, atLimit: false });
+    const said = document.querySelector(".digest-partial")?.textContent;
+    expect(said).toContain("3 messages the Inbox has loaded, out of 40");
+    expect(said).toContain("choose Show more");
+  });
+
+  it("at the limit does not send the reader to a Show more that is not there", async () => {
+    await mount(DIGEST_IDS, { loaded: 500, total: 620, atLimit: true });
+    const said = document.querySelector(".digest-partial")?.textContent;
+    expect(said).toContain("500 messages the Inbox has loaded, out of 620");
+    expect(said).not.toContain("Show more");
   });
 
   it("says there is nothing to read when there is nothing, and focuses Close", async () => {
