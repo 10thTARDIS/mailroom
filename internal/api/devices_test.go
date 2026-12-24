@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/store"
 )
 
 // The user-agent descriptions on the devices list (#937). Table-driven, with real
@@ -138,5 +140,83 @@ func TestDevicesCapabilityIsAdvertisedAndGatesBothMethods(t *testing.T) {
 		if !keyPolicies[m].sessionOnly {
 			t.Errorf("%s is reachable by an API key", m)
 		}
+	}
+}
+
+// The facts behind the English descriptions (#450): a client composes its own words
+// from these, and an older one still reads the strings it always did.
+func TestDeviceObjectCarriesTheFactsAndTheOldWords(t *testing.T) {
+	str := func(p *string) string {
+		if p == nil {
+			return "<null>"
+		}
+		return *p
+	}
+	app := func(name string) store.SessionRow {
+		return store.SessionRow{Kind: "app", ClientName: "Example app", DeviceName: name, Platform: "ios"}
+	}
+	for _, tc := range []struct {
+		name                         string
+		row                          store.SessionRow
+		description, browser, system string
+		deviceName                   string
+		unnamed                      bool
+	}{
+		{"browser and system", store.SessionRow{UserAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0"},
+			"Firefox on Linux", "Firefox", "Linux", "", false},
+		{"browser only", store.SessionRow{UserAgent: "Mozilla/5.0 Firefox/131.0"}, "Firefox", "Firefox", "<null>", "", false},
+		{"unknown browser on a known system", store.SessionRow{UserAgent: "SomeTool/1.0 (Windows NT 10.0)"}, unknownBrowser, "<null>", "<null>", "", false},
+		{"named app", app("Kitchen iPad"), "Example app on Kitchen iPad", "<null>", "<null>", "Kitchen iPad", false},
+		{"unnamed app", app(""), "Example app on Unnamed device", "<null>", "<null>", "Unnamed device", true},
+		{"unnamed app stored before 2.2", app("Unnamed device"), "Example app on Unnamed device", "<null>", "<null>", "Unnamed device", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := deviceObjectOf(tc.row, ulid.ULID{})
+			if o.Description != tc.description || str(o.Browser) != tc.browser || str(o.System) != tc.system ||
+				o.DeviceName != tc.deviceName || o.DeviceUnnamed != tc.unnamed {
+				t.Errorf("got description %q browser %s system %s deviceName %q unnamed %v", o.Description, str(o.Browser), str(o.System), o.DeviceName, o.DeviceUnnamed)
+			}
+		})
+	}
+}
+
+func TestActivityEntryCarriesTheFactsAndTheOldWords(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		in   store.ActivityEntry
+		want map[string]any
+	}{
+		{"sign-in", store.ActivityEntry{Kind: store.ActivityKindSignIn, UserAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0"},
+			map[string]any{"device": "Firefox on Linux", "deviceKind": "browser", "browser": "Firefox", "system": "Linux", "deviceName": nil}},
+		{"sign-in, unknown browser", store.ActivityEntry{Kind: store.ActivityKindSignIn},
+			map[string]any{"device": unknownBrowser, "deviceKind": "browser", "browser": nil, "system": nil}},
+		{"app device", store.ActivityEntry{Kind: store.ActivityKindAppDevice, KeyName: "Example app", Reason: "Kitchen iPad"},
+			map[string]any{"device": "Example app on Kitchen iPad", "deviceKind": "app", "keyName": "Example app", "deviceName": "Kitchen iPad", "reason": nil}},
+		{"unnamed app device", store.ActivityEntry{Kind: store.ActivityKindAppDevice, KeyName: "Example app"},
+			map[string]any{"device": "Example app on Unnamed device", "keyName": "Example app", "deviceName": nil}},
+		{"unnamed app device stored before 2.2", store.ActivityEntry{Kind: store.ActivityKindAppDevice, KeyName: "Example app", Reason: "Unnamed device"},
+			map[string]any{"device": "Example app on Unnamed device", "deviceName": nil, "reason": nil}},
+		{"app device whose session is gone", store.ActivityEntry{Kind: store.ActivityKindAppDevice},
+			map[string]any{"device": "an app", "deviceKind": "app", "keyName": nil, "deviceName": nil}},
+		{"learned sender", store.ActivityEntry{Kind: store.ActivityKindLearnedSender, KeyName: "ann@example.com"},
+			map[string]any{"keyName": "ann@example.com", "senderMissing": false, "device": nil, "deviceKind": nil}},
+		{"learned sender gone", store.ActivityEntry{Kind: store.ActivityKindLearnedSender},
+			map[string]any{"keyName": "a sender", "senderMissing": true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(activityEntryOf(tc.in))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(raw, &got); err != nil {
+				t.Fatal(err)
+			}
+			for k, want := range tc.want {
+				if v, sent := got[k]; !sent || v != want {
+					t.Errorf("%s = %v (sent %v), want %v", k, v, sent, want)
+				}
+			}
+		})
 	}
 }

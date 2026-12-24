@@ -37,6 +37,11 @@
                 "purpose": { "type": ["string", "null"] },
                 "fingerprint": { "type": ["string", "null"] },
                 "device": { "type": ["string", "null"] },
+                "deviceKind": { "type": ["string", "null"] },
+                "browser": { "type": ["string", "null"] },
+                "system": { "type": ["string", "null"] },
+                "deviceName": { "type": ["string", "null"] },
+                "senderMissing": { "type": "boolean" },
                 "count": { "type": ["integer", "null"] },
                 "object": {
                   "type": ["object", "null"],

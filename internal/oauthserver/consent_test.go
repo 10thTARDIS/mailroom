@@ -59,6 +59,10 @@ func consentSamplesIn(loc servertext.Locale) map[string]func(w *httptest.Respons
 			renderAppConsent(w, 200, loc, appConsentView{RequestID: "req-8910", ClientName: "Mailroom for iPhone",
 				ClientHost: "apps.example.com", DeviceName: "Kitchen iPad", Platform: "ios", ReturnTo: "apps.example.com"})
 		},
+		"app-consent-unnamed": func(w *httptest.ResponseRecorder) {
+			renderAppConsent(w, 200, loc, appConsentView{RequestID: "req-8912", ClientName: "Mailroom for iPhone",
+				ClientHost: "apps.example.com", Platform: "ios", ReturnTo: "apps.example.com"})
+		},
 		"app-consent-error": func(w *httptest.ResponseRecorder) {
 			renderAppConsent(w, 422, loc, appConsentView{RequestID: "req-8911", ClientName: "Mailroom for Android",
 				ClientHost: "apps.example.com", DeviceName: "Work phone", Platform: "android", ReturnTo: "apps.example.com",

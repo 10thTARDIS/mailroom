@@ -271,8 +271,13 @@ export const CAP_DEVICES = "urn:mailroom:devices";
  * be empty. `isCurrent` is the session making the request. */
 export interface SignedInDevice {
   id: Id;
-  /** Parsed from the user agent: "Firefox on Linux". */
+  /** In English: "Firefox on Linux", or "App on Device". Compose it from the facts
+   * below instead when the server sends them. */
   description: string;
+  /** The browser and system named by the user agent. Null for an app and for an
+   * unknown browser; absent from a server before v2.2. */
+  browser?: string | null;
+  system?: string | null;
   createdAt: string;
   lastSeenAt: string;
   lastAddr: string;
@@ -287,7 +292,10 @@ export interface SignedInDevice {
   clientHost?: string;
   /** The device name the app gave: shown as given by the app, never as fact. */
   deviceName?: string;
-  /** The device's kind, as a label ("iOS", "Android", ...). */
+  /** True when the app gave no device name (`deviceName` is then English words for
+   * older apps). Absent otherwise, and from a server before v2.2. */
+  deviceUnnamed?: boolean;
+  /** The platform code: "ios", "android", "macos", "windows", "linux" or "other". */
   platform?: string;
 }
 
@@ -330,8 +338,21 @@ export interface ActivityEntry {
   reason: string | null;
   purpose: "body" | "attachment" | null;
   fingerprint: string | null;
-  /** "Firefox on Linux" for a session; the raw user agent is never sent. */
+  /** In English: "Firefox on Linux" for a session, "App on Device" for an app; the
+   * raw user agent is never sent. Compose it from the facts below instead when the
+   * server sends them. */
   device: string | null;
+  /** What `device` is, or null when the entry has none. Absent, like the four
+   * properties after it, from a server before v2.2. */
+  deviceKind?: "browser" | "app" | null;
+  /** The browser and system named by the user agent, null when unknown. */
+  browser?: string | null;
+  system?: string | null;
+  /** The device name an app gave, null when it gave none (`keyName` is the app). */
+  deviceName?: string | null;
+  /** True when a learned_sender entry's sender is no longer on record (`keyName`
+   * is then English words for older apps). */
+  senderMissing?: boolean;
   count: number | null;
   /** What the entry concerns; `exists` is false once it is gone. */
   object: { type: string; id: Id; exists: boolean } | null;
