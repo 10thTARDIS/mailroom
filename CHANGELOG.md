@@ -10,6 +10,12 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **You can write in a reply or forward again.** In 2.1.0-rc.3 the original message covered the box you type in, so you couldn't click into it. The box now keeps its own space above the original, and grows as you write.
+- **Nothing shows below the Send bar.** The message behind it used to reappear in a thin strip along the bottom edge.
+- **A new message in a short window** no longer has its attachment area drawn over the text. The form scrolls instead.
+
 ## [2.1.0-rc.3] — 2026-12-22
 
 The third release candidate for 2.1 makes replies and forwards keep the original message exactly as it arrived, so nothing in it is lost or changed on the way, and adds **Forward as attachment**.

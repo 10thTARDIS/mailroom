@@ -1492,6 +1492,7 @@ const SURFACES = [
       const bad = [
         ...(await quoteChecks(page, "section.compose .editor-surface")),
         ...(await previewChecks(page, null)),
+        ...(await writableChecks(page)),
       ];
       if (bad.length) throw new Fail(33, "COMPOSER original of the newsletter: " + bad.join("; "));
       tally.quote += 1;
@@ -6853,6 +6854,38 @@ async function previewChecks(page, readerSandbox, sectionSelector = "section.com
   }, NEWSLETTER_WORDS, readerSandbox, sectionSelector);
 }
 
+/**
+ * THE EDITOR CAN BE WRITTEN IN (#459). The preview once took all of the form's
+ * height: the body field shrank to nothing and the editor lay under the preview,
+ * where the keyboard still reached it (so every check here passed) and a pointer
+ * did not. Measured on the drawn page: the editor ends above the original, keeps a
+ * usable height, and what is under the pointer all over it is the editor.
+ */
+async function writableChecks(page) {
+  return page.evaluate(() => {
+    const bad = [];
+    const surface = document.querySelector("section.compose .editor-surface");
+    const editor = document.querySelector("section.compose .editor");
+    const original = document.querySelector("section.compose .compose-original");
+    if (!surface || !editor || !original) return ["no editor or no original to measure"];
+    surface.scrollIntoView({ block: "center" });
+    const e = editor.getBoundingClientRect();
+    const o = original.getBoundingClientRect();
+    const s = surface.getBoundingClientRect();
+    if (e.bottom > o.top + 1) bad.push("the original covers " + Math.round(e.bottom - o.top) + " px of the editor");
+    if (s.height < 80) bad.push("the writing area is " + Math.round(s.height) + " px tall");
+    for (const fy of [0.1, 0.5, 0.9]) {
+      for (const fx of [0.05, 0.5, 0.95]) {
+        const at = document.elementFromPoint(s.left + s.width * fx, s.top + s.height * fy);
+        if (!at || !surface.contains(at)) {
+          bad.push("a click at " + fx + "," + fy + " of the writing area lands on " + (at ? at.tagName.toLowerCase() + "." + at.className : "nothing"));
+        }
+      }
+    }
+    return bad;
+  });
+}
+
 /** ASSERTION 3, the keyboard half: Tab from the editor reaches the button (within
  * a bounded number of presses), and returns the button's text. */
 async function tabToRemoveOriginal(page) {
@@ -7057,6 +7090,34 @@ async function quotedReplyCarry(page) {
     await waitForQuote(page);
     const bad = [...(await quoteChecks(page, "section.compose .editor-surface")), ...(await previewChecks(page, readerSandbox))];
     if (bad.length) fail("the reply: " + bad.join("; "));
+    // The mouse reaches the editor, on a wide window and on a phone's, and the check
+    // sees the old layout when it is put back.
+    const viewport = page.viewport();
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      await page.setViewport({ ...viewport, ...size });
+      await sleep(300);
+      const covered = await writableChecks(page);
+      if (covered.length) fail("the reply at " + size.width + "x" + size.height + ": " + covered.join("; "));
+    }
+    await control("composer-writable-check", async () => {
+      await page.evaluate(() => {
+        const st = new CSSStyleSheet();
+        st.replaceSync(
+          ".compose-form .field.field-grow { flex: 1 1 auto !important; min-height: 0 !important; } " +
+            ".compose-original { min-height: 3000px; }",
+        );
+        window.__sheetsBefore = document.adoptedStyleSheets;
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, st];
+      });
+      const found = await writableChecks(page);
+      await page.evaluate(() => {
+        document.adoptedStyleSheets = window.__sheetsBefore;
+      });
+      console.log("composer writable control: " + found.length + " finding(s)");
+      return found.some((f) => /the original covers/.test(f)) && found.some((f) => /lands on/.test(f));
+    });
+    await page.setViewport(viewport);
+    console.log("composer original: the editor above it can be clicked, wide and phone");
     // Keyboard: Tab from the editor reaches Remove the original.
     const reached = await tabToRemoveOriginal(page);
     if (reached !== "Remove the original") fail("Tab from the editor did not reach Remove the original (reached " + JSON.stringify(reached) + ")");
