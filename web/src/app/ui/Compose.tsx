@@ -130,6 +130,7 @@ import { pickSignatureFor } from "./compose/signature";
 import { nextCompact } from "./overflow";
 import type { CompactState } from "./overflow";
 import { ToolbarIcon } from "./pane/toolbarIcons";
+import { dispatch } from "./keymap";
 import { formatDateTime } from "../format";
 
 /**
@@ -1844,14 +1845,15 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           // check the button beside Send uses (./compose/sendArchive.ts
           // offersSendAndArchive), so the shortcut can never do something the
           // button is not also there to offer.
-          if (ev.key !== "Enter" || !(ev.ctrlKey || ev.metaKey)) return;
-          ev.preventDefault();
-          if (sending || uploading) return;
-          if (ev.shiftKey) {
-            if (canSendAndArchive) void send(undefined, { archive: true });
-            return;
-          }
-          void send();
+          const busy = sending || uploading;
+          dispatch("composer", ev, {
+            send: () => {
+              if (!busy) void send();
+            },
+            sendAndArchive: () => {
+              if (!busy && canSendAndArchive) void send(undefined, { archive: true });
+            },
+          });
         }}
       >
         <FromLine

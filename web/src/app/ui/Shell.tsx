@@ -79,6 +79,7 @@ import { composePlacement as composeFor } from "./compose/placement";
 import { shouldOpenSetup } from "./setup/openSetup";
 import { alreadyOffered, markOffered } from "./setup/setupStorage";
 import { activatesOnEnter } from "./keyTarget";
+import { commandFor, dispatch } from "./keymap";
 
 /** How long the splitter's writes coalesce for (#375 increment 5). A drag
  * fires on every pointermove; without this, dragging across the window would be
@@ -484,8 +485,9 @@ export function Shell({
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
       const list = listKeys.current;
+      const anywhere = commandFor("anywhere", ev)?.command;
 
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+      if (anywhere === "palette") {
         ev.preventDefault();
         list?.openPalette();
         return;
@@ -501,7 +503,7 @@ export function Shell({
       // The key is NOT printed on the toast's button (the sheet is the one
       // place a shortcut is written down, ui/ShortcutsHelp.tsx), and it is the
       // reason the toast is reachable at all without a tab-hunt.
-      if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === "z") {
+      if (anywhere === "undo") {
         if (isTyping(ev.target)) return;
         // Only prevented when something was actually undone: with an empty log
         // the browser's own Ctrl+Z should still reach whatever it would have.
@@ -509,7 +511,7 @@ export function Shell({
         return;
       }
 
-      if (ev.key === "Escape") {
+      if (anywhere === "escape") {
         // A sheet that closed itself on this very keystroke has already
         // navigated; acting again would back out two layers for one press.
         if (consumeEscape()) return;
@@ -576,30 +578,22 @@ export function Shell({
         return;
       }
 
-      switch (ev.key) {
-        case "g":
+      const taken = dispatch("shell", ev, {
+        goto: () => {
           gotoRef.current = true;
-          return;
-        case "c":
-          ev.preventDefault();
-          navigate(withCompose(route, "new"));
-          return;
-        case "u":
-          // Close the reading pane. The same one-layer decision Escape makes,
-          // so `u` and the back button agree too.
+          return false;
+        },
+        compose: () => navigate(withCompose(route, "new")),
+        // Close the reading pane. The same one-layer decision Escape makes, so `u`
+        // and the back button agree too.
+        back: () => {
           if (route.m) leaveTo(withM(route, null));
-          return;
-        case "/":
-          ev.preventDefault();
-          searchRef.current?.focus();
-          return;
-        case "?":
-          ev.preventDefault();
-          navigate({ page: "settings", section: "shortcuts" });
-          return;
-        default:
-          list?.handleVerb(ev);
-      }
+          return false;
+        },
+        search: () => searchRef.current?.focus(),
+        help: () => navigate({ page: "settings", section: "shortcuts" }),
+      });
+      if (!taken) list?.handleVerb(ev);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
