@@ -32,6 +32,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
 - **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown.
 
+### Under the hood
+
+- **Search quality is now measured.** An invented mailbox of 522 messages and 154 searches with known answers shows how well search does, for exact words and for searches by meaning. Nothing changes in your search today. It is there so that a future search by meaning has to prove it helps, and that the searches you already rely on don't get worse.
+
 ## [2.1.0-rc.4] — 2026-12-24
 
 The fourth release candidate for 2.1 fixes replying and forwarding, which 2.1.0-rc.3 broke: the original message no longer overlaps the box you write in. It also makes a few buttons and notices easier to read.

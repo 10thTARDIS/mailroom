@@ -48,4 +48,4 @@ The [user guide](guide/README.md) covers everything in the app and assumes no te
 | [Hostile content](hostile-content.md) | The threat model for reading mail. |
 | [MIME policy](mime-policy.md) | How messages are parsed, and what is refused. |
 | [What providers learn from Junk](provider-junk-feedback.md) | What a move into or out of Junk teaches each mail provider. |
-| [Design review](mailroom-design-review.md), [client design exploration](client-design-exploration.md), [search spike](search-spike.md) | Background: how the design was reached. |
+| [Design review](mailroom-design-review.md), [client design exploration](client-design-exploration.md), [search spike](search-spike.md), [measuring search](search-relevance.md) | Background: how the design was reached, and how search quality is measured. |
