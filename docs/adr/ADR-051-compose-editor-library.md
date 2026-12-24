@@ -2,7 +2,9 @@
 
 **Status:** Accepted (v1.101.0; #82, #83). Amends ADR-015, which it partly
 supersedes (§4). The operator's decisions (2026-11-06): Tiptap 3 (§1), and paste
-keeps formatting, with Mod-Shift-V for plain text (§4).
+keeps formatting, with Mod-Shift-V for plain text (§4). Amended 2026-12-22 (§8,
+#456): replies and forwards no longer rebuild the original; it goes out as it
+arrived, and "Forward as attachment" is added.
 
 ## Context
 
@@ -253,6 +255,90 @@ sanitisation of every saved and sent body.
   shaped fixtures;
 - the plain-text fallback, truncation at a block boundary with the note, `cid:`
   kept and dropped, and encrypted originals unchanged.
+
+### 8. Amendment (2026-12-22): a reply or forward never alters the original (#456)
+
+**The operator's decision (2026-12-22):** a reply or a forward must not change the
+original on its own, because that can make something be missed or left out. Both a
+faithful Forward and a "Forward as attachment" are wanted. This retires §7's quote
+rebuild for replies and forwards. §7 stays the rule for nothing else.
+
+**What §7 did, and why it is wrong for this job.** The quote was parsed into the
+editor's schema, so:
+- every picture loaded from the web was dropped;
+- layout tables were flattened;
+- styles outside the editor's set were removed;
+- the text past a 50,000-character budget was cut.
+
+On commercial mail (bookings, receipts, statements) that leaves bare text. The
+outbound sanitizer then also drops every remote `<img>`. Both are reasonable for text
+the user writes, and wrong for a message the user is passing on.
+
+**The new rule:**
+
+1. **The editor holds only the user's own text.** The original is not loaded into
+   it and cannot be edited there. Below the editor the composer shows the
+   original as a read-only preview, rendered exactly as the reader renders it:
+   in the sandboxed frame, with remote content blocked as in the reader. The
+   composer's preview fetches nothing new.
+2. **The server assembles the message, from the original's own bytes.** The
+   draft names the original (`quoteOf`: the email id, plus `reply` or `forward`).
+   On save and on send, the server builds the body:
+   - the user's HTML (outbound-sanitized as today);
+   - the attribution line ("On {date}, {name} wrote:" for a reply, the usual
+     "Forwarded message" header block for a forward);
+   - then the original's HTML part, inside a marked wrapper
+     (`<div data-mailroom-original>`, `<blockquote>` for a reply).
+
+   The original never round-trips through the browser. On resume, the client
+   splits the draft at the marker: the user's part goes to the editor, and the
+   original goes to the preview.
+3. **What the original keeps, and what is removed.** The original passes through a
+   third sanitizer policy, **forwarded-original**. It is the reader's
+   element, attribute and CSS rules, with two differences from outbound:
+   - **remote `<img>` sources are kept as written**, so they load in the
+     recipient's mail app. Mailroom never fetches them, and the user's own
+     privacy does not change. A tracking pixel in the original is kept: it is the
+     original sender's, and removing it would be an alteration;
+   - **`<style>` blocks and inline styles** pass the reader's CSS allowlist, not
+     the editor's narrower one.
+
+   Active content is removed exactly as on the read path: scripts, event
+   handlers, `javascript:` and similar schemes, forms, frames, `<base>`, meta
+   refresh, and CSS expressions or `url()` other than an `https` image. The
+   original's styles are scoped to its wrapper, so they cannot change the user's
+   own text. The original's layout cannot leave its wrapper, and the assembled
+   message is re-parsed and checked before it is saved or sent. If the original
+   cannot be sent exactly, Mailroom asks before sending it as plain text, and
+   offers Forward as attachment. **`cid:`
+   pictures** are carried as inline parts copied from the original by the
+   server, with no client-side byte cap.
+4. **No cut.** There is no text or element budget on the original. If the whole
+   message would exceed the server's size limit, the send is refused with a
+   plain explanation, and "Forward as attachment" is offered instead.
+5. **The plain-text alternative** is the user's text, then the original's own
+   `text/plain` part when it has one, `>`-quoted for a reply, else the reader's
+   text rendering of its HTML.
+6. **The user may remove the whole original** ("Remove the original"), an explicit
+   choice. They may not edit inside it.
+7. **Forward as attachment** attaches the original as `message/rfc822`:
+   unchanged, except that a Bcc header (present only on the user's own sent copy)
+   is removed, as for any outgoing message. Otherwise the same bytes as View
+   source, copied by the server from the original's blob, with the user's text as
+   the body.
+8. **Encrypted originals** keep ADR-037's rules: a decrypted body is never
+   persisted. A reply or forward of an encrypted message keeps today's behavior
+   (an escaped plain-text quote, built client-side and never stored decrypted),
+   until a decision is made on encrypting the outgoing copy.
+
+**Tests that must exist:**
+- An assembly test on the SMTP sink, with a fixture built from nested layout tables,
+  remote and `cid:` pictures, a `<style>` block and inline styles: everything arrives
+  intact.
+- A negative control: a hostile original (script, handlers, a form, an iframe,
+  `<base>`, `javascript:` and CSS `expression()`) arrives with all of it removed.
+- The resume split.
+- Forward as attachment's bytes, byte-identical to the stored blob.
 
 ## Consequences
 

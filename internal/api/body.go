@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"mailroom/internal/attachrisk"
+	"mailroom/internal/compose"
 	"mailroom/internal/ical"
 	"mailroom/internal/mdn"
 	"mailroom/internal/mime"
@@ -68,6 +69,9 @@ var rawProperties = map[string]bool{
 	// Disposition-Notification-To after the RFC's checks, which needs the
 	// Return-Path and the MIME shape as well as that header: bytes only.
 	"receiptRequest": true,
+	// quoteOf (urn:mailroom:compose, #456): the original a draft quotes, read from
+	// the draft's own stored header (compose.QuoteOfHeader).
+	"quoteOf": true,
 	// linkFindings (urn:mailroom:linkwarnings, #318, ADR-063): the http(s) links
 	// of the text bodies, each with its signals. Computed from the bytes at
 	// read time and never stored.
@@ -172,6 +176,8 @@ type bodyArgs struct {
 	// wantReceipt asks buildEmailBody to check for a read-receipt request
 	// (RFC 8098). Set by loadBodies from the requested properties; UNEXPORTED.
 	wantReceipt bool
+	// wantQuoteOf asks buildEmailBody to read the draft's quoteOf header (#456).
+	wantQuoteOf bool
 	// links is link analysis for this message (#318), built by loadBodies from
 	// server configuration. UNEXPORTED: GuardLinks above is the only part of it a
 	// request chooses, and a request cannot choose the checker or the levels.
@@ -289,6 +295,10 @@ type emailBody struct {
 	receiptRequest    mdn.Request
 	hasReceiptRequest bool
 
+	// quoteOf is the original a draft quotes (#456); nil when the message names
+	// none or the client did not ask.
+	quoteOf *quoteOfRef
+
 	// encrypted is whether the stored message is RFC 3156 multipart/encrypted
 	// (#47 6b). decrypted is nil when no decryption was attempted (not
 	// encrypted, or no body property asked for), true when the body above was
@@ -380,6 +390,9 @@ func buildEmailBody(raw []byte, contentHash []byte, args bodyArgs) *emailBody {
 		fromFields:     parsed.Header.FieldCount("From"),
 	}
 	b.smime = smimeFor(parsed.Structure, nodes)
+	if args.wantQuoteOf {
+		b.quoteOf = parseQuoteOfHeader(parsed.Header.Get(compose.QuoteOfHeader))
+	}
 	if args.wantReceipt {
 		b.receiptRequest, b.hasReceiptRequest = mdn.DetectRequest(parsed)
 	}

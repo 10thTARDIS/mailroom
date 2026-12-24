@@ -30,7 +30,7 @@
 /** The subset of `ComposeIntent["kind"]` this decision needs — not imported
  * from Compose.tsx to avoid a value/type import back into the component this
  * module is extracted from. */
-export type ComposeIntentKind = "new" | "reply" | "replyAll" | "forward" | "draft";
+export type ComposeIntentKind = "new" | "reply" | "replyAll" | "forward" | "forwardAttached" | "draft";
 
 /**
  * Whether the message being answered is IN THE INBOX, as the client sees it
@@ -62,7 +62,7 @@ export function parentInInbox(
  * the user has already filed.
  */
 export function offersSendAndArchive(kind: ComposeIntentKind, parentInInbox: boolean): boolean {
-  return parentInInbox && (kind === "reply" || kind === "replyAll" || kind === "forward");
+  return parentInInbox && (kind === "reply" || kind === "replyAll" || kind === "forward" || kind === "forwardAttached");
 }
 
 /** What the send asks the server to archive once it has gone: the parent, when

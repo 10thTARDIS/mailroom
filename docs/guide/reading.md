@@ -3,7 +3,7 @@
 
 What Mailroom does to protect you when you open a message, and what you can decide yourself.
 
-**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [The sender card](#the-sender-card) · [Attachments](#attachments) · [View the source](#view-the-source)
+**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [Read receipts](#read-receipts) · [The sender card](#the-sender-card) · [Attachments](#attachments) · [View the source](#view-the-source)
 
 ![Reading a message in the dark theme, with a warning that the sender claims your own domain](../images/reading-dark.png)
 
@@ -59,6 +59,17 @@ Mailroom checks whether a message really came from who it claims. A warning appe
 | "Verified by Mailroom (DKIM, …)" | Your provider did not check, so Mailroom did, and it matched. | None needed. |
 
 Messages with a warning are never sorted into an area by [learned sorting](sorting.md#learned-sorting).
+
+## Read receipts
+
+Some senders ask to be told when you open their message. A read receipt tells them you did, so Mailroom never sends one by itself.
+
+- **Choose what happens:** Settings → **Privacy and security** → **Senders**, under **Reading and safety**. Or search Settings for "read receipt".
+  - **Never** (the default): no question, and nothing is sent.
+  - **Ask me each time:** a message that asks shows "Sender asked for a read receipt" with **Send** and **Don't send**. Nothing is sent until you press **Send**, and either answer stops the question on every device.
+- **Never offered** for junk, trashed messages, or a request that looks suspicious (a receipt address that isn't the sender's).
+- **The choice is kept in this browser.** Set it on each device you use.
+- **Asking for one:** the composer has **Request a read receipt**, off for every new message. When the recipient's mail app answers, the sent message shows who read it and when.
 
 ## The sender card
 

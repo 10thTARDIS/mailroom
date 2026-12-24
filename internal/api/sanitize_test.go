@@ -985,7 +985,7 @@ func TestEventHandlersAreStrippedByTheirOwnRule(t *testing.T) {
 		{Key: "OnError", Val: "alert(2)"}, // case is normalized before the check
 		{Key: "onmouseover", Val: "alert(3)"},
 		{Key: "title", Val: "a tooltip"},
-	}, false, nil, nil)
+	}, modeRead, nil, nil)
 	if attrValue(got, "title") != "a tooltip" {
 		t.Errorf("sanitizeAttrs dropped `title` too — an allowlist that drops everything "+
 			"is not a passing test, it is a broken renderer: %v", got)
@@ -1011,7 +1011,7 @@ func TestEventHandlersAreStrippedByTheirOwnRule(t *testing.T) {
 	got = sanitizeAttrs("div", []html.Attribute{
 		{Key: "onclick", Val: "alert(1)"},
 		{Key: "title", Val: "a tooltip"},
-	}, false, nil, nil)
+	}, modeRead, nil, nil)
 	if attrValue(got, "onclick") != "" {
 		t.Errorf("with `onclick` on the attribute ALLOWLIST, sanitizeAttrs kept it: %v\n"+
 			"That means the explicit `strings.HasPrefix(key, \"on\")` rule in sanitizeAttrs is "+

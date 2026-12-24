@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,13 +89,27 @@ func draftCanonical(c emailCreate) []byte {
 		Text        string      `json:"text"`
 		HTML        string      `json:"html"`
 		Attachments [][5]string `json:"attachments"`
+		// QuoteOf changes the assembled bytes (the original's text and pictures
+		// follow the user's own), so two creates that differ only here are two
+		// drafts (#456).
+		QuoteOf [5]string `json:"quoteOf"`
 	}{
-		V: 2, From: addrs(c.From), To: addrs(c.To), Cc: addrs(c.Cc), Bcc: addrs(c.Bcc),
+		V: 4, From: addrs(c.From), To: addrs(c.To), Cc: addrs(c.Cc), Bcc: addrs(c.Bcc),
 		Subject: strings.TrimSpace(c.Subject), InReplyTo: firstMsgID(c.InReplyTo), References: trimMsgIDs(c.References),
 		Text: text(bodyText(c.BodyValues, c.TextBody)), HTML: text(bodyText(c.BodyValues, c.HTMLBody)),
-		Attachments: atts,
+		Attachments: atts, QuoteOf: quoteFingerprint(c.QuoteOf),
 	})
 	return b
+}
+
+// quoteFingerprint is the quoteOf part of a draft's fingerprint: the original's
+// id, the kind, and the attribution lines (joined, since they change the bytes).
+func quoteFingerprint(q *quoteOfReq) [5]string {
+	if q == nil {
+		return [5]string{}
+	}
+	attr, _ := json.Marshal(q.Attribution)
+	return [5]string{"1", strings.TrimSpace(q.EmailID), strings.TrimSpace(q.Kind), string(attr), strconv.FormatBool(q.AcceptPlain)}
 }
 
 // keyDraftRefusal is why a key may not replace or discard a message, in words
@@ -152,6 +167,11 @@ func (a *API) keyCreateDraft(ctx context.Context, tx *store.UserTx, userID ulid.
 	var c emailCreate
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return nil, ulid.ULID{}, &SetError{Type: setInvalidProps, Description: err.Error()}, nil
+	}
+	// ⚠ FIRST, BEFORE ANYTHING READS ANYTHING: a key never quotes a message
+	// (quoteOfRefusedToKey), so no path below can reach the original.
+	if serr := quoteOfRefusedToKey(ctx, c.QuoteOf); serr != nil {
+		return nil, ulid.ULID{}, serr, nil
 	}
 	// The caller (emailSet) holds the key's draft lock from the top of its
 	// transaction to the commit: a racing identical create waits for this one

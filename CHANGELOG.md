@@ -22,6 +22,32 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Read receipts no longer pile up in your Inbox.** When someone's confirmed read receipt arrives for a message you sent, Mailroom shows it on that message and files the receipt itself under Archive. Receipts that Mailroom can't confirm, or that don't match a message you sent, stay in your Inbox so you can see them. Nothing is deleted from your mail provider.
 - **Teach your provider what is junk, even when it only learns from folders.** Some providers, Fastmail for one, ignore a move into or out of Junk and learn only from folders you name for it. In Settings, under Accounts, choose a **Folder for Mark as junk** and a **Folder for Not junk** for that account. Once both are set, Mark as junk and Not junk also copy the message into the matching folder, while the message itself moves exactly as before. If a copy fails, it shows under Stuck changes with Retry and Dismiss. Mail moved by your rules, assistants or blocks is never copied, and nothing is set up unless you choose both folders. Mailroom never creates the folders for you; on Fastmail it offers a folder named "learn as spam" or "learn as not spam" as the starting choice if you already have one. <!-- wording-ok: a provider's own folder or quoted help title -->
 
+### Fixes
+
+- **You can write in a reply or forward again.** In 2.1.0-rc.3 the original message and the box you type in were drawn over each other, so you couldn't see what you were writing or use the buttons above the original. The box now keeps its own space above the original, and grows as you write.
+- **Nothing shows below the Send bar.** The message behind it used to reappear in a thin strip along the bottom edge.
+- **A new message in a short window** no longer has its attachment area drawn over the text. The form scrolls instead.
+- **The notice that images from the web were blocked** now has stronger contrast, so it is easier to read. Its buttons now match the rest of the app, as do a few in the saved search, snippet and unsubscribe panels.
+- **Buttons that delete something or release a held attachment** are red again outside Settings.
+
+## [2.1.0-rc.3] — 2026-12-22
+
+The third release candidate for 2.1 makes replies and forwards keep the original message exactly as it arrived, so nothing in it is lost or changed on the way, and adds **Forward as attachment**.
+
+### Fixes
+
+- **Replies and forwards keep the original exactly as it arrived.** Forwarding a booking, receipt or statement used to lose its layout and its pictures from the web, and cut long messages. Now the original is shown read-only below your own text and added to the message as it came: tables, styles and pictures intact, nothing cut, with scripts and other active content removed. **Remove the original** sends only your words. Encrypted messages are quoted as before.
+- **Forward as attachment.** The message's **More** menu (and `Shift+F`) now has **Forward as attachment**. It attaches the original unchanged as a `.eml` file, so the recipient gets it exactly as you received it, with its layout and pictures intact.
+
+## [2.1.0-rc.2] — 2026-12-22
+
+The second release candidate for 2.1 fixes what the first one's retest found: **Not important** now works on every message above the line, and the reason under a message's area is the right way round again. The user guide also now says where to find the read-receipt setting.
+
+### Fixes
+
+- **Not important works on every message above the line.** It did nothing on mail scored just above your own line, and on mail with no score yet. Both buttons now judge a message by where the Inbox shows it: your own placement first, then its score against your line.
+- **The reason a message is in its area is right again.** The message pane says why a message is in its area. Mail that Mailroom sorted by what it is now says **by type**, and mail that Day-one setup placed says **by Day-one setup**. In 2.1.0-rc.1 the two were swapped.
+
 ### Under the hood
 
 - **A guide for translators.** `docs/translating.md` explains how to add a language to the app, how plurals and parameters work, and what a reviewer checks.

@@ -163,7 +163,7 @@ func urlScheme(raw string) string {
 // checked claim instead of a comment.
 func MeasureHTMLRemoteImages(in string) (string, []RemoteImage) {
 	st := newCSSStats()
-	out := sanitizeFragment(in, false, st, nil)
+	out := sanitizeFragment(in, modeRead, st, nil)
 	return out, st.RemoteImages
 }
 
@@ -175,7 +175,7 @@ func MeasureHTMLRemoteImages(in string) (string, []RemoteImage) {
 // against SanitizeHTML on the same inputs.
 func MeasureHTMLImages(in string) (string, []RemoteImage, SilentImageForms) {
 	st := newCSSStats()
-	out := sanitizeFragment(in, false, st, nil)
+	out := sanitizeFragment(in, modeRead, st, nil)
 	return out, st.RemoteImages, st.Silent
 }
 

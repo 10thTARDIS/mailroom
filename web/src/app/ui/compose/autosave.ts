@@ -47,6 +47,11 @@ export interface DraftSnapshot {
   /** The blob ids of the attachments, in order. Ids rather than objects: the
    * name and size cannot change without the id changing. */
   attachmentIds: readonly string[];
+  /** Whether the draft quotes an original (ADR-051 section 8): removing it is a
+   * change worth saving. */
+  quoted?: boolean;
+  /** The user chose to send the original as plain text (#456). */
+  plainOk?: boolean;
 }
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
@@ -72,7 +77,9 @@ export function draftDirty(prev: DraftSnapshot | null, next: DraftSnapshot): boo
     sameList(prev.to, next.to) &&
     sameList(prev.cc, next.cc) &&
     sameList(prev.bcc, next.bcc) &&
-    sameList(prev.attachmentIds, next.attachmentIds)
+    sameList(prev.attachmentIds, next.attachmentIds) &&
+    (prev.quoted ?? false) === (next.quoted ?? false) &&
+    (prev.plainOk ?? false) === (next.plainOk ?? false)
   );
 }
 

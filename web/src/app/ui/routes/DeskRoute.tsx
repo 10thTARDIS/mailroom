@@ -607,6 +607,7 @@ export function DeskRoute(): JSX.Element {
     replyTo,
     replyAllTo,
     forwardOn,
+    forwardAsAttachment,
   } = useListVerbs({
     ids,
     openId,
@@ -1173,6 +1174,15 @@ export function DeskRoute(): JSX.Element {
           }
           return true;
         }
+        case "F": {
+          // Forward as attachment (#456), Shift+F beside Forward's `f`.
+          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+          if (target) {
+            ev.preventDefault();
+            forwardAsAttachment(target);
+          }
+          return true;
+        }
         case "l":
           ev.preventDefault();
           setLabelMenuOpen(true);
@@ -1223,6 +1233,7 @@ export function DeskRoute(): JSX.Element {
       replyTo,
       replyAllTo,
       forwardOn,
+      forwardAsAttachment,
       toggleSelect,
       doArchive,
       doMarkJunk,
@@ -1715,6 +1726,7 @@ export function DeskRoute(): JSX.Element {
               onReply={() => replyTo(open)}
               onReplyAll={() => replyAllTo(open)}
               onForward={() => forwardOn(open)}
+              onForwardAsAttachment={() => forwardAsAttachment(open)}
               onArchive={() => void doArchive(open.id)}
               onNotJunk={() => void doNotJunk(open.id)}
               onMarkJunk={() => void doMarkJunk(open.id)}

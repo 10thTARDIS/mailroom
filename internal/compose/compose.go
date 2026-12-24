@@ -99,6 +99,44 @@ var (
 // can map it without importing the store's error directly.
 var ErrNotVerified = store.ErrFromNotVerified
 
+// ErrQuoteNeedsPlainConsent is returned by PlanSubmit for a draft whose quoted
+// original could not be sent exactly as it arrived and was quoted as plain text
+// (QuoteOfPlain), which the user has not accepted (#456). A reply or forward must
+// never alter the original on its own, so nothing is sent until they choose.
+var ErrQuoteNeedsPlainConsent = errors.New("compose: the original can't be sent exactly as it arrived")
+
+// Values after "<emailId> <kind>" in QuoteOfHeader: the original was quoted as
+// escaped plain text because it could not be sent as HTML exactly. "plain" is
+// unaccepted; "plain-accepted" is the user's explicit choice.
+const (
+	QuoteOfPlain         = "plain"
+	QuoteOfPlainAccepted = "plain-accepted"
+)
+
+// QuotePlainValue is the QuoteOfHeader suffix for a plain-text fallback.
+func QuotePlainValue(accepted bool) string {
+	if accepted {
+		return QuoteOfPlainAccepted
+	}
+	return QuoteOfPlain
+}
+
+// QuoteNeedsConsent reports whether a stored draft quotes its original as plain
+// text and the user has not accepted that.
+func QuoteNeedsConsent(raw []byte) bool {
+	fields, _ := mime.SplitHeaderFields(raw, 1<<20)
+	for _, f := range fields {
+		if !strings.EqualFold(f.Name, QuoteOfHeader) {
+			continue
+		}
+		parts := strings.Fields(f.Raw)
+		if len(parts) >= 3 && parts[2] == QuoteOfPlain {
+			return true
+		}
+	}
+	return false
+}
+
 // ErrNotADraft is returned when a submission targets a message that is not a
 // draft. Sending an arbitrary message out of the archive is not a send — it is
 // a resend, and it is not what any client means by EmailSubmission/set.
@@ -169,6 +207,10 @@ type DraftRequest struct {
 	// rather than left to be rediscovered. internal/api/draft.go never sets it,
 	// and TestJMAPDraftPathNeverKeepsTheMessageID keeps it that way.
 	KeepMessageID string
+
+	// QuoteOf is the "<emailId> <kind>" a reply or forward draft quotes (#456),
+	// stored in the draft's QuoteOfHeader field.
+	QuoteOf string
 
 	// Attachments are the parts to attach, already RESOLVED to their bytes by
 	// the caller (internal/api resolves each JMAP blobId to bytes it has proven
@@ -299,6 +341,7 @@ func (c *Composer) SaveDraft(ctx context.Context, tx *store.UserTx, userID ulid.
 		Attachments: req.Attachments,
 		Calendar:    req.Calendar,
 		Receipt:     req.Receipt,
+		QuoteOf:     req.QuoteOf,
 
 		RequestReceipt: req.RequestReceipt,
 	})
@@ -608,6 +651,11 @@ func (c *Composer) PlanSubmit(ctx context.Context, tx *store.UserTx, userID ulid
 	env := ParseEnvelope(raw)
 	if env.From == "" {
 		return PlannedSubmit{}, errors.New("compose: the message has no From address")
+	}
+	// ⚠ NO SILENT ALTERATION ON SEND (#456): a draft that quotes its original as
+	// plain text, which the user has not accepted, is not sent.
+	if QuoteNeedsConsent(raw) {
+		return PlannedSubmit{}, ErrQuoteNeedsPlainConsent
 	}
 
 	si, err := tx.ResolveSendIdentity(ctx, env.From)

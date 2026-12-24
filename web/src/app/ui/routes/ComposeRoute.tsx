@@ -106,7 +106,9 @@ function ComposeForRef({
           ? composeRef.replyAll
           : "forward" in composeRef
             ? composeRef.forward
-            : latestRevision(state.draftSuccessors, composeRef.draft)
+            : "forwardAttached" in composeRef
+              ? composeRef.forwardAttached
+              : latestRevision(state.draftSuccessors, composeRef.draft)
       : null,
   );
 
@@ -234,6 +236,7 @@ function ComposeForRef({
     if ("reply" in composeRef) return { kind: "reply", parent: subject };
     if ("replyAll" in composeRef) return { kind: "replyAll", parent: subject };
     if ("forward" in composeRef) return { kind: "forward", parent: subject };
+    if ("forwardAttached" in composeRef) return { kind: "forwardAttached", parent: subject };
     return { kind: "draft", draft: subject };
   }, [composeRef, subject]);
 
@@ -255,7 +258,8 @@ function ComposeForRef({
         <section className={`compose compose-${placement}`}>
           <p className="compose-loading">
             {t(
-              typeof composeRef === "object" && "forward" in composeRef
+              typeof composeRef === "object" &&
+                ("forward" in composeRef || "forwardAttached" in composeRef)
                 ? "compose.missingForward"
                 : "compose.missing",
             )}

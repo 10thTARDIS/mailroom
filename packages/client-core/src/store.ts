@@ -846,9 +846,19 @@ export class MailStore {
       // it. If the model keeps disagreeing the override stays, and that is the
       // honest outcome: the user said otherwise, and they should keep seeing
       // what they said rather than have it silently reverted.
+      // Retired against the user's placement (lineSide) when the server sent it:
+      // Triage/correct sets it, so a matching lineSide is the server confirming
+      // this correction. isImportant (the score at a fixed 0.6) is only the
+      // fallback for a server that did not send lineSide; it can agree with the
+      // override while the message still sits on the other side of the user's
+      // line, which would drop the override too early.
       let important = ov.important;
-      if (important !== undefined && (e.isImportant ?? false) === important) {
-        important = undefined;
+      if (important !== undefined) {
+        const confirmed =
+          e.lineSide !== undefined
+            ? e.lineSide === (important ? "surface" : "drawer")
+            : (e.isImportant ?? false) === important;
+        if (confirmed) important = undefined;
       }
 
       // `answered` is NOT retired here. Every other intent in this overlay can
@@ -1435,6 +1445,9 @@ export function effectiveEmail(state: MailState, id: Id): EffectiveEmail | null 
     // Cleared the moment it is snoozed again — it is away, not back.
     returnedAt: ov?.snoozedUntil ? null : e.returnedAt ?? null,
     isImportant: ov?.important ?? e.isImportant ?? false,
+    // An in-flight importance correction is the user's placement until the
+    // server confirms it, so the verbs read it as a lineSide (importanceSide).
+    lineSide: ov?.important === undefined ? e.lineSide ?? null : ov.important ? "surface" : "drawer",
     suggestions,
     topConfidence: suggestions.length > 0 ? (suggestions[0] as SuggestedLabel).confidence : null,
     labelKeywords: labelAtoms,
