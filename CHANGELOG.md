@@ -12,6 +12,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### What's new
 
+- **Activity and Signed-in devices follow your language.** Both pages now describe each browser, app and device in the language you chose, where a few phrases used to be English whatever you picked. Phones and computers are named the way their makers write them, "iOS" instead of "ios", and an app that gave no name for its device now shows as being on "an unnamed device". Apps made for earlier versions keep working as they did.
+
 - **The categories have new names.** Mailroom's categories are now called Personal, Social, Promotional, Notifications and Forums, so they no longer share names with your Inbox areas. Your areas keep their names.
 
 - **Bundles.** A bundle is an area that shows one row for each sender or mailing list instead of one row for each message, with the unread count and the newest subject. Under each row, **Mark all read**, **Archive all** and **Unsubscribe** are buttons you can see, and Undo takes back the first two. Unsubscribe still asks before it does anything. Open any message and choose **Bundle mail like this** to pick a bundle or make one, then Mailroom asks whether to move that sender's earlier messages too, with the exact count. **Stop bundling** takes a sender back out. In Settings, under **Areas and drawers**, you can show an area as a bundle or as a list, turn **Notify me** on for a bundle (it is off by default), and see and remove each bundle's senders.

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:devices
 stability: stable
-revision: 1
+revision: 2
 ---
 # Signed-in devices (`urn:mailroom:devices`)
 
@@ -17,6 +17,7 @@ beyond `revision` and `stability`.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.2.0 | `browser`, `system` and `deviceUnnamed` on SignedInDevice: the facts behind `description`, so a client can say them in the reader's language. |
 
 ## Capability object
 
@@ -26,7 +27,7 @@ beyond `revision` and `stability`.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:devices": { "revision": 1, "stability": "stable" }
+"urn:mailroom:devices": { "revision": 2, "stability": "stable" }
 ```
 
 ## Methods
@@ -71,10 +72,12 @@ one and must never end one).
   "list": [
     { "id": "01J0EXAMPLESESSION000001", "description": "Firefox on Linux",
       "createdAt": "2026-02-01T08:00:00Z", "lastSeenAt": "2026-03-01T09:30:00Z",
-      "lastAddr": "192.0.2.10", "isCurrent": true, "kind": "browser", "expired": false },
+      "lastAddr": "192.0.2.10", "isCurrent": true, "kind": "browser", "expired": false,
+      "browser": "Firefox", "system": "Linux" },
     { "id": "01J0EXAMPLESESSION000002", "description": "Example Mail App on Example phone",
       "createdAt": "2026-02-10T18:00:00Z", "lastSeenAt": "2026-03-01T07:00:00Z",
       "lastAddr": "192.0.2.20", "isCurrent": false, "kind": "app", "expired": false,
+      "browser": null, "system": null,
       "clientName": "Example Mail App", "clientHost": "app.example.com",
       "deviceName": "Example phone", "platform": "ios" }
   ],
@@ -177,6 +180,7 @@ signed in").
   "device": { "id": "01J0EXAMPLESESSION000002", "description": "Example Mail App on Example phone",
               "createdAt": "2026-02-10T18:00:00Z", "lastSeenAt": "2026-03-01T07:00:00Z",
               "lastAddr": "192.0.2.20", "isCurrent": true, "kind": "app", "expired": false,
+              "browser": null, "system": null,
               "clientName": "Example Mail App", "clientHost": "app.example.com",
               "deviceName": "Example phone", "platform": "ios" }
 }, "c2"]
@@ -189,7 +193,7 @@ signed in").
 | Property | Type | Description |
 |---|---|---|
 | `id` | String | The session id. |
-| `description` | String | For a browser, "Browser on System" derived from its user agent, such as "Firefox on Linux" ("Unknown browser" when none is recognized); the raw user agent is never returned. For an app, "`clientName` on `deviceName`". |
+| `description` | String | For a browser, "Browser on System" derived from its user agent, such as "Firefox on Linux" ("Unknown browser" when none is recognized); the raw user agent is never returned. For an app, "`clientName` on `deviceName`". Always English: a client that shows other languages composes its own words from the properties below. |
 | `createdAt` | UTCDate | When the device signed in. |
 | `lastSeenAt` | UTCDate | When it was last seen. |
 | `lastAddr` | String | The last network address it was seen from (may be empty). |
@@ -198,8 +202,11 @@ signed in").
 | `expired` | Boolean | True for an app whose newest refresh token has expired: listed, but refused if it calls. Always false for a browser. |
 | `clientName` | String | App only: the app's name, as it supplied it (text, never markup). Absent for a browser. |
 | `clientHost` | String | App only: the host of the app's published metadata document. Absent for a browser. |
-| `deviceName` | String | App only: the device's name, as the app supplied it. Absent for a browser. |
+| `deviceName` | String | App only: the device's name, as the app supplied it, or "Unnamed device" when it gave none (see `deviceUnnamed`). Absent for a browser. |
+| `deviceUnnamed` | Boolean | App only: true when the app gave no device name. Absent otherwise. Added in revision 2. |
 | `platform` | String | App only: the platform. Absent for a browser. |
+| `browser` | String\|null | The browser's product name, such as "Firefox". `null` when none is recognized, and for an app. Added in revision 2. |
+| `system` | String\|null | The system's product name, such as "Linux". `null` when it or the browser is not recognized, and for an app. Added in revision 2. |
 
 ## Vocabularies
 

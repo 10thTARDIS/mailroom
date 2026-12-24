@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:activity
 stability: stable
-revision: 1
+revision: 2
 ---
 # Activity (`urn:mailroom:activity`)
 
@@ -18,6 +18,7 @@ content.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.2.0 | `deviceKind`, `browser`, `system`, `deviceName` and `senderMissing` on ActivityEntry: the facts behind `device` and `keyName`, so a client can say them in the reader's language. |
 
 ## Capability object
 
@@ -32,7 +33,7 @@ content.
 ```json
 "urn:mailroom:activity": {
   "sources": ["ai_tool", "decryption", "purge", "session", "bulk"],
-  "defaultLimit": 50, "maxLimit": 100, "revision": 1, "stability": "stable"
+  "defaultLimit": 50, "maxLimit": 100, "revision": 2, "stability": "stable"
 }
 ```
 
@@ -90,11 +91,14 @@ detection). A refused key call is itself audited.
     { "id": "ai_tool:01J0EXAMPLEEVENT00000001", "kind": "ai_tool", "source": "ai_tool",
       "at": "2026-03-01T10:15:00Z", "outcome": "denied", "keyName": "Example script",
       "method": "Email/set", "reason": "scope", "purpose": null, "fingerprint": null,
-      "device": null, "count": null,
+      "device": null, "deviceKind": null, "browser": null, "system": null,
+      "deviceName": null, "senderMissing": false, "count": null,
       "object": { "type": "ApiKey", "id": "01J0EXAMPLEKEY0000000001", "exists": true } },
     { "id": "sign_in:01J0EXAMPLESESSION000001", "kind": "sign_in", "source": "session",
       "at": "2026-03-01T09:00:00Z", "outcome": null, "keyName": null, "method": null,
       "reason": null, "purpose": null, "fingerprint": null, "device": "Firefox on Linux",
+      "deviceKind": "browser", "browser": "Firefox", "system": "Linux",
+      "deviceName": null, "senderMissing": false,
       "count": null, "object": null }
   ],
   "next": "ZXhhbXBsZS1jdXJzb3I",
@@ -114,12 +118,17 @@ detection). A refused key call is itself audited.
 | `source` | String | The filter group of the kind. Empty for an unknown kind. |
 | `at` | UTCDate | When it happened. |
 | `outcome` | String\|null | What happened; its values depend on `kind`. |
-| `keyName` | String\|null | The AI key's name; for `app_device` the app's name; for `learned_sender` the sender, or "a sender" when gone; for `rule_apply` the rule's name. `null` when the key or rule no longer exists. |
+| `keyName` | String\|null | The AI key's name; for `app_device` the app's name; for `learned_sender` the sender, or the English words "a sender" when gone (see `senderMissing`); for `rule_apply` the rule's name. `null` when the key or rule no longer exists. |
 | `method` | String\|null | For `ai_tool` the JMAP method called; for `ai_key` the audit action; for `app_device` the platform; for `learned_sender` the scope. |
 | `reason` | String\|null | For a refused `ai_tool` call, why, from the server's fixed list (see Vocabularies). Always `null` for `app_device`. |
 | `purpose` | String\|null | For `decryption`: `body` or `attachment`. |
 | `fingerprint` | String\|null | For `decryption`: the decrypting key's primary fingerprint. |
-| `device` | String\|null | For sessions, a description such as "Firefox on Linux" (the raw user agent is never returned); for `app_device` "App on Device" in the app's own words, or "an app" when its session is gone. |
+| `device` | String\|null | For sessions, a description such as "Firefox on Linux" (the raw user agent is never returned); for `app_device` "App on Device" in the app's own words, or "an app" when its session is gone. Always English: a client that shows other languages composes its own words from the next four properties and `keyName`. |
+| `deviceKind` | String\|null | `browser` for `sign_in` and `sign_out`, `app` for `app_device`, else `null`. Added in revision 2. |
+| `browser` | String\|null | For a browser, its product name, such as "Firefox"; `null` when none is recognized. Added in revision 2. |
+| `system` | String\|null | For a browser, its system's product name, such as "Linux"; `null` when it or the browser is not recognized. Added in revision 2. |
+| `deviceName` | String\|null | For an app, the name it gave the device; `null` when it gave none, or when its session is gone (`keyName` is then `null` too). Added in revision 2. |
+| `senderMissing` | Boolean | True for a `learned_sender` entry whose sender is no longer on record. Added in revision 2. |
 | `count` | Number\|null | How many things a bulk action touched; `null` when not recorded. |
 | `object` | Object\|null | What the entry concerns: `{ "type": String, "id": String, "exists": Boolean }`. `exists` is true only when the object is still there to link to. `null` when nothing. |
 

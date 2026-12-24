@@ -127,6 +127,12 @@ var capabilityRevision = map[string]int{
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
 	// and learnFolderSuggestions, junk feedback through learning folders (2.2.0).
 	capAccounts: 2,
+	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
+	// description (2.2.0).
+	capDevices: 2,
+	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
+	// the facts behind device and keyName (2.2.0).
+	capActivity: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability

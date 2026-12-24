@@ -16,6 +16,7 @@ import type { JSX } from "react";
 
 import { setLocale, t, tCount } from "./i18n";
 import { isPseudo } from "./pseudoLocale";
+import { plainTextNodes } from "./pseudoLocale.testdata";
 import { ShortcutsHelp } from "./ui/ShortcutsHelp";
 
 let host: HTMLDivElement;
@@ -31,18 +32,6 @@ afterEach(() => {
   host.remove();
   setLocale("en");
 });
-
-/** Every visible text node under `el` that did not go through the pseudo transform. */
-function plainTextNodes(el: HTMLElement): string[] {
-  const out: string[] = [];
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const text = (n.textContent ?? "").trim();
-    // Key caps name physical keys ("Shift", "j"); they are not words the catalog owns.
-    if (text && !n.parentElement?.closest("kbd") && !isPseudo(text)) out.push(text);
-  }
-  return out;
-}
 
 function Clean(): JSX.Element {
   return (

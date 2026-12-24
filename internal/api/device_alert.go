@@ -54,13 +54,16 @@ type deviceAlertText struct {
 
 // deviceAlertWords is one alert's words in loc's language. The words are the
 // catalog's "server.deviceAlert.*" keys (web/src/app/locales/en.ts); the device
-// name is quoted and never reaches a subject or title.
+// name is quoted, never reaches a subject or title, and is left out when the app
+// gave none.
 func deviceAlertWords(loc servertext.Locale, action string, n store.DeviceNames, found bool) deviceAlertText {
 	app := loc.T("server.deviceAlert.anApp")
 	device := ""
 	if found {
 		app = n.ClientName
-		device = loc.T("server.deviceAlert.deviceClause", "name", fmt.Sprintf("%q", n.DeviceName))
+		if n.DeviceName != "" {
+			device = loc.T("server.deviceAlert.deviceClause", "name", fmt.Sprintf("%q", n.DeviceName))
+		}
 	}
 	check := "\n\n" + loc.T("server.deviceAlert.check")
 	subject := func(key string) string {

@@ -48,13 +48,14 @@ const (
 	// learned sorting. Shown in the bulk-actions group: it is the user's own
 	// change to how their mail is sorted. The entry's KeyName is the sender, read
 	// through app.learned_sender_events (never from the audit row, which survives
-	// a hard delete), or "a sender" when that row is gone.
+	// a hard delete), or empty when that row is gone.
 	ActivityKindLearnedSender = "learned_sender"
 	// ActivityKindAppDevice: a first-party app device (ADR-061 section 5)
 	// signed in, signed out, had a refresh token reused or a code replayed, or
 	// was refused by the identity provider. Read from the Device audit rows.
 	// outcome is the audit action, key_name the app's name and reason the
-	// device's name (both the app's own words, cleaned when stored), method
+	// device's name (both the app's own words, cleaned when stored; the device's
+	// is empty, or LegacyUnnamedDevice, when the app gave none), method
 	// the platform; the session row may be gone, and then both are null.
 	ActivityKindAppDevice = "app_device"
 
@@ -364,7 +365,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		// scope, key_name the sender. The audit row's object_id is the EVENT id,
 		// not an address.
 		return `(SELECT a.created_at AS at, 'learned_sender' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
-			COALESCE(e.address, 'a sender')::text AS key_name, a.detail->>'scope' AS method, NULL::text AS reason,
+			e.address::text AS key_name, a.detail->>'scope' AS method, NULL::text AS reason,
 			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM app.audit_log a

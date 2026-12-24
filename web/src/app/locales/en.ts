@@ -2861,6 +2861,8 @@ export const en = {
   "server.app.publisherChecked": "(checked: this site publishes the app's details)",
   "server.app.factDevice": "Device",
   "server.app.deviceNote": "(name given by the app)",
+  // In place of the device's name when the app gave none.
+  "server.app.deviceUnnamed": "The app gave no name for this device",
   "server.app.factKind": "Kind of device",
   "server.app.factAfter": "After you decide",
   "server.app.after": "You go back to {where}",
@@ -4302,6 +4304,11 @@ export const en = {
   "devices.nameGivenByApp": "(name given by the app)",
   "devices.publishedBy": "Published by {host}",
   "devices.appLabel": "{app} on {device}",
+  // {device} in the sentences above when the app gave no name.
+  "devices.unnamed": "an unnamed device",
+  // {browser} and {system} are product names: "Firefox on Linux".
+  "devices.browserOn": "{browser} on {system}",
+  "devices.unknownBrowser": "Unknown browser",
   "devices.lastActive": "Last active {when}",
   "devices.signedIn": "Signed in {when}",
   "devices.from": "from {addr}",

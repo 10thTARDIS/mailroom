@@ -745,7 +745,22 @@ type DeviceNames struct {
 	Platform   string
 }
 
-// DeviceNamesFor reads an app device's names, revoked or not.
+// LegacyUnnamedDevice is what a device whose app gave no name was stored as
+// before 2.2.0. Nothing is stored now (an empty name), so the reader's own
+// language can say it; older rows still hold these words.
+const LegacyUnnamedDevice = "Unnamed device"
+
+// GivenDeviceName is the name an app gave its device, or "" when it gave none,
+// whichever way that was stored.
+func GivenDeviceName(stored string) string {
+	if stored == LegacyUnnamedDevice {
+		return ""
+	}
+	return stored
+}
+
+// DeviceNamesFor reads an app device's names, revoked or not. DeviceName is empty
+// when the app gave none.
 func (tx *UserTx) DeviceNamesFor(ctx context.Context, sessionID ulid.ULID) (DeviceNames, bool, error) {
 	var n DeviceNames
 	err := tx.tx.QueryRow(ctx, `
@@ -758,5 +773,6 @@ func (tx *UserTx) DeviceNamesFor(ctx context.Context, sessionID ulid.ULID) (Devi
 		}
 		return DeviceNames{}, false, fmt.Errorf("store: device names: %w", err)
 	}
+	n.DeviceName = GivenDeviceName(n.DeviceName)
 	return n, true, nil
 }

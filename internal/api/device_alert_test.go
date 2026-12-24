@@ -37,6 +37,11 @@ func TestDeviceAlertWords(t *testing.T) {
 		}
 		seen[w.Body] = true
 	}
+	// The app gave no device name: the app is named, with no device clause.
+	unnamed := deviceAlertWords(servertext.EnglishLocale, store.DeviceAuditSignIn, store.DeviceNames{ClientName: "Mailroom for iPhone"}, true)
+	if !strings.HasPrefix(unnamed.Body, "Mailroom for iPhone was signed in") || strings.Contains(unnamed.Body, "name given") {
+		t.Errorf("unnamed device: %q", unnamed.Body)
+	}
 	// The session row gone: still a sentence, with no device clause.
 	w := deviceAlertWords(servertext.EnglishLocale, store.DeviceAuditReuse, store.DeviceNames{}, false)
 	if !strings.HasPrefix(w.Body, "An app was signed out") || strings.Contains(w.Body, "name given") {

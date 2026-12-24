@@ -38,19 +38,17 @@ Most of what Mailroom says is written by the web app and translated through its 
 | Read-receipt (MDN) text | Written to another person, whose language Mailroom does not know. |
 | Out-of-office replies and anything the user writes | The user's own words. |
 | Push notification titles and bodies for new mail, agent alerts and account reconnect notices | Not in the 2.2 decision (pages, emails and Activity). They are the next to move: each is a sentence the catalog can hold, written where the notification is built. |
-| An unnamed device ("Unnamed device") stored when an app gives no device name | Stored text, written once at sign-in. Follow-up: store nothing and let the app say it. |
-| Parts of the **device description** in Activity and Signed-in devices: "Browser on System", "Unknown browser", and "an app" | See Activity below. |
 
 ## Activity
 
 Activity entries are **already stored and sent as facts**, not sentences: each entry is a `kind`, an `outcome` (the audit action), a `keyName`, a `method`, a `reason` code and a `count`, and the web app turns them into sentences in the reader's language (`activity.*` keys, `web/src/app/ui/settings/activity/model.ts`). Nothing about how they are stored needs to change, and the translated app already renders them in any language.
 
-Two values the **server** composes into a fact are English words, and they show up inside the translated sentence:
+Two values are still sent as English words, for apps written before 2.2, beside the facts they are made of. The web app reads the facts and never shows the words (`web/src/app/ui/settings/devices/words.ts`):
 
-- `device` on a sign-in entry is "Browser on System" (for example "Chrome on Windows") or "Unknown browser", built by `describeUserAgent`; on an app entry it is "App on Device" or "an app". The same string is `SignedInDevice.description`.
-- `keyName` is the English "a sender" for a learned-sorting entry whose record is gone.
+- `device` ("Chrome on Windows", "Unknown browser", "App on Device", "an app") comes with `deviceKind`, `browser`, `system`, `deviceName` and `keyName`. `SignedInDevice.description` is the same string, with `browser`, `system`, `clientName`, `deviceName` and `deviceUnnamed`.
+- `keyName` is "a sender" for a learned-sorting entry whose record is gone, and `senderMissing` says so.
 
-Fixing them means changing a stable API (`urn:mailroom:activity`, `urn:mailroom:devices`), additively: send the browser, the system and the device name as separate fields and let the app join them with a catalog sentence, and send nothing instead of "a sender". That is a capability revision with its own documentation, so it is a separate piece of work and these values stay English until then.
+Browser, system and platform names are product names and are not translated. An app that gives no device name has none stored; rows from before 2.2 hold the words "Unnamed device", which are read as no name.
 
 ## Adding a server sentence
 

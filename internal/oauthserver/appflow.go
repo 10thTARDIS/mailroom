@@ -52,7 +52,8 @@ var platformCodes = map[string]bool{
 
 // cleanDeviceName is a client-supplied device name made safe to show: control,
 // directional and invisible format characters removed (cleanName), bounded to 100
-// characters. It is rendered as text everywhere.
+// characters. Empty when the app gave none: each page and app says so in the
+// reader's language. It is rendered as text everywhere.
 func cleanDeviceName(s string) string {
 	if !utf8.ValidString(s) {
 		s = strings.ToValidUTF8(s, "")
@@ -60,9 +61,6 @@ func cleanDeviceName(s string) string {
 	s = cleanName(s)
 	if r := []rune(s); len(r) > maxDeviceNameRunes {
 		s = strings.TrimSpace(string(r[:maxDeviceNameRunes]))
-	}
-	if s == "" {
-		return "Unnamed device"
 	}
 	return s
 }
@@ -272,7 +270,7 @@ var appConsentTmpl = template.Must(template.New("appconsent").Parse(`<!doctype h
 <dl class="facts">
 <dt>{{.L.H "server.app.factApp"}}</dt><dd>{{.ClientName}}</dd>
 <dt>{{.L.H "server.app.factPublisher"}}</dt><dd>{{.ClientHost}} <span class="hint">{{.L.H "server.app.publisherChecked"}}</span></dd>
-<dt>{{.L.H "server.app.factDevice"}}</dt><dd>{{.DeviceName}} <span class="hint">{{.L.H "server.app.deviceNote"}}</span></dd>
+<dt>{{.L.H "server.app.factDevice"}}</dt><dd>{{if .DeviceName}}{{.DeviceName}} <span class="hint">{{.L.H "server.app.deviceNote"}}</span>{{else}}{{.L.H "server.app.deviceUnnamed"}}{{end}}</dd>
 <dt>{{.L.H "server.app.factKind"}}</dt><dd>{{.PlatformLabel}}</dd>
 <dt>{{.L.H "server.app.factAfter"}}</dt><dd>{{.L.H "server.app.after" "where" .ReturnTo}}</dd>
 </dl>
