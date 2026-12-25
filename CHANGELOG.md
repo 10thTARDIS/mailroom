@@ -37,10 +37,69 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **The admin security guide no longer says decrypted mail is in the search index.** It never was: Mailroom decrypts a PGP message when you open it and does not store the text. The index still holds your other mail in readable form, so its volume still needs encryption.
 - **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
 - **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown.
+- **Search quality is now measured.** An invented mailbox of 522 messages and 154 searches with known answers shows how well search does, for exact words and for searches by meaning. Nothing changes in your search today. It is there so that a future search by meaning has to prove it helps, and that the searches you already rely on don't get worse.
+
+## [2.1.0] — 2026-12-25
+
+**Mailroom 2.1 helps you deal with mail you don't want, and protects you from links that aren't what they seem.** You can mark a message as junk or as not important with one click, and archiving now marks mail as read. Replies and forwards keep the original message exactly as it arrived. Read receipts are sent only when you choose to send them. Operators can turn on a warning page for suspicious links. Every word in the app and the guide was also reviewed for clarity, so several familiar names have changed: the main view is now **Inbox**, and the in-tray is now **Starred**. <!-- wording-ok: the old name, quoted to explain the rename -->
+
+### What's new
+
+- **Mark as junk.** Send a message to Junk from the selection bar (in your Inbox, Starred and any message list), from the reading pane's More menu, from the command palette, or with Shift+J. Undo puts it back in the folder it came from. Mailroom then asks "Also block this sender?" and blocks them only if you say yes. **Not junk** now has an Undo too.
+- **Not important, in one click.** **Not important** sits beside **Mark as important** on the reading pane's action row, in the selection bar and in the command palette. Each has its own key (`!` and `n`) and its own Undo. A message already on one side shows that button as pressed. On a mixed selection, only the messages that change are touched, and Undo restores only those.
+- **Archiving marks mail as read.** Archived messages stop counting as unread, in Mailroom and at your mail provider. Undo restores each message's read state. To archive without changing the read state, turn off **Mark as read when archiving** in Settings. The setting follows you to your other devices.
+- **Read receipts, only when you choose.** When a message asks for a read receipt, Mailroom can show "Sender asked for a read receipt" with **Send** and **Don't send**. Nothing is sent until you press Send. Either answer stops the question on every device. In Settings, under Reading and safety, choose **Never** (the default: no question, nothing sent) or **Ask me each time**. There is no "always" option, because a receipt tells the sender you opened their message. Mailroom never offers a receipt for junk, trashed messages, or requests that look suspicious (a receipt address that isn't the sender's).
+- **Ask for a read receipt.** The composer has a **Request a read receipt** checkbox, off for every new message. When the recipient's mail app answers, the sent message shows "Read by Name on date" or "Deleted unread by Name". An answer that Mailroom can't confirm came from that recipient shows as "Receipt claimed by Name, not verified".
+- **A warning before a suspicious link opens.** This is off until an operator chooses which kinds of link should stop you. When it is on, clicking such a link opens a Mailroom page first. The page shows the website's name in large type, the full address in a box you can copy from, and why Mailroom stopped the link. **Back to the message** is selected (Escape does the same), and a smaller **Open anyway** continues. A line above the message says when it has such links, and each one is marked. Links that are only worth a note open as before. An international website name is never a reason to warn on its own.
+- **Replies and forwards keep the original exactly as it arrived.** Forwarding a booking, receipt or statement used to lose its layout and its pictures from the web, and cut long messages. Now the original is shown read-only below your own text and added to the message as it came: tables, styles and pictures intact, nothing cut, with scripts and other active content removed. **Remove the original** sends only your words. Encrypted messages are quoted as before.
+- **Forward as attachment.** The message's **More** menu (and `Shift+F`) attaches the original unchanged as a `.eml` file, so the recipient gets it exactly as you received it.
+
+### Clearer words
+
+The app, the user guide and the docs now follow one set of terms. You will notice:
+
+| Was | Now |
+|---|---|
+| Desk <!-- wording-ok: the old name, quoted to explain the rename --> | **Inbox** |
+| In-tray <!-- wording-ok: the old name, quoted to explain the rename --> | **Starred** (**Star** / **Unstar**) |
+| Server filters <!-- wording-ok: the old name, quoted to explain the rename --> | **Mail server rules** (Mailroom's own are **Rules**) |
+| Sweep <!-- wording-ok: the old name, quoted to explain the rename --> | **Auto-archive** |
+| Clears after <!-- wording-ok: the old name, quoted to explain the rename --> | **Archives after** |
+| Surface, priority <!-- wording-ok: the old name, quoted to explain the rename --> | **Important** / **Not important** |
+| Nag after <!-- wording-ok: the old name, quoted to explain the rename --> | **Remind me after** |
+| Identities | **Addresses** |
+
+Buttons now start with a verb, error messages say what to do next, and spelling is American. The reading pane's five main buttons are **Archive**, **Star**, **Snooze**, **Reply** and **Reply all**. Nothing moved or stopped working; only the words changed.
+
+### Privacy and safety
+
+- **A private record of your Junk decisions.** When you move a message into or out of Junk, Mailroom keeps a private note of the decision. Junk learning will use this history when it arrives. Moves by AI assistants, rules, blocks and your mail provider are never counted. How your mail is filed does not change.
+- **No link is fetched or looked up to judge it.** Link checks use only the message itself. AI assistants that read a message see its real links, with the same notes.
+
+### Fixes
+
+- **"Sign in again" clears as soon as you sign in.** After you reconnect an account, the reminder disappears at once, also in other tabs and on other devices when you return to them. Until the first sync after reconnecting finishes, the account's card says "Reconnected; checking for mail…".
+- **A link to a message opens it, wherever it is filed.** A pasted link, a reload, or **Back to the message** from the link warning page now shows the message even when it isn't in the list you land on, such as an archived message under your Inbox. Before, the list opened with nothing shown.
+- **Mail no longer waits after the virus scanner restarts.** When Mailroom and its scanner restart together, an account is checked again within seconds of the scanner answering, instead of waiting out a full back-off. While the scanner is down, the account shows as paused for the scanner, not as failing, and nothing is delivered unscanned.
+- **Nothing shows below the Send bar.** The message behind it used to appear in a thin strip along the bottom edge.
+- **A new message in a short window** no longer has its attachment area drawn over the text. The form scrolls instead.
+- **The notice that images from the web were blocked** has stronger contrast, so it is easier to read, and its buttons match the rest of the app.
 
 ### Under the hood
 
-- **Search quality is now measured.** An invented mailbox of 522 messages and 154 searches with known answers shows how well search does, for exact words and for searches by meaning. Nothing changes in your search today. It is there so that a future search by meaning has to prove it helps, and that the searches you already rely on don't get worse.
+- **Three read-only reports for operators.** Each one counts without fetching anything or changing any mail, so a feature can be reviewed before it is turned on:
+  - `mailroom-admin link-report` counts, per kind of suspicious link, how often links would be flagged, and how many of those are real links that could open the warning page. A web address in plain text only ever gets a note.
+  - `mailroom-admin sender-report` also counts messages from domains that imitate one you have written to or saved.
+  - `mailroom-admin smime-report` counts S/MIME mail (encrypted, signed and detached-signed) per user.
+- **Older apps are tested against every server.** The compatibility test also runs the last released app package of the previous minor version (and of the previous major version, once there is one) against the current server, after checking its published checksum.
+- **The wording check runs in CI.** `scripts/wording-check.cjs` checks app text, the docs and code comments against `docs/wording.md`, and a finding fails the build.
+- **Updated building blocks.** The current Alpine 3.25 base image, and small updates to the libraries for cryptography, Markdown and QR codes.
+
+### Upgrading
+
+- **Archiving now marks mail as read for everyone, including existing users.** Turn off **Mark as read when archiving** in Settings to keep the old behavior.
+- Three database migrations run on start-up. They add the archive setting, the private record of Junk decisions, and the record of read receipts. No configuration changes are needed.
+- To turn on link warnings, set `MAILROOM_LINK_WARN_SIGNALS` to a comma-separated list of the kinds of link that should warn: `userinfo`, `lookalikeKnown`, `textMismatch`, `confusableHost` or `ipLiteral`. It is empty, and so off, by default. Run `mailroom-admin link-report` first to see how often each kind would warn.
 
 ## [2.1.0-rc.4] — 2026-12-24
 

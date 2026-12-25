@@ -1042,6 +1042,11 @@ func TestAnAutosaveReusesThePreparedOriginal(t *testing.T) {
 	// The key follows the original's content, the kind and the attribution.
 	u, e := ulid.Make(), ulid.Make()
 	k := quoteCacheKey(u, e, []byte{1}, quoteOfReq{Kind: "reply", Attribution: []string{"a"}})
+	// The client's text is not bounded before this, so the key must be.
+	long := quoteCacheKey(u, e, []byte{1}, quoteOfReq{Kind: "reply", Attribution: []string{strings.Repeat("x", 1<<20)}})
+	if len(long) > 5*maxAttributionLines*maxAttributionLine {
+		t.Errorf("a 1 MiB attribution made a key of %d bytes", len(long))
+	}
 	for name, other := range map[string]string{
 		"content":     quoteCacheKey(u, e, []byte{2}, quoteOfReq{Kind: "reply", Attribution: []string{"a"}}),
 		"kind":        quoteCacheKey(u, e, []byte{1}, quoteOfReq{Kind: "forward", Attribution: []string{"a"}}),

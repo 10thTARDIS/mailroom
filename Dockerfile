@@ -173,7 +173,7 @@ RUN CGO_ENABLED=1 go build -tags "tantivy ${MAILROOM_EXTRA_TAGS}" \
 #
 # It also has to be musl-based now: the server is a CGO binary linked against
 # musl (see stage 1).
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # libgcc is NOT optional: the Tantivy static library is Rust, and Rust's panic
 # machinery pulls in the unwinder (_Unwind_*), which lives in libgcc_s.so.1.
