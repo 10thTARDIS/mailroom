@@ -82,5 +82,5 @@ func cardRow(id, book ulid.ULID, ct []byte, o Outcome) store.NewCard {
 	return store.NewCard{ID: id, BookID: book, URL: o.Card.URL, UID: o.Card.UID(), ETag: o.Card.ETag,
 		RawCT: ct, RawDEK: CardSchemeV1, State: cardStates[o.Case], ReadOnly: o.Card.ReadOnly,
 		Contact: o.Contact, Make: o.Case == CaseNew || o.Case == CaseNoAddress,
-		Name: o.Card.Name, Addresses: o.Addresses, Details: o.Card.Details}
+		Name: o.Card.Name, Addresses: o.Addresses, Details: o.Card.Details, Groups: o.Card.Groups}
 }

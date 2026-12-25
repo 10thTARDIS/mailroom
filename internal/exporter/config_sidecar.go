@@ -291,6 +291,8 @@ type sidecarContact struct {
 	UserName string                 `json:"user_name,omitempty"`
 	Notes    string                 `json:"notes,omitempty"`
 	Details  []sidecarContactDetail `json:"details,omitempty"`
+	// Groups are the names of the groups they are in (#342).
+	Groups []string `json:"groups,omitempty"`
 }
 
 type sidecarContactDetail struct {
@@ -343,6 +345,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		allows      []store.RemoteAllow
 		trusted     []string
 		contacts    []store.Contact
+		groups      []store.ContactGroup
 		keys        map[string][]store.ExportContactKey
 		subs        []store.ExportSubmission
 		identAddr   map[string]string
@@ -415,6 +418,9 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 			return e
 		}
 		if contacts, e = tx.ListContacts(ctx); e != nil {
+			return e
+		}
+		if groups, e = tx.ContactGroups(ctx); e != nil {
 			return e
 		}
 		raw, e := tx.ExportContactKeys(ctx)
@@ -655,8 +661,14 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 	counts["learned_sender_trust.json"] = len(outTrusted)
 
 	outContacts := make([]sidecarContact, 0, len(contacts))
+	groupsOf := map[ulid.ULID][]string{}
+	for _, g := range groups {
+		for _, m := range g.Members {
+			groupsOf[m] = append(groupsOf[m], g.Name)
+		}
+	}
 	for _, c := range contacts {
-		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked, Notes: c.Notes}
+		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked, Notes: c.Notes, Groups: groupsOf[c.ID]}
 		if c.SavedAt != nil {
 			e.SavedAt = c.SavedAt.UTC().Format(rfc3339)
 		}

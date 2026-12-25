@@ -258,6 +258,7 @@ func (tx *UserTx) MergeContacts(ctx context.Context, into, from ulid.ULID) (Cont
 		if err := tx.moveCardsForMerge(ctx, into, from); err != nil {
 			return err
 		}
+		tx.noteGroups()
 
 		// The tombstone, and every older tombstone that pointed at it, now
 		// point at the live contact.
@@ -604,6 +605,9 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs,
 					}
 					res.Details += n
 					if err := tx.moveCardsForSeparate(ctx, id, h, newState.id); err != nil {
+						return err
+					}
+					if err := tx.moveGroupsForSeparate(ctx, h, newState.id); err != nil {
 						return err
 					}
 					if _, err := tx.tx.Exec(ctx, `

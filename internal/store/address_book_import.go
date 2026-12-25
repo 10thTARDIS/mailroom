@@ -56,6 +56,9 @@ type NewCard struct {
 	Name      string
 	Addresses []string
 	Details   []ContactDetail
+
+	// Groups is for CardLinked and CardGroup.
+	Groups CardGroups
 }
 
 // LockAddressBook holds a book for one step of its sync, so that two syncs of it
@@ -85,7 +88,10 @@ func (tx *UserTx) ImportCard(ctx context.Context, c NewCard) error {
 	}
 	return tx.inSavepoint(ctx, func() error {
 		if c.State != CardLinked {
-			return tx.insertCard(ctx, c, nil, nil)
+			if err := tx.insertCard(ctx, c, nil, nil); err != nil || c.State != CardGroup {
+				return err
+			}
+			return tx.setCardGroups(ctx, c.ID, c.Groups)
 		}
 		wasSaved := false
 		if c.Make {
@@ -125,8 +131,10 @@ func (tx *UserTx) ImportCard(ctx context.Context, c NewCard) error {
 		if c.Make {
 			op = OpCreated
 		}
-		_, err := tx.AppendChange(ctx, ObjectContact, c.Contact, op)
-		return err
+		if _, err := tx.AppendChange(ctx, ObjectContact, c.Contact, op); err != nil {
+			return err
+		}
+		return tx.setCardGroups(ctx, c.ID, c.Groups)
 	})
 }
 

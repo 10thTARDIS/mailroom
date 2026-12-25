@@ -361,6 +361,9 @@ func (tx *UserTx) CardDeletions(ctx context.Context, book ulid.ULID) (out []Card
 // back. The caller holds the card.
 func (tx *UserTx) LetCardGo(ctx context.Context, c StoredCard) error {
 	return tx.inSavepoint(ctx, func() error {
+		if err := tx.keepGroupsHere(ctx, c.ID, false); err != nil {
+			return err
+		}
 		if _, err := tx.tx.Exec(ctx, `
 			DELETE FROM app.contact_intents WHERE user_id = $1 AND card_id = $2 AND op = 'update' AND state IN ('pending', 'inflight')`,
 			tx.userID.String(), c.ID.String()); err != nil {
@@ -375,6 +378,6 @@ func (tx *UserTx) LetCardGo(ctx context.Context, c StoredCard) error {
 			 WHERE user_id = $1 AND id = $2`, tx.userID.String(), c.ID.String()); err != nil {
 			return fmt.Errorf("store: let a card go: %w", err)
 		}
-		return nil
+		return tx.dropCardGroups(ctx, c.ID)
 	})
 }

@@ -364,7 +364,10 @@ func (tx *UserTx) DeleteAddressBookAccount(ctx context.Context, id ulid.ULID, re
 			if err := tx.removeImported(ctx, sp, id); err != nil {
 				return err
 			}
+		} else if err := tx.keepGroupsHere(ctx, id, true); err != nil {
+			return err
 		}
+		tx.noteGroups()
 		tag, err := sp.Exec(ctx, `DELETE FROM app.address_book_accounts WHERE user_id = $1 AND id = $2`,
 			tx.userID.String(), id.String())
 		if err != nil || tag.RowsAffected() == 0 {

@@ -794,6 +794,11 @@ func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
 		id.String(), h.userID.String()); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := h.super.Exec(ctx, `WITH g AS (INSERT INTO app.contact_groups (id, user_id, name, name_key, made_here) VALUES ($1, $2, 'Family', 'family', true) RETURNING id)
+		INSERT INTO app.contact_group_members (user_id, group_id, contact_id) SELECT $2, id, $3 FROM g`,
+		store.NewULID().String(), h.userID.String(), id.String()); err != nil {
+		t.Fatal(err)
+	}
 	name, notes, saved := "Mine", "met once", true
 	if err := h.st.UserTx(ctx, h.userID, func(tx *store.UserTx) error {
 		_, err := tx.SetContactMarkers(ctx, id, store.ContactMarkersPatch{
@@ -819,7 +824,7 @@ func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`"user_name":"Mine"`, `"notes":"met once"`, `"saved_at":"`,
+		`"user_name":"Mine"`, `"notes":"met once"`, `"saved_at":"`, `"groups":["Family"]`,
 		`{"kind":"phone","label":"work","value":"+1 555 0100"}`,
 		`{"kind":"address","value":"1 Main St, Springfield","address":{"street":"1 Main St","locality":"Springfield"}}`,
 	} {

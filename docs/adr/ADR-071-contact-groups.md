@@ -35,6 +35,7 @@ Three harms, worst first:
 - A group card's `MEMBER` lines name UIDs (`urn:uuid:` or bare). A UID that no card of that address book has is **kept in the card and counted**, and never dropped by a later edit.
 - Each value of a `CATEGORIES` line is a group. An escaped comma belongs to the name.
 - A name is cleaned as a contact's is. One that is empty or over the limit is left out and counted.
+- Who is in a group is worked out when it is read, from the cards that keep it and from those the user put in it in Mailroom. Linking, merging or deleting a card has no second list to bring in line.
 - A member who leaves on the server leaves in Mailroom, unless another place of the group still has them.
 
 ### 3. What goes out (Q162)
@@ -49,6 +50,8 @@ Three harms, worst first:
 ### 4. Deleting (Q163)
 
 **Deleting a group asks first, says how many people are in it, and deletes the group from its address books too.** The people and their cards stay. Deleted on the server, a group that has no other place goes from Mailroom. The group card is kept for 30 days and can be put back like any other card.
+
+Where the user takes a card or an address book out of Mailroom and keeps the contacts, those stay in their groups in Mailroom, and a group that was kept nowhere else stays too.
 
 ### 5. Addressing mail
 

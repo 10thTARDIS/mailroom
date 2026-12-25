@@ -41,6 +41,9 @@ const (
 // contact the user writes may have.
 const maxCardAddresses = store.MaxContactCreateAddresses
 
+// maxMemberUID is what the store takes, as for a card's own.
+const maxMemberUID = 500
+
 // ReadCard is what matching needs of a fetched card.
 type ReadCard struct {
 	URL, ETag string
@@ -53,6 +56,8 @@ type ReadCard struct {
 	// that can't be shown, which stay in Raw.
 	Details []store.ContactDetail
 	LeftOut int
+	// Groups is what the card says of groups. LeftOut counts here too.
+	Groups store.CardGroups
 	// Unreadable says why the card could not be read; "" when it could.
 	Unreadable string
 	// ReadOnly: it was read, and must not be written to.
@@ -91,8 +96,38 @@ func Read(c carddav.Card) ReadCard {
 	}
 	out.Name = store.CleanLearnedContactName(out.Person.Name)
 	out.Details, out.LeftOut = details(out.Person)
+	out.Groups = groups(card, &out)
 	if out.Name == "" && len(out.Addresses) == 0 && len(out.Details) == 0 && !out.Person.IsGroup {
 		out.Unreadable = "nothing in it to tell a person by"
+	}
+	return out
+}
+
+// groups is what a card says of groups. What can't be stored stays in the card, and
+// is counted.
+func groups(card *vcard.Card, c *ReadCard) store.CardGroups {
+	out := store.CardGroups{IsGroup: c.Person.IsGroup}
+	names := []string{c.Person.Name}
+	if !out.IsGroup {
+		names = card.Categories()
+	}
+	for _, n := range names {
+		if n, ok := store.CleanGroupName(n); ok && len(out.Names) < store.MaxCardGroups {
+			out.Names = append(out.Names, n)
+		} else {
+			c.LeftOut++
+		}
+	}
+	if !out.IsGroup {
+		return out
+	}
+	for _, m := range card.Members() {
+		// As UID has it, so that the two compare.
+		if m = store.CleanLearnedContactName(m); m != "" && len(m) <= maxMemberUID && len(out.Members) < store.MaxGroupMembers {
+			out.Members = append(out.Members, m)
+		} else {
+			c.LeftOut++
+		}
 	}
 	return out
 }

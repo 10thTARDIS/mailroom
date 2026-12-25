@@ -157,6 +157,7 @@ func (tx *UserTx) forgetRemovedCard(ctx context.Context, card ulid.ULID, url str
 
 // DropCard removes a card that is linked to nothing, to import it afresh.
 func (tx *UserTx) DropCard(ctx context.Context, id ulid.ULID) error {
+	tx.noteGroups()
 	if _, err := tx.tx.Exec(ctx, `DELETE FROM app.address_book_cards WHERE user_id = $1 AND id = $2 AND contact_id IS NULL`,
 		tx.userID.String(), id.String()); err != nil {
 		return fmt.Errorf("store: drop a card: %w", err)
@@ -209,6 +210,7 @@ type CardChange struct {
 	OldName, Name           string
 	OldAddresses, Addresses []string
 	Details                 []ContactDetail
+	Groups                  CardGroups
 }
 
 // ChangeCard stores the new version and brings the contact in line with it. It
@@ -217,18 +219,9 @@ type CardChange struct {
 // What the user did in Mailroom stands: a name they typed, and an address that
 // mail has come from or gone to.
 func (tx *UserTx) ChangeCard(ctx context.Context, c CardChange) (changed bool, err error) {
-	if len(c.UID) > maxCardUID {
-		c.UID = ""
-	}
-	if !utf8.ValidString(c.ETag) {
-		c.ETag = ""
-	}
 	err = tx.inSavepoint(ctx, func() error {
-		if _, err := tx.tx.Exec(ctx, `
-			UPDATE app.address_book_cards SET uid = $3, etag = $4, raw_ct = $5, read_only = $6, updated_at = now()
-			 WHERE user_id = $1 AND id = $2`,
-			tx.userID.String(), c.Card.ID.String(), c.UID, c.ETag, c.RawCT, c.ReadOnly); err != nil {
-			return fmt.Errorf("store: change a card: %w", err)
+		if err := tx.storeCardVersion(ctx, c); err != nil {
+			return err
 		}
 		if c.Card.Contact == nil {
 			return nil // its contact was deleted; the card stays
@@ -271,13 +264,30 @@ func (tx *UserTx) ChangeCard(ctx context.Context, c CardChange) (changed bool, e
 		if err != nil {
 			return err
 		}
-		if changed = changed || details; !changed {
-			return nil
+		if changed = changed || details; changed {
+			if _, err = tx.AppendChange(ctx, ObjectContact, contact, OpUpdated); err != nil {
+				return err
+			}
 		}
-		_, err = tx.AppendChange(ctx, ObjectContact, contact, OpUpdated)
-		return err
+		return tx.setCardGroups(ctx, c.Card.ID, c.Groups)
 	})
 	return changed && err == nil, err
+}
+
+func (tx *UserTx) storeCardVersion(ctx context.Context, c CardChange) error {
+	if len(c.UID) > maxCardUID {
+		c.UID = ""
+	}
+	if !utf8.ValidString(c.ETag) {
+		c.ETag = ""
+	}
+	if _, err := tx.tx.Exec(ctx, `
+		UPDATE app.address_book_cards SET uid = $3, etag = $4, raw_ct = $5, read_only = $6, updated_at = now()
+		 WHERE user_id = $1 AND id = $2`,
+		tx.userID.String(), c.Card.ID.String(), c.UID, c.ETag, c.RawCT, c.ReadOnly); err != nil {
+		return fmt.Errorf("store: change a card: %w", err)
+	}
+	return nil
 }
 
 // changeCardDetails makes the card's details what it says now. One that is still
@@ -334,6 +344,9 @@ func (tx *UserTx) RemoveCard(ctx context.Context, c StoredCard, name string) err
 			  FROM old WHERE t.user_id = $1 AND t.id = old.id
 			RETURNING old.contact_was_saved`, tx.userID.String(), c.ID.String()).Scan(&wasSaved); err != nil {
 			return fmt.Errorf("store: remove a card: %w", err)
+		}
+		if err := tx.dropCardGroups(ctx, c.ID); err != nil {
+			return err
 		}
 		if c.Contact == nil {
 			return nil
