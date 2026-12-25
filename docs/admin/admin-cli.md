@@ -106,7 +106,7 @@ See [accounts](accounts.md).
 | `backfill-dedup-hash --user-id U [--apply] [--recompute]`, `collapse-duplicates --user-id U [--apply --limit N]` | Hash and merge duplicate messages. |
 | `collapse-provenance --user-id U [--apply]` | Restore label attribution lost by past merges. |
 | `contact-dates-backfill`, `contact-names-clean --user-id U [--apply]` | Correct contact first/last seen dates; strip control characters from names. |
-| `repair-contacts`, `repair-sent-drafts`, `backfill-alias --user-id U [--apply]` | Contact, Sent/Draft and alias clean-ups. |
+| `repair-contacts`, `repair-sent-drafts`, `backfill-alias --user-id U [--apply]` | Contact, Sent/Draft and alias clean-ups. `repair-contacts` also lists addresses that count as written to although no message shows it, and with `--clear-unproven --apply` sets them back. Run `backfill-from-verified --apply` before that. |
 | `thread-report --user U [--apply]` | Find (and with `--apply` merge) conversations split by a shared Message-ID. |
 | `resnippet --user-id U [--apply]` | Recompute message snippets. |
 

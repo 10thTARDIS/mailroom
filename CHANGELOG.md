@@ -34,6 +34,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **A warning when a sender's domain imitates one you know.** If a message comes from a domain that looks like one you have written to or saved a contact at, such as `examp1e.com` for `example.com`, Mailroom now says so above the message and names the real one. A domain that has only written to you doesn't count as known, so an imitation can't make itself look familiar. If you have written to both, neither gets the warning. Mail with this warning isn't sorted by what Mailroom has learned.
 
+- **Forged mail can't add people to your contacts.** Mailroom saves the people you write to as contacts and treats their addresses as familiar. It now does so only when something besides the From line shows that you wrote the message, such as finding it in Sent. A message that somebody else sent in your name no longer counts.
+
 - **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
 
 - **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
@@ -42,6 +44,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### For administrators
 
+- **Look for people that forged mail added.** Until now, a forged message with your own address as its sender could mark the people it was sent to as people you have written to. New mail can't do that anymore. To find earlier cases, run `mailroom-admin backfill-from-verified --apply`, then `mailroom-admin repair-contacts --user-id U`, which lists them. Add `--clear-unproven --apply` to set them back. It lists people too when you have deleted everything you wrote to them, so read the list first. It doesn't remove anyone from your contacts.
 - **Contact photos in the message list need checked mail.** Mailroom shows one only when a mail server you trust (`MAILROOM_AUTHSERV_IDS`), or its own signature check, confirmed the sender. New mail is covered. For mail you already have, run `mailroom-admin backfill-from-verified`, which reports first and writes with `--apply`.
 - **Which address book servers have been tested.** Contact sync and groups are tested against real Nextcloud and Radicale servers. iCloud and Fastmail follow the same standard, but nobody has tried them with Mailroom yet. If you use one, start with the preview, which changes nothing, and report what you find.
 

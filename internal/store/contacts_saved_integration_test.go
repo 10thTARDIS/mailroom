@@ -50,7 +50,7 @@ func (f *savedFixture) sent(rcpts ...string) {
 	for _, r := range rcpts {
 		ps = append(ps, ContactParticipant{Address: r})
 	}
-	mustUpsert(f.t, f.s, f.aID, ContactSourceMessage{FromAddress: f.me, Recipients: ps})
+	mustUpsert(f.t, f.s, f.aID, ContactSourceMessage{FromAddress: f.me, Sent: true, Recipients: ps})
 }
 
 // received records a message From addr (with a display name) to the user.

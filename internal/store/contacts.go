@@ -184,6 +184,10 @@ type ContactSourceMessage struct {
 	// back to the sender-controlled Date header, or is absent). The sighting is
 	// stamped now() for a new address and moves nothing on an existing one.
 	DateUntrusted bool
+	// Sent: there is evidence that the user wrote this message, which its From line
+	// is not (ingest.SentByUser). Without it the recipients are not people the user
+	// has written to, and nobody is saved as a contact for it.
+	Sent bool
 }
 
 // UpsertContactsFromMessage records/refreshes the correspondents of one
@@ -210,9 +214,10 @@ func (tx *UserTx) UpsertContactsFromMessage(ctx context.Context, msg ContactSour
 	// (e.g. both From and Cc) is touched — and can emit — at most once.
 	seen := map[string]bool{}
 
-	// IS THIS A MESSAGE THE USER SENT? Determined the same way the me-exclusion
-	// is — From resolves to an address this user is verified to send as — so it
-	// needs no flag from the caller and cannot disagree with the exclusion below.
+	// IS THIS A MESSAGE THE USER SENT? From resolves to an address this user is
+	// verified to send as, the same way the me-exclusion decides it, AND the caller
+	// has evidence (Sent). From alone is what a forger writes: mail "from" the user
+	// to a look-alike of their bank would make the look-alike a domain they know.
 	//
 	// It matters because the recipients of a message you SENT are the people you
 	// actually correspond with, and that is the signal priority scoring runs on
@@ -221,7 +226,7 @@ func (tx *UserTx) UpsertContactsFromMessage(ctx context.Context, msg ContactSour
 	// of real correspondence in one pass instead of starting from zero.
 	outbound := false
 	if _, err := tx.ResolveSendIdentity(ctx, NormalizeAddress(msg.FromAddress)); err == nil {
-		outbound = true
+		outbound = msg.Sent
 	} else if !errors.Is(err, ErrFromNotVerified) {
 		return err
 	}
