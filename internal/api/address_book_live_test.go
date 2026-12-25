@@ -149,6 +149,24 @@ func TestLiveAddressBookSync(t *testing.T) {
 		t.Errorf("%d change rows for three changes", n-before)
 	}
 
+	// A card with the addresses of two people waits for an answer, and keeps it.
+	phone("PUT", "both.vcf", "UID:both", "FN:Bo and Dan", "N:;Bo and Dan;;;", "EMAIL:bo@people.example", "EMAIL:dan@people.example", "EMAIL:both@people.example")
+	pass()
+	is("not answered", "both@people.example", "nobody")
+	asked := call(t, h.api.addressBookQuestions, a.UserID, map[string]any{"addressBookId": id})
+	q, _ := asked["list"].([]any)[0].(map[string]any)
+	if fmt.Sprint(asked["total"], q["name"], len(q["contactIds"].([]any))) != "1Bo and Dan2" {
+		t.Fatalf("questions: %v", asked)
+	}
+	call(t, h.api.addressBookAnswer, a.UserID, map[string]any{"cardId": q["cardId"], "contactIds": []string{}})
+	is("someone else", "both@people.example", "Bo and Dan|t")
+	is("someone else", "dan@people.example", "Dan|t")
+	before = rows()
+	pass()
+	if n := rows(); n != before {
+		t.Errorf("a sync after the answer wrote %d change rows", n-before)
+	}
+
 	// Disconnect, taking the import away.
 	call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"destroy": []string{created["id"].(string)}, "removeImported": true})
 	is("disconnected", "bo@people.example", "Bo Berg|f")

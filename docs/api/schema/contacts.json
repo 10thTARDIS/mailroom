@@ -2140,6 +2140,129 @@
         ],
         "additionalProperties": true
       }
+    },
+    "AddressBook/questions": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "addressBookId": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "addressBookId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "addressBookId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cardId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "contactIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "hasOtherCard": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "cardId",
+                "name",
+                "addresses",
+                "contactIds",
+                "hasOtherCard"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "addressBookId",
+          "list",
+          "total"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/answer": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          },
+          "contactIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "cardId",
+          "contactIds"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "cardId",
+          "contactId"
+        ],
+        "additionalProperties": true
+      }
     }
   }
 }

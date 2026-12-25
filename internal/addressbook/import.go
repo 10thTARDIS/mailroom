@@ -75,11 +75,12 @@ func newCard(master []byte, userID, book ulid.ULID, o Outcome) (store.NewCard, e
 		raw = nil // the row says the card is there; its bytes are over the limit
 	}
 	ct, err := SealCard(master, userID, id, raw)
-	if err != nil {
-		return store.NewCard{}, err
-	}
+	return cardRow(id, book, ct, o), err
+}
+
+func cardRow(id, book ulid.ULID, ct []byte, o Outcome) store.NewCard {
 	return store.NewCard{ID: id, BookID: book, URL: o.Card.URL, UID: o.Card.UID(), ETag: o.Card.ETag,
 		RawCT: ct, RawDEK: CardSchemeV1, State: cardStates[o.Case], ReadOnly: o.Card.ReadOnly,
 		Contact: o.Contact, Make: o.Case == CaseNew || o.Case == CaseNoAddress,
-		Name: o.Card.Name, Addresses: o.Addresses, Details: o.Card.Details}, nil
+		Name: o.Card.Name, Addresses: o.Addresses, Details: o.Card.Details}
 }

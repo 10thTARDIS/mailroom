@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookReport, SetError } from "@mailroom/client-core/jmap";
+import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookQuestion, AddressBookReport, Contact, SetError } from "@mailroom/client-core/jmap";
 import { setLocale } from "../../../i18n";
 import { axeViolations } from "../apikeys/axe.testdata";
 import { settle } from "../../../../testing/settle";
@@ -55,6 +55,8 @@ const api = {
   setAddressBookSync: vi.fn(async (): Promise<SetError | null> => null),
   removeMissingCards: vi.fn(async (): Promise<SetError | null> => null),
   previewAddressBook: vi.fn(async (): Promise<AddressBookPreview | null> => null),
+  addressBookQuestions: vi.fn(async (): Promise<{ questions: AddressBookQuestion[]; total: number } | null> => null),
+  answerAddressBookQuestion: vi.fn(async (): Promise<string | null> => null),
 } satisfies AddressBooksApi;
 
 beforeEach(() => {
@@ -329,7 +331,7 @@ describe("turning an address book on", () => {
   it("has a line for every card that is not simply imported", () => {
     const one = previewLines({ ...REPORT, newContacts: 1, linked: 1, askSeveral: 1, groups: 1, unreadable: 1, alreadyHere: 1, keepsName: 1 });
     expect(one).toHaveLength(7);
-    expect(previewLines({ ...REPORT, askSeveral: 1, askSecond: 2 })[0]).toMatch(/^3 cards are left out/);
+    expect(previewLines({ ...REPORT, askSeveral: 1, askSecond: 2 })[0]).toMatch(/^3 cards wait for your answer/);
     expect(previewLines({ ...REPORT, unreadable: 1, notFetched: 1 })[0]).toMatch(/^2 cards can't be read/);
   });
 });
@@ -361,5 +363,97 @@ describe("an address book that is not syncing as it should", () => {
     await checkFriends();
     expect(host.querySelectorAll(".address-book-preview")).toHaveLength(2);
     expect(await axeViolations(host)).toEqual([]);
+  });
+});
+
+describe("cards that could belong to more than one person", () => {
+  const contact = (id: string, name: string, ...addresses: string[]): Contact => ({
+    id,
+    displayName: "",
+    name,
+    addresses: addresses.map((address) => ({ id: address, address, reachedMeAt: null })),
+  });
+  const ada = contact("C1", "Ada", "ada@example.com");
+  const bea = contact("C2", "", "bea@example.com");
+  const question = (over: Partial<AddressBookQuestion>): AddressBookQuestion => ({
+    cardId: "K1",
+    name: "Both",
+    addresses: ["ada@example.com", "bea@example.com"],
+    contacts: [ada, bea],
+    hasOtherCard: false,
+    ...over,
+  });
+  const show = async (questions: AddressBookQuestion[], total = questions.length): Promise<void> => {
+    api.addressBookQuestions.mockResolvedValue({ questions, total });
+    render(loaded());
+    await settle();
+  };
+  afterEach(() => api.addressBookQuestions.mockResolvedValue(null));
+
+  it("are listed for a syncing address book only, without being asked for", async () => {
+    await show([question({})]);
+    expect(api.addressBookQuestions.mock.calls).toEqual([["B2", 10]]);
+    expect(text()).toContain("1 card needs your answer");
+    expect(text()).toContain("Ada has ada@example.com");
+    expect(text()).not.toContain("bea@example.com has");
+    expect(text()).toContain("It's bea@example.com");
+    expect(text()).not.toContain("already has another card");
+    expect(await axeViolations(host)).toEqual([]);
+  });
+
+  it("send each answer, say what it did, and look again", async () => {
+    await show([question({})]);
+    for (const [label, ids, said] of [
+      ["It's Ada", ["C1"], "The card now belongs to Ada."],
+      ["They are all one person", ["C1", "C2"], "Merged into Ada."],
+      ["Someone else", [], "Added as a new contact."],
+    ] as const) {
+      vi.clearAllMocks();
+      await click(label);
+      expect(api.answerAddressBookQuestion.mock.calls).toEqual([["K1", ids]]);
+      expect(notify.mock.calls[0]?.[0]).toMatchObject({ kind: "info", message: expect.stringContaining(said) });
+      expect(api.addressBookQuestions).toHaveBeenCalledTimes(1);
+      expect(document.activeElement?.textContent).toBe("1 card needs your answer");
+    }
+  });
+
+  it("go away with the last answer", async () => {
+    await show([question({})]);
+    api.addressBookQuestions.mockResolvedValue({ questions: [], total: 0 });
+    await click("Someone else");
+    expect(text()).not.toContain("your answer");
+  });
+
+  it("don't offer to merge one contact, and say that it has another card", async () => {
+    await show([question({ name: "", contacts: [ada], hasOtherCard: true })]);
+    expect(text()).toContain("Card without a name");
+    expect(text()).toContain("Ada already has another card in this address book.");
+    expect(text()).not.toContain("They are all one person");
+  });
+
+  it("show the choices again when they were out of date, and say other failures", async () => {
+    await show([question({})]);
+    for (const [type, said] of [
+      ["stateMismatch", "Your contacts have changed since"],
+      ["notFound", "Your contacts have changed since"],
+      ["notesTooLong", "Their notes are too long"],
+      ["serverFail", "That didn't work"],
+    ] as const) {
+      vi.clearAllMocks();
+      api.answerAddressBookQuestion.mockResolvedValueOnce(type);
+      await click("It's Ada");
+      expect(notify.mock.calls).toEqual([[{ kind: "error", message: expect.stringContaining(said) }]]);
+      expect(api.addressBookQuestions).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("are shown ten at a time, up to what the server gives at once", async () => {
+    await show([question({})], 70);
+    expect(text()).toContain("70 cards need your answer");
+    for (const n of [20, 30, 40, 50]) {
+      await click("Show more cards");
+      expect(api.addressBookQuestions).toHaveBeenLastCalledWith("B2", n);
+    }
+    expect(text()).not.toContain("Show more cards");
   });
 });

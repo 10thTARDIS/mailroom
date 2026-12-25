@@ -92,6 +92,36 @@ describe("address books on the wire", () => {
     expect(await broken.client.previewAddressBook("B")).toBeNull();
   });
 
+  it("reads the waiting cards with their contacts, and sends an answer", async () => {
+    const q = { cardId: "K", name: "Both", addresses: ["ada@example.com"], hasOtherCard: false };
+    const { client, sent } = await clientWith(2, ([name]) =>
+      name === "Contact/get"
+        ? { list: [{ id: "C2", addresses: [] }, { id: "C1", addresses: [] }] }
+        : { list: [{ ...q, contactIds: ["C1", "C2", "deleted"] }], total: 7 },
+    );
+    expect(await client.addressBookQuestions("B", 5)).toEqual({
+      questions: [{ ...q, contacts: [{ id: "C1", addresses: [] }, { id: "C2", addresses: [] }] }],
+      total: 7,
+    });
+    expect(await client.answerAddressBookQuestion("K", ["C1"])).toBeNull();
+    expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([
+      ["AddressBook/questions", { accountId: "acct", addressBookId: "B", limit: 5 }],
+      ["Contact/get", { accountId: "acct", ids: ["C1", "C2", "deleted"] }],
+      ["AddressBook/answer", { accountId: "acct", cardId: "K", contactIds: ["C1"] }],
+    ]);
+  });
+
+  it("asks for no contacts when no card has any, and never throws", async () => {
+    const { client, sent } = await clientWith(2, () => ({ list: [{ cardId: "K", name: "", addresses: [], contactIds: [], hasOtherCard: false }], total: 1 }));
+    expect((await client.addressBookQuestions("B"))?.questions[0]?.contacts).toEqual([]);
+    expect(sent).toHaveLength(1);
+    const broken = await clientWith(2, () => {
+      throw new Error("network down");
+    });
+    expect(await broken.client.addressBookQuestions("B")).toBeNull();
+    expect(await broken.client.answerAddressBookQuestion("K", [])).toBe("serverFail");
+  });
+
   it("returns the server's refusal, and a failure when nothing says it worked", async () => {
     const refusal = { type: "validationFailed", reason: "host", host: "books.example.net" };
     const refused = await clientWith(2, () => ({ notCreated: { n: refusal } }));

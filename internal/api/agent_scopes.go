@@ -250,6 +250,8 @@ var keyPolicies = map[string]keyPolicy{
 	"AddressBook/changes":        sessionOnly(whyCredentials),
 	"AddressBook/set":            sessionOnly(whyCredentials),
 	"AddressBook/preview":        sessionOnly(whyCredentials),
+	"AddressBook/questions":      sessionOnly(whyCredentials),
+	"AddressBook/answer":         sessionOnly(whyCredentials),
 
 	"Email/replyToInvite": sessionOnly(whySendsOutside),
 	// A read receipt is a tracking signal sent only because a person pressed Send.

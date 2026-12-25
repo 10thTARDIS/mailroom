@@ -742,6 +742,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"AddressBook/changes":           a.addressBookChanges,
 		"AddressBook/set":               a.addressBookSet,
 		"AddressBook/preview":           a.addressBookPreview,
+		"AddressBook/questions":         a.addressBookQuestions,
+		"AddressBook/answer":            a.addressBookAnswer,
 		"SenderStats/get":               a.senderStatsGet,
 		"FollowUp/get":                  a.followUpGet,
 		"FollowUp/set":                  a.followUpSet,

@@ -122,6 +122,8 @@ var devicePolicies = map[string]deviceDecision{
 	"AddressBook/changes":        deviceDeny(whyDevCreds),
 	"AddressBook/set":            deviceDeny(whyDevCreds),
 	"AddressBook/preview":        deviceDeny(whyDevCreds),
+	"AddressBook/questions":      deviceDeny(whyDevCreds),
+	"AddressBook/answer":         deviceDeny(whyDevCreds),
 	"AddressBookAccount/get":     deviceDeny(whyDevCreds),
 	"AddressBookAccount/changes": deviceDeny(whyDevCreds),
 	"AddressBookAccount/set":     deviceDeny(whyDevCreds),
