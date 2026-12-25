@@ -56,6 +56,7 @@ type NewCard struct {
 	Name      string
 	Addresses []string
 	Details   []ContactDetail
+	Photo     *SealedPhoto
 
 	// Groups is for CardLinked and CardGroup.
 	Groups CardGroups
@@ -125,6 +126,9 @@ func (tx *UserTx) ImportCard(ctx context.Context, c NewCard) error {
 			return err
 		}
 		if _, err := tx.insertCardDetails(ctx, c.Contact, c.ID, c.Details); err != nil {
+			return err
+		}
+		if err := tx.setCardPhoto(ctx, c.ID, c.Photo); err != nil {
 			return err
 		}
 		op := OpUpdated

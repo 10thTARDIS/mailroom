@@ -479,6 +479,7 @@ func clientPreferencesObject(p store.ClientPreferences) map[string]any {
 		"paneSplitPct": p.PaneSplitPct,
 		"textSize":     p.TextSize,
 		"rowLayout":    p.RowLayout,
+		"rowPhotos":    p.RowPhotos,
 	}
 }
 
@@ -609,6 +610,12 @@ func updateClientPreferences(ctx context.Context, tx *store.UserTx, fam store.Cl
 					Properties:  []string{"rowLayout"}}
 			}
 			p.RowLayout = &s
+		case "rowPhotos":
+			var b *bool
+			if err := json.Unmarshal(val, &b); err != nil || b == nil {
+				return &SetError{Type: setInvalidProps, Description: "rowPhotos must be a boolean", Properties: []string{"rowPhotos"}}
+			}
+			p.RowPhotos = b
 		case "id", "family":
 			return &SetError{Type: setInvalidProps, Description: key + " is immutable", Properties: []string{key}}
 		default:

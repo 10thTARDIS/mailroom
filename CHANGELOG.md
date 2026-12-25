@@ -24,6 +24,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Correct a wrong match.** When an entry from your address book ended up with the wrong contact, **Not this person…** on that contact's page gives it a contact of its own and takes back the name, details and addresses that came with it.
 
+- **Photos for your contacts.** Photos from your address book now show in the contacts list, on the contact's page and on the card you get when you select a sender's name. Choose **Add photo** or **Change photo** on a contact's page to use one of your own, and it is on your phone within about a minute when the contact is in an address book. Mailroom keeps a small copy without the place and time your camera adds. If an address book has only a web address for a photo, Mailroom doesn't open it, because that would tell its owner that you looked. Your archive export includes the photos.
+
+- **Faces in the message list, if you want them.** Turn on **Show photos in the message list** under Appearance in Settings for a small photo beside the names of contacts who have one. A photo shows only when a check confirmed the sender's address, and never in Junk, so a forged message doesn't arrive with a friend's face.
+
 - **Contact groups.** Keep lists of people such as "Family" or "Team". The Contacts page has a new **Group** choice that shows everyone in a group, and **New group…**, **Rename…** and **Delete group…**. Use **Add to group…** on a contact's page, or choose several contacts at once. Groups in your phone's address book appear too, and what you change in Mailroom is on your phone within about a minute. A group you make in Mailroom stays there until you add it to an address book.
 
 - **Write to a group.** Type a group's name in To, Cc or Bcc and choose it. Everyone in it is added right away, so you see who gets the message before you send it and can remove anyone. Mailroom tells you who was left out because they have no email address. With more than 20 people in To and Cc, it suggests Bcc so they don't all see each other's addresses.
@@ -38,6 +42,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### For administrators
 
+- **Contact photos in the message list need checked mail.** Mailroom shows one only when a mail server you trust (`MAILROOM_AUTHSERV_IDS`), or its own signature check, confirmed the sender. New mail is covered. For mail you already have, run `mailroom-admin backfill-from-verified`, which reports first and writes with `--apply`.
 - **Which address book servers have been tested.** Contact sync and groups are tested against real Nextcloud and Radicale servers. iCloud and Fastmail follow the same standard, but nobody has tried them with Mailroom yet. If you use one, start with the preview, which changes nothing, and report what you find.
 
 - **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.

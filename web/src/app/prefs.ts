@@ -7,6 +7,8 @@
 // No transparency anywhere in the palettes (spec §12): every surface is a solid
 // color, so text never sits on a blend of two layers.
 
+import { setRowPhotos } from "./rowPhotos";
+
 export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "cozy" | "compact";
 
@@ -31,6 +33,7 @@ const THEME_KEY = "mailroom.theme";
 const DENSITY_KEY = "mailroom.density";
 const TEXT_SIZE_KEY = "mailroom.textSize";
 const ROW_LAYOUT_KEY = "mailroom.rowLayout";
+const ROW_PHOTOS_KEY = "mailroom.rowPhotos";
 const PANE_LAYOUT_KEY = "mailroom.paneLayout";
 const PANE_SPLIT_KEY = "mailroom.paneSplit";
 /** The last layout the reading pane was BESIDE the list in (#375 increment 5).
@@ -278,6 +281,24 @@ export function applyRowLayout(layout: RowLayout): void {
   } catch {
     /* see applyTextSize */
   }
+}
+
+/** Contact photos in the message list (#343). Off until it is turned on. */
+export function loadRowPhotos(): boolean {
+  try {
+    return localStorage.getItem(ROW_PHOTOS_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function applyRowPhotos(on: boolean): void {
+  try {
+    localStorage.setItem(ROW_PHOTOS_KEY, on ? "on" : "off");
+  } catch {
+    /* see applyTextSize */
+  }
+  setRowPhotos(on);
 }
 
 export function loadPaneLayout(): PaneLayout {

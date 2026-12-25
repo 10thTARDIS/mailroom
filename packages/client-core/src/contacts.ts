@@ -330,6 +330,7 @@ export type ContactError =
   | "detailsRefused"
   | "addressRefused"
   | "addressTaken"
+  | "photoRefused"
   | "vipConflict"
   | "invalid"
   | "stateMismatch"
@@ -346,6 +347,7 @@ export function contactSetErrorOf(e: SetError): ContactError {
     if (props.includes("userName")) return "userNameTooLong";
     if (props.includes("notes")) return "notesTooLong";
     if (props.includes("details")) return "detailsRefused";
+    if (props.includes("photo")) return "photoRefused";
     if (props.includes("addresses")) return "addressRefused";
     return "invalid";
   }

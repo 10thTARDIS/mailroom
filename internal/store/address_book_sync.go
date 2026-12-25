@@ -211,6 +211,9 @@ type CardChange struct {
 	OldAddresses, Addresses []string
 	Details                 []ContactDetail
 	Groups                  CardGroups
+	// PhotoChanged: it is Photo now, which is nil for none.
+	PhotoChanged bool
+	Photo        *SealedPhoto
 }
 
 // ChangeCard stores the new version and brings the contact in line with it. It
@@ -264,7 +267,12 @@ func (tx *UserTx) ChangeCard(ctx context.Context, c CardChange) (changed bool, e
 		if err != nil {
 			return err
 		}
-		if changed = changed || details; changed {
+		if c.PhotoChanged {
+			if err := tx.setCardPhoto(ctx, c.Card.ID, c.Photo); err != nil {
+				return err
+			}
+		}
+		if changed = changed || details || c.PhotoChanged; changed {
 			if _, err = tx.AppendChange(ctx, ObjectContact, contact, OpUpdated); err != nil {
 				return err
 			}
@@ -346,6 +354,9 @@ func (tx *UserTx) RemoveCard(ctx context.Context, c StoredCard, name string) err
 			return fmt.Errorf("store: remove a card: %w", err)
 		}
 		if err := tx.dropCardGroups(ctx, c.ID); err != nil {
+			return err
+		}
+		if err := tx.setCardPhoto(ctx, c.ID, nil); err != nil {
 			return err
 		}
 		if c.Contact == nil {

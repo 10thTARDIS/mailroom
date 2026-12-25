@@ -425,6 +425,8 @@ type ClientPreferences struct {
 	// (migration 00052, #514). The server stores the CHOICE and knows nothing
 	// about the geometry; what a line contains is the client's business.
 	RowLayout string
+	// RowPhotos: contact photos show in the message list too (#343).
+	RowPhotos bool
 	UpdatedAt time.Time
 }
 
@@ -437,9 +439,10 @@ type ClientPreferencesPatch struct {
 	PaneSplitPct *int
 	TextSize     *string
 	RowLayout    *string
+	RowPhotos    *bool
 }
 
-const clientPreferencesColumns = `theme, density, message_opens, pane_split_pct, text_size, row_layout, updated_at`
+const clientPreferencesColumns = `theme, density, message_opens, pane_split_pct, text_size, row_layout, row_photos, updated_at`
 
 // GetClientPreferences returns the caller's preferences for family,
 // materializing the default row (and appending its ClientPreferences created
@@ -464,7 +467,7 @@ func (tx *UserTx) GetClientPreferences(ctx context.Context, family ClientFamily)
 		ON CONFLICT (user_id, family) DO NOTHING
 		RETURNING `+clientPreferencesColumns,
 		newID.String(), tx.userID.String(), string(family)).
-		Scan(&p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.UpdatedAt)
+		Scan(&p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.RowPhotos, &p.UpdatedAt)
 	if err == nil {
 		p.ID, p.Family = newID, family
 		if _, aerr := tx.AppendChange(ctx, ObjectClientPreferences, newID, OpCreated); aerr != nil {
@@ -495,7 +498,7 @@ func (tx *UserTx) readClientPreferences(ctx context.Context, family ClientFamily
 		SELECT id, `+clientPreferencesColumns+`
 		  FROM app.client_preferences WHERE user_id = $1 AND family = $2::app.client_family`,
 		tx.userID.String(), string(family)).
-		Scan(&id, &p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.UpdatedAt)
+		Scan(&id, &p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.RowPhotos, &p.UpdatedAt)
 	if isNoRows(err) {
 		return ClientPreferences{}, false, nil
 	}
@@ -524,7 +527,7 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 		return err
 	}
 	nTheme, nDensity, nOpens, nPct := current.Theme, current.Density, current.MessageOpens, current.PaneSplitPct
-	nText, nLayout := current.TextSize, current.RowLayout
+	nText, nLayout, nPhotos := current.TextSize, current.RowLayout, current.RowPhotos
 	if patch.Theme != nil {
 		nTheme = *patch.Theme
 	}
@@ -543,6 +546,9 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 	if patch.RowLayout != nil {
 		nLayout = *patch.RowLayout
 	}
+	if patch.RowPhotos != nil {
+		nPhotos = *patch.RowPhotos
+	}
 
 	sp, err := tx.tx.Begin(ctx) // SAVEPOINT
 	if err != nil {
@@ -556,12 +562,12 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 	err = sp.QueryRow(ctx, `
 		UPDATE app.client_preferences
 		   SET theme = $3, density = $4, message_opens = $5, pane_split_pct = $6,
-		       text_size = $7, row_layout = $8, updated_at = now()
+		       text_size = $7, row_layout = $8, row_photos = $9, updated_at = now()
 		 WHERE user_id = $1 AND family = $2::app.client_family
-		   AND (theme, density, message_opens, pane_split_pct, text_size, row_layout)
-		       IS DISTINCT FROM ($3, $4, $5, $6, $7, $8)
+		   AND (theme, density, message_opens, pane_split_pct, text_size, row_layout, row_photos)
+		       IS DISTINCT FROM ($3, $4, $5, $6, $7, $8, $9)
 		RETURNING id`,
-		tx.userID.String(), string(family), nTheme, nDensity, nOpens, nPct, nText, nLayout).Scan(&touched)
+		tx.userID.String(), string(family), nTheme, nDensity, nOpens, nPct, nText, nLayout, nPhotos).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			if cerr := sp.Commit(ctx); cerr != nil {

@@ -155,7 +155,8 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Contact groups | One group per name, from group cards or categories in a connected address book, or made in Mailroom; changes go back to the address book; choosing a group in To, Cc or Bcc adds its people at once (ADR-071). Search by group: #523 | v2.3.0 — #342 |
 | CardDAV sync (Nextcloud/Apple) | Matched by address; asks before merging; nothing goes out unless the user adds it (ADR-066) | v2 — #6 |
 | Google contacts sync (CardDAV/People API) | | v2 — #6 |
-| Contact photos / details | | v2 — #6 |
+| Contact details | Phone numbers, addresses, birthday and more, edited in Mailroom and synced | v2.3.0 — #6 |
+| Contact photos | From a connected address book or chosen in Mailroom, always made again as a small JPEG; links never opened; beside senders in the message list as a setting, off by default (ADR-072) | v2.3.0 — #343 |
 
 ## 8. Security & privacy
 

@@ -18,7 +18,7 @@ import (
 // contact the user writes, with any of addresses and the properties an update
 // takes. It returns the whole new object, since the server cleans what was
 // typed. A SetError refuses this entry; an error fails the call.
-func createContact(ctx context.Context, tx *store.UserTx, raw json.RawMessage) (map[string]any, *SetError, error) {
+func (a *API) createContact(ctx context.Context, tx *store.UserTx, raw json.RawMessage, photo photoPatch) (map[string]any, *SetError, error) {
 	var in map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &in); err != nil || in == nil {
 		return nil, &SetError{Type: setInvalidProps, Description: "a contact is an object"}, nil
@@ -46,6 +46,10 @@ func createContact(ctx context.Context, tx *store.UserTx, raw json.RawMessage) (
 		return nil, serr, nil
 	}
 
+	if photo.refuse != nil {
+		return nil, photo.refuse, nil
+	}
+
 	id, err := tx.CreateContact(ctx, addresses, patch)
 	var taken *store.ContactAddressTakenError
 	switch {
@@ -66,6 +70,11 @@ func createContact(ctx context.Context, tx *store.UserTx, raw json.RawMessage) (
 		}
 		return nil, nil, err
 	}
+	if photo.photo != nil {
+		if err := a.setPhoto(ctx, tx, id, photo); err != nil {
+			return nil, nil, err
+		}
+	}
 	cs, err := tx.GetContacts(ctx, []ulid.ULID{id})
 	if err != nil {
 		return nil, nil, err
@@ -73,7 +82,12 @@ func createContact(ctx context.Context, tx *store.UserTx, raw json.RawMessage) (
 	if len(cs) != 1 {
 		return nil, nil, fmt.Errorf("the contact just created was not found")
 	}
-	return contactObject(cs[0], nil, nil), nil, nil
+	obj := contactObject(cs[0], nil, nil)
+	if principalFrom(ctx) != nil {
+		delete(obj, "photo")
+		delete(obj, "photoIsLink")
+	}
+	return obj, nil, nil
 }
 
 // mergedNoAddressObjects renders Contact.mergedNoAddress: what

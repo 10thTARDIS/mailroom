@@ -67,6 +67,7 @@ type CardFields struct {
 	Name    *NameEdit    `json:"name,omitempty"`
 	Details []DetailEdit `json:"details,omitempty"`
 	Group   *GroupEdit   `json:"group,omitempty"`
+	Photo   *PhotoEdit   `json:"photo,omitempty"`
 }
 
 // GroupEdit is a change of the groups a person's card says they are in, by name, or
@@ -79,7 +80,9 @@ type GroupEdit struct {
 }
 
 // Empty reports whether nothing is in it.
-func (f CardFields) Empty() bool { return f.Name == nil && len(f.Details) == 0 && f.Group == nil }
+func (f CardFields) Empty() bool {
+	return f.Name == nil && len(f.Details) == 0 && f.Group == nil && f.Photo == nil
+}
 
 // CardEdit is one waiting edit of a card.
 type CardEdit struct {
@@ -106,20 +109,9 @@ func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *N
 	if name == nil && len(before)+len(after) == 0 {
 		return nil
 	}
-	type target struct{ card, book string }
-	rows, err := tx.tx.Query(ctx, `
-		SELECT c.id, c.book_id FROM app.address_book_cards c
-		  JOIN app.address_books b ON b.user_id = c.user_id AND b.id = c.book_id
-		 WHERE c.user_id = $1 AND c.contact_id = $2 AND c.state = 'linked' AND NOT c.read_only AND NOT b.read_only
-		 ORDER BY c.linked_at, c.id`, tx.userID.String(), contact.String())
+	cards, err := tx.writableCards(ctx, contact)
 	if err != nil {
-		return fmt.Errorf("store: read a contact's cards: %w", err)
-	}
-	cards, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (t target, err error) {
-		return t, r.Scan(&t.card, &t.book)
-	})
-	if err != nil {
-		return fmt.Errorf("store: read a contact's cards: %w", err)
+		return err
 	}
 	if len(cards) == 0 {
 		return nil
@@ -322,5 +314,5 @@ func (tx *UserTx) ForgetCardEdits(ctx context.Context, before time.Time) error {
 		tx.userID.String(), before); err != nil {
 		return fmt.Errorf("store: forget card edits: %w", err)
 	}
-	return nil
+	return tx.forgetLostPhotos(ctx)
 }

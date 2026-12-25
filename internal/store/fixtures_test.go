@@ -60,7 +60,7 @@ var appTables = []string{
 	"contact_merges",
 	"contact_details",
 	"address_book_accounts", "address_books", "address_book_cards", "contact_intents",
-	"contact_groups", "contact_group_places", "contact_group_uids", "contact_group_members",
+	"contact_groups", "contact_group_places", "contact_group_uids", "contact_group_members", "contact_photos",
 	"writeback_intents", "ingest_failures", "junk_evidence", "jobs",
 	"submissions", "outbound_ledger", "dsn_events", "mdn_events", "account_sync_status",
 	"triage_scores", "feedback_events", "ml_models", "rules", "label_suggestions",
@@ -534,6 +534,7 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.contact_group_places (user_id, group_id, card_id, by_category) VALUES ($1, $2, $3, true)`, u.ID, groupID, cardID)
 	exec(`INSERT INTO app.contact_group_uids (user_id, card_id, uid) VALUES ($1, $2, 'someone')`, u.ID, cardID)
 	exec(`INSERT INTO app.contact_group_members (user_id, group_id, contact_id) VALUES ($1, $2, $3)`, u.ID, groupID, contactID)
+	exec(`INSERT INTO app.contact_photos (id, user_id, contact_id, ct, dek) VALUES ($1, $2, $3, '\x01', $4)`, NewULID().String(), u.ID, contactID, NewULID().String())
 	contactKeyID := NewULID().String()
 	exec(`INSERT INTO app.contact_keys (id, user_id, contact_id, kind, fingerprint,
 	        public_key, source)

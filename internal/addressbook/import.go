@@ -75,7 +75,11 @@ func newCard(master []byte, userID, book ulid.ULID, o Outcome) (store.NewCard, e
 		raw = nil // the row says the card is there; its bytes are over the limit
 	}
 	ct, err := SealCard(master, userID, id, raw)
-	return cardRow(id, book, ct, o), err
+	row := cardRow(id, book, ct, o)
+	if err == nil && row.State == store.CardLinked {
+		row.Photo, err = o.Card.sealedPhoto(master, userID)
+	}
+	return row, err
 }
 
 func cardRow(id, book ulid.ULID, ct []byte, o Outcome) store.NewCard {

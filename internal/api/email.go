@@ -628,6 +628,9 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 		// verified for this user).
 		"deliveredTo": nilIfEmpty(ev.DeliveredTo),
 		"identityId":  nilIfZero(ev.AddressedIdentityID),
+		// Mailroom extension (urn:mailroom:senderauth, revision 2, #343), opt-in: for
+		// lists, which can't afford authResults.
+		"fromVerified": ev.FromVerified,
 		// Mailroom extension (urn:mailroom:triage), spec §8's T1 priority scoring:
 		// priorityScore is the model's [0,1] priority (null when the message has
 		// not been scored), and isImportant is the same score thresholded at

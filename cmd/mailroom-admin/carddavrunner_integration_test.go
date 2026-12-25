@@ -204,6 +204,8 @@ func TestCarddavDisconnect(t *testing.T) {
 		}
 		const rows = `SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'Contact'`
 		before := b.text(rows)
+		linked := b.text(`SELECT count(DISTINCT c.contact_id)::text FROM app.address_book_cards c JOIN app.address_books k ON k.id = c.book_id
+			WHERE c.user_id = $1 AND k.account_id = $2 AND c.contact_id IS NOT NULL`, b.f.acct.ID.String())
 		if err := b.f.h.store.UserTx(ctx, b.f.uid, func(tx *store.UserTx) error {
 			found, err := tx.DeleteAddressBookAccount(ctx, b.f.acct.ID, remove)
 			if !found {
@@ -215,19 +217,22 @@ func TestCarddavDisconnect(t *testing.T) {
 		}
 		want := map[string]string{"ada@example.com": "Ada|saved|ada@example.com ada@work.example|1",
 			"dee@example.com": "Dee D.|saved|dee@example.com|2 999", "nan@example.com": "Nan|saved|nan@example.com"}
-		wantRows := 0
+		wantRows := linked // each one loses an address book
+		if linked < "3" {
+			t.Errorf("%s linked contacts, want Ada, Dee and Nan at least", linked)
+		}
 		if remove {
 			want["ada@example.com"] = "Ada|saved|ada@example.com ada@work.example"
 			want["dee@example.com"] = "Dee D.|unsaved|dee@example.com|999"
-			wantRows = 2
+			wantRows = "2"
 		}
 		for address, w := range want {
 			if got := b.person(address); got != w {
 				t.Errorf("remove %v, %s: %q, want %q", remove, address, got, w)
 			}
 		}
-		if got := b.text(`SELECT (count(*) - $2::int)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'Contact'`, before); got != fmt.Sprint(wantRows) {
-			t.Errorf("remove %v: %s Contact change rows, want %d", remove, got, wantRows)
+		if got := b.text(`SELECT (count(*) - $2::int)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'Contact'`, before); got != wantRows {
+			t.Errorf("remove %v: %s Contact change rows, want %s", remove, got, wantRows)
 		}
 		if got := b.text(`SELECT concat_ws(' ', (SELECT count(*) FROM app.address_book_cards WHERE user_id = $1), (SELECT contact_was_saved FROM app.address_book_cards WHERE user_id = $1 AND href = 'x'))`); got != map[bool]string{false: "1 t", true: "1 f"}[remove] {
 			t.Errorf("remove %v: cards %s", remove, got)

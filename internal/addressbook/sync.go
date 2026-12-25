@@ -251,7 +251,10 @@ func (s *syncRun) addNew(ctx context.Context, urls []string) error {
 			return nil
 		}
 		c.ETag = s.etag(c)
-		card := Read(c)
+		card, err := Read(c).withPicture(ctx, s.userID)
+		if err != nil {
+			return err
+		}
 		moved, wait, err := s.moved(ctx, card.UID())
 		if err != nil {
 			return err
@@ -355,6 +358,15 @@ func openCard(master []byte, userID ulid.ULID, c store.StoredCard) (ReadCard, er
 func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) error {
 	c.ETag = s.etag(c)
 	now := Read(c)
+	same, err := s.samePhoto(ctx, id, now)
+	if err != nil {
+		return err
+	}
+	if !same {
+		if now, err = now.withPicture(ctx, s.userID); err != nil {
+			return err
+		}
+	}
 	again := false
 	if err := s.locked(ctx, func(tx *store.UserTx) error {
 		had, found, err := tx.LockCard(ctx, id)
@@ -364,6 +376,10 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 		old, err := s.open(had)
 		if err != nil {
 			return err
+		}
+		if same && (had.State != store.CardLinked || old.Photo != now.Photo) {
+			s.unsure = true // it changed meanwhile, and the photo was not read
+			return nil
 		}
 		if had.State == store.CardGroup && (now.Unreadable != "" || now.Person.IsGroup) {
 			// In place, so that a group that was renamed there stays the same group.
@@ -405,8 +421,26 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 	}); err != nil || !again {
 		return err
 	}
-	_, err := importCards(ctx, s.st, s.master, s.userID, s.book.ID, []ReadCard{now})
+	_, err = importCards(ctx, s.st, s.master, s.userID, s.book.ID, []ReadCard{now})
 	return err
+}
+
+// samePhoto reports whether a linked card has the photo it had. Reading a photo
+// again takes seconds, and a server can call every card changed at every sync.
+func (s *syncRun) samePhoto(ctx context.Context, id ulid.ULID, now ReadCard) (same bool, err error) {
+	if len(now.photoData) == 0 {
+		return false, nil
+	}
+	err = s.locked(ctx, func(tx *store.UserTx) error {
+		had, found, err := tx.LockCard(ctx, id)
+		if err != nil || !found || had.State != store.CardLinked {
+			return err
+		}
+		old, err := s.open(had)
+		same = err == nil && old.Photo == now.Photo
+		return err
+	})
+	return same, err
 }
 
 // storeVersion stores now over old, which is had opened, and brings the contact
@@ -415,6 +449,11 @@ func (s *syncRun) storeVersion(ctx context.Context, tx *store.UserTx, had store.
 	ch, err := s.version(had, old, now)
 	if err != nil {
 		return err
+	}
+	if ch.PhotoChanged = old.Photo != now.Photo; ch.PhotoChanged {
+		if ch.Photo, err = now.sealedPhoto(s.master, s.userID); err != nil {
+			return err
+		}
 	}
 	known, err := tx.MatchAddressBook(ctx, s.book.ID, now.Addresses)
 	if err != nil {

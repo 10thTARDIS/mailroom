@@ -897,6 +897,7 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 		ListUnsubscribe: proj.ListUnsubscribe,
 		RecipientCount:  len(proj.Participants),
 		AuthFail:        proj.AuthFail,
+		FromVerified:    in.fromVerified(proj, parsed, localDKIM, prov, localMailbox != nil),
 
 		// #156: the rest of kind.Facts (migration 00027), same reasoning.
 		ListUnsubscribePost: proj.ListUnsubscribePost,
@@ -2025,6 +2026,27 @@ func (in *Ingestor) recordAutocryptKey(ctx context.Context, tx *store.UserTx, pr
 			"from", proj.FromAddress, "fingerprint", key.Fingerprint,
 			"uid_covers_address", key.CoversAddress(proj.FromAddress))
 	}
+}
+
+// fromVerified is what messages.from_verified records (#343). Nothing the sender can
+// write counts, and an archive's dates are not evidence.
+func (in *Ingestor) fromVerified(proj projection, parsed *mime.Message, local *store.LocalDKIM, prov Provenance, archive bool) bool {
+	at := prov.InternalDate
+	if archive {
+		at, local = time.Time{}, nil
+	}
+	return FromVerified(proj.FromAddress, parsed, in.trustedAuthservIDs, at, local)
+}
+
+// FromVerified reports whether the domain of a message's one From address was
+// vouched for: by a DMARC pass of a server the operator trusts, or by Mailroom's
+// own check of the signature. from is the stored address.
+func FromVerified(from string, parsed *mime.Message, trusted []string, received time.Time, local *store.LocalDKIM) bool {
+	if parsed == nil || from == "" {
+		return false
+	}
+	s := LearnedSender(from, parsed, trusted, received)
+	return !s.Ambiguous() && (s.Auth().DMARCPass || local.LocalDKIMPass() && local.DisplayBlocked == "")
 }
 
 // autocryptAuthenticated reports whether the message that carries an Autocrypt

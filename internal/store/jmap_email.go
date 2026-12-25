@@ -228,6 +228,10 @@ type EmailView struct {
 	// actively wrong, so authResults is null for them rather than empty — "this
 	// question does not apply" and "nobody answered it" are different claims.
 	LocallyAuthored bool
+
+	// FromVerified: the From domain was vouched for as the message arrived (#343).
+	// False when it was not, or is not known.
+	FromVerified bool
 }
 
 // LabelProvenance is one label on a message, plus who applied it.
@@ -270,7 +274,8 @@ func (tx *UserTx) GetEmails(ctx context.Context, ids []ulid.ULID) ([]EmailView, 
 		       (SELECT ts.score::double precision FROM app.triage_scores ts
 		         WHERE ts.user_id = messages.user_id AND ts.message_id = messages.id),
 		       (SELECT ts.top_features FROM app.triage_scores ts
-		         WHERE ts.user_id = messages.user_id AND ts.message_id = messages.id)
+		         WHERE ts.user_id = messages.user_id AND ts.message_id = messages.id),
+		       COALESCE(from_verified, false)
 		  FROM app.messages
 		 WHERE user_id = $1 AND id = ANY($2)`,
 		tx.userID.String(), idStrs)
@@ -307,7 +312,7 @@ func (tx *UserTx) GetEmails(ctx context.Context, ids []ulid.ULID) ([]EmailView, 
 			&ev.DeliveredTo, &identityID,
 			&ev.MessageIDHint, &ev.InReplyTo, &ev.References,
 			&localMailbox, &movedMailbox, &ev.ListID, &ev.ListUnsubscribe,
-			&priorityScore, &topFeatures); err != nil {
+			&priorityScore, &topFeatures, &ev.FromVerified); err != nil {
 			return nil, fmt.Errorf("store: scan email: %w", err)
 		}
 		ev.PriorityScore = priorityScore

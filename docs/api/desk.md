@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 7
+revision: 8
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -28,6 +28,7 @@ without reading the compatibility rules (`compatibility.md`).
 | 5 | 2.2.0 | `DeskPreferences.readReceiptPolicy`: the incoming read-receipt setting, so the choice follows you to every device. |
 | 6 | 2.2.0 | `DeskPreferences.language`: the language the web app and the server's own pages and emails use, so the choice follows you to every device. |
 | 7 | 2.2.0 | `DeskPreferences.shortcuts`: the keyboard shortcuts the user changed, and the switch for single-character shortcuts. |
+| 8 | 2.3.0 | `ClientPreferences.rowPhotos`: contact photos in the message list. |
 
 ## Capability object
 
@@ -48,7 +49,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 7, "stability": "experimental"
+  "getDesk": true, "revision": 8, "stability": "experimental"
 }
 ```
 
@@ -724,7 +725,7 @@ Display preferences, one record per client family (`web`, `phone`, `desktop`), s
 ```json
 ["ClientPreferences/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:3", "list": [ { "id": "01J0EXAMPLECPREF0000001",
   "family": "web", "theme": "system", "density": "normal", "messageOpens": "beside", "paneSplitPct": 50,
-  "textSize": "m", "rowLayout": "oneLine" } ], "notFound": [] }, "p1"]
+  "textSize": "m", "rowLayout": "oneLine", "rowPhotos": false } ], "notFound": [] }, "p1"]
 ```
 
 ### ClientPreferences/changes
@@ -752,7 +753,7 @@ Updates a family's record. The records are a fixed set: create and destroy fail 
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails with `stateMismatch` when not current. |
 | `create` | Id[object] | no | Always rejected. |
-| `update` | Id[PatchObject] | no | Record id to a patch of `theme`, `density`, `messageOpens`, `textSize`, `rowLayout` (each from its vocabulary) and `paneSplitPct` (integer, 20 to 80). `id` and `family` are immutable. |
+| `update` | Id[PatchObject] | no | Record id to a patch of `theme`, `density`, `messageOpens`, `textSize`, `rowLayout` (each from its vocabulary) `paneSplitPct` (integer, 20 to 80) and `rowPhotos` (Boolean). `id` and `family` are immutable. |
 | `destroy` | Id[] | no | Always rejected. |
 
 **Response:** the `/set` shape in Conventions.
@@ -1037,6 +1038,7 @@ An entry of `FollowUp/get`'s `list`.
 | `paneSplitPct` | Int | no | List/reading pane split, 20 to 80. |
 | `textSize` | String | no | See Vocabularies. |
 | `rowLayout` | String | no | See Vocabularies. |
+| `rowPhotos` | Boolean | no | Whether the message list shows the photos of contacts. `false` until it is turned on. Since revision 8. |
 
 ### FolderCensus
 

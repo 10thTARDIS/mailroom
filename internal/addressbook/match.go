@@ -58,6 +58,11 @@ type ReadCard struct {
 	LeftOut int
 	// Groups is what the card says of groups. LeftOut counts here too.
 	Groups store.CardGroups
+	// Photo tells its photo from another: a digest of the data, linkedPhoto, or ""
+	// for none. picture is the photo made again (withPicture).
+	Photo     string
+	photoData []byte
+	picture   []byte
 	// Unreadable says why the card could not be read; "" when it could.
 	Unreadable string
 	// ReadOnly: it was read, and must not be written to.
@@ -97,6 +102,12 @@ func Read(c carddav.Card) ReadCard {
 	out.Name = store.CleanLearnedContactName(out.Person.Name)
 	out.Details, out.LeftOut = details(out.Person)
 	out.Groups = groups(card, &out)
+	if !out.Person.IsGroup {
+		data, link := card.Photo()
+		if out.photoData, out.Photo = data, photoDigest(data); link {
+			out.Photo = linkedPhoto
+		}
+	}
 	if out.Name == "" && len(out.Addresses) == 0 && len(out.Details) == 0 && !out.Person.IsGroup {
 		out.Unreadable = "nothing in it to tell a person by"
 	}

@@ -610,6 +610,9 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs,
 					if err := tx.moveGroupsForSeparate(ctx, h, newState.id); err != nil {
 						return err
 					}
+					if err := tx.movePhotoForSeparate(ctx, h, newState.id); err != nil {
+						return err
+					}
 					if _, err := tx.tx.Exec(ctx, `
 						UPDATE app.contact_merges SET into_contact = $3
 						 WHERE user_id = $1 AND into_contact = $2`,

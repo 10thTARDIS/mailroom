@@ -426,6 +426,8 @@ var plan = map[string]Entry{
 		"which address book cards keep a group; syncing the address book finds them again"},
 	"contact_group_uids": {Dropped, "",
 		"what a group's card in an address book lists; syncing the address book reads it again"},
+	"contact_photos": {Exported, "contacts.json (each contact's photo)",
+		"the one a contact shows"},
 	"contact_intents": {Dropped, "",
 		"edits on their way to this instance's address books; the contact in contacts.json " +
 			"already shows them"},
