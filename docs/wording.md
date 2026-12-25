@@ -99,6 +99,7 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 | **message** | One email. | email (as a noun in app text), mail item | "Email" stays as a verb and in "email address". |
 | **conversation** | A message and its replies. | thread | |
 | **account** | A mail account connected to Mailroom. | mailbox | |
+| **Address book** | A collection of contacts on another server that Mailroom syncs with. | CardDAV (except to name the server a provider's help pages describe), collection | New in 2.3. |
 | **address** | An address you send from. | identity | |
 | **sign in**, **sign out** | | log in, login, log out, logout | |
 | **app** | A Mailroom app on a phone or computer. | client (in app text) | |
