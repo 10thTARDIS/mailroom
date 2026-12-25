@@ -2258,6 +2258,26 @@ export const en = {
   "unsubscribe.open": "Unsubscribe",
   "unsubscribe.explain":
     "Unsubscribing tells this sender your address is real and being read. For a sender who had your permission that is fine; for one who did not, it is worth more to them than the unsubscribe.",
+  // One-click unsubscribe: Mailroom sends one request to the sender. {sender} is an
+  // email address and {host} a website name, both from the message. {signer} is the
+  // domain that signed the message, such as a mailing service's.
+  "unsubscribe.oneClick.ask": "Ask {sender} to stop emailing you? Mailroom sends one request to {host}.",
+  "unsubscribe.oneClick.askUnnamed": "Ask this sender to stop emailing you? Mailroom sends one request to {host}.",
+  "unsubscribe.oneClick.signer":
+    "{signer} vouches for that address, not the sender's own domain. That's normal when a mailing service sent the message.",
+  "unsubscribe.oneClick.send": "Unsubscribe",
+  "unsubscribe.oneClick.again": "Ask again",
+  "unsubscribe.oneClick.earlier.accepted": "You asked on {date}, and {host} accepted. Some senders take a few days to stop.",
+  "unsubscribe.oneClick.earlier.refused": "You asked on {date}, and {host} refused the request.",
+  "unsubscribe.oneClick.earlier.unreachable": "You asked on {date}, and {host} didn't answer.",
+  "unsubscribe.oneClick.earlier.pending": "You asked on {date}. Mailroom has no answer from {host} on record.",
+  "unsubscribe.oneClick.accepted": "{host} accepted the request. Some senders take a few days to stop.",
+  "unsubscribe.oneClick.refused": "{host} refused the request, so you might still be subscribed.",
+  "unsubscribe.oneClick.unreachable": "{host} didn't answer, so you might still be subscribed.",
+  "unsubscribe.oneClick.notVerified": "Nothing was sent. Mailroom couldn't confirm that the sender wrote this unsubscribe address.",
+  "unsubscribe.oneClick.notSent": "Nothing was sent. One-click unsubscribe doesn't work for this message.",
+  "unsubscribe.oneClick.unknown": "Mailroom lost the connection, so the request might have been sent. Activity in Settings shows whether it was.",
+  "unsubscribe.other": "Other ways to unsubscribe:",
   "unsubscribe.openLink": "Open {host}",
   "unsubscribe.sendMail": "Email {to}",
   "unsubscribe.sending": "Sending…",
@@ -4641,6 +4661,7 @@ export const en = {
   "activity.source.purge": "Deletes",
   "activity.source.session": "Sign-ins",
   "activity.source.bulk": "Bulk changes",
+  "activity.source.unsubscribe": "Unsubscribe requests",
   "activity.source.address_book": "Address books",
   "activity.loadMore": "Load older entries",
   "activity.loading": "Loading…",
@@ -4702,6 +4723,13 @@ export const en = {
   "activity.appDevice.keyMismatch":
     "{name} was signed out because its sign-in was used from a device that does not hold its key, which usually means it was copied.",
   "activity.appDevice.other": "Something happened to {name}.",
+  // One-click unsubscribe requests. {name} is the sender's address and {host} the
+  // website the request went to.
+  "activity.unsubscribe.accepted": "You unsubscribed from {name}. {host} accepted the request.",
+  "activity.unsubscribe.refused": "You tried to unsubscribe from {name}. {host} refused the request.",
+  "activity.unsubscribe.unreachable": "You tried to unsubscribe from {name}. {host} didn't answer.",
+  "activity.unsubscribe.pending": "You tried to unsubscribe from {name}. Mailroom has no answer from {host} on record.",
+  "activity.unsubscribe.unnamed": "a sender",
   "activity.session.in": "Signed in on {name}.",
   "activity.session.out": "Signed out of {name}.",
   "activity.session.outElsewhere": "{name} was signed out from another device.",

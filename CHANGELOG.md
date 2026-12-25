@@ -26,6 +26,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
 
+- **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
+- **You stay in control of it.** Mailroom sends the request only when you press the button. Your rules, AI assistants and API keys can't. It first checks a signature that proves the sender wrote the unsubscribe address; if it can't, it sends nothing and says so. When another company signed the message for the sender, such as a mailing service, the question names it. If you asked the same sender in the last day, Mailroom tells you what happened and asks before sending again.
+- **Activity lists your unsubscribe requests.** Settings, Privacy and security, Activity shows each one with the sender, the website and the answer.
+
 ### For administrators
 
 - **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.
@@ -37,6 +41,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **The restore drill checks address books too.** It now also opens each address book password and one stored card from the restored backup, so you know your key covers them.
 
 - **Deleted cards don't stay forever.** When a card is deleted on the address book server, Mailroom keeps its encrypted copy for 30 days and then removes it.
+
+### Under the hood
+
+- **Mailroom's server contacts the sender's website for this.** The website sees your server's network address instead of your browser's. The request can only go to a public address, follows no redirects, and is never repeated on its own. Upgrading adds one small table to the database.
 
 ## [2.2.0-beta.1] — 2026-12-25
 

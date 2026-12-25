@@ -90,6 +90,8 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		"Email/replyToInvite": true,
 		// v2.1: a read receipt, sent only when a person presses Send.
 		"MDN/send": true,
+		// v2.2: a one-click unsubscribe, sent only when a person confirms (ADR-070).
+		"Unsubscribe/check": true, "Unsubscribe/send": true,
 		// Added by the operator (Q122, 2026-12-12).
 		"Account/syncNow": true, "Account/retryStuckChanges": true, "Account/dismissStuckChanges": true,
 		"Account/retryImportFailures": true, "Account/dismissImportFailures": true,

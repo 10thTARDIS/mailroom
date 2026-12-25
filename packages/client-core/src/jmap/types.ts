@@ -57,7 +57,8 @@ export const CAP_RULES = "urn:mailroom:rules";
 export const CAP_REMOTE_CONTENT = "urn:mailroom:remotecontent";
 /** Saved signatures and templates (#56): ComposeSnippet/get|changes|set. */
 export const CAP_COMPOSE_SNIPPETS = "urn:mailroom:composesnippets";
-/** Unsubscribe detection (#58): the read-only `unsubscribe` property on Email. Declared
+/** Unsubscribe (#58): the read-only `unsubscribe` property on Email, and one-click
+ * unsubscribe (Unsubscribe/check and /send, from revision 2). Declared
  * because RFC 8620 §3.3 requires it, not because it withholds anything — the `using`
  * gate is per-method. What makes the value safe is that the server refused every scheme
  * it could not vouch for before sending it. */
@@ -308,7 +309,7 @@ export interface SignedInDevice {
 export const CAP_ACTIVITY = "urn:mailroom:activity";
 
 /** The filter groups of the Activity list, in display order. */
-export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "address_book";
+export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "unsubscribe" | "address_book";
 
 /** The branch an entry came from (finer than its source). */
 export type ActivityKind =
@@ -322,6 +323,7 @@ export type ActivityKind =
   | "rule_apply"
   | "learned_sender"
   | "app_device"
+  | "unsubscribe"
   | "lost_edit";
 
 /** One entry. Fields a kind does not have are null. Never message content. */
@@ -1927,6 +1929,34 @@ export interface Unsubscribe {
   email: { to: string; subject: string; body: string } | null;
 }
 
+/** What came of a one-click unsubscribe request. `pending`: no answer is recorded. */
+export type UnsubscribeOutcome = "accepted" | "refused" | "unreachable" | "pending";
+
+export interface UnsubscribeRequest {
+  id: Id;
+  at: string;
+  outcome: UnsubscribeOutcome;
+}
+
+/** `Unsubscribe/check`: whether one-click can be offered (ADR-070). The address is
+ * never sent to the client, only its host. */
+export interface UnsubscribeCheck {
+  oneClick: boolean;
+  host: string | null;
+  /** The domain that vouches for the address, when it is not the sender's own. */
+  signer: string | null;
+  reason: string | null;
+  /** The newest request to the same sender and host within a day. */
+  lastRequest: UnsubscribeRequest | null;
+}
+
+/** `Unsubscribe/send`: `sent` is true when a request was made, whatever came of it. */
+export interface UnsubscribeSendResult {
+  sent: boolean;
+  reason: string | null;
+  request: UnsubscribeRequest | null;
+}
+
 export interface SuggestedLabel {
   labelId: Id;
   /**
@@ -2145,11 +2175,9 @@ export interface Email {
    * this sender, already parsed and validated server-side, or null when the
    * message offers no usable way.
    *
-   * SURFACING ONLY. Mailroom never sends the unsubscribe itself: the `url` is for
-   * the user's own browser to open, and `email` is sent through the ordinary
-   * compose path from the user's own identity. Nothing here is fetched by the
-   * server or by the app — see internal/api/unsubscribe.go for why that boundary
-   * exists and what it refuses.
+   * SURFACING ONLY. The `url` is for the user's own browser to open, and `email`
+   * is sent through the ordinary compose path from the user's own identity.
+   * One-click unsubscribe is asked for separately: see UnsubscribeCheck.
    *
    * Body-only: absent from the list-view property set. */
   unsubscribe?: Unsubscribe | null;
