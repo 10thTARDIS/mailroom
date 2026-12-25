@@ -153,6 +153,8 @@ jobs:
       # concurrent run's .partial and unrelated neighbours are never pruned.
       - name: The backup freshness check can go red, and green
         run: sh scripts/backup-freshness.sh --self-test
+      - name: Image pulls are tried again, and every suite's images are found
+        run: sh scripts/docker-pull-retry.sh --self-test
       - name: Backup retention prunes to the bound and nothing else
         run: sh scripts/backup-retain.sh --self-test
 
@@ -406,7 +408,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Apply db/schema.sql to a clean PostgreSQL 18
-        run: sh scripts/schema-apply.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/schema-apply.sh
+          sh scripts/schema-apply.sh
 
   migrate-check:
     runs-on: ubuntu-latest
@@ -416,7 +420,9 @@ jobs:
       # matches db/schema.sql (forward-only + no drift, ADR-008). Runs in
       # containers on a docker network, same shape as schema-apply.
       - name: Migrations apply cleanly and match db/schema.sql
-        run: sh scripts/migrate-check.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/migrate-check.sh
+          sh scripts/migrate-check.sh
 
   isolation-tests:
     runs-on: ubuntu-latest
@@ -431,7 +437,9 @@ jobs:
       # job itself runs in a container with the Docker socket mounted (host ports
       # and host paths don't resolve from in here).
       - name: RLS negative tests + store integration tests
-        run: sh scripts/integration-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/integration-test.sh
+          sh scripts/integration-test.sh
 
   jmap-client:
     runs-on: ubuntu-latest
@@ -457,7 +465,9 @@ jobs:
       # to one package behind the `jmapclient` build tag, which is the only place
       # the client library is compiled.
       - name: Third-party JMAP client against the server
-        run: sh scripts/jmap-client-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/integration-test.sh
+          sh scripts/jmap-client-test.sh
 
   client-core-compat:
     runs-on: ubuntu-latest
@@ -487,7 +497,9 @@ jobs:
       - name: Previous-release selection and checksum check (no network)
         run: sh scripts/client-core-previous.sh --self-test
       - name: Client package against the real server
-        run: sh scripts/client-core-compat.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/client-core-compat.sh
+          sh scripts/client-core-compat.sh
 
   sync-harness:
     runs-on: ubuntu-latest
@@ -496,7 +508,9 @@ jobs:
       # Brings up a throwaway Dovecot and exercises the SyncSession ACL
       # against a real IMAP server (spec §4), including a concurrency test.
       - name: SyncSession live tests against Dovecot
-        run: sh scripts/sync-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/sync-test.sh
+          sh scripts/sync-test.sh
 
   tantivy-backend:
     runs-on: ubuntu-latest
@@ -512,7 +526,9 @@ jobs:
       # static library ships musl-only, and this is also the shape that works on
       # a CI runner that executes jobs in containers.
       - name: Tantivy search backend (CGO)
-        run: sh scripts/tantivy-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/tantivy-test.sh
+          sh scripts/tantivy-test.sh
 
   pgp-interop:
     runs-on: ubuntu-latest
@@ -533,7 +549,9 @@ jobs:
       # container-only shape as tantivy-backend, for the same reason. Missing
       # gpg is a FAILURE inside that container, never a skip.
       - name: OpenPGP interop against GnuPG
-        run: sh scripts/pgp-interop-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/pgp-interop-test.sh
+          sh scripts/pgp-interop-test.sh
 
   clamav-live:
     runs-on: ubuntu-latest
@@ -564,7 +582,9 @@ jobs:
       # ⚠ The signature download is a multi-minute cold start, which is why this
       # is its own job rather than a step in another one.
       - name: ClamAV live verdicts (real daemon)
-        run: sh scripts/clamav-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/clamav-test.sh
+          sh scripts/clamav-test.sh
 
   sieve-live:
     runs-on: ubuntu-latest
@@ -576,7 +596,9 @@ jobs:
       # Behind the `sievelive` tag, in containers on a shared Docker socket
       # like clamav-live. A missing server is a FAILURE, never a skip.
       - name: ManageSieve live (real Pigeonhole)
-        run: sh scripts/sieve-live-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/sieve-live-test.sh
+          sh scripts/sieve-live-test.sh
 
   carddav-live:
     runs-on: ubuntu-latest
@@ -587,11 +609,15 @@ jobs:
       # its name is listed for. Behind the `carddavlive` tag, in containers like
       # sieve-live. A missing server is a FAILURE, never a skip.
       - name: CardDAV live (real Radicale)
-        run: sh scripts/carddav-live-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/carddav-live-test.sh
+          sh scripts/carddav-live-test.sh
       # And the whole way of an address book, groups included, with a real
       # Nextcloud: another implementation, which keeps cards its own way (#342).
       - name: CardDAV live (real Nextcloud)
-        run: sh scripts/carddav-live-test.sh nextcloud
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/carddav-live-test.sh
+          sh scripts/carddav-live-test.sh nextcloud
 
   docker-image:
     runs-on: ubuntu-latest
@@ -601,14 +627,18 @@ jobs:
       # is a shipping failure, so it is a required job rather than something we
       # discover at release time.
       - name: Build the production image
-        run: docker build -t mailroom:ci .
+        run: |
+          sh scripts/docker-pull-retry.sh Dockerfile
+          docker build -t mailroom:ci .
       # #633: the production image now carries `age` (Dockerfile), so it can
       # seal a backup with no network — that is the whole point of pinning
       # MAILROOM_AGE_IMAGE to it instead of an unpinned alpine tag. Proved
       # against the image THIS job just built, not a published tag, so a
       # Dockerfile change that drops `age` again fails here before it ships.
       - name: The pinned sealing image can seal and open with NO network
-        run: MAILROOM_AGE_IMAGE=mailroom:ci sh scripts/backup.sh --self-test
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/backup.sh
+          MAILROOM_AGE_IMAGE=mailroom:ci sh scripts/backup.sh --self-test
 
   web-build:
     runs-on: ubuntu-latest
@@ -630,7 +660,9 @@ jobs:
       # against a real IMAP server rather than a fake. These are the mail-loss
       # cases, so the live proof is not optional.
       - name: Sync engine live tests (Dovecot + Postgres)
-        run: sh scripts/mailsync-test.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/mailsync-test.sh
+          sh scripts/mailsync-test.sh
 
   login-gate:
     runs-on: ubuntu-latest
@@ -641,7 +673,9 @@ jobs:
       # subject the operator allowlist refuses gets no session cookie (#92). A
       # regression here is an authentication bypass, so it is a required job.
       - name: OIDC login gate end-to-end
-        run: sh scripts/gate-e2e.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/gate-e2e.sh
+          sh scripts/gate-e2e.sh
 
   hostile-content:
     runs-on: ubuntu-latest
@@ -663,7 +697,9 @@ jobs:
       # from the repo at run time (scripts/e2e-policy.cjs) instead of carrying
       # copies, so it can no longer validate a policy the server does not ship.
       - name: Hostile-content neutralization end-to-end
-        run: sh scripts/hostile-content-e2e.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/hostile-content-e2e.sh
+          sh scripts/hostile-content-e2e.sh
 
   inline-images:
     runs-on: ubuntu-latest
@@ -697,7 +733,9 @@ jobs:
       # check bails before rendering, so nothing fetches and the tracker is
       # trivially silent. Read the tokens, not the tracker.
       - name: "Inline cid: images render, remote stays blocked, end-to-end"
-        run: sh scripts/inline-images-e2e.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/inline-images-e2e.sh
+          sh scripts/inline-images-e2e.sh
 
   proxied-images:
     runs-on: ubuntu-latest
@@ -744,7 +782,9 @@ jobs:
       # lets the image proxy fetch from the lane's private Docker subnet; the
       # release build passes no tags.
       - name: Proxied images render in the sandboxed frame behind a real login
-        run: sh scripts/proxied-images-e2e.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/proxied-images-e2e.sh
+          sh scripts/proxied-images-e2e.sh
 
   tabs-e2e:
     runs-on: ubuntu-latest
@@ -761,7 +801,9 @@ jobs:
       # Probed by making mayCall return true unconditionally — exactly one
       # assertion goes red, and it is that one.
       - name: Category tabs over HTTP end-to-end
-        run: sh scripts/tabs-e2e.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/tabs-e2e.sh
+          sh scripts/tabs-e2e.sh
 
   accessibility:
     runs-on: ubuntu-latest
@@ -810,4 +852,6 @@ jobs:
       # MAILROOM_SKIP_BROWSER=1 exists for symmetry with the sibling suites, says
       # in its own output that it proved nothing, and is never set here.
       - name: Accessibility end-to-end (axe + the accessibility tree)
-        run: sh scripts/a11y-e2e.sh
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/a11y-e2e.sh
+          sh scripts/a11y-e2e.sh
