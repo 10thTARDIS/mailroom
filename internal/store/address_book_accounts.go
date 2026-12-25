@@ -257,6 +257,7 @@ const AddressBookNotListed = "the server no longer lists this address book"
 // saveFoundAddressBooks makes the account's rows match what the server lists,
 // touching only the rows that differ.
 func (tx *UserTx) saveFoundAddressBooks(ctx context.Context, sp pgx.Tx, account ulid.ULID, books []FoundAddressBook) error {
+	tx.noteGroups() // one can become read-only
 	hrefs, names, readOnly := make([]string, len(books)), make([]string, len(books)), make([]bool, len(books))
 	ids := make([]string, len(books))
 	for i, b := range books {

@@ -110,6 +110,11 @@ func (tx *UserTx) membersOf(ctx context.Context, group string) ([]ulid.ULID, err
 	return ids, nil
 }
 
+// ContactGroupMembers are who is in a group now, and nobody when there is none.
+func (tx *UserTx) ContactGroupMembers(ctx context.Context, group ulid.ULID) ([]ulid.ULID, error) {
+	return tx.membersOf(ctx, group.String())
+}
+
 // holdGroup holds the contacts a change is about, then the groups. That is the
 // order everything else takes them in. more, when set, holds its members too.
 func (tx *UserTx) holdGroup(ctx context.Context, live, others []ulid.ULID, more *ulid.ULID) error {
@@ -249,7 +254,7 @@ func (tx *UserTx) DeleteContactGroup(ctx context.Context, id ulid.ULID) error {
 			DELETE FROM app.contact_intents WHERE user_id = $1 AND op = 'create' AND payload->>'group' = $2`, id.String()); err != nil {
 			return err
 		}
-		// Without a place and not made here, settleGroups drops it and says so.
+		// Without a place and not made here, SettleGroups drops it and says so.
 		return tx.groupExec(ctx, "delete a contact group", `UPDATE app.contact_groups SET made_here = false WHERE user_id = $1 AND id = $2`, id.String())
 	})
 }

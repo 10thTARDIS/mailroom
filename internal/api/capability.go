@@ -136,7 +136,7 @@ var capabilityRevision = map[string]int{
 	// 3: the address_book source (2.3.0).
 	capActivity: 3,
 	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
-	// AddressBookAccount and AddressBook (2.3.0).
+	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
 	capContacts: 2,
 }
 
@@ -304,8 +304,13 @@ var methodCapabilities = map[string]string{
 	"Contact/get": capContacts,
 	"Contact/set": capContacts,
 	// #816 (ADR-041): merge two contacts by hand, and separate them again.
-	"Contact/merge":    capContacts,
-	"Contact/separate": capContacts,
+	"Contact/merge":        capContacts,
+	"Contact/separate":     capContacts,
+	"ContactGroup/get":     capContacts,
+	"ContactGroup/query":   capContacts,
+	"ContactGroup/changes": capContacts,
+	"ContactGroup/set":     capContacts,
+	"AddressBook/addGroup": capContacts,
 	// #53: the clean-up ranking. Read-only and computed on demand, gated with
 	// the contacts it is about.
 	"SenderStats/get":      capContacts,

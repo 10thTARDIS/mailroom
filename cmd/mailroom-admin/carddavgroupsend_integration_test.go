@@ -404,3 +404,19 @@ func TestCarddavGroupEditsDuringSync(t *testing.T) {
 		t.Errorf("in Mailroom: %s", got)
 	}
 }
+
+// Two address books, or the two forms, can write one group's name in two ways. A new
+// name goes to both.
+func TestCarddavSendGroupNamedTwoWays(t *testing.T) {
+	g := &groupSteps{carddavBook: newCarddavBook(t)}
+	g.put("a.vcf", `"1"`, "FN:Ann", "UID:ann", "EMAIL:ann@example.com", "CATEGORIES:Family")
+	_, err := g.sync(0)
+	g.must(err)
+	g.put("0.vcf", `"1"`, "FN:FAMILY", "UID:g1", groupKind)
+	g.put("b.vcf", `"1"`, "FN:Bo", "UID:bo", "EMAIL:bo@example.com", "CATEGORIES:family")
+	_, err = g.sync(0)
+	g.must(err)
+	name := "Kin"
+	g.must(g.patch("Family", store.ContactGroupPatch{Name: &name}))
+	g.synced("renamed", "Ann: Kin; Bo: Kin; Kin:")
+}
