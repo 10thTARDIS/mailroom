@@ -69,9 +69,11 @@ func (tx *UserTx) ReadAddressBookSync(ctx context.Context, book ulid.ULID) (Addr
 	return out, nil
 }
 
-// LockCard reads one card for a change to it, and false when it is gone.
+// LockCard reads one card for a change to it, and false when it is gone. The lock
+// lets an edit of its contact be queued, which refers to the card and the book
+// while it holds the contact.
 func (tx *UserTx) LockCard(ctx context.Context, id ulid.ULID) (c StoredCard, found bool, err error) {
-	return tx.readCard(ctx, id, " FOR UPDATE")
+	return tx.readCard(ctx, id, " FOR NO KEY UPDATE")
 }
 
 // ReadStoredCard is LockCard for looking only.

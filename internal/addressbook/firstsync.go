@@ -19,6 +19,7 @@ type Book interface {
 	Changes(ctx context.Context, book, token string) (carddav.Changes, error)
 	Cards(ctx context.Context, book string, urls []string, each func(carddav.Card) error) error
 	Card(ctx context.Context, url string) (carddav.Card, error)
+	Save(ctx context.Context, was carddav.Card, raw []byte) (carddav.Card, error)
 }
 
 // ErrIncomplete: the server cut its listing short, so no count can be trusted.
@@ -36,6 +37,8 @@ type Report struct {
 	// Moved and Changed are cards Mailroom had, and Removed those it had that the
 	// server deleted. A first sync has none.
 	Moved, Changed, Removed int
+	// Sent are the cards that got the user's edits.
+	Sent int
 	// NotFetched: the server has a problem with that card alone.
 	NotFetched int
 	Cases      [caseCount]int

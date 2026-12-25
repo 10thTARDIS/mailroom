@@ -200,6 +200,12 @@ given twice, or one of the person's own is `invalidProperties` naming
 `addresses`. An address no mail has used yet adds nothing to the counts, and
 `firstMailAt` and `lastMailAt` stay `null` until mail arrives.
 
+**A contact from an address book**: a new `userName` and changed `details` are
+sent to its card within about a minute, unless the card or the address book is
+read-only. A field that was changed there too keeps the address book's version,
+and the contact then changes back to it. Taking `userName` away (null) is not
+sent. `notes`, `isVip` and `isBlocked` never are.
+
 **Setting `details`** replaces the whole list, in the order given; `[]` removes
 every detail. Send back the entries you read, changed as needed: an entry that
 carries its `id` is edited in place, and one without an `id` is new. An `id`

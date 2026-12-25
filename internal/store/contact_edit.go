@@ -250,15 +250,29 @@ func (tx *UserTx) SetContactMarkers(ctx context.Context, id ulid.ULID, patch Con
 		visible := next.vip != cur.vip || next.blocked != cur.blocked || next.dest != cur.dest ||
 			!sameStringPtr(next.userName, cur.userName) || next.notes != cur.notes ||
 			(saveNow && cur.savedAt == nil) || (unsave && cur.savedAt != nil)
+		var before, after []ContactDetail
 		if patch.Details != nil {
-			wrote, e := tx.replaceContactDetails(ctx, id, clean.details)
+			wrote, was, e := tx.replaceContactDetails(ctx, id, clean.details)
 			if e != nil {
 				return e
 			}
-			visible = visible || wrote
+			if visible = visible || wrote; wrote {
+				before, after = was, clean.details
+			}
 		}
 		if !visible {
 			return nil // a true no-op: nothing changed, so no change row
+		}
+		// A name taken away is Mailroom's own business: the card keeps its name.
+		var name *NameEdit
+		if next.userName != nil && !sameStringPtr(next.userName, cur.userName) {
+			name = &NameEdit{Now: *next.userName}
+			if cur.userName != nil {
+				name.Was = *cur.userName
+			}
+		}
+		if e := tx.queueCardEdits(ctx, id, name, before, after); e != nil {
+			return e
 		}
 		if _, e := tx.tx.Exec(ctx, `
 			UPDATE app.contacts c

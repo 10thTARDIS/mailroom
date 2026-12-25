@@ -62,6 +62,9 @@ type ContactDetail struct {
 	Value string
 	// Parts is set for an address only.
 	Parts *PostalAddress
+
+	// card is the address book card it came from, or "" (contactDetails only).
+	card string
 }
 
 // PostalAddress is an address's parts, in vCard ADR order.
@@ -188,23 +191,23 @@ func sameDetail(a, b ContactDetail) bool {
 }
 
 // replaceContactDetails makes want (already cleaned) the contact's list and
-// reports whether anything changed. The caller holds the contact's row lock,
+// reports whether anything changed, and what it was before. The caller holds the contact's row lock,
 // the savepoint and the change row. An id that is not one of this contact's
 // details is refused, so an edit made against an old copy cannot bring back a
 // detail that is gone. A list over the limit is refused unless it is no longer
 // than the one it replaces: a merge can exceed the limit, and its result must
 // stay editable.
-func (tx *UserTx) replaceContactDetails(ctx context.Context, contact ulid.ULID, want []ContactDetail) (bool, error) {
+func (tx *UserTx) replaceContactDetails(ctx context.Context, contact ulid.ULID, want []ContactDetail) (bool, []ContactDetail, error) {
 	byID, err := tx.contactDetails(ctx, []ulid.ULID{contact})
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	cur := byID[contact]
 	if slices.EqualFunc(cur, want, sameDetail) {
-		return false, nil
+		return false, nil, nil
 	}
 	if len(want) > MaxContactDetails && len(want) > len(cur) {
-		return false, fmt.Errorf("%w list: at most %d details", ErrContactDetailInvalid, MaxContactDetails)
+		return false, nil, fmt.Errorf("%w list: at most %d details", ErrContactDetailInvalid, MaxContactDetails)
 	}
 	held := map[ulid.ULID]bool{}
 	for _, d := range cur {
@@ -216,7 +219,7 @@ func (tx *UserTx) replaceContactDetails(ctx context.Context, contact ulid.ULID, 
 			continue
 		}
 		if !held[d.ID] {
-			return false, fmt.Errorf("%w %d: its id is not one of this contact's details", ErrContactDetailInvalid, i+1)
+			return false, nil, fmt.Errorf("%w %d: its id is not one of this contact's details", ErrContactDetailInvalid, i+1)
 		}
 		keep = append(keep, d.ID.String())
 	}
@@ -224,7 +227,7 @@ func (tx *UserTx) replaceContactDetails(ctx context.Context, contact ulid.ULID, 
 		DELETE FROM app.contact_details
 		 WHERE user_id = $1 AND contact_id = $2 AND NOT (id = ANY($3))`,
 		tx.userID.String(), contact.String(), keep); err != nil {
-		return false, fmt.Errorf("store: remove contact details: %w", err)
+		return false, nil, fmt.Errorf("store: remove contact details: %w", err)
 	}
 	for i, d := range want {
 		var parts []string
@@ -242,10 +245,10 @@ func (tx *UserTx) replaceContactDetails(ctx context.Context, contact ulid.ULID, 
 			   SET kind = EXCLUDED.kind, label = EXCLUDED.label, value = EXCLUDED.value,
 			       parts = EXCLUDED.parts, position = EXCLUDED.position`,
 			id.String(), tx.userID.String(), contact.String(), d.Kind, d.Label, d.Value, parts, i); err != nil {
-			return false, fmt.Errorf("store: write contact detail: %w", err)
+			return false, nil, fmt.Errorf("store: write contact detail: %w", err)
 		}
 	}
-	return true, nil
+	return true, cur, nil
 }
 
 // contactDetails reads the details of the named contacts, each list in order.
@@ -255,7 +258,7 @@ func (tx *UserTx) contactDetails(ctx context.Context, ids []ulid.ULID) (map[ulid
 		return out, nil
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT contact_id, id, kind, label, value, parts
+		SELECT contact_id, id, kind, label, value, parts, COALESCE(card_id, '')
 		  FROM app.contact_details
 		 WHERE user_id = $1 AND contact_id = ANY($2)
 		 ORDER BY contact_id, position, id`,
@@ -270,7 +273,7 @@ func (tx *UserTx) contactDetails(ctx context.Context, ids []ulid.ULID) (map[ulid
 			cid, did string
 			parts    []string
 		)
-		if err := rows.Scan(&cid, &did, &d.Kind, &d.Label, &d.Value, &parts); err != nil {
+		if err := rows.Scan(&cid, &did, &d.Kind, &d.Label, &d.Value, &parts, &d.card); err != nil {
 			return nil, fmt.Errorf("store: scan contact detail: %w", err)
 		}
 		c, err := ulid.Parse(cid)

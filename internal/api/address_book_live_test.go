@@ -20,6 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oklog/ulid/v2"
+
 	"mailroom/internal/addressbook"
 	"mailroom/internal/carddav"
 )
@@ -38,7 +40,7 @@ func TestLiveAddressBookSync(t *testing.T) {
 	now := time.Now()
 
 	// What a phone does to the address book.
-	phone := func(method, name string, lines ...string) {
+	phone := func(method, name string, lines ...string) string {
 		t.Helper()
 		body := ""
 		if lines != nil {
@@ -59,6 +61,7 @@ func TestLiveAddressBookSync(t *testing.T) {
 		if resp.StatusCode >= 300 {
 			t.Fatalf("%s %s: %d %s", method, name, resp.StatusCode, msg)
 		}
+		return string(msg)
 	}
 	pass := func() {
 		t.Helper()
@@ -167,8 +170,41 @@ func TestLiveAddressBookSync(t *testing.T) {
 		t.Errorf("a sync after the answer wrote %d change rows", n-before)
 	}
 
+	// An edit made in Mailroom, while the phone changes something else.
+	got := call(t, h.api.contactGet, a.UserID, map[string]any{"ids": []string{contactID(t, h, a.UserID, "bo@people.example")}})
+	bo := got["list"].([]any)[0].(map[string]any)
+	tel := bo["details"].([]any)[0].(map[string]any)
+	tel["value"] = "+47 4"
+	phone("PUT", "bo.vcf", "UID:bo", "FN:Bo Berg", "N:Berg;Bo;;;", "EMAIL:bo@people.example", "TEL;TYPE=CELL:+47 3", "TITLE:Baker", "X-ODD;A=b:kept")
+	set := call(t, h.api.contactSet, a.UserID, map[string]any{"update": map[string]any{bo["id"].(string): map[string]any{"userName": "Bo Beck", "details": []any{tel}}}})
+	if len(set["updated"].(map[string]any)) != 1 {
+		t.Fatalf("edit: %v", set)
+	}
+	pass()
+	is("edited on both sides", "bo@people.example", "Bo Beck|t|phone +47 4, title Baker")
+	card := phone("GET", "bo.vcf")
+	for _, want := range []string{"FN:Bo Beck\r\n", "N:Beck;Bo;;;\r\n", "TEL;TYPE=CELL:+47 4\r\n", "TITLE:Baker\r\n", "X-ODD;A=b:kept\r\n"} {
+		if !strings.Contains(card, want) {
+			t.Errorf("no %q in the card on the server:\n%s", want, card)
+		}
+	}
+	before = rows()
+	pass()
+	if n := rows(); n != before {
+		t.Errorf("our own write came back as %d change rows", n-before)
+	}
+
 	// Disconnect, taking the import away.
 	call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"destroy": []string{created["id"].(string)}, "removeImported": true})
-	is("disconnected", "bo@people.example", "Bo Berg|f")
+	is("disconnected", "bo@people.example", "Bo Beck|f")
 	pass()
+}
+
+func contactID(t *testing.T, h *apiHarness, user ulid.ULID, address string) (id string) {
+	t.Helper()
+	if err := h.super.QueryRow(context.Background(), `SELECT contact_id FROM app.contact_addresses WHERE user_id = $1 AND address = $2::citext`,
+		user.String(), address).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
