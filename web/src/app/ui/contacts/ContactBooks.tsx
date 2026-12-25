@@ -305,7 +305,7 @@ export function ContactBooks({
 
 function AddressChoice({ addresses, without, onChange }: { addresses: string[]; without: readonly string[]; onChange: (without: readonly string[]) => void }): JSX.Element {
   return (
-    <fieldset className="menu-group">
+    <fieldset className="menu-group address-choice">
       <legend>{t("contacts.books.addresses")}</legend>
       {addresses.map((address) => (
         <label key={address} className="checkbox">
