@@ -4,7 +4,6 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"strings"
@@ -967,7 +966,7 @@ func (c *quoteCache) get(key string) (*preparedOriginal, bool) {
 func (c *quoteCache) put(key string, p *preparedOriginal) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	size := p.size() + 1024
+	size := p.size() + int64(len(key)) + 1024
 	if size > c.maxBytes {
 		return
 	}
@@ -1001,11 +1000,9 @@ func (c *quoteCache) removeLocked(i int) {
 }
 
 func quoteCacheKey(userID, emailID ulid.ULID, contentHash []byte, q quoteOfReq) string {
-	h := sha256.New()
-	for _, l := range q.Attribution {
-		_, _ = h.Write([]byte(l))
-		_, _ = h.Write([]byte{0})
-	}
+	// The cleaned attribution, which is what the preparation uses and is bounded:
+	// the client's own text is not. It goes last, since every field before it has
+	// a fixed form.
 	return userID.String() + "|" + emailID.String() + "|" + hex.EncodeToString(contentHash) + "|" + q.Kind + "|" +
-		hex.EncodeToString(h.Sum(nil))
+		strings.Join(cleanAttribution(q.Attribution), "\x00")
 }
