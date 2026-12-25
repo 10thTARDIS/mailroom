@@ -36,6 +36,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### For administrators
 
+- **Which address book servers have been tested.** Contact sync and groups are tested against real Nextcloud and Radicale servers. iCloud and Fastmail follow the same standard, but nobody has tried them with Mailroom yet. If you use one, start with the preview, which changes nothing, and report what you find.
+
 - **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.
 
 - **Address book servers on your own network.** Mailroom refuses servers with a private address unless their names are in the new `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` setting. It is empty by default, which allows none.
