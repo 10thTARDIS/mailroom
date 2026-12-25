@@ -36,6 +36,9 @@ import type {
   ActivityPage,
   ActivitySource,
   SignedInDevice,
+  AddressBook,
+  AddressBookAccount,
+  AddressBookSignIn,
   PendingAction,
   SuppressedRefusal,
   Area,
@@ -241,6 +244,8 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["Triage", CAP_TRIAGE],
   ["Account", CAP_ACCOUNTS],
   ["SenderStats", CAP_CONTACTS],
+  ["AddressBookAccount", CAP_CONTACTS],
+  ["AddressBook", CAP_CONTACTS],
   ["WebPushSubscription", CAP_PUSH],
   ["UserKey", CAP_PGP],
   ["RecipientKey", CAP_PGP],
@@ -1513,6 +1518,80 @@ export class JmapClient {
     } catch {
       return null;
     }
+  }
+
+  // -- Address books on other servers (#339, ADR-066) --------------------------
+  //
+  // SESSION ONLY on the server. None of these throws; a password goes into the
+  // call and nowhere else.
+
+  /** True when the server can connect to address books (contacts revision 2). */
+  hasAddressBooks(): boolean {
+    const cap = this.session?.capabilities[CAP_CONTACTS] as { revision?: number } | undefined;
+    return (cap?.revision ?? 0) >= 2;
+  }
+
+  /** Every connected server and its address books, or null when they cannot be read. */
+  async addressBooks(): Promise<{ accounts: AddressBookAccount[]; books: AddressBook[] } | null> {
+    if (!this.hasAddressBooks()) return null;
+    try {
+      const args = { accountId: this.accountId, ids: null };
+      const [a, b] = await this.request(
+        [
+          { name: "AddressBookAccount/get", args, id: "a" },
+          { name: "AddressBook/get", args, id: "b" },
+        ],
+        MAILROOM_USING,
+      );
+      if (!a?.value || a.error || !b?.value || b.error) return null;
+      return {
+        accounts: (a.value as unknown as GetResult<AddressBookAccount>).list ?? [],
+        books: (b.value as unknown as GetResult<AddressBook>).list ?? [],
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /** One change through a /set method: null when it was made, else why not. */
+  private async addressBookChange(
+    method: "AddressBookAccount/set" | "AddressBook/set",
+    kind: "create" | "update" | "destroy",
+    id: string,
+    value?: object,
+  ): Promise<SetError | null> {
+    const failed: SetError = { type: "serverFail" };
+    try {
+      const res = await this.call<SetResult<unknown>>(method, {
+        accountId: this.accountId,
+        [kind]: kind === "destroy" ? [id] : { [id]: value },
+      });
+      const no = { create: res.notCreated, update: res.notUpdated, destroy: res.notDestroyed }[kind];
+      const done = { create: res.created, update: res.updated, destroy: res.destroyed }[kind];
+      if (no?.[id]) return no[id];
+      return (Array.isArray(done) ? done.includes(id) : done !== null && done !== undefined && id in done) ? null : failed;
+    } catch {
+      return failed;
+    }
+  }
+
+  /** Signs in to a server and stores it with its address books. */
+  connectAddressBooks(signIn: AddressBookSignIn): Promise<SetError | null> {
+    return this.addressBookChange("AddressBookAccount/set", "create", "n", signIn);
+  }
+
+  /** Signs in again, with a new password or one more agreed host. */
+  updateAddressBookAccount(id: Id, patch: { name?: string; password?: string; allowedHosts?: string[] }): Promise<SetError | null> {
+    return this.addressBookChange("AddressBookAccount/set", "update", id, patch);
+  }
+
+  /** Removes a server from Mailroom. Nothing changes on the server itself. */
+  disconnectAddressBooks(id: Id): Promise<SetError | null> {
+    return this.addressBookChange("AddressBookAccount/set", "destroy", id);
+  }
+
+  setAddressBookSync(id: Id, syncEnabled: boolean): Promise<SetError | null> {
+    return this.addressBookChange("AddressBook/set", "update", id, { syncEnabled });
   }
 
   // -- Activity (ADR-053) -------------------------------------------------------

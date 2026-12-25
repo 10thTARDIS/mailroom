@@ -3,7 +3,7 @@
 
 How to manage the people you write to, answer meeting invitations, and set an automatic reply.
 
-**On this page:** [Contacts](#contacts) · [VIPs and blocking](#vips-and-blocking) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
+**On this page:** [Contacts](#contacts) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
 
 ## Contacts
 
@@ -26,6 +26,27 @@ Open a contact to see their addresses, how often you have written, recent mail (
 
 - **VIP** marks someone you always want to hear from. Their mail can notify you during quiet hours, and `is:vip` finds it. Turn it on or off on their contact page, on the sender card, or in Settings → **Privacy and security** → **Senders**.
 - **Block…** sends their new mail to Junk or Trash (you choose, under **New mail from them goes to**). Mail already here stays where it is. A block matches the exact address. **Unblock** reverses it.
+
+## Connect an address book
+
+Mailroom can sign in to the address book your phone uses.
+
+1. Go to Settings → **Accounts** → **Address books**.
+2. Under **Connect an address book**, fill in the **Server address**, **User name** and **Password** from the table below, and choose **Connect**.
+3. Check **Sync** next to each address book you want.
+
+| Provider | Server address | User name | Password |
+|---|---|---|---|
+| iCloud | `contacts.icloud.com` | Your Apple Account email address | An app-specific password, made in your Apple Account's sign-in settings |
+| Fastmail | `carddav.fastmail.com` | Your full Fastmail address | An app password with access to contacts, made in Fastmail's privacy and security settings |
+| Nextcloud | Your Nextcloud address, such as `cloud.example.com` | Your Nextcloud user name | An app password, made in Nextcloud's security settings |
+| Another provider | The CardDAV address on its help pages | As its help pages say | An app password if it offers one |
+
+- **Use an app password** wherever you can. It gives access to less than your main password, and you can cancel it without changing anything else.
+- **Google contacts can't be connected.** Google doesn't accept a password for them.
+- **"Sign in to … ?"** appears when your provider sends Mailroom to a server under another name. Your password has not been sent there. Choose **Sign in there** only if you know the name belongs to your provider.
+- **A server on your own network** has to be allowed by the person who runs your Mailroom. The message says which setting to use.
+- **Change password** signs in again with a new one. **Disconnect…** makes Mailroom forget the password and the address books. Nothing is deleted on the server.
 
 ## Merge two addresses into one contact
 
