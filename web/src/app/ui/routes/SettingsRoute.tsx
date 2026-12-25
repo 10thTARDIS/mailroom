@@ -109,6 +109,7 @@ import { ApiKeysBody, apiKeysFacts, useApiKeys } from "../settings/rows/ApiKeysR
 import { useApiKeysApi } from "../settings/apikeys/api";
 import { DevicesBody, devicesFacts, useDevices } from "../settings/rows/DevicesRow";
 import { useDevicesApi } from "../settings/devices/api";
+import { AddressBooksBody, addressBooksFacts, useAddressBooks } from "../settings/rows/AddressBooksRow";
 import { ActivityBody, NO_FILTERS, activityFacts, useActivity } from "../settings/rows/ActivityRow";
 import type { ActivityFilters } from "../settings/rows/ActivityRow";
 import { useActivityApi } from "../settings/activity/api";
@@ -457,6 +458,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const accountId = state.accountId;
   const apiKeys = useApiKeys(apiKeysApi, Boolean(accountId));
   const devices = useDevices(devicesApi, Boolean(accountId));
+  const addressBooks = useAddressBooks(client, Boolean(accountId));
   // Read only while its row is open: the list is a page of five tables' worth of
   // records, not a count the state line needs.
   const activity = useActivity(activityApi, Boolean(accountId) && section === "activity", activityFilters);
@@ -597,6 +599,22 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       values: (rules ?? []).map((r) => r.name),
       // Two tabs (#30): Mailroom's own rules, and the server-side filters (#29).
       body: <RulesAndFilters initialDraft={shell.ruleDraft ?? undefined} />,
+    }),
+    // Address books on other servers (#339, ADR-066).
+    "address-books": row({
+      id: "address-books",
+      title: t("settings.panel.addressBooks"),
+      wide: true,
+      name: t("settings.addressBooks"),
+      scopes: ["login"],
+      facts: addressBooksFacts(addressBooks.reading),
+      values: [
+        ...(addressBooks.reading.kind === "loaded"
+          ? [...addressBooks.reading.accounts.map((a) => a.name), ...addressBooks.reading.books.map((b) => b.name)]
+          : []),
+        t("addressBooks.searchWords"),
+      ],
+      body: <AddressBooksBody reading={addressBooks.reading} reload={addressBooks.reload} api={client} notify={pushToast} />,
     }),
     identities: row({
       id: "identities",
