@@ -52,7 +52,7 @@ type Runner struct {
 func (c *Connector) NewRunner(st *store.Store, log *slog.Logger) *Runner {
 	return &Runner{Store: st, Log: log,
 		Sync: func(ctx context.Context, userID ulid.ULID, server Book, book store.AddressBook) (Report, error) {
-			return c.Sync(ctx, st, userID, server, book, false)
+			return c.Sync(ctx, st, userID, server, book, book.MayRemove)
 		},
 		Open: func(ctx context.Context, userID ulid.ULID, a store.AddressBookAccount) (Book, error) {
 			return c.Open(ctx, userID, a)
@@ -114,7 +114,7 @@ func (r *Runner) Pass(ctx context.Context, userID ulid.ULID, now time.Time) erro
 				continue
 			}
 			at, seen := r.next[b.ID]
-			if !seen && b.LastSyncedAt != nil {
+			if !seen && b.LastSyncedAt != nil && b.MayRemove == 0 {
 				at = b.LastSyncedAt.Add(syncEvery) // after a restart
 			}
 			if !now.Before(at) {
@@ -154,6 +154,7 @@ func (r *Runner) account(ctx context.Context, userID ulid.ULID, a store.AddressB
 			continue
 		case errors.Is(err, ErrManyGone):
 			log.WarnContext(ctx, "address book paused: many cards disappeared at once", "address_book", b.ID.String())
+			delete(r.next, b.ID) // the user's yes is acted on at once
 			err = nil
 			continue
 		case errors.Is(err, store.ErrAddressBookNotSyncing):

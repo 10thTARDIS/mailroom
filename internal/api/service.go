@@ -399,6 +399,7 @@ type API struct {
 	// returns notImplemented rather than storing an unsealed secret.
 	accountSecrets AccountSecrets
 	addressBooks   AddressBookConnector
+	previews       addressBookPreviews
 	// accountDialer validates a new/changed account by dialing its IMAP server.
 	// Nil means "use onboarding's production sync.Dial"; tests inject a fake.
 	accountDialer onboarding.Dialer
@@ -740,6 +741,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"AddressBook/get":               a.addressBookGet,
 		"AddressBook/changes":           a.addressBookChanges,
 		"AddressBook/set":               a.addressBookSet,
+		"AddressBook/preview":           a.addressBookPreview,
 		"SenderStats/get":               a.senderStatsGet,
 		"FollowUp/get":                  a.followUpGet,
 		"FollowUp/set":                  a.followUpSet,

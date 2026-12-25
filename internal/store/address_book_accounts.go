@@ -71,6 +71,11 @@ type AddressBook struct {
 	State        string
 	StateDetail  string
 	LastSyncedAt *time.Time
+	// Missing is how many cards were gone when the sync paused, and 0 when it is
+	// not paused.
+	Missing int
+	// MayRemove is how many the user has since agreed to remove.
+	MayRemove int
 }
 
 // FoundAddressBook is an address book as the server lists it.
@@ -146,6 +151,13 @@ func (tx *UserTx) ListAddressBooks(ctx context.Context) ([]AddressBook, error) {
 		var err error
 		if b.ID, err = ulid.Parse(id); err != nil {
 			return b, err
+		}
+		switch {
+		case b.State == AddressBookPaused:
+			_, _ = fmt.Sscanf(b.StateDetail, "%d of", &b.Missing)
+		case b.State == addressBookIdle && b.StateDetail != "":
+			_, _ = fmt.Sscanf(b.StateDetail, mayRemove, &b.MayRemove)
+			b.StateDetail = ""
 		}
 		b.AccountID, err = ulid.Parse(acct)
 		return b, err

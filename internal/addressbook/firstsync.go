@@ -126,6 +126,15 @@ func (r Report) addsUp() error {
 	return nil
 }
 
+// Preview signs in and reports what a first sync would do.
+func (c *Connector) Preview(ctx context.Context, st *store.Store, userID ulid.ULID, a store.AddressBookAccount, book store.AddressBook) (Report, error) {
+	server, err := c.Open(ctx, userID, a)
+	if err != nil {
+		return Report{}, err
+	}
+	return FirstSync(ctx, st, userID, server, book)
+}
+
 // FirstSync reads a whole address book and reports what importing it would do.
 // Nothing is written, here or on the server. No transaction is open while the
 // server is answering.

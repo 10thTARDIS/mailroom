@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -367,4 +368,31 @@ func (tx *UserTx) SetAddressBookAccountState(ctx context.Context, id ulid.ULID, 
 		_, err = tx.AppendChange(ctx, ObjectAddressBookAccount, id, OpUpdated)
 		return err
 	})
+}
+
+const (
+	addressBookIdle = "idle"
+	// mayRemove is state_detail between the user's yes and the sync that acts on it.
+	mayRemove = "may remove %d"
+)
+
+// AllowAddressBookRemovals is the user's yes to a paused address book: the next
+// sync may remove as many cards as they were shown, and pauses again at more. It
+// reports false when the book is not paused over that number.
+func (tx *UserTx) AllowAddressBookRemovals(ctx context.Context, book ulid.ULID, missing int) (ok bool, err error) {
+	err = tx.inSavepoint(ctx, func() error {
+		tag, err := tx.tx.Exec(ctx, `
+			UPDATE app.address_books SET state = 'idle', state_detail = $4
+			 WHERE user_id = $1 AND id = $2 AND state = 'paused' AND state_detail LIKE $3 || ' of %'`,
+			tx.userID.String(), book.String(), strconv.Itoa(missing), fmt.Sprintf(mayRemove, missing))
+		if err != nil {
+			return fmt.Errorf("store: allow address book removals: %w", err)
+		}
+		if ok = tag.RowsAffected() > 0; !ok {
+			return nil
+		}
+		_, err = tx.AppendChange(ctx, ObjectAddressBook, book, OpUpdated)
+		return err
+	})
+	return ok && err == nil, err
 }

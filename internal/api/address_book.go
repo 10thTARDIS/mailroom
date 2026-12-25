@@ -16,6 +16,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/carddav"
 	"mailroom/internal/store"
 )
@@ -34,6 +35,7 @@ type AddressBookConnector interface {
 	Discover(ctx context.Context, server, username, password string, allowedHosts []string) (carddav.Discovery, error)
 	SealPassword(ctx context.Context, userID, accountID ulid.ULID, password string) (ct []byte, scheme ulid.ULID, err error)
 	OpenPassword(ctx context.Context, userID, accountID ulid.ULID, ct []byte) (string, error)
+	Preview(ctx context.Context, st *store.Store, userID ulid.ULID, a store.AddressBookAccount, book store.AddressBook) (addressbook.Report, error)
 }
 
 // WithAddressBooks enables connecting to address books. Without it
@@ -74,7 +76,7 @@ func addressBookObject(b store.AddressBook) map[string]any {
 	return map[string]any{
 		"id": b.ID.String(), "addressBookAccountId": b.AccountID.String(), "name": b.Name, "url": b.Href,
 		"syncEnabled": b.SyncEnabled, "isReadOnly": b.ReadOnly, "state": b.State,
-		"stateDetail": b.StateDetail, "lastSyncedAt": timeOrNull(b.LastSyncedAt),
+		"stateDetail": b.StateDetail, "missingCards": b.Missing, "lastSyncedAt": timeOrNull(b.LastSyncedAt),
 	}
 }
 
@@ -460,7 +462,8 @@ func addressBookStoreError(err error) (*SetError, error) {
 	return nil, err
 }
 
-// addressBookSet turns the sync of single address books on and off. Which ones
+// addressBookSet turns the sync of single address books on and off, and takes the
+// user's yes to removing the cards that are missing from a paused one. Which ones
 // exist is the server's to say.
 func (a *API) addressBookSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
 	return a.addressBooksSet(ctx, userID, rawArgs, store.ObjectAddressBook, nil, func(tx *store.UserTx, args emailSetArgs, res *setResult) error {
@@ -477,9 +480,23 @@ func (a *API) addressBookSet(ctx context.Context, userID ulid.ULID, rawArgs json
 				res.NotUpdated[id] = SetError{Type: setInvalidPatch, Description: "expected an object"}
 				continue
 			}
+			if n, ok := patch["removeMissing"].(float64); ok && len(patch) == 1 {
+				allowed := false
+				if bid, err := ulid.Parse(id); err == nil && n == float64(int(n)) {
+					if allowed, err = tx.AllowAddressBookRemovals(ctx, bid, int(n)); err != nil {
+						return err
+					}
+				}
+				if !allowed {
+					res.NotUpdated[id] = invalidProp("removeMissing", "the address book is not paused over that many missing cards")
+					continue
+				}
+				res.Updated[id] = nil
+				continue
+			}
 			on, ok := patch["syncEnabled"].(bool)
 			if !ok || len(patch) != 1 {
-				res.NotUpdated[id] = invalidProp("syncEnabled", "syncEnabled, true or false, is the only property that can be set")
+				res.NotUpdated[id] = invalidProp("syncEnabled", "set either syncEnabled, true or false, or removeMissing, the number in missingCards")
 				continue
 			}
 			found := false

@@ -1705,6 +1705,10 @@
                       "type": "null"
                     }
                   ]
+                },
+                "missingCards": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               },
               "required": [
@@ -1716,7 +1720,8 @@
                 "isReadOnly",
                 "state",
                 "stateDetail",
-                "lastSyncedAt"
+                "lastSyncedAt",
+                "missingCards"
               ],
               "additionalProperties": true
             }
@@ -1825,11 +1830,12 @@
               "properties": {
                 "syncEnabled": {
                   "type": "boolean"
+                },
+                "removeMissing": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               },
-              "required": [
-                "syncEnabled"
-              ],
               "additionalProperties": true
             }
           },
@@ -1976,6 +1982,158 @@
           "accountId",
           "oldState",
           "newState"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/preview": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "addressBookId": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "addressBookId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "addressBookId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "cards": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "newContacts": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "newWithoutAddress": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "linked": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "askSeveral": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "askSecond": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "groups": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unreadable": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "alreadyHere": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "notFetched": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "saved": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "keepsName": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "readOnly": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "ownAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "badAddresses": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leftOut": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "cards",
+                  "newContacts",
+                  "newWithoutAddress",
+                  "linked",
+                  "askSeveral",
+                  "askSecond",
+                  "groups",
+                  "unreadable",
+                  "alreadyHere",
+                  "notFetched",
+                  "saved",
+                  "keepsName",
+                  "readOnly",
+                  "ownAddresses",
+                  "badAddresses",
+                  "leftOut"
+                ],
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "addressBookId",
+          "status",
+          "reason",
+          "report"
         ],
         "additionalProperties": true
       }
