@@ -90,6 +90,8 @@ function fakeApi(): ContactsApi {
       queries.push(args);
       return ok(pages(args));
     },
+    addressBooks: async () => null,
+    addToAddressBook: async () => null,
     lostEdits: async () => null,
     applyLostEdit: async () => null,
     dismissLostEdit: async () => null,

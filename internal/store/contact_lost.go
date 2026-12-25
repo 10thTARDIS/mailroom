@@ -29,28 +29,38 @@ type LostEdit struct {
 	At      time.Time
 	// Lost are the fields that did not get there.
 	Lost CardFields
+	// Add: the contact was to be added to the book, with these Addresses. There is
+	// no Card then, and nothing in Lost.
+	Add       bool
+	Addresses []string
 	// CanApply: trying again could work.
 	CanApply bool
 }
 
 const lostEdits = `
-	SELECT i.id, i.book_id, i.card_id, i.contact_id, COALESCE(i.dead_reason, ''), i.applied_at, i.payload,
-	       c.state = 'linked' AND c.contact_id IS NOT NULL AND NOT c.read_only AND b.sync_enabled AND NOT b.read_only
+	SELECT i.id, i.book_id, COALESCE(i.card_id::text, ''), i.contact_id, i.op = 'create', COALESCE(i.dead_reason, ''), i.applied_at, i.payload,
+	       CASE WHEN i.op = 'create' THEN i.contact_id IS NOT NULL AND NOT EXISTS (
+	                 SELECT 1 FROM app.address_book_cards o WHERE o.user_id = i.user_id AND o.book_id = i.book_id AND o.contact_id = i.contact_id)
+	            ELSE c.state = 'linked' AND c.contact_id IS NOT NULL AND NOT c.read_only END
+	         AND b.sync_enabled AND NOT b.read_only
 	         AND COALESCE(i.dead_reason, '') <> '` + EditCantHold + `'
 	  FROM app.contact_intents i
-	  JOIN app.address_book_cards c ON c.user_id = i.user_id AND c.id = i.card_id
+	  LEFT JOIN app.address_book_cards c ON c.user_id = i.user_id AND c.id = i.card_id
 	  JOIN app.address_books b ON b.user_id = i.user_id AND b.id = i.book_id
-	 WHERE i.user_id = $1 AND i.state = 'dead' AND i.op = 'update'`
+	 WHERE i.user_id = $1 AND i.state = 'dead' AND i.op IN ('update', 'create')`
 
 func (tx *UserTx) scanLostEdit(r interface{ Scan(...any) error }) (e LostEdit, err error) {
 	var id, book, card string
 	var contact *string
 	var payload []byte
-	if err = r.Scan(&id, &book, &card, &contact, &e.Reason, &e.At, &payload, &e.CanApply); err != nil {
+	if err = r.Scan(&id, &book, &card, &contact, &e.Add, &e.Reason, &e.At, &payload, &e.CanApply); err != nil {
 		return e, err
 	}
 	e.CanApply = e.CanApply && !tx.writebackDisabled
 	for to, from := range map[*ulid.ULID]string{&e.ID: id, &e.Book: book, &e.Card: card} {
+		if from == "" {
+			continue
+		}
 		if *to, err = ulid.Parse(from); err != nil {
 			return e, err
 		}
@@ -61,6 +71,12 @@ func (tx *UserTx) scanLostEdit(r interface{ Scan(...any) error }) (e LostEdit, e
 			return e, err
 		}
 		e.Contact = &c
+	}
+	if e.Add {
+		var p newCardPayload
+		err = json.Unmarshal(payload, &p)
+		e.Addresses = p.Addresses
+		return e, err
 	}
 	return e, json.Unmarshal(payload, &e.Lost)
 }

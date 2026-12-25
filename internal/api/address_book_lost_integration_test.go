@@ -68,7 +68,7 @@ func TestAddressBookLostEdits(t *testing.T) {
 	delete(e, "at")
 	got, _ := json.Marshal(e)
 	want := `{"addressBookId":"` + a.AddressBookID.String() + `","canApply":false,"contactId":"` + a.ContactID.String() +
-		`","details":[{"now":null,"was":{"kind":"phone","label":"","value":"1"}}],"id":"` + id + `","name":{"now":"New","was":"Old"},"reason":"refused"}`
+		`","details":[{"now":null,"was":{"kind":"phone","label":"","value":"1"}}],"id":"` + id + `","name":{"now":"New","was":"Old"},"op":"update","reason":"refused"}`
 	if string(got) != want {
 		t.Errorf("the lost edit, its address book switched off:\n%s\nwant\n%s", got, want)
 	}

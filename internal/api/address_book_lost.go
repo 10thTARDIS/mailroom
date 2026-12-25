@@ -81,7 +81,11 @@ func (a *API) lostEditObject(e store.LostEdit) map[string]any {
 	for i, d := range e.Lost.Details {
 		details[i] = map[string]any{"was": detail(d.Was), "now": detail(d.Now)}
 	}
-	return map[string]any{"id": e.ID.String(), "addressBookId": e.Book.String(), "contactId": contact, "reason": e.Reason,
+	op := "update"
+	if e.Add {
+		op = "add"
+	}
+	return map[string]any{"id": e.ID.String(), "op": op, "addressBookId": e.Book.String(), "contactId": contact, "reason": e.Reason,
 		"at": jmapDate(e.At), "name": name, "details": details, "canApply": e.CanApply && a.addressBooks != nil}
 }
 

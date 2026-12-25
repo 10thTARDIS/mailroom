@@ -92,7 +92,11 @@ func (s *syncRun) run(ctx context.Context, mayRemove int) error {
 	if err := read(); err != nil {
 		return err
 	}
+	// Edits first: a contact that is added goes out as it is by then.
 	if err := s.sendEdits(ctx); err != nil {
+		return err
+	}
+	if err := s.sendNew(ctx); err != nil {
 		return err
 	}
 	if err := read(); err != nil {

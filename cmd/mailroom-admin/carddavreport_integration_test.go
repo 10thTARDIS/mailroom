@@ -71,6 +71,20 @@ func (f fakeBook) Save(_ context.Context, was carddav.Card, raw []byte) (carddav
 	return carddav.Card{}, carddav.ErrChanged
 }
 
+// Create never writes over a card. It turns down the contact named "Refused".
+func (f fakeBook) Create(_ context.Context, book, name string, raw []byte) (carddav.Card, error) {
+	u := book + name
+	if _, ok := f[book].cards[u]; ok {
+		return carddav.Card{URL: u}, carddav.ErrChanged
+	}
+	if strings.Contains(string(raw), "FN:Refused") {
+		return carddav.Card{}, &carddav.StatusError{Method: "PUT", Status: 403}
+	}
+	c := carddav.Card{URL: u, ETag: `"new"`, Raw: raw}
+	f[book].cards[u] = c
+	return c, nil
+}
+
 const base = "https://dav.example.com/ada/"
 
 // carddavFixture has a user with contacts, and a server on which every case

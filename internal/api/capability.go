@@ -322,6 +322,7 @@ var methodCapabilities = map[string]string{
 	"AddressBook/preview":         capContacts,
 	"AddressBook/questions":       capContacts,
 	"AddressBook/answer":          capContacts,
+	"AddressBook/addContact":      capContacts,
 	"AddressBook/lostEdits":       capContacts,
 	"AddressBook/applyLostEdit":   capContacts,
 	"AddressBook/dismissLostEdit": capContacts,

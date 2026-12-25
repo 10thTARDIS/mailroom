@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// THE ADDRESS BOOKS A CONTACT IS IN, and "Add to address book…" (#341, ADR-066
+// section 5). That button is the only way a contact gets into one from Mailroom,
+// and it shows which email addresses go: some were learned from mail, and the
+// reader may not want them on their phone.
+
+import { useEffect, useId, useState } from "react";
+import type { JSX } from "react";
+
+import { cleanContactText, contactLabel } from "@mailroom/client-core/mail";
+import type { AddressBook, Contact, JmapClient } from "@mailroom/client-core/jmap";
+import { t } from "../../i18n";
+import { ConfirmDialog } from "../desk/ConfirmDialog";
+
+export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook">;
+
+const bookName = (b: AddressBook | undefined): string => cleanContactText(b?.name ?? "") || t("addressBooks.unnamed");
+
+export function ContactBooks({
+  api,
+  contact: c,
+  onMessage,
+  onChanged,
+}: {
+  api: ContactBooksApi;
+  contact: Contact;
+  onMessage: (message: string) => void;
+  onChanged: () => void;
+}): JSX.Element | null {
+  const headingId = useId();
+  const [books, setBooks] = useState<AddressBook[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [target, setTarget] = useState("");
+  const [without, setWithout] = useState<readonly string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void api.addressBooks().then((r) => {
+      if (!cancelled && r !== null) setBooks(r.books);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+
+  const cards = c.cards ?? [];
+  const open = books.filter((b) => b.syncEnabled && !b.isReadOnly && !cards.some((k) => k.addressBookId === b.id));
+  if (books.length === 0 || (cards.length === 0 && open.length === 0)) return null;
+  const to = open.find((b) => b.id === target) ?? open[0];
+  const addresses = c.addresses.map((a) => a.address).filter((a) => !without.includes(a));
+  const empty = addresses.length === 0 && !c.name && !c.displayName;
+
+  const add = async (): Promise<void> => {
+    if (!to || empty) return;
+    setBusy(true);
+    setError(null);
+    const no = await api.addToAddressBook(to.id, c.id, addresses);
+    setBusy(false);
+    if (no !== null) {
+      setError(t(no === "stateMismatch" ? "contacts.books.cant" : "addressBooks.failed.other"));
+      return;
+    }
+    setAdding(false);
+    onMessage(t("contacts.books.adding", { book: bookName(to) }));
+    onChanged();
+  };
+
+  return (
+    <section className="contact-section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="contact-section-heading">
+        {t("contacts.books")}
+      </h2>
+      {cards.length > 0 ? (
+        <ul className="contact-addresses">
+          {cards.map((k, i) => {
+            const book = bookName(books.find((b) => b.id === k.addressBookId));
+            return (
+              <li key={k.id ?? `new-${i}`}>
+                <span className="contact-address">{k.id === null ? t("contacts.books.onItsWay", { book }) : book}</span>
+                {k.isReadOnly ? <span className="field-hint"> {t("contacts.books.readOnly")}</span> : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {open.length > 0 ? (
+        <p>
+          <button
+            type="button"
+            className="button button-quiet"
+            onClick={() => {
+              setWithout([]);
+              setError(null);
+              setAdding(true);
+            }}
+          >
+            {t("contacts.books.add")}
+          </button>
+        </p>
+      ) : null}
+      {adding && to ? (
+        <ConfirmDialog
+          title={open.length > 1 ? t("contacts.books.add.titleAny", { name: contactLabel(c) || t("contacts.noName") }) : t("contacts.books.add.title", { name: contactLabel(c) || t("contacts.noName"), book: bookName(to) })}
+          body={t("contacts.books.add.body")}
+          confirmLabel={t("contacts.books.add.confirm")}
+          busy={busy || empty}
+          onConfirm={() => void add()}
+          onCancel={() => setAdding(false)}
+        >
+          {open.length > 1 ? (
+            <label className="field">
+              <span className="field-label">{t("contacts.books.which")}</span>
+              <select className="text-input" value={to.id} onChange={(e) => setTarget(e.target.value)}>
+                {open.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {bookName(b)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {c.addresses.length > 0 ? (
+            <fieldset className="menu-group">
+              <legend>{t("contacts.books.addresses")}</legend>
+              {c.addresses.map(({ address }) => (
+                <label key={address} className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={!without.includes(address)}
+                    onChange={(e) => setWithout((w) => (e.target.checked ? w.filter((a) => a !== address) : [...w, address]))}
+                  />
+                  <span>{cleanContactText(address)}</span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          {empty ? <p className="field-hint">{t("contacts.books.empty")}</p> : null}
+          {error ? (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
+    </section>
+  );
+}

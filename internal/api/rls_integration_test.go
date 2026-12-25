@@ -1063,6 +1063,25 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			t.Errorf("AddressBook/answer by B: %v, %+v", res, mErr)
 		}
 	},
+	"AddressBook/addContact": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, u := range []rlsUser{a, b} {
+			setBookSync(t, h, u, true)
+			defer setBookSync(t, h, u, false)
+		}
+		add := func(who, book, contact ulid.ULID) *MethodError {
+			_, mErr := invokeAs(t, h, "AddressBook/addContact", who, map[string]any{"addressBookId": book.String(), "contactId": contact.String(), "addresses": []string{}})
+			return mErr
+		}
+		if mErr := add(a.UserID, b.AddressBookID, a.ContactID); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/addContact to B's address book: %+v", mErr)
+		}
+		if mErr := add(a.UserID, a.AddressBookID, b.ContactID); mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("AddressBook/addContact of B's contact: %+v", mErr)
+		}
+		if mErr := add(b.UserID, b.AddressBookID, b.ContactID); mErr != nil {
+			t.Errorf("AddressBook/addContact by B: %+v", mErr)
+		}
+	},
 	"AddressBook/lostEdits": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		id := seedLostEdit(t, h, b)
 		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {

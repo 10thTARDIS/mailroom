@@ -44,6 +44,7 @@ export function lostLines(e: LostEdit): string[] {
       : was === null || was === ""
         ? t("addressBooks.lost.field", { field, now })
         : t("addressBooks.lost.changed", { field, was, now });
+  if (e.op === "add") return [t("addressBooks.lost.add")];
   const out = e.name ? [line(t("addressBooks.lost.name"), cleanContactText(e.name.was), cleanContactText(e.name.now))] : [];
   for (const { was, now } of e.details) {
     const kind = (now ?? was)?.kind;
