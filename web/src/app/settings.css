@@ -2290,8 +2290,12 @@
   grid-column: 1 / -1;
 }
 
+/* The bar carries the color and the text stays at full contrast: the danger color is
+   6.7:1 on the dark page, under the 7:1 this app holds text to. */
 .shortcut-row-refused {
-  color: var(--danger);
+  padding-left: 10px;
+  border-left: 3px solid var(--danger);
+  color: var(--fg);
 }
 
 /* Room for one line: the name, the key, and up to three buttons in a fixed column, so
