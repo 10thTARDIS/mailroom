@@ -84,6 +84,11 @@ type SetError struct {
 	// ExistingID is set on an "alreadyExists" SetError when the client can go to
 	// the object that is in the way (Contact/set create, #338).
 	ExistingID string `json:"existingId,omitempty"`
+	// Reason and Host are set when an address book server could not be signed in
+	// to (AddressBookAccount/set, #339): why, for a client to key on, and for
+	// "host" the other host the user has to agree to.
+	Reason string `json:"reason,omitempty"`
+	Host   string `json:"host,omitempty"`
 	// PendingActionID is set on a "pendingApproval" SetError: the call was
 	// held for a person, and this is the PendingAction to poll (#49, ADR-042 §7).
 	PendingActionID string `json:"pendingActionId,omitempty"`

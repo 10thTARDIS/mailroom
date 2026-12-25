@@ -115,6 +115,10 @@ type rlsUser struct {
 	OOFSubject string
 	// SFValue is the distinctive value of the user's server filter (#29).
 	SFValue string
+	// AddressBookAccountID and AddressBookID are the user's address book server
+	// and one address book on it (#339); BookLogin is the distinctive user name.
+	AddressBookAccountID, AddressBookID ulid.ULID
+	BookLogin                           string
 }
 
 // identifiers is every id/atom that is B's and must NEVER surface in A's
@@ -132,6 +136,7 @@ func (u rlsUser) identifiers() []string {
 		u.UserKeyID.String(), u.UserKeyFingerprint,
 		u.SetupRunID.String(), u.SetupLabelID.String(),
 		u.OOFSubject, u.SFValue,
+		u.AddressBookAccountID.String(), u.AddressBookID.String(), u.BookLogin,
 	}
 }
 
@@ -279,6 +284,14 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	      VALUES ($1, $2, 'signature', $3, $4, '', $5)`,
 		snippetID.String(), f.UserID.String(), idID.String(), snippetName, "regards, "+tag)
 
+	bookAccountID, bookID, bookLogin := store.NewULID(), store.NewULID(), "dav-"+tag
+	exec(`INSERT INTO app.address_book_accounts (id, user_id, name, server_url, username, credentials_ct, credentials_dek)
+	      VALUES ($1, $2, 'Book', 'https://books.example.com/', $3, $4, $5)`,
+		bookAccountID.String(), f.UserID.String(), bookLogin, []byte{1}, store.NewULID().String())
+	exec(`INSERT INTO app.address_books (id, user_id, account_id, href, name)
+	      VALUES ($1, $2, $3, 'https://books.example.com/default/', 'Contacts')`,
+		bookID.String(), f.UserID.String(), bookAccountID.String())
+
 	savedID := store.NewULID()
 	savedName := "smart-" + tag
 	savedQuery := "from:" + tag + "-watched@example.net is:unread"
@@ -399,7 +412,8 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 		BlobID: hex.EncodeToString(hash), AccountName: acctName,
 		AreaID: areaID, ClientPrefWebID: clientPrefID,
 		UserKeyID: userKeyID, UserKeyFingerprint: userKeyFingerprint,
-		SetupRunID: setupRunID, SetupLabelID: setupLabelID}
+		SetupRunID: setupRunID, SetupLabelID: setupLabelID,
+		AddressBookAccountID: bookAccountID, AddressBookID: bookID, BookLogin: bookLogin}
 }
 
 // TestRLSCrossUserEveryMethod is the suite. It first re-checks the forcing
@@ -971,6 +985,44 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	},
 
 	"ComposeSnippet/changes": probeChangesNoLeak("ComposeSnippet/changes"),
+
+	"AddressBookAccount/changes": probeChangesNoLeak("AddressBookAccount/changes"),
+	"AddressBook/changes":        probeChangesNoLeak("AddressBook/changes"),
+	"AddressBookAccount/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeAddressBookGet(t, h, a, b, "AddressBookAccount/get", b.AddressBookAccountID)
+	},
+	"AddressBook/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeAddressBookGet(t, h, a, b, "AddressBook/get", b.AddressBookID)
+	},
+	// A new password would lock B out, and agreeing to a host for B would send
+	// B's password there.
+	"AddressBookAccount/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		id := b.AddressBookAccountID
+		for _, patch := range []map[string]any{{"name": rlsSentinel}, {"allowedHosts": []string{}}, {"password": rlsSentinel}} {
+			res, mErr := invokeAs(t, h, "AddressBookAccount/set", a.UserID, map[string]any{
+				"update": map[string]any{id.String(): patch}, "destroy": []string{id.String()}})
+			if mErr != nil {
+				t.Fatalf("AddressBookAccount/set: %+v", mErr)
+			}
+			assertSetRefused(t, "AddressBookAccount/set", res, id.String())
+		}
+		assertRowExists(t, h, "address_book_accounts", id)
+		assertRowUnchanged(t, h, "address_book_accounts", "name", id)
+	},
+	"AddressBook/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		id := b.AddressBookID.String()
+		res, mErr := invokeAs(t, h, "AddressBook/set", a.UserID, map[string]any{
+			"update": map[string]any{id: map[string]any{"syncEnabled": true}}, "destroy": []string{id}})
+		if mErr != nil {
+			t.Fatalf("AddressBook/set: %+v", mErr)
+		}
+		assertSetRefused(t, "AddressBook/set", res, id)
+		var on bool
+		superScan(t, h, &on, `SELECT sync_enabled FROM app.address_books WHERE id = $1`, id)
+		if on {
+			t.Error("A turned on the sync of B's address book")
+		}
+	},
 
 	// A destroy or an update naming B's snippet must not reach it. An update is the
 	// sharper case: overwriting someone else's signature would put words in their
@@ -2828,6 +2880,28 @@ func probeQueryNoLeak(method string) func(*testing.T, *rlsHarness, rlsUser, rlsU
 			t.Fatalf("%s: %+v", method, mErr)
 		}
 		assertNoBLeak(t, method, res, b)
+	}
+}
+
+// probeAddressBookGet reads everything, then B's id by name. A sees its own row,
+// so an empty answer cannot pass for isolation.
+func probeAddressBookGet(t *testing.T, h *rlsHarness, a, b rlsUser, method string, bID ulid.ULID) {
+	t.Helper()
+	res, mErr := invokeAs(t, h, method, a.UserID, map[string]any{})
+	if mErr != nil {
+		t.Fatalf("%s: %+v", method, mErr)
+	}
+	if l, _ := res["list"].([]any); len(l) != 1 {
+		t.Errorf("%s: A reads %d of its own, want 1", method, len(l))
+	}
+	assertNoBLeak(t, method, res, b)
+	res, mErr = invokeAs(t, h, method, a.UserID, map[string]any{"ids": []string{bID.String()}})
+	if mErr != nil {
+		t.Fatalf("%s by id: %+v", method, mErr)
+	}
+	assertNoBLeakExcept(t, method+" by id", res, b, bID.String())
+	if !strInArr(res["notFound"], bID.String()) {
+		t.Errorf("%s by a foreign id did not report notFound: %v", method, res)
 	}
 }
 

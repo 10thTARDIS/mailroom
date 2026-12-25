@@ -2787,7 +2787,8 @@ components:
         isVip:true also saves the contact; isBlocked does not; isSaved:false
         deletes nothing (keys, history, VIP and block stay). isVip:true with
         isSaved:false in one patch is invalidProperties. displayName (the
-        name learned from mail) is refused; create and destroy are refused.
+        name learned from mail) is refused, and so is destroy. create makes a
+        contact by hand (docs/api/contacts.md).
         One Contact change per real change, none for a no-op.
 
         **Contact/query** filters (AND): text (address, learned name or

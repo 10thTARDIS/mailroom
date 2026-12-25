@@ -16,6 +16,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Add anyone to your contacts.** **Add a contact…** on the Contacts page now takes a name, an email address, or both, for people who have never written to you. If Mailroom already knows the address from your mail, it adds that person with their history. Add phone numbers and the rest on the contact's page. **Separate…** can also split off a merged contact that had no email address.
 
+### Under the hood
+
+- **The groundwork for address books.** Mailroom can now sign in to an address book (CardDAV) server, find the address books there and keep the password encrypted. The page to connect one and the sync itself come next. If your address book server is on your own network, the new `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` setting lists the server names Mailroom may reach there; it is empty by default, which allows none.
+
 ## [2.2.0-beta.1] — 2026-12-25
 
 **Mailroom 2.2 keeps newsletters and other bulk mail together, and fits the way you work.** Bundles show one row for each sender, and you can read a whole bundle in one scroll. You can choose your own keyboard shortcuts, and your read-receipt choice follows you to every device. This is a first test version: one-click unsubscribe, suggestions for what to bundle, and learning from your junk decisions are still to come.

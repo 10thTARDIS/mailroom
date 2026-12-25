@@ -21,7 +21,7 @@ cannot be destroyed by a client.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. |
+| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. The AddressBookAccount and AddressBook objects and their methods. |
 
 ## Capability object
 
@@ -440,6 +440,128 @@ Example response:
 }, "c1"]
 ```
 
+### AddressBookAccount/get
+
+Standard `/get` for AddressBookAccount objects: the address book (CardDAV)
+servers the person signs in to. Since revision 2, like every method below.
+
+**Arguments**: `accountId` (Id, optional); `ids` (Id[] or null; `null` or absent
+returns every one).
+
+**Response**: `accountId`, `state`, `list` (AddressBookAccount[]), `notFound`
+(String[]).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person. Not an API key, and not an app device.
+
+### AddressBookAccount/changes
+
+Standard `/changes` (RFC 8620 section 5.2) for AddressBookAccount.
+
+**Arguments**, **response** and **errors**: as `Contact/changes`.
+
+**Who may call it**: a person.
+
+### AddressBookAccount/set
+
+Connects to an address book server, changes the connection, or disconnects.
+
+**Arguments**: `accountId`, `ifInState`, `create`, `update` and `destroy`, as in
+RFC 8620 section 5.3. At most 10 creates and updates in one call.
+
+**Create** signs in to the server first and lists the address books there. The
+account is stored only if that worked, with its address books and with none of
+them syncing.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `serverUrl` | String | yes | A host name or an `https://` address. Mailroom finds the address books from either (RFC 6764). |
+| `username` | String | yes | |
+| `password` | String | yes | Write-only: it is stored encrypted and never returned. Use an app password where the provider offers one. |
+| `name` | String | no | What to call it, at most 200 characters. The server's name when left out. |
+| `allowedHosts` | String[] | no | Other hosts the person agreed to sign in to; see `host` below. |
+
+**Update** takes `name`, `password` and `allowedHosts`. A new password or a new
+list of hosts signs in again and refreshes the address books; if the sign-in
+fails, nothing changes. A host that is not on the list yet needs `password` in
+the same update, unless the account's `state` is `needsHost` and `stateDetail`
+names that host. `serverUrl` and `username` can't be changed: connect again.
+
+**Destroy** removes the account, its password and its address books from
+Mailroom. Nothing is deleted on the server.
+
+**Set errors**: `invalidProperties`; `alreadyExists` (this server and user name
+are connected already; `existingId` names the account); `overQuota` (at most 10
+accounts); `notFound`; and `validationFailed` when the sign-in failed, with a
+`reason`:
+
+| `reason` | Meaning |
+|---|---|
+| `password` | The server refused the user name or password. |
+| `host` | The server sends the person to another host, named in `host`. Nothing was sent there. Ask the person, then repeat the call with that host in `allowedHosts`. |
+| `notFound` | No address books were found at that address. |
+| `privateAddress` | The server has a private network address. An administrator can allow its name in `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS`. |
+| `authMethod` | The server does not accept a password sign-in. |
+| `insecure` | The server redirected to an address that is not `https`. |
+| `unreachable` | The server did not answer, or its answer could not be read. |
+
+**Errors**: `invalidArguments`, `accountNotFound`, `stateMismatch`,
+`requestTooLarge`, `serverFail`.
+
+**Who may call it**: a person.
+
+Example request:
+
+```json
+["AddressBookAccount/set", { "create": { "a": { "serverUrl": "dav.example.com", "username": "pat", "password": "app-password" } } }, "c1"]
+```
+
+Example response, when the server sends the person to another host:
+
+```json
+["AddressBookAccount/set", {
+  "accountId": "01JEXAMPLEACCOUNT0000000000", "oldState": "s4", "newState": "s4",
+  "created": {}, "updated": {}, "destroyed": [], "notUpdated": {}, "notDestroyed": {},
+  "notCreated": { "a": { "type": "validationFailed", "reason": "host", "host": "books.example.net",
+    "description": "the server sends you to another host, books.example.net; agree to it to sign in there" } }
+}, "c1"]
+```
+
+### AddressBook/get
+
+Standard `/get` for AddressBook objects: the address books found on those
+servers.
+
+**Arguments**, **response** and **errors**: as `AddressBookAccount/get`, with
+AddressBook objects in `list`.
+
+**Who may call it**: a person.
+
+### AddressBook/changes
+
+Standard `/changes` for AddressBook. Connecting, reconnecting and disconnecting
+an account change its address books too.
+
+**Arguments**, **response** and **errors**: as `Contact/changes`.
+
+**Who may call it**: a person.
+
+### AddressBook/set
+
+Turns the sync of single address books on and off.
+
+**Arguments**: `accountId`, `ifInState` and `update`, whose patches take
+`syncEnabled` (Boolean) and nothing else. Address books are made and removed on
+their own server, so every `create` and `destroy` is refused with `forbidden`.
+
+**Set errors**: `invalidProperties`, `notFound`, `forbidden`, `overQuota` (at
+most 20 address books sync).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `stateMismatch`, `serverFail`.
+
+**Who may call it**: a person.
+
 ## Objects
 
 ### Contact
@@ -485,6 +607,37 @@ into this one; since revision 2).
 `source` (String), `refused` (Boolean: the person chose to keep an older key
 rather than this one, so it is never encrypted to), `fetchedAt` (UTCDate: when
 the key was last seen). Public facts only.
+
+### AddressBookAccount
+
+Since revision 2.
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | Id | |
+| `name` | String | |
+| `serverUrl` | String | The address as typed, in `https://` form. |
+| `username` | String | |
+| `allowedHosts` | String[] | Hosts besides the server's own domain that the person agreed to sign in to. |
+| `state` | String | `new`, `ok`, `needsPassword`, `needsHost` or `error`. |
+| `stateDetail` | String | Why, for people. For `needsHost`, the host to agree to. |
+| `checkedAt` | UTCDate or null | When the last sign-in worked. |
+
+### AddressBook
+
+Since revision 2.
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | Id | |
+| `addressBookAccountId` | Id | The AddressBookAccount it belongs to. |
+| `name` | String | May be empty. |
+| `url` | String | |
+| `syncEnabled` | Boolean | Off until the person turns it on. |
+| `isReadOnly` | Boolean | The server lets the person read it but not change it. |
+| `state` | String | `idle` (not synced yet), `ok`, `paused` (waiting for the person) or `error`. |
+| `stateDetail` | String | Why, for people. |
+| `lastSyncedAt` | UTCDate or null | |
 
 ### SenderStat
 

@@ -128,6 +128,14 @@ var crossUserProbedMethods = map[string]bool{
 	"Account/oauthStart":      true,
 	"Account/oauthDisconnect": true,
 
+	// #339: the servers another user signs in to, and with which name.
+	"AddressBookAccount/get":     true,
+	"AddressBookAccount/changes": true,
+	"AddressBookAccount/set":     true,
+	"AddressBook/get":            true,
+	"AddressBook/changes":        true,
+	"AddressBook/set":            true,
+
 	"Identity/get":     true,
 	"Identity/changes": true,
 	"Identity/set":     true,
