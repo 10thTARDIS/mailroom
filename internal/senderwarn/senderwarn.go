@@ -157,44 +157,43 @@ type Sender struct {
 // party (#411). The caller supplies the set; this package does not read it.
 type Index struct {
 	own map[string]bool
-	// known and bySkeleton hold registrable domains, own ones included, because
-	// mail.paypa1.example imitates paypal.example as much as paypa1.example does.
+	// known and bySkeleton hold each domain, own ones included, and the registrable
+	// domain it is part of: mail.paypa1.example imitates paypal.example, and
+	// mail-paypal.example imitates mail.paypal.example.
 	known      map[string]bool
-	ownReg     map[string]bool
+	ownForms   map[string]bool
 	bySkeleton map[string]string
 }
 
 // NewIndex prepares the lookup. own is the user's identity domains; known is
 // the rest of the known set (written to, saved contacts).
 func NewIndex(own, known []string) *Index {
-	ix := &Index{own: map[string]bool{}, known: map[string]bool{}, ownReg: map[string]bool{}, bySkeleton: map[string]string{}}
+	ix := &Index{own: map[string]bool{}, known: map[string]bool{}, ownForms: map[string]bool{}, bySkeleton: map[string]string{}}
 	for _, d := range own {
 		d = normalizeDomain(d)
 		if d == "" {
 			continue
 		}
 		ix.own[d] = true
-		d = registrable(d)
-		ix.known[d], ix.ownReg[d] = true, true
-		ix.bySkeleton[seen(d)] = d
+		for _, f := range []string{d, registrable(d)} {
+			ix.known[f], ix.ownForms[f] = true, true
+			ix.bySkeleton[seen(f)] = f
+		}
 	}
 	for _, d := range known {
 		d = normalizeDomain(d)
 		if d == "" {
 			continue
 		}
-		d = registrable(d)
-		ix.known[d] = true
-		// ⚠ An own domain wins the skeleton slot. If a correspondent's domain
-		// and the user's own reduce alike, the more useful thing to say is
-		// "this is not YOUR domain".
-		sk := seen(d)
-		if ix.ownReg[ix.bySkeleton[sk]] {
-			continue
+		for _, f := range []string{d, registrable(d)} {
+			ix.known[f] = true
+			// ⚠ An own domain wins the skeleton slot. If a correspondent's domain
+			// and the user's own reduce alike, the more useful thing to say is
+			// "this is not YOUR domain". Among correspondents, see preferKnown.
+			if sk := seen(f); !ix.ownForms[ix.bySkeleton[sk]] {
+				ix.bySkeleton[sk] = preferKnown(ix.bySkeleton[sk], f)
+			}
 		}
-		// ⚠ DETERMINISTIC AMONG CORRESPONDENTS. See preferKnown: the winner
-		// used to be whichever the query planner emitted first.
-		ix.bySkeleton[sk] = preferKnown(ix.bySkeleton[sk], d)
 	}
 	return ix
 }
@@ -256,11 +255,15 @@ func (ix *Index) Lookalike(d string) (string, bool) {
 	if ix == nil {
 		return "", false
 	}
-	d = registrable(normalizeDomain(d))
-	if d == "" || ix.known[d] {
+	d = normalizeDomain(d)
+	reg := registrable(d)
+	if d == "" || ix.known[d] || ix.known[reg] {
 		return "", false
 	}
-	known, ok := ix.bySkeleton[seen(d)]
+	if known, ok := ix.bySkeleton[seen(d)]; ok {
+		return known, true
+	}
+	known, ok := ix.bySkeleton[seen(reg)]
 	return known, ok
 }
 
