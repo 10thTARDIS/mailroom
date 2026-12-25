@@ -57,6 +57,9 @@ func deskPreferencesObject(userID ulid.ULID, p store.DeskPreferences) map[string
 		// language (#298): a canonical BCP 47 tag or "pseudo", or null to follow
 		// the browser. The server's own pages and emails and the web app read it.
 		"language": nilIfNilString(p.Language),
+		// shortcuts (#368): the keys the user changed. Stored, not acted on, by
+		// the server. See parseShortcuts.
+		"shortcuts": shortcutsObject(p.Shortcuts),
 		// quietHours (#59): off by default. See quietHoursObject.
 		"quietHours": quietHoursObject(p.QuietHours),
 		// followUp (#58): the follow-up nudges. See followUpObject.
@@ -329,6 +332,12 @@ func updateDeskPreferences(ctx context.Context, tx *store.UserTx, raw json.RawMe
 			}
 			p.SetLanguage = true
 			p.Language = &v
+		case "shortcuts":
+			v, serr := parseShortcuts(val)
+			if serr != nil {
+				return serr
+			}
+			p.Shortcuts = &v
 		case "quietHours":
 			q, serr := parseQuietHours(val)
 			if serr != nil {

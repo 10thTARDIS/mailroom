@@ -1959,6 +1959,32 @@
                     "ask"
                   ]
                 },
+                "shortcuts": {
+                  "type": "object",
+                  "properties": {
+                    "singleKey": {
+                      "type": "boolean"
+                    },
+                    "keys": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "singleKey",
+                    "keys"
+                  ],
+                  "additionalProperties": true
+                },
                 "language": {
                   "oneOf": [
                     {
@@ -2182,6 +2208,32 @@
                     "never",
                     "ask"
                   ]
+                },
+                "shortcuts": {
+                  "type": "object",
+                  "properties": {
+                    "singleKey": {
+                      "type": "boolean"
+                    },
+                    "keys": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "singleKey",
+                    "keys"
+                  ],
+                  "additionalProperties": true
                 },
                 "language": {
                   "oneOf": [

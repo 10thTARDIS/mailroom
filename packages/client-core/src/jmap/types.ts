@@ -2570,6 +2570,9 @@ export interface DeskPreferences {
    * pages and emails it writes itself. Optional because a server before this
    * setting does not send it; absent reads as null. */
   language?: string | null;
+  /** THE USER'S KEYBOARD SHORTCUTS (#368). Written whole. Optional because a server
+   * before this setting does not send it; absent reads as the defaults. */
+  shortcuts?: ShortcutPrefs;
   /** QUIET HOURS (#59), per login and server-enforced: while in force only VIP
    * pushes go through (and only with `allowVip`). Optional for a server before
    * #59 — absent means the setting does not exist there. */
@@ -2615,6 +2618,15 @@ export interface FollowUpResult {
   settings: FollowUpSettings;
   truncated: string[];
   unreadable: number;
+}
+
+/** What the user changed about the keyboard. `keys` maps a command
+ * (`"mail.archive"`) to one character, or to null for no key; a command that is
+ * absent has its default. `singleKey: false` turns off every single-character
+ * shortcut (WCAG 2.1.4). */
+export interface ShortcutPrefs {
+  singleKey: boolean;
+  keys: Record<string, string | null>;
 }
 
 /** The quiet-hours setting (internal/api/desk_preferences.go quietHoursObject).

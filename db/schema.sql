@@ -4249,7 +4249,15 @@ CREATE TABLE app.desk_preferences (
   language text CHECK (language IS NULL OR language = 'pseudo' OR (
     length(language) <= 35
     AND language ~ '^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*$'
-  ))
+  )),
+  -- THE USER'S KEYBOARD SHORTCUTS (migration 00120, #368): the keys they changed
+  -- and whether single-character shortcuts are on. A payload the clients read
+  -- whole. Declared LAST (ADD COLUMN append order; migrate-check).
+  shortcuts jsonb NOT NULL DEFAULT '{"singleKey": true, "keys": {}}'
+  CHECK (jsonb_typeof(shortcuts) = 'object'
+    AND jsonb_typeof(shortcuts->'singleKey') IS NOT DISTINCT FROM 'boolean'
+    AND jsonb_typeof(shortcuts->'keys') IS NOT DISTINCT FROM 'object'
+    AND octet_length(shortcuts::text) <= 8192)
 );
 ALTER TABLE app.desk_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.desk_preferences FORCE ROW LEVEL SECURITY;

@@ -1637,7 +1637,8 @@ components:
         **DeskPreferences** — the desk-wide settings SINGLETON:
         `{id, lineThreshold, drawerDefaultDays, trayNagDays,
         drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled,
-        attachmentSearchEnabled, archiveMarksRead, readReceiptPolicy, language}`,
+        attachmentSearchEnabled, archiveMarksRead, readReceiptPolicy, language,
+        shortcuts}`,
         where `id` is the user's own id (there is
         exactly one record). `lineThreshold` is the Surface/Drawer score
         cutoff Area/getSummary defaults to. `drawerSweepEnabled` is
@@ -1658,6 +1659,10 @@ components:
         `language` (a BCP 47 tag or `pseudo`, or `null` to follow the browser) is
         the user's language: the web app uses it, and the server uses it for the
         pages and emails it writes itself.
+        `shortcuts` (`{singleKey, keys}`) is the keyboard shortcuts the user
+        changed: `keys` maps a command to one printable character or `null`, and
+        `singleKey: false` turns every single-character shortcut off. The server
+        stores it and does not act on it.
         DeskPreferences/set accepts only
         `update`; create and destroy are `forbidden` — the record cannot be
         created or removed, only changed.
