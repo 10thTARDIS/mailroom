@@ -266,28 +266,28 @@ func TestMayContact(t *testing.T) {
 		server, to string
 		want       bool
 	}{
-		{"contacts.example.com", "https://p42-contacts.example.com/x", true},
-		{"contacts.example.com", "https://contacts.example.com:8443/", false},
-		{"contacts.example.com:8443", "https://contacts.example.com:8443/", true},
-		{"contacts.example.com:8443", "https://contacts.example.com/", true},
-		{"example.com", "https://example.com.evil.test/", false},
-		{"example.com", "https://notexample.com/", false},
-		{"ada.co.uk", "https://bob.co.uk/", false},         // a public suffix is nobody's domain
-		{"ada.github.io", "https://bob.github.io/", false}, // nor is a shared one
-		{"192.0.2.1", "https://192.0.2.2/", false},
-		{"192.0.2.1", "https://192.0.2.1/", true},
-		{"nas", "https://other/", false},
+		{"contacts.example.com", "p42-contacts.example.com", true},
+		{"contacts.example.com", "contacts.example.com:8443", false},
+		{"contacts.example.com:8443", "contacts.example.com:8443", true},
+		{"contacts.example.com:8443", "contacts.example.com", true},
+		{"example.com", "example.com.evil.test", false},
+		{"example.com", "notexample.com", false},
+		{"ada.co.uk", "bob.co.uk", false},         // a public suffix is nobody's domain
+		{"ada.github.io", "bob.github.io", false}, // nor is a shared one
+		{"192.0.2.1", "192.0.2.2", false},
+		{"192.0.2.1", "192.0.2.1", true},
+		{"nas", "other", false},
 		// A Unicode public suffix, in either form.
-		{"ada.公司.cn", "https://bob.公司.cn/", false},
-		{"ada.公司.cn", "https://bob.xn--55qx5d.cn/", false},
-		{"ada.公司.cn", "https://dav.ada.xn--55qx5d.cn/", true},
-		{"bücher.example", "https://dav.xn--bcher-kva.example/", true},
+		{"ada.公司.cn", "bob.公司.cn", false},
+		{"ada.公司.cn", "bob.xn--55qx5d.cn", false},
+		{"ada.公司.cn", "dav.ada.xn--55qx5d.cn", true},
+		{"bücher.example", "dav.xn--bcher-kva.example", true},
 	} {
 		c, err := NewClient(tr, tc.server, "u", "p", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		u, err := c.server.Parse(tc.to)
+		u, err := c.server.Parse("//" + tc.to + "/")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -303,7 +303,7 @@ func TestMayContact(t *testing.T) {
 // The rule holds on the way out too, not only in mayContact.
 func TestAUnicodeRedirectToAStrangerStops(t *testing.T) {
 	f, tr := newFake(t)
-	f.routes["ada.xn--55qx5d.cn/.well-known/carddav"] = redirect(301, "https://bob.公司.cn/dav/")
+	f.routes["ada.xn--55qx5d.cn/.well-known/carddav"] = redirect(301, "//bob.公司.cn/dav/")
 	_, err := f.client(tr, "ada.公司.cn").Discover(context.Background())
 	var host *HostError
 	if !errors.As(err, &host) || host.Host != "bob.xn--55qx5d.cn" {
