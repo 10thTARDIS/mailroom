@@ -406,6 +406,17 @@ var plan = map[string]Entry{
 		"holds the user's IMAP/SMTP credentials (encrypted at rest). An export is a file " +
 			"that leaves the machine; provider passwords must not be in it. The account's " +
 			"non-secret shape is re-entered when the user reconnects"},
+	"address_book_accounts": {Withheld, "",
+		"holds the user's address book password (encrypted at rest), like a mail account's; " +
+			"the user signs in again on the importing side"},
+	"address_books": {Dropped, "",
+		"which collections this instance syncs and how far it got; signing in finds them again"},
+	"address_book_cards": {Dropped, "",
+		"copies of entries whose original is in the user's own address book; the contacts and " +
+			"details made from them are in contacts.json"},
+	"contact_intents": {Dropped, "",
+		"edits on their way to this instance's address books; the contact in contacts.json " +
+			"already shows them"},
 	"api_keys": {Withheld, "",
 		"hashed API credentials for this instance; useless elsewhere and not to be circulated"},
 	"api_key_events": {Withheld, "",

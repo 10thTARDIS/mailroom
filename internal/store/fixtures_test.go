@@ -58,6 +58,7 @@ var appTables = []string{
 	"contact_key_events",
 	"contact_merges",
 	"contact_details",
+	"address_book_accounts", "address_books", "address_book_cards", "contact_intents",
 	"writeback_intents", "ingest_failures", "junk_evidence", "jobs",
 	"submissions", "outbound_ledger", "dsn_events", "mdn_events", "account_sync_status",
 	"triage_scores", "feedback_events", "ml_models", "rules", "label_suggestions",
@@ -507,6 +508,20 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.contact_details (id, user_id, contact_id, kind, label, value, position)
 	      VALUES ($1, $2, $3, 'phone', 'home', '+1 555 0100', 0)`,
 		NewULID().String(), u.ID, contactID)
+	// An address book with one linked card and one edit on its way to it
+	// (#338): a leak would show another user's server, login or contacts.
+	abAccountID, abID, cardID := NewULID().String(), NewULID().String(), NewULID().String()
+	exec(`INSERT INTO app.address_book_accounts (id, user_id, name, server_url, username, credentials_ct, credentials_dek)
+	      VALUES ($1, $2, 'Book', 'https://books.example.com/', $3, $4, $5)`,
+		abAccountID, u.ID, tag, []byte{0x01}, NewULID().String())
+	exec(`INSERT INTO app.address_books (id, user_id, account_id, href, name)
+	      VALUES ($1, $2, $3, 'https://books.example.com/default/', 'Contacts')`, abID, u.ID, abAccountID)
+	exec(`INSERT INTO app.address_book_cards (id, user_id, book_id, contact_id, href, raw_ct, raw_dek, state)
+	      VALUES ($1, $2, $3, $4, 'https://books.example.com/default/1.vcf', $5, $6, 'linked')`,
+		cardID, u.ID, abID, contactID, []byte{0x01}, NewULID().String())
+	exec(`INSERT INTO app.contact_intents (id, user_id, book_id, card_id, contact_id, op, idempotency_key)
+	      VALUES ($1, $2, $3, $4, $5, 'update', $6)`,
+		NewULID().String(), u.ID, abID, cardID, contactID, "contact-"+tag)
 	contactKeyID := NewULID().String()
 	exec(`INSERT INTO app.contact_keys (id, user_id, contact_id, kind, fingerprint,
 	        public_key, source)
