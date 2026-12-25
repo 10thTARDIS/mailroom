@@ -38,6 +38,7 @@ vi.mock("./AddAccountWizard", () => ({ AddAccountWizard: () => null }));
 import { forgetAccounts, useAccounts } from "./useAccounts";
 import type { AccountsSnapshot } from "./useAccounts";
 import { AccountsBody } from "./settings/rows/AccountsRow";
+import { settle } from "../../testing/settle";
 
 let root: Root;
 let host: HTMLElement;
@@ -46,11 +47,6 @@ let snap: AccountsSnapshot | null = null;
 function Probe(): JSX.Element {
   snap = useAccounts();
   return <></>;
-}
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
 }
 
 async function mount(el: JSX.Element): Promise<void> {

@@ -22,14 +22,11 @@ vi.mock("../../oauthReturn", async (orig) => ({
 }));
 
 import { OAuthConnectButtons } from "./OAuthConnect";
+import { settle } from "../../../../testing/settle";
 
 let root: Root;
 let host: HTMLDivElement;
 
-async function settle(): Promise<void> {
-  for (let i = 0; i < 3; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
-}
 const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
 const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
 

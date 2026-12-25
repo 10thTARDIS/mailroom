@@ -60,8 +60,8 @@ import { C1_CONTACT_KEY_ALICE } from "../../../../../packages/client-core/src/ke
 import { formatRoute } from "../../../core/routes";
 import { useContactsApi } from "./api";
 import type { ContactsApi } from "./api";
+import { settle } from "../../../testing/settle";
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 async function settleAll(): Promise<void> {
   for (let i = 0; i < 6; i++) await settle();
 }

@@ -50,6 +50,7 @@ vi.mock("./useAccounts", () => ({ useAccounts: () => ({ accounts: [] }) }));
 vi.mock("./AccountSwitcher", () => ({ AccountSwitcher: () => null }));
 
 import { Sidebar } from "./Sidebar";
+import { settle } from "../../testing/settle";
 
 function label(id: string, name: string): Label {
   return { id, name, color: null, parentId: null, mirrorToImap: false, keyword: null, tab: null };
@@ -76,7 +77,6 @@ const labelsOf = (id: Id): string =>
   Object.keys(effectiveEmail(store.getState(), id)?.labelIds ?? {})
     .sort()
     .join(",");
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A drop event carrying `ids`, the way MessageList's dragstart packs them. */
 function dropEvent(type: string, ids: Id[]): Event {

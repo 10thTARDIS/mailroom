@@ -60,6 +60,7 @@ vi.mock("../shellContext", () => ({ useShell: () => ({ openRuleDraft: () => {} }
 vi.mock("../useMediaQuery", async (orig) => ({ ...(await orig<object>()), useMediaQuery: () => false }));
 
 import { SenderPopover } from "./SenderPopover";
+import { settle } from "../../../testing/settle";
 
 function label(id: string): Label {
   return { id, name: id, color: null, parentId: null, mirrorToImap: false, keyword: null, tab: null };
@@ -88,7 +89,6 @@ const labelsOf = (id: Id): string =>
     .sort()
     .join(",");
 
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 async function click(el: Element): Promise<void> {
   flushSync(() => {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

@@ -39,7 +39,8 @@ export default defineConfig({
   // compared two empty lists and PASSED, which is the exact shape of a check
   // that cannot fail. Nothing else in the suite imports a stylesheet, so this
   // costs the run nothing.
-  test: { css: true },
+  // reactWork lets the tests' settle() know when React has finished drawing.
+  test: { css: true, setupFiles: ["./src/testing/reactWork.ts"] },
   build: {
     outDir: "dist",
     emptyOutDir: true,
