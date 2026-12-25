@@ -19,7 +19,7 @@ list here).
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.1.0 | Read receipts: `requestReceipt` on an `Email` create, and the read-only `Email` properties `receiptRequest` and `receipts`. |
-| 3 | 2.1.1 | Replies and forwards that keep the original exactly as it arrived: `quoteOf` on an `Email` create, and the read-only `Email` property `quoteOf`. |
+| 3 | 2.1.0 | Replies and forwards that keep the original exactly as it arrived: `quoteOf` on an `Email` create, and the read-only `Email` property `quoteOf`. |
 
 ## Capability object
 
