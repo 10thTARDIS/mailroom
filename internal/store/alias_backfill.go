@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
 )
 
@@ -282,4 +283,17 @@ func (tx *UserTx) SetOutboundCount(ctx context.Context, address string, count in
 		return false, fmt.Errorf("store: set outbound count: %w", err)
 	}
 	return true, nil
+}
+
+// WrittenToAddresses lists the addresses that count as written to by the user.
+func (tx *UserTx) WrittenToAddresses(ctx context.Context) ([]string, error) {
+	rows, err := tx.tx.Query(ctx, `SELECT address::text FROM app.contact_addresses WHERE user_id = $1 AND outbound_count > 0 ORDER BY address`, tx.userID.String())
+	if err != nil {
+		return nil, fmt.Errorf("store: written-to addresses: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("store: written-to addresses: %w", err)
+	}
+	return out, nil
 }

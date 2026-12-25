@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -447,6 +448,7 @@ func runRepairContacts(ctx context.Context, args []string) error {
 		apply     = fs.Bool("apply", false, "write the repairs (default: dry-run)")
 		dryRun    = fs.Bool("dry-run", true, "report what would change without writing (overridden by -apply)")
 		batch     = fs.Int("batch", 500, "message id page size for the keyset scan")
+		clear     = fs.Bool("clear-unproven", false, "with -apply, also forget that the user wrote to an address when no message shows it")
 	)
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -526,6 +528,7 @@ func runRepairContacts(ctx context.Context, args []string) error {
 
 	var (
 		scanned, sentSeen, errCount int
+		unproven                    int
 		outbound                    = map[string]int{}
 	)
 	after := ulid.ULID{}
@@ -564,15 +567,17 @@ func runRepairContacts(ctx context.Context, args []string) error {
 			if from == "" {
 				continue
 			}
-			// A message the USER SENT is defined exactly as the contacts layer
-			// defines it — From resolves to a verified identity — so the two can
-			// never disagree about direction.
+			// A message the USER SENT is defined exactly as ingest defines it: From
+			// resolves to a verified identity, and something other than From says
+			// that they wrote it.
 			var isSent bool
+			var evidence map[ulid.ULID]store.SentEvidence
 			if err := d.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 				_, e := tx.ResolveSendIdentity(ctx, store.NormalizeAddress(from))
 				if e == nil {
 					isSent = true
-					return nil
+					evidence, e = tx.SentEvidenceFor(ctx, []ulid.ULID{ref.ID})
+					return e
 				}
 				if errors.Is(e, store.ErrFromNotVerified) {
 					return nil
@@ -582,6 +587,10 @@ func runRepairContacts(ctx context.Context, args []string) error {
 				return err
 			}
 			if !isSent {
+				continue
+			}
+			if e := evidence[ref.ID]; !ingest.SentByUser(parsed, e.Sent, e.Archive, e.Verified) {
+				unproven++
 				continue
 			}
 			sentSeen++
@@ -598,6 +607,34 @@ func runRepairContacts(ctx context.Context, args []string) error {
 	fmt.Printf("\nOUTBOUND CORRESPONDENCE: scanned %d messages, %d sent by the user, %d distinct recipients\n",
 		scanned, sentSeen, len(outbound))
 	printCounts(outbound, 25)
+	if unproven > 0 {
+		fmt.Printf("  %d more say they are from the user with nothing to show for it, and count for nobody\n", unproven)
+	}
+	// Someone may have been written to in a message that could not be read.
+	clearing := *clear && write && errCount == 0
+	stale, err := clearUnproven(ctx, d.store, userID, outbound, clearing)
+	if err != nil {
+		return err
+	}
+	if len(stale) > 0 {
+		fmt.Printf("  %d addresses count as written to, and no message from the user to them is here:\n", len(stale))
+		for i, a := range stale {
+			if i == 25 {
+				fmt.Printf("  … and %d more\n", len(stale)-25)
+				break
+			}
+			fmt.Printf("    %s\n", a)
+		}
+		switch {
+		case clearing:
+			fmt.Printf("  set to 0\n")
+		case *clear && write:
+			fmt.Printf("  left alone, because some messages could not be read\n")
+		default:
+			fmt.Printf("  The message was deleted, or was forged. --clear-unproven with --apply sets them to 0.\n")
+			fmt.Printf("  Run backfill-from-verified first: it finds more of what the user wrote.\n")
+		}
+	}
 	if errCount > 0 {
 		fmt.Printf("  (%d messages could not be read/parsed)\n", errCount)
 	}
@@ -631,4 +668,26 @@ func runRepairContacts(ctx context.Context, args []string) error {
 		fmt.Printf("\nDRY RUN — nothing written. Re-run with --apply to persist.\n")
 	}
 	return nil
+}
+
+// clearUnproven lists the addresses that count as written to although no message
+// here shows it, and with apply sets them to 0.
+func clearUnproven(ctx context.Context, st *store.Store, userID ulid.ULID, proven map[string]int, apply bool) (stale []string, err error) {
+	err = st.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		all, err := tx.WrittenToAddresses(ctx)
+		if err != nil {
+			return err
+		}
+		stale = slices.DeleteFunc(all, func(a string) bool { return proven[a] > 0 })
+		for _, a := range stale {
+			if !apply {
+				break
+			}
+			if _, err := tx.SetOutboundCount(ctx, a, 0); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return stale, err
 }
