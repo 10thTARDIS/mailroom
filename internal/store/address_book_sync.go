@@ -25,8 +25,9 @@ type StoredCard struct {
 	ETag    string
 	State   string
 	Contact *ulid.ULID
-	// RawCT is set by LockCard and AnySealedCard only.
+	// RawCT is not in a list of cards, nor is Book.
 	RawCT []byte
+	Book  ulid.ULID
 }
 
 // AddressBookSync is where the last sync of a book left off.
@@ -70,18 +71,31 @@ func (tx *UserTx) ReadAddressBookSync(ctx context.Context, book ulid.ULID) (Addr
 
 // LockCard reads one card for a change to it, and false when it is gone.
 func (tx *UserTx) LockCard(ctx context.Context, id ulid.ULID) (c StoredCard, found bool, err error) {
+	return tx.readCard(ctx, id, " FOR UPDATE")
+}
+
+// ReadStoredCard is LockCard for looking only.
+func (tx *UserTx) ReadStoredCard(ctx context.Context, id ulid.ULID) (c StoredCard, found bool, err error) {
+	return tx.readCard(ctx, id, "")
+}
+
+func (tx *UserTx) readCard(ctx context.Context, id ulid.ULID, lock string) (c StoredCard, found bool, err error) {
 	var contact *string
+	var book string
 	err = tx.tx.QueryRow(ctx, `
-		SELECT href, uid, etag, state, contact_id, raw_ct FROM app.address_book_cards
-		 WHERE user_id = $1 AND id = $2 AND state <> 'removed' FOR UPDATE`, tx.userID.String(), id.String()).
-		Scan(&c.URL, &c.UID, &c.ETag, &c.State, &contact, &c.RawCT)
+		SELECT book_id, href, uid, etag, state, contact_id, raw_ct FROM app.address_book_cards
+		 WHERE user_id = $1 AND id = $2 AND state <> 'removed'`+lock, tx.userID.String(), id.String()).
+		Scan(&book, &c.URL, &c.UID, &c.ETag, &c.State, &contact, &c.RawCT)
 	if isNoRows(err) {
 		return c, false, nil
 	}
 	if err != nil {
-		return c, false, fmt.Errorf("store: lock a card: %w", err)
+		return c, false, fmt.Errorf("store: read a card: %w", err)
 	}
 	c.ID = id
+	if c.Book, err = ulid.Parse(book); err != nil {
+		return c, false, fmt.Errorf("store: parse address book id %q: %w", book, err)
+	}
 	if contact != nil {
 		cid, err := ulid.Parse(*contact)
 		if err != nil {
@@ -90,6 +104,23 @@ func (tx *UserTx) LockCard(ctx context.Context, id ulid.ULID) (c StoredCard, fou
 		c.Contact = &cid
 	}
 	return c, true, nil
+}
+
+// AskedCards are the first cards of a book that wait for the user's answer, in
+// the order of their addresses on the server, and how many wait in all.
+func (tx *UserTx) AskedCards(ctx context.Context, book ulid.ULID, limit int) (ids []ulid.ULID, total int, err error) {
+	const waiting = ` FROM app.address_book_cards WHERE user_id = $1 AND book_id = $2 AND state = 'ask'`
+	if err := tx.tx.QueryRow(ctx, `SELECT count(*)`+waiting, tx.userID.String(), book.String()).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("store: count waiting cards: %w", err)
+	}
+	rows, err := tx.tx.Query(ctx, `SELECT id`+waiting+` ORDER BY href LIMIT $3`, tx.userID.String(), book.String(), limit)
+	if err != nil {
+		return nil, 0, fmt.Errorf("store: list waiting cards: %w", err)
+	}
+	if ids, err = collectULIDs(rows); err != nil {
+		return nil, 0, fmt.Errorf("store: list waiting cards: %w", err)
+	}
+	return ids, total, nil
 }
 
 // MoveCard records that the server keeps the card at another address now.

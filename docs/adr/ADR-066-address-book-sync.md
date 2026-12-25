@@ -61,6 +61,7 @@ By email address only, compared as `contact_addresses` compares them. Never by n
 | The card can't be parsed, or holds nothing to tell a person by | Counted, kept and shown; never written back |
 | The card is a group: a list of other cards | Counted and kept, with no contact (#342) |
 
+- **A proposal is answered card by card:** it belongs to one of the contacts, they are all one person (they are merged, which Separate undoes), or it is someone else, who becomes a new contact. A shared address stays with the contact that has it. The choices are worked out again when the user answers, because mail goes on changing the contacts.
 - The report comes first (#340): a count for each row above, before anything is created.
 - A match is only ever made on an address **in the card**. Addresses Mailroom learned by itself never cause one.
 - **The first link overwrites nothing typed by hand.** If the user gave the contact a name in Mailroom and the card has another, Mailroom keeps showing the user's, pushes neither, and offers "Use the name from the address book". The report counts these.

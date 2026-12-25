@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, JSX } from "react";
 
-import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookReport, SetError } from "@mailroom/client-core/jmap";
+import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookQuestion, AddressBookReport, Contact, SetError } from "@mailroom/client-core/jmap";
 import type { JmapClient } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
@@ -32,6 +32,8 @@ export type AddressBooksApi = Pick<
   | "setAddressBookSync"
   | "previewAddressBook"
   | "removeMissingCards"
+  | "addressBookQuestions"
+  | "answerAddressBookQuestion"
 >;
 
 export type AddressBooksReading =
@@ -375,6 +377,99 @@ function ImportPreview({ book, name, api, busy, onImport, onCancel }: { book: Ad
   );
 }
 
+const QUESTIONS = 10;
+const MAX_QUESTIONS = 50;
+
+const contactName = (c: Contact): string => c.name || c.displayName || c.addresses[0]?.address || t("addressBooks.ask.unnamed");
+
+/** The cards that could belong to more than one person, each with its answers. */
+function Questions({ book, api, notify }: { book: AddressBook; api: AddressBooksApi; notify: Notify }): JSX.Element | null {
+  const [found, setFound] = useState<{ questions: AddressBookQuestion[]; total: number } | null>(null);
+  const [limit, setLimit] = useState(QUESTIONS);
+  const [generation, setGeneration] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const title = useId();
+  const heading = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void api.addressBookQuestions(book.id, limit).then((r) => {
+      if (cancelled) return;
+      setBusy(false);
+      // A failed read keeps what is on screen.
+      if (r !== null) setFound(r);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, book.id, limit, generation]);
+  if (found === null || found.total === 0) return null;
+  const answer = async (q: AddressBookQuestion, contacts: Contact[], done: string): Promise<void> => {
+    setBusy(true);
+    const no = await api.answerAddressBookQuestion(q.cardId, contacts.map((c) => c.id));
+    if (no === null) notify({ kind: "info", message: done });
+    else
+      notify({
+        kind: "error",
+        message: t(no === "stateMismatch" || no === "notFound" ? "addressBooks.ask.changed" : no === "notesTooLong" ? "addressBooks.ask.notes" : "addressBooks.failed.other"),
+      });
+    // The button that had the focus goes away with its card.
+    if (no === null) heading.current?.focus();
+    setGeneration((g) => g + 1);
+  };
+  return (
+    <div className="setting-subform address-book-preview" role="group" aria-labelledby={title}>
+      <p id={title} className="field-label" tabIndex={-1} ref={heading}>
+        {tCount("addressBooks.ask.title", found.total)}
+      </p>
+      <p className="field-hint">{t("addressBooks.ask.body")}</p>
+      <ul className="address-book-questions">
+        {found.questions.map((q) => {
+          const name = q.name || t("addressBooks.ask.unnamed");
+          return (
+            <li key={q.cardId}>
+              <div role="group" aria-label={name}>
+                <p className="own-key-heading">{name}</p>
+                <p className="own-key-facts">{q.addresses.join(", ")}</p>
+                {/* A contact known only by its one address has nothing more to say. */}
+                {q.contacts.filter((c) => c.addresses.length !== 1 || contactName(c) !== c.addresses[0]?.address).map((c) => (
+                  <p key={c.id} className="field-hint">
+                    {c.addresses.length === 0
+                      ? t("addressBooks.ask.hasNone", { name: contactName(c) })
+                      : t("addressBooks.ask.has", { name: contactName(c), addresses: c.addresses.map((a) => a.address).join(", ") })}
+                  </p>
+                ))}
+                {q.hasOtherCard && q.contacts[0] ? <p className="field-hint">{t("addressBooks.ask.second", { name: contactName(q.contacts[0]) })}</p> : null}
+                <div className="own-key-actions">
+                  {q.contacts.map((c) => (
+                    <button key={c.id} type="button" className="button" disabled={busy} onClick={() => void answer(q, [c], t("addressBooks.ask.joined", { name: contactName(c) }))}>
+                      {t("addressBooks.ask.join", { name: contactName(c) })}
+                    </button>
+                  ))}
+                  {q.contacts.length > 1 ? (
+                    <button type="button" className="button" disabled={busy} onClick={() => void answer(q, q.contacts, t("addressBooks.ask.merged", { name: contactName(q.contacts[0]!) }))}>
+                      {t("addressBooks.ask.all")}
+                    </button>
+                  ) : null}
+                  <button type="button" className="button" disabled={busy} onClick={() => void answer(q, [], t("addressBooks.ask.added"))}>
+                    {t("addressBooks.ask.new")}
+                  </button>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {found.total > found.questions.length && limit < MAX_QUESTIONS ? (
+        <div className="sheet-actions">
+          <button type="button" className="button" disabled={busy} onClick={() => setLimit((n) => n + QUESTIONS)}>
+            {t("addressBooks.ask.more")}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Account({ account, books, api, reload, notify }: { account: AddressBookAccount; books: AddressBook[]; api: AddressBooksApi; reload: () => void; notify: Notify }): JSX.Element {
   const [form, setForm] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -438,6 +533,7 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
                     onCancel={() => setPreviewing(null)}
                   />
                 ) : null}
+                {b.syncEnabled ? <Questions book={b} api={api} notify={notify} /> : null}
                 {b.syncEnabled && b.state === "paused" ? (
                   <div className="setting-subform address-book-preview" role="group" aria-label={name}>
                     <p className="is-warn">{tCount("addressBooks.paused", b.missingCards)}</p>

@@ -594,6 +594,51 @@ person.
 
 **Who may call it**: a person.
 
+### AddressBook/questions
+
+The cards of an address book that wait for the person's answer, because their
+email addresses could belong to more than one person. They are linked to nothing
+until then. Whom a card may belong to is worked out at each call. The number of
+waiting cards is not part of the AddressBook object, so `AddressBook/changes`
+does not report it.
+
+**Arguments**: `accountId`, `addressBookId` (Id) and `limit` (UnsignedInt, 20 by
+default and at most 50).
+
+**Response**: `accountId`, `addressBookId`, `list` (AddressBookQuestion[], the
+first ones; answered cards leave the list) and `total` (UnsignedInt: all that
+wait).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`. An address book
+that does not exist has no questions.
+
+**Who may call it**: a person.
+
+### AddressBook/answer
+
+Links one waiting card. Nothing is sent to the address book's server.
+
+**Arguments**: `accountId`, `cardId` (Id) and `contactIds` (Id[], required):
+
+- one of the card's `contactIds`: the card belongs to that contact;
+- several of them: they are one person, so they are merged into the first, as
+  `Contact/merge` does, and the card belongs to it;
+- an empty list: it is someone else, who becomes a new contact.
+
+An address that a contact not named has stays with that contact.
+
+**Response**: `accountId`, `cardId` and `contactId` (Id: the card's contact).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and:
+
+- `notFound`: the card is not waiting for an answer (any more), or its address
+  book is not syncing.
+- `stateMismatch`: a contact is not, or no longer, one of the card's. Call
+  `AddressBook/questions` again.
+- `notesTooLong`: the merged contacts' notes would be too long together.
+
+**Who may call it**: a person.
+
 ## Objects
 
 ### Contact
@@ -671,6 +716,16 @@ Since revision 2.
 | `stateDetail` | String | Why, for people. |
 | `missingCards` | UnsignedInt | When `paused`: how many cards Mailroom has that disappeared from the server at once. Nothing is synced until the person answers (`removeMissing`). Otherwise 0. |
 | `lastSyncedAt` | UTCDate or null | |
+
+### AddressBookQuestion
+
+| Property | Type | Description |
+|---|---|---|
+| `cardId` | Id | |
+| `name` | String | The card's name; may be empty. |
+| `addresses` | String[] | The card's email addresses, without the person's own. |
+| `contactIds` | Id[] | The contacts that have one of them. It can be empty when they changed since. |
+| `hasOtherCard` | Boolean | There is one such contact, and another card of this address book is already linked to it. |
 
 ### AddressBookReport
 

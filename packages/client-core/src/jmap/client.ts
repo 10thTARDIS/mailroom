@@ -39,6 +39,7 @@ import type {
   AddressBook,
   AddressBookAccount,
   AddressBookPreview,
+  AddressBookQuestion,
   AddressBookSignIn,
   PendingAction,
   SuppressedRefusal,
@@ -1609,6 +1610,36 @@ export class JmapClient {
       return await this.call<AddressBookPreview>("AddressBook/preview", { accountId: this.accountId, addressBookId: id, refresh });
     } catch {
       return null;
+    }
+  }
+
+  /** The first cards that wait for the user, and how many do; null when that
+   * can't be read. A contact deleted in between is left out. */
+  async addressBookQuestions(id: Id, limit = 20): Promise<{ questions: AddressBookQuestion[]; total: number } | null> {
+    const accountId = this.accountId;
+    type Wire = Omit<AddressBookQuestion, "contacts"> & { contactIds: Id[] };
+    try {
+      const { list, total } = await this.call<{ list: Wire[]; total: number }>("AddressBook/questions", { accountId, addressBookId: id, limit });
+      const ids = [...new Set(list.flatMap((q) => q.contactIds))];
+      const contacts = ids.length === 0 ? [] : (await this.call<GetResult<Contact>>("Contact/get", { accountId, ids })).list;
+      const byId = new Map(contacts.map((c) => [c.id, c]));
+      return {
+        questions: list.map(({ contactIds, ...q }) => ({ ...q, contacts: contactIds.map((c) => byId.get(c)).filter((c): c is Contact => Boolean(c)) })),
+        total,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Says whose a card is: one contact, several who are one person and are
+   * merged, or none of them (a new contact). Null when done, else the error type. */
+  async answerAddressBookQuestion(cardId: Id, contactIds: Id[]): Promise<string | null> {
+    try {
+      await this.call("AddressBook/answer", { accountId: this.accountId, cardId, contactIds });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
     }
   }
 

@@ -36,6 +36,8 @@ type AddressBookConnector interface {
 	SealPassword(ctx context.Context, userID, accountID ulid.ULID, password string) (ct []byte, scheme ulid.ULID, err error)
 	OpenPassword(ctx context.Context, userID, accountID ulid.ULID, ct []byte) (string, error)
 	Preview(ctx context.Context, st *store.Store, userID ulid.ULID, a store.AddressBookAccount, book store.AddressBook) (addressbook.Report, error)
+	Questions(ctx context.Context, st *store.Store, userID, book ulid.ULID, limit int) ([]addressbook.Question, int, error)
+	Answer(ctx context.Context, st *store.Store, userID, card ulid.ULID, contacts []ulid.ULID) (ulid.ULID, error)
 }
 
 // WithAddressBooks enables connecting to address books. Without it

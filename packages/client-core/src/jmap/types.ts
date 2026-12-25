@@ -923,6 +923,17 @@ export interface AddressBookPreview {
   report: AddressBookReport | null;
 }
 
+/** A card that could belong to more than one person, with those contacts. */
+export interface AddressBookQuestion {
+  cardId: Id;
+  /** May be empty. */
+  name: string;
+  addresses: string[];
+  contacts: Contact[];
+  /** The one contact it may belong to has another card of this address book. */
+  hasOtherCard: boolean;
+}
+
 /** What `AddressBookAccount/set` create takes. */
 export interface AddressBookSignIn {
   serverUrl: string;

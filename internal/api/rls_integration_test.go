@@ -36,6 +36,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/attachscan"
 	"mailroom/internal/auth"
 	"mailroom/internal/ml"
@@ -119,6 +120,8 @@ type rlsUser struct {
 	// and one address book on it (#339); BookLogin is the distinctive user name.
 	AddressBookAccountID, AddressBookID ulid.ULID
 	BookLogin                           string
+	// AddressBookCardID is a card of it that waits for the user's answer (#340).
+	AddressBookCardID ulid.ULID
 }
 
 // identifiers is every id/atom that is B's and must NEVER surface in A's
@@ -136,7 +139,7 @@ func (u rlsUser) identifiers() []string {
 		u.UserKeyID.String(), u.UserKeyFingerprint,
 		u.SetupRunID.String(), u.SetupLabelID.String(),
 		u.OOFSubject, u.SFValue,
-		u.AddressBookAccountID.String(), u.AddressBookID.String(), u.BookLogin,
+		u.AddressBookAccountID.String(), u.AddressBookID.String(), u.BookLogin, u.AddressBookCardID.String(),
 	}
 }
 
@@ -174,6 +177,9 @@ func newRLSHarness(t *testing.T) *rlsHarness {
 	c := newInProcCustody(t, h.store, nil)
 	h.api.custody = c
 	h.api.wkdDomain = "example.com"
+	// Address book cards (#340) with the real sealing. It has no transport: a
+	// probe that signed in anywhere would have used B's password.
+	h.api.addressBooks = &addressbook.Connector{Keys: fakeMasterKeys{}}
 	return &rlsHarness{composeHarness: h, custody: c}
 }
 
@@ -402,6 +408,16 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	exec(`INSERT INTO app.server_filter_actions (user_id, filter_id, position, kind) VALUES ($1, $2, 0, 'stop')`,
 		f.UserID.String(), sfID)
 
+	cardID := store.NewULID()
+	master, _ := fakeMasterKeys{}.MasterKey(ctx)
+	cardCT, err := addressbook.SealCard(master, f.UserID, cardID, []byte("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:"+tag+"\r\nEND:VCARD\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO app.address_book_cards (id, user_id, book_id, href, raw_ct, raw_dek, state)
+	      VALUES ($1, $2, $3, 'https://dav.example.com/q.vcf', $4, $5, 'ask')`,
+		cardID.String(), f.UserID.String(), bookID.String(), cardCT, addressbook.CardSchemeV1.String())
+
 	return rlsUser{apiFixture: f, IdentityID: idID, SFValue: sfValue, SubmissionID: subID, RuleID: ruleID,
 		OOFSubject:    oofSubject,
 		RemoteAllowID: allowID, RemoteAllowValue: allowValue,
@@ -413,7 +429,7 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 		AreaID: areaID, ClientPrefWebID: clientPrefID,
 		UserKeyID: userKeyID, UserKeyFingerprint: userKeyFingerprint,
 		SetupRunID: setupRunID, SetupLabelID: setupLabelID,
-		AddressBookAccountID: bookAccountID, AddressBookID: bookID, BookLogin: bookLogin}
+		AddressBookAccountID: bookAccountID, AddressBookID: bookID, BookLogin: bookLogin, AddressBookCardID: cardID}
 }
 
 // TestRLSCrossUserEveryMethod is the suite. It first re-checks the forcing
@@ -1014,6 +1030,37 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		res, mErr := invokeAs(t, h, "AddressBook/preview", a.UserID, map[string]any{"addressBookId": b.AddressBookID.String()})
 		if mErr == nil || mErr.Type != errInvalidArguments {
 			t.Errorf("AddressBook/preview of B's address book: %v, %+v", res, mErr)
+		}
+	},
+	// B's card must not even be known to exist. That B is told of it shows that
+	// the probe could have found it.
+	"AddressBook/questions": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
+			res, mErr := invokeAs(t, h, "AddressBook/questions", who, map[string]any{"addressBookId": b.AddressBookID.String()})
+			if mErr != nil || res["total"] != want || len(res["list"].([]any)) != int(want) {
+				t.Errorf("AddressBook/questions of B's address book: %v, %+v, want %v", res, mErr, want)
+			}
+		}
+	},
+	"AddressBook/answer": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, u := range []rlsUser{a, b} {
+			setBookSync(t, h, u, true)
+			defer setBookSync(t, h, u, false)
+		}
+		args := map[string]any{"cardId": b.AddressBookCardID.String(), "contactIds": []string{}}
+		res, mErr := invokeAs(t, h, "AddressBook/answer", a.UserID, args)
+		if mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("AddressBook/answer for B's card: %v, %+v", res, mErr)
+		}
+		// A's own card, given to B's contact.
+		res, mErr = invokeAs(t, h, "AddressBook/answer", a.UserID, map[string]any{"cardId": a.AddressBookCardID.String(), "contactIds": []string{b.ContactID.String()}})
+		if mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/answer with B's contact: %v, %+v", res, mErr)
+		}
+		// For B the card is there, which shows that the first probe could have found it.
+		args["contactIds"] = []string{a.ContactID.String()}
+		if res, mErr = invokeAs(t, h, "AddressBook/answer", b.UserID, args); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/answer by B: %v, %+v", res, mErr)
 		}
 	},
 	"AddressBook/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
