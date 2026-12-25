@@ -10,9 +10,14 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.2.0-beta.1] — 2026-12-25
+
+**Mailroom 2.2 keeps newsletters and other bulk mail together, and fits the way you work.** Bundles show one row for each sender, and you can read a whole bundle in one scroll. You can choose your own keyboard shortcuts, and your read-receipt choice follows you to every device. This is a first test version: one-click unsubscribe, suggestions for what to bundle, and learning from your junk decisions are still to come.
+
 ### What's new
 
 - **Choose your own keyboard shortcuts.** Settings has a new **Keyboard shortcuts** section that lists every command whose key you can change. Choose **Change** and press the key you want; if it is taken or belongs to your browser, Mailroom says so. You can also remove a key, or reset one or all of them. Your keys work in every list and follow you to every device, and pressing `?` shows them. **Use single-key shortcuts** turns all single-letter, number and symbol shortcuts off, which helps with speech input. The Appearance section no longer has the shortcuts button.
+- **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
 - **Activity and Signed-in devices follow your language.** Both pages now describe each browser, app and device in the language you chose, where a few phrases used to be English whatever you picked. Phones and computers are named the way their makers write them, "iOS" instead of "ios", and an app that gave no name for its device now shows as being on "an unnamed device". Apps made for earlier versions keep working as they did.
 - **The categories have new names.** Mailroom's categories are now called Personal, Social, Promotional, Notifications and Forums, so they no longer share names with your Inbox areas. Your areas keep their names.
 - **Bundles.** A bundle is an area that shows one row for each sender or mailing list instead of one row for each message, with the unread count and the newest subject. Under each row, **Mark all read**, **Archive all** and **Unsubscribe** are buttons you can see, and Undo takes back the first two. Unsubscribe still asks before it does anything. Open any message and choose **Bundle mail like this** to pick a bundle or make one, then Mailroom asks whether to move that sender's earlier messages too, with the exact count. **Stop bundling** takes a sender back out. In Settings, under **Areas and drawers**, you can show an area as a bundle or as a list, turn **Notify me** on for a bundle (it is off by default), and see and remove each bundle's senders. The counts and buttons cover the whole bundle, up to 500 Important and 500 Not important conversations. A bundle with more than that says how many it is showing.
@@ -33,7 +38,6 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Under the hood
 
 - **The admin security guide no longer says decrypted mail is in the search index.** It never was: Mailroom decrypts a PGP message when you open it and does not store the text. The index still holds your other mail in readable form, so its volume still needs encryption.
-- **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
 - **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown.
 - **Search quality is now measured.** An invented mailbox of 522 messages and 154 searches with known answers shows how well search does, for exact words and for searches by meaning. Nothing changes in your search today. It is there so that a future search by meaning has to prove it helps, and that the searches you already rely on don't get worse.
 - **A guide for translators.** `docs/translating.md` explains how to add a language to the app, how plurals and parameters work, and what a reviewer checks.
@@ -44,6 +48,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **A report for one-click unsubscribe.** `mailroom-admin unsubscribe-report` counts, for each sender, how many messages could be unsubscribed from with one click and a trustworthy signature, how many only offer a link or an email address, and how many offer nothing. It only reads your mail and changes nothing; it is the measurement before the feature itself.
 - **A report on which senders could be bundled.** `mailroom-admin bundle-report` measures, per signal and for all signals together, how many senders look like newsletters (List-Id, unsubscribe link, kind, sending service, never written to, rarely read) and how many of those you have replied to or starred, so any future bundle suggestion can be judged against real mail first. It only reads; nothing is moved or changed.
 - **The phone's screens are checked for readable text.** The accessibility check now also reads the whole Inbox at phone width in the light and dark themes, so the bottom bar and the Inbox tabs are covered the way the desktop screens already are. Nothing about how they look changes.
+
+### Upgrading
+
+- Five database migrations run on start-up. They add to what is stored and change no mail. No configuration changes are needed.
+- To see which senders could be bundled, how much mail supports one-click unsubscribe, and what your junk corrections have in common, run `mailroom-admin bundle-report`, `mailroom-admin unsubscribe-report` and `mailroom-admin junk-report`. They only read.
 
 ## [2.1.0] — 2026-12-25
 
