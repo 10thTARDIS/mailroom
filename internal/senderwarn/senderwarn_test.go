@@ -2,7 +2,12 @@
 
 package senderwarn
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"golang.org/x/net/idna"
+)
 
 // ⚠ EVERY DOMAIN HERE IS SYNTHETIC, under the reserved `.example` TLD. The
 // measurement that justified this package ran over a real set of
@@ -38,12 +43,8 @@ func TestKnownDomainsDoNotWarnAboutEachOther(t *testing.T) {
 // fixture domains must collide. Without this, "nothing fired" is equally
 // consistent with a Skeleton that returns its input unchanged.
 //
-// ⚠ IT ASSERTS THE SKELETON, NOT THE WARNING, SINCE #411 SUPPRESSED THE WARNING.
-// Check no longer emits LookalikeDomain (see lookalikeEnabled), so asserting on
-// its output would now assert the suppression and quietly stop covering the
-// reduction underneath — which is the part that must keep working for the day
-// "known" gets a definition history can support. The collision is the mechanism;
-// the warning is a policy on top of it, and they are pinned separately.
+// It asserts the skeleton, which is the mechanism, and not the warning, which is
+// a policy on top of it: they are pinned separately.
 func TestCraftedLookalikesAreCaught(t *testing.T) {
 	for _, tc := range []struct{ from, resembles, why string }{
 		{"rnailbox.example", "mailbox.example", "rn reads as m"},
@@ -218,9 +219,8 @@ func TestAKnownDomainIsNeverAccusedOfImitatingAnotherKnownDomain(t *testing.T) {
 					continue
 				}
 				t.Errorf("index order %v: %s was warned about as a lookalike of %q. Both domains are "+
-					"KNOWN — which is the ordinary state, since every inbound From becomes a contact "+
-					"at ingest — so this warning can land on the GENUINE correspondent and present "+
-					"them to the user as an imitation of the impersonator. Misdirection, not silence",
+					"KNOWN, so this warning can land on the GENUINE correspondent and present "+
+					"them to the user as an imitation. Misdirection, not silence",
 					order, d, w.Resembles)
 			}
 		}
@@ -277,45 +277,74 @@ func TestMultipleFrom(t *testing.T) {
 // #320: "known" is own, written-to and saved domains - NOT every domain that
 // sent mail. The lookalike below HAS sent mail to the user; it must still warn,
 // and the warning must point at the legitimate domain.
-//
-// The constant is off, so the rule is exercised through check(s, true).
 func TestLookalikeThatHasSentMailStillWarnsAndPointsAtTheRealDomain(t *testing.T) {
 	const attacker, legit = "paypa1.example", "paypal.example"
 	sender := Sender{Domain: attacker, AuthPassed: true}
 
 	// #320 definition: the attacker only sent mail, so it is not in the set.
 	ix := NewIndex([]string{"me.example"}, []string{legit})
-	got := ix.check(sender, true)
+	got := ix.Check(sender)
 	if len(got) != 1 || got[0].Kind != LookalikeDomain || got[0].Resembles != legit {
 		t.Fatalf("lookalike that has sent mail: got %+v, want one lookalikeDomain resembling %s", got, legit)
 	}
 	// The genuine domain is not accused of imitating the attacker.
-	if w := ix.check(Sender{Domain: legit, AuthPassed: true}, true); len(w) != 0 {
+	if w := ix.Check(Sender{Domain: legit, AuthPassed: true}); len(w) != 0 {
 		t.Errorf("the legitimate domain produced %+v", w)
 	}
 
-	// NEGATIVE CONTROL: the OLD definition (domains that sent mail count as
-	// known) must fail the same assertions. Digit 1 sorts before l, so the
-	// attacker wins the skeleton slot, goes quiet, and the real domain is
-	// accused. If this stops failing, the test above no longer proves #320.
+	// NEGATIVE CONTROL: under the OLD definition (domains that sent mail count as
+	// known) the attacker is in the set and goes quiet. If this stops failing,
+	// the test above no longer proves #320.
 	old := NewIndex([]string{"me.example"}, []string{legit, attacker})
-	if w := old.check(sender, true); len(w) != 0 {
+	if w := old.Check(sender); len(w) != 0 {
 		t.Errorf("control broken: old definition still warned about the attacker: %+v", w)
-	}
-	if w := old.check(Sender{Domain: legit, AuthPassed: true}, true); len(w) != 1 || w[0].Resembles != attacker {
-		t.Errorf("control broken: old definition should accuse the legitimate domain, got %+v", w)
 	}
 }
 
-// The shipped gate stays off until the measurement lands.
-func TestLookalikeWarningIsStillOff(t *testing.T) {
-	ix := NewIndex([]string{"me.example"}, []string{"paypal.example"})
-	for _, w := range ix.Check(Sender{Domain: "paypa1.example", AuthPassed: true}) {
-		if w.Kind == LookalikeDomain {
-			t.Errorf("Check emitted %+v while lookalikeEnabled is false", w)
+// A homograph of a known domain arrives in its encoded form, and is a look-alike
+// as well as punycode. An ordinary internationalized domain is not.
+func TestLookalikeInPunycode(t *testing.T) {
+	ix := NewIndex(nil, []string{"paypal.example"})
+	for _, tc := range []struct {
+		domain string
+		want   bool
+	}{{"раypal.example", true}, {"bücher.example", false}} {
+		ascii, err := idna.ToASCII(tc.domain)
+		if err != nil || !strings.HasPrefix(ascii, "xn--") {
+			t.Fatalf("fixture %s: %q %v", tc.domain, ascii, err)
+		}
+		w := kinds(ix.Check(Sender{Domain: ascii, AuthPassed: true}))
+		if has(w, LookalikeDomain) != tc.want || !has(w, PunycodeDomain) {
+			t.Errorf("%s (%s) produced %v", tc.domain, ascii, w)
 		}
 	}
-	if k, ok := ix.Lookalike("paypa1.example"); !ok || k != "paypal.example" {
-		t.Errorf("Lookalike = %q, %v", k, ok)
+}
+
+// Whoever owns a look-alike owns its subdomains, and a known subdomain vouches for
+// its domain, but not for a neighbor under a shared suffix.
+func TestLookalikeBySubdomain(t *testing.T) {
+	ix := NewIndex([]string{"mail.me.example"}, []string{"news.paypal.example", "shop.co.uk", "anna.github.io"})
+	for d, want := range map[string]string{
+		"paypa1.example":           "paypal.example",
+		"mail.paypa1.example":      "paypal.example",
+		"a.b.paypa1.example":       "paypal.example",
+		"mail.sh0p.co.uk":          "shop.co.uk",
+		"news-paypal.example":      "news.paypal.example",
+		"mail-me.example":          "mail.me.example",
+		"x.mail-me.example":        "mail.me.example",
+		"arma.github.io":           "",
+		"paypal.example":           "",
+		"service.paypal.example":   "",
+		"other.me.example":         "",
+		"paypal.elsewhere.example": "",
+		"bob.github.io":            "",
+	} {
+		if got, ok := ix.Lookalike(d); got != want || ok != (want != "") {
+			t.Errorf("%s resembles %q, want %q", d, got, want)
+		}
+	}
+	// The warning names the sender as the message did.
+	if w := ix.Check(Sender{Domain: "mail.paypa1.example", AuthPassed: true}); len(w) != 1 || w[0].Domain != "mail.paypa1.example" {
+		t.Errorf("warning: %+v", w)
 	}
 }
