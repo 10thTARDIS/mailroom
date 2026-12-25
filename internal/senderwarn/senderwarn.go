@@ -156,30 +156,32 @@ type Sender struct {
 // party (#411). The caller supplies the set; this package does not read it.
 type Index struct {
 	own        map[string]bool
+	known      map[string]bool
 	bySkeleton map[string]string
 }
 
 // NewIndex prepares the lookup. own is the user's identity domains; known is
 // the rest of the known set (written to, saved contacts).
 func NewIndex(own, known []string) *Index {
-	ix := &Index{own: map[string]bool{}, bySkeleton: map[string]string{}}
+	ix := &Index{own: map[string]bool{}, known: map[string]bool{}, bySkeleton: map[string]string{}}
 	for _, d := range own {
 		d = normalizeDomain(d)
 		if d == "" {
 			continue
 		}
 		ix.own[d] = true
-		ix.bySkeleton[Skeleton(d)] = d
+		ix.bySkeleton[seen(d)] = d
 	}
 	for _, d := range known {
 		d = normalizeDomain(d)
 		if d == "" {
 			continue
 		}
+		ix.known[d] = true
 		// ⚠ An own domain wins the skeleton slot. If a correspondent's domain
 		// and the user's own reduce alike, the more useful thing to say is
 		// "this is not YOUR domain".
-		sk := Skeleton(d)
+		sk := seen(d)
 		if ix.own[ix.bySkeleton[sk]] {
 			continue
 		}
@@ -198,31 +200,6 @@ func NewIndex(own, known []string) *Index {
 // constantly is one a reader stops seeing, which is the failure senderAuth.ts
 // was designed around and this package inherits.
 func (ix *Index) Check(s Sender) []Warning {
-	return ix.check(s, lookalikeEnabled)
-}
-
-// Lookalike reports the known domain that d imitates: same skeleton, not the
-// same domain, and d not one of the user's own. It is the rule Check applies
-// when lookalikeEnabled, exposed so sender-report can measure it while the
-// warning is still off.
-func (ix *Index) Lookalike(d string) (string, bool) {
-	if ix == nil {
-		return "", false
-	}
-	d = normalizeDomain(d)
-	if d == "" || ix.own[d] {
-		return "", false
-	}
-	known, ok := ix.bySkeleton[Skeleton(d)]
-	if !ok || known == d {
-		return "", false
-	}
-	return known, true
-}
-
-// check is Check with the lookalike gate as a parameter, so tests can exercise
-// the rule while the shipped constant is off.
-func (ix *Index) check(s Sender, lookalike bool) []Warning {
 	if ix == nil {
 		return nil
 	}
@@ -246,41 +223,12 @@ func (ix *Index) check(s Sender, lookalike bool) []Warning {
 		return out
 	}
 
-	// ⚠ lookalikeDomain IS SUPPRESSED, AND THE REASON IS THAT ITS FAILURE MODE
-	// IS MISDIRECTION RATHER THAN SILENCE (#411).
-	//
-	// The rule reads "the sender's domain reduces to the same skeleton as a
-	// domain the user KNOWS, and is not it". Both halves are poisoned by one
-	// fact the design overlooked: **every inbound From becomes a contact on
-	// arrival** (ingest calls UpsertContactsFromMessage inside its transaction),
-	// and "known" means nothing more than one row in app.contact_addresses. So
-	// by the time you open the first message from `paypa1.example`, that domain
-	// is already known — the detector's corpus contains the thing it detects.
-	//
-	// The skeleton slot then goes to whichever of the colliding pair the index
-	// saw first, and `known != d` warns about the other one. When the lookalike
-	// wins the slot, the impersonator is waved through and **the genuine
-	// correspondent is presented to the user as an imitation of it**. That is
-	// not a weaker warning; it is a warning pointed at the wrong party, on a
-	// mailbox about to carry real correspondence.
-	//
-	// ⚠ NEITHER OF THE OTHER TWO WARNINGS HAS THIS SHAPE. selfSpoof and
-	// punycodeDomain fail by staying quiet. Only this one can accuse.
-	//
-	// What re-enabling needs is a real definition of "known", and
-	// app.contact_addresses already carries the discriminators: first_seen_at,
-	// seen_count, and outbound_count — the strongest, and 0 on every address of
-	// the mailbox this was built against, which is why #397 could not use it.
-	// ⚠ A THRESHOLD OVER THEM MUST BE MEASURED BEFORE IT IS CHOSEN, on a corpus
-	// that actually sends mail: display-name impersonation was refused in #397
-	// for firing at 4.9% with zero precision, and a "known" rule picked by
-	// intuition would earn the same fate. The detection below is kept, tested
-	// and deterministic so that work starts from a working mechanism rather than
-	// a rewrite.
-	if lookalike {
-		if known, ok := ix.Lookalike(d); ok {
-			out = append(out, Warning{Kind: LookalikeDomain, Domain: d, Resembles: known})
-		}
+	// Misdirection is the danger of this rule, not silence (#411): pointed the
+	// wrong way it calls the real correspondent an imitation. It was off until
+	// "known" stopped meaning "has sent me mail" (#320), which had put the
+	// imitator itself in the set.
+	if known, ok := ix.Lookalike(d); ok {
+		out = append(out, Warning{Kind: LookalikeDomain, Domain: d, Resembles: known})
 	}
 
 	if label, ok := punycodeLabel(d); ok {
@@ -292,6 +240,30 @@ func (ix *Index) check(s Sender, lookalike bool) []Warning {
 		out = append(out, w)
 	}
 	return out
+}
+
+// Lookalike reports the known domain that d imitates: same skeleton, and d
+// neither one of the user's own nor known itself. Two known domains that look
+// alike are both real to this user, as in linkcheck.Known.
+func (ix *Index) Lookalike(d string) (string, bool) {
+	if ix == nil {
+		return "", false
+	}
+	d = normalizeDomain(d)
+	if d == "" || ix.own[d] || ix.known[d] {
+		return "", false
+	}
+	known, ok := ix.bySkeleton[seen(d)]
+	return known, ok
+}
+
+// seen is the skeleton of a domain as it is displayed: a homograph arrives as
+// xn--, which looks like nothing until it is decoded.
+func seen(d string) string {
+	if u, err := idna.ToUnicode(d); err == nil {
+		d = u
+	}
+	return Skeleton(d)
 }
 
 // normalizeDomain lowercases and strips a trailing root dot. It does NOT decode
@@ -433,20 +405,6 @@ var confusables = map[rune]rune{
 	'ı': 'i', 'ɩ': 'i', 'ϲ': 'c', 'ѐ': 'e',
 }
 
-// lookalikeEnabled gates the LookalikeDomain warning (#411).
-//
-// ⚠ A CONSTANT, NOT A CONFIG FLAG, DELIBERATELY. An operator toggle would be a
-// promise that the feature works when switched on, and it does not yet: the
-// "known domain" set it compares against is polluted by the very domain it is
-// meant to catch, so turning it on can point the warning at the legitimate
-// sender. That is a defect to fix, not a preference to expose. It flips back to
-// true in the change that gives "known" a definition history can support.
-//
-// #320 has since given "known" that definition (own, written to, saved; see
-// Index) and sender-report measures it. The constant flips in the change that
-// carries the measurement, not before.
-const lookalikeEnabled = false
-
 // preferKnown decides which of two colliding domains owns a skeleton slot.
 //
 // ⚠ IT EXISTS BECAUSE THE ANSWER USED TO BE THE QUERY PLANNER'S (#411).
@@ -458,8 +416,9 @@ const lookalikeEnabled = false
 // '1' before 'l') are exactly the ones that would win.
 //
 // Lexicographic order is not a judgement about which domain is more legitimate —
-// nothing here can make that judgement, which is why the warning is suppressed.
-// It is only a guarantee that the same corpus yields the same answer twice.
+// nothing here can make that judgement. Both are known, so neither is accused; a
+// third domain that looks like them is said to resemble the first. It is only a
+// guarantee that the same corpus yields the same answer twice.
 func preferKnown(existing, candidate string) string {
 	if existing == "" || candidate < existing {
 		return candidate

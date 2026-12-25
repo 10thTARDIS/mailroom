@@ -28,6 +28,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Write to a group.** Type a group's name in To, Cc or Bcc and choose it. Everyone in it is added right away, so you see who gets the message before you send it and can remove anyone. Mailroom tells you who was left out because they have no email address. With more than 20 people in To and Cc, it suggests Bcc so they don't all see each other's addresses.
 
+- **A warning when a sender's domain imitates one you know.** If a message comes from a domain that looks like one you have written to or saved a contact at, such as `examp1e.com` for `example.com`, Mailroom now says so above the message and names the real one. A domain that has only written to you doesn't count as known, so an imitation can't make itself look familiar. If you have written to both, neither gets the warning. Mail with this warning isn't sorted by what Mailroom has learned.
+
 - **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
 
 - **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
