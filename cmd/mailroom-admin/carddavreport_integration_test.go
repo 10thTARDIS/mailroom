@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -48,13 +49,23 @@ func (f fakeBook) Cards(_ context.Context, book string, urls []string, each func
 	return nil
 }
 
-// Every case once or more, counted by hand, against a real Postgres.
-func TestCarddavReport(t *testing.T) {
+const base = "https://dav.example.com/ada/"
+
+// carddavFixture has a user with contacts, and a server on which every case
+// happens at least once in the address book "Friends".
+type carddavFixture struct {
+	h          *untangleHarness
+	uid, other ulid.ULID
+	acct       store.AddressBookAccount
+	server     fakeBook
+}
+
+func newCarddavFixture(t *testing.T) carddavFixture {
+	t.Helper()
 	h := newUntangleHarness(t)
 	ctx := context.Background()
 	uid := seedUntangleUser(t, h.super, "cdr-"+store.NewULID().String())
 	other := seedUntangleUser(t, h.super, "cdr-other-"+store.NewULID().String())
-	const base = "https://dav.example.com/ada/"
 	account := func() store.AddressBookAccount {
 		return store.AddressBookAccount{ID: store.NewULID(), ServerURL: "https://dav.example.com/", Username: "ada", CredentialsCT: []byte("x"), CredentialsDEK: addressbook.PasswordSchemeV1, HomeURL: base}
 	}
@@ -121,7 +132,7 @@ func TestCarddavReport(t *testing.T) {
 		"b.vcf":       card("FN:New two", "EMAIL:new2@example.com", "EMAIL:not an address"),
 		"c.vcf":       card("FN:SECRET-NAME", "TEL:1"),
 		"d.vcf":       card("FN:Ada L.", "EMAIL:ADA@example.com", "EMAIL:ada@work.example"),
-		"e.vcf":       card("FN:Dee", "EMAIL:dee@example.com"),
+		"e.vcf":       card("FN:Dee D.", "UID:dee", "EMAIL:dee@example.com", "EMAIL:dee2@example.com", "TEL;TYPE=cell:123", "URL:www.example.com/dee", "URL:javascript:alert(1)", "X-ODD:kept"),
 		"f.vcf":       card("FN:Both", "EMAIL:ada@example.com", "EMAIL:bea@example.com"),
 		"g.vcf":       card("FN:Cy again", "EMAIL:cy@example.com"),
 		"h.vcf":       card("FN:Family", "X-ADDRESSBOOKSERVER-KIND:group"),
@@ -136,7 +147,14 @@ func TestCarddavReport(t *testing.T) {
 	server[base+"cut/"] = b
 	b.cut, b.err = false, carddav.ErrPassword
 	server[base+"down/"] = b
+	return carddavFixture{h: h, uid: uid, other: other, acct: acct, server: server}
+}
 
+// Every case once or more, counted by hand, against a real Postgres.
+func TestCarddavReport(t *testing.T) {
+	f := newCarddavFixture(t)
+	h, uid, other, acct, server := f.h, f.uid, f.other, f.acct, f.server
+	ctx := context.Background()
 	written := func() string {
 		t.Helper()
 		var s string
@@ -180,6 +198,7 @@ func TestCarddavReport(t *testing.T) {
 		"     1  linked contacts keep the name", // Ada
 		"     1  addresses are the user's own",
 		"     1  addresses can't be used",
+		"     1  other values can't be shown",
 		`address book "Empty": 0 cards on the server` + "\n    the server says it is empty\n",
 		`address book "Cut": NOT MEASURED: addressbook: the server did not list the whole address book`,
 		`address book "Down": NOT MEASURED: carddav: the server refused`,
@@ -195,5 +214,190 @@ func TestCarddavReport(t *testing.T) {
 	}
 	if t.Failed() {
 		t.Log(got)
+	}
+}
+
+func TestCarddavImport(t *testing.T) {
+	f := newCarddavFixture(t)
+	ctx := context.Background()
+	keys := fakeMasterKeyProvider{key: accountsReportMaster}
+	conn := &addressbook.Connector{Keys: keys}
+	var book store.AddressBook
+	in := func(fn func(tx *store.UserTx) error) {
+		t.Helper()
+		if err := f.h.store.UserTx(ctx, f.uid, fn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in(func(tx *store.UserTx) error {
+		books, err := tx.ListAddressBooks(ctx)
+		for _, b := range books {
+			if b.Href == base+"friends/" {
+				book = b
+			}
+		}
+		return err
+	})
+	changes := func() (n, contacts int) {
+		t.Helper()
+		if err := f.h.super.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE object_type = 'Contact') FROM app.change_log WHERE user_id = $1`,
+			f.uid.String()).Scan(&n, &contacts); err != nil {
+			t.Fatal(err)
+		}
+		return n, contacts
+	}
+	text := func(sql string, args ...any) string {
+		t.Helper()
+		var s string
+		if err := f.h.super.QueryRow(ctx, sql, append([]any{f.uid.String()}, args...)...).Scan(&s); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return s
+	}
+
+	// Off until the user turns it on.
+	all, before := changes()
+	if _, err := conn.Import(ctx, f.h.store, f.uid, f.server, book); !errors.Is(err, store.ErrAddressBookNotSyncing) {
+		t.Fatalf("a book that is not syncing: %v", err)
+	}
+	if n, _ := changes(); n != all {
+		t.Error("a refused import wrote something")
+	}
+	in(func(tx *store.UserTx) error { _, err := tx.SetAddressBookSync(ctx, book.ID, true); return err })
+
+	said, err := addressbook.FirstSync(ctx, f.h.store, f.uid, f.server, book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	did, err := conn.Import(ctx, f.h.store, f.uid, f.server, book)
+	if err != nil || did != said {
+		t.Fatalf("the report said %+v\nthe import did %+v, %v", said, did, err)
+	}
+	if _, n := changes(); n-before != 5 {
+		t.Errorf("%d Contact change rows for 3 new and 2 linked contacts", n-before)
+	}
+	if got := text(`SELECT string_agg(state || ' ' || n, ', ' ORDER BY state) FROM
+		(SELECT state, count(*) AS n FROM app.address_book_cards WHERE user_id = $1 GROUP BY state) s`); got != "ask 2, group 1, linked 6, unreadable 1" {
+		t.Errorf("cards: %s", got)
+	}
+
+	// Dee was known from mail and not saved. Her own name was a learned one.
+	const dee = `(SELECT contact_id FROM app.contact_addresses WHERE user_id = $1 AND address = 'dee@example.com')`
+	if got := text(`SELECT concat_ws('|', display_name, user_display_name, saved_at IS NOT NULL) FROM app.contacts WHERE user_id = $1 AND id = ` + dee); got != "Dee|Dee D.|t" {
+		t.Errorf("Dee: %s", got)
+	}
+	if got := text(`SELECT string_agg(address || ' ' || seen_count, ', ' ORDER BY address) FROM app.contact_addresses WHERE user_id = $1 AND contact_id = ` + dee); got != "dee2@example.com 0, dee@example.com 1" {
+		t.Errorf("Dee's addresses: %s", got)
+	}
+	if got := text(`SELECT string_agg(concat_ws(' ', d.kind, d.label, d.value, c.uid, c.contact_was_saved), ', ' ORDER BY d.position)
+		FROM app.contact_details d JOIN app.address_book_cards c ON c.id = d.card_id WHERE d.user_id = $1 AND d.contact_id = ` + dee); got != "phone mobile 123 dee f, url  https://www.example.com/dee dee f" {
+		t.Errorf("Dee's details: %s", got)
+	}
+	// Ada's name is the user's, so the card's is not used.
+	if got := text(`SELECT user_display_name FROM app.contacts c JOIN app.contact_addresses a ON a.contact_id = c.id WHERE c.user_id = $1 AND a.address = 'ada@example.com'`); got != "Ada" {
+		t.Errorf("Ada became %q", got)
+	}
+	// Nobody was joined to anybody.
+	if got := text(`SELECT count(DISTINCT contact_id)::text FROM app.contact_addresses WHERE user_id = $1 AND address IN ('ada@example.com', 'bea@example.com', 'cy@example.com')`); got != "3" {
+		t.Errorf("Ada, Bea and Cy are %s contacts", got)
+	}
+
+	// The card is what the server sent, and sealed.
+	rows, err := f.h.super.Query(ctx, `SELECT id, href, raw_ct FROM app.address_book_cards WHERE user_id = $1 AND href <> $2`, f.uid.String(), base+"friends/here.vcf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var id, href string
+		var ct []byte
+		if err := rows.Scan(&id, &href, &ct); err != nil {
+			t.Fatal(err)
+		}
+		n++
+		want := f.server[base+"friends/"].cards[href].Raw
+		raw, err := addressbook.OpenCard(accountsReportMaster, f.uid, ulid.MustParse(id), ct)
+		if err != nil || !bytes.Equal(raw, want) || bytes.Contains(ct, []byte("BEGIN")) {
+			t.Errorf("%s: %q, %v", href, raw, err)
+		}
+	}
+	if n != 9 {
+		t.Errorf("%d cards stored, want 9", n)
+	}
+
+	// Again, with nothing changed.
+	all, _ = changes()
+	did, err = conn.Import(ctx, f.h.store, f.uid, f.server, book)
+	if err != nil || did.AlreadyHere != 10 || did.Saves != 0 {
+		t.Errorf("the second run: %+v, %v", did, err)
+	}
+	if n, _ := changes(); n != all {
+		t.Errorf("the second run wrote %d change rows", n-all)
+	}
+}
+
+// Matching in batches comes to what matching at once does: cards that share an
+// address are far apart here.
+func TestCarddavImportInBatches(t *testing.T) {
+	f := newCarddavFixture(t)
+	ctx := context.Background()
+	b := f.server[base+"empty/"]
+	b.cards = map[string]carddav.Card{}
+	for i := range 130 {
+		b.cards[fmt.Sprintf("%sempty/%03d.vcf", base, i)] = carddav.Card{Raw: fmt.Appendf(nil,
+			"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:P%d\r\nEMAIL:p%d@example.com\r\nEMAIL:q%d@example.com\r\nEND:VCARD\r\n", i, i%60, i%110)}
+	}
+	f.server[base+"empty/"] = b
+	var book store.AddressBook
+	if err := f.h.store.UserTx(ctx, f.uid, func(tx *store.UserTx) error {
+		books, err := tx.ListAddressBooks(ctx)
+		for _, b := range books {
+			if b.Href == base+"empty/" {
+				book = b
+			}
+		}
+		if err == nil {
+			_, err = tx.SetAddressBookSync(ctx, book.ID, true)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	said, err := addressbook.FirstSync(ctx, f.h.store, f.uid, f.server, book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	did, err := (&addressbook.Connector{Keys: fakeMasterKeyProvider{key: accountsReportMaster}}).Import(ctx, f.h.store, f.uid, f.server, book)
+	if err != nil || did != said || did.Count(addressbook.CaseNew) == 0 || did.Count(addressbook.CaseSecond) == 0 {
+		t.Errorf("the report said %+v\nthe import did %+v, %v", said, did, err)
+	}
+}
+
+// A match made before the contacts changed is refused whole.
+func TestImportCardStale(t *testing.T) {
+	f := newCarddavFixture(t)
+	ctx := context.Background()
+	if err := f.h.store.UserTx(ctx, f.uid, func(tx *store.UserTx) error {
+		books, err := tx.ListAddressBooks(ctx)
+		if err != nil {
+			return err
+		}
+		for name, c := range map[string]store.NewCard{
+			"another contact got the address": {Contact: store.NewULID(), Make: true, Addresses: []string{"free@example.com", "bea@example.com"}},
+			"the contact is gone":             {Contact: store.NewULID()},
+		} {
+			c.ID, c.BookID, c.URL, c.RawCT, c.RawDEK, c.State = store.NewULID(), books[0].ID, "u", []byte("x"), store.NewULID(), store.CardLinked
+			if err := tx.ImportCard(ctx, c); !errors.Is(err, store.ErrCardMatchStale) {
+				t.Errorf("%s: %v", name, err)
+			}
+		}
+		m, err := tx.MatchAddressBook(ctx, books[0].ID, []string{"free@example.com"})
+		if len(m.Holder) != 0 {
+			t.Error("half a card was left behind")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
 	}
 }

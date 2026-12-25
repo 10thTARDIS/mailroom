@@ -5755,8 +5755,8 @@ CREATE TABLE app.address_book_cards (
   envelope_ver  smallint NOT NULL DEFAULT 1,
   -- 'ask': matching needs the user's answer. 'unreadable': kept and shown,
   -- never written back. 'removed': gone from the server, kept for "Put back"
-  -- until removed_at is 30 days old.
-  state         text NOT NULL DEFAULT 'ask' CHECK (state IN ('linked', 'ask', 'unreadable', 'removed')),
+  -- until removed_at is 30 days old. 'group': lists other cards, not a person.
+  state         text NOT NULL DEFAULT 'ask' CHECK (state IN ('linked', 'ask', 'unreadable', 'removed', 'group')),
   read_only     boolean NOT NULL DEFAULT false,      -- the reader does not fully understand it
   -- whether the contact was saved before the link, so unlinking can put it back.
   contact_was_saved boolean,

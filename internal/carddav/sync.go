@@ -316,7 +316,7 @@ func (c *Client) Card(ctx context.Context, card string) (Card, error) {
 }
 
 // Cards fetches cards of a book, many to a request where the server allows it,
-// and calls each once per URL, in no promised order. An error from each ends it.
+// and calls each once per URL, in the order given. An error from each ends it.
 //
 // Whatever a shared answer leaves out, refuses or garbles is asked for by
 // itself, so one bad card costs a request and not its neighbors.

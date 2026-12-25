@@ -333,3 +333,12 @@ func (tx *UserTx) moveDetailsForSeparate(ctx context.Context, from, home, to uli
 	}
 	return int(tag.RowsAffected()), nil
 }
+
+// CleanContactDetail returns one detail as it would be stored, or why it can't be.
+func CleanContactDetail(d ContactDetail) (ContactDetail, error) {
+	out, err := cleanContactDetails([]ContactDetail{d})
+	if err != nil {
+		return d, err
+	}
+	return out[0], nil
+}
