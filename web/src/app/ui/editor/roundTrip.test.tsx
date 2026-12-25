@@ -82,9 +82,15 @@ async function record(
 const choose = (mm: Mounted, label: string, value: string): Promise<void> =>
   chooseStyle(mm, label === "Font" ? "fontFamily" : "fontSize", value);
 const swatch = async (mm: Mounted, trigger: string, name: string): Promise<void> => {
-  await click(button(mm, trigger));
-  const sw = mm.host.querySelector<HTMLElement>(`.editor-palette button[aria-label="${name}"]`);
-  if (!sw) throw new Error(`no swatch ${name}; palette is ${mm.host.querySelector(".editor-palette")?.getAttribute("aria-label")}`);
+  const find = (): HTMLElement | null => mm.host.querySelector<HTMLElement>(`.editor-palette button[aria-label="${name}"]`);
+  // Focus from the step before can still be on its way back to the editor, and
+  // when it lands it closes the palette. So it is opened again.
+  const sw = await vi.waitFor(async () => {
+    if (!find()) await click(button(mm, trigger));
+    const found = find();
+    if (!found) throw new Error(`no swatch ${name}; palette is ${mm.host.querySelector(".editor-palette")?.getAttribute("aria-label")}`);
+    return found;
+  }, { timeout: 5000, interval: 20 });
   await click(sw);
   // Tiptap returns focus to the editor on the next animation frame; let it land
   // before the next palette opens, or its blur would close that one.
