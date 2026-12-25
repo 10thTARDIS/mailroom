@@ -40,6 +40,7 @@ vi.mock("../../AddAccountWizard", async (orig) => ({ ...(await orig<object>()), 
 
 import { forgetAccounts } from "../../useAccounts";
 import { AccountsBody, learnFolderChoice } from "./AccountsRow";
+import { settle } from "../../../../testing/settle";
 
 const base = { id: ACCT, name: "Mail", providerProfile: "fastmail", imapHost: "imap.example.com", imapPort: 993,
   smtpHost: "smtp.example.com", smtpPort: 465, syncEnabled: true, writebackEnabled: true, color: null,
@@ -47,10 +48,6 @@ const base = { id: ACCT, name: "Mail", providerProfile: "fastmail", imapHost: "i
 
 let root: Root;
 let host: HTMLDivElement;
-async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
-}
 async function mount(): Promise<void> {
   flushSync(() => root.render(<AccountsBody accountId={ACCT} />));
   await settle();

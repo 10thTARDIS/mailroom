@@ -56,6 +56,7 @@ vi.mock("../CommandPalette", () => ({ CommandPalette: () => null }));
 
 import { navigate } from "../../routing";
 import { ListRoute } from "./ListRoute";
+import { settle } from "../../../testing/settle";
 
 function email(i: number, important: boolean | undefined): Email {
   return {
@@ -101,7 +102,6 @@ function seed(): void {
   });
 }
 
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 async function click(el: Element): Promise<void> {
   flushSync(() => {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

@@ -58,6 +58,7 @@ vi.mock("../shellContext", () => ({ useShell: () => ({ openRuleDraft: () => {} }
 vi.mock("../useMediaQuery", async (orig) => ({ ...(await orig<object>()), useMediaQuery: () => false }));
 
 import { SenderPopover } from "./SenderPopover";
+import { settle } from "../../../testing/settle";
 
 function mailbox(id: string, role: Mailbox["role"]): Mailbox {
   return { id, accountId: "A1", name: id, parentId: null, role, sortOrder: 0, totalEmails: 0, unreadEmails: 0 } as Mailbox;
@@ -79,7 +80,6 @@ function email(i: number): Email {
   } as unknown as Email;
 }
 
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 async function click(el: Element): Promise<void> {
   flushSync(() => {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

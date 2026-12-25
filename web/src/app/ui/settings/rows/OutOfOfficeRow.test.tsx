@@ -41,13 +41,13 @@ vi.mock("../../../state", () => ({
 }));
 
 import { OutOfOfficeBody, useOutOfOffice } from "./OutOfOfficeRow";
+import { settle } from "../../../../testing/settle";
 
 function Harness(): JSX.Element {
   const oof = useOutOfOffice();
   return <OutOfOfficeBody oof={oof} />;
 }
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 let host: HTMLDivElement;
 let root: Root;
 

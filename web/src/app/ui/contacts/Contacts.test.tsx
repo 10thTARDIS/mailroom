@@ -65,6 +65,7 @@ vi.mock("../settings/keys/api", () => ({
 
 import { ContactsList } from "./ContactsList";
 import { ContactPage } from "./ContactPage";
+import { settle } from "../../../testing/settle";
 
 // -- the fake server --------------------------------------------------------
 
@@ -106,7 +107,6 @@ function fakeApi(): ContactsApi {
   };
 }
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 async function settleAll(): Promise<void> {
   for (let i = 0; i < 6; i++) await settle();
 }

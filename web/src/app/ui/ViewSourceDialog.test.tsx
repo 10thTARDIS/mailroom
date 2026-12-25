@@ -12,6 +12,7 @@ import type { Root } from "react-dom/client";
 import type { BlobFetch } from "@mailroom/client-core/jmap";
 import { MAX_SOURCE_DISPLAY_BYTES } from "@mailroom/client-core/mail";
 import { ViewSourceDialog } from "./ViewSourceDialog";
+import { settle } from "../../testing/settle";
 
 const HOSTILE =
   "From: Mallory <mallory@example.com>\r\n" +
@@ -26,7 +27,6 @@ let host: HTMLDivElement;
 let root: Root;
 const onClose = vi.fn();
 const onDownload = vi.fn();
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 function ok(text: string): BlobFetch {
   return { kind: "ok", blob: new Blob([new TextEncoder().encode(text)], { type: "application/octet-stream" }) };
