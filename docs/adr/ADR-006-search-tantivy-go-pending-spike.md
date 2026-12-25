@@ -34,7 +34,8 @@ Tantivy syntax never leaks into the API or clients.
 The index is a **disposable cache** of the canonical store: never backed up,
 always rebuildable, updated from the change log (ADR-003). Index directories
 and ML model files require volume-level at-rest encryption as a stated
-deployment requirement — they contain the plaintext of encrypted mail.
+deployment requirement — they contain the plaintext of mail. (This said "of
+encrypted mail" until ADR-037 decided that decrypted text is never indexed.)
 
 ## Consequences
 
