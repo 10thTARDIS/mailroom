@@ -64,6 +64,29 @@ async function click(label: string): Promise<void> {
 }
 
 describe("edits that did not reach the address book", () => {
+  it("say what of a group did not get there", () => {
+    const group = (adds: number, removes: number, name = "Family") => ({ name, adds, removes });
+    const none = { name: null, contactId: null, contact: null };
+    expect(lostLines(edit({ name: null, group: group(1, 0) }))).toEqual(["Not added to the group Family there."]);
+    expect(lostLines(edit({ name: null, group: group(0, 1) }))).toEqual(["Still in the group Family there."]);
+    expect(lostLines(edit({ name: null, group: group(1, 1) }))).toEqual(["The new name of the group Family is not on this contact’s card."]);
+    expect(lostLines(edit({ ...none, name: { was: "Family", now: "Kin" }, group: group(2, 1) }))).toEqual([
+      "Group name: Kin (before: Family)",
+      "2 people were not added to it there.",
+      "1 person is still in it there.",
+    ]);
+    expect(lostLines(edit({ ...none, op: "add", group: group(0, 0) }))).toEqual(["This group was not added to the address book."]);
+    expect(lostLines(edit({ ...none, op: "delete", group: group(0, 0) }))).toEqual(["This group was not deleted from the address book."]);
+  });
+
+  it("go by the group's name in Settings", async () => {
+    await show([
+      edit({ contactId: null, contact: null, name: null, op: "delete", group: { name: "Family", adds: 0, removes: 0 } }),
+      edit({ id: "E2", contactId: null, contact: null, name: null, op: "delete", group: { name: "", adds: 0, removes: 0 } }),
+    ]);
+    expect([...host.querySelectorAll(".own-key-heading")].map((n) => n.textContent)).toEqual(["Family", "Deleted group"]);
+  });
+
   it("say each field, what it was and what it should have become", () => {
     expect(
       lostLines(

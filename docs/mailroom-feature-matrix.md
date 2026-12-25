@@ -152,7 +152,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Store contacts' public keys | Encryption | shipped (v1.64.0) |
 | Autocomplete from contacts | | shipped (v1.0.0) |
 | VIP / block sender | Contacts-level markers, set from the sender card or Settings › Senders. Block matches the exact From address and sends new mail to Junk (default) or Trash at ingest, before rules and learned placement, through the ordinary move with writeback; existing mail moves only when asked. VIP drives `is:vip`, the VIP push modes and the quiet-hours exception | shipped (v1.89.0) |
-| Contact groups | | v2 — #6 |
+| Contact groups | One group per name, from group cards or categories in a connected address book, or made in Mailroom; changes go back to the address book; choosing a group in To, Cc or Bcc adds its people at once (ADR-071). Search by group: #523 | v2.3.0 — #342 |
 | CardDAV sync (Nextcloud/Apple) | Matched by address; asks before merging; nothing goes out unless the user adds it (ADR-066) | v2 — #6 |
 | Google contacts sync (CardDAV/People API) | | v2 — #6 |
 | Contact photos / details | | v2 — #6 |

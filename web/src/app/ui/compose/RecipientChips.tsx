@@ -17,13 +17,19 @@
 // SEND LINE needs the same facts and two caches would be two answers. This
 // component asks for a lookup (`onNeedFact`) and renders whatever the parent
 // knows.
+//
+// A GROUP (#342, ADR-071 section 5) IS CHOSEN LIKE A CONTACT AND BECOMES ITS
+// PEOPLE AT ONCE, one chip each. Nothing of the group stays in the draft, so
+// everyone who gets the message is on screen before it goes. It is read again when
+// it is chosen, and if that fails nobody is added: some of them would look like all.
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import type { Contact, ContactAddress } from "@mailroom/client-core/jmap";
+import type { Contact, ContactAddress, ContactGroup } from "@mailroom/client-core/jmap";
+import { contactLabel, groupName, groupRecipients, groupSize, groupsMatching } from "@mailroom/client-core/mail";
 import { useApp } from "../../state";
-import { t } from "../../i18n";
+import { t, tCount } from "../../i18n";
 import { addChips, chipLabel, looksLikeAddress, parseChips } from "./chips";
 import type { Chip, ChipKeyFact } from "./chips";
 import { ChipContact } from "./ChipContact";
@@ -35,6 +41,8 @@ export function RecipientChips({
   factFor,
   onNeedFact,
   onPick,
+  taken = [],
+  onGroup,
   keysAvailable,
   autoFocus = false,
 }: {
@@ -49,6 +57,10 @@ export function RecipientChips({
   /** Reported so the From hint (spec §5's alias model, run backwards) still works:
    * a contact who once reached the user at an alias defaults the From to it. */
   onPick?: (addr: ContactAddress) => void;
+  /** The addresses in the other two fields: a group does not add them again. */
+  taken?: readonly string[];
+  /** These came from a group. */
+  onGroup?: (added: Chip[]) => void;
   /** Whether this server can answer the key question at all. False means no chip
    * prints a key fact — not that every recipient lacks one. */
   keysAvailable: boolean;
@@ -57,6 +69,10 @@ export function RecipientChips({
   const { client } = useApp();
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<Contact[]>([]);
+  const [matching, setMatching] = useState<ContactGroup[]>([]);
+  // The groups to offer, read with the first name typed; null before that.
+  const groups = useRef<Promise<ContactGroup[] | null> | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -74,24 +90,35 @@ export function RecipientChips({
     const token = text.trim();
     if (token.length < 2) {
       setSuggestions([]);
+      setMatching([]);
       setOpen(false);
       return;
     }
     if (debounce.current) clearTimeout(debounce.current);
+    let cancelled = false;
     debounce.current = setTimeout(() => {
-      void client
-        .contactAutocomplete(token)
-        .then((cs) => {
+      groups.current ??= client.contactGroups().then((r) => {
+        if (r === null) groups.current = null; // asked again with the next letter
+        return r;
+      });
+      void Promise.all([client.contactAutocomplete(token), groups.current])
+        .then(([cs, all]) => {
+          if (cancelled) return;
+          const found = groupsMatching(all ?? [], token);
           setSuggestions(cs);
+          setMatching(found);
           setActive(0);
-          setOpen(cs.length > 0);
+          setOpen(cs.length + found.length > 0);
         })
         .catch(() => {
+          if (cancelled) return;
           setSuggestions([]);
+          setMatching([]);
           setOpen(false);
         });
     }, 160);
     return () => {
+      cancelled = true;
       if (debounce.current) clearTimeout(debounce.current);
     };
   }, [text, client]);
@@ -111,6 +138,47 @@ export function RecipientChips({
     for (const chip of added) onNeedFact(chip.address, known);
   };
 
+  const chipsNow = useRef(chips);
+  chipsNow.current = chips;
+  const takenNow = useRef(taken);
+  takenNow.current = taken;
+
+  const chooseGroup = async (g: ContactGroup): Promise<void> => {
+    const name = groupName(g);
+    setText("");
+    setOpen(false);
+    setSuggestions([]);
+    setMatching([]);
+    setNote(t("compose.group.adding", { name }));
+    const members = await client.contactGroupMembers(g.id);
+    if (members === null) {
+      setNote(t("compose.group.failed", { name }));
+      return;
+    }
+    // What is in the fields now, not when the group was chosen.
+    const { add, without } = groupRecipients(members, [...chipsNow.current.map((c) => c.address), ...takenNow.current]);
+    const added = add.map(({ contact, address }) => ({ address: address.address, name: contact.displayName || null }));
+    if (added.length > 0) {
+      onChips(addChips(chipsNow.current, added));
+      for (const { contact, address } of add) onNeedFact(address.address, contact);
+      onGroup?.(added);
+    }
+    const said = [added.length > 0 ? tCount("compose.group.added", added.length, { name }) : t("compose.group.nobody", { name })];
+    if (without.length > 0) {
+      const names = without.slice(0, 3).map((c) => contactLabel(c) || t("contacts.noName")).join(", ");
+      said.push(without.length > 3 ? tCount("compose.group.withoutMore", without.length - 3, { names }) : tCount("compose.group.without", without.length, { names }));
+    }
+    setNote(said.join(" "));
+  };
+
+  // Groups first: one is named by few letters that also match many people.
+  const options: (ContactGroup | Contact)[] = [...matching, ...suggestions];
+  const isGroup = (o: ContactGroup | Contact): o is ContactGroup => "memberIds" in o;
+  const choose = (o: ContactGroup | Contact): void => {
+    if (isGroup(o)) void chooseGroup(o);
+    else chooseContact(o);
+  };
+
   const chooseContact = (c: Contact): void => {
     const picked = c.addresses[0];
     if (!picked?.address) return;
@@ -120,6 +188,8 @@ export function RecipientChips({
     setText("");
     setOpen(false);
     setSuggestions([]);
+    setMatching([]);
+    setNote(null);
     onPick?.(picked);
   };
 
@@ -135,21 +205,21 @@ export function RecipientChips({
     // not: it bubbles to the form rather than quietly picking a contact.
     if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) return;
 
-    if (open && suggestions.length > 0) {
+    if (open && options.length > 0) {
       if (ev.key === "ArrowDown") {
         ev.preventDefault();
-        setActive((i) => (i + 1) % suggestions.length);
+        setActive((i) => (i + 1) % options.length);
         return;
       }
       if (ev.key === "ArrowUp") {
         ev.preventDefault();
-        setActive((i) => (i - 1 + suggestions.length) % suggestions.length);
+        setActive((i) => (i - 1 + options.length) % options.length);
         return;
       }
       if (ev.key === "Enter") {
         ev.preventDefault();
-        const c = suggestions[active];
-        if (c) chooseContact(c);
+        const o = options[active];
+        if (o) choose(o);
         return;
       }
       if (ev.key === "Escape") {
@@ -242,7 +312,7 @@ export function RecipientChips({
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
-            aria-activedescendant={open && suggestions[active] ? `${listId}-${active}` : undefined}
+            aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
             autoComplete="off"
             onChange={(ev) => {
               const value = ev.target.value;
@@ -257,7 +327,7 @@ export function RecipientChips({
             }}
             onKeyDown={onKeyDown}
             onFocus={() => {
-              if (suggestions.length > 0) setOpen(true);
+              if (options.length > 0) setOpen(true);
             }}
             onBlur={() => {
               blurTimer.current = setTimeout(() => setOpen(false), 120);
@@ -270,12 +340,14 @@ export function RecipientChips({
               if (looksLikeAddress(value)) flush(`${value},`);
             }}
           />
-          {open && suggestions.length > 0 ? (
+          {open && options.length > 0 ? (
             <ul className="recipient-suggestions" id={listId} role="listbox" aria-label={label}>
-              {suggestions.map((c, i) => {
-                const addr = c.addresses[0]?.address ?? "";
+              {options.map((o, i) => {
+                const [name, beside] = isGroup(o)
+                  ? [groupName(o), tCount("compose.group.option", groupSize(o))]
+                  : [o.displayName, o.addresses[0]?.address ?? ""];
                 return (
-                  <li key={c.id}>
+                  <li key={o.id}>
                     <button
                       type="button"
                       role="option"
@@ -287,13 +359,11 @@ export function RecipientChips({
                       // selection lands, and preventDefault keeps focus put.
                       onMouseDown={(ev) => {
                         ev.preventDefault();
-                        chooseContact(c);
+                        choose(o);
                       }}
                     >
-                      {c.displayName ? (
-                        <span className="recipient-name">{c.displayName}</span>
-                      ) : null}
-                      <span className="recipient-address">{addr}</span>
+                      {name ? <span className="recipient-name">{name}</span> : null}
+                      <span className="recipient-address">{beside}</span>
                     </button>
                   </li>
                 );
@@ -302,6 +372,9 @@ export function RecipientChips({
           ) : null}
         </span>
       </div>
+      <p className="field-hint compose-group-note" role="status">
+        {note}
+      </p>
     </div>
   );
 }

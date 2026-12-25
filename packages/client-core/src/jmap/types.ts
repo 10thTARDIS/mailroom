@@ -944,6 +944,24 @@ export interface LostDetail {
   value: string;
 }
 
+/** A contact group (`ContactGroup/get`). Two never have the same name. */
+export interface ContactGroup {
+  id: Id;
+  name: string;
+  memberIds: Record<Id, true>;
+  /** Those of them that no address book has in it. */
+  onlyInMailroom: Id[];
+  /** Where it is kept; empty for one that is in Mailroom only. */
+  addressBooks: {
+    addressBookId: Id;
+    form: "card" | "category";
+    /** How many in it there are nobody Mailroom has. */
+    unknownMembers: number;
+    isReadOnly: boolean;
+    isPending: boolean;
+  }[];
+}
+
 /** An edit of a contact that did not reach its address book card. */
 export interface LostEdit {
   id: Id;
@@ -960,6 +978,9 @@ export interface LostEdit {
   name: { was: string; now: string } | null;
   /** Without `was` it was added, without `now` removed. */
   details: { was: LostDetail | null; now: LostDetail | null }[];
+  /** For an edit about a contact group. Its name is "" when it is gone. `adds`
+   * and `removes`: how many people or groups, on that card. */
+  group?: { name: string; adds: number; removes: number } | null;
   canApply: boolean;
 }
 

@@ -85,6 +85,7 @@ const WIDGET_KEYS: Record<string, string[]> = {
   "compose/ChipContact.tsx": ["Escape"],
   "compose/FromLine.tsx": ["Enter", "Escape"],
   "compose/RecipientChips.tsx": [",", ";", "ArrowDown", "ArrowUp", "Backspace", "Enter", "Escape"],
+  "contacts/ContactGroups.tsx": ["Escape"],
   "contacts/ContactPage.tsx": ["Escape"],
   "contacts/MergeDialog.tsx": ["ArrowDown", "ArrowUp", "Enter"],
   "desk/BundleUnsubscribe.tsx": ["Escape"],

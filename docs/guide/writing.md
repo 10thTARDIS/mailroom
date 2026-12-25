@@ -72,6 +72,8 @@ Create them in Settings → **Accounts** → **Addresses and signatures**.
 
 As you type in **To**, Mailroom suggests people from your contacts and the people you write to. A chip shows whether you hold an encryption key for them ("key held" or "no key"). Choosing a chip lets you open the contact or add them to your contacts.
 
+To write to a [contact group](contacts-and-calendar.md#contact-groups), type its name and choose it. Everyone in it becomes a chip at once, and you can remove any of them. With more than 20 people in To and Cc, Mailroom suggests moving the group to **Bcc**, where nobody sees who else got the message.
+
 ## Images and attachments
 
 - **Attach files**, or drag files onto the message ("Drop files here to attach").
