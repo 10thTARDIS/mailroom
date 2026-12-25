@@ -162,7 +162,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Feature | Notes | Target |
 |---|---|---|
 | At-rest encryption (mail/attachments/creds/keys) | Envelope encryption, per-user DEKs (spec §9/§11) | shipped (v1.0.0) |
-| **Search-index + ML-model at-rest encryption** | **[v0.4]** Volume/FS-level (LUKS etc.) — stated deployment requirement; index contains decrypted-mail plaintext (spec §7/§11). Documented as a host prerequisite with manual verification commands; there is no code check, so the app never detects an unencrypted volume | **shipped (ops)** |
+| **Search-index + ML-model at-rest encryption** | **[v0.4]** Volume/FS-level (LUKS etc.) — stated deployment requirement; index contains mail plaintext, though not decrypted PGP mail (spec §7/§11, ADR-037). Documented as a host prerequisite with manual verification commands; there is no code check, so the app never detects an unencrypted volume | **shipped (ops)** |
 | **Restore drill (scripted, scheduled)** | **[v0.4]** Restore unit incl. master-key escrow; index excluded (rebuildable) (spec §11). CI runs it weekly and on every branch push; also run once against a real test-instance artifact. Step 5's PGP-root check has a known blind spot on key-less backups | **shipped (ops)** |
 | TLS everywhere | App terminates no TLS by design; derives cookie `Secure`/HSTS from the OIDC redirect URL and expects a reverse proxy. Proxy requirements are now documented; verifying them on a deployed host is still owed | shipped (v1.0.0) |
 | HTML sanitization + sandboxing | | shipped (v1.0.0) |

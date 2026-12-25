@@ -34,6 +34,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
+- **The admin security guide no longer says decrypted mail is in the search index.** It never was: Mailroom decrypts a PGP message when you open it and does not store the text. The index still holds your other mail in readable form, so its volume still needs encryption.
 - **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
 - **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown.
 

@@ -145,7 +145,7 @@ Re-verified against the 2026 market: every capable AI-triage email product (alfr
 - Indexes headers, addresses, subject, body (text + HTML-stripped), and **attachment text** (opt-in, size-capped).
 - Typo tolerance, prefix/as-you-type, phrase, field filters (`from:`/`to:`/`label:`/`has:`/`is:`/`account:`/date), ranked relevance, highlighting.
 - **Per-user index** (hard multi-tenant isolation — a security control, not just organization). **[v0.4]** Honesty note: the index is the **weakest isolation layer** (per-user directories + filesystem permissions within one process); the compensating controls are the crypto backstop for blobs and the deployment requirement below.
-- **[v0.4] Encrypted-mail consequence:** since keys are server-side (§9), encrypted bodies are decrypted server-side and indexed normally — therefore **the index contains the plaintext of encrypted mail**. Tantivy has no native encryption, so **index directories (and ML model files) require at-rest encryption at the volume/filesystem level (LUKS/dm-crypt or equivalent) as a stated deployment requirement**, listed in §11's inventory.
+- **Encrypted-mail consequence (amended by ADR-037):** mail that arrives PGP-encrypted is decrypted only when it is opened, and the decrypted text is never stored, so **it is not in the index and is not searchable by content**. (v0.4 said the opposite.) The index does hold the plaintext of all other mail, and Tantivy has no native encryption, so **index directories (and ML model files) require at-rest encryption at the volume/filesystem level (LUKS/dm-crypt or equivalent) as a stated deployment requirement**, listed in §11's inventory.
 - Optional CPU semantic search via static embeddings.
 - **Scale note:** archives are large (tens of GB per user is realistic). Tantivy is a **disk-backed, memory-mapped** index, so RAM stays modest even as the corpus grows — a key reason for the embedded choice. The extracted-text index is a fraction of raw size; content-hash dedup (esp. Gmail label-copies) keeps it lean. Bulk import builds the index incrementally in the background so search is usable before the full archive finishes.
 
@@ -172,13 +172,13 @@ Fully functional on **T0 + T1** alone; **T2 is enhancement only**.
 
 ## 9. [RESOLVED, v0.4] Encryption, signing & key authority
 
-**Honest framing (replaces v0.3's implicit claim):** Mailroom is **provider-blind with strong at-rest encryption — it is not end-to-end encryption.** Private keys are server-side (deliberate: it is the only design compatible with server-side search/ML over encrypted mail, which is the product's point). The rejected alternative, recorded for posterity: passphrase-wrapped user keys with decrypt-on-login sessions would break background sync/ML for offline users and kill the triage product. Consequence: the key store is the crown jewels, and the guarantees below are stated exactly.
+**Honest framing (replaces v0.3's implicit claim):** Mailroom is **provider-blind with strong at-rest encryption — it is not end-to-end encryption.** Private keys are server-side (deliberate: server-side search/ML over encrypted mail is possible only with this design; ADR-037 later chose not to index or learn from decrypted mail, and the keys stay server-side so that it can be opened on any device). The rejected alternative, recorded for posterity: passphrase-wrapped user keys with decrypt-on-login sessions would break background sync/ML for offline users and kill the triage product. Consequence: the key store is the crown jewels, and the guarantees below are stated exactly.
 
 ### What a full server compromise yields (threat-model table — keep current)
 
 | Attacker obtains | Consequence |
 |---|---|
-| All mail plaintext | Store *and* search index contain readable content, incl. decrypted PGP/S-MIME mail |
+| All mail plaintext | Store *and* search index contain readable content. Mail that arrived PGP-encrypted is stored only in its encrypted form (ADR-037), but the attacker also holds the keys that open it |
 | All account credentials / OAuth tokens | They must be usable for sync, so they are recoverable by the server — attacker can act against providers until rotated. Passwords and OAuth refresh tokens are sealed under the master key; OAuth access tokens are held only in memory (ADR-046). A Gmail grant is full mailbox control (read, send, permanent delete) until the user revokes it or the token dies; a Microsoft grant is limited to IMAP and SMTP |
 | All private keys | Attacker can decrypt previously captured ciphertext to the users' addresses and can sign/decrypt **as every user** until keys are rotated, revoked, and republished |
 
@@ -237,7 +237,7 @@ Integrated because it's the connective tissue for identity + crypto + triage:
 **Threat model:** server/DB compromise (see §9 impact table); network interception; hostile email (HTML XSS, tracking pixels, phishing, malware attachments); credential/key theft; cross-user leakage; SSRF; supply chain; runaway API/MCP agents (§13a).
 
 **Controls:**
-- **[v0.4] At-rest encryption inventory (complete):** raw MIME, attachments, credentials, private keys (envelope encryption, per-user data keys, `KeyProvider`-wrapped master) — **plus the search index directories and ML model files via volume/filesystem-level encryption (LUKS/dm-crypt or equivalent), a stated deployment requirement** since they contain the same plaintext (incl. decrypted PGP mail).
+- **[v0.4] At-rest encryption inventory (complete):** raw MIME, attachments, credentials, private keys (envelope encryption, per-user data keys, `KeyProvider`-wrapped master) — **plus the search index directories and ML model files via volume/filesystem-level encryption (LUKS/dm-crypt or equivalent), a stated deployment requirement** since they contain the same plaintext (decrypted PGP mail excepted: it is never stored, ADR-037).
 - TLS everywhere; IMAPS/SMTPS to providers; optional internal mTLS.
 - Hostile-HTML: server+client DOMPurify, **remote content blocked by default** (opt-in image proxy that strips tracking params), strict CSP, no inline scripts, HTML in sandboxed iframe.
 - SSRF guard on image proxy / WKD / outbound fetches (allowlist, no internal ranges, DNS-rebind protection).
