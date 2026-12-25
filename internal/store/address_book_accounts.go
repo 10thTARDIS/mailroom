@@ -238,8 +238,8 @@ func (tx *UserTx) ReconnectAddressBookAccount(ctx context.Context, a AddressBook
 	return found, err
 }
 
-// notListed is state_detail for a synced address book the server stopped listing.
-const notListed = "the server no longer lists this address book"
+// AddressBookNotListed is state_detail for a synced address book the server stopped listing.
+const AddressBookNotListed = "the server no longer lists this address book"
 
 // saveFoundAddressBooks makes the account's rows match what the server lists,
 // touching only the rows that differ.
@@ -262,7 +262,7 @@ func (tx *UserTx) saveFoundAddressBooks(ctx context.Context, sp pgx.Tx, account 
 		{OpUpdated, `
 			UPDATE app.address_books SET state = 'error', state_detail = $4
 			 WHERE user_id = $1 AND account_id = $2 AND NOT href = ANY($3::text[]) AND state_detail <> $4
-			RETURNING id`, []any{hrefs, notListed}},
+			RETURNING id`, []any{hrefs, AddressBookNotListed}},
 		{OpUpdated, `
 			UPDATE app.address_books b
 			   SET name = f.name, read_only = f.read_only,
@@ -271,7 +271,7 @@ func (tx *UserTx) saveFoundAddressBooks(ctx context.Context, sp pgx.Tx, account 
 			  FROM unnest($3::text[], $4::text[], $5::bool[]) AS f(href, name, read_only)
 			 WHERE b.user_id = $1 AND b.account_id = $2 AND b.href = f.href
 			   AND (b.name <> f.name OR b.read_only <> f.read_only OR b.state_detail = $6)
-			RETURNING b.id`, []any{hrefs, names, readOnly, notListed}},
+			RETURNING b.id`, []any{hrefs, names, readOnly, AddressBookNotListed}},
 		{OpCreated, `
 			INSERT INTO app.address_books (id, user_id, account_id, href, name, read_only)
 			SELECT f.id, $1, $2, f.href, f.name, f.read_only

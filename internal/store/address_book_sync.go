@@ -305,6 +305,7 @@ func (tx *UserTx) RemoveCard(ctx context.Context, c StoredCard, name string) err
 const (
 	AddressBookOK     = "ok"
 	AddressBookPaused = "paused"
+	AddressBookError  = "error"
 )
 
 // FinishAddressBookSync records how a sync ended. A nil token keeps the old one,
@@ -346,4 +347,24 @@ func (tx *UserTx) KeepUnreadableCard(ctx context.Context, id ulid.ULID, etag str
 		return fmt.Errorf("store: keep an unreadable card: %w", err)
 	}
 	return nil
+}
+
+// SetAddressBookAccountState records what a sync found out about an account. It
+// changes nothing when the user signed in again meanwhile: used is the sealed
+// password the sync had, and its failure says nothing about a newer one.
+func (tx *UserTx) SetAddressBookAccountState(ctx context.Context, id ulid.ULID, used []byte, state, detail string) error {
+	return tx.inSavepoint(ctx, func() error {
+		tag, err := tx.tx.Exec(ctx, `
+			UPDATE app.address_book_accounts SET state = $4, state_detail = $5, checked_at = now()
+			 WHERE user_id = $1 AND id = $2 AND credentials_ct = $3 AND (state, state_detail) IS DISTINCT FROM ($4, $5)`,
+			tx.userID.String(), id.String(), used, state, detail)
+		if err != nil {
+			return fmt.Errorf("store: set address book account state: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return nil
+		}
+		_, err = tx.AppendChange(ctx, ObjectAddressBookAccount, id, OpUpdated)
+		return err
+	})
 }
