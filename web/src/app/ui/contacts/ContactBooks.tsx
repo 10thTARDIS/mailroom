@@ -16,7 +16,7 @@ import { ConfirmDialog } from "../desk/ConfirmDialog";
 
 export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook" | "deleteCard" | "detachCard" | "missingAddresses" | "addCardAddresses">;
 
-const bookName = (b: AddressBook | undefined): string => cleanContactText(b?.name ?? "") || t("addressBooks.unnamed");
+export const bookName = (b: AddressBook | undefined): string => cleanContactText(b?.name ?? "") || t("addressBooks.unnamed");
 
 export function ContactBooks({
   api,
@@ -303,10 +303,10 @@ export function ContactBooks({
   );
 }
 
-function AddressChoice({ addresses, without, onChange }: { addresses: string[]; without: readonly string[]; onChange: (without: readonly string[]) => void }): JSX.Element {
+export function AddressChoice({ legend, addresses, without, onChange }: { legend?: string; addresses: string[]; without: readonly string[]; onChange: (without: readonly string[]) => void }): JSX.Element {
   return (
     <fieldset className="menu-group address-choice">
-      <legend>{t("contacts.books.addresses")}</legend>
+      <legend>{legend ?? t("contacts.books.addresses")}</legend>
       {addresses.map((address) => (
         <label key={address} className="checkbox">
           <input

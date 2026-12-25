@@ -109,7 +109,7 @@ A `PUT` whose response was lost is not repeated blindly: the card is read first,
 
 **Nothing goes to an address book unless the user puts it there.** "Saved" can't be the trigger, because sending someone a message saves them (ADR-041), and the book would fill with every shop and support desk the user ever answered.
 
-- A contact is added to a book by an explicit "Add to address book", one at a time or for a selection. The question lists the contact's email addresses, learned ones included, and sends those that are left checked. (Built one at a time first, 2026-12-25.)
+- A contact is added to a book by an explicit "Add to address book", one at a time or for a selection. The question lists the contact's email addresses, learned ones included, and sends those that are left checked.
 - For a contact that has a card, edits to its synced details go out. That is what "sync" means to the user.
 - **Never sent:** addresses Mailroom learned from mail (offered on the contact's page, for the user to choose), the alias a person reached the user at, mail counts, VIP, block, encryption keys, and Mailroom's own notes. A card's `NOTE` is a separate detail, labeled as coming from the address book, because the user wrote Mailroom's notes believing they stay in Mailroom.
 

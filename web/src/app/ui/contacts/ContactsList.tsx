@@ -20,7 +20,7 @@ import type { JSX } from "react";
 
 import { CONTACTS_FILTERS, CONTACTS_PAGE, MAX_USER_NAME, contactIdentity, contactLabel, contactsQueryArgs, hasSavedSurface } from "@mailroom/client-core/mail";
 import type { ContactError, ContactsFilter } from "@mailroom/client-core/mail";
-import type { Contact } from "@mailroom/client-core/jmap";
+import type { AddressBook, Contact, Id } from "@mailroom/client-core/jmap";
 import { contactsListOf, formatRoute } from "../../../core/routes";
 import type { ContactsRoute } from "../../../core/routes";
 import { keyDateLong } from "@mailroom/client-core/mail";
@@ -29,6 +29,7 @@ import { loadPosition, navigate, savePosition } from "../../routing";
 import { t, tCount } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import type { ContactsApi } from "./api";
+import { AddManyToBook, takesContacts } from "./AddManyToBook";
 import { contactErrorText } from "./text";
 
 const FILTER_LABEL: Record<ContactsFilter, MessageKey> = {
@@ -88,6 +89,20 @@ export function ContactsList({
   const [addName, setAddName] = useState("");
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  // Choosing contacts for an address book: null when not.
+  const [chosen, setChosen] = useState<ReadonlySet<Id> | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [books, setBooks] = useState<AddressBook[]>([]);
+  const chooseRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void api.addressBooks().then((r) => {
+      if (!cancelled && r !== null) setBooks(r.books.filter(takesContacts));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
   const searchId = useId();
   const addId = useId();
   const headingId = useId();
@@ -184,6 +199,15 @@ export function ContactsList({
   const setSort = (s: "name" | "last"): void => {
     const { sort: _s, ...rest } = route;
     navigate(s === "name" ? rest : { ...rest, sort: s }, { replace: true });
+  };
+
+  // Only what is on screen is chosen: another filter or search leaves the rest out.
+  const listed = reading.kind === "loaded" ? reading.list : [];
+  const picked = chosen === null ? [] : listed.filter((c) => chosen.has(c.id));
+  const stopChoosing = (): void => {
+    setChosen(null);
+    // The buttons that had the focus go away.
+    setTimeout(() => chooseRef.current?.focus());
   };
 
   // A name, an address, or both; an address only when it is one.
@@ -300,6 +324,27 @@ export function ContactsList({
               // address shown whenever it is not the name itself.
               const { name, address } = contactIdentity(c);
               const to = { ...listRoute, id: c.id };
+              if (chosen !== null)
+                return (
+                  <li key={c.id}>
+                    <label className="contacts-row contacts-row-choice">
+                      <input
+                        type="checkbox"
+                        checked={chosen.has(c.id)}
+                        onChange={(ev) => {
+                          const next = new Set(chosen);
+                          if (ev.target.checked) next.add(c.id);
+                          else next.delete(c.id);
+                          setChosen(next);
+                        }}
+                      />
+                      <span>
+                        <span className="contacts-row-name">{name || t("contacts.noName")}</span>
+                        {address !== name ? <span className="contacts-row-address">{address}</span> : null}
+                      </span>
+                    </label>
+                  </li>
+                );
               return (
                 <li key={c.id}>
                   <a
@@ -345,6 +390,43 @@ export function ContactsList({
           ) : null}
         </>
       )}
+
+      {chosen !== null ? (
+        <div className="contacts-choosing" role="group" aria-label={t("contacts.many.label")}>
+          <p role="status">{tCount("contacts.many.chosen", picked.length)}</p>
+          <div className="own-key-actions">
+            <button type="button" className="button button-primary" disabled={picked.length === 0} onClick={() => setAsking(true)}>
+              {t("contacts.books.add")}
+            </button>
+            <button type="button" className="button" disabled={listed.length === 0 || picked.length === listed.length} onClick={() => setChosen(new Set(listed.map((c) => c.id)))}>
+              {t("contacts.many.all")}
+            </button>
+            <button type="button" className="button" onClick={stopChoosing}>
+              {t("action.cancel")}
+            </button>
+          </div>
+        </div>
+      ) : books.length > 0 && listed.length > 0 ? (
+        <button type="button" ref={chooseRef} className="button button-quiet contacts-choose" onClick={() => setChosen(new Set())}>
+          {t("contacts.many.open")}
+        </button>
+      ) : null}
+      {asking && picked.length > 0 ? (
+        <AddManyToBook
+          api={api}
+          books={books}
+          contacts={picked}
+          onCancel={() => setAsking(false)}
+          onStopped={onChanged}
+          onDone={(message, left) => {
+            setAsking(false);
+            if (left.length > 0) setChosen(new Set(left));
+            else stopChoosing();
+            onMessage(message);
+            onChanged();
+          }}
+        />
+      ) : null}
 
       <div className="contacts-add">
         <button

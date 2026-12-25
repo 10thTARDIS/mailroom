@@ -43,8 +43,9 @@ export function ConfirmDialog({
   // CANCEL TAKES FOCUS, not the confirm button: this dialog's confirm is a bulk
   // action over hundreds of messages, and a dialog that opens with the
   // destructive answer under the return key is one people confirm by reflex.
+  // A long dialog still opens at its question, not scrolled down to the button.
   useEffect(() => {
-    cancelRef.current?.focus();
+    cancelRef.current?.focus({ preventScroll: true });
   }, []);
 
   return (
