@@ -178,7 +178,7 @@ Fully functional on **T0 + T1** alone; **T2 is enhancement only**.
 
 | Attacker obtains | Consequence |
 |---|---|
-| All mail plaintext | Store *and* search index contain readable content, incl. decrypted PGP/S-MIME mail |
+| All mail plaintext | Store *and* search index contain readable content. Mail that arrived PGP-encrypted is stored only in its encrypted form (ADR-037), but the attacker also holds the keys that open it |
 | All account credentials / OAuth tokens | They must be usable for sync, so they are recoverable by the server — attacker can act against providers until rotated. Passwords and OAuth refresh tokens are sealed under the master key; OAuth access tokens are held only in memory (ADR-046). A Gmail grant is full mailbox control (read, send, permanent delete) until the user revokes it or the token dies; a Microsoft grant is limited to IMAP and SMTP |
 | All private keys | Attacker can decrypt previously captured ciphertext to the users' addresses and can sign/decrypt **as every user** until keys are rotated, revoked, and republished |
 
