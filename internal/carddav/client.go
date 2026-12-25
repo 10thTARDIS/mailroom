@@ -297,6 +297,11 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, header map[s
 			if perr != nil || resp.Header.Get("Location") == "" {
 				return nil, ErrRedirects
 			}
+			// A write may move to another host the user agreed to, and never to
+			// another file.
+			if (method == http.MethodPut || method == http.MethodDelete) && next.EscapedPath() != u.EscapedPath() {
+				return nil, ErrRedirects
+			}
 			u = next
 			continue
 		case http.StatusUnauthorized:

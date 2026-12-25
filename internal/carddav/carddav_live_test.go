@@ -146,3 +146,42 @@ func TestLiveSync(t *testing.T) {
 		t.Errorf("the plain listing: %+v, %v", ch, err)
 	}
 }
+
+// Our own writes, against a server that is not ours.
+func TestLiveWrites(t *testing.T) {
+	ctx := context.Background()
+	c, err := NewClient(NewTransport([]string{"radicale"}), liveServer(t), "ada", "right-password", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	book := "https://" + liveServer(t) + "/ada/friends/"
+	card := func(name string) []byte {
+		return []byte("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:w\r\nFN:" + name + "\r\nN:" + name + ";;;;\r\nX-ODD;A=b:kept\r\nEND:VCARD\r\n")
+	}
+	made, err := c.Create(ctx, book, "w 1.vcf", card("One"))
+	if err != nil || made.ETag == "" || !strings.Contains(string(made.Raw), "FN:One") {
+		t.Fatalf("create: %+v, %v", made, err)
+	}
+	if _, err := c.Create(ctx, book, "w 1.vcf", card("Again")); !errors.Is(err, ErrChanged) {
+		t.Errorf("create over it: %v", err)
+	}
+	two, err := c.Save(ctx, made, card("Two"))
+	if err != nil || two.ETag == made.ETag || !strings.Contains(string(two.Raw), "FN:Two") || !strings.Contains(string(two.Raw), "X-ODD;A=b:kept") {
+		t.Fatalf("save: %+v (%s), %v", two, two.Raw, err)
+	}
+	if _, err := c.Save(ctx, made, card("Late")); !errors.Is(err, ErrChanged) {
+		t.Errorf("save over a newer version: %v", err)
+	}
+	if err := c.Delete(ctx, made); !errors.Is(err, ErrChanged) {
+		t.Errorf("delete a newer version: %v", err)
+	}
+	if now, err := c.Card(ctx, made.URL); err != nil || !strings.Contains(string(now.Raw), "FN:Two") {
+		t.Errorf("after the refusals: %+v, %v", now, err)
+	}
+	if err := c.Delete(ctx, two); err != nil {
+		t.Errorf("delete: %v", err)
+	}
+	if now, err := c.Card(ctx, made.URL); err != nil || !now.Gone {
+		t.Errorf("deleted: %+v, %v", now, err)
+	}
+}
