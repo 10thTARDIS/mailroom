@@ -34,6 +34,7 @@ vi.mock("../../../routing", async (orig) => ({ ...(await orig<object>()), useLis
 import { AccountSwitcher } from "../../AccountSwitcher";
 import { forgetAccounts } from "../../useAccounts";
 import { AccountsBody } from "./AccountsRow";
+import { settle } from "../../../../testing/settle";
 
 const base = { imapHost: "imap.example.com", imapPort: 993, smtpHost: "smtp.example.com", smtpPort: 587,
   syncEnabled: true, writebackEnabled: true, color: null, authKind: "password" as const, providerProfile: "generic" };
@@ -52,10 +53,6 @@ const card = (id: string, name: string, extra: Partial<AccountHealth["syncStatus
 
 let root: Root;
 let host: HTMLDivElement;
-async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
-}
 async function mount(el: React.JSX.Element): Promise<void> {
   flushSync(() => root.render(el));
   await settle();

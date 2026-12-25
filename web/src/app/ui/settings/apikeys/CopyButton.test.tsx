@@ -14,10 +14,10 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
 import { CopyButton } from "./SetupGuide";
+import { settle } from "../../../../testing/settle";
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const status = (): string => host.querySelector('[role="status"]')?.textContent ?? "";
 
 function setClipboard(value: unknown): void {

@@ -40,6 +40,7 @@ vi.mock("../../oauthReturn", async (orig) => ({
 
 import { forgetAccounts } from "../../useAccounts";
 import { AccountsBody } from "./AccountsRow";
+import { settle } from "../../../../testing/settle";
 
 const base = { imapHost: "outlook.office365.com", imapPort: 993, smtpHost: "smtp.office365.com", smtpPort: 587,
   syncEnabled: true, writebackEnabled: true, color: null, authKind: "oauth2" as const };
@@ -61,10 +62,6 @@ const healthFor = (id: string, extra: Partial<AccountHealth> = {}): Partial<Acco
 let root: Root;
 let host: HTMLDivElement;
 
-async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
-}
 async function mount(accountId: string | null): Promise<void> {
   flushSync(() => root.render(<AccountsBody accountId={accountId} />));
   await settle();

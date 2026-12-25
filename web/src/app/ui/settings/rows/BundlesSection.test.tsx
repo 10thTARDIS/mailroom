@@ -19,6 +19,7 @@ vi.mock("../../../state", () => ({
 }));
 
 import { BundlesSection, memberFromInput } from "./BundlesSection";
+import { settle } from "../../../../testing/settle";
 
 function area(over: Partial<Area> = {}): Area {
   return {
@@ -41,8 +42,8 @@ function area(over: Partial<Area> = {}): Area {
 let root: Root;
 let host: HTMLElement;
 const tick = async (): Promise<void> => {
-  await new Promise((r) => setTimeout(r, 0));
-  await new Promise((r) => setTimeout(r, 0));
+  await settle();
+  await settle();
 };
 const click = (el: Element | null | undefined): void => {
   if (!el) throw new Error("nothing to click");

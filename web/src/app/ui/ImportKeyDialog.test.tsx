@@ -13,6 +13,7 @@ import type { Root } from "react-dom/client";
 
 import type { ImportKeyOutcome } from "@mailroom/client-core/mail";
 import { ImportKeyDialog } from "./ImportKeyDialog";
+import { settle } from "../../testing/settle";
 
 const FPR = "0123456789ABCDEF0123456789ABCDEF01234567";
 const KEY = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nabc\n-----END PGP PUBLIC KEY BLOCK-----";
@@ -31,7 +32,6 @@ const onImport = vi.fn(async (..._a: unknown[]): Promise<ImportKeyOutcome> => ({
 }));
 const onImported = vi.fn();
 const onClose = vi.fn();
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   host = document.createElement("div");
