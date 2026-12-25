@@ -1099,18 +1099,17 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			return res
 		}
 		id := b.ContactGroupID.String()
-		for _, args := range []map[string]any{
-			{"update": map[string]any{id: map[string]any{"name": "A's now"}}},
-			{"destroy": []string{id}},
-		} {
-			assertSetRefused(t, "ContactGroup/set", set(a.UserID, args), id)
+		res := set(a.UserID, map[string]any{"update": map[string]any{id: map[string]any{"name": "A's now"}}, "destroy": []string{id}})
+		assertSetRefused(t, "ContactGroup/set", res, id)
+		if !mapHasKey(res, "notDestroyed", id) {
+			t.Errorf("destroying B's group: %v", res)
 		}
 		// B's contact can't be put in A's group.
 		mine := a.ContactGroupID.String()
 		assertSetRefused(t, "ContactGroup/set of B's contact",
 			set(a.UserID, map[string]any{"update": map[string]any{mine: map[string]any{"memberIds/" + b.ContactID.String(): true}}}), mine)
 		// A name only B uses is free for A.
-		res := set(a.UserID, map[string]any{"create": map[string]any{"n": map[string]any{"name": b.ContactGroupName}}})
+		res = set(a.UserID, map[string]any{"create": map[string]any{"n": map[string]any{"name": b.ContactGroupName}}})
 		made, _ := res["created"].(map[string]any)["n"].(map[string]any)
 		if made == nil {
 			t.Fatalf("a name of B's: %v", res)

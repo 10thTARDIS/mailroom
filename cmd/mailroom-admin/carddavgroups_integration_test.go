@@ -106,7 +106,7 @@ func TestCarddavGroups(t *testing.T) {
 	step("only its capitals", "the family: Bo Nan [card]", "updated")
 
 	b.put("0.vcf", `"4"`, "X-ODD:1")
-	step("unreadable takes nothing away", "the family: Bo Nan [card]", "")
+	step("unreadable takes nothing away, and can't be changed", "the family: Bo Nan [card]", "updated")
 	b.put("0.vcf", `"5"`, "FN:Home", "UID:g1", groupKind, member("bo-1"), member("nobody"))
 	step("readable again", "Home: Bo Nan [card]", "updated")
 
