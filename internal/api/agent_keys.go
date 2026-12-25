@@ -469,7 +469,7 @@ func (a *API) createKey(ctx context.Context, tx *store.UserTx, raw json.RawMessa
 		Scopes: k.Scopes, AccountIDs: k.AccountIDs, ConfirmScopes: k.ConfirmScopes, RatePerMin: k.RatePerMin,
 		DailyBudget: k.DailyBudget, SuspendOnAnomaly: k.SuspendOnAnomaly})
 	if errors.Is(err, store.ErrAPIKeyNameTaken) {
-		return nil, &SetError{Type: "alreadyExists", Description: "you already have a key with this name",
+		return nil, &SetError{Type: setAlreadyExists, Description: "you already have a key with this name",
 			Properties: []string{"name"}}, nil
 	}
 	if err != nil {
@@ -515,7 +515,7 @@ func updateKey(ctx context.Context, tx *store.UserTx, id string, raw json.RawMes
 	}
 	if err := tx.UpdateAPIKey(ctx, k); err != nil {
 		if errors.Is(err, store.ErrAPIKeyNameTaken) {
-			return &SetError{Type: "alreadyExists", Description: "you already have a key with this name",
+			return &SetError{Type: setAlreadyExists, Description: "you already have a key with this name",
 				Properties: []string{"name"}}, nil
 		}
 		return nil, err

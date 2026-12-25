@@ -5,22 +5,23 @@ revision: 2
 ---
 # Contacts (`urn:mailroom:contacts`)
 
-Contacts are created from the person's mail: every sender and recipient Mailroom
-sees becomes (part of) a contact, with the addresses it has been seen at, mail
+Most contacts are created from the person's mail: every sender and recipient
+Mailroom sees becomes (part of) a contact, with the addresses it has been seen at, mail
 counts, and any correspondent encryption keys held. The person's own state on a
 contact is a small set of markers: whether it is saved, a name of their own,
 notes, details such as phones and postal addresses, VIP, and blocked. This capability reads contacts, edits those markers,
 merges two contacts the person says are one (and separates them again), and
 ranks senders for the clean-up view (`SenderStats/*`).
 
-Contacts cannot be created or destroyed by a client.
+A person can also write a contact themselves (`Contact/set` `create`). Contacts
+cannot be destroyed by a client.
 
 ## Revision history
 
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. |
+| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. |
 
 ## Capability object
 
@@ -163,7 +164,7 @@ Example response:
 
 ### Contact/set
 
-Edits the person's own markers on a contact. Only update is available.
+Edits the person's own markers on a contact, or creates one they write.
 
 **Arguments**
 
@@ -171,12 +172,12 @@ Edits the person's own markers on a contact. Only update is available.
 |---|---|---|---|
 | `accountId` | Id | no | |
 | `ifInState` | String | no | Mismatch is `stateMismatch`. |
-| `create` | Map | no | Every entry is refused (`forbidden`): contacts are created from mail; use `isSaved`. |
+| `create` | Map of creation id to object | no | Since revision 2; before it every entry is `forbidden`. See below. |
 | `update` | Map of Id to patch | no | Patch properties: `isSaved` (Boolean), `userName` (String or null; at most 200 characters), `notes` (String; at most 4000 characters), `details` (ContactDetail[], the whole list; see below), `isVip` (Boolean), `isBlocked` (Boolean), `blockDestination` (`"junk"` or `"trash"`). Any other property is `invalidProperties`. |
 | `destroy` | Id[] | no | Every id is refused (`forbidden`). |
 
-**Response**: `accountId`, `oldState`, `newState`, `created` (always empty),
-`updated` (map of id to `null`), `destroyed` (always empty), `notCreated`,
+**Response**: `accountId`, `oldState`, `newState`, `created` (map of
+creation id to the whole new Contact), `updated` (map of id to `null`), `destroyed` (always empty), `notCreated`,
 `notUpdated`, `notDestroyed`.
 
 **Method errors**: `invalidArguments`, `accountNotFound`, `stateMismatch`,
@@ -186,10 +187,18 @@ Edits the person's own markers on a contact. Only update is available.
 
 | Type | When |
 |---|---|
-| `forbidden` | On `create` or `destroy`. An API key setting `isVip`, `isBlocked` or `blockDestination`, or an app device doing so (a block decides whose mail is blocked; a VIP decides whose mail wakes the person; set these in a browser). `properties` names the property. |
+| `forbidden` | On `destroy`. An API key setting `isVip`, `isBlocked` or `blockDestination`, or an app device doing so (a block decides whose mail is blocked; a VIP decides whose mail wakes the person; set these in a browser). `properties` names the property. |
 | `notFound` | The id does not parse or is not one of the person's contacts. |
+| `alreadyExists` | On `create`: another contact has one of the addresses. `existingId` names it; save or edit that contact instead. |
 | `invalidPatch` | The patch is not an object. |
 | `invalidProperties` | A wrong type, an unsupported property, `blockDestination` not `junk` or `trash`, `userName` or `notes` too long, a detail that cannot be stored (the description says which and why), or `isVip` together with removing the contact from contacts in one change (`isVip`, `isSaved`). |
+
+**Creating a contact** takes `addresses` (a list of `{"address": "..."}`, at most
+50) and any property an update takes. It needs a name, an address or a detail,
+and is always saved: `isSaved: false` is refused. An address that is malformed,
+given twice, or one of the person's own is `invalidProperties` naming
+`addresses`. An address no mail has used yet adds nothing to the counts, and
+`firstMailAt` and `lastMailAt` stay `null` until mail arrives.
 
 **Setting `details`** replaces the whole list, in the order given; `[]` removes
 every detail. Send back the entries you read, changed as needed: an entry that
@@ -274,8 +283,8 @@ Example response:
 
 ### Contact/separate
 
-Moves addresses out of a contact into new contacts of their own (or back into a
-contact they were merged from).
+Moves addresses, or contacts merged in without one, out of a contact into new
+contacts of their own.
 
 **Arguments**
 
@@ -283,7 +292,8 @@ contact they were merged from).
 |---|---|---|---|
 | `accountId` | Id | no | |
 | `id` | Id | yes | The contact to separate addresses from. |
-| `addressIds` | Id[] | yes | At least one, and not all, of the contact's address ids (`Contact.addresses[].id`). |
+| `addressIds` | Id[] | no | The contact's address ids (`Contact.addresses[].id`). Not every one, unless all are `isMerged` and the contact has a `userName` or a detail of its own. |
+| `mergedContactIds` | Id[] | no | Ids from `Contact.mergedNoAddress`. Since revision 2. At least one id is needed across the two lists. |
 | `ifInState` | String | no | Mismatch is `stateMismatch`. |
 
 **Response**
@@ -295,14 +305,15 @@ contact they were merged from).
 | `id` | Id | The contact separated from. |
 | `created` | Id[] | The contacts created. |
 | `addressContacts` | Map of address id to contact id | Where each named address went. |
+| `mergedContacts` | Map of Id to Id | Where each id in `mergedContactIds` went: a new contact. Since revision 2. |
 | `keysMoved` | UnsignedInt | |
 | `detailsMoved` | UnsignedInt | Since revision 2. |
 | `restored` | Boolean | The separate took back every address of each merge the named addresses came in by, so those merges were undone on `id`: each field the merge wrote is back to its pre-merge value. A partial separate restores nothing and says `false`. |
 | `keptFields` | String[] | Fields a merge wrote that were changed after it, and were therefore kept (for example `displayName`, `userName`, `notes`, `isVip`, `isSaved`, `isBlocked`). Empty unless `restored`. |
 
-**Errors**: `invalidArguments` (malformed id; `addressIds` empty or containing
-a non-id; an address that is not one of the contact's; every address named,
-because a contact keeps at least one), `notFound`, `stateMismatch`,
+**Errors**: `invalidArguments` (malformed id; nothing named; an address or a
+merged contact that is not one of the contact's; every address named when the
+contact would have nothing of its own left), `notFound`, `stateMismatch`,
 `accountNotFound`, `serverFail`.
 
 **Who may call it**: a person only; `forbidden` for API keys,
@@ -321,6 +332,7 @@ Example response:
   "accountId": "01JEXAMPLEACCOUNT0000000000", "oldState": "s92", "newState": "s93",
   "id": "01JEXAMPLECONTACT0000000A", "created": ["01JEXAMPLECONTACT0000000B"],
   "addressContacts": { "01JEXAMPLEADDR000000000B": "01JEXAMPLECONTACT0000000B" },
+  "mergedContacts": {},
   "keysMoved": 0, "detailsMoved": 0, "restored": true, "keptFields": []
 }, "c1"]
 ```
@@ -446,7 +458,8 @@ Example response:
 | `outboundCount` | UnsignedInt | Messages the person sent to them. |
 | `firstMailAt` | UTCDate or null | The earliest sighting across the contact's addresses. |
 | `lastMailAt` | UTCDate or null | The latest sighting. |
-| `addresses` | ContactAddress[] | |
+| `addresses` | ContactAddress[] | May be empty. |
+| `mergedNoAddress` | MergedContact[] | The contacts merged into this one that brought no address, each `{id, name}`; `name` may be empty. Since revision 2. |
 | `keys` | ContactKeySummary[] | Correspondent public keys held. |
 | `isVip` | Boolean | The person's marker. |
 | `isBlocked` | Boolean | New mail from a blocked contact's addresses goes to `blockDestination`; stored mail is not moved. |
@@ -455,7 +468,8 @@ Example response:
 
 **ContactAddress**: `id` (Id, what `Contact/separate` names), `address`,
 `reachedMeAt` (String or null: the person's own address the correspondent
-reached them at, when known).
+reached them at, when known), `isMerged` (Boolean: it came with a contact merged
+into this one; since revision 2).
 
 **ContactDetail** (since revision 2; at most 100 on a contact):
 

@@ -2457,6 +2457,8 @@ CREATE POLICY contacts_isolation ON app.contacts
 -- the ingest-time block (blocked) (#59).
 CREATE INDEX contacts_user_vip ON app.contacts (user_id) WHERE vip;
 CREATE INDEX contacts_user_blocked ON app.contacts (user_id) WHERE blocked;
+-- The contacts merged into a contact, for Contact/get (#338, migration 00123).
+CREATE INDEX contacts_user_merged ON app.contacts (user_id, merged_into) WHERE merged_into IS NOT NULL;
 
 CREATE TABLE app.contact_addresses (
   id            app.ulid PRIMARY KEY,

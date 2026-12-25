@@ -19,7 +19,7 @@
 //   * NOTES, capped at the server's 4,000 characters, counted as it counts them.
 //   * THE KEY: Settings → Keys' own component, narrowed to this contact.
 //   * RECENT MAIL from or to ANY of the addresses, through the search path.
-//   * MERGE WITH… and SEPARATE (the second only with two or more addresses).
+//   * MERGE WITH… and SEPARATE (the second only when there is something to split off).
 //
 // The page works for an UNSAVED contact too (a deep link from Settings → Keys,
 // the sender card): it says so and offers "Add to contacts".
@@ -35,6 +35,7 @@ import {
   contactLabel,
   learnedNameBeside,
   notesLength,
+  canSeparate,
   separateOutcome,
   userNameLength,
 } from "@mailroom/client-core/mail";
@@ -53,7 +54,7 @@ import { KeyConfirmDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi, RecentMail } from "./api";
 import { ContactDetails } from "./ContactDetails";
 import { MergeDialog } from "./MergeDialog";
-import { SeparateDialog } from "./SeparateDialog";
+import { SeparateDialog, mergedName } from "./SeparateDialog";
 import { contactErrorText, separateOutcomeText } from "./text";
 import { formatNumber } from "../../format";
 
@@ -159,7 +160,7 @@ function ContactBody({
   // Every string of theirs through the one formatter (core/contacts.ts):
   // `name` is the one-line form for sentences, `identity` the heading's parts.
   const identity = contactIdentity(c);
-  const name = contactLabel(c);
+  const name = contactLabel(c) || t("contacts.noName");
   const learned = learnedNameBeside(c);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -472,7 +473,7 @@ function ContactBody({
         <button type="button" className="button contact-merge-open" disabled={busy} onClick={() => setDialog("merge")}>
           {t("contacts.merge.open")}
         </button>
-        {c.addresses.length >= 2 ? (
+        {canSeparate(c) ? (
           <button
             type="button"
             className="button contact-separate-open"
@@ -698,6 +699,12 @@ function ContactBody({
               id: contactId,
               address: cleanContactText(c.addresses.find((a) => a.id === addressId)?.address),
             }));
+            for (const [mergedId, contactId] of Object.entries(result.mergedContacts ?? {})) {
+              byContact.push({
+                id: contactId,
+                address: mergedName(c.mergedNoAddress?.find((m) => m.id === mergedId)?.name ?? ""),
+              });
+            }
             setSeparated(byContact);
             setSeparatedNote(separateOutcomeText(separateOutcome(result)));
             onMessage(tCount("contacts.separate.toast", byContact.length));

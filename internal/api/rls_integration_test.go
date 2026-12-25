@@ -695,6 +695,17 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		if vip || blocked {
 			t.Errorf("A's Contact/set reached B's contact: vip=%v blocked=%v", vip, blocked)
 		}
+		// #338: B's address is free for A, and the refusal of a taken address
+		// never names another user's contact.
+		res, mErr = invokeAs(t, h, "Contact/set", a.UserID, map[string]any{
+			"create": map[string]any{"n": map[string]any{"addresses": []map[string]any{{"address": b.ContactAddr}}}},
+		})
+		if mErr != nil {
+			t.Fatalf("Contact/set create: %+v", mErr)
+		}
+		if !mapHasKey(res, "created", "n") || strings.Contains(mustJSONString(t, res), b.ContactID.String()) {
+			t.Errorf("A creating a contact with an address B holds: %v", res)
+		}
 	},
 
 	// #448/#374 increment 1: A's own keys list must show nothing of B's, and

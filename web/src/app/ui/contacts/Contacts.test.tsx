@@ -73,6 +73,9 @@ type QueryArgs = Parameters<ContactsApi["query"]>[0];
 let queries: QueryArgs[];
 let updates: { id: Id; patch: ContactPatch }[];
 let merges: { into: Id; from: Id }[];
+let creates: Parameters<ContactsApi["create"]>[0][];
+let createOutcome: ContactOutcome<Contact> | null;
+let separates: { addressIds: Id[]; mergedContactIds: Id[] }[];
 let recentAsked: Contact["addresses"][];
 let pages: (args: QueryArgs) => ContactsPage;
 let current: Contact | null;
@@ -98,7 +101,14 @@ function fakeApi(): ContactsApi {
       merges.push({ into, from });
       return ok(MERGE_RESULT);
     },
-    separate: async () => ok(separateResult),
+    create: async (contact) => {
+      creates.push(contact);
+      return createOutcome ?? ok({ id: "new", displayName: "", name: contact.userName ?? "", userName: contact.userName ?? null, isSaved: true, addresses: [] });
+    },
+    separate: async (_id, addressIds, mergedContactIds) => {
+      separates.push({ addressIds, mergedContactIds });
+      return ok(separateResult);
+    },
     recentMail: async (addresses) => {
       recentAsked.push(addresses);
       const mail: RecentMail = { ids: [], total: 0, query: "from:x@example.com", skipped: [] };
@@ -144,6 +154,9 @@ beforeEach(() => {
   queries = [];
   updates = [];
   merges = [];
+  creates = [];
+  createOutcome = null;
+  separates = [];
   recentAsked = [];
   current = null;
   byAddress = {};
@@ -227,7 +240,7 @@ describe("the Contacts list (#816)", () => {
     pages = () => ({ list: [], total: 0, position: 0 });
     await renderList({ page: "contacts" });
     expect(document.querySelector(".contacts-empty")?.textContent).toBe(
-      "People you send mail to appear here. Add anyone else with “Add to contacts” next to their address.",
+      "People you send mail to appear here. Add anyone else with “Add a contact…”, or with “Add to contacts” next to their address.",
     );
   });
 
@@ -246,28 +259,71 @@ describe("the Contacts list (#816)", () => {
     expect(window.location.hash).toBe(`#/contacts/${NEWS_BLOCKED.id}?filter=blocked&q=the`);
   });
 
-  it("Add a contact by address finds the contact and saves it", async () => {
+  const fill = async (label: string, value: string): Promise<void> => {
+    const l = byText(".contacts-add-form label", label) as HTMLLabelElement;
+    type(document.getElementById(l.htmlFor) as HTMLInputElement, value);
+    await settleAll();
+  };
+  const submit = (): HTMLButtonElement => byText(".contacts-add-form button", "Add to contacts") as HTMLButtonElement;
+
+  it("Add a contact finds an address Mailroom knows and saves it, creating nothing", async () => {
     byAddress = { "updates@news.theatre.example.com": NEWS_BLOCKED };
     await renderList({ page: "contacts" });
-    await click(byText("button", "Add a contact by address…"));
-    const input = document.querySelector(".contacts-add-form input") as HTMLInputElement;
-    type(input, "updates@news.theatre.example.com");
-    await settleAll();
-    await click(byText(".contacts-add-form button", "Add to contacts"));
+    await click(byText("button", "Add a contact…"));
+    await fill("Email address", "updates@news.theatre.example.com");
+    await click(submit());
     expect(updates).toEqual([{ id: NEWS_BLOCKED.id, patch: { isSaved: true } }]);
+    expect(creates).toEqual([]);
     expect(window.location.hash).toBe(`#/contacts/${NEWS_BLOCKED.id}`);
   });
 
-  it("an address with no contact is said so, and nothing is written", async () => {
+  it("a typed name is given to a contact you had not named, and never replaces yours", async () => {
+    byAddress = { "updates@news.theatre.example.com": NEWS_BLOCKED, "ada@example.org": ADA_NAMED };
     await renderList({ page: "contacts" });
-    await click(byText("button", "Add a contact by address…"));
-    type(document.querySelector(".contacts-add-form input") as HTMLInputElement, "nobody@example.net");
-    await settleAll();
-    await click(byText(".contacts-add-form button", "Add to contacts"));
+    await click(byText("button", "Add a contact…"));
+    await fill("Name", "The theatre");
+    await fill("Email address", "updates@news.theatre.example.com");
+    await click(submit());
+    expect(updates).toEqual([{ id: NEWS_BLOCKED.id, patch: { isSaved: true, userName: "The theatre" } }]);
+    updates = [];
+    await click(byText("button", "Add a contact…"));
+    await fill("Name", "Someone");
+    await fill("Email address", "ada@example.org");
+    await click(submit());
     expect(updates).toEqual([]);
-    expect(document.querySelector('.contacts-add-form [role="alert"]')?.textContent).toContain(
-      "There is no mail from or to nobody@example.net yet",
-    );
+    expect(window.location.hash).toBe(`#/contacts/${ADA_NAMED.id}`);
+  });
+
+  it("an address with no mail, or a name alone, makes a new contact", async () => {
+    await renderList({ page: "contacts" });
+    await click(byText("button", "Add a contact…"));
+    expect(submit().disabled).toBe(true);
+    await fill("Name", " Pat ");
+    expect(submit().disabled).toBe(false);
+    await fill("Email address", "not an address");
+    expect(submit().disabled).toBe(true);
+    await fill("Email address", "pat@example.net");
+    await click(submit());
+    expect(window.location.hash).toBe("#/contacts/new");
+    await click(byText("button", "Add a contact…"));
+    await fill("Name", "Sam");
+    await click(submit());
+    expect(creates).toEqual([{ userName: "Pat", address: "pat@example.net" }, { userName: "Sam" }]);
+    expect(updates).toEqual([]);
+  });
+
+  it("says why a contact was not added: an older server, and a refused address", async () => {
+    createOutcome = { ok: false, error: "unavailable" };
+    await renderList({ page: "contacts" });
+    await click(byText("button", "Add a contact…"));
+    await fill("Email address", "nobody@example.net");
+    await click(submit());
+    const said = (): string => document.querySelector('.contacts-add-form [role="alert"]')?.textContent ?? "";
+    expect(said()).toContain("There is no mail from or to nobody@example.net yet");
+    createOutcome = { ok: false, error: "addressRefused" };
+    await click(submit());
+    expect(said()).toContain("Your own addresses can’t be contacts.");
+    expect(window.location.hash).toBe("#/contacts");
   });
 });
 
@@ -481,6 +537,17 @@ describe("a contact's page (#816)", () => {
     root = createRoot(document.body.appendChild(document.createElement("div")));
     await renderPage(ADA_MERGED);
     expect(maybe("button", "Separate…")).toBeTruthy();
+  });
+
+  it("a contact merged in without an address is separated by its name", async () => {
+    separateResult = { ...SEPARATE_RESULT, addressContacts: {}, mergedContacts: { card: "back" } };
+    await renderPage({ ...ADA_NAMED, mergedNoAddress: [{ id: "card", name: "Pat" }] });
+    await click(byText("button", "Separate…"));
+    await click(byText('[role="dialog"] label', "Pat (no email address)"));
+    await click(byText('[role="dialog"] button', "Separate"));
+    expect(separates).toEqual([{ addressIds: [], mergedContactIds: ["card"] }]);
+    const link = byText(".contact-separated a", "Open the contact for Pat") as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toContain("back");
   });
 
   // #834: the page says what the separate did to the contact left behind.

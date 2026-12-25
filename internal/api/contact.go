@@ -21,10 +21,9 @@ import (
 // Contact/set (#59, #816) is deliberately NARROW: it updates the user's own
 // state on an existing contact — isVip, isBlocked, blockDestination, isSaved,
 // userName (the user's own name for them), notes and details (#338) — and
-// nothing else.
-// Contacts are still created only by ingest (and by Contact/separate) and
-// never destroyed by a client; the learned displayName or an address in a
-// patch is refused by name. Contact/merge and Contact/separate (#816,
+// nothing else. It also creates one the user writes (#338, contact_create.go).
+// A contact is never destroyed by a client; the learned displayName or an
+// address in a patch is refused by name. Contact/merge and Contact/separate (#816,
 // ADR-041) are their own methods, in contact_merge.go.
 //
 // Registration: Contact/get, Contact/query, Contact/changes and Contact/set
@@ -68,6 +67,7 @@ func contactObject(c store.Contact, keys []store.ContactKey, props map[string]bo
 			"id":          a.ID.String(),
 			"address":     a.Address,
 			"reachedMeAt": reached,
+			"isMerged":    a.MergedFrom != nil,
 		})
 	}
 	keyObjs := make([]map[string]any, 0, len(keys))
@@ -93,6 +93,7 @@ func contactObject(c store.Contact, keys []store.ContactKey, props map[string]bo
 		"userName":         userName,
 		"notes":            c.Notes,
 		"details":          contactDetailObjects(c.Details),
+		"mergedNoAddress":  mergedNoAddressObjects(c.MergedNoAddress),
 		"isSaved":          c.SavedAt != nil,
 		"savedAt":          jmapDatePtr(c.SavedAt),
 		"inboundCount":     inbound,
@@ -351,9 +352,9 @@ func (a *API) contactQuery(ctx context.Context, userID ulid.ULID, rawArgs json.R
 // ---- Contact/set ----------------------------------------------------------
 
 // contactSet updates contact markers (#59) and, since #816, saved, the user's
-// name and notes. Every update runs in the caller's
-// UserTx; a changed contact appends exactly one Contact change_log row and a
-// no-op none (store.SetContactMarkers). create and destroy are refused per id.
+// name and notes, and creates contacts the user writes (#338). Every write runs
+// in the caller's UserTx; a new or changed contact appends exactly one Contact
+// change_log row and a no-op none. destroy is refused per id.
 func (a *API) contactSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
 	var args emailSetArgs // the shared {accountId, ifInState, create, update, destroy} shape
 	if err := json.Unmarshal(rawArgs, &args); err != nil {
@@ -382,13 +383,20 @@ func (a *API) contactSet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 			stateErr = &MethodError{Type: errStateMismatch}
 			return errMethodRollback
 		}
-		for cid := range args.Create {
-			res.NotCreated[cid] = SetError{Type: setForbidden,
-				Description: "contacts are created from your mail; add one to your contacts with isSaved"}
+		for cid, raw := range args.Create {
+			obj, serr, err := createContact(ctx, tx, raw)
+			if err != nil {
+				return err
+			}
+			if serr != nil {
+				res.NotCreated[cid] = *serr
+				continue
+			}
+			res.Created[cid] = obj
 		}
 		for _, id := range args.Destroy {
 			res.NotDestroyed[id] = SetError{Type: setForbidden,
-				Description: "contacts are created from your mail and cannot be destroyed"}
+				Description: "a contact cannot be destroyed; set isSaved to false to remove it from your contacts"}
 		}
 		for id, raw := range args.Update {
 			if serr := updateContactMarkers(ctx, tx, id, raw); serr != nil {
@@ -422,6 +430,22 @@ func updateContactMarkers(ctx context.Context, tx *store.UserTx, id string, raw 
 	if err := json.Unmarshal(raw, &patch); err != nil {
 		return &SetError{Type: setInvalidPatch, Description: err.Error()}
 	}
+	p, serr := parseContactMarkers(ctx, patch)
+	if serr != nil {
+		return serr
+	}
+	if _, err := tx.SetContactMarkers(ctx, cid, p); err != nil {
+		if serr := contactMarkersError(err); serr != nil {
+			return serr
+		}
+		return &SetError{Type: setForbidden, Description: err.Error()}
+	}
+	return nil
+}
+
+// parseContactMarkers reads the properties the user may set on a contact, for
+// an update and a create alike.
+func parseContactMarkers(ctx context.Context, patch map[string]json.RawMessage) (store.ContactMarkersPatch, *SetError) {
 	var p store.ContactMarkersPatch
 	for key, val := range patch {
 		// WHOSE MAIL IS BLOCKED, OR WAKES THE USER, IS A PERSON'S DECISION (#49
@@ -432,21 +456,21 @@ func updateContactMarkers(ctx context.Context, tx *store.UserTx, id string, raw 
 		// undoes the user's own blocks, and VIP lets a sender through quiet
 		// hours. A key may still save a contact, name it and keep notes.
 		if principalFrom(ctx) != nil && (key == "isVip" || key == "isBlocked" || key == "blockDestination") {
-			return &SetError{Type: setForbidden, Properties: []string{key},
+			return p, &SetError{Type: setForbidden, Properties: []string{key},
 				Description: key + " is set by a person, not an API key: it decides whose mail is blocked or wakes you"}
 		}
 		// The same decision for an app's device (ADR-061 section 6a): blockDestination
 		// "trash" is a delete by proxy that would outlive a stolen phone.
 		if (key == "isVip" || key == "isBlocked" || key == "blockDestination") &&
 			auth.PrincipalFromContext(ctx).Kind == auth.PrincipalAppDevice {
-			return &SetError{Type: setForbidden, Properties: []string{key},
+			return p, &SetError{Type: setForbidden, Properties: []string{key},
 				Description: key + " is set in Mailroom in a browser: it decides whose mail is blocked or wakes you"}
 		}
 		switch key {
 		case "isVip", "isBlocked":
 			var b bool
 			if err := json.Unmarshal(val, &b); err != nil {
-				return &SetError{Type: setInvalidProps, Description: key + " must be a boolean", Properties: []string{key}}
+				return p, &SetError{Type: setInvalidProps, Description: key + " must be a boolean", Properties: []string{key}}
 			}
 			if key == "isVip" {
 				p.VIP = &b
@@ -456,14 +480,14 @@ func updateContactMarkers(ctx context.Context, tx *store.UserTx, id string, raw 
 		case "blockDestination":
 			var s string
 			if err := json.Unmarshal(val, &s); err != nil || (s != store.BlockToJunk && s != store.BlockToTrash) {
-				return &SetError{Type: setInvalidProps,
+				return p, &SetError{Type: setInvalidProps,
 					Description: "blockDestination must be junk or trash", Properties: []string{key}}
 			}
 			p.BlockDestination = &s
 		case "isSaved":
 			var b bool
 			if err := json.Unmarshal(val, &b); err != nil {
-				return &SetError{Type: setInvalidProps, Description: key + " must be a boolean", Properties: []string{key}}
+				return p, &SetError{Type: setInvalidProps, Description: key + " must be a boolean", Properties: []string{key}}
 			}
 			p.Saved = &b
 		case "userName":
@@ -471,43 +495,46 @@ func updateContactMarkers(ctx context.Context, tx *store.UserTx, id string, raw 
 			// and directional characters removed, at most 200 characters).
 			var sp *string
 			if err := json.Unmarshal(val, &sp); err != nil {
-				return &SetError{Type: setInvalidProps, Description: "userName must be a string or null", Properties: []string{key}}
+				return p, &SetError{Type: setInvalidProps, Description: "userName must be a string or null", Properties: []string{key}}
 			}
 			p.UserNameSet, p.UserName = true, sp
 		case "notes":
 			var s string
 			if err := json.Unmarshal(val, &s); err != nil {
-				return &SetError{Type: setInvalidProps, Description: "notes must be a string", Properties: []string{key}}
+				return p, &SetError{Type: setInvalidProps, Description: "notes must be a string", Properties: []string{key}}
 			}
 			p.Notes = &s
 		case "details":
 			list, serr := parseContactDetails(val)
 			if serr != nil {
-				return serr
+				return p, serr
 			}
 			p.Details = &list
 		default:
-			return &SetError{Type: setInvalidProps,
+			return p, &SetError{Type: setInvalidProps,
 				Description: "only isVip, isBlocked, blockDestination, isSaved, userName, notes and details can be set on a contact",
 				Properties:  []string{key}}
 		}
 	}
-	if _, err := tx.SetContactMarkers(ctx, cid, p); err != nil {
-		switch {
-		case errors.Is(err, store.ErrContactNotFound):
-			return &SetError{Type: setNotFound}
-		case errors.Is(err, store.ErrBlockDestinationInvalid):
-			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"blockDestination"}}
-		case errors.Is(err, store.ErrContactUserNameTooLong):
-			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"userName"}}
-		case errors.Is(err, store.ErrContactNotesTooLong):
-			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"notes"}}
-		case errors.Is(err, store.ErrContactDetailInvalid):
-			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"details"}}
-		case errors.Is(err, store.ErrContactSaveConflict):
-			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"isVip", "isSaved"}}
-		}
-		return &SetError{Type: setForbidden, Description: err.Error()}
+	return p, nil
+}
+
+// contactMarkersError is the SetError for a value the store refused, or nil for
+// an error that is not the caller's.
+func contactMarkersError(err error) *SetError {
+	switch {
+	case errors.Is(err, store.ErrContactNotFound):
+		return &SetError{Type: setNotFound}
+	case errors.Is(err, store.ErrBlockDestinationInvalid):
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"blockDestination"}}
+	case errors.Is(err, store.ErrContactUserNameTooLong):
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"userName"}}
+	case errors.Is(err, store.ErrContactNotesTooLong):
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"notes"}}
+	case errors.Is(err, store.ErrContactDetailInvalid):
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"details"}}
+	case errors.Is(err, store.ErrContactSaveConflict):
+		return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"isVip", "isSaved"}}
 	}
 	return nil
 }

@@ -854,6 +854,8 @@ export interface SetError {
   type: string;
   description?: string;
   properties?: string[];
+  /** On `alreadyExists`: the object that is in the way, when there is one. */
+  existingId?: Id;
 }
 
 /** A JMAP method-level error (RFC 8620 §3.6.2; internal/api/errors.go). */
@@ -1241,6 +1243,9 @@ export interface ContactAddress {
   id?: Id;
   address: string;
   reachedMeAt: string | null;
+  /** It came with a contact merged into this one (#338). Absent from a server
+   * before contacts revision 2. */
+  isMerged?: boolean;
 }
 
 /** One OpenPGP key held for a correspondent (`urn:mailroom:pgp`, #374).
@@ -1280,6 +1285,10 @@ export interface Contact {
    * whole list. Absent from a server before revision 2 of
    * `urn:mailroom:contacts`, which cannot store them. */
   details?: ContactDetail[];
+  /** The contacts merged into this one that brought no address (#338), which
+   * `Contact/separate` names by id. `name` may be "". Absent from a server
+   * before contacts revision 2. */
+  mergedNoAddress?: { id: Id; name: string }[];
   displayName: string;
   addresses: ContactAddress[];
   keys?: ContactKey[];
@@ -1372,6 +1381,9 @@ export interface ContactSeparateResult {
   id: Id;
   created: Id[];
   addressContacts: Record<Id, Id>;
+  /** Where each contact named by id went. Absent from a server before contacts
+   * revision 2. */
+  mergedContacts?: Record<Id, Id>;
   keysMoved?: number;
   /** Absent from a server before contacts revision 2. */
   detailsMoved?: number;

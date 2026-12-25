@@ -64,8 +64,10 @@ export interface ContactsApi {
   /** Any contact with exactly this address, saved or not. Null: none. */
   byAddress(address: string): Promise<ContactOutcome<Contact | null>>;
   update(id: Id, patch: ContactPatch): Promise<ContactOutcome>;
+  /** A contact the user writes: a name, an address, or both. */
+  create(contact: { userName?: string; address?: string }): Promise<ContactOutcome<Contact>>;
   merge(into: Id, from: Id): Promise<ContactOutcome<ContactMergeResult>>;
-  separate(id: Id, addressIds: Id[]): Promise<ContactOutcome<ContactSeparateResult>>;
+  separate(id: Id, addressIds: Id[], mergedContactIds: Id[]): Promise<ContactOutcome<ContactSeparateResult>>;
   /** The last messages from or to any of the addresses, through the search
    * path every `from:`/`to:` search takes. The messages land in the mail
    * store, which is where the page reads their subject and date. */
@@ -110,6 +112,20 @@ export function useContactsApi(): ContactsApi {
           return { ok: false, error: contactMethodErrorOf(err) };
         }
       },
+      create: async ({ userName, address }) => {
+        try {
+          const contact = { ...(userName ? { userName } : {}), ...(address ? { addresses: [{ address }] } : {}) };
+          const res = await client.contactSet({ accountId: client.accountId, create: { contact } });
+          const made = res.created?.["contact"];
+          if (made) return { ok: true, value: made };
+          const refused = res.notCreated?.["contact"];
+          // A server before contacts revision 2 refuses every create.
+          if (refused?.type === "forbidden") return { ok: false, error: "unavailable" };
+          return { ok: false, error: refused ? contactSetErrorOf(refused) : "failed" };
+        } catch (err) {
+          return { ok: false, error: contactMethodErrorOf(err) };
+        }
+      },
       merge: async (into, from) => {
         try {
           return { ok: true, value: await client.contactMerge(into, from) };
@@ -117,9 +133,9 @@ export function useContactsApi(): ContactsApi {
           return { ok: false, error: contactMethodErrorOf(err) };
         }
       },
-      separate: async (id, addressIds) => {
+      separate: async (id, addressIds, mergedContactIds) => {
         try {
-          return { ok: true, value: await client.contactSeparate(id, addressIds) };
+          return { ok: true, value: await client.contactSeparate(id, addressIds, mergedContactIds) };
         } catch (err) {
           return { ok: false, error: contactMethodErrorOf(err) };
         }

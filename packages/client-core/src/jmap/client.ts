@@ -2278,8 +2278,14 @@ export class JmapClient {
   /** `Contact/separate` (#816): split the named addresses off into new
    * contacts. Throws the method error (invalidArguments, notFound,
    * stateMismatch). */
-  contactSeparate(id: Id, addressIds: Id[]): Promise<ContactSeparateResult> {
-    return this.call("Contact/separate", { accountId: this.accountId, id, addressIds });
+  contactSeparate(id: Id, addressIds: Id[], mergedContactIds: Id[] = []): Promise<ContactSeparateResult> {
+    return this.call("Contact/separate", {
+      accountId: this.accountId,
+      id,
+      addressIds,
+      // Left out unless used: a server before contacts revision 2 has no such argument.
+      ...(mergedContactIds.length > 0 ? { mergedContactIds } : {}),
+    });
   }
 
   searchSnippetGet(args: {
