@@ -125,6 +125,7 @@ A `PUT` whose response was lost is not repeated blindly: the card is read first,
 - `internal/carddav` is our own small client behind our own interface: `PROPFIND`, multiget, `sync-collection`, `PUT`, `DELETE`. It keeps the received bytes, whole hrefs and ETags as sent. It is a few requests with XML bodies; working around the library on each of the findings above would be more code than that.
 - `internal/vcard` holds a line-level reader and editor. It splits a card into unfolded properties that remember their original bytes, and an edit replaces, adds or removes only the lines of the edited field (and `REV`). Everything else is copied.
 - **This replaces #341's "an unknown vCard field round-trips byte-identical"**, which was right about the aim and too weak: *every* property the user didn't edit is byte-identical in the request we send. What the server then stores is its own affair; some rewrite cards on receipt.
+- XML can't carry a bare carriage return, so a card from a multiget has lost its original line ends; they are put back as CRLF. An edit therefore starts from the card fetched by itself, which is every byte.
 - A card the reader doesn't fully understand is shown as far as possible, and is read-only.
 - The CI server must be an independent implementation. `go-webdav`'s own server would share the parser's mistakes.
 

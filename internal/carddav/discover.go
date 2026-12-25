@@ -222,7 +222,13 @@ func (c *Client) books(ctx context.Context, u *url.URL, depth string) ([]Book, e
 }
 
 func (c *Client) propfind(ctx context.Context, u *url.URL, depth, body string) (*multistatus, *url.URL, error) {
-	resp, err := c.do(ctx, "PROPFIND", u, map[string]string{"Depth": depth, "Content-Type": contentTypeXML}, []byte(body))
+	return c.multistatus(ctx, "PROPFIND", u, depth, body)
+}
+
+// multistatus sends one request whose answer is a 207, and returns with it the
+// URL that its hrefs are relative to.
+func (c *Client) multistatus(ctx context.Context, method string, u *url.URL, depth, body string) (*multistatus, *url.URL, error) {
+	resp, err := c.do(ctx, method, u, map[string]string{"Depth": depth, "Content-Type": contentTypeXML}, []byte(body))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -232,7 +238,7 @@ func (c *Client) propfind(ctx context.Context, u *url.URL, depth, body string) (
 		// 200 is a web page: not a CardDAV address.
 		return nil, nil, ErrNotFound
 	default:
-		return nil, nil, &StatusError{Method: "PROPFIND", Status: resp.status}
+		return nil, nil, &StatusError{Method: method, Status: resp.status}
 	}
 	var ms multistatus
 	if err := xml.Unmarshal(resp.body, &ms); err != nil {
@@ -245,10 +251,13 @@ func (c *Client) propfind(ctx context.Context, u *url.URL, depth, body string) (
 type multistatus struct {
 	XMLName   xml.Name      `xml:"DAV: multistatus"`
 	Responses []davResponse `xml:"DAV: response"`
+	SyncToken string        `xml:"DAV: sync-token"`
 }
 
 type davResponse struct {
-	Href     string `xml:"DAV: href"`
+	Href string `xml:"DAV: href"`
+	// Status is for the whole resource, in place of propstat.
+	Status   string `xml:"DAV: status"`
 	Propstat []struct {
 		Status string  `xml:"DAV: status"`
 		Prop   davProp `xml:"DAV: prop"`
@@ -258,11 +267,20 @@ type davResponse struct {
 // ok is the properties the server answered with 200.
 func (r davResponse) ok() davProp {
 	for _, ps := range r.Propstat {
-		if f := strings.Fields(ps.Status); len(f) >= 2 && f[1] == "200" {
+		if statusCode(ps.Status) == http.StatusOK {
 			return ps.Prop
 		}
 	}
 	return davProp{}
+}
+
+// statusCode reads "HTTP/1.1 404 Not Found"; 0 when there is none.
+func statusCode(line string) int {
+	if f := strings.Fields(line); len(f) >= 2 {
+		n, _ := strconv.Atoi(f[1])
+		return n
+	}
+	return 0
 }
 
 type hrefs struct {
@@ -273,9 +291,13 @@ type davProp struct {
 	DisplayName string `xml:"DAV: displayname"`
 	// Nested rather than "a>b": that form gives both elements one namespace,
 	// and a home set's href is in another.
-	Principal hrefs `xml:"DAV: current-user-principal"`
-	HomeSet   hrefs `xml:"urn:ietf:params:xml:ns:carddav addressbook-home-set"`
-	Type      struct {
+	Principal hrefs  `xml:"DAV: current-user-principal"`
+	HomeSet   hrefs  `xml:"urn:ietf:params:xml:ns:carddav addressbook-home-set"`
+	ETag      string `xml:"DAV: getetag"`
+	// AddressData is a card, with its line ends as XML leaves them.
+	AddressData string `xml:"urn:ietf:params:xml:ns:carddav address-data"`
+	Type        struct {
+		Collection  *struct{} `xml:"DAV: collection"`
 		AddressBook *struct{} `xml:"urn:ietf:params:xml:ns:carddav addressbook"`
 	} `xml:"DAV: resourcetype"`
 	Privileges *struct {
