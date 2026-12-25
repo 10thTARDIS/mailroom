@@ -39,7 +39,7 @@ func TestCarddavRunner(t *testing.T) {
 			if fail != nil {
 				return addressbook.Report{}, fail
 			}
-			return b.conn.Sync(ctx, b.f.h.store, u, s, book, false)
+			return b.conn.Sync(ctx, b.f.h.store, u, s, book, book.MayRemove)
 		}}
 	accountRows := func() string {
 		return b.text(`SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'AddressBookAccount'`)
@@ -116,6 +116,33 @@ func TestCarddavRunner(t *testing.T) {
 	}
 	step("many gone", 15*time.Minute, 1, "ok", "paused 30 of 31")
 	step("still paused", 24*time.Hour, 0, "ok", "paused 30 of 31")
+
+	// A yes counts for the number that was shown, and only once.
+	allow := func(n int) (ok bool) {
+		t.Helper()
+		if err := b.f.h.store.UserTx(ctx, b.f.uid, func(tx *store.UserTx) (err error) {
+			ok, err = tx.AllowAddressBookRemovals(ctx, b.book.ID, n)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if allow(3) || allow(29) {
+		t.Error("agreed to a number that was not the one shown")
+	}
+	b.del("a.vcf")
+	if !allow(30) || allow(30) {
+		t.Error("the yes was refused, or counted twice")
+	}
+	step("one more is gone since", 0, 1, "ok", "paused 31 of 31")
+	if !allow(31) {
+		t.Error("the second yes was refused")
+	}
+	step("all removed", 0, 1, "ok", "ok")
+	if got := b.text(`SELECT count(*)::text FROM app.address_book_cards WHERE user_id = $1 AND book_id = $2 AND state <> 'removed'`, b.book.ID.String()); got != "0" {
+		t.Errorf("%s cards left", got)
+	}
 }
 
 // A failure with the old password says nothing about the one the user has just

@@ -270,7 +270,7 @@ func TestCarddavImport(t *testing.T) {
 
 	// Off until the user turns it on.
 	all, before := changes()
-	if _, err := conn.Sync(ctx, f.h.store, f.uid, f.server, book, false); !errors.Is(err, store.ErrAddressBookNotSyncing) {
+	if _, err := conn.Sync(ctx, f.h.store, f.uid, f.server, book, 0); !errors.Is(err, store.ErrAddressBookNotSyncing) {
 		t.Fatalf("a book that is not syncing: %v", err)
 	}
 	if n, _ := changes(); n != all {
@@ -282,7 +282,7 @@ func TestCarddavImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	did, err := conn.Sync(ctx, f.h.store, f.uid, f.server, book, false)
+	did, err := conn.Sync(ctx, f.h.store, f.uid, f.server, book, 0)
 	if err != nil || did != said {
 		t.Fatalf("the report said %+v\nthe import did %+v, %v", said, did, err)
 	}
@@ -341,7 +341,7 @@ func TestCarddavImport(t *testing.T) {
 
 	// Again, with nothing changed.
 	all, _ = changes()
-	did, err = conn.Sync(ctx, f.h.store, f.uid, f.server, book, false)
+	did, err = conn.Sync(ctx, f.h.store, f.uid, f.server, book, 0)
 	if err != nil || did.AlreadyHere != 10 || did.Saves != 0 {
 		t.Errorf("the second run: %+v, %v", did, err)
 	}
@@ -381,7 +381,7 @@ func TestCarddavImportInBatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	did, err := (&addressbook.Connector{Keys: fakeMasterKeyProvider{key: accountsReportMaster}}).Sync(ctx, f.h.store, f.uid, f.server, book, false)
+	did, err := (&addressbook.Connector{Keys: fakeMasterKeyProvider{key: accountsReportMaster}}).Sync(ctx, f.h.store, f.uid, f.server, book, 0)
 	if err != nil || did != said || did.Count(addressbook.CaseNew) == 0 || did.Count(addressbook.CaseSecond) == 0 {
 		t.Errorf("the report said %+v\nthe import did %+v, %v", said, did, err)
 	}
@@ -469,18 +469,18 @@ func (b *carddavBook) text(sql string, args ...any) string {
 }
 
 // sync runs once and says what it did, with the Contact rows it logged.
-func (b *carddavBook) sync(removeMany bool) (string, error) {
+func (b *carddavBook) sync(mayRemove int) (string, error) {
 	b.t.Helper()
 	const rows = `SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'Contact'`
 	before, _ := strconv.Atoi(b.text(rows))
-	r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, b.f.server, b.book, removeMany)
+	r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, b.f.server, b.book, mayRemove)
 	after, _ := strconv.Atoi(b.text(rows))
 	return fmt.Sprintf("same %d changed %d moved %d removed %d rows %d", r.AlreadyHere, r.Changed, r.Moved, r.Removed, after-before), err
 }
 
 func (b *carddavBook) want(step, want string) {
 	b.t.Helper()
-	if got, err := b.sync(false); err != nil || got != want {
+	if got, err := b.sync(0); err != nil || got != want {
 		b.t.Errorf("%s: %s, %v\nwant %s", step, got, err, want)
 	}
 }
@@ -626,13 +626,13 @@ func TestCarddavSyncManyGone(t *testing.T) {
 	for i := 11; i < 22; i++ {
 		b.del(fmt.Sprintf("%02d.vcf", i))
 	}
-	if got, err := b.sync(false); !errors.Is(err, addressbook.ErrManyGone) || !strings.HasSuffix(got, "removed 0 rows 0") {
+	if got, err := b.sync(0); !errors.Is(err, addressbook.ErrManyGone) || !strings.HasSuffix(got, "removed 0 rows 0") {
 		t.Errorf("11 of 44: %s, %v", got, err)
 	}
 	if got := b.text(`SELECT state || ' ' || state_detail FROM app.address_books WHERE user_id = $1 AND id = $2`, b.book.ID.String()); got != "paused 11 of 44" {
 		t.Errorf("the address book is %q", got)
 	}
-	if got, err := b.sync(true); err != nil || got != "same 33 changed 0 moved 0 removed 11 rows 12" {
+	if got, err := b.sync(11); err != nil || got != "same 33 changed 0 moved 0 removed 11 rows 12" {
 		t.Errorf("with the user's yes: %s, %v", got, err)
 	}
 	if got := b.text(`SELECT state FROM app.address_books WHERE user_id = $1 AND id = $2`, b.book.ID.String()); got != "ok" {
@@ -644,7 +644,7 @@ func TestCarddavSyncManyGone(t *testing.T) {
 	for u := range x.cards {
 		x.cards[u] = carddav.Card{ETag: `"2"`, Gone: true}
 	}
-	if got, err := b.sync(false); !errors.Is(err, addressbook.ErrManyGone) || !strings.HasSuffix(got, "removed 0 rows 0") {
+	if got, err := b.sync(0); !errors.Is(err, addressbook.ErrManyGone) || !strings.HasSuffix(got, "removed 0 rows 0") {
 		t.Errorf("found gone one by one: %s, %v", got, err)
 	}
 }
@@ -677,7 +677,7 @@ func TestCarddavSyncToken(t *testing.T) {
 	run := func(step string, next carddav.Changes, removed int) {
 		t.Helper()
 		server.next = next
-		r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, server, b.book, false)
+		r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, server, b.book, 0)
 		if err != nil || r.Removed != removed {
 			t.Errorf("%s: %+v, %v", step, r, err)
 		}
@@ -725,7 +725,7 @@ func TestCarddavSyncUnsure(t *testing.T) {
 	run := func(step string, next carddav.Changes, want string) {
 		t.Helper()
 		server.next = next
-		r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, server, b.book, false)
+		r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, server, b.book, 0)
 		got := fmt.Sprintf("moved %d removed %d waiting %d cards %s token %s", r.Moved, r.Removed, r.NotFetched,
 			b.text(`SELECT count(*)::text FROM app.address_book_cards WHERE user_id = $1 AND book_id = $2`, b.book.ID.String()),
 			b.text(`SELECT sync_token FROM app.address_books WHERE user_id = $1 AND id = $2`, b.book.ID.String()))
@@ -760,7 +760,7 @@ func TestCarddavSyncSizeLimit(t *testing.T) {
 		cards := b.f.server[base+"empty/"].cards
 		before := maps.Clone(cards)
 		put()
-		if got, err := b.sync(false); !errors.Is(err, addressbook.ErrBookTooLarge) {
+		if got, err := b.sync(0); !errors.Is(err, addressbook.ErrBookTooLarge) {
 			t.Errorf("%s: %s, %v", name, got, err)
 		}
 		clear(cards)

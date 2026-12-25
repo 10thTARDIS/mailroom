@@ -42,8 +42,9 @@ var (
 //
 // The user must have turned the book's sync on, and turning it off stops the run
 // at the next step. An error part way leaves the finished steps, and the next run
-// goes on from there. removeMany is the user's answer to ErrManyGone.
-func (c *Connector) Sync(ctx context.Context, st *store.Store, userID ulid.ULID, server Book, book store.AddressBook, removeMany bool) (Report, error) {
+// goes on from there. mayRemove is how many cards the user agreed to lose after
+// ErrManyGone, or 0.
+func (c *Connector) Sync(ctx context.Context, st *store.Store, userID ulid.ULID, server Book, book store.AddressBook, mayRemove int) (Report, error) {
 	master, err := c.Keys.MasterKey(ctx)
 	if err != nil {
 		return Report{}, fmt.Errorf("addressbook: master key: %w", err)
@@ -51,7 +52,7 @@ func (c *Connector) Sync(ctx context.Context, st *store.Store, userID ulid.ULID,
 	defer crypto.Zero(master)
 	s := &syncRun{st: st, master: master, userID: userID, server: server, book: book,
 		byURL: map[string]store.StoredCard{}, gone: map[ulid.ULID]store.StoredCard{}, etags: map[string]string{}, limit: c.MaxBookBytes}
-	err = s.run(ctx, removeMany)
+	err = s.run(ctx, mayRemove)
 	return s.r, err
 }
 
@@ -75,7 +76,7 @@ type syncRun struct {
 	unsure bool
 }
 
-func (s *syncRun) run(ctx context.Context, removeMany bool) error {
+func (s *syncRun) run(ctx context.Context, mayRemove int) error {
 	var before store.AddressBookSync
 	if err := s.st.UserTx(ctx, s.userID, func(tx *store.UserTx) (err error) {
 		before, err = tx.ReadAddressBookSync(ctx, s.book.ID)
@@ -120,7 +121,7 @@ func (s *syncRun) run(ctx context.Context, removeMany bool) error {
 			}
 		}
 	}
-	if err := s.manyGone(ctx, removeMany); err != nil {
+	if err := s.manyGone(ctx, mayRemove); err != nil {
 		return err
 	}
 
@@ -138,7 +139,7 @@ func (s *syncRun) run(ctx context.Context, removeMany bool) error {
 		return err
 	}
 	// Again, for those that turned out to be gone when they were asked for.
-	if err := s.manyGone(ctx, removeMany); err != nil {
+	if err := s.manyGone(ctx, mayRemove); err != nil {
 		return err
 	}
 	if err := s.removeGone(ctx); err != nil {
@@ -155,9 +156,9 @@ func (s *syncRun) run(ctx context.Context, removeMany bool) error {
 	return s.finish(ctx, token, store.AddressBookOK, "")
 }
 
-func (s *syncRun) manyGone(ctx context.Context, allowed bool) error {
+func (s *syncRun) manyGone(ctx context.Context, allowed int) error {
 	n := len(s.gone)
-	if allowed || n <= manyCards || n*manyShare <= len(s.byURL) {
+	if n <= allowed || n <= manyCards || n*manyShare <= len(s.byURL) {
 		return nil
 	}
 	if err := s.finish(ctx, nil, store.AddressBookPaused, fmt.Sprintf("%d of %d", n, len(s.byURL))); err != nil {

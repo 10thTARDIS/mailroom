@@ -318,6 +318,7 @@ var methodCapabilities = map[string]string{
 	"AddressBook/get":            capContacts,
 	"AddressBook/changes":        capContacts,
 	"AddressBook/set":            capContacts,
+	"AddressBook/preview":        capContacts,
 
 	// #448/#374 increment 1: the login's own keys, public facts only.
 	"UserKey/get": capPGP,

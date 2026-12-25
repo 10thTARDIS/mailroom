@@ -1009,6 +1009,13 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		assertRowExists(t, h, "address_book_accounts", id)
 		assertRowUnchanged(t, h, "address_book_accounts", "name", id)
 	},
+	// It would sign in with B's password.
+	"AddressBook/preview": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		res, mErr := invokeAs(t, h, "AddressBook/preview", a.UserID, map[string]any{"addressBookId": b.AddressBookID.String()})
+		if mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("AddressBook/preview of B's address book: %v, %+v", res, mErr)
+		}
+	},
 	"AddressBook/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		id := b.AddressBookID.String()
 		res, mErr := invokeAs(t, h, "AddressBook/set", a.UserID, map[string]any{

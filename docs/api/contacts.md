@@ -549,16 +549,44 @@ an account change its address books too.
 
 ### AddressBook/set
 
-Turns the sync of single address books on and off.
+Turns the sync of single address books on and off, and answers for a paused one.
 
-**Arguments**: `accountId`, `ifInState` and `update`, whose patches take
-`syncEnabled` (Boolean) and nothing else. Address books are made and removed on
+**Arguments**: `accountId`, `ifInState` and `update`. A patch holds one of these.
+Address books are made and removed on
 their own server, so every `create` and `destroy` is refused with `forbidden`.
+
+| Property | Type | Description |
+|---|---|---|
+| `syncEnabled` | Boolean | `true` imports the address book within about a minute, and then syncs it every 15 minutes. A client shows `AddressBook/preview` first and lets the person decide. |
+| `removeMissing` | UnsignedInt | The person's yes to removing the cards that are missing from a `paused` address book. It must be the number in `missingCards`. If more are missing by the time of the next sync, it pauses again. |
 
 **Set errors**: `invalidProperties`, `notFound`, `forbidden`, `overQuota` (at
 most 20 address books sync).
 
 **Errors**: `invalidArguments`, `accountNotFound`, `stateMismatch`, `serverFail`.
+
+**Who may call it**: a person.
+
+### AddressBook/preview
+
+What importing an address book would do. It reads every card on the server and
+changes nothing, there or in Mailroom. That can take minutes, so the first call
+starts it and answers `running`; call again every few seconds until it is `done`
+or `failed`. The same answer is given for 15 minutes.
+
+**Arguments**: `accountId`, `addressBookId` (Id) and `refresh` (Boolean: look
+again although there is an answer).
+
+**Response**: `accountId`, `addressBookId`, `status` (`running`, `done` or
+`failed`), `reason` (String or null) and `report` (AddressBookReport or null).
+
+When it `failed`, `reason` is one of those in `AddressBookAccount/set`, or
+`tooManyCards` (over 10,000), `busy` (another preview is running; try again
+later) or `unavailable`. For `password` and `host`, the account waits for the
+person.
+
+**Errors**: `invalidArguments` (also when there is no such address book),
+`accountNotFound`, `serverFail`.
 
 **Who may call it**: a person.
 
@@ -637,7 +665,32 @@ Since revision 2.
 | `isReadOnly` | Boolean | The server lets the person read it but not change it. |
 | `state` | String | `idle` (not synced yet), `ok`, `paused` (waiting for the person) or `error`. |
 | `stateDetail` | String | Why, for people. |
+| `missingCards` | UnsignedInt | When `paused`: how many cards Mailroom has that disappeared from the server at once. Nothing is removed until the person agrees (`removeMissing`) or the cards come back. Otherwise 0. |
 | `lastSyncedAt` | UTCDate or null | |
+
+### AddressBookReport
+
+Since revision 2. Each card is counted in exactly one of the rows from
+`newContacts` to `notFetched`, except one that is deleted during the preview. Every property is an UnsignedInt.
+
+| Property | Description |
+|---|---|
+| `cards` | Cards on the server. |
+| `newContacts` | Become a new contact. |
+| `newWithoutAddress` | Become a new contact with no email address. |
+| `linked` | Link to the one contact that has their addresses. |
+| `askSeveral` | Their addresses belong to several contacts. Nothing is linked or merged. |
+| `askSecond` | Their contact has another card in this address book. Nothing is linked. |
+| `groups` | Groups, which are not people. |
+| `unreadable` | Can't be read. |
+| `alreadyHere` | Mailroom has them from an earlier sync. |
+| `notFetched` | The server would not give them. |
+| `saved` | Contacts that become saved, new ones included. |
+| `keepsName` | Linked contacts that keep the name the person gave them, where the card has another. |
+| `readOnly` | Cards that Mailroom would show and never change. |
+| `ownAddresses` | Addresses left out because they are the person's own. |
+| `badAddresses` | Addresses left out because they can't be used. |
+| `leftOut` | Other values that a contact can't hold. |
 
 ### SenderStat
 
