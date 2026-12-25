@@ -40,6 +40,7 @@ import type {
   AddressBookAccount,
   AddressBookPreview,
   AddressBookQuestion,
+  DeletedCard,
   LostEdit,
   AddressBookSignIn,
   PendingAction,
@@ -1676,6 +1677,29 @@ export class JmapClient {
   async deleteCard(cardId: Id): Promise<string | null> {
     try {
       await this.call("AddressBook/deleteCard", { accountId: this.accountId, cardId });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** The cards deleted last from any address book, and how many are kept; null
+   * when that can't be read. */
+  async deletedCards(limit = 20): Promise<{ cards: DeletedCard[]; total: number } | null> {
+    if (!this.hasAddressBooks()) return null;
+    try {
+      const { list, total } = await this.call<{ list: DeletedCard[]; total: number }>("AddressBook/deletedCards", { accountId: this.accountId, limit });
+      return { cards: list, total };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Queues a deleted card to be written to its server again. Null when done,
+   * else the error type. */
+  async putBackCard(cardId: Id): Promise<string | null> {
+    try {
+      await this.call("AddressBook/putBackCard", { accountId: this.accountId, cardId });
       return null;
     } catch (e) {
       return e instanceof JmapMethodError ? e.type : "serverFail";

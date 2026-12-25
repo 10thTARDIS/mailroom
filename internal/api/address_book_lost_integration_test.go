@@ -30,7 +30,7 @@ func seedLostEdit(t *testing.T, h *rlsHarness, u rlsUser) string {
 		id, u.UserID.String(), u.AddressBookID.String(), card, u.ContactID.String())
 	t.Cleanup(func() {
 		exec(`DELETE FROM app.contact_intents WHERE card_id = $1`, card)
-		exec(`UPDATE app.address_book_cards SET state = 'ask', contact_id = NULL WHERE id = $1`, card)
+		exec(`UPDATE app.address_book_cards SET state = 'ask', contact_id = NULL, removed_at = NULL WHERE id = $1`, card)
 	})
 	return id
 }
@@ -100,5 +100,15 @@ func TestAddressBookLostEdits(t *testing.T) {
 	}
 	if res := list(nil); res["total"] != 0.0 {
 		t.Errorf("dismissed: %v", res)
+	}
+}
+
+// seedDeletedCard makes the user's card one that was deleted on its server.
+func seedDeletedCard(t *testing.T, h *rlsHarness, u rlsUser) {
+	t.Helper()
+	seedLostEdit(t, h, u) // puts everything back at the end
+	if _, err := h.super.Exec(context.Background(), `UPDATE app.address_book_cards SET state = 'removed', removed_at = now(), removed_from = contact_id, contact_id = NULL WHERE id = $1`,
+		u.AddressBookCardID.String()); err != nil {
+		t.Fatal(err)
 	}
 }

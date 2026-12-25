@@ -163,11 +163,12 @@ func (tx *UserTx) DropCard(ctx context.Context, id ulid.ULID) error {
 }
 
 // ForgetRemovedCards drops the kept copies of cards that the server deleted
-// before the given time, in every address book of the user. Nothing a contact
+// before the given time, in every address book of the user, except one that is on
+// its way back. Nothing a contact
 // shows changes: RemoveCard took that away.
 func (tx *UserTx) ForgetRemovedCards(ctx context.Context, before time.Time) (int64, error) {
 	tag, err := tx.tx.Exec(ctx, `
-		DELETE FROM app.address_book_cards WHERE user_id = $1 AND state = 'removed' AND removed_at < $2`,
+		DELETE FROM app.address_book_cards c WHERE c.user_id = $1 AND c.state = 'removed' AND c.removed_at < $2 AND NOT `+cardReturning,
 		tx.userID.String(), before)
 	if err != nil {
 		return 0, fmt.Errorf("store: forget deleted cards: %w", err)
@@ -325,9 +326,9 @@ func (tx *UserTx) RemoveCard(ctx context.Context, c StoredCard, name string) err
 	return tx.inSavepoint(ctx, func() error {
 		var wasSaved *bool
 		if err := tx.tx.QueryRow(ctx, `
-			WITH old AS (SELECT id, contact_was_saved FROM app.address_book_cards WHERE user_id = $1 AND id = $2)
+			WITH old AS (SELECT id, contact_was_saved, contact_id FROM app.address_book_cards WHERE user_id = $1 AND id = $2)
 			UPDATE app.address_book_cards t
-			   SET state = 'removed', removed_at = now(), contact_id = NULL, updated_at = now()
+			   SET state = 'removed', removed_at = now(), removed_from = old.contact_id, contact_id = NULL, updated_at = now()
 			  FROM old WHERE t.user_id = $1 AND t.id = old.id
 			RETURNING old.contact_was_saved`, tx.userID.String(), c.ID.String()).Scan(&wasSaved); err != nil {
 			return fmt.Errorf("store: remove a card: %w", err)

@@ -60,6 +60,8 @@ const api = {
   lostEdits: vi.fn(async (): Promise<null> => null),
   applyLostEdit: vi.fn(async (): Promise<string | null> => null),
   dismissLostEdit: vi.fn(async (): Promise<string | null> => null),
+  deletedCards: vi.fn(async (): Promise<null> => null),
+  putBackCard: vi.fn(async (): Promise<string | null> => null),
 } satisfies AddressBooksApi;
 
 beforeEach(() => {

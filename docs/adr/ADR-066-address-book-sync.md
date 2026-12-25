@@ -91,7 +91,7 @@ A `PUT` whose response was lost is not repeated blindly: the card is read first,
 - The link goes, and so do the details that came only from that card (phones, postal addresses, birthday).
 - The contact, its addresses, mail history, VIP, block, keys and the notes typed in Mailroom all **stay**.
 - The contact goes back to being saved or not, as it was before the link. If only the sync had saved it, it leaves the Contacts page.
-- The encrypted raw card is kept for **30 days**, so "Put back" can restore it from Activity.
+- The encrypted raw card is kept for **30 days**, so "Put back" can restore it. (Changed on 2026-12-25 while building it: this first said from Activity. The list is under Settings → Address books, because no Activity entry carries a name. The card is written back byte for byte, and to the contact it was linked to, which is remembered for a card that has no email address.)
 
 **What counts as deleted.** Only an explicit "gone" for that card from `sync-collection`, or its absence from a *complete* listing, and then only after a direct request for the card answers 404 or 410. An error, a timeout or a truncated listing never deletes. A card that disappears and reappears in the same pass with the same UID has moved, and keeps its link.
 

@@ -29,8 +29,8 @@ type LostEdit struct {
 	At      time.Time
 	// Lost are the fields that did not get there.
 	Lost CardFields
-	// Add: the contact was to be added to the book, with these Addresses. There is
-	// no Card then, and nothing in Lost.
+	// Add: the contact was to be added to the book, with these Addresses, or a
+	// deleted Card put back. Nothing is in Lost.
 	Add bool
 	// Delete: the card was to be deleted. Nothing is in Lost.
 	Delete    bool
@@ -41,7 +41,8 @@ type LostEdit struct {
 
 const lostEdits = `
 	SELECT i.id, i.book_id, COALESCE(i.card_id::text, ''), i.contact_id, i.op = 'create', i.op = 'delete', COALESCE(i.dead_reason, ''), i.applied_at, i.payload,
-	       CASE WHEN i.op = 'create' THEN i.contact_id IS NOT NULL AND NOT EXISTS (
+	       CASE WHEN i.op = 'create' AND i.card_id IS NOT NULL THEN c.state = 'removed'
+	            WHEN i.op = 'create' THEN i.contact_id IS NOT NULL AND NOT EXISTS (
 	                 SELECT 1 FROM app.address_book_cards o WHERE o.user_id = i.user_id AND o.book_id = i.book_id AND o.contact_id = i.contact_id)
 	            ELSE c.state = 'linked' AND c.contact_id IS NOT NULL AND (i.op = 'delete' OR NOT c.read_only) END
 	         AND b.sync_enabled AND NOT b.read_only

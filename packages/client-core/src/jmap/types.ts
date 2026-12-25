@@ -946,8 +946,8 @@ export interface LostDetail {
 export interface LostEdit {
   id: Id;
   /** "add": the contact did not get into the address book at all. "delete": it
-   * is still there. */
-  op: "update" | "add" | "delete";
+   * is still there. "putBack": a deleted card is not back. */
+  op: "update" | "add" | "delete" | "putBack";
   addressBookId: Id;
   /** Null when the contact is gone. */
   contactId: Id | null;
@@ -959,6 +959,18 @@ export interface LostEdit {
   /** Without `was` it was added, without `now` removed. */
   details: { was: LostDetail | null; now: LostDetail | null }[];
   canApply: boolean;
+}
+
+/** A card deleted from an address book, kept for 30 days. */
+export interface DeletedCard {
+  cardId: Id;
+  addressBookId: Id;
+  /** May be empty, and the addresses too. */
+  name: string;
+  addresses: string[];
+  deletedAt: string;
+  canPutBack: boolean;
+  isOnItsWay: boolean;
 }
 
 /** What `AddressBookAccount/set` create takes. */

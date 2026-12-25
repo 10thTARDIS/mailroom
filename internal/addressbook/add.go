@@ -39,11 +39,15 @@ func (s *syncRun) sendNew(ctx context.Context) error {
 func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 	var sent *store.Contact
 	var raw []byte
+	var back *ulid.ULID
 	name := ""
 	if err := s.locked(ctx, func(tx *store.UserTx) error {
 		n, c, found, err := tx.NewCardRequest(ctx, s.book.ID, id)
 		if err != nil || !found {
 			return err
+		}
+		if back = n.Card; back != nil {
+			return nil
 		}
 		if c == nil || s.inBook(*c) {
 			// Deleted here since, or merged with one that has a card.
@@ -54,25 +58,26 @@ func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 		}
 		sent = c
 		return nil
-	}); err != nil || sent == nil {
+	}); err != nil {
 		return err
 	}
-
-	// The file is named after the request, so a second try can't make a second card.
-	card, err := s.server.Create(ctx, s.book.Href, id.String()+".vcf", raw)
-	if errors.Is(err, carddav.ErrChanged) && card.URL != "" {
-		// It is there: the answer to an earlier try was lost.
-		if card, err = s.server.Card(ctx, card.URL); err == nil && card.Err != nil {
-			err = card.Err
-		}
-		if err == nil && Read(card).UID() != id.String() {
-			err = carddav.ErrChanged
-		}
+	if back != nil {
+		return s.putBack(ctx, id, *back)
 	}
-	switch {
-	case err == nil:
+	if sent == nil {
+		return nil
+	}
+
+	card, err := s.create(ctx, id, id.String(), raw)
+	if err == nil {
 		return s.added(ctx, id, card, *sent, name)
-	case !carddav.Refused(err) && !cardTrouble(err):
+	}
+	return s.notAdded(ctx, id, err)
+}
+
+// notAdded records that a new card did not get there. The error is the server's.
+func (s *syncRun) notAdded(ctx context.Context, id ulid.ULID, err error) error {
+	if !carddav.Refused(err) && !cardTrouble(err) {
 		return err
 	}
 	return s.locked(ctx, func(tx *store.UserTx) error {
@@ -87,6 +92,22 @@ func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 		}
 		return tx.RetryCardEdit(ctx, id, err.Error())
 	})
+}
+
+// create writes a new card. The file is named after the request, so a second try
+// can't make a second card.
+func (s *syncRun) create(ctx context.Context, id ulid.ULID, uid string, raw []byte) (carddav.Card, error) {
+	card, err := s.server.Create(ctx, s.book.Href, id.String()+".vcf", raw)
+	if errors.Is(err, carddav.ErrChanged) && card.URL != "" {
+		// It is there: the answer to an earlier try was lost.
+		if card, err = s.server.Card(ctx, card.URL); err == nil && card.Err != nil {
+			err = card.Err
+		}
+		if err == nil && Read(card).UID() != uid {
+			err = carddav.ErrChanged
+		}
+	}
+	return card, err
 }
 
 func (s *syncRun) inBook(c store.Contact) bool {

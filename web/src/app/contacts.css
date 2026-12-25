@@ -334,9 +334,11 @@ a.contact-detail-value { color: var(--accent); }
 .contact-real-address { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 600; }
 
 /* Edits that did not reach the address book (#341): the fields of one together. */
-.lost-edits .own-key-facts {
+.lost-edits .own-key-facts,
+.deleted-cards .own-key-facts {
   margin-block: 0 4px;
 }
-.lost-edits > .sheet-actions {
+.lost-edits > .sheet-actions,
+.deleted-cards > .sheet-actions {
   margin-block-end: 12px;
 }

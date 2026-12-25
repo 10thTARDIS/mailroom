@@ -70,19 +70,9 @@ func contactCardObjects(cards []store.ContactCard) []map[string]any {
 // addressBookDeleteCard is AddressBook/deleteCard (ADR-066 section 4). The contact
 // stays as it is.
 func (a *API) addressBookDeleteCard(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
-	var args struct {
-		AccountID string `json:"accountId"`
-		CardID    string `json:"cardId"`
-	}
-	if err := json.Unmarshal(rawArgs, &args); err != nil {
-		return nil, &MethodError{Type: errInvalidArguments, Description: "the arguments could not be read"}
-	}
-	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
+	card, mErr := cardIDArg(userID, rawArgs)
+	if mErr != nil {
 		return nil, mErr
-	}
-	card, err := ulid.ParseStrict(args.CardID)
-	if err != nil {
-		return nil, &MethodError{Type: errInvalidArguments, Description: "cardId must be a card id"}
 	}
 	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		err := tx.DeleteFromAddressBook(ctx, card)
@@ -96,5 +86,5 @@ func (a *API) addressBookDeleteCard(ctx context.Context, userID ulid.ULID, rawAr
 	}); mErr != nil {
 		return nil, mErr
 	}
-	return mustMarshal(map[string]any{"accountId": userID.String(), "cardId": args.CardID}), nil
+	return mustMarshal(map[string]any{"accountId": userID.String(), "cardId": card.String()}), nil
 }

@@ -2599,6 +2599,113 @@
         ],
         "additionalProperties": true
       }
+    },
+    "AddressBook/putBackCard": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cardId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "cardId"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/deletedCards": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cardId": {
+                  "type": "string"
+                },
+                "addressBookId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "deletedAt": {
+                  "type": "string"
+                },
+                "canPutBack": {
+                  "type": "boolean"
+                },
+                "isOnItsWay": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "cardId",
+                "addressBookId",
+                "name",
+                "addresses",
+                "deletedAt",
+                "canPutBack",
+                "isOnItsWay"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "list",
+          "total"
+        ],
+        "additionalProperties": true
+      }
     }
   }
 }

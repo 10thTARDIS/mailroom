@@ -5766,6 +5766,8 @@ CREATE TABLE app.address_book_cards (
   linked_at     timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now(),
+  -- the contact it was linked to until removed_at, for putting it back.
+  removed_from  app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
   UNIQUE (user_id, book_id, href),
   CONSTRAINT address_book_cards_removed CHECK ((state = 'removed') = (removed_at IS NOT NULL)),
   -- one way only: a hard-deleted contact leaves its card 'linked' to nothing.

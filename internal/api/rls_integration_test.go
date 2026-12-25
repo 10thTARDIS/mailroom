@@ -1094,6 +1094,27 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			t.Errorf("AddressBook/deleteCard by B: %v, %+v", res, mErr)
 		}
 	},
+	"AddressBook/deletedCards": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedDeletedCard(t, h, b)
+		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
+			res, mErr := invokeAs(t, h, "AddressBook/deletedCards", who, nil)
+			if mErr != nil || res["total"] != want || strings.Contains(fmt.Sprint(res["list"]), b.AddressBookCardID.String()) != (want == 1) {
+				t.Errorf("AddressBook/deletedCards: %v, %+v, want %v", res, mErr, want)
+			}
+		}
+	},
+	"AddressBook/putBackCard": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedDeletedCard(t, h, b)
+		setBookSync(t, h, b, true)
+		defer setBookSync(t, h, b, false)
+		args := map[string]any{"cardId": b.AddressBookCardID.String()}
+		if res, mErr := invokeAs(t, h, "AddressBook/putBackCard", a.UserID, args); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/putBackCard of B's card: %v, %+v", res, mErr)
+		}
+		if res, mErr := invokeAs(t, h, "AddressBook/putBackCard", b.UserID, args); mErr != nil {
+			t.Errorf("AddressBook/putBackCard by B: %v, %+v", res, mErr)
+		}
+	},
 	"AddressBook/lostEdits": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		id := seedLostEdit(t, h, b)
 		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
