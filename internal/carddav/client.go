@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
 
 	"mailroom/internal/egress"
@@ -40,7 +41,9 @@ const (
 	maxServerURL    = 2000
 	defaultTLSPort  = "443"
 	contentTypeXML  = "application/xml; charset=utf-8"
-	maxBooksInAList = 200
+	maxBooks        = 200
+	maxHomes        = 10
+	discoverTimeout = 2 * time.Minute
 )
 
 // Errors a caller tells the user about. None holds a password.
@@ -115,8 +118,8 @@ func NewTransport(privateHosts []string) *Transport {
 	t := &Transport{public: egress.New(policy), private: egress.New(private),
 		privateHosts: map[string]bool{}, dns: net.DefaultResolver}
 	for _, h := range privateHosts {
-		if h = canonicalHost(h); h != "" {
-			t.privateHosts[h] = true
+		if u, err := url.Parse("https://" + strings.TrimSpace(h)); err == nil && asciiHost(u) {
+			t.privateHosts[canonicalHost(u.Hostname())] = true
 		}
 	}
 	return t
@@ -146,7 +149,9 @@ func NewClient(t *Transport, server, username, password string, allowedHosts []s
 	}
 	c := &Client{t: t, server: u, username: username, password: password, allowed: map[string]bool{}}
 	for _, h := range allowedHosts {
-		c.allowed[strings.ToLower(strings.TrimSpace(h))] = true
+		if u, err := url.Parse("https://" + strings.TrimSpace(h)); err == nil && asciiHost(u) {
+			c.allowed[hostLabel(u)] = true
+		}
 	}
 	return c, nil
 }
@@ -167,7 +172,10 @@ func ParseServer(raw string) (*url.URL, error) {
 		u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.ContainsAny(u.Host, " \t") {
 		return nil, ErrServerURL
 	}
-	u.Scheme, u.Host = "https", strings.ToLower(u.Host)
+	u.Scheme = "https"
+	if !asciiHost(u) {
+		return nil, ErrServerURL
+	}
 	if u.Path == "" {
 		u.Path = "/"
 	}
@@ -176,6 +184,29 @@ func ParseServer(raw string) (*url.URL, error) {
 
 func canonicalHost(h string) string {
 	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(h)), ".")
+}
+
+// asciiHost rewrites u's host to the form that goes on the wire, lowercase and
+// with xn-- labels, and reports false for a host that has none. Every URL
+// passes through here before mayContact: the public suffix list holds the xn--
+// forms, so a Unicode suffix would be missed and two strangers' domains under
+// it would look like one.
+func asciiHost(u *url.URL) bool {
+	h := canonicalHost(u.Hostname())
+	if _, err := netip.ParseAddr(h); err != nil {
+		if h, err = idna.Lookup.ToASCII(h); err != nil || h == "" {
+			return false
+		}
+	}
+	switch p := u.Port(); {
+	case p != "":
+		u.Host = net.JoinHostPort(h, p)
+	case strings.Contains(h, ":"):
+		u.Host = "[" + h + "]"
+	default:
+		u.Host = h
+	}
+	return true
 }
 
 func portOf(u *url.URL) string {
@@ -194,7 +225,8 @@ func hostLabel(u *url.URL) string {
 	return h
 }
 
-// mayContact reports whether the password may go to u's host.
+// mayContact reports whether the password may go to u's host, which asciiHost
+// has been over.
 func (c *Client) mayContact(u *url.URL) bool {
 	if c.allowed[hostLabel(u)] {
 		return true
@@ -234,7 +266,9 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, header map[s
 		if u.Scheme != "https" {
 			return nil, ErrInsecure
 		}
-		if u.User != nil {
+		target := *u // the caller's URL is not changed
+		u = &target
+		if u.User != nil || !asciiHost(u) {
 			return nil, ErrRedirects
 		}
 		if !c.mayContact(u) {

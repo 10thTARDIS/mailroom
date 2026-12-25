@@ -277,6 +277,11 @@ func TestMayContact(t *testing.T) {
 		{"192.0.2.1", "https://192.0.2.2/", false},
 		{"192.0.2.1", "https://192.0.2.1/", true},
 		{"nas", "https://other/", false},
+		// A Unicode public suffix, in either form.
+		{"ada.公司.cn", "https://bob.公司.cn/", false},
+		{"ada.公司.cn", "https://bob.xn--55qx5d.cn/", false},
+		{"ada.公司.cn", "https://dav.ada.xn--55qx5d.cn/", true},
+		{"bücher.example", "https://dav.xn--bcher-kva.example/", true},
 	} {
 		c, err := NewClient(tr, tc.server, "u", "p", nil)
 		if err != nil {
@@ -286,9 +291,81 @@ func TestMayContact(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if !asciiHost(u) {
+			t.Fatalf("%s has no ASCII form", tc.to)
+		}
 		if got := c.mayContact(u); got != tc.want {
 			t.Errorf("from %s to %s: %v, want %v", tc.server, tc.to, got, tc.want)
 		}
+	}
+}
+
+// The rule holds on the way out too, not only in mayContact.
+func TestAUnicodeRedirectToAStrangerStops(t *testing.T) {
+	f, tr := newFake(t)
+	f.routes["ada.xn--55qx5d.cn/.well-known/carddav"] = redirect(301, "https://bob.公司.cn/dav/")
+	_, err := f.client(tr, "ada.公司.cn").Discover(context.Background())
+	var host *HostError
+	if !errors.As(err, &host) || host.Host != "bob.xn--55qx5d.cn" {
+		t.Errorf("%v, want a question about bob", err)
+	}
+	if got := f.hosts(); !slices.Equal(got, []string{"ada.xn--55qx5d.cn"}) {
+		t.Errorf("contacted %v", got)
+	}
+	// The host as the question showed it is what agreeing stores.
+	f.install("bob.xn--55qx5d.cn", "/h/")
+	f.routes["bob.xn--55qx5d.cn/h/"] = booksAt("/h/")
+	if d, err := f.client(tr, "ada.公司.cn", host.Host).Discover(context.Background()); err != nil || len(d.Books) != 3 {
+		t.Errorf("agreed: %+v, %v", d, err)
+	}
+}
+
+func TestDiscoverIsBounded(t *testing.T) {
+	homes := func(n int, href func(int) string) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString("<d:href>" + href(i) + "</d:href>")
+		}
+		return "<card:addressbook-home-set>" + b.String() + "</card:addressbook-home-set>"
+	}
+	books := func(prefix string, n int) http.HandlerFunc {
+		var rs []string
+		for i := range n {
+			rs = append(rs, props(fmt.Sprintf("%s%d/", prefix, i), bookType))
+		}
+		return multi(rs...)
+	}
+	each := func(i int) string { return fmt.Sprintf("/h%d/", i) }
+
+	f, tr := newFake(t)
+	f.routes["example.com/me/"] = multi(props("/me/", homes(maxHomes+1, each)))
+	if _, err := f.client(tr, "example.com/me/").Discover(context.Background()); !errors.Is(err, ErrResponse) {
+		t.Errorf("too many homes: %v", err)
+	}
+	for _, s := range f.seen {
+		if strings.Contains(s, "example.com/h") {
+			t.Errorf("a home was read before the count was checked: %s", s)
+		}
+	}
+
+	// The bound is on the books in all, not on each home's.
+	f, tr = newFake(t)
+	f.routes["example.com/me/"] = multi(props("/me/", homes(2, each)))
+	f.routes["example.com/h0/"], f.routes["example.com/h1/"] = books("/h0/", maxBooks), books("/h1/", 1)
+	if _, err := f.client(tr, "example.com/me/").Discover(context.Background()); !errors.Is(err, ErrResponse) {
+		t.Errorf("too many books in all: %v", err)
+	}
+	f.routes["example.com/h1/"] = books("/h1/", 0)
+	if d, err := f.client(tr, "example.com/me/").Discover(context.Background()); err != nil || len(d.Books) != maxBooks {
+		t.Errorf("exactly the most: %d books, %v", len(d.Books), err)
+	}
+
+	// The same home named twice is read once.
+	f, tr = newFake(t)
+	f.routes["example.com/me/"] = multi(props("/me/", homes(2, func(int) string { return "/h0/" })))
+	f.routes["example.com/h0/"] = books("/h0/", 1)
+	if d, err := f.client(tr, "example.com/me/").Discover(context.Background()); err != nil || len(d.Books) != 1 {
+		t.Errorf("one home twice: %+v, %v", d, err)
 	}
 }
 
@@ -348,6 +425,10 @@ func TestParseServer(t *testing.T) {
 		"example.com":                "https://example.com/",
 		" https://Example.com/dav/ ": "https://example.com/dav/",
 		"example.com:8443/x%20y/":    "https://example.com:8443/x%20y/",
+		"Bücher.example":             "https://xn--bcher-kva.example/",
+		"[2001:db8::1]":              "https://[2001:db8::1]/",
+		"[2001:db8::1]:8443":         "https://[2001:db8::1]:8443/",
+		"xn--a.example":              "",
 		"http://example.com":         "",
 		"https://ada:pw@example.com": "",
 		"ada@example.com":            "",

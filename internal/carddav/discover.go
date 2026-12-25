@@ -37,7 +37,12 @@ type Discovery struct {
 // DNS records, then /.well-known/carddav. A refused password, a host to agree to
 // and a private address end it at once: another place to look would only hide
 // what the user has to act on.
+//
+// The server decides how many homes and books it names, so both are bounded in
+// all, and so is the time.
 func (c *Client) Discover(ctx context.Context) (Discovery, error) {
+	ctx, cancel := context.WithTimeout(ctx, discoverTimeout)
+	defer cancel()
 	// The last thing that went wrong while reaching a place, told only when no
 	// place worked.
 	var failed error
@@ -62,6 +67,8 @@ func (c *Client) Discover(ctx context.Context) (Discovery, error) {
 	}
 	return Discovery{}, ErrNotFound
 }
+
+var errTooManyBooks = fmt.Errorf("%w: more than %d address books", ErrResponse, maxBooks)
 
 func stops(err error) bool {
 	var host *HostError
@@ -139,12 +146,20 @@ func (c *Client) discoverAt(ctx context.Context, u *url.URL) (Discovery, error) 
 		books, err := c.books(ctx, at, "0")
 		return Discovery{Home: at.String(), Books: books}, err
 	}
+	if len(homes) > maxHomes {
+		return Discovery{}, fmt.Errorf("%w: more than %d places with address books", ErrResponse, maxHomes)
+	}
 	var d Discovery
+	seen := map[string]bool{}
 	for _, h := range homes {
 		home, err := at.Parse(h)
 		if err != nil {
 			return Discovery{}, fmt.Errorf("%w: a home that is not an address", ErrResponse)
 		}
+		if seen[home.String()] {
+			continue
+		}
+		seen[home.String()] = true
 		books, err := c.books(ctx, home, "1")
 		if err != nil {
 			return Discovery{}, err
@@ -152,7 +167,9 @@ func (c *Client) discoverAt(ctx context.Context, u *url.URL) (Discovery, error) 
 		if d.Home == "" {
 			d.Home = home.String()
 		}
-		d.Books = append(d.Books, books...)
+		if d.Books = append(d.Books, books...); len(d.Books) > maxBooks {
+			return Discovery{}, errTooManyBooks
+		}
 	}
 	if d.Home == "" {
 		return Discovery{}, ErrNotFound
@@ -189,15 +206,15 @@ func (c *Client) books(ctx context.Context, u *url.URL, depth string) ([]Book, e
 			continue
 		}
 		b, err := at.Parse(strings.TrimSpace(r.Href))
-		if err != nil || b.Scheme != "https" || b.User != nil {
+		if err != nil || b.Scheme != "https" || b.User != nil || !asciiHost(b) {
 			return nil, fmt.Errorf("%w: an address book that is not an address", ErrResponse)
 		}
 		// Asked about now, while the user is here, not at the first sync.
 		if !c.mayContact(b) {
 			return nil, &HostError{Host: hostLabel(b)}
 		}
-		if len(out) == maxBooksInAList {
-			return nil, fmt.Errorf("%w: more than %d address books", ErrResponse, maxBooksInAList)
+		if len(out) == maxBooks {
+			return nil, errTooManyBooks
 		}
 		out = append(out, Book{URL: b.String(), Name: strings.TrimSpace(p.DisplayName), ReadOnly: p.readOnly()})
 	}
