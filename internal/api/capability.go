@@ -120,7 +120,7 @@ var capabilityRevision = map[string]int{
 	capDesk: 7,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
-	// 3: quoteOf (v2.1.x): the server builds a reply's or forward's quoted original
+	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
 	// from the stored message (an Email create option and an Email property).
 	capCompose: 3,
 	// 2: Email.smime, the S/MIME form of a message (2.2.0).
