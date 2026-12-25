@@ -27,6 +27,10 @@ const (
 	// syncTimeout bounds one address book, so that a slow server can't hold up the
 	// user's others for good. The next run goes on from where it stopped.
 	syncTimeout = time.Hour
+	// keepRemoved is how long a card deleted on the server is kept, so that it can
+	// be put back (ADR-066 section 4).
+	keepRemoved = 30 * 24 * time.Hour
+	forgetEvery = time.Hour
 )
 
 // Why an address book is in the state "error" (address_books.state_detail).
@@ -46,6 +50,7 @@ type Runner struct {
 
 	next     map[ulid.ULID]time.Time // by address book
 	failures map[ulid.ULID]int       // in a row, by account
+	forget   time.Time               // when to look for old deleted cards again
 }
 
 // NewRunner is a runner on the real servers.
@@ -81,6 +86,20 @@ func (r *Runner) Run(ctx context.Context, userID ulid.ULID) {
 func (r *Runner) Pass(ctx context.Context, userID ulid.ULID, now time.Time) error {
 	if r.next == nil {
 		r.next, r.failures = map[ulid.ULID]time.Time{}, map[ulid.ULID]int{}
+	}
+	// Whatever state the accounts are in: the 30 days are a promise of their own.
+	if !now.Before(r.forget) {
+		var n int64
+		if err := r.Store.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
+			n, err = tx.ForgetRemovedCards(ctx, now.Add(-keepRemoved))
+			return err
+		}); err != nil {
+			return err
+		}
+		r.forget = now.Add(forgetEvery)
+		if n > 0 {
+			r.Log.InfoContext(ctx, "address books: cleared cards deleted more than 30 days ago", "user_id", userID.String(), "cards", n)
+		}
 	}
 	var accounts []store.AddressBookAccount
 	var books []store.AddressBook

@@ -512,7 +512,8 @@ It proves the restore is **alive**, not merely present:
 3. `pg_restore` succeeds and every row the manifest counted came back;
 4. **one message per user decrypts** with the escrowed master key, and its content
    hash re-verifies;
-5. that user's **sealed account credentials open** — the wrapped key store;
+5. that user's **sealed account credentials open** — the wrapped key store —
+   and so do their address book passwords and one stored card, if they have any;
 6. the **search index rebuilds from Postgres**, with the real Tantivy engine
    (ADR-006), not the in-memory fallback;
 7. **one search returns a hit** — and the word it searches for lives *only* inside

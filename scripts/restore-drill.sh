@@ -1174,6 +1174,13 @@ echo
 echo "=== 6/6 decrypt + reindex + search + BOTH escrowed roots ====================="
 SHOW="--show-content=false"
 [ "$FIXTURE" -eq 1 ] && SHOW="--show-content=true"
+# The fixture has an address book, so finding none to open is a failure (#340).
+# An old revision's seed (--migrate-forward) may predate it.
+EXPECT_ADDRESS_BOOK=0
+if [ "$FIXTURE" -eq 1 ] && { [ "$MIGRATE_FWD" -eq 0 ] ||
+     grep -q 'func seedAddressBook' "$FIXTURE_SRC/cmd/mailroom-drill/main.go" 2>/dev/null; }; then
+  EXPECT_ADDRESS_BOOK=1
+fi
 
 VERIFY=$(mkcid --network "$NET" -w /src \
   -v mailroom-gomod-alpine:/go/pkg/mod -v mailroom-gobuild-alpine:/root/.cache/go-build \
@@ -1183,7 +1190,7 @@ VERIFY=$(mkcid --network "$NET" -w /src \
   -e MAILROOM_BLOB_ROOT=/blobs \
   -e MAILROOM_SEARCH_ROOT=/scratch-index \
   -e USER_IDS="$USER_IDS" -e DRILL_QUERY="$QUERY" -e SHOW="$SHOW" \
-  -e NO_PGP_ROOT="$NO_PGP_ROOT" \
+  -e NO_PGP_ROOT="$NO_PGP_ROOT" -e EXPECT_ADDRESS_BOOK="$EXPECT_ADDRESS_BOOK" \
   -e TANTIVY_VERSION="$TANTIVY_VERSION" \
   "$GO_ALPINE" sh -c "$NET_RETRY"'
 set -eu
@@ -1212,6 +1219,7 @@ args=""
 # The caller explicitly accepted that this instance has no PGP root. The
 # drill prints what it therefore did NOT prove; it does not pass in silence.
 [ "${NO_PGP_ROOT:-0}" = "1" ] && args="$args --no-pgp-root"
+[ "${EXPECT_ADDRESS_BOOK:-0}" = "1" ] && args="$args --expect-address-book"
 rc=0
 for u in $USER_IDS; do
   # shellcheck disable=SC2086 — $args is intentionally word-split

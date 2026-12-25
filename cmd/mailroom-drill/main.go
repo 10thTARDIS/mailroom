@@ -10,7 +10,8 @@
 //	verify  --user-id U   1. decrypt one of the user's messages with the
 //	                         ESCROWED master key and re-check its content hash;
 //	                      2. open that user's sealed account credentials (the
-//	                         wrapped key store, which lives in Postgres);
+//	                         wrapped key store, which lives in Postgres), their
+//	                         address book passwords and one stored card;
 //	                      3. rebuild the user's search index FROM POSTGRES;
 //	                      4. run one search and require a hit;
 //	                      5. prove the SECOND escrowed root is present, well
@@ -29,7 +30,8 @@
 // that hole — which is the class of thing this drill exists to prevent.
 //
 //	seed    --subject S   Fixture mode only: provision a user, an account with
-//	                      REAL sealed credentials, a mailbox, and N REAL
+//	                      REAL sealed credentials, an address book with a sealed
+//	                      password and card, a mailbox, and N REAL
 //	                      envelope-encrypted messages, through the same
 //	                      ingest/blob path the sync engine uses. Never point this
 //	                      at a real database.
@@ -93,6 +95,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/blob"
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
@@ -356,6 +359,10 @@ func runSeed(ctx context.Context, args []string) error {
 		return err
 	}
 
+	if err := seedAddressBook(ctx, d, userID); err != nil {
+		return err
+	}
+
 	dek, err := d.mailDEK(userID)
 	if err != nil {
 		return fmt.Errorf("derive mail dek: %w", err)
@@ -402,6 +409,45 @@ func runSeed(ctx context.Context, args []string) error {
 	fmt.Printf("user_id=%s\n", userID)
 	fmt.Printf("account_id=%s\n", acctID)
 	fmt.Printf("pgp_keys_seeded=%d\n", pgpKeysSeeded)
+	return nil
+}
+
+// seedAddressBook stores an address book account and one card, each sealed as the
+// server seals it, for openAddressBooks to open. Nothing dials out: the drill
+// never runs the address book runner.
+func seedAddressBook(ctx context.Context, d *deps, userID ulid.ULID) error {
+	account, card := store.NewULID(), store.NewULID()
+	password, err := addressbook.SealPassword(d.master, userID, account, "fixture-not-a-real-password")
+	if err != nil {
+		return fmt.Errorf("seal address book password: %w", err)
+	}
+	raw, err := addressbook.SealCard(d.master, userID, card,
+		[]byte("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:drill\r\nFN:Drill Fixture\r\nN:Fixture;Drill;;;\r\nEND:VCARD\r\n"))
+	if err != nil {
+		return fmt.Errorf("seal address book card: %w", err)
+	}
+	if err := d.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		const home = "https://dav.example.com/drill/"
+		if err := tx.CreateAddressBookAccount(ctx, store.AddressBookAccount{
+			ID: account, Name: "fixture", ServerURL: home, HomeURL: home, Username: "drill",
+			CredentialsCT: password, CredentialsDEK: addressbook.PasswordSchemeV1,
+		}, "fixture", []store.FoundAddressBook{{Href: home + "contacts/", Name: "Contacts"}}); err != nil {
+			return err
+		}
+		books, err := tx.ListAddressBooks(ctx)
+		if err != nil {
+			return err
+		}
+		if len(books) != 1 {
+			return fmt.Errorf("%d address books, want 1", len(books))
+		}
+		return tx.ImportCard(ctx, store.NewCard{ID: card, BookID: books[0].ID, URL: home + "contacts/drill.vcf", UID: "drill",
+			RawCT: raw, RawDEK: addressbook.CardSchemeV1, State: store.CardLinked,
+			Contact: store.NewULID(), Make: true, Name: "Drill Fixture"})
+	}); err != nil {
+		return fmt.Errorf("seed address book: %w", err)
+	}
+	fmt.Println("seeded 1 address book account with 1 card, both sealed")
 	return nil
 }
 
@@ -563,6 +609,8 @@ func runVerify(ctx context.Context, args []string) error {
 	allowMemory := fs.Bool("allow-memory-index", false, "accept the in-memory backend (NOT a real drill)")
 	noPGPRoot := fs.Bool("no-pgp-root", false,
 		"this instance has no PGP root to escrow; skip step 5 and accept that the drill then proves NOTHING about encrypted mail")
+	expectAddressBook := fs.Bool("expect-address-book", false,
+		"fail if the user has no address book password and card to open (the fixture has both)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -598,6 +646,9 @@ func runVerify(ctx context.Context, args []string) error {
 	// Postgres (app.accounts.credentials_ct), so this proves that half of the
 	// restore unit survived the dump AND that the escrowed master key opens it.
 	if err := openCredentials(ctx, d, userID); err != nil {
+		return err
+	}
+	if err := openAddressBooks(ctx, d, userID, *expectAddressBook); err != nil {
 		return err
 	}
 
@@ -1071,6 +1122,50 @@ func openCredentials(ctx context.Context, d *deps, userID ulid.ULID) error {
 			"  The wrapped credentials restored but will not open — wrong escrowed master key", a.ID, err)
 	}
 	fmt.Printf("  [2/5] key store OK  account %s: sealed credentials opened with the escrowed key\n", a.ID)
+	return nil
+}
+
+// openAddressBooks opens every address book password of the user and one stored
+// card. Each kind has a key of its own (internal/addressbook), so the mail
+// account's credentials opening says nothing about them. As there, nothing it
+// recovers is printed.
+func openAddressBooks(ctx context.Context, d *deps, userID ulid.ULID, expected bool) error {
+	var (
+		accounts []store.AddressBookAccount
+		card     store.StoredCard
+		found    bool
+	)
+	if err := d.store.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
+		if accounts, err = tx.ListAddressBookAccounts(ctx); err != nil {
+			return err
+		}
+		card, found, err = tx.AnySealedCard(ctx)
+		return err
+	}); err != nil {
+		return fmt.Errorf("[2/5] ADDRESS BOOK FAILED: %w", err)
+	}
+	if expected && (len(accounts) == 0 || !found) {
+		return fmt.Errorf("[2/5] ADDRESS BOOK FAILED: %d account(s), a card: %t\n"+
+			"  This database was made with both, and they did not come back", len(accounts), found)
+	}
+	for _, a := range accounts {
+		if _, err := addressbook.OpenPassword(d.master, userID, a.ID, a.CredentialsCT); err != nil {
+			return fmt.Errorf("[2/5] ADDRESS BOOK FAILED: the password of account %s restored but will not open: %w", a.ID, err)
+		}
+	}
+	if found {
+		if _, err := addressbook.OpenCard(d.master, userID, card.ID, card.RawCT); err != nil {
+			return fmt.Errorf("[2/5] ADDRESS BOOK FAILED: card %s restored but will not open: %w", card.ID, err)
+		}
+	}
+	switch {
+	case len(accounts) == 0:
+		fmt.Printf("  [2/5] addresses --  no address books for this user; nothing sealed to open\n")
+	case !found:
+		fmt.Printf("  [2/5] addresses OK  %d password(s) opened; no cards stored, so none was tried\n", len(accounts))
+	default:
+		fmt.Printf("  [2/5] addresses OK  %d password(s) and one card (%s) opened with the escrowed key\n", len(accounts), card.ID)
+	}
 	return nil
 }
 

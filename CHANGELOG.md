@@ -24,6 +24,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **See what importing an address book would do, before it does it.** For people who run a Mailroom server: `mailroom-admin carddav-report` reads each connected address book and counts how many cards would become new contacts, link to contacts you have, or need a question answered first. It changes nothing.
 
+- **The restore drill checks address books too.** It now also opens each address book password and one stored card from the restored backup, so you know your key covers them.
+
+- **Deleted cards don't stay forever.** When a card is deleted on the address book server, Mailroom keeps its encrypted copy for 30 days and then removes it.
+
 ## [2.2.0-beta.1] — 2026-12-25
 
 **Mailroom 2.2 keeps newsletters and other bulk mail together, and fits the way you work.** Bundles show one row for each sender, and you can read a whole bundle in one scroll. You can choose your own keyboard shortcuts, and your read-receipt choice follows you to every device. This is a first test version: one-click unsubscribe, suggestions for what to bundle, and learning from your junk decisions are still to come.
