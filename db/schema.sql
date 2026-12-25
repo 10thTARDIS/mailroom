@@ -2457,7 +2457,7 @@ CREATE POLICY contacts_isolation ON app.contacts
 -- the ingest-time block (blocked) (#59).
 CREATE INDEX contacts_user_vip ON app.contacts (user_id) WHERE vip;
 CREATE INDEX contacts_user_blocked ON app.contacts (user_id) WHERE blocked;
--- The contacts merged into a contact, for Contact/get (#338, migration 00123).
+-- The contacts merged into a contact, for Contact/get (#338, migration 00124).
 CREATE INDEX contacts_user_merged ON app.contacts (user_id, merged_into) WHERE merged_into IS NOT NULL;
 
 CREATE TABLE app.contact_addresses (
@@ -2570,7 +2570,7 @@ CREATE POLICY contact_merges_isolation ON app.contact_merges
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 
--- Contact details (migration 00121, #338, ADR-066): phones, postal addresses,
+-- Contact details (migration 00122, #338, ADR-066): phones, postal addresses,
 -- links, birthday. Part of the Contact object, so a write rides with the
 -- contact's own change row; a merge moves them and records their home.
 CREATE TABLE app.contact_details (
@@ -4692,6 +4692,37 @@ CREATE POLICY learned_sender_events_isolation ON app.learned_sender_events
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 
+-- ONE-CLICK UNSUBSCRIBE REQUESTS (#390, ADR-070, migration 00121): one row for
+-- each request Mailroom sent to an address out of a message, because a person
+-- asked. Written as 'pending' before the request, so two presses can't send two;
+-- a row left 'pending' means Mailroom stopped before it could record the answer.
+-- `host`, never the address, which is often a key to the subscription.
+-- message_id has no foreign key: the record outlives the message. Not a
+-- JMAP-visible object: no change_log row.
+CREATE TABLE app.unsubscribe_requests (
+  id          app.ulid PRIMARY KEY,
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  message_id  app.ulid NOT NULL,
+  sender      text NOT NULL CHECK (length(sender) <= 320),
+  host        text NOT NULL CHECK (length(host) BETWEEN 1 AND 253),
+  outcome     text NOT NULL DEFAULT 'pending'
+              CHECK (outcome IN ('pending', 'accepted', 'refused', 'unreachable')),
+  status      integer CHECK (status BETWEEN 100 AND 999),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  answered_at timestamptz,
+  CONSTRAINT unsubscribe_requests_answered
+    CHECK ((outcome = 'pending') = (answered_at IS NULL)),
+  CONSTRAINT unsubscribe_requests_status
+    CHECK ((outcome IN ('accepted', 'refused')) = (status IS NOT NULL))
+);
+CREATE INDEX unsubscribe_requests_by_user ON app.unsubscribe_requests (user_id, created_at DESC, id DESC);
+ALTER TABLE app.unsubscribe_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.unsubscribe_requests FORCE ROW LEVEL SECURITY;
+CREATE POLICY unsubscribe_requests_isolation ON app.unsubscribe_requests
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
 -- THE EXTRACTED TEXT OF OFFICE AND ODF ATTACHMENTS (migration 00106, ADR-058 §9),
 -- sealed under the user's mail key. The search index replaces a message's whole
 -- document on every change, so the text has to be somewhere it can be put back
@@ -5499,6 +5530,10 @@ GRANT SELECT, INSERT, UPDATE ON app.learned_sender_forgotten TO mailroom_app;
 -- Learned-sorting activity events (migration 00104): written once, never changed.
 GRANT SELECT, INSERT ON app.learned_sender_events TO mailroom_app;
 
+-- One-click unsubscribe requests (migration 00121): written once; only the answer
+-- is filled in.
+GRANT SELECT, INSERT, UPDATE (outcome, status, answered_at) ON app.unsubscribe_requests TO mailroom_app;
+
 -- Extracted attachment text (migration 00106): replaced when re-extracted, deleted
 -- when the setting goes off.
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.attachment_text TO mailroom_app;
@@ -5683,7 +5718,7 @@ ALTER TABLE app.accounts
   ADD COLUMN learn_junk_mailbox_id app.ulid REFERENCES app.mailboxes(id) ON DELETE SET NULL,
   ADD COLUMN learn_not_junk_mailbox_id app.ulid REFERENCES app.mailboxes(id) ON DELETE SET NULL;
 
--- Address books (migration 00122, #338, ADR-066): the servers contact sync
+-- Address books (migration 00123, #338, ADR-066): the servers contact sync
 -- signs in to, their collections, the cards in them and the user's edits on
 -- their way out. After app.contact_details, which gains the card a detail came
 -- from.

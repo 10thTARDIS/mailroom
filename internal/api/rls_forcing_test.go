@@ -215,7 +215,11 @@ var crossUserProbedMethods = map[string]bool{
 	"ApiKey/set":       true,
 	"ApiKey/getEvents": true,
 	// The merged Activity list (ADR-053): every source it reads, for another user.
-	"Activity/list":     true,
+	"Activity/list": true,
+	// One-click unsubscribe (ADR-070): another user's message, and what they
+	// unsubscribed from.
+	"Unsubscribe/check": true,
+	"Unsubscribe/send":  true,
 	"OAuthClient/get":   true,
 	"OAuthClient/set":   true,
 	"OAuthFamily/set":   true,

@@ -133,11 +133,14 @@ var capabilityRevision = map[string]int{
 	capDevices: 2,
 	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
 	// the facts behind device and keyName (2.2.0).
-	// 3: the address_book source (2.3.0).
-	capActivity: 3,
+	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.2.0).
+	// 4: the address_book source (2.3.0).
+	capActivity: 4,
 	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
 	// AddressBookAccount and AddressBook (2.3.0).
 	capContacts: 2,
+	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.2.0).
+	capUnsubscribe: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability
@@ -371,6 +374,10 @@ var methodCapabilities = map[string]string{
 	// The merged Activity list (ADR-053, #45), read-only and session-only.
 	"Activity/list": capActivity,
 
+	// One-click unsubscribe (ADR-070), session-only.
+	"Unsubscribe/check": capUnsubscribe,
+	"Unsubscribe/send":  capUnsubscribe,
+
 	// Link analysis at render (#318, ADR-063): the findings for a message's links.
 	"Email/linkFindings": capLinkWarnings,
 
@@ -531,11 +538,8 @@ func mayCall(using map[string]bool, name string) bool {
 //   - urn:mailroom:search advertises the query SYNTAX (the operator vocabulary in
 //     searchCapability) as a `query` FilterCondition on Email/query, which is
 //     gated by urn:ietf:params:jmap:mail. There is no Search/* method to gate.
-//   - urn:mailroom:unsubscribe advertises the `unsubscribe` PROPERTY on Email,
-//     read through Email/get — likewise gated by the mail capability. Nothing
-//     here sends an unsubscribe, so there is no method for it either.
 //   - urn:mailroom:senderauth advertises the `authResults` PROPERTY on Email —
-//     the same shape again. Mailroom verifies nothing itself; it relays what the
+//     the same shape. Mailroom verifies nothing itself; it relays what the
 //     receiving servers already wrote into Authentication-Results, so there is no
 //     method to gate and nothing for a client to call.
 //
@@ -548,9 +552,8 @@ func mayCall(using map[string]bool, name string) bool {
 // TestCapabilitiesGatingNoMethodArePinned asserts this list against the real
 // tables in both directions.
 var capabilitiesGatingNoMethod = map[string]bool{
-	capSearch:      true,
-	capUnsubscribe: true,
-	capSenderAuth:  true,
+	capSearch:     true,
+	capSenderAuth: true,
 	// urn:mailroom:server (ADR-060 section 3.2) only states the server's
 	// version, for display and bug reports; there is nothing to call.
 	capServer: true,

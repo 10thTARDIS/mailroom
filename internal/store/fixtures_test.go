@@ -48,6 +48,7 @@ var appTables = []string{
 	"learned_placements", "learned_placement_gate_resets", "learned_placement_abstentions",
 	"learned_sender_trust", "learned_sender_forgotten",
 	"learned_sender_events",
+	"unsubscribe_requests",
 	"calendar_invites", "calendar_responses",
 	"nudge_dismissals", "rule_suggestion_dismissals", "area_index_state",
 	"out_of_office",
@@ -437,6 +438,11 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	// user which senders another has forgotten or trusted.
 	exec(`INSERT INTO app.learned_sender_events (id, user_id, address, kind, scope) VALUES ($1, $2, $3, 'forget', 'address')`,
 		NewULID().String(), u.ID, tag+"-event@example.net")
+
+	// One one-click unsubscribe request (#390, migration 00121): a leak would
+	// tell one user which senders another has unsubscribed from.
+	exec(`INSERT INTO app.unsubscribe_requests (id, user_id, message_id, sender, host, created_at) VALUES ($1, $2, $3, $4, 'news.example.net', now() - interval '30 days')`,
+		NewULID().String(), u.ID, u.MessageID, tag+"-list@example.net")
 
 	// One follow-up nudge dismissal (#58, migration 00064): a leak would tell
 	// one user which of another's conversations they have closed.

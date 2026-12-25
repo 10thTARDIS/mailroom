@@ -120,6 +120,7 @@ func notForKeys(why string) keyPolicy { return keyPolicy{notForKeys: true, why: 
 func deviceOnlyMethod(why string) keyPolicy { return keyPolicy{deviceOnly: true, why: why} }
 
 const (
+	whyUnsubscribe   = "an unsubscribe tells the sender the address is in use, and is for a person to confirm"
 	whyKeyManagement = "key management is session-only: a key can never create, widen or approve keys"
 	whyPrivateKeys   = "operations with your private keys are session-only"
 	whyNotOpened     = "not available to API keys in this release"
@@ -200,6 +201,11 @@ var keyPolicies = map[string]keyPolicy{
 	// refusals and anomalies (ADR-053): a key must not read the record of its
 	// own detection or when the person signed in.
 	"Activity/list": sessionOnly("the activity list records what keys and other sessions did, and is for the person"),
+
+	// One-click unsubscribe (ADR-070): a request to a stranger's server, which
+	// tells them the address is in use, is sent for a person who confirmed it.
+	"Unsubscribe/check": sessionOnly(whyUnsubscribe),
+	"Unsubscribe/send":  sessionOnly(whyUnsubscribe),
 
 	// OAuth clients and token families (ADR-050): managing what may connect to
 	// the account is a person's, never a key's.

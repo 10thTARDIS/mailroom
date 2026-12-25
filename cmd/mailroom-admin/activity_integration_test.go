@@ -44,12 +44,22 @@ func seedAdminActivity(t *testing.T, super *pgxpool.Pool, tag string) adminActiv
 		// The placement entry reads the batch's SUMMARY row (ADR-053 amendment).
 		{"placement.backfill.move", "PlacementBackfillSummary", store.NewULID().String()},
 		{store.RuleApplyAction, store.RuleApplyObjectType, s.ruleID},
+		{store.LearnedSenderForget, store.LearnedSenderObjectType, store.NewULID().String()},
+		{store.DeviceAuditSignIn, store.DeviceAuditObjectType, store.NewULID().String()},
 	} {
 		exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id, detail) VALUES ($1,'user',$2,$3,$4,'{"changed":3}')`, s.user, a[0], a[1], a[2])
 	}
 	exec(`INSERT INTO app.rules (id, user_id, name, conditions, actions) VALUES ($1,$2,$3,'{}','[]')`, s.ruleID, s.user, "rule-"+tag)
 	exec(`INSERT INTO app.pgp_decrypt_audit (id, user_id, message_id, purpose, outcome, key_fingerprint) VALUES ($1,$2,$3,'body','decrypted','AABBCCDD11223344')`,
 		store.NewULID().String(), s.user, store.NewULID().String())
+	exec(`INSERT INTO app.unsubscribe_requests (id, user_id, message_id, sender, host) VALUES ($1,$2,$3,'news@example.net','u.example.net')`,
+		store.NewULID().String(), s.user, store.NewULID().String())
+	account, book := store.NewULID().String(), store.NewULID().String()
+	exec(`INSERT INTO app.address_book_accounts (id, user_id, name, server_url, username, credentials_ct, credentials_dek)
+	      VALUES ($1,$2,'Family','https://dav.example.net/','ann','x',$3)`, account, s.user, store.NewULID().String())
+	exec(`INSERT INTO app.address_books (id, user_id, account_id, href, name) VALUES ($1,$2,$3,'/b/','Family')`, book, s.user, account)
+	exec(`INSERT INTO app.contact_intents (id, user_id, book_id, op, idempotency_key, state, dead_reason, applied_at)
+	      VALUES ($1,$2,$3,'create','k','dead','refused',now())`, store.NewULID().String(), s.user, book)
 	sid := store.NewULID().String()
 	sh := sha256.Sum256([]byte("s-" + sid))
 	exec(`INSERT INTO app.sessions (id, user_id, token_hash, user_agent, revoked_at, revoked_reason) VALUES ($1,$2,$3,'Mozilla/5.0 Firefox/130.0 raw-ua-'||$4,now(),'signed_out')`,
@@ -135,8 +145,8 @@ func TestActivityCommand(t *testing.T) {
 	// Exact counts for one user through the same counter.
 	counts, oldest := map[string]int{}, map[string]*time.Time{}
 	n, capped, err := countUserActivity(ctx, h.store, uid, activityOptions{Since: since, Cap: 1000}, counts, oldest)
-	if err != nil || capped || n != 8 {
-		t.Errorf("countUserActivity = %d, capped %v, %v; want 8 uncapped", n, capped, err)
+	if err != nil || capped || n != 12 {
+		t.Errorf("countUserActivity = %d, capped %v, %v; want 12 uncapped", n, capped, err)
 	}
 	for _, k := range activityKindsInOrder {
 		if counts[k] != 1 {

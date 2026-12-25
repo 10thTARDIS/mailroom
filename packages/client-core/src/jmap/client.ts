@@ -43,6 +43,8 @@ import type {
   DeletedCard,
   LostEdit,
   AddressBookSignIn,
+  UnsubscribeCheck,
+  UnsubscribeSendResult,
   PendingAction,
   SuppressedRefusal,
   Area,
@@ -109,7 +111,7 @@ import type {
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SERVER_FILTERS, CAP_TRIAGE, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
   ContactMergeResult,
@@ -366,6 +368,9 @@ const INLINE_IMAGE_TYPES = new Set([
   "image/tiff",
   "image/heic",
 ]);
+
+/** Errors of Unsubscribe/send that come before the request is made. */
+const UNSUBSCRIBE_NOT_SENT = new Set(["notFound", "invalidArguments", "accountNotFound", "forbidden", "unknownMethod"]);
 
 export class JmapClient {
   private readonly sessionUrl: string;
@@ -1787,6 +1792,53 @@ export class JmapClient {
       if (!r || r.error || !r.value) return null;
       const v = r.value as unknown as Partial<ActivityPage>;
       return { list: v.list ?? [], next: v.next ?? null, limit: v.limit ?? 0, covers: v.covers ?? {} };
+    } catch {
+      return null;
+    }
+  }
+
+  // -- One-click unsubscribe (ADR-070) ------------------------------------------
+  //
+  // CAP_UNSUBSCRIBE is in MAILROOM_USING; the methods came with its revision 2.
+
+  private unsubscribeRevision(): number {
+    const cap = this.session?.capabilities[CAP_UNSUBSCRIBE] as { revision?: number } | undefined;
+    return cap?.revision ?? 0;
+  }
+
+  /** Whether one-click can be offered for a message. Null when it can't be asked. */
+  async unsubscribeCheck(emailId: Id): Promise<UnsubscribeCheck | null> {
+    if (this.unsubscribeRevision() < 2) return null;
+    try {
+      const [r] = await this.request([
+        { name: "Unsubscribe/check", args: { accountId: this.accountId, emailId }, id: "u" },
+      ]);
+      if (!r || r.error || !r.value) return null;
+      return r.value as unknown as UnsubscribeCheck;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Sends the one request. Call it only after the person confirmed the sender and
+   * `host`. `lastRequestId` is the earlier request they were told about, to send
+   * again within a day. Null means it is NOT KNOWN whether a request was made: the
+   * answer to the call was lost, so a caller must not say that nothing was sent.
+   */
+  async unsubscribeSend(emailId: Id, host: string, lastRequestId?: Id): Promise<UnsubscribeSendResult | null> {
+    try {
+      const [r] = await this.request([
+        {
+          name: "Unsubscribe/send",
+          args: { accountId: this.accountId, emailId, host, ...(lastRequestId ? { lastRequestId } : {}) },
+          id: "u",
+        },
+      ]);
+      // Refused before anything could be sent.
+      if (r?.error && UNSUBSCRIBE_NOT_SENT.has(r.error.type)) return { sent: false, reason: r.error.type, request: null };
+      if (!r || r.error || !r.value) return null;
+      return r.value as unknown as UnsubscribeSendResult;
     } catch {
       return null;
     }

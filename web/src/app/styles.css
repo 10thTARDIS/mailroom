@@ -2131,6 +2131,8 @@ li.ProseMirror-selectednode::after {
   background: var(--bg-sunken);
 }
 .unsubscribe-confirm .field-hint { flex: 1 1 100%; margin: 0; }
+.unsubscribe-oneclick { flex: 1 1 100%; min-width: 0; }
+.unsubscribe-oneclick p { margin: 0 0 8px; overflow-wrap: anywhere; }
 /* A checkbox and its label on one line: the label belongs BESIDE the box, not above
    it, or the pairing is ambiguous when several sit in a column. */
 .field-inline { display: flex; align-items: center; gap: 8px; }
