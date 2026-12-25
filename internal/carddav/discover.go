@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package carddav
+
+import (
+	"context"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+// Book is one address book on the server.
+type Book struct {
+	// URL is the whole address, host included, as the server wrote its path.
+	URL string
+	// Name may be "".
+	Name string
+	// ReadOnly: the server said the user may not write to it. A server that
+	// says nothing is taken to allow it, and a refused write says so later.
+	ReadOnly bool
+}
+
+// Discovery is what a server offers a user.
+type Discovery struct {
+	// Home is where the address books live.
+	Home  string
+	Books []Book
+}
+
+// Discover finds the user's address books from a host name or an address in any
+// of the forms providers publish (RFC 6764): the address itself, the domain's
+// DNS records, then /.well-known/carddav. A refused password, a host to agree to
+// and a private address end it at once: another place to look would only hide
+// what the user has to act on.
+func (c *Client) Discover(ctx context.Context) (Discovery, error) {
+	// The last thing that went wrong while reaching a place, told only when no
+	// place worked.
+	var failed error
+	for _, find := range []func(context.Context) *url.URL{c.typedPath, c.fromDNS, c.wellKnown, c.root} {
+		u := find(ctx)
+		if u == nil {
+			continue
+		}
+		d, err := c.discoverAt(ctx, u)
+		if err == nil {
+			return d, nil
+		}
+		if stops(err) {
+			return Discovery{}, err
+		}
+		if !errors.Is(err, ErrNotFound) {
+			failed = err
+		}
+	}
+	if failed != nil {
+		return Discovery{}, failed
+	}
+	return Discovery{}, ErrNotFound
+}
+
+func stops(err error) bool {
+	var host *HostError
+	return errors.As(err, &host) || errors.Is(err, ErrPassword) || errors.Is(err, ErrAuthMethod) ||
+		errors.Is(err, ErrPrivateAddress) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
+func (c *Client) typedPath(context.Context) *url.URL {
+	if c.server.Path == "/" {
+		return nil
+	}
+	return c.server
+}
+
+func (c *Client) at(path string) *url.URL {
+	return &url.URL{Scheme: "https", Host: c.server.Host, Path: path}
+}
+
+func (c *Client) wellKnown(context.Context) *url.URL { return c.at("/.well-known/carddav") }
+func (c *Client) root(context.Context) *url.URL      { return c.at("/") }
+
+// fromDNS reads the domain's _carddavs records. A typed port means the user
+// named the service itself. No record is the ordinary case.
+func (c *Client) fromDNS(ctx context.Context) *url.URL {
+	host := c.server.Hostname()
+	if c.server.Port() != "" || net.ParseIP(host) != nil {
+		return nil
+	}
+	_, srvs, err := c.t.dns.LookupSRV(ctx, "carddavs", "tcp", host)
+	if err != nil || len(srvs) == 0 {
+		return nil
+	}
+	target := canonicalHost(srvs[0].Target) // sorted by priority
+	if target == "" {
+		return nil // "." means the service is not offered (RFC 2782)
+	}
+	u := &url.URL{Scheme: "https", Host: target, Path: "/.well-known/carddav"}
+	if srvs[0].Port != 443 {
+		u.Host = net.JoinHostPort(target, strconv.Itoa(int(srvs[0].Port)))
+	}
+	txts, _ := c.t.dns.LookupTXT(ctx, "_carddavs._tcp."+host)
+	for _, txt := range txts {
+		if p, ok := strings.CutPrefix(txt, "path="); ok && strings.HasPrefix(p, "/") {
+			u.Path = p
+		}
+	}
+	return u
+}
+
+const findBody = `<?xml version="1.0" encoding="utf-8"?>
+<propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><prop><resourcetype/><current-user-principal/><C:addressbook-home-set/></prop></propfind>`
+
+const listBody = `<?xml version="1.0" encoding="utf-8"?>
+<propfind xmlns="DAV:"><prop><resourcetype/><displayname/><current-user-privilege-set/></prop></propfind>`
+
+// discoverAt looks for the home set at u, through the user's principal when u
+// itself does not name it. u may also be an address book.
+func (c *Client) discoverAt(ctx context.Context, u *url.URL) (Discovery, error) {
+	ms, at, err := c.propfind(ctx, u, "0", findBody)
+	if err != nil {
+		return Discovery{}, err
+	}
+	homes, principal, isBook := places(ms)
+	if len(homes) == 0 && !isBook && principal != "" {
+		p, err := at.Parse(principal)
+		if err != nil {
+			return Discovery{}, fmt.Errorf("%w: a principal that is not an address", ErrResponse)
+		}
+		if ms, at, err = c.propfind(ctx, p, "0", findBody); err != nil {
+			return Discovery{}, err
+		}
+		homes, _, _ = places(ms)
+	}
+	if isBook && len(homes) == 0 {
+		books, err := c.books(ctx, at, "0")
+		return Discovery{Home: at.String(), Books: books}, err
+	}
+	var d Discovery
+	for _, h := range homes {
+		home, err := at.Parse(h)
+		if err != nil {
+			return Discovery{}, fmt.Errorf("%w: a home that is not an address", ErrResponse)
+		}
+		books, err := c.books(ctx, home, "1")
+		if err != nil {
+			return Discovery{}, err
+		}
+		if d.Home == "" {
+			d.Home = home.String()
+		}
+		d.Books = append(d.Books, books...)
+	}
+	if d.Home == "" {
+		return Discovery{}, ErrNotFound
+	}
+	return d, nil
+}
+
+func places(ms *multistatus) (homes []string, principal string, isBook bool) {
+	for _, r := range ms.Responses {
+		p := r.ok()
+		for _, h := range p.HomeSet.List {
+			if h = strings.TrimSpace(h); h != "" {
+				homes = append(homes, h)
+			}
+		}
+		if principal == "" && len(p.Principal.List) > 0 {
+			principal = strings.TrimSpace(p.Principal.List[0])
+		}
+		isBook = isBook || p.Type.AddressBook != nil
+	}
+	return homes, principal, isBook
+}
+
+// books lists the address books at u: itself at depth 0, inside it at depth 1.
+func (c *Client) books(ctx context.Context, u *url.URL, depth string) ([]Book, error) {
+	ms, at, err := c.propfind(ctx, u, depth, listBody)
+	if err != nil {
+		return nil, err
+	}
+	var out []Book
+	for _, r := range ms.Responses {
+		p := r.ok()
+		if p.Type.AddressBook == nil {
+			continue
+		}
+		b, err := at.Parse(strings.TrimSpace(r.Href))
+		if err != nil || b.Scheme != "https" || b.User != nil {
+			return nil, fmt.Errorf("%w: an address book that is not an address", ErrResponse)
+		}
+		// Asked about now, while the user is here, not at the first sync.
+		if !c.mayContact(b) {
+			return nil, &HostError{Host: hostLabel(b)}
+		}
+		if len(out) == maxBooksInAList {
+			return nil, fmt.Errorf("%w: more than %d address books", ErrResponse, maxBooksInAList)
+		}
+		out = append(out, Book{URL: b.String(), Name: strings.TrimSpace(p.DisplayName), ReadOnly: p.readOnly()})
+	}
+	return out, nil
+}
+
+func (c *Client) propfind(ctx context.Context, u *url.URL, depth, body string) (*multistatus, *url.URL, error) {
+	resp, err := c.do(ctx, "PROPFIND", u, map[string]string{"Depth": depth, "Content-Type": contentTypeXML}, []byte(body))
+	if err != nil {
+		return nil, nil, err
+	}
+	switch resp.status {
+	case http.StatusMultiStatus:
+	case http.StatusNotFound, http.StatusGone, http.StatusMethodNotAllowed, http.StatusNotImplemented, http.StatusOK:
+		// 200 is a web page: not a CardDAV address.
+		return nil, nil, ErrNotFound
+	default:
+		return nil, nil, &StatusError{Method: "PROPFIND", Status: resp.status}
+	}
+	var ms multistatus
+	if err := xml.Unmarshal(resp.body, &ms); err != nil {
+		// The parser's message can quote the answer; it stays out.
+		return nil, nil, ErrResponse
+	}
+	return &ms, resp.url, nil
+}
+
+type multistatus struct {
+	XMLName   xml.Name      `xml:"DAV: multistatus"`
+	Responses []davResponse `xml:"DAV: response"`
+}
+
+type davResponse struct {
+	Href     string `xml:"DAV: href"`
+	Propstat []struct {
+		Status string  `xml:"DAV: status"`
+		Prop   davProp `xml:"DAV: prop"`
+	} `xml:"DAV: propstat"`
+}
+
+// ok is the properties the server answered with 200.
+func (r davResponse) ok() davProp {
+	for _, ps := range r.Propstat {
+		if f := strings.Fields(ps.Status); len(f) >= 2 && f[1] == "200" {
+			return ps.Prop
+		}
+	}
+	return davProp{}
+}
+
+type hrefs struct {
+	List []string `xml:"DAV: href"`
+}
+
+type davProp struct {
+	DisplayName string `xml:"DAV: displayname"`
+	// Nested rather than "a>b": that form gives both elements one namespace,
+	// and a home set's href is in another.
+	Principal hrefs `xml:"DAV: current-user-principal"`
+	HomeSet   hrefs `xml:"urn:ietf:params:xml:ns:carddav addressbook-home-set"`
+	Type      struct {
+		AddressBook *struct{} `xml:"urn:ietf:params:xml:ns:carddav addressbook"`
+	} `xml:"DAV: resourcetype"`
+	Privileges *struct {
+		List []struct {
+			Names []struct{ XMLName xml.Name } `xml:",any"`
+		} `xml:"DAV: privilege"`
+	} `xml:"DAV: current-user-privilege-set"`
+}
+
+func (p davProp) readOnly() bool {
+	if p.Privileges == nil {
+		return false
+	}
+	for _, pr := range p.Privileges.List {
+		for _, n := range pr.Names {
+			switch n.XMLName.Local {
+			case "all", "write", "write-content", "bind":
+				return false
+			}
+		}
+	}
+	return true
+}
