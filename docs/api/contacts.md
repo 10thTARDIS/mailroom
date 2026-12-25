@@ -685,6 +685,25 @@ read-only or not syncing.
 
 **Who may call it**: a person.
 
+### AddressBook/detachCard
+
+Takes a card from a contact it does not belong to, and makes a new contact for
+it, saved and with the card's name and details. From the first contact goes what
+came from the card: its details, its name, and its email addresses unless there
+is mail with them. Nothing is sent to the server. `Contact/merge` then joins the
+new contact with the right one, if there is one.
+
+**Arguments**: `accountId` and `cardId` (Id: an `id` in the contact's `cards`).
+
+**Response**: `accountId`, `cardId` and `contactId` (Id: the new contact).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and
+`stateMismatch`: the card is gone or its address book is not syncing, a change is
+still on its way to it, or the contact would have neither an address nor another
+card left.
+
+**Who may call it**: a person.
+
 ### AddressBook/deletedCards
 
 The cards deleted from any of the person's address books, on a device or with

@@ -10,10 +10,11 @@ import type { JSX } from "react";
 
 import { cleanContactText, contactLabel } from "@mailroom/client-core/mail";
 import type { AddressBook, Contact, JmapClient } from "@mailroom/client-core/jmap";
+import { navigate } from "../../routing";
 import { t } from "../../i18n";
 import { ConfirmDialog } from "../desk/ConfirmDialog";
 
-export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook" | "deleteCard">;
+export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook" | "deleteCard" | "detachCard">;
 
 const bookName = (b: AddressBook | undefined): string => cleanContactText(b?.name ?? "") || t("addressBooks.unnamed");
 
@@ -32,6 +33,7 @@ export function ContactBooks({
   const [books, setBooks] = useState<AddressBook[]>([]);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<{ id: string; book: string } | null>(null);
+  const [detaching, setDetaching] = useState<{ id: string; book: string } | null>(null);
   const [target, setTarget] = useState("");
   const [without, setWithout] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -83,6 +85,23 @@ export function ContactBooks({
     onChanged();
   };
 
+  const name = contactLabel(c) || t("contacts.noName");
+  const detach = async (): Promise<void> => {
+    if (!detaching) return;
+    setBusy(true);
+    setError(null);
+    const r = await api.detachCard(detaching.id);
+    setBusy(false);
+    if ("error" in r) {
+      setError(r.error === "stateMismatch" ? t("contacts.books.detach.cant", { name }) : t("addressBooks.failed.other"));
+      return;
+    }
+    setDetaching(null);
+    onMessage(t("contacts.books.detach.done"));
+    onChanged();
+    navigate({ page: "contacts", id: r.contactId });
+  };
+
   return (
     <section className="contact-section" aria-labelledby={headingId}>
       <h2 id={headingId} className="contact-section-heading">
@@ -114,6 +133,22 @@ export function ContactBooks({
                     </button>
                   </>
                 ) : null}
+                {cardId !== null && !k.isDeleting && from?.syncEnabled ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="link-button"
+                      aria-label={t("contacts.books.detachFrom", { book })}
+                      onClick={() => {
+                        setError(null);
+                        setDetaching({ id: cardId, book });
+                      }}
+                    >
+                      {t("contacts.books.detach")}
+                    </button>
+                  </>
+                ) : null}
               </li>
             );
           })}
@@ -142,6 +177,22 @@ export function ContactBooks({
           busy={busy}
           onConfirm={() => void remove()}
           onCancel={() => setDeleting(null)}
+        >
+          {error ? (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
+      {detaching ? (
+        <ConfirmDialog
+          title={t("contacts.books.detach.title", { book: detaching.book })}
+          body={t("contacts.books.detach.body", { name })}
+          confirmLabel={t("contacts.books.detach.confirm")}
+          busy={busy}
+          onConfirm={() => void detach()}
+          onCancel={() => setDetaching(null)}
         >
           {error ? (
             <p className="field-error" role="alert">

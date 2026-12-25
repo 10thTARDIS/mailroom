@@ -2706,6 +2706,43 @@
         ],
         "additionalProperties": true
       }
+    },
+    "AddressBook/detachCard": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cardId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "cardId",
+          "contactId"
+        ],
+        "additionalProperties": true
+      }
     }
   }
 }

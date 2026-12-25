@@ -22,6 +22,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Put a contact in your phone's address book.** A contact's page has **Add to address book…**. You choose the address book and which email addresses go, and the contact is on your phone within about a minute, with its phone numbers and other details. Nobody is added unless you do it. **Delete…** next to the address book takes them out again, on your phone too, and keeps them in Mailroom. If the card was changed on your phone in the meantime, Mailroom asks you again first.
 
+- **Correct a wrong match.** When an entry from your address book ended up with the wrong contact, **Not this person…** on that contact's page gives it a contact of its own and takes back the name, details and addresses that came with it.
+
 - **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
 
 ### For administrators

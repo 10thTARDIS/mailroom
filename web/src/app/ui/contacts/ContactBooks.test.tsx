@@ -28,6 +28,7 @@ const api = {
   addressBooks: vi.fn(async () => ({ accounts: [], books })),
   addToAddressBook: vi.fn(async (): Promise<string | null> => null),
   deleteCard: vi.fn(async (): Promise<string | null> => null),
+  detachCard: vi.fn(async (): Promise<{ contactId: string } | { error: string }> => ({ contactId: "N" })),
 };
 const onMessage = vi.fn();
 const onChanged = vi.fn();
@@ -81,7 +82,7 @@ describe("the address books of a contact", () => {
       book("4", { syncEnabled: false }),
     ]);
     // A card Mailroom can't edit can still be deleted. One in a read-only address book can't.
-    expect([...document.body.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Delete from Book 1"]);
+    expect([...document.body.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Delete from Book 1", "Not this person in Book 1", "Not this person in Book 2"]);
     expect(text()).toContain("Being deleted from Book 3");
     await click("Delete…");
     expect(text()).toContain("Delete Ada from Book 1?");
@@ -95,6 +96,25 @@ describe("the address books of a contact", () => {
     expect(api.deleteCard.mock.calls).toEqual([["K1"], ["K1"]]);
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(button("Delete")).toBeUndefined();
+  });
+
+  it("give an entry that is someone else a contact of its own, and go there", async () => {
+    await show({ ...ada, cards: [{ id: "K1", addressBookId: "1", isReadOnly: false, isDeleting: false }] }, [book("1")]);
+    await click("Not this person…");
+    expect(text()).toContain("Is the entry in Book 1 someone else?");
+    expect(text()).toContain("stay with Ada.");
+    expect(api.detachCard).not.toHaveBeenCalled();
+    expect(await axeViolations()).toEqual([]);
+    api.detachCard.mockResolvedValueOnce({ error: "stateMismatch" });
+    await click("Make a separate contact");
+    expect(document.body.querySelector("[role=alert]")?.textContent).toContain("Ada may have nothing else");
+    expect(onChanged).not.toHaveBeenCalled();
+    await click("Make a separate contact");
+    expect(api.detachCard.mock.calls).toEqual([["K1"], ["K1"]]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(onMessage.mock.calls).toEqual([[expect.stringContaining("This is the separate contact.")]]);
+    expect(window.location.hash).toBe("#/contacts/N");
+    expect(button("Make a separate contact")).toBeUndefined();
   });
 
   it("send only the addresses that are left checked", async () => {

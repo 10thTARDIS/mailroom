@@ -1683,6 +1683,17 @@ export class JmapClient {
     }
   }
 
+  /** Takes a card from a contact it does not belong to. Returns the new contact
+   * made for it, else the error type. */
+  async detachCard(cardId: Id): Promise<{ contactId: Id } | { error: string }> {
+    try {
+      const { contactId } = await this.call<{ contactId: Id }>("AddressBook/detachCard", { accountId: this.accountId, cardId });
+      return { contactId };
+    } catch (e) {
+      return { error: e instanceof JmapMethodError ? e.type : "serverFail" };
+    }
+  }
+
   /** The cards deleted last from any address book, and how many are kept; null
    * when that can't be read. */
   async deletedCards(limit = 20): Promise<{ cards: DeletedCard[]; total: number } | null> {

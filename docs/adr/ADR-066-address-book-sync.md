@@ -68,6 +68,8 @@ By email address only, compared as `contact_addresses` compares them. Never by n
 - With no name typed by the user, the contact takes the card's, in place of one learned from mail. A detail the contact already has is not repeated, and one a contact can't hold stays in the card and is counted.
 - Linking marks the contact saved, and remembers whether it was saved before (section 4 needs it).
 
+*Added on 2026-12-25 while building it.* A match that turns out wrong is taken back with "Not this person…" on the contact's page. The card gets a contact of its own, and with it go the name, the details and the addresses that came from the card. An address that mail has come from or gone to stays where it is. The user merges the new contact with the right one, if there is one, so no second way of choosing a contact is needed. It is refused while an edit is on its way to the card, because that edit was meant for the other person, and when the contact would have nothing left.
+
 ### 3. Conflicts
 
 A local edit is an intent on named fields ("the name is now X", "phone 2 is removed"), never "the card is now this". It mirrors spec §4a.

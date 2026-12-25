@@ -83,6 +83,7 @@ export function useContactsApi(): ContactsApi {
       addressBooks: () => client.addressBooks(),
       addToAddressBook: (book, contact, addresses) => client.addToAddressBook(book, contact, addresses),
       deleteCard: (card) => client.deleteCard(card),
+      detachCard: (card) => client.detachCard(card),
       lostEdits: (id, limit) => client.lostEdits(id, limit),
       applyLostEdit: (id) => client.applyLostEdit(id),
       dismissLostEdit: (id) => client.dismissLostEdit(id),

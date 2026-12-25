@@ -28,6 +28,8 @@ type StoredCard struct {
 	// RawCT is not in a list of cards, nor is Book.
 	RawCT []byte
 	Book  ulid.ULID
+	// ReadOnly is read by LockCard and ReadStoredCard only.
+	ReadOnly bool
 }
 
 // AddressBookSync is where the last sync of a book left off.
@@ -85,9 +87,9 @@ func (tx *UserTx) readCard(ctx context.Context, id ulid.ULID, lock string) (c St
 	var contact *string
 	var book string
 	err = tx.tx.QueryRow(ctx, `
-		SELECT book_id, href, uid, etag, state, contact_id, raw_ct FROM app.address_book_cards
+		SELECT book_id, href, uid, etag, state, contact_id, raw_ct, read_only FROM app.address_book_cards
 		 WHERE user_id = $1 AND id = $2 AND state <> 'removed'`+lock, tx.userID.String(), id.String()).
-		Scan(&book, &c.URL, &c.UID, &c.ETag, &c.State, &contact, &c.RawCT)
+		Scan(&book, &c.URL, &c.UID, &c.ETag, &c.State, &contact, &c.RawCT, &c.ReadOnly)
 	if isNoRows(err) {
 		return c, false, nil
 	}

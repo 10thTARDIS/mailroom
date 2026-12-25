@@ -110,3 +110,24 @@ func (a *API) addressBookAnswer(ctx context.Context, userID ulid.ULID, rawArgs j
 	}
 	return mustMarshal(map[string]any{"accountId": userID.String(), "cardId": args.CardID, "contactId": contact.String()}), nil
 }
+
+// addressBookDetachCard is AddressBook/detachCard (#341): the card is not this
+// contact's.
+func (a *API) addressBookDetachCard(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	card, mErr := cardIDArg(userID, rawArgs)
+	if mErr != nil {
+		return nil, mErr
+	}
+	cant := &MethodError{Type: errStateMismatch, Description: store.ErrCantDetachCard.Error()}
+	if a.addressBooks == nil {
+		return nil, cant
+	}
+	contact, err := a.addressBooks.Detach(ctx, a.store, userID, card)
+	switch {
+	case errors.Is(err, store.ErrCantDetachCard), errors.Is(err, store.ErrCardMatchStale):
+		return nil, cant
+	case err != nil:
+		return nil, contactWriteError(err)
+	}
+	return mustMarshal(map[string]any{"accountId": userID.String(), "cardId": card.String(), "contactId": contact.String()}), nil
+}
