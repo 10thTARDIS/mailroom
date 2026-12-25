@@ -24,6 +24,10 @@ func (tx *UserTx) moveCardsForMerge(ctx context.Context, into, from ulid.ULID) e
 		tx.userID.String(), into.String(), from.String()); err != nil {
 		return fmt.Errorf("store: merge address book cards: %w", err)
 	}
+	if _, err := tx.tx.Exec(ctx, `UPDATE app.address_book_cards SET removed_from = $2 WHERE user_id = $1 AND removed_from = $3`,
+		tx.userID.String(), into.String(), from.String()); err != nil {
+		return fmt.Errorf("store: merge deleted cards: %w", err)
+	}
 	if _, err := tx.tx.Exec(ctx, `
 		UPDATE app.contact_intents SET contact_id = $2
 		 WHERE user_id = $1 AND contact_id = $3`,

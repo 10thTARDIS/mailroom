@@ -254,6 +254,8 @@ var keyPolicies = map[string]keyPolicy{
 	"AddressBook/answer":          sessionOnly(whyCredentials),
 	"AddressBook/addContact":      sessionOnly(whyCredentials),
 	"AddressBook/deleteCard":      sessionOnly(whyCredentials),
+	"AddressBook/deletedCards":    sessionOnly(whyCredentials),
+	"AddressBook/putBackCard":     sessionOnly(whyCredentials),
 	"AddressBook/lostEdits":       sessionOnly(whyCredentials),
 	"AddressBook/applyLostEdit":   sessionOnly(whyCredentials),
 	"AddressBook/dismissLostEdit": sessionOnly(whyCredentials),

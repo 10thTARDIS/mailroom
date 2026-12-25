@@ -685,6 +685,38 @@ read-only or not syncing.
 
 **Who may call it**: a person.
 
+### AddressBook/deletedCards
+
+The cards deleted from any of the person's address books, on a device or with
+`AddressBook/deleteCard`, newest first. Mailroom keeps them for 30 days.
+
+**Arguments**: `accountId` and `limit` (UnsignedInt, 20 by default and at most
+50).
+
+**Response**: `accountId`, `list` (DeletedCard[]) and `total` (UnsignedInt: all
+there are).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person.
+
+### AddressBook/putBackCard
+
+Writes a deleted card to its address book again, exactly as it was, within about a
+minute. It goes back to the contact it was linked to. When that contact is gone or
+has another card there by now, the card is matched as a new one is. When the
+server doesn't take it, it stays in the list, and `AddressBook/lostEdits` says why
+with `op` `putBack`.
+
+**Arguments**: `accountId` and `cardId` (Id, required).
+
+**Response**: `accountId` and `cardId`.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and
+`stateMismatch`: `canPutBack` is false by now, or the card is no longer kept.
+
+**Who may call it**: a person.
+
 ### AddressBook/lostEdits
 
 The edits of contacts that did not reach their address book card, newest first.
@@ -826,12 +858,26 @@ Since revision 2.
 | `contactIds` | Id[] | The contacts that have one of them. It can be empty when they changed since. |
 | `hasOtherCard` | Boolean | There is one such contact, and another card of this address book is already linked to it. |
 
+### DeletedCard
+
+Since revision 2.
+
+| Property | Type | Description |
+|---|---|---|
+| `cardId` | Id | |
+| `addressBookId` | Id | |
+| `name` | String | The card's name; may be empty. |
+| `addresses` | String[] | The card's email addresses. |
+| `deletedAt` | UTCDate | When Mailroom learned that it was deleted. |
+| `canPutBack` | Boolean | Its address book syncs and can be written to, and the card isn't on its way back yet. |
+| `isOnItsWay` | Boolean | It is on its way back. |
+
 ### LostEdit
 
 | Property | Type | Description |
 |---|---|---|
 | `id` | Id | |
-| `op` | String | `update`: an edit of a card. `add`: the contact was not added to the address book; `name` is `null` and `details` is empty. `delete`: the card is still there; likewise. |
+| `op` | String | `update`: an edit of a card. `add`: the contact was not added to the address book; `name` is `null` and `details` is empty. `delete`: the card is still there; likewise. `putBack`: a deleted card is not back; likewise. |
 | `addressBookId` | Id | |
 | `contactId` | Id\|null | `null` when the contact is gone. |
 | `reason` | String | Why: `changedThere` (the address book had changed the same thing, and that version stayed), `deletedThere` (the card is gone), `refused` (the server did not allow it), `readOnly` (the card can't be changed safely), `cantHold` (a card can't hold the value) or `trouble` (the server failed five times). More may be added. |

@@ -11,6 +11,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -249,6 +250,32 @@ func TestLiveAddressBookSync(t *testing.T) {
 		t.Errorf("the deleted card on the server: %d", resp.StatusCode)
 	}
 	is("deleted there only", "eve@people.example", "Eve Dahl|t|phone +47 9")
+
+	// Put back, as it was and to the same contact.
+	raw, mErr := h.api.addressBookDeletedCards(ctx, a.UserID, json.RawMessage(`{}`))
+	var gone struct {
+		List []struct{ CardID, Name string }
+	}
+	if err := json.Unmarshal(raw, &gone); mErr != nil || err != nil || len(gone.List) == 0 || gone.List[0].Name != "Eve Dahl" {
+		t.Fatalf("deleted cards: %s, %+v, %v", raw, mErr, err)
+	}
+	call(t, h.api.addressBookPutBackCard, a.UserID, map[string]any{"cardId": gone.List[0].CardID})
+	pass()
+	if c := cards(); len(c) != 1 || c[0].(map[string]any)["id"] == nil {
+		t.Fatalf("put back: %v", c)
+	}
+	if err := h.super.QueryRow(ctx, `SELECT href FROM app.address_book_cards WHERE contact_id = $1`, eve).Scan(&href); err != nil {
+		t.Fatal(err)
+	}
+	if back := phone("GET", href[strings.LastIndex(href, "/")+1:]); back != card {
+		t.Errorf("put back as\n%s\nwas\n%s", back, card)
+	}
+	is("put back", "eve@people.example", "Eve Dahl|t|phone +47 9")
+	before = rows()
+	pass()
+	if n := rows(); n != before {
+		t.Errorf("the card that was put back came as %d change rows", n-before)
+	}
 
 	// Disconnect, taking the import away.
 	call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"destroy": []string{created["id"].(string)}, "removeImported": true})

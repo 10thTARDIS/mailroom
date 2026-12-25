@@ -5763,6 +5763,8 @@ CREATE TABLE app.address_book_cards (
   -- the home contact this link was merged in from, as on contact_addresses.
   merged_from_contact app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
   removed_at    timestamptz,
+  -- the contact it was linked to until then, for putting it back.
+  removed_from  app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
   linked_at     timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now(),

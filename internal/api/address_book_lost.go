@@ -84,6 +84,9 @@ func (a *API) lostEditObject(e store.LostEdit) map[string]any {
 	op := "update"
 	if e.Add {
 		op = "add"
+		if e.Card != (ulid.ULID{}) {
+			op = "putBack"
+		}
 	}
 	if e.Delete {
 		op = "delete"

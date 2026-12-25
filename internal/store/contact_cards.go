@@ -88,6 +88,8 @@ type NewCardRequest struct {
 	Contact  *ulid.ULID // nil when it was deleted since
 	// Addresses are those the user chose.
 	Addresses []string
+	// Card is a deleted card to put back as it was, or nil.
+	Card *ulid.ULID
 }
 
 type newCardPayload struct {
@@ -147,15 +149,22 @@ func (tx *UserTx) AddToAddressBook(ctx context.Context, book, contact ulid.ULID,
 	})
 }
 
-const newCardRequests = `SELECT id, attempts, contact_id, payload FROM app.contact_intents
+const newCardRequests = `SELECT id, attempts, contact_id, card_id, payload FROM app.contact_intents
 	 WHERE user_id = $1 AND book_id = $2 AND op = 'create' AND state IN ('pending', 'inflight')`
 
 func scanNewCardRequest(r pgx.Row) (n NewCardRequest, err error) {
 	var id string
-	var contact *string
+	var contact, card *string
 	var payload []byte
-	if err = r.Scan(&id, &n.Attempts, &contact, &payload); err != nil {
+	if err = r.Scan(&id, &n.Attempts, &contact, &card, &payload); err != nil {
 		return n, err
+	}
+	if card != nil {
+		k, err := ulid.Parse(*card)
+		if err != nil {
+			return n, err
+		}
+		n.Card = &k
 	}
 	if n.ID, err = ulid.Parse(id); err != nil {
 		return n, err
@@ -362,7 +371,7 @@ func (tx *UserTx) LetCardGo(ctx context.Context, c StoredCard) error {
 			return fmt.Errorf("store: keep a card's details: %w", err)
 		}
 		if _, err := tx.tx.Exec(ctx, `
-			UPDATE app.address_book_cards SET state = 'removed', removed_at = now(), contact_id = NULL, updated_at = now()
+			UPDATE app.address_book_cards SET state = 'removed', removed_at = now(), removed_from = contact_id, contact_id = NULL, updated_at = now()
 			 WHERE user_id = $1 AND id = $2`, tx.userID.String(), c.ID.String()); err != nil {
 			return fmt.Errorf("store: let a card go: %w", err)
 		}

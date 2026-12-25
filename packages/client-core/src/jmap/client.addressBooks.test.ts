@@ -150,6 +150,24 @@ describe("address books on the wire", () => {
     expect(await broken.client.deleteCard("K")).toBe("serverFail");
   });
 
+  it("reads the deleted cards and puts one back", async () => {
+    const { client, sent } = await clientWith(2, () => ({ list: [{ cardId: "K" }], total: 4 }));
+    expect(await client.deletedCards(5)).toEqual({ cards: [{ cardId: "K" }], total: 4 });
+    expect(await client.putBackCard("K")).toBeNull();
+    expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([
+      ["AddressBook/deletedCards", { accountId: "acct", limit: 5 }],
+      ["AddressBook/putBackCard", { accountId: "acct", cardId: "K" }],
+    ]);
+    const broken = await clientWith(2, () => {
+      throw new Error("network down");
+    });
+    expect(await broken.client.deletedCards()).toBeNull();
+    expect(await broken.client.putBackCard("K")).toBe("serverFail");
+    const old = await clientWith(1, () => ({}));
+    expect(await old.client.deletedCards()).toBeNull();
+    expect(old.sent).toEqual([]);
+  });
+
   it("asks for no contacts when no card has any, and never throws", async () => {
     const { client, sent } = await clientWith(2, () => ({ list: [{ cardId: "K", name: "", addresses: [], contactIds: [], hasOtherCard: false }], total: 1 }));
     expect((await client.addressBookQuestions("B"))?.questions[0]?.contacts).toEqual([]);
