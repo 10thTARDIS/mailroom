@@ -380,6 +380,9 @@ func (tx *UserTx) LetCardGo(ctx context.Context, c StoredCard) error {
 		if err := tx.keepGroupsHere(ctx, c.ID, false); err != nil {
 			return err
 		}
+		if err := tx.keepPhotosHere(ctx, c.ID); err != nil {
+			return err
+		}
 		if _, err := tx.tx.Exec(ctx, `
 			DELETE FROM app.contact_intents WHERE user_id = $1 AND card_id = $2 AND op = 'update' AND state IN ('pending', 'inflight')`,
 			tx.userID.String(), c.ID.String()); err != nil {
@@ -393,6 +396,9 @@ func (tx *UserTx) LetCardGo(ctx context.Context, c StoredCard) error {
 			UPDATE app.address_book_cards SET state = 'removed', removed_at = now(), removed_from = contact_id, contact_id = NULL, updated_at = now()
 			 WHERE user_id = $1 AND id = $2`, tx.userID.String(), c.ID.String()); err != nil {
 			return fmt.Errorf("store: let a card go: %w", err)
+		}
+		if err := tx.setCardPhoto(ctx, c.ID, nil); err != nil {
+			return err
 		}
 		return tx.dropCardGroups(ctx, c.ID)
 	})

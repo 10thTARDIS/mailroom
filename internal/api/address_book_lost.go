@@ -150,7 +150,7 @@ func (a *API) addressBookDismissLostEdit(ctx context.Context, userID ulid.ULID, 
 		return nil, mErr
 	}
 	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
-		err := tx.DropLostEdit(ctx, id)
+		err := tx.DismissLostEdit(ctx, id)
 		if errors.Is(err, store.ErrNoLostEdit) {
 			return noLostEdit
 		}

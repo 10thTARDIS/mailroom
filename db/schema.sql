@@ -5929,3 +5929,32 @@ CREATE POLICY contact_group_members_isolation ON app.contact_group_members
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   app.contact_groups, app.contact_group_places, app.contact_group_uids, app.contact_group_members
 TO mailroom_app;
+
+-- CONTACT PHOTOS (migration 00129, #343, ADR-072). A small JPEG of our own making,
+-- sealed, of a card or of a contact (chosen in Mailroom; no bytes: none is to
+-- show). Which one a contact shows is worked out when it is read. is_link: the card
+-- only has an address of one. lost: the address book's stands.
+CREATE TABLE app.contact_photos (
+  id          app.ulid PRIMARY KEY,
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  card_id     app.ulid REFERENCES app.address_book_cards(id) ON DELETE CASCADE,
+  contact_id  app.ulid REFERENCES app.contacts(id) ON DELETE CASCADE,
+  is_link     boolean NOT NULL DEFAULT false,
+  ct          bytea,
+  dek         app.ulid,
+  lost        boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, card_id),
+  UNIQUE (user_id, contact_id),
+  CONSTRAINT contact_photos_owner CHECK (num_nonnulls(card_id, contact_id) = 1),
+  CONSTRAINT contact_photos_sealed CHECK ((ct IS NULL) = (dek IS NULL)),
+  CONSTRAINT contact_photos_card CHECK (card_id IS NULL OR is_link = (ct IS NULL) AND NOT lost),
+  CONSTRAINT contact_photos_own CHECK (contact_id IS NULL OR NOT is_link)
+);
+ALTER TABLE app.contact_photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_photos FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_photos_isolation ON app.contact_photos
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_photos TO mailroom_app;

@@ -67,7 +67,10 @@ func (s *syncRun) putBack(ctx context.Context, id, card ulid.ULID) error {
 	if err != nil {
 		return s.notAdded(ctx, id, err)
 	}
-	read := Read(now)
+	read, err := Read(now).withPicture(ctx)
+	if err != nil {
+		return err
+	}
 	return s.locked(ctx, func(tx *store.UserTx) error {
 		n, c, found, err := tx.NewCardRequest(ctx, s.book.ID, id)
 		if err != nil || !found {

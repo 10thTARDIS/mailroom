@@ -75,7 +75,7 @@ func TestAgain(t *testing.T) {
 		if !fields.Empty() {
 			edits = append(edits, store.CardEdit{Fields: fields})
 		}
-		m, err := mergeEdits(raw, there.Name, edits, time.Now())
+		m, err := mergeEdits(raw, storedCard{name: there.Name}, edits, time.Now())
 		if err != nil {
 			t.Errorf("%s: %v", what, err)
 			continue

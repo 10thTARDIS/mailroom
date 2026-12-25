@@ -251,7 +251,10 @@ func (s *syncRun) addNew(ctx context.Context, urls []string) error {
 			return nil
 		}
 		c.ETag = s.etag(c)
-		card := Read(c)
+		card, err := Read(c).withPicture(ctx)
+		if err != nil {
+			return err
+		}
 		moved, wait, err := s.moved(ctx, card.UID())
 		if err != nil {
 			return err
@@ -354,7 +357,10 @@ func openCard(master []byte, userID ulid.ULID, c store.StoredCard) (ReadCard, er
 // change stores a new version of a card Mailroom has.
 func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) error {
 	c.ETag = s.etag(c)
-	now := Read(c)
+	now, err := Read(c).withPicture(ctx)
+	if err != nil {
+		return err
+	}
 	again := false
 	if err := s.locked(ctx, func(tx *store.UserTx) error {
 		had, found, err := tx.LockCard(ctx, id)
@@ -405,7 +411,7 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 	}); err != nil || !again {
 		return err
 	}
-	_, err := importCards(ctx, s.st, s.master, s.userID, s.book.ID, []ReadCard{now})
+	_, err = importCards(ctx, s.st, s.master, s.userID, s.book.ID, []ReadCard{now})
 	return err
 }
 
@@ -415,6 +421,11 @@ func (s *syncRun) storeVersion(ctx context.Context, tx *store.UserTx, had store.
 	ch, err := s.version(had, old, now)
 	if err != nil {
 		return err
+	}
+	if ch.PhotoChanged = old.Photo != now.Photo; ch.PhotoChanged {
+		if ch.Photo, err = now.sealedPhoto(s.master, s.userID); err != nil {
+			return err
+		}
 	}
 	known, err := tx.MatchAddressBook(ctx, s.book.ID, now.Addresses)
 	if err != nil {

@@ -367,6 +367,8 @@ func (tx *UserTx) DeleteAddressBookAccount(ctx context.Context, id ulid.ULID, re
 			}
 		} else if err := tx.keepGroupsHere(ctx, id, true); err != nil {
 			return err
+		} else if err := tx.keepPhotosHere(ctx, id); err != nil {
+			return err
 		}
 		tx.noteGroups()
 		tag, err := sp.Exec(ctx, `DELETE FROM app.address_book_accounts WHERE user_id = $1 AND id = $2`,
@@ -415,6 +417,8 @@ func (tx *UserTx) removeImported(ctx context.Context, sp pgx.Tx, account ulid.UL
 	for _, sql := range []string{
 		`WITH gone AS (DELETE FROM app.contact_details d WHERE d.user_id = $1 AND d.card_id IN (` + cards + `) RETURNING d.contact_id)
 		 SELECT DISTINCT contact_id FROM gone`,
+		`WITH gone AS (DELETE FROM app.contact_photos p WHERE p.user_id = $1 AND p.card_id IN (` + cards + `) RETURNING p.card_id)
+		 SELECT DISTINCT k.contact_id FROM app.address_book_cards k JOIN gone ON gone.card_id = k.id WHERE k.user_id = $1 AND k.contact_id IS NOT NULL`,
 		// Another account's card keeps the contact saved, and then is what did:
 		// "not saved before" passes to it, as when a single card is deleted.
 		`WITH mine AS (SELECT DISTINCT contact_id FROM app.address_book_cards
