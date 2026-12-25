@@ -9,8 +9,8 @@
 // WHAT THIS DOES NOT DO. It never unsubscribes on its own. There are three routes:
 //
 //   * ONE-CLICK (RFC 8058, ADR-070), when the server says the message offers it: the
-//     server sends one request to the sender. The question names the sender and the
-//     host, and what came of it is said here. The app never sees the address.
+//     server sends one request to the sender. The question names the sender, the
+//     host, and the signing domain when it is another one's, and what came of it is said here. The app never sees the address.
 //   * The LINK is opened by the user's own browser in a new tab. Not fetched by the app,
 //     not fetched by the server; `noopener noreferrer` so the opened page can neither
 //     reach back into this window nor be told where it was opened from.
@@ -27,10 +27,36 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
 import type { UnsubscribeCheck } from "@mailroom/client-core/jmap";
-import { keyDateLong } from "@mailroom/client-core/mail";
+import { keyDateLong, stripBidiControls } from "@mailroom/client-core/mail";
 import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
+import { Untrusted } from "./settings/apikeys/Untrusted";
+
+/** An address the question can name: one word, with a plain domain, not too long. An
+ * address can be a whole sentence in quotes, or a domain in look-alike letters. */
+const PLAIN_ADDRESS = /^[^\s"<>@]{1,64}@[A-Za-z0-9.-]{1,100}$/;
+
+/** The question. The sender's address is a stranger's text, so it is isolated. */
+function Ask({ sender, host, signer }: { sender: string | undefined; host: string; signer: string | null }): JSX.Element {
+  const named = sender !== undefined && PLAIN_ADDRESS.test(stripBidiControls(sender)) ? sender : null;
+  const words = named ? t("unsubscribe.oneClick.ask", { host }) : t("unsubscribe.oneClick.askUnnamed", { host });
+  const at = words.indexOf("{sender}");
+  return (
+    <>
+      {named && at >= 0 ? (
+        <>
+          {words.slice(0, at)}
+          <Untrusted text={named} />
+          {words.slice(at + "{sender}".length)}
+        </>
+      ) : (
+        words
+      )}
+      {signer ? ` ${t("unsubscribe.oneClick.signer", { signer })}` : null}
+    </>
+  );
+}
 
 /** One-click for one message: what the server offered, then what came of it. */
 function OneClick({
@@ -48,7 +74,6 @@ function OneClick({
   const [result, setResult] = useState<string | null>(null);
   const said = useRef<HTMLParagraphElement>(null);
   const { host } = check;
-  const sender = email.from?.[0]?.email ?? host;
 
   // The button goes away with the answer, so focus moves to what it says.
   useEffect(() => {
@@ -87,7 +112,7 @@ function OneClick({
                 host,
                 date: keyDateLong(last.at),
               })
-            : t("unsubscribe.oneClick.ask", { sender, host }))}
+            : <Ask sender={email.from?.[0]?.email} host={host} signer={check.signer} />)}
       </p>
       {result === null ? (
         <button type="button" className="button button-primary" disabled={sending} onClick={() => void send()}>

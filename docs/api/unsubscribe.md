@@ -43,7 +43,8 @@ not withhold it; the property is returned by `Email/get`
 **Who may call them**: a browser session, and a first-party app device. An API
 key is refused (`forbidden`): an unsubscribe tells the sender that the address is
 in use, so it is for a person to confirm. A client must ask before every
-`Unsubscribe/send`, and name the sender and the host when it does.
+`Unsubscribe/send`, and name the sender and the host when it does. The sender's
+address is a stranger's text: show it apart from the question's own words.
 
 ### Unsubscribe/check
 
@@ -67,6 +68,7 @@ the signature valid.
 | `emailId` | Id | The message. |
 | `oneClick` | Boolean | True when one-click can be offered. |
 | `host` | String\|null | The host the request would go to, for the question to name. The address itself is never returned here. |
+| `signer` | String\|null | The domain whose signature vouches for the address, when it is not the sender's own. The question must name it. It can be the sender's mailing service, or someone who changed the message. |
 | `reason` | String\|null | Why not, when `oneClick` is false (see Vocabularies). |
 | `lastRequest` | UnsubscribeRequest\|null | The newest request to the same sender and host in the last 24 hours, from this or another message. |
 
@@ -87,7 +89,7 @@ the signature valid.
 ```json
 ["Unsubscribe/check", {
   "accountId": "01J0EXAMPLEACCOUNT0000000", "emailId": "01JEXAMPLEMESSAGE000000000",
-  "oneClick": true, "host": "news.example.net", "reason": null, "lastRequest": null
+  "oneClick": true, "host": "news.example.net", "signer": null, "reason": null, "lastRequest": null
 }, "c0"]
 ```
 

@@ -60,6 +60,10 @@ type Offer struct {
 	Address *url.URL
 	// Host is Address's host, for people to read.
 	Host string
+	// Signer is the domain that vouches for the address, when that is not the
+	// sender's own: a mailing service, or someone who put their own address in.
+	// "" when it is the sender's.
+	Signer string
 }
 
 // ParseTargets reads List-Unsubscribe values: RFC 2369 URIs in angle brackets,
@@ -154,6 +158,49 @@ func Covering(raw []byte) []dkimverify.Signature {
 	return out
 }
 
+// vouching returns the covering signatures that count for a message shown as being
+// from the address from, and Offer.Signer for them. If the sender's own domain
+// signed, only its signature counts, so that another one can't stand in for it when
+// it fails. Otherwise it is the first signer's.
+func vouching(raw []byte, from string) (sigs []dkimverify.Signature, signer string) {
+	covering := Covering(raw)
+	for _, s := range covering {
+		if ownDomain(s.Domain, from) {
+			sigs = append(sigs, s)
+		}
+	}
+	if len(sigs) > 0 {
+		return sigs, ""
+	}
+	for _, s := range covering {
+		if s.Domain == "" || !plainHost(s.Domain) {
+			continue // it is shown, as a host is
+		}
+		if signer == "" {
+			signer = s.Domain
+		}
+		if s.Domain == signer {
+			sigs = append(sigs, s)
+		}
+	}
+	return sigs, signer
+}
+
+// ownDomain: d and the domain of the address from are one organization's.
+func ownDomain(d, from string) bool {
+	at := strings.LastIndexByte(from, '@')
+	if at < 0 || d == "" {
+		return false
+	}
+	theirs := strings.ToLower(from[at+1:])
+	if d == theirs {
+		return true
+	}
+	a, okA := ml.OrgDomain(d)
+	b, okB := ml.OrgDomain(theirs)
+	return okA && okB && a == b
+}
+
 // StoredVerdict is what the receiving server's own check said about a covering
 // signature.
 type StoredVerdict int
@@ -236,19 +283,21 @@ func passDomains(c ml.ResultClause) []string {
 	return out
 }
 
-// Look decides, without the network, whether to OFFER one-click for raw. A
+// Look decides, without the network, whether to OFFER one-click for raw, a message
+// shown as being from the address from. A
 // trusted verdict that contradicts the signature withholds the offer; no
 // verdict at all does not, because Prove checks the signature itself before
 // anything is sent.
-func Look(raw []byte, authResults []string, received time.Time, trusted []string) (*Offer, Reason) {
+func Look(raw []byte, from string, authResults []string, received time.Time, trusted []string) (*Offer, Reason) {
 	o, why := Read(raw)
 	if o == nil {
 		return nil, why
 	}
-	covering := Covering(raw)
+	covering, signer := vouching(raw, from)
 	if len(covering) == 0 {
 		return nil, ReasonNotSigned
 	}
+	o.Signer = signer
 	switch Judge(covering, authResults, received, trusted) {
 	case VerdictNoPass, VerdictOtherDomain:
 		return nil, ReasonNotVerified
@@ -262,19 +311,23 @@ type Prover interface {
 }
 
 // Prove reads the offer and verifies, now, that a signature covering both
-// headers is valid. Only an Offer from here may be sent to. The stored verdict
+// headers is valid, made by the sender's domain or by the Signer it names, which is
+// the one Look names. Only an Offer from here may be sent to. The stored verdict
 // plays no part.
-func Prove(ctx context.Context, p Prover, raw []byte) (*Offer, Reason) {
+func Prove(ctx context.Context, p Prover, raw []byte, from string) (*Offer, Reason) {
 	o, why := Read(raw)
 	if o == nil {
 		return nil, why
 	}
-	if len(Covering(raw)) == 0 {
+	sigs, signer := vouching(raw, from)
+	if len(sigs) == 0 {
 		return nil, ReasonNotSigned
 	}
+	o.Signer = signer
 	for _, r := range p.Verify(ctx, raw) {
 		s := dkimverify.Signature{Headers: r.SignedHeaders}
-		if r.Status == dkimverify.StatusPass && s.Covers(headerTargets) && s.Covers(headerPost) {
+		counts := signer == "" && ownDomain(r.Domain, from) || signer != "" && r.Domain == signer
+		if counts && r.Status == dkimverify.StatusPass && s.Covers(headerTargets) && s.Covers(headerPost) {
 			return o, ""
 		}
 	}

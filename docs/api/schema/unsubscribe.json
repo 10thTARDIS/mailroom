@@ -30,10 +30,11 @@
           "emailId": { "type": "string" },
           "oneClick": { "type": "boolean" },
           "host": { "type": ["string", "null"] },
+          "signer": { "type": ["string", "null"] },
           "reason": { "type": ["string", "null"] },
           "lastRequest": { "$ref": "#/$defs/UnsubscribeRequest" }
         },
-        "required": ["accountId", "emailId", "oneClick", "host", "reason", "lastRequest"],
+        "required": ["accountId", "emailId", "oneClick", "host", "signer", "reason", "lastRequest"],
         "additionalProperties": true
       }
     },

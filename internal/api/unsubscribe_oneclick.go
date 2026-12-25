@@ -72,7 +72,9 @@ type unsubscribeCheckResult struct {
 	EmailID   string  `json:"emailId"`
 	OneClick  bool    `json:"oneClick"`
 	Host      *string `json:"host"`
-	Reason    *string `json:"reason"`
+	// Signer is set when another domain than the sender's vouches for the address.
+	Signer *string `json:"signer"`
+	Reason *string `json:"reason"`
 	// LastRequest is the newest request to this sender and host within a day.
 	LastRequest *unsubscribeRequestView `json:"lastRequest"`
 }
@@ -138,12 +140,15 @@ func (a *API) unsubscribeCheck(ctx context.Context, userID ulid.ULID, rawArgs js
 	if msg, err := mime.ParseBytes(raw); err == nil {
 		authResults = msg.Header.Values("Authentication-Results")
 	}
-	offer, why := unsubscribe.Look(raw, authResults,
+	offer, why := unsubscribe.Look(raw, ref.FromAddress, authResults,
 		store.TrustTime(ref.ReceivedAt, ref.ProviderDated), a.trustedAuthservIDs)
 	if offer == nil {
 		return no(string(why))
 	}
 	out.OneClick, out.Host = true, &offer.Host
+	if offer.Signer != "" {
+		out.Signer = &offer.Signer
+	}
 	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
 		last, err := tx.RecentUnsubscribeRequest(ctx, ref.FromAddress, offer.Host)
 		if err != nil {
@@ -216,7 +221,7 @@ func (a *API) unsubscribeSend(ctx context.Context, userID ulid.ULID, rawArgs jso
 		return no(string(unsubscribe.ReasonNotOffered))
 	}
 	proveCtx, cancel := context.WithTimeout(ctx, oneClickProveTimeout)
-	offer, why := unsubscribe.Prove(proveCtx, a.oneClick.prover(), raw)
+	offer, why := unsubscribe.Prove(proveCtx, a.oneClick.prover(), raw, ref.FromAddress)
 	cancel()
 	if offer == nil {
 		return no(string(why))

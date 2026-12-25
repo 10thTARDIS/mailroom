@@ -2257,8 +2257,12 @@ export const en = {
   "unsubscribe.explain":
     "Unsubscribing tells this sender your address is real and being read. For a sender who had your permission that is fine; for one who did not, it is worth more to them than the unsubscribe.",
   // One-click unsubscribe: Mailroom sends one request to the sender. {sender} is an
-  // email address and {host} a website name, both from the message.
+  // email address and {host} a website name, both from the message. {signer} is the
+  // domain that signed the message, such as a mailing service's.
   "unsubscribe.oneClick.ask": "Ask {sender} to stop emailing you? Mailroom sends one request to {host}.",
+  "unsubscribe.oneClick.askUnnamed": "Ask this sender to stop emailing you? Mailroom sends one request to {host}.",
+  "unsubscribe.oneClick.signer":
+    "{signer} vouches for that address, not the sender's own domain. That's normal when a mailing service sent the message.",
   "unsubscribe.oneClick.send": "Unsubscribe",
   "unsubscribe.oneClick.again": "Ask again",
   "unsubscribe.oneClick.earlier.accepted": "You asked on {date}, and {host} accepted. Some senders take a few days to stop.",

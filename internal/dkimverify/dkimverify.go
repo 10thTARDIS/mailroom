@@ -64,8 +64,8 @@ type Result struct {
 	Detail   string // short, fixed vocabulary; never key material or signature bytes
 	// SignedHeaders is the signature's h= list: lowercased header names in
 	// order, a name repeated once per instance signed (an OVERSIGNED header
-	// appears more times than the message holds it). nil when the tag could not
-	// be matched to this result. Used to tell whether a passing signature can be
+	// appears more times than the message holds it). It is the list the library
+	// hashed by, and nil when it refused the signature before reading it. Used to tell whether a passing signature can be
 	// defeated by a prepended header (RFC 6376 §8.15; ADR-036).
 	SignedHeaders []string
 }
@@ -216,7 +216,6 @@ func (v *Verifier) Verify(ctx context.Context, raw []byte) []Result {
 	if len(raw) > v.maxMsg {
 		return []Result{{Status: StatusUnsupported, Detail: detailTooLarge}}
 	}
-	tags := signatureTags(raw)
 	verifs, err := dkim.VerifyWithOptions(bytes.NewReader(raw), &dkim.VerifyOptions{
 		LookupTXT: v.lookupFor(ctx), MaxVerifications: maxSignatures,
 	})
@@ -226,16 +225,23 @@ func (v *Verifier) Verify(ctx context.Context, raw []byte) []Result {
 		// clears: the verifications must not be read as passes).
 		return []Result{{Status: StatusPermError, Detail: "message not verifiable"}}
 	}
+	// The library does not expose the selector, so it is read here and matched by
+	// position. ⚠ Only the selector and an unread domain may come from that match:
+	// what a signature covers comes from the library, because a message can be
+	// written to put the two lists out of step.
+	tags := signatureTags(raw)
+	if len(tags) != len(verifs) || errors.Is(err, dkim.ErrTooManySignatures) {
+		tags = nil
+	}
 	out := make([]Result, 0, len(verifs)+1)
 	for i, vf := range verifs {
 		st, detail := classify(vf.Err)
 		r := Result{Domain: strings.ToLower(vf.Domain), Status: st, Detail: detail}
-		if i < len(tags) && len(tags) == len(verifs) {
-			r.Selector = tags[i].selector
-			r.SignedHeaders = tags[i].headers
-			if r.Domain == "" {
-				r.Domain = tags[i].domain
-			}
+		for _, k := range vf.HeaderKeys {
+			r.SignedHeaders = append(r.SignedHeaders, strings.ToLower(k))
+		}
+		if tags != nil && (r.Domain == "" || r.Domain == tags[i].domain) {
+			r.Domain, r.Selector = tags[i].domain, tags[i].selector
 		}
 		out = append(out, r)
 	}
@@ -327,17 +333,33 @@ func headerFields(raw []byte) (fields []string, complete bool) {
 		end, complete = maxHeaderBlock, false
 	}
 	block := strings.ReplaceAll(string(raw[:end]), "\r\n", "\n")
-	for _, line := range strings.Split(block, "\n") {
-		if line != "" && (line[0] == ' ' || line[0] == '\t') && len(fields) > 0 {
-			fields[len(fields)-1] += " " + strings.TrimSpace(line)
-			continue
+	// A builder: a stranger decides how many lines a field is folded over.
+	var field strings.Builder
+	flush := func() {
+		if field.Len() > 0 {
+			fields = append(fields, field.String())
+			field.Reset()
 		}
+	}
+	for line := range strings.SplitSeq(block, "\n") {
 		if line == "" { // the end of the block, however its line ends were written
 			break
 		}
-		fields = append(fields, line)
+		if (line[0] == ' ' || line[0] == '\t') && field.Len() > 0 {
+			field.WriteString(" " + strings.TrimSpace(line))
+			continue
+		}
+		flush()
+		field.WriteString(line)
 	}
+	flush()
 	return fields, complete
+}
+
+// splitField names a field as the library does: also one with no colon.
+func splitField(f string) (name, value string) {
+	name, value, _ = strings.Cut(f, ":")
+	return strings.TrimSpace(name), strings.TrimSpace(value)
 }
 
 // HeaderValues returns the unfolded values of every header field called name,
@@ -347,8 +369,8 @@ func headerFields(raw []byte) (fields []string, complete bool) {
 func HeaderValues(raw []byte, name string) (values []string, ok bool) {
 	fields, ok := headerFields(raw)
 	for _, f := range fields {
-		if n, v, found := strings.Cut(f, ":"); found && strings.EqualFold(strings.TrimSpace(n), name) {
-			values = append(values, strings.TrimSpace(v))
+		if n, v := splitField(f); strings.EqualFold(n, name) {
+			values = append(values, v)
 		}
 	}
 	return values, ok
@@ -362,12 +384,12 @@ func signatureTags(raw []byte) []sigTag {
 	fields, _ := headerFields(raw)
 	var out []sigTag
 	for _, f := range fields {
-		i := strings.IndexByte(f, ':')
-		if i <= 0 || !strings.EqualFold(strings.TrimSpace(f[:i]), "dkim-signature") {
+		name, value := splitField(f)
+		if !strings.EqualFold(name, "dkim-signature") {
 			continue
 		}
 		var t sigTag
-		for _, part := range strings.Split(f[i+1:], ";") {
+		for _, part := range strings.Split(value, ";") {
 			k, val, ok := strings.Cut(part, "=")
 			if !ok {
 				continue

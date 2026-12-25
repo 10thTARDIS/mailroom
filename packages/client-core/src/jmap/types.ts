@@ -1762,6 +1762,8 @@ export interface UnsubscribeRequest {
 export interface UnsubscribeCheck {
   oneClick: boolean;
   host: string | null;
+  /** The domain that vouches for the address, when it is not the sender's own. */
+  signer: string | null;
   reason: string | null;
   /** The newest request to the same sender and host within a day. */
   lastRequest: UnsubscribeRequest | null;

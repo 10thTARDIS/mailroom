@@ -675,7 +675,10 @@ server does anything:
     covers both `List-Unsubscribe` and `List-Unsubscribe-Post`. A header added on the
     way in is not covered. More than one of either header, or more than one https
     address, is refused, because a signature vouches for one of them and does not say
-    which one is read.
+    which one is read. When only another domain than the sender's signed them, the
+    question names it.
+  - The sender's address is a stranger's text inside that question. It is isolated,
+    and one that isn't a single word with a plain domain is not named at all.
   - It goes through `internal/egress`, to a public address on port 443. No redirect
     is followed, nothing is retried, no cookie or referrer is sent, and the answer's
     body is not read.
@@ -936,8 +939,8 @@ document.
 | The Markdown renderer escapes inline HTML rather than passing it, emits no attribute but `href`, and **refuses every scheme outside http/https/mailto** — including case- and entity-obfuscated ones — while still linking the three it allows | `packages/client-core/src/markdown.test.ts` "what it refuses to emit" |
 | A `List-Unsubscribe` target is refused unless it is `https` with a host and no userinfo, or a `mailto` with an address — `javascript:`, `data:`, `file:`, `ftp:`, plain `http:` and schemeless all yield no affordance, and a refused link does not cost the message its mailto | `internal/api/unsubscribe_test.go` `TestParseListUnsubscribeRefusesUnsafeTargets` (each refusal negative-controlled) |
 | The `unsubscribe` property survives the whole chain to `Email/get` — and an unsafe target yields `null` **there**, on a real row, not just in the parser | `internal/api/unsubscribe_integration_test.go` |
-| One-click unsubscribe goes only where a valid signature says: a signature that leaves out either header, a second header above the signed one, a changed address or body, and a missing key are all refused | `internal/unsubscribe/unsubscribe_test.go` (real signatures, with the untouched message as the control) |
-| The one-click request is one `POST`: no redirect followed, no retry, no cookie or referrer, the body not waited for, and **no connection** to a private address or another port | `internal/unsubscribe/send_test.go` (a real TLS server; the private address is admitted once, as the control) |
+| One-click unsubscribe goes only where a valid signature says: a signature that leaves out either header, a second header above the signed one, a changed address or body, a missing key, a made-up signature beside a passing one, and one signed again by someone else are all refused | `internal/unsubscribe/unsubscribe_test.go` (real signatures, with the untouched message as the control) |
+| The one-click request is one `POST`: no redirect followed, no retry even when an HTTP/2 server asks for one, no cookie or referrer, the body not waited for, and **no connection** to a private address or another port | `internal/unsubscribe/send_test.go` (a real TLS server; the private address is admitted once, as the control) |
 | Presses at once send one one-click request, a press within a day asks first, and the address is in no answer and not in Activity | `internal/api/unsubscribe_oneclick_integration_test.go`, `internal/store/unsubscribe_requests_integration_test.go` |
 | `unsubscribe` is **not** a default Email property, so a sender-controlled string never enters the list view | `TestUnsubscribeIsNotADefaultEmailProperty` (with a positive control) |
 | A calendar part is bounded while it is parsed (size, components, properties, depth, parameters, attendees), a RRULE is never expanded, a hostile TZID floats, and a CR/LF in any field cannot become a content line of the REPLY | `internal/ical/ical_test.go` `TestHostile*`, `reply_test.go` `TestReplyEscapesTextExactly` (each mechanism probed red) |

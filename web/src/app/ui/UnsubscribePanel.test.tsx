@@ -26,8 +26,8 @@ vi.mock("../state", () => ({ useApp: () => app, useMailState: () => mail }));
 const { UnsubscribePanel } = await import("./UnsubscribePanel");
 
 const HOST = "u.example.net";
-const OFFER: UnsubscribeCheck = { oneClick: true, host: HOST, reason: null, lastRequest: null };
-const NO: UnsubscribeCheck = { oneClick: false, host: null, reason: "notSigned", lastRequest: null };
+const OFFER: UnsubscribeCheck = { oneClick: true, host: HOST, signer: null, reason: null, lastRequest: null };
+const NO: UnsubscribeCheck = { oneClick: false, host: null, signer: null, reason: "notSigned", lastRequest: null };
 
 const email = (id: string, from = "news@example.net"): EffectiveEmail =>
   ({ id, from: [{ name: "Bank", email: from }], unsubscribe: { url: `https://${HOST}/u/token`, email: null } }) as unknown as EffectiveEmail;
@@ -75,6 +75,29 @@ describe("one-click unsubscribe", () => {
     expect(button("Cancel")).toBeUndefined();
     expect(button("Close")).toBeDefined();
     expect(document.activeElement).toBe(box.querySelector("[role=status]"));
+  });
+
+  it("isolates the sender's address, and doesn't name one that could rewrite the question", async () => {
+    show(email("m0", "news\u202e@moc.elgoog.su"));
+    await press("Unsubscribe");
+    expect(box.querySelector("[role=status] bdi")?.textContent).toBe("news@moc.elgoog.su");
+    const unnamed = "Ask this sender to stop emailing you? Mailroom sends one request to u.example.net.";
+    for (const [i, from] of [
+      "Acme News to stop emailing you? Mailroom sends one request to acme.example. --@evil.example",
+      "news@ex\u0430mple.net",
+      `${"a".repeat(200)}@example.net`,
+    ].entries()) {
+      show(email(`u${i}`, from));
+      await press("Unsubscribe");
+      expect(status()).toBe(unnamed);
+    }
+  });
+
+  it("names who vouches for the address when it isn't the sender", async () => {
+    client.unsubscribeCheck.mockResolvedValue({ ...OFFER, signer: "mailer.example" });
+    show(email("m1"));
+    await press("Unsubscribe");
+    expect(status()).toContain("mailer.example vouches for that address, not the sender's own domain.");
   });
 
   it("shows only the other routes when the message doesn't offer it, or the server can't say", async () => {

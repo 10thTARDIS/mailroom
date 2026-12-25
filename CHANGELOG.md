@@ -13,7 +13,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### What's new
 
 - **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
-- **You stay in control of it.** Mailroom sends the request only when you press the button. Your rules, AI assistants and API keys can't. It first checks a signature that proves the sender wrote the unsubscribe address; if it can't, it sends nothing and says so. If you asked the same sender in the last day, Mailroom tells you what happened and asks before sending again.
+- **You stay in control of it.** Mailroom sends the request only when you press the button. Your rules, AI assistants and API keys can't. It first checks a signature that proves the sender wrote the unsubscribe address; if it can't, it sends nothing and says so. When another company signed the message for the sender, such as a mailing service, the question names it. If you asked the same sender in the last day, Mailroom tells you what happened and asks before sending again.
 - **Activity lists your unsubscribe requests.** Settings, Privacy and security, Activity shows each one with the sender, the website and the answer.
 
 ### Under the hood
