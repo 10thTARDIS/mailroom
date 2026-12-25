@@ -27,6 +27,12 @@ import (
 // way ingest would.
 func seedCorrespondent(t *testing.T, h *composeHarness, f apiFixture, address string) {
 	t.Helper()
+	seedSeen(t, h, f, address, 1)
+}
+
+// seedSeen is a contact that has sent mail, and got written answers from the user.
+func seedSeen(t *testing.T, h *composeHarness, f apiFixture, address string, written int) {
+	t.Helper()
 	contactID := store.NewULID()
 	if _, err := h.super.Exec(context.Background(),
 		`INSERT INTO app.contacts (id, user_id, display_name, created_at) VALUES ($1,$2,$3, now())`,
@@ -35,9 +41,9 @@ func seedCorrespondent(t *testing.T, h *composeHarness, f apiFixture, address st
 	}
 	if _, err := h.super.Exec(context.Background(), `
 		INSERT INTO app.contact_addresses
-			(id, user_id, contact_id, address, first_seen_at, last_seen_at, seen_count)
-		VALUES ($1,$2,$3,$4, now(), now(), 1)`,
-		store.NewULID().String(), f.UserID.String(), contactID.String(), address); err != nil {
+			(id, user_id, contact_id, address, first_seen_at, last_seen_at, seen_count, outbound_count)
+		VALUES ($1,$2,$3,$4, now(), now(), 1, $5)`,
+		store.NewULID().String(), f.UserID.String(), contactID.String(), address, written); err != nil {
 		t.Fatalf("seed contact address: %v", err)
 	}
 }
@@ -110,16 +116,10 @@ func TestSenderWarningsAreSilentForOrdinaryMail(t *testing.T) {
 			"deliberately not built, because on a catch-all it fires on nearly everything", got)
 	}
 
-	// THE CONTROL, AND IT USED TO BE A LOOKALIKE.
-	//
-	// ⚠ #411 SUPPRESSED lookalikeDomain, so a domain imitating the seeded
-	// correspondent is now silent too — which would leave every assertion above
-	// passing against a property that never fires, the exact thing this control
-	// exists to exclude. selfSpoof still fires, so it is the control now.
-	//
-	// Named rather than quietly swapped: if lookalikeDomain is ever re-enabled,
-	// the imitating sender belongs back in this test, and the seeded
-	// correspondent above is already here waiting for it.
+	// THE CONTROLS: a domain imitating the seeded correspondent, and a spoof.
+	if got := warningKinds(t, h, a, seedMessageFrom(t, h, a, "billing@rnailbox.example")); len(got) != 1 || got[0] != "lookalikeDomain" {
+		t.Errorf("an imitation of the correspondent produced %v, want lookalikeDomain", got)
+	}
 	seedSendable(t, h.super, a, "me@example.com", "")
 	spoof := seedMessageFrom(t, h, a, "me@example.com")
 	got := warningKinds(t, h, a, spoof)
@@ -132,51 +132,35 @@ func TestSenderWarningsAreSilentForOrdinaryMail(t *testing.T) {
 	}
 }
 
-// ⚠ THIS TEST ASSERTED THAT A LOOKALIKE IS REPORTED. IT NOW ASSERTS THE
-// OPPOSITE, AND THAT IS THE POINT OF #411.
-//
-// The rule was "the sender's domain reduces to the same skeleton as a domain the
-// user KNOWS". But ingest upserts every inbound From into contacts on arrival,
-// so a lookalike is "known" the moment it sends one message — and the skeleton
-// slot then goes to whichever of the pair the index saw first. When the lookalike
-// wins it, the warning lands on the GENUINE correspondent and tells the user
-// their real contact is an imitation of the impersonator.
-//
-// A warning that can accuse the innocent is worse than no warning, so it is off
-// until "known" has a definition that history can support. See
-// senderwarn.lookalikeEnabled.
-//
-// The DETECTION is unchanged and still covered — senderwarn's unit tests pin the
-// skeleton collisions directly, precisely so this suppression does not quietly
-// take the mechanism with it.
-func TestALookalikeIsNotReportedWhileTheKnownSetCannotBeTrusted(t *testing.T) {
+// The imitator is warned about although it has sent mail, and so is a contact by
+// now; the genuine correspondent is not, which is the direction that would be
+// misdirection (#411, #320). Writing to the imitator makes it known: then both
+// are silent.
+func TestALookalikeIsReportedAndTheGenuineDomainIsNot(t *testing.T) {
 	h := newComposeHarness(t)
 	a, _ := seedTwo(t, h.super)
 	seedCorrespondent(t, h, a, "billing@mailbox.example")
+	seedSeen(t, h, a, "billing@rnailbox.example", 0)
 
-	// The imitator...
-	if got := warningKinds(t, h, a, seedMessageFrom(t, h, a, "billing@rnailbox.example")); len(got) != 0 {
-		t.Errorf("the imitating domain produced %v — lookalikeDomain is suppressed (#411)", got)
+	imitator, genuine := seedMessageFrom(t, h, a, "billing@rnailbox.example"), seedMessageFrom(t, h, a, "billing@mailbox.example")
+	if got := warningKinds(t, h, a, imitator); len(got) != 1 || got[0] != "lookalikeDomain" {
+		t.Errorf("the imitating domain produced %v, want lookalikeDomain", got)
 	}
-	// ...and, the half that actually matters, the GENUINE correspondent. This is
-	// the direction that made suppression necessary rather than merely prudent.
-	if got := warningKinds(t, h, a, seedMessageFrom(t, h, a, "billing@mailbox.example")); len(got) != 0 {
-		t.Errorf("the GENUINE correspondent produced %v — a security notice pointed at the real "+
-			"sender is misdirection, and it is the failure mode #411 exists to prevent", got)
+	if got := warningKinds(t, h, a, genuine); len(got) != 0 {
+		t.Errorf("the GENUINE correspondent produced %v", got)
+	}
+	seedCorrespondent(t, h, a, "help@rnailbox.example")
+	for name, id := range map[string]ulid.ULID{"imitator": imitator, "genuine": genuine} {
+		if got := warningKinds(t, h, a, id); len(got) != 0 {
+			t.Errorf("%s, one of two known domains, produced %v", name, got)
+		}
 	}
 }
 
 // ⚠ THE INDEX IS BUILT FROM THE USER'S OWN MAIL, and this is what says so.
 // Without the correspondent seeded, the identical lookalike domain resembles
-// nothing and must be silent — so the warning above was produced by the user's
+// nothing and must be silent, so the warning above was produced by the user's
 // contacts and not by anything baked into the code.
-//
-// ⚠ CURRENTLY VACUOUS, AND SAID SO RATHER THAN LEFT LOOKING LIVE (#411).
-// lookalikeDomain is suppressed, so this passes whether or not the index is
-// built from the user's contacts. It is kept because it is the assertion that
-// must hold again the moment the warning is re-enabled — deleting it would mean
-// re-deriving it later — but nobody should read a green run here as evidence
-// about the index today.
 func TestALookalikeOfNothingIsSilent(t *testing.T) {
 	h := newComposeHarness(t)
 	a, _ := seedTwo(t, h.super)
@@ -193,22 +177,21 @@ func TestALookalikeOfNothingIsSilent(t *testing.T) {
 // domain the user corresponds with, so a warning built from B's contacts and
 // shown to A would tell A who B does business with.
 //
-// ⚠ IT MOVED FROM CONTACTS TO IDENTITIES, AND THAT IS #411'S DOING. The
-// correspondent version of this test asserted that A is not warned about a
-// domain resembling one of B's contacts — a real disclosure, since `resembles`
-// names it. But `resembles` is only ever set by lookalikeDomain, which is now
-// suppressed, so BOTH halves went silent and the test's own control caught it:
-// "with A's own correspondent seeded there is still no warning".
-//
-// ⚠ MARKING IT VACUOUS WOULD HAVE BEEN THE LAZY REPAIR. SenderDomainsFor reads
-// TWO sets in one UserTx — identities and contacts — and the identity half feeds
-// selfSpoof, which still fires. So the isolation assertion stays LIVE by moving
-// to the half that can still demonstrate it, rather than being demoted to a
-// comment. A leak here is the same disclosure in a different currency: it would
-// tell A which domains B owns.
+// SenderDomainsFor reads two sets, contacts and identities, and both are checked
+// here: the first feeds lookalikeDomain, the second selfSpoof.
 func TestSenderWarningsDoNotCrossUsers(t *testing.T) {
 	h := newComposeHarness(t)
 	a, b := seedTwo(t, h.super)
+	seedCorrespondent(t, h, b, "billing@mailbox.example")
+	like := seedMessageFrom(t, h, a, "billing@rnailbox.example")
+	if got := warningKinds(t, h, a, like); len(got) != 0 {
+		t.Errorf("A was warned about a likeness to one of B's correspondents: %v", got)
+	}
+	seedCorrespondent(t, h, a, "billing@mailbox.example")
+	if got := warningKinds(t, h, a, like); len(got) != 1 {
+		t.Fatalf("CONTROL FAILED: with A's own correspondent there is still no warning: %v", got)
+	}
+
 	// The identity belongs to B. Nothing about it is A's.
 	seedSendable(t, h.super, b, "me@example.com", "")
 
