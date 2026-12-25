@@ -8,11 +8,11 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { AddressBook, AddressBookAccount, SetError } from "@mailroom/client-core/jmap";
+import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookReport, SetError } from "@mailroom/client-core/jmap";
 import { setLocale } from "../../../i18n";
 import { axeViolations } from "../apikeys/axe.testdata";
 import { settle } from "../../../../testing/settle";
-import { AddressBooksBody, addressBookRefusal, addressBooksFacts } from "./AddressBooksRow";
+import { AddressBooksBody, addressBookRefusal, addressBooksFacts, previewLines } from "./AddressBooksRow";
 import type { AddressBooksApi, AddressBooksReading } from "./AddressBooksRow";
 
 const ACCOUNT: AddressBookAccount = {
@@ -34,6 +34,7 @@ const book = (over: Partial<AddressBook>): AddressBook => ({
   isReadOnly: false,
   state: "idle",
   stateDetail: "",
+  missingCards: 0,
   lastSyncedAt: null,
   ...over,
 });
@@ -52,6 +53,8 @@ const api = {
   updateAddressBookAccount: vi.fn(async (): Promise<SetError | null> => null),
   disconnectAddressBooks: vi.fn(async (): Promise<SetError | null> => null),
   setAddressBookSync: vi.fn(async (): Promise<SetError | null> => null),
+  removeMissingCards: vi.fn(async (): Promise<SetError | null> => null),
+  previewAddressBook: vi.fn(async (): Promise<AddressBookPreview | null> => null),
 } satisfies AddressBooksApi;
 
 beforeEach(() => {
@@ -184,7 +187,7 @@ describe("connecting", () => {
 });
 
 describe("a connected server", () => {
-  it("lists its address books and turns one on", async () => {
+  it("lists its address books and turns one off without a question", async () => {
     render(loaded());
     expect(text()).toContain("Signed in to dav.example.com as ada");
     const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
@@ -193,9 +196,10 @@ describe("a connected server", () => {
       ["Sync Unnamed address book", true],
     ]);
     expect(text().match(/Read-only/g)).toHaveLength(1);
-    flushSync(() => boxes[0]!.click());
+    flushSync(() => boxes[1]!.click());
     await settle();
-    expect(api.setAddressBookSync.mock.calls).toEqual([["B1", true]]);
+    expect(api.setAddressBookSync.mock.calls).toEqual([["B2", false]]);
+    expect(api.previewAddressBook).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -234,6 +238,115 @@ describe("a connected server", () => {
     render(loaded([{ ...ACCOUNT, state: "needsPassword" }]));
     expect(await axeViolations(host)).toEqual([]);
     await click("Disconnect…");
+    expect(await axeViolations(host)).toEqual([]);
+  });
+});
+
+const REPORT: AddressBookReport = {
+  cards: 0, newContacts: 0, newWithoutAddress: 0, linked: 0, askSeveral: 0, askSecond: 0, groups: 0, unreadable: 0,
+  alreadyHere: 0, notFetched: 0, saved: 0, keepsName: 0, readOnly: 0, ownAddresses: 0, badAddresses: 0, leftOut: 0,
+};
+const RUNNING: AddressBookPreview = { status: "running", reason: null, report: null };
+const done = (report: Partial<AddressBookReport>): AddressBookPreview => ({ status: "done", reason: null, report: { ...REPORT, ...report } });
+const failed = (reason: string): AddressBookPreview => ({ status: "failed", reason, report: null });
+const checkFriends = async (): Promise<void> => {
+  flushSync(() => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await settle();
+};
+
+describe("turning an address book on", () => {
+  it("shows what would happen first, and only Import turns it on", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      api.previewAddressBook.mockResolvedValueOnce(RUNNING).mockResolvedValueOnce(done({ cards: 3, newContacts: 2, newWithoutAddress: 1, linked: 1 }));
+      render(loaded());
+      const flush = async (): Promise<void> => {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        flushSync(() => undefined);
+      };
+      flushSync(() => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+      await flush();
+      expect(text()).toContain("Reading Friends to see what would be imported");
+      expect(button("Import").disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(3000);
+      await flush();
+      expect([...host.querySelectorAll(".address-book-preview li")].map((l) => l.textContent)).toEqual([
+        "3 new contacts",
+        "1 card joins a contact you already have, matched by email address",
+      ]);
+      // An answer ends the asking, while it is still on screen.
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(api.previewAddressBook.mock.calls).toEqual([["B1", false], ["B1", false]]);
+      expect(api.setAddressBookSync).not.toHaveBeenCalled();
+      flushSync(() => button("Import").click());
+      await flush();
+      expect(api.setAddressBookSync.mock.calls).toEqual([["B1", true]]);
+      expect(notify).toHaveBeenCalledWith({ kind: "info", message: expect.stringContaining("Importing Friends") });
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(api.previewAddressBook).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops asking and changes nothing on Cancel", async () => {
+    api.previewAddressBook.mockResolvedValue(done({ cards: 1, newContacts: 1 }));
+    render(loaded());
+    await checkFriends();
+    await click("Cancel");
+    expect(host.querySelector(".address-book-preview")).toBeNull();
+    expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(false);
+    expect(api.setAddressBookSync).not.toHaveBeenCalled();
+  });
+
+  it("says why it failed, offers no Import, and looks again when asked", async () => {
+    api.previewAddressBook.mockResolvedValueOnce(failed("tooManyCards")).mockResolvedValueOnce(null).mockResolvedValueOnce(done({}));
+    render(loaded());
+    await checkFriends();
+    expect(text()).toContain("more than 10,000 cards");
+    expect(() => button("Import")).toThrow();
+    await click("Try again");
+    expect(text()).toContain("couldn't reach that server");
+    await click("Try again");
+    expect(text()).toContain("This address book is empty");
+    expect(button("Import").disabled).toBe(false);
+    expect(api.previewAddressBook.mock.calls).toEqual([["B1", false], ["B1", true], ["B1", true]]);
+  });
+
+  it("has a line for every card that is not simply imported", () => {
+    const one = previewLines({ ...REPORT, newContacts: 1, linked: 1, askSeveral: 1, groups: 1, unreadable: 1, alreadyHere: 1, keepsName: 1 });
+    expect(one).toHaveLength(7);
+    expect(previewLines({ ...REPORT, askSeveral: 1, askSecond: 2 })[0]).toMatch(/^3 cards are left out/);
+    expect(previewLines({ ...REPORT, unreadable: 1, notFetched: 1 })[0]).toMatch(/^2 cards can't be read/);
+  });
+});
+
+describe("an address book that is not syncing as it should", () => {
+  const paused = book({ syncEnabled: true, state: "paused", stateDetail: "12 of 40", missingCards: 12 });
+
+  it("asks before anything is removed, and answers for the number shown", async () => {
+    render(loaded([ACCOUNT], [paused]));
+    expect(text()).toContain("Paused: 12 cards disappeared from the server at once.");
+    expect(text()).toContain("The contacts and your notes stay");
+    await click("Check again");
+    await click("Remove their details");
+    expect(api.removeMissingCards.mock.calls).toEqual([["B1", 0], ["B1", 12]]);
+  });
+
+  it("says why, and nothing about one that is off", () => {
+    const off = { stateDetail: "the address book has more than 10,000 cards", state: "error" };
+    render(loaded([ACCOUNT], [book({ ...off, syncEnabled: true })]));
+    expect(text()).toContain("Not syncing: the address book has more than 10,000 cards");
+    render(loaded([ACCOUNT], [book(off), { ...paused, id: "B3", syncEnabled: false }]));
+    expect(text()).not.toContain("Not syncing");
+    expect(text()).not.toContain("Paused");
+  });
+
+  it("has no accessibility violations", async () => {
+    api.previewAddressBook.mockResolvedValue(done({ cards: 1, newContacts: 1 }));
+    render(loaded([ACCOUNT], [book({}), { ...paused, id: "B3" }]));
+    await checkFriends();
+    expect(host.querySelectorAll(".address-book-preview")).toHaveLength(2);
     expect(await axeViolations(host)).toEqual([]);
   });
 });

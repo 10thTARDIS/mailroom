@@ -156,6 +156,12 @@ func TestAddressBookRemoveMissing(t *testing.T) {
 	if say(1) || say(13) || say(12.5) || say("12") || say(true) {
 		t.Error("agreed to another number")
 	}
+	if !say(0) || book()["state"] != "idle" || say(0) {
+		t.Error("asked to look again without removing anything, and it was refused or counted twice")
+	}
+	if _, err := h.super.Exec(ctx, `UPDATE app.address_books SET state = 'paused', state_detail = '12 of 40' WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
 	if !say(12) || say(12) {
 		t.Error("the yes was refused, or counted twice")
 	}

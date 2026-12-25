@@ -496,7 +496,7 @@ func (a *API) addressBookSet(ctx context.Context, userID ulid.ULID, rawArgs json
 			}
 			on, ok := patch["syncEnabled"].(bool)
 			if !ok || len(patch) != 1 {
-				res.NotUpdated[id] = invalidProp("syncEnabled", "set either syncEnabled, true or false, or removeMissing, the number in missingCards")
+				res.NotUpdated[id] = invalidProp("syncEnabled", "set either syncEnabled, true or false, or removeMissing, the number in missingCards or 0")
 				continue
 			}
 			found := false

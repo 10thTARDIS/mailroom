@@ -558,7 +558,7 @@ their own server, so every `create` and `destroy` is refused with `forbidden`.
 | Property | Type | Description |
 |---|---|---|
 | `syncEnabled` | Boolean | `true` imports the address book within about a minute, and then syncs it every 15 minutes. A client shows `AddressBook/preview` first and lets the person decide. |
-| `removeMissing` | UnsignedInt | The person's yes to removing the cards that are missing from a `paused` address book. It must be the number in `missingCards`. If more are missing by the time of the next sync, it pauses again. |
+| `removeMissing` | UnsignedInt | The person's yes to removing the cards that are missing from a `paused` address book. It must be the number in `missingCards`, or 0 to remove nothing and look again. If more are missing by the time of the next sync, it pauses again. |
 
 **Set errors**: `invalidProperties`, `notFound`, `forbidden`, `overQuota` (at
 most 20 address books sync).
@@ -665,7 +665,7 @@ Since revision 2.
 | `isReadOnly` | Boolean | The server lets the person read it but not change it. |
 | `state` | String | `idle` (not synced yet), `ok`, `paused` (waiting for the person) or `error`. |
 | `stateDetail` | String | Why, for people. |
-| `missingCards` | UnsignedInt | When `paused`: how many cards Mailroom has that disappeared from the server at once. Nothing is removed until the person agrees (`removeMissing`) or the cards come back. Otherwise 0. |
+| `missingCards` | UnsignedInt | When `paused`: how many cards Mailroom has that disappeared from the server at once. Nothing is synced until the person answers (`removeMissing`). Otherwise 0. |
 | `lastSyncedAt` | UTCDate or null | |
 
 ### AddressBookReport

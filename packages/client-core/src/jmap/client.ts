@@ -38,6 +38,7 @@ import type {
   SignedInDevice,
   AddressBook,
   AddressBookAccount,
+  AddressBookPreview,
   AddressBookSignIn,
   PendingAction,
   SuppressedRefusal,
@@ -1592,6 +1593,20 @@ export class JmapClient {
 
   setAddressBookSync(id: Id, syncEnabled: boolean): Promise<SetError | null> {
     return this.addressBookChange("AddressBook/set", "update", id, { syncEnabled });
+  }
+
+  /** The answer for a paused address book: the number shown, or 0 to look again. */
+  removeMissingCards(id: Id, removeMissing: number): Promise<SetError | null> {
+    return this.addressBookChange("AddressBook/set", "update", id, { removeMissing });
+  }
+
+  /** What importing would do. The first call starts it; null when unreachable. */
+  async previewAddressBook(id: Id, refresh = false): Promise<AddressBookPreview | null> {
+    try {
+      return await this.call<AddressBookPreview>("AddressBook/preview", { accountId: this.accountId, addressBookId: id, refresh });
+    } catch {
+      return null;
+    }
   }
 
   // -- Activity (ADR-053) -------------------------------------------------------

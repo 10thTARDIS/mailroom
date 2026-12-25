@@ -29,11 +29,12 @@ Open a contact to see their addresses, how often you have written, recent mail (
 
 ## Connect an address book
 
-Mailroom can sign in to the address book your phone uses.
+Mailroom can sign in to the address book your phone uses, and bring in the people in it.
 
 1. Go to Settings → **Accounts** → **Address books**.
 2. Under **Connect an address book**, fill in the **Server address**, **User name** and **Password** from the table below, and choose **Connect**.
-3. Check **Sync** next to each address book you want.
+3. Check **Sync** next to an address book. Mailroom reads it and shows what importing it would do: how many new contacts, how many cards join a contact you already have, and what is left out. Nothing changes yet.
+4. Choose **Import**. Mailroom then checks for changes every 15 minutes.
 
 | Provider | Server address | User name | Password |
 |---|---|---|---|
@@ -42,6 +43,11 @@ Mailroom can sign in to the address book your phone uses.
 | Nextcloud | Your Nextcloud address, such as `cloud.example.com` | Your Nextcloud user name | An app password, made in Nextcloud's security settings |
 | Another provider | The CardDAV address on its help pages | As its help pages say | An app password if it offers one |
 
+- **Cards are matched by email address**, never by name, and Mailroom never merges two people by itself. A card whose addresses could belong to more than one person is left out.
+- **What you wrote in Mailroom stays**: a name you gave a contact, your notes, VIP and blocks.
+- **Mailroom only reads.** Nothing is changed in the address book. If you change an imported phone number or address in Mailroom, it changes only here.
+- **When a card is deleted there**, the details that came from it go, and the contact and its mail stay.
+- **"Paused"** means many cards disappeared at once, which can be a mistake or a fault on the server. Mailroom removes nothing until you choose **Remove their details**. **Check again** looks whether they are back.
 - **Use an app password** wherever you can. It gives access to less than your main password, and you can cancel it without changing anything else.
 - **Google contacts can't be connected.** Google doesn't accept a password for them.
 - **"Sign in to … ?"** appears when your provider sends Mailroom to a server under another name. Your password has not been sent there. Choose **Sign in there** only if you know the name belongs to your provider.
