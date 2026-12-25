@@ -115,8 +115,8 @@ jobs:
       # is wrong is never examined at all. tantivy stays out: it is
       # `tantivy && cgo` and needs the musl static library, which is why it has
       # its own job (see .golangci.yml for the full reasoning).
-      - name: Vet (including the integration, interop, sievelive and jmapclient tags)
-        run: go vet -tags integration,interop,sievelive,jmapclient ./...
+      - name: Vet (including the integration, interop, sievelive, carddavlive and jmapclient tags)
+        run: go vet -tags integration,interop,sievelive,carddavlive,jmapclient ./...
       - name: Unit tests (no database)
         run: go test ./...
       # The restore drill's relevance filter (#306). It decides, on every push,
@@ -577,6 +577,17 @@ jobs:
       # like clamav-live. A missing server is a FAILURE, never a skip.
       - name: ManageSieve live (real Pigeonhole)
         run: sh scripts/sieve-live-test.sh
+
+  carddav-live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The CardDAV client (#339) against a REAL Radicale, which shares no code
+      # with it: over TLS, through the guarded transport, at a private address
+      # its name is listed for. Behind the `carddavlive` tag, in containers like
+      # sieve-live. A missing server is a FAILURE, never a skip.
+      - name: CardDAV live (real Radicale)
+        run: sh scripts/carddav-live-test.sh
 
   docker-image:
     runs-on: ubuntu-latest

@@ -1,0 +1,113 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+# Live CardDAV verification (#339, ADR-066 section 8).
+#
+# Runs the `carddavlive`-tagged tests in internal/carddav against a REAL
+# Radicale, an implementation that shares no code with ours. Same container-only
+# shape as scripts/sieve-live-test.sh and for the same reason: CI runner jobs may
+# themselves be containers with a socket-mounted Docker, so host paths and host
+# ports do not resolve from inside one.
+#
+# It FAILS rather than skips when the server is missing (#263, #159).
+set -eu
+
+MSYS_NO_PATHCONV=1; export MSYS_NO_PATHCONV
+
+DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+HOSTDIR="$(cd "$DIR" && { pwd -W 2>/dev/null || pwd; })"
+GO_IMAGE="${MAILROOM_GO_IMAGE:-golang:1.27}"
+RADICALE_IMAGE="${MAILROOM_RADICALE_IMAGE:-ghcr.io/kozea/radicale:3.9.4@sha256:4a257f79ff001850d3b1e94943fc303ef22f24807e2f583289c803ca24c29cff}"
+
+command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 2; }
+
+# A unique suffix: `$$` alone repeats across runner invocations (see
+# scripts/clamav-test.sh for the measured collision).
+UNIQ="$$-$(od -An -N4 -tu4 < /dev/urandom 2>/dev/null | tr -dc '0-9' || date +%s)"
+[ -n "${UNIQ#*-}" ] || UNIQ="$$-$(date +%s)"
+NET="mailroom-carddav-$UNIQ"
+RADID=""
+GOCID=""
+WORK="$(mktemp -d)"
+
+cleanup() {
+  [ -n "$GOCID" ] && docker rm -fv "$GOCID" >/dev/null 2>&1
+  [ -n "$RADID" ] && docker rm -fv "$RADID" >/dev/null 2>&1
+  docker network rm "$NET" >/dev/null 2>&1
+  rm -rf "$WORK"
+  return 0
+}
+trap cleanup EXIT INT TERM
+
+docker network create "$NET" >/dev/null
+
+# The server's whole setup, run inside its container: a certificate for its
+# name, one user, two address books (one it may only read) and a calendar.
+cat > "$WORK/start.py" <<'PY'
+import json, os, subprocess, sys
+
+d = "/tmp/carddav"
+root = d + "/data/collection-root/ada"
+for name, props in {
+    "friends": {"tag": "VADDRESSBOOK", "D:displayname": "Freunde & Familie"},
+    "company": {"tag": "VADDRESSBOOK", "D:displayname": "Company"},
+    "calendar": {"tag": "VCALENDAR", "D:displayname": "Calendar"},
+}.items():
+    os.makedirs(f"{root}/{name}")
+    with open(f"{root}/{name}/.Radicale.props", "w") as f:
+        json.dump(props, f)
+files = {
+    "users": "ada:right-password\n",
+    "rights": "[root]\nuser: .+\ncollection:\npermissions: R\n\n"
+              "[company]\nuser: ada\ncollection: ada/company\npermissions: r\n\n"
+              "[principal]\nuser: .+\ncollection: {user}\npermissions: RW\n\n"
+              "[own]\nuser: .+\ncollection: {user}/[^/]+\npermissions: rw\n",
+    "config": f"[server]\nhosts = 0.0.0.0:5232\nssl = True\ncertificate = {d}/cert.pem\nkey = {d}/key.pem\n"
+              f"[auth]\ntype = htpasswd\nhtpasswd_filename = {d}/users\nhtpasswd_encryption = plain\n"
+              f"[rights]\ntype = from_file\nfile = {d}/rights\n"
+              f"[storage]\nfilesystem_folder = {d}/data\n",
+}
+for name, text in files.items():
+    with open(f"{d}/{name}", "w") as f:
+        f.write(text)
+subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=radicale",
+                "-addext", "subjectAltName=DNS:radicale", "-keyout", d + "/key.pem", "-out", d + "/cert.pem"],
+               check=True, stderr=subprocess.DEVNULL)
+os.execv(sys.executable, [sys.executable, "/app/bin/radicale", "--config", d + "/config"])
+PY
+chmod 644 "$WORK/start.py"
+
+echo "starting $RADICALE_IMAGE..."
+RADID=$(docker create --network "$NET" --network-alias radicale --entrypoint /app/bin/python \
+  "$RADICALE_IMAGE" /start.py)
+docker cp "$WORK/start.py" "$RADID:/start.py"
+docker start "$RADID" >/dev/null
+
+ready=0
+i=0
+while [ "$i" -lt 30 ]; do
+  if docker exec "$RADID" /app/bin/python -c \
+      'import socket; socket.create_connection(("127.0.0.1", 5232), 2)' 2>/dev/null; then
+    ready=1
+    break
+  fi
+  i=$((i + 1))
+  sleep 1
+done
+[ "$ready" -eq 1 ] || { echo "radicale never listened" >&2; docker logs "$RADID" 2>&1 | tail -20 >&2; exit 1; }
+mkdir "$WORK/ca"
+docker cp "$RADID:/tmp/carddav/cert.pem" "$WORK/ca/cert.pem"
+
+echo "--- running internal/carddav live tests"
+# SSL_CERT_DIR adds the server's certificate; the system bundle, which is a file,
+# is still read, so modules can be fetched.
+GOCID=$(docker create --network "$NET" -w /src \
+  -v mailroom-gomod:/go/pkg/mod \
+  -v mailroom-gobuild:/root/.cache/go-build \
+  -e MAILROOM_TEST_CARDDAV_SERVER=radicale:5232 \
+  -e SSL_CERT_DIR=/carddav-ca \
+  "$GO_IMAGE" go test -tags carddavlive -count=1 -timeout 5m -run Live -v ./internal/carddav/)
+docker cp "$HOSTDIR/." "$GOCID:/src"
+docker cp "$WORK/ca" "$GOCID:/carddav-ca"
+docker start -a "$GOCID" || { docker logs "$RADID" 2>&1 | tail -20 >&2; exit 1; }
+
+echo "carddav live suite passed"
