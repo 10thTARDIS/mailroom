@@ -10,7 +10,6 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
-	"mailroom/internal/carddav"
 	"mailroom/internal/crypto"
 	"mailroom/internal/store"
 )
@@ -73,11 +72,10 @@ func (c *Connector) Questions(ctx context.Context, st *store.Store, userID, book
 // askedOf matches a stored card again. Ask holds whoever it may belong to, also
 // when that has come down to one contact.
 func askedOf(ctx context.Context, tx *store.UserTx, master []byte, userID ulid.ULID, card store.StoredCard) (Outcome, store.AddressBookMatching, error) {
-	raw, err := OpenCard(master, userID, card.ID, card.RawCT)
+	read, err := openCard(master, userID, card)
 	if err != nil {
 		return Outcome{}, store.AddressBookMatching{}, err
 	}
-	read := Read(carddav.Card{URL: card.URL, ETag: card.ETag, Raw: raw})
 	known, err := tx.MatchAddressBook(ctx, card.Book, read.Addresses)
 	if err != nil {
 		return Outcome{}, known, err

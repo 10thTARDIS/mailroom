@@ -57,6 +57,11 @@ type EditedDetail struct {
 	Parts []string `json:"parts,omitempty"`
 }
 
+// Detail is the detail it names, without an id.
+func (e EditedDetail) Detail() ContactDetail {
+	return ContactDetail{Kind: e.Kind, Label: e.Label, Value: e.Value, Parts: postalAddressOf(e.Parts)}
+}
+
 // CardFields are the fields of one edit.
 type CardFields struct {
 	Name    *NameEdit    `json:"name,omitempty"`
@@ -73,7 +78,8 @@ type CardEdit struct {
 	Fields   CardFields
 }
 
-func edited(d ContactDetail) *EditedDetail {
+// EditedOf is a detail as an edit names it.
+func EditedOf(d ContactDetail) *EditedDetail {
 	out := &EditedDetail{Kind: d.Kind, Label: d.Label, Value: d.Value}
 	if d.Parts != nil {
 		out.Parts = d.Parts.list()
@@ -84,8 +90,9 @@ func edited(d ContactDetail) *EditedDetail {
 // queueCardEdits writes an edit for each card that a change of the contact
 // concerns: a detail goes to the card it came from, a new one to the card linked
 // first, and the name to every card. One that can't be written to is left alone,
-// and the change stays in Mailroom. The caller holds the contact.
-func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *NameEdit, before, after []ContactDetail) error {
+// and the change stays in Mailroom. Nothing goes to the card except, "" for none.
+// The caller holds the contact.
+func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *NameEdit, before, after []ContactDetail, except string) error {
 	if name == nil && len(before)+len(after) == 0 {
 		return nil
 	}
@@ -112,6 +119,9 @@ func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *N
 		fields[c.card] = &CardFields{Name: name}
 	}
 	put := func(card string, e DetailEdit) {
+		if card == "" && except != "" {
+			return
+		}
 		if card == "" {
 			card = cards[0].card
 		}
@@ -124,36 +134,40 @@ func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *N
 		own := was.card == ""
 		switch {
 		case i < 0:
-			put(was.card, DetailEdit{Was: edited(was), Own: own})
+			put(was.card, DetailEdit{Was: EditedOf(was), Own: own})
 		case after[i].Kind != was.Kind:
-			put(was.card, DetailEdit{Was: edited(was), Own: own})
-			put(was.card, DetailEdit{Now: edited(after[i])})
+			put(was.card, DetailEdit{Was: EditedOf(was), Own: own})
+			put(was.card, DetailEdit{Now: EditedOf(after[i])})
 		case !sameDetail(was, after[i]):
-			put(was.card, DetailEdit{Was: edited(was), Now: edited(after[i]), Own: own})
+			put(was.card, DetailEdit{Was: EditedOf(was), Now: EditedOf(after[i]), Own: own})
 		}
 	}
 	for _, d := range after {
 		if d.ID == (ulid.ULID{}) {
-			put("", DetailEdit{Now: edited(d)})
+			put("", DetailEdit{Now: EditedOf(d)})
 		}
 	}
 	for _, c := range cards {
-		f := fields[c.card]
-		if f.Empty() {
-			continue
+		if f := fields[c.card]; c.card != except && !f.Empty() {
+			if err := tx.insertCardEdit(ctx, c.book, c.card, contact.String(), *f); err != nil {
+				return err
+			}
 		}
-		payload, err := json.Marshal(f)
-		if err != nil {
-			return fmt.Errorf("store: encode a card edit: %w", err)
-		}
-		id := NewULID().String()
-		if _, err := tx.tx.Exec(ctx, `
-			INSERT INTO app.contact_intents (id, user_id, book_id, card_id, contact_id, op, payload, idempotency_key, state)
-			VALUES ($1::app.ulid, $2, $3, $4, $5, 'update', $6, $1::text,
-			        CASE WHEN $7 THEN 'suppressed' ELSE 'pending' END::app.intent_state)`,
-			id, tx.userID.String(), c.book, c.card, contact.String(), payload, tx.writebackDisabled); err != nil {
-			return fmt.Errorf("store: queue a card edit: %w", err)
-		}
+	}
+	return nil
+}
+
+func (tx *UserTx) insertCardEdit(ctx context.Context, book, card, contact string, f CardFields) error {
+	payload, err := json.Marshal(f)
+	if err != nil {
+		return fmt.Errorf("store: encode a card edit: %w", err)
+	}
+	if _, err := tx.tx.Exec(ctx, `
+		INSERT INTO app.contact_intents (id, user_id, book_id, card_id, contact_id, op, payload, idempotency_key, state)
+		VALUES ($1::app.ulid, $2, $3, $4, $5, 'update', $6, $1::text,
+		        CASE WHEN $7 THEN 'suppressed' ELSE 'pending' END::app.intent_state)`,
+		NewULID().String(), tx.userID.String(), book, card, contact, payload, tx.writebackDisabled); err != nil {
+		return fmt.Errorf("store: queue a card edit: %w", err)
 	}
 	return nil
 }

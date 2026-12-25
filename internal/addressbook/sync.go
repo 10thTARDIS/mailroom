@@ -334,8 +334,10 @@ func (s *syncRun) removeGone(ctx context.Context) error {
 	return nil
 }
 
-func (s *syncRun) open(c store.StoredCard) (ReadCard, error) {
-	raw, err := OpenCard(s.master, s.userID, c.ID, c.RawCT)
+func (s *syncRun) open(c store.StoredCard) (ReadCard, error) { return openCard(s.master, s.userID, c) }
+
+func openCard(master []byte, userID ulid.ULID, c store.StoredCard) (ReadCard, error) {
+	raw, err := OpenCard(master, userID, c.ID, c.RawCT)
 	if err != nil {
 		return ReadCard{}, err
 	}

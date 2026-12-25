@@ -38,6 +38,7 @@ type AddressBookConnector interface {
 	Preview(ctx context.Context, st *store.Store, userID ulid.ULID, a store.AddressBookAccount, book store.AddressBook) (addressbook.Report, error)
 	Questions(ctx context.Context, st *store.Store, userID, book ulid.ULID, limit int) ([]addressbook.Question, int, error)
 	Answer(ctx context.Context, st *store.Store, userID, card ulid.ULID, contacts []ulid.ULID) (ulid.ULID, error)
+	ApplyLostEdit(ctx context.Context, st *store.Store, userID, edit ulid.ULID) error
 }
 
 // WithAddressBooks enables connecting to address books. Without it

@@ -43,9 +43,10 @@ Mailroom can sign in to the address book your phone uses, and bring in the peopl
 | Nextcloud | Your Nextcloud address, such as `cloud.example.com` | Your Nextcloud user name | An app password, made in Nextcloud's security settings |
 | Another provider | The CardDAV address on its help pages | As its help pages say | An app password if it offers one |
 
-- **Cards are matched by email address**, never by name, and Mailroom never merges two people by itself. A card whose addresses could belong to more than one person is left out.
+- **Cards are matched by email address**, never by name, and Mailroom never merges two people by itself. A card whose addresses could belong to more than one person waits in the list until you say whose it is.
 - **What you wrote in Mailroom stays**: a name you gave a contact, your notes, VIP and blocks.
-- **Mailroom only reads.** Nothing is changed in the address book. If you change an imported phone number or address in Mailroom, it changes only here.
+- **Your edits are sent back.** When you change the name or the details of a contact that came from an address book, the change is there within about a minute. Your notes, VIP, blocks and addresses learned from mail are never sent, and importing by itself changes nothing in the address book.
+- **When a change can't be sent**, the contact's page and **Address books** in Settings say what it was and why. If the same thing was changed on your phone, that version stays. **Apply again** sends yours once more: a name or a birthday is replaced, and a phone number or other detail is added next to theirs. **Dismiss** takes it off the list. Mailroom keeps these for 30 days.
 - **When a card is deleted there**, the details that came from it go, and the contact and its mail stay.
 - **"Paused"** means many cards disappeared at once, which can be a mistake or a fault on the server. Mailroom removes nothing until you choose **Remove their details**. **Check again** looks whether they are back.
 - **Use an app password** wherever you can. It gives access to less than your main password, and you can cancel it without changing anything else.

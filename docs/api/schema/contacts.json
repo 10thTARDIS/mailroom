@@ -2263,6 +2263,228 @@
         ],
         "additionalProperties": true
       }
+    },
+    "AddressBook/lostEdits": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "addressBookId": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "was": {
+                      "type": "string"
+                    },
+                    "now": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "was",
+                    "now"
+                  ],
+                  "additionalProperties": true
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "was": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "label",
+                          "value"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "now": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "label",
+                          "value"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "required": [
+                      "was",
+                      "now"
+                    ],
+                    "additionalProperties": true
+                  }
+                },
+                "canApply": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "addressBookId",
+                "contactId",
+                "reason",
+                "at",
+                "name",
+                "details",
+                "canApply"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "list",
+          "total"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/applyLostEdit": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "id"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/dismissLostEdit": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "id"
+        ],
+        "additionalProperties": true
+      }
     }
   }
 }

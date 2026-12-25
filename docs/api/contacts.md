@@ -645,6 +645,53 @@ An address that a contact not named has stays with that contact.
 
 **Who may call it**: a person.
 
+### AddressBook/lostEdits
+
+The edits of contacts that did not reach their address book card, newest first.
+They are kept for 30 days, until they are applied again or dismissed.
+
+**Arguments**: `accountId`, `contactId` (Id, optional: only this contact's) and
+`limit` (UnsignedInt, 20 by default and at most 50).
+
+**Response**: `accountId`, `list` (LostEdit[]) and `total` (UnsignedInt: all
+there are).
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person.
+
+### AddressBook/applyLostEdit
+
+Makes a lost edit again: the contact shows it, and it is queued for the card. A
+name replaces the one the card has now. A detail that was changed in the address
+book is not replaced: the lost one is added next to it. A birthday is replaced,
+because there is only one. The edit leaves the list. When it does not reach the
+card again, a new one appears.
+
+**Arguments**: `accountId` and `id` (Id, required).
+
+**Response**: `accountId` and `id`.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and:
+
+- `notFound`: there is no such lost edit (any more).
+- `stateMismatch`: `canApply` is false by now.
+
+**Who may call it**: a person.
+
+### AddressBook/dismissLostEdit
+
+Takes a lost edit off the list. The contact and the card stay as they are.
+
+**Arguments**: `accountId` and `id` (Id, required).
+
+**Response**: `accountId` and `id`.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and `notFound`
+when there is no such lost edit (any more).
+
+**Who may call it**: a person.
+
 ## Objects
 
 ### Contact
@@ -732,6 +779,19 @@ Since revision 2.
 | `addresses` | String[] | The card's email addresses, without the person's own. |
 | `contactIds` | Id[] | The contacts that have one of them. It can be empty when they changed since. |
 | `hasOtherCard` | Boolean | There is one such contact, and another card of this address book is already linked to it. |
+
+### LostEdit
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | Id | |
+| `addressBookId` | Id | |
+| `contactId` | Id\|null | `null` when the contact is gone. |
+| `reason` | String | Why: `changedThere` (the address book had changed the same thing, and that version stayed), `deletedThere` (the card is gone), `refused` (the server did not allow it), `readOnly` (the card can't be changed safely), `cantHold` (a card can't hold the value) or `trouble` (the server failed five times). More may be added. |
+| `at` | UTCDate | When Mailroom gave up. |
+| `name` | Object\|null | The name that did not get there: `was` and `now` (String). |
+| `details` | Object[] | The details that did not: `was` and `now`, each `null` or an object with `kind`, `label` and `value` as on Contact. A detail without `was` was added, one without `now` removed. |
+| `canApply` | Boolean | Whether `AddressBook/applyLostEdit` can work: the card is there and can be written to, its address book syncs, and the reason is not `cantHold`. |
 
 ### AddressBookReport
 

@@ -280,7 +280,7 @@ describe("the filters", () => {
     expect(calls[0]!.sources).toBeUndefined();
     await act_toggle(/Decryptions/);
     await act_toggle(/Deletes/);
-    expect(calls.at(-1)!.sources).toEqual(["ai_tool", "session", "bulk"]);
+    expect(calls.at(-1)!.sources).toEqual(["ai_tool", "session", "bulk", "address_book"]);
   });
 
   it("starts again from the first page when a filter changes (no stale cursor)", async () => {
@@ -314,7 +314,7 @@ describe("the filters", () => {
     expect(calls.length).toBe(before);
     expect(text()).toContain("The first date is after the last date");
     await change(dates[0]!, "");
-    for (const l of [/AI tools/, /Decryptions/, /Deletes/, /Sign-ins/, /Bulk changes/]) await act_toggle(l);
+    for (const l of [/AI tools/, /Decryptions/, /Deletes/, /Sign-ins/, /Bulk changes/, /Address books/]) await act_toggle(l);
     expect(text()).toContain("Choose at least one kind of activity to show.");
   });
 
@@ -358,6 +358,14 @@ describe("the model", () => {
     expect(entryWords({ ...e, outcome: "learned_sender.trust" }).template).toBe("Learned sorting now trusts {name}");
     expect(entryWords({ ...e, outcome: "learned_sender.untrust" }).template).toBe("Learned sorting no longer trusts {name}");
     expect(entryWords({ ...e, keyName: null }).name).toBe("a sender");
+  });
+
+  it("words an edit that did not reach its address book, and links to the contact", () => {
+    const e = entry({ id: "lost_edit:1", kind: "lost_edit", source: "address_book", outcome: null, reason: "refused", keyName: "Family", object: { type: "Contact", id: "C1", exists: true } });
+    expect(entryWords(e)).toEqual({ template: "A change to a contact did not reach {name}", name: "Family", tone: "warn" });
+    expect(entryWords({ ...e, keyName: "" }).name).toBe("Unnamed address book");
+    expect(entryLink(e)).toEqual({ route: { page: "contacts", id: "C1" }, label: "Open contact" });
+    expect(entryLink({ ...e, object: { type: "Contact", id: "C1", exists: false } })).toBeNull();
   });
 
   it("words an app device entry (ADR-061) for each event, warning on reuse, replay and refusal", () => {
