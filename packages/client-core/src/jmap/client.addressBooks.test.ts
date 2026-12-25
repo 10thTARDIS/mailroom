@@ -65,12 +65,29 @@ describe("address books on the wire", () => {
     expect(await client.updateAddressBookAccount("A", { password: "n3w" })).toBeNull();
     expect(await client.disconnectAddressBooks("A")).toBeNull();
     expect(await client.setAddressBookSync("B", true)).toBeNull();
+    expect(await client.removeMissingCards("B", 12)).toBeNull();
     expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([
       ["AddressBookAccount/set", { accountId: "acct", create: { n: signIn } }],
       ["AddressBookAccount/set", { accountId: "acct", update: { A: { password: "n3w" } } }],
       ["AddressBookAccount/set", { accountId: "acct", destroy: ["A"] }],
       ["AddressBook/set", { accountId: "acct", update: { B: { syncEnabled: true } } }],
+      ["AddressBook/set", { accountId: "acct", update: { B: { removeMissing: 12 } } }],
     ]);
+  });
+
+  it("asks for a preview, and says null when it can't", async () => {
+    const answer = { status: "running", reason: null, report: null };
+    const { client, sent } = await clientWith(2, () => answer);
+    expect(await client.previewAddressBook("B")).toEqual(answer);
+    await client.previewAddressBook("B", true);
+    expect(sent.map((s) => s.methodCalls[0]![1])).toEqual([
+      { accountId: "acct", addressBookId: "B", refresh: false },
+      { accountId: "acct", addressBookId: "B", refresh: true },
+    ]);
+    const broken = await clientWith(2, () => {
+      throw new Error("network down");
+    });
+    expect(await broken.client.previewAddressBook("B")).toBeNull();
   });
 
   it("returns the server's refusal, and a failure when nothing says it worked", async () => {

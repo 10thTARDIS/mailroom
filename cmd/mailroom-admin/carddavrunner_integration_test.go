@@ -117,6 +117,18 @@ func TestCarddavRunner(t *testing.T) {
 	step("many gone", 15*time.Minute, 1, "ok", "paused 30 of 31")
 	step("still paused", 24*time.Hour, 0, "ok", "paused 30 of 31")
 
+	// Looking again removes nothing.
+	if err := b.f.h.store.UserTx(ctx, b.f.uid, func(tx *store.UserTx) error {
+		ok, err := tx.AllowAddressBookRemovals(ctx, b.book.ID, 0)
+		if !ok {
+			t.Error("not allowed to look again")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	step("looked again", 0, 1, "ok", "paused 30 of 31")
+
 	// A yes counts for the number that was shown, and only once.
 	allow := func(n int) (ok bool) {
 		t.Helper()

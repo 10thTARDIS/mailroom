@@ -376,14 +376,15 @@ const (
 	mayRemove = "may remove %d"
 )
 
-// AllowAddressBookRemovals is the user's yes to a paused address book: the next
-// sync may remove as many cards as they were shown, and pauses again at more. It
-// reports false when the book is not paused over that number.
+// AllowAddressBookRemovals is the user's answer for a paused address book: the
+// next sync may remove as many cards as they were shown, and pauses again at more.
+// With missing 0 it may remove none, and only looks again. It reports false when
+// the book is not paused over that number.
 func (tx *UserTx) AllowAddressBookRemovals(ctx context.Context, book ulid.ULID, missing int) (ok bool, err error) {
 	err = tx.inSavepoint(ctx, func() error {
 		tag, err := tx.tx.Exec(ctx, `
 			UPDATE app.address_books SET state = 'idle', state_detail = $4
-			 WHERE user_id = $1 AND id = $2 AND state = 'paused' AND state_detail LIKE $3 || ' of %'`,
+			 WHERE user_id = $1 AND id = $2 AND state = 'paused' AND ($3 = '0' OR state_detail LIKE $3 || ' of %')`,
 			tx.userID.String(), book.String(), strconv.Itoa(missing), fmt.Sprintf(mayRemove, missing))
 		if err != nil {
 			return fmt.Errorf("store: allow address book removals: %w", err)

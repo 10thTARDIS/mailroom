@@ -889,7 +889,38 @@ export interface AddressBook {
   /** `idle`, `ok`, `paused` or `error`. */
   state: string;
   stateDetail: string;
+  /** While `paused`: how many cards disappeared at once. Otherwise 0. */
+  missingCards: number;
   lastSyncedAt: string | null;
+}
+
+/** What importing an address book would do, in cards unless it says otherwise. */
+export interface AddressBookReport {
+  cards: number;
+  newContacts: number;
+  newWithoutAddress: number;
+  linked: number;
+  askSeveral: number;
+  askSecond: number;
+  groups: number;
+  unreadable: number;
+  alreadyHere: number;
+  notFetched: number;
+  /** Contacts that become saved. */
+  saved: number;
+  keepsName: number;
+  readOnly: number;
+  ownAddresses: number;
+  badAddresses: number;
+  leftOut: number;
+}
+
+/** `AddressBook/preview`: ask again while it is `running`. */
+export interface AddressBookPreview {
+  status: "running" | "done" | "failed";
+  /** Why it failed. */
+  reason: string | null;
+  report: AddressBookReport | null;
 }
 
 /** What `AddressBookAccount/set` create takes. */

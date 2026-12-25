@@ -9,11 +9,13 @@
 //
 // THAT QUESTION IS THE READER'S TO ANSWER. A server can send Mailroom to another
 // host; nothing has been sent there until they choose "Sign in there".
+//
+// TURNING SYNC ON SHOWS WHAT IT WOULD DO FIRST, and Import is what turns it on.
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, JSX } from "react";
 
-import type { AddressBook, AddressBookAccount, SetError } from "@mailroom/client-core/jmap";
+import type { AddressBook, AddressBookAccount, AddressBookPreview, AddressBookReport, SetError } from "@mailroom/client-core/jmap";
 import type { JmapClient } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
@@ -28,6 +30,8 @@ export type AddressBooksApi = Pick<
   | "updateAddressBookAccount"
   | "disconnectAddressBooks"
   | "setAddressBookSync"
+  | "previewAddressBook"
+  | "removeMissingCards"
 >;
 
 export type AddressBooksReading =
@@ -77,6 +81,10 @@ const REASONS: Record<string, MessageKey> = {
   authMethod: "addressBooks.failed.authMethod",
   insecure: "addressBooks.failed.insecure",
   unreachable: "addressBooks.failed.unreachable",
+  tooManyCards: "addressBooks.failed.tooManyCards",
+  busy: "addressBooks.failed.busy",
+  host: "addressBooks.failed.host",
+  unavailable: "addressBooks.unavailableLong",
 };
 
 /** Why a change was refused, in the reader's language. */
@@ -290,15 +298,94 @@ function accountProblem(a: AddressBookAccount): string | null {
   }
 }
 
+/** The lines of a report, leaving out what does not happen. */
+export function previewLines(r: AddressBookReport): string[] {
+  const lines: [string, number][] = [
+    ["addressBooks.preview.new", r.newContacts + r.newWithoutAddress],
+    ["addressBooks.preview.linked", r.linked],
+    ["addressBooks.preview.keepsName", r.keepsName],
+    ["addressBooks.preview.unclear", r.askSeveral + r.askSecond],
+    ["addressBooks.preview.groups", r.groups],
+    ["addressBooks.preview.unreadable", r.unreadable + r.notFetched],
+    ["addressBooks.preview.alreadyHere", r.alreadyHere],
+  ];
+  return lines.filter(([, n]) => n > 0).map(([key, n]) => tCount(key, n));
+}
+
+const PREVIEW_POLL_MS = 3000;
+
+/** Reads the address book on the server, says what importing would do, and asks. */
+function ImportPreview({ book, name, api, busy, onImport, onCancel }: { book: AddressBook; name: string; api: AddressBooksApi; busy: boolean; onImport: () => void; onCancel: () => void }): JSX.Element {
+  const [preview, setPreview] = useState<AddressBookPreview>({ status: "running", reason: null, report: null });
+  const [attempt, setAttempt] = useState(0);
+  const title = useId();
+  const panel = useRef<HTMLDivElement | null>(null);
+  useEffect(() => panel.current?.focus(), []);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const ask = async (refresh: boolean): Promise<void> => {
+      const p = await api.previewAddressBook(book.id, refresh);
+      if (stopped) return;
+      setPreview(p ?? { status: "failed", reason: "unreachable", report: null });
+      if (p?.status === "running") timer = setTimeout(() => void ask(false), PREVIEW_POLL_MS);
+    };
+    setPreview({ status: "running", reason: null, report: null });
+    void ask(attempt > 0);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [api, book.id, attempt]);
+  const { status, reason, report } = preview;
+  const lines = report === null ? [] : previewLines(report);
+  return (
+    <div className="setting-subform address-book-preview" role="group" aria-labelledby={title} tabIndex={-1} ref={panel}>
+      <p id={title} className="field-label">
+        {t("addressBooks.preview.title", { name })}
+      </p>
+      <div role="status">
+        {status === "running" ? <p className="field-hint">{t("addressBooks.preview.running", { name })}</p> : null}
+        {status === "failed" ? <p className="banner banner-warn">{t(REASONS[reason ?? ""] ?? "addressBooks.failed.other")}</p> : null}
+        {status === "done" && lines.length === 0 ? <p>{t("addressBooks.preview.none")}</p> : null}
+        {lines.length > 0 ? (
+          <ul>
+            {lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        ) : null}
+        {status === "done" ? <p className="field-hint">{t("addressBooks.preview.after")}</p> : null}
+      </div>
+      <div className="sheet-actions">
+        <button type="button" className="button" disabled={busy} onClick={onCancel}>
+          {t("action.cancel")}
+        </button>
+        {status === "failed" ? (
+          <button type="button" className="button button-primary" onClick={() => setAttempt((n) => n + 1)}>
+            {t("addressBooks.preview.retry")}
+          </button>
+        ) : (
+          <button type="button" className="button button-primary" disabled={busy || status !== "done"} onClick={onImport}>
+            {t("addressBooks.preview.import")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Account({ account, books, api, reload, notify }: { account: AddressBookAccount; books: AddressBook[]; api: AddressBooksApi; reload: () => void; notify: Notify }): JSX.Element {
   const [form, setForm] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState<string | null>(null);
   const change = async (what: Promise<SetError | null>, done?: string): Promise<void> => {
     setBusy(true);
     const no = await what;
     setBusy(false);
     setConfirming(false);
+    setPreviewing(null);
     if (no !== null) notify({ kind: "error", message: addressBookRefusal(no) });
     else if (done) notify({ kind: "info", message: done });
     reload();
@@ -328,14 +415,41 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
                 <label className="checkbox">
                   <input
                     type="checkbox"
-                    checked={b.syncEnabled}
+                    checked={b.syncEnabled || previewing === b.id}
                     disabled={busy}
-                    onChange={(e) => void change(api.setAddressBookSync(b.id, e.target.checked))}
+                    onChange={(e) => {
+                      if (b.syncEnabled) void change(api.setAddressBookSync(b.id, false));
+                      else setPreviewing(e.target.checked ? b.id : null);
+                    }}
                   />
                   <span>{t("addressBooks.sync", { name })}</span>
                 </label>
                 {b.isReadOnly ? <span className="remote-allow-kind">{t("addressBooks.readOnly")}</span> : null}
-                {b.state === "error" ? <span className="remote-allow-kind is-warn">{t("addressBooks.gone")}</span> : null}
+                {b.syncEnabled && b.state === "error" ? <span className="remote-allow-kind is-warn">{t("addressBooks.bookError", { detail: b.stateDetail })}</span> : null}
+                {previewing === b.id && !b.syncEnabled ? (
+                  <ImportPreview
+                    book={b}
+                    name={name}
+                    api={api}
+                    busy={busy}
+                    onImport={() => void change(api.setAddressBookSync(b.id, true), t("addressBooks.preview.started", { name }))}
+                    onCancel={() => setPreviewing(null)}
+                  />
+                ) : null}
+                {b.syncEnabled && b.state === "paused" ? (
+                  <div className="setting-subform address-book-preview" role="group" aria-label={name}>
+                    <p className="is-warn">{tCount("addressBooks.paused", b.missingCards)}</p>
+                    <p className="field-hint">{t("addressBooks.paused.body")}</p>
+                    <div className="sheet-actions">
+                      <button type="button" className="button" disabled={busy} onClick={() => void change(api.removeMissingCards(b.id, 0))}>
+                        {t("addressBooks.paused.again")}
+                      </button>
+                      <button type="button" className="button button-primary" disabled={busy} onClick={() => void change(api.removeMissingCards(b.id, b.missingCards))}>
+                        {t("addressBooks.paused.remove")}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </li>
             );
           })}

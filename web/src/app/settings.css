@@ -1244,6 +1244,11 @@
   flex-shrink: 1;
   white-space: normal;
 }
+/* A question about one address book takes the row under it. */
+.settings-page .address-book-preview {
+  flex-basis: 100%;
+  min-width: 0;
+}
 /* These run to several lines on a phone, where a pill's round ends cut the text. */
 .settings-page .address-book-account .is-warn {
   border-radius: var(--radius);
