@@ -358,3 +358,37 @@ func TestCarddavSendKeepsToken(t *testing.T) {
 		t.Errorf("token %s: the new version is lost", got)
 	}
 }
+
+// grown is a server that makes a card much larger when it is saved.
+type grown struct{ fakeBook }
+
+func (g grown) Save(ctx context.Context, was carddav.Card, raw []byte) (carddav.Card, error) {
+	return g.fakeBook.Save(ctx, was, []byte(strings.Replace(string(raw), "END:VCARD", "X-PAD:"+strings.Repeat("x", 900)+"\r\nEND:VCARD", 1)))
+}
+
+// The size limit of an address book holds for what an edit brings back, counting
+// what the book takes up already.
+func TestCarddavSendSizeLimit(t *testing.T) {
+	b := newCarddavBook(t)
+	b.put("a.vcf", `"1"`, "FN:Ann", "EMAIL:ann@example.com")
+	b.put("big.vcf", `"1"`, "FN:Big", "EMAIL:big@example.com", "NOTE:"+strings.Repeat("y", 900))
+	b.want("first", "same 0 changed 0 moved 0 removed 0 rows 2")
+	b.edit("ann@example.com", "Ann B")
+	size := func() string {
+		return b.text(`SELECT sum(octet_length(raw_ct))::text FROM app.address_book_cards WHERE user_id = $1 AND book_id = $2`, b.book.ID.String())
+	}
+	before := size()
+	sync := func() error {
+		_, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, grown{b.f.server}, b.book, 0)
+		return err
+	}
+	// The new card alone would fit. With the other one it does not.
+	b.conn.MaxBookBytes = 1500
+	if err := sync(); !errors.Is(err, addressbook.ErrBookTooLarge) || size() != before {
+		t.Errorf("over the limit: %v, %s bytes, were %s", err, size(), before)
+	}
+	b.conn.MaxBookBytes = 5000
+	if err := sync(); err != nil || b.queue() != "applied 1" {
+		t.Errorf("under the limit: %v, %s", err, b.queue())
+	}
+}

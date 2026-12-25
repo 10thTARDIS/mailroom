@@ -78,17 +78,26 @@ type syncRun struct {
 }
 
 func (s *syncRun) run(ctx context.Context, mayRemove int) error {
+	var before store.AddressBookSync
+	read := func() error {
+		err := s.st.UserTx(ctx, s.userID, func(tx *store.UserTx) (err error) {
+			before, err = tx.ReadAddressBookSync(ctx, s.book.ID)
+			return err
+		})
+		s.bytes = before.Bytes
+		return err
+	}
+	// Before sending, for the size limit: a card can come back larger. And after,
+	// for the versions that were sent.
+	if err := read(); err != nil {
+		return err
+	}
 	if err := s.sendEdits(ctx); err != nil {
 		return err
 	}
-	var before store.AddressBookSync
-	if err := s.st.UserTx(ctx, s.userID, func(tx *store.UserTx) (err error) {
-		before, err = tx.ReadAddressBookSync(ctx, s.book.ID)
-		return err
-	}); err != nil {
+	if err := read(); err != nil {
 		return err
 	}
-	s.bytes = before.Bytes
 	for _, c := range before.Cards {
 		s.byURL[c.URL] = c
 	}
