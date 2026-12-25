@@ -150,6 +150,24 @@ describe("address books on the wire", () => {
     expect(await broken.client.deleteCard("K")).toBe("serverFail");
   });
 
+  it("reads which addresses a card lacks, and adds them", async () => {
+    const { client, sent } = await clientWith(2, () => ({ list: [{ cardId: "K", addressBookId: "B", addresses: ["a@example.com"] }] }));
+    expect(await client.missingAddresses("C")).toEqual([{ cardId: "K", addressBookId: "B", addresses: ["a@example.com"] }]);
+    expect(await client.addCardAddresses("K", ["a@example.com"])).toBeNull();
+    expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([
+      ["AddressBook/missingAddresses", { accountId: "acct", contactId: "C" }],
+      ["AddressBook/addAddresses", { accountId: "acct", cardId: "K", addresses: ["a@example.com"] }],
+    ]);
+    const broken = await clientWith(2, () => {
+      throw new Error("network down");
+    });
+    expect(await broken.client.missingAddresses("C")).toEqual([]);
+    expect(await broken.client.addCardAddresses("K", [])).toBe("serverFail");
+    const old = await clientWith(1, () => ({}));
+    expect(await old.client.missingAddresses("C")).toEqual([]);
+    expect(old.sent).toEqual([]);
+  });
+
   it("takes a card from a contact", async () => {
     const { client, sent } = await clientWith(2, () => ({ cardId: "K", contactId: "N" }));
     expect(await client.detachCard("K")).toEqual({ contactId: "N" });

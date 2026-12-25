@@ -2743,6 +2743,106 @@
         ],
         "additionalProperties": true
       }
+    },
+    "AddressBook/addAddresses": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "cardId",
+          "addresses"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "cardId"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/missingAddresses": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contactId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cardId": {
+                  "type": "string"
+                },
+                "addressBookId": {
+                  "type": "string"
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "cardId",
+                "addressBookId",
+                "addresses"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "contactId",
+          "list"
+        ],
+        "additionalProperties": true
+      }
     }
   }
 }

@@ -1683,6 +1683,28 @@ export class JmapClient {
     }
   }
 
+  /** The cards of a contact that lack an email address of its, and can be given
+   * it. Empty when that can't be read. */
+  async missingAddresses(contactId: Id): Promise<{ cardId: Id; addressBookId: Id; addresses: string[] }[]> {
+    if (!this.hasAddressBooks()) return [];
+    try {
+      return (await this.call<{ list: { cardId: Id; addressBookId: Id; addresses: string[] }[] }>("AddressBook/missingAddresses", { accountId: this.accountId, contactId })).list;
+    } catch {
+      return [];
+    }
+  }
+
+  /** Queues addresses of a contact for its card. Null when done, else the error
+   * type. */
+  async addCardAddresses(cardId: Id, addresses: string[]): Promise<string | null> {
+    try {
+      await this.call("AddressBook/addAddresses", { accountId: this.accountId, cardId, addresses });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
   /** Takes a card from a contact it does not belong to. Returns the new contact
    * made for it, else the error type. */
   async detachCard(cardId: Id): Promise<{ contactId: Id } | { error: string }> {

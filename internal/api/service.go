@@ -747,6 +747,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"AddressBook/addContact":        a.addressBookAddContact,
 		"AddressBook/deleteCard":        a.addressBookDeleteCard,
 		"AddressBook/detachCard":        a.addressBookDetachCard,
+		"AddressBook/missingAddresses":  a.addressBookMissingAddresses,
+		"AddressBook/addAddresses":      a.addressBookAddAddresses,
 		"AddressBook/deletedCards":      a.addressBookDeletedCards,
 		"AddressBook/putBackCard":       a.addressBookPutBackCard,
 		"AddressBook/lostEdits":         a.addressBookLostEdits,

@@ -937,7 +937,7 @@ export interface AddressBookQuestion {
 
 /** One side of an edited detail. */
 export interface LostDetail {
-  kind: ContactDetailKind;
+  kind: ContactDetailKind | "email";
   label: string;
   value: string;
 }

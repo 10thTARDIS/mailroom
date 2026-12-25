@@ -11,10 +11,10 @@ import type { JSX } from "react";
 import { cleanContactText, contactLabel } from "@mailroom/client-core/mail";
 import type { AddressBook, Contact, JmapClient } from "@mailroom/client-core/jmap";
 import { navigate } from "../../routing";
-import { t } from "../../i18n";
+import { t, tCount } from "../../i18n";
 import { ConfirmDialog } from "../desk/ConfirmDialog";
 
-export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook" | "deleteCard" | "detachCard">;
+export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook" | "deleteCard" | "detachCard" | "missingAddresses" | "addCardAddresses">;
 
 const bookName = (b: AddressBook | undefined): string => cleanContactText(b?.name ?? "") || t("addressBooks.unnamed");
 
@@ -49,6 +49,21 @@ export function ContactBooks({
   }, [api]);
 
   const cards = c.cards ?? [];
+  // Read again with each new version of the contact.
+  const linked = cards.some((k) => k.id !== null && !k.isReadOnly && !k.isDeleting) && c.addresses.length > 0;
+  const [missing, setMissing] = useState<Awaited<ReturnType<ContactBooksApi["missingAddresses"]>>>([]);
+  const [completing, setCompleting] = useState<{ id: string; book: string; addresses: string[] } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setMissing([]);
+    if (linked)
+      void api.missingAddresses(c.id).then((r) => {
+        if (!cancelled) setMissing(r);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, c, linked]);
   const open = books.filter((b) => b.syncEnabled && !b.isReadOnly && !cards.some((k) => k.addressBookId === b.id));
   if (books.length === 0 || (cards.length === 0 && open.length === 0)) return null;
   const to = open.find((b) => b.id === target) ?? open[0];
@@ -86,6 +101,21 @@ export function ContactBooks({
   };
 
   const name = contactLabel(c) || t("contacts.noName");
+  const complete = async (): Promise<void> => {
+    const chosen = completing?.addresses.filter((a) => !without.includes(a)) ?? [];
+    if (!completing || chosen.length === 0) return;
+    setBusy(true);
+    setError(null);
+    const no = await api.addCardAddresses(completing.id, chosen);
+    setBusy(false);
+    if (no !== null) {
+      setError(t(no === "stateMismatch" ? "contacts.books.missing.cant" : "addressBooks.failed.other"));
+      return;
+    }
+    setCompleting(null);
+    onMessage(t("contacts.books.adding", { book: completing.book }));
+    onChanged();
+  };
   const detach = async (): Promise<void> => {
     if (!detaching) return;
     setBusy(true);
@@ -149,6 +179,25 @@ export function ContactBooks({
                     </button>
                   </>
                 ) : null}
+                {missing
+                  .filter((m) => m.cardId === cardId)
+                  .map((m) => (
+                    <p key={m.cardId} className="field-hint">
+                      {tCount("contacts.books.missing", m.addresses.length, { book })}{" "}
+                      <button
+                        type="button"
+                        className="link-button"
+                        aria-label={t("contacts.books.missing.addTo", { book })}
+                        onClick={() => {
+                          setWithout([]);
+                          setError(null);
+                          setCompleting({ id: m.cardId, book, addresses: m.addresses });
+                        }}
+                      >
+                        {t("contacts.books.missing.add")}
+                      </button>
+                    </p>
+                  ))}
               </li>
             );
           })}
@@ -178,6 +227,23 @@ export function ContactBooks({
           onConfirm={() => void remove()}
           onCancel={() => setDeleting(null)}
         >
+          {error ? (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
+      {completing ? (
+        <ConfirmDialog
+          title={t("contacts.books.missing.title", { book: completing.book })}
+          body={t("contacts.books.missing.body", { name })}
+          confirmLabel={t("contacts.books.add.confirm")}
+          busy={busy || completing.addresses.every((a) => without.includes(a))}
+          onConfirm={() => void complete()}
+          onCancel={() => setCompleting(null)}
+        >
+          <AddressChoice addresses={completing.addresses} without={without} onChange={setWithout} />
           {error ? (
             <p className="field-error" role="alert">
               {error}
@@ -223,19 +289,7 @@ export function ContactBooks({
             </label>
           ) : null}
           {c.addresses.length > 0 ? (
-            <fieldset className="menu-group">
-              <legend>{t("contacts.books.addresses")}</legend>
-              {c.addresses.map(({ address }) => (
-                <label key={address} className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={!without.includes(address)}
-                    onChange={(e) => setWithout((w) => (e.target.checked ? w.filter((a) => a !== address) : [...w, address]))}
-                  />
-                  <span>{cleanContactText(address)}</span>
-                </label>
-              ))}
-            </fieldset>
+            <AddressChoice addresses={c.addresses.map((a) => a.address)} without={without} onChange={setWithout} />
           ) : null}
           {empty ? <p className="field-hint">{t("contacts.books.empty")}</p> : null}
           {error ? (
@@ -246,5 +300,23 @@ export function ContactBooks({
         </ConfirmDialog>
       ) : null}
     </section>
+  );
+}
+
+function AddressChoice({ addresses, without, onChange }: { addresses: string[]; without: readonly string[]; onChange: (without: readonly string[]) => void }): JSX.Element {
+  return (
+    <fieldset className="menu-group">
+      <legend>{t("contacts.books.addresses")}</legend>
+      {addresses.map((address) => (
+        <label key={address} className="checkbox">
+          <input
+            type="checkbox"
+            checked={!without.includes(address)}
+            onChange={(e) => onChange(e.target.checked ? without.filter((a) => a !== address) : [...without, address])}
+          />
+          <span>{cleanContactText(address)}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

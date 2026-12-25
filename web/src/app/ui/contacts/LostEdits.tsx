@@ -50,7 +50,7 @@ export function lostLines(e: LostEdit): string[] {
   const out = e.name ? [line(t("addressBooks.lost.name"), cleanContactText(e.name.was), cleanContactText(e.name.now))] : [];
   for (const { was, now } of e.details) {
     const kind = (now ?? was)?.kind;
-    if (kind) out.push(line(t(KIND_TEXT[kind] ?? "contacts.details.kind.other"), was && detailText(was), now && detailText(now)));
+    if (kind) out.push(line(t(kind === "email" ? "addressBooks.lost.email" : (KIND_TEXT[kind] ?? "contacts.details.kind.other")), was && detailText(was), now && detailText(now)));
   }
   return out;
 }

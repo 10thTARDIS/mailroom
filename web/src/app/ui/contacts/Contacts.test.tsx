@@ -93,6 +93,8 @@ function fakeApi(): ContactsApi {
     addressBooks: async () => null,
     addToAddressBook: async () => null,
     deleteCard: async () => null,
+    missingAddresses: async () => [],
+    addCardAddresses: async () => null,
     detachCard: async () => ({ error: "stateMismatch" }),
     lostEdits: async () => null,
     applyLostEdit: async () => null,

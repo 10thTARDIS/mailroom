@@ -387,7 +387,7 @@ func detailChange(items []vcard.Item, used map[int]bool, c *chain[store.EditedDe
 	return &vcard.Change{Old: &old, New: &now}, true
 }
 
-var itemKinds = map[vcard.Kind]string{vcard.Phone: store.DetailPhone, vcard.Address: store.DetailAddress, vcard.URL: store.DetailURL,
+var itemKinds = map[vcard.Kind]string{vcard.Email: store.DetailEmail, vcard.Phone: store.DetailPhone, vcard.Address: store.DetailAddress, vcard.URL: store.DetailURL,
 	vcard.Organization: store.DetailOrganization, vcard.Title: store.DetailTitle, vcard.Nickname: store.DetailNickname,
 	vcard.Note: store.DetailNote, vcard.Birthday: store.DetailBirthday}
 
@@ -397,6 +397,8 @@ func itemDetail(i vcard.Item) (store.ContactDetail, bool) {
 	var p vcard.Person
 	e := []vcard.Entry{{Label: i.Label, Value: i.Value}}
 	switch i.Kind {
+	case vcard.Email:
+		return store.ContactDetail{Kind: store.DetailEmail, Label: i.Label, Value: store.NormalizeAddress(i.Value)}, true
 	case vcard.Phone:
 		p.Phones = e
 	case vcard.Address:

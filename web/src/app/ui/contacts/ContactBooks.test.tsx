@@ -28,6 +28,8 @@ const api = {
   addressBooks: vi.fn(async () => ({ accounts: [], books })),
   addToAddressBook: vi.fn(async (): Promise<string | null> => null),
   deleteCard: vi.fn(async (): Promise<string | null> => null),
+  missingAddresses: vi.fn(async (): Promise<{ cardId: string; addressBookId: string; addresses: string[] }[]> => []),
+  addCardAddresses: vi.fn(async (): Promise<string | null> => null),
   detachCard: vi.fn(async (): Promise<{ contactId: string } | { error: string }> => ({ contactId: "N" })),
 };
 const onMessage = vi.fn();
@@ -115,6 +117,37 @@ describe("the address books of a contact", () => {
     expect(onMessage.mock.calls).toEqual([[expect.stringContaining("This is the separate contact.")]]);
     expect(window.location.hash).toBe("#/contacts/N");
     expect(button("Make a separate contact")).toBeUndefined();
+  });
+
+  it("offer to add the email addresses an entry lacks, and send those left checked", async () => {
+    const contact = { ...ada, cards: [{ id: "K1", addressBookId: "1", isReadOnly: false, isDeleting: false }] };
+    api.missingAddresses.mockResolvedValueOnce([{ cardId: "K1", addressBookId: "1", addresses: ["learned@example.com", "other@example.com"] }]);
+    await show(contact, [book("1")]);
+    expect(api.missingAddresses.mock.calls).toEqual([["C1"]]);
+    expect(text()).toContain("2 email addresses are not in Book 1.");
+    await click("Add there…");
+    expect(text()).toContain("Add email addresses to Book 1?");
+    expect(api.addCardAddresses).not.toHaveBeenCalled();
+    expect(await axeViolations()).toEqual([]);
+    flushSync(() => box(0).click());
+    flushSync(() => box(1).click());
+    expect(button("Add")!.disabled).toBe(true);
+    flushSync(() => box(1).click());
+    api.addCardAddresses.mockResolvedValueOnce("stateMismatch");
+    await click("Add");
+    expect(document.body.querySelector("[role=alert]")?.textContent).toContain("can't be added now");
+    await click("Add");
+    expect(api.addCardAddresses.mock.calls).toEqual([
+      ["K1", ["other@example.com"]],
+      ["K1", ["other@example.com"]],
+    ]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(button("Add")).toBeUndefined();
+  });
+
+  it("don't look for missing addresses without an entry that could take them", async () => {
+    await show({ ...ada, cards: [{ id: "K1", addressBookId: "1", isReadOnly: true, isDeleting: false }, { id: null, addressBookId: "2", isReadOnly: false, isDeleting: false }] }, [book("1"), book("2")]);
+    expect(api.missingAddresses).not.toHaveBeenCalled();
   });
 
   it("send only the addresses that are left checked", async () => {

@@ -78,6 +78,7 @@ describe("edits that did not reach the address book", () => {
         }),
       ),
     ).toEqual(["Name: Mine (before: Ann)", "Phone: 2 (work) (before: 1 (home))", "Phone: 3", "Phone: removed 4", "Birthday: February 3", "Other: x"]);
+    expect(lostLines(edit({ name: null, details: [{ was: null, now: { kind: "email", label: "", value: "a@example.com" } }] }))).toEqual(["Email address: a@example.com"]);
     expect(lostLines(edit({ name: { was: "", now: "Mine" } }))).toEqual(["Name: Mine"]);
     expect(lostLines(edit({ op: "add", name: null }))).toEqual(["This contact was not added to the address book."]);
     expect(lostLines(edit({ op: "putBack", name: null }))).toEqual(["This contact was not put back in the address book."]);

@@ -685,6 +685,38 @@ read-only or not syncing.
 
 **Who may call it**: a person.
 
+### AddressBook/missingAddresses
+
+The email addresses of a contact that one of its cards doesn't have, such as those
+Mailroom learned from mail. They are not sent there by themselves.
+
+**Arguments**: `accountId` and `contactId` (Id, required).
+
+**Response**: `accountId`, `contactId` and `list`: for each card that lacks some
+and can be written to, `cardId` (Id), `addressBookId` (Id) and `addresses`
+(String[]). Those already on their way to it are left out.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person.
+
+### AddressBook/addAddresses
+
+Adds email addresses of a contact to its card on the server, within about a
+minute. When that fails, `AddressBook/lostEdits` lists them as details with the
+kind `email`.
+
+**Arguments**: `accountId`, `cardId` (Id, required) and `addresses` (String[],
+required: some that `AddressBook/missingAddresses` gives for the card).
+
+**Response**: `accountId` and `cardId`.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and
+`stateMismatch`: the card can't be written to (any more), it has one of them, or
+the contact doesn't.
+
+**Who may call it**: a person.
+
 ### AddressBook/detachCard
 
 Takes a card from a contact it does not belong to, and makes a new contact for
@@ -902,7 +934,7 @@ Since revision 2.
 | `reason` | String | Why: `changedThere` (the address book had changed the same thing, and that version stayed), `deletedThere` (the card is gone), `refused` (the server did not allow it), `readOnly` (the card can't be changed safely), `cantHold` (a card can't hold the value) or `trouble` (the server failed five times). More may be added. |
 | `at` | UTCDate | When Mailroom gave up. |
 | `name` | Object\|null | The name that did not get there: `was` and `now` (String). |
-| `details` | Object[] | The details that did not: `was` and `now`, each `null` or an object with `kind`, `label` and `value` as on Contact. A detail without `was` was added, one without `now` removed. |
+| `details` | Object[] | The details that did not: `was` and `now`, each `null` or an object with `kind`, `label` and `value` as on Contact, or with the kind `email` for an email address. A detail without `was` was added, one without `now` removed. |
 | `canApply` | Boolean | Whether `AddressBook/applyLostEdit` can work: the card is there and can be written to, its address book syncs, and the reason is not `cantHold`. |
 
 ### AddressBookReport
