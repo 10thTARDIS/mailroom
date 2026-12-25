@@ -1,8 +1,8 @@
 # ADR-068: The optional AI tier: providers, what is sent, consent, output and budgets
 
-- **Status:** Proposed (2026-12-25). Who may add a provider, and whether outside providers are in the first version, is with the maintainer (Q158, section 1). Nothing is built until it is answered.
+- **Status:** Accepted (2026-12-25). Q158 answered by the maintainer as recommended.
 - **Issue:** #352 (parent #4). Carried out by #353–#359.
-- **Amends (once accepted):** spec §8 (T2: providers are set up by the operator; cold-start labeling is not part of it), §9 (threat table) and §11 (threat model); feature matrix §2, §3, §5, §6.
+- **Amends:** spec §8 (T2: providers are set up by the operator; cold-start labeling is not part of it), §9 (threat table) and §11 (threat model); feature matrix §2, §3, §5, §6.
 - **Builds on:** ADR-026 (one guarded way out of the server), ADR-037 (decrypted PGP text never persists), ADR-042 and ADR-044 (AI assistants, `untrusted_content`), ADR-053 (Activity).
 
 ## Context
@@ -124,3 +124,11 @@ Each call adds a row to Activity: feature, provider, local or outside, number of
 - Someone who only has an outside provider can use the tier once the operator adds it and they agree.
 - Users cannot bring their own key in the first version.
 - Nothing here has been measured. Whether a model that runs without a GPU is good and fast enough is for #354 and each feature's own report.
+
+## Decisions recorded
+
+Answered on 2026-12-25, each as recommended.
+
+| Question | Answer |
+|---|---|
+| Q158: who may connect a model, and may it be an outside company's? (section 1) | The operator connects models, outside companies included, with each person's consent. |

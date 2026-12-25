@@ -1,8 +1,8 @@
 # ADR-067: Search by meaning: model, inference, vector store, ranking and the `about:` operator
 
-- **Status:** Proposed (2026-12-25). Two choices are with the maintainer: the languages the first version covers (Q156, section 1) and when results by meaning appear (Q157, section 5). Nothing is built until both are answered.
+- **Status:** Accepted (2026-12-25). Q156 and Q157 answered by the maintainer, each as recommended.
 - **Issue:** #345 (parent #8). Carried out by #347–#351.
-- **Amends (once accepted):** spec §3 (static embeddings run in plain Go, not through ONNX) and §7 (what "optional CPU semantic search" is); feature matrix §5.
+- **Amends:** spec §3 (static embeddings run in plain Go, not through ONNX) and §7 (what "optional CPU semantic search" is); feature matrix §5.
 - **Builds on:** ADR-006 (embedded engine, our own query AST, the index is a disposable cache), ADR-037 (decrypted PGP text never persists), the relevance harness (`docs/search-relevance.md`, #346).
 
 ## Context
@@ -127,3 +127,12 @@ Spec §7 says decrypted mail is indexed, so the index holds the plaintext of enc
 - About 7 in 10 results by meaning will not be relevant. That is why they are asked for, labeled, and placed after the strict matches.
 - The image grows by about 30 MB, and an index by up to 1.2 kB for each message where the feature is on.
 - Changing the model later means a rebuild for each user, and nothing else.
+
+## Decisions recorded
+
+Answered on 2026-12-25, each as recommended.
+
+| Question | Answer |
+|---|---|
+| Q156: English only first, or many languages? (section 1) | English only first. Other languages later, if someone needs them. |
+| Q157: only when asked, or in every search? (section 5) | Only when asked. |
