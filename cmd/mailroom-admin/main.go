@@ -168,6 +168,7 @@
 //	sender-report      --user [--verbose]   (mailroom#397 sender warnings)
 //	smime-report       [--user U] [--verbose] [--batch N]   (mailroom#323 how much S/MIME mail there is)
 //	link-report        --user [--verbose]   (ADR-063 link signals per signal, read-only)
+//	carddav-report     [--user U]   (#340 what a first address book sync would do, per case, read-only)
 //	junk-report        [--user U]   (#312 the user's own junk corrections, per direction, read-only)
 //	unsubscribe-report [--user U] [--top N]   (#390 one-click unsubscribe: messages and senders per form, read-only)
 //	bundle-report      [--user U] [--days N] [--read-rate R]   (mailroom#330 newsletter bundle signals and false-bundle risk, read-only)
@@ -491,6 +492,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"sender-report":                runSenderReport,
 	"smime-report":                 runSMIMEReport,
 	"link-report":                  runLinkReport,
+	"carddav-report":               runCarddavReport,
 	"junk-report":                  runJunkReport,
 	"unsubscribe-report":           runUnsubscribeReport,
 	"bundle-report":                runBundleReport,
