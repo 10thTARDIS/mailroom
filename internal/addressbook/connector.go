@@ -10,6 +10,7 @@ import (
 
 	"mailroom/internal/carddav"
 	"mailroom/internal/crypto"
+	"mailroom/internal/store"
 )
 
 // Connector signs in to address book servers and seals what that needs. One
@@ -47,4 +48,13 @@ func (c *Connector) OpenPassword(ctx context.Context, userID, accountID ulid.ULI
 	}
 	defer crypto.Zero(master)
 	return OpenPassword(master, userID, accountID, ct)
+}
+
+// Open signs in to a stored account, to read its address books.
+func (c *Connector) Open(ctx context.Context, userID ulid.ULID, a store.AddressBookAccount) (*carddav.Client, error) {
+	password, err := c.OpenPassword(ctx, userID, a.ID, a.CredentialsCT)
+	if err != nil {
+		return nil, err
+	}
+	return carddav.NewClient(c.Transport, a.ServerURL, a.Username, password, a.AllowedHosts)
 }
