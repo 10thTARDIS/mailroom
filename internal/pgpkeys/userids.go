@@ -8,7 +8,7 @@ package pgpkeys
 // parser Merge uses (readKeyBlock), which verifies every self-signature against
 // the primary key and drops what does not verify. A user ID packet anyone can
 // append to a key, with no signature or a forged one, is not the key holder's
-// claim and is never listed. go-crypto then reads the normalised key for the
+// claim and is never listed. go-crypto then reads the normalized key for the
 // two facts it decides: revocation and which user ID is primary.
 //
 // ⚠ THE VALUES ARE UNTRUSTED STRINGS. A correspondent's key is attacker-made,

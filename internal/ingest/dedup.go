@@ -148,7 +148,7 @@ func DedupHash(raw []byte) [32]byte {
 		h.Write([]byte{'\n'})
 	}
 
-	// The body, with line endings normalised. A transport that rewrites CRLF to LF (or
+	// The body, with line endings normalized. A transport that rewrites CRLF to LF (or
 	// back) is doing precisely the "mutates bytes" thing ADR-001 describes, and it must
 	// not defeat this the way it defeats the content hash.
 	body := new(bytes.Buffer)

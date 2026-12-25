@@ -145,7 +145,7 @@ func (a *API) DownloadHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The account is the caller's own, ALWAYS. A request naming someone else's
-	// account is answered as if the blob simply did not exist: confirming that
+	// account is answered as if the blob did not exist: confirming that
 	// the account exists would already be a leak.
 	if !accountMatches(userID, r.PathValue("accountId")) {
 		blobNotFound(w)
@@ -225,7 +225,7 @@ func blobQuarantined(w http.ResponseWriter, r *http.Request, state, signature st
 	// The detection name, when the caller has one (only a decrypted part does:
 	// stored verdicts do not keep it). A header beside the state, so a client
 	// can explain the refusal in-app without parsing prose; clamd's own name for
-	// the match, sanitised to printable ASCII.
+	// the match, sanitized to printable ASCII.
 	if sig := sanitizeSignature(signature); sig != "" && state == string(clamd.Flagged) {
 		w.Header().Set("X-Mailroom-Attachment-Signature", sig)
 	}
@@ -442,7 +442,7 @@ func (a *API) servePart(w http.ResponseWriter, r *http.Request, userID ulid.ULID
 	}
 	// ⚠ RE-SCAN OF OLD MAIL RUNS BEFORE THE GATE, so the gate reads the fresh
 	// verdict (ADR-056). It never fails the request: on a timeout or a scanner
-	// error the gate below simply sees the verdict that was already stored.
+	// error the gate below sees the verdict that was already stored.
 	if a.openRescan != nil {
 		a.openRescan.BeforeServe(r.Context(), userID, messageID, ref.part)
 	}
@@ -462,7 +462,7 @@ func (a *API) servePart(w http.ResponseWriter, r *http.Request, userID ulid.ULID
 	// ⚠ THE CONDITIONAL ANSWER COMES AFTER THE GATE, NEVER BEFORE IT (#410). A
 	// 304 is permission to reuse the cached bytes, so answering one for a
 	// quarantined part would disclose exactly what the 403 above refuses — and
-	// putting this check earlier is the obvious "optimisation" that would do it.
+	// putting this check earlier is the obvious "optimization" that would do it.
 	// The saving is the blob read and MIME parse below, which is precisely what
 	// makes the ordering tempting.
 	etag := partETag(ref)

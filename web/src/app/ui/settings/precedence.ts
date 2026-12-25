@@ -19,7 +19,7 @@
 // DISABLED LOSES LAST REGARDLESS OF SHAPE, and that ordering is the honest one:
 // a disabled concrete identity is not "better" than a working catch-all, because
 // it cannot send. Ranking it above one would draw a precedence the server would
-// not honour.
+// not honor.
 //
 // GROUPED BY ACCOUNT, because precedence is a fact WITHIN an account — an
 // identity submits through its own account's SMTP (`Identity.accountId`), so

@@ -121,7 +121,7 @@ export interface FetchedImage {
 }
 
 /** Fetches every path through `fetchOne`, a few at a time, and returns the ones
- * that came back. A rejected or null fetch is simply absent from the result, and
+ * that came back. A rejected or null fetch is absent from the result, and
  * so is anything that would take the message past `budgetBytes`. */
 export async function loadProxiedImages(
   paths: readonly string[],

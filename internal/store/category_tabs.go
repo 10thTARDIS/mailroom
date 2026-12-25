@@ -27,7 +27,7 @@ import (
 // every mutation here appends its change_log row in the same transaction (the
 // load-bearing invariant — CLAUDE.md).
 //
-// A MESSAGE'S TAB IS NOT STORED. It is derived at read time — labelled mail
+// A MESSAGE'S TAB IS NOT STORED. It is derived at read time — labeled mail
 // through the mapping (MessageTabMappingsAfter below), the rest from the
 // function signals migration 00027 persisted — so an edit to the mapping takes
 // effect on the next read with no backfill. Storing it would mean re-deriving
@@ -60,9 +60,9 @@ type CategoryTabPatch struct {
 var ErrPrimaryTabRequired = errors.New("store: the Primary tab cannot be disabled")
 
 // ListCategoryTabs returns every tab for the caller in strip order,
-// MATERIALISING the rows on first call.
+// MATERIALIZING the rows on first call.
 //
-// The lazy materialisation is deliberate and there is no other place to put it.
+// The lazy materialization is deliberate and there is no other place to put it.
 // Mailroom has no Go-side user-provisioning step to hang a seed off — login runs
 // through app.upsert_login, a SECURITY DEFINER — and seeding inside migration
 // 00028 would create JMAP-visible rows with no change_log row, which is the one
@@ -91,7 +91,7 @@ func (tx *UserTx) ListCategoryTabs(ctx context.Context) ([]CategoryTabView, erro
 }
 
 // GetCategoryTabs returns the tabs for the requested ids (RLS-scoped), also
-// materialising first so a client that syncs by id before ever listing does not
+// materializing first so a client that syncs by id before ever listing does not
 // see an empty account. Ids not returned were not found.
 func (tx *UserTx) GetCategoryTabs(ctx context.Context, ids []ulid.ULID) ([]CategoryTabView, error) {
 	if err := tx.materialiseCategoryTabs(ctx); err != nil {
@@ -134,7 +134,7 @@ func (tx *UserTx) EnabledTabs(ctx context.Context) (map[tabs.Tab]bool, error) {
 //
 // NO SAVEPOINT, unlike the creates in labels.go and saved_searches.go: ON
 // CONFLICT DO NOTHING is not an error, so nothing here can abort the surrounding
-// transaction. A concurrent materialisation blocks on the unique index and then
+// transaction. A concurrent materialization blocks on the unique index and then
 // finds nothing to insert, which is the correct outcome rather than a race.
 func (tx *UserTx) materialiseCategoryTabs(ctx context.Context) error {
 	ids := make([]string, len(tabs.All))
@@ -334,7 +334,7 @@ type Tab = tabs.Tab
 // shape as MessageBlobRefsAfter. RLS scopes it to the caller.
 //
 // HasCorresponded is deliberately never set — see internal/tabs/classify.go. A
-// tab decided partly by the user's own behaviour would forfeit the property the
+// tab decided partly by the user's own behavior would forfeit the property the
 // whole feature rests on: that function is sender-independent, so the tab is
 // right on a stranger's FIRST message.
 func (tx *UserTx) MessageTabFactsAfter(ctx context.Context, after ulid.ULID, limit int) ([]MessageTabFacts, error) {
@@ -411,7 +411,7 @@ func (tx *UserTx) MessageTabFactsAfter(ctx context.Context, after ulid.ULID, lim
 //
 // Derived here rather than stored: app.messages has no from_domain column, and
 // adding one to save a string split would be a projection with no query behind
-// it. kind.Facts wants both halves and the ESP/social lookups both normalise
+// it. kind.Facts wants both halves and the ESP/social lookups both normalize
 // again anyway.
 func addressDomain(addr string) string {
 	at := strings.LastIndex(addr, "@")
@@ -427,7 +427,7 @@ func addressDomain(addr string) string {
 // Labels and Mapped are BOTH reported because they answer different questions
 // and the difference is the point. Labels == 0 means unlabelled mail, which the
 // classifier must decide from the function facts. Labels > 0 with an empty
-// Mapped means the mail IS labelled but the operator has not mapped those labels
+// Mapped means the mail IS labeled but the operator has not mapped those labels
 // to a tab yet — a mapping gap they can close in one edit, not a classifier
 // workload. Collapsing the two into "unresolved" would hide which of the two it
 // is, and they have opposite fixes.

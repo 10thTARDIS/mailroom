@@ -57,7 +57,7 @@ func TestMaterializeClassifiesTheFourPopulations(t *testing.T) {
 	already := mrow(false, []string{"Shopping"}, "", false)        // ByLabel via Shopping's OWN label
 	labelDecided := mrow(false, []string{"Vip"}, "", false)        // ByLabel via the EXTRA feed
 	unsortedNone := mrow(false, nil, "", false)                    // no label, no verdict
-	unsortedLabelGap := mrow(false, []string{"Random"}, "", false) // labelled, feeds nothing
+	unsortedLabelGap := mrow(false, []string{"Random"}, "", false) // labeled, feeds nothing
 	unsortedTabGap := mrow(false, nil, tabs.Updates, true)         // tab known, feeds nothing
 
 	stats := newMaterializeStats(plan.cfg, false)

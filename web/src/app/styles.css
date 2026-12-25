@@ -1142,7 +1142,9 @@ mark { background: var(--mark-bg); color: var(--mark-fg); padding: 0 1px; }
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
-  color: var(--fg-muted);
+  /* Full strength: it says why images are missing and what to do. Muted, it
+     measured 5.94:1 above the original in a reply (#459). */
+  color: var(--fg);
   font-size: 0.9286rem;
 }
 
@@ -1154,6 +1156,13 @@ mark { background: var(--mark-bg); color: var(--mark-fg); padding: 0 1px; }
 .remote-banner-quiet {
   border-color: var(--border);
   background: var(--bg-sunken);
+}
+
+/* The note that a message has links Mailroom will stop on (#319). It borrows the
+   quiet banner's box, but not its muted text: it is a safety notice, and muted
+   text measured 5.3:1 where the reader's other text meets 7:1 (#418). */
+.link-guard-note {
+  color: var(--fg);
 }
 
 /* The remembered-senders list (#202). The list is half the feature: a grant nobody
@@ -1800,7 +1809,12 @@ li.ProseMirror-selectednode::after {
 
 /* ---- buttons / inputs --------------------------------------------------- */
 
-.button {
+/* .button-quiet is used on its own in about ten places (the reader's remote-
+   content banner, sheets, search). Without the base rules those fell back to
+   the browser's own button face, which in Chromium's dark scheme is #6b6b6b
+   (5.3:1 with white text, and off-theme), found by the digest lane (#334). */
+.button,
+.button-quiet {
   min-height: 2.4286rem;
   padding: 6px 12px;
   border: 1px solid var(--border-strong);
@@ -1810,7 +1824,8 @@ li.ProseMirror-selectednode::after {
   font: inherit;
   cursor: pointer;
 }
-.button:hover { background: var(--bg-hover); }
+.button:hover,
+.button-quiet:hover { background: var(--bg-hover); }
 .button-primary {
   background: var(--accent);
   color: var(--accent-fg);
@@ -1822,7 +1837,14 @@ li.ProseMirror-selectednode::after {
    measured on the keys page's "Check for an updated key" (v1.93 C2). */
 .button-primary:hover { background: var(--accent); }
 .button-quiet { border-color: var(--border); }
-.button:disabled { color: var(--fg-muted); cursor: not-allowed; }
+/* .button-danger is declared earlier, so the base color above would win and a
+   Delete or "Release anyway" would look like an ordinary button. */
+.button.button-danger,
+.button-quiet.button-danger { border-color: var(--danger); color: var(--danger); }
+.button.button-danger:hover,
+.button-quiet.button-danger:hover { background: var(--warn-bg); }
+.button:disabled,
+.button-quiet:disabled { color: var(--fg-muted); cursor: not-allowed; }
 
 .icon-button {
   min-width: 2.4286rem;
@@ -1907,7 +1929,17 @@ li.ProseMirror-selectednode::after {
 .recipient-address { color: var(--fg-muted); font-size: 0.8571rem; }
 .field-row { display: flex; gap: 8px; }
 .field-row .select { max-width: 260px; }
-.compose-form .field.field-grow { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* The floor is the editor's own 12rem plus the label line above it. With a floor of
+   0 the field shrank below the editor it holds whenever something under it was tall,
+   and the editor spilled out beneath whatever came next (#459). */
+.compose-form .field.field-grow { flex: 1 1 auto; min-height: 14.5rem; display: flex; flex-direction: column; }
+/* With the original below it, the field keeps the height of what is written, up to a
+   cap past which the text scrolls inside the editor, and the FORM scrolls to the
+   original. The original is often thousands of pixels tall, so sharing the form's
+   height with it leaves the writing area nothing. */
+.compose-form .field.field-grow.has-original { flex: 1 0 auto; min-height: 0; }
+.compose-form .field-grow.has-original > .editor,
+.compose-form .field-grow.has-original > .editor-plain { flex: 1 0 auto; max-height: max(12rem, 60vh); }
 /* Plain mode fills the body field the same way the rich editor does (#83). */
 .compose-form .field-grow > .editor-plain { flex: 1 1 auto; min-height: 12rem; resize: none; overflow-y: auto; }
 .hint { margin: 0 0 10px; font-size: 0.8571rem; color: var(--fg-muted); }
@@ -1941,7 +1973,9 @@ li.ProseMirror-selectednode::after {
   border-radius: var(--radius) var(--radius) 0 0;
 }
 .compose-header h2 { font-size: 1rem; margin: 0; }
-.compose-form { padding: 12px 16px 16px; overflow-y: auto; display: flex; flex-direction: column; }
+/* No bottom padding: a sticky row stops at the padding, so whatever scrolls behind the
+   action row showed again in a strip below it. The row carries the space instead. */
+.compose-form { padding: 12px 16px 0; overflow-y: auto; display: flex; flex-direction: column; }
 .compose-actions { display: flex; gap: 8px; margin-top: 12px; }
 /* Send, Send later and Discard stay in view while the form scrolls (#83): on a
    window too short for the fields, the body at its floor and this row, the form
@@ -1957,7 +1991,10 @@ li.ProseMirror-selectednode::after {
   z-index: 1;
   flex: none;
   background: var(--bg-raised);
-  padding-block: 6px;
+  padding-block: 6px 16px;
+  /* Paints the form's side padding too, over the original's full-width frame. A
+     shadow, not padding: the row's own width decides when its buttons drop to icons. */
+  box-shadow: 16px 0 0 var(--bg-raised), -16px 0 0 var(--bg-raised);
 }
 @media (max-height: 520px) {
   .compose-form > .compose-actions { position: static; }
@@ -3025,3 +3062,12 @@ kbd {
   font-size: 0.8571rem;
   flex-basis: 100%;
 }
+
+/* Read receipts (RFC 8098): the request prompt above a message, and the
+   receipts line under a sent one. Solid surfaces, like the invitation card. */
+.receipt-prompt { border: 1px solid var(--border, currentColor); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+.receipt-asked { margin: 0 0 4px; font-weight: 600; }
+.receipt-actions { display: flex; gap: 8px; margin-top: 6px; }
+.receipts-line { list-style: none; margin: 6px 0; padding: 0; }
+.receipt-unverified { opacity: 0.8; font-style: italic; }
+.compose-receipt { margin: 6px 0; }

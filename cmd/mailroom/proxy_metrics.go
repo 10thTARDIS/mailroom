@@ -17,7 +17,7 @@ import (
 // A nil m counts nothing. The outcome carries only closed labels, so no URL,
 // host or message id can reach a metric label.
 //
-// Every label is created at zero here, at boot: a labelled counter is otherwise
+// Every label is created at zero here, at boot: a labeled counter is otherwise
 // absent until its first increment, and an absent series cannot be told from a
 // proxy that was never wired.
 func proxyObserver(m *metrics.Metrics) func(api.ProxyOutcome) {

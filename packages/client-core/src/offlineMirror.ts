@@ -954,7 +954,7 @@ export class OfflineMirror {
   }
 
   /** Why prefetching must not run right now, or null. `saveData` and "hidden
-   * too long" are conditions the user set or implied; they are honoured, not
+   * too long" are conditions the user set or implied; they are honored, not
    * worked around. */
   private blocked(): "off" | "saveData" | "hidden" | "offline" | null {
     const st = this.store.getState();
@@ -1004,6 +1004,9 @@ export class OfflineMirror {
             fetchTextBodyValues: true,
             fetchHTMLBodyValues: true,
             maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+            // Links Mailroom would warn about reach the pane as the warning page
+            // (ADR-063). The hash-pinned frame script stays as narrow as ever.
+            guardLinks: true,
           });
       const byId = new Map(batch.map((c) => [c.id, c]));
       const entries: CacheEntry[] = [];

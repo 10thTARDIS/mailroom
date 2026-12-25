@@ -369,7 +369,7 @@ function StateControl({ entry }: { entry: AccountEntry }): JSX.Element {
   const { reload } = useAccounts();
   const [busy, setBusy] = useState(false);
   // The Pause/Resume button is only offered once the RECORD has landed, because
-  // `syncEnabled` is what it toggles: a button labelled from a guess would offer
+  // `syncEnabled` is what it toggles: a button labeled from a guess would offer
   // "Pause" for an account that is already paused, and the write would be a no-op
   // the user reads as a broken control.
   const record = entry.record;
@@ -532,10 +532,10 @@ function WritebackControl({ entry }: { entry: AccountEntry }): JSX.Element {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Colour
+// 2. Color
 // ---------------------------------------------------------------------------
 
-/** How long the native colour input waits after the last movement before writing.
+/** How long the native color input waits after the last movement before writing.
  * It fires on every step of a drag through the picker, so without this one choice
  * would be dozens of `Account/set` calls. */
 const COLOR_COMMIT_MS = 400;
@@ -546,8 +546,8 @@ function ColourControl({ entry }: { entry: AccountEntry }): JSX.Element {
   const [busy, setBusy] = useState(false);
   const record = entry.record;
   // The STORED value, not `entry.color` — a paused account reports null there
-  // (accountColor.ts: paused beats a chosen colour), and a picker that showed no
-  // colour for a paused account would look like the choice had been lost.
+  // (accountColor.ts: paused beats a chosen color), and a picker that showed no
+  // color for a paused account would look like the choice had been lost.
   const stored = record?.color ?? null;
   /** What the native input currently shows, while it is being dragged. */
   const [picked, setPicked] = useState<string | null>(null);
@@ -568,9 +568,9 @@ function ColourControl({ entry }: { entry: AccountEntry }): JSX.Element {
 
   /**
    * ⚠ A TIMER RATHER THAN `onBlur`, and the difference is whether the write happens
-   * at all. A native colour picker is an OS surface: the user opens it, chooses, and
+   * at all. A native color picker is an OS surface: the user opens it, chooses, and
    * closes it — focus comes back to the input and never leaves, so a blur-committed
-   * write does not land until they click something else. Someone who picked a colour
+   * write does not land until they click something else. Someone who picked a color
    * and then reloaded would find it gone, which is the worst outcome available. So
    * the last value wins after a short pause, whether or not focus moves.
    */
@@ -611,7 +611,7 @@ function ColourControl({ entry }: { entry: AccountEntry }): JSX.Element {
       {record === null ? (
         // Nothing to write to yet: the patch needs the record's id, and the id is
         // the account's — but a picker offered before `Account/get` answered would
-        // show "none" for an account that has a colour.
+        // show "none" for an account that has a color.
         <p className="field-hint">{t("settings.account.color.unread")}</p>
       ) : (
         <>
@@ -625,7 +625,7 @@ function ColourControl({ entry }: { entry: AccountEntry }): JSX.Element {
                     ? "setting-swatch is-current"
                     : "setting-swatch"
                 }
-                // NAMED, not just coloured: a row of unlabelled squares is a
+                // NAMED, not just colored: a row of unlabelled squares is a
                 // control only a sighted user can operate, and `aria-pressed` is
                 // what says which one is on without relying on the ring around it.
                 aria-label={t("settings.account.color.pick", {

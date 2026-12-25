@@ -47,7 +47,7 @@ import (
 // in plain words rather than leaving the user to wonder whether it is still
 // coming.
 var errIngestOnlyCannotSend = errors.New(
-	"this account is in ingest-only mode: Mailroom is observing the mailbox and will not send from it. " +
+	"this account is in ingest-only mode: Mailroom is observing the account and will not send from it. " +
 		"This message was not sent, and it will not be sent automatically if ingest-only mode is turned off: " +
 		"open it from Drafts and send it again if you still want it")
 
@@ -64,7 +64,7 @@ const AwaitingReconnectReason = store.HeldReconnectReason
 // FAILED, NOT HELD — a deliberate difference from the reconnect and
 // operator holds above. A hold is right when the fix is near and certain: the
 // user clicks Reconnect, or the operator rotates a secret, and the message
-// goes out minutes later as if nothing happened. 5.7.139 is an organisation's
+// goes out minutes later as if nothing happened. 5.7.139 is an organization's
 // security policy (Security Defaults turns it on): the fix is an
 // administrator's decision that may never come, and nothing Mailroom can do
 // brings it closer. Holding would show "Sending…" for days over mail the
@@ -110,7 +110,7 @@ type SendWorkerOption func(*SendWorker)
 // WithOnSent registers a callback run once for every submission this worker
 // actually sends, AFTER the transaction that records the send and queues the
 // Sent APPEND and the Drafts EXPUNGE has committed. It is never called for a
-// cancelled, refused, requeued or exhausted send — none of those queues
+// canceled, refused, requeued or exhausted send — none of those queues
 // anything.
 //
 // ⚠ IT EXISTS BECAUSE NOTHING ELSE CARRIES THOSE INTENTS UP (#691). The only
@@ -200,7 +200,7 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 
 	// --- 1. Claim ------------------------------------------------------------
 	// One guarded UPDATE decides the Undo-Send race: if the user canceled, the
-	// claim finds nothing to claim and the send simply does not happen.
+	// claim finds nothing to claim and the send does not happen.
 	var (
 		sub     store.Submission
 		claimed bool
@@ -300,7 +300,7 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 			return w.holdClaimed(ctx, userID, sub, store.HeldProviderReason(acct.ProviderProfile), log)
 		}
 		if errors.Is(err, provider.ErrSMTPAuthDisabled) {
-			// 5.7.139: the organisation turned SMTP AUTH off. Mark the account
+			// 5.7.139: the organization turned SMTP AUTH off. Mark the account
 			// receive-only — later sends are refused up front, queued ones fail
 			// without dialling — and fail THIS submission with the readable
 			// reason. Checked before ErrPermanent, which it also carries.
@@ -352,7 +352,7 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 			return err
 		}
 		// SEND & ARCHIVE (#648): HERE, and only here — the one place a
-		// submission becomes 'sent'. A failed, cancelled or exhausted send
+		// submission becomes 'sent'. A failed, canceled or exhausted send
 		// never reaches this line, so it archives nothing. Same transaction as
 		// the 'sent' record (they commit together; no crash window leaves a
 		// sent reply whose conversation never archives), but under its own
@@ -505,7 +505,7 @@ func (w *SendWorker) archiveAfterSend(ctx context.Context, tx *store.UserTx, sub
 //
 // ⚠ THE WRITE IS GUARDED (store.MarkSubmissionHeld: FOR UPDATE, state =
 // 'scheduled'). The read above it is not locked, and a user's Undo Send can
-// commit in between; an unguarded write would put the cancelled submission
+// commit in between; an unguarded write would put the canceled submission
 // back to 'scheduled' and send it after the reconnect. held is false — and
 // nothing is requeued — when the submission is no longer scheduled.
 func (w *SendWorker) holdIfAccountCannotSend(ctx context.Context, userID, subID ulid.ULID, log *slog.Logger) (held bool, err error) {
@@ -664,7 +664,7 @@ func (w *SendWorker) requeue(ctx context.Context, userID ulid.ULID, sub store.Su
 // fresh job is queued for the next daily reset. Spec §5 is explicit that sends
 // "queue rather than silently failing late" when a provider's daily cap is
 // reached — so the send is neither dropped nor burned through the job's retry
-// budget in the next hour, it simply waits for the budget to come back.
+// budget in the next hour, it waits for the budget to come back.
 func (w *SendWorker) deferForQuota(ctx context.Context, userID, subID ulid.ULID, log *slog.Logger) error {
 	next := nextQuotaReset(time.Now())
 	log.Warn("account outbound daily quota is exhausted; the send is queued until the cap resets",

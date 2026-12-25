@@ -89,7 +89,7 @@ type keyPolicy struct {
 	needs func(ctx context.Context, a *API, userID ulid.ULID, p *keyPrincipal, args json.RawMessage) (keyNeeds, *MethodError)
 	// isSet costs the call by its object count rather than 1.
 	isSet bool
-	// accountRestricted: the method honours a key's account restriction inside
+	// accountRestricted: the method honors a key's account restriction inside
 	// its own query/get/set path. A restricted key is refused every method
 	// without it.
 	accountRestricted bool
@@ -132,11 +132,14 @@ const (
 var keyPolicies = map[string]keyPolicy{
 	"Core/echo": read(),
 
-	// Mail: read. Email/get and Email/query honour the account restriction in
+	// Mail: read. Email/get and Email/query honor the account restriction in
 	// the store (MessagesInAccounts, EmailQuery.RestrictAccounts); the /changes
 	// methods would enumerate ids across every account, so a restricted key is
 	// refused them.
-	"Email/get":          readRestricted(scopeMailRead),
+	"Email/get": readRestricted(scopeMailRead),
+	// Link findings (#318, ADR-063 section 9): agents get the real hrefs plus
+	// the findings, the same read as Email/get.
+	"Email/linkFindings": readRestricted(scopeMailRead),
 	"Email/query":        {needs: emailQueryNeeds, accountRestricted: true},
 	"Email/changes":      read(scopeMailRead),
 	"Email/queryChanges": notForKeys(whyNotOpened),
@@ -149,7 +152,7 @@ var keyPolicies = map[string]keyPolicy{
 	"Identity/get":       readRestricted(scopeMailRead),
 	"Identity/changes":   read(scopeMailRead),
 
-	// Mail: write. One Email/set can draft, organise and delete at once, so it
+	// Mail: write. One Email/set can draft, organize and delete at once, so it
 	// needs every scope its contents need (emailSetNeeds), and a key's destroy is
 	// always the soft delete to Trash (ADR-009; emailSet's destroy loop).
 	"Email/set":           {needs: emailSetNeeds, accountRestricted: true},
@@ -162,7 +165,7 @@ var keyPolicies = map[string]keyPolicy{
 
 	// Labels are the user's own vocabulary, not mail of any account, so reading
 	// them is open to a restricted key; changing them would change every
-	// account's organisation, so writing them is not.
+	// account's organization, so writing them is not.
 	"Label/get":     readRestricted(scopeLabelsRead),
 	"Label/query":   readRestricted(scopeLabelsRead),
 	"Label/changes": readRestricted(scopeLabelsRead),
@@ -240,7 +243,10 @@ var keyPolicies = map[string]keyPolicy{
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),
 
-	"Email/replyToInvite":     sessionOnly(whySendsOutside),
+	"Email/replyToInvite": sessionOnly(whySendsOutside),
+	// A read receipt is a tracking signal sent only because a person pressed Send.
+	"MDN/send":                sessionOnly(whySendsOutside),
+	"MDN/parse":               notForKeys(whyNotOpened),
 	"OutOfOffice/set":         sessionOnly(whySendsOutside),
 	"OutOfOffice/get":         notForKeys(whyNotOpened),
 	"OutOfOffice/check":       notForKeys(whyNotOpened),
@@ -544,6 +550,8 @@ var emailUpdateFieldScopes = map[string]string{
 var keyRefusedEmailUpdateFields = map[string]string{
 	"Draft": "whether a message is a draft decides what a destroy erases for good and what a send sends",
 	// An internal switch DeleteLabel sets to spare per-message Gmail work; not a JMAP property.
+	// Set by Email/set for the person only (recordsJunkEvidence); a key's moves are never the user's evidence.
+	"RecordJunkEvidence":         "junk evidence is the person's own decision, set server-side for a session or device and never by a key",
 	"SkipLabelWritebackAccounts": "set by the store when a label is deleted, never by a client",
 }
 
@@ -677,7 +685,7 @@ func submissionSetNeeds(_ context.Context, _ *API, _ ulid.ULID, p *keyPrincipal,
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return keyNeeds{}, &MethodError{Type: errInvalidArguments, Description: err.Error()}
 	}
-	// Changing or cancelling a submission — the user's scheduled sends and
+	// Changing or canceling a submission — the user's scheduled sends and
 	// Undo-Send windows included — is not available to keys (#49 review); a key
 	// can only create a submission, and only from a draft it wrote itself
 	// (createSubmission, app.api_key_drafts).

@@ -170,7 +170,7 @@ A create object:
 |---|---|---|---|
 | `name` | String | yes | A unique, non-empty label. |
 | `imapHost`, `smtpHost` | String | yes | Server hostnames. |
-| `username` | String | yes | The login (write-only). When it contains `@`, a fixed send-as identity for that address is created too. |
+| `username` | String | yes | The username (write-only). When it contains `@`, a fixed send-as identity for that address is created too. |
 | `password` | String | yes | The password (write-only). |
 | `providerProfile` | String | no | Empty means detect from the hosts; otherwise a profile name such as `gmail`, `microsoft` or `generic`. The code does not enumerate the profiles. |
 | `imapPort`, `smtpPort` | UnsignedInt | no | 0 to 65535; default 993 and 465 (implicit TLS is the only transport). |
@@ -518,7 +518,7 @@ device); `accountNotFound`; `serverFail`.
 | `imapPort`, `smtpPort` | UnsignedInt | Server ports. Connection properties. |
 | `syncEnabled` | Boolean | Whether mail is synced. Settable. |
 | `writebackEnabled` | Boolean | The account's own writeback switch. Settable. |
-| `writebackEffective` | Boolean | Read-only: whether writeback actually happens (the switch, the instance-wide switch and provider holds combined). |
+| `writebackEffective` | Boolean | Read-only: whether writeback happens (the switch, the instance-wide switch and provider holds combined). |
 | `writebackHeldBy` | String\|null | Read-only: when `writebackEffective` is false, which switch holds it: `account`, `instance` or `provider`; `null` when effective. |
 | `notifyPush` | Boolean | Whether new mail here sends Web Push. Settable. |
 | `outboundDailyQuota` | UnsignedInt | Read-only: the provider's per-account daily send cap. The live meter is `EmailSubmission/getSendQuota`. |
@@ -545,7 +545,7 @@ The username and password are never returned.
 | `syncHold` | Object | Omitted when there is no hold. `{ "code", "message" }`: sync is held off by the server and cannot be switched on yet. The only code is `gmail_sync_pending`. |
 | `auth` | Object | Always present. `kind` (`password` or `oauth2`); for an OAuth account also `provider`, `state` (as `authState`), `reason` (a short stable code behind a non-active state, or `null`), `stateChangedAt` and `lastRefreshAt` (UTCDate or `null`). For a password account every field but `kind` is `null`. Never a token. |
 | `gmailImport` | Object | Present only for a Gmail OAuth account. `messagesOnServer` (Integer or `null` before the first poll), `messagesImported`, `bytesImported`, `historyComplete` (Boolean), `bytesDownloadedLast24h`, `dailyBudgetBytes`, `remainingEstimateBytes` and `etaDays` (estimates; `null` until there is an average to estimate from, `0` once history is complete); `census` (`null` until taken: `messages`, `estimatedBytes`, `sampled`, `dailyBudgetBytes`, `daysAtBudget`, `takenAt`, the size check made before the first download); `pausedForBudget` (Boolean: the day's download budget is used up) and `resumesAt` (UTCDate or `null`: roughly when it carries on). |
-| `gmailSetup` | Object[] | Omitted when there is nothing to fix. Gmail "Show in IMAP" problems from the last check: each `{ "code", "blocking", "message", "checkedAt" }`. `blocking` is true when sync cannot run until it is fixed (All Mail hidden); a hidden Trash or Spam only warns. |
+| `gmailSetup` | Object[] | Omitted when there is nothing to fix. Gmail "Show in IMAP" problems from the last check: each `{ "code", "blocking", "message", "checkedAt" }`. `blocking` is true when sync cannot run until it is fixed (All Mail hidden); a hidden Trash or Spam only warns. <!-- wording-ok: Gmail's own label name --> |
 | `sendBlocked` | Object | Present only when the account is receive-only because its provider refuses mail from it: `{ "code", "message", "since" }`. The only code is `smtp_auth_disabled`. |
 
 ## Vocabularies

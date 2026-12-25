@@ -97,7 +97,7 @@ func (a *API) areaGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMes
 	)
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		// ORDER MATTERS, exactly as categoryTabGet explains: ListAreas
-		// materialises the default plan (and appends its `created` change_log
+		// materializes the default plan (and appends its `created` change_log
 		// rows) on a first-ever call, so the state must be read AFTER it —
 		// otherwise the client would be handed a cursor from before the
 		// creates it is about to be shown, and its next /changes would replay
@@ -243,7 +243,7 @@ func validateAreaFeeds(ctx context.Context, tx *store.UserTx, tabNames, labelIDS
 // property that was wrong instead of naming both.
 //
 // Everything else falls back to naming BOTH `name` and `labelId`, since a
-// store error this function does not recognise carries no way to tell which
+// store error this function does not recognize carries no way to tell which
 // one caused it.
 func areaStoreSetError(err error) *SetError {
 	if errors.Is(err, store.ErrFeedTaken) {
@@ -535,7 +535,7 @@ func (a *API) areaSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMes
 
 	var stateErr *MethodError
 	err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		// Materialise before reading oldState, for categoryTabGet's ORDER
+		// Materialize before reading oldState, for categoryTabGet's ORDER
 		// MATTERS reason: the default plan's creates must be inside the state
 		// bracket, not before it.
 		existing, err := tx.ListAreas(ctx)
@@ -668,7 +668,7 @@ func (a *API) areaGetSummary(ctx context.Context, userID ulid.ULID, rawArgs json
 		archivedCount map[ulid.ULID]int
 	)
 	mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
-		// Materialise first: a first-contact summary is over the materialised
+		// Materialize first: a first-contact summary is over the materialized
 		// plan, exactly as areaGet's ORDER MATTERS comment explains.
 		if _, err := tx.ListAreas(ctx); err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}

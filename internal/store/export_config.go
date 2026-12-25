@@ -30,7 +30,7 @@ import (
 // identifier minted by THIS deployment's identity provider; it names the user to
 // that provider and is a stable correlator anywhere else. The export plan says
 // so, and the query is the enforcement — a field never read cannot be
-// accidentally serialised later.
+// accidentally serialized later.
 type ExportAccount struct {
 	Email       string
 	DisplayName string

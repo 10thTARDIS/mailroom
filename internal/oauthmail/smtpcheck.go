@@ -16,7 +16,7 @@ import (
 
 // SMTPCheck authenticates to the provider's SMTP server with a just-issued
 // access token and sends nothing (ADR-046 §12): the connect-time probe that
-// tells a Microsoft account whose organisation has turned SMTP AUTH off
+// tells a Microsoft account whose organization has turned SMTP AUTH off
 // (5.7.139) apart from one that can send. The default (nil) runs no check.
 type SMTPCheck func(ctx context.Context, p Provider, address string, token xoauth2.Secret) error
 
@@ -66,7 +66,7 @@ func (c *Connector) checkSending(ctx context.Context, userID ulid.ULID, p Provid
 		}); serr != nil {
 			log.Error("oauth connect: could not mark the account receive-only", "err", serr)
 		} else {
-			log.Warn("oauth connect: the organisation has SMTP AUTH turned off (5.7.139); the account is receive-only")
+			log.Warn("oauth connect: the organization has SMTP AUTH turned off (5.7.139); the account is receive-only")
 		}
 	default:
 		log.Warn("oauth connect: SMTP check failed; sending state unchanged",

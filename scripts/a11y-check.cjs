@@ -255,6 +255,15 @@
 //                                 in reading order under Tab, a control under the minimum target size, a
 //                                 fixture that did not produce the state it is for, or
 //                                 an in-run negative control staying green
+//    40  LINKWARN <what>        — the link warning page and the reader's note
+//                                 (#418): the note missing, repeated or a live
+//                                 region; the flagged link's name not its visible
+//                                 text; the ordinary link changed; a click or
+//                                 Enter not landing on the page; no single h1 and
+//                                 main landmark; focus not on Back to the message;
+//                                 Escape not returning to the message; sideways
+//                                 scroll at 360 px; a target under the minimum
+//                                 size; or an in-run negative control staying green
 //    37  LEARNED <what>         — the sender card's Learned sorting section and
 //                                 Settings' status block (#167): a sentence that
 //                                 is not exactly what the server's answer says,
@@ -327,6 +336,7 @@ const tally = {
   rescan: 0,
   keyChange: 0,
   learned: 0,
+  linkWarn: 0,
 };
 let axeVersion = "?";
 
@@ -347,7 +357,7 @@ let axeVersion = "?";
 // bottom of the range rather than on a point estimate nobody re-reads.
 //
 // Set `A11Y_CONTRAST_REPORT=1` to measure instead of gate: every failure is
-// printed and grouped by class + colour pair at the end of the run, which is how
+// printed and grouped by class + color pair at the end of the run, which is how
 // this file was written in the first place (CLAUDE.md: build the report before the
 // fix). CI never sets it, and a run with it set marks its own final line so a
 // report can never be read as a pass.
@@ -373,7 +383,7 @@ function parseAllow(text) {
 const ALLOW = parseAllow(fs.readFileSync("/tmp/a11y-contrast.allow", "utf8"));
 const CONTRAST_REPORT = process.env["A11Y_CONTRAST_REPORT"] === "1";
 const PREFS_SET_DELAY_MS = Number(process.env["A11Y_PREFS_SET_DELAY_MS"] || "0");
-/** Every AAA failure seen in a reporting run, grouped by class + colour pair. */
+/** Every AAA failure seen in a reporting run, grouped by class + color pair. */
 const contrastReport = new Map();
 
 // ---------------------------------------------------------------------------
@@ -630,7 +640,7 @@ async function waitForDesk(page) {
 }
 
 /** The accessible node for one selector, via puppeteer's own snapshot: role,
- * name, value and the states it serialises (selected, expanded, focused,
+ * name, value and the states it serializes (selected, expanded, focused,
  * valuetext, valuemin/max). */
 async function axSnapshot(page, selector) {
   const handle = await page.$(selector);
@@ -1006,7 +1016,7 @@ async function axeContrastAAA(page, surface, theme) {
   }
 }
 
-/** What a reporting run prints at the end: one line per class + colour pair, with
+/** What a reporting run prints at the end: one line per class + color pair, with
  * the WORST ratio seen for it — which is the number an allowlist entry's floor has
  * to sit at or below. */
 function printContrastReport() {
@@ -1171,7 +1181,7 @@ async function chooseRowLayout(page, value) {
 
 /** The five-step control (a radio group), clicked
  *  because a click is what puppeteer can do without inventing a drag. The
- *  slider's own keyboard behaviour is unit-tested (web/src/app/
+ *  slider's own keyboard behavior is unit-tested (web/src/app/
  *  prefs.readingComfort.test.ts); what this lane is for is the RESULT. */
 async function chooseTextSize(page, size) {
   await gotoHash(page, "#/settings/appearance");
@@ -1405,7 +1415,7 @@ const SURFACES = [
     },
   },
   {
-    // THE COMPOSER'S COLOUR PALETTES AND FONT LIST (ADR-051 beta 2). Each is the
+    // THE COMPOSER'S COLOR PALETTES AND FONT LIST (ADR-051 beta 2). Each is the
     // formatting bar with one control IN USE: the palette is a row of named
     // swatches that exists only while open, and the font select is focused (a
     // native list is drawn by the browser, outside the DOM axe reads). The
@@ -1414,7 +1424,7 @@ const SURFACES = [
     name: "compose-text-colour-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await composerClick(page, "Text colour");
+        await composerClick(page, "Text color");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -1423,7 +1433,7 @@ const SURFACES = [
     name: "compose-highlight-palette",
     async open(page) {
       await openComposeWith(page, async () => {
-        await composerClick(page, "Highlight colour");
+        await composerClick(page, "Highlight color");
         await waitForSelectorD(page, 'section.compose .editor-palette[role="group"] button.editor-swatch', { timeout: 30000 });
       });
     },
@@ -1461,14 +1471,16 @@ const SURFACES = [
     },
   },
   {
-    // A REPLY QUOTING A REAL ESP NEWSLETTER WITH ITS FORMATTING (ADR-051 beta 5,
-    // #92). The fixture newsletter is 640 px of nested presentation tables, a
-    // remote logo, a 1x1 tracking pixel and an inline hero picture, which is the
-    // shape of mail a reply is most often made to. The plain "compose" surface
-    // has an empty body, so on its own it would pass for a quote that violated
-    // every rule. Not typed in and not saved (a draft would thread onto the
-    // newsletter and every later surface would measure two messages): the save
-    // is checked by quotedReplyCarry, last.
+    // A REPLY TO A REAL ESP NEWSLETTER, THE ORIGINAL KEPT AS IT ARRIVED (ADR-051
+    // section 8, #456). The fixture newsletter is 640 px of nested presentation
+    // tables, a remote logo, a 1x1 tracking pixel and an inline hero picture, which
+    // is the shape of mail a reply is most often made to. The editor holds only the
+    // user's text; below it the original is a read-only preview in the reader's own
+    // frame, with Remove the original. This surface measures that composer (axe AA
+    // and AAA, light and dark, run on it by the loop around every surface). Not
+    // typed in and not saved (a draft would thread onto the newsletter and every
+    // later surface would measure two messages): the save is checked by
+    // quotedReplyCarry, last.
     name: "compose-reply-quoted-newsletter",
     async open(page) {
       await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
@@ -1477,8 +1489,12 @@ const SURFACES = [
       await waitForQuote(page);
     },
     async after(page) {
-      const bad = await quoteChecks(page, "section.compose .editor-surface");
-      if (bad.length) throw new Fail(33, "COMPOSER quote of the newsletter: " + bad.join("; "));
+      const bad = [
+        ...(await quoteChecks(page, "section.compose .editor-surface")),
+        ...(await previewChecks(page, null)),
+        ...(await writableChecks(page)),
+      ];
+      if (bad.length) throw new Fail(33, "COMPOSER original of the newsletter: " + bad.join("; "));
       tally.quote += 1;
     },
   },
@@ -1737,7 +1753,7 @@ async function openFixtureDrawerTab(page) {
  *   * assertAttachmentThreadSingle(): the in-run control, asserted when the
  *     reading pane is about to be linted. If any path leaves a second message
  *     behind, the run fails HERE with the message count, instead of passing
- *     with a different pane or failing later on a colour nobody drew on purpose.
+ *     with a different pane or failing later on a color nobody drew on purpose.
  *
  * Chosen over forwarding a dedicated fixture message: that would be a fourteenth
  * message, and every count this lane prints and asserts (the desk's sections,
@@ -3019,6 +3035,367 @@ async function invitePressedProblems(cdp, want) {
   return bad;
 }
 
+// ---------------------------------------------------------------------------
+// THE LINK WARNING PAGE AND THE READER'S NOTE (#418, ADR-063) — exit 40 LINKWARN
+// ---------------------------------------------------------------------------
+//
+// The server runs with MAILROOM_LINK_WARN_SIGNALS=userinfo, and the fixture
+// message holds one link with a user name in front of the host next to one
+// ordinary link. What is asserted:
+//
+//   * the reader: ONE note above the message, a note and not a live region (so it
+//     is read where the reader finds it, once, and never again when the pane
+//     updates); the flagged link's accessible name is its visible text (the small
+//     sign after it has an empty alternative); the ordinary link's address is the
+//     one the sender wrote.
+//   * the page: opened by a click AND by Enter on the focused link (both open a
+//     new tab, because the server forces target="_blank" on every link). On it:
+//     axe AA, the lane's AAA contrast pass and axe's target-size rule, in light
+//     and dark; exactly one h1 and one main landmark; focus on "Back to the
+//     message"; Escape back to the message; no sideways scroll at 360 px.
+//   * two in-run negative controls: with the warning signal off the server leaves
+//     the link as the sender wrote it, and the "lands on the warning page" check
+//     must trip; and an aria-label that replaces the visible words must be
+//     reported by the name check.
+//
+// THE CONTROL FOR "SIGNAL OFF" IS NOT A SECOND SERVER. A second app container
+// would need its own sync of the same mailbox. What the signal off changes, for
+// the browser, is that the link's address stays the sender's own; the control
+// writes exactly that into the frame (a non-web address, so no request leaves
+// the browser) and asks the same question of it.
+//
+// WHAT IS REPORTED RATHER THAN ASSERTED: Escape on the page returns to the message
+// in the page's own tab, so focus cannot return to the link (it lives in the
+// original tab's message frame). The step prints where focus lands.
+
+const LW_LINK = 'a[href*="/#/go/"]';
+
+/** The message frame of the open message, or null. */
+async function lwFrame(page) {
+  const handle = await page.$("iframe.message-html");
+  if (!handle) return null;
+  try {
+    return await handle.contentFrame();
+  } catch (_e) {
+    return null;
+  }
+}
+
+async function openTheLinkWarnMessage(page) {
+  await load(page, "#/all?m=" + FIX.linkWarn.id);
+  await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
+  await until("the open message is the link warning fixture", 30000, () =>
+    page.evaluate((subject) => {
+      const h = document.querySelector("h1.thread-subject");
+      return !!h && h.textContent.indexOf(subject) >= 0;
+    }, FIX.linkWarn.subject),
+  );
+  await until(
+    "the message frame holds the flagged link",
+    30000,
+    async () => {
+      const f = await lwFrame(page);
+      if (!f) return false;
+      try {
+        return await f.evaluate((sel) => !!document.querySelector(sel), LW_LINK);
+      } catch (_e) {
+        return false;
+      }
+    },
+    40,
+  );
+}
+
+/** The computed name and role of a node INSIDE the message frame, through CDP:
+ *  the frame's document is reached by piercing the iframe element. */
+async function lwAxInFrame(cdp, selector) {
+  const doc = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+  let inner = null;
+  const walk = (n) => {
+    if (inner || !n) return;
+    if (n.nodeName === "IFRAME" && (n.attributes || []).some((a) => String(a).split(" ").includes("message-html")) && n.contentDocument) {
+      inner = n.contentDocument;
+      return;
+    }
+    for (const c of n.children || []) walk(c);
+    if (n.contentDocument) walk(n.contentDocument);
+  };
+  walk(doc.root);
+  if (!inner) return null;
+  const found = await cdp.send("DOM.querySelector", { nodeId: inner.nodeId, selector });
+  if (!found.nodeId) return null;
+  const described = await cdp.send("DOM.describeNode", { nodeId: found.nodeId });
+  const tree = await cdp.send("Accessibility.getPartialAXTree", { nodeId: found.nodeId, fetchRelatives: false });
+  const node =
+    (tree.nodes || []).find((n) => n.backendDOMNodeId === described.node.backendNodeId) ||
+    (tree.nodes || [])[(tree.nodes || []).length - 1];
+  if (!node) return null;
+  return { role: node.role && node.role.value, name: node.name && node.name.value };
+}
+
+/** Everything wrong with the reader's marker, as sentences (empty = fine). */
+async function lwReaderProblems(page, cdp) {
+  const bad = [];
+  const note = await page.evaluate(() => {
+    const notes = Array.from(document.querySelectorAll(".link-guard-note"));
+    const first = notes[0] || null;
+    const live = first ? first.closest("[aria-live], [role=status], [role=alert], [role=log]") : null;
+    const text = first ? (first.textContent || "").replace(/\s+/g, " ").trim() : "";
+    const pane = ((document.querySelector("aside.thread-pane") || {}).innerText || "").replace(/\s+/g, " ");
+    return {
+      count: notes.length,
+      role: first ? first.getAttribute("role") : null,
+      live: !!live || (first ? first.hasAttribute("aria-live") : false),
+      text,
+      times: text ? pane.split(text).length - 1 : 0,
+    };
+  });
+  if (note.count !== 1) bad.push("the pane has " + note.count + " link notes, want 1");
+  if (note.count >= 1) {
+    if (note.role !== "note") bad.push("the note's role is " + JSON.stringify(note.role) + ", want note");
+    if (note.live) bad.push("the note is a live region, so it would be announced again when the pane updates");
+    if (!note.text) bad.push("the note has no text");
+    if (note.times !== 1) bad.push("the note's words are on screen " + note.times + " times, want 1");
+    const ax = await axCDP(cdp, ".link-guard-note");
+    if (!ax || ax.ignored || ax.role !== "note") bad.push("the accessibility tree does not expose the note: " + JSON.stringify(ax && { role: ax.role, ignored: ax.ignored }));
+  }
+  const frame = await lwFrame(page);
+  if (!frame) return bad.concat(["no message frame"]);
+  const links = await frame.evaluate(
+    (sel, plainText, flaggedText) => {
+      const pick = (text) => Array.from(document.querySelectorAll("a")).find((a) => (a.textContent || "").trim() === text) || null;
+      const f = pick(flaggedText);
+      const o = pick(plainText);
+      return {
+        flagged: f && {
+          text: (f.textContent || "").trim(),
+          href: f.getAttribute("href"),
+          matches: f.matches(sel),
+          ariaLabel: f.getAttribute("aria-label"),
+          labelledby: f.getAttribute("aria-labelledby"),
+          title: f.getAttribute("title"),
+          after: getComputedStyle(f, "::after").content,
+        },
+        ordinary: o && { href: o.getAttribute("href"), matches: o.matches(sel), after: getComputedStyle(o, "::after").content },
+      };
+    },
+    LW_LINK,
+    FIX.linkWarn.plainText,
+    FIX.linkWarn.linkText,
+  );
+  if (!links.flagged) return bad.concat(["the flagged link " + JSON.stringify(FIX.linkWarn.linkText) + " is not in the frame"]);
+  if (!links.flagged.matches || !/\/#\/go\/[^/]+\/[^/]+\/\d+$/.test(links.flagged.href || "")) {
+    bad.push("the flagged link goes to " + JSON.stringify(links.flagged.href) + ", want the warning page's /#/go/<message>/<part>/<n>");
+  }
+  if ((links.flagged.href || "").indexOf("evil.example") >= 0) bad.push("the flagged link's address still names the destination");
+  if (links.flagged.ariaLabel || links.flagged.labelledby || links.flagged.title) {
+    bad.push("the flagged link carries aria-label/aria-labelledby/title: " + JSON.stringify({ a: links.flagged.ariaLabel, b: links.flagged.labelledby, t: links.flagged.title }));
+  }
+  if (!links.flagged.after || links.flagged.after === "none" || links.flagged.after === "normal") {
+    bad.push("the flagged link has no sign after it (::after content " + JSON.stringify(links.flagged.after) + ")");
+  }
+  const ax = await lwAxInFrame(cdp, LW_LINK);
+  if (!ax || ax.role !== "link" || ax.name !== FIX.linkWarn.linkText) {
+    bad.push("the flagged link's computed name is " + JSON.stringify(ax) + ", want a link named " + JSON.stringify(FIX.linkWarn.linkText));
+  }
+  if (!links.ordinary) bad.push("the ordinary link is not in the frame");
+  else {
+    if (links.ordinary.href !== "https://example.com/" || links.ordinary.matches) {
+      bad.push("the ordinary link goes to " + JSON.stringify(links.ordinary.href) + ", want https://example.com/ untouched");
+    }
+    if (links.ordinary.after && links.ordinary.after !== "none" && links.ordinary.after !== "normal") {
+      bad.push("the ordinary link carries the warning sign (::after content " + JSON.stringify(links.ordinary.after) + ")");
+    }
+  }
+  return bad;
+}
+
+/** Opens the flagged link by `how` ("click" or "enter") and returns the tab that
+ *  lands on the warning page, or null when none did within `ms`. Every tab this
+ *  call opened that is not that tab is closed before it returns. */
+async function lwOpenLink(page, browser, how, ms) {
+  const before = new Set(await browser.pages());
+  const waiting = browser
+    .waitForTarget((t) => t.type() === "page" && t.url().indexOf("/#/go/") >= 0, { timeout: ms })
+    .catch(() => null);
+  const frame = await lwFrame(page);
+  const flagged = frame ? await frame.$(LW_LINK + ", a[data-lw-control]") : null;
+  if (!frame || !flagged) throw new Fail(40, "LINKWARN the message frame has no link to open");
+  if (how === "click") {
+    await flagged.click();
+  } else {
+    await flagged.focus();
+    await page.keyboard.press("Enter");
+  }
+  const target = await waiting;
+  let tab = null;
+  if (target) tab = await target.page();
+  for (const p of await browser.pages()) {
+    if (!before.has(p) && p !== tab) await p.close().catch(() => {});
+  }
+  return tab;
+}
+
+/** axe's target-size rule (WCAG 2.2, 2.5.8) over the warning page's own content,
+ *  as keychange's does; `examined` is printed because a rule that looked at
+ *  nothing says nothing. */
+async function lwTargetSize(tab) {
+  return tab.evaluate(
+    (shared) =>
+      window.axe
+        .run(document, Object.assign({}, shared, { runOnly: { type: "rule", values: ["target-size"] }, elementRef: true }))
+        .then((r) => {
+          const inside = (n) => !!n.element && !!n.element.closest("#go-page");
+          return {
+            bad: r.violations.flatMap((v) => v.nodes.filter(inside).map((n) => String(n.target[0]) + " " + (n.failureSummary || "").replace(/\s+/g, " ").slice(0, 160))),
+            passed: r.passes.flatMap((v) => v.nodes.filter(inside)).length,
+            incomplete: r.incomplete.flatMap((v) => v.nodes.filter(inside)).length,
+          };
+        }),
+    AXE_SHARED,
+  );
+}
+
+/** The facts of the warning page, as sentences when wrong. */
+async function lwPageProblems(tab) {
+  const f = await tab.evaluate(() => ({
+    h1: document.querySelectorAll("h1").length,
+    main: document.querySelectorAll("main, [role=main]").length,
+    heading: (document.querySelector("h1") || {}).textContent || "",
+    focus: document.activeElement ? (document.activeElement.textContent || "").trim() : "",
+    focusTag: document.activeElement ? document.activeElement.tagName : "",
+  }));
+  const bad = [];
+  if (f.h1 !== 1) bad.push(f.h1 + " h1 elements, want 1");
+  if (f.main !== 1) bad.push(f.main + " main landmarks, want 1");
+  if (f.focusTag !== "BUTTON" || f.focus !== "Back to the message") {
+    bad.push("focus is on " + f.focusTag + " " + JSON.stringify(f.focus) + ", want the button Back to the message");
+  }
+  return bad;
+}
+
+/** The page's width at the phone: nothing scrolls sideways and no control sits
+ *  past the right edge. Restores the desktop size. */
+async function lwPhoneProblems(tab) {
+  await tab.setViewport({ width: 360, height: 740 });
+  await sleep(300);
+  const r = await tab.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const out = [];
+    for (const el of document.querySelectorAll("#go-page *")) {
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && b.right > w + 1) out.push(el.tagName.toLowerCase() + "." + el.className + " right=" + Math.round(b.right));
+    }
+    return { w, sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth, out: out.slice(0, 5) };
+  });
+  await tab.setViewport(DESKTOP_SIZE);
+  const bad = [];
+  if (r.sw > r.w + 1 || r.bw > r.w + 1) bad.push("at 360px the page scrolls sideways (scrollWidth " + r.sw + ", body " + r.bw + ", viewport " + r.w + ")");
+  if (r.out.length) bad.push("at 360px these are past the right edge: " + r.out.join("; "));
+  return bad;
+}
+
+async function lwCheckPage(tab, how, theme) {
+  await tab.setViewport(DESKTOP_SIZE);
+  await until(
+    "the " + how + " tab shows the warning page (" + theme.name + ")",
+    30000,
+    () => tab.evaluate(() => !!document.querySelector("main#go-page h1#go-heading")),
+    40,
+    () => tab.evaluate(() => location.href + " " + ((document.body || {}).innerText || "").slice(0, 200)),
+  );
+  const shown = await tab.evaluate(() => document.documentElement.dataset["theme"]);
+  if (shown !== theme.expect) throw new Fail(13, "NOTHEME link warning page (" + how + ") loaded with data-theme=" + shown + ", want " + theme.expect);
+  const bad = await lwPageProblems(tab);
+  if (bad.length) throw new Fail(40, "LINKWARN page (" + how + ", " + theme.name + "): " + bad.join("; "));
+  if (how === "click") {
+    await injectAxe(tab);
+    await axeAA(tab, "link-warning-page", theme.name);
+    await axeContrastAAA(tab, "link-warning-page", theme.name);
+    const ts = await lwTargetSize(tab);
+    console.log("axe link-warning-page " + theme.name + " target-size passed=" + ts.passed + " incomplete=" + ts.incomplete + " violations=" + ts.bad.length);
+    if (ts.bad.length) throw new Fail(40, "LINKWARN target size (WCAG 2.2, 2.5.8) on the page, " + theme.name + ": " + ts.bad.join(" | "));
+    if (ts.passed + ts.incomplete === 0) throw new Fail(40, "LINKWARN the target-size rule examined nothing on the page");
+    const phone = await lwPhoneProblems(tab);
+    if (phone.length) throw new Fail(40, "LINKWARN " + theme.name + ": " + phone.join("; "));
+  }
+}
+
+async function linkWarnSurfaces(page, cdp, browser) {
+  for (const theme of THEMES.slice(0, 2)) {
+    await chooseTheme(page, theme);
+    await openTheLinkWarnMessage(page);
+    const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
+    if (shown !== theme.expect) throw new Fail(13, "NOTHEME link warning reader loaded with data-theme=" + shown + ", want " + theme.expect);
+    const readerBad = await lwReaderProblems(page, cdp);
+    if (readerBad.length) throw new Fail(40, "LINKWARN reader (" + theme.name + "): " + readerBad.join("; "));
+    await injectAxe(page);
+    await axeAA(page, "link-warning-reader", theme.name);
+    await axeContrastAAA(page, "link-warning-reader", theme.name);
+
+    for (const how of ["click", "enter"]) {
+      const tab = await lwOpenLink(page, browser, how, 30000);
+      if (!tab) throw new Fail(40, "LINKWARN " + how + " on the flagged link (" + theme.name + ") did not land on the warning page");
+      try {
+        await lwCheckPage(tab, how, theme);
+        if (how === "click") {
+          // Escape: back to the message, in this tab.
+          await tab.keyboard.press("Escape");
+          await until(
+            "Escape on the warning page returns to the message (" + theme.name + ")",
+            30000,
+            () => tab.evaluate((id) => !document.querySelector("#go-page") && location.hash.indexOf("m=" + id) >= 0 && !!document.querySelector("aside.thread-pane"), FIX.linkWarn.id),
+            40,
+            () => tab.evaluate(() => location.hash + " " + !!document.querySelector("#go-page")),
+          );
+          const focus = await tab.evaluate(() => (document.activeElement ? document.activeElement.tagName + " " + (document.activeElement.className || "") : "none"));
+          console.log("link warning escape " + theme.name + " back at the message; focus is on " + focus.trim() + " (the page opens in its own tab, so focus does not return to the link; reported, not asserted)");
+        }
+      } finally {
+        await tab.close().catch(() => {});
+      }
+      console.log("link warning " + theme.name + " opened by " + how + ": lands on the warning page");
+    }
+  }
+
+  // ---- the in-run negative controls (light) ---------------------------------
+  await chooseTheme(page, THEMES[0]);
+  await openTheLinkWarnMessage(page);
+
+  // 1. The warning signal off: the server leaves the link as the sender wrote it.
+  // The same open-and-land question must say no. The stand-in address is not a web
+  // address, so nothing leaves the browser.
+  const frame = await lwFrame(page);
+  await frame.evaluate((sel) => {
+    const a = document.querySelector(sel);
+    a.setAttribute("href", "about:blank#warning-signal-off");
+    a.setAttribute("data-lw-control", "1");
+  }, LW_LINK);
+  tally.controlsRun += 1;
+  const stray = await lwOpenLink(page, browser, "click", 4000);
+  if (stray) {
+    await stray.close().catch(() => {});
+    throw new Fail(40, "LINKWARN CONTROLPASSED signal-off — a link the server left alone was reported as landing on the warning page");
+  }
+  tally.controlsTripped += 1;
+  console.log("control link-warning-signal-off tripped=yes");
+
+  // 2. A name that replaces the visible words must be reported by the name check.
+  await openTheLinkWarnMessage(page);
+  const frame2 = await lwFrame(page);
+  await frame2.evaluate((sel) => document.querySelector(sel).setAttribute("aria-label", "Open"), LW_LINK);
+  tally.controlsRun += 1;
+  const broken = await lwReaderProblems(page, cdp);
+  if (!broken.some((b) => b.indexOf("aria-label") >= 0 || b.indexOf("computed name") >= 0)) {
+    throw new Fail(40, "LINKWARN CONTROLPASSED link-name — an aria-label replacing the visible words went unseen: " + JSON.stringify(broken));
+  }
+  tally.controlsTripped += 1;
+  console.log("control link-warning-name tripped=yes");
+
+  await chooseTheme(page, THEMES[0]);
+  tally.linkWarn = 1;
+}
+
 async function openTheInvitation(page) {
   await load(page, "#/all?m=" + FIX.invite.id);
   await waitForSelectorD(page, "aside.thread-pane", { timeout: 30000 });
@@ -3333,8 +3710,8 @@ async function serverFiltersFill(page) {
   );
   const state = await page.evaluate(() => {
     const acct = document.querySelector(".sf-account");
-    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter");
-    if (!addBtn) return { ok: false, why: "no Add filter button in the first account block (is the account unsupported?)" };
+    const addBtn = [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add rule");
+    if (!addBtn) return { ok: false, why: "no Add rule button in the first account block (is the account unsupported?)" };
     return { ok: true };
   });
   if (!state.ok) throw new Fail(39, "SERVERFILTERS NOFIXTURE " + state.why);
@@ -3342,7 +3719,7 @@ async function serverFiltersFill(page) {
   // Add a filter, point its first condition at another header, tick Move.
   await set(() => {
     const acct = document.querySelector(".sf-account");
-    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add filter").click();
+    [...acct.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Add rule").click();
   });
   await sleep(200);
   await set(() => {
@@ -3460,7 +3837,7 @@ async function serverFiltersSurfaces(page, cdp) {
   // refuses, and the refusal must be shown beside Save, in an alert.
   await page.evaluate(() => {
     const acct = document.querySelector(".sf-account");
-    [...acct.querySelectorAll("button")].find((b) => /^Save filters/.test((b.textContent || "").trim())).click();
+    [...acct.querySelectorAll("button")].find((b) => /^Save rules/.test((b.textContent || "").trim())).click();
   });
   let outcome = null;
   const t0 = Date.now();
@@ -4486,7 +4863,7 @@ async function keyLifecycleSurfaces(page, cdp) {
 //
 // The fixture: Ada saved by hand (the lane's own sender), the Grand Theatre's
 // list address blocked to Trash and never saved — the merge candidate, so the
-// preview has a block to carry over. The merge is CANCELLED: later steps (the
+// preview has a block to carry over. The merge is CANCELED: later steps (the
 // phone-width pass) measure these same views.
 
 async function contactsJmap(page, calls) {
@@ -4889,7 +5266,7 @@ async function announcementScript(page, cdp) {
   // would take it OUT. Step down to the first row that is not in the tray, so the
   // step tests what it claims: flagging puts a message in the tray. Bounded, and
   // a fixture with no such row fails loudly instead of testing the wrong thing.
-  for (let i = 0; row.name && row.name.indexOf("In the tray") >= 0; i++) {
+  for (let i = 0; row.name && row.name.indexOf("Starred") >= 0; i++) {
     if (i >= 10) {
       throw new Fail(9, "NOSTEP flag: no row within 10 steps of the cursor is outside the tray (last: " + JSON.stringify(row.name) + ")");
     }
@@ -4907,7 +5284,7 @@ async function announcementScript(page, cdp) {
   await page.keyboard.press("s");
   const flagged = await until("flag: the row's name gained \"In the tray\"", 20000, async () => {
     const r = await readActiveRow(page, cdp);
-    return !r.err && r.name && r.name.indexOf("In the tray") >= 0 ? r : false;
+    return !r.err && r.name && r.name.indexOf("Starred") >= 0 ? r : false;
   }, 7);
   // The COUNT is a server measurement, so it moves on the next desk refresh
   // rather than on the keystroke. Waited for, and the wait is reported.
@@ -5494,9 +5871,9 @@ async function untilOffline(page) {
   }
 }
 
-/** "12 in tray" out of the header sentence, or null. */
+/** "12 starred" out of the header sentence, or null. */
 function trayCountOf(sentence) {
-  const m = /(\d+) in tray/.exec(sentence || "");
+  const m = /(\d+) starred/.exec(sentence || "");
   return m ? Number(m[1]) : null;
 }
 /** "37 in drawers" out of the header sentence, or null. */
@@ -5535,7 +5912,7 @@ async function glyphButtonsAreWords(page, cdp) {
       // layout is not in the accessibility tree either, so CDP answers with an
       // ignored node and no name — which this check would read as "announced as
       // its glyph". The desk's ☰ is exactly that: `display: none` above the phone
-      // breakpoint, perfectly well labelled, and the first version of this check
+      // breakpoint, perfectly well labeled, and the first version of this check
       // reported it as a defect. What is not announced cannot be misannounced.
       if (b.getClientRects().length === 0) continue;
       if (getComputedStyle(b).visibility === "hidden") continue;
@@ -6000,7 +6377,7 @@ async function oauthSurfaces(page, cdp) {
           banner: (document.querySelector(".reconnect-banner") || {}).textContent || "",
           list: (document.querySelector(".setting-account-list") || {}).textContent || "",
         }));
-        if (facts.banner.indexOf("Work (Outlook) needs you to sign in again") < 0) problems.push("banner text: " + facts.banner);
+        if (facts.banner.indexOf("Sign in again to keep Work (Outlook) syncing") < 0) problems.push("banner text: " + facts.banner);
         if (facts.list.indexOf("needs reconnecting") < 0) problems.push("the list does not say the account needs reconnecting: " + facts.list);
         const group = await axCDP(cdp, ".setting-oauth-connect");
         if (!group || group.role !== "group" || group.name !== "Connect an account by signing in") problems.push("Connect group: " + JSON.stringify(group));
@@ -6064,7 +6441,7 @@ async function oauthSurfaces(page, cdp) {
         const first = await page.evaluate(() => (document.activeElement || {}).textContent);
         if (first !== "Cancel") problems.push("focus did not start on Cancel: " + first);
         const said = await page.evaluate(() => document.querySelector('.oauth-connect[role="dialog"]').textContent);
-        for (const want of ["read, send, organise and delete", "Whoever runs this Mailroom server", "unverified"]) {
+        for (const want of ["read, send, organize and delete", "Whoever runs this Mailroom server", "unverified"]) {
           if (said.indexOf(want) < 0) problems.push("the interstitial does not say " + JSON.stringify(want));
         }
         const trap = await dialogTrapProblems(page, '.oauth-connect[role="dialog"]');
@@ -6093,7 +6470,7 @@ async function oauthSurfaces(page, cdp) {
         });
         if (!f.signIn) problems.push("no Sign-in group on the account waiting to be reconnected");
         if (f.password || f.credentials) problems.push("an OAuth account offers a password or credentials editor");
-        for (const want of ["Signs in with Microsoft as work@example.com", "nothing is lost", "invalid_grant"]) {
+        for (const want of ["Signs in with Microsoft as work@example.com", "Nothing is lost", "invalid_grant"]) {
           if (f.text.indexOf(want) < 0) problems.push("the Sign-in group does not say " + JSON.stringify(want) + ": " + f.text);
         }
         if (f.signIn) {
@@ -6131,7 +6508,7 @@ async function oauthSurfaces(page, cdp) {
       page.goto(BASE + "/?oauth=denied&provider=google#/settings/accounts", { waitUntil: "networkidle2", timeout: 60000 }),
     );
     await until("oauth: the result message is shown", 30000, () =>
-      page.evaluate(() => /You cancelled at Google/.test((document.querySelector(".oauth-result") || {}).textContent || "")),
+      page.evaluate(() => /You canceled at Google/.test((document.querySelector(".oauth-result") || {}).textContent || "")),
       33,
     );
     await injectAxe(page);
@@ -6407,53 +6784,223 @@ function phoneWidthProbe(limit) {
 }
 
 /**
- * THE QUOTE OF THE FIXTURE NEWSLETTER, waited for and checked (ADR-051 beta 5).
- * The reply composer has no new control; what is new is the document, so what is
- * measured is the document: the original's headings and words are there, inside a
- * blockquote; no layout table was left behind (every table in the fixture is
- * presentational); the remote logo is a note and not a picture, and the tracking
- * pixel is nothing; the hero, which the message itself carries, is kept; and
- * nothing in the surface points at the newsletter's hosts.
+ * THE ORIGINAL OF THE FIXTURE NEWSLETTER, waited for and checked (ADR-051 section
+ * 8, #456). A reply never alters the original: the EDITOR holds only the user's
+ * text (no blockquote, none of the newsletter's words, no table, no picture), and
+ * the original is a read-only PREVIEW below it, in the reader's own sandboxed
+ * frame, with a Remove the original button.
  */
 const QUOTE_HOST = "theatre.example.com";
+const NEWSLETTER_WORDS = ["Six productions", "October", "November", "Choose your seats", "Grand Theatre"];
 async function waitForQuote(page) {
-  await until("the reply's quote of the newsletter is in the editor", 30000, () =>
+  await until("the reply's preview of the newsletter is shown below the editor", 30000, () =>
     page.evaluate(() => {
-      const el = document.querySelector("section.compose .editor-surface blockquote");
-      return !!el && el.textContent.indexOf("Six productions") >= 0;
+      const f = document.querySelector("section.compose section.compose-original iframe.message-html");
+      return !!f && (f.getAttribute("srcdoc") || "").indexOf("Six productions") >= 0;
     }),
   33);
 }
+
+/** ASSERTION 1: the editor holds only the user's text. */
 async function quoteChecks(page, rootSelector) {
-  return page.evaluate((root, host) => {
+  return page.evaluate((root, words) => {
     const bad = [];
     const el = document.querySelector(root);
     if (!el) return ["no " + root];
-    const q = el.querySelector("blockquote");
-    if (!q) return ["the reply has no blockquote"];
-    const text = q.textContent;
-    for (const want of ["Six productions", "October", "November", "Choose your seats", "[picture not included]"]) {
-      if (text.indexOf(want) < 0) bad.push("the quote lacks " + JSON.stringify(want));
+    if (el.querySelector("blockquote")) bad.push("the editor holds a blockquote");
+    const text = el.textContent;
+    for (const w of words) if (text.indexOf(w) >= 0) bad.push("the editor holds the newsletter's words (" + JSON.stringify(w) + ")");
+    if (el.querySelector("table")) bad.push("the editor holds a table");
+    if (el.querySelector("img:not(.ProseMirror-separator)")) bad.push("the editor holds a picture");
+    return bad;
+  }, rootSelector, NEWSLETTER_WORDS);
+}
+
+/** ASSERTIONS 2 and 3 (the preview and the button). readerSandbox is the sandbox
+ * of the READER's frame in this run, or null to skip the comparison. sectionSelector
+ * is what is checked: the composer's own preview by default, a planted stand-in in
+ * the negative control (the same code path, a different root). */
+async function previewChecks(page, readerSandbox, sectionSelector = "section.compose section.compose-original") {
+  return page.evaluate((words, readerSb, selector) => {
+    const bad = [];
+    const sec = document.querySelector(selector);
+    if (!sec) return ["there is no preview of the original below the editor"];
+    if (sec.closest(".editor-surface")) bad.push("the preview is inside the editor");
+    const label = sec.getAttribute("aria-label") || "";
+    if (!label.trim()) bad.push("the preview has no label");
+    const frames = sec.querySelectorAll("iframe");
+    if (frames.length !== 1) bad.push("the preview has " + frames.length + " frames, want exactly one");
+    const f = frames[0];
+    if (f) {
+      if (!f.classList.contains("message-html")) bad.push("the preview frame is not the reader's frame (class message-html)");
+      if (!(f.getAttribute("title") || "").trim()) bad.push("the preview frame has no title");
+      const sb = f.getAttribute("sandbox");
+      if (sb === null) bad.push("the preview frame has no sandbox");
+      else if (readerSb !== null && sb !== readerSb) bad.push("the preview's sandbox differs from the reader's: " + JSON.stringify(sb) + " vs " + JSON.stringify(readerSb));
+      const doc = f.getAttribute("srcdoc") || "";
+      for (const w of words.slice(0, 4)) if (doc.indexOf(w) < 0) bad.push("the newsletter's words are not in the preview (" + JSON.stringify(w) + ")");
+      // Remote pictures are parked, as in the reader: none is a live src.
+      if (/<img\b[^>]*\ssrc="https?:/i.test(doc)) bad.push("the preview frame has a remote picture that is not parked");
     }
-    if (el.querySelector("table")) bad.push("a layout table was left in the quote");
-    const imgs = [...el.querySelectorAll("img:not(.ProseMirror-separator)")];
-    const srcs = imgs.map((i) => i.getAttribute("src") || "");
-    // The live DOM shows the message's own picture as a data: URL (the document
-    // itself says cid:, which the saved-draft check below reads). A cid: src or a
-    // remote one in the live DOM is wrong: the CSP refuses the first, the second leaks.
-    if (!srcs.some((x) => /^data:image\//i.test(x))) bad.push("the message's own hero picture is not shown (" + JSON.stringify(srcs.map((x) => x.slice(0, 20))) + ")");
-    for (const x of srcs) if (!/^data:image\//i.test(x)) bad.push("a picture that is not the message's own: " + x.slice(0, 80));
-    const markup = new XMLSerializer().serializeToString(el);
-    if (markup.indexOf(host) >= 0 && !/href="https:\/\/news\.theatre/.test(markup)) bad.push("the surface names " + host + " somewhere other than a link");
-    if (/data-mailroom|\/jmap\/proxy\//.test(markup)) bad.push("a parked or proxied picture reached the editor");
-    for (const e of el.querySelectorAll("*")) {
-      for (const a of e.attributes) {
-        if (/^on/i.test(a.name)) bad.push("handler attribute " + a.name);
-        if ((a.name === "src" || a.name === "href") && /^javascript:/i.test(a.value)) bad.push("javascript: URL");
+    if (sec.querySelector("input, textarea, [contenteditable='true']")) bad.push("the preview is editable");
+    const btn = [...sec.querySelectorAll("button")].find((b) => b.textContent.trim() === "Remove the original");
+    if (!btn) bad.push("there is no Remove the original button");
+    else {
+      const name = (btn.getAttribute("aria-label") || btn.textContent).trim();
+      if (name !== btn.textContent.trim()) bad.push("the button's name " + JSON.stringify(name) + " differs from its text");
+      if (btn.disabled || btn.tabIndex < 0) bad.push("the button is not keyboard-reachable (disabled or tabindex<0)");
+    }
+    return bad;
+  }, NEWSLETTER_WORDS, readerSandbox, sectionSelector);
+}
+
+/**
+ * THE EDITOR AND THE ORIGINAL ARE EACH USABLE (#459). The preview once took all of
+ * the form's height: the body field shrank to nothing and the two were drawn over
+ * each other. The keyboard still reached the editor, so every check here passed,
+ * but the text could not be read, and the editor took the clicks meant for the
+ * original's buttons. Measured on the drawn page: the editor ends above the
+ * original and keeps a usable height, what is under the pointer all over it is the
+ * editor, and what is under the pointer on each of the original's buttons is that
+ * button.
+ */
+async function writableChecks(page) {
+  return page.evaluate(() => {
+    const bad = [];
+    const surface = document.querySelector("section.compose .editor-surface");
+    const editor = document.querySelector("section.compose .editor");
+    const original = document.querySelector("section.compose .compose-original");
+    if (!surface || !editor || !original) return ["no editor or no original to measure"];
+    surface.scrollIntoView({ block: "center" });
+    const e = editor.getBoundingClientRect();
+    const o = original.getBoundingClientRect();
+    const s = surface.getBoundingClientRect();
+    if (e.bottom > o.top + 1) bad.push("the original covers " + Math.round(e.bottom - o.top) + " px of the editor");
+    if (s.height < 80) bad.push("the writing area is " + Math.round(s.height) + " px tall");
+    for (const fy of [0.1, 0.5, 0.9]) {
+      for (const fx of [0.05, 0.5, 0.95]) {
+        const at = document.elementFromPoint(s.left + s.width * fx, s.top + s.height * fy);
+        if (!at || !surface.contains(at)) {
+          bad.push("a click at " + fx + "," + fy + " of the writing area lands on " + (at ? at.tagName.toLowerCase() + "." + at.className : "nothing"));
+        }
+      }
+    }
+    const buttons = [...original.querySelectorAll("button")];
+    if (!buttons.length) bad.push("the original has no button to measure");
+    for (const button of buttons) {
+      button.scrollIntoView({ block: "center" });
+      const b = button.getBoundingClientRect();
+      const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (!at || !button.contains(at)) {
+        bad.push("a click on the original's " + JSON.stringify(button.textContent.trim()) + " lands on " + (at ? at.tagName.toLowerCase() + "." + at.className : "nothing"));
       }
     }
     return bad;
-  }, rootSelector, QUOTE_HOST);
+  });
+}
+
+/** ASSERTION 3, the keyboard half: Tab from the editor reaches the button (within
+ * a bounded number of presses), and returns the button's text. */
+async function tabToRemoveOriginal(page) {
+  await page.focus("section.compose .editor-surface");
+  for (let i = 0; i < 80; i += 1) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate(() => {
+      const a = document.activeElement;
+      return a && a.closest("section.compose-original") ? (a.textContent || "").trim() : "";
+    });
+    if (at) return at;
+  }
+  return "";
+}
+
+/** MIME, just enough to read a draft's raw bytes: leaf parts with their type,
+ * Content-ID, disposition and decoded text (quoted-printable and base64). */
+function mimeLeaves(raw) {
+  const split = (t) => {
+    const m = /\r?\n\r?\n/.exec(t);
+    return m ? [t.slice(0, m.index), t.slice(m.index + m[0].length)] : [t, ""];
+  };
+  const header = (h, name) => {
+    const m = new RegExp("^" + name + ":[ \\t]*((?:.*(?:\\r?\\n[ \\t].*)*))", "im").exec(h);
+    return m ? m[1].replace(/\r?\n[ \t]+/g, " ").trim() : "";
+  };
+  const out = [];
+  const walk = (t) => {
+    const [h, body] = split(t);
+    const ct = header(h, "Content-Type") || "text/plain";
+    const b = /boundary="?([^";\s]+)"?/i.exec(ct);
+    if (/^multipart\//i.test(ct) && b) {
+      for (const part of body.split("--" + b[1]).slice(1)) {
+        if (/^--/.test(part)) break;
+        walk(part.replace(/^\r?\n/, ""));
+      }
+      return;
+    }
+    const cte = header(h, "Content-Transfer-Encoding").toLowerCase();
+    let text = body;
+    if (cte === "quoted-printable") {
+      text = body
+        .replace(/=\r?\n/g, "")
+        .replace(/=([0-9A-F]{2})/gi, (_, x) => String.fromCharCode(parseInt(x, 16)));
+      text = Buffer.from(text, "latin1").toString("utf8");
+    } else if (cte === "base64") {
+      text = Buffer.from(body.replace(/\s+/g, ""), "base64").toString("latin1");
+    }
+    out.push({
+      type: ct.split(";")[0].trim().toLowerCase(),
+      cid: header(h, "Content-ID").replace(/[<>]/g, ""),
+      disposition: header(h, "Content-Disposition").split(";")[0].trim().toLowerCase(),
+      text,
+    });
+  };
+  walk(raw);
+  return out;
+}
+
+/** ASSERTION 4: what the server stored for the saved reply. `html` is the draft's
+ * text/html part, `leaves` its parts. */
+function draftChecks(html, leaves, userText) {
+  const bad = [];
+  const MARK = "data-mailroom-original";
+  const marks = html.split(MARK + "=").length - 1;
+  if (marks !== 1) bad.push(marks + " original wrappers, want exactly one");
+  const mi = html.indexOf("<div " + MARK + "=");
+  if (mi < 0) return bad.concat(["no wrapper div"]);
+  const before = html.slice(0, mi);
+  if (before.indexOf(userText) < 0) bad.push("the user's text is not first (before the wrapper)");
+  for (const w of NEWSLETTER_WORDS) if (before.indexOf(w) >= 0) bad.push("the newsletter's words are before the wrapper");
+  const wrapper = html.slice(mi);
+  const att = /^<div [^>]*>\s*<p>([^<]*(?:<br>[^<]*)*)<\/p>/.exec(wrapper);
+  if (!att) bad.push("the attribution paragraph does not follow the wrapper's opening tag");
+  else if (!/Grand Theatre|updates@news\.theatre\.example\.com/.test(att[1])) bad.push("the attribution does not name the sender: " + att[1].slice(0, 80));
+  const cls = wrapper.split('class="mailroom-original-body"').length - 1;
+  if (cls !== 1) bad.push(cls + " containers with class mailroom-original-body, want exactly one");
+  const ci = wrapper.indexOf('class="mailroom-original-body"');
+  if (ci >= 0 && att && ci < wrapper.indexOf("</p>")) bad.push("the container comes before the attribution");
+  const box = ci >= 0 ? wrapper.slice(ci) : "";
+  const tables = (box.match(/<table/g) || []).length;
+  if (tables < 4) bad.push("the layout tables were not kept (" + tables + " of 4)");
+  if ((box.match(/role="presentation"/g) || []).length < 4) bad.push("the tables lost role=presentation");
+  if (box.indexOf('src="https://news.theatre.example.com/img/logo-640.png"') < 0) bad.push("the remote logo's src is not the original's address as written");
+  if (box.indexOf('src="cid:hero-autumn@news.theatre.example.com"') < 0) bad.push("the hero is not a cid: picture");
+  if (!leaves.some((l) => l.cid === "hero-autumn@news.theatre.example.com" && l.disposition === "inline" && l.type === "image/png" && l.text.length > 0)) {
+    bad.push("the hero's inline part is not in the message");
+  }
+  if (box.indexOf('src="https://t.news.theatre.example.com/open/8f3a2c91d7e04b6aa1c3.gif"') < 0) bad.push("the tracking pixel was not kept");
+  const styles = [...box.matchAll(/<style>([\s\S]*?)<\/style>/g)];
+  if (!styles.length) bad.push("the original's <style> block is gone");
+  for (const m of styles) {
+    for (const rule of m[1].replace(/\/\*[\s\S]*?\*\//g, "").split("}")) {
+      const sel = rule.split("{")[0];
+      if (!rule.includes("{")) continue;
+      for (const one of sel.split(",")) {
+        if (!one.trim().startsWith(".mailroom-original-body")) bad.push("a selector is not scoped: " + JSON.stringify(one.trim()));
+      }
+    }
+  }
+  if (/data-mailroom-remote|\/jmap\/proxy\//.test(html)) bad.push("a parked or proxied picture is in the saved HTML");
+  return bad;
 }
 
 /** Waits until `count` pictures in the composer's editor are DRAWN (a decoded
@@ -6480,20 +7027,26 @@ function picturesDrawn(page, root, count) {
 }
 
 /**
- * A REPLY TO THE NEWSLETTER, SAVED (ADR-051 beta 5, #92), against the real server.
- * What jsdom cannot say: that the server ACCEPTS the original's own inline picture
- * as an attachment of the reply (a blob of another message of the same account),
- * and that what is saved is the formatted quote with nothing from the web in it.
+ * A REPLY TO THE NEWSLETTER, SAVED (ADR-051 section 8, #456), against the real
+ * server. What jsdom cannot say: that the server builds the original into the
+ * saved draft from its own stored bytes, intact, and that nothing leaves Mailroom.
  *
- *   1. open the reply, wait for the quote, with a CSP listener and a request
- *      listener (the newsletter's host) armed before the page loads;
- *   2. type one character, and require the first autosave to land;
- *   3. read what was sent and what came back: the create names the hero as an
- *      INLINE attachment with its cid, the server created it (no notCreated), and
- *      the draft read back lists that part; the saved HTML holds the quote's text
- *      and no table, no remote picture, no proxy path;
- *   4. discard it and wait for the destroy, so nothing later sees the draft;
- *   5. the checks above can fail: the same function on a planted document, and a
+ *   1. read the READER's frame sandbox on the newsletter, then open the reply with
+ *      a CSP listener and a request listener armed before the page loads;
+ *   2. the editor holds only the user's text; the preview below it is the reader's
+ *      frame, with exactly the reader's sandbox, and has Remove the original, which
+ *      Tab reaches and whose name is its text;
+ *   3. type one character, and require the first autosave to land: the create
+ *      names the original (quoteOf) and carries none of it;
+ *   4. read the stored draft back (Email/get, and its raw bytes through the
+ *      download route): the user's text, then ONE wrapper with the attribution,
+ *      then the container, with the tables, the remote logo as written, the cid
+ *      hero and its inline part, the tracking pixel, every selector scoped, and
+ *      nothing parked or proxied;
+ *   5. Remove the original with the keyboard: the preview goes, and the next save
+ *      names nothing and holds no wrapper;
+ *   6. discard it and wait for the destroy, so nothing later sees the draft;
+ *   7. the checks above can fail: the same functions on planted documents, and a
  *      request to the newsletter's host put into the page, are both seen.
  *
  * Last in the run, because a draft in the newsletter's thread would change what
@@ -6505,10 +7058,9 @@ async function quotedReplyCarry(page) {
   };
   const requested = [];
   const onRequest = (req) => {
-    // Only a fetch over the network counts: the cid: picture's own (refused) attempt
-    // is reported by the browser as a request too, and names the newsletter's id.
-    // Any network fetch that leaves Mailroom's own origin counts, not only one to the
-    // newsletter's host: compared as parsed origins, never as substrings.
+    // Only a fetch over the network counts. Any network fetch that leaves
+    // Mailroom's own origin counts, not only one to the newsletter's host:
+    // compared as parsed origins, never as substrings.
     if (!/^https?:/i.test(req.url())) return;
     let origin = "";
     try {
@@ -6525,56 +7077,90 @@ async function quotedReplyCarry(page) {
       window.__cspQuote.push(e.effectiveDirective + " " + e.blockedURI + " " + e.sourceFile);
     });
   });
+  const createWith = (test) =>
+    page.waitForResponse(
+      (r) => {
+        const d = r.request().postData() || "";
+        return r.request().method() === "POST" && /"Email\/set"/.test(d) && /"create"/.test(d) && test(d);
+      },
+      { timeout: 40000 },
+    );
+  const createOf = (res) => {
+    const sent = JSON.parse(res.request().postData() || "{}");
+    const call = (sent.methodCalls || []).find((c) => c[0] === "Email/set" && c[1] && c[1].create);
+    return call ? Object.values(call[1].create)[0] : null;
+  };
   try {
+    // The READER's frame, in this same run: the sandbox the preview must equal.
+    await load(page, "#/all?m=" + FIX.newsletter.id);
+    await waitForSelectorD(page, "iframe.message-html", { timeout: 30000 });
+    const readerSandbox = await page.evaluate(() => document.querySelector("iframe.message-html").getAttribute("sandbox"));
+    if (!readerSandbox) fail("the reader's frame has no sandbox to compare with");
+
     await load(page, "#/inbox/all?compose=reply:" + FIX.newsletter.id);
     await waitForSelectorD(page, 'section.compose[role="dialog"]', { timeout: 30000 });
     await waitForEditor(page);
     await waitForQuote(page);
-    const bad = await quoteChecks(page, "section.compose .editor-surface");
-    if (bad.length) fail("the reply's quote: " + bad.join("; "));
+    const bad = [...(await quoteChecks(page, "section.compose .editor-surface")), ...(await previewChecks(page, readerSandbox))];
+    if (bad.length) fail("the reply: " + bad.join("; "));
+    // The mouse reaches the editor and the original's buttons, on a wide window and
+    // on a phone's, and the check sees the old layout when it is put back.
+    const viewport = page.viewport();
+    for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      await page.setViewport({ ...viewport, ...size });
+      await sleep(300);
+      const covered = await writableChecks(page);
+      if (covered.length) fail("the reply at " + size.width + "x" + size.height + ": " + covered.join("; "));
+    }
+    await control("composer-writable-check", async () => {
+      await page.evaluate(() => {
+        const st = new CSSStyleSheet();
+        st.replaceSync(
+          ".compose-form .field.field-grow { flex: 1 1 auto !important; min-height: 0 !important; } " +
+            ".compose-original { min-height: 3000px; }",
+        );
+        window.__sheetsBefore = document.adoptedStyleSheets;
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, st];
+      });
+      const found = await writableChecks(page);
+      await page.evaluate(() => {
+        document.adoptedStyleSheets = window.__sheetsBefore;
+      });
+      console.log("composer writable control: " + found.length + " finding(s): " + found.join("; "));
+      return found.some((f) => /the original covers/.test(f)) && found.some((f) => /a click on the original's/.test(f));
+    });
+    await page.setViewport(viewport);
+    console.log("composer original: the editor above it and its own buttons can be clicked, wide and phone");
+    // Keyboard: Tab from the editor reaches Remove the original.
+    const reached = await tabToRemoveOriginal(page);
+    if (reached !== "Remove the original") fail("Tab from the editor did not reach Remove the original (reached " + JSON.stringify(reached) + ")");
 
-    const saved = page.waitForResponse(
-      (r) => r.request().method() === "POST" && /"Email\/set"/.test(r.request().postData() || "") && /"create"/.test(r.request().postData() || ""),
-      { timeout: 30000 },
-    );
-    // Not a click: the hero is now DRAWN, so a click in the middle of the surface
-    // lands on the picture and selects it, and typing would replace it. Focus the
-    // surface and go to the end of the document instead.
+    const saved = createWith(() => true);
+    // The hero is not in the editor any more, so a click is safe, but go to the end
+    // of the document by keyboard all the same.
     await page.focus("section.compose .editor-surface");
     await page.keyboard.down("Control");
     await page.keyboard.press("End");
     await page.keyboard.up("Control");
     await page.keyboard.type("x");
     const res = await saved;
-    const sent = JSON.parse(res.request().postData() || "{}");
-    const call = (sent.methodCalls || []).find((c) => c[0] === "Email/set" && c[1] && c[1].create);
-    const created = call ? Object.values(call[1].create)[0] : null;
+    const created = createOf(res);
     if (!created) fail("the autosave carried no create: " + (res.request().postData() || "").slice(0, 300));
-    const attachments = created.attachments || [];
-    const hero = attachments.find((a) => a.cid && a.cid.indexOf("hero-autumn@") === 0);
-    if (!hero || hero.disposition !== "inline" || !hero.blobId) {
-      fail("the draft does not carry the hero as an inline attachment: " + JSON.stringify(attachments));
+    if (!created.quoteOf || created.quoteOf.emailId !== FIX.newsletter.id || created.quoteOf.kind !== "reply") {
+      fail("the create does not name the original: " + JSON.stringify(created.quoteOf));
     }
-    if (attachments.length !== 1) fail("the draft carries more than the hero: " + JSON.stringify(attachments));
+    const sentHtml = Object.values(created.bodyValues || {}).map((v) => v.value).join("\n");
+    if (/data-mailroom|Six productions|<blockquote|<table/.test(sentHtml)) fail("the create carries the original itself: " + sentHtml.slice(0, 200));
+    if ((created.attachments || []).length) fail("the create carries attachments the user did not add: " + JSON.stringify(created.attachments));
     const answer = await res.json();
     const set = (answer.methodResponses || []).find((r) => r[0] === "Email/set");
     const made = set && set[1] && set[1].created ? Object.values(set[1].created)[0] : null;
     if (!made || (set[1].notCreated && Object.keys(set[1].notCreated).length)) {
-      fail("the server did not accept the original's picture as an attachment: " + JSON.stringify(set && set[1] && set[1].notCreated));
+      fail("the server did not accept the reply: " + JSON.stringify(set && set[1] && set[1].notCreated));
     }
-    const htmlPart = Object.values(created.bodyValues || {}).map((v) => v.value).find((v) => /<blockquote/.test(v)) || "";
-    for (const [name, re] of [
-      ["a table", /<table/i],
-      ["a proxy path", /\/jmap\/proxy\//],
-      ["a parked picture", /data-mailroom/],
-      ["a remote picture", /<img[^>]+src="https?:/i],
-      ["an xmlns attribute", /xmlns/],
-    ]) {
-      if (re.test(htmlPart)) fail("the saved HTML holds " + name + ": " + htmlPart.slice(0, 200));
-    }
-    if (!/src="cid:hero-autumn/.test(htmlPart)) fail("the saved HTML does not keep the hero as cid: " + htmlPart.slice(0, 200));
-    if (htmlPart.indexOf("Six productions") < 0) fail("the saved HTML lost the quote: " + htmlPart.slice(0, 200));
-    // What the server stored: read it back.
+    if (made.quoteFallback) fail("the server fell back to plain text for the fixture newsletter");
+
+    // What the server stored: the draft read back over JMAP, and its raw bytes.
     const back = await page.evaluate(async (id) => {
       const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
       const accountId = Object.values(sess.primaryAccounts)[0];
@@ -6584,24 +7170,29 @@ async function quotedReplyCarry(page) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
-          methodCalls: [["Email/get", { accountId, ids: [id], properties: ["attachments", "htmlBody"] }, "g"]],
+          methodCalls: [["Email/get", { accountId, ids: [id], properties: ["blobId", "quoteOf"] }, "g"]],
         }),
       });
-      const b = await r.json();
-      return b.methodResponses[0][1].list[0] || null;
+      const email = (await r.json()).methodResponses[0][1].list[0] || null;
+      if (!email) return null;
+      const url = sess.downloadUrl
+        .replace("{accountId}", encodeURIComponent(accountId))
+        .replace("{blobId}", encodeURIComponent(email.blobId))
+        .replace("{name}", "draft.eml")
+        .replace("{type}", encodeURIComponent("message/rfc822"));
+      const raw = await (await fetch(url, { credentials: "include" })).text();
+      return { quoteOf: email.quoteOf, raw };
     }, made.id);
-    // An inline picture is listed in htmlBody, not in attachments (RFC 8621 §4.1.4).
-    const stored = [...((back && back.attachments) || []), ...((back && back.htmlBody) || [])].find(
-      (a) => a.cid && a.cid.indexOf("hero-autumn@") === 0,
-    );
-    if (!stored || stored.disposition !== "inline" || !stored.blobId) fail("the stored draft does not list the hero as inline: " + JSON.stringify(back));
-
-    // THE PICTURES ARE SHOWN, AND NOTHING IS TOLERATED. The editor's document names
-    // an inline picture as `cid:...`, which the shell's `img-src 'self' data: https:`
-    // refuses; the editor therefore DISPLAYS a data: URL (a node view fed by a
-    // preview store) while the document keeps cid:. So any CSP violation at all
-    // fails here, a cid: refusal included, and the pictures must really be drawn.
-    await pictureChecks(page, "the quoted hero", 1, fail);
+    if (!back || !back.raw) fail("the stored draft could not be read back");
+    if (!back.quoteOf || back.quoteOf.emailId !== FIX.newsletter.id || back.quoteOf.kind !== "reply") {
+      fail("the stored draft does not name its original: " + JSON.stringify(back.quoteOf));
+    }
+    const leaves = mimeLeaves(back.raw);
+    const storedHtml = leaves.filter((l) => l.type === "text/html").map((l) => l.text).join("");
+    const draftBad = draftChecks(storedHtml, leaves, "x");
+    if (/data-mailroom-remote|\/jmap\/proxy\//.test(back.raw.replace(/X-Mailroom-Quote-Of:[^\r\n]*/i, ""))) draftBad.push("a parked or proxied picture is in the stored message");
+    if (draftBad.length) fail("the stored draft: " + draftBad.join("; "));
+    console.log("composer original: the stored draft is the assembled message (" + leaves.length + " parts)");
 
     // A picture the user inserts is shown the same way, and the saved draft still
     // says cid: for it. The file is made in the page (the browser may not share a
@@ -6620,7 +7211,7 @@ async function quotedReplyCarry(page) {
       input.files = dt.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await pictureChecks(page, "the inserted picture", 2, fail);
+    await pictureChecks(page, "the inserted picture", 1, fail);
     const again = await savedAgain;
     const againHtml = again.request().postData() || "";
     if (/data:image/.test(againHtml)) fail("the saved draft holds a data: URL: " + againHtml.slice(0, 200));
@@ -6629,6 +7220,28 @@ async function quotedReplyCarry(page) {
     if (csp.length) fail("CSP violations: " + JSON.stringify(csp));
     console.log("composer quote csp: no violation, the quoted and the inserted picture are drawn from data: URLs");
     if (requested.length) fail("a request left Mailroom's origin (the quoted newsletter names " + QUOTE_HOST + "): " + requested.join(", "));
+
+    // REMOVE THE ORIGINAL, by keyboard: Tab to it, Enter. The preview goes; the
+    // composer keeps what was written and offers nothing to put the original back
+    // (removing it is an explicit choice, not a toggle); the next save names no
+    // original and holds no wrapper.
+    const gone = createWith((d) => !/quoteOf/.test(d));
+    const at = await tabToRemoveOriginal(page);
+    if (at !== "Remove the original") fail("Tab did not reach Remove the original again (reached " + JSON.stringify(at) + ")");
+    await page.keyboard.press("Enter");
+    await until("the preview of the original is gone", 10000, () => page.evaluate(() => !document.querySelector("section.compose-original")), 33);
+    const after = await page.evaluate(() => ({
+      text: (document.querySelector("section.compose .editor-surface") || { textContent: "" }).textContent,
+      restore: [...document.querySelectorAll("section.compose button")].map((b) => b.textContent.trim()).filter((t) => /original|undo|restore/i.test(t)),
+    }));
+    if (after.text.indexOf("x") < 0) fail("removing the original lost what was written: " + JSON.stringify(after.text.slice(0, 80)));
+    if (after.restore.length) fail("the composer offers a way back that the design does not have: " + JSON.stringify(after.restore));
+    const resGone = await gone;
+    const createdGone = createOf(resGone);
+    const goneHtml = Object.values((createdGone && createdGone.bodyValues) || {}).map((v) => v.value).join("\n");
+    if (!createdGone || createdGone.quoteOf) fail("the save after removal still names the original");
+    if (/data-mailroom-original|Six productions/.test(goneHtml)) fail("the save after removal still holds the original: " + goneHtml.slice(0, 200));
+    console.log("composer original: removed with the keyboard; the next save names nothing");
 
     // Discard it, and wait for the destroy itself.
     const destroyed = page.waitForResponse(
@@ -6642,14 +7255,15 @@ async function quotedReplyCarry(page) {
 
     // ---- the checks can fail -------------------------------------------------
     await control("composer-quote-check", async () => {
+      // A blockquote holding the newsletter's text, in a stand-in for the editor:
+      // assertion 1 must report it (not typed into the live editor, which would
+      // save it).
       await page.evaluate(() => {
         const box = document.createElement("div");
         box.id = "__quoteControl";
         const q = document.createElement("blockquote");
         q.appendChild(document.createElement("table"));
-        const img = document.createElement("img");
-        img.setAttribute("src", "https://t.news.theatre.example.com/open/x.gif");
-        q.appendChild(img);
+        q.appendChild(document.createElement("img"));
         q.appendChild(document.createTextNode("Six productions"));
         box.appendChild(q);
         document.body.appendChild(box);
@@ -6657,7 +7271,64 @@ async function quotedReplyCarry(page) {
       const found = await quoteChecks(page, "#__quoteControl");
       await page.evaluate(() => document.getElementById("__quoteControl").remove());
       console.log("composer quote control: " + found.length + " finding(s)");
-      return found.some((f) => /layout table/.test(f)) && found.some((f) => /not the message's own/.test(f)) && found.some((f) => /lacks/.test(f));
+      return (
+        found.some((f) => /holds a blockquote/.test(f)) &&
+        found.some((f) => /newsletter's words/.test(f)) &&
+        found.some((f) => /holds a table/.test(f)) &&
+        found.some((f) => /holds a picture/.test(f))
+      );
+    });
+    await control("composer-preview-check", async () => {
+      // The SAME check, aimed at a planted stand-in: a section with no label, frame
+      // or button; then one whose frame has a sandbox that is not the reader's, a
+      // live remote picture as the frame's FIRST attribute and none of the
+      // newsletter's words. Each defect must be named.
+      const sel = "#__previewControl";
+      await page.evaluate(() => {
+        const sec = document.createElement("section");
+        sec.className = "compose-original";
+        sec.id = "__previewControl";
+        document.body.appendChild(sec);
+      });
+      const empty = await previewChecks(page, "allow-popups", sel);
+      await page.evaluate(() => {
+        const f = document.createElement("iframe");
+        f.className = "message-html";
+        f.setAttribute("sandbox", "allow-scripts allow-same-origin");
+        f.setAttribute("srcdoc", '<p>nothing</p><img src="https://t.news.theatre.example.com/x.gif">');
+        document.getElementById("__previewControl").appendChild(f);
+      });
+      const wrong = await previewChecks(page, "allow-popups", sel);
+      await page.evaluate(() => document.getElementById("__previewControl").remove());
+      const want = [
+        [empty, /no label/],
+        [empty, /0 frames, want exactly one/],
+        [empty, /no Remove the original button/],
+        [wrong, /no title/],
+        [wrong, /sandbox differs/],
+        [wrong, /not parked/],
+        [wrong, /newsletter's words are not in the preview/],
+        [wrong, /no Remove the original button/],
+      ];
+      const missing = want.filter(([found, re]) => !found.some((f) => re.test(f))).map(([, re]) => String(re));
+      console.log("composer preview control: " + empty.length + " + " + wrong.length + " finding(s), missing " + JSON.stringify(missing));
+      return missing.length === 0;
+    });
+    await control("composer-draft-check", async () => {
+      // The saved-draft checks on a planted document: logo parked and proxied,
+      // selectors unscoped, no container.
+      const planted =
+        '<p>x</p><div data-mailroom-original="reply"><p>On a day, someone wrote:</p><div class="mailroom-original-body"><table><img data-mailroom-remote-src="/jmap/proxy/a/b/c">' +
+        "<style>table{color:red}</style></div></div>";
+      const found = draftChecks(planted, [], "x");
+      console.log("composer draft control: " + found.length + " finding(s)");
+      return (
+        found.some((f) => /layout tables were not kept/.test(f)) &&
+        found.some((f) => /selector is not scoped/.test(f)) &&
+        found.some((f) => /remote logo/.test(f)) &&
+        found.some((f) => /parked or proxied/.test(f)) &&
+        found.some((f) => /hero/.test(f))
+      );
     });
     await control("composer-quote-request-listener", async () => {
       requested.length = 0;
@@ -6935,7 +7606,7 @@ async function composerEditorSurfaces(page, cdp) {
     const bad = root.querySelectorAll("script, style, iframe, object, embed, form, input, svg, meta, link, img:not(.ProseMirror-separator)");
     const attrs = [];
     // A style attribute is allowed on a span or a paragraph, and only as the editor
-    // writes it: a colour, a family or size from the lists, or a margin-left in em.
+    // writes it: a color, a family or size from the lists, or a margin-left in em.
     // (Written out here, not read from the app, so a loosened gate cannot loosen
     // this check with it.)
     const OWN = /^(?:(?:color|background-color): (?:#[0-9a-f]{6}|rgb\(\d{1,3}, \d{1,3}, \d{1,3}\))|font-family: (?:Arial, Helvetica, sans-serif|Georgia, ["']Times New Roman["'], serif|["']Courier New["'], Courier, monospace|Verdana, Geneva, sans-serif)|font-size: (?:12|18|24)px|margin-left: (?:2|4|6|8|10|12)em)$/;
@@ -6976,7 +7647,7 @@ async function composerEditorSurfaces(page, cdp) {
   if (afterPaste.length) fail("CSP violations after the paste: " + JSON.stringify(afterPaste));
 
   // ---- pasted STYLES in the real parser (ADR-051 beta 2) -----------------------
-  // Colour, highlight, family, size and indent now travel. A listed value is kept
+  // Color, highlight, family, size and indent now travel. A listed value is kept
   // (so this cannot pass by dropping everything); a url(), a size off the list and a
   // negative margin are not, and the words stay.
   await pasteHtml(
@@ -7012,7 +7683,7 @@ async function composerEditorSurfaces(page, cdp) {
   await page.keyboard.down("Control");
   await page.keyboard.press("a");
   await page.keyboard.up("Control");
-  await composerClick(page, "Text colour");
+  await composerClick(page, "Text color");
   await waitForSelectorD(page, 'section.compose .editor-palette button[aria-label="Red"]', { timeout: 10000 });
   await page.click('section.compose .editor-palette button[aria-label="Red"]');
   await until("the palette closed and focus returned to the body", 10000, () =>
@@ -7034,7 +7705,7 @@ async function composerEditorSurfaces(page, cdp) {
   // What jsdom cannot answer: the controls' names and unavailable state in the
   // accessibility tree, the caret moving between cells with the arrow keys (jsdom
   // has no layout), Tab leaving from the last cell without adding a row, and the
-  // style attributes exactly as the editor writes them (jsdom re-serialises them).
+  // style attributes exactly as the editor writes them (jsdom re-serializes them).
   const TABLE_ONLY = ["Add row above", "Add row below", "Add column left", "Add column right", "Delete row", "Delete column", "Header row", "Delete table"];
   // THE TABLE TOOLS ARE IN MORE, under a Table heading, ONLY WHILE THE CURSOR IS IN A
   // TABLE (#162). Outside one they are not offered at all; inside they are menu
@@ -7079,8 +7750,8 @@ async function composerEditorSurfaces(page, cdp) {
   expectControls(await controlState(), true, true, "inside a table");
 
   // (Tiptap writes a style as the browser's own "prop: value;" text, so the fixed
-  // #999 reads back as rgb(153, 153, 153): the same colour. Compared declaration by
-  // declaration, with the colour in that form.)
+  // #999 reads back as rgb(153, 153, 153): the same color. Compared declaration by
+  // declaration, with the color in that form.)
   const written = await page.evaluate(() => {
     const t = document.querySelector("section.compose .editor-surface table");
     const cells = [...t.querySelectorAll("td, th")];
@@ -7505,8 +8176,9 @@ async function phoneWidthSurfaces(page, contactIds) {
       hash: "#/inbox/all?compose=new",
       ready: (p) => waitForSelectorD(p, 'section.compose[role="dialog"]', { timeout: 30000 }),
     },
-    // A reply quoting the wide newsletter (ADR-051 beta 5): the quote is the
-    // newsletter flattened to paragraphs, so it must fit the phone like any text.
+    // A reply to the wide newsletter (ADR-051 section 8): the original is a
+    // read-only preview in the reader's frame, scaled to the phone like the
+    // reader's own, so the composer must still fit the phone.
     {
       name: "compose-reply-newsletter",
       hash: "#/inbox/all?compose=reply:" + FIX.newsletter.id,
@@ -7963,11 +8635,11 @@ async function phoneWidthSurfaces(page, contactIds) {
       // Reply all still on a row that overflows is the squeeze not happening; the
       // overflow check above names it, and this names the cause (measured on the
       // unfixed code: the row needed 574 px of 493, with Reply all on it).
-      // THE FIXED SET (#162): Archive, In-tray, Snooze, Reply and Reply all are on the
+      // THE FIXED SET (#162): Archive, Star, Snooze, Reply and Reply all are on the
       // bar at every width, in that order — words when there is room, icons with the
       // same names when there is not. (An icon's name is its aria-label.)
-      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Remove from in-tray$/, "In-tray"));
-      if (fixed.join("|") !== "Archive|In-tray|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
+      const fixed = r.buttons.slice(0, 5).map((b) => b.replace(/^Unstar$/, "Star"));
+      if (fixed.join("|") !== "Archive|Star|Snooze|Reply|Reply all") bad.push("FIXED-SET the reading toolbar's first five are " + JSON.stringify(r.buttons));
       if (bad.length) {
         failures.push(
           "PHONEWIDTH " + v.name + " at " + DESKTOP_SIZE.width + "x" + DESKTOP_SIZE.height + ": " + bad.length + " offender(s)\n  " + bad.join("\n  "),
@@ -7996,7 +8668,7 @@ async function phoneWidthSurfaces(page, contactIds) {
  *
  * ⚠ AXE CANNOT SEE THIS CLASS OF DEFECT, and neither can any other step in this
  * file. A menu hung 200 px below the bottom of the screen has a perfect role,
- * name, states and contrast; it is simply not there. #880 was exactly that: with
+ * name, states and contrast; it is not there. #880 was exactly that: with
  * several messages selected, the desk's Re-file menu opened below a toolbar that
  * a phone docks to the BOTTOM of the screen, so it was entirely off screen —
  * while this lane stayed green, because phone-width (exit 28) measures what is
@@ -8013,7 +8685,7 @@ async function phoneWidthSurfaces(page, contactIds) {
  *   * no ancestor that clips (overflow other than visible) cuts it;
  *   * when it is taller than its box it scrolls INSIDE itself (overflow-y auto or
  *     scroll), and after scrolling to the end its LAST item is on screen and is
- *     the topmost element at its centre — not under the bottom bar or toolbar;
+ *     the topmost element at its center — not under the bottom bar or toolbar;
  *   * the same for its first item before scrolling.
  *
  * Extra areas are created first (and destroyed after) so the Re-file and Move
@@ -8178,7 +8850,7 @@ async function phoneMenusSurfaces(page) {
     },
     {
       // The composer's More menu (#162): strike, code, picture, table, clear
-      // formatting, undo and redo, colours, indent... a long menu hung from a bar
+      // formatting, undo and redo, colors, indent... a long menu hung from a bar
       // near the top of a short screen.
       name: "composer-more",
       hash: "#/inbox/all",
@@ -8421,7 +9093,7 @@ async function phoneMenusSurfaces(page) {
 // WHAT IT MEASURES. At 1440, 1024, 768, 390 and 320 px, for each toolbar — the
 // composer's formatting bar, its Send row (new message, and a reply, which has
 // Send & archive), the reading toolbar, the desk's selection toolbar and the top
-// bar — the controls' vertical centres are clustered: more than one cluster is a
+// bar — the controls' vertical centers are clustered: more than one cluster is a
 // second line. And the row's own scrollWidth against its clientWidth: a row that
 // stayed on one line by running past its edge fails too.
 //
@@ -9202,7 +9874,7 @@ async function rescanOnOpenStep(page) {
 //   * the prompt's sentences removed          -> the wording check goes red
 //   * the group's accessible name removed     -> the tree check goes red
 //   * a nameless button added to the prompt   -> axe's button-name goes red here
-//   * the sentence's colour made pale         -> axe's color-contrast goes red here
+//   * the sentence's color made pale         -> axe's color-contrast goes red here
 // plus the same wording control on the composer's switch.
 
 const KC = JSON.parse(fs.readFileSync("/tmp/keychange.json", "utf8"));
@@ -9668,7 +10340,7 @@ const LS_SECTION = LS_CARD + " section.learned-sender";
 const LS_HEADING = "Learned sorting";
 const LS_FORGET = "Forget what was learned";
 const LS_QUESTION =
-  "Forget what Mailroom learned about this sender? New mail from them will be sorted by the desk until you move one again.";
+  "Forget what Mailroom learned about this sender? Mailroom sorts their new mail by type until you move one again.";
 const LS_SWITCH = "Trust this sender for sorting";
 const LS_HINT =
   "Only for senders you know, such as your own servers, whose mail no one else could plausibly fake. It changes sorting only; warnings still show.";
@@ -10112,7 +10784,7 @@ async function learnedSenderSurfaces(page, cdp) {
   await control("learned-axe-contrast", async () => {
     // The card floats over the message, and axe cannot resolve a background it
     // overlaps (it reports "incomplete" rather than a violation), so the sentence
-    // gets a plain white box of its own: pale grey on white is 1.7:1, a defect
+    // gets a plain white box of its own: pale gray on white is 1.7:1, a defect
     // axe can and must measure.
     await page.evaluate((sel) => {
       const p = document.querySelector(sel + " p[aria-live]");
@@ -10640,7 +11312,7 @@ async function designShots(page) {
           await sleep(1500);
           // A rules list that failed to load once reads as the page's own state in a
           // picture; ask again, and wait longer, before taking it.
-          if (await page.evaluate(() => document.body.textContent.indexOf("Could not load your rules") >= 0)) {
+          if (await page.evaluate(() => document.body.textContent.indexOf("Couldn't load your rules") >= 0)) {
             const timing = await page.evaluate(() =>
               "navs=" + performance.getEntriesByType("navigation").length + " now=" + Math.round(performance.now()) +
               " jmap: " + performance.getEntriesByType("resource").filter((e) => /\/jmap/.test(e.name)).map((e) =>
@@ -10798,7 +11470,7 @@ async function main() {
     await waitForDesk(page);
 
     // The sender card's Learned sorting section and Settings' status block (#167).
-    // BEFORE the matrix: it is read-only (the Forget question is cancelled, never
+    // BEFORE the matrix: it is read-only (the Forget question is canceled, never
     // confirmed, and nothing is trusted or untrusted), it needs no other step's
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
@@ -10829,7 +11501,7 @@ async function main() {
         // ⚠ RE-ASSERTED PER SURFACE, because every surface now starts from a cold
         // document and a theme that failed to survive the reload would make this
         // pass lint the light palette while its lines say "dark". One attribute
-        // read is cheap; a whole theme's results being about the wrong colours is
+        // read is cheap; a whole theme's results being about the wrong colors is
         // not detectable afterwards.
         const shown = await page.evaluate(() => document.documentElement.dataset["theme"]);
         if (shown !== theme.expect) {
@@ -10878,6 +11550,8 @@ async function main() {
     await riskyScreenshots(page);
     await rescanOnOpenStep(page);
     await inviteSurfaces(page, cdp);
+    // The link warning page and the reader's note (#418), in light and dark; ends in light.
+    await linkWarnSurfaces(page, cdp, browser);
     await followUpSurfaces(page, cdp);
     // Keys before the phone-width pass, which measures the keys page and the
     // revoke dialog with the keys this step makes (#796).
@@ -11012,6 +11686,8 @@ async function main() {
         (tally.rescan ? "ok" : "NOT-RUN") +
         " key_change=" +
         (tally.keyChange ? "ok" : "NOT-RUN") +
+        " link_warning=" +
+        (tally.linkWarn ? "ok" : "NOT-RUN") +
         " learned_sender=" +
         (tally.learned ? "ok" : "NOT-RUN") +
         " composer_quote=" +

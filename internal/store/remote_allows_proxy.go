@@ -16,7 +16,7 @@ import "strings"
 // The proxy asks a different question: "should the SERVER fetch this". The two
 // only ever diverge on input a sender chose, and on that input the client's
 // answer is the wrong one to copy, because the client is describing an existing
-// behaviour while the proxy is deciding whether to make a request. So this is
+// behavior while the proxy is deciding whether to make a request. So this is
 // fail-closed: anything it cannot read as exactly one ordinary address is
 // refused rather than interpreted.
 //
@@ -50,9 +50,9 @@ func ProxyMatchingRemoteAllow(from string, allows []RemoteAllow) *RemoteAllow {
 		}
 	}
 	for i := range allows {
-		// ⚠ The GRANT is normalised as a bare domain, not as an address:
+		// ⚠ The GRANT is normalized as a bare domain, not as an address:
 		// proxyNormalizeAddress would refuse "example.com" for having no "@".
-		// Reusing the address normaliser here would make every domain grant
+		// Reusing the address normalizer here would make every domain grant
 		// dead — fail-closed in the direction that silently disables the
 		// feature, which is the failure this project keeps paying for.
 		if allows[i].Kind == RemoteAllowDomain &&

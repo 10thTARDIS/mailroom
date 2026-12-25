@@ -131,7 +131,7 @@ func (f *sweepFixture) createArea(t *testing.T, name string, days int) ulid.ULID
 }
 
 // seedCandidate inserts one message old enough and scored low enough (0.1,
-// against the 0.5 default threshold) to be a true drawer candidate: labelled
+// against the 0.5 default threshold) to be a true drawer candidate: labeled
 // into areaLabel, unflagged, unpinned, unsnoozed, sitting in INBOX.
 func (f *sweepFixture) seedCandidate(t *testing.T, subject string, daysOld int, areaLabel ulid.ULID) ulid.ULID {
 	t.Helper()

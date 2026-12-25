@@ -47,7 +47,7 @@ func TestReplaceCertifiesTheNewKeyByDefault(t *testing.T) {
 		t.Errorf("replacedId = %v", rep["replacedId"])
 	}
 
-	// OPT OUT: certify:false is today's behaviour, and says so.
+	// OPT OUT: certify:false is today's behavior, and says so.
 	second := h.must(t, "UserKey/replace", a, map[string]any{"id": rep["id"], "certify": false})
 	if second["certified"] != false || second["certifyReason"] != nil {
 		t.Errorf("opt-out replace = %v / %v", second["certified"], second["certifyReason"])

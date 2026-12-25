@@ -23,7 +23,7 @@ import (
 //
 // What changed in #842, and why (the audit is in ADR-043):
 //
-//   - the corpus is one example per message, labelled from engagement, with
+//   - the corpus is one example per message, labeled from engagement, with
 //     mark_read_no_open no longer a label and features rebuilt as of arrival
 //     (priority_train.go);
 //   - the fit is class-balanced;
@@ -46,7 +46,7 @@ const (
 	// preferences age out.
 	trainWindow = 90 * 24 * time.Hour
 	// MinTrainSamples is the floor below which the pass does not even fit: too few
-	// labelled messages (of either class) to cross-validate. Both classes must
+	// labeled messages (of either class) to cross-validate. Both classes must
 	// ALSO be present. The gate's own evidence floor (MinPositives) is stricter
 	// and is what actually decides promotion.
 	MinTrainSamples = 50
@@ -69,7 +69,7 @@ const (
 // the user to the cold start. Version is the resulting ACTIVE version (0 = cold
 // start).
 type TrainResult struct {
-	Samples   int // labelled inbound messages in the window
+	Samples   int // labeled inbound messages in the window
 	Positives int
 	Negatives int
 	Trained   bool
@@ -268,7 +268,7 @@ func (w *TrainWorker) Handle(ctx context.Context, job store.Job) error {
 	// cross-validation with at least two positive-bearing senders per fold. It
 	// replaced the old AUC floor (labelMinAUC 0.65 on a single tail split), which
 	// ranked well while precision at the threshold was unusable, and whose split
-	// let sender memorisation pass for skill (#169, #220). On a real corpus the
+	// let sender memorization pass for skill (#169, #220). On a real corpus the
 	// gate refuses every label, and that is its intended answer.
 	//
 	// This pass stays a dry run regardless, until promotion is switched on

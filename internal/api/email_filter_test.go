@@ -236,7 +236,7 @@ func TestEmailQueryWindowOffsetsAreBounded(t *testing.T) {
 // to, cc, bcc and header (List-Id) are answered from the stored columns, so they
 // land on the store query and NOT in the search-index half (ADR-055). That the
 // text half is empty is the property: a `to` that went to the index again would
-// be a tokenised match, and not delta-stable.
+// be a tokenized match, and not delta-stable.
 func TestRecipientAndListIDConditionsAreStoreConditions(t *testing.T) {
 	p, mErr := parseFilter(t, `{"to":"dana","cc":"ed","bcc":"hid","header":["list-ID","Plans"]}`, "")
 	if mErr != nil {

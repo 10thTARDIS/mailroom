@@ -14,7 +14,7 @@ import (
 
 // newEntity makes a real OpenPGP key. Real key material, not a hand-rolled
 // fixture: the whole job of this package is deciding what real keys are, and a
-// fake would prove nothing about the library's behaviour.
+// fake would prove nothing about the library's behavior.
 func newEntity(t *testing.T, name, email string) *openpgp.Entity {
 	t.Helper()
 	e, err := openpgp.NewEntity(name, "", email, nil)

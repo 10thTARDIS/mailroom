@@ -305,7 +305,7 @@ func TestPrefetchSkipsWhatTheOpenPathWouldNotFetch(t *testing.T) {
 	if res := h.prefetch(t, old); res.Skipped != PrefetchSkipOutsideWindow {
 		t.Errorf("30-day-old mail: %+v, want skipped outside_window", res)
 	}
-	// Another user's message id: RLS hides it, so it is simply gone.
+	// Another user's message id: RLS hides it, so it is gone.
 	_, b := seedTwo(t, h.super)
 	if res := h.prefetch(t, b.MessageID); res.Skipped != PrefetchSkipMessageGone {
 		t.Errorf("another user's message: %+v, want skipped message_gone", res)

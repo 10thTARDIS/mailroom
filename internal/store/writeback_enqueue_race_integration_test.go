@@ -24,7 +24,7 @@ import (
 // 'suppressed', because it read the new flag.
 //
 // ⚠ WITHOUT THE WITNESS THIS TEST CAN PASS FOR THE WRONG REASON. If the enqueue
-// simply ran to completion before the switch started, 'pending' is the correct
+// ran to completion before the switch started, 'pending' is the correct
 // answer and the assertion at the end would be about a different race. The wait
 // loop fails the test when no backend is ever seen waiting on a lock.
 //

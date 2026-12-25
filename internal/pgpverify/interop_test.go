@@ -226,7 +226,7 @@ func TestGPGVerifiesAMessageMailroomSigned(t *testing.T) {
 
 	// ⚠ CONTROL ON THE COMPARISON ITSELF. Sign hashes Canonicalize(part one),
 	// while gpg hashes whatever file it is handed, byte for byte. Those are the
-	// same thing only if canonicalisation is a no-op here — and if it is not, a
+	// same thing only if canonicalization is a no-op here — and if it is not, a
 	// green result below would be telling us about our own Canonicalize rather
 	// than about the wire format. Assert it, so gpg is verifying the bytes as
 	// they actually appear in the message.

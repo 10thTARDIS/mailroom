@@ -185,7 +185,7 @@ func (tx *UserTx) ListPushSubscriptions(ctx context.Context) ([]PushSubscription
 }
 
 // GetPushSubscriptions returns the caller's subscriptions for the requested ids
-// (RLS-scoped: another user's id is simply absent). Order is unspecified; the
+// (RLS-scoped: another user's id is absent). Order is unspecified; the
 // caller re-associates by id.
 func (tx *UserTx) GetPushSubscriptions(ctx context.Context, ids []ulid.ULID) ([]PushSubscription, error) {
 	if len(ids) == 0 {

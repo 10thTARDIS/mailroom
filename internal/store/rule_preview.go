@@ -15,7 +15,7 @@ import (
 // matched N of your existing messages".
 //
 // A rule you cannot preview is a rule you find out about later — after it has
-// labelled six months of mail. But the preview has to be evaluated by the SAME
+// labeled six months of mail. But the preview has to be evaluated by the SAME
 // matcher the ingest path uses (rules.Condition.Matches), or it becomes a
 // second implementation that can disagree with the engine, which is worse than
 // no preview: it is a confident wrong answer.
@@ -72,7 +72,7 @@ type RulePreviewCandidate struct {
 	// and are not:
 	//
 	//	UserLabelIDs  answers "is this EVIDENCE?"  — whose opinion is it
-	//	HasAnyLabel   answers "is this FILED?"     — is it categorised at all
+	//	HasAnyLabel   answers "is this FILED?"     — is it categorized at all
 	//
 	// Induction must ask the first, for the reason spelled out above. Anything
 	// deciding whether a message still NEEDS a category must ask the second,
@@ -86,8 +86,8 @@ type RulePreviewCandidate struct {
 	// mailbox: a fair share of the suggestions it would have written landed on mail a rule
 	// had already filed — and because a suggestion row satisfies the OTHER arm of
 	// that same predicate, writing them would have dragged those back INTO the
-	// needs-a-category queue, asking the user to categorise mail that
-	// was already categorised.
+	// needs-a-category queue, asking the user to categorize mail that
+	// was already categorized.
 	//
 	// It is a bool and not a label list on purpose. Handing back the rule-applied
 	// ids would invite the next caller to feed them to the inducer as evidence,

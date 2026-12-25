@@ -9,7 +9,7 @@ package api
 //   - WHAT IT REFUSES. The output goes straight into an href in the reading pane, and
 //     every byte of the input was written by a stranger. The scheme gate is the control,
 //     and each refusal has a negative control beside it — "no URL produced" also passes
-//     when the parser is simply broken.
+//     when the parser is broken.
 //   - WHAT REAL MAIL LOOKS LIKE. Every case in the second half is a shape actually
 //     present in real mailboxes. A
 //     strict reading of RFC 2369 drops some of the messages that carry the header, so

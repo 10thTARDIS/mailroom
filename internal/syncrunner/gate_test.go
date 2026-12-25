@@ -160,7 +160,7 @@ func TestGateDifferentAccountsRunInParallel(t *testing.T) {
 }
 
 // TestGateTeardownDoesNotDeadlock: when the work returns promptly (e.g. it
-// observed a cancelled context), a holder plus coalesced triggers still unwinds
+// observed a canceled context), a holder plus coalesced triggers still unwinds
 // — the follow-up also returns promptly, so there is no deadlock or spin.
 func TestGateTeardownDoesNotDeadlock(t *testing.T) {
 	r := newGateRunner(t)
@@ -175,7 +175,7 @@ func TestGateTeardownDoesNotDeadlock(t *testing.T) {
 			<-release
 		}
 		// Subsequent (follow-up) runs return immediately, simulating a pass that
-		// sees a cancelled context and unwinds at once.
+		// sees a canceled context and unwinds at once.
 	}
 
 	done := make(chan struct{})

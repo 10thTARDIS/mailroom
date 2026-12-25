@@ -21,7 +21,7 @@
 //
 // EXPANDING IS NOT READING. This returns the INITIAL plan; the pane keeps its
 // own set of messages the user has since clicked open, and clicking a folded
-// line marks nothing read — reading state stays whatever the existing behaviour
+// line marks nothing read — reading state stays whatever the existing behavior
 // makes it.
 
 import type { Id } from "@mailroom/client-core/jmap";

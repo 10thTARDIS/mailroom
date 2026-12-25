@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// Rule induction: turn "you labelled these two messages Promotions" into a rule
+// Rule induction: turn "you labeled these two messages Promotions" into a rule
 // that keeps doing it — without the failure that makes such systems
 // untrustworthy (spec §8, mailroom#156).
 //
@@ -17,8 +17,8 @@ import (
 // shipping, so it is the acceptance test.
 //
 // WHY THE OBVIOUS FIX IS NOT ENOUGH. "Reject candidates that collide with mail
-// the user labelled differently" only works if the receipt is already labelled.
-// On a fresh mailbox it is not labelled at all — so a domain rule collides with
+// the user labeled differently" only works if the receipt is already labeled.
+// On a fresh mailbox it is not labeled at all — so a domain rule collides with
 // nothing, matches strictly more mail, and wins on coverage. The receipt gets
 // swept up and the system looks confident while being wrong, which is precisely
 // the outcome that destroys trust.
@@ -59,15 +59,15 @@ type Example struct {
 // Candidate is one induced rule, scored against the user's real mail.
 type Candidate struct {
 	Conditions Condition
-	// Covers is how many of the labelled examples it matches; Positives is how
+	// Covers is how many of the labeled examples it matches; Positives is how
 	// many there were. Covers < Positives means it does not explain the evidence.
 	Covers    int
 	Positives int
 	// Collateral is how many NON-positive messages it also matches — the blast
-	// radius beyond what was labelled.
+	// radius beyond what was labeled.
 	Collateral int
 	// Conflicts are matched messages carrying a different user-applied label.
-	// These are shown before acceptance ("3 of these you labelled Shopping").
+	// These are shown before acceptance ("3 of these you labeled Shopping").
 	Conflicts int
 	// ConflictLabels are the distinct other labels involved, for that sentence.
 	ConflictLabels []string
@@ -91,17 +91,17 @@ const kneeFactor = 3
 // this, a jump from 1 to 4 is noise, not evidence.
 const minCollateralJump = 5
 
-// Induce proposes rules that explain the labelled examples, best first.
+// Induce proposes rules that explain the labeled examples, best first.
 //
 // It returns only candidates that cover EVERY positive — a rule that does not
 // explain the evidence is not an induction of it — and never returns one that
-// collides with a message the user labelled differently. An empty result means
+// collides with a message the user labeled differently. An empty result means
 // the examples share nothing usable, which is an honest answer: two messages
 // with nothing in common do not imply a rule.
 func Induce(examples []Example) []Candidate {
 	// ONE RULE PER CLUSTER, not one per label (#173).
 	//
-	// The first version asked what EVERY labelled message had in common. That is
+	// The first version asked what EVERY labeled message had in common. That is
 	// right for a sender-shaped label ("these two Wayfair ads") and useless for a
 	// CATEGORY, which is how people actually use a label called Promotions: on
 	// real mail, a whole category's messages from many different senders shared
@@ -134,7 +134,7 @@ func Induce(examples []Example) []Candidate {
 	seenRule := map[string]bool{}
 	for _, key := range order {
 		group := clusters[key]
-		// A single message is not evidence of a rule, whatever else is labelled
+		// A single message is not evidence of a rule, whatever else is labeled
 		// alongside it.
 		if len(group) < MinClusterExamples {
 			continue
@@ -153,7 +153,7 @@ func Induce(examples []Example) []Candidate {
 		}
 		out = append(out, c)
 	}
-	// Biggest evidence first: the group the user labelled most is the one they
+	// Biggest evidence first: the group the user labeled most is the one they
 	// most clearly meant. On a TIE, the tighter rule wins — equal evidence with a
 	// smaller blast radius is strictly the better proposal, and without this the
 	// order would come down to which cluster key happened to be visited first.
@@ -198,7 +198,7 @@ func conditionKey(c Condition) string {
 // before a rule is worth proposing for them.
 const MinClusterExamples = 2
 
-// clusterKeys groups labelled messages that plausibly belong to one rule. A
+// clusterKeys groups labeled messages that plausibly belong to one rule. A
 // message can belong to SEVERAL groups, because there is more than one way for
 // mail to "plausibly be one rule" and they do not nest.
 //
@@ -272,7 +272,7 @@ func induceOne(group []MessageFacts, examples []Example) (Candidate, bool) {
 	//
 	// This is a WALK, not a sort. Ranking safe candidates by breadth would pick
 	// the broadest one, and "broadest" means "labels the most mail the user never
-	// labelled" — the wrong default for a feature whose failure mode is confident
+	// labeled" — the wrong default for a feature whose failure mode is confident
 	// misfiling. Walking stops at the evidence instead.
 	best := 0
 	for i := 0; i+1 < len(scored); i++ {
@@ -331,7 +331,7 @@ func sharedConjuncts(positives []MessageFacts) []Condition {
 	// THE ALIAS — the category the user stated themselves (mailroom#177).
 	//
 	// A catchall user hands out a per-service address (sub@, bank@, shop@)
-	// and thereby categorises their mail AT THE MOMENT THEY SIGN UP. No inference
+	// and thereby categorizes their mail AT THE MOMENT THEY SIGN UP. No inference
 	// can beat that, because it is not an inference: where it applies it is the
 	// user's own declaration, needing no learning, no heuristics and no header
 	// archaeology.

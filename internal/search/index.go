@@ -112,7 +112,7 @@ type Source interface {
 	EmailChanges(ctx context.Context, userID ulid.ULID, since int64, max int) (Changes, error)
 
 	// Messages returns the canonical projections for ids. Ids that are absent
-	// (destroyed between the change row and this read) are simply not returned.
+	// (destroyed between the change row and this read) are not returned.
 	Messages(ctx context.Context, userID ulid.ULID, ids []ulid.ULID) ([]Message, error)
 
 	// MessageIDsAfter walks every message id for the user in ascending id order —
@@ -708,7 +708,7 @@ func (ix *Indexer) setCursor(ui *userIndex, cursor int64) error {
 }
 
 // Run drives the user's index continuously: one catch-up immediately, then every
-// interval, until ctx is cancelled. Failures are logged and retried on the next
+// interval, until ctx is canceled. Failures are logged and retried on the next
 // tick — a search index that cannot keep up must degrade (stale results), never
 // take the process down.
 func (ix *Indexer) Run(ctx context.Context, userID ulid.ULID) error {

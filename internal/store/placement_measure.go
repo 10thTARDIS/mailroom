@@ -305,7 +305,7 @@ func (tx *UserTx) placedSince(ctx context.Context, since time.Time) (int, error)
 	return n, nil
 }
 
-// measureAreas reads the areas directly (ListAreas would materialise a fresh
+// measureAreas reads the areas directly (ListAreas would materialize a fresh
 // account's default plan) and picks the one section 5 calls Primary.
 func (tx *UserTx) measureAreas(ctx context.Context) (names map[ulid.ULID]string, primary ulid.ULID, primaryName string, err error) {
 	rows, err := tx.tx.Query(ctx,
@@ -363,7 +363,7 @@ func (tx *UserTx) measureAuth(ctx context.Context, filings []placementFiling, op
 	if err != nil {
 		return out, err
 	}
-	warn := senderwarn.NewIndex(sd.Own, sd.Corresponded)
+	warn := senderwarn.NewIndex(sd.Own, sd.Known)
 	areaLabel, _, err := tx.areaOwnLabels(ctx)
 	if err != nil {
 		return out, err

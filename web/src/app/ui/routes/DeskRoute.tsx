@@ -23,9 +23,10 @@
 // THE VERBS ARE SHARED WITH ListRoute (ui/useListVerbs.ts). Archiving,
 // starring, pinning, snoozing, muting and the reading-pane advance behave
 // identically here because they ARE the same callbacks; a second copy would be
-// a second set of behaviours to learn.
+// a second set of behaviors to learn.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFetchMissingOpen } from "./fetchOpen";
 import type { JSX } from "react";
 
 import { effectiveEmail, sectionIds } from "@mailroom/client-core/sync";
@@ -133,6 +134,7 @@ export function DeskRoute(): JSX.Element {
   const tab: DeskTab = "review";
   const scope: Id | null = listRoute.acct ?? null;
   const openId: Id | null = listRoute.m ?? null;
+  useFetchMissingOpen(openId, openId !== null && state.emails[openId] !== undefined, sync);
 
   const paneRef = useRef<HTMLElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
@@ -465,16 +467,18 @@ export function DeskRoute(): JSX.Element {
     doArchive,
     doTrash,
     doNotJunk,
+    doMarkJunk,
     doStar,
     doPin,
     doSnooze,
     doImportant,
-    allImportant,
+    importantSides,
     doMute,
     doRead,
     replyTo,
     replyAllTo,
     forwardOn,
+    forwardAsAttachment,
   } = useListVerbs({
     ids,
     openId,
@@ -770,7 +774,7 @@ export function DeskRoute(): JSX.Element {
       // ids that moved, in the same 200-message chunks and the same batches
       // (core/actions.ts moveInChunks, which both directions share). Which is
       // why archiveDrawer returns its ids — a count could not build this.
-      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true }));
+      offerUndo(message, () => actions.restoreToInbox(result.ids, { direct: true, markedRead: result.markedRead }));
     })();
   }, [actions, confirm, pushToast, offerUndo]);
 
@@ -786,7 +790,7 @@ export function DeskRoute(): JSX.Element {
    * appended for every client that is listening.
    *
    * ⚠ ABSOLUTE, NOT A TOGGLE, and that is what makes the undo honest. These
-   * two keys each say ONE side outright, so the inverse is simply the other
+   * two keys each say ONE side outright, so the inverse is the other
    * side, over the same ids, exactly as `doStar`'s is. (`doImportant` was once
    * the counter-example here: its first-row toggle made "the opposite" over a
    * selection unsendable, so it offered no undo. #921 pointed it the way this
@@ -992,6 +996,17 @@ export function DeskRoute(): JSX.Element {
           ev.preventDefault();
           doSnooze();
           return true;
+        // Importance, as two verbs (#392): `!` (Shift+1) marks important, `n`
+        // marks not important. `g n` is consumed by the shell's goto sequence
+        // before a bare `n` reaches this chain.
+        case "!":
+          ev.preventDefault();
+          void doImportant(true);
+          return true;
+        case "n":
+          ev.preventDefault();
+          void doImportant(false);
+          return true;
         case "m":
           ev.preventDefault();
           void doMute();
@@ -1030,9 +1045,25 @@ export function DeskRoute(): JSX.Element {
           }
           return true;
         }
+        case "F": {
+          // Forward as attachment (#456), Shift+F beside Forward's `f`.
+          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+          if (target) {
+            ev.preventDefault();
+            forwardAsAttachment(target);
+          }
+          return true;
+        }
         case "l":
           ev.preventDefault();
           setLabelMenuOpen(true);
+          return true;
+        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
+        // different ev.key), and it follows Shift+I / Shift+U, the other
+        // capital-letter verbs. `!` was taken by Mark important.
+        case "J":
+          ev.preventDefault();
+          void doMarkJunk();
           return true;
         case "I":
           ev.preventDefault();
@@ -1073,13 +1104,16 @@ export function DeskRoute(): JSX.Element {
       replyTo,
       replyAllTo,
       forwardOn,
+      forwardAsAttachment,
       toggleSelect,
       doArchive,
+      doMarkJunk,
       doTrash,
       doStar,
       doPin,
       doSnooze,
       doMute,
+      doImportant,
       doRead,
       refile,
       crossLine,
@@ -1227,7 +1261,7 @@ export function DeskRoute(): JSX.Element {
           <p className="desk-section-error">{t("desk.section.error", { error: item.message })}</p>
         );
       case "line": {
-        // On an area's tab the line summarises THAT area's drawer and says what
+        // On an area's tab the line summarizes THAT area's drawer and says what
         // the drawer does on its own; everywhere else it says the total.
         const area = item.areaId ? state.areas[item.areaId] : undefined;
         const sweepEnabled = state.deskPreferences?.drawerSweepEnabled ?? false;
@@ -1296,7 +1330,7 @@ export function DeskRoute(): JSX.Element {
    * ("in Bills"), and Needs sorting names itself.
    *
    * FROM THE SECTION, not from `Email.area`: that property is body-only and
-   * opt-in (jmap/types.ts), so on a row fetched as part of a list it is simply
+   * opt-in (jmap/types.ts), so on a row fetched as part of a list it is
    * absent — the desk's lists learn a message's area from the QUERY that returned
    * it, and this is that query, read back. */
   function areaNameOfSection(key: string): string | null {
@@ -1327,7 +1361,7 @@ export function DeskRoute(): JSX.Element {
           label: rowNameFor(email, {
             areaName: areaNameOfSection(item.section),
             // The same condition the DOT is drawn under, so the word appears on
-            // exactly the rows that carry the colour and nowhere else.
+            // exactly the rows that carry the color and nowhere else.
             accountName: accountNameOf(email),
             threadCount: thread && thread.emailIds.length > 1 ? thread.emailIds.length : null,
             queued: state.overlay[item.id] !== undefined && state.queue.length > 0,
@@ -1425,11 +1459,12 @@ export function DeskRoute(): JSX.Element {
                 areas={refileTargets}
                 refileOpen={refileOpen}
                 onArchive={() => void doArchive()}
+                onMarkJunk={() => void doMarkJunk()}
                 onTray={() => void doStar()}
                 onMarkRead={() => void doRead(true)}
                 onMarkUnread={() => void doRead(false)}
-                onImportant={() => void doImportant()}
-                allImportant={allImportant()}
+                onImportant={(important) => void doImportant(important)}
+                sides={importantSides()}
                 onLabel={() => setLabelMenuOpen(true)}
                 onToggleRefile={() => setRefileOpen((v) => !v)}
                 // The toolbar's menu takes the selection: the picker's second,
@@ -1490,15 +1525,17 @@ export function DeskRoute(): JSX.Element {
               onReply={() => replyTo(open)}
               onReplyAll={() => replyAllTo(open)}
               onForward={() => forwardOn(open)}
+              onForwardAsAttachment={() => forwardAsAttachment(open)}
               onArchive={() => void doArchive(open.id)}
               onNotJunk={() => void doNotJunk(open.id)}
+              onMarkJunk={() => void doMarkJunk(open.id)}
               onTrash={() => void doTrash(open.id)}
               onTray={() => void doStar(open.id)}
               onPin={() => void doPin(open.id)}
               onPrint={() => window.print()}
               onMute={() => void doMute(open.id)}
               onSnooze={() => doSnooze(open.id)}
-              onImportant={() => void doImportant(open.id)}
+              onImportant={(important) => void doImportant(important, open.id)}
               onCreateRule={() => shell.openRuleDraft(draftRuleFrom(open))}
               onLabel={() => setLabelMenuOpen(true)}
               // THE PANE'S RE-FILE (#921), offered only when there is something
@@ -1540,12 +1577,13 @@ export function DeskRoute(): JSX.Element {
           onShowShortcuts={() => navigate({ page: "settings", section: "shortcuts" })}
           onLabel={() => setLabelMenuOpen(true)}
           onArchive={() => void doArchive()}
+                onMarkJunk={() => void doMarkJunk()}
           onTrash={() => void doTrash()}
           onMarkRead={() => void doRead(true)}
           onMarkUnread={() => void doRead(false)}
           onPin={() => void doPin()}
           onSnooze={() => doSnooze()}
-          onImportant={() => void doImportant()}
+          onImportant={(important) => void doImportant(important)}
           onMute={() => void doMute()}
           onSearch={shell.submitSearch}
           hasSelection={selected.size > 0 || cursor !== null}

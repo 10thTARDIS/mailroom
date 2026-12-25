@@ -54,7 +54,7 @@ func WithOAuthConnect(c OAuthConnector) Option {
 // a call is a stale client or a probe.
 const errOAuthNotImplemented = "notImplemented"
 
-// oauthProviders is the capability's list: never nil, so it serialises as [].
+// oauthProviders is the capability's list: never nil, so it serializes as [].
 func (a *API) oauthProviders() []string {
 	if a.oauth == nil {
 		return []string{}

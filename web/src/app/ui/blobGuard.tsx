@@ -17,7 +17,7 @@
 // right-click still copies the address, but a plain click never navigates to a
 // refusal.
 //
-// NOT COLOUR-ONLY: the message begins with the word "Blocked" and is a live
+// NOT COLOR-ONLY: the message begins with the word "Blocked" and is a live
 // region (role="alert"), so it is read out when it appears.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -212,7 +212,7 @@ export function RiskyDownloadDialog({ guard }: { guard: BlobGuard }): JSX.Elemen
         if (e.key !== "Escape") return;
         // ⚠ STOPPED HERE, NOT LEFT TO BUBBLE. The shell owns one window-level
         // Escape chain (ui/Shell.tsx) that peels a ROUTE, i.e. closes the open
-        // message. A question that cancelled itself and let the keystroke
+        // message. A question that canceled itself and let the keystroke
         // through would close the message the person was reading behind it:
         // two layers for one press (the bug PaneToolbar's menu and routing.ts's
         // consumeEscape exist because of). Found by the accessibility lane,

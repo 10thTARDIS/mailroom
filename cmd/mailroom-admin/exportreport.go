@@ -231,7 +231,7 @@ func reportMailShape(s store.ExportSurvey) {
 	rp("send attempts                : %d\n", s.Submissions)
 	rp("  ending in anything but 'sent' : %d\n", s.SubmissionsUnsent)
 	// ⚠ Per-case, never one total. A successful send is already described by the
-	// message; only a failed or cancelled one needs this table to be legible at
+	// message; only a failed or canceled one needs this table to be legible at
 	// all, so the second number is what says whether carrying it matters here.
 	if s.Submissions > 0 && s.SubmissionsUnsent == 0 {
 		rpln("    every send on this mailbox succeeded, so the exported mail already")

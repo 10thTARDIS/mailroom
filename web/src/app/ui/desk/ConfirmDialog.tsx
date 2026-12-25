@@ -11,7 +11,7 @@
 // sibling of a list whose keyboard verbs are live — `e` archives, `#` trashes —
 // so a Tab that walked out of the dialog would put focus on a surface where the
 // next keystroke acts on mail while a modal question is still on screen. Escape
-// cancels, and cancelling is what the backdrop does too.
+// cancels, and canceling is what the backdrop does too.
 
 import { useEffect, useRef } from "react";
 import type { JSX } from "react";

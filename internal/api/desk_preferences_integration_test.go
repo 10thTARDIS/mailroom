@@ -209,7 +209,7 @@ func TestClientPreferencesPerFamily(t *testing.T) {
 
 // READING COMFORT OVER THE WIRE (#514, migration 00052): the two new fields
 // round-trip, a value outside either enum is refused by NAME, and a row that
-// was materialised before the migration reads the defaults rather than an
+// was materialized before the migration reads the defaults rather than an
 // empty string.
 func TestClientPreferencesReadingComfort(t *testing.T) {
 	h := newAPIHarness(t)
@@ -230,7 +230,7 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 		return "", nil
 	}
 
-	// ---- the defaults are today's behaviour ------------------------------
+	// ---- the defaults are today's behavior ------------------------------
 	//
 	// A fresh row must read `m` / `oneLine`: the migration's job was to add two
 	// settings without changing what anybody is already looking at, and a
@@ -286,7 +286,7 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 		t.Errorf("textSize = %q after a refused patch, want xl", got)
 	}
 
-	// ---- a row materialised BEFORE the migration --------------------------
+	// ---- a row materialized BEFORE the migration --------------------------
 	//
 	// ⚠ THIS IS THE CASE `ALTER TABLE ... ADD COLUMN NOT NULL DEFAULT` EXISTS
 	// TO COVER, and it is the one an integration test against a fully migrated
@@ -312,5 +312,52 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 	}
 	if got, _ := obj["rowLayout"].(string); got != "oneLine" {
 		t.Errorf("pre-migration row rowLayout = %q, want oneLine", got)
+	}
+}
+
+// archiveMarksRead (#393): default true, settable, appends exactly one change
+// row per real change and none for a no-op, and so syncs through
+// DeskPreferences/changes to another session.
+func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+
+	get := func() map[string]any {
+		res := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})
+		list, _ := res["list"].([]any)
+		obj, _ := list[0].(map[string]any)
+		return obj
+	}
+	if got, ok := get()["archiveMarksRead"].(bool); !ok || !got {
+		t.Fatalf("archiveMarksRead = %v, want true by default", get()["archiveMarksRead"])
+	}
+	state, _ := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})["state"].(string)
+
+	set := func(v any) map[string]any {
+		return call(t, h.api.deskPreferencesSet, a.UserID, map[string]any{
+			"update": map[string]any{a.UserID.String(): map[string]any{"archiveMarksRead": v}},
+		})
+	}
+	res := set(false)
+	if updated, _ := res["updated"].(map[string]any); updated == nil {
+		t.Fatalf("archiveMarksRead update refused: %#v", res)
+	}
+	if got, _ := get()["archiveMarksRead"].(bool); got {
+		t.Error("archiveMarksRead after switching off = true, want false")
+	}
+	changes := call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state})
+	if upd, _ := changes["updated"].([]any); len(upd) != 1 {
+		t.Errorf("changes since the old state: updated = %v, want exactly the one desk record", changes["updated"])
+	}
+	// Setting the value it already has is a no-op: no new change.
+	state2, _ := changes["newState"].(string)
+	set(false)
+	changes = call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state2})
+	if upd, _ := changes["updated"].([]any); len(upd) != 0 {
+		t.Errorf("a no-op archiveMarksRead write produced a change: %v", changes["updated"])
+	}
+	res = set("no")
+	if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
+		t.Errorf("a non-boolean archiveMarksRead must be refused: %#v", res)
 	}
 }

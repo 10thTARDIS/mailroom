@@ -103,7 +103,7 @@ func isInvisibleFormat(r rune) bool {
 		unicode.Is(unicode.Variation_Selector, r)
 }
 
-// cleanContactName is the one name sanitiser: control and directional
+// cleanContactName is the one name sanitizer: control and directional
 // formatting characters removed, surrounding space trimmed, and with
 // dropFormat every other Unicode format (Cf) character too.
 func cleanContactName(s string, dropFormat bool) string {
@@ -117,7 +117,7 @@ func cleanContactName(s string, dropFormat bool) string {
 }
 
 // CleanContactNotes is what a contact's notes are stored as: line breaks
-// normalised to \n, tabs and newlines kept, every other control and
+// normalized to \n, tabs and newlines kept, every other control and
 // directional formatting character removed, surrounding space trimmed. Over
 // MaxContactNotes characters is an error.
 func CleanContactNotes(s string) (string, error) {

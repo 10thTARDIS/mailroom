@@ -55,8 +55,16 @@ type emailCreate struct {
 	// this create is a new version of the key's own draft with that id, which
 	// moves to Trash in the same transaction (keyCreateDraft). Refused to a
 	// session, which destroys the old version itself.
-	ReplacesEmailID string                     `json:"replacesEmailId"`
-	Extra           map[string]json.RawMessage `json:"-"`
+	ReplacesEmailID string `json:"replacesEmailId"`
+	// QuoteOf is a Mailroom extension (urn:mailroom:compose, #456): this draft is
+	// a reply to or forward of the named message, and the SERVER builds the
+	// quoted original into the body from that message's own stored bytes.
+	QuoteOf *quoteOfReq `json:"quoteOf"`
+	// RequestReceipt is a Mailroom extension (urn:mailroom:compose): add
+	// Disposition-Notification-To (RFC 8098) naming the From address. Absent or
+	// false (the default) leaves the header out.
+	RequestReceipt bool                       `json:"requestReceipt"`
+	Extra          map[string]json.RawMessage `json:"-"`
 }
 
 // replacesDraft reports whether a create names replacesEmailId.
@@ -104,14 +112,20 @@ func (a *API) createDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 		return nil, ulid.ULID{}, &SetError{Type: setInvalidProps, Description: err.Error()}
 	}
 
+	// ⚠ BEFORE ANYTHING IS READ: an API key never quotes a message.
+	if serr := quoteOfRefusedToKey(ctx, c.QuoteOf); serr != nil {
+		return nil, ulid.ULID{}, serr
+	}
+
 	req := compose.DraftRequest{
-		Subject:    c.Subject,
-		To:         toComposeAddrs(c.To),
-		Cc:         toComposeAddrs(c.Cc),
-		Bcc:        toComposeAddrs(c.Bcc),
-		InReplyTo:  firstMsgID(c.InReplyTo),
-		References: trimMsgIDs(c.References),
-		Text:       bodyText(c.BodyValues, c.TextBody),
+		Subject:        c.Subject,
+		To:             toComposeAddrs(c.To),
+		Cc:             toComposeAddrs(c.Cc),
+		Bcc:            toComposeAddrs(c.Bcc),
+		InReplyTo:      firstMsgID(c.InReplyTo),
+		References:     trimMsgIDs(c.References),
+		Text:           bodyText(c.BodyValues, c.TextBody),
+		RequestReceipt: c.RequestReceipt,
 		// The HTML body is user-authored and becomes the text/html part of the
 		// bytes we transmit and file (compose.Build). Sanitize it HERE, at the
 		// API trust boundary, with the send-path policy: a rich-text editor is a
@@ -152,6 +166,33 @@ func (a *API) createDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 	}
 	req.Attachments = attachments
 
+	quoteFallback := false
+	if c.QuoteOf != nil {
+		userHTML, userText := req.HTML, req.Text
+		if userHTML == "" && strings.TrimSpace(userText) != "" {
+			// The user wrote plain text: it leads the HTML body as paragraphs.
+			userHTML = textToParagraphs(userText)
+		}
+		q, header, serr := a.quoteForDraft(ctx, tx, userID, *c.QuoteOf, userHTML, userText)
+		if serr != nil {
+			return nil, ulid.ULID{}, serr
+		}
+		var sum int64
+		for _, at := range attachments {
+			sum += int64(len(at.Data))
+		}
+		for _, at := range q.Inline {
+			sum += int64(len(at.Data))
+		}
+		if sum > maxAttachmentBytes {
+			return nil, ulid.ULID{}, &SetError{Type: setTooLarge,
+				Description: errQuoteTooLarge.Error(), Properties: []string{"quoteOf"}}
+		}
+		req.HTML, req.Text, req.QuoteOf = q.HTML, q.Text, header
+		quoteFallback = q.Fallback
+		req.Attachments = append(req.Attachments, q.Inline...)
+	}
+
 	res, err := a.composer.SaveDraft(ctx, tx, userID, req)
 	if err != nil {
 		return nil, ulid.ULID{}, draftSetError(err)
@@ -159,13 +200,23 @@ func (a *API) createDraft(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 
 	views, err := tx.GetEmails(ctx, []ulid.ULID{res.EmailID})
 	if err != nil || len(views) == 0 {
-		return map[string]any{"id": res.EmailID.String()}, res.EmailID, nil
+		obj := map[string]any{"id": res.EmailID.String()}
+		if quoteFallback {
+			obj["quoteFallback"] = true
+		}
+		return obj, res.EmailID, nil
 	}
 	// nil properties = every property of the object the server just created (RFC
 	// 8620 §5.3); nil body because the client wrote this message's body — it does
 	// not need the server to read it back out of the blob to tell it what it just
 	// said, and doing so would mean a blob read inside the /set transaction.
-	return emailObject(views[0], nil, nil), res.EmailID, nil
+	obj := emailObject(views[0], nil, nil)
+	if quoteFallback {
+		// The original could not be verified safe as HTML and was quoted as escaped
+		// plain text (quote.go); the composer says so.
+		obj["quoteFallback"] = true
+	}
+	return obj, res.EmailID, nil
 }
 
 // setTooLarge is RFC 8621 §4.6's per-object error for a message whose
@@ -209,7 +260,7 @@ func (a *API) resolveAttachments(ctx context.Context, userID ulid.ULID, in []jma
 					"content is never stored, so it cannot be attached",
 				Properties: []string{"attachments"}}
 		}
-		owned, _, _, messageID, err := a.blobOwnedByUser(ctx, userID, ref.hash)
+		owned, _, isMessage, messageID, err := a.blobOwnedByUser(ctx, userID, ref.hash)
 		if err != nil {
 			return nil, &SetError{Type: setInvalidProps, Description: err.Error()}
 		}
@@ -267,6 +318,13 @@ func (a *API) resolveAttachments(ctx context.Context, userID ulid.ULID, in []jma
 			return nil, &SetError{Type: setNotFound,
 				Description: "no such blob: " + at.BlobID, Properties: []string{"attachments"}}
 		}
+		// ⚠ A WHOLE MESSAGE GOES OUT WITHOUT ITS Bcc FIELD (forward as attachment,
+		// ADR-051 section 8). The user's own Sent copy keeps Bcc (compose.Build),
+		// and attaching it unfiltered would tell the forward's recipients who was
+		// blind-copied. Received mail has no Bcc, so it stays byte-identical.
+		// Done here so every JMAP client is covered, with the function the SMTP
+		// path already uses for outgoing mail.
+		data = attachedBytes(data, isMessage, ref.part)
 		total += int64(len(data))
 		if total > maxAttachmentBytes {
 			return nil, &SetError{Type: setTooLarge,
@@ -298,6 +356,18 @@ func (a *API) resolveAttachments(ctx context.Context, userID ulid.ULID, in []jma
 	return out, nil
 }
 
+// attachedBytes is what an attachment's stored bytes become on the wire. A whole
+// stored message (isMessage, no part) goes out without its Bcc field, through the
+// function outgoing mail already uses (compose.SendPayload); a part, or an upload
+// that is not a message, is untouched. Received mail has no Bcc, so it stays
+// byte-identical.
+func attachedBytes(data []byte, isMessage bool, part string) []byte {
+	if isMessage && part == "" {
+		return compose.SendPayload(data)
+	}
+	return data
+}
+
 // maxAttachmentBytes is the session's advertised maxSizeAttachmentsPerEmail
 // (session.go), enforced.
 const maxAttachmentBytes = 50 << 20
@@ -318,7 +388,7 @@ func draftSetError(err error) *SetError {
 		return &se
 	case errors.Is(err, store.ErrFromNotVerified):
 		return &SetError{Type: setForbiddenFrom,
-			Description: "you have no verified identity for that From address",
+			Description: "you have no verified address for that From address",
 			Properties:  []string{"from"}}
 	case errors.Is(err, compose.ErrNoDraftsMailbox):
 		return &SetError{Type: setForbidden,

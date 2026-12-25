@@ -70,7 +70,7 @@ func scriptedReplies(t *testing.T, authReply, mailReply string) (host string, po
 	return h, port, func() int { mu.Lock(); defer mu.Unlock(); return n }
 }
 
-// 535 5.7.139 is the organisation's policy, not a bad token: it is
+// 535 5.7.139 is the organization's policy, not a bad token: it is
 // ErrSMTPAuthDisabled (and permanent), the token is NOT handed back, and
 // there is no second AUTH with a fresh one.
 //

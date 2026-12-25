@@ -11,7 +11,7 @@ import (
 // both directions of the input order.
 //
 // BOTH DIRECTIONS MATTERS: the rule has to depend on the tabs, not on which
-// label the join happened to return first. A FromLabels that simply kept the
+// label the join happened to return first. A FromLabels that kept the
 // first entry would pass half of these and fail the other half, which is exactly
 // the failure this table is shaped to catch.
 func TestPrecedenceIsNarrowestFirst(t *testing.T) {
@@ -27,7 +27,7 @@ func TestPrecedenceIsNarrowestFirst(t *testing.T) {
 		{Social, Updates, "a named class of sender is narrower than machine bulk"},
 		{Social, Primary, "any positive claim beats the residue"},
 		// The arbitrary pair. Pinned so a change to it is a deliberate edit to a
-		// test rather than a silent behaviour change — see the comment on
+		// test rather than a silent behavior change — see the comment on
 		// `precedence`, and `mailroom-admin tabs`, which counts how often this
 		// actually has to decide anything (currently: never).
 		{Promotions, Updates, "arbitrary — both are broad bulk classes"},
@@ -96,7 +96,7 @@ func TestFromLabelsIgnoresUnknownAlongsideKnown(t *testing.T) {
 	}
 }
 
-// TestFoldSendsADisabledTabToPrimary is the behaviour that makes Primary
+// TestFoldSendsADisabledTabToPrimary is the behavior that makes Primary
 // undisableable in the schema: mail from a switched-off tab has to land
 // somewhere the user can see.
 func TestFoldSendsADisabledTabToPrimary(t *testing.T) {

@@ -672,9 +672,9 @@ func TestMCPReturnedTextIsCleaned(t *testing.T) {
 	}
 
 	// HIDDEN HTML (#853 review): text a person never sees is not handed to the
-	// model. (aria-hidden is not here: the sanitiser drops that attribute, and
+	// model. (aria-hidden is not here: the sanitizer drops that attribute, and
 	// it never hid text visually anyway, so the reader shows such text and the
-	// model may read it; htmlText's own test covers the attribute.) Every hiding technique below survives the server's sanitiser
+	// model may read it; htmlText's own test covers the attribute.) Every hiding technique below survives the server's sanitizer
 	// (control: the raw JMAP body value still carries every marker), and the
 	// visible text beside them must survive the converter.
 	hiddenHTML := `<p>Visible line.</p>` +

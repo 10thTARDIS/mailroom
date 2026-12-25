@@ -96,7 +96,7 @@ type ruleApplyResult struct {
 	Matched int `json:"matched"`
 	// Changed is how many messages this call actually altered. It is the number
 	// worth showing: Matched includes mail that already carried everything the
-	// rule applies, and reporting that as "labelled 47" would claim work that did
+	// rule applies, and reporting that as "labeled 47" would claim work that did
 	// not happen.
 	Changed int `json:"changed"`
 	// AlreadyDone is matched mail the rule would have changed nothing about —
@@ -240,7 +240,7 @@ func (a *API) ruleApply(ctx context.Context, userID ulid.ULID, rawArgs json.RawM
 		// DID ANYTHING ACTUALLY HAPPEN? ApplyEmailUpdate short-circuits when a
 		// message already carries everything the update asks for: it appends no
 		// change_log row and returns the state unmoved. So a state that advanced
-		// IS the "changed" signal, and no extra query is needed to tell "labelled
+		// IS the "changed" signal, and no extra query is needed to tell "labeled
 		// 47" from "47 already had it" — which is the difference between a second
 		// run reading as "nothing left to do" and as unexplained silence.
 		prev, e := tx.ChangeState(ctx, store.ObjectEmail)

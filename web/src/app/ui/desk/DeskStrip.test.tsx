@@ -46,8 +46,8 @@ describe("DeskStrip", () => {
   it("states the in-tray and the follow-ups in one line, with the way in", () => {
     mount();
     const text = host.querySelector("nav")?.textContent ?? "";
-    expect(text).toContain("In-tray · 2 · oldest waiting under an hour");
-    expect(text).toContain("Open tray");
+    expect(text).toContain("Starred · 2 · oldest waiting under an hour");
+    expect(text).toContain("Open Starred");
     expect(text).toContain("Follow up · 1");
   });
 
@@ -88,7 +88,7 @@ describe("DeskStrip", () => {
 
   it("says an empty tray in the same line", () => {
     mount({ count: 0, total: 0, oldestWaitMs: null, followUpCount: 0 });
-    expect(host.textContent).toContain("In-tray · 0");
+    expect(host.textContent).toContain("Starred · 0");
     expect(host.textContent).not.toContain("oldest");
   });
 

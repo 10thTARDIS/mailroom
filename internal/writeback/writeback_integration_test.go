@@ -442,7 +442,7 @@ var errTestServerRefused = errors.New("server refused the expunge")
 //
 // A purge EXPUNGE is enqueued when phase 1 decides every live copy of a message
 // sits in that account's Trash and its retention has expired. That decision was
-// then simply assumed to still hold whenever the drain got round to it — and it
+// then assumed to still hold whenever the drain got round to it — and it
 // can stop holding in the minutes in between. The user restores the message;
 // the EXPUNGE is older than the restore's MOVE so it is claimed first; the
 // engine resolves live provenance, still finds the copy in Trash because the

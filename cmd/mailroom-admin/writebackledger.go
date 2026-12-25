@@ -321,7 +321,7 @@ func printWritebackLedgerReport(acct store.Account, byOp map[string]int64, bucke
 //
 // ⚠ THIS IS THE TABLE AN OPERATOR ACTUALLY DECIDES ON. The op breakdown above
 // says what would be done to the mailbox; it cannot say whether a person asked
-// for it. Ingest-time rule labelling produces '+kw' in bulk — on a real
+// for it. Ingest-time rule labeling produces '+kw' in bulk — on a real
 // corpus most intents are '+kw' — so a replay decision made from the
 // op table alone is made from a number dominated by machinery.
 //

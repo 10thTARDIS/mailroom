@@ -9,7 +9,7 @@
 //   * It never sees an .ics. The SERVER parsed the calendar (internal/ical) and
 //     sends structured fields; every one is a sender-authored string and is
 //     rendered as React text, bidi-stripped (§2.3b), never as markup.
-//   * It never answers on its own. The only path to a REPLY is a click here,
+//   * It never answers on its own. The only path to a REPLY is a click on Accept, Maybe or Decline,
 //     and the answer goes through the ordinary submission path, so it can be
 //     undone inside the Undo Send window like any other send.
 //   * It never opens a URL the calendar names. There is no link on this card.
@@ -72,7 +72,7 @@ export function InviteCard({ email }: { email: Email }): JSX.Element | null {
   const r = inv.response;
   // PRESSED IS THE SERVER'S RECORD FOR THIS VERSION. An answer to an earlier
   // version is reported in words (responseText) but presses nothing: the
-  // organiser changed something, and the honest state is "not answered yet".
+  // organizer changed something, and the honest state is "not answered yet".
   const current = r && r.sequence >= (inv.sequence ?? 0) ? r.partstat : null;
   const notSent =
     r?.submissionId != null && state.submissions[r.submissionId]?.mailroomState === "failed";

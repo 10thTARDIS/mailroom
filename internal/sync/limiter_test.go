@@ -163,7 +163,7 @@ func TestSearchLimiterDisabled(t *testing.T) {
 	}
 }
 
-// TestSearchLimiterWaitRespectsContext: a cancelled wait is an ordinary error
+// TestSearchLimiterWaitRespectsContext: a canceled wait is an ordinary error
 // the caller propagates. It must NOT return nil — returning nil would let the
 // command through unpaced, handing the burst straight back to the server.
 func TestSearchLimiterWaitRespectsContext(t *testing.T) {

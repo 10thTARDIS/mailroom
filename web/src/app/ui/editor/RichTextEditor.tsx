@@ -58,7 +58,7 @@ function chord(key: string, shift = false, alt = false): string {
     : `Ctrl+${alt ? "Alt+" : ""}${shift ? "Shift+" : ""}${key.toUpperCase()}`;
 }
 
-/** The text and highlight palettes: a small fixed set, each with a name (the colour
+/** The text and highlight palettes: a small fixed set, each with a name (the color
  * is never the only way to tell them apart). Values are canonical `#rrggbb`, which
  * the style gate (./styleValues.ts) accepts as they are. */
 export const TEXT_COLOURS: ReadonlyArray<{ id: string; hex: string }> = [
@@ -129,7 +129,7 @@ interface Tool {
    * aria-disabled and not `disabled`, so the button stays in the roving tab order
    * and the arrow keys do not skip it. */
   disabled?: boolean;
-  /** The colour a palette button currently applies, as a validated #rrggbb. */
+  /** The color a palette button currently applies, as a validated #rrggbb. */
   swatch?: string | null;
   /** Opens a palette instead of acting. */
   palette?: PaletteKind;
@@ -192,7 +192,7 @@ export default function RichTextEditor({
   const toolbarRef = useRef<HTMLDivElement>(null);
   const paletteRef = useRef<HTMLDivElement>(null);
   const [rove, setRove] = useState(0);
-  // Which colour palette is open (a row under the toolbar, not a floating popup:
+  // Which color palette is open (a row under the toolbar, not a floating popup:
   // the toolbar scrolls sideways on a narrow screen and would clip a popup), and
   // which of its swatches holds the roving tab stop.
   const [palette, setPalette] = useState<PaletteKind | null>(null);
@@ -613,7 +613,7 @@ export default function RichTextEditor({
   // The bar never wraps and never scrolls: when its controls are wider than it, the
   // rightmost primary ones move into More. Widths are measured while a control is on
   // the bar and remembered, because a control that is in More has no width to read.
-  // jsdom does no layout (every width is 0), where everything simply fits.
+  // jsdom does no layout (every width is 0), where everything fits.
   const measureBar = useCallback((): void => {
     const bar = toolbarRef.current;
     if (!bar) return;
@@ -760,7 +760,7 @@ export default function RichTextEditor({
       const open = palette;
       setPalette(null);
       void open;
-      // The colour buttons live in More: focus goes back to it.
+      // The color buttons live in More: focus goes back to it.
       toolbarRef.current?.querySelector<HTMLElement>('[data-tool="more"]')?.focus();
       return;
     }

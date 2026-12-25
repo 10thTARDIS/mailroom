@@ -160,8 +160,8 @@ func TestAreaStatsSeparatesTheThreeUnsortedReasons(t *testing.T) {
 	cfg := twoAreaFixture()
 	rows := []store.AreaReportRow{
 		row(false, nil, "", false, 0, false),                        // no label, no verdict
-		row(false, []string{"Random"}, "", false, 0, false),         // labelled, feeds nothing
-		row(false, []string{"Random"}, tabs.Social, true, 0, false), // labelled wins priority over tab
+		row(false, []string{"Random"}, "", false, 0, false),         // labeled, feeds nothing
+		row(false, []string{"Random"}, tabs.Social, true, 0, false), // labeled wins priority over tab
 		row(false, nil, tabs.Updates, true, 0, false),               // tab known, feeds nothing
 	}
 	s := runFixture(cfg, 0.5, rows)

@@ -99,7 +99,7 @@ type Stats struct {
 	// the name once control and invisible characters were removed. Counted, never
 	// fatal: the message itself is still imported.
 	LabelsSkipped int64 `json:"labelsSkipped"`
-	// LabelsMerged counts archive labels whose name canonicalises to another
+	// LabelsMerged counts archive labels whose name canonicalizes to another
 	// label's: they share one Mailroom label. Counted, never fatal.
 	LabelsMerged int64 `json:"labelsMerged"`
 }
@@ -616,7 +616,7 @@ func (im *Importer) labelIDs(ctx context.Context, names []string) ([]ulid.ULID, 
 	for _, raw := range names {
 		// THE CANONICAL NAME, computed once: it is the cache key, the lookup and
 		// what is created, because it is what the store saves (the store
-		// sanitises every label name). Comparing the raw name instead would
+		// sanitizes every label name). Comparing the raw name instead would
 		// never match the saved copy, so the label would be re-created or
 		// error on every message of every run.
 		name := textcheck.SanitizeName(raw)

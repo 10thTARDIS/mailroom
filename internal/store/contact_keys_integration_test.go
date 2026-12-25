@@ -5,7 +5,7 @@
 package store
 
 // app.contact_keys, which had no writer at all until #48. The ingest suite
-// covers the end-to-end Autocrypt path; these are the store-level behaviours it
+// covers the end-to-end Autocrypt path; these are the store-level behaviors it
 // does not reach — re-discovery, key rotation, and the source vocabulary.
 
 import (

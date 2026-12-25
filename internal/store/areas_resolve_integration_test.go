@@ -136,7 +136,7 @@ func testAreaResolverAgreesWithTheQueryExpression(t *testing.T, ready bool) {
 	// 5. Unsorted: no labels, no verdict.
 	unsorted := seedMsg("unsorted", "")
 
-	// 6. Labelled, but the label feeds nothing and there is no verdict either.
+	// 6. Labeled, but the label feeds nothing and there is no verdict either.
 	deadEnd := seedMsg("dead-end", "")
 	attachLabel(deadEnd, deadEndLabelID)
 

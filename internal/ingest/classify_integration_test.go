@@ -91,7 +91,7 @@ func TestClassifierSuggestsButNeverApplies(t *testing.T) {
 		}}
 		// A second Ingestor sharing the fixture's store and blob store, differing
 		// only in carrying the fake classifier — WithClassifier is the one thing
-		// that turns categorisation on (ingest.go), so f.ing itself (built by
+		// that turns categorization on (ingest.go), so f.ing itself (built by
 		// newFixture with no options) is deliberately left uninvolved here.
 		ing := New(f.st, f.ing.blobs, WithClassifier(fc))
 

@@ -201,7 +201,7 @@ var _ Content = (*BlobContent)(nil)
 // consequences worth stating: renaming a label costs NO reindex (the id is
 // unchanged — and store.DeleteLabel explicitly does not fan out per-Email change
 // rows, so a name-based index would go stale with no event to catch it), and a
-// deleted label's id simply stops resolving, so `label:Deleted` returns nothing
+// deleted label's id stops resolving, so `label:Deleted` returns nothing
 // instead of matching leftovers.
 type Resolver interface {
 	// LabelIDByName resolves a label name (exact, case-insensitive).

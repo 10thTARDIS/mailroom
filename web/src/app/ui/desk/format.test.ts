@@ -284,7 +284,7 @@ describe("headerStateParts", () => {
     };
     expect(headerStateParts(withRetry, NOW)).toContain("retrying every 4 min");
     // Which is what the app passes today — Account/getHealth reports no
-    // cadence — so the sentence simply stops one clause earlier.
+    // cadence — so the sentence stops one clause earlier.
     const without: HeaderState = { kind: "stale", account: "Work", lagSeconds: 60 };
     expect(headerStateParts(without, NOW).join(" ")).not.toContain("retrying");
   });
@@ -343,7 +343,7 @@ describe("lineValueText — what the line's slider says instead of a number", ()
     // moves the OTHER WAY, and a slider that said "to the drawers" for a looser
     // line would describe the opposite of what Apply is about to do.
     expect(lineValueText(6, 37, { threshold: "0.45", moves: 9, direction: "looser" })).toBe(
-      "6 to review, 37 in drawers; the line at 0.45 would move 9 to the surface",
+      "6 to review, 37 in drawers; the line at 0.45 would make 9 Important",
     );
   });
 
@@ -366,28 +366,28 @@ describe("lineValueText — what the line's slider says instead of a number", ()
 
 describe("sweepText — what a drawer does on its own", () => {
   it("says the period, in days", () => {
-    expect(sweepText(7, true)).toBe("clears after 7 days");
-    expect(sweepText(1, true)).toBe("clears after 1 day");
+    expect(sweepText(7, true)).toBe("archives after 7 days");
+    expect(sweepText(1, true)).toBe("archives after 1 day");
   });
 
   it("says the sweep is off, without hiding the period it would use", () => {
     // The period is still the area's setting and still what WOULD happen if the
     // login-level switch were on (#443, which defaults to off).
-    expect(sweepText(30, false)).toBe("clears after 30 days · sweep off");
+    expect(sweepText(30, false)).toBe("archives after 30 days · auto-archive off");
   });
 
   it("says nothing about a period there is none of", () => {
     // The case that catches a sentence built from the wrong field: no period
     // must not become "after null days", and must not claim a sweep is off.
-    expect(sweepText(null, true)).toBe("never clears");
-    expect(sweepText(null, false)).toBe("never clears");
+    expect(sweepText(null, true)).toBe("never archives");
+    expect(sweepText(null, false)).toBe("never archives");
   });
 });
 
 describe("lineSummaryText — what is on the far side of the line", () => {
   it("says one area's drawer and what it does on its own", () => {
     expect(lineSummaryText(2, { periodDays: 7, sweepEnabled: true })).toBe(
-      "2 in the drawer · clears after 7 days",
+      "2 in the drawer · archives after 7 days",
     );
   });
 
@@ -397,7 +397,7 @@ describe("lineSummaryText — what is on the far side of the line", () => {
 
   it("prints zero rather than nothing", () => {
     expect(lineSummaryText(0, { periodDays: null, sweepEnabled: false })).toBe(
-      "0 in the drawer · never clears",
+      "0 in the drawer · never archives",
     );
   });
 });

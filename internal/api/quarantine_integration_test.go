@@ -303,7 +303,7 @@ func TestQuarantineReleaseActsOnContentNotOneRow(t *testing.T) {
 		}
 	}
 
-	// ⚠ THE VERDICT SURVIVED THE RELEASE. ADR-027 §5 modelled `released` as a
+	// ⚠ THE VERDICT SURVIVED THE RELEASE. ADR-027 §5 modeled `released` as a
 	// value of scan_status, which would have erased what the scanner said — and
 	// §5's own stability table means it would never have come back. Here the
 	// row still reads `flagged` and the gate is open anyway, so a client can

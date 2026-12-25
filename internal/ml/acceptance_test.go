@@ -26,7 +26,7 @@ import (
 // So it is written here, where it runs.
 //
 // WHAT THE TEST HAS TO COVER, and why it is these three things. The failure mode
-// the criterion names is a mechanism GENERALISING FROM SENDER: "two Wayfair ads
+// the criterion names is a mechanism GENERALIZING FROM SENDER: "two Wayfair ads
 // are Promotions" becoming "everything from Wayfair is Promotions", which sweeps
 // in the receipt. Exactly three mechanisms could do that, and each gets a case:
 //

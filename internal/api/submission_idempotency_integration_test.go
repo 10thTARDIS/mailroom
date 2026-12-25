@@ -114,7 +114,7 @@ func TestSubmissionReplayWithTheSameKeySendsOnce(t *testing.T) {
 	}
 }
 
-// THE NEGATIVE CONTROL. Without a key the old behaviour must still hold — two submissions
+// THE NEGATIVE CONTROL. Without a key the old behavior must still hold — two submissions
 // — or the test above would pass even if the key were ignored and something else were
 // deduping.
 func TestSubmissionWithoutAKeyIsNotDeduplicated(t *testing.T) {
@@ -163,7 +163,7 @@ func TestSubmissionDifferentKeysAreDifferentSends(t *testing.T) {
 }
 
 // A key is scoped PER USER. Two clients that happen to generate the same key must not
-// suppress each other's mail — which would be one user silently cancelling another's send.
+// suppress each other's mail — which would be one user silently canceling another's send.
 func TestSubmissionKeysAreScopedPerUser(t *testing.T) {
 	h := newComposeHarness(t)
 	a, b := seedTwo(t, h.super)

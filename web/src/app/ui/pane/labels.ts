@@ -120,8 +120,13 @@ export function areaProvenanceKey(by: string | null): MessageKey {
       return "pane.area.by.user";
     case "rule":
       return "pane.area.by.rule";
+    // "desk" is Mailroom's own placement from the message's category (store
+    // LabelByDesk); "setup" is day-one setup's (LabelBySetup). They read
+    // "by type" and "by Day-one setup", as the user guide's table says.
     case "desk":
       return "pane.area.by.desk";
+    case "setup":
+      return "pane.area.by.setup";
     case "learned":
       return "pane.area.by.learned";
     // A move made through an API key (#49): never "automatically", which would
@@ -133,8 +138,8 @@ export function areaProvenanceKey(by: string | null): MessageKey {
   }
 }
 
-/** The colour a chip is drawn in: the label's own, or one of the four palette
- * slots cycling by position (tokens.css --label-1..4). Colour is never the only
+/** The color a chip is drawn in: the label's own, or one of the four palette
+ * slots cycling by position (tokens.css --label-1..4). Color is never the only
  * signal — the name is printed on every chip — so a cycle that repeats past
  * four labels costs nothing. */
 export function labelColor(label: Label, index: number): string {

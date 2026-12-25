@@ -188,7 +188,7 @@ func TestEventSourceCloseAfterState(t *testing.T) {
 }
 
 // TestEventSourceStopsOnShutdown: a push stream must not outlive the server. The
-// base context (cancelled by main on SIGINT/SIGTERM) is what lets an open
+// base context (canceled by main on SIGINT/SIGTERM) is what lets an open
 // connection unwind instead of holding the graceful-shutdown deadline open.
 func TestEventSourceStopsOnShutdown(t *testing.T) {
 	h := newComposeHarness(t)

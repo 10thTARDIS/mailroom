@@ -15,7 +15,7 @@
 // reader paging through six attachments is not surprised by a panel where a file
 // should be. It is carried twice on purpose — as a flag the stylesheet draws a
 // dashed outline from, and as the word `held` inside the accessible name — because
-// colour and border are not available to a screen reader, and the WCAG 1.4.1 rule
+// color and border are not available to a screen reader, and the WCAG 1.4.1 rule
 // this repo follows is that no state is ever carried by appearance alone.
 //
 // Pure, and tested, for the reason kinds.ts gives: no jsdom in this repo, so the
@@ -63,7 +63,7 @@ export interface StripModel {
  *
  * `scan` is the message's `attachmentScan` — null for a message with no
  * projected parts, which is NOT an all-clear (see the type's doc comment) and
- * simply means nothing is marked held.
+ * means nothing is marked held.
  */
 export function stripItems(
   parts: readonly EmailBodyPart[],

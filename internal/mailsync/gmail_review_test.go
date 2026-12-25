@@ -97,7 +97,7 @@ func TestGmailFailedIngestIsMeteredAndBounded(t *testing.T) {
 }
 
 // H2 (4): a label that decodes to a NUL ("&AAA-") cannot block its message:
-// it is sanitised away before anything is stored.
+// it is sanitized away before anything is stored.
 func TestGmailNulLabelSanitised(t *testing.T) {
 	r := newGmailRig(t, 0, 0)
 	r.add(1, 100, nil)

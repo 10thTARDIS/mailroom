@@ -124,14 +124,14 @@ describe("Server filters part", () => {
       expect(name, "a button named like a disclosure").not.toMatch(/\b(more|show|advanced|expand)/i);
     }
     // Folders are this account's only.
-    const sel = byAria("Folder for filter 1") as HTMLSelectElement;
+    const sel = byAria("Folder for rule 1") as HTMLSelectElement;
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Choose a folder", "News folder", "Receipts"]);
     expect(sel.value).toBe("M1");
   });
 
   it("says plainly that filters cannot delete or forward, and explains the semantics", async () => {
     await mount();
-    expect(host.textContent).toContain("Filters cannot delete or forward mail");
+    expect(host.textContent).toContain("Rules cannot delete or forward mail");
     expect(host.textContent).toContain("out-of-office reply always runs first");
     expect(host.textContent).toContain("a copy goes into each folder, unless the first one also stops");
     expect(host.textContent).toContain("has no effect on the copy that was moved");
@@ -167,31 +167,31 @@ describe("Server filters part", () => {
 
   it("shows the header-name field only for Another header", async () => {
     await mount();
-    expect(host.querySelector('[aria-label^="Condition 1 of filter 1: header name"]')).toBeNull();
-    setSelect(byAria("Condition 1 of filter 1: what to look at") as HTMLSelectElement, "header");
-    expect(host.querySelector('[aria-label^="Condition 1 of filter 1: header name"]')).not.toBeNull();
-    setSelect(byAria("Condition 1 of filter 1: what to look at") as HTMLSelectElement, "subject");
-    expect(host.querySelector('[aria-label^="Condition 1 of filter 1: header name"]')).toBeNull();
+    expect(host.querySelector('[aria-label^="Condition 1 of rule 1: header name"]')).toBeNull();
+    setSelect(byAria("Condition 1 of rule 1: what to look at") as HTMLSelectElement, "header");
+    expect(host.querySelector('[aria-label^="Condition 1 of rule 1: header name"]')).not.toBeNull();
+    setSelect(byAria("Condition 1 of rule 1: what to look at") as HTMLSelectElement, "subject");
+    expect(host.querySelector('[aria-label^="Condition 1 of rule 1: header name"]')).toBeNull();
   });
 
   it("adds, reorders and deletes filters; adds and removes conditions", async () => {
     await mount();
-    click(button("Add filter"));
+    click(button("Add rule"));
     expect(host.querySelectorAll(".sf-filter")).toHaveLength(2);
     expect(host.querySelector(".sf-dirty")?.textContent).toContain("not saved");
     setValue(host.querySelectorAll(".sf-card .sf-head input[type=text]")[1] as HTMLInputElement, "Second");
-    expect(names()).toEqual(["Filter 1: News", "Filter 2: Second"]);
-    click(byAria("Move filter 2 up"));
-    expect(names()).toEqual(["Filter 1: Second", "Filter 2: News"]);
-    expect((byAria("Move filter 1 up") as HTMLButtonElement).disabled).toBe(true);
-    expect((byAria("Move filter 2 down") as HTMLButtonElement).disabled).toBe(true);
-    click(byAria("Add condition to filter 1"));
+    expect(names()).toEqual(["Rule 1: News", "Rule 2: Second"]);
+    click(byAria("Move rule 2 up"));
+    expect(names()).toEqual(["Rule 1: Second", "Rule 2: News"]);
+    expect((byAria("Move rule 1 up") as HTMLButtonElement).disabled).toBe(true);
+    expect((byAria("Move rule 2 down") as HTMLButtonElement).disabled).toBe(true);
+    click(byAria("Add condition to rule 1"));
     expect(host.querySelectorAll(".sf-filter")[0]!.querySelectorAll(".sf-condition")).toHaveLength(2);
-    click(byAria("Remove condition 2 of filter 1"));
+    click(byAria("Remove condition 2 of rule 1"));
     expect(host.querySelectorAll(".sf-filter")[0]!.querySelectorAll(".sf-condition")).toHaveLength(1);
-    expect((byAria("Remove condition 1 of filter 1") as HTMLButtonElement).disabled).toBe(true);
-    click(byAria("Delete filter 1"));
-    expect(names()).toEqual(["Filter 1: News"]);
+    expect((byAria("Remove condition 1 of rule 1") as HTMLButtonElement).disabled).toBe(true);
+    click(byAria("Delete rule 1"));
+    expect(names()).toEqual(["Rule 1: News"]);
     // Back to what is stored, so there is nothing unsaved to say.
     expect(host.querySelector(".sf-dirty")).toBeNull();
   });
@@ -199,7 +199,7 @@ describe("Server filters part", () => {
   it("ticks Stop when Move to folder is ticked on a new filter", async () => {
     list = [obj({ filters: [] })];
     await mount();
-    click(button("Add filter"));
+    click(button("Add rule"));
     const card = host.querySelector(".sf-filter") as HTMLElement;
     expect(checkbox(card, "Stop").checked).toBe(false);
     click(checkbox(card, "Move to folder"));
@@ -208,16 +208,16 @@ describe("Server filters part", () => {
 
   it("saves the whole ordered list with isEnabled and the folder", async () => {
     await mount();
-    click(button("Add filter"));
+    click(button("Add rule"));
     const second = host.querySelectorAll(".sf-filter")[1] as HTMLElement;
     setValue(second.querySelector(".sf-head input[type=text]") as HTMLInputElement, "Receipts");
-    setValue(byAria("Condition 1 of filter 2: the text") as HTMLInputElement, "receipt");
-    setSelect(byAria("Condition 1 of filter 2: what to look at") as HTMLSelectElement, "subject");
+    setValue(byAria("Condition 1 of rule 2: the text") as HTMLInputElement, "receipt");
+    setSelect(byAria("Condition 1 of rule 2: what to look at") as HTMLSelectElement, "subject");
     click(checkbox(second, "Move to folder"));
-    setSelect(byAria("Folder for filter 2") as HTMLSelectElement, "M2");
+    setSelect(byAria("Folder for rule 2") as HTMLSelectElement, "M2");
     click(checkbox(second, "Mark as read"));
     click(checkbox(second, "On"));
-    click(button("Save filters"));
+    click(button("Save rules"));
     await flush();
     expect(serverFiltersSet).toHaveBeenCalledTimes(1);
     const [id, filters] = serverFiltersSet.mock.calls[0] as [string, ServerFilter[]];
@@ -239,8 +239,8 @@ describe("Server filters part", () => {
   it("stops an unfinished filter before any request", async () => {
     list = [obj({ filters: [] })];
     await mount();
-    click(button("Add filter"));
-    click(button("Save filters"));
+    click(button("Add rule"));
+    click(button("Save rules"));
     await flush();
     expect(serverFiltersSet).not.toHaveBeenCalled();
     expect(host.querySelector(".sf-error")?.textContent).toContain("no text");
@@ -253,11 +253,11 @@ describe("Server filters part", () => {
     });
     await mount();
     setValue(host.querySelector(".sf-head input[type=text]") as HTMLInputElement, "News 2");
-    click(button("Save filters"));
+    click(button("Save rules"));
     await flush();
     const status = host.querySelector(".sf-status") as HTMLElement;
     expect(status.textContent).toContain('"webmail"');
-    expect(status.textContent).toContain("turn off the other filters");
+    expect(status.textContent).toContain("turn off the other rules");
     expect(status.classList.contains("warn")).toBe(true);
     expect(host.textContent).toContain("Saved in Mailroom, but not put on your mail server");
   });
@@ -266,7 +266,7 @@ describe("Server filters part", () => {
     await mount();
     setValue(host.querySelector(".sf-head input[type=text]") as HTMLInputElement, "Typed");
     serverFiltersSet.mockResolvedValueOnce({ ok: false, error: "The filters are 70000 bytes; the server accepts at most 65536." });
-    click(button("Save filters"));
+    click(button("Save rules"));
     await flush();
     expect(host.querySelector(".sf-error")?.textContent).toContain("70000 bytes");
     expect((host.querySelector(".sf-head input[type=text]") as HTMLInputElement).value).toBe("Typed");
@@ -274,7 +274,7 @@ describe("Server filters part", () => {
       ok: false,
       error: "The mail server did not accept the change, so nothing was saved: it lacks the imap4flags extension",
     });
-    click(button("Save filters"));
+    click(button("Save rules"));
     await flush();
     expect(host.querySelector(".sf-error")?.textContent).toContain("nothing was saved");
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
@@ -293,7 +293,7 @@ describe("Server filters part", () => {
     expect(second.textContent).toContain("This provider has no ManageSieve service.");
     expect(second.querySelector("button")).toBeNull();
     // A moved-to folder that is gone is not silently re-pointed.
-    expect((byAria("Folder for filter 1") as HTMLSelectElement).value).toBe("");
+    expect((byAria("Folder for rule 1") as HTMLSelectElement).value).toBe("");
   });
 
   it("checks the server and takes only its status", async () => {
@@ -311,6 +311,6 @@ describe("Server filters part", () => {
   it("says when the server has no filters API", async () => {
     list = null;
     await mount();
-    expect(host.textContent).toContain("cannot set filters");
+    expect(host.textContent).toContain("cannot set rules");
   });
 });

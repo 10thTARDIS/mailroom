@@ -35,7 +35,7 @@ type ForeignActiveError struct{ Script string }
 func (e *ForeignActiveError) Error() string {
 	return fmt.Sprintf("Nothing was put on your mail server: the filter script %q is active there, "+
 		"and the server runs only one script at a time. Activating Mailroom's script would switch %q off. "+
-		"Deactivate it in your provider's webmail first, or leave out of office and server filters off.",
+		"Deactivate it in your provider's webmail first, or leave out of office and mail server rules off.",
 		sieve.Printable(e.Script), sieve.Printable(e.Script))
 }
 

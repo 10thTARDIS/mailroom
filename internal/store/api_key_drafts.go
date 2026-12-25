@@ -58,7 +58,7 @@ func (s KeyDraftStatus) Live() bool {
 // Usable reports whether the key may replace or discard the draft.
 func (s KeyDraftStatus) Usable() bool { return s.Own && s.Live() && !s.SendPending }
 
-// LockAPIKeyDrafts serialises one key's draft writes (creates, replacements,
+// LockAPIKeyDrafts serializes one key's draft writes (creates, replacements,
 // discards, sends) for the rest of the transaction, so two calls that
 // race cannot both pass a check the other is about to falsify — two identical
 // creates both missing each other's draft, or a discard and a send of the same

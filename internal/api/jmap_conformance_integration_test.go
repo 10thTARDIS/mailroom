@@ -5,7 +5,7 @@
 package api
 
 // Integration tests for the JMAP conformance fixes the third-party client job
-// found. Each asserts the behaviour with the real store under RLS, in the shape
+// found. Each asserts the behavior with the real store under RLS, in the shape
 // a stock client sees it.
 
 import (

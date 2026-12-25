@@ -7,7 +7,7 @@
 // EVERY list, and that it does so by intersecting the question the view already
 // asked rather than by replacing it.
 //
-// The old behaviour was the opposite and was documented as a limit of the query
+// The old behavior was the opposite and was documented as a limit of the query
 // layer: a per-account view was the SEARCH `account:<id>`, the server has no
 // filter operators, and so "this account's starred mail" could not be one
 // query. `inAccount` is structured and flat, so it can — and these tests are

@@ -115,7 +115,7 @@ func TestEmailLabelIDsApplyLocalAreaLabelsWithoutWriteback(t *testing.T) {
 		VALUES ($1,$2,$3,'ml')`, a.UserID.String(), msg.String(), updLabel)
 
 	// Email/get: labelIds carries BOTH the seed's mirrored label and the local
-	// one; keywords carries only the mirrored atom (unchanged behaviour).
+	// one; keywords carries only the mirrored atom (unchanged behavior).
 	obj := getOne(t, h, a.UserID, msg.String(), "labelIds", "keywords", "area", "labelProvenance")
 	wantIDs := []string{a.LabelID.String(), updLabel}
 	sort.Strings(wantIDs)
@@ -267,7 +267,7 @@ func (h *apiHarness) intentShape(t *testing.T, userID, messageID ulid.ULID, atom
 			t.Fatal(err)
 		}
 		// The label's NAME rides along for Gmail writeback (#52); the two
-		// users' labels are named differently, so it is normalised like the
+		// users' labels are named differently, so it is normalized like the
 		// atom — its presence still has to match.
 		payload = labelNameInPayload.ReplaceAllString(payload, `"label": "NAME"`)
 		out = append(out, op+" "+strings.ReplaceAll(payload, atom, "ATOM"))

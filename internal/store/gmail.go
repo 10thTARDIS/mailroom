@@ -102,8 +102,8 @@ type GmailObservation struct {
 	ThrID       uint64
 	// Labels is the decoded X-GM-LABELS list; never nil for a real reading.
 	Labels []string
-	// Altered names the labels (in their sanitised form) whose provider spelling
-	// gmaillabel.Sanitize already changed UPSTREAM (the sync layer sanitises
+	// Altered names the labels (in their sanitized form) whose provider spelling
+	// gmaillabel.Sanitize already changed UPSTREAM (the sync layer sanitizes
 	// before it hands the list on): invalid bytes replaced, control characters
 	// dropped. ApplyGmailObservation adds the ones its own pass changes. Such a
 	// label is created local-only, never written back under a changed name.
@@ -153,7 +153,7 @@ var ErrGmailNoReading = errors.New("store: a Gmail observation without an X-GM-L
 // It runs under a SAVEPOINT (#52 review H2): on any error everything it did
 // is rolled back and the caller's transaction stays usable, so a label that
 // cannot be stored never blocks ingesting the message itself. Label names are
-// sanitised (gmaillabel.Sanitize) before anything is written.
+// sanitized (gmaillabel.Sanitize) before anything is written.
 func (tx *UserTx) ApplyGmailObservation(ctx context.Context, msgID ulid.ULID, obs GmailObservation) (GmailApplyResult, error) {
 	if obs.Labels == nil {
 		return GmailApplyResult{}, ErrGmailNoReading
@@ -446,7 +446,7 @@ func distinctStrings(in []string) []string {
 // canonicalNames is the labels' SAVED names: each through
 // textcheck.SanitizeName, the store's backstop (labels.go cleanName), with the
 // ones that leave nothing dropped. Every by-name lookup of a provider's label
-// compares in this form, since the saved name is the sanitised one.
+// compares in this form, since the saved name is the sanitized one.
 func canonicalNames(names []string) []string {
 	out := make([]string, 0, len(names))
 	for _, n := range names {
@@ -458,7 +458,7 @@ func canonicalNames(names []string) []string {
 }
 
 // removedCanonical is the SAVED names to take off a message when Gmail dropped
-// `removed` and still holds `remaining`. Two provider labels can canonicalise to
+// `removed` and still holds `remaining`. Two provider labels can canonicalize to
 // ONE local label (they differ only in characters the store drops), and the
 // local label is then shared: it stays while ANY remaining provider label maps
 // to it, and goes only when none does.
@@ -479,7 +479,7 @@ func removedCanonical(removed, remaining []string) []string {
 // mirrorsToProvider reports whether a label created for the provider label n
 // may be mirrored back to the provider (X-GM-LABELS by the LOCAL name). It may
 // only when the local name IS the provider's, byte for byte: n unchanged by the
-// store's sanitiser (c == n), not altered by gmaillabel.Sanitize before it, valid
+// store's sanitizer (c == n), not altered by gmaillabel.Sanitize before it, valid
 // UTF-8, and holding no U+FFFD (what Sanitize puts in place of an invalid byte,
 // so a name that has one may not be the provider's bytes). Otherwise writeback
 // would create or write a DIFFERENT provider label.
@@ -488,7 +488,7 @@ func mirrorsToProvider(n, canonical string, altered map[string]bool) bool {
 }
 
 // ensureLabelsByName returns the ids of the user's labels with these names
-// (compared in their saved, sanitised form), creating each missing one
+// (compared in their saved, sanitized form), creating each missing one
 // (mirrored to IMAP, as the Takeout importer creates them: ADR-047 writes a
 // mirrored label back as X-GM-LABELS in 5b). Labels are user-wide: a Gmail
 // label named like an existing Mailroom label IS that label (ADR-047 §2).
@@ -498,9 +498,9 @@ func mirrorsToProvider(n, canonical string, altered map[string]bool) bool {
 //
 // WRITEBACK IDENTITY. The mapping stores no provider name beside the local
 // label, and writeback sends the LOCAL name as X-GM-LABELS. So a label whose
-// saved name differs from the provider's (sanitising changed it) is created
+// saved name differs from the provider's (sanitizing changed it) is created
 // LOCAL-ONLY (MirrorToIMAP false): it has no keyword atom, so nothing is ever
-// written back, and a sanitised name can never create or rename a label at the
+// written back, and a sanitized name can never create or rename a label at the
 // provider. The provider's own name stays the identity in
 // message_provenance.gm_labels.
 func (tx *UserTx) ensureLabelsByName(ctx context.Context, names []string, altered map[string]bool) (ids []string, created, skipped int, err error) {

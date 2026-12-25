@@ -7,7 +7,7 @@ package compose
 // Review findings on the send holds (#52, PR #903):
 //
 //   - an Undo Send that commits between the hold's read and its write must
-//     STAY cancelled, with nothing requeued (MEDIUM-1);
+//     STAY canceled, with nothing requeued (MEDIUM-1);
 //   - a disconnected OAuth account (no grant) is held like needs_reauth, with
 //     the reason written once, instead of claim-fail-requeue every pass
 //     (MEDIUM-2);

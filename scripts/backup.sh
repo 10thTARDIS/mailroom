@@ -158,7 +158,7 @@ retry() {
 # together is how #623 shipped. So: change this, and both paths change.
 #
 # The INSTALL ITSELF is not shared, because the two callers need different
-# behaviour and each defines `age_install` before running this:
+# behavior and each defines `age_install` before running this:
 #   * step 7 wraps it in `retry` (#577/#586) — a real backup must survive a DNS
 #     blip at 03:00;
 #   * --self-test calls apk directly — offline there is the EXPECTED outcome of
@@ -182,7 +182,7 @@ RECIPIENTS="${MAILROOM_BACKUP_RECIPIENTS:-}"
 OUT="${MAILROOM_BACKUP_OUT:-}"
 ALLOW_EMPTY="${MAILROOM_BACKUP_ALLOW_EMPTY:-0}"
 # How many DATED copies to keep beside $OUT. 0 (the default) keeps none, which
-# is the behaviour every existing caller has — scripts/restore-drill.sh takes a
+# is the behavior every existing caller has — scripts/restore-drill.sh takes a
 # throwaway fixture backup and wants no history. A scheduled backup should set
 # it; see the retention section of docs/backup-restore-runbook.md.
 KEEP="${MAILROOM_BACKUP_KEEP:-0}"
@@ -231,7 +231,7 @@ self_test() {
     [ -n "$ids" ] && docker rm -f $ids >/dev/null 2>&1
     return 0
   }
-  # Same reasoning as the main script's trap (above): SIGTERM (a cancelled CI
+  # Same reasoning as the main script's trap (above): SIGTERM (a canceled CI
   # job) skips an EXIT-only trap, and this mode creates containers same as the
   # real run does.
   trap st_cleanup EXIT INT TERM
@@ -360,7 +360,7 @@ esac
 #      configuration and no new egress: the image is already on the box.
 #      Only available when MAILROOM_BACKUP_BLOB_CONTAINER (not …_BLOB_VOLUME)
 #      named a live container to ask.
-#   3. `alpine:3.20`, unpinned and age-less, exactly today's behaviour — the
+#   3. `alpine:3.20`, unpinned and age-less, exactly today's behavior — the
 #      safety net for a caller that set neither, so this script still runs
 #      somewhere rather than refusing outright. Read the runbook (§3a) before
 #      relying on this path unattended: it needs egress at backup time.
@@ -398,7 +398,7 @@ cleanup() {
 # ⚠ INT and TERM are NOT decoration: a CI cancellation sends SIGTERM, and a
 # shell with only an EXIT trap dies WITHOUT running it. Measured in an alpine
 # container — `trap cleanup EXIT` left the marker unwritten on SIGTERM, while
-# `trap cleanup EXIT INT TERM` wrote it. That is how cancelled runs leaked
+# `trap cleanup EXIT INT TERM` wrote it. That is how canceled runs leaked
 # long-lived side containers into the runners (mailroom#346); three were found
 # aged 7h, 8h and 11h. cleanup is idempotent, so the EXIT trap firing again
 # after the TERM trap is harmless.
@@ -662,7 +662,7 @@ mkdir -p "$OUT_DIR"
 #
 # `docker cp` onto the final path is not atomic: it truncates the destination
 # and then streams. A failure part-way — a full disk, a killed daemon, a
-# cancelled run — therefore left a TRUNCATED artifact at $OUT and destroyed the
+# canceled run — therefore left a TRUNCATED artifact at $OUT and destroyed the
 # only good one in the same stroke. The window is the whole copy, which on a
 # large mailbox is a multi-GB write.
 #

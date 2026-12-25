@@ -144,7 +144,7 @@ func TestConsentPageContent(t *testing.T) {
 	if strings.Count(full, "(new)") != 1 {
 		t.Error("exactly the newly requested scope is marked new")
 	}
-	// The typed confirmation is explained, labelled and tied to its help text.
+	// The typed confirmation is explained, labeled and tied to its help text.
 	for _, want := range []string{"Only needed if you allow both sending and deleting", `<label for="ack">`, `id="ack"`, `aria-describedby="ack-help"`,
 		`role="alert"`, "from <strong>app.example.com</strong>", "This app receives the approval on this computer"} {
 		if !strings.Contains(full, want) {
@@ -182,7 +182,7 @@ func TestConsentPageContent(t *testing.T) {
 		!strings.Contains(pageCSP, "frame-ancestors 'none'") {
 		t.Errorf("CSP changed shape: %q", pageCSP)
 	}
-	// Both colour schemes and a visible focus ring are declared.
+	// Both color schemes and a visible focus ring are declared.
 	for _, want := range []string{"prefers-color-scheme:dark", ":focus-visible", "max-width:30rem", "width=device-width"} {
 		if !strings.Contains(pageCSS+full, want) {
 			t.Errorf("page lacks %q", want)
@@ -211,7 +211,7 @@ func contrast(a, b string) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-// jsdom has no layout, so axe cannot measure colour contrast in the unit lane;
+// jsdom has no layout, so axe cannot measure color contrast in the unit lane;
 // this measures the palette itself, in both schemes, against WCAG AA.
 func TestConsentPaletteContrast(t *testing.T) {
 	light := pageCSS[strings.Index(pageCSS, ":root{")+6:]

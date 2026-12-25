@@ -119,7 +119,7 @@ type ExportAttachmentScan struct {
 //
 // It takes a PAGE of ids rather than streaming the whole mailbox, so the
 // exporter's memory stays bounded by its page size — the same reason
-// ExportMessagePage exists. Ids not present in the result simply have no
+// ExportMessagePage exists. Ids not present in the result have no
 // metadata; that is normal (an unlabelled, unscored message).
 func (tx *UserTx) ExportMessageMetaFor(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]*ExportMessageMeta, error) {
 	out := make(map[ulid.ULID]*ExportMessageMeta, len(ids))

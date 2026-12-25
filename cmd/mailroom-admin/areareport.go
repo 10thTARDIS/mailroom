@@ -33,7 +33,7 @@ import (
 //
 // PER-AREA COUNTS AND THE THREE UNSORTED REASONS SPLIT APART, never one
 // total — the same reasoning `tabs` already states for its own two
-// unresolved populations: "unlabelled", "labelled but the label maps
+// unresolved populations: "unlabelled", "labeled but the label maps
 // nowhere", and "tab known but no area claims it" all look identical from a
 // single count and have three DIFFERENT fixes (a classifier, a plan edit
 // naming the label, a plan edit naming the tab). See internal/areas.Reason.

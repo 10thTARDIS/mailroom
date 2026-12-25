@@ -172,7 +172,7 @@ decide() {
   # relevant when its path STARTS with one of these. The sed escapes the regex
   # metacharacters that occur in real paths (`.` in .github and go.mod), so
   # `go.mod` cannot also match `gohmod`. `/` is deliberately NOT escaped: it is
-  # an ordinary character in an ERE, and `\/` is undefined behaviour that only
+  # an ordinary character in an ERE, and `\/` is undefined behavior that only
   # GNU grep happens to accept — every path here is full of them.
   _hits=""
   for _p in $_paths; do

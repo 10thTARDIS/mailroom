@@ -17,7 +17,7 @@ import (
 //
 //   - positives are hand-applied ONLY;
 //   - negatives never include the label itself (any provenance) or trash;
-//   - the negative sample interleaves the two pools — mail hand-labelled with
+//   - the negative sample interleaves the two pools — mail hand-labeled with
 //     some OTHER label (hard, uncontaminated by construction) and unlabelled
 //     mail (soft) — half-and-half up to the bound;
 //   - the whole result is deterministic, row order included, because fold
@@ -25,7 +25,7 @@ import (
 //
 // The old query took the N most recent unlabelled messages, which both skewed
 // negatives toward the present (positives span all time) and maximised
-// contamination (recent unlabelled mail is where the not-yet-labelled
+// contamination (recent unlabelled mail is where the not-yet-labeled
 // positives live).
 func TestLabelTrainingRowsSampling(t *testing.T) {
 	h := newHarness(t)
@@ -83,7 +83,7 @@ func TestLabelTrainingRowsSampling(t *testing.T) {
 	// NOT a negative (it carries the label) — it must appear nowhere.
 	mlApplied := newMsg("deals@shop.example", false)
 	label(mlApplied, labelX, LabelByML)
-	// 4 hand-labelled with Y: the hard-negative pool (the seeded fixture
+	// 4 hand-labeled with Y: the hard-negative pool (the seeded fixture
 	// message carries a hand label too, making 5 hard candidates).
 	hard := map[string]bool{u.MessageID: true}
 	for i := 0; i < 4; i++ {

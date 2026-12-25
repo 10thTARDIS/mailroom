@@ -151,7 +151,7 @@ export function initialSetupState(): SetupState {
  * to mint. The LABEL is the folder's name, because the user already chose that
  * word.
  *
- * INBOX gets NEITHER: its mail is labelled with each message's own resolved area
+ * INBOX gets NEITHER: its mail is labeled with each message's own resolved area
  * label, per message, and the server ignores `labelName` and mints nothing for it
  * (internal/store/setup.go resolveSetupPlan). Proposing an area called "INBOX"
  * would be this client inventing a decision the server does not offer.
@@ -202,7 +202,7 @@ export function planFor(
     if (restrictTo !== undefined && f.mailboxId !== restrictTo) continue;
     const choice = choiceFor(state, f);
     const line: SetupFolderChoice = { mailboxId: f.mailboxId, action: choice.action };
-    // A `leave` folder is not labelled and joins no area, so sending either would
+    // A `leave` folder is not labeled and joins no area, so sending either would
     // be describing something the server will not do.
     if (choice.action !== "leave" && f.role !== "inbox") {
       line.labelName = choice.labelName.trim() === "" ? f.name : choice.labelName.trim();

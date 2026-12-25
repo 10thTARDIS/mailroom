@@ -349,7 +349,7 @@ func (r *Registry) ListVersions(ctx context.Context, userID ulid.ULID, kind stri
 // a model artifact HAS an app.blobs row. Two decisions, in two files, assuming
 // opposite worlds, and every check written on top of them was vacuous.
 //
-// It is resolved in favour of recording the row, because the alternative — keep
+// It is resolved in favor of recording the row, because the alternative — keep
 // artifacts out of app.blobs and delete #300's guard as inapplicable — leaves
 // their bytes permanently invisible to the only reconciliation that exists
 // (blob-report walks disk against app.blobs, which is how #316 was found at all),

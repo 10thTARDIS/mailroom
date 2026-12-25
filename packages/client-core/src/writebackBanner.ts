@@ -61,7 +61,7 @@ export interface ShadowNotice {
  * `scope` narrows to one account the way the desk's own scope does
  * (`ui/routes/DeskRoute.tsx`'s `scope`); `null` means "every account", the
  * desk's unscoped view — so an account with no identity synced into view yet
- * simply is not in the input list, the same boundary `useAccounts.ts` draws.
+ * is not in the input list, the same boundary `useAccounts.ts` draws.
  */
 export function shadowNotices(accounts: ShadowAccount[], scope: Id | null): ShadowNotice[] {
   return accounts

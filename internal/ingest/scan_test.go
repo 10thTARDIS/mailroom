@@ -127,7 +127,7 @@ func TestAScanProducesAVerdictPerPart(t *testing.T) {
 	}
 }
 
-// No scanner configured is the pre-#394 behaviour and must stay silent: no
+// No scanner configured is the pre-#394 behavior and must stay silent: no
 // verdicts, so the rows keep app.attachments' 'unscanned' default.
 func TestNoScannerWritesNoVerdicts(t *testing.T) {
 	in := &Ingestor{breaker: newScanBreaker()}
@@ -400,7 +400,7 @@ func TestAMessageWithNoAttachmentsNeverContactsTheScanner(t *testing.T) {
 	}
 }
 
-// ⚠ A SHUTDOWN IS NOT A SCANNER OUTAGE. internal/clamd was fixed so a cancelled
+// ⚠ A SHUTDOWN IS NOT A SCANNER OUTAGE. internal/clamd was fixed so a canceled
 // caller does not become ErrDaemonUnreachable; this is the same rule one layer
 // up. Without it, every restart that lands mid-scan pauses the account and
 // records account health "the malware scanner is unreachable" — about a scanner

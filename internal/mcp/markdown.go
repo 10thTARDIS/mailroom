@@ -42,7 +42,7 @@ import (
 //   - A single newline is a line break (WithHardWraps): a model's line breaks
 //     are meant, and a body with no Markdown at all reads as it was written.
 //
-// The API sanitises the result again with the send-path policy before it is
+// The API sanitizes the result again with the send-path policy before it is
 // stored (api.SanitizeOutboundHTML, the trust boundary for every htmlBody), so
 // this configuration is the first of two layers, not the only one.
 var markdown = goldmark.New(

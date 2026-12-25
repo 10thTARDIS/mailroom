@@ -167,7 +167,7 @@ func TestDeviceRefreshReChecksTheProvider(t *testing.T) {
 // ceiling.)
 func TestDeviceRefreshProviderRefusalRevokesWithoutWaiting(t *testing.T) {
 	d := newDeviceRig(t)
-	d.idp.set(func(p *fakeIDP) { delete(p.valid, "rt-dev") }) // the provider no longer honours it: invalid_grant
+	d.idp.set(func(p *fakeIDP) { delete(p.valid, "rt-dev") }) // the provider no longer honors it: invalid_grant
 	d.ageDevice(time.Hour)
 	code, body, took := d.refreshGrant("attempt-it-000000003")
 	if code != http.StatusBadRequest || !strings.Contains(body, "invalid_grant") {

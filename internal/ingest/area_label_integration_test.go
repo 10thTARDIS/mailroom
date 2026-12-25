@@ -37,7 +37,7 @@ func listIDMessage(subject, msgID string) []byte {
 		"Body of " + subject + "\r\n")
 }
 
-// forumsOwnLabel materialises the caller's default area plan and returns the
+// forumsOwnLabel materializes the caller's default area plan and returns the
 // Forums area's own label id — the label ApplyAreaLabelForNewMessage is
 // expected to write for a List-Id message.
 func (f *fixture) forumsOwnLabel(t *testing.T) ulid.ULID {
@@ -92,7 +92,7 @@ func TestIngestLiveMessageCarriesItsAreasOwnLabel(t *testing.T) {
 }
 
 // TestIngestArchiveImportGetsNoAreaLabel is the control: the identical facts,
-// through the bulk-archive path (localMailbox set), must NOT be labelled —
+// through the bulk-archive path (localMailbox set), must NOT be labeled —
 // nobody has looked at this verdict, and a mass import must never label
 // millions of messages by it.
 func TestIngestArchiveImportGetsNoAreaLabel(t *testing.T) {

@@ -11,7 +11,7 @@
 //   * the bottom bar EXISTS only on the phone (a `display: none` nav is still
 //     five links a screen reader walks past on a desktop);
 //   * the in-tray strip is a LINK there and a disclosure here — one tap that
-//     navigates versus one that expands, which is behaviour, not styling;
+//     navigates versus one that expands, which is behavior, not styling;
 //   * the reading pane's Mute button MOVES INTO the More menu, which is a
 //     different set of children, not a hidden one;
 //   * the sender popover is placed by arithmetic on the desktop

@@ -56,7 +56,7 @@ export function downloadUrl(
  *
  * There is no `{type}` to pass. The server picks the type from its own allowlist
  * and will not be told otherwise, which is the same rule downloadUrl's ignored
- * `?type=` follows — stated here by the template simply not having the variable. */
+ * `?type=` follows — stated here by the template not having the variable. */
 export function previewUrl(
   session: JmapSession,
   accountId: AccountId,

@@ -12,7 +12,7 @@
 // internal/store/drawer_sweep.go's ArchiveByDrawer for where that is actually
 // enforced.
 //
-// Modelled on internal/purge: a per-user recurring durable job (spec §16),
+// Modeled on internal/purge: a per-user recurring durable job (spec §16),
 // seeded at boot and self-rescheduling from inside the handler, one bounded
 // batch per fired job with EACH MESSAGE in its own transaction so a single
 // failure is isolated and logged rather than poisoning the rest of the batch.
@@ -22,7 +22,7 @@
 // MASTER SWITCH, default false — before touching anything else, and archives
 // nothing while it is off, whatever any area's own auto_archive says: the
 // per-area switch alone was not enough, because the default plan
-// materialises five areas, all on, and this job is seeded and self-firing
+// materializes five areas, all on, and this job is seeded and self-firing
 // from the moment the process boots. `mailroom-admin drawer-report` is the
 // preview and `--enable` is the switch.
 package drawer
@@ -192,7 +192,7 @@ func (w *Worker) Sweep(ctx context.Context, userID ulid.ULID) (SweepResult, erro
 	now := w.now().UTC()
 
 	// THE MASTER SWITCH, READ FIRST (migration 00048, #443): a per-area
-	// auto_archive is not enough on its own — the default plan materialises
+	// auto_archive is not enough on its own — the default plan materializes
 	// five areas, all on — so nothing below this check ever runs, and
 	// nothing is archived, until the login's own DrawerSweepEnabled is true.
 	// Handle logs this once per run and still reschedules on the ordinary

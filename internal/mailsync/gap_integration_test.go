@@ -191,7 +191,7 @@ func TestLiveSilentlyTruncatedFetchIsRecovered(t *testing.T) {
 // FAIL CLOSED, AND KEEP THE TWO CONCLUSIONS APART. A gap is evidence that OUR FETCH
 // was incomplete — never that anything was deleted. So while a gap stands open, the
 // mailbox is one we have a demonstrably incomplete view of, and an incomplete view
-// is not a licence to delete rows from it: the reaper does not touch that mailbox,
+// is not a license to delete rows from it: the reaper does not touch that mailbox,
 // even though the server really has expunged a message from it. Only once the gap
 // is closed does the reap run — and then it runs correctly.
 func TestLiveOpenGapBlocksTheReap(t *testing.T) {
@@ -273,7 +273,7 @@ func TestLiveOpenGapBlocksTheReap(t *testing.T) {
 
 // WE FAILED TO ASK. A live-UID read that fails concludes NOTHING — in either
 // direction. It does not reap, and it does not decide that anything is missing
-// either. The open gap simply survives to be closed by a healthy pass.
+// either. The open gap survives to be closed by a healthy pass.
 func TestLiveGapDetectionOnAFailedLiveUIDsReadConcludesNothing(t *testing.T) {
 	f := newLiveFixture(t, WithReapInterval(time.Nanosecond))
 
@@ -364,14 +364,14 @@ func TestLiveGapDetectionRefusesABrokenUIDSet(t *testing.T) {
 	}
 
 	// And a healthy pass converges, so the refusal above was the guard firing rather
-	// than the folder simply being fine.
+	// than the folder being fine.
 	f.syncOnce(t)
 	if _, ok := f.messageIDBySubject(t, "broken-answer-lost"); !ok {
 		t.Fatal("the lost message was never recovered by a healthy pass")
 	}
 }
 
-// A GAP THAT IS NOT A GAP. A UID above the last-seen cursor has simply not been
+// A GAP THAT IS NOT A GAP. A UID above the last-seen cursor has not been
 // polled yet — the next poll's `lastSeen+1:*` range will ask for it — so it must
 // never be counted as missing, and the mailbox that holds it is perfectly verified.
 // (Without this bound, every message delivered between the poll and the live-UID

@@ -11,7 +11,7 @@
 //
 // GENERIC FIRST: the URL (this page's origin plus /mcp), the header, and the
 // sentence that any MCP client with Streamable HTTP and headers works. Then the
-// generic stdio bridge, then two worked examples, labelled as examples. The
+// generic stdio bridge, then two worked examples, labeled as examples. The
 // words and snippets are docs/mcp.md's (setup.ts; setupDocs.test.ts holds them
 // together).
 

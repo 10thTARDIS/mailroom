@@ -38,7 +38,7 @@ type fakeSessions struct {
 
 	// renewLock stands in for the per-session advisory lock: one renewal at a
 	// time, whatever the number of callers. renewCalls counts Renew calls (not
-	// provider calls), so a test can tell a collapsed burst from a serialised one.
+	// provider calls), so a test can tell a collapsed burst from a serialized one.
 	renewLock  sync.Mutex
 	renewCalls int
 	renewErr   error
@@ -151,7 +151,7 @@ func (f *fakeSessions) revokedAsOf(id ulid.ULID) string {
 	return ""
 }
 
-// Renew mirrors the real store's contract: serialised per session, re-reads
+// Renew mirrors the real store's contract: serialized per session, re-reads
 // inside the lock, calls do only for a live, still-stale session, and applies the
 // decision.
 func (f *fakeSessions) Renew(ctx context.Context, ref SessionRef, staleBefore time.Time,

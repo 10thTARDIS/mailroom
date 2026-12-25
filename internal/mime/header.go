@@ -78,7 +78,7 @@ func (hd Header) Values(key string) (vals []string) {
 
 // FieldCount returns how many header fields named key the message carries —
 // EVERY one, including empty and unparsable ones, which Values drops after
-// sanitising. It is the question an authentication decision must ask before
+// sanitizing. It is the question an authentication decision must ask before
 // believing a parsed From (#725): a message with two From fields has two
 // claimed authors, and which one a receiving MTA's DMARC verdict was about
 // is not something From() can say. Never panics.
@@ -135,6 +135,16 @@ func (hd Header) ReplyTo() []Address {
 // From for fallback behavior.
 func (hd Header) Sender() []Address {
 	addrs, _ := safeAddressList(hd.h, "Sender")
+	return addrs
+}
+
+// AddressList returns the decoded address list of any named header field, with
+// From's fallback behavior (a malformed list becomes one synthetic Address whose
+// Address is empty). It exists for the one-off address headers the typed
+// accessors above do not cover (Disposition-Notification-To, RFC 8098). Never
+// panics.
+func (hd Header) AddressList(key string) []Address {
+	addrs, _ := safeAddressList(hd.h, key)
 	return addrs
 }
 

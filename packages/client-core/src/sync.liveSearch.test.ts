@@ -88,7 +88,7 @@ describe("loadView under live search", () => {
     const first = h.engine.loadView(INV);
     const second = h.engine.loadView(INVOICE);
     expect(h.pending.length).toBe(2);
-    // The older request was cancelled when the newer one started.
+    // The older request was canceled when the newer one started.
     expect(h.pending[0]?.signal?.aborted).toBe(true);
     expect(h.pending[1]?.signal?.aborted).toBe(false);
 

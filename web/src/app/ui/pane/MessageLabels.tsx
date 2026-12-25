@@ -6,7 +6,7 @@
 //
 // One row, under the meta line, and it answers a question the pane could not
 // answer before at all: WHERE IS THIS FILED. The reading pane knew about
-// provenance ("labelled by the rule X") and about suggestions, but never simply
+// provenance ("labeled by the rule X") and about suggestions, but never
 // showed the labels the message carries — so the only way to see them was to
 // open the label menu, which is a dialog for CHANGING them.
 //
@@ -15,8 +15,8 @@
 // about. Same underlying keyword, two different questions, so the area is a
 // raised chip and the others are outlined.
 //
-// COLOUR IS NEVER THE ONLY SIGNAL. Every chip prints its name; the label's
-// colour is spent on the OUTLINE and a dot, never on the text — tokens.css
+// COLOR IS NEVER THE ONLY SIGNAL. Every chip prints its name; the label's
+// color is spent on the OUTLINE and a dot, never on the text — tokens.css
 // records that three of the four label tones sit just under 4.5:1 as plain text
 // on the light background, which is fine for a rule and a dot beside a word and
 // is not fine for the word itself.

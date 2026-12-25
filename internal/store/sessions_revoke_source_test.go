@@ -14,7 +14,7 @@ import (
 // (revokeSessionRow and revokeSessionsWhere, both calling deleteSessionPush). A
 // new revoking UPDATE anywhere else, such as the one RenewSessionLocked used to
 // carry, would end a session and leave its subscriptions receiving pushes, and no
-// behavioural test would notice until someone wrote one for that path. This reads
+// behavioral test would notice until someone wrote one for that path. This reads
 // the source so the next such path fails here.
 func TestEveryRevokedAtWriterDeletesPush(t *testing.T) {
 	files, err := filepath.Glob("*.go")

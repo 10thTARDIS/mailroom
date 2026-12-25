@@ -46,7 +46,7 @@ export type DeskItem =
    * must never render as an empty one: "this area has no mail" and "we could
    * not ask" are different facts, and only one of them is good news. */
   | { kind: "error"; section: string; message: string }
-  /** THE LINE. `areaId` is the area whose drawer it summarises on an area's
+  /** THE LINE. `areaId` is the area whose drawer it summarizes on an area's
    * own tab, and null where the summary is the whole desk's (All, and Needs
    * sorting, which has no drawer). */
   | { kind: "line"; areaId: Id | null }
@@ -277,7 +277,7 @@ function edgeRowId(items: readonly RowWalkable[], dir: number): Id | null {
  * Headings, the line, drawer rows and "show more" buttons are all items in the
  * same array, so walking the array itself would land the cursor on a heading —
  * where `e` would archive nothing, `Enter` would open nothing, and the user
- * would simply have to press `j` again for reasons the screen does not
+ * would have to press `j` again for reasons the screen does not
  * explain. Crossing a heading is how the cursor moves from one area to the
  * next, and into an open drawer.
  *

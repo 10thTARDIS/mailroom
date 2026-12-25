@@ -61,7 +61,7 @@ describe("senderWarningsList", () => {
   });
 
   it("carries domain, resembles and unicode through unchanged for the kinds that have them", () => {
-    // Excludes a defect where normalising drops or renames a field the render
+    // Excludes a defect where normalizing drops or renames a field the render
     // layer needs verbatim — `resembles` is what makes a lookalike warning
     // actionable rather than merely ominous, and `unicode` is the whole point
     // of the punycode notice.
@@ -76,7 +76,7 @@ describe("senderWarningsList", () => {
   });
 
   it("does not invent resembles or unicode when the wire omitted them", () => {
-    // Excludes a defect where normalising writes `resembles: undefined` onto
+    // Excludes a defect where normalizing writes `resembles: undefined` onto
     // every entry — which would pass a shallow truthy check but fail a
     // toEqual comparison against a plain object that never had the key, and
     // could confuse a render layer that checks `"resembles" in warning`.

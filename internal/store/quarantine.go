@@ -22,7 +22,7 @@ import (
 // belongs. A RELEASE is a decision a human made about the same bytes, and it
 // lives in app.attachment_releases keyed on the content digest.
 //
-// ⚠ ADR-027 §5 modelled the release as a fifth value of `scan_status`, and
+// ⚠ ADR-027 §5 modeled the release as a fifth value of `scan_status`, and
 // migration 00044 records the three reasons it moved. The one that matters most
 // here is the first: §8 requires a release to reach EVERY copy of the content,
 // and the same attachment sits on N different messages (in practice one
@@ -289,7 +289,7 @@ func (tx *UserTx) CountAttachmentReleases(ctx context.Context) (releases, rowsCo
 // PartReleased reports whether the user has released content with this digest
 // (app.attachment_releases, keyed on attachscan.PartHash). It is how a part
 // that exists only in a request — an attachment inside a decrypted message
-// (#47, ADR-037), scanned on demand — honours a release the user already made
+// (#47, ADR-037), scanned on demand — honors a release the user already made
 // for the same bytes. Read-only.
 func (tx *UserTx) PartReleased(ctx context.Context, partHash []byte) (bool, error) {
 	if len(partHash) == 0 {

@@ -28,7 +28,7 @@ import (
 // the "Mark important" rule action writes (rules.KeywordImportant), and until
 // #59 nothing read it (#626 §E) — a rule a user wrote to say "this matters"
 // that did nothing at all. Push is the one place where the rule's meaning is
-// unambiguous ("tell me about this"), so it is honoured here. It is NOT folded
+// unambiguous ("tell me about this"), so it is honored here. It is NOT folded
 // into lineSideSQL: that expression is also the drawer sweep's candidate
 // predicate and the desk's split, where a keyword overriding the user's own
 // Shift+↑/↓ placement would be a second, silent precedence rule.

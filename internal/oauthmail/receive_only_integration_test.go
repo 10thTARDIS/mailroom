@@ -13,7 +13,7 @@ import (
 )
 
 // THE CONNECT-TIME SMTP PROBE (ADR-046 §12). A Microsoft account whose
-// organisation turned SMTP AUTH off (5.7.139) still CONNECTS — it is marked
+// organization turned SMTP AUTH off (5.7.139) still CONNECTS — it is marked
 // receive-only, not refused — and a reconnect whose probe succeeds clears the
 // mark (the person's way to recheck after an administrator changed it). A
 // Google account is never probed. A Microsoft account gets the profile's

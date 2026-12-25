@@ -18,7 +18,7 @@ import (
 //
 // The full ranking numbers every matching message inside its thread, sorts the
 // lot and counts it before LIMIT is applied, so the first page of a large area
-// costs the whole area. The first message of a thread in sort order is simply
+// costs the whole area. The first message of a thread in sort order is
 // the first time the scan, walking the area in sort order, meets that thread.
 // So the scan reads the area newest-first in batches (a keyset cursor on the
 // sort key and id, not OFFSET), keeps each thread's first message, and stops

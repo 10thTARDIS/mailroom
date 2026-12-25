@@ -609,6 +609,13 @@ components:
         urn:ietf:params:jmap:core: { $ref: "#/components/schemas/CoreCapability" }
         urn:ietf:params:jmap:mail: { $ref: "#/components/schemas/MailCapability" }
         urn:ietf:params:jmap:submission: { $ref: "#/components/schemas/SubmissionCapability" }
+        urn:ietf:params:jmap:mdn:
+          type: object
+          description: |
+            RFC 9007 read receipts: MDN/send and MDN/parse, as the RFC defines
+            them. Mailroom sends a receipt only when a person asks (manual-action
+            / mdn-sent-manually; no automatic mode), and MDN/send is not reachable
+            with an API key. See docs/api/deviations.md.
         urn:mailroom:server:
           type: object
           description: |
@@ -942,6 +949,7 @@ components:
         urn:mailroom:push: { $ref: "#/components/schemas/PushCapability" }
         urn:mailroom:devices: { type: object, description: 'Signed-in devices (ADR-048 section 6): SignedInDevice/get {ids: null} → {list, state, notFound}, each {id, description ("Firefox on Linux"; the raw user agent is never returned), createdAt, lastSeenAt, lastAddr, isCurrent, kind}; any other ids are notFound. There is no /changes; re-fetch. SignedInDevice/set supports only destroy: a list of ids and/or the literal "*others*" (every session but this one) ends those sessions, deletes the push subscriptions registered from them and revokes their provider refresh token; destroying the current session equals signing out here (the next request is 401). create and update are forbidden. SESSION ONLY: an API key is refused both methods. A first-party app (ADR-061) appears in the list as kind "app" (browsers are kind "browser") with expired (its newest refresh token has expired), clientName, clientHost (the verified document host), deviceName (text the app supplied, shown as given by the app) and platform; a device may destroy only ITSELF (any other id, and "*others*", is notDestroyed/forbidden). The app-only AppDevice/get {accountId} → {accountId, device} describes the calling device (a browser or an API key is refused). No capability properties.' }
         urn:mailroom:activity: { type: object, description: 'The merged Activity list (ADR-053): Activity/list {sources?, since?, until?, before?, limit? (1-100, default 50)} → {list, next, limit, covers}. One newest-first list read from the records that already exist: AI-tool actions and refusals (not routine reads) and key lifecycle (sources ai_tool), decryptions (decryption), purges (purge), sign-ins and sign-outs (session), rule and learned-placement bulk actions (bulk). sources filters by group (unknown is invalidArguments); since is inclusive and until exclusive (UTCDate). Each entry is {id, kind, source, at, outcome, keyName, method, reason, purpose, fingerprint, device, count, object: {type, id, exists} | null}: never message content, subjects, or the raw user agent; object.exists is false once the message, key or rule is gone, and the entry stays. Pagination is keyset on (time, kind, id): pass `next` back as `before`; next is null at the end. There is NO total: covers is, per source, the time of the oldest record that source still holds (sessions are swept a week after they end), so the list can say how far back it can go. There is no /changes and no state. SESSION ONLY: an API key (and an OAuth grant) is refused. Capability properties: sources, defaultLimit, maxLimit.' }
+        urn:mailroom:linkwarnings: { type: object, description: 'Link analysis at render (ADR-063, experimental): every http(s) link of a message''s text/html and text/plain body parts carries findings (userinfo, lookalikeKnown, textMismatch, confusableHost, punycode, ipLiteral, insecure), each annotate or warn. Email/linkFindings {ids} → {accountId, state, list: [{id, linkFindings}], notFound}; the same list is the Email property linkFindings. Email/get with guardLinks: true rewrites ONLY the anchors carrying a warn finding to /go/<emailId>/<partId>/<index>; with no signal configured warn the HTML is byte-identical, and an API key always gets the real hrefs. Nothing is fetched or stored. Capability properties: signals.' }
         urn:mailroom:pgp:
           type: object
           properties:
@@ -1615,7 +1623,7 @@ components:
         **DeskPreferences** — the desk-wide settings SINGLETON:
         `{id, lineThreshold, drawerDefaultDays, trayNagDays,
         drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled,
-        attachmentSearchEnabled}`,
+        attachmentSearchEnabled, archiveMarksRead}`,
         where `id` is the user's own id (there is
         exactly one record). `lineThreshold` is the Surface/Drawer score
         cutoff Area/getSummary defaults to. `drawerSweepEnabled` is
@@ -1627,6 +1635,9 @@ components:
         inside attachments", default `true`, enforced by the extraction job and
         by ingest; setting it `false` deletes every stored attachment text in the
         same transaction, and `true` queues the backfill again.
+        `archiveMarksRead` (default `true`) is "Mark as read when archiving": the
+        Mailroom clients' Archive verb also sets `$seen` in the same change when
+        it is on. The server does not apply it; Email/set is unchanged.
         DeskPreferences/set accepts only
         `update`; create and destroy are `forbidden` — the record cannot be
         created or removed, only changed.

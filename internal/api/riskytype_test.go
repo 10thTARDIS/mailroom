@@ -152,7 +152,7 @@ func TestSanitizeFilenameKeepsTheExtensionWhenTruncating(t *testing.T) {
 	}
 }
 
-// Either name makes a part risky; the reason comes from the sanitised one when
+// Either name makes a part risky; the reason comes from the sanitized one when
 // it is risky. The two names almost always agree, so the combining rule is tested
 // directly with names that disagree.
 func TestRiskyIfEitherNameIs(t *testing.T) {

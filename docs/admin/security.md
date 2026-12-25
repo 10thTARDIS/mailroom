@@ -172,11 +172,11 @@ unexportable); it carries an `X-Mailroom-Attachment-Scan` header. `deploy/clamd.
   docker compose -f deploy/compose.yml exec clamd clamdscan --reload     # if they differ
   ```
 
-- **A large archive has a long first sweep.** Attachments are re-checked 50 messages at a time with a
+- **A large archive has a long first re-check.** Attachments are re-checked 50 messages at a time with a
   30-second pause (about 1,000 chunks, eight hours or more, for 50,000 messages). Each chunk takes
-  at most two minutes and an interrupted sweep resumes. The job dispatcher is sequential, so a
+  at most two minutes and an interrupted re-check resumes. The job dispatcher is sequential, so a
   send can wait up to about two minutes behind a chunk. When importing an archive: import, let the
-  sweep finish, then rely on the instance to send. `attachment-report` shows the queue; `due now`
+  re-check finish, then rely on the instance to send. `attachment-report` shows the queue; `due now`
   reaching 0 is the signal.
 - **At cutover there is a trade-off.** Importing with `MAILROOM_CLAMD_SOCKET` unset leaves mail
   visible and `unscanned`, swept later. Importing with the scanner on can leave a file hit by a

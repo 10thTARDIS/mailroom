@@ -160,11 +160,11 @@ const (
 	// nothing has looked at this message yet. The tab classifier's workload,
 	// same population `mailroom-admin tabs` already names for the tab layer.
 	UnsortedNoLabelNoVerdict
-	// UnsortedLabelsFeedNothing: the message IS labelled, but none of its
+	// UnsortedLabelsFeedNothing: the message IS labeled, but none of its
 	// labels feeds an area. A mapping gap the operator closes with one edit to
 	// the plan, not a classifier workload — the opposite fix from the reason
 	// above, and the same split MessageTabMapping draws between "unlabelled"
-	// and "labelled but unmapped" (internal/store/category_tabs.go).
+	// and "labeled but unmapped" (internal/store/category_tabs.go).
 	UnsortedLabelsFeedNothing
 	// UnsortedTabFeedsNothing: the message has no labels, but its resolved tab
 	// is known and no area claims that tab — the plan needs one more area, or
@@ -225,7 +225,7 @@ type Resolution struct {
 //     f.Tab wins.
 //  3. Else "Needs sorting", and the THREE reasons above are chosen by
 //     whether the message carries labels at all — not by whether a
-//     non-feeding tab was also known. A labelled message that reaches this
+//     non-feeding tab was also known. A labeled message that reaches this
 //     branch has a label-plan gap; that fix (edit the plan) is more specific
 //     and more likely correct than blaming the tab, so it takes priority
 //     whenever hasLabels is true. This mirrors MessageTabMapping's own
@@ -298,7 +298,7 @@ type LineError struct {
 //
 //	# Everything that should read as "people", regardless of tab.
 //	Family = label:Family, label:Friends
-//	# Bulk retail, whether or not it was ever labelled.
+//	# Bulk retail, whether or not it was ever labeled.
 //	Shopping = tab:promotions, label:Deals
 //	# Leave social and forums as their own areas; updates falls through to
 //	# "needs sorting" until this plan gives it a home.

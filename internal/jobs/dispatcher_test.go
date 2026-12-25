@@ -174,7 +174,7 @@ func TestDispatcherLostLockDoesNotPanic(t *testing.T) {
 	q := &fakeQueue{batch: []store.Job{job}, completeR: false} // lock lost
 	d := quietDispatcher(q, &fakeMetrics{}, time.Unix(1000, 0))
 	d.Register("noop", func(context.Context, store.Job) error { return nil })
-	d.runOnce(context.Background()) // must not panic; simply logs
+	d.runOnce(context.Background()) // must not panic; logs
 }
 
 func TestDispatcherRunStopsOnCancel(t *testing.T) {
@@ -182,7 +182,7 @@ func TestDispatcherRunStopsOnCancel(t *testing.T) {
 	d := New(q, Config{Worker: "test", PollInterval: time.Hour,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // already cancelled
+	cancel() // already canceled
 	if err := d.Run(ctx); err != nil {
 		t.Errorf("Run returned %v, want nil on clean cancel", err)
 	}

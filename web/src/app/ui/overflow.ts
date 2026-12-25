@@ -43,8 +43,8 @@ export function fitCount(
 
 export interface CompactState {
   compact: boolean;
-  /** The width the labelled form was measured to need. Remembered because a compact
-   * row cannot say how wide the labelled one would be. */
+  /** The width the labeled form was measured to need. Remembered because a compact
+   * row cannot say how wide the labeled one would be. */
   fullNeeds: number;
 }
 

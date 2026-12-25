@@ -44,7 +44,7 @@ import "strings"
 // other users' mail and permits global priors built from PUBLIC data. Nothing
 // here came from anybody's mailbox: these are published product facts about
 // public companies, of the same kind as SpamAssassin's static ruleset. No
-// message content, no addresses, no behaviour.
+// message content, no addresses, no behavior.
 //
 // HOW IT IS MATCHED. On the DKIM d= domain and the Return-Path domain, never on
 // the From domain — the whole point is that From says who the mail is FROM while
@@ -69,7 +69,7 @@ import "strings"
 type ESPClass int
 
 const (
-	// ESPNone is "not recognised", which is the common case: DMARC alignment has
+	// ESPNone is "not recognized", which is the common case: DMARC alignment has
 	// made most bulk senders' infrastructure invisible (see the file header).
 	ESPNone ESPClass = iota
 	// ESPMarketing is infrastructure used predominantly for campaigns.
@@ -292,7 +292,7 @@ func DKIMDomains(signatures []string) []string {
 	return out
 }
 
-// ESPUnknown reports that the sending infrastructure was not recognised — used
+// ESPUnknown reports that the sending infrastructure was not recognized — used
 // by the admin report to surface table candidates from real mail.
 func ESPUnknown(f Facts) bool { return ESPClassOf(f) == ESPNone }
 

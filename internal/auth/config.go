@@ -37,7 +37,7 @@ const (
 // user, "offline_access" (without which current providers issue no refresh
 // token, which server-side sessions store for later silent renewal, ADR-048),
 // and "groups" so a group-driven role (e.g. an admin group) is decidable
-// at login. A provider that does not know "groups" simply omits it from the
+// at login. A provider that does not know "groups" omits it from the
 // grant (OAuth2 authorization servers ignore unsupported scopes); a provider
 // that does — Authentik, with a groups scope mapping — then emits the "groups"
 // claim in the ID token or on UserInfo, both of which CallbackHandler reads.
@@ -75,7 +75,7 @@ type Config struct {
 
 	// SigningKey is the HMAC-SHA256 key used to sign the login-state cookie.
 	// Required, at least MinSigningKeyLen bytes. Rotate by deploying a new
-	// key; in-flight logins simply fail verification and the user starts
+	// key; in-flight logins fail verification and the user starts
 	// again. Sessions are NOT signed (they are server-side records, ADR-048),
 	// so rotating the key no longer ends them.
 	SigningKey []byte

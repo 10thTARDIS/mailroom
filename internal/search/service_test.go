@@ -29,7 +29,7 @@ func (r *fakeResolver) AccountIDByName(_ context.Context, _ ulid.ULID, name stri
 }
 
 // serviceFixture wires an Indexer over a fake store and a fake resolver, with
-// three messages: one labelled + in an account, one plain, one in the trash.
+// three messages: one labeled + in an account, one plain, one in the trash.
 func serviceFixture(t *testing.T) (*Service, ulid.ULID, map[string]ulid.ULID) {
 	t.Helper()
 	ctx := context.Background()

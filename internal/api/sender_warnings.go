@@ -28,7 +28,7 @@ import (
 //
 //   - **No "external sender" marking.** A personal mailbox is a catch-all;
 //     almost none of the messages come from the user's own domains. Nearly 100% external is not a
-//     signal, it is a background colour.
+//     signal, it is a background color.
 //   - **No display-name impersonation.** "The name matches a contact but the
 //     address does not" fires on a few percent of the corpus and is legitimate every
 //     time — ESPs sending on a brand's behalf, which authenticate correctly
@@ -103,7 +103,7 @@ func authAffirmativelyPassed(a ml.AuthResults) bool {
 
 // domainOf takes the part after the last '@'. Deliberately not a full address
 // parser: this runs on `app.messages.from_address`, which the ingest path has
-// already parsed and normalised, so re-parsing here would be a second opinion
+// already parsed and normalized, so re-parsing here would be a second opinion
 // about what the sender's address is.
 func domainOf(addr string) string {
 	for i := len(addr) - 1; i >= 0; i-- {
@@ -135,5 +135,5 @@ func (a *API) resolveSenderIndex(ctx context.Context, userID ulid.ULID, props ma
 	}); mErr != nil {
 		return nil, mErr
 	}
-	return senderwarn.NewIndex(d.Own, d.Corresponded), nil
+	return senderwarn.NewIndex(d.Own, d.Known), nil
 }

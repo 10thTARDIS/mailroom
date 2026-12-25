@@ -66,7 +66,7 @@ var ErrRemoteAllowInvalid = errors.New("store: not a valid remote-content allow"
 // The refusals are the point. A value with a wildcard, a space, or a leading dot
 // is either an attempt at a blanket grant or a typo that would silently never
 // match; both are better as an error than as a row. `citext` already makes the
-// comparison case-insensitive, but normalising on the way in keeps the stored value
+// comparison case-insensitive, but normalizing on the way in keeps the stored value
 // the one the settings list will show, so a user reads back what they granted.
 func normalizeRemoteAllow(kind RemoteAllowKind, value string) (string, error) {
 	v := strings.ToLower(strings.TrimSpace(value))
@@ -245,7 +245,7 @@ func RemoteAllowsMatch(from string, allows []RemoteAllow) bool {
 // MatchingRemoteAllow returns the grant that allows this sender, or nil.
 //
 // Exact address before domain, matching the client's matchingRemoteAllow: the
-// more specific grant is the one a person would recognise as the reason.
+// more specific grant is the one a person would recognize as the reason.
 func MatchingRemoteAllow(from string, allows []RemoteAllow) *RemoteAllow {
 	addr := clientNormalizeAddress(from)
 	if addr == "" || len(allows) == 0 {

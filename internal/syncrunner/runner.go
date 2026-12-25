@@ -202,6 +202,9 @@ type PassSummary struct {
 	MessagesMuted   int
 	FlagUpdates     int
 	WritebackFailed int // accounts whose writeback drain errored (sync still ran)
+	// PausedForScanner counts accounts whose pass was paused because the malware
+	// scanner was unreachable (#403). They are NOT in Failed or Errors.
+	PausedForScanner int
 
 	// BodiesFetched and BodyBytesFetched aggregate mailsync.Summary's counters
 	// of the same name across every account this pass synced (#523): how many
@@ -258,6 +261,9 @@ type PassSummary struct {
 type schedule struct {
 	nextDue time.Time
 	backoff time.Duration
+	// scannerPaused: the account's last pass was paused by the malware scanner
+	// (#403), so the scanner watcher, not the backoff, decides when it retries.
+	scannerPaused bool
 }
 
 // Runner drives sync for one operator user.
@@ -278,6 +284,9 @@ type Runner struct {
 	progress    Progress
 	health      HealthRecorder
 	push        PushNotifier
+	// scanner, when set, is waited for before the first pass and watched after
+	// a scanner pause (scanner.go). nil leaves a pause on a plain interval retry.
+	scanner *scannerWatch
 
 	// disabledSink receives, once per pass, how many of the user's accounts
 	// have sync switched off (mailroom#435). Production points it at the
@@ -405,7 +414,7 @@ func WithDisabledAccountsSink(f func(userID ulid.ULID, n int)) Option {
 }
 
 // WithSyncLagSink installs the per-account sync-lag reporter (see lagSink).
-// Without it the loop runs identically and simply reports no lag.
+// Without it the loop runs identically and reports no lag.
 func WithSyncLagSink(f func(accountID ulid.ULID, seconds float64)) Option {
 	return func(r *Runner) { r.lagSink = f }
 }
@@ -438,7 +447,7 @@ func (r *Runner) reportSyncLag(accountID ulid.ULID, now time.Time) {
 }
 
 // WithPushNotifier installs the new-mail Web Push notifier (see PushNotifier).
-// Without it the loop runs identically and simply sends no pushes.
+// Without it the loop runs identically and sends no pushes.
 func WithPushNotifier(p PushNotifier) Option {
 	return func(r *Runner) { r.push = p }
 }
@@ -497,7 +506,7 @@ func WithIdleDialer(d func(ctx context.Context, cfg sync.Config) (sync.ReadSessi
 
 // WithIdleStateSink installs the per-account IDLE-connection-state reporter
 // (metrics.IdleConnState: 0 down / 1 connecting / 2 idling). Without it the
-// watcher runs identically and simply reports no state.
+// watcher runs identically and reports no state.
 func WithIdleStateSink(f func(accountID ulid.ULID, state float64)) Option {
 	return func(r *Runner) {
 		if f != nil {
@@ -579,6 +588,14 @@ func (r *Runner) Run(ctx context.Context, userID ulid.ULID) error {
 	r.log.Info("sync loop starting",
 		"base_interval", r.interval.String(), "max_backoff", r.maxBackoff.String(),
 		"scheduler_tick", tick.String(), "user_id", userID.String())
+
+	// Do not begin a pass that would ingest until the scanner answers (bounded):
+	// a stack restarted together would otherwise open with a pass that is
+	// certain to be refused (#403).
+	r.waitForScanner(ctx)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 
 	pass := 0
 	// Catch-up pass immediately on start: every account is newly-scheduled and
@@ -796,12 +813,12 @@ func (r *Runner) runScheduledPass(ctx context.Context, userID ulid.ULID, pass in
 		"concurrency", r.concurrency, "user_id", userID.String())
 
 	sum := r.dispatch(ctx, userID, pass, due, disabled, func(acct store.Account, syncErr error) {
-		// A cancelled pass is a shutdown, not an account failure: leave the
+		// A canceled pass is a shutdown, not an account failure: leave the
 		// schedule untouched so a restart does not inherit a spurious backoff.
 		if ctx.Err() != nil {
 			return
 		}
-		r.advanceSchedule(userID, acct, now, syncErr != nil)
+		r.advanceAfter(userID, acct, now, syncErr)
 	})
 	return sum, ctx.Err()
 }
@@ -827,7 +844,7 @@ func (r *Runner) dispatch(ctx context.Context, userID ulid.ULID, pass int, accts
 dispatch:
 	for i := range accts {
 		acct := accts[i]
-		// Acquire a slot, or stop dispatching if the pass is being cancelled.
+		// Acquire a slot, or stop dispatching if the pass is being canceled.
 		select {
 		case <-ctx.Done():
 			break dispatch
@@ -857,7 +874,7 @@ dispatch:
 		return sum
 	}
 	r.log.Info("sync pass complete",
-		"pass", pass, "accounts", sum.Accounts, "disabled", sum.Disabled, "synced", sum.Synced, "failed", sum.Failed,
+		"pass", pass, "accounts", sum.Accounts, "disabled", sum.Disabled, "synced", sum.Synced, "failed", sum.Failed, "paused_for_scanner", sum.PausedForScanner,
 		"messages", sum.MessagesIngested, "messages_muted", sum.MessagesMuted, "flag_updates", sum.FlagUpdates,
 		"provenance_reaped", sum.ProvenanceReaped, "messages_vanished", sum.MessagesVanished,
 		"mailboxes_observed", sum.MailboxesObserved, "mailboxes_deferred", sum.MailboxesDeferred,
@@ -960,6 +977,7 @@ func (r *Runner) advanceSchedule(userID ulid.ULID, acct store.Account, now time.
 		return // account was pruned mid-pass (disabled/deleted); nothing to advance
 	}
 
+	s.scannerPaused = false
 	if !failed {
 		s.backoff = 0
 		s.nextDue = now.Add(eff)
@@ -1027,6 +1045,7 @@ func (r *Runner) syncAccount(ctx context.Context, userID ulid.ULID, acct store.A
 	// How stale this account had become before this pass began. Sampled here
 	// rather than at success, where the lag is zero by definition.
 	r.reportSyncLag(acct.ID, time.Now())
+	epoch := r.scannerEpoch() // before the pass, so a recovery during it is noticed
 	req, err := r.prepare(ctx, userID, acct)
 	if err != nil {
 		err = fmt.Errorf("prepare: %w", err)
@@ -1058,6 +1077,13 @@ func (r *Runner) syncAccount(ctx context.Context, userID ulid.ULID, acct store.A
 		summary, err = r.syncer.SyncAccount(ctx, req)
 	}
 	if err != nil {
+		if isScannerPause(err) {
+			// A condition of the scanner, not of the account (#403): no failure
+			// count, no backoff growth; the watcher wakes the account.
+			r.noteScannerDown(ctx)
+			r.recordScannerPause(ctx, mu, sum, userID, acct, pass, err)
+			return &scannerPaused{err: err, epoch: epoch}
+		}
 		r.recordFailure(ctx, mu, sum, userID, acct, pass, err)
 		return err
 	}
@@ -1189,7 +1215,7 @@ func (r *Runner) recordFailure(ctx context.Context, mu *stdsync.Mutex, sum *Pass
 // telemetry (mailroom#43). It is FAIL-SOFT by contract: any error is logged and
 // swallowed, because a telemetry write must never fail — or mask — the real sync
 // outcome the caller already recorded. It is a no-op when no recorder is
-// installed (the unit-test configuration) and is skipped on a cancelled pass, so
+// installed (the unit-test configuration) and is skipped on a canceled pass, so
 // a shutdown is never mis-recorded as an account-health failure.
 func (r *Runner) recordHealth(ctx context.Context, userID ulid.ULID, acct store.Account, pass int, syncErr error) {
 	if r.health == nil || ctx.Err() != nil {
@@ -1232,7 +1258,7 @@ func pushCount(summary mailsync.Summary) int {
 // notifyPush fires the new-mail Web Push for one account. It is FAIL-SOFT by
 // contract, exactly like recordHealth: any error is logged and swallowed, because
 // a push must never fail — or mask — the sync outcome already recorded. It is a
-// no-op when no notifier is installed and is skipped on a cancelled pass.
+// no-op when no notifier is installed and is skipped on a canceled pass.
 func (r *Runner) notifyPush(ctx context.Context, userID ulid.ULID, acct store.Account, pass, newMessages int, ids []ulid.ULID) {
 	if r.push == nil || ctx.Err() != nil {
 		return

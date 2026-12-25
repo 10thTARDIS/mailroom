@@ -29,6 +29,8 @@ export type BlobId = string;
 export const CAP_CORE = "urn:ietf:params:jmap:core";
 export const CAP_MAIL = "urn:ietf:params:jmap:mail";
 export const CAP_SUBMISSION = "urn:ietf:params:jmap:submission";
+/** RFC 9007 read receipts: MDN/send, MDN/parse. Mailroom sends one only when asked. */
+export const CAP_MDN = "urn:ietf:params:jmap:mdn";
 export const CAP_LABELS = "urn:mailroom:labels";
 export const CAP_COMPOSE = "urn:mailroom:compose";
 export const CAP_SEARCH = "urn:mailroom:search";
@@ -50,7 +52,7 @@ export const CAP_TRIAGE = "urn:mailroom:triage";
 export const CAP_RULES = "urn:mailroom:rules";
 /** Remembered per-sender "show remote content" decisions (#202, spec §11):
  * RemoteAllow/get|changes|set. Its own capability because remote-content policy is
- * not mail data — and a client that does not declare it simply cannot read or write
+ * not mail data — and a client that does not declare it cannot read or write
  * the list, which fails safe: it then blocks remote content and asks every time. */
 export const CAP_REMOTE_CONTENT = "urn:mailroom:remotecontent";
 /** Saved signatures and templates (#56): ComposeSnippet/get|changes|set. */
@@ -456,7 +458,7 @@ export interface SuppressedRefusal {
   count: number;
 }
 
-/** A held send's attachments, as the server summarised them. */
+/** A held send's attachments, as the server summarized them. */
 export interface PendingAttachments {
   count: number;
   names: string[];
@@ -688,6 +690,7 @@ export const MAILROOM_USING: readonly string[] = [
   CAP_CORE,
   CAP_MAIL,
   CAP_SUBMISSION,
+  CAP_MDN,
   CAP_LABELS,
   CAP_COMPOSE,
   CAP_SEARCH,
@@ -734,9 +737,9 @@ export interface Account {
   writebackEnabled: boolean;
   /**
    * The user-chosen tint for this account's dot (#374), as `#RRGGBB`, or null for
-   * "no colour — use the ordinal tone".
+   * "no color — use the ordinal tone".
    *
-   * ⚠ ONE STRING FOR BOTH THEMES. Every other colour in this app is a token that
+   * ⚠ ONE STRING FOR BOTH THEMES. Every other color in this app is a token that
    * resolves per theme (tokens.css); this one is stored, so whatever is picked is
    * the same hex on light and on dark. The picker's presets are chosen with that
    * in mind (ui/settings/accountColor.ts).
@@ -841,7 +844,7 @@ export interface GetArgs {
   ids?: Id[] | null;
   properties?: string[] | null;
   /**
-   * RFC 8621 §4.2's body-value arguments, honoured by `Email/get` only.
+   * RFC 8621 §4.2's body-value arguments, honored by `Email/get` only.
    *
    * They are on the shared shape rather than an Email-specific one because
    * `Email/get` is the only `/get` in this API with body parts at all, and the
@@ -853,6 +856,36 @@ export interface GetArgs {
   fetchTextBodyValues?: boolean;
   fetchHTMLBodyValues?: boolean;
   maxBodyValueBytes?: number;
+  /**
+   * urn:mailroom:linkwarnings (ADR-063): ask the server to rewrite the HTML
+   * anchors that carry a `warn` finding to `/go/<emailId>/<partId>/<n>`, the
+   * warning page. Off by default; honored by `Email/get` only, and a server
+   * with no signal set to warn returns the same HTML with or without it. Only
+   * the reading pane names it: every other reader wants the real hrefs.
+   */
+  guardLinks?: boolean;
+}
+
+/** One signal that fired on a link (urn:mailroom:linkwarnings). `signal` is
+ * open-ended: a client must tolerate names it does not know. */
+export interface LinkFinding {
+  signal: string;
+  strength: "warn" | "annotate";
+}
+
+/** One http(s) link of a body part, with what Mailroom found about it. `href`
+ * is the real destination; `host` is the host as a reader sees it (`xn--`
+ * labels decoded). */
+export interface LinkEntry {
+  partId: string;
+  type: string;
+  index: number;
+  href: string;
+  host: string;
+  /** The registrable domain by the public suffix list (ASCII form); "" for an
+   * IP literal. Older servers omit it. */
+  domain?: string;
+  findings: LinkFinding[];
 }
 
 export interface GetResult<T> {
@@ -1518,10 +1551,10 @@ export interface PriorityReason {
  *
  * Not a weak label. Nothing here affects keywords, mailboxes, or what any other
  * client sees — it is a question waiting for a person, and answering it goes
- * through Email/set like any other labelling.
+ * through Email/set like any other labeling.
  *
  * Only the id travels: labels are part of the ordinary sync, so the client
- * already holds every name and colour, and a second copy would disagree with the
+ * already holds every name and color, and a second copy would disagree with the
  * first the moment one is renamed.
  */
 /**
@@ -1738,6 +1771,29 @@ export type CannotReplyReason =
   | "noUid"
   | "notAddressedToYou";
 
+/** Email.receiptRequest: an incoming message's request for a read receipt. */
+export interface ReceiptRequest {
+  address: string | null;
+  name: string | null;
+  answerable: boolean;
+  /** Why it must not be offered: multipleAddresses, invalidAddress,
+   * returnPathMismatch, isReport, junk, trashed, ownMessage or answered. */
+  problem: string | null;
+}
+
+/** One entry of Email.receipts: an answer that came back to a sent message. */
+export interface Receipt {
+  recipient: string;
+  /** True only when the answer came from an authenticated address the message
+   * was sent to. False is somebody's CLAIM, and is shown as one. */
+  verified: boolean;
+  type: "displayed" | "dispatched" | "processed" | "deleted" | "denied" | "failed";
+  actionMode: string | null;
+  reportedAt: string;
+  emailId: Id | null;
+  blobId: BlobId | null;
+}
+
 /** Email.calendarInvite (urn:mailroom:calendar, #725). Either a `problem`
  * (the calendar was there and could not be read — never confused with "no
  * calendar", which is null) or the invitation. */
@@ -1765,7 +1821,7 @@ export interface CalendarInvite {
   recurrenceId?: CalendarTime | null;
   cancelled?: boolean;
   /** Whether THIS message is authenticated as coming from the person it speaks
-   * for (the organiser; for a REPLY, the attendee) — From matches and a
+   * for (the organizer; for a REPLY, the attendee) — From matches and a
    * trusted, aligned DMARC pass. An unverified cancellation, update or reply
    * still shows its own card, marked, and changes no other card. */
   verified?: boolean;
@@ -1773,7 +1829,7 @@ export interface CalendarInvite {
   newerEmailId?: Id | null;
   updatesEmailId?: Id | null;
   /** The user's own current answer to this event, or null. Undo Send takes it
-   * back (the server excludes a cancelled submission). */
+   * back (the server excludes a canceled submission). */
   response?: {
     partstat: "ACCEPTED" | "TENTATIVE" | "DECLINED";
     sequence: number;
@@ -1795,7 +1851,7 @@ export interface Email {
    * EVERY label on the message, mirrored and local-only alike. A mirrored label
    * is also in `keywords` as its atom; a LOCAL-ONLY label — every area's own
    * label — has no atom and is visible only here. Settable with the patch form
-   * `labelIds/<id>`. Optional so an older server simply reads as "unknown". */
+   * `labelIds/<id>`. Optional so an older server reads as "unknown". */
   labelIds?: Record<Id, true>;
   size: number;
   receivedAt: string;
@@ -1816,7 +1872,7 @@ export interface Email {
    * WHEN it was pinned. The timestamp is what lets a pinned-first ordering be
    * stable rather than arbitrary; a client that only wants the boolean can
    * ignore it. Optional so an older server (or a response that did not request
-   * them) simply reads as unpinned. */
+   * them) reads as unpinned. */
   isPinned?: boolean;
   pinnedAt?: string | null;
   /** Mailroom extension (urn:mailroom:organize, spec §6): when this message
@@ -1892,6 +1948,9 @@ export interface Email {
    * core/senderWarnings.ts — away from the JSX, under test, for the same reason
    * senderAuthNotice does. Body-only: absent from the list-view property set. */
   senderWarnings?: SenderWarningRaw[] | null;
+  /** urn:mailroom:linkwarnings: the message's http(s) links with their findings,
+   * `null` when the stored bytes could not be read. Only when asked for. */
+  linkFindings?: LinkEntry[] | null;
   /** urn:mailroom:pgp (#47 6b, ADR-037): the stored message is RFC 3156
    * PGP/MIME encrypted. Body-only. */
   encrypted?: boolean;
@@ -1917,6 +1976,17 @@ export interface Email {
    * cancellation or reply this message carries, parsed on the server; null when
    * it carries no calendar. Body-only: the card is in the reading pane. */
   calendarInvite?: CalendarInvite | null;
+  /** Mailroom extension (urn:mailroom:compose, RFC 8098): the read receipt this
+   * message asks for, or null when it asks for none (or is the user's own).
+   * `answerable` false means it must not be offered (`problem` says why). */
+  receiptRequest?: ReceiptRequest | null;
+  /** urn:mailroom:compose (#456): the original a draft quotes, or null. Asked for with
+   * the body, so a resumed reply or forward finds its original. */
+  quoteOf?: { emailId: Id; kind: "reply" | "forward" } | null;
+  /** Mailroom extension (urn:mailroom:compose): for a message the user sent, the
+   * receipts that came back, newest first. Only a `verified` one may be shown as
+   * fact; the rest are claims. */
+  receipts?: Receipt[];
   /** Mailroom extension (urn:mailroom:rules, #169): the classifier's open
    * questions about this message, or null when it has none — which is the
    * overwhelming majority of mail. Read-only; the way to answer is to apply a
@@ -2048,6 +2118,14 @@ export const EMAIL_LIST_PROPERTIES = [
   // row scrolled past.
   "isImportant",
   "priorityScore",
+  // urn:mailroom:desk (#464): the user's own placement relative to the line.
+  // In the LIST set since 2.1.0 (it was body-only): the Important / Not
+  // important verbs act on SELECTED rows, and a row's side is the user's
+  // placement first, then the score against the user's line (ui/importantVerb
+  // importanceSide). Without it a list row could not tell that Not important
+  // had already been applied, and its local override had nothing to retire
+  // against. One batched query per Email/get (api/line_side_email.go).
+  "lineSide",
   // urn:mailroom:rules (#176). In the LIST set, unlike priorityReasons, for two
   // reasons. The needs-a-category view is a list view whose every row is about
   // its suggestions — the label being offered and how sure the model is are the
@@ -2063,7 +2141,7 @@ export const EMAIL_LIST_PROPERTIES = [
   // and ages its rows by it: "waiting since" is the strip's whole content, and
   // it groups by how long each item has waited. Falling back to receivedAt would
   // age a message by when it arrived rather than by when the user picked it up,
-  // which for anything flagged out of an old thread is simply a different
+  // which for anything flagged out of an old thread is a different
   // number. Cheap: one nullable timestamp column on the message row.
   "flaggedAt",
   // urn:mailroom:desk (#446): "archived in Mailroom" — day-one setup took this
@@ -2126,16 +2204,17 @@ export const EMAIL_BODY_PROPERTIES = [
   "area",
   // urn:mailroom:desk (#714): who put it in that area, for the same chip.
   "areaProvenance",
-  // urn:mailroom:desk (#464): the user's own placement relative to the line,
-  // when they made one. Body-only for the same reason as `area` — the only
-  // surface that says "you placed this yourself" is the reading pane, and
-  // the desk's lists already know a message's effective side from the query
-  // that returned it (`onSurface`) without asking per message.
-  "lineSide",
   // urn:mailroom:calendar (#725): the invitation card. Body-only — it costs a
   // calendar-part search of the blob loadBodies already parsed, and only the
   // reading pane shows it.
   "calendarInvite",
+  // urn:mailroom:compose (RFC 8098): an incoming read-receipt request, and the
+  // receipts that came back for mail the user sent. Body-only: only the reading
+  // pane shows either. Reading them sends nothing.
+  "receiptRequest",
+  "receipts",
+  // urn:mailroom:compose (#456): the original a draft quotes, for resuming it.
+  "quoteOf",
   "sender",
   "to",
   "cc",
@@ -2342,7 +2421,7 @@ export interface DeskPreferences {
    * tests for `null` exactly. The server always sends the property (migration
    * 00050 backfilled every login that already had preferences), so `null` means
    * "this login has not been through setup". `undefined` can only come from a
-   * server that predates #446, where the correct behaviour is to leave the user
+   * server that predates #446, where the correct behavior is to leave the user
    * on their desk rather than open a wizard against a server with no `Setup/*`
    * at all — fail closed.
    *
@@ -2363,6 +2442,13 @@ export interface DeskPreferences {
    * because a server before this feature does not send it; absent reads as "not
    * available", never as on. */
   attachmentSearchEnabled?: boolean;
+  /** "MARK AS READ WHEN ARCHIVING" (#393), default TRUE: the clients' Archive
+   * verb also sets `$seen` in the same change. A property of the CLIENT verb
+   * only: the server's Email/set does not read it, so an API client that moves
+   * a message into Archive gets exactly the move it asked for. Optional because
+   * a server before this setting does not send it; absent reads as on (the
+   * default), which is also what the server would have said. */
+  archiveMarksRead?: boolean;
   /** QUIET HOURS (#59), per login and server-enforced: while in force only VIP
    * pushes go through (and only with `allowVip`). Optional for a server before
    * #59 — absent means the setting does not exist there. */
@@ -2428,7 +2514,7 @@ export interface QuietHours {
  * about density without fighting over one record.
  *
  * ⚠ THE THREE ROWS ALWAYS EXIST, AND A CLIENT NEVER CREATES ONE.
- * `ClientPreferences/get` MATERIALISES all three families before it answers
+ * `ClientPreferences/get` MATERIALIZES all three families before it answers
  * (clientPreferencesGet calls GetClientPreferences per family, which inserts on
  * first contact and appends the `created` change row), and
  * `clientPreferencesSet` REFUSES `create` outright — "the client families are a
@@ -2590,7 +2676,7 @@ export interface SetupFolderCounts {
  * What applying a plan would write — PER FOLDER as well as in total, which is
  * the whole point (CLAUDE.md): one number cannot tell "this plan does nothing
  * because the window covers everything" from "this plan does nothing because
- * everything is already labelled".
+ * everything is already labeled".
  */
 export interface SetupCounts {
   labels: number;
@@ -2832,7 +2918,7 @@ export interface RuleScope {
   matched: number;
   /** Matched mail still carrying the label — what the rule gets right. */
   keeps: number;
-  /** Correctly labelled mail a proposal would stop matching: the PRICE of
+  /** Correctly labeled mail a proposal would stop matching: the PRICE of
    * tightening. Always 0 for the current rule, by construction. */
   drops: number;
   /** Matched mail the user corrected. The current rule's is why you are here; a
@@ -2861,7 +2947,7 @@ export interface TightenedRule extends RuleScope {
  * arrived.
  *
  * `changed` is the number to show, not `matched`: matched includes mail that
- * already carried everything the rule applies, and reporting that as "labelled
+ * already carried everything the rule applies, and reporting that as "labeled
  * 47" would claim work that did not happen.
  */
 export interface RuleApplyResult {
@@ -2978,12 +3064,12 @@ export interface RulePreviewSample {
   receivedAt: string;
 }
 
-/** One rule Rule/induce proposes from what the user has labelled (#168). */
+/** One rule Rule/induce proposes from what the user has labeled (#168). */
 export interface InducedRule {
   conditions: RuleCondition;
   /** Everything it matches in the scanned window. */
   matched: number;
-  /** How many of the labelled examples that includes. */
+  /** How many of the labeled examples that includes. */
   covers: number;
   /** The rest — mail this rule would NEWLY label. This is the number that
    * matters: it is what the user has not already agreed to. */
@@ -2994,7 +3080,7 @@ export interface InducedRule {
   conflicts: number;
   conflictLabels: string[];
   /** Examples drawn from the COLLATERAL — what else this rule catches. Showing
-   * the labelled examples back would confirm only what is guaranteed. */
+   * the labeled examples back would confirm only what is guaranteed. */
   samples: RulePreviewSample[];
 }
 
@@ -3202,7 +3288,7 @@ export interface EmailSubmission {
    * generic "send failed" would have left the operator with no way to know the
    * cause was the From address rather than the recipient, the network, or us.
    *
-   * The server has always sent this; the client simply never declared it, which
+   * The server has always sent this; the client never declared it, which
    * is why the reason was unreachable even though it was on the wire.
    */
   deliveryStatus?: Record<
@@ -3220,7 +3306,7 @@ export interface EmailSubmission {
    * answer to "what do I change".
    *
    * Like `deliveryStatus` above, the server has always sent this and the client
-   * simply never declared it.
+   * never declared it.
    */
   envelope?: { mailFrom?: { email?: string }; rcptTo?: { email?: string }[] };
   /**
@@ -3545,6 +3631,21 @@ export interface EmailCreate {
   bodyValues?: Record<string, { value: string }>;
   textBody?: { partId: string; type: string }[];
   htmlBody?: { partId: string; type: string }[];
+  /** urn:mailroom:compose: ask recipients for a read receipt (RFC 8098). */
+  requestReceipt?: boolean;
+  /** urn:mailroom:compose (#456): the server builds the quoted original. */
+  quoteOf?: QuoteOfInput;
+}
+
+/** `quoteOf` on a draft create: the message a reply or forward is about, and the
+ * attribution text (one string per line, in the user's language). */
+export interface QuoteOfInput {
+  emailId: Id;
+  kind: "reply" | "forward";
+  attribution?: string[];
+  /** The user's explicit choice to send the original as plain text when it could
+   * not be sent exactly as it arrived. */
+  acceptPlain?: boolean;
 }
 
 export interface SubmissionCreate {

@@ -312,7 +312,7 @@ const (
 	reasonSchemeRefused   = "scheme_refused"     // guard refused the URL scheme
 	reasonTooManyRedirect = "too_many_redirects" // redirect chain over the hop limit
 	reasonUpstreamTimeout = "upstream_timeout"   // fetch deadline exceeded
-	reasonCancelled       = "client_cancelled"   // the reader's request was cancelled
+	reasonCancelled       = "client_cancelled"   // the reader's request was canceled
 	reasonUpstreamError   = "upstream_error"     // any other network failure
 	reasonUpstreamStatus  = "upstream_status"    // sender answered non-2xx
 	reasonContentType     = "content_type"       // type not on the allowlist (415)
@@ -326,7 +326,7 @@ const (
 )
 
 // ProxyRefusalReasons lists every reason label above, so a metrics sink can
-// export each one at zero from boot. A labelled counter is otherwise absent
+// export each one at zero from boot. A labeled counter is otherwise absent
 // until its first increment, and an absent series reads the same as a proxy
 // that was never wired: "no refusals" and "not measured" must look different.
 // TestProxyRefusalReasonsListsEveryConstant keeps this list complete.
@@ -410,7 +410,7 @@ var hostLoggedReasons = map[string]bool{
 // can put the recipient's token in a subdomain label
 // (`u-8f3a91.img.tracker.example`), and the full hostname would copy it into
 // the log just as the path would. The registrable domain names the sender's
-// organisation, which is what an operator needs, and cannot carry a token.
+// organization, which is what an operator needs, and cannot carry a token.
 //
 // Under a PRIVATE-section suffix (github.io, workers.dev, a cloud provider's
 // bucket domain) eTLD+1 is a customer's own label — `token.github.io` — so the
@@ -601,7 +601,7 @@ func (a *API) serveProxy(w http.ResponseWriter, r *http.Request, userID ulid.ULI
 	// the reader. The image is already fetched; refusing to serve it because the
 	// cache write failed would turn a storage problem into a broken picture. The
 	// cost of a failed write is one extra fetch next time, which is the old
-	// behaviour, not a new failure.
+	// behavior, not a new failure.
 	//
 	// The body is already capped by internal/egress; a read past the cap ends the
 	// response mid-image, which the browser renders as a broken image.
@@ -744,7 +744,7 @@ func (p *imageProxy) openProxyImage(ctx context.Context, target string) (*http.R
 	// all, and refusing those left a broken image for a picture that was fine.
 	// The label is not consulted to accept; the first bytes must sniff as an
 	// allowed raster type, and the SNIFFED type is what is served. SVG, HTML
-	// labelled image/png and an empty body never sniff, so they are still
+	// labeled image/png and an empty body never sniff, so they are still
 	// refused, whatever they say they are.
 	br := bufio.NewReaderSize(resp.Body, 512)
 	head, perr := br.Peek(512)
@@ -786,7 +786,7 @@ func bodyFailureReason(err error) string {
 
 // fetchFailureReason names why Do failed. Order matters: the guard's sentinels
 // are tested first because they are the evidence the guard works at all, and a
-// cancelled reader is tested before a timeout so a navigated-away page is not
+// canceled reader is tested before a timeout so a navigated-away page is not
 // counted as a slow sender.
 func fetchFailureReason(ctx context.Context, err error) string {
 	switch {
@@ -834,7 +834,7 @@ func loggableMediaType(declared string) string {
 }
 
 // resolveProxyTarget answers "may this user cause a fetch of this image, and
-// what is its URL". It is the whole authorisation decision.
+// what is its URL". It is the whole authorization decision.
 //
 // It returns the URL, or "" and a refusal reason (one of the resolve_* labels).
 // The reason is for the operator's counters and never leaves the server.
@@ -850,7 +850,7 @@ func (a *API) resolveProxyTarget(
 	)
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		var e error
-		// RLS scopes this: another user's message id is simply not found, which
+		// RLS scopes this: another user's message id is not found, which
 		// is the right answer rather than a check to remember.
 		if ref, e = tx.MessageAuthRefByID(ctx, messageID); e != nil {
 			return e
@@ -948,7 +948,7 @@ const DefaultProxyPerMessage = defaultProxyPerMessage
 
 // normalizeProxyTarget is the ONE place an empty scheme is read as https (#26).
 // A protocol-relative reference (//host/x.png) is ordinary in mail and the
-// sanitiser already classes it as remote, but it reached egress with no scheme
+// sanitizer already classes it as remote, but it reached egress with no scheme
 // and was refused 403. Only the exact "//" prefix is promoted: javascript:,
 // data: and every other scheme still reach egress unchanged and are refused by
 // its scheme rule, and a relative path is left alone.
@@ -1059,7 +1059,7 @@ func proxyURLHash(rawURL string) []byte {
 // did.
 //
 // ⚠ A CACHE FAILURE IS A MISS, NEVER AN ERROR TO THE READER. Every failure here
-// falls through to the ordinary fetch, which is the behaviour without a cache at
+// falls through to the ordinary fetch, which is the behavior without a cache at
 // all. The one thing it must never do is serve something it is not sure about.
 func (a *API) serveProxyCacheHit(w http.ResponseWriter, r *http.Request, userID ulid.ULID, target string) bool {
 	if !a.proxy.cacheEnabled() || a.blobs == nil {
@@ -1104,7 +1104,7 @@ func (a *API) serveProxyCacheHit(w http.ResponseWriter, r *http.Request, userID 
 //
 // ⚠ THE OPEN PATH IGNORES THE ERROR, deliberately: the reader has already been
 // served. A cache write that fails costs one extra fetch next time, which is
-// the pre-cache behaviour — turning it into a visible failure would make a
+// the pre-cache behavior — turning it into a visible failure would make a
 // storage problem look like a broken picture. The prefetch returns it, so the
 // job retries.
 //

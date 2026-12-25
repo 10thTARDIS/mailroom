@@ -99,6 +99,44 @@ var (
 // can map it without importing the store's error directly.
 var ErrNotVerified = store.ErrFromNotVerified
 
+// ErrQuoteNeedsPlainConsent is returned by PlanSubmit for a draft whose quoted
+// original could not be sent exactly as it arrived and was quoted as plain text
+// (QuoteOfPlain), which the user has not accepted (#456). A reply or forward must
+// never alter the original on its own, so nothing is sent until they choose.
+var ErrQuoteNeedsPlainConsent = errors.New("compose: the original can't be sent exactly as it arrived")
+
+// Values after "<emailId> <kind>" in QuoteOfHeader: the original was quoted as
+// escaped plain text because it could not be sent as HTML exactly. "plain" is
+// unaccepted; "plain-accepted" is the user's explicit choice.
+const (
+	QuoteOfPlain         = "plain"
+	QuoteOfPlainAccepted = "plain-accepted"
+)
+
+// QuotePlainValue is the QuoteOfHeader suffix for a plain-text fallback.
+func QuotePlainValue(accepted bool) string {
+	if accepted {
+		return QuoteOfPlainAccepted
+	}
+	return QuoteOfPlain
+}
+
+// QuoteNeedsConsent reports whether a stored draft quotes its original as plain
+// text and the user has not accepted that.
+func QuoteNeedsConsent(raw []byte) bool {
+	fields, _ := mime.SplitHeaderFields(raw, 1<<20)
+	for _, f := range fields {
+		if !strings.EqualFold(f.Name, QuoteOfHeader) {
+			continue
+		}
+		parts := strings.Fields(f.Raw)
+		if len(parts) >= 3 && parts[2] == QuoteOfPlain {
+			return true
+		}
+	}
+	return false
+}
+
 // ErrNotADraft is returned when a submission targets a message that is not a
 // draft. Sending an arbitrary message out of the archive is not a send — it is
 // a resend, and it is not what any client means by EmailSubmission/set.
@@ -170,6 +208,10 @@ type DraftRequest struct {
 	// and TestJMAPDraftPathNeverKeepsTheMessageID keeps it that way.
 	KeepMessageID string
 
+	// QuoteOf is the "<emailId> <kind>" a reply or forward draft quotes (#456),
+	// stored in the draft's QuoteOfHeader field.
+	QuoteOf string
+
 	// Attachments are the parts to attach, already RESOLVED to their bytes by
 	// the caller (internal/api resolves each JMAP blobId to bytes it has proven
 	// the user owns — this package never sees a blobId and can therefore never
@@ -181,6 +223,12 @@ type DraftRequest struct {
 	// cannot, so a client can never put a text/calendar part of its own
 	// choosing into a message through it.
 	Calendar *CalendarPart
+
+	// RequestReceipt asks recipients for a read receipt (see Draft.RequestReceipt).
+	RequestReceipt bool
+	// Receipt makes the draft an MDN (see Draft.Receipt). Only the
+	// receipt-sending path sets it.
+	Receipt *ReceiptPart
 }
 
 // DraftResult reports what a saved draft became.
@@ -292,6 +340,10 @@ func (c *Composer) SaveDraft(ctx context.Context, tx *store.UserTx, userID ulid.
 		MessageID:   req.KeepMessageID,
 		Attachments: req.Attachments,
 		Calendar:    req.Calendar,
+		Receipt:     req.Receipt,
+		QuoteOf:     req.QuoteOf,
+
+		RequestReceipt: req.RequestReceipt,
 	})
 	if err != nil {
 		return DraftResult{}, err
@@ -595,6 +647,11 @@ func (c *Composer) PlanSubmit(ctx context.Context, tx *store.UserTx, userID ulid
 	if env.From == "" {
 		return PlannedSubmit{}, errors.New("compose: the message has no From address")
 	}
+	// ⚠ NO SILENT ALTERATION ON SEND (#456): a draft that quotes its original as
+	// plain text, which the user has not accepted, is not sent.
+	if QuoteNeedsConsent(raw) {
+		return PlannedSubmit{}, ErrQuoteNeedsPlainConsent
+	}
 
 	si, err := tx.ResolveSendIdentity(ctx, env.From)
 	if err != nil {
@@ -785,7 +842,7 @@ func (c *Composer) SubmitPlanned(ctx context.Context, tx *store.UserTx, userID u
 // ⚠ The original plan classified signing errors into requeue-vs-fail inside
 // SendWorker. That split does not apply here and is NOT implemented as dead
 // code: at this point there is no claim, no reserved quota and no submission
-// row, so there is nothing to requeue or release. A failure simply aborts the
+// row, so there is nothing to requeue or release. A failure aborts the
 // caller's transaction, the submission is never created, and the client is told
 // the send did not happen — which is the honest answer and the one that leaves
 // nothing half-done.
@@ -988,7 +1045,7 @@ func (c *Composer) prepareOutbound(ctx context.Context, tx *store.UserTx, userID
 // reclaimBlobFiles deletes the on-disk bytes of blobs whose app.blobs row a store
 // call just removed. It MUST run inside the transaction that removed the rows:
 // the row delete is invisible to a concurrent ingest until commit, so the
-// "not found by content hash" window a byte-identical re-ingest needs in order to
+// "not found by content hash" window a byte-identical re-ingest needs to
 // re-Put these bytes opens only AFTER the file is gone (store.HardDeleteMessage
 // has the full proof). An error aborts the caller's transaction, so the failure
 // mode is "nothing was destroyed, retry", never a row that outlives its bytes.
@@ -1298,7 +1355,7 @@ func prependHeader(raw []byte, name, value string) []byte {
 func (p PlannedSubmit) Recipients() []string { return append([]string(nil), p.rcpt...) }
 
 // HeaderRecipients are the To, Cc and Bcc header addresses of the planned
-// bytes, normalised, for a person approving a held send (#49 review). The
+// bytes, normalized, for a person approving a held send (#49 review). The
 // envelope (Recipients) is who actually receives it; these say how each was
 // addressed.
 func (p PlannedSubmit) HeaderRecipients() (to, cc, bcc []string) {
@@ -1323,7 +1380,7 @@ func (p PlannedSubmit) HeaderRecipients() (to, cc, bcc []string) {
 func (p PlannedSubmit) SendAt() time.Time { return p.req.SendAt }
 
 // ErrUnlistableAttachments means the planned bytes carry a part this listing
-// cannot account for, so they cannot be summarised honestly.
+// cannot account for, so they cannot be summarized honestly.
 var ErrUnlistableAttachments = errors.New("compose: the message carries a part whose attachments cannot be listed")
 
 // Attachments lists everything this send would transmit beyond the
@@ -1334,7 +1391,7 @@ var ErrUnlistableAttachments = errors.New("compose: the message carries a part w
 // ⚠ IT DOES NOT ASK WHICH PARTS "LOOK LIKE" ATTACHMENTS. The display
 // classification (attachproj.Rows, mime.IsAttachmentLeaf) leaves inline and
 // text parts out, so a blob attached as text/plain, inline, with a Content-ID
-// would be summarised as "no attachments" while it still went out. This
+// would be summarized as "no attachments" while it still went out. This
 // works from the shape Build writes instead: with attachments the message is
 // multipart/mixed, the FIRST child is the body and EVERY later child is one
 // attachment, whatever its type or disposition. Inside the body only bare

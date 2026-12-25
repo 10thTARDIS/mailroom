@@ -1,79 +1,104 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
-# The desk and areas
+# The Inbox and areas
 
-How Mailroom arranges your inbox so that what needs you comes first.
+Mailroom sorts your Inbox into areas and puts the Important mail in each area first.
 
-**On this page:** [The desk](#the-desk) · [Areas](#areas) · [The line](#move-the-line) · [Drawers](#drawers) · [The in-tray](#the-in-tray) · [Follow-ups](#follow-ups) · [Day-one setup](#day-one-setup)
+**On this page:** [The Inbox](#the-inbox) · [Areas](#areas) · [The line](#move-the-line) · [Drawers](#drawers) · [Starred](#starred) · [Follow-ups](#follow-ups) · [Day-one setup](#day-one-setup)
 
-## The desk
+## The Inbox
 
-The desk is your inbox, arranged by area. Along the top is a row of tabs: **All**, then one tab for each area, in the same order as the sidebar. Each tab shows how many messages in it need you, and an area with nothing waiting and an empty drawer is shown dimmed. It stays there, so you can always see all your areas.
+The Inbox is your mail, sorted into areas. Along the top is a row of tabs: **All**, then one tab per area, in the same order as the sidebar.
 
-Inside a tab you read from top to bottom:
+- Each tab shows how many messages it has to review: its Important mail.
+- A tab with no Important mail and an empty drawer is dimmed, but stays in place, so you can always see every area.
 
-1. **The mail that needs you** comes first.
-2. **The line** is a bar across the list. It says what is on the far side of it, for example "the line · 2 in the drawer · clears after 7 days".
-3. **That area's drawer** is below the line: mail the line decided can wait, drawn a little quieter.
+Inside a tab, read from top to bottom:
 
-It is one list, so the arrow keys and `j` / `k` carry on across the line into the drawer.
+1. **Important mail** comes first.
+2. **The line** is a bar across the list. It says what is below it, for example "the line · 2 in the drawer · archives after 7 days".
+3. **The drawer** is below the line: the area's Not important mail, shown a little quieter.
 
-The **All** tab shows every area's mail that needs you, each group under its area's name, then a single line, then every area's drawer. The names are only labels: nothing on this page folds or hides.
+It is one list, so the arrow keys and `j` / `k` continue across the line into the drawer.
 
-The row of tabs never wraps onto a second line. If there are more areas than fit, it scrolls sideways and keeps the tab you are on in view. Mailroom remembers your tab on this device, and the address in your browser includes it, so a link opens the same tab. Use `[` and `]` to move to the previous and next tab, or the left and right arrow keys while a tab is focused.
+The **All** tab shows every area's Important mail, grouped under each area's name, then one line, then every area's drawer. The area names are headings only: nothing on the page folds or hides.
 
-Above the tabs, one slim strip shows what is in your in-tray and how long the oldest has been waiting, with **Open tray**, and a **Follow up** count when something is due. It links to the [In-tray page](#the-in-tray); nothing in it opens or expands.
+**Moving between tabs:**
 
-Mail that belongs to no area yet appears on **All**, and gets its own **Needs sorting** tab while there is any. Place a message once and Mailroom adds the label and offers a rule. The sidebar's **Needs sorting** entry opens the whole queue.
+- `[` and `]` move to the previous and next tab. The left and right arrow keys do the same while a tab is focused.
+- The row of tabs never wraps. If there are more areas than fit, it scrolls sideways and keeps your tab in view.
+- Mailroom remembers your tab on this device. The address in your browser includes it, so a link opens the same tab.
+
+**Above the tabs**, a slim strip shows how many messages are starred and how long the oldest has waited, with **Open Starred**. When a follow-up is due, it also shows a **Follow up** count. The strip only links to the [Starred page](#starred); nothing in it opens or expands.
+
+**Needs sorting.** Mail that no area has claimed yet appears on **All**, and in its own **Needs sorting** tab while there is any. Place a message once, and Mailroom adds the area and offers a rule. **Needs sorting** in the sidebar opens all of it.
 
 ## Areas
 
-An area is a group of mail, such as **Primary**, **Updates** or **Promotions**. Each area is tied to a label: putting a message in the area means applying that label. The label exists in Mailroom only; other mail apps do not see it.
+An area is a section of your Inbox, such as **Primary**, **Updates** or **Promotions**. Areas exist in Mailroom only; your other mail apps do not see them.
 
-To see why a message is in its area, open the sender's name for the sender card, which has **Why it is here** and the **Area**. The area can have been set by:
+**Why a message is in its area.** Open the sender's name to see the sender card. Its **Why it is here** line names the area and how it was chosen:
 
 | Shown as | Meaning |
 |---|---|
-| you placed it | You moved it |
-| by rule | One of your rules |
-| Learned sorting | [Learned sorting](sorting.md#learned-sorting) |
-| by the desk's plan | [Day-one setup](#day-one-setup) |
-| filed by an AI tool (API key) | An [assistant](ai-assistants.md) |
-| automatically | The built-in sorting of mail by what it does |
+| you placed it | You moved it there. |
+| by rule | One of your rules. |
+| Learned sorting | [Learned sorting](sorting.md#learned-sorting) placed it. |
+| by Day-one setup | [Day-one setup](#day-one-setup) placed it. |
+| filed by an AI tool (API key) | An [AI assistant](ai-assistants.md) moved it. |
+| by type | Mailroom's built-in sorting by what the mail is, such as a receipt or a newsletter. |
 
-Manage areas in Settings → **Sorting** → **Areas and drawers**. It is one table with a row per area and four columns: **Area**, **Fed by**, **Drawer clears after** and **In sidebar**. In a row you can change what feeds the area (the category tabs and labels under **Fed by**, which are checkboxes shown in the row), how long its drawer waits, and whether it is in the sidebar (untick **In sidebar** to remove it from the sidebar but not from the desk). Each row also has **Rename**, **↑** and **↓** to reorder, and **Delete**, which asks first (the label stays on its mail, and the mail moves to **Needs sorting**). **Add area** and **Day-one setup** are forms above the table. On a phone each area is a stacked card instead of a table row.
+**Manage areas** in Settings → **Sorting** → **Areas and drawers**. It is one table with a row per area and four columns:
+
+| Column | What you can change |
+|---|---|
+| **Area** | **Rename**, reorder with **↑** and **↓**, or **Delete**. Delete asks first. The area's label stays on its mail; only the area goes, so its mail moves to **Needs sorting**. |
+| **Fed by** | The categories and labels that feed the area, as checkboxes. |
+| **Drawer archives after** | How long the area's drawer waits before auto-archive. |
+| **In sidebar** | Clear it to remove the area from the sidebar but keep it in the Inbox. |
+
+**Add area** and **Day-one setup** are above the table. On a phone, each area is a card instead of a table row.
 
 ## Move the line
 
-The line is a score. Mail at or above it is on the surface waiting for you; mail below it goes to the area's drawer. The score is learned from what you do, and **Why is this ranked here?** explains each message.
+The line is a score. Mail at or above it is Important; mail below it goes to the area's drawer. The score is learned from what you do. **Why is this ranked here?** on a message explains its score.
 
-1. On the desk, find **the line**, the bar between the mail that needs you and the drawer.
-2. Choose **stricter** (fewer messages to review) or **looser**.
-3. Read the preview, for example "at 0.65: 12 to review, 40 in drawers".
+1. In the Inbox, find **the line**, the bar between the Important mail and the drawer.
+2. Choose **stricter** (fewer messages to review) or **looser** (more).
+3. Read the preview, for example "at 0.65: 12 to review · 40 in drawers".
 4. Choose **Apply**.
 
-Nothing moves until you apply. You can also set it in Settings → **Sorting** → **The line**, which shows what the last 7 days would have looked like.
+Nothing moves until you apply. You can also set it in Settings → **Sorting** → **The line**, which shows how the last 7 days would have looked.
 
-To correct a single message, press `!` to mark it important or not important, or use `Shift+↑` and `Shift+↓` to move it above or below the line.
+**To correct one message:**
+
+- Press `!` to mark it **Important**, or `n` to mark it **Not important**.
+- Or press `Shift+↑` or `Shift+↓` to move it above or below the line.
 
 ## Drawers
 
-A drawer holds an area's mail that sits below the line. It is already on the page, under the line on that area's tab (and under its own "drawer" label on **All**), so there is nothing to open. The line, or the drawer's label, says how long its mail waits ("clears after 7 days") or "never clears". If it also says "sweep off", the period is set but nothing is running it yet.
+A drawer holds an area's Not important mail, below the line. It is already on the page, under the line on that area's tab (and under its own "drawer" heading on **All**), so there is nothing to open.
 
-- **Archive all** archives everything in the drawer after a confirmation. It sits at the end of the line on an area's tab, and on the drawer's label on **All**.
-- A drawer only archives. It never deletes and never marks mail read, and archived mail stays in **All mail** and in search.
-- Set how long each area waits in Settings → **Sorting** → **Areas and drawers** (**Drawer clears after** in the area's row, or the **Default drawer period** above the table).
+The line, or the drawer's heading, says how long its mail waits ("archives after 7 days") or "never archives". "Auto-archive off" means a period is set, but auto-archive is not running yet.
 
-If you see "Sweeping is switched off for this login", drawers will not archive by themselves until you pick a drawer period in day-one setup.
+- **Archive all** archives everything in the drawer after you confirm. It is at the end of the line on an area's tab, and on the drawer's heading on **All**.
+- A drawer only archives. It never deletes and never marks mail read. Archived mail stays in **All mail** and in search.
+- Set how long each area waits in Settings → **Sorting** → **Areas and drawers**: **Drawer archives after** in the area's row, or **Default drawer period** above the table.
 
-## The in-tray
+If you see "Auto-archive is off", drawers do not archive by themselves, whatever their periods say. Choosing a drawer period in [Day-one setup](#day-one-setup) turns auto-archive on; your operator can turn it on too.
 
-The in-tray is for mail you must come back to. Press `s` on a message to put it there or take it out; the star icon on a message is the same in-tray flag, labelled **In-tray**. Open **In-tray** in the sidebar to see everything in it, grouped as **Today**, **This week**, **Over a week** and **Over a month**.
+## Starred
 
-The strip above the desk's tabs links to this page, where the in-tray is listed with your follow-ups above it. Set when the strip starts nagging in Settings → **Sorting** → **In-tray** (**Nag after**). It never moves or deletes anything.
+Star a message you need to come back to. Press `s` on a message, or choose **Star**, to star it or remove the star.
+
+Open **Starred** in the sidebar to see all starred mail, grouped as **Today**, **This week**, **Over a week** and **Over a month**. Your [follow-ups](#follow-ups) are listed above it.
+
+The strip above the Inbox's tabs links to this page. Set when it starts reminding you in Settings → **Sorting** → **Starred** (**Remind me after**). Starring never moves or deletes anything.
 
 ## Follow-ups
 
-Mailroom reminds you of conversations that went quiet. The desk's strip counts them ("Follow up · 2") and links to the In-tray page, where each one shows **Done** or **Snooze…**. Turn them on in Settings → **Sorting** → **In-tray**:
+Mailroom reminds you of conversations that went quiet. The strip above the Inbox's tabs counts them ("Follow up · 2") and links to the Starred page, where each one has **Done** and **Snooze…**.
+
+Turn them on in Settings → **Sorting** → **Starred**:
 
 - **Remind me when no one has answered my mail for a week**
 - **Remind me about mail I haven't replied to** (off until you turn it on), with **Remind me after** a number of days
@@ -82,14 +107,14 @@ A reminder stops by itself a month after the message.
 
 ## Day-one setup
 
-The first time you sign in with mail, a four-step wizard turns your folders into a desk. Every step shows a preview and writes nothing until you choose to.
+The first time you sign in with mail, a four-step setup sorts your folders into areas. Every step shows a preview and changes nothing until you choose to.
 
-1. **What is in your mailbox**: your folders, and how new mail should arrive.
+1. **What is in your account**: your folders, and how new mail should arrive.
 2. **The mail already in those folders**: how far back counts as new, and what to do with older mail. You can undo this step.
 3. **Rules, learned from your folders**: proposed rules, each showing what it would have done.
 4. **The line and the drawers, to start**.
 
-Choose **Skip setup, open the desk** at any time. To run it again or import one folder later, go to Settings → **Sorting** → **Areas and drawers** → **Day-one setup**.
+Choose **Skip setup** at any time. To run it again, or to import one folder later, go to Settings → **Sorting** → **Areas and drawers** → **Day-one setup**.
 
 ## Related
 

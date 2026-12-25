@@ -38,7 +38,7 @@ import (
 //     created_at equals such a transaction's timestamp was written by it. That
 //     says the row came from a loser — not who applied it on the loser, which
 //     may well have been the user. So these rows are COUNTED, never repaired.
-//     It is an upper bound: any other transaction that both labelled a message
+//     It is an upper bound: any other transaction that both labeled a message
 //     and hard-deleted a different one would match too. And it reaches only as
 //     far back as change_log does — compaction (changelog_compact.go) deletes
 //     history older than the retention window — so a collapse before the oldest

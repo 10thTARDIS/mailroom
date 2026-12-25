@@ -104,7 +104,7 @@ export const TRAY_PAGE = 200;
  *
  * Affordable because this list is cheap: no bodies, no snippets — the same
  * projection columns every other list fetches, over a set bounded by how much
- * mail the user has not categorised. When it is still not enough, the header
+ * mail the user has not categorized. When it is still not enough, the header
  * says so rather than asserting the count (MessageList `complete`).
  */
 export const QUEUE_PAGE_SIZE = 500;
@@ -129,7 +129,7 @@ const DEFAULT_POLL_MS = 10_000;
 
 /** Ask the server to ping the push stream this often (seconds). It keeps a proxy
  * from silently dropping an idle stream, which would otherwise look to us like a
- * connection that is up and simply has nothing to say. */
+ * connection that is up and has nothing to say. */
 const PUSH_PING_SECONDS = 30;
 
 /** SearchSnippet/get is capped server-side (internal/api/search.go maxSnippets). */
@@ -695,14 +695,14 @@ export class SyncEngine {
         // message-opens and the pane split before the first list is drawn, and
         // fetching it later would mean booting in one appearance and changing
         // to another in front of the user. `ids: null` returns all three
-        // families and MATERIALISES them server-side, which is what guarantees
+        // families and MATERIALIZES them server-side, which is what guarantees
         // the web row exists before anything tries to update it.
         { name: "ClientPreferences/get", args: { accountId, ids: null }, id: "cp" },
         // THE OUTBOX (#653). Submissions used to reach the store only from this
         // tab's own sends and from `/changes` — and `/changes` needs a cursor,
         // which only a send in this tab ever set. So a reload emptied the Outbox
         // and the rail's count: a failed send vanished without the user acting
-        // on it, and a Send Later could no longer be cancelled from the Outbox.
+        // on it, and a Send Later could no longer be canceled from the Outbox.
         // The query asks for exactly what the Outbox shows (`inOutbox`), the
         // get hydrates it through `#ids`, and the rest is paged below.
         ...outboxPageCalls(accountId, 0, "ob"),
@@ -774,7 +774,7 @@ export class SyncEngine {
             break;
           case "dp": {
             // A singleton: the list is one row, or empty on a server that has
-            // never materialised it. Absent leaves deskPreferences null, which
+            // never materialized it. Absent leaves deskPreferences null, which
             // is what stops the desk from inventing a line.
             const prefs = (res.list as DeskPreferences[])[0];
             if (prefs) this.store.setDeskPreferences(prefs);
@@ -1339,7 +1339,7 @@ export class SyncEngine {
       results = await this.sendDeskBatch(units, signal);
     } catch (err) {
       // A superseded load is not an error, whatever it threw: the abort that
-      // cancelled it, or a failure from a request nobody is waiting on.
+      // canceled it, or a failure from a request nobody is waiting on.
       if (signal.aborted || stale()) return;
       if (err instanceof JmapAuthError) {
         this.handleFatal(err);
@@ -1875,7 +1875,7 @@ export class SyncEngine {
       got = await load;
     }
     if (got !== null && openedId !== undefined && !got.has(openedId)) {
-      await this.loadEmails([openedId], { body: true });
+      await this.loadEmails([openedId], { body: true, guardLinks: true });
     }
   }
 
@@ -1901,6 +1901,9 @@ export class SyncEngine {
             fetchTextBodyValues: true,
             fetchHTMLBodyValues: true,
             maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+            // Links Mailroom would warn about reach the pane as the warning page
+            // (ADR-063). The hash-pinned frame script stays as narrow as ever.
+            guardLinks: true,
           },
           id: "e",
         },
@@ -1915,7 +1918,8 @@ export class SyncEngine {
           openedThreads.push(...threads);
           this.store.putThreads(threads);
         } else {
-          const list = (r.value as unknown as GetResult<Email>).list ?? [];
+          let list = (r.value as unknown as GetResult<Email>).list ?? [];
+          list = await this.unguardDrafts(accountId, list);
           for (const e of list) got.add(e.id);
           openedEmails.push(...list);
           this.store.putEmails(list);
@@ -1928,6 +1932,34 @@ export class SyncEngine {
       if (err instanceof JmapAuthError) this.handleFatal(err);
       return null;
     }
+  }
+
+  /**
+   * A DRAFT IS THE USER'S OWN WORDS, so it never keeps a warning-page address
+   * (ADR-063). The thread read asks for guarded links; a draft in the thread comes
+   * back with them, and a composer that resumed it would seed (and autosave) those
+   * addresses in place of the links its author wrote. Drafts are read again
+   * without the argument, and only when the thread has one. A failed re-read keeps
+   * the draft out of the result, so it is fetched cleanly when it is opened.
+   */
+  private async unguardDrafts(accountId: string, list: Email[]): Promise<Email[]> {
+    const drafts = list.filter((e) => e.keywords?.["$draft"]);
+    if (drafts.length === 0) return list;
+    const clean = new Map<Id, Email>();
+    try {
+      const res = await this.client.emailGet({
+        accountId,
+        ids: drafts.map((e) => e.id),
+        properties: EMAIL_BODY_PROPERTIES,
+        fetchTextBodyValues: true,
+        fetchHTMLBodyValues: true,
+        maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+      });
+      for (const e of res.list ?? []) clean.set(e.id, e);
+    } catch {
+      // Dropped below: no body is safer than a rewritten one.
+    }
+    return list.flatMap((e) => (e.keywords?.["$draft"] ? (clean.has(e.id) ? [clean.get(e.id) as Email] : []) : [e]));
   }
 
   /**
@@ -1963,7 +1995,7 @@ export class SyncEngine {
    */
   async loadEmails(
     ids: Id[],
-    opts: { body?: boolean } = {},
+    opts: { body?: boolean; guardLinks?: boolean } = {},
   ): Promise<{ notFound: Id[]; failed: boolean }> {
     if (ids.length === 0) return { notFound: [], failed: false };
     const accountId = this.store.getState().accountId;
@@ -1983,6 +2015,9 @@ export class SyncEngine {
               fetchTextBodyValues: true,
               fetchHTMLBodyValues: true,
               maxBodyValueBytes: MAX_BODY_VALUE_BYTES,
+              // Only the reading pane asks: a draft being resumed must come back
+              // with the links its author wrote, not warning-page addresses.
+              ...(opts.guardLinks ? { guardLinks: true } : {}),
             }
           : {}),
       });

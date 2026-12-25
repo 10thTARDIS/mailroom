@@ -17,7 +17,7 @@ const MaxSplitKeys = 8
 // any of them, so reading only the first (as Parse does) would miss a renewal
 // or a revocation served second.
 //
-// Each key is re-serialised by go-crypto, which keeps every user ID, signature
+// Each key is re-serialized by go-crypto, which keeps every user ID, signature
 // and subkey binding it parsed; Merge then verifies what it keeps. A blob that
 // carries secret key material, or that go-crypto cannot read, yields
 // ErrHasPrivateKey or ErrMalformed rather than a partial list. At most

@@ -329,7 +329,7 @@ func TestAgentKeyChangesAreBounded(t *testing.T) {
 			t.Errorf("label %s never returned by the two pages", id)
 		}
 	}
-	// An explicit smaller maxChanges is honoured.
+	// An explicit smaller maxChanges is honored.
 	_, res = h.keyCall(t, tok, "Label/changes", map[string]any{"sinceState": since, "maxChanges": 7})
 	if len(asArr(res["created"])) != 7 || res["hasMoreChanges"] != true {
 		t.Fatalf("maxChanges 7: created=%d hasMore=%v", len(asArr(res["created"])), res["hasMoreChanges"])
@@ -353,7 +353,7 @@ func TestAgentKeyChangesAreBounded(t *testing.T) {
 // method opened to keys later is covered without editing this test) runs
 // with the key limit: the default when none is sent and the maximum when more
 // is asked, each echoed as the server's limit (RFC 8620 §5.5); a limit the
-// key may have is honoured and not echoed, and position pages through.
+// key may have is honored and not echoed, and position pages through.
 //
 // RED PROBE: drop the principalFrom branch in mailboxQuery (or labelQuery,
 // contactQuery, submissionQuery) and that method's subtest fails: no server

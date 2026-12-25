@@ -18,7 +18,7 @@ import (
 	"mailroom/internal/store"
 )
 
-// Untangling accidental multi-labelling from the batch-triage surface
+// Untangling accidental multi-labeling from the batch-triage surface
 // (mailroom#219).
 //
 // The batch-triage surface answers a group of messages at once, and each
@@ -154,7 +154,7 @@ const (
 	outcomeChanged untangleOutcome = iota
 	// outcomeAlreadySingle is a message with fewer than two labels: the
 	// command must be incapable of stripping a message to nothing, or of
-	// touching one that is already correctly labelled.
+	// touching one that is already correctly labeled.
 	outcomeAlreadySingle
 	// outcomeRefused is every other fail-closed reason (message not found,
 	// keep-label absent, label name unresolved).

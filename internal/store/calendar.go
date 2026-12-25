@@ -17,7 +17,7 @@ import (
 //
 //   - app.calendar_invites, an index of invitation and cancellation messages by
 //     event, so a card can say "there is a newer version" or "this was
-//     cancelled";
+//     canceled";
 //   - app.calendar_responses, the user's own answers, each bound to the
 //     submission that carries its iTIP REPLY.
 //
@@ -27,7 +27,7 @@ import (
 // (the load-bearing invariant). A write that changes nothing appends nothing.
 
 // CalendarKey names one event as the index matches it: the UID, the instance
-// (RecurrenceID, "" for the series) and the ORGANISER. The organiser is part
+// (RecurrenceID, "" for the series) and the ORGANIZER. The organizer is part
 // of the key on purpose: a CANCEL from somebody else is somebody else's
 // event, and must not cancel this one on the card.
 type CalendarKey struct {
@@ -65,7 +65,7 @@ type CalendarInviteRow struct {
 	Sequence  int
 	Method    string
 	// Verified is whether the message is authenticated as coming from the
-	// organiser (internal/ical Verified). Only a verified row changes ANOTHER
+	// organizer (internal/ical Verified). Only a verified row changes ANOTHER
 	// message's card, so only a verified row appends their change rows.
 	Verified bool
 }
@@ -242,7 +242,7 @@ type CalendarResponse struct {
 }
 
 // CalendarResponses returns the current answer for each key: the newest
-// response whose submission was not cancelled. One query for the batch.
+// response whose submission was not canceled. One query for the batch.
 func (tx *UserTx) CalendarResponses(ctx context.Context, keys []CalendarKey) (map[CalendarKey]CalendarResponse, error) {
 	out := map[CalendarKey]CalendarResponse{}
 	uids := uniqueUIDs(keys)
@@ -342,7 +342,7 @@ func (tx *UserTx) RecordCalendarResponse(ctx context.Context, r CalendarResponse
 	return tx.AppendChanges(ctx, ObjectEmail, ids, OpUpdated)
 }
 
-// calendarResponseWithdrawn is called when a submission is cancelled (Undo
+// calendarResponseWithdrawn is called when a submission is canceled (Undo
 // Send): any answer it carried stops being the user's answer, so every message
 // of that event changes. Appends nothing when the submission carried none.
 func (tx *UserTx) calendarResponseWithdrawn(ctx context.Context, submissionID ulid.ULID) error {

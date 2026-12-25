@@ -11,7 +11,7 @@ fixed, and fixing one is announced in the changelog.
   (`/jmap/eventsource`, RFC 8620 §7.3) and Web Push (`urn:mailroom:push`).
 - **Quotas** (RFC 9425) and other JMAP extensions not listed in the session.
 
-## Behaviour a client should know
+## Behavior a client should know
 
 - **The session's URLs are absolute.** RFC 8620 allows relative URLs; Mailroom
   always sends absolute ones, so a stock client can use them as they are.
@@ -22,6 +22,13 @@ fixed, and fixing one is announced in the changelog.
   `downloadUrl`, but `/jmap/download` refuses keys (ADR-042 §3). This is the one
   failure the third-party JMAP client conformance run is allowed
   (`internal/api/testdata/jmapclient-known-gaps.txt`).
+- **Read receipts (RFC 9007) are manual only.** `MDN/send` sends a receipt only
+  because a person asked: a disposition naming `automatic-action` or
+  `mdn-sent-automatically` is refused with `invalidProperties`,
+  `includeOriginalMessage: true` is refused, an Email already carrying
+  `$mdnsent` answers `mdnAlreadySent`, and junk, trashed and own messages are
+  refused. The method is not available to API keys. A receipt is a tracking
+  signal, like a remote image.
 - **Some methods are refused to API keys and to app devices.** Each method's
   section says when. The refusal is a method error, never a silent no-op.
 - **`/changes` is exact.** Every write that changes an object a client can see

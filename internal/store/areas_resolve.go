@@ -90,7 +90,7 @@ const areaResolvedSQL = `COALESCE(area_la.area_id, area_tf.area_id)`
 // that condition is added inside the two DISTINCT ON subqueries (on
 // ml.message_id), so a caller that resolves a known set of messages
 // (ResolveAreas: one Email/get page; areaInSQL: one area's candidates) does not
-// sort every labelled message the user has to find them. It narrows WHICH
+// sort every labeled message the user has to find them. It narrows WHICH
 // messages are resolved, never HOW: a message that passes keeps every one of
 // its label rows, so its DISTINCT ON winner is the one an unrestricted pass
 // would pick. The caller restricts its own scan of `m` the same way.
@@ -170,7 +170,7 @@ func areaMatchSQL(bind func(any) string, userPH, cond string) string {
 //
 // WHY: measured on a real instance (one user, tens of thousands of messages), most of an
 // `inArea` Email/query was the resolver — both DISTINCT ON arms over every
-// labelled message and hash joins over every message — to keep the small share in
+// labeled message and hash joins over every message — to keep the small share in
 // the requested area. A drawer or an area view opens with one of these.
 //
 // THE SUPERSET ARGUMENT, against areaJoinSQL as written. Write T(m) for the
@@ -458,7 +458,7 @@ type DeskScope struct {
 // THE DESK by setting that column and NOTHING ELSE — the bytes stay exactly
 // where the provider has them, no writeback intent is enqueued, every other
 // client sees no change. So "off the desk" exists ONLY as this column, and
-// every consumer of this predicate has to honour it or the desk would keep
+// every consumer of this predicate has to honor it or the desk would keep
 // counting, listing and (worst of all) SWEEPING mail day-one had already
 // filed away. The drawer sweep is the one that matters: its candidate scan
 // goes through this predicate, so a day-one archived message can never be
@@ -596,7 +596,7 @@ func lineSideSQL(scoreExpr string, thresholdBind string) string {
 // (lineSideSQL against thresholdPH). Columns: id, area_id, side.
 //
 // It is the area resolver's ONE pass over the desk. AreaSummary counts from it;
-// DeskSnapshot (desk_snapshot.go, #665) materialises it once and serves both its
+// DeskSnapshot (desk_snapshot.go, #665) materializes it once and serves both its
 // counts AND every section's area filter from it, which is what takes a desk
 // load from one resolver pass per section to one in total. A single function,
 // so the two cannot resolve a message differently.
@@ -608,7 +608,7 @@ func lineSideSQL(scoreExpr string, thresholdBind string) string {
 // the desk is a few hundred messages on a mailbox of tens of thousands, and an
 // unrestricted areaJoinSQL sorts and de-duplicates the label rows of EVERY
 // message the user has, twice, only for the outer WHERE to keep the desk.
-// desk_scope materialises the desk's ids once and both DISTINCT ON subqueries
+// desk_scope materializes the desk's ids once and both DISTINCT ON subqueries
 // filter on it. Exact for areaInDeskSQL's reason: the scope narrows WHICH
 // messages are resolved, never HOW (a desk message keeps every one of its label
 // rows), and every message outside it fails the desk predicate anyway.
@@ -750,7 +750,7 @@ func (tx *UserTx) AreaSummary(ctx context.Context, scope DeskScope) ([]AreaCount
 }
 
 // AreaConfig builds the Go resolver's areas.Config from the caller's areas
-// (ListAreas, which materialises the default plan if needed) — area names in
+// (ListAreas, which materializes the default plan if needed) — area names in
 // position order, feeds resolved to tabs.Tab / label NAMES — plus a
 // name→id map, so the agreement test and a future report can resolve against
 // the EXACT SAME configuration the SQL above uses, rather than a second

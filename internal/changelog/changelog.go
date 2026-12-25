@@ -6,7 +6,7 @@
 // retention window and raises app.change_floor to match, so the log does not
 // grow forever.
 //
-// Modelled on internal/drawer (itself modelled on internal/purge): a per-user
+// Modeled on internal/drawer (itself modeled on internal/purge): a per-user
 // recurring durable job, seeded at boot and self-rescheduling from inside the
 // handler, draining the backlog across bounded batches — each batch its own
 // transaction (store.UserTx via CompactChangeLog) — rather than one huge

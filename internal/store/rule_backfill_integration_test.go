@@ -8,8 +8,8 @@ package store
 //
 // LabelsOnMessages exists because of one bug, and the bug is worth stating: a
 // predictor built from the USER's labels plus the labels THIS rule applied
-// reports a message that some OTHER rule has already labelled as about to be
-// newly labelled. The apply then correctly changes nothing, so the count is
+// reports a message that some OTHER rule has already labeled as about to be
+// newly labeled. The apply then correctly changes nothing, so the count is
 // wrong, and — worse — wrong the same way on every subsequent run. It never
 // converges. Two rules with the same action are enough to produce it, which on a
 // mailbox whose rules came from induction is not a corner case.

@@ -300,7 +300,7 @@ export function PreviewBody({
       );
     case "blocked":
       // No Download here: the same door is shut. The sentence is the live region
-      // (FilePanel) and starts with the word "Blocked", so it does not rely on colour.
+      // (FilePanel) and starts with the word "Blocked", so it does not rely on color.
       return <FilePanel title={blockedMessage(state.blocked)} />;
     case "image":
       return (
@@ -343,8 +343,8 @@ export function PreviewBody({
       // it cannot be dropped by editing this element.
       //
       // `#view=FitH` IS A REQUEST, NOT A SETTING. PDF open parameters are a
-      // convention of the embedded viewer (PDFium honours view/zoom/page; other
-      // engines honour some or none), and there is no way to ask whether it took —
+      // convention of the embedded viewer (PDFium honors view/zoom/page; other
+      // engines honor some or none), and there is no way to ask whether it took —
       // the framed document has an opaque origin, so nothing here can read into
       // it. That is also why the top bar prints no page count: the number exists
       // only inside a document this side of the boundary cannot see. Both are

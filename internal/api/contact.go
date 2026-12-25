@@ -52,7 +52,7 @@ import (
 //
 // keys[] is #448/#374's addition: one entry per app.contact_keys row this
 // contact holds, {fingerprint, kind, source, fetchedAt} — built field-by-field
-// here rather than by serialising a store.ContactKey, so the key MATERIAL
+// here rather than by serializing a store.ContactKey, so the key MATERIAL
 // (PublicKey) has no path onto the wire even if a future struct field is added
 // carelessly. keys is built by the caller (contactGet) and passed in per
 // contact, never fetched inside this function, so it stays a pure renderer.

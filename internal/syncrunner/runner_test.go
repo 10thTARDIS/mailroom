@@ -462,7 +462,7 @@ func (b *barrierSyncer) SyncAccount(ctx context.Context, _ mailsync.AccountSync)
 	b.mu.Unlock()
 
 	// Proceed only once `target` callers are concurrently here (proof of
-	// parallelism), or the context is cancelled (so a bug can't hang the suite).
+	// parallelism), or the context is canceled (so a bug can't hang the suite).
 	select {
 	case <-b.gate:
 	case <-ctx.Done():

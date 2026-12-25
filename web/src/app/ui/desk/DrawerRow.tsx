@@ -49,7 +49,7 @@ export function DrawerRow({
 
 /** "Archive all", named for the drawer too: on eleven rows it is eleven buttons
  * a reader cannot tell apart, and this one empties an area. Nothing to archive
- * is not an error worth a dialog; the button simply has nothing to act on. */
+ * is not an error worth a dialog; the button has nothing to act on. */
 export function ArchiveAll({
   area,
   busy,

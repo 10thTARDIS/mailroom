@@ -59,6 +59,7 @@ import type {
   SetupCounts,
   SetupPlan,
   SetupRun,
+  QuoteOfInput,
 } from "./jmap/types";
 import { ERR_SETUP_RUN_BUSY, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./jmap/types";
 import { maxCallsInRequest } from "./session";
@@ -71,7 +72,9 @@ import type { OfflineActionQueue, QueuedAction } from "./queue";
 import type { QueuedSend } from "./sendQueue";
 import type { Random } from "./host";
 import { asQueuedSend, newIdempotencyKey } from "./sendQueue";
-import { notJunkPatch } from "./junk";
+import { junkRestorePoints, notJunkPatch, notYetInJunk } from "./junk";
+import type { JunkRestorePoint } from "./junk";
+import { effectiveEmail } from "./store";
 import type { MailStore } from "./store";
 import type { SyncEngine } from "./sync";
 
@@ -147,6 +150,9 @@ export interface SendOutcome {
    * A FOURTH state, not "sent" (#692) — callers keep the composer open.
    */
   refused?: boolean;
+  /** The refused draft quoted its original as plain text, which the server will not
+   * send without the user's say-so (#456): the composer offers the choice. */
+  quoteFallback?: boolean;
   /**
    * WHEN THE MESSAGE ACTUALLY GOES (#375 increment 6): the submission's own
    * `sendAt`, as the server set it.
@@ -181,7 +187,7 @@ export interface SendOutcome {
  * would be aimed at a draft the server no longer has.
  */
 export type DraftSaveOutcome =
-  | { ok: true; draftId: Id; retiredPrevious: boolean }
+  | { ok: true; draftId: Id; retiredPrevious: boolean; quoteFallback?: boolean }
   | { ok: false; reason: string; retiredPrevious: boolean };
 
 /**
@@ -286,7 +292,7 @@ export class MailActions {
   }
 
   async setFlagged(ids: Id[], flagged: boolean): Promise<void> {
-    await this.keyword(ids, KEYWORD_FLAGGED, flagged, flagged ? "Put in the in-tray" : "Took out of the in-tray");
+    await this.keyword(ids, KEYWORD_FLAGGED, flagged, flagged ? "Starred" : "Unstarred");
   }
 
   /**
@@ -550,7 +556,7 @@ export class MailActions {
    * transport failure being retried). The caller must not then report the batch
    * as undone — the label is still on the mail, and the rows are still gone.
    *
-   * It cannot restore suggestions the original labelling cleared: a user-applied
+   * It cannot restore suggestions the original labeling cleared: a user-applied
    * label calls ClearLabelSuggestions server-side and those rows are deleted.
    * The message comes back as merely uncategorised, which is enough for the
    * queue to ask about it again.
@@ -571,14 +577,14 @@ export class MailActions {
    * The verbs return as soon as an intent is QUEUED, which is the right shape
    * for a keystroke — nothing should block on a round trip. It is the wrong
    * shape for the batch-triage flow, which immediately asks `Rule/induce` what a
-   * labelling implies, and induce learns from the PERSISTED hand-applied labels
+   * labeling implies, and induce learns from the PERSISTED hand-applied labels
    * (internal/api/rule_induce.go). Asked against the queued-but-undrained state
    * it sees no new examples, falls under minInduceExamples and returns no
    * candidates — which reads as "these have too little in common". A false
    * diagnosis of the very number the flow exists to produce.
    *
    * FALSE means the writes are still queued (offline, or a transport failure
-   * being retried). A caller must not go on to state what the labelling implies:
+   * being retried). A caller must not go on to state what the labeling implies:
    * the server has not seen it, and anything it says would be about a different
    * set of examples.
    */
@@ -598,9 +604,9 @@ export class MailActions {
    * replays Email/set patches, and a dismissal is not one — but the deeper
    * reason is that a dismissal is the cheapest thing in this surface to redo and
    * the most confusing thing to have replayed later. If it fails, the questions
-   * are still there and the next poll simply puts the row back, which is a
+   * are still there and the next poll puts the row back, which is a
    * truthful outcome; a dismissal that lands hours later, against a message the
-   * user has since labelled, is not.
+   * user has since labeled, is not.
    *
    * Optimistic regardless: the row leaves now, and the retirement rule in
    * putEmails restores it if the server disagrees.
@@ -779,12 +785,12 @@ export class MailActions {
    * reads "You accepted" from the server's record rather than from a guess.
    *
    * ⚠ NOT QUEUED OFFLINE, deliberately unlike sendMessage: an answer replayed
-   * later, after the event changed or was cancelled, would be an answer to a
+   * later, after the event changed or was canceled, would be an answer to a
    * question nobody is asking any more. A failure says so and the user can
    * press the button again.
    *
    * Returns null on any failure, having said why (the server's sentence for a
-   * refusal — "this invitation does not name a valid organiser…" — is shown
+   * refusal — "this invitation does not name a valid organizer…" — is shown
    * verbatim, because it is written for the person who clicked).
    */
   async replyToInvite(
@@ -807,6 +813,49 @@ export class MailActions {
     await this.sync.loadThread(threadId, emailId);
     void this.sync.poll();
     return { submissionId: submission?.id ?? null, sendAt: submission?.sendAt ?? null };
+  }
+
+  /**
+   * ANSWER A READ-RECEIPT REQUEST (RFC 9007), only because the user chose to.
+   *
+   * `send: true` is "Send": MDN/send builds and submits the receipt and marks the
+   * message `$mdnsent`. `send: false` is "Don't send": nothing is sent, and the
+   * same `$mdnsent` keyword is written so the message never asks again, on any
+   * client. Nothing in this client calls either unless a button was pressed;
+   * opening a message never reaches here.
+   *
+   * Not queued offline, like replyToInvite: a receipt replayed hours later is a
+   * different statement. Returns whether it went through, having said why if not.
+   */
+  async answerReceiptRequest(threadId: Id, emailId: Id, send: boolean): Promise<boolean> {
+    const accountId = this.store.getState().accountId;
+    if (!send) {
+      await this.keyword([emailId], "$mdnsent", true, "Decline read receipt");
+      return true;
+    }
+    try {
+      const res = await this.client.mdnSend({
+        accountId,
+        send: {
+          r1: {
+            forEmailId: emailId,
+            disposition: { actionMode: "manual-action", sendingMode: "MDN-sent-manually", type: "displayed" },
+          },
+        },
+      });
+      const refused = res.notSent?.["r1"];
+      if (refused) {
+        this.events.onError?.(refused.description ?? "Could not send the read receipt");
+        await this.sync.loadThread(threadId, emailId);
+        return false;
+      }
+    } catch (err) {
+      this.events.onError?.(describeError(err, "Could not send the read receipt"));
+      return false;
+    }
+    await this.sync.loadThread(threadId, emailId);
+    void this.sync.poll();
+    return true;
   }
 
   /** Undo an answer inside its Undo Send window (#725): cancel the submission
@@ -840,6 +889,27 @@ export class MailActions {
    * the server reads only the ROLE of the mailbox id in the patch and moves the
    * message in every account it lives in (internal/api/email.go setMailbox). */
   async archive(ids: Id[]): Promise<boolean> {
+    return (await this.archiveTracked(ids)).ok;
+  }
+
+  /**
+   * ARCHIVE, REPORTING WHAT IT MARKED READ (#393).
+   *
+   * "Mark as read when archiving" (DeskPreferences.archiveMarksRead, default on)
+   * is a property of THIS verb, not of the server: Email/set moving a message
+   * into Archive does exactly that and nothing more. So when the preference is
+   * on, the unread messages among `ids` get `keywords/$seen: true` in the SAME
+   * queued patch as the move — one write, one replay, no window in which the
+   * message is archived but still unread.
+   *
+   * `markedRead` is the ids this call flipped from unread to read, and it is
+   * what makes Undo honest: the inverse is the inbox move AND marking exactly
+   * these unread again (`restoreToInbox`'s `markedRead`), so a message that
+   * was already read stays read. A message whose read state is not known here
+   * (not in the store) is left alone rather than guessed at: marking it read
+   * would be a change Undo could not take back.
+   */
+  async archiveTracked(ids: Id[]): Promise<{ ok: boolean; markedRead: Id[] }> {
     const archiveBox = Object.values(this.store.getState().mailboxes).find(
       (m) => m.role === "archive",
     );
@@ -847,24 +917,37 @@ export class MailActions {
       this.events.onError?.(
         "This account has no Archive folder, so there is nothing to archive into.",
       );
-      return false;
+      return { ok: false, markedRead: [] };
     }
-    if (ids.length === 0) return false;
+    if (ids.length === 0) return { ok: false, markedRead: [] };
+    const state = this.store.getState();
+    const markedRead = this.archiveMarksRead()
+      ? ids.filter((id) => effectiveEmail(state, id)?.isSeen === false)
+      : [];
+    const unread = new Set(markedRead);
     this.store.applyMove(ids, "archive");
-    const patch: PatchObject = { [`mailboxIds/${archiveBox.id}`]: true };
+    if (markedRead.length > 0) this.store.applyKeyword(markedRead, KEYWORD_SEEN, true);
+    const movePatch: PatchObject = { [`mailboxIds/${archiveBox.id}`]: true };
+    const readPatch: PatchObject = { ...movePatch, [`keywords/${KEYWORD_SEEN}`]: true };
     for (const id of ids) {
       await this.queue.enqueue({
         accountId: this.store.getState().accountId,
         entity: "Email",
         op: "update",
         targetId: id,
-        payload: patch,
+        payload: unread.has(id) ? readPatch : movePatch,
         label: "Archived",
       });
     }
     await this.publishQueue();
     void this.drain();
-    return true;
+    return { ok: true, markedRead };
+  }
+
+  /** Whether the Archive verb also marks mail read (#393). Absent reads as ON,
+   * the setting's default, so a server that predates it behaves as a fresh one. */
+  private archiveMarksRead(): boolean {
+    return this.store.getState().deskPreferences?.archiveMarksRead !== false;
   }
 
   /** Delete = move to Trash (soft, ADR-009). `Email/set destroy` IS the trash
@@ -939,8 +1022,18 @@ export class MailActions {
    *     That is the inverse of `archiveDrawer`, which is thousands of messages:
    *     queueing those would be thousands of durable rows and thousands of
    *     replays, which is the client loop `archiveDrawer` exists to avoid.
+   *
+   * `markedRead` (#393) is the ids the archive being undone flipped from unread
+   * to read (`archiveTracked`, `archiveDrawer`): they come back UNREAD, in the
+   * same write as the move, and every other id keeps whatever read state it has.
+   * Restoring to the inbox without it would leave "done" mail looking read after
+   * the user took the archive back; marking everything unread would un-read mail
+   * the user had read before archiving it.
    */
-  async restoreToInbox(ids: Id[], opts: { direct?: boolean } = {}): Promise<boolean> {
+  async restoreToInbox(
+    ids: Id[],
+    opts: { direct?: boolean; markedRead?: Id[] } = {},
+  ): Promise<boolean> {
     const st = this.store.getState();
     const inbox = Object.values(st.mailboxes).find((m) => m.role === "inbox");
     if (!inbox) {
@@ -949,6 +1042,10 @@ export class MailActions {
     }
     if (ids.length === 0) return false;
     const patch: PatchObject = { [`mailboxIds/${inbox.id}`]: true };
+    const idSet = new Set(ids);
+    const unreadAgain = [...new Set(opts.markedRead ?? [])].filter((id) => idSet.has(id));
+    const unreadSet = new Set(unreadAgain);
+    const unreadPatch: PatchObject = { ...patch, [`keywords/${KEYWORD_SEEN}`]: null };
 
     if (opts.direct) {
       if (st.conn === "offline") {
@@ -958,10 +1055,26 @@ export class MailActions {
         return false;
       }
       this.store.applyMove(ids, "inbox");
-      const { changed, failed } = await this.moveInChunks(ids, patch, {
+      const words = {
         rest: "Could not put the rest of that drawer back",
         part: "Could not put part of that drawer back",
-      });
+      };
+      if (unreadAgain.length > 0) this.store.applyKeyword(unreadAgain, KEYWORD_SEEN, false);
+      const plain = await this.moveInChunks(
+        ids.filter((id) => !unreadSet.has(id)),
+        patch,
+        words,
+      );
+      const again =
+        unreadAgain.length > 0
+          ? await this.moveInChunks(unreadAgain, unreadPatch, words)
+          : { changed: [] as Id[], failed: 0 };
+      // A refusal left the message archived and read: take the optimistic
+      // "unread" back so the row does not claim a state the server never made.
+      const stillArchived = unreadAgain.filter((id) => !again.changed.includes(id));
+      if (stillArchived.length > 0) this.store.applyKeyword(stillArchived, KEYWORD_SEEN, true);
+      const changed = [...plain.changed, ...again.changed];
+      const failed = plain.failed + again.failed;
       // Same reason `archiveDrawer` re-asks: the header counts and the drawer's
       // own row are the server's numbers, and a few thousand messages just moved.
       if (changed.length > 0) void this.sync.refreshDesk();
@@ -981,13 +1094,14 @@ export class MailActions {
     }
 
     this.store.applyMove(ids, "inbox");
+    if (unreadAgain.length > 0) this.store.applyKeyword(unreadAgain, KEYWORD_SEEN, false);
     for (const id of ids) {
       await this.queue.enqueue({
         accountId: st.accountId,
         entity: "Email",
         op: "update",
         targetId: id,
-        payload: patch,
+        payload: unreadSet.has(id) ? unreadPatch : patch,
         label: "Restored to Inbox",
       });
     }
@@ -1054,7 +1168,7 @@ export class MailActions {
    * The inverse is `restoreToInbox` — a message in Junk is "not where it
    * belongs", and the inbox is where an unactioned message belongs.
    */
-  async moveToJunk(ids: Id[]): Promise<boolean> {
+  async moveToJunk(ids: Id[], label = "Moved to Junk"): Promise<boolean> {
     const st = this.store.getState();
     const junk = Object.values(st.mailboxes).find((m) => m.role === "junk");
     if (!junk) {
@@ -1071,12 +1185,102 @@ export class MailActions {
         op: "update",
         targetId: id,
         payload: patch,
-        label: "Moved to Junk",
+        label,
       });
     }
     await this.publishQueue();
     void this.drain();
     return true;
+  }
+
+  /**
+   * "MARK AS JUNK" (#310, #86): the user's own verb for "this is junk".
+   *
+   * It is `moveToJunk` and nothing more: one Email update per message naming the
+   * Junk mailbox, no `$junk` keyword (the provider's verdict, which Mailroom
+   * never asserts; internal/store/junk_verdict.go), and NO learning path — what
+   * Mailroom might one day learn from a user's own corrections is a separate,
+   * opt-in decision (#311), and this verb must not feed it by itself.
+   *
+   * Resolves to where each message was, which is what Undo needs
+   * (`restoreFromJunk`), or null when nothing moved: no Junk folder (said
+   * plainly, as archive says it), nothing to do, or every message already in
+   * Junk. Messages already in Junk are left out of the move and out of the undo.
+   * Blocking the sender is NOT done here — it is offered by the caller and
+   * applied only on the user's say-so (`blockSenders`).
+   */
+  async markAsJunk(ids: Id[]): Promise<JunkRestorePoint[] | null> {
+    const st = this.store.getState();
+    if (!Object.values(st.mailboxes).some((m) => m.role === "junk")) {
+      this.events.onError?.("This account has no Junk folder, so there is nowhere to move it to.");
+      return null;
+    }
+    const movable = notYetInJunk(st, ids);
+    if (movable.length === 0) return null;
+    // Read BEFORE the move: afterwards the overlay says "junk".
+    const restore = junkRestorePoints(st, movable);
+    if (!(await this.moveToJunk(movable, "Marked as junk"))) return null;
+    return restore;
+  }
+
+  /**
+   * Undo of `markAsJunk`: each message goes back to the mailbox it came from,
+   * through the same queue (so it works offline). The optimistic overlay speaks
+   * in roles; a message that came from a custom folder drops its pending
+   * move and reappears where the list last saw it, until the server's answer
+   * (the named mailbox) lands.
+   */
+  async restoreFromJunk(restore: JunkRestorePoint[]): Promise<boolean> {
+    if (restore.length === 0) return false;
+    const st = this.store.getState();
+    for (const r of restore) {
+      const role = st.mailboxes[r.mailboxId]?.role;
+      if (role === "inbox" || role === "archive") this.store.applyMove([r.id], role);
+      else this.store.revertMove([r.id]);
+      await this.queue.enqueue({
+        accountId: st.accountId,
+        entity: "Email",
+        op: "update",
+        targetId: r.id,
+        payload: { [`mailboxIds/${r.mailboxId}`]: true },
+        label: "Restored from Junk",
+      });
+    }
+    await this.publishQueue();
+    void this.drain();
+    return true;
+  }
+
+  /**
+   * BLOCKS THESE SENDERS through the existing marker (#59: `isBlocked` with
+   * `blockDestination: "junk"`), the same write the sender card makes.
+   *
+   * It runs ONLY when the user has said yes to "Also block ...?" — nothing in
+   * `markAsJunk` calls it. A sender with no contact record (or one that cannot
+   * be looked up) is reported, not skipped silently. Resolves to the addresses
+   * that are now blocked, and to the contact ids too, so the caller can offer an
+   * Undo for exactly those.
+   */
+  async blockSenders(addresses: string[]): Promise<{ addresses: string[]; contactIds: Id[] }> {
+    const done = { addresses: [] as string[], contactIds: [] as Id[] };
+    const failed = "Could not block that sender";
+    for (const address of addresses) {
+      const contact = await this.client.contactForAddress(address);
+      if (!contact) {
+        this.events.onError?.(`${failed}: no contact is recorded for ${address}.`);
+        continue;
+      }
+      const changed = await this.setContactsMarkers(
+        [contact.id],
+        { isBlocked: true, blockDestination: "junk" },
+        failed,
+      );
+      if (changed.length === 1) {
+        done.addresses.push(address);
+        done.contactIds.push(contact.id);
+      }
+    }
+    return done;
   }
 
   /**
@@ -1203,7 +1407,7 @@ export class MailActions {
 
   /**
    * Writes the login's DESK PREFERENCES — the line, the default drawer period,
-   * the tray nag (#375, generalised for #374's settings page).
+   * the tray nag (#375, generalized for #374's settings page).
    *
    * ⚠ THIS USED TO BE `setLineThreshold` AND ONLY THAT, and every word of the
    * reasoning below was written for the line. It applies unchanged to the other
@@ -1309,7 +1513,7 @@ export class MailActions {
   //
   // `setupCensus` and `setupPreview` write nothing, so a failure yields `null`
   // and the wizard says the number could not be measured rather than printing a
-  // zero — "0 messages would be labelled" and "we could not ask" are different
+  // zero — "0 messages would be labeled" and "we could not ask" are different
   // facts and only one of them is a reason to press the button (#159/#176).
   //
   // `setupApply` is the only write, and its refusal is not a toast: `setupRunBusy`
@@ -1414,13 +1618,13 @@ export class MailActions {
       const res = await this.client.mailboxSet({ accountId, update: { [id]: { feedsDesk } } });
       const err = res.notUpdated?.[id];
       if (err) {
-        this.events.onError?.(describeSetError(err, "Could not point that folder at the desk"));
+        this.events.onError?.(describeSetError(err, "Could not point that folder at the Inbox"));
         return false;
       }
       void this.sync.poll();
       return true;
     } catch (err) {
-      this.events.onError?.(describeError(err, "Could not point that folder at the desk"));
+      this.events.onError?.(describeError(err, "Could not point that folder at the Inbox"));
       return false;
     }
   }
@@ -1456,7 +1660,7 @@ export class MailActions {
    * WARNING: `update`, NEVER `create`, AND THAT IS THE SERVER'S RULE RATHER
    * THAN A PREFERENCE. `clientPreferencesSet` refuses every `create` outright
    * — "the client families are a fixed set; update one instead of creating a
-   * row" — and it does not need one: `ClientPreferences/get` MATERIALISES all
+   * row" — and it does not need one: `ClientPreferences/get` MATERIALIZES all
    * three families before it answers (GetClientPreferences inserts on first
    * contact), so by the time this app has an id to name, the row exists. When
    * the id is not known yet — a save before the reference-data load finished —
@@ -1634,13 +1838,19 @@ export class MailActions {
    */
   async archiveDrawer(
     areaId: Id,
-  ): Promise<{ archived: number; failed: number; bound: boolean; ids: Id[] }> {
-    const nothing = { archived: 0, failed: 0, bound: false, ids: [] as Id[] };
+  ): Promise<{ archived: number; failed: number; bound: boolean; ids: Id[]; markedRead: Id[] }> {
+    const nothing = {
+      archived: 0,
+      failed: 0,
+      bound: false,
+      ids: [] as Id[],
+      markedRead: [] as Id[],
+    };
     const desk = this.sync.currentDesk;
     if (!desk) {
       // Without a desk there is no scope, and a drawer archived across the
       // wrong set of accounts is mail moved that nobody asked about.
-      this.events.onError?.("Open the desk before archiving a drawer.");
+      this.events.onError?.("Open the Inbox before archiving a drawer.");
       return nothing;
     }
     const st = this.store.getState();
@@ -1684,10 +1894,44 @@ export class MailActions {
 
     const bound = total > ARCHIVE_ALL_CAP || ids.length > ARCHIVE_ALL_CAP;
     const targets = [...new Set(ids)].slice(0, ARCHIVE_ALL_CAP);
-    if (targets.length === 0) return { archived: 0, failed: 0, bound, ids: [] };
+    if (targets.length === 0) return { archived: 0, failed: 0, bound, ids: [], markedRead: [] };
+
+    // "Mark as read when archiving" (#393) applies to the drawer too. Which of
+    // these were UNREAD is asked of the server (the drawer is mostly not in the
+    // store), because Undo has to bring exactly those back unread. If that
+    // cannot be answered, nothing is marked read: an archive that cannot be
+    // undone faithfully must not change the read state.
+    let markedRead: Id[] = [];
+    if (this.archiveMarksRead()) {
+      try {
+        const unread = new Set<Id>();
+        for (let position = 0; unread.size < targets.length; position += ARCHIVE_ALL_PAGE) {
+          const q = await this.client.emailQuery({
+            accountId: st.accountId,
+            filter: { ...filter, notKeyword: KEYWORD_SEEN },
+            sort: [{ property: "receivedAt", isAscending: false }],
+            position,
+            limit: ARCHIVE_ALL_PAGE,
+          });
+          for (const id of q.ids) unread.add(id);
+          if (q.ids.length < ARCHIVE_ALL_PAGE) break;
+        }
+        markedRead = targets.filter((id) => unread.has(id));
+      } catch (err) {
+        this.events.onError?.(
+          describeError(err, "Could not tell which messages were unread, so none were marked read"),
+        );
+      }
+    }
 
     this.store.applyMove(targets, "archive");
-    const patch: PatchObject = { [`mailboxIds/${archiveBox.id}`]: true };
+    if (markedRead.length > 0) this.store.applyKeyword(markedRead, KEYWORD_SEEN, true);
+    // The read flag rides on EVERY id's patch (setting `$seen` on mail that is
+    // already read is a no-op), so the chunking stays one patch per call.
+    const patch: PatchObject = {
+      [`mailboxIds/${archiveBox.id}`]: true,
+      ...(markedRead.length > 0 ? { [`keywords/${KEYWORD_SEEN}`]: true } : {}),
+    };
     // The chunking, the roll-back on a dropped connection, and the per-id
     // refusals all live in moveInChunks — the undo of this sweep is the same
     // walk backwards, and one copy is the only way the two cannot disagree.
@@ -1700,7 +1944,18 @@ export class MailActions {
     // numbers, and a few thousand messages just moved: re-ask rather than
     // leaving the desk describing the drawer it had before.
     if (changed.length > 0) void this.sync.refreshDesk();
-    return { archived: changed.length, failed, bound, ids: changed };
+    // What was refused did not move and was not marked read: take the optimistic
+    // read flag back, and report only what Undo has to restore.
+    const movedSet = new Set(changed);
+    const refusedUnread = markedRead.filter((id) => !movedSet.has(id));
+    if (refusedUnread.length > 0) this.store.applyKeyword(refusedUnread, KEYWORD_SEEN, false);
+    return {
+      archived: changed.length,
+      failed,
+      bound,
+      ids: changed,
+      markedRead: markedRead.filter((id) => movedSet.has(id)),
+    };
   }
 
   /**
@@ -1778,7 +2033,7 @@ export class MailActions {
   // is precisely the claim that must not be made until it is true.
 
   /**
-   * Changes one mail account — its name, its colour, whether it syncs, or its
+   * Changes one mail account — its name, its color, whether it syncs, or its
    * connection settings (#374, spec §12).
    *
    * ⚠ A CONNECTION CHANGE IS NOT A PARTIAL PATCH. internal/api/account.go treats
@@ -2277,7 +2532,7 @@ export class MailActions {
           }
           return res.created?.["new"] ?? null;
         }
-        // Only a NAME COLLISION is retryable, and it is recognised by the
+        // Only a NAME COLLISION is retryable, and it is recognized by the
         // structured SetError fields rather than by its English description —
         // see nameTakenBy, which also explains why the name we sent has to be
         // part of that judgement.
@@ -2464,7 +2719,7 @@ export class MailActions {
    * other way to know the user asked. The record is short-lived and in-memory
    * server-side: still not a grant, still nothing durable.
    *
-   * Failure is deliberately not surfaced: the images simply do not load, which
+   * Failure is deliberately not surfaced: the images do not load, which
    * the reader can see, and inventing an error toast for it would be noisier
    * than the thing it describes. Returns whether the server recorded it. */
   async requestRemoteContent(messageId: string): Promise<boolean> {
@@ -2569,7 +2824,7 @@ export class MailActions {
    * and "we could not look" must not read the same, because the first is an
    * answer and the second is a broken feature that looks like one.
    *
-   * This is called speculatively after labelling, so a failure is deliberately
+   * This is called speculatively after labeling, so a failure is deliberately
    * NOT surfaced as an error toast: the user asked to label a message, they did
    * not ask for a suggestion, and interrupting them with the failure of
    * something they never requested is noise.
@@ -2632,7 +2887,7 @@ export class MailActions {
 
   /**
    * What learned sorting knows about one sender (LearnedSender/get). Null on any
-   * failure: the sender card simply draws no learned section, never an error.
+   * failure: the sender card draws no learned section, never an error.
    * messageId, the message the card was opened from, lets the server judge that
    * message's own authentication (trustWouldHelp, the real reason).
    */
@@ -2682,7 +2937,7 @@ export class MailActions {
     try {
       await this.client.areaDismissRuleSuggestion({ accountId, areaId, address });
     } catch {
-      // The offer simply comes back after the next qualifying move.
+      // The offer comes back after the next qualifying move.
     }
   }
 
@@ -2845,6 +3100,13 @@ export class MailActions {
      * recipient and to the sender. Refused by the server (never downgraded) when it
      * cannot; carried through the offline queue so a held send stays encrypted. */
     encrypt?: boolean;
+    /** Ask recipients for a read receipt (RFC 8098). Off unless the user turned
+     * it on for THIS message. */
+    requestReceipt?: boolean;
+    /** REPLY/FORWARD (#456): the original this message quotes. The SERVER builds
+     * the quoted original into the body from its own stored bytes; the client
+     * sends only the user's own text. */
+    quoteOf?: QuoteOfInput;
   }): Promise<SendOutcome | null> {
     const accountId = this.store.getState().accountId;
 
@@ -2871,6 +3133,8 @@ export class MailActions {
       textBody: [{ partId: "body", type: "text/plain" }],
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      ...(input.requestReceipt ? { requestReceipt: true } : {}),
+      ...(input.quoteOf ? { quoteOf: input.quoteOf } : {}),
     };
 
     // Generated HERE, before the first attempt — not at the moment of queueing.
@@ -2951,7 +3215,13 @@ export class MailActions {
     const notSent = sub.notCreated?.["s"];
     if (notSent) {
       this.events.onError?.(describeSetError(notSent, "The message was not sent"));
-      return { emailId: created.id, submissionId: null, refused: true };
+      const quoteFallback = (created as { quoteFallback?: unknown }).quoteFallback === true;
+      return {
+        emailId: created.id,
+        submissionId: null,
+        refused: true,
+        ...(quoteFallback ? { quoteFallback } : {}),
+      };
     }
     const submission = sub.created?.["s"];
     if (submission) this.store.putSubmissions([submission]);
@@ -3031,6 +3301,9 @@ export class MailActions {
       cid?: string;
       disposition?: "inline" | "attachment";
     }[];
+    requestReceipt?: boolean;
+    /** See `sendMessage`. */
+    quoteOf?: QuoteOfInput;
   }): Promise<DraftSaveOutcome> {
     const accountId = this.store.getState().accountId;
     const html = input.html && input.html.trim() !== "" ? input.html : null;
@@ -3049,6 +3322,8 @@ export class MailActions {
       textBody: [{ partId: "body", type: "text/plain" }],
       ...(html ? { htmlBody: [{ partId: "html", type: "text/html" }] } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      ...(input.requestReceipt ? { requestReceipt: true } : {}),
+      ...(input.quoteOf ? { quoteOf: input.quoteOf } : {}),
     };
 
     let res: SetResult<Email>;
@@ -3094,7 +3369,10 @@ export class MailActions {
     // Polled rather than assumed: the Drafts mailbox counts moved, the rail shows
     // them, and the retired revision has to leave the list it was in.
     void this.sync.poll();
-    return { ok: true, draftId: created.id, retiredPrevious };
+    // The server could not verify the original safe as HTML and quoted it as
+    // plain text (#456): the composer says so.
+    const quoteFallback = (created as { quoteFallback?: unknown }).quoteFallback === true;
+    return { ok: true, draftId: created.id, retiredPrevious, ...(quoteFallback ? { quoteFallback } : {}) };
   }
 
   /**
@@ -3146,7 +3424,7 @@ export class MailActions {
    * with no `sendAt`, which the server defaults to now + its undo window.
    *
    * ⚠ ONE `EmailSubmission/set`, NOT TWO ROUND TRIPS, and that is a safety
-   * property rather than an optimisation. Two calls have a window in which the
+   * property rather than an optimization. Two calls have a window in which the
    * first succeeded and the second never happened: cancel-then-create can lose the
    * message, and create-then-cancel leaves TWO live submissions for one draft and
    * mails the recipient twice. One call is one transaction. The server runs its
@@ -3160,7 +3438,7 @@ export class MailActions {
    * the original schedule untouched, which is the safe failure. Reusing the
    * original submission's key would be actively wrong — the server would answer
    * with the submission it already made (compose.Submit's `created == false`
-   * branch), i.e. the one this call just cancelled.
+   * branch), i.e. the one this call just canceled.
    */
   async sendNow(submissionId: Id): Promise<SendOutcome | null> {
     const state = this.store.getState();
@@ -3318,8 +3596,8 @@ export class MailActions {
    * `void drain()` and only wanted "make sure one is happening" — but a caller
    * that AWAITS it wants "the queue is settled", and a bare `return` hands that
    * back a resolved promise while the writes are still in flight. That is how
-   * the batch-triage flow came to ask the server what a labelling implied before
-   * the labelling had left the client.
+   * the batch-triage flow came to ask the server what a labeling implied before
+   * the labeling had left the client.
    */
   async drain(): Promise<void> {
     if (this.draining) return this.draining;
@@ -3591,7 +3869,7 @@ export function describeSetError(err: SetError, prefix: string): string {
   if (err.description) return `${prefix}: ${err.description}`;
   switch (err.type) {
     case "forbiddenFrom":
-      return `${prefix}: that From address is not a verified identity for your account.`;
+      return `${prefix}: that From address is not a verified address for your account.`;
     case "notFound":
       return `${prefix}: the server no longer has that message.`;
     case "overQuota":

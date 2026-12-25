@@ -16,6 +16,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/auth"
 	"mailroom/internal/mime"
 	"mailroom/internal/ml"
 	"mailroom/internal/pgpmime"
@@ -109,6 +110,13 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 	if err := json.Unmarshal(rawArgs, &args.bodyArgs); err != nil {
 		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
 	}
+	return a.emailGetWith(ctx, userID, args)
+}
+
+// emailGetWith is Email/get after argument decoding, shared with
+// Email/linkFindings (which is a registered handler and so may not be called
+// directly: TestNoMethodHandlerCallsAnotherDirectly).
+func (a *API) emailGetWith(ctx context.Context, userID ulid.ULID, args emailGetArgs) (json.RawMessage, *MethodError) {
 	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
 		return nil, mErr
 	}
@@ -246,6 +254,23 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 		return nil, mErr
 	}
 
+	// Read receipts (RFC 8098): whether each message sits in a junk mailbox, for
+	// receiptRequest; and the answers that came back to the user's own sent
+	// mail, for receipts. Both one query for the batch, and nothing at all unless
+	// asked for. Neither sends anything.
+	viewsByID := make(map[ulid.ULID]store.EmailView, len(byID))
+	for id, ev := range byID {
+		viewsByID[id] = ev
+	}
+	junkBoxes, mErr := a.resolveJunkMailboxes(ctx, userID, props, viewsByID)
+	if mErr != nil {
+		return nil, mErr
+	}
+	receiptEvents, mErr := a.resolveReceipts(ctx, userID, props, viewsByID)
+	if mErr != nil {
+		return nil, mErr
+	}
+
 	headerBytes := 0 // header values added so far, against maxHeaderResponseBytes
 	for _, req := range requested {
 		id, ok := req.parsed()
@@ -294,13 +319,29 @@ func (a *API) emailGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 			// for every message it asked about.
 			obj["attachmentScan"] = attachmentScanObject(scans[id])
 		}
-		if senderIdx != nil {
+		if props["linkFindings"] {
+			obj["linkFindings"] = linkFindingsProperty(bodies[id])
+		}
+		if senderIdx != nil && props["senderWarnings"] {
 			obj["senderWarnings"] = senderWarningsObject(ev, bodies[id], senderIdx)
 		}
 		if calCtx != nil {
 			// Present as null for a message with no calendar, so a client that
 			// asked gets an answer for every message.
 			obj["calendarInvite"] = calendarInviteObject(ev, bodies[id], calCtx)
+		}
+		if props["receiptRequest"] {
+			// Null for a message that asked for nothing, so a client that
+			// asked gets an answer for every message.
+			obj["receiptRequest"] = receiptRequestObject(ev, bodies[id], junkBoxes[id])
+		}
+		if props["quoteOf"] {
+			// Null for a message that quotes nothing, so a client that asked gets
+			// an answer for every message.
+			obj["quoteOf"] = quoteOfObject(bodies[id])
+		}
+		if receiptEvents != nil {
+			obj["receipts"] = receiptsObject(receiptEvents[id])
 		}
 		list = append(list, obj)
 	}
@@ -379,7 +420,7 @@ func (a *API) allEmailIDs(ctx context.Context, userID ulid.ULID) ([]string, *Met
 // ⚠ IT DOES NOT DEGRADE INTO SILENCE ON A TOTAL OUTAGE EITHER. If the blob store
 // is entirely down every message comes back marked, which is honest and visible,
 // rather than an empty reading pane. What must never happen is a message whose
-// body simply vanishes with no property saying so.
+// body vanishes with no property saying so.
 func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string]bool, args bodyArgs,
 	views map[ulid.ULID]store.EmailView, scans map[ulid.ULID][]store.PartScanState) (map[ulid.ULID]*emailBody, *MethodError) {
 
@@ -453,6 +494,13 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		}
 	}
 
+	// Link analysis (#318): the known-domain set, once for the request, and only
+	// when links are analyzed at all.
+	known, mErr := a.linkKnownDomains(ctx, userID, props, args)
+	if mErr != nil {
+		return nil, mErr
+	}
+
 	out := make(map[ulid.ULID]*emailBody, len(views))
 	for id, ev := range views {
 		ba := args
@@ -467,6 +515,9 @@ func (a *API) loadBodies(ctx context.Context, userID ulid.ULID, props map[string
 		// input: set here rather than decoded, so no client can name its own.
 		ba.trustedAuthservIDs = a.trustedAuthservIDs
 		ba.wantCalendar = props["calendarInvite"]
+		ba.wantReceipt = props["receiptRequest"]
+		ba.wantQuoteOf = props["quoteOf"]
+		ba.links = a.linkRunFor(ctx, known, id.String(), props, args)
 		if a.proxy != nil && a.proxy.cfg.Enabled {
 			// Per MESSAGE: the reference has to name the message it came from,
 			// because that is what the endpoint resolves the URL out of.
@@ -630,7 +681,7 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 		// They are not a weaker form of label. Nothing here affects keywords,
 		// mailboxes or what any other client sees — a suggestion is a question
 		// waiting for a person, and answering it goes through Email/set like any
-		// other labelling. Null when the model decided, had nothing to say, or a
+		// other labeling. Null when the model decided, had nothing to say, or a
 		// human already answered.
 		"suggestedLabels": suggestedLabels(ev.SuggestedLabels),
 		// listId (urn:mailroom:rules, #155) is the List-Id value, or null when
@@ -870,7 +921,7 @@ func decodeContributions(raw []byte) ([]map[string]any, bool) {
 // null when it has none.
 //
 // The rule is reported as an OBJECT rather than a bare id so a client can say
-// "labelled by Wayfair promos" from this property alone, without fetching every
+// "labeled by Wayfair promos" from this property alone, without fetching every
 // rule to resolve a name — and can still say something useful ("a rule that no
 // longer exists") when the rule was deleted and the id went NULL with it.
 func labelProvenance(ps []store.LabelProvenance) any {
@@ -896,7 +947,7 @@ func labelProvenance(ps []store.LabelProvenance) any {
 // there are none.
 //
 // Only the label ID travels, not its name: unlike rules, labels are part of the
-// client's ordinary sync, so it already holds every name and colour. Sending
+// client's ordinary sync, so it already holds every name and color. Sending
 // them again would be a second copy to disagree with the first the moment a
 // label is renamed.
 //
@@ -921,7 +972,7 @@ func labelProvenance(ps []store.LabelProvenance) any {
 // query orders on (max(ls.confidence) DESC NULLS LAST, jmap_email.go), and a
 // second ranking column would mean two queues instead of one merged by "most
 // worth a person's attention first". The number this produces is real and
-// correctly ordered; it is simply not a probability, and rendering it as one —
+// correctly ordered; it is not a probability, and rendering it as one —
 // a bare "67%" — would claim a precision the rule path never earned. `source`
 // is what lets a client tell the two apart and render each honestly, which is
 // exactly what web/src/app/ui/NeedsCategory.tsx's SuggestionStrip does: a
@@ -1097,7 +1148,7 @@ type emailFilter struct {
 // It exists because an unknown condition MUST be answered with unsupportedFilter
 // (RFC 8620 §5.5): silently ignoring one returns a SUPERSET of what the client
 // asked for, and the client cannot tell. (Before this list existed, a filter of
-// {"before": "..."} was decoded into a struct that had no such field and simply
+// {"before": "..."} was decoded into a struct that had no such field and
 // dropped — the query then returned the whole mailbox. See the report on #20.)
 var emailFilterConditions = map[string]bool{
 	// structured (Postgres)
@@ -1962,6 +2013,10 @@ func (a *API) emailSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMe
 			// archive" for it (store.LabelByAgent).
 			if principalFrom(ctx) != nil {
 				up.LabelSource = store.AgentLabelSource()
+			} else if recordsJunkEvidence(ctx) {
+				// A move into or out of Junk by the person is evidence for
+				// junk learning (ADR-064 section 2), recorded in this transaction.
+				up.RecordJunkEvidence = true
 			}
 			found, _, aerr := tx.ApplyEmailUpdate(ctx, mid, up)
 			var protected *store.UserFilingProtectedError
@@ -2543,4 +2598,18 @@ func prefetchMoveSources(ctx context.Context, tx *store.UserTx, update map[strin
 		return nil
 	}
 	return tx.PrefetchMailboxCountsBefore(ctx, ids...)
+}
+
+// recordsJunkEvidence reports whether this request is the person acting: a
+// browser session or a signed-in app device (ADR-064 section 2). The caller has
+// already ruled out a key principal (the else-if beside it). An API key or
+// agent, and a context whose principal facts disagree (PrincipalUnknown), are
+// not: a key's moves are never the user's evidence (ADR-042 section 3a), and an
+// unknown caller fails closed.
+func recordsJunkEvidence(ctx context.Context) bool {
+	switch auth.PrincipalFromContext(ctx).Kind {
+	case auth.PrincipalSession, auth.PrincipalAppDevice:
+		return true
+	}
+	return false
 }

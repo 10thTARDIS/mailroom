@@ -61,7 +61,7 @@ export const emptyAccountForm: AccountFormValues = {
  * `password`. The server never keeps the old plaintext secret (it is sealed under
  * the user's credentials key and never opened for this path), so "leave the
  * password as it was" is not a thing it can do. A blank password field here would
- * therefore be refused with `password is required`, not honoured as "unchanged".
+ * therefore be refused with `password is required`, not honored as "unchanged".
  */
 export const ACCOUNT_CONNECTION_NOTE = "account.credentials.mustReenter" as const;
 

@@ -2,7 +2,7 @@
 
 // THE SETTINGS PAGE'S FRAME (v1.105 beta 4, #30): a place in the app, drawn in the
 // content area BESIDE the app's own sidebar like the inbox or the in-tray, not a
-// card floating over it. A header with a clearly labelled way out ("Back to mail"),
+// card floating over it. A header with a clearly labeled way out ("Back to mail"),
 // the "Find a setting" field above a column of sections grouped under five
 // headings, and ONE section beside it, laid out as panels in a responsive grid
 // that takes the rest of the width. Presentation and focus only — it knows nothing

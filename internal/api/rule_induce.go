@@ -13,7 +13,7 @@ import (
 	"mailroom/internal/store"
 )
 
-// Rule/induce — "you labelled two of these Promotions; shall I keep doing it?"
+// Rule/induce — "you labeled two of these Promotions; shall I keep doing it?"
 // (spec §8, mailroom#168, epic #156).
 //
 // The algorithm lives in internal/rules (pure, unit-tested against the Wayfair
@@ -26,7 +26,7 @@ import (
 // automation that writes its own rules is one the user cannot predict, and the
 // rules list would stop describing what actually happens.
 //
-// EVIDENCE IS THE USER'S OWN LABELLING, never a rule's or the model's output
+// EVIDENCE IS THE USER'S OWN LABELING, never a rule's or the model's output
 // (store.RulePreviewCandidate.UserLabelIDs, via the applied_by provenance added
 // in migration 00017). Learning from automation output lets a wrong rule confirm
 // itself: its labels become training data, inducing a rule that agrees with it,
@@ -52,13 +52,13 @@ import (
 // server-side filter the user wrote is still the user's own rule, expressed
 // somewhere else.)
 
-// minInduceExamples is how many hand-labelled messages it takes before asking
+// minInduceExamples is how many hand-labeled messages it takes before asking
 // for a rule at all.
 //
 // ONE is not evidence — every message shares its own sender, subject and list
 // with itself, so the "narrowest consistent rule" from a single example is just
 // that message described back. Two is the smallest number that can disagree, and
-// disagreement is what makes the generalisation mean anything.
+// disagreement is what makes the generalization mean anything.
 //
 // It is a floor on the LABEL, not a promise of a proposal: rules are induced per
 // CLUSTER of related senders (#173), so a label with twenty examples spread
@@ -93,7 +93,7 @@ type ruleInduceArgs struct {
 type inducedRule struct {
 	Conditions rules.Condition `json:"conditions"`
 	// Matched is everything the candidate matches in the scanned window; Covers
-	// is how many of the labelled examples that includes, and Collateral the rest
+	// is how many of the labeled examples that includes, and Collateral the rest
 	// — the mail this rule would newly label.
 	Matched    int `json:"matched"`
 	Covers     int `json:"covers"`
@@ -115,7 +115,7 @@ type ruleInduceResult struct {
 	// folder-induction through the same component and has to be able to tell
 	// which answer it is holding.
 	MailboxID string `json:"mailboxId,omitempty"`
-	// Examples is how many hand-labelled messages were found, and Required how
+	// Examples is how many hand-labeled messages were found, and Required how
 	// many it takes. Examples < Required is the common answer for a new label,
 	// and the client says "label one more" rather than "nothing found".
 	Examples int `json:"examples"`
@@ -273,7 +273,7 @@ func (a *API) ruleInduce(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 		}
 		// Samples come from the COLLATERAL — the mail this rule would newly
 		// label. Showing the examples back would only confirm the rule matches
-		// what was already labelled, which is guaranteed and tells nobody
+		// what was already labeled, which is guaranteed and tells nobody
 		// anything; what a person needs to see is what ELSE it catches.
 		for j, ex := range examples {
 			if len(out.Samples) >= induceMaxSamples {

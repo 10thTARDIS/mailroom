@@ -170,7 +170,7 @@ func certificationRefusal(sig *packet.Signature, pv, nv Validity, in VouchInput)
 // strong hash, and not voided by a later certification revocation (0x30) by P
 // over the same user ID (made at or after the certification: a tie fails toward
 // asking). revoked reports that at least one certification verified but was
-// voided. It reads N's own packets, not the merge's normalised copy, so it never
+// voided. It reads N's own packets, not the merge's normalized copy, so it never
 // depends on what was stored by an earlier version.
 func certificationsBy(newBinary []byte, newPrimary, prevPrimary *packet.PublicKey, address string) (out []*packet.Signature, revoked bool) {
 	kb, err := readKeyBlock(newBinary)

@@ -58,7 +58,7 @@ describe("stripItems", () => {
 
   // ---- PROBE 2's SUBJECT. Both halves of the mark, because they reach different
   // people: `held` is what the stylesheet draws the dashed outline from, and the
-  // word in the accessible name is what a screen reader gets — colour and border
+  // word in the accessible name is what a screen reader gets — color and border
   // reach neither.
   it("marks a held attachment in the strip, in the flag AND in the accessible name", () => {
     const s = scan({ "3": { state: "flagged", released: false } }, ["3"]);

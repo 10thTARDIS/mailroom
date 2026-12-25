@@ -166,7 +166,7 @@ func (tx *UserTx) EvictProxyImages(ctx context.Context, maxBytes int64, ttl time
 	if maxBytes <= 0 && ttl <= 0 {
 		return nil, nil
 	}
-	// Serialised against the prefetch's reference step (LockProxyCache). A
+	// Serialized against the prefetch's reference step (LockProxyCache). A
 	// caller that writes cache rows first must already hold it — see there.
 	if err := tx.LockProxyCache(ctx); err != nil {
 		return nil, err
@@ -194,7 +194,7 @@ func (tx *UserTx) EvictProxyImages(ctx context.Context, maxBytes int64, ttl time
 		// ⚠ TWO STEPS, DELIBERATELY. The obvious one-statement version — a CTE
 		// computing a running total, joined into a DELETE ... USING — deleted
 		// NOTHING and reported no error, which is the worst possible shape for a
-		// bound: the cache simply grew forever and every "did it evict?" check
+		// bound: the cache grew forever and every "did it evict?" check
 		// that only looked at the error would have said yes. Selecting the
 		// victims first and deleting them by key is longer and is obviously
 		// right.

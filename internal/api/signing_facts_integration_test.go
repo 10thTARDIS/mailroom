@@ -14,7 +14,7 @@ package api
 // submit rewrites the stored blob, the undo cancels the submission, and the second
 // submit reads those rewritten bytes back out of the blob store. Nothing short of
 // the real store, the real blob store and the real EmailSubmission/set can produce
-// the input the gate has to recognise, which is why the unit tests in
+// the input the gate has to recognize, which is why the unit tests in
 // internal/compose/prepared_test.go cover the DECISION and this file covers
 // the PATH.
 //
@@ -111,7 +111,7 @@ func TestResendAfterAnUndoSendIsPreparedExactlyOnce(t *testing.T) {
 	}
 
 	// AND THE SIGNATURE STILL COVERS WHAT WAS SIGNED. This is the verification
-	// that matters here and it needs no key: RFC 3156 verification is "canonicalise
+	// that matters here and it needs no key: RFC 3156 verification is "canonicalize
 	// the entity that arrived and hash it", so the entity in the stored message
 	// must be byte-identical to what the signer was handed. The cryptography is
 	// internal/pgpkeyd's; what could break on this path is the BYTES.
@@ -342,7 +342,7 @@ func TestIdentitySetRefusesSigningKeyId(t *testing.T) {
 		t.Errorf("default_key_id = %v after a refused patch, want NULL", *bound)
 	}
 
-	// And the pre-existing behaviour this relies on: any unknown patch key is
+	// And the pre-existing behavior this relies on: any unknown patch key is
 	// invalidProperties, so a client cannot smuggle a server-owned field in under
 	// a name we have not enumerated.
 	unknown := call(t, h.api.identitySet, a.UserID, map[string]any{

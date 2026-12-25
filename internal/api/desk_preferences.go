@@ -47,6 +47,9 @@ func deskPreferencesObject(userID ulid.ULID, p store.DeskPreferences) map[string
 		// enforced by the extraction job and by ingest, default true. Turning it
 		// off deletes the stored text in the same transaction.
 		"attachmentSearchEnabled": p.AttachmentSearchEnabled,
+		// archiveMarksRead (#393): "Mark as read when archiving", default true.
+		// Read by the clients' Archive verb; Email/set does not consult it.
+		"archiveMarksRead": p.ArchiveMarksRead,
 		// quietHours (#59): off by default. See quietHoursObject.
 		"quietHours": quietHoursObject(p.QuietHours),
 		// followUp (#58): the follow-up nudges. See followUpObject.
@@ -176,7 +179,7 @@ func (a *API) deskPreferencesGet(ctx context.Context, userID ulid.ULID, rawArgs 
 		prefs store.DeskPreferences
 	)
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		// Materialise BEFORE reading state, for categoryTabGet's ORDER MATTERS
+		// Materialize BEFORE reading state, for categoryTabGet's ORDER MATTERS
 		// reason: GetDeskPreferences appends a `created` row on first contact.
 		var e error
 		if prefs, e = tx.GetDeskPreferences(ctx); e != nil {
@@ -275,6 +278,16 @@ func updateDeskPreferences(ctx context.Context, tx *store.UserTx, raw json.RawMe
 					Properties:  []string{"attachmentSearchEnabled"}}
 			}
 			p.AttachmentSearchEnabled = &b
+		case "archiveMarksRead":
+			var b bool
+			// null would unmarshal into false without error and silently
+			// switch the setting off, so it is refused explicitly.
+			if err := json.Unmarshal(val, &b); err != nil || string(val) == "null" {
+				return &SetError{Type: setInvalidProps,
+					Description: "archiveMarksRead must be a boolean",
+					Properties:  []string{"archiveMarksRead"}}
+			}
+			p.ArchiveMarksRead = &b
 		case "quietHours":
 			q, serr := parseQuietHours(val)
 			if serr != nil {
@@ -440,7 +453,7 @@ func (a *API) clientPreferencesGet(ctx context.Context, userID ulid.ULID, rawArg
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		all = make([]store.ClientPreferences, 0, len(clientFamilyOrder))
 		for _, fam := range clientFamilyOrder {
-			// Materialise each family BEFORE reading state, same ORDER
+			// Materialize each family BEFORE reading state, same ORDER
 			// MATTERS reason as everywhere else in this increment.
 			p, e := tx.GetClientPreferences(ctx, fam)
 			if e != nil {
@@ -604,7 +617,7 @@ func (a *API) clientPreferencesSet(ctx context.Context, userID ulid.ULID, rawArg
 				Description: "the client families are a fixed set; update one instead of destroying it"}
 		}
 
-		// Materialise (and identify) all three BEFORE applying any update, the
+		// Materialize (and identify) all three BEFORE applying any update, the
 		// same way /get does, so an update id can be matched to its family
 		// even on a caller's very first call.
 		famByID := make(map[string]store.ClientFamily, len(clientFamilyOrder))

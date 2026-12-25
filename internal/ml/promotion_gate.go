@@ -108,7 +108,7 @@ type LabelGate struct {
 //
 // Order of the checks is deliberate: EVIDENCE FIRST, then quality. "Too few
 // senders to judge" and "judged and not good enough" are different answers, and
-// collapsing them into one refusal is how a label that simply needs more mail
+// collapsing them into one refusal is how a label that needs more mail
 // gets read as a label the model is bad at.
 func labelPromotionGate(cv LabelCVResult, folds int) LabelGate {
 	minSenders := folds * labelPromotionSendersPerFold

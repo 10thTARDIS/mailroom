@@ -142,9 +142,9 @@ func IsEncrypted(raw []byte) bool {
 // message. Every other inner field is dropped.
 //
 // ⚠ Protected headers (RFC 9788 / "memory hole": an inner Subject meant to
-// replace the outer one) are NOT honoured — out of scope, and a later feature
+// replace the outer one) are NOT honored — out of scope, and a later feature
 // with its own security review (ADR-037). The Subject shown is the one that
-// travelled in the clear.
+// traveled in the clear.
 //
 // ⚠ THE RESULT IS PLAINTEXT AND MUST NEVER BE PERSISTED (ADR-037). It exists
 // for the duration of one request: Email/get renders it, a part download

@@ -85,7 +85,7 @@ type SetError struct {
 	PendingActionID string `json:"pendingActionId,omitempty"`
 	// KeyChanges is set on a cannotEncrypt error caused by changed recipient keys
 	// (ADR-054): per address, whether the pinned key vouches for the new one or was
-	// reported compromised, so the dialogue can use the gentler or the harder
+	// reported compromised, so the dialog can use the gentler or the harder
 	// sentence. Omitted otherwise.
 	KeyChanges []SetKeyChange `json:"keyChanges,omitempty"`
 }

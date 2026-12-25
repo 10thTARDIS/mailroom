@@ -83,7 +83,7 @@ func TestEmailSetDoesNotNudgeWhenTheMethodFails(t *testing.T) {
 
 // Without a runner wired — a read-only deployment, or any test that does not
 // install one — a write must still succeed. The intents then wait for the poll,
-// which is exactly the behaviour every release before #581 had.
+// which is exactly the behavior every release before #581 had.
 func TestEmailSetWithoutANudgeInstalledStillWrites(t *testing.T) {
 	h := newAPIHarness(t)
 	a, _ := seedTwo(t, h.super)

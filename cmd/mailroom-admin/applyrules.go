@@ -86,7 +86,7 @@ func runApplyRules(ctx context.Context, args []string) error {
 	// ONE TRANSACTION for the whole thing, for the reason the JMAP method gives:
 	// a half-applied backfill is worse than a slow one, because the operator is
 	// left looking at a partial result with no way to tell which half happened.
-	// In report mode the transaction is simply never written to.
+	// In report mode the transaction is never written to.
 	if err := d.store.UserTx(ctx, userID, run.do); err != nil {
 		return err
 	}
@@ -245,8 +245,8 @@ func (r *backfillRun) do(tx *store.UserTx) error {
 	//
 	// The first version of this asked only for the user's own labels plus the ones
 	// THIS rule had applied, and it was wrong in a way that took a run against
-	// a real mailbox to see: a message another rule has already labelled came out as
-	// "would be newly labelled", the apply then correctly changed nothing, and the
+	// a real mailbox to see: a message another rule has already labeled came out as
+	// "would be newly labeled", the apply then correctly changed nothing, and the
 	// next run said exactly the same thing. Fifteen predicted, three changed, and
 	// twelve reported forever. Two duplicate rules are enough to produce it, and
 	// this mailbox has three pairs.
@@ -399,7 +399,7 @@ func (r *backfillRun) oneRule(
 	// answered by decrypting and parsing the message, and this tool has no blob
 	// store. Evaluated anyway, against a MessageFacts with an empty To, such a
 	// rule matches strictly less than it should and the report states a confident
-	// number that is simply wrong. Refusing and naming it is the honest failure:
+	// number that is wrong. Refusing and naming it is the honest failure:
 	// the web client can still apply it, because the server there does hold the
 	// bytes.
 	if len(rules.HeaderNames([]rules.Rule{rule})) > 0 || rules.UsesField(rule.Conditions, rules.FieldTo) {
@@ -771,7 +771,7 @@ func (r *backfillRun) reportApply() {
 	}
 
 	// A rule that matched nothing at all is worth counting but not worth a row —
-	// on an induced rule set most of them are simply about mail that has not
+	// on an induced rule set most of them are about mail that has not
 	// arrived since, and eighty blank lines would bury the rows that matter.
 	quiet := 0
 	for _, o := range rows {
@@ -867,7 +867,7 @@ func (r *backfillRun) printChanges(cs []backfillChange, flagName string) {
 	for _, c := range cs[:show] {
 		fmt.Printf("  %s  %-34s %s\n",
 			c.msg.ReceivedAt.Format("2006-01-02"), trunc(c.msg.From, 34), trunc(c.msg.Subject, 54))
-		// Both ids, both labelled, in full — not truncated. This row is what an
+		// Both ids, both labeled, in full — not truncated. This row is what an
 		// operator copies to go look at the message, and the id that resolves to a
 		// message must be the one printed as "msg", not the rule that touched it
 		// (#558: a reader had only the rule id and it resolved to nothing).

@@ -6,7 +6,7 @@
 // link to (the label menu, the snooze menu, the command palette).
 //
 // This was the bottom two-thirds of App.tsx and is transplanted, not rewritten:
-// the behaviour of every verb here is the behaviour it had. Two things did
+// the behavior of every verb here is the behavior it had. Two things did
 // change, and both are the point of the issue:
 //
 //   * WHICH MESSAGE IS OPEN IS NOW THE URL (`?m=<id>`), not local state. So a
@@ -20,6 +20,7 @@
 //     where they were rather than at the top.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFetchMissingOpen } from "./fetchOpen";
 import type { JSX } from "react";
 
 import { followSelection, latestRevision, repairCursor } from "@mailroom/client-core/mail";
@@ -41,7 +42,7 @@ import { ThreadPane } from "../ThreadPane";
 import { CommandPalette } from "../CommandPalette";
 import { LabelMenu } from "../LabelMenu";
 import { RefilePicker } from "../RefilePicker";
-import { importantTarget } from "../importantVerb";
+import { allOnSide, importanceSide } from "../importantVerb";
 import { moveToArea } from "../moveToArea";
 import { offerRuleSuggestion } from "../ruleSuggestion";
 import type { RefileTarget } from "../desk/SelectionToolbar";
@@ -140,6 +141,7 @@ export function ListRoute(): JSX.Element {
 
   /** The open message is the URL's, not a piece of state (#373). */
   const openId: Id | null = listRoute.m ?? null;
+  useFetchMissingOpen(openId, openId !== null && state.emails[openId] !== undefined, sync);
 
   // -- where this list was ---------------------------------------------------
 
@@ -162,7 +164,7 @@ export function ListRoute(): JSX.Element {
     setBulkRun(null);
     setCursor(null);
     // The batch-triage results belong to the queue that was on screen (#176).
-    // Keeping them would show "24 labelled Information" above a group in some
+    // Keeping them would show "24 labeled Information" above a group in some
     // other view that happens to share a key.
     setQueueBatch(null);
     setGroupOutcomes([]);
@@ -303,7 +305,7 @@ export function ListRoute(): JSX.Element {
     }
   }, [sync, view, pushToast]);
 
-  /** Note that a verb was just applied to these ids, when they are the
+  /** Records that a verb was just applied to these ids, when they are the
    * selection a TRUNCATED "select all matching" made (#769). This is the one
    * hook for the continuation: the verbs reach their ids through `targets`, so
    * recording there covers every verb (archive, trash, read, star, snooze, …)
@@ -433,6 +435,7 @@ export function ListRoute(): JSX.Element {
     doTrash,
     doUntrash,
     doNotJunk,
+    doMarkJunk,
     doStar,
     doPin,
     doSnooze,
@@ -443,6 +446,7 @@ export function ListRoute(): JSX.Element {
     replyTo,
     replyAllTo,
     forwardOn,
+    forwardAsAttachment,
   } = useListVerbs({
     ids,
     openId,
@@ -452,7 +456,7 @@ export function ListRoute(): JSX.Element {
     clearSelection,
     // Opening the snooze menu is not snoozing: undo the note `verbTargets` just
     // made by putting back the run as it stood before this event (the render's
-    // value), so a cancelled menu neither counts a batch done nor forgets one a
+    // value), so a canceled menu neither counts a batch done nor forgets one a
     // previous verb really did. onSnoozed below records it when it happens.
     openSnoozeMenu: (list) => {
       setBulkRun(bulkRun);
@@ -560,20 +564,20 @@ export function ListRoute(): JSX.Element {
    *
    * The toast offers "Review rule" rather than applying anything: a candidate is
    * a proposal, and the numbers behind it belong in front of the user before it
-   * starts labelling their mail.
+   * starts labeling their mail.
    */
   const suggestRule = useCallback(
     (labelId: Id) => {
       // A BATCH ANSWER REPORTS IN PLACE, not as a toast (#176). The group header
       // the user just acted on is still on screen and is the natural home for
-      // "24 labelled Information, and a rule for alias = bank@ would catch
+      // "24 labeled Information, and a rule for alias = bank@ would catch
       // 26 more" — a toast would put the blast radius somewhere transient, and
       // this is the number the whole epic promises to show before anything
       // automatic starts.
       //
       // It also bypasses the once-per-label nag guard below, on purpose: the
-      // guard exists because nobody asked for a suggestion after labelling one
-      // message. Here they asked, explicitly, by labelling a group — and the
+      // guard exists because nobody asked for a suggestion after labeling one
+      // message. Here they asked, explicitly, by labeling a group — and the
       // next group's answer implies a DIFFERENT rule, so suppressing it would
       // hide the useful half of the workflow.
       const batch = queueBatch;
@@ -809,9 +813,15 @@ export function ListRoute(): JSX.Element {
           doSnooze();
           return true;
         case "!":
-          // Shift+1. The importance correction, next to the other one-key verbs.
+          // Shift+1: "Mark as important" (#392 — a verb, no longer a toggle).
           ev.preventDefault();
-          void doImportant();
+          void doImportant(true);
+          return true;
+        case "n":
+          // "Not important" (#392). `g n` is consumed by the shell's goto
+          // sequence before a bare `n` reaches this chain.
+          ev.preventDefault();
+          void doImportant(false);
           return true;
         case "m":
           ev.preventDefault();
@@ -854,6 +864,15 @@ export function ListRoute(): JSX.Element {
           }
           return true;
         }
+        case "F": {
+          // Forward as attachment (#456), Shift+F beside Forward's `f`.
+          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+          if (target) {
+            ev.preventDefault();
+            forwardAsAttachment(target);
+          }
+          return true;
+        }
         case "l":
           ev.preventDefault();
           setLabelMenuOpen(true);
@@ -871,6 +890,13 @@ export function ListRoute(): JSX.Element {
           if (!inNeedsCategory) return false;
           ev.preventDefault();
           doDismiss();
+          return true;
+        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
+        // different ev.key), and it follows Shift+I / Shift+U, the other
+        // capital-letter verbs. `!` was taken by Mark important.
+        case "J":
+          ev.preventDefault();
+          void doMarkJunk();
           return true;
         case "I":
           ev.preventDefault();
@@ -896,8 +922,10 @@ export function ListRoute(): JSX.Element {
       replyTo,
       replyAllTo,
       forwardOn,
+      forwardAsAttachment,
       toggleSelect,
       doArchive,
+      doMarkJunk,
       doTrash,
       doStar,
       doPin,
@@ -952,15 +980,17 @@ export function ListRoute(): JSX.Element {
   const inTrash = plan.role === "trash";
   const inJunk = plan.role === "junk";
 
-  // The selection bar's importance label (#921), computed from the PLAIN
-  // targets rather than the hook's `allImportant`: the hook's targets here is
+  // The selection bar's pressed states (#392), computed from the PLAIN
+  // targets rather than a hook value: the hook's targets here is
   // `verbTargets`, which notes the selection as processed for the bulk run
   // (#769) and is "event handlers only — never called while rendering". A
   // label is read on every render; one that recorded the batch would
   // setBulkRun on every render of a truncated all-matching selection.
-  const importantAll = !importantTarget(
-    targets().map((id) => effectiveEmail(state, id)?.isImportant ?? false),
-  );
+  const importantFlags = targets().map((id) => importanceSide(effectiveEmail(state, id), state.deskPreferences?.lineThreshold));
+  const importantSides = {
+    important: allOnSide(importantFlags, true),
+    notImportant: allOnSide(importantFlags, false),
+  };
 
   return (
     <>
@@ -1004,8 +1034,8 @@ export function ListRoute(): JSX.Element {
           onPin={(id) => void doPin(id)}
           onSnooze={(id) => doSnooze(id)}
           inSnoozed={view.kind === "snoozed"}
-          onImportant={(id) => void doImportant(id)}
-          importantAll={importantAll}
+          onImportant={(important, id) => void doImportant(important, id)}
+          importantSides={importantSides}
           showPriorityBuckets={inPriority}
           inNeedsCategory={inNeedsCategory}
           queueLayout={queueLayout}
@@ -1017,6 +1047,7 @@ export function ListRoute(): JSX.Element {
           onTrash={(id) => void doTrash(id)}
           onUntrash={(id) => void doUntrash(id)}
           onNotJunk={(id) => void doNotJunk(id)}
+          onMarkJunk={(id) => void doMarkJunk(id)}
           onStar={(id) => void doStar(id)}
           onToggleRead={(id) => void doToggleRead(id)}
           onMarkRead={() => void doRead(true)}
@@ -1042,15 +1073,17 @@ export function ListRoute(): JSX.Element {
               onReply={() => replyTo(open)}
               onReplyAll={() => replyAllTo(open)}
               onForward={() => forwardOn(open)}
+              onForwardAsAttachment={() => forwardAsAttachment(open)}
               onArchive={() => void doArchive(open.id)}
               onNotJunk={() => void doNotJunk(open.id)}
+              onMarkJunk={() => void doMarkJunk(open.id)}
               onTrash={() => void doTrash(open.id)}
               onTray={() => void doStar(open.id)}
               onPin={() => void doPin(open.id)}
               onPrint={() => window.print()}
               onMute={() => void doMute(open.id)}
               onSnooze={() => doSnooze(open.id)}
-              onImportant={() => void doImportant(open.id)}
+              onImportant={(important) => void doImportant(important, open.id)}
               onCreateRule={() => shell.openRuleDraft(draftRuleFrom(open))}
               onLabel={() => setLabelMenuOpen(true)}
               // THE PANE'S RE-FILE (#921), offered only when there is something
@@ -1122,12 +1155,13 @@ export function ListRoute(): JSX.Element {
           onShowShortcuts={() => navigate({ page: "settings", section: "shortcuts" })}
           onLabel={() => setLabelMenuOpen(true)}
           onArchive={() => void doArchive()}
+          onMarkJunk={() => void doMarkJunk()}
           onTrash={() => void doTrash()}
           onMarkRead={() => void doRead(true)}
           onMarkUnread={() => void doRead(false)}
           onPin={() => void doPin()}
           onSnooze={() => doSnooze()}
-          onImportant={() => void doImportant()}
+          onImportant={(important) => void doImportant(important)}
           onMute={() => void doMute()}
           onSearch={shell.submitSearch}
           hasSelection={selected.size > 0 || cursor !== null}

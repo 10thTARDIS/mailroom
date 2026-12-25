@@ -302,7 +302,7 @@ type RevokedSessions struct {
 }
 
 // RevokeSessions revokes the given sessions of THIS user (RLS: another user's id
-// matches nothing and is simply absent from the result) and, in the same
+// matches nothing and is absent from the result) and, in the same
 // transaction, deletes the push subscriptions registered from them. It appends
 // no change_log row: sessions and push subscriptions are operational data.
 func (tx *UserTx) RevokeSessions(ctx context.Context, ids []ulid.ULID, reason string) (RevokedSessions, error) {

@@ -76,6 +76,20 @@ function formatAgo(seconds: number): string {
   return rtf.format(-abs, "second");
 }
 
+/**
+ * Signed in again, and no sync has succeeded since (#395): the grant became
+ * active after the last successful sync. The first sync after a reconnect can
+ * take minutes, and until it lands "Synced 3 days ago" is true but reads as if
+ * the reconnect did nothing. A never-synced account is a new connection, not a
+ * reconnect, so it is excluded.
+ */
+export function reconnectedAwaitingSync(h: AccountHealth): boolean {
+  const changed = h.auth?.stateChangedAt;
+  const last = h.syncStatus.lastSuccessAt;
+  if (h.auth?.state !== "active" || !changed || !last) return false;
+  return Date.parse(last) < Date.parse(changed);
+}
+
 function SyncStatus({ h }: { h: AccountHealth }): JSX.Element {
   const s = h.syncStatus;
   return (
@@ -84,6 +98,10 @@ function SyncStatus({ h }: { h: AccountHealth }): JSX.Element {
       {s.lastError ? (
         <p className="banner banner-error" role="status">
           {t("health.syncError", { error: s.lastError })}
+        </p>
+      ) : reconnectedAwaitingSync(h) ? (
+        <p className="health-line" role="status">
+          {t("health.reconnectedChecking")}
         </p>
       ) : s.lagSeconds != null ? (
         <p className="health-line">{t("health.syncedAgo", { ago: formatAgo(s.lagSeconds) })}</p>
@@ -564,7 +582,7 @@ function SearchStaleness({ staleness }: { staleness: number | undefined }): JSX.
  * queueing and are all applied on resume, so the user sees how many before
  * turning sync back on. Rendered only when paused AND there is something
  * waiting; while sync is on a live queue drains in moments and a flickering
- * number is noise. Plain text, so it does not depend on colour.
+ * number is noise. Plain text, so it does not depend on color.
  */
 export function PendingChanges({
   paused,

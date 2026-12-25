@@ -37,7 +37,7 @@ func ReplyPartStat(s string) bool {
 // RECURRENCE-ID when the invitation was about one instance, and ONE ATTENDEE —
 // this attendee, with their PARTSTAT. Other attendees' statuses are not echoed
 // (they are not ours to assert), and the SUMMARY is included only because
-// Outlook shows it in the organiser's tracking list.
+// Outlook shows it in the organizer's tracking list.
 //
 // ⚠ EVERY ECHOED VALUE IS RE-ENCODED HERE. UID and SUMMARY are TEXT and are
 // escaped (a newline in either becomes the two characters `\n`, never a line

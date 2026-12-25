@@ -252,7 +252,7 @@ describe("conditionKey — two spellings of one rule", () => {
   });
 
   it("treats values differing only in CASE as the same rule", () => {
-    // strings.ToLower on the value, exactly as the Go canonicaliser does — and
+    // strings.ToLower on the value, exactly as the Go canonicalizer does — and
     // it matters here because the editor's value is typed by hand while the
     // prefill's comes from a header.
     expect(conditionKey(leaf("from", "equals", "No-Reply@Venmo.Example.com"))).toBe(
@@ -341,7 +341,7 @@ describe("findDuplicateRule", () => {
   it("ignores rules that apply no label", () => {
     // A stop/skipInbox rule keyed on the same sender does something
     // categorically different; offering to "edit" it would invite the user to
-    // overwrite a routing rule with a labelling one.
+    // overwrite a routing rule with a labeling one.
     const routing = rule("r7", leaf("from", "equals", "no-reply@venmo.example.com"), [
       { type: "skipInbox" },
       { type: "stop" },

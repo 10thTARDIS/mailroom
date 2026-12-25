@@ -34,7 +34,7 @@ type Entry struct {
 }
 
 // Parse reads one entry. Lowercasing and trimming match the unbounded form's
-// historical behaviour. A blank entry is not an error (the caller skips it):
+// historical behavior. A blank entry is not an error (the caller skips it):
 // it returns ok=false, err=nil.
 func Parse(raw string) (e Entry, ok bool, err error) {
 	s := strings.ToLower(strings.TrimSpace(raw))

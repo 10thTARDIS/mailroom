@@ -68,7 +68,7 @@ func (r Record) Retired() bool { return r.DecryptOnly || r.RevokedAt != nil }
 // # Why Get takes a key ID alone
 //
 // Looking up by (userID, keyID) would make cross-user isolation structural:
-// another user's key simply would not be found, with no check to write and
+// another user's key would not be found, with no check to write and
 // none to get wrong. That sounds strictly better and is in fact worse HERE,
 // because it is unprobeable. ADR-024's confused-deputy test is required to
 // demonstrate that it can fail, and a test whose subject cannot be deleted

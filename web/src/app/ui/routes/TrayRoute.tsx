@@ -10,7 +10,7 @@
 //
 // A SEPARATE ROUTE, NOT A MODE OF DeskRoute. The two surfaces share their
 // COMPONENTS (DeskRow, SelectionToolbar, VirtualList) and their VERBS
-// (ui/useListVerbs.ts) — which is where behaviour lives, and where a second
+// (ui/useListVerbs.ts) — which is where behavior lives, and where a second
 // copy would actually hurt — but almost nothing else. DeskRoute is a thousand
 // lines of tabs, the line, drawers, per-area sections, the preview debounce and
 // archive-all, none of which the tray has; the tray is groups by wait, which
@@ -26,6 +26,7 @@
 // below re-asserts it for the same reason DeskRoute's does.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFetchMissingOpen } from "./fetchOpen";
 import type { JSX } from "react";
 
 import { effectiveEmail, sectionIds } from "@mailroom/client-core/sync";
@@ -119,6 +120,7 @@ export function TrayRoute(): JSX.Element {
 
   const scope: Id | null = listRoute.acct ?? null;
   const openId: Id | null = listRoute.m ?? null;
+  useFetchMissingOpen(openId, openId !== null && state.emails[openId] !== undefined, sync);
 
   const paneRef = useRef<HTMLElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
@@ -318,15 +320,17 @@ export function TrayRoute(): JSX.Element {
     doArchive,
     doTrash,
     doNotJunk,
+    doMarkJunk,
     doPin,
     doSnooze,
     doImportant,
-    allImportant,
+    importantSides,
     doMute,
     doRead,
     replyTo,
     replyAllTo,
     forwardOn,
+    forwardAsAttachment,
   } = useListVerbs({
     ids,
     openId,
@@ -515,7 +519,7 @@ export function TrayRoute(): JSX.Element {
 
   /**
    * Opens the account switcher — the health panel the stale sentence
-   * summarises, and the scope chooser the phone's header line is, are the same
+   * summarizes, and the scope chooser the phone's header line is, are the same
    * disclosure (ui/AccountSwitcher.tsx).
    */
   const openSwitcher = useCallback(() => {
@@ -620,6 +624,17 @@ export function TrayRoute(): JSX.Element {
           ev.preventDefault();
           doSnooze();
           return true;
+        // Importance, as two verbs (#392): `!` (Shift+1) marks important, `n`
+        // marks not important. `g n` is consumed by the shell's goto sequence
+        // before a bare `n` reaches this chain.
+        case "!":
+          ev.preventDefault();
+          void doImportant(true);
+          return true;
+        case "n":
+          ev.preventDefault();
+          void doImportant(false);
+          return true;
         case "m":
           ev.preventDefault();
           void doMute();
@@ -658,9 +673,25 @@ export function TrayRoute(): JSX.Element {
           }
           return true;
         }
+        case "F": {
+          // Forward as attachment (#456), Shift+F beside Forward's `f`.
+          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+          if (target) {
+            ev.preventDefault();
+            forwardAsAttachment(target);
+          }
+          return true;
+        }
         case "l":
           ev.preventDefault();
           setLabelMenuOpen(true);
+          return true;
+        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
+        // different ev.key), and it follows Shift+I / Shift+U, the other
+        // capital-letter verbs. `!` was taken by Mark important.
+        case "J":
+          ev.preventDefault();
+          void doMarkJunk();
           return true;
         case "I":
           ev.preventDefault();
@@ -695,13 +726,16 @@ export function TrayRoute(): JSX.Element {
       replyTo,
       replyAllTo,
       forwardOn,
+      forwardAsAttachment,
       toggleSelect,
       doArchive,
+      doMarkJunk,
       doTrash,
       removeFromTray,
       doPin,
       doSnooze,
       doMute,
+      doImportant,
       doRead,
       refile,
     ],
@@ -841,7 +875,7 @@ export function TrayRoute(): JSX.Element {
           label: rowNameFor(email, {
             areaName: null,
             // The same condition the DOT is drawn under (`showAccountDot`), so the
-            // word appears on exactly the rows that carry the colour.
+            // word appears on exactly the rows that carry the color.
             accountName:
               showAccountDot && accountId ? accountsById.get(accountId)?.name ?? null : null,
             threadCount: thread && thread.emailIds.length > 1 ? thread.emailIds.length : null,
@@ -923,11 +957,12 @@ export function TrayRoute(): JSX.Element {
                 refileOpen={refileOpen}
                 trayAction="remove"
                 onArchive={() => void doArchive()}
+                onMarkJunk={() => void doMarkJunk()}
                 onTray={() => void removeFromTray()}
                 onMarkRead={() => void doRead(true)}
                 onMarkUnread={() => void doRead(false)}
-                onImportant={() => void doImportant()}
-                allImportant={allImportant()}
+                onImportant={(important) => void doImportant(important)}
+                sides={importantSides()}
                 onLabel={() => setLabelMenuOpen(true)}
                 onToggleRefile={() => setRefileOpen((v) => !v)}
                 // The toolbar's menu takes the selection: the picker's second,
@@ -971,15 +1006,17 @@ export function TrayRoute(): JSX.Element {
               onReply={() => replyTo(open)}
               onReplyAll={() => replyAllTo(open)}
               onForward={() => forwardOn(open)}
+              onForwardAsAttachment={() => forwardAsAttachment(open)}
               onArchive={() => void doArchive(open.id)}
               onNotJunk={() => void doNotJunk(open.id)}
+              onMarkJunk={() => void doMarkJunk(open.id)}
               onTrash={() => void doTrash(open.id)}
               onTray={() => void removeFromTray(open.id)}
               onPin={() => void doPin(open.id)}
               onPrint={() => window.print()}
               onMute={() => void doMute(open.id)}
               onSnooze={() => doSnooze(open.id)}
-              onImportant={() => void doImportant(open.id)}
+              onImportant={(important) => void doImportant(important, open.id)}
               onCreateRule={() => shell.openRuleDraft(draftRuleFrom(open))}
               onLabel={() => setLabelMenuOpen(true)}
               // THE PANE'S RE-FILE (#921), offered only when there is something
@@ -1008,7 +1045,7 @@ export function TrayRoute(): JSX.Element {
           onClose={() => setSnoozeIds(null)}
           // The tray LISTS snoozed mail (its query has no snooze condition), so
           // a snoozed row stays and the reading pane does not advance — the row
-          // simply gains its "returns …" cue.
+          // gains its "returns …" cue.
         />
       ) : null}
       {followUpSnooze ? (
@@ -1027,12 +1064,13 @@ export function TrayRoute(): JSX.Element {
           onShowShortcuts={() => navigate({ page: "settings", section: "shortcuts" })}
           onLabel={() => setLabelMenuOpen(true)}
           onArchive={() => void doArchive()}
+                onMarkJunk={() => void doMarkJunk()}
           onTrash={() => void doTrash()}
           onMarkRead={() => void doRead(true)}
           onMarkUnread={() => void doRead(false)}
           onPin={() => void doPin()}
           onSnooze={() => doSnooze()}
-          onImportant={() => void doImportant()}
+          onImportant={(important) => void doImportant(important)}
           onMute={() => void doMute()}
           onSearch={shell.submitSearch}
           hasSelection={selected.size > 0 || cursor !== null}

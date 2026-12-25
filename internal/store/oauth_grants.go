@@ -177,7 +177,7 @@ func (tx *UserTx) OAuthGrant(ctx context.Context, accountID ulid.ULID) (OAuthGra
 
 // OAuthGrantsFor returns the caller's grants for the given accounts, keyed by
 // account id; an account with no grant (a password account, or a disconnected
-// OAuth one) is simply absent. Account/getHealth's auth section reads it.
+// OAuth one) is absent. Account/getHealth's auth section reads it.
 func (tx *UserTx) OAuthGrantsFor(ctx context.Context, accountIDs []ulid.ULID) (map[ulid.ULID]OAuthGrant, error) {
 	out := make(map[ulid.ULID]OAuthGrant, len(accountIDs))
 	if len(accountIDs) == 0 {

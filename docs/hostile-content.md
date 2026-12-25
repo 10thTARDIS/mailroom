@@ -18,7 +18,7 @@ fail loudly if you relax it.
 That sentence is the whole problem. A phishing email is not a document we
 received — it is *code somebody else wrote*, which we have agreed to execute in a
 browser tab that also holds a live session cookie for the user's entire mailbox.
-A single mistake turns "you got a spam" into stored XSS with full read/write
+A single mistake turns "you got a junk message" into stored XSS with full read/write
 access to years of mail, the ability to send as the user, and the ability to
 exfiltrate everything quietly.
 
@@ -142,12 +142,12 @@ sanitizer is the only place they can be removed** — which is the answer to
 "is a server-side sanitizer redundant given the iframe?". It is not.
 
 And separately: layer 1 is a property of *one client*. A JMAP client that is not
-a browser (aerc, the future MCP surface, an export) has no iframe to hide behind.
+a browser (aerc, the future MCP server, an export) has no iframe to hide behind.
 Spec §11 says "server **+** client" for exactly this reason.
 
 ### 2.3 Remote content (threat 2)
 
-**Blocked by default. This is the 1.0 behaviour** (spec §11, feature matrix §2/§8).
+**Blocked by default. This is the 1.0 behavior** (spec §11, feature matrix §2/§8).
 The SSRF-guarded image proxy shipped in 1.x (ADR-026; `internal/api/proxy.go`)
 and is **on by default** (`MAILROOM_IMAGE_PROXY`, `config.DefaultImageProxy`).
 When a user unblocks remote content, the fetch is made by the server rather than
@@ -207,7 +207,7 @@ narrow and visible:
   load", and from the banner on any message it affects. This is not a convenience:
   an "always allow" that cannot be seen or withdrawn *is* the permanent tracking
   consent the original decision guarded against, merely moved out of a click and
-  into a database. **If that surface ever regresses, the feature is broken, not
+  into a database. **If that behavior ever regresses, the feature is broken, not
   merely less nice.**
 - **The per-message override still works both ways.** One message can be opened
   without images without deleting a grant, and a one-off allow still records
@@ -260,7 +260,7 @@ restore and nothing for a future `img-src` widening to turn back on.
 > literal bytes `url(`, `@import`, `expression(`. CSS Syntax §4.3.1 decodes an
 > identifier's escapes **before** anything compares it, so
 > `\75 rl(https://tracker.example/x.png)` is an ordinary `<url-token>` to every
-> browser and contains none of those bytes; `image-set()` was simply not on the
+> browser and contains none of those bytes; `image-set()` was not on the
 > list. Measured in the pinned Chromium image, in a real `srcdoc` frame with the
 > real sandbox tokens and the exact `messageCSP()`, four such payloads reached the
 > tracker once `img-src` was widened by a §2.3a grant.
@@ -357,7 +357,7 @@ For the confusable-name case the list row **shows the address too**, but only wh
 the display name contains `@` or carried a bidi control. That is the narrow rule on
 purpose: the sender cell is a single ellipsised column, and appending `<addr>` to
 every row would double the text in the cell people triage in — while, in the narrow
-layout, usually clipping the very address it was added to show. The reading pane
+layout, usually clipping the address it was added to show. The reading pane
 shows both, always.
 
 **What this does not catch** is in §3.
@@ -479,7 +479,7 @@ defence is its bounds, and every one **fails closed** with a plain-English reaso
   attachment's bytes.
 - **Zip bombs.** 25 MiB attachment, 2,000 entries (read from the end record and
   the directory bounded *before* `archive/zip` parses it, ZIP64 refused), 16 MiB
-  per entry and 48 MiB per package of **bytes actually decompressed** (a header's
+  per entry and 48 MiB per package of **bytes decompressed** (a header's
   claimed size is never trusted), 5 s wall clock, 4 extractions at once.
 - **XML expansion.** Nesting depth 128, 1,000,000 characters of output charged
   before each write (a shared string used a million times, or a repeated row, is
@@ -648,7 +648,7 @@ Three facts bound it:
 
 The renderer is deliberately ours and deliberately incomplete. A general-purpose
 Markdown library is a parser fed by a human with a CVE history in its HTML output
-path; the subset people actually type in mail is small enough to own outright, and
+path; the subset people type in mail is small enough to own outright, and
 unsupported syntax degrades to the literal characters typed — which for mail is the
 correct failure, since the recipient still reads what was written.
 
@@ -665,7 +665,7 @@ real test mailbox), so this is not a corner case.
 **The door that stays shut.** RFC 8058 defines a one-click unsubscribe: the client
 `POST`s to the https URL. Mailroom does not implement it, and the reason is §2.3's:
 a server-side POST to an address a stranger chose would be this project's **first
-outbound fetch on behalf of a message**, i.e. an SSRF surface aimed at whatever the
+outbound fetch on behalf of a message**, i.e. an SSRF exposure aimed at whatever the
 sender wrote — internal hosts, cloud metadata endpoints, the operator's own network.
 The design scopes unsubscribe to *surfacing* the affordance, and that scope is what
 keeps the door shut. If one-click is ever wanted it needs its own ADR, an
@@ -695,7 +695,7 @@ message offering only an `http` link is reported as having no link; its mailto, 
 any, is still offered. `userinfo` is refused too (`https://real.example@evil.example/`
 is the classic read-as-one-host-resolve-to-another trick).
 
-The parser is **lenient about what real mail actually does** and strict only about
+The parser is **lenient about what real mail does** and strict only about
 schemes: a few messages carry a bare URL with no angle brackets (RFC 2369 requires them),
 and a few arrive as undecoded RFC 2047 encoded-words. A strict reading drops those and
 tells the user there is no unsubscribe while one is visible in the message body.
@@ -719,7 +719,7 @@ door, and each has a test that goes red without it.
   is reported as `calendarInvite.problem = "tooLarge"`, never as "no invitation". The
   client receives structured fields only and never sees a raw `.ics` — the same
   placement argument as §2.10's unsubscribe parser.
-- **Recurrence is summarised, never expanded.** There is no expander to call
+- **Recurrence is summarized, never expanded.** There is no expander to call
   (ADR-033), so `RRULE:FREQ=SECONDLY;COUNT=2000000000` costs what any line costs.
 - **Nothing a calendar names is fetched.** URL, ATTACH, TZURL, ALTREP: none is read,
   returned or followed, and `internal/ical` imports no network package
@@ -742,10 +742,10 @@ door, and each has a test that goes red without it.
   `Email/replyToInvite`, which a click reaches.
 - **The reply goes through the ordinary send.** It is a draft FROM the address the
   invitation was delivered to — which ingest resolved to a verified identity — TO the
-  organiser, submitted by the same `createSubmission` EmailSubmission/set runs: the
-  From check, ingest-only mode and Undo Send apply unchanged. An organiser that is
+  organizer, submitted by the same `createSubmission` EmailSubmission/set runs: the
+  From check, ingest-only mode and Undo Send apply unchanged. An organizer that is
   missing or not one plain address is refused with a sentence, and nothing is written.
-- **Only an AUTHENTICATED organiser changes another message's card** (security
+- **Only an AUTHENTICATED organizer changes another message's card** (security
   review of the invitation work). A UID is in every copy of an invitation, and ORGANIZER is a string
   the sender typed, so matching on them alone let anyone who had seen an invitation
   cancel or supersede it on the card. A CANCEL or a higher-SEQUENCE REQUEST now affects
@@ -754,10 +754,10 @@ door, and each has a test that goes red without it.
   bearing a trusted authserv-id (`MAILROOM_AUTHSERV_IDS`, the parse learned placement
   uses; an entry `id<YYYY-MM-DD` is trusted only for mail received before that date,
   judged on `received_at`, never the Date header, ADR-035) carries a DMARC pass aligned to the From domain. Anything else still shows its
-  own card, marked "could not be verified as coming from the organiser", and cancels,
+  own card, marked "could not be verified as coming from the organizer", and cancels,
   supersedes and appends change rows for nothing. An attendee's REPLY is verified the
   same way against the attendee it names. **A Sender is never honoured**, although
-  RFC 6047 §3 lets an organiser's delegate send: DMARC vouches for the From domain,
+  RFC 6047 §3 lets an organizer's delegate send: DMARC vouches for the From domain,
   not the Sender mailbox, so "Sender = ORGANIZER" would let anyone at that domain
   cancel a colleague's meeting. A delegate's cancellation therefore shows as
   unverified. **Fail closed:** with no trusted authserv-id
@@ -766,17 +766,58 @@ door, and each has a test that goes red without it.
   `TestSpoofedCancellationsAndUpdatesChangeNoOtherCard` sends the four spoofs (no
   auth, a DMARC fail, an authenticated stranger, an untrusted authserv-id) and an
   unverified update, then the genuine CANCEL, and each check was probed red.
-- **The window cannot be flooded.** Versions are read per (UID, instance, organiser)
+- **The window cannot be flooded.** Versions are read per (UID, instance, organizer)
   in SQL with the cap applied per key, and the key's highest verified CANCEL and
   REQUEST are returned whatever the cap, so newer rows sharing the UID cannot push
   the decisive one out (`TestCalendarVersionsCapIsPerKeyAndKeepsTheDecisiveRows`).
 
+### 2.12 A link out of a message: warnings (ADR-063, accepted; built in v2.1.0)
+
+> **Not built yet.** This records the mechanism ADR-063 proposes, so the next
+> change to the render path is made with it in view. Until it is accepted and
+> built, §3's entry on phishing links stands as written.
+
+**Two strengths.** Every `http`/`https` link gets zero or more findings
+(`userinfo`, `lookalikeKnown`, `textMismatch`, `confusableHost`, `punycode`,
+`ipLiteral`, `insecure`). Each signal is either **ANNOTATE** (data only, no
+friction) or **WARN** (the click goes through a Mailroom page first). Every
+signal starts as ANNOTATE and is promoted to WARN only after the per-signal
+`link-report` review, because friction on ordinary links trains people to click
+through.
+
+**The mechanism: the server rewrites WARN anchors on request, to an index
+route.** With `Email/get`'s `guardLinks: true` (the web client sets it), the
+sanitiser rewrites a WARN anchor's `href` to `/go/<emailId>/<partId>/<n>`. That
+page reads the message through the ordinary API as the signed-in user, looks
+up link `n`, and shows the real destination with a "Back to the message"
+default and an "Open anyway" anchor. It never redirects.
+
+- **Not an open redirect, by construction:** the route takes no URL and no
+  signature; it can only show a link the user's own stored message names.
+- **Fails closed:** the destination is no longer in the anchor, so click,
+  middle-click, "Open in new tab" and "Copy link address" all reach the page.
+- **The frame's one script is unchanged:** the reporter still only posts its height.
+- **Other clients are untouched:** without `guardLinks` the HTML is exactly as
+  today, with the findings alongside as data (`Email/linkFindings`).
+
+**Rejected — the reporter intercepting clicks.** It widens what the sandboxed
+script does and fails open: the browser's context menu ("Open in new tab",
+"Copy link address") never reaches the frame's script, and a reporter that does
+not run removes the warning silently. **Rejected — a signed redirect URL.** It
+needs a secret and an expiry and still takes a URL as input; the index route
+recovers the URL from the message instead. **Rejected — rewriting in the
+parent before the frame.** That parses hostile HTML in our origin; the server
+already holds the tree.
+
+**Nothing is fetched to judge a link:** no DNS, no HTTP, no reputation lookup,
+no shortener expansion; no click is recorded.
+
 ## 3. What is NOT defended
 
-Stated plainly, because a security note that only lists wins is a marketing
+Stated plainly, because a security document that only lists wins is a marketing
 document.
 
-- **The search index is not a hostile-content surface, but it IS a plaintext-at-rest
+- **The search index is not a hostile-content path, but it IS a plaintext-at-rest
   one.** Every user's per-user search index holds a readable copy of message
   subject/body/participants — including mail that arrived PGP/S-MIME encrypted and
   was decrypted for indexing — so it carries the same at-rest exposure as the raw
@@ -789,7 +830,8 @@ document.
   `rel="noopener noreferrer nofollow"` and `target="_blank"`, strip `javascript:`
   and friends, and send no referrer — but a user who clicks through to a
   convincing fake and types their password is not something the renderer can stop.
-  *Phishing / homograph-URL warnings are v2* (feature matrix §8).
+  *Phishing / homograph-URL warnings are v2* (feature matrix §8); the proposed
+  design is §2.12 (ADR-063).
 - **Malware in an attachment the user downloads and runs — narrowed, not closed.**
   ClamAV scanning shipped in v1.59–v1.61 (ADR-027). A part whose verdict is
   `flagged` or `unknown` is now **refused at the download route**, which is the
@@ -839,7 +881,7 @@ document.
   stayed is the more interesting one.
   - **Lookalike SENDING DOMAINS are now flagged.** `Email.senderWarnings` reduces
     the `From` domain to what it *renders* as and compares it against the domains
-    the user actually corresponds with — so `rnailbox.example` is reported as
+    the user corresponds with — so `rnailbox.example` is reported as
     imitating `mailbox.example`, and the warning names the real domain. Measured
     before shipping: 0 collisions among a real mailbox's correspondent
     domains, against crafted lookalikes of those same domains that do collide.
@@ -865,9 +907,9 @@ document.
 | Surviving CSS declares only allowlisted **properties**, contains no `<url-token>` / unlisted function / unlisted at-rule, and — decoded by a **second, independent** escape decoder — contains no dangerous literal | `sanitize_test.go` `assertInertCSS` (three checks) |
 | A CSS-escaped `url()` / `@import` / `expression()`, `image-set()` and the rest of the image-function family are removed — the CSS-escape payloads, measured fetching in real Chromium before the fix | `sanitize_test.go` `TestSanitizeCSS`, and the `#297:` cases in `TestSanitizeHTML` |
 | The CSS allowlist has not been tightened into uselessness: a real newsletter's media query, class rules and cell styling survive | `TestSanitizerKeepsLegitimateCSS` (the positive control for every `#297:` case) |
-| Each of the three CSS assertions **can actually fail**, and does not fire on inert CSS | `TestTheCSSInertnessCheckerCanActuallyFail` |
+| Each of the three CSS assertions **can fail**, and does not fire on inert CSS | `TestTheCSSInertnessCheckerCanActuallyFail` |
 | The sanitizer is a **fixed point** (no mutation-XSS gap) and never panics | `TestSanitizeHTMLIsIdempotent`, `TestSanitizeHTMLIsTotal` |
-| `Email/get` actually **calls** it, on real RFC 5322 bytes | `internal/api/security_test.go` `TestEmailBodyValuesAreSanitized` |
+| `Email/get` **calls** it, on real RFC 5322 bytes | `internal/api/security_test.go` `TestEmailBodyValuesAreSanitized` |
 | Legitimate newsletter markup survives | `sanitize_test.go` "a real newsletter's layout survives" |
 | `nosniff` on **every** JMAP response incl. 404/405 | `TestNosniffOnEveryJMAPResponse` |
 | Attachments are never a scripting context; `?type=` is ignored | `TestDownloadTypeParameterIsIgnored`, `TestBlobResponseHeaderSet` |
@@ -880,7 +922,7 @@ document.
 | Every grant is listable and **revocable**, and both writes append a `change_log` row (re-granting the same thing does not) | `TestRemoteAllowRoundTripAndRevoke`, `TestRemoteAllowAppendsChangeRows` |
 | The client's matcher **fails closed** — no grants, no sender, a malformed address, an unknown kind, a domain suffix or subdomain all resolve to "keep blocking" | `packages/client-core/src/remoteAllows.test.ts` |
 | A grant is **per user**: naming another user's allow neither reads nor revokes it | `internal/api/rls_integration_test.go` `RemoteAllow/*` probes |
-| A **real PDF actually reaches the browser's viewer**, and the same route serving hostile HTML executes nothing, fetches nothing, and is opaque to the embedder | `scripts/hostile-content-e2e.sh` §6 (preview cases) |
+| A **real PDF reaches the browser's viewer**, and the same route serving hostile HTML executes nothing, fetches nothing, and is opaque to the embedder | `scripts/hostile-content-e2e.sh` §6 (preview cases) |
 | The Markdown renderer escapes inline HTML rather than passing it, emits no attribute but `href`, and **refuses every scheme outside http/https/mailto** — including case- and entity-obfuscated ones — while still linking the three it allows | `packages/client-core/src/markdown.test.ts` "what it refuses to emit" |
 | A `List-Unsubscribe` target is refused unless it is `https` with a host and no userinfo, or a `mailto` with an address — `javascript:`, `data:`, `file:`, `ftp:`, plain `http:` and schemeless all yield no affordance, and a refused link does not cost the message its mailto | `internal/api/unsubscribe_test.go` `TestParseListUnsubscribeRefusesUnsafeTargets` (each refusal negative-controlled) |
 | The `unsubscribe` property survives the whole chain to `Email/get` — and an unsafe target yields `null` **there**, on a real row, not just in the parser | `internal/api/unsubscribe_integration_test.go` |
@@ -893,7 +935,7 @@ document.
 | The sign-in page keeps its stricter hash-pinned CSP | `TestSignInPageKeepsItsOwnStricterCSP` |
 | No inline script; no `innerHTML`/`dangerouslySetInnerHTML` anywhere in `web/` | `TestWebIndexHasNoInlineScript`, `TestWebNeverInjectsHTMLIntoOurOwnDOM` |
 | The message sandbox is `allow-popups allow-popups-to-escape-sandbox allow-scripts` and never `allow-same-origin`; the message CSP `script-src` is the reporter hash only | `TestMessageSandboxIsNotRelaxed` |
-| …and the `<iframe>` **actually receives it**: the only frame in `web/src` outside the attachment preview carries `sandbox={MESSAGE_SANDBOX}` **verbatim** — no concatenation, no template literal, no overriding spread — and the frame count is pinned so the assertion cannot go vacuous | `cmd/mailroom/security_test.go` `TestEveryIframeCarriesTheMessageSandbox` (probed against deletion **and** against `+ " allow-same-origin"`, both of which leave the constant test green) |
+| …and the `<iframe>` **receives it**: the only frame in `web/src` outside the attachment preview carries `sandbox={MESSAGE_SANDBOX}` **verbatim** — no concatenation, no template literal, no overriding spread — and the frame count is pinned so the assertion cannot go vacuous | `cmd/mailroom/security_test.go` `TestEveryIframeCarriesTheMessageSandbox` (probed against deletion **and** against `+ " allow-same-origin"`, both of which leave the constant test green) |
 | Event handlers are stripped by their **own** rule, not only by the attribute allowlist — asserted with `onclick` temporarily *on* the allowlist, so the backstop cannot be what removes it | `internal/api/sanitize_test.go` `TestEventHandlersAreStrippedByTheirOwnRule` |
 | No key on the attribute allowlist begins with `on` | `TestNoEventHandlerIsOnTheAttributeAllowlist` |
 | Every scoping bidi control (`U+202A`–`U+202E`, `U+2066`–`U+2069`) is removed from sender-authored chrome text, LRM/RLM are **kept**, and a confusable display name makes the list row show the real address | `packages/client-core/src/hostileText.test.ts` (including the assertion that a no-`@` lookalike is **not** caught, so widening the rule is a decision) |
@@ -950,7 +992,7 @@ document.
    (§2.3), and its test was green for two releases because it shared the code's
    string model.
 8. When you add a route that returns bytes, decide its `Content-Type`, set
-   `nosniff`, and say which side of the login gate it is on (`cmd/mailroom`'s
+   `nosniff`, and say which side of the sign-in gate it is on (`cmd/mailroom`'s
    `routes()` will not compile otherwise). If it serves per-user data by a
    caller-supplied id, it also needs a cross-user probe — `internal/api`'s
    `TestEveryDataRouteHasACrossUserProbe` will not let you forget.
@@ -964,7 +1006,7 @@ document.
 10. **Never make Mailroom fetch a URL that came out of a message** (§2.10). Not for
     one-click unsubscribe, not for link previews, not for "checking whether the
     unsubscribe worked". §2.3's claim that Mailroom makes *no* outbound fetch on a
-    message's behalf is load-bearing, and the first exception to it is an SSRF surface
+    message's behalf is load-bearing, and the first exception to it is an SSRF exposure
     pointed at an address a stranger chose. A user's own browser opening a link they
     clicked is a different thing, and is the only shape allowed here.
 11. **Assert that a security control can FAIL.** Three assertions written for the

@@ -3,10 +3,11 @@
 // THE READING PANE'S ACTION ROW (#375 increment 5; Reply all added by #646; made a
 // fixed set by #162).
 //
-//   ← · Archive · In-tray · Snooze · [Reply] · Reply all · More ▾
+//   ← · Archive · In-tray · Snooze · [Reply] · Reply all · Important · Not important · More ▾
 //
 // A FIXED SET, IN A FIXED ORDER, AT EVERY WIDTH. Archive, In-tray, Snooze, Reply and
-// Reply all are always on the bar. When the pane is too narrow for their words the
+// Reply all are always on the bar, and come FIRST in that order (the a11y lane pins
+// it); verbs added later (the importance pair, #392) follow them. When the pane is too narrow for their words the
 // buttons keep their place and lose their labels: each becomes an icon whose
 // accessible name and tooltip are the word (`is-icons`). They used to move into
 // More as the pane narrowed (`is-squeezed`), which meant the same message showed a
@@ -14,10 +15,10 @@
 // you left it is worse than one that is only an icon.
 //
 // MORE HOLDS THE SAME ITEMS EVERY TIME: Mute, then the rest the pane passes in
-// (Delete, Pin, Important, Label, Create rule, Print, and Dismiss for a message the
+// (Delete, Pin, Label, Create rule, Print, and Dismiss for a message the
 // classifier still has a question about). The PHONE's docked row (`compact`) is
 // no exception: it carries the same five actions, always as icons, because five
-// labelled buttons and More do not fit a phone (#798 measured 416 px). Reply all
+// labeled buttons and More do not fit a phone (#798 measured 416 px). Reply all
 // used to move to the top of More there; a small window is a phone to this code,
 // so a desktop user lost Reply all from the bar just by narrowing the window.
 //
@@ -76,6 +77,13 @@ export interface PaneToolbarProps {
    * Trash, where Restore takes Archive's place. Delete is still under More.
    */
   onNotJunk?: (() => void) | undefined;
+  /**
+   * "Mark as junk" (#310): set for every message NOT already in Junk, beside
+   * Archive. It is the reverse of Not junk and the two are never offered
+   * together — a message in Junk gets Not junk, any other message gets this. An
+   * ordinary move; it never sets the provider's spam keyword.
+   */
+  onMarkJunk?: (() => void) | undefined;
   onTray: () => void;
   onSnooze: () => void;
   onMute: () => void;
@@ -83,6 +91,14 @@ export interface PaneToolbarProps {
   /** Reply all (#646), beside Reply — see ui/compose/recipients.ts for who it
    * addresses and why that differs from Reply. */
   onReplyAll: () => void;
+  /** Whether the message is above the line now (#392): the matching verb is
+   * shown pressed. */
+  /** Which side of the line the message is on (importanceSide): null when it
+   * has none, and then neither verb shows pressed. */
+  important: boolean | null;
+  /** Say which side of the line the message belongs on. Two verbs on the row,
+   * "Mark as important" and "Not important", each always offered. */
+  onImportant: (important: boolean) => void;
   /** Everything behind More ▾, in the order it is shown. */
   menu: PaneMenuItem[];
 }
@@ -194,11 +210,14 @@ export function PaneToolbar({
   onBack,
   onArchive,
   onNotJunk,
+  onMarkJunk,
   onTray,
   onSnooze,
   onMute,
   onReply,
   onReplyAll,
+  important,
+  onImportant,
   menu,
 }: PaneToolbarProps): JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -209,7 +228,7 @@ export function PaneToolbar({
   // user's split leaves. A fixed breakpoint cannot know that width, so the row
   // measures itself: when its content is wider than the row, the labels collapse to
   // icons (nothing moves), and the labels come back once the row is at least as wide
-  // as the labelled form was measured to need (ui/overflow.ts nextCompact).
+  // as the labeled form was measured to need (ui/overflow.ts nextCompact).
   const rowRef = useRef<HTMLDivElement | null>(null);
   const [icons, setIcons] = useState(false);
   const measured = useRef<CompactState>({ compact: false, fullNeeds: 0 });
@@ -249,12 +268,17 @@ export function PaneToolbar({
     onSelect: onMute,
     pressed: muted,
   };
-  const items: PaneMenuItem[] = [muteItem, ...menu];
+  // Mark as junk (#310) is in More, after Mute, at every width: the phone's
+  // docked row holds the fixed five, the importance pair and More, and one more
+  // icon truncates More (the a11y lane's phone-width check). It stays visible on
+  // the selection bars, in the command palette, and on Shift+J.
+  const junkItem: PaneMenuItem[] = onMarkJunk ? [{ key: "markJunk", label: t("action.markJunk"), onSelect: onMarkJunk }] : [];
+  const items: PaneMenuItem[] = [muteItem, ...junkItem, ...menu];
 
   /** One action: its word, or only its icon (with the word as name and tooltip). */
   const action = (opts: {
     label: string;
-    icon: "archive" | "tray" | "snooze" | "reply" | "replyAll" | "notJunk";
+    icon: "archive" | "tray" | "snooze" | "reply" | "replyAll" | "notJunk" | "important" | "notImportant" | "markJunk";
     onClick: () => void;
     className?: string;
     pressed?: boolean;
@@ -297,6 +321,18 @@ export function PaneToolbar({
       })}
       {action({ label: t("action.reply"), icon: "reply", onClick: onReply, className: "button-primary" })}
       {action({ label: t("action.replyAll"), icon: "replyAll", onClick: onReplyAll })}
+      {action({
+        label: t("priority.markImportant"),
+        icon: "important",
+        onClick: () => onImportant(true),
+        pressed: important === true,
+      })}
+      {action({
+        label: t("priority.markNotImportant"),
+        icon: "notImportant",
+        onClick: () => onImportant(false),
+        pressed: important === false,
+      })}
       <span className="pane-more">
         <button
           ref={moreRef}

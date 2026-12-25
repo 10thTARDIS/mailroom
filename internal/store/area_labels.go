@@ -39,7 +39,7 @@ import (
 //
 // Not applied when: the message Needs sorting (AreaID nil), it resolved BY
 // LABEL (already written down), or the row already existed. None of those is
-// an error — applied is simply false, and the two exported wrappers below
+// an error — applied is false, and the two exported wrappers below
 // decide what "nothing happened" means for their own change_log obligations.
 func (tx *UserTx) applyAreaLabel(ctx context.Context, msgID ulid.ULID) (areaID *ulid.ULID, applied bool, err error) {
 	res, err := tx.ResolveAreas(ctx, []ulid.ULID{msgID})
@@ -96,7 +96,7 @@ func (tx *UserTx) insertAreaOwnLabel(ctx context.Context, msgID, areaID ulid.ULI
 // ApplyAreaLabelForNewMessage is the INGEST entry: the identical write, with
 // NO change_log row of its own — the ingest transaction appends the Email
 // `created` row for this message immediately after (internal/ingest/ingest.go),
-// and that row already covers the labelled state, exactly how a rule's
+// and that row already covers the labeled state, exactly how a rule's
 // ingest-time addLabel rides the same row rather than appending a second one
 // (applyRuleAction never calls AppendChange either).
 //

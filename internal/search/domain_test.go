@@ -198,7 +198,7 @@ func TestFromDomainMatchesDomainAndSubdomainsOnly(t *testing.T) {
 	if got := runIDs(t, b, "from:mail.shop.example"); !reflect.DeepEqual(got, map[string]bool{docs["sub"].ID.String(): true}) {
 		t.Errorf("from:mail.shop.example matched %v, want only the subdomain sender", got)
 	}
-	// Exact address behaviour is unchanged.
+	// Exact address behavior is unchanged.
 	if got := runIDs(t, b, "from:orders@shop.example"); !reflect.DeepEqual(got, map[string]bool{docs["apex"].ID.String(): true}) {
 		t.Errorf("from:orders@shop.example matched %v, want exactly the one address", got)
 	}
@@ -233,7 +233,7 @@ func TestBareDomainSearchesAsAPhrase(t *testing.T) {
 	got := runIDs(t, b, "shop.example")
 	// Every message that carries the adjacent words "shop example": the three
 	// senders at the domain, the recipient at it, the body mention — and, by the
-	// nature of a phrase over analysed text, the lookalike that shares the words.
+	// nature of a phrase over analyzed text, the lookalike that shares the words.
 	for _, k := range []string{"apex", "sub", "deep", "other", "mention"} {
 		if !got[docs[k].ID.String()] {
 			t.Errorf("bare shop.example missed %s", k)
@@ -246,7 +246,7 @@ func TestBareDomainSearchesAsAPhrase(t *testing.T) {
 			t.Errorf("bare shop.example wrongly matched %s", k)
 		}
 	}
-	// And the old behaviour is gone: the parts are no longer matched separately.
+	// And the old behavior is gone: the parts are no longer matched separately.
 	old := runIDs(t, b, "shop example")
 	if !old[docs["scattered"].ID.String()] {
 		t.Fatal("control: the two-word query should still match the scattered words")

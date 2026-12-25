@@ -55,10 +55,12 @@ export const SHORTCUT_GROUPS: { id: string; heading: MessageKey; keys: Row[] }[]
     keys: [
       ["e", "shortcuts.archive"],
       ["#", "shortcuts.trash"],
+      ["Shift+J", "shortcuts.markJunk"],
       ["s", "shortcuts.star"],
       ["p", "shortcuts.pin"],
       ["b", "shortcuts.snooze"],
       ["!", "shortcuts.important"],
+      ["n", "shortcuts.notImportant"],
       ["m", "shortcuts.mute"],
       ["Shift+I / Shift+U", "shortcuts.read"],
       ["l", "action.label"],
@@ -86,6 +88,7 @@ export const SHORTCUT_GROUPS: { id: string; heading: MessageKey; keys: Row[] }[]
       // `g a` (Archive), a two-key sequence Shell consumes before a bare `a`.
       ["a", "shortcuts.replyAll"],
       ["f", "shortcuts.forward"],
+      ["Shift+F", "shortcuts.forwardAsAttachment"],
       ["Ctrl/⌘+Enter", "shortcuts.sendCompose"],
       // #648. Only does anything on a reply/reply-all/forward.
       ["Ctrl/⌘+Shift+Enter", "shortcuts.sendArchiveCompose"],

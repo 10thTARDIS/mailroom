@@ -2,7 +2,7 @@
 
 // groupFoldersByAccount (#488): the rail's Folders disclosure groups by
 // account only when there is more than one, in account order, and never
-// invents a home for a folder whose account it does not recognise.
+// invents a home for a folder whose account it does not recognize.
 
 import { describe, expect, it } from "vitest";
 

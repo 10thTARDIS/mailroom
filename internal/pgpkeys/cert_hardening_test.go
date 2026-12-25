@@ -24,7 +24,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
-// certifyHash is certify with a chosen digest. go-crypto refuses to randomise a
+// certifyHash is certify with a chosen digest. go-crypto refuses to randomize a
 // SHA-1 signature through a notation, so that is turned off.
 func certifyHash(t *testing.T, subject, signer *openpgp.Entity, uid string, at time.Time, h crypto.Hash) {
 	t.Helper()
@@ -89,7 +89,7 @@ func TestMergeKeepsOnlyTheNewestCertificationPerCertifierAndUserID(t *testing.T)
 	}
 
 	// An already-bloated STORED copy is pruned by the next merge, and that is not
-	// reported as a change (both sides are normalised alike).
+	// reported as a change (both sides are normalized alike).
 	again, changed, err := Merge(merged, bloated, publicBytes(t, held))
 	if err != nil || changed || certsOver(t, again) != 1 {
 		t.Errorf("re-merge: changed=%v certs=%d err=%v", changed, certsOver(t, again), err)

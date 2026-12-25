@@ -220,7 +220,7 @@ func TestUntangleReducesAThreeLabelMessageToOne(t *testing.T) {
 
 // A message with fewer than two labels is refused and left completely
 // untouched: the command must be incapable of stripping a message to
-// nothing, or of touching one that is already correctly labelled.
+// nothing, or of touching one that is already correctly labeled.
 func TestUntangleRefusesASingleLabelledMessageUntouched(t *testing.T) {
 	h := newUntangleHarness(t)
 	ctx := context.Background()
@@ -304,7 +304,7 @@ func TestUntangleRefusesAnotherUsersMessageID(t *testing.T) {
 	userA := seedUntangleUser(t, h.super, "a-"+tag)
 	userB := seedUntangleUser(t, h.super, "b-"+tag)
 
-	// B's message, multi-labelled with B's own labels.
+	// B's message, multi-labeled with B's own labels.
 	bPersonal := seedUntangleLabel(t, h.super, userB, "Personal")
 	bReceipts := seedUntangleLabel(t, h.super, userB, "Receipts")
 	bMsgID := seedUntangleMessage(t, h.super, userB, "Belongs to B")

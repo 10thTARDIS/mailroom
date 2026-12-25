@@ -197,7 +197,7 @@ func (m *logisticModel) Update(f FeatureVector, label float64) {
 // WEIGHTS ARE EMITTED IN SORTED KEY ORDER (#222). Model snapshots are stored as
 // CONTENT-ADDRESSED blobs (ADR-004, Registry.snapshot), so a map-ordered payload
 // means the same model serializes to a different content hash on every call: the
-// blob store cannot recognise two snapshots of one model as the same object, and
+// blob store cannot recognize two snapshots of one model as the same object, and
 // byte identity — the cheapest possible check that a restored model IS the model
 // that was saved — is not available to any test. Sorting makes the encoding a
 // function of the model rather than of the runtime.

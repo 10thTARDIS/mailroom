@@ -21,7 +21,7 @@ const (
 // ⚠ THE COLUMN IS NOT THE ANSWER. app.accounts.writeback_enabled is the
 // per-account half of three conditions ANDed together, and a client that reads
 // it alone reports an account as writing back while the instance flag or the
-// provider hold has it parked. That was Account/get's behaviour (#554 item 6):
+// provider hold has it parked. That was Account/get's behavior (#554 item 6):
 // it said writebackEnabled:true for an account that was in fact shadowed.
 //
 // When more than one switch applies the reason is the first of account,

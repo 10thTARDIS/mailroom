@@ -79,6 +79,9 @@ interface Options {
    * total (which may exceed what it will page out). */
   drawerIds?: string[];
   drawerTotal?: number;
+  /** Which of the drawer's messages are unread, as the server's
+   * `notKeyword: $seen` query answers (#393). Default: none. */
+  unreadIds?: string[];
   /** Ids the server refuses to update. */
   notUpdated?: string[];
   /** Throw a transport error on the Nth batch (0-based). */
@@ -113,6 +116,17 @@ function harness(opts: Options = {}): Harness {
       queries.push(args);
       const position = args.position ?? 0;
       const limit = args.limit ?? 500;
+      if (args.filter?.notKeyword === "$seen") {
+        const unread = (opts.unreadIds ?? []).filter((id) => drawerIds.includes(id));
+        return {
+          accountId: ACCOUNT,
+          queryState: "q1",
+          canCalculateChanges: false,
+          position,
+          total: unread.length,
+          ids: unread.slice(position, position + limit),
+        };
+      }
       return {
         accountId: ACCOUNT,
         queryState: "q1",
@@ -228,7 +242,13 @@ describe("archiving a whole drawer", () => {
     const h = harness({ drawerIds: ids(450) });
     const res = await h.actions.archiveDrawer("A1");
 
-    expect(res).toEqual({ archived: 450, failed: 0, bound: false, ids: ids(450) });
+    expect(res).toEqual({
+      archived: 450,
+      failed: 0,
+      bound: false,
+      ids: ids(450),
+      markedRead: [],
+    });
     const sets = h.requests.flat().filter((c) => c.name === "Email/set");
     expect(sets.map((c) => Object.keys(c.args["update"] as object).length)).toEqual([200, 200, 50]);
     // Under the default calls-per-request, three chunks are ONE round trip.
@@ -287,7 +307,10 @@ describe("archiving a whole drawer", () => {
   it("pages the drawer with position until the server runs out", async () => {
     const h = harness({ drawerIds: ids(1100), drawerTotal: 1100, maxCalls: 64 });
     await h.actions.archiveDrawer("A1");
-    expect(h.queries.map((q) => q.position)).toEqual([0, 500, 1000]);
+    // (The read-state lookup of #393 is its own query, told apart by notKeyword.)
+    expect(h.queries.filter((q) => !q.filter?.notKeyword).map((q) => q.position)).toEqual([
+      0, 500, 1000,
+    ]);
     expect(h.queries[0]?.limit).toBe(500);
     // The drawer's own filter, scoped as the desk is.
     expect(h.queries[0]?.filter).toEqual({
@@ -324,10 +347,11 @@ describe("archiving a whole drawer", () => {
       failed: 0,
       bound: false,
       ids: [],
+      markedRead: [],
     });
     expect(h.requests).toHaveLength(0);
     expect(h.queries).toHaveLength(0);
-    expect(h.errors.join(" ")).toContain("desk");
+    expect(h.errors.join(" ")).toContain("Inbox");
   });
 
   it("refuses when the client is offline rather than pretending to sweep", async () => {
@@ -351,6 +375,7 @@ describe("archiving a whole drawer", () => {
       failed: 0,
       bound: false,
       ids: [],
+      markedRead: [],
     });
     expect(h.requests).toHaveLength(0);
   });
@@ -432,7 +457,7 @@ describe("undoing a whole archive-all (#375 increment 6)", () => {
   // ⚠ THIS IS THE OPTIMISTIC-APPLY TEST, NOT THE CHUNKING TEST, and the
   // difference was found by probing it: an inverse crippled to send only its
   // first chunk still passes here, because `applyMove` is called over the WHOLE
-  // set before a single request goes out. That is correct behaviour — the rows
+  // set before a single request goes out. That is correct behavior — the rows
   // have to come back at once — but it means the overlay says nothing about how
   // much was sent. What the server was actually asked is the test above.
   it("draws the whole sweep back at once, before any round trip", async () => {
@@ -562,5 +587,75 @@ describe("moving the line", () => {
     expect((h.requests[0] as Call[])[0]?.args["update"]).toEqual({
       [ACCOUNT]: { lineThreshold: 0.7 },
     });
+  });
+});
+
+// "Mark as read when archiving" (#393) on the drawer verb, and the Undo that
+// has to give each message back the read state it had.
+describe("archiving a drawer marks mail read (#393)", () => {
+  const SEEN = "keywords/$seen";
+
+  function patchFor(
+    h: Harness,
+    id: string,
+  ): Record<string, unknown> | undefined {
+    for (const c of h.requests.flat()) {
+      if (c.name !== "Email/set") continue;
+      const upd =
+        (c.args["update"] as Record<string, Record<string, unknown>>) ?? {};
+      if (upd[id]) return upd[id];
+    }
+    return undefined;
+  }
+
+  it("is on by default: the unread messages are marked read with the move", async () => {
+    const h = harness({ drawerIds: ids(4), unreadIds: ["m1", "m3"] });
+    const res = await h.actions.archiveDrawer("A1");
+    expect(res.markedRead).toEqual(["m1", "m3"]);
+    expect(patchFor(h, "m1")).toEqual({
+      "mailboxIds/MB-A": true,
+      [SEEN]: true,
+    });
+  });
+
+  it("with the setting off, nothing is marked read and the unread lookup is not even made", async () => {
+    const h = harness({ drawerIds: ids(4), unreadIds: ["m1", "m3"] });
+    h.store.setDeskPreferences(prefs({ archiveMarksRead: false }));
+    const res = await h.actions.archiveDrawer("A1");
+    expect(res.markedRead).toEqual([]);
+    expect(patchFor(h, "m1")).toEqual({ "mailboxIds/MB-A": true });
+    expect(h.queries.some((q) => q.filter?.notKeyword)).toBe(false);
+  });
+
+  it("Undo brings back ONLY the previously unread ones as unread", async () => {
+    const h = harness({ drawerIds: ids(4), unreadIds: ["m1", "m3"] });
+    const swept = await h.actions.archiveDrawer("A1");
+    const before = h.requests.length;
+    await h.actions.restoreToInbox(swept.ids, {
+      direct: true,
+      markedRead: swept.markedRead,
+    });
+    const sets = h.requests
+      .slice(before)
+      .flat()
+      .filter((c) => c.name === "Email/set");
+    const byId: Record<string, unknown> = {};
+    for (const c of sets) Object.assign(byId, c.args["update"] as object);
+    expect(byId["m1"]).toEqual({ "mailboxIds/MB-I": true, [SEEN]: null });
+    expect(byId["m3"]).toEqual({ "mailboxIds/MB-I": true, [SEEN]: null });
+    // NEGATIVE CONTROL: the previously read ones must not be marked unread.
+    expect(byId["m0"]).toEqual({ "mailboxIds/MB-I": true });
+    expect(byId["m2"]).toEqual({ "mailboxIds/MB-I": true });
+  });
+
+  it("a refused unread message is not reported as marked read", async () => {
+    const h = harness({
+      drawerIds: ids(3),
+      unreadIds: ["m1", "m2"],
+      notUpdated: ["m2"],
+    });
+    const res = await h.actions.archiveDrawer("A1");
+    expect(res.markedRead).toEqual(["m1"]);
+    expect(h.store.getState().overlay["m2"]?.keywords["$seen"]).toBe(false);
   });
 });

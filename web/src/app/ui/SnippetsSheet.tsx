@@ -79,7 +79,7 @@ export function SnippetsBody(): JSX.Element {
 
   // Only CONCRETE identities can hold a signature. A catchall wildcard (`*@example.com`)
   // is not an address you send as, so binding to it would mean "any local part at this
-  // domain" — a scope the server has no column for and the picker could not honour.
+  // domain" — a scope the server has no column for and the picker could not honor.
   const bindable = useMemo(
     () => Object.values(identities).filter((i) => !i.email.startsWith("*@")),
     [identities],

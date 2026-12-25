@@ -290,7 +290,7 @@ func (tx *UserTx) ArchiveByDrawer(ctx context.Context, c DrawerCandidate, now ti
 }
 
 // DrawerArchivedAt returns, for the given message ids, WHEN a drawer sweep
-// archived them. Ids never swept are simply absent from the map — this is
+// archived them. Ids never swept are absent from the map — this is
 // how Email.drawerArchivedAt renders null. One round trip, matching
 // resolveAreas/ResolveAreas' own shape.
 func (tx *UserTx) DrawerArchivedAt(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]time.Time, error) {
@@ -327,7 +327,7 @@ func (tx *UserTx) DrawerArchivedAt(ctx context.Context, ids []ulid.ULID) (map[ul
 // DrawerArchiveCounts returns, per area id, how many messages a drawer sweep
 // has EVER archived (all time) — Area/getSummary's archivedByDrawer and
 // Settings' "archived N so far". The area_name-but-NULL-area_id rows of a
-// since-deleted area (ON DELETE SET NULL, migration 00048) are simply not
+// since-deleted area (ON DELETE SET NULL, migration 00048) are not
 // counted per area here: there is no area left to attribute them to, and
 // app.drawer_archives itself keeps their history legible by name.
 func (tx *UserTx) DrawerArchiveCounts(ctx context.Context) (map[ulid.ULID]int, error) {

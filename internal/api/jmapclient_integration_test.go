@@ -1868,7 +1868,7 @@ func TestJMAPClientConformance(t *testing.T) {
 }
 
 // rateLimitedErr reports whether a step failed because the server throttled the
-// harness rather than because of the behaviour the step checks.
+// harness rather than because of the behavior the step checks.
 func rateLimitedErr(err error) bool {
 	m := err.Error()
 	return strings.Contains(m, "HTTP 429") || strings.Contains(m, "rateLimited") || strings.Contains(m, " 429 ")

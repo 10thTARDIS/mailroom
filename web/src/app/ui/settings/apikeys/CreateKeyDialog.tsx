@@ -2,7 +2,7 @@
 
 // CREATE AN API KEY, THEN SHOW ITS TOKEN ONCE (#49, ADR-042 §1).
 //
-// THE FORM. A name; a preset (Read only, Organise, Assistant) or Custom, whose
+// THE FORM. A name; a preset (Read only, Organize, Assistant) or Custom, whose
 // checkboxes are the scope set the SERVER lists in its session object; "ask me
 // first" for the destructive scopes, on by default; an optional account
 // restriction; the rate and budget with the server's defaults and bounds; and

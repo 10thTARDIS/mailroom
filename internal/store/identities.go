@@ -435,7 +435,7 @@ func (tx *UserTx) ResolveSendIdentity(ctx context.Context, from string) (SendIde
 //
 // LAST, deliberately. It runs only when the main query matched nothing, so an
 // exact fixed identity and a domain_wildcard both still win — a catchall user's
-// behaviour is bit-for-bit what it was before this existed, which is the
+// behavior is bit-for-bit what it was before this existed, which is the
 // non-regression the tests pin.
 func (tx *UserTx) resolveSubaddress(ctx context.Context, addr string) (SendIdentity, error) {
 	base, ok := SubaddressBase(addr)

@@ -113,7 +113,7 @@ func (r *Runner) DrainAccount(ctx context.Context, userID, accountID ulid.ULID, 
 		// That is not hypothetical: it is what this function did on first
 		// writing, and the probe caught it. Deleting the guard left
 		// TestIngestOnlyNeverDials passing, because the mode was being enforced
-		// by an accident of variable initialisation.
+		// by an accident of variable initialization.
 		pending, err = tx.PendingIntentCount(ctx, accountID)
 		return err
 	}); err != nil {
@@ -270,7 +270,7 @@ func (r *Runner) DrainAccount(ctx context.Context, userID, accountID ulid.ULID, 
 
 // keywordProber is the session capability recordKeywordProbes reads:
 // imapsync's real session has it (session.WritableKeywordProbes). A session
-// without it (a test fake) simply records nothing, and the live harness's
+// without it (a test fake) records nothing, and the live harness's
 // assertion that the column BECOMES true is what would notice the wiring
 // breaking (#740).
 type keywordProber interface {

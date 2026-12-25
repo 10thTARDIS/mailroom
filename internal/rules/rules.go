@@ -69,7 +69,7 @@ const (
 	// suggestions from induction rather than from the classifier.
 	//
 	// ⚠ INDUCTION CANNOT RUN AT INGEST. Induce is a corpus-wide batch operation —
-	// it clusters the user's whole labelled history and scores every candidate
+	// it clusters the user's whole labeled history and scores every candidate
 	// against every example — so it is nowhere near a per-message cost. The split
 	// this action embodies is: induce in BATCH (a CLI proposes candidates, a human
 	// accepts), then MATCH per message, which applyRules already does for free.
@@ -195,7 +195,7 @@ type MessageFacts struct {
 // AttributedAction is one action together with the rule that produced it
 // (#155). Evaluate's flat []Action cannot say WHICH rule contributed a given
 // action, and that is exactly what a user needs when a label surprises them —
-// with several labelling rules, "a rule did this" is not an answer.
+// with several labeling rules, "a rule did this" is not an answer.
 type AttributedAction struct {
 	Action
 	RuleID ulid.ULID
@@ -396,7 +396,7 @@ func HeaderNames(rs []Rule) []string {
 // which facts must be gathered before this rule can be evaluated HONESTLY. A
 // rule testing `to` needs the message body parsed; evaluated against a
 // MessageFacts with an empty To, it silently matches less than it should, and
-// the caller reports a confident count that is simply wrong. Every caller that
+// the caller reports a confident count that is wrong. Every caller that
 // asks HeaderNames what to load has to ask this too, so the two live together
 // rather than one of them being re-derived per call site (mailroom#193).
 func UsesField(c Condition, field string) bool {
@@ -518,7 +518,7 @@ func ValidateActions(as []Action) error {
 		// wrote, or a Rule/set SetError tells them to fix an addLabel they do not
 		// have. And more importantly, EVERY switch over action types in this
 		// codebase now lists the two separately, so adding a third rule-driven
-		// labelling action cannot accidentally inherit addLabel's write path by
+		// labeling action cannot accidentally inherit addLabel's write path by
 		// falling into a shared arm (see store.applyRuleAction, where the same
 		// separation is what makes "a suggestion cannot be applied as a label" a
 		// property of the code rather than a promise in a comment).

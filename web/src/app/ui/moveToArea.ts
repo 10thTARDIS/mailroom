@@ -130,7 +130,7 @@ export async function moveToArea(
   }
   const message = moveText(outcome, area.name);
   // Awaited: it resolves once the intents are QUEUED, which is what a caller that
-  // goes on to ask the server about the labelling (Rule/induce) needs.
+  // goes on to ask the server about the labeling (Rule/induce) needs.
   await actions.relabel(changes, message);
   // The exact inverse of what changed per message (core/refile.ts).
   const inverse = invertChanges(changes);

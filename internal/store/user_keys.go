@@ -223,7 +223,7 @@ func (tx *UserTx) InsertUserKey(ctx context.Context, k UserKey) (ulid.ULID, erro
 // GetUserKey returns one key by id.
 //
 // RLS confines this to the calling user, so a key belonging to someone else is
-// simply not found. The crypto process ALSO compares the owner explicitly
+// not found. The crypto process ALSO compares the owner explicitly
 // (pgpkeyd), and that redundancy is deliberate: RLS is a database-side control
 // that a future refactor could route around (a SECURITY DEFINER helper, a
 // different role), while the explicit comparison is the one a test can delete

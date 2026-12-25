@@ -128,7 +128,7 @@ func (a *API) areaGetDesk(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 		asked []int
 	)
 	mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
-		// Materialise first, exactly as Area/getSummary does — and the list is
+		// Materialize first, exactly as Area/getSummary does — and the list is
 		// also what tells a deleted area from a live one.
 		views, err := tx.ListAreas(ctx)
 		if err != nil {

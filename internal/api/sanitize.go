@@ -133,6 +133,57 @@ const (
 	remoteBackgroundAttr = "data-mailroom-remote-background"
 )
 
+// sanitizeMode is the policy sanitizeFragment applies. Three modes, one parser:
+// the allowlists, the CSS filter and the active-content removal are the same in
+// all of them.
+type sanitizeMode int
+
+func (m sanitizeMode) isForwarded() bool { return m == modeForwarded || m == modeForwardedAgain }
+
+const (
+	// modeRead parks remote content for the reader's "show remote content" step.
+	modeRead sanitizeMode = iota
+	// modeOutbound is the user's own text on its way out: remote images dropped.
+	modeOutbound
+	// modeForwarded is an original passed on by a reply or forward (ADR-051
+	// section 8): the read path's rules with only the remote-image parking
+	// turned off, so a remote <img src> and a remote background= stay as written.
+	modeForwarded
+	// modeForwardedAgain is modeForwarded over OUR OWN output (a later pass of the
+	// fixed-point loop): the same policy, except that a selector already starting
+	// at the container is left alone, which makes scoping idempotent. The first
+	// pass is never this mode: untrusted input may already contain such selectors
+	// (an original that is itself a Mailroom reply), and they must be prefixed too.
+	modeForwardedAgain
+)
+
+// SanitizeForwardedOriginalHTML sanitizes the original message's HTML part for a
+// reply or forward (ADR-051 section 8, the forwarded-original policy). It is the
+// read path's sanitizer, not a second parser: the same element and attribute
+// allowlists, the same CSS allowlist for <style> blocks and inline styles, and
+// the same removal of scripts, event handlers, javascript: and similar schemes,
+// forms, frames, <base>, <meta> (so a meta refresh) and CSS expressions or url().
+// The one difference is that remote images are NOT parked: they stay as the
+// sender wrote them, so they load in the recipient's mail app.
+func SanitizeForwardedOriginalHTML(in string) string {
+	out, _ := sanitizeForwardedChecked(in)
+	return out
+}
+
+// sanitizeForwardedChecked is the forwarded policy that also reports whether a
+// stylesheet of the original was too large to keep (before or after scoping). The
+// caller refuses such an original; it is never quietly stripped of its styles.
+func sanitizeForwardedChecked(in string) (string, bool) {
+	return sanitizeForwardedMode(in, modeForwarded)
+}
+
+// sanitizeForwardedMode runs the forwarded policy in the given mode.
+func sanitizeForwardedMode(in string, mode sanitizeMode) (string, bool) {
+	st := newCSSStats()
+	out := sanitizeFragment(in, mode, st, nil)
+	return out, st.scopedOversize
+}
+
 // SanitizeHTML returns a safe rendering of one HTML message body on the READ
 // path — a body authored by a stranger and rendered next to the user's mail.
 //
@@ -140,7 +191,7 @@ const (
 // empty) safe document rather than an error, because a message body that cannot
 // be sanitized must still be a message the user can open.
 func SanitizeHTML(in string) string {
-	return sanitizeFragment(in, false, nil, nil)
+	return sanitizeFragment(in, modeRead, nil, nil)
 }
 
 // SanitizeOutboundHTML sanitizes user-authored HTML on the SEND path — the rich
@@ -160,7 +211,7 @@ func SanitizeHTML(in string) string {
 //
 // HOW IT DIFFERS FROM THE READ PATH. Same parse-filter-reserialize machinery,
 // same element/attribute allowlists, same event-handler and CSS stripping — but
-// two behaviours are the read path's rendering policy, not a property of the
+// two behaviors are the read path's rendering policy, not a property of the
 // bytes, and are turned off for outbound mail (see sanitizeAttrs):
 //
 //   - A remote <img> src is DROPPED, not parked in data-mailroom-remote-src and
@@ -177,18 +228,25 @@ func SanitizeHTML(in string) string {
 //     into a message other people read. The javascript:/scheme validation on
 //     href still applies.
 func SanitizeOutboundHTML(in string) string {
-	return sanitizeFragment(in, true, nil, nil)
+	return sanitizeFragment(in, modeOutbound, nil, nil)
 }
 
 // sanitizeFragment is the shared implementation. outbound selects the send-path
 // policy described on SanitizeOutboundHTML; false is the read-path default.
-func sanitizeFragment(in string, outbound bool, st *cssStats, px proxyURLFn) string {
+func sanitizeFragment(in string, mode sanitizeMode, st *cssStats, px proxyURLFn) string {
 	// The body is parsed as a FRAGMENT in body context. A message body is not a
 	// document — a <html>/<head> wrapper in a mail part is noise — and fragment
 	// parsing keeps us from inventing structure the sender did not write.
+	// The context is the element the fragment will sit in. A quoted original sits
+	// in a <div> (quote.go), and parsing it in that context is what keeps the
+	// result a fixed point under the recipient's own reparse.
+	ctx := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
+	if mode.isForwarded() {
+		ctx = &html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div}
+	}
 	nodes, err := html.ParseFragmentWithOptions(
 		strings.NewReader(in),
-		&html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body},
+		ctx,
 		html.ParseOptionEnableScripting(false),
 	)
 	if err != nil {
@@ -200,14 +258,14 @@ func sanitizeFragment(in string, outbound bool, st *cssStats, px proxyURLFn) str
 
 	var b strings.Builder
 	for _, n := range nodes {
-		sanitizeNode(n, &b, outbound, st, px)
+		sanitizeNode(n, &b, mode, st, px)
 	}
 	return b.String()
 }
 
 // sanitizeNode filters one node and writes its safe rendering to b. outbound
 // selects the send-path attribute policy (see SanitizeOutboundHTML).
-func sanitizeNode(n *html.Node, b *strings.Builder, outbound bool, st *cssStats, px proxyURLFn) {
+func sanitizeNode(n *html.Node, b *strings.Builder, mode sanitizeMode, st *cssStats, px proxyURLFn) {
 	switch n.Type {
 	case html.TextNode:
 		// html.EscapeString is what makes text inert: an attacker's "<script>"
@@ -229,7 +287,7 @@ func sanitizeNode(n *html.Node, b *strings.Builder, outbound bool, st *cssStats,
 	// <style> is the one element whose children are RAW TEXT and that we still
 	// keep, so it is decided first and by its own function.
 	if name == "style" {
-		writeStyleElement(n, b, st)
+		writeStyleElement(n, b, st, mode)
 		return
 	}
 
@@ -272,11 +330,11 @@ func sanitizeNode(n *html.Node, b *strings.Builder, outbound bool, st *cssStats,
 		// UNWRAP: the element disappears, its children are kept and sanitized.
 		// A <form> or an unknown <x-widget> carries no meaning we honor, but the
 		// TEXT inside it is the message the user is trying to read.
-		sanitizeChildren(n, b, outbound, st, px)
+		sanitizeChildren(n, b, mode, st, px)
 		return
 	}
 
-	attrs := sanitizeAttrs(name, n.Attr, outbound, st, px)
+	attrs := sanitizeAttrs(name, n.Attr, mode, st, px)
 
 	b.WriteByte('<')
 	b.WriteString(name)
@@ -292,15 +350,15 @@ func sanitizeNode(n *html.Node, b *strings.Builder, outbound bool, st *cssStats,
 	if voidElements[name] {
 		return
 	}
-	sanitizeChildren(n, b, outbound, st, px)
+	sanitizeChildren(n, b, mode, st, px)
 	b.WriteString("</")
 	b.WriteString(name)
 	b.WriteByte('>')
 }
 
-func sanitizeChildren(n *html.Node, b *strings.Builder, outbound bool, st *cssStats, px proxyURLFn) {
+func sanitizeChildren(n *html.Node, b *strings.Builder, mode sanitizeMode, st *cssStats, px proxyURLFn) {
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		sanitizeNode(c, b, outbound, st, px)
+		sanitizeNode(c, b, mode, st, px)
 	}
 }
 
@@ -338,7 +396,7 @@ func sanitizeChildren(n *html.Node, b *strings.Builder, outbound bool, st *cssSt
 // It stays because "should be unreachable" is a claim about today's code, and
 // this is the one element where being wrong about it costs an origin. The
 // corpus report counts every time it fires; a non-zero there is a finding.
-func writeStyleElement(n *html.Node, b *strings.Builder, st *cssStats) {
+func writeStyleElement(n *html.Node, b *strings.Builder, st *cssStats, mode sanitizeMode) {
 	var raw strings.Builder
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type == html.TextNode {
@@ -346,7 +404,17 @@ func writeStyleElement(n *html.Node, b *strings.Builder, st *cssStats) {
 		}
 	}
 	before := st.markRuleDrops()
-	css := sanitizeStylesheetStats(raw.String(), st)
+	var css string
+	if mode.isForwarded() {
+		// The original's rules may only reach the original (sanitize_css_scope.go).
+		var over bool
+		css, over = sanitizeStylesheetScoped(raw.String(), st, mode == modeForwardedAgain)
+		if over && st != nil {
+			st.scopedOversize = true
+		}
+	} else {
+		css = sanitizeStylesheetStats(raw.String(), st)
+	}
 	// '<' only: '</style' is the sole terminator of a raw-text element, and a
 	// bare '>' is literal text there (#324).
 	markupGuard := css != "" && strings.ContainsRune(css, '<')
@@ -363,9 +431,14 @@ func writeStyleElement(n *html.Node, b *strings.Builder, st *cssStats) {
 // remote-content policy. outbound selects the send-path policy: a remote image
 // is DROPPED (only inline cid:/data: images travel in mail we send), and anchors
 // are not rewritten with target/rel — see SanitizeOutboundHTML.
-func sanitizeAttrs(elem string, in []html.Attribute, outbound bool, st *cssStats, px proxyURLFn) []html.Attribute {
+func sanitizeAttrs(elem string, in []html.Attribute, mode sanitizeMode, st *cssStats, px proxyURLFn) []html.Attribute {
 	out := make([]html.Attribute, 0, len(in))
 	blocked := false
+	// Both outbound modes share the send path's rules (no parking, no forced
+	// link attributes); modeForwarded then differs only where a branch below
+	// names it.
+	outbound := mode != modeRead
+	forwarded := mode.isForwarded()
 
 	for _, a := range in {
 		// Namespaced attributes (xlink:href, xml:*) only reach us on foreign
@@ -517,6 +590,13 @@ func sanitizeAttrs(elem string, in []html.Attribute, outbound bool, st *cssStats
 						st.remoteImage(imageFactsFrom(in, a.Val, false))
 					}
 				}
+				if forwarded {
+					// FORWARDED ORIGINAL (ADR-051 section 8): the sender's own picture,
+					// kept as written so it loads in the recipient's mail app.
+					// Mailroom never fetches it. A tracking pixel is kept too: it is
+					// the original sender's, and removing it would alter the original.
+					out = append(out, html.Attribute{Key: "src", Val: strings.TrimSpace(a.Val)})
+				}
 				// Outbound: dropped — mail we send embeds no third-party fetch.
 				// Inline (cid:/data:) images survive above; a remote one only
 				// arrives by pasted markup and is not restorable.
@@ -537,12 +617,51 @@ func sanitizeAttrs(elem string, in []html.Attribute, outbound bool, st *cssStats
 			continue
 
 		case "style":
-			css := sanitizeStyleAttrStats(a.Val, st)
+			var css string
+			if forwarded {
+				// A quoted original's inline styles may not move its boxes over
+				// the user's text (sanitize_css_scope.go).
+				css = sanitizeStyleAttrForwarded(a.Val, st)
+			} else {
+				css = sanitizeStyleAttrStats(a.Val, st)
+			}
 			st.styleAttr(css == "")
 			if css == "" {
 				continue
 			}
 			out = append(out, html.Attribute{Key: "style", Val: css})
+			continue
+
+		case originalMarkerAttr:
+			// The wrapper the server puts around a quoted original (quote.go). Read
+			// path only, on a div, with one of two values: the outbound and
+			// forwarded-original policies never keep it, so neither the user's text
+			// nor a quoted original can forge a second marker.
+			if mode == modeRead && elem == "div" && (a.Val == quoteKindReply || a.Val == quoteKindForward) {
+				out = append(out, html.Attribute{Key: originalMarkerAttr, Val: a.Val})
+			}
+			continue
+
+		case "class":
+			// The container's class is the scope's selector (sanitize_css_scope.go);
+			// only the read path keeps it, so an original or the user's own HTML can
+			// never carry it.
+			if mode == modeRead {
+				break // the ordinary allowlisted attribute, below
+			}
+			if val := stripClass(a.Val, originalBodyClass); strings.TrimSpace(val) != "" {
+				out = append(out, html.Attribute{Key: "class", Val: val})
+			}
+			continue
+
+		case originalBodyAttr:
+			// The container a quoted original sits in (quote.go): read path only, on
+			// a div and empty, so its scoped styles still apply when the message is
+			// read. No other policy keeps it, so neither the user's text nor a
+			// quoted original can forge one.
+			if mode == modeRead && elem == "div" {
+				out = append(out, html.Attribute{Key: originalBodyAttr, Val: ""})
+			}
 			continue
 
 		case "target", "rel":
@@ -559,6 +678,12 @@ func sanitizeAttrs(elem string, in []html.Attribute, outbound bool, st *cssStats
 			// and nothing at all outbound. Everything else here stays dropped,
 			// and a non-remote value (cid:, data:, javascript:) is dropped too:
 			// only a remote URL is ever parked.
+			if key == "background" && forwarded && backgroundCarriers[elem] &&
+				classifyImageSrc(a.Val) == srcRemote {
+				// Kept as written, like an <img src> (see above).
+				out = append(out, html.Attribute{Key: "background", Val: strings.TrimSpace(a.Val)})
+				continue
+			}
 			if key == "background" && !outbound && backgroundCarriers[elem] &&
 				classifyImageSrc(a.Val) == srcRemote {
 				parkAs := remoteBackgroundAttr
@@ -653,7 +778,7 @@ func classifyImageSrc(raw string) srcKind {
 		// A data: URL is bytes, not a fetch — but only an IMAGE one. data:text/html
 		// and data:image/svg+xml are scripting contexts wearing an <img> costume.
 		// DENY checks look at a MAXIMALLY stripped copy (every rune <= 0x20 and DEL
-		// removed: the old, greedy normalisation), because normalizeURL now strips
+		// removed: the old, greedy normalization), because normalizeURL now strips
 		// only what a browser does and an SVG that was refused when its interior
 		// spaces and controls were dropped must stay refused. ALLOW decisions keep
 		// the strict form.
@@ -728,7 +853,7 @@ func normalizeURL(raw string) string {
 }
 
 // greedyStrip removes every rune at or below 0x20 and DEL. It is the pre-#90
-// normalisation, kept for DENY checks only: stripping more than a browser can
+// normalization, kept for DENY checks only: stripping more than a browser can
 // only make a denylist refuse more.
 func greedyStrip(s string) string {
 	var b strings.Builder
@@ -931,5 +1056,18 @@ var allowedAttrs = map[string]bool{
 // pins that, because "the proxy changes nothing when it is off" is a claim about
 // the render path that every message every user opens depends on.
 func sanitizeHTMLWithProxy(in string, px proxyURLFn) string {
-	return sanitizeFragment(in, false, nil, px)
+	return sanitizeFragment(in, modeRead, nil, px)
+}
+
+// stripClass removes one class name from a class attribute value, ignoring case
+// (a mail engine in quirks mode matches class selectors case-insensitively).
+func stripClass(val, name string) string {
+	fields := strings.Fields(val)
+	kept := fields[:0]
+	for _, f := range fields {
+		if !strings.EqualFold(f, name) {
+			kept = append(kept, f)
+		}
+	}
+	return strings.Join(kept, " ")
 }

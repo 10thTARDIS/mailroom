@@ -58,7 +58,7 @@ const FALLBACK_CONFIRMABLE: readonly string[] = ["mail:send", "mail:delete"];
 
 export type PresetId = "read" | "organise" | "assistant";
 
-/** The three presets (docs/mcp.md's safety model): Read only; Organise adds
+/** The three presets (docs/mcp.md's safety model): Read only; Organize adds
  * moving and labels; Assistant adds drafting. Sending and deleting are never
  * part of a preset: they are separate, deliberate choices. */
 export const PRESETS: readonly { id: PresetId; scopes: readonly string[] }[] = [

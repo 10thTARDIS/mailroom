@@ -155,7 +155,7 @@ func serverFiltersObject(v outofoffice.FiltersView) map[string]any {
 }
 
 func (a *API) serverFiltersUnavailable() *MethodError {
-	return &MethodError{Type: errServerFail, Description: "server filters are not configured on this server"}
+	return &MethodError{Type: errServerFail, Description: "mail server rules are not configured on this server"}
 }
 
 func (a *API) serverFiltersGet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {

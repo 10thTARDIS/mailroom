@@ -74,7 +74,8 @@ import { formatWake } from "@mailroom/client-core/mail";
 import { markdownToHtml } from "@mailroom/client-core/mail";
 import { automaticSignatureBody } from "@mailroom/client-core/mail";
 import { useApp, useMailState } from "../state";
-import { htmlBodyTruncated, htmlToRender, plainBody } from "./bodyChoice";
+import { htmlToRender, plainBody } from "./bodyChoice";
+import { HtmlBody } from "./ThreadPane";
 import { ImportKeyDialog } from "./ImportKeyDialog";
 import { SendLaterMenu } from "./SendLaterMenu";
 import { SnippetPicker } from "./SnippetPicker";
@@ -82,10 +83,7 @@ import { RichEditor } from "./editor/LazyRichEditor";
 import { MAX_PREVIEW_BYTES, createPreviewStore, isPreviewableType } from "./editor/previewStore";
 import { blobToDataUrl } from "./inlineImages";
 import { htmlToText } from "./editor/plainText";
-import { editorHtml, liveEditor } from "./editor/editorHtml";
-import type { Editor } from "@tiptap/core";
-import { formatQuote } from "./compose/quote";
-import type { CarriedPicture } from "./compose/quote";
+import { splitDraftHtml } from "./compose/originalMarker";
 import { isWithheld, scanStateFor, withheldReasonKey } from "./attachmentScanPolicy";
 import { focusMessageListSoon, trapTab } from "./focusTrap";
 import { t, type MessageKey } from "../i18n";
@@ -148,6 +146,7 @@ export type ComposeIntent =
   | { kind: "reply"; parent: EffectiveEmail }
   | { kind: "replyAll"; parent: EffectiveEmail }
   | { kind: "forward"; parent: EffectiveEmail }
+  | { kind: "forwardAttached"; parent: EffectiveEmail }
   | { kind: "draft"; draft: EffectiveEmail };
 
 interface Props {
@@ -272,48 +271,12 @@ export function quotedText(parent: EffectiveEmail | null): string {
     .join("\n")}\n`;
 }
 
-/**
- * THE QUOTE'S FORMATTED FORM (ADR-051 §7, #92), or null when the quote stays the
- * plain one. Built from the HTML body value the server returned, which the
- * reader's sanitiser has already been through — never from a raw part.
- *
- * Null (today's escaped plain-text quote) for:
- *   - an original with no HTML body (`htmlBodyOf` is "");
- *   - ⚠ AN ENCRYPTED ORIGINAL, whatever its state (`encrypted`, or a `decrypted`
- *     verdict of either kind). ADR-037: its plaintext is never persisted, and the
- *     quote of it is exactly what it was before formatted quoting existed. Its
- *     parts are not carried either: the server refuses to attach a part of a
- *     decrypted message;
- *   - an original whose HTML leaves nothing to quote once pictures from the web
- *     and layout are dealt with.
- */
-export function formattedQuoteOf(parent: EffectiveEmail | null): { html: string; carried: CarriedPicture[] } | null {
-  if (!parent) return null;
-  if (parent.encrypted === true || (parent.decrypted !== undefined && parent.decrypted !== null)) return null;
-  const html = htmlBodyOf(parent);
-  if (!html) return null;
-  const q = formatQuote({
-    html,
-    truncated: htmlBodyTruncated(parent),
-    // An inline picture is listed in htmlBody (RFC 8621 §4.1.4), not in attachments;
-    // the reading pane resolves a cid: against both, and so does the quote.
-    parts: [...(parent.htmlBody ?? []), ...(parent.attachments ?? [])],
-    withheld: (partId) => isWithheld(parent.attachmentScan, partId),
-    canCarry: true,
-    notes: { picture: t("compose.quotePictureOmitted"), rest: t("compose.quoteRestOmitted") },
-  });
-  return q.html ? q : null;
-}
-
-/** The same quote as HTML: an empty line to type above, the attribution, then the
- * parent's body in a <blockquote>. For an HTML original that is its formatting
- * (`formatted`, above); otherwise the parent's PLAIN text, escaped — we quote
- * what we are sure of. */
-function quotedHtml(parent: EffectiveEmail | null, formatted: { html: string } | null): string {
+/** The same quote as HTML, for an ENCRYPTED original only (ADR-051 section 8
+ * item 8): an empty line to type above, the attribution, then the parent's PLAIN
+ * text, escaped, in a <blockquote>. Every other original is quoted by the server
+ * from its stored bytes, so this is never used for them. */
+function quotedHtml(parent: EffectiveEmail | null): string {
   if (!parent) return "";
-  if (formatted) {
-    return `<p><br></p><p>${escapeHtml(quoteHeader(parent))}</p><blockquote>${formatted.html}</blockquote>`;
-  }
   const text = plainTextOf(parent);
   if (!text) return "";
   const bodyHtml = escapeHtml(text).replace(/\n/g, "<br>");
@@ -333,6 +296,32 @@ function signatureBlockStrings(
   return { text: sig.text || htmlToText(sig.html), html: sig.html || textToHtml(sig.text) };
 }
 
+/** Whether a reply's or forward's original is an encrypted message, in any state.
+ * ADR-037: its plaintext is never persisted, so its quote stays the escaped
+ * plain-text one built here (ADR-051 section 8 item 8). */
+function isEncryptedOriginal(parent: EffectiveEmail | null): boolean {
+  if (!parent) return false;
+  return parent.encrypted === true || (parent.decrypted !== undefined && parent.decrypted !== null);
+}
+
+/** The attribution the SERVER writes above the original, in the user's language:
+ * "On {date}, {who} wrote:" for a reply, the header block for a forward. Plain
+ * text, one string per line; the server escapes it. */
+export function attributionLines(original: EffectiveEmail, kind: "reply" | "forward"): string[] {
+  if (kind === "reply") return [quoteHeader(original)];
+  const names = (list: { name?: string | null; email: string }[] | null | undefined): string =>
+    (list ?? []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(", ");
+  const lines = [
+    t("compose.forwardedHeader"),
+    t("compose.forwardedFrom", { value: names(original.from) }),
+    t("compose.forwardedDate", { value: new Date(original.receivedAt).toLocaleString() }),
+    t("compose.forwardedSubject", { value: original.subject ?? "" }),
+  ];
+  const to = names(original.to);
+  if (to) lines.push(t("compose.forwardedTo", { value: to }));
+  return lines;
+}
+
 /** What compose starts with: room to type, then the default signature, then the
  * quote. That ORDER is the convention — the quote stays last, where a reader looks
  * for it, and the signature sits below what you write rather than under the quoted
@@ -340,10 +329,9 @@ function signatureBlockStrings(
 export function openingBodies(
   parent: EffectiveEmail | null,
   sig: { html: string; text: string } | null,
-  formatted: { html: string } | null,
 ): { text: string; html: string } {
   const quoteText = quotedText(parent);
-  const quoteHtml = quotedHtml(parent, formatted);
+  const quoteHtml = quotedHtml(parent);
   const block = signatureBlockStrings(sig);
   if (!block) return { text: quoteText, html: quoteHtml };
   return {
@@ -401,15 +389,43 @@ function asAddress(chip: Chip): EmailAddress {
   return { name: chip.name, email: chip.address };
 }
 
+/** The file name of a message attached whole (#456): `<subject>.eml`, with the
+ * characters a file name cannot hold replaced and a bound on the length. */
+export function emlFileName(subject: string | null | undefined): string {
+  // eslint-disable-next-line no-control-regex
+  const clean = (subject ?? "").replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  return `${(clean || t("compose.forwardAttachedFallbackName")).slice(0, 120)}.eml`;
+}
+
 /** `Fwd: x` / `Re: x`, added only when it is not already there. */
 function prefixedSubject(subject: string, prefix: "Re" | "Fwd"): string {
   const re = prefix === "Re" ? /^re:/i : /^fwd?:/i;
   return re.test(subject) ? subject : `${prefix}: ${subject}`;
 }
 
+/** The read-only preview of the original: the reader's own sandboxed frame for an
+ * HTML message, its text otherwise. */
+function OriginalPreview({ original }: { original: EffectiveEmail }): JSX.Element {
+  const html = htmlToRender(original, "");
+  if (html) {
+    return (
+      <HtmlBody
+        html={html}
+        title={original.subject || t("list.noSubject")}
+        htmlParts={original.htmlBody}
+        attachments={original.attachments}
+        scan={original.attachmentScan}
+        senderAddress={original.from?.[0]?.email ?? ""}
+        messageId={original.id}
+      />
+    );
+  }
+  return <pre className="message-text">{plainTextOf(original)}</pre>;
+}
+
 export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Props): JSX.Element {
   const state = useMailState();
-  const { actions, client, pushToast, offerUndo } = useApp();
+  const { actions, client, pushToast, offerUndo, sync } = useApp();
   const panelRef = useRef<HTMLDivElement>(null);
 
   /**
@@ -471,15 +487,36 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   const allIdentities = useMemo(() => Object.values(state.identities), [state.identities]);
 
   const parent =
-    intent.kind === "reply" || intent.kind === "replyAll" || intent.kind === "forward"
+    intent.kind === "reply" ||
+    intent.kind === "replyAll" ||
+    intent.kind === "forward" ||
+    intent.kind === "forwardAttached"
       ? intent.parent
       : null;
+  // WHO QUOTES THE ORIGINAL (ADR-051 section 8, #456). For a reply or forward the
+  // SERVER builds the quoted original from the message's own stored bytes, so the
+  // editor holds only the user's text and never the original. The exceptions:
+  //   - a forward as attachment carries the original as a file and quotes none;
+  //   - an ENCRYPTED original keeps today's escaped plain-text quote, built here and
+  //     never stored decrypted (ADR-037, section 8 item 8).
+  const encryptedParent = isEncryptedOriginal(parent);
+  const quoteParent =
+    intent.kind === "forwardAttached" || (parent && !encryptedParent) ? null : parent;
+  const resumedQuoteOf = intent.kind === "draft" ? (intent.draft.quoteOf ?? null) : null;
   // Send & archive is offered only for a parent that is IN THE INBOX (#648;
   // ./compose/sendArchive.ts says why): computed once for the button and the
   // Ctrl/Cmd+Shift+Enter shortcut, so the two can never disagree.
   const canSendAndArchive = offersSendAndArchive(intent.kind, parentInInbox(parent, state.mailboxes));
   const resumed = intent.kind === "draft" ? intent.draft : null;
   const forwarding = intent.kind === "forward" ? intent.parent : null;
+  /** The original the SERVER will quote: the parent of a reply or forward, or the
+   * one a resumed draft names. Null when nothing is quoted by the server. */
+  const quoteTarget: { id: Id; kind: "reply" | "forward" } | null = (() => {
+    if (parent && !encryptedParent && intent.kind !== "forwardAttached") {
+      return { id: parent.id, kind: intent.kind === "forward" ? "forward" : "reply" };
+    }
+    return resumedQuoteOf ? { id: resumedQuoteOf.emailId, kind: resumedQuoteOf.kind } : null;
+  })();
 
   const parentFacts = useMemo(
     () =>
@@ -556,7 +593,9 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     if (intent.kind === "reply" || intent.kind === "replyAll") {
       return prefixedSubject(intent.parent.subject, "Re");
     }
-    if (intent.kind === "forward") return prefixedSubject(intent.parent.subject, "Fwd");
+    if (intent.kind === "forward" || intent.kind === "forwardAttached") {
+      return prefixedSubject(intent.parent.subject, "Fwd");
+    }
     return "";
   });
 
@@ -586,11 +625,15 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
    * ago. So the picker is passed `untouched && not a resumed draft`, and the two
    * meanings are kept apart rather than sharing one boolean.
    */
-  const quote = useMemo(() => formattedQuoteOf(parent), [parent]);
+  // A RESUMED DRAFT THAT QUOTES AN ORIGINAL holds the assembled message; the editor
+  // gets only the user's part, split at the server's marker (ADR-051 section 8).
+  const resumedSplit = resumed ? splitDraftHtml(htmlBodyOf(resumed)) : null;
   const opening = useRef(
     resumed
-      ? { text: plainTextOf(resumed), html: htmlBodyOf(resumed) }
-      : openingBodies(parent, automaticSignatureBody(snippets, initialIdentity), quote),
+      ? resumedSplit?.hasOriginal
+        ? { text: htmlToText(resumedSplit.user), html: resumedSplit.user }
+        : { text: plainTextOf(resumed), html: htmlBodyOf(resumed) }
+      : openingBodies(quoteParent, automaticSignatureBody(snippets, initialIdentity)),
   );
   const [body, setBody] = useState(opening.current.text); // plain-mode text
   const [htmlBody, setHtmlBody] = useState(opening.current.html); // rich-mode html
@@ -619,43 +662,65 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     (richMode ? htmlBody : body).trim() === "" ||
     (richMode ? htmlBody === opening.current.html : body === opening.current.text);
 
-  /**
-   * THE FORMATTED QUOTE, AS THE EDITOR READS IT. The seed string is reader-
-   * sanitised HTML this module has thinned; the editor's schema then drops what it
-   * does not define. Until the first edit the composer would still hold the
-   * SEED, and an autosave or a send with no edit would put that, not the editor's
-   * document, in the draft. So once the editor exists, an untouched formatted
-   * quote is replaced by what the editor made of it, and the opening memory moves
-   * with it (so "untouched" keeps its meaning). Only for a formatted quote, and
-   * only while the body is still exactly the opening one.
-   */
-  const htmlBodyRef = useRef(htmlBody);
-  htmlBodyRef.current = htmlBody;
-  // Until the lazily loaded editor exists, an untouched formatted quote is still
-  // the raw seed, so sending waits for it (the security review of #92: a send in
-  // that window would ship the seed rather than the editor's document).
-  const [quoteSeedReady, setQuoteSeedReady] = useState(() => !quote || !!resumed);
-  const normaliseQuoteSeed = useCallback(
-    (handed: Editor | null): void => {
-      // A destroyed instance is not ready: the live one that replaces it calls
-      // again (reading a destroyed editor crashed the reply composer).
-      const ed = liveEditor(handed);
-      if (!ed) return;
-      setQuoteSeedReady(true);
-      if (!quote || resumed) return;
-      if (htmlBodyRef.current !== opening.current.html) return;
-      const norm = editorHtml(ed);
-      if (norm === opening.current.html) return;
-      opening.current = { ...opening.current, html: norm };
-      htmlBodyRef.current = norm;
-      setHtmlBody(norm);
-    },
-    [quote, resumed],
-  );
+  // -- the quoted original (ADR-051 section 8) ---------------------------------
+
+  /** "Remove the original" was chosen: an explicit act, never undone silently. */
+  const [originalRemoved, setOriginalRemoved] = useState(false);
+  /** The server quoted the original as plain text (it could not verify the HTML
+   * safe): said beside the preview. */
+  const [quotePlain, setQuotePlain] = useState(false);
+  /** The user chose to send the original as plain text (never the default). */
+  const [acceptPlain, setAcceptPlain] = useState(false);
+  /** A resumed draft's original was looked for and the server said it is gone. */
+  const [originalGone, setOriginalGone] = useState(false);
+  /** A resumed draft's original was asked for and the answer is in (whatever it
+   * was), so nothing waits for it any longer. */
+  const [originalSettled, setOriginalSettled] = useState(false);
+  /** The original to PREVIEW: the frozen parent of a reply or forward, or the
+   * message a resumed draft names. Read-only, and never loaded into the editor. */
+  const original: EffectiveEmail | null = quoteTarget
+    ? parent && quoteTarget.id === parent.id
+      ? parent
+      : ((state.emails[quoteTarget.id] as EffectiveEmail | undefined) ?? null)
+    : null;
+  const originalReady = original?.bodyValues !== undefined;
+  const resumedQuoteId = resumedQuoteOf?.emailId ?? null;
+  useEffect(() => {
+    if (!resumedQuoteId || originalReady || originalSettled) return;
+    let cancelled = false;
+    void sync.loadEmails([resumedQuoteId], { body: true }).then((r) => {
+      if (cancelled) return;
+      if (r.notFound.includes(resumedQuoteId)) setOriginalGone(true);
+      setOriginalSettled(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [resumedQuoteId, originalReady, originalSettled, sync]);
+  const quoteLoading = !!resumedQuoteId && !originalRemoved && !originalReady && !originalSettled;
+  /** What the draft create carries to name the original. Undefined once the user
+   * removed it, or when it no longer exists. The attribution is the user's own
+   * language; the SERVER writes the original itself, from its stored bytes. */
+  const quoteInput = useMemo(() => {
+    if (!quoteTarget || originalRemoved || originalGone) return undefined;
+    const attribution =
+      original && originalReady ? attributionLines(original, quoteTarget.kind) : undefined;
+    return {
+      emailId: quoteTarget.id,
+      kind: quoteTarget.kind,
+      ...(attribution ? { attribution } : {}),
+      ...(acceptPlain ? { acceptPlain: true } : {}),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteTarget?.id, quoteTarget?.kind, originalRemoved, originalGone, original, originalReady, acceptPlain]);
+  const quoteInputRef = useRef(quoteInput);
+  quoteInputRef.current = quoteInput;
 
   const [sending, setSending] = useState(false);
   const [sendLaterOpen, setSendLaterOpen] = useState(false);
-  const editorPending = richMode && !quoteSeedReady;
+  // Sending and autosave wait for a resumed draft's original to be found, so its
+  // attribution is written in the user's language rather than the server's default.
+  const editorPending = quoteLoading;
   // For runAutosave, which must not take it as a dependency (see touchedRef).
   const editorPendingRef = useRef(editorPending);
   editorPendingRef.current = editorPending;
@@ -671,6 +736,20 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   }, [state.session]);
 
   const [attached, setAttached] = useState<Attached[]>(() =>
+    // FORWARD AS ATTACHMENT (#456): the original goes along as one file, named
+    // by its subject, carried by its own blob reference. The server resolves the
+    // bare blob id through the same ownership and scan gate as any attachment and
+    // copies its bytes, so nothing of the original passes through the browser.
+    intent.kind === "forwardAttached"
+      ? [
+          {
+            blobId: intent.parent.blobId,
+            name: emlFileName(intent.parent.subject),
+            type: "message/rfc822",
+            size: intent.parent.size,
+          },
+        ]
+      :
     // A RESUMED DRAFT'S ATTACHMENTS ARE ALREADY ON THE SERVER, so they come back
     // as blob references rather than as uploads to repeat — the same by-reference
     // path a forward uses.
@@ -698,10 +777,6 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
         name: part.name ?? "image",
         type: part.type,
       })),
-    // The pictures the quote kept: the original's own inline pictures, carried by
-    // reference as this message's inline attachments, so they are sent and saved
-    // with the draft (outgoingAttachments sends one only while the body names it).
-    ...(quote?.carried ?? []).map((c) => ({ blobId: c.blobId, cid: c.cid, name: c.name, type: c.type })),
   ]);
   // Display-only data: URLs for the cid: pictures in the editor (the CSP has no
   // cid: source). Never written into the document, a draft or a send.
@@ -847,6 +922,11 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   // it is false whenever the offer is withdrawn — a recipient added after the box
   // was ticked turns it off rather than leaving a send that will be refused.
   const [wantEncrypt, setWantEncrypt] = useState(false);
+  // READ RECEIPT REQUEST (RFC 8098): off for every new message, and per message.
+  // It only ASKS the recipient's mail program; they may say no or never see it.
+  const [requestReceipt, setRequestReceipt] = useState(false);
+  const requestReceiptRef = useRef(false);
+  requestReceiptRef.current = requestReceipt;
   const [recipientKeys, setRecipientKeys] = useState<Record<string, RecipientKeyInfo | undefined>>({});
   // The chips' key fact follows the same lookup the Encrypt line is built from
   // (#809); until it answers for an address the Contact-derived fact stands.
@@ -961,7 +1041,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       (richMode ? htmlBody === opening.current.html : body === opening.current.text);
     if (!isUntouched || resumed) return;
     const nextSig = automaticSignatureBody(snippets, identity);
-    const next = openingBodies(parent, nextSig, quote);
+    const next = openingBodies(quoteParent, nextSig);
     opening.current = next;
     // A MANUAL PICK SURVIVES THIS (#649): reaching this line at all requires
     // `isUntouched`, i.e. the body still equals `opening.current` from before —
@@ -1146,11 +1226,8 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     }));
     if (!forwarding) return uploads;
     const scan = forwarding.attachmentScan;
-    // A picture the quote carries inline is not listed AGAIN as a file: it would
-    // travel twice, once in the body and once as an attachment.
-    const inQuote = new Set((quote?.carried ?? []).map((c) => c.partId));
     const carried: Tile[] = (forwarding.attachments ?? [])
-      .filter((p) => p.blobId && !(p.partId !== null && inQuote.has(p.partId)))
+      .filter((p) => p.blobId)
       .map((p) => {
         const held = isWithheld(scan, p.partId) && !(p.partId !== null && released.has(p.partId));
         return {
@@ -1165,7 +1242,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
         };
       });
     return [...carried, ...uploads];
-  }, [attached, forwarding, released, quote]);
+  }, [attached, forwarding, released]);
 
   // -- autosave ---------------------------------------------------------------
 
@@ -1193,8 +1270,11 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       // nothing else about the composer — marks the draft dirty and gets the file
       // into the next save, and an inline image counts too.
       attachmentIds: outgoingAttachments(tiles, inlineImages, htmlOut).map((a) => a.blobId),
+      // Removing the original changes what would be saved.
+      quoted: quoteInput !== undefined,
+      plainOk: acceptPlain,
     }),
-    [fromAddress, to, cc, bcc, subject, textOut, htmlOut, tiles, inlineImages],
+    [fromAddress, to, cc, bcc, subject, textOut, htmlOut, tiles, inlineImages, quoteInput, acceptPlain],
   );
 
   /** The snapshot last SAVED, and when a save was last attempted. Refs rather than
@@ -1244,7 +1324,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       // The periodic save waits while an untouched formatted quote is still the raw
       // seed (an edit to the subject or recipients in the first moments would
       // otherwise save it). A flush on blur or close still saves, so no edit is
-      // lost: the server sanitises the body and reopening runs it through the editor.
+      // lost: the server sanitizes the body and reopening runs it through the editor.
       if (!onBlur && editorPendingRef.current) return;
       const snap = snapshotRef.current;
       const decision = autosaveDecision({
@@ -1273,6 +1353,8 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           : {}),
         subject: snap.subject,
         text: snap.text,
+        ...(requestReceiptRef.current ? { requestReceipt: true } : {}),
+        ...(quoteInputRef.current ? { quoteOf: quoteInputRef.current } : {}),
         ...(snap.html ? { html: snap.html } : {}),
         ...(parentRefsRef.current.inReplyTo.length
           ? { inReplyTo: parentRefsRef.current.inReplyTo }
@@ -1300,6 +1382,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       }
       if (res.ok) {
         savedSnapshot.current = snap;
+        setQuotePlain(res.quoteFallback === true);
         draftIdRef.current = res.draftId;
         setDraftId(res.draftId);
         setSaveState({ kind: "saved" });
@@ -1409,7 +1492,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
    * trapsFocus): while the composer has the main area or the whole phone screen,
    * Tab must not walk out of it into a list nobody can see. In the PANE placement
    * the list is visibly beside the composer and Tab reaches it, which is the
-   * behaviour the layout promises.
+   * behavior the layout promises.
    */
   const trap = trapsFocus(placement);
   useEffect(() => {
@@ -1465,6 +1548,35 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
 
   // -- send -------------------------------------------------------------------
 
+  /** The original cannot be sent exactly as it arrived: switch THIS draft to a
+   * forward as attachment, keeping what the user wrote (#456). */
+  const forwardAsAttachmentInstead = (): void => {
+    if (!original) return;
+    markTouched();
+    setOriginalRemoved(true);
+    setQuotePlain(false);
+    setAttached((cur) => [
+      ...cur,
+      {
+        blobId: original.blobId,
+        name: emlFileName(original.subject),
+        type: "message/rfc822",
+        size: original.size,
+      },
+    ]);
+  };
+
+  /** The user's explicit choice to send the original as plain text. */
+  const acceptPlainText = (): void => {
+    markTouched();
+    setAcceptPlain(true);
+  };
+
+  const removeOriginal = (): void => {
+    markTouched();
+    setOriginalRemoved(true);
+  };
+
   const discard = async (): Promise<void> => {
     const id = draftIdRef.current;
     // Marked BEFORE the close, or the unmount flush would re-create the draft this
@@ -1511,6 +1623,8 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       ...(sendAt ? { sendAt } : {}),
       ...(archiveOnSuccess ? { archiveOnSuccess } : {}),
       ...(encrypting ? { encrypt: true } : {}),
+      ...(requestReceipt ? { requestReceipt: true } : {}),
+      ...(quoteInput ? { quoteOf: quoteInput } : {}),
     });
     setSending(false);
     if (!res) return; // the error toast already carries the server's own words
@@ -1533,6 +1647,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
       if (leave) requestPaneLeave(leave);
     };
 
+    if (res.refused && res.quoteFallback) setQuotePlain(true);
     if (res.refused) {
       // REFUSED (#692): the server said no (noRecipients, forbiddenFrom, ...) and
       // `sendMessage` already toasted its words. Nothing was sent, so nothing is
@@ -1581,7 +1696,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     /**
      * UNDO SEND. Nothing else to reverse, even after Send & archive (#648): the
      * server archives only once the message has actually been sent, and a
-     * cancelled submission never is — so there is no archive to put back.
+     * canceled submission never is — so there is no archive to put back.
      */
     const unsend = async (): Promise<boolean> => {
       if (!submissionId) return false;
@@ -1622,9 +1737,11 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
         ? t("compose.replyAllTitle")
         : intent.kind === "forward"
           ? t("compose.forwardTitle")
-          : intent.kind === "draft"
-            ? t("compose.draftTitle")
-            : t("compose.title");
+          : intent.kind === "forwardAttached"
+            ? t("compose.forwardAttachedTitle")
+            : intent.kind === "draft"
+              ? t("compose.draftTitle")
+              : t("compose.title");
 
   const saveText =
     saveState.kind === "saving"
@@ -1816,7 +1933,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           />
         </label>
 
-        <div className="field field-grow">
+        <div className={quoteTarget && !originalRemoved ? "field field-grow has-original" : "field field-grow"}>
           <div className="editor-head">
             <span className="field-label">{t("compose.body")}</span>
             <button type="button" className="link-button editor-mode-toggle" onClick={toggleRich}>
@@ -1849,7 +1966,6 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
               previews={previews}
               onNotice={(message) => pushToast({ kind: "info", message })}
               onBlur={() => void runAutosave(true)}
-              onReady={normaliseQuoteSeed}
               label={t("compose.body")}
             />
           ) : (
@@ -1863,6 +1979,44 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
             />
           )}
         </div>
+
+        {/* THE ORIGINAL (ADR-051 section 8): read-only, below the editor, rendered by
+            the reader's own sandboxed frame with remote content blocked as there.
+            The server builds it into the message from the original's own bytes;
+            nothing here is sent. */}
+        {quoteTarget && !originalRemoved ? (
+          <section className="compose-original" aria-label={t("compose.original")}>
+            <div className="compose-original-head">
+              <span className="field-label">{t("compose.original")}</span>
+              <button type="button" className="link-button" onClick={removeOriginal}>
+                {t("compose.removeOriginal")}
+              </button>
+            </div>
+            <p className="hint">{t("compose.originalHint")}</p>
+            {quotePlain ? (
+              <div className="hint" role="status">
+                <p>{acceptPlain ? t("compose.originalPlainAccepted") : t("compose.originalPlain")}</p>
+                {!acceptPlain ? (
+                  <p className="compose-original-choices">
+                    <button type="button" className="button" onClick={forwardAsAttachmentInstead}>
+                      {t("compose.forwardAttachedInstead")}
+                    </button>
+                    <button type="button" className="button" onClick={acceptPlainText}>
+                      {t("compose.sendPlainOriginal")}
+                    </button>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            {originalGone ? (
+              <p className="hint">{t("compose.originalGone")}</p>
+            ) : original && originalReady ? (
+              <OriginalPreview original={original} />
+            ) : (
+              <p className="hint">{t("compose.loading")}</p>
+            )}
+          </section>
+        ) : null}
 
         {/* The alias note: what a reply to this message will come back to. Muted,
             under the body, and absent on the primary address — where it would say
@@ -1930,6 +2084,20 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           labels={Object.fromEntries([...to, ...cc].map((c) => [c.address.trim().toLowerCase(), chipLabel(c)]))}
           warnDays={client.pgpKeyExpiryWarningDays()}
         />
+
+        {/* The visible label IS the accessible name (the <label> wraps the input).
+            Off by default, per message. */}
+        <div className="compose-receipt">
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={requestReceipt}
+              onChange={(e) => setRequestReceipt(e.target.checked)}
+            />
+            {t("compose.requestReceipt")}
+          </label>
+          <p className="field-hint">{t("compose.requestReceipt.hint")}</p>
+        </div>
 
         {/* Visible, never behind a toggle: it is about what the recipient will
             see, and it is read before Send. */}

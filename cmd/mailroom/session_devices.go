@@ -100,7 +100,7 @@ func (p *providerRevoker) revoke(userID, sessionID ulid.ULID, sealed []byte) {
 }
 
 // revokeSync revokes a sealed provider refresh token now and reports whether it
-// is certain the provider no longer honours it (or there is nothing to revoke).
+// is certain the provider no longer honors it (or there is nothing to revoke).
 // The device request sweep uses it: it erases the ciphertext only on true.
 func (p *providerRevoker) revokeSync(ctx context.Context, userID, ownerID ulid.ULID, sealed []byte) bool {
 	if len(sealed) == 0 {

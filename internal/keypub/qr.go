@@ -17,7 +17,7 @@ import (
 const qrQuietZone = 4
 
 // fingerprintURI is the string the QR code carries: the OpenPGP4FPR URI that
-// OpenKeychain, Kleopatra and other clients recognise. The scheme and the hex
+// OpenKeychain, Kleopatra and other clients recognize. The scheme and the hex
 // are both uppercase, which also lets the encoder pick the compact
 // alphanumeric mode (a QR code of lowercase hex would need byte mode and a
 // bigger symbol). It returns ok=false for anything that is not a plain hex
@@ -45,7 +45,7 @@ func fingerprintURI(fpr string) (string, bool) {
 // The result is template.HTML on purpose, and safe to be: every byte of it is
 // produced here from integers and fixed strings. The fingerprint reaches the
 // encoder only, never the markup. An inline <svg> is markup, not script and not
-// a style sheet, so the page's CSP is unchanged; colours are SVG presentation
+// a style sheet, so the page's CSP is unchanged; colors are SVG presentation
 // attributes rather than a style attribute.
 func fingerprintQRSVG(fpr string) template.HTML {
 	uri, ok := fingerprintURI(fpr)

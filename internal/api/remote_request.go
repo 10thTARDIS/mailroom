@@ -14,7 +14,7 @@ import (
 )
 
 // "The user has asked for THIS message" (ADR-026 §3c), which is the half of the
-// proxy's authorisation rule that a remembered grant does not cover.
+// proxy's authorization rule that a remembered grant does not cover.
 //
 // # Why this has to exist at all
 //
@@ -37,7 +37,7 @@ import (
 // implementation detail. A row in Postgres would be a durable record of which
 // messages someone chose to look at properly — closer to a grant than to the
 // non-decision it is meant to be. This is a short-lived, bounded, in-process
-// note that the user clicked, and it is deliberately lost on restart: the cost
+// record that the user clicked, and it is deliberately lost on restart: the cost
 // of that is one more click, and the alternative is a log of reading habits.
 //
 // It also means a multi-process deployment would need this rethought, which is
@@ -124,7 +124,7 @@ func (r *remoteRequests) asked(user, message ulid.ULID, now time.Time) bool {
 // an RLS-scoped read. Skipping that would let one user note a request against
 // another user's message id — which, combined with the proxy, is a way to ask
 // the server to fetch from a message they cannot see. Another user's id is
-// simply not found, which is the same answer as an id that never existed.
+// not found, which is the same answer as an id that never existed.
 //
 // It grants nothing durable and appends no change_log row: it is not a
 // JMAP-visible object, it is a moment.

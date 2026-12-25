@@ -131,7 +131,7 @@ describe("desk loads are single-flight (#665)", () => {
 
 describe("a stale response cannot overwrite a newer one (#665)", () => {
   it("an older response arriving after a newer one is dropped", async () => {
-    // Abort is NOT honoured by this transport, so the superseded request still
+    // Abort is NOT honored by this transport, so the superseded request still
     // answers — late — which is the case the generation guard exists for.
     const h = harness(false);
     const first = h.engine.loadDesk("rest", "ACC1");

@@ -57,8 +57,8 @@ var appTables = []string{
 	"contact_key_pins",
 	"contact_key_events",
 	"contact_merges",
-	"writeback_intents", "ingest_failures", "jobs",
-	"submissions", "outbound_ledger", "dsn_events", "account_sync_status",
+	"writeback_intents", "ingest_failures", "junk_evidence", "jobs",
+	"submissions", "outbound_ledger", "dsn_events", "mdn_events", "account_sync_status",
 	"triage_scores", "feedback_events", "ml_models", "rules", "label_suggestions",
 	"category_dismissals", "rule_corrections", "remote_allows", "compose_snippets",
 	"saved_searches", "superseded_content",
@@ -76,7 +76,7 @@ var appTables = []string{
 // rows" — their rows exist only where app.current_user_id() IS NULL. They
 // cannot join appTables, whose suites seed per-user rows and query user_id, so
 // they are listed here instead. TableInventoryComplete counts them, test 6 pins
-// the shape that makes the exemption safe, and each has its own behavioural
+// the shape that makes the exemption safe, and each has its own behavioral
 // isolation test:
 //
 //	pgp_root_check   pgp_root_check_integration_test.go (#525)
@@ -269,6 +269,12 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	      VALUES ($1, $2, $3, 1, 999999, 'set_aside', 3, 'fixture failure')`,
 		u.ID, u.AccountID, u.MailboxID)
 
+	// A junk decision (migration 00114, ADR-064): a leak would show one user
+	// which senders another has marked as junk.
+	exec(`INSERT INTO app.junk_evidence (id, user_id, account_id, message_id, sender, direction, source)
+	      VALUES ($1, $2, $3, $4, $5, 'junk', 'move')`,
+		NewULID().String(), u.ID, u.AccountID, u.MessageID, "sender-"+tag+"@example.com")
+
 	// Fixture job fires far in the future so dequeue tests never claim it.
 	exec(`INSERT INTO app.jobs (id, user_id, kind, fire_at, payload, idempotency_key)
 	      VALUES ($1, $2, 'snooze_wake', now() + interval '1 hour', '{}'::jsonb, $3)`,
@@ -300,6 +306,10 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.dsn_events (id, user_id, origin_message_id, recipient, action,
 	        status_code)
 	      VALUES ($1, $2, $3, 'friend@example.com', 'failed', '5.1.1')`,
+		NewULID().String(), u.ID, u.MessageID)
+
+	exec(`INSERT INTO app.mdn_events (id, user_id, origin_message_id, recipient, disposition, reported_at)
+	      VALUES ($1, $2, $3, 'friend@example.com', 'displayed', now())`,
 		NewULID().String(), u.ID, u.MessageID)
 
 	exec(`INSERT INTO app.triage_scores (user_id, message_id, score, model_version)
@@ -350,7 +360,7 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 		NewULID().String(), u.ID, "smart-"+tag, "from:"+tag+"-watched@example.net is:unread")
 
 	// One category tab row (#219), so the RLS inventory covers app.category_tabs.
-	// Seeded rather than left to store.ListCategoryTabs's lazy materialisation: the
+	// Seeded rather than left to store.ListCategoryTabs's lazy materialization: the
 	// isolation suite reads these tables directly and must find a row that exists
 	// before any code path runs, not one a later test happens to create.
 	exec(`INSERT INTO app.category_tabs (id, user_id, tab, enabled, position)

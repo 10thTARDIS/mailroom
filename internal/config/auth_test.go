@@ -187,7 +187,7 @@ func TestAuthSecretsHonorFileIndirection(t *testing.T) {
 // authentication at all, and nothing anywhere said no.
 //
 // The pair matters more than either half: the refusal proves the gate exists,
-// and the acceptance proves the gate is not simply "dev-auth is broken now" —
+// and the acceptance proves the gate is not merely "dev-auth is broken now" —
 // a test suite where only the refusal existed would pass just as happily if
 // dev-auth had been deleted outright.
 func TestDevAuthIsRefusedWithoutTheAcknowledgement(t *testing.T) {

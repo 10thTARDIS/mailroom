@@ -291,7 +291,7 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 	if err != nil {
 		return plan, err
 	}
-	warn := senderwarn.NewIndex(sd.Own, sd.Corresponded)
+	warn := senderwarn.NewIndex(sd.Own, sd.Known)
 	trusted, err := tx.trustedSenderSet(ctx)
 	if err != nil {
 		return plan, err
@@ -561,7 +561,7 @@ func (tx *UserTx) learnedPlacementEnabled(ctx context.Context) (bool, error) {
 
 // areaOwnLabels maps each of the user's areas to its own label and its name.
 // It reads app.areas directly rather than through ListAreas, which would
-// materialise a fresh account's default plan (and its change rows): the
+// materialize a fresh account's default plan (and its change rows): the
 // planner writes nothing.
 func (tx *UserTx) areaOwnLabels(ctx context.Context) (map[ulid.ULID]ulid.ULID, map[ulid.ULID]string, error) {
 	rows, err := tx.tx.Query(ctx, `SELECT id, label_id, name FROM app.areas WHERE user_id = $1`, tx.userID.String())
@@ -854,7 +854,7 @@ func (tx *UserTx) writeBackfillSummary(ctx context.Context, batchID ulid.ULID, a
 
 // BackfillSummaryReport is what the summary backfill found and (with apply)
 // wrote for one user, per direction. Batches and Rows count what was MISSING a
-// summary; Summarised counts the per-message rows already covered.
+// summary; Summarized counts the per-message rows already covered.
 type BackfillSummaryReport struct {
 	Move, Undo BackfillSummaryDirection
 }
@@ -980,7 +980,7 @@ func (tx *UserTx) readBackfillJournal(ctx context.Context, batchID ulid.ULID) (m
 	return out, rows.Err()
 }
 
-// PlacementBackfillBatch summarises one batch for the report.
+// PlacementBackfillBatch summarizes one batch for the report.
 type PlacementBackfillBatch struct {
 	BatchID string
 	At      time.Time

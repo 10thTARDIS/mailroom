@@ -159,7 +159,7 @@ describe("the states", () => {
 
   it("says a failed read failed, rather than that nothing happened", async () => {
     await mount(fakeApi(() => null));
-    expect(text()).toContain("Could not read your activity.");
+    expect(text()).toContain("Couldn't read your activity.");
     expect(text()).not.toContain("Nothing has been recorded yet");
   });
 
@@ -269,7 +269,7 @@ describe("Load more", () => {
     await settle();
     await settle();
     expect(items()).toHaveLength(1);
-    expect(text()).toContain("Could not load more. What is shown is unchanged.");
+    expect(text()).toContain("Couldn't load more. What is shown is unchanged.");
     expect(button("Load older entries")).toBeDefined();
   });
 });

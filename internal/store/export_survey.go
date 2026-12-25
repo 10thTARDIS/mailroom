@@ -66,7 +66,7 @@ type ExportSurvey struct {
 	//
 	// ⚠ THE SECOND NUMBER IS THE ONE THAT SAYS WHETHER EXPORTING THIS TABLE
 	// MATTERS ON A GIVEN MAILBOX. A successful send is already fully described
-	// by the message itself. A failed or cancelled one is not: the message
+	// by the message itself. A failed or canceled one is not: the message
 	// exports looking like an ordinary unsent draft, and only this table records
 	// that a send was attempted and what the server said. Reporting the total
 	// alone would answer "how much send history is there" when the question is
@@ -74,7 +74,7 @@ type ExportSurvey struct {
 	Submissions       int64
 	SubmissionsUnsent int64
 
-	// Labelled is the number of (message, label) pairs.
+	// Labeled is the number of (message, label) pairs.
 	Labelled int64
 	// RuleApplied is how many of those record WHICH rule applied them
 	// (applied_by = 'rule' with a non-null applied_by_rule_id). A sidecar that

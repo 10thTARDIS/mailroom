@@ -183,6 +183,16 @@
 #                                 generated script off screen, a disclosure, or
 #                                 Save with no visible outcome. The lane has no
 #                                 ManageSieve server: only the refusal is run.
+#    40  LINKWARN               — the link warning page and the reader's note
+#                                 (#418): the note missing, repeated or a live
+#                                 region; the flagged link's name not its
+#                                 visible text; the ordinary link changed; a
+#                                 click or Enter not landing on the page; the
+#                                 page without one h1 and one main landmark,
+#                                 focus not on Back to the message, Escape not
+#                                 returning to the message, sideways scroll at
+#                                 360 px, a target under the minimum size, or an
+#                                 in-run negative control staying green
 #    34  RISKY                  — the risky-file question (ADR-056): a risky
 #                                 file downloaded without the alertdialog, Cancel
 #                                 or Escape downloaded anyway, "Download anyway"
@@ -221,7 +231,7 @@
 #         A11Y_CONTRAST_REPORT=1 scripts/a11y-e2e.sh    # measure AAA, gate nothing
 #
 # A11Y_CONTRAST_REPORT=1 is how scripts/a11y-contrast.allow is (re)written: it
-# prints every `color-contrast-enhanced` failure grouped by class and colour pair
+# prints every `color-contrast-enhanced` failure grouped by class and color pair
 # with the worst ratio seen for each, which is the number an entry's floor has to
 # sit at or below (CLAUDE.md: build the report before the fix). It marks its own
 # final line REPORT-ONLY, so such a run can never be mistaken for a pass and this
@@ -300,7 +310,7 @@ cleanup() {
 # ⚠ INT and TERM are NOT decoration: a CI cancellation sends SIGTERM, and a shell
 # with only an EXIT trap dies WITHOUT running it. Measured in an alpine container
 # — `trap cleanup EXIT` left the marker unwritten on SIGTERM, while
-# `trap cleanup EXIT INT TERM` wrote it. That is how cancelled runs leaked
+# `trap cleanup EXIT INT TERM` wrote it. That is how canceled runs leaked
 # long-lived side containers into the runners (mailroom#346); three were found
 # aged 7h, 8h and 11h. cleanup is idempotent, so the EXIT trap firing again after
 # the TERM trap is harmless.
@@ -578,7 +588,7 @@ wait_for "dovecot TLS on 993 serving OUR certificate" 60 "$DV" dovecot_serves_ou
 #     `transactional_subject` sits ABOVE the promotional rule: "free shipping" is
 #     filed as a dispatch notice, which is correct and not what we want here.
 #   * PRIMARY needs NO bulk apparatus at all — no List-Unsubscribe, no List-Id, no
-#     Precedence, no Feedback-ID, no recognised ESP — which is the POSITIVE
+#     Precedence, no Feedback-ID, no recognized ESP — which is the POSITIVE
 #     Primary verdict (`no_bulk_markers`), not a fallback.
 #   * UPDATES is the transactional lexicon, and it exists here so a third area is
 #     populated: the ≥2-areas requirement then does not rest on one rule firing.
@@ -723,7 +733,7 @@ echo "delivered the unanswered follow-up message into $TESTUSER Sent"
 # The invitation card and its Accept / Maybe / Decline group. Archive for the
 # held message's reason: off the desk, so no count above changes. Addressed to
 # the login address, which the boot reconcile makes a verified identity, so the
-# card offers its buttons. The organiser is a reserved name nothing delivers
+# card offers its buttons. The organizer is a reserved name nothing delivers
 # to; the step that presses Accept undoes it inside the Undo Send window, so
 # nothing is ever submitted to SMTP.
 mkdir -p "$WORK/invite"
@@ -765,6 +775,42 @@ docker cp "$WORK_HOST/invite/invite.eml" "$DV:/tmp/invite.eml" >/dev/null
 docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/invite.eml"
 echo "delivered the calendar invitation into $TESTUSER Archive"
 
+# --- A MESSAGE WITH A LINK THE SERVER STOPS ON (#418), filed in ARCHIVE -------
+# The link warning page and the reader's note. The server above runs with
+# MAILROOM_LINK_WARN_SIGNALS=userinfo, so the first link (an address with a user
+# name in front of the host) is routed through the warning page and the second,
+# ordinary link is left as it was. The link text names no host, so no other
+# signal fires. Archive for the held message's reason: off the desk, so no
+# count above changes. Every name is a reserved one nothing resolves.
+mkdir -p "$WORK/linkwarn"
+cat > "$WORK/linkwarn/linkwarn.eml" <<EOF
+From: Sender <sender@example.org>
+To: Reader <$TESTUSER>
+Subject: Link warning fixture: review your sign-in
+Message-ID: <a11y-linkwarn@example.test>
+Date: Mon, 07 Sep 2026 11:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="a11ylw"
+
+--a11ylw
+Content-Type: text/plain; charset=utf-8
+
+Review your account: https://bank.example@evil.example/
+Visit the example site: https://example.com/
+--a11ylw
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en"><body>
+<p>Please <a href="https://bank.example@evil.example/">Review your account</a> before Friday.</p>
+<p>The <a href="https://example.com/">Example website</a> has the details.</p>
+</body></html>
+--a11ylw--
+EOF
+docker cp "$WORK_HOST/linkwarn/linkwarn.eml" "$DV:/tmp/linkwarn.eml" >/dev/null
+docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/linkwarn.eml"
+echo "delivered the link warning message into $TESTUSER Archive"
+
 # --- A THREAD WITH A FOLDED MESSAGE (#759), filed in ARCHIVE -----------------
 # The pane folds every READ message that is not the one opened, so the fixture
 # below marks the first of these two read and the check opens the second. It
@@ -802,7 +848,7 @@ echo "delivered the two-message folded thread into $TESTUSER Archive"
 
 # --- A WIDE MARKETING NEWSLETTER (#798), filed in ARCHIVE ---------------------
 # The phone-width step's subject. Real bulk mail is not a paragraph: an ESP
-# template is a centred FIXED-WIDTH table (600-700 px; this one is 640) inside a
+# template is a centered FIXED-WIDTH table (600-700 px; this one is 640) inside a
 # 100%-wide background table, with a "view online" row, a logo, a 2x hero image
 # sized down by attribute, a row of two fixed-width cells, a bulletproof button
 # table, a footer with a postal address and a long tracking URL, and a 1x1 open
@@ -1098,6 +1144,7 @@ APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -e MAILROOM_DEV_AUTH_EMAIL="$TESTUSER" \
   -e MAILROOM_ACCOUNTS_FILE=/tmp/accounts.json \
   -e MAILROOM_SYNC_INTERVAL=2s \
+  -e MAILROOM_LINK_WARN_SIGNALS=userinfo \
   -e SSL_CERT_FILE=/tmp/dovecot.crt \
   -e MAILROOM_LOG_FORMAT=text \
   "$IMAGE")
@@ -1155,6 +1202,8 @@ const NEED = [
   "urn:ietf:params:jmap:mail",
   "urn:mailroom:desk",
   "urn:mailroom:triage",
+  // The link warning message's linkFindings (#418).
+  "urn:mailroom:linkwarnings",
 ];
 
 let USING = NEED;
@@ -1295,6 +1344,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   if (!invite.calendarInvite || invite.calendarInvite.canReply !== true) {
     console.log("NOFIXTURE the invitation is not answerable: " + JSON.stringify(invite.calendarInvite));
+    process.exit(5);
+  }
+
+  // ---- the link warning message (#418), in Archive --------------------------
+  // Waited for like the invitation. Its flagged link must carry the server's
+  // userinfo finding (the lane starts the server with
+  // MAILROOM_LINK_WARN_SIGNALS=userinfo): a fixture without it would make every
+  // assertion about the warning page run over an ordinary message.
+  let linkWarn = null;
+  for (const t0 = Date.now(); !linkWarn; ) {
+    const [lq] = await jmap([["Email/query", { accountId, filter: {}, limit: 80 }, "lq"]]);
+    const [lg] = await jmap([
+      ["Email/get", { accountId, ids: lq[1].ids || [], properties: ["subject", "linkFindings"] }, "lg"],
+    ]);
+    linkWarn = (lg[1].list || []).find((m) => m.subject === "Link warning fixture: review your sign-in") || null;
+    if (linkWarn) break;
+    if (Date.now() - t0 > 120000) {
+      console.log("NOFIXTURE the link warning message never synced from Archive");
+      process.exit(5);
+    }
+    await sleep(2000);
+  }
+  // Findings are per body part, and the message has a text and an HTML part
+  // with the same links: count the HTML part, the one the reader shows.
+  const lwFound = (linkWarn.linkFindings || []).filter(
+    (l) => l.type === "text/html" && (l.findings || []).some((f) => f.signal === "userinfo"),
+  );
+  if (lwFound.length !== 1) {
+    console.log("NOFIXTURE the link warning message's HTML part has " + lwFound.length + " userinfo link(s), want 1: " + JSON.stringify(linkWarn.linkFindings));
     process.exit(5);
   }
 
@@ -1664,6 +1742,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     attachment: { id: attach.id, subject: attach.subject, name: "notes.txt" },
     heldInline: { id: held.id, subject: held.subject, name: "banner.png" },
     invite: { id: invite.id, subject: invite.subject, title: "Accessibility review" },
+    linkWarn: { id: linkWarn.id, subject: linkWarn.subject, linkText: "Review your account", plainText: "Example website" },
     folded: { openId: fold2.id, foldedId: fold1.id, subject: fold2.subject },
     newsletter: { id: newsletter.id, subject: newsletter.subject },
     risky,

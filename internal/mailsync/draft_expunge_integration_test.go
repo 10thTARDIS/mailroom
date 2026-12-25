@@ -13,7 +13,7 @@ package mailsync
 //	writeback pass            -> rev1 is on the server (Drafts)
 //	autosave: rev2 + retire 1 -> expunge {Drafts, Message-ID of rev1} queued
 //	SYNC PASS                 -> reads Drafts BEFORE the expunge has run
-//	send: rev3 + retire 2     -> rev2's APPEND never ran: cancelled, nothing owed
+//	send: rev3 + retire 2     -> rev2's APPEND never ran: canceled, nothing owed
 //	writeback pass            -> the expunge of rev1 runs; rev3 is appended
 //	sync passes               -> poll + observe/reap
 //
@@ -252,7 +252,7 @@ func TestLiveRetiredDraftRevisionIsNeitherIngestedNorLeftOnTheServer(t *testing.
 	}
 
 	// Send: the send path creates its own revision (rev3) and the composer then
-	// retires rev2, whose APPEND has NOT run. That APPEND is cancelled, so no
+	// retires rev2, whose APPEND has NOT run. That APPEND is canceled, so no
 	// copy exists and no expunge is owed — anomaly (b) in the issue.
 	h.tx(t, func(tx *store.UserTx) error { rev3 = h.compose(t, tx, "rev3", m3); return nil })
 	h.tx(t, func(tx *store.UserTx) error { _, err := tx.RetireDraft(context.Background(), rev2); return err })

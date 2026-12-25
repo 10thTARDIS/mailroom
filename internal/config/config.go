@@ -65,7 +65,7 @@ const (
 	// account and reuses it across passes instead of dialing TCP+TLS+LOGIN every
 	// time — worthwhile now that IDLE triggers frequent syncs. It is SAFE on by
 	// default: a warm connection is NOOP-probed before every reuse, so a server
-	// that drops idle connections simply makes the probe fail and the pool
+	// that drops idle connections makes the probe fail and the pool
 	// re-dials — it never skips or corrupts a sync.
 	DefaultIMAPPool = true
 	// DefaultIMAPPoolIdleTimeout evicts a warm pooled connection that has sat
@@ -254,7 +254,7 @@ const (
 
 	// EnvOAuthAllowPrivateClientHosts lets the OAuth authorization server fetch
 	// a client's metadata document from a private or loopback address (ADR-050
-	// section 4). Off by default; modelled on EnvAllowPrivateAccountHosts, and
+	// section 4). Off by default; modeled on EnvAllowPrivateAccountHosts, and
 	// narrower: link-local addresses (the instance-metadata range) stay refused.
 	EnvOAuthAllowPrivateClientHosts = "MAILROOM_OAUTH_ALLOW_PRIVATE_CLIENT_HOSTS"
 	// EnvOAuth is the off switch for the whole OAuth surface (ADR-050): "on"
@@ -337,7 +337,7 @@ const (
 	EnvIMAPIdleTimeout = "MAILROOM_IMAP_IDLE_TIMEOUT"
 	// EnvImageProxy toggles the image proxy (ADR-026, #55 increment 3). Default
 	// ON; set it to 0, false, no or off to disable. Disabling restores the previous
-	// behaviour exactly: bodies park the sender's URL and the browser fetches it.
+	// behavior exactly: bodies park the sender's URL and the browser fetches it.
 	EnvImageProxy = "MAILROOM_IMAGE_PROXY"
 	// EnvImageProxyPrefetch toggles fetching allowed senders' images on arrival
 	// (#922, ADR-026 amendment of 2026-10-27). Default ON when the proxy is on;
@@ -497,6 +497,12 @@ const (
 	// So the sentence above holds for the notice too: no configuration of this
 	// value makes a warning quietly disappear.
 	EnvAuthservIDs = "MAILROOM_AUTHSERV_IDS"
+
+	// EnvLinkWarnSignals names the link signals (ADR-063) whose links WARN
+	// instead of annotating, comma-separated (#318). Empty, the default, is
+	// every signal annotating: Email/get with guardLinks then changes nothing.
+	// An unknown name is a startup error (api.ParseLinkWarnSignals).
+	EnvLinkWarnSignals = "MAILROOM_LINK_WARN_SIGNALS"
 
 	// EnvTrustedProxies lists the reverse proxies (IPs or CIDRs, comma-separated)
 	// whose X-Forwarded-For is believed when the signed-in devices list records
@@ -702,7 +708,7 @@ type Config struct {
 	// writeback drain share the budget because the server does (#638).
 	//
 	// Defaults to DefaultIMAPSearchRate (30/min). ZERO IS LEGAL and disables
-	// pacing completely, which is the pre-#638 behaviour: correct against a
+	// pacing completely, which is the pre-#638 behavior: correct against a
 	// server with no SEARCH ceiling, and the reason it is an opt-out rather
 	// than a hard floor. Negative is rejected.
 	IMAPSearchRate int
@@ -870,7 +876,7 @@ type Config struct {
 
 	// AccountsFile is the path to the JSON file declaring the operator's
 	// IMAP/SMTP accounts (LoadAccountsFile / AccountsDoc). Optional: unset, or
-	// a path that does not exist, simply means "no declared accounts" — the
+	// a path that does not exist, means "no declared accounts" — the
 	// server still boots and serves mail it has already synced, and accounts
 	// can be added out of band with mailroom-admin.
 	//
@@ -935,7 +941,7 @@ func (c *Config) PublicOrigin() string {
 }
 
 // OAuthIssuerError says why OAuthIssuer is empty although a URL was given, or ""
-// when it is simply not configured or is fine.
+// when it is not configured or is fine.
 func (c *Config) OAuthIssuerError() string {
 	if c.OAuthDisabled {
 		return ""
@@ -1554,7 +1560,7 @@ func envOrDefault(name, def string) string {
 // envInt64 reads a positive byte/count override, returning 0 when unset or
 // unparsable. Zero means "use the compiled default" everywhere it is read, so a
 // typo degrades to the default rather than to nothing — the same
-// fail-toward-the-intended-behaviour rule as envBool.
+// fail-toward-the-intended-behavior rule as envBool.
 func envInt64(name string) int64 {
 	v := strings.TrimSpace(os.Getenv(name))
 	if v == "" {
@@ -1574,7 +1580,7 @@ func envInt64(name string) int64 {
 //   - set is false for an unset OR EMPTY value. deploy/compose.yml writes
 //     every one of these as `${VAR:-}`, so an empty string is the normal way
 //     an unset toggle arrives and must never be an error.
-//   - ok is false for a spelling it does not recognise. That is a
+//   - ok is false for a spelling it does not recognize. That is a
 //     configuration ERROR rather than a side to pick — Load refuses to boot on
 //     it (#556), which is why envBool's own "unrecognised => false" no longer
 //     decides anything.

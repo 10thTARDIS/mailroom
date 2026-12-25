@@ -31,7 +31,7 @@ import (
 //     #219 requires it because Forums is EXPECTED to score 0 recall against
 //     today's mapping — all list traffic is mapped elsewhere — and an aggregate
 //     would let that drag a total that reads as "the classifier is bad".
-//  2. **No silent exclusions.** Ground truth is only mail that is labelled AND
+//  2. **No silent exclusions.** Ground truth is only mail that is labeled AND
 //     whose label is mapped. Everything left out is counted and named, because a
 //     bounded result that does not report its bound reads as a total (#155), and
 //     because zero rows can be a design finding rather than an empty result
@@ -244,7 +244,7 @@ func (e *tabEval) record(m store.MessageTabFacts) {
 
 	// The List-Id reconciliation population is measured over EVERY message, not
 	// only ground truth: the question is "which of my mail is RFC list
-	// traffic", and answering it only for mail they have already labelled would
+	// traffic", and answering it only for mail they have already labeled would
 	// under-report the thing they are being asked to reconsider.
 	if id := strings.TrimSpace(m.Facts.ListID); id != "" {
 		e.listIDTotal++

@@ -202,7 +202,7 @@ func TestLiftingTheModeDoesNotImmediatelyExpunge(t *testing.T) {
 // both tests above.
 //
 // ⚠ REQUIRED, not decorative. Every assertion above is satisfied by a purge
-// worker that has simply stopped enqueueing anything, or by a `DueForPurge`
+// worker that has stopped enqueueing anything, or by a `DueForPurge`
 // that returns nothing — both far worse bugs, and both invisible without this.
 func TestUnshadowedPurgeStillEnqueuesAndDoesNotDefer(t *testing.T) {
 	h := newPurgeHarness(t)
@@ -346,7 +346,7 @@ func (h *purgeHarness) makeDue(t *testing.T, msg ulid.ULID) {
 // ⚠ WHY THE FIRST FIX WAS NOT ENOUGH. DeferPurgeWhileShadowed is reachable only
 // for a message DueForPurge already returned, and that query selects
 // `purge_after <= now`. A message trashed DURING the run is not due yet, so its
-// clock is never touched — it simply comes due later, by which time the mode
+// clock is never touched — it comes due later, by which time the mode
 // may have been lifted. On a six-week run with a 30-day window, only the first
 // fortnight's deletions were ever deferred. Everything trashed after that kept
 // its original deadline and would have been expunged from INBOX.
@@ -575,7 +575,7 @@ func TestStaleProvenanceIsNotAWritebackTarget(t *testing.T) {
 // no second account as a target ever.
 // ⚠ B's copy must be in B's TRASH, not its INBOX. An earlier version of this
 // test seeded INBOX and went red under the physical predicate — correctly, and
-// that is the point: a live copy is not licence to destroy it, only a live copy
+// that is the point: a live copy is not license to destroy it, only a live copy
 // IN TRASH is. The control has to model a message whose deletion actually
 // reached the server.
 func TestLiveProvenanceInASecondAccountIsAWritebackTarget(t *testing.T) {

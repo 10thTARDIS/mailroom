@@ -16,7 +16,7 @@ import (
 // is about that message's data; that needs the database's error to survive
 // every wrap between the store and Ingest's caller. A test-only CHECK
 // constraint stands in for whatever real input next makes PostgreSQL refuse a
-// row. The control: an error that is not the database's (a cancelled context)
+// row. The control: an error that is not the database's (a canceled context)
 // is not per-message.
 func TestARefusedRowIsAPerMessageIngestError(t *testing.T) {
 	f := newFixture(t)

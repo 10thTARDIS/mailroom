@@ -29,7 +29,7 @@ import (
 //     NOT shown as important, so the gate measures recall of engaged mail AT
 //     THE THRESHOLD — the same lesson #220 taught the label models.
 //   - WRONG COMPARATOR AND SPLIT. A time split shares senders between train
-//     and holdout, which is how sender memorisation passes for skill (#169,
+//     and holdout, which is how sender memorization passes for skill (#169,
 //     #220). The gate cross-validates over SENDER DOMAINS, and compares against
 //     the cold start — the model that is serving when nothing is promoted —
 //     on exactly the same out-of-fold examples.
@@ -128,7 +128,7 @@ type PriorityGate struct {
 }
 
 // priorityGate decides from pooled out-of-fold candidate scores and cold-start
-// scores over the same labelled examples. It is a pure function of its inputs so
+// scores over the same labeled examples. It is a pure function of its inputs so
 // every branch can be pinned by a unit test without a database.
 //
 // Checks run EVIDENCE FIRST, then quality, as the label gate's do: "too little

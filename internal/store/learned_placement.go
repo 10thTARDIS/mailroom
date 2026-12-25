@@ -37,7 +37,7 @@ import (
 //	gate         per area, Wilson lower bound on kept/(kept+corrected) since
 //	             the area's last reset (placement.Gate)
 //
-// NO MATERIALISED MODEL. The evidence is read at each decision: on the
+// NO MATERIALIZED MODEL. The evidence is read at each decision: on the
 // a real mailbox (#714) the user's own area filings are a small set of rows, which
 // the partial index message_labels_user_filings reaches directly, and the
 // query narrows them to one domain before they leave Postgres. A table of

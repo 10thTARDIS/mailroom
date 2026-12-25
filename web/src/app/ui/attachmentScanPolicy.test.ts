@@ -52,7 +52,7 @@ describe("isWithheld", () => {
   it("is false once the part has been released, matching the server's own list", () => {
     // The server only ever puts a partId in `quarantined` when
     // attachscan.Blocked says so, and released content is never blocked — so a
-    // released part simply will not appear here. `parts` can still say
+    // released part will not appear here. `parts` can still say
     // `released: true` for the record; `quarantined` is what a client must
     // trust for "will the download route 403 this".
     const s = scan({ "2": { state: "flagged", released: true } }, []);

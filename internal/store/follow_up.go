@@ -206,7 +206,7 @@ type FollowUpDisplayRow struct {
 }
 
 // FollowUpDisplay reads the display columns for the given (due) message ids;
-// ids that are not the caller's are simply absent.
+// ids that are not the caller's are absent.
 func (tx *UserTx) FollowUpDisplay(ctx context.Context, ids []ulid.ULID) ([]FollowUpDisplayRow, error) {
 	rows, err := tx.tx.Query(ctx, `
 		SELECT id, subject, from_name, COALESCE(from_address::text, '')

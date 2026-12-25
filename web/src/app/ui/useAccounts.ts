@@ -5,7 +5,7 @@
 // Three surfaces need the same answer and used to compute three versions of it:
 // the rail's account switcher (which account is selected, what its dot looks
 // like, whether any account is paused or failing), the desk row's account dot,
-// and the account-health panel. They must agree — a row dotted in one colour
+// and the account-health panel. They must agree — a row dotted in one color
 // under a switcher line that names another account is one account described
 // twice — so the derivation lives here, once.
 //
@@ -26,13 +26,13 @@
 //     that wants a dot.
 //
 // UNTIL THE FETCH LANDS, NOTHING IS CLAIMED. An account whose record has not
-// arrived is neither paused nor failing and gets an ordinary colour, because
+// arrived is neither paused nor failing and gets an ordinary color, because
 // "paused" is a statement about the user's mail not arriving and a client that
 // guessed it would be inventing an outage. This is what replaced the stand-in
 // increment 3 used — "no identity for this account is enabled" — which is a
 // different fact that merely correlated with the one being drawn.
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import type {
   Account,
@@ -49,7 +49,7 @@ import type { AccountTone } from "./desk/DeskRow";
 import { accountColorOrToken } from "./settings/accountColor";
 
 /** How an account is doing, in one word — what the switcher prints beside a
- * name and summarises above the list. `warn` (bounces, dead letters) is
+ * name and summarizes above the list. `warn` (bounces, dead letters) is
  * deliberately not one of them: it is real, but it is not a reason the mail
  * stopped, and the health cards below the list state it in full. */
 export type AccountStatus = "ok" | "paused" | "failing";
@@ -307,6 +307,42 @@ function identityNames(
   return byAccount;
 }
 
+/** How long after a focus or visibility event before the records are re-read —
+ * switching tabs fires several in a row, and one read answers them all. */
+export const ACCOUNTS_FOCUS_DEBOUNCE_MS = 500;
+
+/**
+ * Keeps the account records current while the app is open (#395): re-reads them
+ * when the window regains focus or the tab becomes visible, so a reconnect done
+ * in another tab or on another device clears "sign in again" here without a
+ * reload. Debounced; does nothing before the first load has been requested.
+ *
+ * There is no push for it: the event stream carries only the change-logged
+ * types (Account is not one), so focus is the signal this client has.
+ */
+export function useRefreshAccountsOnFocus(reload: () => Promise<void>): void {
+  const latest = useRef(reload);
+  latest.current = reload;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const fire = (): void => {
+      if (document.visibilityState === "hidden") return;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        if (everRequested) void latest.current();
+      }, ACCOUNTS_FOCUS_DEBOUNCE_MS);
+    };
+    window.addEventListener("focus", fire);
+    document.addEventListener("visibilitychange", fire);
+    return () => {
+      window.removeEventListener("focus", fire);
+      document.removeEventListener("visibilitychange", fire);
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, []);
+}
+
 export function useAccounts(): AccountsSnapshot {
   const { client } = useApp();
   const state = useMailState();
@@ -379,9 +415,9 @@ export function useAccounts(): AccountsSnapshot {
         (signInBroken ||
           (health !== null &&
             (health.syncStatus.consecutiveFailures > 0 || health.syncStatus.lastError !== null)));
-      // The dot's tone AND its chosen colour, from one pure decision (#374) — the
+      // The dot's tone AND its chosen color, from one pure decision (#374) — the
       // ordinal cycle used to live here, and it moved so that "paused beats a
-      // chosen colour" could be a unit test rather than a line in a hook.
+      // chosen color" could be a unit test rather than a line in a hook.
       const dot = accountColorOrToken({ color: record?.color ?? null, paused }, i);
       return {
         id,

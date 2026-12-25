@@ -5,13 +5,13 @@
 // a browser.
 //
 // WHY GROUP AT ALL. The queue's job is not to be cleared; it is to grow the
-// labelled corpus, which is the actual bottleneck (a handful of hand-labelled
+// labeled corpus, which is the actual bottleneck (a handful of hand-labeled
 // messages out of hundreds — nothing about a classifier is measurable at that n). One answer per
 // message is linear work for the user and linear evidence for the system, and at
 // that exchange rate nobody ever gets to a corpus. One answer for twenty-four
 // messages that all arrived at `bank@` is the same single decision and
 // twenty-four times the evidence, and it is also — not incidentally — a better
-// decision, because the person is answering about a SERVICE they recognise
+// decision, because the person is answering about a SERVICE they recognize
 // rather than about a message they have to read first.
 //
 // ALIAS FIRST, SENDER DOMAIN SECOND. Under a catchall the alias is the strongest
@@ -119,7 +119,7 @@ export function senderDomainOf(email: { from?: { email?: string }[] | null }): s
  * answer, never which answer is asked for first.
  *
  * EVERY message it is given is grouped. It does NOT filter on having an open
- * suggestion: the queue is "nothing has categorised this", and on a mailbox with
+ * suggestion: the queue is "nothing has categorized this", and on a mailbox with
  * no trained model that is the entire queue with not a suggestion in it.
  * Deciding membership here as well as in the query would mean two definitions of
  * the queue, and this one would win by silently rendering nothing.
@@ -278,7 +278,7 @@ export function layoutQueue(emails: EffectiveEmail[]): QueueLayout {
   const groupLast = new Set<Id>();
 
   // Batches first, then the one-offs. A batch of twenty-four is twenty-four
-  // labelled messages for one decision, and supervision volume is the entire
+  // labeled messages for one decision, and supervision volume is the entire
   // bottleneck this surface exists to relieve — so the work that moves it most
   // is the work at the top. "Most-confident first" still holds WITHIN each
   // section, which is where it means something.

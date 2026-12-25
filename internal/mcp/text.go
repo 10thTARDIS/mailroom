@@ -23,7 +23,7 @@ import (
 // word a filter or a reviewer was looking for, or hide text between visible
 // letters. cleanText removes:
 //
-//   - C0/C1 control characters, except \n and \t (line breaks are normalised
+//   - C0/C1 control characters, except \n and \t (line breaks are normalized
 //     to \n, and U+2028/U+2029 become \n);
 //   - the explicit directional formatting characters (embeddings, overrides,
 //     isolates, LRM/RLM/ALM) — the same set store.isBidiControl names;
@@ -33,7 +33,7 @@ import (
 //     variation selectors, the combining grapheme joiner;
 //   - U+FFFD, the decoder's mark for bytes that were not UTF-8.
 //
-// It mirrors store.cleanContactName's predicate (the #831 sanitiser for
+// It mirrors store.cleanContactName's predicate (the #831 sanitizer for
 // learned names) but keeps line breaks, which a body needs and a name must
 // not have. The store's version is unexported and single-line, so it is
 // restated here rather than imported; the predicates are the same.
@@ -110,7 +110,7 @@ var (
 // entirely. Quoted replies are KEPT: this is "read the message", and the quote
 // is part of what the message says.
 //
-// The input is the server's SANITISED HTML (Email/get sanitises every
+// The input is the server's SANITIZED HTML (Email/get sanitizes every
 // text/html body value). Mailroom has two other HTML-to-text helpers, and
 // neither fits: ingest's htmlToText (unexported) makes a one-line preview, and
 // nudge.HTMLText drops the quoted reply on purpose (it is looking for the new
@@ -170,19 +170,19 @@ func htmlText(s string) string {
 
 // HIDDEN TEXT IS DROPPED (#853 review). Text a person never sees but a model
 // reads is a prompt-injection channel: a sender writes instructions in a
-// display:none span. The server's sanitiser keeps the `hidden` attribute,
+// display:none span. The server's sanitizer keeps the `hidden` attribute,
 // `aria-hidden` and these CSS properties (they are harmless to a browser), so
 // they reach here, and the whole subtree of an element hidden by any of them
 // is dropped:
 //
 //   - the hidden attribute, or aria-hidden="true";
 //   - inline display:none, visibility:hidden|collapse, opacity:0, font-size:0
-//     (any unit), color:transparent (or an rgba/hsla colour with alpha 0);
+//     (any unit), color:transparent (or an rgba/hsla color with alpha 0);
 //   - a zero height, max-height, width or max-width together with
 //     overflow:hidden.
 //
 // What it cannot see (ADR-044 §5): rules in a <style> block or a class, text
-// coloured like its background, text positioned off-screen, and a font too
+// colored like its background, text positioned off-screen, and a font too
 // small to read but not zero. Those stay a residual risk, bounded by scopes,
 // approvals and soft deletes.
 func hiddenElement(n *html.Node) bool {
@@ -244,7 +244,7 @@ func isZero(v string) bool {
 }
 
 // transparentColor reports color:transparent and an rgba()/hsla() (or
-// four-argument rgb()/hsl()) colour whose alpha is zero.
+// four-argument rgb()/hsl()) color whose alpha is zero.
 func transparentColor(v string) bool {
 	if v == "transparent" {
 		return true

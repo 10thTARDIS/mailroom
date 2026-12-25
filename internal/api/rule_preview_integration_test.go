@@ -7,7 +7,7 @@ package api
 // Rule/preview — the blast radius of a rule before it is saved (#155) — and the
 // label provenance that says which rule did what afterwards.
 //
-// The behaviours worth pinning here are the ones where a plausible
+// The behaviors worth pinning here are the ones where a plausible
 // implementation is quietly wrong:
 //
 //   - a preview writes NOTHING (it is the one method that evaluates a rule that

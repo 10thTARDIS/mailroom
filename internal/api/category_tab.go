@@ -22,12 +22,12 @@ import (
 // THIS OBJECT IS THE USER'S ARRANGEMENT OF THE STRIP, nothing more: which tabs
 // are switched on and what order they sit in. The other half — WHICH TAB EACH
 // LABEL FEEDS — is the `tab` property on Label (label.go), because a label's tab
-// is a property of that label, like its colour.
+// is a property of that label, like its color.
 //
 // NO CREATE, NO DESTROY. The vocabulary is closed (five tabs, the app.category_tab
 // enum), and a tab is only useful if something can decide it — the decider is
 // code, so a sixth tab is a release either way. A client that wants a tab gone
-// disables it; the rows themselves are materialised by the server on first read
+// disables it; the rows themselves are materialized by the server on first read
 // and are not the client's to remove.
 //
 // NO /query either. Five rows the client reads whole; a filterable query over
@@ -63,7 +63,7 @@ func (a *API) categoryTabGet(ctx context.Context, userID ulid.ULID, rawArgs json
 		notFound = []string{}
 	)
 	if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		// ORDER MATTERS: the list read materialises the rows on a first-ever call
+		// ORDER MATTERS: the list read materializes the rows on a first-ever call
 		// and appends their `created` change_log rows, so the state must be read
 		// AFTER it. Reading state first would hand the client a state string from
 		// before the five creates it is about to be shown — i.e. a cursor that
@@ -172,7 +172,7 @@ func (a *API) categoryTabSet(ctx context.Context, userID ulid.ULID, rawArgs json
 
 	var stateErr *MethodError
 	err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		// Materialise before reading oldState, for the reason categoryTabGet
+		// Materialize before reading oldState, for the reason categoryTabGet
 		// explains: the creates must be inside the bracket, not before it.
 		if _, err := tx.ListCategoryTabs(ctx); err != nil {
 			return err

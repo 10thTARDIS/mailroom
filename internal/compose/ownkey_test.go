@@ -66,7 +66,7 @@ func ownKeySubkeyExpired(t *testing.T, created time.Time, subLife time.Duration)
 
 // TestOwnKeyFitness: a lapsed own key is neither advertised over Autocrypt nor
 // used to sign (#795); a live one is both; an unreadable one keeps the old
-// behaviour rather than silently going quiet.
+// behavior rather than silently going quiet.
 func TestOwnKeyFitness(t *testing.T) {
 	now := time.Now()
 	day := 24 * time.Hour

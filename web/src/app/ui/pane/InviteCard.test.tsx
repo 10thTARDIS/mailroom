@@ -3,7 +3,7 @@
 
 // THE INVITATION CARD (#725), rendered for real: what it shows, what its
 // buttons are called and say about the recorded answer, what a click sends,
-// and that a cancelled card, a reply card and an unanswerable card offer no
+// and that a canceled card, a reply card and an unanswerable card offer no
 // buttons at all.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -182,13 +182,13 @@ describe("an invitation", () => {
 describe("a cancellation", () => {
   it("is a cancelled card with no buttons", () => {
     render(invite({ method: "CANCEL", cancelled: true, canReply: false, cannotReplyReason: "notAnInvitation" }));
-    expect(region()?.getAttribute("aria-label")).toBe("Cancelled event: Weekly sync");
-    expect(host.textContent).toContain("This event has been cancelled.");
+    expect(region()?.getAttribute("aria-label")).toBe("Canceled event: Weekly sync");
+    expect(host.textContent).toContain("This event has been canceled.");
     expect(group()).toBeNull();
   });
 
   it("never offers buttons, even if a server claimed it could be answered", () => {
-    // The server already says canReply:false for a cancelled event; this is
+    // The server already says canReply:false for a canceled event; this is
     // the client's own rule, so it is tested on its own rather than through it.
     render(invite({ cancelled: true, canReply: true }));
     expect(group()).toBeNull();
@@ -204,7 +204,7 @@ describe("a cancellation", () => {
 });
 
 describe("verification (#725 review)", () => {
-  const note = "could not be verified as coming from the organiser";
+  const note = "could not be verified as coming from the organizer";
   it("an unverified cancellation says it could not be verified", () => {
     render(invite({ method: "CANCEL", cancelled: true, verified: false, canReply: false, cannotReplyReason: "notAnInvitation" }));
     expect(host.textContent).toContain(note);
@@ -219,7 +219,7 @@ describe("verification (#725 review)", () => {
     render(invite({ sequence: 0, verified: false }));
     expect(host.textContent).not.toContain(note);
   });
-  it("an unverified reply names the guest, not the organiser", () => {
+  it("an unverified reply names the guest, not the organizer", () => {
     render(invite({ method: "REPLY", verified: false, canReply: false }));
     expect(host.textContent).toContain("could not be verified as coming from the guest");
   });

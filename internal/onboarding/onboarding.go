@@ -403,7 +403,7 @@ func checkAccountHost(ctx context.Context, r egress.Resolver, label, host string
 	//
 	// "resolves to a blocked address" is a POLICY refusal: the operator asked
 	// for something this instance will not reach, and the fix is the escape
-	// hatch. "could not resolve at all" is not policy — the host may simply not
+	// hatch. "could not resolve at all" is not policy — the host may not
 	// exist, or DNS may be down — and reporting it as "not permitted" would send
 	// an operator hunting for a security setting when their typo is the problem.
 	//

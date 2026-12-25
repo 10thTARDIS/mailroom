@@ -62,12 +62,10 @@ interface Props {
    * column across — which is exactly what the first version did. A ReactNode
    * rather than tab-specific props keeps this component ignorant of tabs. */
   header?: ReactNode;
-  onImportant: (id?: Id) => void;
-  /** Every row the selection bar's button would act on is already important
-   * (#921): the button then offers "Not important" instead of "Mark as
-   * important". Optional so a surface that does not compute it keeps the old
-   * label. */
-  importantAll?: boolean;
+  onImportant: (important: boolean, id?: Id) => void;
+  /** Which verbs already hold for EVERY row the selection bar would act on
+   * (#392): that verb's button is shown pressed, never hidden. */
+  importantSides?: { important: boolean; notImportant: boolean };
   /** True in the Priority view: draw the divider between the important bucket
    * and everything else (#154). */
   showPriorityBuckets: boolean;
@@ -92,6 +90,8 @@ interface Props {
   onTrash: (id?: Id) => void;
   onUntrash: (id?: Id) => void;
   onNotJunk: (id?: Id) => void;
+  /** "Mark as junk" (#310) for the selection; offered outside Junk and Trash. */
+  onMarkJunk?: ((id?: Id) => void) | undefined;
   onStar: (id?: Id) => void;
   onToggleRead: (id: Id) => void;
   onMarkRead: () => void;
@@ -241,6 +241,11 @@ export function MessageList(props: Props): JSX.Element {
                 {t("action.archive")}
               </button>
             )}
+            {!inJunk && !inTrash && props.onMarkJunk ? (
+              <button type="button" className="button" onClick={() => props.onMarkJunk?.()}>
+                {t("action.markJunk")}
+              </button>
+            ) : null}
             <button type="button" className="button" onClick={() => props.onTrash()}>
               {t("action.trash")}
             </button>
@@ -258,8 +263,21 @@ export function MessageList(props: Props): JSX.Element {
             <button type="button" className="button" onClick={() => props.onSnooze()}>
               {t("action.snooze")}
             </button>
-            <button type="button" className="button" onClick={() => props.onImportant()}>
-              {props.importantAll ? t("priority.markNotImportant") : t("priority.markImportant")}
+            <button
+              type="button"
+              className="button"
+              aria-pressed={props.importantSides?.important ?? false}
+              onClick={() => props.onImportant(true)}
+            >
+              {t("priority.markImportant")}
+            </button>
+            <button
+              type="button"
+              className="button"
+              aria-pressed={props.importantSides?.notImportant ?? false}
+              onClick={() => props.onImportant(false)}
+            >
+              {t("priority.markNotImportant")}
             </button>
             {props.inNeedsCategory ? (
               <button type="button" className="button" onClick={() => props.onDismiss()}>
@@ -346,7 +364,7 @@ export function MessageList(props: Props): JSX.Element {
           // too, and gets the same treatment.
           const subject = stripBidiControls(e.subject) || t("list.noSubject");
           // The bucket divider (#154). The list is already grouped — important
-          // first — so the boundary is simply where that flips, and the headers
+          // first — so the boundary is where that flips, and the headers
           // are rendered inline rather than by splitting the list, which would
           // mean two scroll regions and two "load more" buttons.
           const prev = i > 0 ? ordered[i - 1] : undefined;

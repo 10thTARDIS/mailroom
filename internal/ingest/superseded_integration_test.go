@@ -4,7 +4,7 @@
 
 package ingest
 
-// Ingest must recognise bytes a message USED to hold (#260).
+// Ingest must recognize bytes a message USED to hold (#260).
 //
 // This is the WIRING test for the fix. internal/api proves the tombstone is
 // written and that the store lookup answers correctly; none of that matters if

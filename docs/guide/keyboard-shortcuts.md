@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 # Keyboard shortcuts
 
-Every shortcut Mailroom has. Press `?` in the app to see the same list.
+Every shortcut in Mailroom. Press `?` in the app for the same list, in the same four groups.
 
-Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and Linux, and ⌘ on a Mac. The app shows them in the same four groups as this page.
+Shortcuts work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and Linux, and ⌘ on a Mac.
 
 ## Moving around
 
@@ -14,7 +14,7 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 | `PageUp` / `PageDown` | A screenful of messages at a time |
 | `Enter` / `o` | Open the selected message |
 | `u` / `Esc` | Back to the list |
-| `g` then `i` / `p` / `n` / `s` / `b` / `e` / `d` / `t` / `a` | Go to inbox / priority / needs sorting / in-tray / snoozed / sent / drafts / trash / archive |
+| `g` then `i` / `p` / `n` / `s` / `b` / `e` / `d` / `t` / `a` | Go to Inbox / Important / Needs sorting / Starred / Snoozed / Sent / Drafts / Trash / Archive |
 | `g` then `g` | Open the account switcher |
 | `g` then `0`–`9` | Show all accounts / only the Nth account |
 | `/` | Search |
@@ -27,20 +27,22 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 |---|---|
 | `e` | Archive |
 | `#` | Delete |
-| `s` | Toggle the in-tray flag |
-| `p` | Toggle pin |
-| `b` | Snooze (in the Snoozed view: bring it back) |
-| `!` | Correct the priority verdict (important / not important) |
+| `Shift+J` | Mark as junk (moves it to Junk) |
+| `s` | Star / remove the star |
+| `p` | Pin / unpin |
+| `b` | Snooze (in Snoozed: bring it back) |
+| `!` | Mark as important |
+| `n` | Mark as not important (`g` then `n` still goes to Needs sorting) |
 | `m` | Mute / unmute the conversation |
 | `Shift+I` / `Shift+U` | Mark read / mark unread |
 | `l` | Label |
-| `l` then `1`–`9` | Apply one of the first nine labels without leaving the keyboard |
-| `-` | Does not need sorting (works in the **Needs sorting** queue) |
-| `x` / `Space` | Toggle selection (Space: the desk and in-tray lists only) |
+| `l` then `1`–`9` | Apply one of your first nine labels |
+| `-` | Does not need sorting (in Needs sorting) |
+| `x` / `Space` | Select / clear (`Space`: in the Inbox and Starred lists only) |
 | `Shift`+click | Select a range |
-| `Ctrl/⌘`+click | Add or remove one message from the selection (the desk and in-tray lists) |
+| `Ctrl/⌘`+click | Add or remove one message from the selection (in the Inbox and Starred lists) |
 | `Ctrl/⌘+Z` | Undo the last thing you did |
-| `g` then `u` | Move to the Undo button (the countdown pauses there) |
+| `g` then `u` | Move to the **Undo** button (its countdown pauses there) |
 
 ## Writing
 
@@ -50,21 +52,22 @@ Keys work when you are not typing in a box. `Ctrl/⌘` means Ctrl on Windows and
 | `r` | Reply |
 | `a` | Reply all |
 | `f` | Forward |
-| `Ctrl/⌘+Enter` | Send the message you are composing |
-| `Ctrl/⌘+Shift+Enter` | Send & archive the conversation you are replying to or forwarding |
+| `Shift+F` | Forward as attachment |
+| `Ctrl/⌘+Enter` | Send the message you are writing |
+| `Ctrl/⌘+Shift+Enter` | Send, and archive the conversation you are replying to or forwarding |
 
-## The desk
+## Inbox
 
 | Keys | Does |
 |---|---|
 | `1`–`9` | Re-file into the Nth area (in Needs sorting: place it there) |
-| `Shift+↑` | Move above the line: this belongs on the surface |
+| `Shift+↑` | Move above the line: this is Important |
 | `Shift+↓` | Move below the line: this belongs in the drawer |
-| `[` / `]` | Go to the previous or next tab (All, then each area) |
-| `←` / `→` | Switch between tabs (with a tab focused) |
+| `[` / `]` | Previous / next tab (All, then each area) |
+| `←` / `→` | Previous / next tab, while a tab is focused |
 
 ## Related
 
-- [The desk and areas](desk-and-areas.md)
+- [The Inbox and areas](desk-and-areas.md)
 - [Search](search.md)
 - [Settings map](settings.md)

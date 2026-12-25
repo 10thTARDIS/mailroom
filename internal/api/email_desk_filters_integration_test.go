@@ -30,7 +30,7 @@ func TestEmailQueryDeskFilters(t *testing.T) {
 	mustExecAPI(t, h, `UPDATE app.messages SET trashed_at = now() WHERE user_id = $1 AND id = $2`,
 		a.UserID.String(), a.MessageID.String())
 
-	// Area X: every fixture message below (a-g) is labelled into it via its
+	// Area X: every fixture message below (a-g) is labeled into it via its
 	// own label, copying email_area_integration_test.go's shape.
 	resAreas := call(t, h.api.areaSet, a.UserID, map[string]any{
 		"create": map[string]any{"x": map[string]any{"name": "AreaX"}},

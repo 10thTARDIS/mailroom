@@ -110,7 +110,7 @@ func localDKIMObject(v store.LocalDKIM) any {
 // authMethodResults renders one method's result keywords as a sorted array, or
 // null when the method did not appear at all.
 //
-// Sorted because the parser holds results in a map and Go randomises map order:
+// Sorted because the parser holds results in a map and Go randomizes map order:
 // without this, two Email/get calls on the SAME message could return the same
 // facts in a different order, which reads to a client — and to a diffing test —
 // as the message having changed.

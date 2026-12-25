@@ -67,7 +67,7 @@ func (tx *UserTx) ThreadIDs(ctx context.Context, limit int) (ids []ulid.ULID, to
 
 // GetThreads returns Thread projections for the requested ids. A thread that
 // exists (a row in app.threads) but has no live messages returns with an empty
-// EmailIDs slice; an id with no thread row is simply absent from the result
+// EmailIDs slice; an id with no thread row is absent from the result
 // (the caller reports it as notFound). RLS makes another user's thread ids
 // indistinguishable from non-existent ones — the isolation property.
 func (tx *UserTx) GetThreads(ctx context.Context, ids []ulid.ULID) ([]ThreadView, error) {

@@ -58,7 +58,7 @@ const zBase32Alphabet = "ybndrfg8ejkmcpqxot1uwisza345h769"
 //
 // SHA-1 is not a security decision here and its collision weakness is not
 // relevant: this is a directory-name mapping specified by the draft, and using
-// anything else would simply produce a path no client looks at.
+// anything else would produce a path no client looks at.
 //
 // ⚠ The lowercasing is ASCII-only ON PURPOSE. The draft specifies plain
 // down-casing, and Unicode-aware casing differs for some inputs (the Turkish

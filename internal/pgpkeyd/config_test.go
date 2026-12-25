@@ -109,7 +109,7 @@ func TestRootKeyFileAcceptsTheEscrowEncoding(t *testing.T) {
 // without a database would report itself healthy, create keys that vanish on
 // restart, and — because MemoryVault does not filter by owner — simultaneously
 // drop the database half of cross-user isolation. Every one of those failures
-// is silent. Starting is the wrong behaviour.
+// is silent. Starting is the wrong behavior.
 func TestDatabaseURLIsRequired(t *testing.T) {
 	clearEnv(t)
 

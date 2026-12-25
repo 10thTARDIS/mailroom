@@ -337,7 +337,7 @@ func TestReplaceMessageBytesReclaimsTheSupersededBlob(t *testing.T) {
 				"storage quota for bytes nothing can read")
 		}
 		// CONTROL: the superseded_content TOMBSTONE must SURVIVE the reclaim. It
-		// maps hash -> message so ingest can recognise a stale IMAP copy (#260)
+		// maps hash -> message so ingest can recognize a stale IMAP copy (#260)
 		// and RetireSentDraftCopy can cancel an APPEND naming those bytes (#268);
 		// neither ever reads the bytes. Treating it as a referent would make these
 		// blobs unreclaimable forever, and deleting it would resurrect #268.
@@ -617,7 +617,7 @@ func TestBlobRowCensusCountsACachedProxiedImage(t *testing.T) {
 	}
 
 	// The control: a blob nothing at all references. Without it, a census that
-	// simply stopped counting orphans would pass the assertion below.
+	// stopped counting orphans would pass the assertion below.
 	orphanSum := sha256.Sum256([]byte("a genuine orphan " + NewULID().String()))
 	seedBareBlob(t, ctx, h, a.ID, orphanSum[:])
 

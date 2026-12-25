@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 
-// THE SELECTION TOOLBAR'S IMPORTANCE BUTTON (#921). The label names the verb
-// the bar is about to do: "Mark as important" while the selection is not all
-// important, and "Not important" only when every selected message already is
-// — so the bar can never offer to un-mark a selection it was built to mark.
+// THE SELECTION TOOLBAR'S TWO IMPORTANCE VERBS (#392, after #921). "Mark as
+// important" and "Not important" are both always on the bar, each with its word as
+// its accessible name; a selection already on one side shows that verb pressed
+// instead of hiding it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "react-dom";
@@ -18,7 +18,7 @@ const onImportant = vi.fn();
 let root: Root;
 let host: HTMLElement;
 
-function render(allImportant: boolean): void {
+function render(sides = { important: false, notImportant: false }): void {
   flushSync(() =>
     root.render(
       <SelectionToolbar
@@ -34,7 +34,7 @@ function render(allImportant: boolean): void {
         onToggleRefile={() => {}}
         onRefile={() => {}}
         onClear={() => {}}
-        allImportant={allImportant}
+        sides={sides}
       />,
     ),
   );
@@ -43,14 +43,6 @@ function render(allImportant: boolean): void {
 function button(text: string): HTMLElement {
   const found = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === text);
   if (!found) throw new Error("no button " + text);
-  return found;
-}
-
-/** The importance verb lives in More now (the less common bulk actions do). */
-function item(text: string): HTMLElement {
-  if (!host.querySelector('[role="menu"]')) click(button("More ▾"));
-  const found = Array.from(host.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((b) => b.getAttribute("aria-label") === text);
-  if (!found) throw new Error("no menu item " + text);
   return found;
 }
 
@@ -71,32 +63,47 @@ afterEach(() => {
   host.remove();
 });
 
-describe("SelectionToolbar importance button (#921)", () => {
-  it("says 'Mark as important' while the selection is not all important, and the click invokes the verb once", () => {
-    render(false);
-    // Not on the bar: it is one of the less common bulk actions, in More.
-    expect(host.querySelector(".desk-toolbar > button")?.textContent).not.toContain("important");
-    expect(host.textContent).not.toContain("Not important");
-    click(item("Mark as important"));
-    expect(onImportant).toHaveBeenCalledTimes(1);
+describe("SelectionToolbar importance verbs (#392)", () => {
+  it("offers both verbs on the bar, out of More, each calling its own direction once", () => {
+    render();
+    const bar = Array.from(host.querySelectorAll(".desk-toolbar > button")).map((b) => b.textContent);
+    expect(bar).toContain("Mark as important");
+    expect(bar).toContain("Not important");
+    click(button("Not important"));
+    expect(onImportant).toHaveBeenLastCalledWith(false);
+    click(button("Mark as important"));
+    expect(onImportant).toHaveBeenLastCalledWith(true);
+    expect(onImportant).toHaveBeenCalledTimes(2);
   });
 
-  it("says 'Not important' — and not the other — when every selected message already is", () => {
-    render(true);
-    expect(host.textContent).not.toContain("Mark as important");
-    click(item("Not important"));
-    expect(onImportant).toHaveBeenCalledTimes(1);
+  it("shows the verb a selection is already on as pressed, and keeps the other offered", () => {
+    render({ important: true, notImportant: false });
+    expect(button("Mark as important").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Not important").getAttribute("aria-pressed")).toBe("false");
+    render({ important: false, notImportant: true });
+    expect(button("Mark as important").getAttribute("aria-pressed")).toBe("false");
+    expect(button("Not important").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("gives each button an accessible name equal to its visible label", () => {
+    render();
+    for (const label of ["Mark as important", "Not important"]) {
+      const b = button(label);
+      // No aria-label override: the name IS the visible text.
+      expect(b.hasAttribute("aria-label")).toBe(false);
+      expect(b.textContent).toBe(label);
+    }
   });
 });
 
 describe("SelectionToolbar keeps one row (#162)", () => {
-  it("has Archive, In-tray, Re-file, More and Clear on the bar, and the bulk actions in More", () => {
-    render(false);
+  it("has Archive, In-tray, Re-file, the importance verbs, More and Clear on the bar, and the bulk actions in More", () => {
+    render();
     const bar = Array.from(host.querySelectorAll(".desk-toolbar button")).map((b) => b.textContent);
-    expect(bar).toEqual(["Archive", "In-tray", "Re-file ▾", "More ▾", "Clear"]);
+    expect(bar).toEqual(["Archive", "Star", "Re-file ▾", "Mark as important", "Not important", "More ▾", "Clear"]);
     click(button("More ▾"));
     const items = Array.from(host.querySelectorAll('[role="menuitem"]')).map((b) => b.getAttribute("aria-label"));
-    expect(items).toEqual(["Mark read", "Mark unread", "Mark as important", "Label…"]);
+    expect(items).toEqual(["Mark read", "Mark unread", "Label…"]);
   });
 
   it("Label is reached through More and opens the label menu", () => {
@@ -116,7 +123,7 @@ describe("SelectionToolbar keeps one row (#162)", () => {
           onToggleRefile={() => {}}
           onRefile={() => {}}
           onClear={() => {}}
-          allImportant={false}
+          sides={{ important: false, notImportant: false }}
         />,
       ),
     );

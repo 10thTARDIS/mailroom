@@ -168,7 +168,7 @@ var fromShapes = []string{
 // runFromFieldReport for the order and the definitions.
 func classifyFrom(h mime.Header) string {
 	n := h.FieldCount("From")
-	// Values drops a field that is empty once sanitised; that is exactly how
+	// Values drops a field that is empty once sanitized; that is exactly how
 	// the empty ones are told apart from the rest here.
 	vals := h.Values("From")
 	switch {

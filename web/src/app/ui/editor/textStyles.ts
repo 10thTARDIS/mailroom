@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Colour, highlight, font family and font size (ADR-051 beta 2), as attributes of
+// Color, highlight, font family and font size (ADR-051 beta 2), as attributes of
 // Tiptap's `textStyle` mark. The library's own extensions copy whatever CSS value
 // the markup carries into the mark and write it back out, so a pasted
 // `background:url(...)` or `color:var(--x)` would travel. These are the same

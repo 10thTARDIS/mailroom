@@ -5,7 +5,7 @@
 // Pure arithmetic, in its own module and under test, because the failure it
 // guards against is not a crash: a popover placed off the bottom of a short
 // window, or off the right edge beside a sender in a narrow pane, renders
-// perfectly and is simply unreadable — and it only happens at sizes nobody
+// perfectly and is unreadable — and it only happens at sizes nobody
 // tests by hand. So the decision is a function of four rectangles and nothing
 // else: no DOM, no React, no measurement of its own.
 //

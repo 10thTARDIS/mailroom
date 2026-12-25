@@ -49,7 +49,7 @@ func newTaskRecorder() *taskRecorder {
 }
 
 // task is a long-running UserTask: it marks a start, blocks until its context is
-// cancelled, then marks a stop — modelling a sync/index loop.
+// canceled, then marks a stop — modeling a sync/index loop.
 func (r *taskRecorder) task(ctx context.Context, userID ulid.ULID) {
 	r.mu.Lock()
 	r.started[userID]++

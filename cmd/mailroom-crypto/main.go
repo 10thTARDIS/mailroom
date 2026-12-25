@@ -95,7 +95,7 @@ func main() {
 }
 
 // run is the whole process between configuration and exit: read the root,
-// verify it against the database, serve until ctx is cancelled.
+// verify it against the database, serve until ctx is canceled.
 //
 // It takes its context from the caller, rather than installing the signal
 // handler itself, so that the boot test can drive the same function the

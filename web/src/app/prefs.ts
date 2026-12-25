@@ -5,7 +5,7 @@
 //
 // Applied as data-* attributes on <html>, which is what styles.css keys off.
 // No transparency anywhere in the palettes (spec §12): every surface is a solid
-// colour, so text never sits on a blend of two layers.
+// color, so text never sits on a blend of two layers.
 
 export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "cozy" | "compact";
@@ -338,7 +338,7 @@ export function watchSystemTheme(getTheme: () => Theme): () => void {
 // in-tray strip was expanded (`mailroom.desk.trayOpen`) and which desk sections
 // were folded to their headings (`mailroom.desk.collapsed`). The strip no longer
 // expands and the headings no longer fold — the tabs narrow the desk instead.
-// What a browser already stored under those keys is simply never read again; it
+// What a browser already stored under those keys is never read again; it
 // is not migrated, translated or cleared, because it is harmless where it sits.
 
 /** The sidebar's "Views" group (Unread, In-tray, Snoozed): folded unless the user
@@ -361,5 +361,33 @@ export function saveViewsOpen(open: boolean): void {
     else localStorage.removeItem(VIEWS_OPEN_KEY);
   } catch {
     /* see loadViewsOpen */
+  }
+}
+
+/* ---- read receipts (RFC 8098) -------------------------------------------- */
+
+/** What to do when an incoming message asks for a read receipt. There is NO
+ *  "always": a receipt is a tracking signal, like a remote image, so Mailroom
+ *  never sends one by itself. "never" (the default) shows nothing and sends
+ *  nothing; "ask" shows a prompt with Send / Don't send, and only Send sends. */
+export type ReceiptPolicy = "never" | "ask";
+
+const RECEIPT_POLICY_KEY = "mailroom.readReceipts";
+
+/** Anything but a stored "ask" is "never", including a failed read: the
+ *  failure direction is the safe one. */
+export function loadReceiptPolicy(): ReceiptPolicy {
+  try {
+    return localStorage.getItem(RECEIPT_POLICY_KEY) === "ask" ? "ask" : "never";
+  } catch {
+    return "never";
+  }
+}
+
+export function saveReceiptPolicy(policy: ReceiptPolicy): void {
+  try {
+    localStorage.setItem(RECEIPT_POLICY_KEY, policy);
+  } catch {
+    /* storage disabled: the setting stays at its safe default */
   }
 }

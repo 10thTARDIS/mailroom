@@ -2,9 +2,9 @@
 
 # Mailroom web style
 
-Short and factual. It was derived from the desk, the reading pane, the sender card
+Short and factual. It was derived from the Inbox, the reading pane, the sender card
 and the composer, then applied to Settings first. The sizes are `rem`, so every
-number scales with the five text sizes (`tokens.css`). Colours come from
+number scales with the five text sizes (`tokens.css`). Colors come from
 `tokens.css` only (`npm run check:tokens`); nothing here introduces a token.
 
 ## Type scale
@@ -59,7 +59,7 @@ code uses `button button-quiet`.
 ## Link or button
 
 A link goes somewhere: `<a href>` through `SettingsLink` (carries the account
-scope, opens in a new tab on request). It is the accent colour, underlined, body
+scope, opens in a new tab on request). It is the accent color, underlined, body
 size. A button does something: it changes data, opens a dialog, resets a value.
 Never an underlined tinted box for an action, never a bordered box for navigation.
 
@@ -69,8 +69,8 @@ Never an underlined tinted box for an action, never a bordered box for navigatio
   same height as a button, so an input and its button on one line align.
 - A label is a group label above its control, or the control's own words beside a
   checkbox or radio.
-- A control with a button or unit beside it is a `field-inline` row, centred.
-- Checkbox and radio are one style: native, 16px, accent-coloured, with the words
+- A control with a button or unit beside it is a `field-inline` row, centered.
+- Checkbox and radio are one style: native, 16px, accent-colored, with the words
   beside them and the whole label as the target. A short list of choices sits in
   a row (`choice-row`), a longer one in a column. There are no pill or segmented
   variants.
@@ -86,7 +86,7 @@ Every panel has the same anatomy, in this order:
 
 1. Title (`h3`, always, a phrase of its own; not the section's name again).
 2. Optional one-line description (help text).
-3. Scope line: a grey info chip with the word and the sentence beside it (help text).
+3. Scope line: a gray info chip with the word and the sentence beside it (help text).
 4. State line: facts in help text; a fact that is a problem is a warning chip.
 5. Controls, groups 16px apart, rows inside a group 8px apart.
 
@@ -96,7 +96,7 @@ column of prose in a section of one panel is capped (`is-narrow`) rather than
 stretched. Nothing in Settings is hidden: no details, tabs, More/Show/Advanced
 controls, collapsed rows, or tooltips that hold information.
 
-## Server filters and other editors
+## Mail server rules and other editors
 
 Anything that edits a list of cards follows the same pieces: an account or group is a
 bordered sub-card titled with a group label; each item is a card with its title as a
@@ -109,9 +109,9 @@ chips; a generated script or snippet is a `pre` code block in a sunken box.
 
 One shape (fully round, help size, 600), three meanings:
 
-- Info: grey outline. A fact about a thing: scope, "This device", where an entry
+- Info: gray outline. A fact about a thing: scope, "This device", where an entry
   came from (`chip chip-info`).
-- Warning: warning colours. Something is wrong or is not doing what it says
+- Warning: warning colors. Something is wrong or is not doing what it says
   (`chip chip-warn`).
 - Changed: selected fill with an accent outline. A control is not at its default;
   its Reset sits beside it (`chip chip-changed`).

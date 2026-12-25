@@ -21,7 +21,7 @@ import (
 // data: nothing here came from anybody's mailbox. These are published facts
 // about public companies, exactly like internal/kind's ESP table, and of the
 // same kind as SpamAssassin's static ruleset. No message content, no addresses,
-// no behaviour.
+// no behavior.
 //
 // ⚠ IT IS ALSO THE RULE MOST EASILY FITTED TO THE CORPUS IT IS SCORED ON, and
 // that risk is real rather than theoretical: this list could be written by

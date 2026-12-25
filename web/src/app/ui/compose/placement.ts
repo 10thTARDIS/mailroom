@@ -17,7 +17,7 @@
 // A DECISION AND NOT PURELY A STYLESHEET, for the reason ui/useMediaQuery.ts
 // gives: `pane` and `main` differ in whether focus is TRAPPED (in `pane` the list
 // is beside you and reachable; in `main` and `full` the composer has the screen,
-// so Tab must not walk out of it into a list nobody can see). That is behaviour,
+// so Tab must not walk out of it into a list nobody can see). That is behavior,
 // not styling, so it needs a value — and the value belongs somewhere a test can
 // reach, because the layout itself is not testable in this repo (no jsdom).
 

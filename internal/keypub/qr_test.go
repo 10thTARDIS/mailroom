@@ -72,7 +72,7 @@ func TestQRDecodesToTheExactURI(t *testing.T) {
 	if got := decodeQRSVG(t, svg, 4); got != want {
 		t.Errorf("decoded %q, want %q", got, want)
 	}
-	// A lowercase fingerprint is normalised to the uppercase URI.
+	// A lowercase fingerprint is normalized to the uppercase URI.
 	if got := decodeQRSVG(t, string(fingerprintQRSVG(strings.ToLower(knownFingerprint))), 4); got != want {
 		t.Errorf("lowercase input decoded %q, want %q", got, want)
 	}

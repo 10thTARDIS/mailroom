@@ -212,7 +212,7 @@ func New(ctx context.Context, cfg Config, resolveUser ResolveUser, opts ...Optio
 
 	// end_session_endpoint is not part of oidc.Provider's typed surface, so
 	// read it off the raw discovery document. A provider that does not publish
-	// one simply leaves this empty and logout stays local (#314) — that is an
+	// one leaves this empty and logout stays local (#314) — that is an
 	// ordinary configuration, not a failure, so a decode error is swallowed
 	// rather than aborting startup over an optional field.
 	var discovery struct {

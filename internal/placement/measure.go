@@ -340,7 +340,7 @@ type LeftAloneOutcome struct {
 	// NoAreaLabel: the message carries no area own-label at all. With nobody's
 	// filing on it, that is the user taking the label off without re-filing
 	// (ADR-032 section 6 counts that as a correction), or a message the desk
-	// never labelled: the two cannot be told apart.
+	// never labeled: the two cannot be told apart.
 	NoAreaLabel bool
 }
 
@@ -454,7 +454,7 @@ func EvaluateLeftAlone(events, userFilings []Event, outcomes []LeftAloneOutcome,
 		case o.DeskArea != nil:
 			a.Unresolved++
 		default:
-			// Not filed, not labelled-less, no desk label: nothing decides it.
+			// Not filed, not labeled-less, no desk label: nothing decides it.
 			a.Unresolved++
 		}
 		res.Areas[sd.Area] = a

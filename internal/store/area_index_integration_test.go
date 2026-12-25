@@ -420,7 +420,7 @@ func (w *aiWorld) snapshot(ctx context.Context) (string, error) {
 	return s, err
 }
 
-// runAreaIndexAgreement is the whole randomised run. It returns the first
+// runAreaIndexAgreement is the whole randomized run. It returns the first
 // failure (rather than failing the test) so the probe can require one.
 func runAreaIndexAgreement(t *testing.T, h *harness, seed int64, steps int) (*aiWorld, error) {
 	t.Helper()
@@ -505,7 +505,7 @@ func TestAreaIndexAgreesWithTheResolverUnderRandomChanges(t *testing.T) {
 
 // TestAreaIndexAgreementDetectsADroppedTrigger drops each trigger in turn
 // (restoring it from its own pg_get_triggerdef afterwards) and requires the
-// randomised run to go red. required lists the triggers whose absence MUST be
+// randomized run to go red. required lists the triggers whose absence MUST be
 // seen; areas_area_ins is listed separately because a new area cannot change
 // any resolution (nothing feeds it yet), so its absence is unobservable.
 func TestAreaIndexAgreementDetectsADroppedTrigger(t *testing.T) {
@@ -586,7 +586,7 @@ func TestAreaIndexBulkRelabelCost(t *testing.T) {
 	}
 	// The bulk relabel: attach a label that feeds an area to every message, as a
 	// rule or a move-all does, in one statement; and the desk's per-message
-	// materialise path over the same mail.
+	// materialize path over the same mail.
 	timeIt := func(w *aiWorld) (bulk, perMsg, noChange time.Duration) {
 		var label string
 		if err := h.super.QueryRow(ctx, `SELECT f.label_id FROM app.area_feeds f

@@ -34,6 +34,7 @@
 // picks the copy that says so); with it off, the click fetches directly from the
 // sender and the banner says that instead.
 
+import { importanceSide } from "./importantVerb";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
@@ -61,6 +62,7 @@ import {
   MESSAGE_SANDBOX,
   blockedPixelCount,
   hasBlockedRemoteContent,
+  hasGuardedLinks,
 } from "./messageDocument";
 import { blobToDataUrl, fetchableInlineRefs, rewriteCidImages } from "./inlineImages";
 import { listedParts } from "./messageParts";
@@ -83,6 +85,8 @@ import { bytesText, rowTime } from "./desk/format";
 import { MessageLabels } from "./pane/MessageLabels";
 import { BlobNotice, GuardedBlobLink, useBlobGuard } from "./blobGuard";
 import { InviteCard } from "./pane/InviteCard";
+import { ReceiptPrompt } from "./pane/ReceiptPrompt";
+import { ReceiptsLine } from "./pane/ReceiptsLine";
 import { PaneToolbar } from "./pane/PaneToolbar";
 import type { PaneMenuItem } from "./pane/PaneToolbar";
 import { PHONE_QUERY, useMediaQuery } from "./useMediaQuery";
@@ -114,11 +118,15 @@ interface Props {
   /** Forward this message (#582) — from the More menu, because Reply is the row's
    * one primary action and forwarding is the weekly verb, not the constant one. */
   onForward: () => void;
+  /** Forward the message as an attachment (#456), beside Forward in the More menu. */
+  onForwardAsAttachment: () => void;
   /** "Not junk" (#528). Required of every route that opens a message, not just the
    * Junk list's: a message in Junk can be opened from a search or from the tray,
    * and the pane decides whether to offer it (core/junk.ts isInJunk), not the
    * route that happened to open it. */
   onNotJunk: () => void;
+  /** "Mark as junk" (#310): offered for a message that is not already in Junk. */
+  onMarkJunk?: (() => void) | undefined;
   onTrash: () => void;
   /** The IN-TRAY toggle (#375/#444): the `$flagged` keyword, which is what the
    * tray is. It used to be the star, and the star was a glyph with no word on
@@ -130,7 +138,7 @@ interface Props {
   onPrint: () => void;
   onMute: () => void;
   onSnooze: () => void;
-  onImportant: () => void;
+  onImportant: (important: boolean) => void;
   /** Open the rules editor pre-filled from this message (#155). */
   onCreateRule: () => void;
   /** Answer this message's open questions (#176): open the label menu on it, or
@@ -216,7 +224,7 @@ export function HtmlBody({
   // records nothing.
   const [override, setOverride] = useState<boolean | null>(null);
   const allowRemote = override ?? allowedBy !== null;
-  // A click here only sets the override. With the image proxy on, the server has
+  // The click only sets the override. With the image proxy on, the server has
   // to be told the user asked for THIS message (ADR-026 §3c), and the effect
   // that fetches the images does that and WAITS for it (#667) — it used to be
   // fired from here and not awaited, so the first images could be asked for
@@ -329,7 +337,7 @@ export function HtmlBody({
       if (typeof data.height !== "number" || !Number.isFinite(data.height)) return;
       setHeight(Math.min(Math.max(Math.ceil(data.height), 0), MAX_FRAME_HEIGHT));
       // The natural width (#801), the same bounded-integer treatment; a message
-      // that does not send one (an older reporter) simply never scales.
+      // that does not send one (an older reporter) never scales.
       if (typeof data.width === "number" && Number.isFinite(data.width)) {
         setContentWidth(Math.min(Math.max(Math.ceil(data.width), 0), MAX_FRAME_WIDTH));
       }
@@ -408,7 +416,7 @@ export function HtmlBody({
     }
     let cancelled = false;
     void (async () => {
-      // A click on this message (one-off or "always allow") is authorised
+      // A click on this message (one-off or "always allow") is authorized
       // server-side by a request that must land BEFORE the first image is asked
       // for; a remembered grant needs none. fetchAllowedImages holds the order.
       const resolved = await fetchAllowedImages(html, {
@@ -529,6 +537,14 @@ export function HtmlBody({
         <div className="remote-banner remote-banner-quiet" role="status">
           {imagesLine ? <span>{imagesLine}</span> : null}
           {pixelLine ? <span>{pixelLine}</span> : null}
+        </div>
+      ) : null}
+      {/* Links Mailroom will stop on (ADR-063): said once, in plain words, and
+          never about a domain's alphabet. The links themselves carry only a
+          small sign; the page they open says why. Absent when no link warns. */}
+      {hasGuardedLinks(html) ? (
+        <div className="remote-banner remote-banner-quiet link-guard-note" role="note">
+          <span>{t("thread.guardedLinks")}</span>
         </div>
       ) : null}
       {/* The frame sits in a plain box so a scaled one can be given the room it
@@ -913,7 +929,7 @@ export function AttachmentList({
  * Collapsed by default — it is diagnostic, not something to read every time.
  */
 /**
- * "Labelled by the rule X" (#155).
+ * "Labeled by the rule X" (#155).
  *
  * Only AUTOMATED labels are announced. A label the user applied needs no
  * explanation — they remember — and captioning every one of those would bury the
@@ -1220,8 +1236,10 @@ export function ThreadPane({
   onReply,
   onReplyAll,
   onForward,
+  onForwardAsAttachment,
   onArchive,
   onNotJunk,
+  onMarkJunk,
   onTrash,
   onTray,
   onPin,
@@ -1301,7 +1319,7 @@ export function ThreadPane({
   // deliberately opened must stay open across that.
   //
   // ⚠ EXPANDING IS NOT READING. Clicking a folded line marks nothing: reading
-  // state is whatever the existing behaviour makes it, and a fold gesture that
+  // state is whatever the existing behavior makes it, and a fold gesture that
   // silently cleared unread would make the fold itself destructive.
   const [alsoExpanded, setAlsoExpanded] = useState<Set<Id>>(() => new Set());
   useEffect(() => {
@@ -1327,18 +1345,13 @@ export function ThreadPane({
     // only way to reach the forward composer at all was the attachment viewer —
     // so a message with no attachment could not be forwarded.
     { key: "forward", label: t("action.forward"), onSelect: onForward },
+    { key: "forwardAttached", label: t("action.forwardAsAttachment"), onSelect: onForwardAsAttachment },
     { key: "trash", label: t("action.trash"), onSelect: onTrash },
     {
       key: "pin",
       label: email.isPinned ? t("action.unpin") : t("action.pin"),
       onSelect: onPin,
       pressed: email.isPinned,
-    },
-    {
-      key: "important",
-      label: email.isImportant ? t("priority.markNotImportant") : t("priority.markImportant"),
-      onSelect: onImportant,
-      pressed: email.isImportant,
     },
     { key: "label", label: t("pane.menu.label"), onSelect: onLabel },
     // Re-file while reading (#921): the verb the desk offers its selection,
@@ -1400,11 +1413,14 @@ export function ThreadPane({
         onBack={onClose}
         onArchive={onArchive}
         onNotJunk={isInJunk(state, email.id) ? onNotJunk : undefined}
+        onMarkJunk={isInJunk(state, email.id) ? undefined : onMarkJunk}
         onTray={onTray}
         onSnooze={onSnooze}
         onMute={onMute}
         onReply={onReply}
         onReplyAll={onReplyAll}
+        important={importanceSide(email, state.deskPreferences?.lineThreshold)}
+        onImportant={onImportant}
         menu={menu}
       />
 
@@ -1562,6 +1578,12 @@ export function ThreadPane({
                   message and the body is the organiser's covering note. */}
               <InviteCard email={m} />
 
+              {/* A read-receipt request (only under "Ask me each time"; sends
+                  nothing until Send is pressed) and, on a message the user
+                  sent, the receipts that came back. */}
+              <ReceiptPrompt email={m} />
+              <ReceiptsLine email={m} />
+
               {html ? (
                 // Prefer HTML whenever the message has it (Forgejo #99). Almost
                 // every real message is multipart/alternative, and the text/plain
@@ -1579,7 +1601,7 @@ export function ThreadPane({
                   htmlParts={m.htmlBody}
                   attachments={m.attachments}
                   scan={m.attachmentScan}
-                  // The un-normalised address is what the remembered-allow
+                  // The un-normalized address is what the remembered-allow
                   // matcher wants (#202): core/remoteAllows.ts lowercases and
                   // trims it itself, and comparing against the same value the
                   // store holds is the point. Bidi-stripped all the same — a

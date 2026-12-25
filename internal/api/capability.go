@@ -27,6 +27,7 @@ func capabilityObjects() map[string]any {
 		capCore:            coreCapability(),
 		capMail:            mailCapability(),
 		capSubmission:      submissionCapability(),
+		capMDN:             map[string]any{},
 		capLabels:          map[string]any{},
 		capRules:           map[string]any{},
 		capCompose:         map[string]any{},
@@ -49,6 +50,7 @@ func capabilityObjects() map[string]any {
 		capAPIKeys:         apiKeysCapability(),
 		capDevices:         map[string]any{},
 		capActivity:        activityCapability(),
+		capLinkWarnings:    linkWarningsCapability(),
 		// Whether this server can sign outbound mail at all is INSTANCE state (is
 		// a crypto process wired?), not something the code knows, so the session
 		// builder overwrites this entry — in BOTH the top-level and the
@@ -98,14 +100,25 @@ var capabilityStability = map[string]string{
 	capServerFilters: "experimental",
 	// The desk is to be reworked in the v2.5 milestone; marking it stable now
 	// would push every change of that rework onto a new URN.
-	capDesk:   "experimental",
-	capServer: "stable",
+	capDesk: "experimental",
+	// Link warnings stay experimental until at least one signal has been
+	// promoted to WARN and the shape has held for a release (ADR-063 section 5).
+	capLinkWarnings: "experimental",
+	capServer:       "stable",
 }
 
 // capabilityRevision is each capability's additive revision (ADR-060 section
 // 3.2): 1 for every capability at 2.0.0, raised by every additive change and
 // listed in the extensions reference. A capability not named here is at 1.
-var capabilityRevision = map[string]int{}
+var capabilityRevision = map[string]int{
+	// 2: DeskPreferences.archiveMarksRead (2.1.0).
+	capDesk: 2,
+	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
+	// requestReceipt option on an Email create.
+	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
+	// from the stored message (an Email create option and an Email property).
+	capCompose: 3,
+}
 
 // versionCapabilities adds revision and stability to every Mailroom capability
 // object in caps, in place. It runs on the session's maps after the live values
@@ -178,6 +191,10 @@ var methodCapabilities = map[string]string{
 	// Mailroom extension: the read-only send-quota meter (spec §5), gated on the
 	// compose capability that already advertises the outbound daily cap.
 	"EmailSubmission/getSendQuota": capCompose,
+
+	// RFC 9007 read receipts. Standard capability, standard methods.
+	"MDN/send":  capMDN,
+	"MDN/parse": capMDN,
 
 	"Label/get":     capLabels,
 	"Label/query":   capLabels,
@@ -313,6 +330,9 @@ var methodCapabilities = map[string]string{
 
 	// The merged Activity list (ADR-053, #45), read-only and session-only.
 	"Activity/list": capActivity,
+
+	// Link analysis at render (#318, ADR-063): the findings for a message's links.
+	"Email/linkFindings": capLinkWarnings,
 
 	// The desk (#442): the user's own arrangement of Areas (fed by tabs and/or
 	// labels), the desk-wide Surface/Drawer threshold and dwell periods, and
@@ -450,7 +470,7 @@ func usingSet(using []string) map[string]bool {
 // It never was. capUnsubscribe's comment in service.go was the one that got this
 // right; #310 made the others match it rather than making the code match them —
 // real per-property gating is a signature change across every handler AND a
-// behaviour change for existing under-declaring clients (they would start losing
+// behavior change for existing under-declaring clients (they would start losing
 // properties they receive today), bought for no security gain, since RLS already
 // provides the property this would be pretending to provide.
 func mayCall(using map[string]bool, name string) bool {

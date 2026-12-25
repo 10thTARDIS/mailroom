@@ -26,7 +26,7 @@ package pgpkeyd
 //
 // That is not a divergence between double and real that should be papered over:
 // MemoryVault is unfiltered ON PURPOSE (see vault.go) so the service's own
-// ownership check can be deleted and shown to matter. Teaching it to canonicalise
+// ownership check can be deleted and shown to matter. Teaching it to canonicalize
 // would make it simulate the store, and a double that simulates the thing under
 // test is how a suite comes to agree with whatever its author believed.
 //
@@ -172,12 +172,12 @@ func TestNonCanonicalUserIDDoesNotBrickAKey(t *testing.T) {
 		}
 	})
 
-	// ── NEGATIVE CONTROL. Canonicalisation folds spellings of ONE id together
+	// ── NEGATIVE CONTROL. Canonicalization folds spellings of ONE id together
 	// and must not fold two ids. Against the real vault the refusal comes from
 	// RLS first — a foreign key is not visible at all, so the answer is
 	// not-found rather than denied. The SERVICE's own denial is proved in the
 	// unit suite, against the deliberately unfiltered MemoryVault; here the
-	// point is that the database still refuses after canonicalisation.
+	// point is that the database still refuses after canonicalization.
 	t.Run("another user still cannot use this key", func(t *testing.T) {
 		other := h.seedUser(t)
 		got, err := h.svc.Sign(ctx, pgpwire.SignRequest{

@@ -8,7 +8,7 @@
 // squeeze test, which pinned the opposite (Reply all and Mute moved into More below
 // about 640 px).
 //
-// jsdom does no layout, so the row's width is stood in for: the labelled row needs
+// jsdom does no layout, so the row's width is stood in for: the labeled row needs
 // 560 px (each of the 7 elements 80 px) and the pane gives it `paneWidth`. What is
 // under test is the DECISION. The real widths are measured by scripts/a11y-check.cjs.
 
@@ -50,7 +50,7 @@ beforeEach(() => {
     configurable: true,
     get(this: HTMLElement) {
       if (this.getAttribute("role") !== "toolbar") return 0;
-      // Labelled buttons are 80 px, icon-only ones 40 px.
+      // Labeled buttons are 80 px, icon-only ones 40 px.
       const row = this;
       const buttons = row.querySelectorAll(":scope > button, :scope > .pane-more > button");
       let w = 0;
@@ -84,13 +84,15 @@ function render(): void {
         onMute={vi.fn()}
         onReply={vi.fn()}
         onReplyAll={vi.fn()}
+        important={false}
+        onImportant={vi.fn()}
         menu={[{ key: "trash", label: "Delete", onSelect: vi.fn() }]}
       />,
     ),
   );
 }
 
-/** The five fixed actions, by accessible name (aria-label when the words have gone). */
+/** The seven fixed actions, by accessible name (aria-label when the words have gone). */
 function bar(): string[] {
   const row = host.querySelector('[role="toolbar"]');
   return [...(row?.querySelectorAll<HTMLButtonElement>(":scope > button:not(.pane-back)") ?? [])].map(
@@ -111,28 +113,28 @@ const resize = (w: number): void => {
   flushSync(() => observers.forEach((cb) => cb()));
 };
 
-const FIXED = ["Archive", "In-tray", "Snooze", "Reply", "Reply all"];
+const FIXED = ["Archive", "Star", "Snooze", "Reply", "Reply all", "Mark as important", "Not important"];
 
-describe("PaneToolbar: the five actions are always on the bar", () => {
+describe("PaneToolbar: the seven actions are always on the bar", () => {
   it("shows words, and the fixed set in the fixed order, when there is room", () => {
     paneWidth = 1000;
     render();
-    expect(bar().slice(0, 5)).toEqual(FIXED);
+    expect(bar().slice(0, 7)).toEqual(FIXED);
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(false);
   });
 
-  it("keeps the same five, in the same order, as icons with names and tooltips when it is short", () => {
+  it("keeps the same seven, in the same order, as icons with names and tooltips when it is short", () => {
     for (const w of [500, 300, 200]) {
       paneWidth = w;
       render();
-      expect(bar().slice(0, 5)).toEqual(FIXED);
+      expect(bar().slice(0, 7)).toEqual(FIXED);
     }
     paneWidth = 500;
     render();
     const row = host.querySelector(".thread-toolbar");
     expect(row?.classList.contains("is-icons")).toBe(true);
     const buttons = [...(row?.querySelectorAll<HTMLButtonElement>(":scope > button.is-icon") ?? [])];
-    expect(buttons).toHaveLength(5);
+    expect(buttons).toHaveLength(7);
     for (const b of buttons) {
       expect(b.getAttribute("title")).toBe(b.getAttribute("aria-label"));
       expect(b.textContent).toBe("");
@@ -145,7 +147,7 @@ describe("PaneToolbar: the five actions are always on the bar", () => {
     const wide = more();
     resize(500);
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-squeezed")).toBe(false);
-    expect(bar().slice(0, 5)).toEqual(FIXED);
+    expect(bar().slice(0, 7)).toEqual(FIXED);
     expect(more()).toEqual(wide);
     expect(wide).toEqual(["Mute conversation", "Delete"]);
   });
@@ -154,9 +156,9 @@ describe("PaneToolbar: the five actions are always on the bar", () => {
     paneWidth = 500;
     render();
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(true);
-    resize(540); // the labelled form needs 560 (back, five actions, More at 80 each)
+    resize(700); // the labeled form needs 720 (back, seven actions, More at 80 each)
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(true);
-    resize(600);
+    resize(800);
     expect(host.querySelector(".thread-toolbar")?.classList.contains("is-icons")).toBe(false);
   });
 });

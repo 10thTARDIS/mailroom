@@ -10,9 +10,9 @@
 // hint that it stays in Mailroom, because it will not show up in another mail
 // app and nobody should be surprised by that.
 //
-// KEYBOARD FIRST (#155). Hand-labelling is not a chore to be tolerated here: it
+// KEYBOARD FIRST (#155). Hand-labeling is not a chore to be tolerated here: it
 // is both the immediate workflow AND the corpus the learned classifier is
-// induced from (#156). A labelling gesture that costs a mouse trip is one people
+// induced from (#156). A labeling gesture that costs a mouse trip is one people
 // stop making after a day, and then there is nothing to learn from. So the menu
 // opens with the filter focused, 1–9 apply the first nine labels outright, and
 // typing narrows the list — `l` then `1` labels a message without the hands
@@ -39,10 +39,10 @@ export function LabelMenu({
   onClose: () => void;
   /** Add-only, never toggle (#176). Set when the menu was opened to ANSWER a
    * question about a group of messages, where "these are Shopping" is the whole
-   * gesture and un-labelling is not a meaning the button can have. */
+   * gesture and un-labeling is not a meaning the button can have. */
   forceAdd?: boolean;
   /** Called after a label is APPLIED, with that label's id (#168). The shell
-   * asks the server whether the labelling now implies a rule. Applying a label
+   * asks the server whether the labeling now implies a rule. Applying a label
    * is the moment of intent — the point where "and keep doing this" is a natural
    * next thought rather than an interruption. */
   onSuggestRule?: (labelId: Id) => void;
@@ -108,9 +108,9 @@ export function LabelMenu({
       return;
     }
     void (async () => {
-      // AWAITED before signalling, so a caller that goes on to ask the server
-      // what this labelling implies is asking about a write that has at least
-      // been enqueued. Rule/induce reads persisted labels; signalling first put
+      // AWAITED before signaling, so a caller that goes on to ask the server
+      // what this labeling implies is asking about a write that has at least
+      // been enqueued. Rule/induce reads persisted labels; signaling first put
       // the question on the wire ahead of the answer it was about.
       await actions.applyLabel(ids, label, adding);
       // Only on ADD. Removing a label is not evidence of a category — it is

@@ -200,9 +200,9 @@ var membershipOfMessagesSQL = strings.NewReplacer(
 // ⚠ NOT membershipOfMessagesSQL, and not `IN (SELECT id FROM ids)` either. The
 // `= ANY($2)` form is right for a handful of ids and QUADRATIC for thousands: the
 // provenance branch re-tests the whole array for every row it joins. MEASURED on
-// a 5,000-message move whose tables had not been analysed yet (a fresh import,
+// a 5,000-message move whose tables had not been analyzed yet (a fresh import,
 // before autovacuum): 48 s with `= ANY`, 9 s with `IN (SELECT ...)`, 0.3 s with
-// the explicit join below, and 16 ms to 70 ms once analysed (whichever form).
+// the explicit join below, and 16 ms to 70 ms once analyzed (whichever form).
 //
 // It is a second statement of the derivation, so the branches below must stay
 // the same as effectiveMembershipSQL's: TestBulkMovePrefetchIsIdentical... runs

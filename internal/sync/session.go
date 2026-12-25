@@ -462,7 +462,7 @@ type session struct {
 	keywordProbes map[string]bool
 
 	// searchLimiter paces this session's UID SEARCHes (Config.SearchLimiter).
-	// Nil means unpaced — the pre-#638 behaviour, and still what tests and
+	// Nil means unpaced — the pre-#638 behavior, and still what tests and
 	// servers without a SEARCH ceiling get.
 	searchLimiter Limiter
 }
@@ -472,7 +472,7 @@ type session struct {
 // It is called from INSIDE each UIDSearch op's closure, immediately before the
 // command, rather than at the top of the method: the token pays for the SEARCH,
 // so a SELECT that fails first must not spend one. Nil limiter = no pacing and
-// no cost. A cancelled wait returns ctx's error, which withContext classifies as
+// no cost. A canceled wait returns ctx's error, which withContext classifies as
 // transient like any other cancellation — the search is NOT issued.
 func (s *session) awaitSearchSlot(ctx context.Context) error {
 	if s.searchLimiter == nil {
@@ -819,7 +819,7 @@ func (s *session) FetchByUID(ctx context.Context, uids UIDSet, items FetchItems,
 		fetchOpts.BodySection = []*imap.FetchItemBodySection{{Peek: true}}
 	}
 
-	// ⚠ Next()/Close() rather than Collect(). Collect() materialises every
+	// ⚠ Next()/Close() rather than Collect(). Collect() materializes every
 	// response before the caller sees any of them; this hands each message on as
 	// it arrives, so peak memory is one message however large the range is. The
 	// per-message Collect() below buffers only that message's own literals.

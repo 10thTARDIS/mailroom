@@ -65,7 +65,7 @@ const (
 )
 
 // healthSyncStatus is one account's sync telemetry. The timestamps and lagSeconds
-// are pointers so "never attempted / never succeeded / no error" serialises as
+// are pointers so "never attempted / never succeeded / no error" serializes as
 // JSON null, distinct from a zero value.
 type healthSyncStatus struct {
 	LastSuccessAt       *string `json:"lastSuccessAt"`
@@ -255,7 +255,7 @@ type healthGmailCensus struct {
 }
 
 // gmailCensusOf decodes a stored census, or nil (none, or unreadable: the
-// panel then simply has no census to show).
+// panel then has no census to show).
 func gmailCensusOf(h store.AccountHealth) *healthGmailCensus {
 	if len(h.GmailCensus) == 0 {
 		return nil
@@ -450,7 +450,7 @@ type healthSyncHold struct {
 // searchStalenessSeconds is NOT per-account: the search index is per-USER (one
 // index, one cursor, for every mail account the user has), so it lives on the
 // envelope rather than duplicated onto each accountHealth entry. It is a
-// pointer so "search is not installed on this server" serialises as JSON null
+// pointer so "search is not installed on this server" serializes as JSON null
 // (omitted, not a lying zero) rather than claiming an up-to-date index that
 // does not exist (mailroom#41).
 type accountHealthResult struct {

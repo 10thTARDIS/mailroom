@@ -118,7 +118,7 @@ type MessageFacts struct {
 // lowercased here too, so a caller that forgets to normalize cannot split one
 // real feature across two keys.
 // onewayMin is how much unanswered mail from one address counts as broadcast
-// rather than as someone who simply has not been replied to yet. Six is
+// rather than as someone who has not been replied to yet. Six is
 // deliberately forgiving: a colleague you owe five replies is not a newsletter.
 const onewayMin = 6
 
@@ -180,8 +180,8 @@ func featuresFromFacts(f MessageFacts) FeatureVector {
 	// The raw tokens are the model's only subject signal, and they are partly
 	// sender identity in disguise: `subtok:verge`, `subtok:patreon`. Hold a
 	// sender out — which is the only honest way to ask whether a label model has
-	// generalised — and its vocabulary goes with it. Grouped 5-fold CV over a set of
-	// hand-labelled messages had every label but one swinging 0.5–0.7 AUC on
+	// generalized — and its vocabulary goes with it. Grouped 5-fold CV over a set of
+	// hand-labeled messages had every label but one swinging 0.5–0.7 AUC on
 	// which senders happened to be held out.
 	//
 	// These classes are the abstraction the tokens lack: "order-confirmation

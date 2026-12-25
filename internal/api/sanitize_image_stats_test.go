@@ -106,7 +106,7 @@ func TestRemoteImageFactsAreCaptured(t *testing.T) {
 // doing different things, and a report that merged them would classify every
 // undimensioned banner as a pixel.
 //
-// Probed: initialising Width/Height to "0" reddens this.
+// Probed: initializing Width/Height to "0" reddens this.
 func TestRemoteImageAbsentAttributesAreEmptyNotZero(t *testing.T) {
 	_, imgs := MeasureHTMLRemoteImages(`<img src="https://cdn.example/banner.png">`)
 	if len(imgs) != 1 {

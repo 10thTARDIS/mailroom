@@ -593,7 +593,7 @@ stored.
 | `publicKey` | String | yes | An ASCII-armored public key block, or the base64 of a binary key. The text may be at most 512 KiB; the key itself at most 256 KiB. |
 | `dryRun` | Boolean | no | Validate and report the fingerprint and user ID; store nothing. |
 
-**Response**: `accountId`, `address` (normalised), `fingerprint`, `userId`
+**Response**: `accountId`, `address` (normalized), `fingerprint`, `userId`
 (String: the user ID naming the address), `pinnedFingerprint` (String or null;
 always `null` with `dryRun`), and `dryRun: true` when it was a dry run.
 
@@ -791,7 +791,7 @@ characters are removed and the length capped, but the text is still untrusted.
 
 | Property | Type | Description |
 |---|---|---|
-| `address` | String | Normalised. |
+| `address` | String | Normalized. |
 | `usable` | Boolean | A usable key is held and no key change awaits a decision. |
 | `fingerprint` | String or null | The key in use, or (when `keyChanged`) the new key. |
 | `source` | String or null | How it reached the server. |

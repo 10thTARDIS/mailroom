@@ -238,9 +238,9 @@ func TestNotJunkWithTheWebClientPatchRescuesAFolderFiledJunkMessage(t *testing.T
 // false`. On a message that is NOT in Trash the server reads that as a Restore with
 // no destination, and a Restore with no destination goes to Archive. So dragging a
 // false positive out of Junk onto the Inbox filed it into Archive. This pins the
-// server behaviour web/src/core/dragDrop.ts inboxDropPlan is built around; if it
+// server behavior web/src/core/dragDrop.ts inboxDropPlan is built around; if it
 // changes, that comment is stale and the drop plan may be simplifiable — it is not
-// a behaviour anyone should be relying on.
+// a behavior anyone should be relying on.
 func TestUntrashPatchOnAJunkMessageFilesItIntoArchive(t *testing.T) {
 	h := newAPIHarness(t)
 	a, _ := seedTwo(t, h.super)

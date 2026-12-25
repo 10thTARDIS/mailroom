@@ -136,7 +136,7 @@ func runBackfillModelBlobs(ctx context.Context, args []string) error {
 // i.e. directly beneath the PREVIOUS user's. Read against the operator's own
 // instance, five model artifacts belonging to the second user sat under the
 // first user's row, which showed zero models. Nothing was miscounted; the
-// attribution was simply unreadable, which in a report whose entire job is to
+// attribution was unreadable, which in a report whose entire job is to
 // say which bytes belong to whom is not a cosmetic problem.
 //
 // This is also the order `blob-report` already uses. Rendering the block as one

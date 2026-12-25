@@ -3,19 +3,22 @@
 
 Short answers to the questions new users ask most.
 
-**Questions:** [Where is my mail?](#where-is-my-mail-stored) · [Can I use my phone's mail app?](#can-i-still-use-my-phones-mail-app) · [If Mailroom is down?](#what-happens-if-mailroom-is-down) · [Images blocked](#why-are-images-blocked) · [Attachment withheld](#why-was-an-attachment-withheld) · [Why this area?](#why-did-a-message-land-in-this-area) · [Undo](#how-do-i-undo-something) · [Learned sorting](#how-do-i-stop-mailroom-learning-where-i-file-things) · [Operator](#can-the-person-who-runs-mailroom-read-my-mail) · [Missing mail](#why-is-mail-missing-or-late) · [Says offline](#why-does-mailroom-say-offline-when-my-connection-is-fine) · [Notifications](#why-am-i-not-getting-notifications) · [Delete my data](#how-do-i-export-or-delete-my-data)
+**Questions:** [Where is my mail?](#where-is-my-mail-stored) · [Can I use my phone's mail app?](#can-i-still-use-my-phones-mail-app) · [If Mailroom is down?](#what-happens-if-mailroom-is-down) · [Images blocked](#why-are-images-blocked) · [Attachment withheld](#why-was-an-attachment-withheld) · [Why this area?](#why-did-a-message-land-in-this-area) · [Undo](#how-do-i-undo-something) · [Learned sorting](#how-do-i-stop-mailroom-learning-where-i-file-things) · [AI](#does-it-send-my-mail-to-an-ai) · [Operator](#can-the-person-who-runs-mailroom-read-my-mail) · [Missing mail](#why-is-mail-missing-or-late) · [Says offline](#why-does-mailroom-say-offline-when-my-connection-is-fine) · [Offline reading](#can-i-read-my-mail-without-a-connection) · [Notifications](#why-am-i-not-getting-notifications) · [Delete my data](#how-do-i-export-or-delete-my-data)
 
 ## Where is my mail stored?
 
-With your mail provider, as always. Mailroom keeps a synchronised copy on the server it runs on, stored encrypted, and writes your changes back to the provider. It is never a mail server itself.
+With your mail provider, as always. Mailroom keeps an in-sync copy on its server, stored encrypted, and writes your changes back to the provider. Mailroom is never a mail server itself.
 
 ## Can I still use my phone's mail app?
 
-Yes. Your provider still holds your mail, so any mail app works alongside Mailroom. Read, unread, in-tray and archive changes sync both ways. Some things stay inside Mailroom: areas, and labels marked "stays in Mailroom". Muting is also Mailroom-only.
+Yes. Your provider still holds your mail, so any mail app works alongside Mailroom.
+
+- **Sync both ways:** read and unread, stars, and archiving.
+- **Mailroom only:** areas, muting, and labels marked "stays in Mailroom".
 
 ## What happens if Mailroom is down?
 
-Your mail is safe at your provider and your other mail apps keep working. An out-of-office reply is sent by your provider, so it keeps going too. In Mailroom, changes you make while it cannot reach the server are queued ("Offline — changes are queued") and sent when it is back.
+Your mail is safe at your provider, and your other mail apps keep working. Your provider sends any out-of-office reply, so that keeps working too. In Mailroom, changes you make while it cannot reach its server are queued ("Offline — changes are queued") and sent when it is back.
 
 ## Why are images blocked?
 
@@ -23,48 +26,63 @@ Pictures in email can tell the sender you opened it. Choose **Show remote conten
 
 ## Why was an attachment withheld?
 
-The virus scanner flagged it, or could not check it (often because it is password-protected). Withheld files cannot be opened or forwarded unless you **Release** them. See [Attachments](reading.md#attachments).
+The virus scanner flagged it, or could not check it (often because it is password-protected). A withheld file cannot be opened or forwarded unless you **Release** it. See [Attachments](reading.md#attachments).
 
 ## Why did a message land in this area?
 
-Every placement explains itself. Open the sender's card and look at **Why it is here** and **Area**: it says whether you placed it, a rule did, or Mailroom learned it from your moves. See [The desk and areas](desk-and-areas.md#areas).
+Every placement explains itself. Open the sender's card and look at **Why it is here**: it says whether you placed it, a rule did, or Mailroom learned it from your moves. See [The Inbox and areas](desk-and-areas.md#areas).
 
 ## How do I undo something?
 
-Most actions show a message with **Undo** for a few seconds; `Ctrl/⌘+Z` does the same. Sends have **Undo send**. A bulk rule application has **Undo**, and so does a day-one setup step.
+Most actions show a notice with **Undo** for a few seconds; `Ctrl/⌘+Z` does the same. Sending has **Undo send**. Applying a rule to existing mail can be undone, and so can a Day-one setup step.
 
 ## How do I stop Mailroom learning where I file things?
 
-Move a message back to the right area to correct it. To switch it off, untick **Sort new mail into areas by learning from your moves** in Settings → **Sorting** → **Learned sorting**. See [Learned sorting](sorting.md#learned-sorting).
+To correct one message, move it to the right area. To turn learning off, clear **Sort new mail into areas by learning from your moves** in Settings → **Sorting** → **Learned sorting**. See [Learned sorting](sorting.md#learned-sorting).
 
 ## Does it send my mail to an AI?
 
-No, unless you connect an assistant yourself. See [AI assistants](ai-assistants.md).
+No, unless you connect an AI assistant yourself. See [AI assistants](ai-assistants.md).
 
 ## Can the person who runs Mailroom read my mail?
 
-Technically, yes: whoever runs the server holds the stored copy and the keys that protect it. Mailroom limits and records what its software does, but this is a matter of trust. Connect an account only if you trust them.
+Technically, yes. Whoever runs the server holds the stored copy and the keys that protect it. Mailroom limits and records what its own software does, but this is a matter of trust: connect an account only if you trust them.
 
 ## Why is mail missing or late?
 
-Open **Account health** from the account switcher, or look under Settings → **Accounts**. A dot beside the account switcher means an account needs attention. Account health shows whether each account is syncing, and any stuck changes. A paused account stops receiving new mail until you choose **Resume sync**. If an account says it **needs reconnecting**, choose **Reconnect**: nothing is lost in the meantime.
+Open **Account health** from the account switcher, or Settings → **Accounts**. A dot beside the account switcher means an account needs attention.
+
+- Account health shows whether each account is syncing, and any stuck changes.
+- A paused account receives no new mail until you choose **Resume sync**.
+- If an account **needs reconnecting**, choose **Reconnect**. Nothing is lost in the meantime.
 
 ## Why does Mailroom say "Offline" when my connection is fine?
 
-It could not reach the server. If **Retry** does not help, reload the page. If you have to sign
-in again, your sign-in had expired; Mailroom takes you there by itself when it can tell.
+It could not reach its server. If **Retry** does not help, reload the page. If you then have to sign in again, your sign-in had expired; Mailroom takes you there by itself when it can tell.
 
 ## Can I read my mail without a connection?
 
-Yes, mail Mailroom saved on this device. It keeps your last 200 opened messages and up to 200 messages that arrived in the last 14 days, most important first (VIPs and mail that needs you before promotions), so you can reload the page with no network and still read them and queue actions on them. The page says "Offline: showing mail saved on this device". Encrypted messages are never saved readable, and attachments and remote images are never saved. Anyone who can open your browser profile can read what is saved: turn it off in Settings → **This device** → **Offline reading** (that removes it at once), or sign out. See [Settings](settings.md#this-device).
+Yes: the mail Mailroom saved on this device. It keeps your last 200 opened messages and up to 200 that arrived in the last 14 days, Important first (mail from VIPs and Important mail before promotions).
+
+- With no network, you can reload the page, read those messages and queue actions on them. The page says "Offline: showing mail saved on this device".
+- Encrypted messages are never saved readable. Attachments and remote images are never saved.
+- Anyone who can open your browser profile can read what is saved. To remove it at once, turn it off in Settings → **This device** → **Offline reading**, or sign out.
+
+See [Settings](settings.md#this-device).
 
 ## Why am I not getting notifications?
 
-Notifications are per device: turn them on in Settings → **Accounts** → **Notifications** on each one. Check the choice under **This device notifies you about**, any **Quiet hours**, and that the account is ticked under **Accounts that notify**. On iPhone, install Mailroom to the Home Screen first.
+Notifications are per device: turn them on in Settings → **Accounts** → **Notifications** on each device. Then check:
+
+- the choice under **This device notifies you about**;
+- any **Quiet hours**;
+- that the account is checked under **Accounts that notify**.
+
+On iPhone, install Mailroom to the Home Screen first.
 
 ## How do I export or delete my data?
 
-Your operator does this for you. See Settings → **Data** → **Export and delete**.
+Your server's operator does this for you. See Settings → **Data** → **Export and delete**.
 
 ## Related
 

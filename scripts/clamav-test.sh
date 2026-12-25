@@ -55,9 +55,9 @@ CLAMCID=""
 GOCID=""
 
 cleanup() {
-  # â  EXIT INT TERM, not EXIT alone (#346): a cancelled Actions step gets
+  # â  EXIT INT TERM, not EXIT alone (#346): a canceled Actions step gets
   # SIGTERM and a shell with only an EXIT trap dies without running it, which
-  # is how cancelled runs leaked containers into the runners' daemons.
+  # is how canceled runs leaked containers into the runners' daemons.
   [ -n "$GOCID" ] && docker rm -fv "$GOCID" >/dev/null 2>&1
   [ -n "$CLAMCID" ] && docker rm -fv "$CLAMCID" >/dev/null 2>&1
   docker network rm "$NET" >/dev/null 2>&1
@@ -72,7 +72,7 @@ trap cleanup EXIT INT TERM
 #
 # `$$` IS NOT UNIQUE ACROSS RUNNER INVOCATIONS. Each job is a fresh container, so
 # the shell's PID is a small number that repeats â 163 twice in one afternoon â
-# and an earlier run cancelled by a push (concurrency, #347) left its network
+# and an earlier run canceled by a push (concurrency, #347) left its network
 # behind. The EXIT INT TERM trap covers SIGTERM but not SIGKILL, and even on a
 # clean TERM `docker network rm` fails while a container is still attached.
 #

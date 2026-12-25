@@ -77,12 +77,12 @@ var ErrNoBody = errors.New("pgpmime: message has no header/body separator")
 // The signature is computed over Canonicalize(part one); part one itself goes
 // out as the caller wrote it. This is what RFC 3156 §5 describes, and it is
 // what makes the signature survive an MTA that rewrites line endings — the
-// recipient canonicalises what arrived and gets the same bytes that were
+// recipient canonicalizes what arrived and gets the same bytes that were
 // hashed, whatever happened in between.
 //
-// It does assume the recipient canonicalises. A verifier that hashes the raw
+// It does assume the recipient canonicalizes. A verifier that hashes the raw
 // received part instead will reject a message whose body had bare LFs or
-// trailing whitespace. Mail clients do canonicalise (it is the only way PGP/MIME
+// trailing whitespace. Mail clients do canonicalize (it is the only way PGP/MIME
 // works at all); `gpg --verify` on a hand-extracted part does not, which is
 // worth knowing before debugging a report of a "bad signature" that way.
 //
@@ -173,7 +173,7 @@ type field struct {
 	// name is lowercased, for comparison only.
 	name string
 	// raw is the field exactly as it will be written, continuation lines
-	// included, line endings normalised to CRLF, with no trailing CRLF.
+	// included, line endings normalized to CRLF, with no trailing CRLF.
 	raw []byte
 }
 

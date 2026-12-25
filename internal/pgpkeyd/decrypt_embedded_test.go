@@ -49,7 +49,7 @@ func TestWeakSignatureHashesMatchPgpverify(t *testing.T) {
 
 const signedEntity = "Content-Type: text/plain; charset=utf-8\r\n\r\nsigned inside the encryption\r\n"
 
-// publicOf serialises an entity's PUBLIC packets, binary, as contact_keys holds them.
+// publicOf serializes an entity's PUBLIC packets, binary, as contact_keys holds them.
 func publicOf(t *testing.T, e *openpgp.Entity) []byte {
 	t.Helper()
 	var b bytes.Buffer

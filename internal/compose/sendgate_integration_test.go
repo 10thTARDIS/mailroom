@@ -377,7 +377,7 @@ func TestSendGateBlocksIngestOnlyAccounts(t *testing.T) {
 // and it is not optional.
 //
 // ⚠ REQUIRED. Every assertion in TestSendGateBlocksIngestOnlyAccounts is
-// equally satisfied by a SendWorker that has simply stopped sending anything —
+// equally satisfied by a SendWorker that has stopped sending anything —
 // a broken fixture, a Handle that returns before ever reaching the sender for
 // an unrelated reason, or a store wiring error would all produce the exact
 // same "the sender was never called" result. This project has shipped three

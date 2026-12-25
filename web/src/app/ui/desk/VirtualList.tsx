@@ -91,7 +91,7 @@ export interface RowAria {
   /**
    * This row is the one the reading pane is showing.
    *
-   * On screen that is an accent bar down the row's left edge — colour and shape,
+   * On screen that is an accent bar down the row's left edge — color and shape,
    * and no word at all. `aria-current` is the word: it is what "the one of these
    * you are on" means, and it is a different fact from `aria-selected` (a set you
    * are about to act on) and from the active descendant (where the cursor is).

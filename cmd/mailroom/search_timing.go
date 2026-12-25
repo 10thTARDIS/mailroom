@@ -10,7 +10,7 @@ import (
 )
 
 // searchTimingObserver is the search.WithSearchTiming observer (#724): one
-// mailroom_search_duration_seconds observation per index read, labelled with
+// mailroom_search_duration_seconds observation per index read, labeled with
 // the read's kind. A nil m observes nothing (tests build the service without a
 // registry). The label is search.TimingKind's closed set, never query text.
 func searchTimingObserver(m *metrics.Metrics) func(search.TimingKind, time.Duration) {

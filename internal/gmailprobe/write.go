@@ -430,7 +430,7 @@ func (r *run) steps2to4(ctx context.Context) error {
 		if _, _, err := r.store(ctx, r.allMail, "+", label); err != nil {
 			return fmt.Errorf("UID STORE +X-GM-LABELS: %s", reply(err))
 		}
-		// A separate lower-case label (case not normalised) is deleted now; if
+		// A separate lower-case label (case not normalized) is deleted now; if
 		// it is the same label, it is deleted with the others at cleanup.
 		if distinct > 1 {
 			derr := r.deleteLabel(ctx, lower)
@@ -703,7 +703,7 @@ func (r *run) q7(ctx context.Context) error {
 // ---- cleanup -----------------------------------------------------------------
 
 // cleanup removes what the probe made, on every exit. It runs on a fresh
-// context (the run's may be cancelled, which also closes the connection) and
+// context (the run's may be canceled, which also closes the connection) and
 // redials once if the connection is dead.
 func (r *run) cleanup() {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)

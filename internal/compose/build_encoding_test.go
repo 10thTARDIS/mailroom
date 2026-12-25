@@ -178,7 +178,7 @@ func TestAlternativePartsAreBothTransportSafe(t *testing.T) {
 
 // TestTrailingWhitespaceSurvivesEncoding is a signature-specific concern.
 // Trailing whitespace is what gateways have always stripped; quoted-printable
-// escapes it so it arrives intact, and RFC 3156 canonicalisation then removes it
+// escapes it so it arrives intact, and RFC 3156 canonicalization then removes it
 // from the hash on both sides. Encoding it is what makes those two agree.
 func TestTrailingWhitespaceSurvivesEncoding(t *testing.T) {
 	const text = "trailing spaces here   \nand a tab\t\nnon-ascii é forces encoding\n"

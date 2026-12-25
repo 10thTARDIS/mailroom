@@ -5,7 +5,7 @@
 package store
 
 // Integration coverage for the desk's two settings surfaces (#442 increment 1,
-// migration 00046): default materialisation with a created change row, an
+// migration 00046): default materialization with a created change row, an
 // actual update with exactly one updated row, a no-op with none, and an
 // out-of-range value surfacing as a typed error without poisoning the
 // transaction.
@@ -25,7 +25,7 @@ func TestDeskAndClientPreferencesMaterialiseAndUpdate(t *testing.T) {
 	userID := mustULID(t, u.ID)
 
 	// The fixture seeds one row of each directly (so the RLS inventory has
-	// one); delete both so the store's OWN materialisation path — not the
+	// one); delete both so the store's OWN materialization path — not the
 	// fixture — is what this test actually exercises.
 	if _, err := h.super.Exec(ctx, `DELETE FROM app.desk_preferences WHERE user_id = $1`, u.ID); err != nil {
 		t.Fatalf("clear fixture desk preferences: %v", err)
@@ -224,5 +224,61 @@ func TestDeskAndClientPreferencesMaterialiseAndUpdate(t *testing.T) {
 		return e
 	}); err != nil {
 		t.Fatalf("invalid value recovery: %v", err)
+	}
+}
+
+// ArchiveMarksRead (#393, migration 00113): materializes true, one change row
+// for a real change, none for a repeat.
+func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
+	h := newHarness(t)
+	s := h.appStore()
+	ctx := context.Background()
+	u := seedUser(t, h.super, "archread-"+NewULID().String())
+	userID := mustULID(t, u.ID)
+
+	state := func() int64 {
+		var n int64
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			var e error
+			n, e = tx.ChangeState(ctx, ObjectDeskPreferences)
+			return e
+		}); err != nil {
+			t.Fatalf("state: %v", err)
+		}
+		return n
+	}
+	get := func() bool {
+		var v bool
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			p, e := tx.GetDeskPreferences(ctx)
+			v = p.ArchiveMarksRead
+			return e
+		}); err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		return v
+	}
+	update := func(v bool) {
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{ArchiveMarksRead: &v})
+		}); err != nil {
+			t.Fatalf("update: %v", err)
+		}
+	}
+	if !get() {
+		t.Fatal("ArchiveMarksRead defaults false, want true")
+	}
+	before := state()
+	update(false)
+	if get() {
+		t.Error("ArchiveMarksRead still true after switching off")
+	}
+	if d := state() - before; d != 1 {
+		t.Errorf("a real change appended %d change rows, want 1", d)
+	}
+	before = state()
+	update(false)
+	if d := state() - before; d != 0 {
+		t.Errorf("a no-op appended %d change rows, want 0", d)
 	}
 }

@@ -13,11 +13,12 @@ import type { Root } from "react-dom/client";
 vi.setConfig({ testTimeout: 60_000 });
 
 const identity = { id: "I1", accountId: "A1", email: "me@example.com", name: "Me", isWildcard: false };
-const mailState: { identities: Record<string, unknown>; mailboxes: object; emails: object; composeSnippets: unknown[]; session: null } = {
+const mailState: { identities: Record<string, unknown>; mailboxes: object; emails: object; composeSnippets: unknown[]; remoteAllows: object; session: null } = {
   identities: { I1: identity },
   mailboxes: {},
   emails: {},
   composeSnippets: [],
+  remoteAllows: {},
   session: null,
 };
 const actions = {
@@ -38,10 +39,12 @@ const client = {
   recipientKeyLookup: async () => null,
   contactForAddress: async () => null,
   fetchInlineImage,
+  imageProxyEnabled: () => false,
+  blobUrl: () => "",
   upload,
 };
 vi.mock("../state", () => ({
-  useApp: () => ({ actions, client, pushToast: vi.fn(), offerUndo: vi.fn() }),
+  useApp: () => ({ actions, client, sync: { loadEmails: async () => ({ notFound: [], failed: false }) }, pushToast: vi.fn(), offerUndo: vi.fn() }),
   useMailState: () => mailState,
 }));
 vi.mock("./useListVerbs", () => ({ requestPaneLeave: vi.fn() }));
@@ -112,42 +115,6 @@ afterEach(async () => {
 
 const QUOTE_HTML = '<p>Hi</p><p><img src="cid:logo@example.com" alt="Logo"></p>';
 const reply = (parts: unknown[], html = QUOTE_HTML) => ({ kind: "reply", parent: parentOf(html, parts) });
-
-describe("a quoted picture", () => {
-  it("is fetched once and shown as a data: URL, while the sent body keeps cid:", async () => {
-    await open(reply([logo()]));
-    await until(() => imgs()[0]?.getAttribute("src")?.startsWith("data:image/png") === true, "the preview");
-    expect(fetchInlineImage.mock.calls.map((c) => c[0])).toEqual(["BI"]);
-    const html = await sent();
-    expect(html).toContain('src="cid:logo@example.com"');
-    expect(html).not.toContain("data:");
-  });
-
-  it("an SVG part gets no preview and no fetch", async () => {
-    await open(reply([logo({ type: "image/svg+xml" })]));
-    await act(async () => settle());
-    expect(fetchInlineImage).not.toHaveBeenCalled();
-    expect(imgs().every((i) => !i.hasAttribute("src"))).toBe(true);
-  });
-
-  it("a blob that is not an image gets no preview", async () => {
-    fetchInlineImage.mockImplementation(async () => new Blob(["<svg/>"], { type: "image/svg+xml" }));
-    await open(reply([logo()]));
-    await until(() => fetchInlineImage.mock.calls.length === 1, "the fetch");
-    await act(async () => settle());
-    expect(imgs().every((i) => !i.hasAttribute("src"))).toBe(true);
-  });
-
-  it("a failed fetch leaves the alt text", async () => {
-    fetchInlineImage.mockImplementation(async () => {
-      throw new Error("nope");
-    });
-    await open(reply([logo()]));
-    await until(() => fetchInlineImage.mock.calls.length === 1, "the fetch");
-    await act(async () => settle());
-    expect(imgs()[0]?.hasAttribute("src")).toBe(false);
-  });
-});
 
 describe("a resumed draft", () => {
   const draft = (html: string, parts: unknown[]) => ({ kind: "draft", draft: parentOf(html, parts) });

@@ -31,7 +31,7 @@ describe("the shortcut sheet", () => {
   it("has the four groups, named and ordered as the guide has them", () => {
     flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
     const headings = Array.from(host.querySelectorAll("h3")).map((h) => h.textContent);
-    expect(headings).toEqual(["Moving around", "Acting on mail", "Writing", "The desk"]);
+    expect(headings).toEqual(["Moving around", "Acting on mail", "Writing", "Inbox"]);
     const guide = Object.values(guides)[0] ?? "";
     expect(guide.length).toBeGreaterThan(100); // the guide was really read
     const guideHeadings = Array.from(guide.matchAll(/^## (.+)$/gm)).map((m) => m[1]);
@@ -89,6 +89,6 @@ describe("the shortcut sheet", () => {
     expect(new Set(all).size).toBe(all.length);
     flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
     const s = Array.from(host.querySelectorAll(".shortcut")).find((r) => r.querySelector("kbd")?.textContent === "s");
-    expect(s?.querySelector("dd")?.textContent).toContain("in-tray");
+    expect(s?.querySelector("dd")?.textContent).toContain("Star");
   });
 });

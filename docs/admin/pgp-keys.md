@@ -120,7 +120,7 @@ From v1.64, Mailroom exchanges keys in band with no configuration or DNS:
 - Mailroom does not advertise `prefer-encrypt=mutual`, so correspondents encrypt to you only when
   they choose to rather than by default.
 
-To look rather than wait, sweep your contacts' domains (report first):
+To look rather than wait, scan your contacts' domains (report first):
 
 ```sh
 mradmin key-discover --user <ULID>            # report only

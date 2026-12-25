@@ -327,7 +327,7 @@ describe("the desk's tabs", () => {
     const line = document.querySelector("#desk-grid .desk-item-line")?.textContent ?? "";
     expect(line).toContain("the line");
     expect(line).toContain("2 in the drawer");
-    expect(line).toContain("never clears");
+    expect(line).toContain("never archives");
     // Same grid, one grid: the drawer's rows are rows of the list above them.
     expect(document.querySelectorAll("[role=grid]")).toHaveLength(1);
     const below = [...document.querySelectorAll("#desk-grid li.desk-item-row")].map((li) =>

@@ -162,7 +162,7 @@ func TestEveryDefinerPinsPgTempLast(t *testing.T) {
 	// Migration 00088 adds the 26th, oauth_client_register: the only way a Dynamic
 	// Client Registration row is written. The endpoint is unauthenticated, so the
 	// definer mints the id, enforces the cap on registrations no live grant uses
-	// (serialised by an advisory lock), and returns the id and time and nothing
+	// (serialized by an advisory lock), and returns the id and time and nothing
 	// else; sweep_oauth also deletes expired unused registrations.
 	// Migration 00091 adds the 27th, set_user_disabled: the operator's
 	// `mailroom-admin user disable|enable`. It is the only way disabled_at is

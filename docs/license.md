@@ -1,4 +1,4 @@
-# Licence
+# License
 
 Copyright (C) 2026 Ryan Brooks.
 
@@ -14,8 +14,8 @@ somewhere else; the AGPL is what keeps a hosted fork from quietly becoming that.
 
 - **If you run a modified Mailroom as a network service for other people**,
   those users are entitled to your source.
-- **If you self-host it for yourself, your family or your team**, the licence
+- **If you self-host it for yourself, your family or your team**, the license
   asks nothing of you. That is the case this project is built for.
 
-Contributions are accepted under the same licence; see
+Contributions are accepted under the same license; see
 [CONTRIBUTING.md](../CONTRIBUTING.md).

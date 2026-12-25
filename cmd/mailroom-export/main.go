@@ -52,12 +52,12 @@
 //
 // Configuration (shared with the server and the importer, internal/config):
 //
-//	MAILROOM_DATABASE_URL              mailroom_app DSN (required; honours _FILE)
+//	MAILROOM_DATABASE_URL              mailroom_app DSN (required; honors _FILE)
 //	MAILROOM_DATABASE_PASSWORD_FILE    the DSN's password, injected in memory (#537)
 //	MAILROOM_MASTER_KEY_FILE           the master key the mail-blob DEK is derived from
-//	MAILROOM_BLOB_ROOT                 the blob store (honours _FILE)
+//	MAILROOM_BLOB_ROOT                 the blob store (honors _FILE)
 //
-// Every setting honours the Docker-secrets _FILE indirection the deployment
+// Every setting honors the Docker-secrets _FILE indirection the deployment
 // actually uses. The DSN itself carries no password (#537): the deployment
 // sets MAILROOM_DATABASE_URL to a plain postgres:// URL and
 // MAILROOM_DATABASE_PASSWORD_FILE to the mailroom_app password secret —
@@ -204,7 +204,7 @@ type deps struct {
 	close  func()
 }
 
-// env resolves a setting, honouring the Docker-secrets `_FILE` indirection:
+// env resolves a setting, honoring the Docker-secrets `_FILE` indirection:
 // if NAME_FILE is set, the file's trimmed contents win over NAME itself.
 //
 // ⚠ THE FIRST VERSION OF THIS FILE USED os.Getenv AND THE LIVE RUN CAUGHT IT.

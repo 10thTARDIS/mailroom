@@ -35,7 +35,7 @@ func TestDecideModes(t *testing.T) {
 		{ModeAboveLine, false, true, 3},
 		{ModeVIP, false, true, 2},
 		{ModeAboveLineOrVIP, false, true, 4},
-		{Mode("nonsense"), false, true, 10}, // fails open to today's behaviour
+		{Mode("nonsense"), false, true, 10}, // fails open to today's behavior
 		// Quiet hours: VIPs only, whatever the device's mode...
 		{ModeAll, true, true, 2},
 		{ModeAboveLine, true, true, 2},

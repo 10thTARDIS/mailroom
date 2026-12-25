@@ -17,7 +17,7 @@ import (
 
 // `mailroom-admin contact-names-clean --user-id U [--apply] [--sample N]` (#831):
 // clean the learned display names stored before ingest started cleaning them
-// (store.CleanLearnedContactName, the same sanitiser ingest uses).
+// (store.CleanLearnedContactName, the same sanitizer ingest uses).
 //
 // REPORT FIRST. Without --apply it writes NOTHING: it prints how many contacts
 // there are with a display name, how many of those contain each kind of

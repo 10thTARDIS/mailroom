@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // The invitation card's words (#725): time in the reader's zone, a floating
-// time never converted, recurrence summarised, and the one state line.
+// time never converted, recurrence summarized, and the one state line.
 
 import { describe, expect, it } from "vitest";
 

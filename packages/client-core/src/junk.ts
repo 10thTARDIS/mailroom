@@ -73,3 +73,67 @@ export function notJunkPatch(inboxId: Id): PatchObject {
     [`mailboxIds/${inboxId}`]: true,
   };
 }
+
+/**
+ * "MARK AS JUNK" (#310, #86): where a message goes back to when the user takes
+ * the move back.
+ *
+ * Mark as junk is an ORDINARY MOVE into the Junk-role mailbox — never a `$junk`
+ * keyword, for the reasons in internal/store/junk_verdict.go — so the inverse is
+ * a move back to where the message WAS. The server accepts any mailbox the
+ * login owns in a `mailboxIds/<id>` patch (it carries the role for the
+ * per-account writeback and the named mailbox as the canonical placement), so a
+ * message filed in a custom folder comes back to that folder rather than being
+ * rounded off to the inbox as an archive undo does.
+ */
+export interface JunkRestorePoint {
+  id: Id;
+  /** The mailbox the message was in before it moved. */
+  mailboxId: Id;
+}
+
+/** Messages in Junk already, which "Mark as junk" leaves alone: there is no
+ * move to make, and offering an undo for a no-op would "restore" them out of
+ * Junk. */
+export function notYetInJunk(state: MailState, ids: Id[]): Id[] {
+  return ids.filter((id) => effectiveEmail(state, id) !== null && !isInJunk(state, id));
+}
+
+/**
+ * Where each message is NOW, in the login the client is signed into.
+ *
+ * Mailboxes of other accounts (a message can live in several) are not in
+ * `state.mailboxes` and are skipped: the server moves every account's copy by
+ * ROLE, so naming this login's mailbox is enough to bring the others back too.
+ * A message whose only known place is Junk or Trash falls back to the inbox.
+ */
+export function junkRestorePoints(state: MailState, ids: Id[]): JunkRestorePoint[] {
+  const inbox = Object.values(state.mailboxes).find((m) => m.role === "inbox");
+  const out: JunkRestorePoint[] = [];
+  for (const id of ids) {
+    const e = effectiveEmail(state, id);
+    if (!e) continue;
+    const here = Object.keys(e.mailboxIds).find((mb) => {
+      const m = state.mailboxes[mb];
+      return m !== undefined && m.role !== "junk" && m.role !== "trash";
+    });
+    const mailboxId = here ?? inbox?.id;
+    if (mailboxId !== undefined) out.push({ id, mailboxId });
+  }
+  return out;
+}
+
+/** The distinct sender addresses of these messages, lower-cased, in the order
+ * first met. Messages with no From contribute none. */
+export function senderAddresses(state: MailState, ids: Id[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    const addr = effectiveEmail(state, id)?.from?.[0]?.email?.trim().toLowerCase();
+    if (addr && !seen.has(addr)) {
+      seen.add(addr);
+      out.push(addr);
+    }
+  }
+  return out;
+}

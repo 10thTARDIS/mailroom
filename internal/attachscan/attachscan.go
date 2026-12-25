@@ -23,7 +23,7 @@
 //     already stored, so failing to refresh one leaves the last answer standing.
 //     Refusing anything there would be theatre.
 //
-// Folding those together would mean one of them getting the other's behaviour.
+// Folding those together would mean one of them getting the other's behavior.
 // So this package exports the rules that must not differ and nothing else — the
 // same reasoning as internal/attachproj, where the mapping lived in three copies
 // and the judgement in one.

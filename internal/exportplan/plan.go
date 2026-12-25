@@ -72,7 +72,7 @@ var plan = map[string]Entry{
 	//
 	// ⚠ THIS ENTRY EXISTS BECAUSE THE COVERAGE TEST DEMANDED IT. app.users is
 	// the delete's root and carries no user_id column, so an earlier version of
-	// this map simply did not mention it — and the export would have omitted
+	// this map did not mention it — and the export would have omitted
 	// the user's own account record while reporting success. Exactly the class
 	// of omission the catalog check is for.
 	"users": {Exported, "account.json (email address and display name)",
@@ -259,7 +259,7 @@ var plan = map[string]Entry{
 
 	// Rule-suggestion dismissals (migration 00085). DROPPED: a "Not now" on an
 	// offer that lapses by itself after 30 days and names an area id of this
-	// instance; on import it would hide an offer the user can simply decline again.
+	// instance; on import it would hide an offer the user can decline again.
 	"rule_suggestion_dismissals": {Dropped, "",
 		"\"Not now\" on a rule offer, which lapses by itself after 30 days and is keyed by " +
 			"this instance's area ids"},
@@ -324,10 +324,13 @@ var plan = map[string]Entry{
 	"writeback_intents": {Dropped, "",
 		"pending IMAP writes for this instance's accounts"},
 	"account_sync_status": {Dropped, "", "per-account sync health and cursors"},
-	"ingest_failures":     {Dropped, "", "messages this instance's sync could not ingest (#228); per-instance by construction"},
-	"superseded_content":  {Dropped, "", "draft-replacement bookkeeping (#268); internal"},
-	"proxy_image_cache":   {Dropped, "", "a cache of remote images; refetchable, and not the user's data"},
-	"proxy_image_refs":    {Dropped, "", "which messages keep a cached remote image alive (#922); internal"},
+	"junk_evidence": {Dropped, "",
+		"the user's own Junk moves, kept as private history for junk learning (migration 00114); " +
+			"nothing reads it yet, and it re-accrues from the importing instance's own use"},
+	"ingest_failures":    {Dropped, "", "messages this instance's sync could not ingest (#228); per-instance by construction"},
+	"superseded_content": {Dropped, "", "draft-replacement bookkeeping (#268); internal"},
+	"proxy_image_cache":  {Dropped, "", "a cache of remote images; refetchable, and not the user's data"},
+	"proxy_image_refs":   {Dropped, "", "which messages keep a cached remote image alive (#922); internal"},
 	// Search inside attachments (migration 00106, ADR-058 §9): the extracted text of
 	// Office and OpenDocument attachments. Derived from the attachment's own bytes,
 	// which ARE exported (maildir/), by an extractor the importing instance runs
@@ -351,7 +354,7 @@ var plan = map[string]Entry{
 	//
 	// What survives that refutation is what `submissions` is exported for:
 	//
-	//  1. A FAILED OR CANCELLED SEND LEAVES NO OTHER TRACE. state='failed' means
+	//  1. A FAILED OR CANCELED SEND LEAVES NO OTHER TRACE. state='failed' means
 	//     the message exports looking like an ordinary unsent draft, with
 	//     nothing recording that a send was attempted and what the server said.
 	//  2. THE ENVELOPE CAN DIVERGE FROM THE HEADERS. JMAP EmailSubmission/set
@@ -378,6 +381,11 @@ var plan = map[string]Entry{
 		"parsed bounce notifications. The DSN is itself a message and exports normally; " +
 			"RFC 3464 puts the original Message-ID in its body, so the link back to what " +
 			"bounced is re-derivable from the exported mail rather than lost"},
+
+	"mdn_events": {Dropped, "",
+		"parsed read receipts. The MDN is itself a message and exports normally; " +
+			"RFC 8098 puts the original Message-ID in its body, so the link back to " +
+			"what was read is re-derivable from the exported mail rather than lost"},
 
 	// ---- machine-learning state ------------------------------------------
 	"ml_models": {Dropped, "",

@@ -43,7 +43,7 @@
 //     observation (LiveUIDs) and writeback's two lookups (SearchMessageID,
 //     UIDPresent), which spend the same per-account budget. Nil means no pacing.
 //     NewSearchLimiter is the token bucket; syncrunner owns one per account.
-//   - classify recognises the refusal as ErrorKindRateLimited, by RFC 5530's
+//   - classify recognizes the refusal as ErrorKindRateLimited, by RFC 5530's
 //     [LIMIT] response code first and by the refusal text second (scoped to the
 //     SEARCH ops, so an unrelated NO can never be misread). Callers ask through
 //     IsRateLimited / RetryAfterOf and never match text themselves — the text

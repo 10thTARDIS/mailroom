@@ -215,7 +215,7 @@ func TestAddressListLateColonsAreLinear(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 200*time.Millisecond {
 		t.Fatalf("splitting a 128 KiB address list with late colons took %v (quadratic?)", elapsed)
 	}
-	// Behaviour is unchanged for an ordinary group and a colon after an address.
+	// Behavior is unchanged for an ordinary group and a colon after an address.
 	g, ok := FieldGroupedAddresses(" team: a@example.com, b@example.com; c@example.com")
 	if !ok || len(g) != 2 || len(g[0].Addresses) != 2 {
 		t.Fatalf("group parse changed: %+v ok=%v", g, ok)

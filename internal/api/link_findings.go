@@ -1,0 +1,396 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/oklog/ulid/v2"
+	"golang.org/x/net/html"
+
+	"mailroom/internal/linkcheck"
+	"mailroom/internal/store"
+)
+
+// LINK ANALYSIS AT RENDER (#318, ADR-063, docs/hostile-content.md section 2.12).
+//
+// Every http(s) link in a message's text/html and text/plain body parts can
+// carry FINDINGS (named signals about the link). Findings are computed at
+// Email/get time from the message's own bytes and the user's known-domain set,
+// never stored, and nothing is fetched or resolved to compute one (ADR-063
+// section 8: no DNS, no HTTP, no reputation service).
+//
+// Each signal has a STRENGTH: annotate (data only) or warn (the link is
+// rewritten, on request, to the /go/<emailId>/<partId>/<n> index route that
+// shows a warning page, ADR-063 section 2). EVERY SIGNAL STARTS AS ANNOTATE;
+// a signal becomes warn only through the operator setting
+// (config.EnvLinkWarnSignals) after the per-signal review ADR-063 section 4
+// requires. Until then Email/get with guardLinks is byte-identical to Email/get
+// without it.
+//
+// The detection is internal/linkcheck (#317), the same package the read-only
+// `mailroom-admin link-report` uses, so the report and the render cannot
+// disagree about what a signal means. This file only decides strength, numbers
+// the links, and rewrites.
+
+// AllLinkSignals is the ADR-063 signal set (linkcheck.Signals without
+// TextMismatchBroad, which is measurement-only and never an API signal).
+var AllLinkSignals = func() []linkcheck.Signal {
+	var out []linkcheck.Signal
+	for _, s := range linkcheck.Signals {
+		if s != linkcheck.TextMismatchBroad {
+			out = append(out, s)
+		}
+	}
+	return out
+}()
+
+const (
+	strengthWarn     = "warn"
+	strengthAnnotate = "annotate"
+)
+
+// ParseLinkWarnSignals parses MAILROOM_LINK_WARN_SIGNALS: a comma-separated
+// list of signal names whose links warn. Empty is no signal (everything
+// annotates). An unknown name is an error rather than a silent drop: a
+// misspelt promotion would leave the operator believing a protection was on.
+// neverWarn are the signals ADR-063 lets annotate but never warn (Q130):
+// international hosts and plain http are common and legitimate, so friction on
+// them would train users to click through every warning.
+var neverWarn = map[linkcheck.Signal]bool{linkcheck.Punycode: true, linkcheck.Insecure: true}
+
+func ParseLinkWarnSignals(raw string) (map[linkcheck.Signal]bool, error) {
+	out := map[linkcheck.Signal]bool{}
+	for _, part := range strings.Split(raw, ",") {
+		p := strings.TrimSpace(part)
+		if p == "" {
+			continue
+		}
+		ok := false
+		for _, s := range AllLinkSignals {
+			if strings.EqualFold(p, string(s)) {
+				if neverWarn[s] {
+					return nil, fmt.Errorf("link signal %q may annotate but never warn (ADR-063, maintainer decision Q130)", p)
+				}
+				out[s], ok = true, true
+			}
+		}
+		if !ok {
+			names := make([]string, len(AllLinkSignals))
+			for i, s := range AllLinkSignals {
+				names[i] = string(s)
+			}
+			return nil, fmt.Errorf("unknown link signal %q (want some of %s)", p, strings.Join(names, ", "))
+		}
+	}
+	return out, nil
+}
+
+// WithLinkWarnSignals sets which signals are WARN. The default, none, is the
+// ADR-063 launch posture: every signal annotates.
+func WithLinkWarnSignals(s map[linkcheck.Signal]bool) Option {
+	return func(a *API) { a.linkWarn = s }
+}
+
+// linkRun is the per-message state link analysis needs; it is built by
+// loadBodies from server configuration and never decoded from a request.
+type linkRun struct {
+	checker linkcheck.Checker
+	warn    map[linkcheck.Signal]bool
+	emailID string
+	// guard rewrites WARN anchors to the index route in bodyValues.
+	guard bool
+	// findings asks buildEmailBody for the linkFindings property.
+	findings bool
+}
+
+// linkFinding is one signal on one link.
+type linkFinding struct {
+	Signal   string `json:"signal"`
+	Strength string `json:"strength"`
+	// Resembles is the known domain a lookalikeKnown link imitates.
+	Resembles string `json:"resembles,omitempty"`
+}
+
+// linkEntry is one http(s) link of one body part.
+type linkEntry struct {
+	PartID string `json:"partId"`
+	Type   string `json:"type"`
+	Index  int    `json:"index"`
+	Href   string `json:"href"`
+	Host   string `json:"host"`
+	// Domain is the host's registrable domain (public suffix plus one label, by
+	// the public suffix list including its private section, so evil.github.io is
+	// its own domain), ASCII form; "" for an IP literal or an unparsable host.
+	// The warning page emphasizes it: a client must not guess it from the host.
+	Domain   string        `json:"domain"`
+	Findings []linkFinding `json:"findings"`
+}
+
+func (e linkEntry) warns() bool {
+	for _, f := range e.Findings {
+		if f.Strength == strengthWarn {
+			return true
+		}
+	}
+	return false
+}
+
+// entryFor runs the checker on one link.
+func (r *linkRun) entryFor(partID, typ string, idx int, l linkcheck.Link) linkEntry {
+	res := r.checker.Check(l)
+	e := linkEntry{PartID: partID, Type: typ, Index: idx, Href: l.Href, Host: res.Host, Domain: res.Registrable, Findings: []linkFinding{}}
+	for _, f := range res.Findings {
+		if f.Signal == linkcheck.TextMismatchBroad {
+			continue
+		}
+		st := strengthAnnotate
+		if r.warn[f.Signal] {
+			st = strengthWarn
+		}
+		e.Findings = append(e.Findings, linkFinding{Signal: string(f.Signal), Strength: st, Resembles: f.Resembles})
+	}
+	return e
+}
+
+// scannedAnchor is one http(s) anchor found in sanitized HTML.
+type scannedAnchor struct {
+	tok  int // index of its start tag in the token list
+	href string
+	text string
+}
+
+// scanHTML tokenizes the SANITIZED HTML of one part and returns every token's
+// raw bytes (so the document can be reassembled byte for byte) and the http(s)
+// anchors in document order. The anchors' position in the result IS the route's
+// n, so the findings and the rewrite both come through here and nowhere else.
+//
+// It reads the sanitizer's output, never the sender's bytes, so what it indexes
+// is exactly what the client renders. It tokenizes rather than re-parsing and
+// re-serializing, because a parse/render round trip is not the sanitizer's own
+// serialization (it reorders attributes and rewrites raw-text elements) and the
+// ADR promises that only the flagged hrefs change.
+func scanHTML(sanitized string) (raw []string, anchors []scannedAnchor) {
+	z := html.NewTokenizer(strings.NewReader(sanitized))
+	open := -1 // index into anchors of the anchor whose text is being read
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			return raw, anchors
+		}
+		raw = append(raw, string(z.Raw()))
+		switch tt {
+		case html.StartTagToken:
+			tok := z.Token()
+			if tok.Data != "a" {
+				continue
+			}
+			open = -1
+			for _, at := range tok.Attr {
+				if at.Key != "href" {
+					continue
+				}
+				if linkcheck.IsHTTPHref(at.Val) {
+					anchors = append(anchors, scannedAnchor{tok: len(raw) - 1, href: at.Val})
+					open = len(anchors) - 1
+				}
+				break
+			}
+		case html.TextToken:
+			if open >= 0 {
+				anchors[open].text += z.Token().Data + " " // as linkcheck.ExtractHTML
+			}
+		case html.EndTagToken:
+			if z.Token().Data == "a" {
+				open = -1
+			}
+		}
+	}
+}
+
+// htmlLinkEntries analyzes the SANITIZED HTML of one part.
+func (r *linkRun) htmlLinkEntries(sanitized, partID string) []linkEntry {
+	_, anchors := scanHTML(sanitized)
+	return r.entriesOf(anchors, partID)
+}
+
+func (r *linkRun) entriesOf(anchors []scannedAnchor, partID string) []linkEntry {
+	out := make([]linkEntry, 0, len(anchors))
+	for i, a := range anchors {
+		text := strings.Join(strings.Fields(a.text), " ")
+		out = append(out, r.entryFor(partID, "text/html", i, linkcheck.Link{Href: a.href, Text: text, Anchor: true}))
+	}
+	return out
+}
+
+// guardHTML rewrites the anchors that carry a WARN finding to
+// /go/<emailId>/<partId>/<n>. Anything else is left exactly as it is, and when
+// no anchor warns the input string is returned UNTOUCHED (byte-identical): the
+// ADR-063 launch posture, where every signal annotates, changes nothing. When
+// one does, only that anchor's href value differs, byte for byte.
+func (r *linkRun) guardHTML(sanitized, partID string) string {
+	raw, anchors := scanHTML(sanitized)
+	entries := r.entriesOf(anchors, partID)
+	route := "/go/" + url.PathEscape(r.emailID) + "/" + url.PathEscape(partID) + "/"
+	changed := false
+	for i, e := range entries {
+		if !e.warns() {
+			continue
+		}
+		changed = true
+		z := html.NewTokenizer(strings.NewReader(raw[anchors[i].tok]))
+		z.Next()
+		tok := z.Token()
+		var b strings.Builder
+		b.WriteString("<a")
+		for _, at := range tok.Attr {
+			val := at.Val
+			if at.Key == "href" {
+				val = route + strconv.Itoa(i)
+			}
+			b.WriteByte(' ')
+			b.WriteString(at.Key)
+			b.WriteString(`="`)
+			b.WriteString(html.EscapeString(val))
+			b.WriteByte('"')
+		}
+		b.WriteByte('>')
+		raw[anchors[i].tok] = b.String()
+	}
+	if !changed {
+		return sanitized
+	}
+	return strings.Join(raw, "")
+}
+
+// plainLinkEntries lists the URLs written in a plain-text part. They are never
+// linkified (ADR-063 section 6) but carry findings all the same.
+func (r *linkRun) plainLinkEntries(text, partID string) []linkEntry {
+	var out []linkEntry
+	for i, l := range linkcheck.ExtractText(text) {
+		out = append(out, r.entryFor(partID, "text/plain", i, l))
+	}
+	return out
+}
+
+// linkFindingsFor lists the links of every text body part (textBody and
+// htmlBody, each part once) with their findings. A part the quarantine refuses
+// (#413) is skipped: its content is not served by Email/get either.
+func linkFindingsFor(args bodyArgs, text, htmlParts []*bodyNode) []linkEntry {
+	out := []linkEntry{}
+	done := map[string]bool{}
+	for _, list := range [][]*bodyNode{text, htmlParts} {
+		for _, n := range list {
+			if n == nil || n.st == nil || n.partID == "" || done[n.partID] || args.blockedParts[n.partID] {
+				continue
+			}
+			done[n.partID] = true
+			switch n.st.ContentType {
+			case "text/html":
+				out = append(out, args.links.htmlLinkEntries(sanitizeHTMLWithProxy(string(n.st.Data), nil), n.partID)...)
+			case "text/plain":
+				out = append(out, args.links.plainLinkEntries(string(n.st.Data), n.partID)...)
+			}
+		}
+	}
+	return out
+}
+
+// linkFindingsProperty is the Email.linkFindings value: always an array (empty
+// for a message with no links) once asked for, so a client gets an answer for
+// every message. Absent body (unreadable blob) is null, and bodyUnavailable
+// says why.
+func linkFindingsProperty(b *emailBody) any {
+	if b == nil || b.unreadable {
+		return nil
+	}
+	if b.links == nil {
+		return []linkEntry{}
+	}
+	return b.links
+}
+
+// linkWarningsCapability is the advertised object. warnSignals tells a client
+// which signals the server rewrites under guardLinks, so a client can tell an
+// annotate-only server from one that warns.
+func linkWarningsCapability() map[string]any {
+	names := make([]string, len(AllLinkSignals))
+	for i, s := range AllLinkSignals {
+		names[i] = string(s)
+	}
+	return map[string]any{"signals": names}
+}
+
+// wantsLinkAnalysis reports whether this Email/get analyzes links: the
+// linkFindings property, or guardLinks from a caller allowed to use it.
+func wantsLinkAnalysis(ctx context.Context, props map[string]bool, args bodyArgs) bool {
+	return props["linkFindings"] || guardAllowed(ctx, args)
+}
+
+// guardAllowed: guardLinks applies to a person's own session or device and
+// never to an API key. An agent always reads the real hrefs, never a /go/ URL
+// (ADR-063 section 9): it is the reader most likely to follow a link
+// mechanically, and the route is a page for a person.
+func guardAllowed(ctx context.Context, args bodyArgs) bool {
+	return args.GuardLinks && principalFrom(ctx) == nil
+}
+
+// linkKnownDomains reads the user's known domains (store.LinkKnownDomains: own,
+// written to, saved contacts; never "sent me mail"), once per request.
+func (a *API) linkKnownDomains(ctx context.Context, userID ulid.ULID, props map[string]bool, args bodyArgs) (*linkcheck.Known, *MethodError) {
+	if !wantsLinkAnalysis(ctx, props, args) {
+		return nil, nil
+	}
+	var domains []string
+	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+		var err error
+		if domains, err = tx.LinkKnownDomains(ctx); err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		return nil
+	}); mErr != nil {
+		return nil, mErr
+	}
+	return linkcheck.NewKnown(domains), nil
+}
+
+// linkRunFor builds one message's link analysis, or nil when none is wanted.
+func (a *API) linkRunFor(ctx context.Context, known *linkcheck.Known, emailID string, props map[string]bool, args bodyArgs) *linkRun {
+	if !wantsLinkAnalysis(ctx, props, args) {
+		return nil
+	}
+	return &linkRun{
+		checker: linkcheck.Checker{Known: known}, warn: a.linkWarn, emailID: emailID,
+		guard: guardAllowed(ctx, args), findings: props["linkFindings"],
+	}
+}
+
+// emailLinkFindings is Email/linkFindings: the findings for the given messages
+// and nothing else. It is Email/get for ["id", "linkFindings"], so it reads,
+// decrypts and honors the account restriction exactly as Email/get does.
+func (a *API) emailLinkFindings(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	var in struct {
+		AccountID string    `json:"accountId"`
+		IDs       *[]string `json:"ids"`
+	}
+	if err := json.Unmarshal(rawArgs, &in); err != nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
+	}
+	if in.IDs == nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: "ids is required (a list of Email ids)"}
+	}
+	if len(*in.IDs) > maxObjectsInGet {
+		return nil, &MethodError{Type: errRequestTooLarge, Description: "at most " + strconv.Itoa(maxObjectsInGet) + " ids per call"}
+	}
+	raw, mErr := a.emailGetWith(ctx, userID, emailGetArgs{
+		AccountID: in.AccountID, IDs: in.IDs, Properties: []string{"id", "linkFindings"}})
+	if mErr != nil {
+		return nil, mErr
+	}
+	return raw, nil
+}

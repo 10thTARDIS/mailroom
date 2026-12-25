@@ -68,7 +68,7 @@ func TestCraftedLookalikesAreCaught(t *testing.T) {
 
 // ⚠ THE GAP, PINNED AS A TEST RATHER THAN LEFT AS A COMMENT. A domain that
 // CONTAINS a brand is not a confusable, and this package does not claim to
-// catch it. Asserting the current behaviour means a future change that starts
+// catch it. Asserting the current behavior means a future change that starts
 // catching it is a deliberate decision with a red test, not a silent widening
 // of the false-positive surface.
 func TestADomainThatMerelyContainsABrandIsNotCaught(t *testing.T) {
@@ -194,7 +194,7 @@ func has(ks []string, k string) bool {
 //
 // That is the same gap as the corpus measurement it came from: every real domain
 // produced a distinct skeleton, so a collision within the known set never
-// occurred and an absence was generalised into a property.
+// occurred and an absence was generalized into a property.
 func TestAKnownDomainIsNeverAccusedOfImitatingAnotherKnownDomain(t *testing.T) {
 	// ⚠ BOTH ORDERS, EXPLICITLY. store.SenderDomainsFor is a UNION with no
 	// ORDER BY, so which of a colliding pair reaches the index first was the
@@ -271,5 +271,51 @@ func TestMultipleFrom(t *testing.T) {
 	w := kinds(ix.Check(Sender{Domain: "me.example", FromFields: 2}))
 	if len(w) < 2 || w[0] != SelfSpoof || w[1] != MultipleFrom {
 		t.Errorf("order = %v, want selfSpoof then multipleFrom", w)
+	}
+}
+
+// #320: "known" is own, written-to and saved domains - NOT every domain that
+// sent mail. The lookalike below HAS sent mail to the user; it must still warn,
+// and the warning must point at the legitimate domain.
+//
+// The constant is off, so the rule is exercised through check(s, true).
+func TestLookalikeThatHasSentMailStillWarnsAndPointsAtTheRealDomain(t *testing.T) {
+	const attacker, legit = "paypa1.example", "paypal.example"
+	sender := Sender{Domain: attacker, AuthPassed: true}
+
+	// #320 definition: the attacker only sent mail, so it is not in the set.
+	ix := NewIndex([]string{"me.example"}, []string{legit})
+	got := ix.check(sender, true)
+	if len(got) != 1 || got[0].Kind != LookalikeDomain || got[0].Resembles != legit {
+		t.Fatalf("lookalike that has sent mail: got %+v, want one lookalikeDomain resembling %s", got, legit)
+	}
+	// The genuine domain is not accused of imitating the attacker.
+	if w := ix.check(Sender{Domain: legit, AuthPassed: true}, true); len(w) != 0 {
+		t.Errorf("the legitimate domain produced %+v", w)
+	}
+
+	// NEGATIVE CONTROL: the OLD definition (domains that sent mail count as
+	// known) must fail the same assertions. Digit 1 sorts before l, so the
+	// attacker wins the skeleton slot, goes quiet, and the real domain is
+	// accused. If this stops failing, the test above no longer proves #320.
+	old := NewIndex([]string{"me.example"}, []string{legit, attacker})
+	if w := old.check(sender, true); len(w) != 0 {
+		t.Errorf("control broken: old definition still warned about the attacker: %+v", w)
+	}
+	if w := old.check(Sender{Domain: legit, AuthPassed: true}, true); len(w) != 1 || w[0].Resembles != attacker {
+		t.Errorf("control broken: old definition should accuse the legitimate domain, got %+v", w)
+	}
+}
+
+// The shipped gate stays off until the measurement lands.
+func TestLookalikeWarningIsStillOff(t *testing.T) {
+	ix := NewIndex([]string{"me.example"}, []string{"paypal.example"})
+	for _, w := range ix.Check(Sender{Domain: "paypa1.example", AuthPassed: true}) {
+		if w.Kind == LookalikeDomain {
+			t.Errorf("Check emitted %+v while lookalikeEnabled is false", w)
+		}
+	}
+	if k, ok := ix.Lookalike("paypa1.example"); !ok || k != "paypal.example" {
+		t.Errorf("Lookalike = %q, %v", k, ok)
 	}
 }

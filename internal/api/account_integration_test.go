@@ -55,7 +55,7 @@ func newAccountAPI(t *testing.T, st *store.Store) *API {
 		// "cannot resolve" and never reaches the fake dialer at all.
 		//
 		// ⚠ This does NOT weaken what these tests cover. The guard's own
-		// behaviour is asserted in internal/onboarding/egressguard_test.go,
+		// behavior is asserted in internal/onboarding/egressguard_test.go,
 		// against a fake resolver and a recording dialer; what these tests are
 		// about is Account/set's sealing, RLS and change_log semantics, and
 		// making them carry the egress policy as well would couple two unrelated

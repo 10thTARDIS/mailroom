@@ -262,7 +262,7 @@ describe("apps you register yourself", () => {
 
   it("explains when it is needed", async () => {
     await render(null);
-    expect(text()).toContain("only if a tool cannot identify itself");
+    expect(text()).toContain("only if an assistant can't identify itself");
     expect(text()).toContain("You haven't registered any apps.");
   });
 

@@ -140,7 +140,7 @@ func (f *fixture) bfReport(t *testing.T) store.PlacementReport {
 // report-equals-apply promise: the plan's per-key counts are what is written,
 // each move is the swap (desk label off, learned label on), one Email
 // change_log row per message, no writeback, a placement-log row marked as a
-// backfill, and user-, rule- and learned-labelled mail is not touched.
+// backfill, and user-, rule- and learned-labeled mail is not touched.
 func TestPlacementBackfillMovesExactlyWhatItReports(t *testing.T) {
 	f := newFixture(t)
 	f.lpWithTrustedAuthserv(t, bfTrusted)

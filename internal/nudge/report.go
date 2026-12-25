@@ -170,7 +170,7 @@ type InboundNudge struct {
 	AnsweredUntimed int
 	// ...or no reply at all. This is the noise bucket — with the caveat that
 	// "never replied" also contains the mail the user forgot, which is the
-	// mail a nudge is FOR. Behaviour cannot separate the two.
+	// mail a nudge is FOR. Behavior cannot separate the two.
 	NoReply int
 	PerWeek float64
 }

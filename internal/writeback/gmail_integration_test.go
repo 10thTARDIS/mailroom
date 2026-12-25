@@ -169,7 +169,7 @@ func TestGmailHoldInjectedNeverDials(t *testing.T) {
 	}
 }
 
-// TestGmailSwitchOnWritesAndMovesTheBaseline is the shipped behaviour: born
+// TestGmailSwitchOnWritesAndMovesTheBaseline is the shipped behavior: born
 // pending, applied by the default runner, baseline moved, and the next reading
 // of what Mailroom wrote changes nothing.
 func TestGmailSwitchOnWritesAndMovesTheBaseline(t *testing.T) {

@@ -119,7 +119,7 @@ describe("matchingRemoteAllow — why images loaded", () => {
   it("prefers the exact address over the domain, as the more specific reason", () => {
     const a = addr("news@example.com");
     const d = domain("example.com");
-    // Both match; the user is likelier to recognise the address they approved.
+    // Both match; the user is likelier to recognize the address they approved.
     expect(matchingRemoteAllow("news@example.com", [d, a])?.id).toBe(a.id);
   });
 

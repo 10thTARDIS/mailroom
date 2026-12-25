@@ -16,7 +16,7 @@ import (
 // harmless: an unmatched fingerprint only means a repeat writes a new draft.
 const draftFingerprintInfo = "mailroom-api-key-draft-fingerprint-v1"
 
-// DraftFingerprint is a KEYED digest of canonical, the normalised content of
+// DraftFingerprint is a KEYED digest of canonical, the normalized content of
 // an API key's draft create (#872, ADR-045 §2): HMAC-SHA256 under a key
 // derived from the user's mail-blob DEK.
 //

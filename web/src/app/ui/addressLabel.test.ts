@@ -5,7 +5,7 @@
 // THE ASSERTION THAT MATTERS IS THAT THE ADDRESS IS ALWAYS THERE. The defect was
 // `name || email` — a fallback that silently drops the address for everyone who
 // has a display name, which is most people. So every case below checks for the
-// address, and the no-name case is what proves the function has not simply
+// address, and the no-name case is what proves the function has not merely
 // started printing names in a different arrangement.
 
 import { describe, expect, it } from "vitest";

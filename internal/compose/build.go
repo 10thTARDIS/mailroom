@@ -163,6 +163,31 @@ type Draft struct {
 	// not used alongside it. The bytes are written as given — internal/ical
 	// built them and owns their escaping.
 	Calendar *CalendarPart
+
+	// QuoteOf names the message a reply or forward draft quotes, as
+	// "<emailId> <kind>" (#456). It is written as the QuoteOfHeader field so a
+	// resumed draft knows its original, and SendPayload removes it before
+	// transmission: it is the user's own bookkeeping, not part of the mail.
+	QuoteOf string
+
+	// RequestReceipt adds Disposition-Notification-To: the sender's own From
+	// address (RFC 8098), asking each recipient's mail program to offer a read
+	// receipt. Off by default and per message. It is ignored for a Receipt (an
+	// MDN never asks for an MDN, RFC 8098 section 3).
+	RequestReceipt bool
+
+	// Receipt, when set, makes the body an MDN (RFC 8098 section 3.1): a
+	// multipart/report; report-type=disposition-notification of TextBody and the
+	// machine-readable Receipt.Report. Only the receipt-sending path
+	// (internal/api mdn.go) sets it; Email/set cannot.
+	Receipt *ReceiptPart
+}
+
+// ReceiptPart is the machine-readable half of an MDN.
+type ReceiptPart struct {
+	// Report is the body of the message/disposition-notification part, as
+	// internal/mdn.BuildReport wrote it.
+	Report []byte
 }
 
 // CalendarPart is the text/calendar body part of an iMIP message.
@@ -287,6 +312,12 @@ func Build(d Draft) (Built, error) {
 	if len(refs) > 0 {
 		writeHeader(&b, "References", bracketList(refs))
 	}
+	if d.RequestReceipt && d.Receipt == nil {
+		writeHeader(&b, "Disposition-Notification-To", d.From.Email)
+	}
+	if d.QuoteOf != "" {
+		writeHeader(&b, QuoteOfHeader, d.QuoteOf)
+	}
 	writeHeader(&b, "MIME-Version", "1.0")
 
 	// With attachments the whole message becomes multipart/mixed and the body —
@@ -344,6 +375,16 @@ func Build(d Draft) (Built, error) {
 // sanitizing it first.
 func writeBody(b *strings.Builder, d Draft) error {
 	switch {
+	case d.Receipt != nil:
+		boundary, err := newBoundary()
+		if err != nil {
+			return err
+		}
+		writeHeader(b, "Content-Type", `multipart/report; report-type=disposition-notification; boundary="`+boundary+`"`)
+		b.WriteString("\r\n")
+		writePlainPart(b, boundary, d.TextBody)
+		writePart(b, boundary, "message/disposition-notification", string(d.Receipt.Report))
+		b.WriteString("--" + boundary + "--\r\n")
 	case d.Calendar != nil:
 		method := strings.ToUpper(d.Calendar.Method)
 		if method == "" {
@@ -539,6 +580,9 @@ func writeBase64(b *strings.Builder, data []byte) {
 	}
 }
 
+// QuoteOfHeader is the stored draft's record of the original it quotes (#456).
+const QuoteOfHeader = "X-Mailroom-Quote-Of"
+
 // SendPayload returns the bytes to hand to SMTP DATA: the stored message with
 // its Bcc header removed (see Build). Removing the header — rather than never
 // writing it — is what lets the STORED copy stay complete while the TRANSMITTED
@@ -567,10 +611,10 @@ func SendPayload(raw []byte) []byte {
 		trimmed := bytes.TrimRight(line, "\r\n")
 		isContinuation := len(trimmed) > 0 && (trimmed[0] == ' ' || trimmed[0] == '\t')
 		if skipping && isContinuation {
-			continue // folded continuation of the Bcc field
+			continue // folded continuation of a removed field
 		}
 		skipping = false
-		if hasFieldName(trimmed, "bcc") {
+		if hasFieldName(trimmed, "bcc") || hasFieldName(trimmed, QuoteOfHeader) {
 			skipping = true
 			continue
 		}

@@ -231,7 +231,7 @@ func (tx *UserTx) UpdateRule(ctx context.Context, id ulid.ULID, patch RulePatch)
 // ⚠ IT DOES NOT FAN OUT PER-EMAIL ROWS FOR THE PROVENANCE IT CLEARS, AND THAT IS
 // A DECISION (#299). app.message_labels.applied_by_rule_id is ON DELETE SET NULL,
 // so deleting a rule changes `Email.labelProvenance` on every message that rule
-// ever labelled — hundreds of messages for a single rule on a real mailbox. No Email
+// ever labeled — hundreds of messages for a single rule on a real mailbox. No Email
 // rows are appended for them, for one reason that is stronger here than it is for
 // DeleteLabel's equivalent deferral:
 //
@@ -442,7 +442,7 @@ func (tx *UserTx) ApplyRuleActions(ctx context.Context, msgID, accountID, arrivi
 	// takes app.rules.priority's own DEFAULT 100, identical to an addLabel rule.
 	// At that point RulesForEval's `ORDER BY priority, id` means CREATION ORDER
 	// decides whether the guard sees the label: a hand-written suggestion rule
-	// made before the labelling rule fires first, sees an unlabelled message,
+	// made before the labeling rule fires first, sees an unlabelled message,
 	// writes its question, and the label lands a moment later — reproducing the
 	// exact defect the guard exists to prevent, on a path nobody would think to
 	// test.
@@ -484,7 +484,7 @@ func (tx *UserTx) applyRuleAction(ctx context.Context, msgID, accountID, arrivin
 		//
 		// The rule is recorded as the applier (#155). DO NOTHING on conflict keeps
 		// whatever attribution is already there, which matters on the re-ingest of
-		// a message the user had labelled by hand: their label stays theirs.
+		// a message the user had labeled by hand: their label stays theirs.
 		appliedBy, ruleID := RuleLabelSource(a.RuleID).columns()
 		_, err = tx.tx.Exec(ctx, `
 			INSERT INTO app.message_labels (user_id, message_id, label_id, applied_by, applied_by_rule_id)
@@ -686,7 +686,7 @@ func (tx *UserTx) skipInboxForNewMessage(ctx context.Context, msgID, accountID, 
 // cost a notification; it can never cost a message.
 //
 // threadID is the thread ingest just resolved for the message; a thread that
-// does not exist (or belongs to another user — RLS) is simply not muted.
+// does not exist (or belongs to another user — RLS) is not muted.
 func (tx *UserTx) DivertMutedArrival(ctx context.Context, msgID, threadID, accountID, arrivingMailboxID ulid.ULID) (bool, error) {
 	var diverted bool
 	err := tx.inSavepoint(ctx, func() error {

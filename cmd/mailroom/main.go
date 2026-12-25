@@ -105,7 +105,7 @@ import (
 // version is stamped via -ldflags "-X main.version=..." at release time; the
 // Dockerfile threads it in from the MAILROOM_VERSION build arg. The default is
 // deliberately NOT a version number: an unstamped build (CI's image job, a
-// local `docker build`) must be honestly labelled as not-a-release rather than
+// local `docker build`) must be honestly labeled as not-a-release rather than
 // claiming to be one. Go's own VCS stamping can't serve here — .dockerignore
 // excludes .git, and a commit hash isn't the tag anyway (#134).
 var version = "0.0.0-dev"
@@ -135,7 +135,7 @@ const (
 const blobPathInfo = "mailroom-blob-path-v1"
 
 // syncStopTimeout bounds how long shutdown waits for an in-flight sync pass to
-// notice the cancelled context and unwind.
+// notice the canceled context and unwind.
 const syncStopTimeout = 15 * time.Second
 
 func main() {
@@ -301,7 +301,7 @@ func run() error {
 	}
 
 	// Out of office (#50): ONE manager, shared by OutOfOffice/set and the
-	// timer job, so its per-account lock serialises a save against a timer
+	// timer job, so its per-account lock serializes a save against a timer
 	// firing for the same account. The ManageSieve dial obeys the same
 	// private-host switch as the account's IMAP and SMTP dials.
 	oof := outofoffice.NewManager(st, outofoffice.KeyCredentials{Keys: keys},
@@ -954,7 +954,7 @@ func apiRateLimitConfig(cfg *config.Config) api.RateLimitConfig {
 func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, operatorID ulid.ULID, composer *compose.Composer, searchSvc *search.Service, keys crypto.KeyProvider, registry *ml.Registry, scanner *clamd.Client, oof *outofoffice.Manager, oa oauthWiring, m *metrics.Metrics, logger *slog.Logger) (http.Handler, *api.API, error) {
 	// The run context bounds the long-lived handlers: an EventSource stream holds
 	// its HTTP request open indefinitely, so without this the graceful shutdown
-	// would wait out its whole timeout on every connected client. Cancelling ctx
+	// would wait out its whole timeout on every connected client. Canceling ctx
 	// (SIGINT/SIGTERM) closes them all.
 	opts := []api.Option{api.WithBaseContext(ctx)}
 	if composer != nil {
@@ -986,7 +986,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// MAILROOM_RATE_LIMIT_BURST). Without this call api.New's compiled default
 	// (DefaultRateLimit*) applies no matter what the operator configured (#624
 	// §3) — config.Load seeds cfg.RateLimit* with that SAME default, so wiring it
-	// here changes behaviour only when the operator actually sets the env var,
+	// here changes behavior only when the operator actually sets the env var,
 	// including setting either to 0: RateLimitConfig.Enabled() treats a
 	// non-positive rate OR burst as "disable limiting entirely" (NewRateLimiter
 	// then returns a nil *RateLimiter, and Allow on a nil limiter admits every
@@ -1025,6 +1025,14 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// believed, so the warning fires rather than being suppressed — but an
 	// operator should know that is what they have, since the cure for the noise
 	// is to name their provider's id rather than to disable the warning.
+	// Link signals that warn (#318, ADR-063). Empty is the launch posture: every
+	// signal annotates. A misspelt name stops the server rather than leaving the
+	// operator believing a protection is on.
+	linkWarn, err := api.ParseLinkWarnSignals(os.Getenv(config.EnvLinkWarnSignals))
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", config.EnvLinkWarnSignals, err)
+	}
+	opts = append(opts, api.WithLinkWarnSignals(linkWarn))
 	if ids := trustedAuthservIDs(); len(ids) > 0 {
 		opts = append(opts, api.WithTrustedAuthservIDs(ids))
 		logger.Info("sender spoofing warnings will believe Authentication-Results from these identities only",
@@ -1613,7 +1621,7 @@ func provisioningResolver(st *store.Store, operatorSubject string, logger *slog.
 		// Subject and role only — never the token, the email, or any body.
 		logger.Info("login provisioned", "subject", claims.Subject, "user_id", id.String(), "role", role)
 		if created && operatorSubjectMismatch(operatorSubject, claims.Subject) {
-			// Allowed — multi-user is legitimate, and this may simply be a second,
+			// Allowed — multi-user is legitimate, and this may be a second,
 			// genuine user — but never SILENT: if it was actually meant to be the
 			// operator logging in, a mismatched operatorSubject just split one
 			// person into two accounts, and this is the only place that can say so.
@@ -1641,7 +1649,7 @@ func operatorSubjectMismatch(operatorSubject, tokenSubject string) bool {
 }
 
 // hasGroup reports whether groups contains want. The provider's group claim is
-// the sole input to the role decision, and an absent/empty claim is simply "no
+// the sole input to the role decision, and an absent/empty claim is "no
 // privileged membership" — never an error.
 func hasGroup(groups []string, want string) bool {
 	for _, g := range groups {
@@ -1838,7 +1846,7 @@ func secureHeaders(next http.Handler, hsts bool, csp string) http.Handler {
 // webHandler serves the built web client from root when that directory exists.
 // Its absence is fine and expected before the web client ships: the route still
 // exists (so an unauthenticated browser still gets bounced through login — a
-// useful end-to-end check of the auth path) and simply 404s afterwards.
+// useful end-to-end check of the auth path) and 404s afterwards.
 //
 // The files are served through noDirFS, so a directory with no index.html is a
 // 404 rather than an auto-generated listing of the build output.
@@ -2126,6 +2134,12 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 		runnerOpts = append(runnerOpts,
 			syncrunner.WithPushNotifier(syncrunner.NewStorePushNotifier(st, sender, logger)))
 	}
+	// A scanner outage is the scanner's condition, not an account's (#403): the
+	// runner waits (bounded) for it before the first pass and wakes paused
+	// accounts the moment it answers PING again. Ingest stays fail-closed.
+	if scanner != nil {
+		runnerOpts = append(runnerOpts, syncrunner.WithScanner(scanner, syncrunner.DefaultScannerStartupWait))
+	}
 	runner := syncrunner.New(syncrunner.NewStoreLister(st), engine, resolver.Prepare, runnerOpts...)
 
 	// A USER'S ACTION REACHES THE PROVIDER IN SECONDS, NOT AT THE NEXT POLL
@@ -2136,7 +2150,7 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	//
 	// Installed HERE rather than at api.New because the handler is built before
 	// the runner exists. The closure captures the PROCESS context on purpose:
-	// a drain must not be cancelled when the HTTP response is written.
+	// a drain must not be canceled when the HTTP response is written.
 	if apiSvc != nil {
 		apiSvc.SetWritebackNudge(func(userID ulid.ULID) { runner.NudgeWriteback(ctx, userID) })
 		// A check the person asks for (#251): same process context, for the

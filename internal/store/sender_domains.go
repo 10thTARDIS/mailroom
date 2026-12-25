@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"sort"
 )
 
 // The domain sets behind the sender warnings (#397, spec §11).
@@ -16,28 +17,21 @@ import (
 //   - **Which domains do I correspond with?** A domain that RENDERS like one of
 //     those, and is not it, is imitating a relationship the user has.
 //
-// ⚠ "CORRESPOND WITH" MEANS "HAS WRITTEN TO ME", AND THAT IS A CONCESSION TO
-// THE DATA. app.contact_addresses carries `outbound_count` as well, and its own
-// schema comment argues that mail the user SENT "is the signal that actually
-// means correspondence" — which is true, and which is 0 on all 343 addresses of
-// the mailbox this was measured against, because that mailbox sends no mail.
-// Keying on it would define zero known domains and make the whole feature a
-// mechanism that cannot fire, which this project has shipped before and now
-// checks for. The weaker definition is used deliberately.
+// ⚠ "KNOWN" IS #320's DEFINITION, THE SAME ONE LINKS USE (LinkKnownDomains):
+// the user's own domains, domains they have WRITTEN TO, and domains of contacts
+// they have SAVED. It is NOT "every domain that sent me mail": every inbound
+// From becomes a contact on arrival, so that definition contains the very
+// lookalike that mailed the user, and the warning gets pointed at the wrong
+// party (#411).
 
-// SenderDomains is the user's own domains and the domains they have received
-// mail from.
+// SenderDomains is the user's own domains and the domains they know.
 type SenderDomains struct {
 	// Own comes from app.identities: a fixed identity's domain, and a
 	// domain_wildcard's whole domain.
 	Own []string
-	// Corresponded is every distinct domain in app.contact_addresses.
-	//
-	// ⚠ ITS SIZE IS UNBOUNDED IN PRINCIPLE and small in practice (a few hundred on the
-	// corpus this was built against). It is read once per Email/get that asks
-	// for the property, not once per message; if a mailbox ever makes that read
-	// expensive, the fix is a materialised set rather than a per-message query.
-	Corresponded []string
+	// Known is LinkKnownDomains less the own domains: written to or saved,
+	// never merely "sent me mail". Sorted, so a caller's output is stable.
+	Known []string
 }
 
 // ownDomainsSQL is THE definition of "the user's own domains": a fixed
@@ -74,32 +68,27 @@ func (tx *UserTx) ownIdentityDomains(ctx context.Context) (map[string]bool, erro
 	return out, rows.Err()
 }
 
-// SenderDomainsFor reads both sets in one round trip.
+// SenderDomainsFor reads both sets. The known set is LinkKnownDomains itself
+// (one definition for links and senders, #320), so the two cannot drift.
 func (tx *UserTx) SenderDomainsFor(ctx context.Context) (SenderDomains, error) {
 	var out SenderDomains
-	rows, err := tx.tx.Query(ctx, ownDomainsSQL+`
-		UNION
-		SELECT 'corresponded', lower(split_part(address::text, '@', 2))
-		  FROM app.contact_addresses
-		 WHERE user_id = $1`,
-		tx.userID.String())
+	own, err := tx.ownIdentityDomains(ctx)
 	if err != nil {
-		return out, fmt.Errorf("store: sender domains: %w", err)
+		return out, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var kind, domain string
-		if err := rows.Scan(&kind, &domain); err != nil {
-			return out, fmt.Errorf("store: sender domain row: %w", err)
-		}
-		if domain == "" {
-			continue
-		}
-		if kind == "own" {
-			out.Own = append(out.Own, domain)
-		} else {
-			out.Corresponded = append(out.Corresponded, domain)
+	known, err := tx.LinkKnownDomains(ctx)
+	if err != nil {
+		return out, err
+	}
+	for d := range own {
+		out.Own = append(out.Own, d)
+	}
+	for _, d := range known {
+		if !own[d] {
+			out.Known = append(out.Known, d)
 		}
 	}
-	return out, rows.Err()
+	sort.Strings(out.Own)
+	sort.Strings(out.Known)
+	return out, nil
 }

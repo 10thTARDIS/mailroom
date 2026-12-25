@@ -11,7 +11,7 @@
 //     place in any zone — is shown AS WRITTEN with the zone it was written in
 //     named, and never converted: there is nothing to convert from, and showing
 //     it in the reader's zone would be stating a fact nobody knows.
-//   * STATE. Cancelled beats everything; then "there is a newer version";
+//   * STATE. Canceled beats everything; then "there is a newer version";
 //     then "this updates an earlier one". One line, the most important one.
 
 import type {
@@ -113,7 +113,7 @@ const ORDINAL: Record<string, MessageKey> = {
 };
 
 // 4 Jan 2026 is a Sunday: day-of-week names come from Intl, so they are in the
-// reader's language without a catalogue of our own.
+// reader's language without a catalog of our own.
 const DAY_INDEX: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 function dayName(code: string, opts: FormatOptions): string {
   const i = DAY_INDEX[code];
@@ -210,7 +210,7 @@ export function responseText(inv: CalendarInvite): string | null {
         ? "invite.you.TENTATIVE"
         : "invite.you.DECLINED";
   const said = t(key);
-  // An answer to an EARLIER version: the organiser has changed something
+  // An answer to an EARLIER version: the organizer has changed something
   // since, and the honest card says so rather than claiming the answer stands.
   if (r.sequence < (inv.sequence ?? 0)) return t("invite.you.earlier", { answer: said });
   return said;
