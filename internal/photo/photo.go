@@ -125,11 +125,16 @@ func Clean(ctx context.Context, who string, raw []byte) (out []byte, err error) 
 			most = maxHeavy
 		}
 	case bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")):
+		// The header comes first in a PNG, but the decoder takes one after other
+		// chunks, where the check below would not find its bits.
+		if len(raw) < 25 || string(raw[12:16]) != "IHDR" {
+			return nil, ErrNotPhoto
+		}
 		config = func() (image.Config, error) { return png.DecodeConfig(r()) }
 		decode = func() (image.Image, error) { return png.Decode(r()) }
 		// The bits a color, from the header and not from the color model: a gray
 		// picture with a transparent shade is decoded as one with colors.
-		if len(raw) > 24 && raw[24] == 16 {
+		if raw[24] == 16 {
 			most = maxHeavy
 		}
 	case bytes.HasPrefix(raw, []byte("GIF87a")), bytes.HasPrefix(raw, []byte("GIF89a")):

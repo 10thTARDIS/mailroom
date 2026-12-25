@@ -182,8 +182,27 @@ func bombOf(w, h uint32, depth, kind byte) []byte {
 	return out
 }
 
+// late puts a chunk before the header of a PNG.
+func late(raw []byte) []byte {
+	body := []byte("teXtx")
+	out := binary.BigEndian.AppendUint32(append([]byte{}, raw[:8]...), 1)
+	out = binary.BigEndian.AppendUint32(append(out, body...), crc32.ChecksumIEEE(body))
+	return append(out, raw[8:]...)
+}
+
 func TestCleanRefuses(t *testing.T) {
 	good := asJPEG(t, corners(60, 60))
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewNRGBA64(image.Rect(0, 0, 9, 9))); err != nil {
+		t.Fatal(err)
+	}
+	whole := b.Bytes()
+	if _, err := Clean(t.Context(), "ada", whole); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := png.Decode(bytes.NewReader(late(whole))); err != nil {
+		t.Fatalf("the decoder refuses a late header itself: %v", err)
+	}
 	for name, c := range map[string]struct {
 		raw  []byte
 		want error
@@ -202,6 +221,7 @@ func TestCleanRefuses(t *testing.T) {
 		"16 bits":        {bombOf(4000, 3001, 16, 6), ErrTooLarge},
 		"16 bits, gray":  {bombOf(4000, 3001, 16, 0), ErrTooLarge},
 		"no size":        {bomb(0, 5), ErrNotPhoto},
+		"a late header":  {late(whole), ErrNotPhoto},
 	} {
 		if out, err := Clean(t.Context(), "ada", c.raw); !errors.Is(err, c.want) || out != nil {
 			t.Errorf("%s: %d bytes, %v, want %v", name, len(out), err, c.want)
