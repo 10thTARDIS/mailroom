@@ -132,6 +132,8 @@ type UserTx struct {
 	// moved, flushed as Mailbox change rows just before commit (mailbox_counts.go,
 	// ADR-052). Nil until the first note.
 	counts *mailboxCountNotes
+	// groupsNoted: contact groups may have changed (contact_groups.go).
+	groupsNoted bool
 }
 
 // UserID returns the identity this transaction is scoped to.
@@ -163,6 +165,9 @@ func (s *Store) UserTx(ctx context.Context, userID ulid.ULID, fn func(tx *UserTx
 		}
 		// The Mailbox count rows go in the SAME transaction as the mutations that
 		// noted them (the load-bearing invariant), and only when fn succeeded.
+		if err := utx.settleGroups(ctx); err != nil {
+			return err
+		}
 		return utx.flushMailboxCounts(ctx)
 	})
 }

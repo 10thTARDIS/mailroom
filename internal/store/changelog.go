@@ -26,9 +26,12 @@ const (
 	// ObjectAddressBookAccount is a server the user signs in to for contacts
 	// (#339, app.address_book_accounts), as of migration 00125.
 	ObjectAddressBookAccount ObjectType = "AddressBookAccount"
-	ObjectLabel              ObjectType = "Label"
-	ObjectRule               ObjectType = "Rule"
-	ObjectKey                ObjectType = "Key"
+	// ObjectContactGroup is a named list of contacts (#342, app.contact_groups), as
+	// of migration 00128.
+	ObjectContactGroup ObjectType = "ContactGroup"
+	ObjectLabel        ObjectType = "Label"
+	ObjectRule         ObjectType = "Rule"
+	ObjectKey          ObjectType = "Key"
 	// ObjectAccount is the user's mail account (app.accounts). It became a
 	// JMAP-visible object with in-UI account management (mailroom#98/#45): the
 	// urn:mailroom:accounts extension's Account/set appends its change_log rows.

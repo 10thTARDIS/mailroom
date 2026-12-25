@@ -365,6 +365,17 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 		if err != nil {
 			return err
 		}
+		if had.State == store.CardGroup && (now.Unreadable != "" || now.Person.IsGroup) {
+			// In place, so that a group that was renamed there stays the same group.
+			if now.Unreadable != "" {
+				return tx.KeepUnreadableCard(ctx, id, c.ETag)
+			}
+			ch, err := s.version(had, old, now)
+			if err != nil {
+				return err
+			}
+			return tx.ChangeGroupCard(ctx, ch)
+		}
 		if had.State != store.CardLinked {
 			// Linked to nothing, so nothing is lost by deciding afresh.
 			if err := s.grow(old.Raw, c.Raw); err != nil {
@@ -397,15 +408,10 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 // storeVersion stores now over old, which is had opened, and brings the contact
 // in line with it.
 func (s *syncRun) storeVersion(ctx context.Context, tx *store.UserTx, had store.StoredCard, old, now ReadCard) error {
-	if err := s.grow(old.Raw, now.Raw); err != nil {
-		return err
-	}
-	ct, err := SealCard(s.master, s.userID, had.ID, now.Raw)
+	ch, err := s.version(had, old, now)
 	if err != nil {
 		return err
 	}
-	ch := store.CardChange{Card: had, UID: now.UID(), ETag: now.ETag, RawCT: ct, ReadOnly: now.ReadOnly,
-		OldName: old.Name, Name: now.Name, OldAddresses: old.Addresses, Details: now.Details}
 	known, err := tx.MatchAddressBook(ctx, s.book.ID, now.Addresses)
 	if err != nil {
 		return err
@@ -417,4 +423,14 @@ func (s *syncRun) storeVersion(ctx context.Context, tx *store.UserTx, had store.
 	}
 	_, err = tx.ChangeCard(ctx, ch)
 	return err
+}
+
+// version is now as the change of had that it is, without the addresses.
+func (s *syncRun) version(had store.StoredCard, old, now ReadCard) (store.CardChange, error) {
+	if err := s.grow(old.Raw, now.Raw); err != nil {
+		return store.CardChange{}, err
+	}
+	ct, err := SealCard(s.master, s.userID, had.ID, now.Raw)
+	return store.CardChange{Card: had, UID: now.UID(), ETag: now.ETag, RawCT: ct, ReadOnly: now.ReadOnly,
+		OldName: old.Name, Name: now.Name, OldAddresses: old.Addresses, Details: now.Details, Groups: now.Groups}, err
 }

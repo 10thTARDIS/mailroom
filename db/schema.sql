@@ -221,7 +221,8 @@ CREATE TYPE app.object_type      AS ENUM ('Email', 'Mailbox', 'Thread',
                                           'Area', 'DeskPreferences',
                                           'ClientPreferences', 'SetupRun',
                                           'OutOfOffice', 'ServerFilters',
-                                          'AddressBook', 'AddressBookAccount');
+                                          'AddressBook', 'AddressBookAccount',
+                                          'ContactGroup');
 -- The Gmail-style category tabs (migration 00028, #219). A closed vocabulary:
 -- a tab is only useful if something can decide it and the decider is code, so a
 -- sixth tab needs a release regardless of how it is stored.
@@ -5803,6 +5804,8 @@ CREATE TABLE app.address_book_cards (
   updated_at    timestamptz NOT NULL DEFAULT now(),
   -- the contact it was linked to until removed_at, for putting it back.
   removed_from  app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
+  -- the UID for comparing, as vcard.MemberKey has it.
+  member_key    text NOT NULL GENERATED ALWAYS AS (regexp_replace(lower(btrim(uid)), '^urn:uuid:', '')) STORED,
   UNIQUE (user_id, book_id, href),
   CONSTRAINT address_book_cards_removed CHECK ((state = 'removed') = (removed_at IS NOT NULL)),
   -- one way only: a hard-deleted contact leaves its card 'linked' to nothing.
@@ -5811,6 +5814,8 @@ CREATE TABLE app.address_book_cards (
 CREATE INDEX address_book_cards_by_contact ON app.address_book_cards (user_id, contact_id)
   WHERE contact_id IS NOT NULL;
 CREATE INDEX address_book_cards_by_uid ON app.address_book_cards (user_id, book_id, uid);
+CREATE INDEX address_book_cards_by_member_key ON app.address_book_cards (user_id, book_id, member_key)
+  WHERE state = 'linked';
 ALTER TABLE app.address_book_cards ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.address_book_cards FORCE ROW LEVEL SECURITY;
 CREATE POLICY address_book_cards_isolation ON app.address_book_cards
@@ -5855,4 +5860,72 @@ CREATE INDEX contact_details_by_card ON app.contact_details (user_id, card_id)
   WHERE card_id IS NOT NULL;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   app.address_book_accounts, app.address_books, app.address_book_cards, app.contact_intents
+TO mailroom_app;
+
+-- CONTACT GROUPS (migration 00128, #342, ADR-071). One group for each name,
+-- wherever it is kept. Who is in one is worked out when it is read: from the
+-- cards that keep it (places, and the UIDs a group's own card lists) and from
+-- those the user put in it in Mailroom. shown is a digest of what clients were
+-- last told. made_here: it stays when no address book has it.
+CREATE TABLE app.contact_groups (
+  id          app.ulid PRIMARY KEY,
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  name        text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  name_key    text NOT NULL CHECK (name_key <> ''),
+  made_here   boolean NOT NULL DEFAULT false,
+  shown       text NOT NULL DEFAULT '',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, name_key)
+);
+ALTER TABLE app.contact_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_groups FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_groups_isolation ON app.contact_groups
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.contact_group_places (
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  group_id    app.ulid NOT NULL REFERENCES app.contact_groups(id) ON DELETE CASCADE,
+  card_id     app.ulid NOT NULL REFERENCES app.address_book_cards(id) ON DELETE CASCADE,
+  by_category boolean NOT NULL,
+  PRIMARY KEY (user_id, group_id, card_id)
+);
+CREATE INDEX contact_group_places_by_card ON app.contact_group_places (user_id, card_id);
+ALTER TABLE app.contact_group_places ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_group_places FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_group_places_isolation ON app.contact_group_places
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.contact_group_uids (
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  card_id     app.ulid NOT NULL REFERENCES app.address_book_cards(id) ON DELETE CASCADE,
+  uid         text NOT NULL CHECK (octet_length(uid) BETWEEN 1 AND 500),
+  PRIMARY KEY (user_id, card_id, uid)
+);
+ALTER TABLE app.contact_group_uids ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_group_uids FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_group_uids_isolation ON app.contact_group_uids
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.contact_group_members (
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  group_id    app.ulid NOT NULL REFERENCES app.contact_groups(id) ON DELETE CASCADE,
+  contact_id  app.ulid NOT NULL REFERENCES app.contacts(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, group_id, contact_id)
+);
+CREATE INDEX contact_group_members_by_contact ON app.contact_group_members (user_id, contact_id);
+ALTER TABLE app.contact_group_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_group_members FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_group_members_isolation ON app.contact_group_members
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  app.contact_groups, app.contact_group_places, app.contact_group_uids, app.contact_group_members
 TO mailroom_app;

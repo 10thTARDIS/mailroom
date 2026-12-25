@@ -240,6 +240,7 @@ func (tx *UserTx) DeleteOwnAddressContact(ctx context.Context, addressID ulid.UL
 		}
 		return false, nil
 	}
+	tx.noteGroups()
 	if _, err := tx.tx.Exec(ctx, `
 		DELETE FROM app.contacts WHERE user_id = $1 AND id = $2`,
 		tx.userID.String(), cid.String()); err != nil {

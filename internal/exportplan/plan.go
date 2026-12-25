@@ -419,6 +419,13 @@ var plan = map[string]Entry{
 	"address_book_cards": {Dropped, "",
 		"copies of entries whose original is in the user's own address book; the contacts and " +
 			"details made from them are in contacts.json"},
+	"contact_groups": {Exported, "contacts.json (each contact's groups)",
+		"a group with nobody in it is not carried"},
+	"contact_group_members": {Exported, "contacts.json (each contact's groups)", ""},
+	"contact_group_places": {Dropped, "",
+		"which address book cards keep a group; syncing the address book finds them again"},
+	"contact_group_uids": {Dropped, "",
+		"what a group's card in an address book lists; syncing the address book reads it again"},
 	"contact_intents": {Dropped, "",
 		"edits on their way to this instance's address books; the contact in contacts.json " +
 			"already shows them"},
