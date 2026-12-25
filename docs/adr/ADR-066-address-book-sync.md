@@ -1,6 +1,6 @@
 # ADR-066: Address book sync (CardDAV): matching, conflicts, deletion, and what goes out
 
-- **Status:** Proposed (2026-12-24). Questions Q151–Q154 are with the maintainer; nothing in v2.3.0 is built until they are answered.
+- **Status:** Proposed (2026-12-24). Q151–Q153 are answered; Q154 is with the maintainer again, as Q155, with more about RFC 9610. Nothing in v2.3.0 is built until it is answered.
 - **Issue:** #337 (parent #6)
 - **Amends (once accepted):** spec §4a (address-book edits are intents too), §9 (threat-model table) and §10a (what `go-webdav` gives us); feature matrix §7; the acceptance criterion of #341 (section 8).
 - **Builds on:** ADR-041 (saved contacts, merge by tombstone), ADR-040 (contact keys), spec §3's rule that third-party protocol code sits behind our own interfaces, `internal/egress`.
@@ -146,7 +146,7 @@ Both vCard 3.0 and 4.0 are read. A card is written in the version it came in; a 
 
 Revision 2 adds `details` and `cards` (book, state, read-only or not) to Contact, `create` in `Contact/set`, and an `AddressBook` object. It is additive, so revision 1 clients keep working.
 
-JMAP for Contacts (RFC 9610) is not adopted now. Its ContactCard is a *card*. Mailroom's Contact is a *correspondent*: learned addresses, the alias they reached the user at, VIP, block, keys, merge and separate. All of that would be vendor properties on someone else's type, every field would need a JSContact mapping, and it would become part of the stable API before a client has asked for it. Nothing here prevents it: the raw card is kept, so an RFC 9610 view can be added next to this one.
+JMAP for Contacts (RFC 9610) is not adopted now. Its ContactCard is a *card*. Mailroom's Contact is a *correspondent*: learned addresses, the alias they reached the user at, VIP, block, merge and separate, and whether a key has been verified. The standard has none of these; its card format does have a field for the keys themselves (`cryptoKeys`, RFC 9553). The rest would be vendor properties on someone else's type, every field would need a JSContact mapping, and it would become part of the stable API before a client has asked for it. Nothing here prevents it: the raw card is kept, so an RFC 9610 view can be added next to this one.
 
 ## Wording
 
@@ -179,11 +179,11 @@ Actions: **Add to address book**, **Delete from address book**, **Put back**, **
 
 ## Decisions recorded
 
-Open. Recommendations are in the sections named.
+Q151–Q153 were answered on 2026-12-24, each as recommended.
 
 | Question | Answer |
 |---|---|
-| Q151: how does a card find its contact? (section 2) | |
-| Q152: what does deleting a card on the server do? (section 4) | |
-| Q153: what does Mailroom send to the address book? (section 5) | |
-| Q154: extend our contacts API, or adopt RFC 9610? (section 10) | |
+| Q151: how does a card find its contact? (section 2) | By address only, and ask before merging. |
+| Q152: what does deleting a card on the server do? (section 4) | Remove the details that came from the card, and keep what is Mailroom's own. |
+| Q153: what does Mailroom send to the address book? (section 5) | Only people the user adds. |
+| Q154, asked again as Q155: extend our contacts API, or adopt RFC 9610? (section 10) | Open. |
