@@ -240,6 +240,23 @@
                       "isDeleting"
                     ]
                   }
+                },
+                "photo": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "blobId": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "photoIsLink": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -297,6 +314,9 @@
               },
               "inGroup": {
                 "type": "string"
+              },
+              "hasPhoto": {
+                "type": "boolean"
               }
             }
           },
@@ -545,6 +565,12 @@
                       "kind"
                     ]
                   }
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             }
@@ -2451,6 +2477,12 @@
                     "removes"
                   ],
                   "additionalProperties": true
+                },
+                "photo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [

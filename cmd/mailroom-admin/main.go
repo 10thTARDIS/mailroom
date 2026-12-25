@@ -192,6 +192,8 @@
 //	backfill-attachments --user [--apply]   (mailroom#396 attachment rows)
 //	backfill-recipients [--apply] [--user U] [--batch N]   (ADR-055: fill the searchable
 //	                   To/Cc/Bcc and List-Id columns for older mail. Report-only by DEFAULT.)
+//	backfill-from-verified [--apply] [--user U] [--batch N]   (#343: record for older mail
+//	                   whether its sender was vouched for. Report-only by DEFAULT.)
 //	quarantine         --user U [--release msgID:part] [--revoke msgID:part] [--batch N]
 //	                   (ADR-027 §8: what the download gate refuses, and the two
 //	                   decisions that change it. Read-only with neither flag.)
@@ -507,6 +509,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"attachment-text-report":       runAttachmentTextReport,
 	"backfill-attachments":         runBackfillAttachments,
 	"backfill-recipients":          runBackfillRecipients,
+	"backfill-from-verified":       runBackfillFromVerified,
 	"quarantine":                   runQuarantine,
 	"thread-report":                runThreadReport,
 	"delete-user":                  runDeleteUser,

@@ -64,7 +64,8 @@ export type PrefsField =
   | "messageOpens"
   | "paneSplitPct"
   | "textSize"
-  | "rowLayout";
+  | "rowLayout"
+  | "rowPhotos";
 
 export type PrefsPatch = Partial<Pick<ClientPreferences, PrefsField>>;
 

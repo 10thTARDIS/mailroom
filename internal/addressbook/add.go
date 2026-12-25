@@ -38,7 +38,7 @@ func (s *syncRun) sendNew(ctx context.Context) error {
 
 func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 	var sent *store.Contact
-	var raw []byte
+	var raw, pic []byte
 	var back, group *ulid.ULID
 	name := ""
 	if err := s.locked(ctx, func(tx *store.UserTx) error {
@@ -72,6 +72,17 @@ func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 			return tx.EndNewCard(ctx, n, store.EditCantHold)
 		}
 		sent = c
+		if pic, err = ownPhoto(ctx, tx, s.master, s.userID, c.ID, ""); err != nil || pic == nil {
+			return err
+		}
+		// Without it when it doesn't fit: the photo stays in Mailroom.
+		if card, err := vcard.Parse(raw); err != nil {
+			return err
+		} else if with, err := card.EditPhoto(pic, time.Now()); err == nil {
+			raw = with
+		} else {
+			pic = nil
+		}
 		return nil
 	}); err != nil {
 		return err
@@ -88,7 +99,7 @@ func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 		return s.addedGroup(ctx, id, *group, card)
 	}
 	if err == nil {
-		return s.added(ctx, id, card, *sent, name)
+		return s.added(ctx, id, card, *sent, name, pic)
 	}
 	return s.notAdded(ctx, id, err)
 }
@@ -154,8 +165,11 @@ func cardOf(uid ulid.ULID, c store.Contact, addresses []string) (name string, ra
 }
 
 // added links the card the server has now to its contact.
-func (s *syncRun) added(ctx context.Context, id ulid.ULID, card carddav.Card, sent store.Contact, name string) error {
-	read := Read(card)
+func (s *syncRun) added(ctx context.Context, id ulid.ULID, card carddav.Card, sent store.Contact, name string, pic []byte) error {
+	read, err := Read(card).withPicture(ctx, s.userID)
+	if err != nil {
+		return err
+	}
 	return s.locked(ctx, func(tx *store.UserTx) error {
 		n, c, found, err := tx.NewCardRequest(ctx, s.book.ID, id)
 		if err != nil || !found {
@@ -193,6 +207,20 @@ func (s *syncRun) added(ctx context.Context, id ulid.ULID, card carddav.Card, se
 		s.r.Sent++
 		if err := tx.CatchUpCard(ctx, s.book.ID, row.ID, name, sent.Details, *c); err != nil {
 			return err
+		}
+		// Another photo was chosen meanwhile, or this one was removed.
+		chosen, err := ownPhoto(ctx, tx, s.master, s.userID, c.ID, "")
+		if err != nil {
+			return err
+		}
+		if photoDigest(chosen) != photoDigest(pic) {
+			if err := tx.QueuePhotoEdit(ctx, s.book.ID, row.ID, c.ID, photoDigest(chosen)); err != nil {
+				return err
+			}
+		} else if chosen != nil {
+			if err := tx.SettleContactPhoto(ctx, c.ID, false); err != nil {
+				return err
+			}
 		}
 		return tx.PlaceGroupsOf(ctx, c.ID, s.book.ID)
 	})

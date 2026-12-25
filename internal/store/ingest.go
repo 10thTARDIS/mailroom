@@ -192,6 +192,8 @@ type MessageRow struct {
 	ListUnsubscribe string
 	RecipientCount  int
 	AuthFail        bool
+	// FromVerified: the From domain was vouched for as the message arrived (#343).
+	FromVerified bool
 
 	// The rest of kind.Facts (migration 00027, #156): see function_signals.go
 	// for the shape and the NULL-semantics decision. Populated by
@@ -321,12 +323,12 @@ func (tx *UserTx) InsertMessage(ctx context.Context, m MessageRow) error {
 			list_id, list_unsubscribe, recipient_count, auth_fail, dedup_hash,
 			list_unsubscribe_post, auto_submitted, precedence, feedback_id, dkim_domains, return_path,
 			classified_tab, classifier_version, flagged_at,
-			rcpt_to, rcpt_cc, rcpt_bcc, rcpt_to_sort, list_id_key)
+			rcpt_to, rcpt_cc, rcpt_bcc, rcpt_to_sort, list_id_key, from_verified)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
 		        $22::app.ulid,$23,$24::app.ulid,$25,$26,$27,$28,$29,
 		        $30,$31,$32,$33,$34::text[],$35,
 		        NULLIF($36,'')::app.category_tab,$37,$38,
-		        $39,$40,$41,$42,$43)`,
+		        $39,$40,$41,$42,$43,$44)`,
 		m.ID.String(), tx.userID.String(), m.ContentHash, m.ThreadID.String(),
 		m.Subject, m.Snippet, m.FromName, nullStr(m.FromAddress), m.SentAt, m.ReceivedAt,
 		m.SizeBytes, m.HasAttachments,
@@ -338,7 +340,7 @@ func (tx *UserTx) InsertMessage(ctx context.Context, m MessageRow) error {
 		nullStr(m.ListUnsubscribePost), nullStr(m.AutoSubmitted), nullStr(m.Precedence),
 		nullStr(m.FeedbackID), nullStrSlice(m.DKIMDomains), nullStr(m.ReturnPath),
 		m.ClassifiedTab, nullInt(m.ClassifierVersion), flaggedAt,
-		rcpt.To, rcpt.Cc, rcpt.Bcc, rcpt.ToSort, rcpt.ListIDKey,
+		rcpt.To, rcpt.Cc, rcpt.Bcc, rcpt.ToSort, rcpt.ListIDKey, m.FromVerified,
 	); err != nil {
 		return fmt.Errorf("store: insert message: %w", err)
 	}

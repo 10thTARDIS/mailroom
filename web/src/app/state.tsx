@@ -37,6 +37,8 @@ import { viewForRoute, viewRoute } from "../core/routes";
 import { navigate, useListRoute, useRoute } from "./routing";
 import { SESSION_URL, redirectToLogin } from "./auth";
 import { offlineMirror } from "./offline";
+import { loadRowPhotos } from "./prefs";
+import { connectRowPhotos, refreshRowPhotos, setRowPhotos } from "./rowPhotos";
 
 export interface Toast {
   id: number;
@@ -279,6 +281,13 @@ export function AppProvider({ children }: { children: ReactNode }): JSX.Element 
     void core.sync.loadView(view);
   }, [core, view, route]);
 
+  // Contact photos in the message list, when that is on (rowPhotos.ts).
+  useEffect(() => {
+    connectRowPhotos(() => core.client.contactPhotos());
+    setRowPhotos(loadRowPhotos());
+    return () => connectRowPhotos(null);
+  }, [core]);
+
   // Coming back to the tab (or back online) syncs immediately rather than
   // waiting out the poll interval, and flushes anything the queue is holding.
   useEffect(() => {
@@ -287,6 +296,7 @@ export function AppProvider({ children }: { children: ReactNode }): JSX.Element 
       // In that order: after an offline load the poll is what reconnects, and
       // a queued action cannot be sent before there is a session.
       void core.sync.poll().then(() => core.actions.drain());
+      refreshRowPhotos();
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);

@@ -149,7 +149,7 @@ func FirstSync(ctx context.Context, st *store.Store, userID ulid.ULID, server Bo
 	var addresses []string
 	if err := readBook(ctx, st, userID, server, book, &r, func(c ReadCard) error {
 		addresses = append(addresses, c.Addresses...)
-		c.Raw = nil // thousands of cards, some with photos
+		c.Raw, c.photoData = nil, nil // thousands of cards, some with photos
 		cards = append(cards, c)
 		return nil
 	}); err != nil {

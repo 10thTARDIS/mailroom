@@ -28,6 +28,7 @@ describe("changedControls", () => {
       density: "cozy",
       textSize: "m",
       rowLayout: "oneLine",
+      rowPhotos: false,
       messageOpens: "beside",
       splitPct: 58,
     });
@@ -83,10 +84,11 @@ describe("changedControls", () => {
         density: "compact",
         textSize: "xl",
         rowLayout: "multiLine",
+        rowPhotos: true,
         messageOpens: "focused",
         splitPct: 30,
       }),
-    ).toEqual(["theme", "density", "textSize", "rowLayout", "messageOpens", "split"]);
+    ).toEqual(["theme", "density", "textSize", "rowLayout", "rowPhotos", "messageOpens", "split"]);
   });
 
   it("isChanged answers per control and agrees with the list", () => {

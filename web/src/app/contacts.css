@@ -372,3 +372,54 @@ a.contact-detail-value { color: var(--accent); }
 .contacts-choosing > p { margin: 0 0 8px; }
 .contacts-many p { margin: 0 0 10px; overflow-wrap: anywhere; }
 .contacts-many legend { overflow-wrap: anywhere; text-transform: none; letter-spacing: normal; font-size: 1rem; font-weight: 600; color: var(--fg); }
+
+/* ---- photos (#343) ------------------------------------------------------ */
+
+.contact-photo {
+  flex: none;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--bg-hover);
+}
+.contact-photo.is-row { width: 1.4286rem; height: 1.4286rem; margin-right: 6px; vertical-align: middle; }
+/* No taller than the line, so a row with a photo is as high as the others. */
+.desk-sender > .contact-photo.is-row { margin: -2px 0; }
+/* The dot of an unread message comes first, as in the message list. */
+.desk-row.is-unread .desk-sender:has(> .contact-photo)::before {
+  content: "";
+  flex: none;
+  width: 0.5714rem;
+  height: 0.5714rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.desk-row.is-unread .contact-photo + .desk-sender-name::before { display: none; }
+.contact-photo.is-list { width: 2.5714rem; height: 2.5714rem; }
+.contact-photo.is-card { width: 2.8571rem; height: 2.8571rem; align-self: center; }
+.contact-photo.is-page { width: 6.8571rem; height: 6.8571rem; border-radius: var(--radius); }
+.contact-photo.is-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+/* The photo beside the lines of a row, however many there are. */
+.contacts-row.has-photo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+}
+.contacts-row.has-photo > * { grid-column: 2; }
+.contacts-row.has-photo > .contact-photo { grid-column: 1; grid-row: 1 / span 3; align-self: center; }
+
+.contact-photo-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 8px 0;
+}
+.contact-photo-side { flex: 1 1 14rem; min-width: 0; }

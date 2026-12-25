@@ -154,8 +154,7 @@ func (tx *UserTx) ReadLostEdit(ctx context.Context, id ulid.ULID) (LostEdit, err
 	return e, nil
 }
 
-// DropLostEdit takes one off the list: it is applied again, or the user is done
-// with it.
+// DropLostEdit takes one off the list: it is applied again.
 func (tx *UserTx) DropLostEdit(ctx context.Context, id ulid.ULID) error {
 	tag, err := tx.tx.Exec(ctx, `DELETE FROM app.contact_intents WHERE user_id = $1 AND id = $2 AND state = 'dead'`, tx.userID.String(), id.String())
 	if err != nil {
@@ -165,6 +164,14 @@ func (tx *UserTx) DropLostEdit(ctx context.Context, id ulid.ULID) error {
 		return ErrNoLostEdit
 	}
 	return nil
+}
+
+// DismissLostEdit is the user's "let it go".
+func (tx *UserTx) DismissLostEdit(ctx context.Context, id ulid.ULID) error {
+	if err := tx.DropLostEdit(ctx, id); err != nil {
+		return err
+	}
+	return tx.forgetLostPhotos(ctx)
 }
 
 // ApplyEditAgain brings the contact in line with patch, and queues fields for the

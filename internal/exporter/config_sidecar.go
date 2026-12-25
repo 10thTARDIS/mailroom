@@ -4,6 +4,7 @@ package exporter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -293,6 +294,8 @@ type sidecarContact struct {
 	Details  []sidecarContactDetail `json:"details,omitempty"`
 	// Groups are the names of the groups they are in (#342).
 	Groups []string `json:"groups,omitempty"`
+	// Photo is the one they show, a JPEG in base64 (#343).
+	Photo []byte `json:"photo,omitempty"`
 }
 
 type sidecarContactDetail struct {
@@ -346,6 +349,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		trusted     []string
 		contacts    []store.Contact
 		groups      []store.ContactGroup
+		photos      = map[ulid.ULID][]byte{}
 		keys        map[string][]store.ExportContactKey
 		subs        []store.ExportSubmission
 		identAddr   map[string]string
@@ -422,6 +426,21 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		}
 		if groups, e = tx.ContactGroups(ctx); e != nil {
 			return e
+		}
+		for _, c := range contacts {
+			if c.Photo == nil {
+				continue
+			}
+			ct, _, e := tx.ReadPhoto(ctx, c.Photo.ID)
+			if e != nil {
+				return e
+			}
+			if opt.OpenPhoto == nil {
+				return errors.New("a contact has a photo, and nothing to open it with was given")
+			}
+			if photos[c.ID], e = opt.OpenPhoto(c.Photo.ID, ct); e != nil {
+				return fmt.Errorf("the photo of a contact: %w", e)
+			}
 		}
 		raw, e := tx.ExportContactKeys(ctx)
 		if e != nil {
@@ -668,7 +687,7 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		}
 	}
 	for _, c := range contacts {
-		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked, Notes: c.Notes, Groups: groupsOf[c.ID]}
+		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked, Notes: c.Notes, Groups: groupsOf[c.ID], Photo: photos[c.ID]}
 		if c.SavedAt != nil {
 			e.SavedAt = c.SavedAt.UTC().Format(rfc3339)
 		}

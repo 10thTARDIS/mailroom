@@ -31,6 +31,7 @@ import type { MessageKey } from "../../i18n";
 import type { ContactsApi } from "./api";
 import { AddManyToBook, takesContacts } from "./AddManyToBook";
 import { AddToGroup, GroupBar, GroupPicker, useContactGroups } from "./ContactGroups";
+import { PhotoOrLetter } from "./Photo";
 import { contactErrorText } from "./text";
 
 const FILTER_LABEL: Record<ContactsFilter, MessageKey> = {
@@ -214,6 +215,7 @@ export function ContactsList({
 
   // Only what is on screen is chosen: another filter or search leaves the rest out.
   const listed = reading.kind === "loaded" ? reading.list : [];
+  const withPhotos = listed.some((c) => c.photo);
   const picked = chosen === null ? [] : listed.filter((c) => chosen.has(c.id));
   const stopChoosing = (): void => {
     setChosen(null);
@@ -381,6 +383,7 @@ export function ContactsList({
                           setChosen(next);
                         }}
                       />
+                      {withPhotos ? <PhotoOrLetter contact={c} /> : null}
                       <span>
                         <span className="contacts-row-name">{name || t("contacts.noName")}</span>
                         {address !== name ? <span className="contacts-row-address">{address}</span> : null}
@@ -391,7 +394,7 @@ export function ContactsList({
               return (
                 <li key={c.id}>
                   <a
-                    className="contacts-row"
+                    className={`contacts-row${withPhotos ? " has-photo" : ""}`}
                     href={formatRoute(to)}
                     aria-current={route.id === c.id ? "page" : undefined}
                     onClick={(ev) => {
@@ -400,6 +403,7 @@ export function ContactsList({
                       open(c);
                     }}
                   >
+                    {withPhotos ? <PhotoOrLetter contact={c} /> : null}
                     <span className="contacts-row-name">{name || t("contacts.noName")}</span>
                     {address !== name ? <span className="contacts-row-address">{address}</span> : null}
                     <span className="contacts-row-meta">

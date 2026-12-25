@@ -95,6 +95,19 @@ func (c *Connector) ApplyLostEdit(ctx context.Context, st *store.Store, userID, 
 			return ErrCantApply
 		}
 		patch, fields := again(e.Lost, there, waiting, contacts[0].Details)
+		if p := e.Lost.Photo; p != nil {
+			if p.Now != "" {
+				if pic, err := ownPhoto(ctx, tx, master, userID, *card.Contact, p.Now); err != nil {
+					return err
+				} else if pic == nil {
+					return ErrCantApply // another one was chosen since
+				}
+			}
+			fields.Photo = p
+			if err := tx.RestoreOwnPhoto(ctx, *card.Contact); err != nil {
+				return err
+			}
+		}
 		return tx.ApplyEditAgain(ctx, card, patch, fields)
 	})
 }

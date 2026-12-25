@@ -76,6 +76,10 @@ type Contact struct {
 	// Cards are the contact's cards in address books, those linked first in front
 	// (contact_cards.go).
 	Cards []ContactCard
+	// Photo is the one the contact shows, or nil. PhotoIsLink: it shows none, and a
+	// card has the address of one, which is never opened (contact_photos.go).
+	Photo       *ContactPhoto
+	PhotoIsLink bool
 	// MergedNoAddress lists the contacts merged into this one that brought no
 	// address, which Contact/separate names by contact id (#338).
 	MergedNoAddress []MergedContact
@@ -509,6 +513,9 @@ func (tx *UserTx) GetContacts(ctx context.Context, ids []ulid.ULID) ([]Contact, 
 	if err := tx.attachContactCards(ctx, out); err != nil {
 		return nil, err
 	}
+	if err := tx.attachContactPhotos(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, tx.attachMergedNoAddress(ctx, out)
 }
 
@@ -538,6 +545,9 @@ func (tx *UserTx) ListContacts(ctx context.Context) ([]Contact, error) {
 		return nil, err
 	}
 	if err := tx.attachContactCards(ctx, out); err != nil {
+		return nil, err
+	}
+	if err := tx.attachContactPhotos(ctx, out); err != nil {
 		return nil, err
 	}
 	return out, tx.attachMergedNoAddress(ctx, out)

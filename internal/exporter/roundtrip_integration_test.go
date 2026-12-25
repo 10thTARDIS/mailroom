@@ -800,7 +800,11 @@ func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	name, notes, saved := "Mine", "met once", true
+	photo := store.NewULID()
 	if err := h.st.UserTx(ctx, h.userID, func(tx *store.UserTx) error {
+		if err := tx.SetContactPhoto(ctx, id, &store.SealedPhoto{ID: photo, CT: []byte("sealed"), DEK: store.NewULID()}, "digest"); err != nil {
+			return err
+		}
 		_, err := tx.SetContactMarkers(ctx, id, store.ContactMarkersPatch{
 			UserNameSet: true, UserName: &name, Notes: &notes, Saved: &saved,
 			Details: &[]store.ContactDetail{
@@ -812,7 +816,15 @@ func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(t.TempDir(), "archive")
-	if _, err := exporter.Export(ctx, h.st, h.blobs, h.dek, exporter.Options{UserID: h.userID, OutDir: out}); err != nil {
+	if _, err := exporter.Export(ctx, h.st, h.blobs, h.dek, exporter.Options{UserID: h.userID, OutDir: filepath.Join(t.TempDir(), "x")}); err == nil {
+		t.Error("an export that can't open a photo says nothing")
+	}
+	if _, err := exporter.Export(ctx, h.st, h.blobs, h.dek, exporter.Options{UserID: h.userID, OutDir: out, OpenPhoto: func(id ulid.ULID, ct []byte) ([]byte, error) {
+		if id != photo || string(ct) != "sealed" {
+			t.Errorf("opens %s %q", id, ct)
+		}
+		return []byte("a photo"), nil
+	}}); err != nil {
 		t.Fatalf("export: %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(out, "contacts.json"))
@@ -824,7 +836,7 @@ func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`"user_name":"Mine"`, `"notes":"met once"`, `"saved_at":"`, `"groups":["Family"]`,
+		`"user_name":"Mine"`, `"notes":"met once"`, `"saved_at":"`, `"groups":["Family"]`, `"photo":"YSBwaG90bw=="`,
 		`{"kind":"phone","label":"work","value":"+1 555 0100"}`,
 		`{"kind":"address","value":"1 Main St, Springfield","address":{"street":"1 Main St","locality":"Springfield"}}`,
 	} {
@@ -832,7 +844,7 @@ func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
 			t.Errorf("contacts.json lacks %s:\n%s", want, raw)
 		}
 	}
-	if bytes.Contains(raw, []byte(id.String())) {
+	if bytes.Contains(raw, []byte(id.String())) || bytes.Contains(raw, []byte(photo.String())) {
 		t.Error("contacts.json holds the contact's internal id")
 	}
 }

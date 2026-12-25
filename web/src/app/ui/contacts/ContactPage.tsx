@@ -16,6 +16,7 @@
 //     confirm says that — they stay a VIP, under the VIP filter — rather than
 //     promising a removal the server does not make.
 //   * DETAILS (#338): phones, postal addresses and so on (ContactDetails.tsx).
+//   * THE PHOTO (#343): theirs from an address book, or one you chose (Photo.tsx).
 //   * NOTES, capped at the server's 4,000 characters, counted as it counts them.
 //   * THE KEY: Settings → Keys' own component, narrowed to this contact.
 //   * RECENT MAIL from or to ANY of the addresses, through the search path.
@@ -56,6 +57,7 @@ import { ContactBooks } from "./ContactBooks";
 import { GroupsOfContact } from "./ContactGroups";
 import { ContactDetails } from "./ContactDetails";
 import { LostEdits } from "./LostEdits";
+import { PhotoOfContact } from "./Photo";
 import { MergeDialog } from "./MergeDialog";
 import { SeparateDialog, mergedName } from "./SeparateDialog";
 import { contactErrorText, separateOutcomeText } from "./text";
@@ -302,6 +304,7 @@ function ContactBody({
           </p>
         ) : null}
         {!saved ? <p className="field-hint">{t("contacts.notSaved")}</p> : null}
+        <PhotoOfContact api={api} contact={c} onMessage={onMessage} onChanged={onChanged} />
         {editing ? (
           <form
             className="contact-name-form"

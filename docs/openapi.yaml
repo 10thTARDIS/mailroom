@@ -2392,6 +2392,14 @@ components:
             spf: { type: [array, "null"], items: { type: string } }
             dkim: { type: [array, "null"], items: { type: string } }
             dmarc: { type: [array, "null"], items: { type: string } }
+        fromVerified:
+          type: boolean
+          description: |
+            urn:mailroom:senderauth, revision 2: the domain of the one From
+            address was vouched for as the message arrived, by a trusted server's
+            DMARC pass or Mailroom's own DKIM check. false is not a warning: it is
+            also imported mail and mail from before 2.3.0. Opt-in; stored, so it
+            costs no blob parse.
         senderWarnings:
           type: [array, "null"]
           description: |

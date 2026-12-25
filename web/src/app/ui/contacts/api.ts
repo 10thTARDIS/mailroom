@@ -33,6 +33,8 @@ export interface ContactPatch {
   notes?: string;
   /** The whole list; an entry with its id is kept, one without is new. */
   details?: DetailInput[];
+  /** The blobId of an upload, or null for no photo. */
+  photo?: string | null;
 }
 
 export interface ContactsPage {
@@ -67,6 +69,8 @@ export interface ContactsApi extends LostEditsApi, ContactBooksApi, ContactGroup
   /** Any contact with exactly this address, saved or not. Null: none. */
   byAddress(address: string): Promise<ContactOutcome<Contact | null>>;
   update(id: Id, patch: ContactPatch): Promise<ContactOutcome>;
+  /** Uploads the picture and makes it the contact's photo. */
+  setPhoto(id: Id, picture: Blob): Promise<ContactOutcome>;
   /** A contact the user writes: a name, an address, or both. */
   create(contact: { userName?: string; address?: string }): Promise<ContactOutcome<Contact>>;
   merge(into: Id, from: Id): Promise<ContactOutcome<ContactMergeResult>>;
@@ -127,6 +131,14 @@ export function useContactsApi(): ContactsApi {
           return { ok: false, error: "failed" };
         } catch (err) {
           return { ok: false, error: contactMethodErrorOf(err) };
+        }
+      },
+      setPhoto: async (id, picture) => {
+        try {
+          const { blobId } = await client.upload(picture);
+          return await api.update(id, { photo: blobId });
+        } catch {
+          return { ok: false, error: "failed" };
         }
       },
       create: async ({ userName, address }) => {

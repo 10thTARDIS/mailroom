@@ -98,6 +98,7 @@ See [accounts](accounts.md).
 | Command | What it does |
 |---|---|
 | `backfill-recipients [--user U] [--apply] [--batch N]` | Fill To, Cc, Bcc and list-id columns for older mail. |
+| `backfill-from-verified [--user U] [--apply] [--batch N]` | Record for older mail whether its sender was vouched for. Contact photos show in the message list only on such mail. |
 | `placement-backfill-summaries --user-id U [--apply]` | Write Activity rows for older placement backfills. |
 | `area-index [--user-id U] [--apply] [--batch N]` | Fill the stored area of existing mail. |
 | `backfill-attachments --user U [--apply]` | Create missing attachment rows. |
