@@ -45,28 +45,6 @@ type Person struct {
 // Person reads the card.
 func (c *Card) Person() Person {
 	var out Person
-	labels := map[string]string{}
-	for _, p := range c.props {
-		if p.Name == "X-ABLABEL" && p.Group != "" {
-			labels[strings.ToLower(p.Group)] = appleLabel(p.text())
-		}
-	}
-	label := func(p Property) string {
-		if l := labels[strings.ToLower(p.Group)]; p.Group != "" && l != "" {
-			return l
-		}
-		return typeLabel(p)
-	}
-	add := func(to *[]Entry, p Property, v string) {
-		if v = strings.TrimSpace(v); v != "" {
-			*to = append(*to, Entry{Label: label(p), Value: v})
-		}
-	}
-	text := func(to *[]string, v string) {
-		if v = strings.TrimSpace(v); v != "" {
-			*to = append(*to, v)
-		}
-	}
 	structured := ""
 	for _, p := range c.props {
 		switch p.Name {
@@ -85,43 +63,32 @@ func (c *Card) Person() Person {
 			if structured == "" {
 				structured = displayName(p.parts(';'))
 			}
-		case "EMAIL":
-			add(&out.Emails, p, cutScheme(p.text(), "mailto:"))
-		case "TEL":
-			add(&out.Phones, p, phone(p))
-		case "ADR":
-			a := PostalAddress{Label: label(p)}
-			for i, part := range p.parts(';') {
-				if i < len(a.Parts) {
-					a.Parts[i] = strings.TrimSpace(part)
-				}
-			}
-			if a.Parts != [7]string{} {
-				out.Addresses = append(out.Addresses, a)
-			}
-		case "URL":
-			// A URL's own commas and semicolons are not escapes, but some
-			// writers escape them.
-			add(&out.URLs, p, p.text())
-		case "ORG":
-			// The company, then its units.
-			text(&out.Organizations, strings.Join(nonEmpty(p.parts(';')), ", "))
-		case "TITLE":
-			text(&out.Titles, p.text())
-		case "NICKNAME":
-			for _, n := range p.parts(',') {
-				text(&out.Nicknames, n)
-			}
-		case "NOTE":
-			text(&out.Notes, p.text())
-		case "BDAY":
-			if out.Birthday == "" {
-				out.Birthday = birthday(p)
-			}
 		}
 	}
 	if out.Name == "" {
 		out.Name = structured
+	}
+	for _, i := range c.Items() {
+		switch e := (Entry{Label: i.Label, Value: i.Value}); i.Kind {
+		case Email:
+			out.Emails = append(out.Emails, e)
+		case Phone:
+			out.Phones = append(out.Phones, e)
+		case Address:
+			out.Addresses = append(out.Addresses, PostalAddress{Label: i.Label, Parts: i.Parts})
+		case URL:
+			out.URLs = append(out.URLs, e)
+		case Organization:
+			out.Organizations = append(out.Organizations, i.Value)
+		case Title:
+			out.Titles = append(out.Titles, i.Value)
+		case Nickname:
+			out.Nicknames = append(out.Nicknames, i.Value)
+		case Note:
+			out.Notes = append(out.Notes, i.Value)
+		case Birthday:
+			out.Birthday = i.Value
+		}
 	}
 	return out
 }

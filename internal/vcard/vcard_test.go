@@ -148,6 +148,14 @@ func TestParseIsLinear(t *testing.T) {
 		start := time.Now()
 		if c, err := Parse([]byte(card("3.0", lines))); err == nil {
 			c.Person()
+			// And to edit: the name, and the first thing there is.
+			sam, changes := "Sam", []Change{}
+			if items := c.Items(); len(items) > 0 {
+				changes = append(changes, Change{Old: &items[0]})
+			}
+			if _, err := c.Edit(&sam, changes, start); err != nil && !errors.Is(err, ErrReadOnly) && !errors.Is(err, ErrInvalid) {
+				t.Errorf("%s: %v", name, err)
+			}
 		} else if !errors.Is(err, ErrTooLarge) {
 			t.Errorf("%s: %v", name, err)
 		}
