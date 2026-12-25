@@ -91,9 +91,12 @@ export function KeyboardBody(): JSX.Element {
     const isDefault = key === DEFAULT_KEYS.get(id);
     const back = refusal(withKey(prefs, id, null), id, { key: DEFAULT_KEYS.get(id) ?? "" });
     const listening = recording === id;
+    const nameId = `shortcut-name-${id.replace(".", "-")}`;
     return (
       <li key={id} className="shortcut-row" data-command={id}>
-        <span className="shortcut-row-name">{name}</span>
+        <span className="shortcut-row-name" id={nameId}>
+          {name}
+        </span>
         <span className="shortcut-row-key">
           {key === null ? <span className="field-hint">{t("settings.keyboard.none")}</span> : <kbd>{printed(key)}</kbd>}
         </span>
@@ -106,6 +109,7 @@ export function KeyboardBody(): JSX.Element {
               else buttons.current.delete(id);
             }}
             aria-disabled={busy}
+            aria-describedby={nameId}
             onClick={() => {
               if (busy) return;
               setDone("");
@@ -116,17 +120,16 @@ export function KeyboardBody(): JSX.Element {
             onBlur={listening ? () => stop(id, false) : undefined}
           >
             {listening ? t("settings.keyboard.press") : t("settings.keyboard.change")}
-            <span className="visually-hidden"> {name}</span>
           </button>
           {key === null ? null : (
             <button
               type="button"
               className="button button-quiet"
               disabled={busy}
+              aria-describedby={nameId}
               onClick={() => write(withKey(prefs, id, null), t("settings.keyboard.removed", { command: name }))}
             >
               {t("settings.keyboard.remove")}
-              <span className="visually-hidden"> {name}</span>
             </button>
           )}
           {isDefault ? null : (
@@ -134,6 +137,7 @@ export function KeyboardBody(): JSX.Element {
               type="button"
               className="button button-quiet"
               disabled={busy}
+              aria-describedby={nameId}
               onClick={() =>
                 back
                   ? setRefused({ id, text: refusalText(back) })
@@ -141,7 +145,6 @@ export function KeyboardBody(): JSX.Element {
               }
             >
               {t("settings.keyboard.reset")}
-              <span className="visually-hidden"> {name}</span>
             </button>
           )}
         </span>

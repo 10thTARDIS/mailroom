@@ -57,6 +57,16 @@ function press(key: string, more: KeyboardEventInit = {}): boolean {
 const ON: ShortcutPrefs = { singleKey: true, keys: {} };
 
 describe("the keyboard settings", () => {
+  it("ties every button to the command it is for", () => {
+    mount({ singleKey: true, keys: { "mail.archive": "y" } });
+    const buttons = Array.from(host.querySelectorAll("[data-command] button"));
+    expect(buttons.length).toBeGreaterThan(50);
+    for (const b of buttons) {
+      const name = b.closest("[data-command]")!.querySelector(".shortcut-row-name");
+      expect(document.getElementById(b.getAttribute("aria-describedby")!)).toBe(name);
+    }
+  });
+
   it("records the next key, writes only that, and keeps the key from the rest of the app", () => {
     mount({ singleKey: true, keys: { "mail.teleport": "q" } });
     expect(row("mail.archive").querySelector("kbd")?.textContent).toBe("e");
