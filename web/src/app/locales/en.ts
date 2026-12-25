@@ -1295,6 +1295,7 @@ export const en = {
   // ("what does opening a message expose me to?") rather than the mechanism.
   "settings.appearance": "Appearance",
   "settings.accounts": "Accounts",
+  "settings.addressBooks": "Address books",
   "settings.areas": "Areas and drawers",
   "settings.labels": "Labels",
   "settings.line": "The line",
@@ -1310,6 +1311,7 @@ export const en = {
   // PANEL TITLES (v1.105 beta 5): every panel of a section is titled, the first
   // included. They are DIFFERENT PHRASES from the section's own name on purpose.
   "settings.panel.accounts": "Your mail accounts",
+  "settings.panel.addressBooks": "Your address books",
   "settings.panel.accounts.more": "Provider, rules and removal",
   "settings.panel.areas": "Your areas",
   "settings.panel.areas.tabs": "Categories",
@@ -4381,6 +4383,69 @@ export const en = {
   "pendingBanner.text.one": "1 action waiting for your approval",
   "pendingBanner.text.other": "{count} actions waiting for your approval",
   "pendingBanner.open": "Review",
+  // -- Address books on other servers (#339) ----------------------------------
+  // "Address book" is a collection of contacts on another server, such as iCloud
+  // or Nextcloud. Never "CardDAV" in what the reader sees, except in the search words.
+  "addressBooks.searchWords": "contacts CardDAV iCloud Nextcloud Fastmail phone",
+  "addressBooks.unavailable": "not available on this server",
+  "addressBooks.unavailableLong": "Connecting to an address book is not available on this server.",
+  "addressBooks.asking": "Reading your address books…",
+  "addressBooks.unread": "Mailroom couldn't read your address books. Reload the page to try again.",
+  "addressBooks.state.none": "none connected",
+  "addressBooks.state.count.one": "1 address book syncing",
+  "addressBooks.state.count.other": "{count} address books syncing",
+  "addressBooks.intro":
+    "Connect the address book your phone uses, such as iCloud, Fastmail or Nextcloud. Then choose which of its address books to sync.",
+  "addressBooks.as": "Signed in to {server} as {username}",
+  "addressBooks.needsPassword": "The server no longer accepts the password. Enter a new one.",
+  "addressBooks.needsHost": "The server now sends you to {host}. Mailroom hasn't signed in there.",
+  "addressBooks.error": "The last check failed: {detail}",
+  "addressBooks.list": "Address books in {name}",
+  "addressBooks.empty": "This server has no address books.",
+  "addressBooks.unnamed": "Unnamed address book",
+  "addressBooks.sync": "Sync {name}",
+  "addressBooks.readOnly": "Read-only",
+  "addressBooks.gone": "The server no longer lists this address book.",
+  "addressBooks.changePassword": "Change password",
+  "addressBooks.changePasswordFor": "Change the password for {name}",
+  "addressBooks.passwordSave": "Save password",
+  "addressBooks.passwordSaved": "Signed in to {name} with the new password.",
+  "addressBooks.disconnect": "Disconnect…",
+  "addressBooks.disconnectFor": "Disconnect {name}",
+  "addressBooks.disconnect.title": "Disconnect {name}?",
+  "addressBooks.disconnect.body":
+    "Mailroom forgets the password and stops syncing its address books. Nothing is deleted on the server.",
+  "addressBooks.disconnect.confirm": "Disconnect",
+  "addressBooks.disconnected": "Disconnected {name}.",
+  "addressBooks.connect": "Connect an address book",
+  "addressBooks.server": "Server address",
+  "addressBooks.server.hint": "Such as contacts.icloud.com or cloud.example.com. Your provider's help pages may call it a CardDAV server.",
+  "addressBooks.username": "User name",
+  "addressBooks.password": "Password",
+  "addressBooks.password.hint":
+    "Use an app password if your provider offers one. iCloud and Fastmail need one. Mailroom stores it encrypted.",
+  "addressBooks.connecting": "Signing in and looking for address books…",
+  "addressBooks.connectButton": "Connect",
+  "addressBooks.connected": "Connected. Choose which address books to sync.",
+  // The server answered with an address on another host; the reader decides
+  // whether their password may be used there.
+  "addressBooks.host.title": "Sign in to {host}?",
+  "addressBooks.host.body":
+    "{server} sends you to another host, {host}. Mailroom hasn't sent your password there. Continue only if you know that {host} belongs to your provider.",
+  "addressBooks.host.agree": "Sign in there",
+  "addressBooks.failed.password": "The server refused the user name or password. Many providers need an app password here.",
+  "addressBooks.failed.notFound": "No address books were found at that address. Check your provider's help pages for its CardDAV address.",
+  "addressBooks.failed.privateAddress":
+    "That server has a private network address. The administrator of this Mailroom can allow it with the setting MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS.",
+  "addressBooks.failed.authMethod":
+    "That server doesn't accept a password. Google contacts can't be connected for this reason.",
+  "addressBooks.failed.insecure": "The server tried to continue without encryption, so Mailroom stopped. Your password was not sent that way.",
+  "addressBooks.failed.unreachable": "Mailroom couldn't reach that server, or didn't understand its answer. Check the address and try again.",
+  "addressBooks.failed.exists": "You are already connected to that server with this user name.",
+  "addressBooks.failed.limit": "That is more than Mailroom can keep. Disconnect or turn off another address book first.",
+  "addressBooks.failed.server": "Enter a host name, such as contacts.icloud.com, or an address that starts with https://.",
+  "addressBooks.failed.username": "That user name can't be used. Check it for a colon or other stray characters.",
+  "addressBooks.failed.other": "That didn't work. Try again.",
   "settings.devices": "Signed-in devices",
   "settings.activity": "Activity",
   "devices.unavailable": "not available on this server",
