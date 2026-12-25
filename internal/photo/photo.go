@@ -7,6 +7,7 @@ package photo
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -15,6 +16,8 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"time"
 )
 
 const (
@@ -23,6 +26,15 @@ const (
 	// MaxPixels is checked against the header, before anything is decoded. A
 	// decoded picture takes up to 8 bytes for each pixel (16-bit PNG).
 	MaxPixels = 24_000_000
+	// maxProgressive is MaxPixels for a progressive JPEG, whose decoder keeps
+	// another 12 bytes for each pixel.
+	maxProgressive = 12_000_000
+	// maxScans is how many passes over the picture a JPEG may ask for. Cameras and
+	// programs write about ten. One takes a few bytes to ask for and goes over
+	// every pixel, so a small file could keep the decoder busy for hours.
+	maxScans = 100
+	// maxTime ends the reading of one picture, whatever makes it slow.
+	maxTime = 20 * time.Second
 	// Side is the longest side of what comes out.
 	Side = 512
 
@@ -40,20 +52,29 @@ var (
 var one = make(chan struct{}, 1)
 
 // Clean returns the picture as a new JPEG, upright and at most Side on a side.
-// What it is is told by its first bytes.
-func Clean(raw []byte) (out []byte, err error) {
+// What it is is told by its first bytes. It waits for its turn until ctx ends.
+func Clean(ctx context.Context, raw []byte) (out []byte, err error) {
 	if len(raw) > MaxBytes {
 		return nil, ErrTooLarge
 	}
 	var config func() (image.Config, error)
 	var decode func() (image.Image, error)
-	turn := 1
-	r := func() *bytes.Reader { return bytes.NewReader(raw) }
+	turn, most := 1, int64(MaxPixels)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	r := func() io.Reader { return &timed{ctx, bytes.NewReader(raw)} }
 	switch {
 	case bytes.HasPrefix(raw, []byte{0xFF, 0xD8, 0xFF}):
 		config = func() (image.Config, error) { return jpeg.DecodeConfig(r()) }
 		decode = func() (image.Image, error) { return jpeg.Decode(r()) }
 		turn = orientation(raw)
+		scans, progressive := passes(raw)
+		if scans > maxScans {
+			return nil, ErrNotPhoto
+		}
+		if progressive {
+			most = maxProgressive
+		}
 	case bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")):
 		config = func() (image.Config, error) { return png.DecodeConfig(r()) }
 		decode = func() (image.Image, error) { return png.Decode(r()) }
@@ -67,11 +88,16 @@ func Clean(raw []byte) (out []byte, err error) {
 	if err != nil || c.Width <= 0 || c.Height <= 0 {
 		return nil, ErrNotPhoto
 	}
-	if int64(c.Width)*int64(c.Height) > MaxPixels {
+	if int64(c.Width)*int64(c.Height) > most {
 		return nil, ErrTooLarge
 	}
-	one <- struct{}{}
+	select {
+	case one <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-one }()
+	defer time.AfterFunc(maxTime, cancel).Stop()
 	img, err := decode()
 	if err != nil {
 		return nil, ErrNotPhoto
@@ -85,6 +111,51 @@ func Clean(raw []byte) (out []byte, err error) {
 		return nil, fmt.Errorf("photo: write: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+// timed is a reader that ends with its context, because a decoder can't be
+// stopped in another way.
+type timed struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (t *timed) Read(p []byte) (int, error) {
+	if err := t.ctx.Err(); err != nil {
+		return 0, err
+	}
+	// A little at a time, so that it is asked often.
+	return t.r.Read(p[:min(len(p), 512)])
+}
+
+// passes counts the scans of a JPEG up to its end, and says whether it is
+// progressive. It finds the markers as image/jpeg does.
+func passes(b []byte) (scans int, progressive bool) {
+	for i := 2; i+1 < len(b); {
+		if b[i] != 0xFF {
+			i++
+			continue
+		}
+		switch m := b[i+1]; {
+		case m == 0xFF: // fill
+			i++
+			continue
+		case m == 0xD9: // the end
+			return scans, progressive
+		case m == 0, m >= 0xD0 && m <= 0xD7: // within a scan
+			i += 2
+			continue
+		case m == 0xDA:
+			scans++
+		case m == 0xC2:
+			progressive = true
+		}
+		if i+3 >= len(b) {
+			break
+		}
+		i += 2 + int(binary.BigEndian.Uint16(b[i+2:]))
+	}
+	return scans, progressive
 }
 
 // shrink returns img on white, scaled so that no side is longer than Side. Each

@@ -4,6 +4,7 @@ package photo
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -13,6 +14,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"testing"
+	"time"
 )
 
 // corners is a picture with a color of its own in each corner: red, green, blue
@@ -115,7 +117,7 @@ func TestCleanReadsAndShrinks(t *testing.T) {
 		"png":  {p.Bytes(), 512, 256},
 		"gif":  {g.Bytes(), 40, 80}, // never made larger
 	} {
-		out, err := Clean(c.raw)
+		out, err := Clean(t.Context(), c.raw)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -125,7 +127,7 @@ func TestCleanReadsAndShrinks(t *testing.T) {
 		}
 	}
 	// A line one pixel high is still a picture.
-	if out, err := Clean(asJPEG(t, corners(4000, 1))); err != nil {
+	if out, err := Clean(t.Context(), asJPEG(t, corners(4000, 1))); err != nil {
 		t.Error(err)
 	} else if _, b := see(t, out); b.Dx() != 512 || b.Dy() != 1 {
 		t.Errorf("a line: %v", b)
@@ -135,7 +137,7 @@ func TestCleanReadsAndShrinks(t *testing.T) {
 	if err := png.Encode(&p, image.NewNRGBA(image.Rect(0, 0, 20, 20))); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := Clean(p.Bytes()); err != nil {
+	if out, err := Clean(t.Context(), p.Bytes()); err != nil {
 		t.Error(err)
 	} else if got, _ := see(t, out); got != "WWWW" {
 		t.Errorf("transparent: %s", got)
@@ -147,7 +149,7 @@ func TestCleanTurnsUprightAndKeepsNoMetadata(t *testing.T) {
 	for turn, want := range map[uint16]string{0: "RGBK", 1: "RGBK", 2: "GRKB", 3: "BKRG", 4: "KBGR", 5: "RKBG", 6: "KRGB", 7: "BGRK", 8: "GBKR", 9: "RGBK"} {
 		for _, order := range []order{binary.BigEndian, binary.LittleEndian} {
 			raw := append(withEXIF(plain, order, turn), "SECRET TAIL"...)
-			out, err := Clean(raw)
+			out, err := Clean(t.Context(), raw)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -194,13 +196,13 @@ func TestCleanRefuses(t *testing.T) {
 		"a line bomb":    {bomb(1, 1<<31-1), ErrTooLarge},
 		"no size":        {bomb(0, 5), ErrNotPhoto},
 	} {
-		if out, err := Clean(c.raw); !errors.Is(err, c.want) || out != nil {
+		if out, err := Clean(t.Context(), c.raw); !errors.Is(err, c.want) || out != nil {
 			t.Errorf("%s: %d bytes, %v, want %v", name, len(out), err, c.want)
 		}
 	}
 	// The limit is on what the header says, not on the bytes: just under it, the
 	// same file is read as far as it goes, and is broken.
-	if _, err := Clean(bomb(4000, 6000)); !errors.Is(err, ErrNotPhoto) {
+	if _, err := Clean(t.Context(), bomb(4000, 6000)); !errors.Is(err, ErrNotPhoto) {
 		t.Errorf("at the limit: %v", err)
 	}
 }
@@ -217,7 +219,7 @@ func FuzzClean(f *testing.F) {
 		if len(raw) > 1<<16 {
 			return
 		}
-		out, err := Clean(raw)
+		out, err := Clean(t.Context(), raw)
 		if err != nil {
 			return
 		}
@@ -226,4 +228,66 @@ func FuzzClean(f *testing.F) {
 			t.Errorf("made %+v, %v", c, err)
 		}
 	})
+}
+
+// progressive is a picture of 8n by 8n in gray whose passes each say "nothing
+// here" of every block, in a few bytes.
+func progressive(n uint16, scans int) []byte {
+	be := binary.BigEndian.AppendUint16
+	out := []byte{0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0}
+	out = append(out, bytes.Repeat([]byte{1}, 64)...)
+	out = append(out, 0xFF, 0xC2, 0, 11, 8)
+	out = append(be(be(out, 8*n), 8*n), 1, 1, 0x11, 0)
+	// One code of one bit: DC says no difference, AC ends a run of 2^14 blocks or more.
+	table := func(class, value byte) {
+		out = append(out, 0xFF, 0xC4, 0, 20, class, 1)
+		out = append(append(out, make([]byte, 15)...), value)
+	}
+	table(0x00, 0)
+	table(0x10, 0xE0)
+	blocks := int(n) * int(n)
+	out = append(out, 0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 0, 0)
+	out = append(out, make([]byte, blocks/8+1)...)
+	for range scans - 1 {
+		out = append(out, 0xFF, 0xDA, 0, 8, 1, 1, 0, 1, 63, 0)
+		out = append(out, make([]byte, (blocks>>14+1)*2+1)...)
+	}
+	return append(out, 0xFF, 0xD9)
+}
+
+func TestCleanBoundsTheWork(t *testing.T) {
+	if _, err := jpeg.Decode(bytes.NewReader(progressive(16, maxScans+1))); err != nil {
+		t.Fatalf("the decoder takes no such file, so this shows nothing: %v", err)
+	}
+	if _, err := Clean(t.Context(), progressive(16, maxScans)); err != nil {
+		t.Errorf("%d passes: %v", maxScans, err)
+	}
+	if _, err := Clean(t.Context(), progressive(16, maxScans+1)); !errors.Is(err, ErrNotPhoto) {
+		t.Errorf("%d passes: %v", maxScans+1, err)
+	}
+	// 16 megapixels: too many for a progressive one.
+	if _, err := Clean(t.Context(), progressive(500, 2)); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("a large progressive picture: %v", err)
+	}
+	// Nobody waits for their turn after the caller has gone.
+	one <- struct{}{}
+	defer func() { <-one }()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := Clean(ctx, asJPEG(t, corners(20, 10))); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("waiting: %v", err)
+	}
+}
+
+// The bytes stop coming when time is up, which is what ends a slow decoder.
+func TestTimedReaderEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	r := &timed{ctx, bytes.NewReader(make([]byte, 2000))}
+	if n, err := r.Read(make([]byte, 2000)); n != 512 || err != nil {
+		t.Fatal(n, err)
+	}
+	cancel()
+	if _, err := r.Read(make([]byte, 2000)); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
 }

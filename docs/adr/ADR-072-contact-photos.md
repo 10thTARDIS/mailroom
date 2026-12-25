@@ -18,7 +18,7 @@ Photos come in cards, as image data in the `PHOTO` line or as a link, and the us
 ### 1. Every photo is made again
 
 - Only JPEG, PNG and GIF **data** is read, told by its first bytes and never by its label. Everything else, SVG and WebP included, is no photo. The browser turns what the user chooses into a JPEG first, so the user can choose anything their browser shows.
-- The size in the header is checked **before** anything is decoded: at most 10 MB of data, and at most 24 megapixels. One picture is decoded at a time.
+- The size in the header is checked **before** anything is decoded: at most 10 MB of data, and at most 24 megapixels (12 for a progressive JPEG). A JPEG may ask for at most 100 passes over the picture: a few bytes ask for one, and each goes over every pixel. One picture is decoded at a time, for at most 20 seconds.
 - The picture is turned upright by its EXIF orientation, scaled to at most 512 pixels a side, put on white where it was transparent, and written as a new JPEG. So nothing of the original file is stored or served: no metadata, no trailing data, no second image.
 - The original stays in the sealed card, untouched.
 
