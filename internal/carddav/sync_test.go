@@ -185,6 +185,9 @@ func TestChangesRefuses(t *testing.T) {
 		"another host, one domain": {func(string) string { return props("https://b.example.com/ada/friends/a.vcf", "") }, ErrResponse},
 		"dots":                     {func(string) string { return props("/ada/friends/../company/a.vcf", "") }, ErrResponse},
 		"escaped dots":             {func(string) string { return props("/ada/friends/%2e%2e/company/a.vcf", "") }, ErrResponse},
+		"a long address":           {func(string) string { return entry(strings.Repeat("a", maxHref), "") }, ErrResponse},
+		"a long ETag":              {func(string) string { return entry("a.vcf", strings.Repeat("1", maxETag+1)) }, ErrResponse},
+		"a long token":             {func(string) string { return tokenIs(strings.Repeat("1", maxToken+1)) }, ErrResponse},
 		"no address":               {func(string) string { return props("", "") }, ErrResponse},
 	} {
 		if got, err := changesOf(t, &book{collect: tc.collect}, ""); !errors.Is(err, tc.want) || !reflect.DeepEqual(got, Changes{}) {
