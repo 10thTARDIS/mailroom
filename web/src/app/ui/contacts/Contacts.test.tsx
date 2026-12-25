@@ -92,6 +92,7 @@ function fakeApi(): ContactsApi {
     },
     addressBooks: async () => null,
     addToAddressBook: async () => null,
+    deleteCard: async () => null,
     lostEdits: async () => null,
     applyLostEdit: async () => null,
     dismissLostEdit: async () => null,

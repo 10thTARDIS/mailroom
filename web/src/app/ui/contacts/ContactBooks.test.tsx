@@ -27,6 +27,7 @@ let books: AddressBook[];
 const api = {
   addressBooks: vi.fn(async () => ({ accounts: [], books })),
   addToAddressBook: vi.fn(async (): Promise<string | null> => null),
+  deleteCard: vi.fn(async (): Promise<string | null> => null),
 };
 const onMessage = vi.fn();
 const onChanged = vi.fn();
@@ -64,11 +65,36 @@ describe("the address books of a contact", () => {
   });
 
   it("say where it is, and where it is on its way to", async () => {
-    await show({ ...ada, cards: [{ id: "K", addressBookId: "1", isReadOnly: true }, { id: null, addressBookId: "2", isReadOnly: false }] }, [book("1"), book("2")]);
+    await show({ ...ada, cards: [{ id: "K", addressBookId: "1", isReadOnly: true, isDeleting: false }, { id: null, addressBookId: "2", isReadOnly: false, isDeleting: false }] }, [book("1"), book("2")]);
     expect(text()).toContain("Book 1 Read-only: changes you make here stay in Mailroom.");
     expect(text()).toContain("On its way to Book 2");
     expect(button("Add to address book…")).toBeUndefined();
     expect(await axeViolations()).toEqual([]);
+  });
+
+  it("delete it from one that can be written to, after a question", async () => {
+    const card = (id: string, addressBookId: string, over = {}) => ({ id, addressBookId, isReadOnly: false, isDeleting: false, ...over });
+    await show({ ...ada, cards: [card("K1", "1", { isReadOnly: true }), card("K2", "2"), card("K3", "3", { isDeleting: true }), card("K4", "4")] }, [
+      book("1"),
+      book("2", { isReadOnly: true }),
+      book("3"),
+      book("4", { syncEnabled: false }),
+    ]);
+    // A card Mailroom can't edit can still be deleted. One in a read-only address book can't.
+    expect([...document.body.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Delete from Book 1"]);
+    expect(text()).toContain("Being deleted from Book 3");
+    await click("Delete…");
+    expect(text()).toContain("Delete Ada from Book 1?");
+    expect(api.deleteCard).not.toHaveBeenCalled();
+    expect(await axeViolations()).toEqual([]);
+    api.deleteCard.mockResolvedValueOnce("stateMismatch");
+    await click("Delete");
+    expect(document.body.querySelector("[role=alert]")?.textContent).toContain("can't be deleted");
+    expect(onChanged).not.toHaveBeenCalled();
+    await click("Delete");
+    expect(api.deleteCard.mock.calls).toEqual([["K1"], ["K1"]]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(button("Delete")).toBeUndefined();
   });
 
   it("send only the addresses that are left checked", async () => {
@@ -87,7 +113,7 @@ describe("the address books of a contact", () => {
   });
 
   it("let the reader choose between several, and leave out those it is in", async () => {
-    await show({ ...ada, cards: [{ id: "K", addressBookId: "1", isReadOnly: false }] }, [book("1"), book("2"), book("3")]);
+    await show({ ...ada, cards: [{ id: "K", addressBookId: "1", isReadOnly: false, isDeleting: false }] }, [book("1"), book("2"), book("3")]);
     await click("Add to address book…");
     const select = document.body.querySelector("select")!;
     expect([...select.options].map((o) => o.value)).toEqual(["2", "3"]);

@@ -1671,6 +1671,17 @@ export class JmapClient {
     }
   }
 
+  /** Queues the deletion of a card on its server. The contact stays. Null when
+   * done, else the error type. */
+  async deleteCard(cardId: Id): Promise<string | null> {
+    try {
+      await this.call("AddressBook/deleteCard", { accountId: this.accountId, cardId });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
   /** Makes a lost edit again. Null when done, else the error type. */
   applyLostEdit(id: Id): Promise<string | null> {
     return this.lostEdit("AddressBook/applyLostEdit", id);

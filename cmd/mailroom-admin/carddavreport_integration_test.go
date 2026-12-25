@@ -71,6 +71,23 @@ func (f fakeBook) Save(_ context.Context, was carddav.Card, raw []byte) (carddav
 	return carddav.Card{}, carddav.ErrChanged
 }
 
+// Delete checks the version as Save does.
+func (f fakeBook) Delete(_ context.Context, was carddav.Card) error {
+	for _, b := range f {
+		c, ok := b.cards[was.URL]
+		switch {
+		case !ok:
+			continue
+		case strings.HasSuffix(was.URL, "/refused.vcf"):
+			return &carddav.StatusError{Method: "DELETE", Status: 403}
+		case c.ETag != was.ETag || strings.HasSuffix(was.URL, "/busy.vcf"):
+			return carddav.ErrChanged
+		}
+		delete(b.cards, was.URL)
+	}
+	return nil
+}
+
 // Create never writes over a card. It turns down the contact named "Refused".
 func (f fakeBook) Create(_ context.Context, book, name string, raw []byte) (carddav.Card, error) {
 	u := book + name

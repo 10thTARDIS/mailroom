@@ -80,6 +80,7 @@ describe("edits that did not reach the address book", () => {
     ).toEqual(["Name: Mine (before: Ann)", "Phone: 2 (work) (before: 1 (home))", "Phone: 3", "Phone: removed 4", "Birthday: February 3", "Other: x"]);
     expect(lostLines(edit({ name: { was: "", now: "Mine" } }))).toEqual(["Name: Mine"]);
     expect(lostLines(edit({ op: "add", name: null }))).toEqual(["This contact was not added to the address book."]);
+    expect(lostLines(edit({ op: "delete", name: null }))).toEqual(["This contact was not deleted from the address book."]);
   });
 
   it("show nothing when there are none, or when they can't be read", async () => {

@@ -145,6 +145,9 @@ describe("address books on the wire", () => {
       throw new Error("network down");
     });
     expect(await broken.client.addToAddressBook("B", "C", [])).toBe("serverFail");
+    expect(await client.deleteCard("K")).toBeNull();
+    expect(sent[1]!.methodCalls[0]!.slice(0, 2)).toEqual(["AddressBook/deleteCard", { accountId: "acct", cardId: "K" }]);
+    expect(await broken.client.deleteCard("K")).toBe("serverFail");
   });
 
   it("asks for no contacts when no card has any, and never throws", async () => {

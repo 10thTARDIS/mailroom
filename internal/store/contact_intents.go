@@ -189,12 +189,13 @@ func (tx *UserTx) insertCardEdit(ctx context.Context, book, card, contact string
 }
 
 // CardsWithEdits are the cards of a book that have waiting edits, those that have
-// waited longest first.
+// waited longest first. A card that is to be deleted is left alone until it is known
+// whether it stays.
 func (tx *UserTx) CardsWithEdits(ctx context.Context, book ulid.ULID) ([]ulid.ULID, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT card_id FROM app.contact_intents
-		 WHERE user_id = $1 AND book_id = $2 AND state IN ('pending', 'inflight') AND op = 'update'
-		 GROUP BY card_id ORDER BY min(id)`, tx.userID.String(), book.String())
+		SELECT i.card_id FROM app.contact_intents i JOIN app.address_book_cards c ON c.user_id = i.user_id AND c.id = i.card_id
+		 WHERE i.user_id = $1 AND i.book_id = $2 AND i.state IN ('pending', 'inflight') AND i.op = 'update' AND NOT `+cardDeleting+`
+		 GROUP BY i.card_id ORDER BY min(i.id)`, tx.userID.String(), book.String())
 	if err != nil {
 		return nil, fmt.Errorf("store: list edited cards: %w", err)
 	}

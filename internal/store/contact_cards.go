@@ -33,6 +33,8 @@ type ContactCard struct {
 	ID       ulid.ULID // zero for one on its way
 	Book     ulid.ULID
 	ReadOnly bool
+	// Deleting: the user asked for it to be deleted there.
+	Deleting bool
 }
 
 // attachContactCards fills in Cards on each contact, in one query.
@@ -47,11 +49,11 @@ func (tx *UserTx) attachContactCards(ctx context.Context, cs []Contact) error {
 		at[ids[i]] = i
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT c.contact_id::text, c.id::text, c.book_id::text, c.read_only OR b.read_only, c.linked_at
+		SELECT c.contact_id::text, c.id::text, c.book_id::text, c.read_only OR b.read_only, c.linked_at, `+cardDeleting+`
 		  FROM app.address_book_cards c JOIN app.address_books b ON b.user_id = c.user_id AND b.id = c.book_id
 		 WHERE c.user_id = $1 AND c.contact_id = ANY($2)
 		UNION ALL
-		SELECT contact_id::text, NULL, book_id::text, false, NULL FROM app.contact_intents
+		SELECT contact_id::text, NULL, book_id::text, false, NULL, false FROM app.contact_intents
 		 WHERE user_id = $1 AND contact_id = ANY($2) AND op = 'create' AND state IN ('pending', 'inflight')
 		 ORDER BY 5 NULLS LAST, 2, 3`, tx.userID.String(), ids)
 	if err != nil {
@@ -63,7 +65,7 @@ func (tx *UserTx) attachContactCards(ctx context.Context, cs []Contact) error {
 		var id *string
 		var c ContactCard
 		var linked any
-		if err := rows.Scan(&contact, &id, &book, &c.ReadOnly, &linked); err != nil {
+		if err := rows.Scan(&contact, &id, &book, &c.ReadOnly, &linked, &c.Deleting); err != nil {
 			return fmt.Errorf("store: read contact cards: %w", err)
 		}
 		if c.Book, err = ulid.Parse(book); err != nil {
@@ -245,4 +247,125 @@ func (tx *UserTx) CatchUpCard(ctx context.Context, book, card ulid.ULID, sentNam
 		return nil
 	}
 	return tx.insertCardEdit(ctx, book.String(), card.String(), now.ID.String(), f)
+}
+
+// ErrCantDeleteCard: the card is gone, is on its way out, or can't be written to.
+var ErrCantDeleteCard = errors.New("store: the card can't be deleted")
+
+// cardDeleting is whether the card c is to be deleted.
+const cardDeleting = `EXISTS (SELECT 1 FROM app.contact_intents x WHERE x.user_id = c.user_id AND x.card_id = c.id
+	AND x.op = 'delete' AND x.state IN ('pending', 'inflight'))`
+
+type deleteCardPayload struct {
+	ETag string `json:"etag"`
+}
+
+// DeleteFromAddressBook queues the deletion of a card on its server, as the user
+// sees it now. Edits still on their way to it wait, in case
+// it stays.
+func (tx *UserTx) DeleteFromAddressBook(ctx context.Context, card ulid.ULID) error {
+	return tx.inSavepoint(ctx, func() error {
+		c, found, err := tx.ReadStoredCard(ctx, card)
+		if err != nil {
+			return err
+		}
+		if !found || c.Contact == nil || tx.writebackDisabled {
+			return ErrCantDeleteCard
+		}
+		if _, err := tx.lockLiveContacts(ctx, *c.Contact); err != nil {
+			return err
+		}
+		// A card that isn't understood can still be deleted.
+		payload := `{}`
+		err = tx.tx.QueryRow(ctx, `
+			SELECT jsonb_build_object('etag', c.etag)::text FROM app.address_book_cards c
+			  JOIN app.address_books b ON b.user_id = c.user_id AND b.id = c.book_id
+			 WHERE c.user_id = $1 AND c.id = $2 AND c.contact_id = $3 AND c.state = 'linked' AND b.sync_enabled AND NOT b.read_only
+			   AND NOT `+cardDeleting, tx.userID.String(), card.String(), c.Contact.String()).Scan(&payload)
+		if isNoRows(err) {
+			return ErrCantDeleteCard
+		}
+		if err != nil {
+			return fmt.Errorf("store: read a card to delete: %w", err)
+		}
+		if _, err := tx.tx.Exec(ctx, `
+			INSERT INTO app.contact_intents (id, user_id, book_id, card_id, contact_id, op, payload, idempotency_key)
+			VALUES ($1::app.ulid, $2, $3, $4, $5, 'delete', $6, $1::text)`,
+			NewULID().String(), tx.userID.String(), c.Book.String(), card.String(), c.Contact.String(), payload); err != nil {
+			return fmt.Errorf("store: queue a deletion: %w", err)
+		}
+		_, err = tx.AppendChange(ctx, ObjectContact, *c.Contact, OpUpdated)
+		return err
+	})
+}
+
+// CardDeletion is a card on its way out.
+type CardDeletion struct {
+	NewCardRequest // without Addresses
+	Card           ulid.ULID
+	// ETag is the version the user saw, "" when the server gave none.
+	ETag string
+}
+
+// CardDeletions are those of a book, oldest first.
+func (tx *UserTx) CardDeletions(ctx context.Context, book ulid.ULID) (out []CardDeletion, err error) {
+	rows, err := tx.tx.Query(ctx, `
+		SELECT id, attempts, contact_id, card_id, payload FROM app.contact_intents
+		 WHERE user_id = $1 AND book_id = $2 AND op = 'delete' AND state IN ('pending', 'inflight') ORDER BY id`,
+		tx.userID.String(), book.String())
+	if err != nil {
+		return nil, fmt.Errorf("store: list deletions: %w", err)
+	}
+	out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (d CardDeletion, err error) {
+		var id, card string
+		var contact *string
+		var payload []byte
+		if err = r.Scan(&id, &d.Attempts, &contact, &card, &payload); err != nil {
+			return d, err
+		}
+		if d.ID, err = ulid.Parse(id); err != nil {
+			return d, err
+		}
+		if d.Card, err = ulid.Parse(card); err != nil {
+			return d, err
+		}
+		if contact != nil {
+			c, err := ulid.Parse(*contact)
+			if err != nil {
+				return d, err
+			}
+			d.Contact = &c
+		}
+		var p deleteCardPayload
+		err = json.Unmarshal(payload, &p)
+		d.ETag = p.ETag
+		return d, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("store: list deletions: %w", err)
+	}
+	return out, nil
+}
+
+// LetCardGo is what the user's own deletion of a card does here: the contact stays
+// as it is, details included, and the sealed card is kept so that it can be put
+// back. The caller holds the card.
+func (tx *UserTx) LetCardGo(ctx context.Context, c StoredCard) error {
+	return tx.inSavepoint(ctx, func() error {
+		if _, err := tx.tx.Exec(ctx, `
+			DELETE FROM app.contact_intents WHERE user_id = $1 AND card_id = $2 AND op = 'update' AND state IN ('pending', 'inflight')`,
+			tx.userID.String(), c.ID.String()); err != nil {
+			return fmt.Errorf("store: drop a card's edits: %w", err)
+		}
+		if _, err := tx.tx.Exec(ctx, `UPDATE app.contact_details SET card_id = NULL WHERE user_id = $1 AND card_id = $2`,
+			tx.userID.String(), c.ID.String()); err != nil {
+			return fmt.Errorf("store: keep a card's details: %w", err)
+		}
+		if _, err := tx.tx.Exec(ctx, `
+			UPDATE app.address_book_cards SET state = 'removed', removed_at = now(), contact_id = NULL, updated_at = now()
+			 WHERE user_id = $1 AND id = $2`, tx.userID.String(), c.ID.String()); err != nil {
+			return fmt.Errorf("store: let a card go: %w", err)
+		}
+		return nil
+	})
 }
