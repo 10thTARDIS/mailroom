@@ -10,6 +10,16 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### What's new
+
+- **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
+- **You stay in control of it.** Mailroom sends the request only when you press the button. Your rules, AI assistants and API keys can't. It first checks a signature that proves the sender wrote the unsubscribe address; if it can't, it sends nothing and says so. If you asked the same sender in the last day, Mailroom tells you what happened and asks before sending again.
+- **Activity lists your unsubscribe requests.** Settings, Privacy and security, Activity shows each one with the sender, the website and the answer.
+
+### Under the hood
+
+- **Mailroom's server contacts the sender's website for this.** The website sees your server's network address instead of your browser's. The request can only go to a public address, follows no redirects, and is never repeated on its own. Upgrading adds one small table to the database.
+
 ## [2.2.0-beta.1] — 2026-12-25
 
 **Mailroom 2.2 keeps newsletters and other bulk mail together, and fits the way you work.** Bundles show one row for each sender, and you can read a whole bundle in one scroll. You can choose your own keyboard shortcuts, and your read-receipt choice follows you to every device. This is a first test version: one-click unsubscribe, suggestions for what to bundle, and learning from your junk decisions are still to come.

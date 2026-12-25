@@ -6,12 +6,11 @@
 // so this is not a corner case — it is a control that belongs on two thirds of what
 // arrives, which is exactly why it must be honest about what it does.
 //
-// WHAT THIS DOES NOT DO. It never unsubscribes on its own. RFC 8058 one-click is
-// deliberately unimplemented: a POST issued by the server to a URL out of a message
-// would be Mailroom's first outbound fetch on behalf of a message
-// (docs/hostile-content.md §2.3), pointed at an address a stranger chose. So there are
-// exactly two routes, and both are ones the product already has:
+// WHAT THIS DOES NOT DO. It never unsubscribes on its own. There are three routes:
 //
+//   * ONE-CLICK (RFC 8058, ADR-070), when the server says the message offers it: the
+//     server sends one request to the sender. The question names the sender and the
+//     host, and what came of it is said here. The app never sees the address.
 //   * The LINK is opened by the user's own browser in a new tab. Not fetched by the app,
 //     not fetched by the server; `noopener noreferrer` so the opened page can neither
 //     reach back into this window nor be told where it was opened from.
@@ -24,18 +23,113 @@
 // know that before they press it, in the same spirit as the remote-content banner
 // (§2.3) saying what loading an image reveals.
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
+import type { UnsubscribeCheck } from "@mailroom/client-core/jmap";
+import { keyDateLong } from "@mailroom/client-core/mail";
 import type { EffectiveEmail } from "@mailroom/client-core/sync";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 
+/** One-click for one message: what the server offered, then what came of it. */
+function OneClick({
+  email,
+  check,
+  onAnswer,
+}: {
+  email: EffectiveEmail;
+  check: UnsubscribeCheck & { host: string };
+  onAnswer: () => void;
+}): JSX.Element {
+  const { client } = useApp();
+  const [last, setLast] = useState(check.lastRequest);
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  const { host } = check;
+  const sender = email.from?.[0]?.email ?? host;
+
+  // The button goes away with the answer, so focus moves to what it says.
+  useEffect(() => {
+    if (result === null) return;
+    said.current?.focus();
+    onAnswer();
+  }, [result, onAnswer]);
+
+  const send = async (): Promise<void> => {
+    setSending(true);
+    const r = await client.unsubscribeSend(email.id, host, last?.id);
+    setSending(false);
+    if (r === null) {
+      setResult(t("unsubscribe.oneClick.unknown"));
+    } else if (r.sent && r.request) {
+      const { outcome } = r.request;
+      setResult(
+        outcome === "accepted" || outcome === "refused" || outcome === "unreachable"
+          ? t(`unsubscribe.oneClick.${outcome}`, { host })
+          : t("unsubscribe.oneClick.unknown"),
+      );
+    } else if (r.reason === "alreadySent" && r.request) {
+      // Sent from another tab or device since this was opened: say so and ask.
+      setLast(r.request);
+    } else {
+      setResult(t(r.reason === "notVerified" ? "unsubscribe.oneClick.notVerified" : "unsubscribe.oneClick.notSent"));
+    }
+  };
+
+  return (
+    <div className="unsubscribe-oneclick">
+      <p role="status" tabIndex={-1} ref={said}>
+        {result ??
+          (last
+            ? t(`unsubscribe.oneClick.earlier.${last.outcome in EARLIER ? last.outcome : "pending"}`, {
+                host,
+                date: keyDateLong(last.at),
+              })
+            : t("unsubscribe.oneClick.ask", { sender, host }))}
+      </p>
+      {result === null ? (
+        <button type="button" className="button button-primary" disabled={sending} onClick={() => void send()}>
+          {t(sending ? "unsubscribe.sending" : last ? "unsubscribe.oneClick.again" : "unsubscribe.oneClick.send")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+const EARLIER = { accepted: true, refused: true, unreachable: true, pending: true };
+
 export function UnsubscribePanel({ email }: { email: EffectiveEmail }): JSX.Element | null {
-  const { actions, pushToast } = useApp();
+  // A panel is reused for another message in places. What was asked and answered
+  // about one must never show on the next.
+  return <Panel key={email.id} email={email} />;
+}
+
+function Panel({ email }: { email: EffectiveEmail }): JSX.Element | null {
+  const { actions, client, pushToast } = useApp();
   const state = useMailState();
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
+
+  const [check, setCheck] = useState<UnsubscribeCheck | null>(null);
+  // Once a request was made there is nothing left to cancel.
+  const [answered, setAnswered] = useState(false);
+  const markAnswered = useCallback(() => setAnswered(true), []);
+
+  // Asked once the person opens the panel. Until the answer, and without one, the
+  // other two routes are there as before.
+  useEffect(() => {
+    if (!confirming) return;
+    let live = true;
+    void client.unsubscribeCheck(email.id).then((c) => {
+      if (live) setCheck(c);
+    });
+    return () => {
+      live = false;
+    };
+  }, [client, confirming, email.id]);
+  const oneClick = check?.oneClick && check.host ? { ...check, host: check.host } : null;
 
   // WHICH ADDRESS THE UNSUBSCRIBE COMES FROM decides whether it works at all: a list
   // keyed on the alias it mails will not recognize a request from a different address
@@ -94,6 +188,13 @@ export function UnsubscribePanel({ email }: { email: EffectiveEmail }): JSX.Elem
               reply tells the sender the address is real. */}
           <p className="field-hint">{t("unsubscribe.explain")}</p>
 
+          {oneClick ? (
+            <>
+              <OneClick email={email} check={oneClick} onAnswer={markAnswered} />
+              <p className="field-hint">{t("unsubscribe.other")}</p>
+            </>
+          ) : null}
+
           {unsub.url ? (
             <>
               {/* A real anchor, not a scripted window.open: the user can see where it
@@ -129,7 +230,7 @@ export function UnsubscribePanel({ email }: { email: EffectiveEmail }): JSX.Elem
           ) : null}
 
           <button type="button" className="button-quiet" onClick={() => setConfirming(false)}>
-            {t("action.cancel")}
+            {t(answered ? "action.close" : "action.cancel")}
           </button>
         </div>
       )}

@@ -63,6 +63,7 @@ const (
 	whyDevCheck   = "checking the user's own accounts for new mail, which the app's refresh does"
 	whyDevResolve = "retrying or dismissing the user's own stuck changes and messages not imported, as the health panel does"
 	// Denials: so a stolen phone cannot persist, exfiltrate or lock the owner out.
+	whyDevUnsub   = "a one-click unsubscribe, sent only when a person confirms it"
 	whyDevKeys    = "key and grant management is for a person in a browser: a device must never mint, widen or approve another credential"
 	whyDevPrivate = "operations with your private keys are for a person in a browser"
 	whyDevCreds   = "accounts, identities and their credentials are for a person in a browser"
@@ -88,6 +89,8 @@ var devicePolicies = map[string]deviceDecision{
 	"Account/getHealth":   deviceAllow(whyDevRead),
 	"Activity/list":       deviceAllow(whyDevRead),
 	"UserKey/get":         deviceAllow(whyDevRead),
+	"Unsubscribe/check":   deviceAllow(whyDevRead),
+	"Unsubscribe/send":    deviceAllow(whyDevUnsub),
 	"ContactKey/get":      deviceAllow(whyDevRead),
 	"ContactKey/history":  deviceAllow(whyDevRead),
 	"RecipientKey/lookup": deviceAllow(whyDevRead),

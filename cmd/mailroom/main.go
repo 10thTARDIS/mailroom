@@ -72,6 +72,7 @@ import (
 	"mailroom/internal/compose"
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
+	"mailroom/internal/dkimverify"
 	"mailroom/internal/drawer"
 	"mailroom/internal/egress"
 	"mailroom/internal/ingest"
@@ -96,6 +97,7 @@ import (
 	"mailroom/internal/store"
 	imapsync "mailroom/internal/sync"
 	"mailroom/internal/syncrunner"
+	"mailroom/internal/unsubscribe"
 	"mailroom/internal/webpush"
 	"mailroom/internal/wkd"
 	"mailroom/internal/writeback"
@@ -1128,6 +1130,11 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 		Timeout:  10 * time.Second,
 		MaxBytes: pgpkeys.MaxKeyBytes,
 	}), logger)))
+	// One-click unsubscribe (ADR-070): the one request to an address out of a
+	// message besides the image proxy, through the same guard.
+	opts = append(opts, api.WithOneClickUnsubscribe(unsubscribe.NewClient(), func() unsubscribe.Prover {
+		return dkimverify.New(dkimverify.Options{MaxLookups: 10})
+	}))
 	opts = append(opts, api.WithRequestTiming(jmapTimingObserver(m, logger)))
 	opts = append(opts, api.WithVersion(version))
 	// The origin the JMAP session's URLs are built on: the same one OAuth

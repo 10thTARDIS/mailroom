@@ -662,17 +662,27 @@ bytes the sender reviewed before pressing Send.
 front of the user, so it gets a paragraph. **Most real mail carries it** (a majority of messages in a
 real test mailbox), so this is not a corner case.
 
-**The door that stays shut.** RFC 8058 defines a one-click unsubscribe: the client
-`POST`s to the https URL. Mailroom does not implement it, and the reason is §2.3's:
-a server-side POST to an address a stranger chose would be this project's **first
-outbound fetch on behalf of a message**, i.e. an SSRF exposure aimed at whatever the
-sender wrote — internal hosts, cloud metadata endpoints, the operator's own network.
-The design scopes unsubscribe to *surfacing* the affordance, and that scope is what
-keeps the door shut. If one-click is ever wanted it needs its own ADR, an
-egress-restricted fetcher, and a re-reading of §2.3's claim that Mailroom makes no
-outbound fetch on a message's behalf.
+**There are three routes.** The third is new in 2.2 and is the only one where the
+server does anything:
 
-**So there are exactly two routes, and both already existed:**
+- **One-click** (RFC 8058, [ADR-070](adr/ADR-070-one-click-unsubscribe.md)) is a
+  `POST` from the server to the https URL. An address a stranger chose is an SSRF
+  exposure aimed at whatever they wrote: internal hosts, cloud metadata endpoints, the
+  operator's own network. So it is held on every side:
+  - It is sent only when a person presses a button that names the sender and the host.
+    A rule, an assistant, an API key or a job can't send one.
+  - Mailroom checks, at that moment and from the stored bytes, a DKIM signature that
+    covers both `List-Unsubscribe` and `List-Unsubscribe-Post`. A header added on the
+    way in is not covered. More than one of either header, or more than one https
+    address, is refused, because a signature vouches for one of them and does not say
+    which one is read.
+  - It goes through `internal/egress`, to a public address on port 443. No redirect
+    is followed, nothing is retried, no cookie or referrer is sent, and the answer's
+    body is not read.
+  - It is recorded before it is sent, so two presses send one. Activity lists the
+    sender, the host and the outcome.
+  - The address, often a key to the subscription, never reaches the browser through
+    this route, nor a log, an error or Activity.
 
 - The **link** is an `<a target="_blank" rel="noopener noreferrer">` the *user's own
   browser* opens. Nothing in the app or the server fetches it. `noopener` so the
@@ -926,6 +936,9 @@ document.
 | The Markdown renderer escapes inline HTML rather than passing it, emits no attribute but `href`, and **refuses every scheme outside http/https/mailto** — including case- and entity-obfuscated ones — while still linking the three it allows | `packages/client-core/src/markdown.test.ts` "what it refuses to emit" |
 | A `List-Unsubscribe` target is refused unless it is `https` with a host and no userinfo, or a `mailto` with an address — `javascript:`, `data:`, `file:`, `ftp:`, plain `http:` and schemeless all yield no affordance, and a refused link does not cost the message its mailto | `internal/api/unsubscribe_test.go` `TestParseListUnsubscribeRefusesUnsafeTargets` (each refusal negative-controlled) |
 | The `unsubscribe` property survives the whole chain to `Email/get` — and an unsafe target yields `null` **there**, on a real row, not just in the parser | `internal/api/unsubscribe_integration_test.go` |
+| One-click unsubscribe goes only where a valid signature says: a signature that leaves out either header, a second header above the signed one, a changed address or body, and a missing key are all refused | `internal/unsubscribe/unsubscribe_test.go` (real signatures, with the untouched message as the control) |
+| The one-click request is one `POST`: no redirect followed, no retry, no cookie or referrer, the body not waited for, and **no connection** to a private address or another port | `internal/unsubscribe/send_test.go` (a real TLS server; the private address is admitted once, as the control) |
+| Presses at once send one one-click request, a press within a day asks first, and the address is in no answer and not in Activity | `internal/api/unsubscribe_oneclick_integration_test.go`, `internal/store/unsubscribe_requests_integration_test.go` |
 | `unsubscribe` is **not** a default Email property, so a sender-controlled string never enters the list view | `TestUnsubscribeIsNotADefaultEmailProperty` (with a positive control) |
 | A calendar part is bounded while it is parsed (size, components, properties, depth, parameters, attendees), a RRULE is never expanded, a hostile TZID floats, and a CR/LF in any field cannot become a content line of the REPLY | `internal/ical/ical_test.go` `TestHostile*`, `reply_test.go` `TestReplyEscapesTextExactly` (each mechanism probed red) |
 | `internal/ical` cannot fetch: it imports no network package | `internal/ical/reply_test.go` `TestPackageNeverFetches` |
@@ -1003,12 +1016,13 @@ document.
    Never widen that renderer's href allowlist, and never add an attribute to its
    output: `href` is the only one, and adding a second means auditing every emitted
    tag again.
-10. **Never make Mailroom fetch a URL that came out of a message** (§2.10). Not for
-    one-click unsubscribe, not for link previews, not for "checking whether the
-    unsubscribe worked". §2.3's claim that Mailroom makes *no* outbound fetch on a
-    message's behalf is load-bearing, and the first exception to it is an SSRF exposure
-    pointed at an address a stranger chose. A user's own browser opening a link they
-    clicked is a different thing, and is the only shape allowed here.
+10. **Never make Mailroom fetch a URL that came out of a message**, with two
+    exceptions: remote images (§2.3, ADR-026) and one-click unsubscribe (§2.10,
+    ADR-070). Both go through `internal/egress`, and both need a person to have asked.
+    Not for link previews, and not for "checking whether the unsubscribe worked". Any
+    other fetch is an SSRF exposure pointed at an address a stranger chose, and needs
+    an ADR of its own. A user's own browser opening a link they clicked is a different
+    thing.
 11. **Assert that a security control can FAIL.** Three assertions written for the
    preview passed while proving nothing: `contentDocument` is null for any
    PDF-typed resource whether or not it is sandboxed, `alert()` is silently dropped

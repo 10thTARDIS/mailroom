@@ -10,8 +10,8 @@ import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
 import { appOnDeviceWords, browserWords } from "../devices/words";
 
-/** The five filter groups, in display order. */
-export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk"];
+/** The filter groups, in display order. */
+export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe"];
 
 export function sourceLabel(s: ActivitySource): string {
   return t(`activity.source.${s}`);
@@ -160,6 +160,21 @@ export function entryWords(e: ActivityEntry): EntryWords {
             name,
             tone: "plain",
           };
+      }
+    }
+    case "unsubscribe": {
+      // keyName is the sender and method the host the request went to.
+      const name = e.keyName || t("activity.unsubscribe.unnamed");
+      const host = e.method ?? "";
+      switch (e.outcome) {
+        case "accepted":
+          return { template: withName("activity.unsubscribe.accepted", { host }), name, tone: "plain" };
+        case "refused":
+          return { template: withName("activity.unsubscribe.refused", { host }), name, tone: "warn" };
+        case "unreachable":
+          return { template: withName("activity.unsubscribe.unreachable", { host }), name, tone: "warn" };
+        default:
+          return { template: withName("activity.unsubscribe.pending", { host }), name, tone: "warn" };
       }
     }
     case "rule_apply": {

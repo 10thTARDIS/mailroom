@@ -3,7 +3,7 @@
 
 What Mailroom does to protect you when you open a message, and what you can decide yourself.
 
-**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [Read receipts](#read-receipts) · [The sender card](#the-sender-card) · [Attachments](#attachments) · [View the source](#view-the-source)
+**On this page:** [The toolbar](#the-toolbar) · [Remote images](#remote-images) · [Tracking pixels](#tracking-pixels) · [Sender warnings](#sender-warnings) · [Read receipts](#read-receipts) · [The sender card](#the-sender-card) · [Attachments](#attachments) · [Unsubscribe](#unsubscribe) · [View the source](#view-the-source)
 
 ![Reading a message in the dark theme, with a warning that the sender claims your own domain](../images/reading-dark.png)
 
@@ -108,6 +108,18 @@ Some files can run programs: programs, scripts, installers, documents with macro
 Choose an attachment to open it in the built-in viewer. It previews images, PDFs, plain text, and the text of Word, Excel and PowerPoint documents (`.docx`, `.xlsx`, `.pptx`) and their OpenDocument equivalents (`.odt`, `.ods`, `.odp`), with **Download**, **Open in a tab**, **Forward** and the arrows to step through the files on the message. Types it cannot preview say "No preview for this type yet": download them instead.
 
 A document preview shows **text only**. Formatting, images and embedded objects are not shown, and a spreadsheet lists each sheet by name with its cell text as stored. Mailroom never opens the document itself in a program, so macros never run. Some documents cannot be previewed, and the viewer says why in plain words: the document contains macros, is password-protected, is an older binary format (`.doc`, `.xls`, `.ppt`), is not the kind of file its name says, is damaged, or is too large or has too much text. Download is still available for each of those, except a held attachment, which must be released first.
+
+## Unsubscribe
+
+**Unsubscribe** appears on messages that say how to stop them. Choose it to see the ways that message offers:
+
+- **One click.** Mailroom names the sender and the website, and asks. Choose **Unsubscribe** and it sends one request for you, then says whether the sender accepted, refused or didn't answer. This appears only when the message carries a signature that covers the unsubscribe address.
+- **Open** the sender's website in your browser.
+- **Email** the sender's unsubscribe address, from your own address.
+
+Unsubscribing tells the sender that your address is in use. For mail you never asked for, **Block** or **Mark as junk** tells them nothing.
+
+If you ask the same sender again within a day, Mailroom says what happened last time first. Your requests are listed in Settings → **Privacy and security** → **Activity**. Rules, assistants and API keys can't send one.
 
 ## View the source
 

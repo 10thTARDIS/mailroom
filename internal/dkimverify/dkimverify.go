@@ -310,29 +310,56 @@ type sigTag struct {
 	headers          []string // h=, lowercased, in order
 }
 
-// signatureTags returns d= and s= of each DKIM-Signature header, in header
-// order, which is the order the library reports its verifications in. The
-// library does not expose the selector. Reading stops at the end of the header
-// block; the block is bounded.
-func signatureTags(raw []byte) []sigTag {
+// maxHeaderBlock bounds the header block read here.
+const maxHeaderBlock = 256 << 10
+
+// headerFields returns the unfolded header fields of raw, in order, and whether
+// the whole block was read.
+func headerFields(raw []byte) (fields []string, complete bool) {
 	end := len(raw)
+	complete = true
 	for _, sep := range [][]byte{[]byte("\r\n\r\n"), []byte("\n\n")} {
 		if i := bytes.Index(raw, sep); i >= 0 && i < end {
 			end = i
 		}
 	}
-	if end > 256<<10 {
-		end = 256 << 10
+	if end > maxHeaderBlock {
+		end, complete = maxHeaderBlock, false
 	}
 	block := strings.ReplaceAll(string(raw[:end]), "\r\n", "\n")
-	var fields []string // unfolded header fields
 	for _, line := range strings.Split(block, "\n") {
 		if line != "" && (line[0] == ' ' || line[0] == '\t') && len(fields) > 0 {
 			fields[len(fields)-1] += " " + strings.TrimSpace(line)
 			continue
 		}
+		if line == "" { // the end of the block, however its line ends were written
+			break
+		}
 		fields = append(fields, line)
 	}
+	return fields, complete
+}
+
+// HeaderValues returns the unfolded values of every header field called name,
+// top to bottom, read the way the signatures are. ok is false when the header
+// block is too large to have been read whole, so a caller counting fields never
+// takes a part of them for all of them.
+func HeaderValues(raw []byte, name string) (values []string, ok bool) {
+	fields, ok := headerFields(raw)
+	for _, f := range fields {
+		if n, v, found := strings.Cut(f, ":"); found && strings.EqualFold(strings.TrimSpace(n), name) {
+			values = append(values, strings.TrimSpace(v))
+		}
+	}
+	return values, ok
+}
+
+// signatureTags returns d= and s= of each DKIM-Signature header, in header
+// order, which is the order the library reports its verifications in. The
+// library does not expose the selector. Reading stops at the end of the header
+// block; the block is bounded.
+func signatureTags(raw []byte) []sigTag {
+	fields, _ := headerFields(raw)
 	var out []sigTag
 	for _, f := range fields {
 		i := strings.IndexByte(f, ':')

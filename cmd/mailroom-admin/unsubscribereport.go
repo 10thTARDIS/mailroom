@@ -16,11 +16,10 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/crypto"
-	"mailroom/internal/dkimverify"
 	"mailroom/internal/mime"
-	"mailroom/internal/ml"
 	"mailroom/internal/store"
 	"mailroom/internal/syncrunner"
+	"mailroom/internal/unsubscribe"
 )
 
 // `mailroom-admin unsubscribe-report`: the "measure first" step of one-click
@@ -158,40 +157,12 @@ type unsubVerdict struct {
 	manyHTTPS        bool // more than one https URI, so one-click is not offered
 }
 
-// parseUnsubURIs reads a List-Unsubscribe value: RFC 2369 URIs in angle
-// brackets, separated by commas. malformed is true when a header value holds
-// no well-formed <...> item at all.
-func parseUnsubURIs(values []string) (uris []string, malformed bool) {
-	for _, v := range values {
-		found := false
-		for {
-			i := strings.IndexByte(v, '<')
-			if i < 0 {
-				break
-			}
-			j := strings.IndexByte(v[i:], '>')
-			if j < 0 {
-				break
-			}
-			if u := strings.TrimSpace(v[i+1 : i+j]); u != "" {
-				uris = append(uris, u)
-				found = true
-			}
-			v = v[i+j+1:]
-		}
-		if !found {
-			malformed = true
-		}
-	}
-	return uris, malformed
-}
-
 // classifyUnsub judges one parsed message. received and trusted decide which
 // Authentication-Results header may be believed. It does no I/O.
 func classifyUnsub(msg *mime.Message, raw []byte, received time.Time, trustedEntries []string) unsubVerdict {
 	var v unsubVerdict
 	lu := msg.Header.Values("List-Unsubscribe")
-	uris, malformed := parseUnsubURIs(lu)
+	uris, malformed := unsubscribe.ParseTargets(lu)
 	var nHTTPS, nMailto, nHTTP, nOther int
 	for _, u := range uris {
 		pu, err := url.Parse(u)
@@ -216,7 +187,7 @@ func classifyUnsub(msg *mime.Message, raw []byte, received time.Time, trustedEnt
 	}
 
 	post := msg.Header.Values("List-Unsubscribe-Post")
-	oneClickHeader := len(post) == 1 && strings.EqualFold(strings.TrimSpace(post[0]), "List-Unsubscribe=One-Click")
+	oneClickHeader := len(post) == 1 && unsubscribe.IsOneClick(post[0])
 	if len(post) > 0 && !oneClickHeader {
 		v.postNotOneClick = true
 	}
@@ -241,77 +212,22 @@ func classifyUnsub(msg *mime.Message, raw []byte, received time.Time, trustedEnt
 	return v
 }
 
-// judgeCoverage applies the three-part rule in the file comment.
+// judgeCoverage applies the three-part rule in the file comment, with the same
+// code that decides whether to offer one-click (internal/unsubscribe).
 func judgeCoverage(msg *mime.Message, raw []byte, received time.Time, trustedEntries []string) (form unsubForm, why int, approx bool) {
-	var covering []dkimverify.Signature
-	for _, s := range dkimverify.Signatures(raw) {
-		if s.Covers("List-Unsubscribe") && s.Covers("List-Unsubscribe-Post") {
-			covering = append(covering, s)
-		}
-	}
+	covering := unsubscribe.Covering(raw)
 	if len(covering) == 0 {
 		return formOneClickUncovered, whyNoCoveringSig, false
 	}
-	ar := ml.TopmostTrustedAuthResults(msg.Header.Values("Authentication-Results"), ml.TrustedAt(trustedEntries, received))
-	var passes []ml.ResultClause
-	for _, c := range ar.Clauses {
-		if c.Method == "dkim" && c.Result == "pass" {
-			passes = append(passes, c)
-		}
-	}
-	if len(passes) == 0 {
-		return formOneClickUncovered, whyNoTrustedPass, false
-	}
-	unnamed := false
-	for _, c := range passes {
-		doms := passDomains(c)
-		if len(doms) == 0 {
-			unnamed = true
-			continue
-		}
-		for _, s := range covering {
-			for _, d := range doms {
-				if d == s.Domain {
-					return formOneClickCovered, 0, false
-				}
-			}
-		}
-	}
-	if unnamed {
+	switch unsubscribe.Judge(covering, msg.Header.Values("Authentication-Results"), received, trustedEntries) {
+	case unsubscribe.VerdictPass:
+		return formOneClickCovered, 0, false
+	case unsubscribe.VerdictPassUnnamed:
 		return formOneClickCovered, 0, true
+	case unsubscribe.VerdictOtherDomain:
+		return formOneClickUncovered, whyWrongSig, false
 	}
-	return formOneClickUncovered, whyWrongSig, false
-}
-
-// passDomains is the signing domain(s) a dkim clause names: header.d, else the
-// domain of header.i (with any leading subdomain left to the d= match below,
-// so an i= is compared as written and by its parent labels).
-func passDomains(c ml.ResultClause) []string {
-	var out []string
-	for _, d := range c.Props["header.d"] {
-		if d = strings.ToLower(strings.TrimSpace(d)); d != "" {
-			out = append(out, d)
-		}
-	}
-	if len(out) > 0 {
-		return out
-	}
-	for _, i := range c.Props["header.i"] {
-		i = strings.ToLower(strings.TrimSpace(i))
-		if at := strings.LastIndexByte(i, '@'); at >= 0 {
-			i = i[at+1:]
-		}
-		// An i= domain is the d= domain or a subdomain of it: offer every parent.
-		for i != "" && strings.Contains(i, ".") {
-			out = append(out, i)
-			_, rest, ok := strings.Cut(i, ".")
-			if !ok {
-				break
-			}
-			i = rest
-		}
-	}
-	return out
+	return formOneClickUncovered, whyNoTrustedPass, false
 }
 
 type unsubSender struct {
@@ -436,7 +352,7 @@ func (a *unsubAgg) addMessage(ref store.UnsubRef, msg *mime.Message, raw []byte,
 	if v.manyHTTPS {
 		a.manyHTTPS++
 	}
-	uris, _ := parseUnsubURIs(msg.Header.Values("List-Unsubscribe"))
+	uris, _ := unsubscribe.ParseTargets(msg.Header.Values("List-Unsubscribe"))
 	var hasHTTPS, hasMailto bool
 	for _, u := range uris {
 		l := strings.ToLower(u)

@@ -1,8 +1,8 @@
 # ADR-070: One-click unsubscribe (RFC 8058): the one request to an address from a message
 
-- **Status:** Proposed. Waits for the maintainer (Q161). Nothing is built until it is accepted.
+- **Status:** Accepted (Q161, 2026-12-25). Shipped in 2.2.
 - **Issue:** #390 (parent #7)
-- **Would amend:** `docs/hostile-content.md` §2.3, §2.10 and rule 10; feature matrix §6.
+- **Amends:** `docs/hostile-content.md` §2.3, §2.10 and rule 10; feature matrix §6.
 
 ## Context
 
@@ -19,7 +19,7 @@ The fetcher now exists. `internal/egress` resolves a name once, refuses every ad
 3. **A message with more than one of either header is refused,** as is one with more than one https address. Otherwise the signature could vouch for one and the request go to another.
 4. **One request.** `POST`, https only, port 443, the body `List-Unsubscribe=One-Click`, no cookies, no credentials, no referrer, Mailroom's neutral User-Agent, ten seconds. Redirects are not followed (RFC 8058 section 3.1 forbids the sender to use them). The answer's status is read and its body is thrown away.
 5. **No retry.** A 2xx is "accepted", any other answer is "refused by the sender", and no answer is "could not be reached". The link and the `mailto:` stay available in every case.
-6. **It is recorded.** Activity lists each attempt with the sender, the host and the outcome, but not the address itself, which is often a key to the subscription. Pressing the button again within a day says it was already sent and asks.
+6. **It is recorded.** Activity lists each attempt with the sender, the host and the outcome, but not the address itself, which is often a key to the subscription. Pressing the button again within a day, on this or another message from the same sender to the same host, says it was already sent and asks.
 7. **The browser learns nothing new.** The app gets "one-click is possible" and the host, not the address.
 
 ## What it tells the sender
@@ -35,6 +35,8 @@ That the address is in use, which any unsubscribe does and the dialog already sa
 
 ## Consequences
 
-- Rule 10 of `docs/hostile-content.md` would read: never fetch an address out of a message, except through `internal/egress`, on a person's explicit request, for remote images (ADR-026) and one-click unsubscribe (this ADR). Link previews and checking whether an unsubscribe worked stay forbidden.
-- New API method, a revision of `urn:mailroom:unsubscribe`, and an Activity entry.
+- Rule 10 of `docs/hostile-content.md` reads: never fetch an address out of a message, except through `internal/egress`, on a person's explicit request, for remote images (ADR-026) and one-click unsubscribe (this ADR). Link previews and checking whether an unsubscribe worked stay forbidden.
+- Two API methods, in revision 2 of `urn:mailroom:unsubscribe`: `Unsubscribe/check` says whether one-click can be offered, without the network, and `Unsubscribe/send` sends it. A new source in Activity.
+- One table, `app.unsubscribe_requests`. The row is written as `pending` before the request, so two presses at once can't send two, and it holds the sender and the host because the audit log outlives an account and an address must not.
+- A signature by any domain counts, as in RFC 8058: many senders have a mailing service sign for them. That is why the question names the host as well as the sender.
 - Tests that must be able to fail: a signature that doesn't cover the headers, a second header added above the signed one, an address on a private network, a redirect, and a double press.

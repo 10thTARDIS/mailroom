@@ -1,14 +1,15 @@
 ---
 urn: urn:mailroom:activity
 stability: stable
-revision: 2
+revision: 3
 ---
 # Activity (`urn:mailroom:activity`)
 
 One merged, newest-first list of what happened to the person's mail and
 access: what AI tools and API keys did (refusals, writes, deletes, sends),
 decryptions, permanent deletions, browser and app sign-ins and sign-outs, and
-bulk actions (rule applies, placement moves, learned-sorting changes). It is
+bulk actions (rule applies, placement moves, learned-sorting changes), and
+one-click unsubscribe requests. It is
 read from records the server already keeps, writes nothing, and is not a synced
 object: there is no `Activity/changes` and no `state`. No entry carries message
 content.
@@ -19,12 +20,13 @@ content.
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.2.0 | `deviceKind`, `browser`, `system`, `deviceName` and `senderMissing` on ActivityEntry: the facts behind `device` and `keyName`, so a client can say them in the reader's language. |
+| 3 | 2.2.0 | The `unsubscribe` source and kind: one-click unsubscribe requests. |
 
 ## Capability object
 
 | Property | Type | Description |
 |---|---|---|
-| `sources` | String[] | The filter groups `Activity/list` accepts in `sources`, in display order: `ai_tool`, `decryption`, `purge`, `session`, `bulk`. |
+| `sources` | String[] | The filter groups `Activity/list` accepts in `sources`, in display order: `ai_tool`, `decryption`, `purge`, `session`, `bulk`, `unsubscribe`. |
 | `defaultLimit` | UnsignedInt | The page size when `limit` is absent (50). |
 | `maxLimit` | UnsignedInt | The largest `limit` accepted (100). |
 | `revision` | UnsignedInt | This capability's revision. |
@@ -32,8 +34,8 @@ content.
 
 ```json
 "urn:mailroom:activity": {
-  "sources": ["ai_tool", "decryption", "purge", "session", "bulk"],
-  "defaultLimit": 50, "maxLimit": 100, "revision": 2, "stability": "stable"
+  "sources": ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe"],
+  "defaultLimit": 50, "maxLimit": 100, "revision": 3, "stability": "stable"
 }
 ```
 
@@ -118,8 +120,8 @@ detection). A refused key call is itself audited.
 | `source` | String | The filter group of the kind. Empty for an unknown kind. |
 | `at` | UTCDate | When it happened. |
 | `outcome` | String\|null | What happened; its values depend on `kind`. |
-| `keyName` | String\|null | The AI key's name; for `app_device` the app's name; for `learned_sender` the sender, or the English words "a sender" when gone (see `senderMissing`); for `rule_apply` the rule's name. `null` when the key or rule no longer exists. |
-| `method` | String\|null | For `ai_tool` the JMAP method called; for `ai_key` the audit action; for `app_device` the platform; for `learned_sender` the scope. |
+| `keyName` | String\|null | The AI key's name; for `app_device` the app's name; for `learned_sender` the sender, or the English words "a sender" when gone (see `senderMissing`); for `rule_apply` the rule's name; for `unsubscribe` the sender's address. `null` when the key or rule no longer exists. |
+| `method` | String\|null | For `ai_tool` the JMAP method called; for `ai_key` the audit action; for `app_device` the platform; for `learned_sender` the scope; for `unsubscribe` the host the request went to. |
 | `reason` | String\|null | For a refused `ai_tool` call, why, from the server's fixed list (see Vocabularies). Always `null` for `app_device`. |
 | `purpose` | String\|null | For `decryption`: `body` or `attachment`. |
 | `fingerprint` | String\|null | For `decryption`: the decrypting key's primary fingerprint. |
@@ -137,7 +139,7 @@ detection). A refused key call is itself audited.
 Clients must tolerate unknown values in every vocabulary below.
 
 **Sources** (filter groups): `ai_tool`, `decryption`, `purge`, `session`,
-`bulk`. The `sources` argument is closed: an unknown source is
+`bulk`, `unsubscribe`. The `sources` argument is closed: an unknown source is
 `invalidArguments`. The list is in the capability object.
 
 **Kinds**, with their source and what `outcome` means:
@@ -154,6 +156,7 @@ Clients must tolerate unknown values in every vocabulary below.
 | `placement` | `bulk` | A learned-placement backfill or its undo, one entry per batch and direction. | `placement.backfill.move`, `placement.backfill.undo` |
 | `rule_apply` | `bulk` | A rule applied to existing mail, or undone. | `rule.apply`, `rule.apply_undo` |
 | `learned_sender` | `bulk` | Forget, trust or untrust of a sender for learned sorting. | `learned_sender.forget`, `learned_sender.trust`, `learned_sender.untrust` |
+| `unsubscribe` | `unsubscribe` | A one-click unsubscribe request ([unsubscribe](unsubscribe.md)). The address it went to is not recorded, only the host. | `accepted`, `refused`, `unreachable`, or `pending` when no answer was recorded |
 
 **`reason`** of a refused `ai_tool` call: `method`, `session_only`,
 `restriction`, `arguments`, `scope`, `rate`, `budget`, `approval`,

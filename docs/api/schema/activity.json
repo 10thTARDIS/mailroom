@@ -9,7 +9,7 @@
           "accountId": { "type": "string" },
           "sources": {
             "type": ["array", "null"],
-            "items": { "type": "string", "enum": ["ai_tool", "decryption", "purge", "session", "bulk"] }
+            "items": { "type": "string", "enum": ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe"] }
           },
           "since": { "type": ["string", "null"], "description": "RFC 3339 date, inclusive." },
           "until": { "type": ["string", "null"], "description": "RFC 3339 date, exclusive." },
