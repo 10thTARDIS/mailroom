@@ -37,7 +37,7 @@ describe("the section mapping", () => {
     expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(["sorting", "accounts", "privacy", "data", "device"]);
     const ids = (g: string): string[] => (SETTINGS_GROUPS.find((x) => x.id === g)?.sections ?? []).map((s) => s.id);
     expect(ids("sorting")).toEqual(["areas", "labels", "line", "learned", "rules", "saved-searches", "tray"]);
-    expect(ids("accounts")).toEqual(["accounts", "identities", "out-of-office", "notifications"]);
+    expect(ids("accounts")).toEqual(["accounts", "address-books", "identities", "out-of-office", "notifications"]);
     expect(ids("privacy")).toEqual(["senders", "reading", "search", "keys", "api-keys", "activity", "devices"]);
     expect(ids("data")).toEqual(["cleanup", "data"]);
     expect(ids("device")).toEqual(["appearance", "keyboard", "offline"]);

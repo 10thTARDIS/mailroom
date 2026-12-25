@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// ADDRESS BOOKS ON OTHER SERVERS (#339, ADR-066): connect a server, choose which
+// of its address books sync, give a new password, disconnect.
+//
+// THE PASSWORD lives in the form's state, goes into one call, and is cleared when
+// that call has worked or the form closes. It is kept across "sign in to another
+// host?", so agreeing does not mean typing it again.
+//
+// THAT QUESTION IS THE READER'S TO ANSWER. A server can send Mailroom to another
+// host; nothing has been sent there until they choose "Sign in there".
+
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { FormEvent, JSX } from "react";
+
+import type { AddressBook, AddressBookAccount, SetError } from "@mailroom/client-core/jmap";
+import type { JmapClient } from "@mailroom/client-core/jmap";
+import { t, tCount } from "../../../i18n";
+import type { MessageKey } from "../../../i18n";
+import { ConfirmDialog } from "../../desk/ConfirmDialog";
+import type { StateFact } from "../SettingsRow";
+
+export type AddressBooksApi = Pick<
+  JmapClient,
+  | "hasAddressBooks"
+  | "addressBooks"
+  | "connectAddressBooks"
+  | "updateAddressBookAccount"
+  | "disconnectAddressBooks"
+  | "setAddressBookSync"
+>;
+
+export type AddressBooksReading =
+  | { kind: "unavailable" }
+  | { kind: "asking" }
+  | { kind: "unread" }
+  | { kind: "loaded"; accounts: AddressBookAccount[]; books: AddressBook[] };
+
+type Notify = (toast: { kind: "info" | "error"; message: string }) => void;
+
+/** Reads the address books once the session has landed, and on reload(). */
+export function useAddressBooks(api: AddressBooksApi, sessionReady: boolean): { reading: AddressBooksReading; reload: () => void } {
+  const [reading, setReading] = useState<AddressBooksReading>({ kind: "asking" });
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    if (!sessionReady) return;
+    if (!api.hasAddressBooks()) {
+      setReading({ kind: "unavailable" });
+      return;
+    }
+    let cancelled = false;
+    void api.addressBooks().then((r) => {
+      if (cancelled) return;
+      // A failed re-read keeps what is on screen.
+      setReading((prev) => (r === null ? (prev.kind === "loaded" ? prev : { kind: "unread" }) : { kind: "loaded", ...r }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, sessionReady, generation]);
+  const reload = useCallback(() => setGeneration((g) => g + 1), []);
+  return { reading, reload };
+}
+
+/** The state line: `2 address books syncing`. */
+export function addressBooksFacts(reading: AddressBooksReading): StateFact[] {
+  if (reading.kind === "unavailable") return [{ text: t("addressBooks.unavailable") }];
+  if (reading.kind !== "loaded") return [];
+  if (reading.accounts.length === 0) return [{ text: t("addressBooks.state.none") }];
+  return [{ text: tCount("addressBooks.state.count", reading.books.filter((b) => b.syncEnabled).length) }];
+}
+
+const REASONS: Record<string, MessageKey> = {
+  password: "addressBooks.failed.password",
+  notFound: "addressBooks.failed.notFound",
+  privateAddress: "addressBooks.failed.privateAddress",
+  authMethod: "addressBooks.failed.authMethod",
+  insecure: "addressBooks.failed.insecure",
+  unreachable: "addressBooks.failed.unreachable",
+};
+
+/** Why a change was refused, in the reader's language. */
+export function addressBookRefusal(e: SetError): string {
+  if (e.type === "validationFailed") return t(REASONS[e.reason ?? ""] ?? "addressBooks.failed.other");
+  if (e.type === "alreadyExists") return t("addressBooks.failed.exists");
+  if (e.type === "overQuota") return t("addressBooks.failed.limit");
+  if (e.type === "invalidProperties" && e.properties?.includes("serverUrl")) return t("addressBooks.failed.server");
+  if (e.type === "invalidProperties" && e.properties?.includes("username")) return t("addressBooks.failed.username");
+  if (e.type === "invalidProperties" && e.properties?.includes("password")) return t("addressBooks.failed.password");
+  return t("addressBooks.failed.other");
+}
+
+/** The host name in what the reader typed, for a sentence. */
+function hostOf(server: string): string {
+  return server.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+}
+
+/**
+ * One sign-in, repeated with one more agreed host for as long as the server
+ * names another and the reader agrees.
+ */
+function useSignIn(attempt: (allowedHosts: string[]) => Promise<SetError | null>, onDone: () => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
+  const agreed = useRef<string[]>([]);
+  const run = async (hosts: string[]): Promise<void> => {
+    agreed.current = hosts;
+    setBusy(true);
+    setError(null);
+    setAsk(null);
+    const no = await attempt(hosts);
+    setBusy(false);
+    if (no === null) onDone();
+    else if (no.reason === "host" && no.host && !hosts.includes(no.host)) setAsk(no.host);
+    else setError(addressBookRefusal(no));
+  };
+  return {
+    busy,
+    error,
+    ask,
+    start: (hosts: string[] = []) => void run(hosts),
+    agree: () => {
+      if (ask !== null) void run([...agreed.current, ask]);
+    },
+    cancel: () => setAsk(null),
+  };
+}
+
+type SignIn = ReturnType<typeof useSignIn>;
+
+/** What went wrong, what is happening, or the question about another host. */
+function SignInStatus({ signIn, server }: { signIn: SignIn; server: string }): JSX.Element | null {
+  const { ask, busy, error } = signIn;
+  if (ask !== null) {
+    return (
+      <ConfirmDialog
+        title={t("addressBooks.host.title", { host: ask })}
+        body={t("addressBooks.host.body", { server: hostOf(server), host: ask })}
+        confirmLabel={t("addressBooks.host.agree")}
+        busy={busy}
+        onConfirm={signIn.agree}
+        onCancel={signIn.cancel}
+      />
+    );
+  }
+  if (error !== null) {
+    return (
+      <p className="banner banner-warn" role="alert">
+        {error}
+      </p>
+    );
+  }
+  return busy ? (
+    <p className="field-hint" role="status">
+      {t("addressBooks.connecting")}
+    </p>
+  ) : null;
+}
+
+function PasswordField({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }): JSX.Element {
+  const hint = useId();
+  return (
+    <div className="field">
+      <label className="field">
+        <span className="field-label">{t("addressBooks.password")}</span>
+        <input
+          className="text-input"
+          type="password"
+          required
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete="new-password"
+          aria-describedby={hint}
+          disabled={disabled}
+        />
+      </label>
+      <span id={hint} className="field-hint">
+        {t("addressBooks.password.hint")}
+      </span>
+    </div>
+  );
+}
+
+function ConnectForm({ api, onConnected }: { api: AddressBooksApi; onConnected: () => void }): JSX.Element {
+  const [server, setServer] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const serverHint = useId();
+  const signIn = useSignIn(
+    (allowedHosts) => api.connectAddressBooks({ serverUrl: server.trim(), username: username.trim(), password, allowedHosts }),
+    () => {
+      setServer("");
+      setUsername("");
+      setPassword("");
+      onConnected();
+    },
+  );
+  const submit = (e: FormEvent): void => {
+    e.preventDefault();
+    signIn.start();
+  };
+  return (
+    <form className="setting-subform address-book-connect" onSubmit={submit}>
+      <fieldset className="menu-group">
+      <legend>{t("addressBooks.connect")}</legend>
+      <SignInStatus signIn={signIn} server={server} />
+      <div className="field">
+        <label className="field">
+          <span className="field-label">{t("addressBooks.server")}</span>
+          <input
+            className="text-input"
+            type="text"
+            inputMode="url"
+            required
+            value={server}
+            onChange={(e) => setServer(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-describedby={serverHint}
+            disabled={signIn.busy}
+          />
+        </label>
+        <span id={serverHint} className="field-hint">
+          {t("addressBooks.server.hint")}
+        </span>
+      </div>
+      <label className="field">
+        <span className="field-label">{t("addressBooks.username")}</span>
+        <input
+          className="text-input"
+          type="text"
+          required
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          disabled={signIn.busy}
+        />
+      </label>
+      <PasswordField value={password} onChange={setPassword} disabled={signIn.busy} />
+      <div className="sheet-actions">
+        <button type="submit" className="button button-primary" disabled={signIn.busy}>
+          {t("addressBooks.connectButton")}
+        </button>
+      </div>
+      </fieldset>
+    </form>
+  );
+}
+
+function PasswordForm({ account, api, onDone, onCancel }: { account: AddressBookAccount; api: AddressBooksApi; onDone: () => void; onCancel: () => void }): JSX.Element {
+  const [password, setPassword] = useState("");
+  const signIn = useSignIn((allowedHosts) => api.updateAddressBookAccount(account.id, { password, allowedHosts }), onDone);
+  return (
+    <form
+      className="setting-subform"
+      onSubmit={(e) => {
+        e.preventDefault();
+        signIn.start(account.allowedHosts);
+      }}
+    >
+      <SignInStatus signIn={signIn} server={account.serverUrl} />
+      <PasswordField value={password} onChange={setPassword} disabled={signIn.busy} />
+      <div className="sheet-actions">
+        <button type="button" className="button button-quiet" onClick={onCancel} disabled={signIn.busy}>
+          {t("action.cancel")}
+        </button>
+        <button type="submit" className="button button-primary" disabled={signIn.busy}>
+          {t("addressBooks.passwordSave")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** What is wrong with an account, or null. */
+function accountProblem(a: AddressBookAccount): string | null {
+  switch (a.state) {
+    case "needsPassword":
+      return t("addressBooks.needsPassword");
+    case "needsHost":
+      return t("addressBooks.needsHost", { host: a.stateDetail });
+    case "error":
+      return t("addressBooks.error", { detail: a.stateDetail });
+    default:
+      return null;
+  }
+}
+
+function Account({ account, books, api, reload, notify }: { account: AddressBookAccount; books: AddressBook[]; api: AddressBooksApi; reload: () => void; notify: Notify }): JSX.Element {
+  const [form, setForm] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const change = async (what: Promise<SetError | null>, done?: string): Promise<void> => {
+    setBusy(true);
+    const no = await what;
+    setBusy(false);
+    setConfirming(false);
+    if (no !== null) notify({ kind: "error", message: addressBookRefusal(no) });
+    else if (done) notify({ kind: "info", message: done });
+    reload();
+  };
+  // A stored password may be used on a new host only while the account waits for
+  // that very host, so agreeing here needs no password.
+  const signIn = useSignIn((allowedHosts) => api.updateAddressBookAccount(account.id, { allowedHosts }), reload);
+  const problem = accountProblem(account);
+  return (
+    <li className="own-key address-book-account">
+      <p className="own-key-heading">{account.name}</p>
+      <p className="own-key-facts">{t("addressBooks.as", { server: hostOf(account.serverUrl), username: account.username })}</p>
+      {problem ? (
+        <p className="own-key-facts">
+          <span className="is-warn">{problem}</span>
+        </p>
+      ) : null}
+      <SignInStatus signIn={signIn} server={account.serverUrl} />
+      {books.length === 0 ? (
+        <p className="field-hint">{t("addressBooks.empty")}</p>
+      ) : (
+        <ul className="remote-allow-list" aria-label={t("addressBooks.list", { name: account.name })}>
+          {books.map((b) => {
+            const name = b.name === "" ? t("addressBooks.unnamed") : b.name;
+            return (
+              <li key={b.id} className="remote-allow">
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={b.syncEnabled}
+                    disabled={busy}
+                    onChange={(e) => void change(api.setAddressBookSync(b.id, e.target.checked))}
+                  />
+                  <span>{t("addressBooks.sync", { name })}</span>
+                </label>
+                {b.isReadOnly ? <span className="remote-allow-kind">{t("addressBooks.readOnly")}</span> : null}
+                {b.state === "error" ? <span className="remote-allow-kind is-warn">{t("addressBooks.gone")}</span> : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {form ? (
+        <PasswordForm
+          account={account}
+          api={api}
+          onCancel={() => setForm(false)}
+          onDone={() => {
+            setForm(false);
+            notify({ kind: "info", message: t("addressBooks.passwordSaved", { name: account.name }) });
+            reload();
+          }}
+        />
+      ) : (
+        <div className="own-key-actions">
+          {account.state === "needsHost" ? (
+            <button type="button" className="button button-primary" disabled={signIn.busy} onClick={() => signIn.start([...account.allowedHosts, account.stateDetail])}>
+              {t("addressBooks.host.agree")}
+            </button>
+          ) : null}
+          <button type="button" className="button" aria-label={t("addressBooks.changePasswordFor", { name: account.name })} onClick={() => setForm(true)}>
+            {t("addressBooks.changePassword")}
+          </button>
+          <button type="button" className="button" aria-label={t("addressBooks.disconnectFor", { name: account.name })} onClick={() => setConfirming(true)}>
+            {t("addressBooks.disconnect")}
+          </button>
+        </div>
+      )}
+      {confirming ? (
+        <ConfirmDialog
+          title={t("addressBooks.disconnect.title", { name: account.name })}
+          body={t("addressBooks.disconnect.body")}
+          confirmLabel={t("addressBooks.disconnect.confirm")}
+          busy={busy}
+          onConfirm={() => void change(api.disconnectAddressBooks(account.id), t("addressBooks.disconnected", { name: account.name }))}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+export function AddressBooksBody({ reading, reload, api, notify }: { reading: AddressBooksReading; reload: () => void; api: AddressBooksApi; notify: Notify }): JSX.Element {
+  if (reading.kind === "unavailable") return <p className="field-hint">{t("addressBooks.unavailableLong")}</p>;
+  if (reading.kind === "asking") return <p className="field-hint">{t("addressBooks.asking")}</p>;
+  if (reading.kind === "unread") return <p className="field-hint">{t("addressBooks.unread")}</p>;
+  return (
+    <div className="address-books">
+      <p className="field-hint">{t("addressBooks.intro")}</p>
+      {reading.accounts.length > 0 ? (
+        <ul className="own-key-list">
+          {reading.accounts.map((a) => (
+            <Account key={a.id} account={a} books={reading.books.filter((b) => b.addressBookAccountId === a.id)} api={api} reload={reload} notify={notify} />
+          ))}
+        </ul>
+      ) : null}
+      <ConnectForm
+        api={api}
+        onConnected={() => {
+          notify({ kind: "info", message: t("addressBooks.connected") });
+          reload();
+        }}
+      />
+    </div>
+  );
+}
