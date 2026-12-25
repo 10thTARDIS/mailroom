@@ -18,6 +18,9 @@ import (
 type Connector struct {
 	Keys      crypto.KeyProvider
 	Transport *carddav.Transport
+	// MaxBookBytes is how much the cards of one address book may take up; 0 means
+	// 1 GB.
+	MaxBookBytes int64
 }
 
 // Discover signs in to server and lists the address books found there.
