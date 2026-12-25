@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -24,7 +25,7 @@ type StoredCard struct {
 	ETag    string
 	State   string
 	Contact *ulid.ULID
-	// RawCT is set by LockCard only.
+	// RawCT is set by LockCard and AnySealedCard only.
 	RawCT []byte
 }
 
@@ -126,6 +127,38 @@ func (tx *UserTx) DropCard(ctx context.Context, id ulid.ULID) error {
 		return fmt.Errorf("store: drop a card: %w", err)
 	}
 	return nil
+}
+
+// ForgetRemovedCards drops the kept copies of cards that the server deleted
+// before the given time, in every address book of the user. Nothing a contact
+// shows changes: RemoveCard took that away.
+func (tx *UserTx) ForgetRemovedCards(ctx context.Context, before time.Time) (int64, error) {
+	tag, err := tx.tx.Exec(ctx, `
+		DELETE FROM app.address_book_cards WHERE user_id = $1 AND state = 'removed' AND removed_at < $2`,
+		tx.userID.String(), before)
+	if err != nil {
+		return 0, fmt.Errorf("store: forget deleted cards: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// AnySealedCard returns one stored card, whatever its state, and false when the
+// user has none. The restore drill opens it.
+func (tx *UserTx) AnySealedCard(ctx context.Context) (c StoredCard, found bool, err error) {
+	var id string
+	err = tx.tx.QueryRow(ctx, `
+		SELECT id, state, raw_ct FROM app.address_book_cards WHERE user_id = $1 ORDER BY id LIMIT 1`,
+		tx.userID.String()).Scan(&id, &c.State, &c.RawCT)
+	if isNoRows(err) {
+		return c, false, nil
+	}
+	if err == nil {
+		c.ID, err = ulid.Parse(id)
+	}
+	if err != nil {
+		return c, false, fmt.Errorf("store: read a sealed card: %w", err)
+	}
+	return c, true, nil
 }
 
 // CardChange is a new version of a linked card. Old is what the stored version

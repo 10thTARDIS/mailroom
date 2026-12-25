@@ -234,3 +234,66 @@ func TestCarddavDisconnect(t *testing.T) {
 		}
 	}
 }
+
+// A card deleted on the server is kept for 30 days and no longer, also while the
+// account waits for a password. Cards that are not deleted stay.
+func TestCarddavForgetsDeletedCards(t *testing.T) {
+	b := newCarddavBook(t)
+	ctx := context.Background()
+	for _, n := range []string{"kept", "old", "recent"} {
+		b.put(n+".vcf", `"1"`, "FN:"+n, "EMAIL:"+n+"@example.com")
+	}
+	b.want("first", "same 0 changed 0 moved 0 removed 0 rows 3")
+	b.del("old.vcf")
+	b.del("recent.vcf")
+	b.want("deleted", "same 1 changed 0 moved 0 removed 2 rows 2")
+
+	now := time.Now()
+	const day = 24 * time.Hour
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		tag, err := b.f.h.super.Exec(ctx, sql, args...)
+		if err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("%d rows, %v", tag.RowsAffected(), err)
+		}
+	}
+	for name, at := range map[string]time.Time{"old": now.Add(-30*day - time.Minute), "recent": now.Add(-30*day + 90*time.Minute)} {
+		exec(`UPDATE app.address_book_cards SET removed_at = $3 WHERE user_id = $1 AND href LIKE '%/' || $2 || '.vcf'`, b.f.uid.String(), name, at)
+	}
+	exec(`UPDATE app.address_book_accounts SET state = 'needs_password' WHERE user_id = $1`, b.f.uid.String())
+
+	// Another user's old card is not this runner's to clear.
+	other := newCarddavBook(t)
+	other.put("theirs.vcf", `"1"`, "FN:T", "EMAIL:theirs@example.com")
+	other.want("theirs", "same 0 changed 0 moved 0 removed 0 rows 1")
+	other.del("theirs.vcf")
+	other.want("theirs deleted", "same 0 changed 0 moved 0 removed 1 rows 1")
+	exec(`UPDATE app.address_book_cards SET removed_at = $2 WHERE user_id = $1 AND state = 'removed'`, other.f.uid.String(), now.Add(-90*day))
+
+	const cards = `SELECT COALESCE(string_agg(substring(href from '[^/]+$'), ' ' ORDER BY href), '') FROM app.address_book_cards WHERE user_id = $1 AND book_id = $2`
+	const rows = `SELECT count(*)::text FROM app.change_log WHERE user_id = $1`
+	logged := b.text(rows)
+	r := &addressbook.Runner{Store: b.f.h.store, Log: slog.New(slog.DiscardHandler)}
+	for _, step := range []struct {
+		later time.Duration
+		want  string
+	}{
+		{0, "kept.vcf recent.vcf"},
+		{time.Hour, "kept.vcf recent.vcf"},
+		{2 * time.Hour, "kept.vcf"},
+		{90 * day, "kept.vcf"},
+	} {
+		if err := r.Pass(ctx, b.f.uid, now.Add(step.later)); err != nil {
+			t.Fatal(err)
+		}
+		if got := b.text(cards, b.book.ID.String()); got != step.want {
+			t.Errorf("after %s: %q, want %q", step.later, got, step.want)
+		}
+	}
+	if got := b.text(rows); got != logged {
+		t.Errorf("clearing logged changes: %s, was %s", got, logged)
+	}
+	if got := other.text(cards, other.book.ID.String()); got != "theirs.vcf" {
+		t.Errorf("another user's cards: %q", got)
+	}
+}
