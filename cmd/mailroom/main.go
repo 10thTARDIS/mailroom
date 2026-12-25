@@ -2312,6 +2312,12 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 			}
 		})
 	}
+	// ADDRESS BOOKS (#340, ADR-066 section 6) — returns on context cancellation. A
+	// user with none costs one small read a minute.
+	books := &addressbook.Connector{Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}
+	tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
+		books.NewRunner(st, logger).Run(ctx, userID)
+	})
 	if indexer != nil {
 		// INDEX — only ever returns on context cancellation.
 		tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {

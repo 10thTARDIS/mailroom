@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//go:build integration
+
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"testing"
+	"time"
+
+	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/addressbook"
+	"mailroom/internal/carddav"
+	"mailroom/internal/store"
+)
+
+// The address book runner, on a clock the test moves.
+func TestCarddavRunner(t *testing.T) {
+	b := newCarddavBook(t)
+	ctx := context.Background()
+	b.put("a.vcf", `"1"`, "FN:A", "EMAIL:a1@example.com")
+	now := time.Now()
+	runs := 0
+	var fail error
+	r := &addressbook.Runner{Store: b.f.h.store, Log: slog.New(slog.DiscardHandler),
+		Open: func(context.Context, ulid.ULID, store.AddressBookAccount) (addressbook.Book, error) {
+			return b.f.server, nil
+		},
+		Sync: func(ctx context.Context, u ulid.ULID, s addressbook.Book, book store.AddressBook) (addressbook.Report, error) {
+			runs++
+			if book.ID != b.book.ID {
+				t.Errorf("synced %s, which is switched off", book.Href)
+			}
+			if fail != nil {
+				return addressbook.Report{}, fail
+			}
+			return b.conn.Sync(ctx, b.f.h.store, u, s, book, false)
+		}}
+	accountRows := func() string {
+		return b.text(`SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'AddressBookAccount'`)
+	}
+	// step moves the clock, passes once, and compares runs and what is recorded.
+	step := func(name string, later time.Duration, wantRuns int, account, book string) {
+		t.Helper()
+		now = now.Add(later)
+		runs = 0
+		if err := r.Pass(ctx, b.f.uid, now); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		gotA := b.text(`SELECT concat_ws(' ', state, NULLIF(state_detail, '')) FROM app.address_book_accounts WHERE user_id = $1`)
+		gotB := b.text(`SELECT concat_ws(' ', state, NULLIF(state_detail, '')) FROM app.address_books WHERE user_id = $1 AND id = $2`, b.book.ID.String())
+		if runs != wantRuns || gotA != account || gotB != book {
+			t.Errorf("%s: %d runs, account %q, address book %q\nwant %d, %q, %q", name, runs, gotA, gotB, wantRuns, account, book)
+		}
+	}
+	const unreachable = "error the server could not be reached, or its answer could not be read"
+	step("just switched on", 0, 1, "ok", "ok")
+	step("not due", 14*time.Minute, 0, "ok", "ok")
+	rows := accountRows()
+	step("due", time.Minute, 1, "ok", "ok")
+	if accountRows() != rows {
+		t.Error("a quiet run logged a change to the account")
+	}
+
+	fail = errors.New("dial tcp 10.0.0.7:443: refused")
+	step("one failure", 15*time.Minute, 1, "ok", "ok")
+	step("waits", 14*time.Minute, 0, "ok", "ok")
+	step("two failures", time.Minute, 1, "ok", "ok")
+	step("waits longer", 29*time.Minute, 0, "ok", "ok")
+	step("three: the user is told, without what the network said", time.Minute, 1, unreachable, "ok")
+	for range 10 {
+		now = now.Add(6 * time.Hour)
+		_ = r.Pass(ctx, b.f.uid, now)
+	}
+	step("never longer than six hours", 6*time.Hour, 1, unreachable, "ok")
+	fail = nil
+	step("back", 6*time.Hour, 1, "ok", "ok")
+	step("on schedule again", 15*time.Minute, 1, "ok", "ok")
+
+	// Each of these waits for the user, and the server is left in peace.
+	signIn := func() {
+		t.Helper()
+		if _, err := b.f.h.super.Exec(ctx, `UPDATE app.address_book_accounts SET state = 'ok', state_detail = '' WHERE user_id = $1`, b.f.uid.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fail = fmt.Errorf("sync: %w", carddav.ErrPassword)
+	step("password refused", 15*time.Minute, 1, "needs_password", "ok")
+	step("not tried again", 24*time.Hour, 0, "needs_password", "ok")
+	signIn()
+	fail = &carddav.HostError{Host: "books.example.net"}
+	step("another host", 0, 1, "needs_host books.example.net", "ok")
+	// The answer comes soon, and is acted on at once.
+	step("not tried again", 5*time.Minute, 0, "needs_host books.example.net", "ok")
+	signIn()
+
+	// The address book's own trouble is not the account's.
+	fail = carddav.ErrTooManyCards
+	step("too many cards", 0, 1, "ok", "error "+addressbook.DetailTooMany)
+	step("a long wait", 5*time.Hour, 0, "ok", "error "+addressbook.DetailTooMany)
+	fail = nil
+	step("fits again", time.Hour, 1, "ok", "ok")
+
+	// Paused: nothing runs until the user answers.
+	for i := range 30 {
+		b.put(fmt.Sprintf("m%02d.vcf", i), `"1"`, fmt.Sprintf("FN:M%d", i))
+	}
+	step("more cards", 15*time.Minute, 1, "ok", "ok")
+	for i := range 30 {
+		b.del(fmt.Sprintf("m%02d.vcf", i))
+	}
+	step("many gone", 15*time.Minute, 1, "ok", "paused 30 of 31")
+	step("still paused", 24*time.Hour, 0, "ok", "paused 30 of 31")
+}
+
+// A failure with the old password says nothing about the one the user has just
+// given.
+func TestAddressBookAccountStateStale(t *testing.T) {
+	b := newCarddavBook(t)
+	ctx := context.Background()
+	was := b.text(`SELECT state FROM app.address_book_accounts WHERE user_id = $1`)
+	for _, step := range []struct{ used, want string }{{"old", was}, {"x", store.AddressBookAccountNeedsPassword}} {
+		if err := b.f.h.store.UserTx(ctx, b.f.uid, func(tx *store.UserTx) error {
+			return tx.SetAddressBookAccountState(ctx, b.f.acct.ID, []byte(step.used), store.AddressBookAccountNeedsPassword, "")
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := b.text(`SELECT state FROM app.address_book_accounts WHERE user_id = $1`); got != step.want {
+			t.Errorf("a failure with the password %q: %s, want %s", step.used, got, step.want)
+		}
+	}
+}
