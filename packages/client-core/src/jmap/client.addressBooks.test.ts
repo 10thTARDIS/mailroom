@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// AddressBookAccount/* and AddressBook/* on the wire (#339): what is sent, that a
+// refusal comes back as the server gave it, and that nothing throws.
+
+import { describe, expect, it } from "vitest";
+
+import { JmapClient } from "./client";
+import { CAP_CONTACTS } from "./types";
+
+type Call = [string, Record<string, unknown>, string];
+
+async function clientWith(
+  revision: number,
+  respond: (call: Call) => unknown,
+): Promise<{ client: JmapClient; sent: { using: string[]; methodCalls: Call[] }[] }> {
+  const sent: { using: string[]; methodCalls: Call[] }[] = [];
+  const json = (v: unknown): Response => new Response(JSON.stringify(v), { status: 200, headers: { "Content-Type": "application/json" } });
+  const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).includes("/jmap/session")) {
+      return json({
+        apiUrl: "/jmap/api",
+        downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
+        uploadUrl: "/jmap/upload/{accountId}",
+        eventSourceUrl: "/jmap/eventsource",
+        capabilities: { [CAP_CONTACTS]: { revision } },
+        accounts: { acct: {} },
+        primaryAccounts: { "urn:ietf:params:jmap:mail": "acct" },
+        state: "s1",
+      });
+    }
+    const body = JSON.parse(String(init?.body)) as { using: string[]; methodCalls: Call[] };
+    sent.push(body);
+    return json({ methodResponses: body.methodCalls.map((c) => [c[0], respond(c), c[2]]), sessionState: "s1" });
+  }) as unknown as typeof fetch;
+  const client = new JmapClient({ fetch: fakeFetch });
+  await client.connect();
+  return { client, sent };
+}
+
+const signIn = { serverUrl: "dav.example.com", username: "ada", password: "s3cret", allowedHosts: [] };
+
+describe("address books on the wire", () => {
+  it("asks nothing of a server from before 2.3", async () => {
+    const { client, sent } = await clientWith(1, () => ({}));
+    expect(client.hasAddressBooks()).toBe(false);
+    expect(await client.addressBooks()).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it("reads servers and address books in one request", async () => {
+    const { client, sent } = await clientWith(2, ([name]) => ({ list: [{ id: name }] }));
+    expect(await client.addressBooks()).toEqual({ accounts: [{ id: "AddressBookAccount/get" }], books: [{ id: "AddressBook/get" }] });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.using).toContain(CAP_CONTACTS);
+  });
+
+  it("sends each change as one object of a /set", async () => {
+    const { client, sent } = await clientWith(2, ([, args]) => ({
+      created: args.create ? { n: {} } : {},
+      updated: Object.fromEntries(Object.keys(args.update ?? {}).map((k) => [k, null])),
+      destroyed: args.destroy ?? [],
+    }));
+    expect(await client.connectAddressBooks(signIn)).toBeNull();
+    expect(await client.updateAddressBookAccount("A", { password: "n3w" })).toBeNull();
+    expect(await client.disconnectAddressBooks("A")).toBeNull();
+    expect(await client.setAddressBookSync("B", true)).toBeNull();
+    expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([
+      ["AddressBookAccount/set", { accountId: "acct", create: { n: signIn } }],
+      ["AddressBookAccount/set", { accountId: "acct", update: { A: { password: "n3w" } } }],
+      ["AddressBookAccount/set", { accountId: "acct", destroy: ["A"] }],
+      ["AddressBook/set", { accountId: "acct", update: { B: { syncEnabled: true } } }],
+    ]);
+  });
+
+  it("returns the server's refusal, and a failure when nothing says it worked", async () => {
+    const refusal = { type: "validationFailed", reason: "host", host: "books.example.net" };
+    const refused = await clientWith(2, () => ({ notCreated: { n: refusal } }));
+    expect(await refused.client.connectAddressBooks(signIn)).toEqual(refusal);
+    const silent = await clientWith(2, () => ({}));
+    expect(await silent.client.connectAddressBooks(signIn)).toEqual({ type: "serverFail" });
+    expect(await silent.client.disconnectAddressBooks("A")).toEqual({ type: "serverFail" });
+    const broken = await clientWith(2, () => {
+      throw new Error("network down");
+    });
+    expect(await broken.client.addressBooks()).toBeNull();
+    expect(await broken.client.setAddressBookSync("B", true)).toEqual({ type: "serverFail" });
+  });
+});

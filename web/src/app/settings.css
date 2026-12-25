@@ -1236,6 +1236,19 @@
 .setting-operator-notices p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .setting-operator-title { font-weight: 600; }
 
+/* An address book's state goes under its name when there is no room beside it. */
+.address-book-account .remote-allow {
+  flex-wrap: wrap;
+}
+.settings-page .address-book-account .remote-allow-kind {
+  flex-shrink: 1;
+  white-space: normal;
+}
+/* These run to several lines on a phone, where a pill's round ends cut the text. */
+.settings-page .address-book-account .is-warn {
+  border-radius: var(--radius);
+}
+
 /* Signed-in devices (#937): the "This device" tag beside the description. */
 .device-tag {
   display: inline-block;

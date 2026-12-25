@@ -56,6 +56,7 @@ export type SettingsSection =
   | "line"
   | "tray"
   | "rules"
+  | "address-books"
   | "identities"
   | "notifications"
   | "senders"
@@ -93,6 +94,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "line",
   "tray",
   "rules",
+  "address-books",
   "identities",
   "notifications",
   "senders",
