@@ -150,6 +150,16 @@ describe("address books on the wire", () => {
     expect(await broken.client.deleteCard("K")).toBe("serverFail");
   });
 
+  it("takes a card from a contact", async () => {
+    const { client, sent } = await clientWith(2, () => ({ cardId: "K", contactId: "N" }));
+    expect(await client.detachCard("K")).toEqual({ contactId: "N" });
+    expect(sent[0]!.methodCalls[0]!.slice(0, 2)).toEqual(["AddressBook/detachCard", { accountId: "acct", cardId: "K" }]);
+    const broken = await clientWith(2, () => {
+      throw new Error("network down");
+    });
+    expect(await broken.client.detachCard("K")).toEqual({ error: "serverFail" });
+  });
+
   it("reads the deleted cards and puts one back", async () => {
     const { client, sent } = await clientWith(2, () => ({ list: [{ cardId: "K" }], total: 4 }));
     expect(await client.deletedCards(5)).toEqual({ cards: [{ cardId: "K" }], total: 4 });

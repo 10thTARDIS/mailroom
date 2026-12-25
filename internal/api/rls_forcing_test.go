@@ -140,6 +140,7 @@ var crossUserProbedMethods = map[string]bool{
 	"AddressBook/answer":          true,
 	"AddressBook/addContact":      true,
 	"AddressBook/deleteCard":      true,
+	"AddressBook/detachCard":      true,
 	"AddressBook/deletedCards":    true,
 	"AddressBook/putBackCard":     true,
 	"AddressBook/lostEdits":       true,

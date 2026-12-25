@@ -324,6 +324,7 @@ var methodCapabilities = map[string]string{
 	"AddressBook/answer":          capContacts,
 	"AddressBook/addContact":      capContacts,
 	"AddressBook/deleteCard":      capContacts,
+	"AddressBook/detachCard":      capContacts,
 	"AddressBook/deletedCards":    capContacts,
 	"AddressBook/putBackCard":     capContacts,
 	"AddressBook/lostEdits":       capContacts,

@@ -93,6 +93,12 @@ func askedOf(ctx context.Context, tx *store.UserTx, master []byte, userID ulid.U
 //
 // An address that a contact the user did not name has stays with that contact.
 func (c *Connector) Answer(ctx context.Context, st *store.Store, userID, card ulid.ULID, contacts []ulid.ULID) (contact ulid.ULID, err error) {
+	return c.relink(ctx, st, userID, func(tx *store.UserTx, master []byte) (ulid.ULID, error) {
+		return answer(ctx, tx, master, userID, card, contacts)
+	})
+}
+
+func (c *Connector) relink(ctx context.Context, st *store.Store, userID ulid.ULID, do func(*store.UserTx, []byte) (ulid.ULID, error)) (contact ulid.ULID, err error) {
 	master, err := c.Keys.MasterKey(ctx)
 	if err != nil {
 		return contact, fmt.Errorf("addressbook: master key: %w", err)
@@ -100,7 +106,7 @@ func (c *Connector) Answer(ctx context.Context, st *store.Store, userID, card ul
 	defer crypto.Zero(master)
 	for range importTries {
 		err = st.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
-			contact, err = answer(ctx, tx, master, userID, card, contacts)
+			contact, err = do(tx, master)
 			return err
 		})
 		if !errors.Is(err, store.ErrCardMatchStale) {

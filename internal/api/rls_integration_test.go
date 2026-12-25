@@ -1094,6 +1094,19 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			t.Errorf("AddressBook/deleteCard by B: %v, %+v", res, mErr)
 		}
 	},
+	"AddressBook/detachCard": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedLostEdit(t, h, b) // links the card
+		setBookSync(t, h, b, true)
+		defer setBookSync(t, h, b, false)
+		if res, mErr := invokeAs(t, h, "AddressBook/detachCard", a.UserID, map[string]any{"cardId": b.AddressBookCardID.String()}); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/detachCard of B's card: %v, %+v", res, mErr)
+		}
+		var holder string
+		superScan(t, h, &holder, `SELECT contact_id FROM app.address_book_cards WHERE id = $1`, b.AddressBookCardID.String())
+		if holder != b.ContactID.String() {
+			t.Errorf("A moved B's card to %s", holder)
+		}
+	},
 	"AddressBook/deletedCards": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		seedDeletedCard(t, h, b)
 		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
