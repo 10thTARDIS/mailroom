@@ -228,12 +228,16 @@
                       },
                       "isReadOnly": {
                         "type": "boolean"
+                      },
+                      "isDeleting": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "id",
                       "addressBookId",
-                      "isReadOnly"
+                      "isReadOnly",
+                      "isDeleting"
                     ]
                   }
                 }
@@ -2559,6 +2563,39 @@
           "accountId",
           "addressBookId",
           "contactId"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/deleteCard": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cardId"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "cardId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "cardId"
         ],
         "additionalProperties": true
       }

@@ -667,6 +667,24 @@ it has no name and no address is named), `accountNotFound`, `serverFail`, and:
 
 **Who may call it**: a person.
 
+### AddressBook/deleteCard
+
+Deletes a contact's card from its address book, on the server and so on every
+device that uses it, within about a minute. The contact stays as it is, details
+included. A card that was changed there since the person saw it is not deleted:
+it appears in `AddressBook/lostEdits` with `op` `delete`, and
+`AddressBook/applyLostEdit` then deletes the version Mailroom has by now.
+
+**Arguments**: `accountId` and `cardId` (Id: an `id` in the contact's `cards`).
+
+**Response**: `accountId` and `cardId`.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`, and
+`stateMismatch`: the card is gone or on its way out, or its address book is
+read-only or not syncing.
+
+**Who may call it**: a person.
+
 ### AddressBook/lostEdits
 
 The edits of contacts that did not reach their address book card, newest first.
@@ -757,8 +775,9 @@ into this one; since revision 2).
 | `address` | PostalAddress or null | For the kind `address` only: `poBox`, `extended`, `street`, `locality`, `region`, `postalCode` and `country`, each a String. |
 
 **ContactCard** (since revision 2): `id` (Id or null: `null` while the card is on
-its way to the server), `addressBookId` (Id) and `isReadOnly` (Boolean: changes
-to the contact are not sent to it).
+its way to the server), `addressBookId` (Id), `isReadOnly` (Boolean: changes
+to the contact are not sent to it) and `isDeleting` (Boolean: it is about to be
+deleted there).
 
 **ContactKeySummary**: `fingerprint` (String), `kind` (see Vocabularies),
 `source` (String), `refused` (Boolean: the person chose to keep an older key
@@ -812,7 +831,7 @@ Since revision 2.
 | Property | Type | Description |
 |---|---|---|
 | `id` | Id | |
-| `op` | String | `update`: an edit of a card. `add`: the contact was not added to the address book; `name` is `null` and `details` is empty. |
+| `op` | String | `update`: an edit of a card. `add`: the contact was not added to the address book; `name` is `null` and `details` is empty. `delete`: the card is still there; likewise. |
 | `addressBookId` | Id | |
 | `contactId` | Id\|null | `null` when the contact is gone. |
 | `reason` | String | Why: `changedThere` (the address book had changed the same thing, and that version stayed), `deletedThere` (the card is gone), `refused` (the server did not allow it), `readOnly` (the card can't be changed safely), `cantHold` (a card can't hold the value) or `trouble` (the server failed five times). More may be added. |

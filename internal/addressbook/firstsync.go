@@ -20,6 +20,7 @@ type Book interface {
 	Cards(ctx context.Context, book string, urls []string, each func(carddav.Card) error) error
 	Card(ctx context.Context, url string) (carddav.Card, error)
 	Save(ctx context.Context, was carddav.Card, raw []byte) (carddav.Card, error)
+	Delete(ctx context.Context, was carddav.Card) error
 	Create(ctx context.Context, book, name string, raw []byte) (carddav.Card, error)
 }
 

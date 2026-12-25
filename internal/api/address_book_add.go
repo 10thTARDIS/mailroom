@@ -63,6 +63,38 @@ func contactCardObjects(cards []store.ContactCard) []map[string]any {
 		if c.ID != (ulid.ULID{}) {
 			id = c.ID.String()
 		}
-		return map[string]any{"id": id, "addressBookId": c.Book.String(), "isReadOnly": c.ReadOnly}
+		return map[string]any{"id": id, "addressBookId": c.Book.String(), "isReadOnly": c.ReadOnly, "isDeleting": c.Deleting}
 	})
+}
+
+// addressBookDeleteCard is AddressBook/deleteCard (ADR-066 section 4). The contact
+// stays as it is.
+func (a *API) addressBookDeleteCard(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	var args struct {
+		AccountID string `json:"accountId"`
+		CardID    string `json:"cardId"`
+	}
+	if err := json.Unmarshal(rawArgs, &args); err != nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: "the arguments could not be read"}
+	}
+	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
+		return nil, mErr
+	}
+	card, err := ulid.ParseStrict(args.CardID)
+	if err != nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: "cardId must be a card id"}
+	}
+	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+		err := tx.DeleteFromAddressBook(ctx, card)
+		switch {
+		case err == nil:
+			return nil
+		case errors.Is(err, store.ErrCantDeleteCard):
+			return &MethodError{Type: errStateMismatch, Description: err.Error()}
+		}
+		return contactWriteError(err)
+	}); mErr != nil {
+		return nil, mErr
+	}
+	return mustMarshal(map[string]any{"accountId": userID.String(), "cardId": args.CardID}), nil
 }

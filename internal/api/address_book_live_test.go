@@ -229,6 +229,27 @@ func TestLiveAddressBookSync(t *testing.T) {
 		t.Errorf("edited after it was added:\n%s", card)
 	}
 
+	// Deleted there, the contact stays here with its phone.
+	call(t, h.api.addressBookDeleteCard, a.UserID, map[string]any{"cardId": cards()[0].(map[string]any)["id"]})
+	pass()
+	if c := cards(); len(c) != 0 {
+		t.Errorf("deleted: %v", c)
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", "https://"+server+"/ada/phone/"+file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.SetBasicAuth("ada", "right-password")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("the deleted card on the server: %d", resp.StatusCode)
+	}
+	is("deleted there only", "eve@people.example", "Eve Dahl|t|phone +47 9")
+
 	// Disconnect, taking the import away.
 	call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"destroy": []string{created["id"].(string)}, "removeImported": true})
 	is("disconnected", "bo@people.example", "Bo Beck|f")

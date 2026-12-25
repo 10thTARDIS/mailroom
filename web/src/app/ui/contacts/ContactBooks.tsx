@@ -13,7 +13,7 @@ import type { AddressBook, Contact, JmapClient } from "@mailroom/client-core/jma
 import { t } from "../../i18n";
 import { ConfirmDialog } from "../desk/ConfirmDialog";
 
-export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook">;
+export type ContactBooksApi = Pick<JmapClient, "addressBooks" | "addToAddressBook" | "deleteCard">;
 
 const bookName = (b: AddressBook | undefined): string => cleanContactText(b?.name ?? "") || t("addressBooks.unnamed");
 
@@ -31,6 +31,7 @@ export function ContactBooks({
   const headingId = useId();
   const [books, setBooks] = useState<AddressBook[]>([]);
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: string; book: string } | null>(null);
   const [target, setTarget] = useState("");
   const [without, setWithout] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -67,6 +68,21 @@ export function ContactBooks({
     onChanged();
   };
 
+  const remove = async (): Promise<void> => {
+    if (!deleting) return;
+    setBusy(true);
+    setError(null);
+    const no = await api.deleteCard(deleting.id);
+    setBusy(false);
+    if (no !== null) {
+      setError(t(no === "stateMismatch" ? "contacts.books.delete.cant" : "addressBooks.failed.other"));
+      return;
+    }
+    setDeleting(null);
+    onMessage(t("contacts.books.deleting.done", { book: deleting.book }));
+    onChanged();
+  };
+
   return (
     <section className="contact-section" aria-labelledby={headingId}>
       <h2 id={headingId} className="contact-section-heading">
@@ -75,11 +91,29 @@ export function ContactBooks({
       {cards.length > 0 ? (
         <ul className="contact-addresses">
           {cards.map((k, i) => {
-            const book = bookName(books.find((b) => b.id === k.addressBookId));
+            const from = books.find((b) => b.id === k.addressBookId);
+            const book = bookName(from);
+            const cardId = k.id;
             return (
               <li key={k.id ?? `new-${i}`}>
-                <span className="contact-address">{k.id === null ? t("contacts.books.onItsWay", { book }) : book}</span>
+                <span className="contact-address">{k.id === null ? t("contacts.books.onItsWay", { book }) : k.isDeleting ? t("contacts.books.deleting", { book }) : book}</span>
                 {k.isReadOnly ? <span className="field-hint"> {t("contacts.books.readOnly")}</span> : null}
+                {cardId !== null && !k.isDeleting && from?.syncEnabled && !from.isReadOnly ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="link-button"
+                      aria-label={t("contacts.books.deleteFrom", { book })}
+                      onClick={() => {
+                        setError(null);
+                        setDeleting({ id: cardId, book });
+                      }}
+                    >
+                      {t("contacts.books.delete")}
+                    </button>
+                  </>
+                ) : null}
               </li>
             );
           })}
@@ -99,6 +133,22 @@ export function ContactBooks({
             {t("contacts.books.add")}
           </button>
         </p>
+      ) : null}
+      {deleting ? (
+        <ConfirmDialog
+          title={t("contacts.books.delete.title", { name: contactLabel(c) || t("contacts.noName"), book: deleting.book })}
+          body={t("contacts.books.delete.body")}
+          confirmLabel={t("contacts.books.delete.confirm")}
+          busy={busy}
+          onConfirm={() => void remove()}
+          onCancel={() => setDeleting(null)}
+        >
+          {error ? (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </ConfirmDialog>
       ) : null}
       {adding && to ? (
         <ConfirmDialog

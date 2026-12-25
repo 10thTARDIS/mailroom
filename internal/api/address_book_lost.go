@@ -85,6 +85,9 @@ func (a *API) lostEditObject(e store.LostEdit) map[string]any {
 	if e.Add {
 		op = "add"
 	}
+	if e.Delete {
+		op = "delete"
+	}
 	return map[string]any{"id": e.ID.String(), "op": op, "addressBookId": e.Book.String(), "contactId": contact, "reason": e.Reason,
 		"at": jmapDate(e.At), "name": name, "details": details, "canApply": e.CanApply && a.addressBooks != nil}
 }
