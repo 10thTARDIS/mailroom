@@ -349,7 +349,14 @@ a.contact-detail-value { color: var(--accent); }
 .address-choice .checkbox > input { flex: none; }
 .address-choice .checkbox > span { min-width: 0; overflow-wrap: anywhere; }
 
-/* Choosing several contacts for an address book (#341). */
+/* Contact groups (#342). */
+.contacts-group { margin-top: 10px; }
+.contacts-group-name { margin: 0; font-size: 1.1429rem; overflow-wrap: anywhere; }
+.contacts-group .own-key-actions { margin-top: 8px; }
+.contacts-group-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.contacts-group-select { max-width: 100%; }
+
+/* Choosing several contacts, for an address book (#341) or a group. */
 .contacts-choose { align-self: flex-start; margin-top: 8px; }
 .contacts-row-choice { flex-direction: row; align-items: flex-start; gap: 10px; cursor: pointer; }
 .contacts-row-choice > input { flex: none; width: 16px; height: 16px; margin-top: 3px; }

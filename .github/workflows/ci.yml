@@ -588,6 +588,10 @@ jobs:
       # sieve-live. A missing server is a FAILURE, never a skip.
       - name: CardDAV live (real Radicale)
         run: sh scripts/carddav-live-test.sh
+      # And the whole way of an address book, groups included, with a real
+      # Nextcloud: another implementation, which keeps cards its own way (#342).
+      - name: CardDAV live (real Nextcloud)
+        run: sh scripts/carddav-live-test.sh nextcloud
 
   docker-image:
     runs-on: ubuntu-latest

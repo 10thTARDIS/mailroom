@@ -6,7 +6,7 @@ package api
 
 // The whole way of an address book (#340): the API methods the Settings page
 // calls, the real client, runner and sealing, a real Postgres, and a real
-// Radicale. Run by scripts/carddav-live-test.sh; a missing server or database
+// server. Run by scripts/carddav-live-test.sh; a missing server or database
 // fails it, never skips it.
 
 import (
@@ -32,9 +32,12 @@ func TestLiveAddressBookSync(t *testing.T) {
 	if server == "" || os.Getenv("MAILROOM_TEST_APP_URL") == "" {
 		t.Fatal("no server or no database: run scripts/carddav-live-test.sh")
 	}
+	host, _, _ := strings.Cut(server, ":")
+	// Where the server keeps ada's address books, and what she signs in with.
+	home, password := os.Getenv("MAILROOM_TEST_CARDDAV_HOME"), os.Getenv("MAILROOM_TEST_CARDDAV_PASSWORD")
 	h := newAPIHarness(t)
 	a, _ := seedTwo(t, h.super)
-	conn := &addressbook.Connector{Keys: fakeMasterKeys{}, Transport: carddav.NewTransport([]string{"radicale"})}
+	conn := &addressbook.Connector{Keys: fakeMasterKeys{}, Transport: carddav.NewTransport([]string{host})}
 	WithAddressBooks(conn)(h.api)
 	runner := conn.NewRunner(h.store, slog.New(slog.NewTextHandler(t.Output(), nil)))
 	ctx := context.Background()
@@ -47,11 +50,11 @@ func TestLiveAddressBookSync(t *testing.T) {
 		if lines != nil {
 			body = "BEGIN:VCARD\r\nVERSION:3.0\r\n" + strings.Join(lines, "\r\n") + "\r\nEND:VCARD\r\n"
 		}
-		req, err := http.NewRequestWithContext(ctx, method, "https://"+server+"/ada/phone/"+name, strings.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, method, "https://"+server+home+"phone/"+name, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
-		req.SetBasicAuth("ada", "right-password")
+		req.SetBasicAuth("ada", password)
 		req.Header.Set("Content-Type", "text/vcard")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -103,14 +106,14 @@ func TestLiveAddressBookSync(t *testing.T) {
 
 	// Connect, look, and import, as the page does.
 	res := call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"create": map[string]any{"n": map[string]any{
-		"serverUrl": server, "username": "ada", "password": "right-password"}}})
+		"serverUrl": server, "username": "ada", "password": password}}})
 	created, _ := res["created"].(map[string]any)["n"].(map[string]any)
 	if created == nil {
 		t.Fatalf("connect: %v", res)
 	}
 	id := ""
 	for _, b := range call(t, h.api.addressBookGet, a.UserID, map[string]any{})["list"].([]any) {
-		if b := b.(map[string]any); b["name"] == "Phone" {
+		if b := b.(map[string]any); strings.EqualFold(b["name"].(string), "phone") {
 			id = b["id"].(string)
 		}
 	}
@@ -236,11 +239,11 @@ func TestLiveAddressBookSync(t *testing.T) {
 	if c := cards(); len(c) != 0 {
 		t.Errorf("deleted: %v", c)
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", "https://"+server+"/ada/phone/"+file, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", "https://"+server+home+"phone/"+file, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.SetBasicAuth("ada", "right-password")
+	req.SetBasicAuth("ada", password)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

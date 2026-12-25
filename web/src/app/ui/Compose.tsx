@@ -99,7 +99,7 @@ import type { RecipientKeyInfo } from "@mailroom/client-core/jmap";
 import { heldKeyForAddress, refreshOutcome } from "@mailroom/client-core/mail";
 import type { ComposeRefreshResult } from "@mailroom/client-core/mail";
 import { keyOutcome } from "@mailroom/client-core/mail";
-import { chipKeyFact, chipKeyFactFromLookup, chipLabel } from "./compose/chips";
+import { addChips, chipKeyFact, chipKeyFactFromLookup, chipLabel } from "./compose/chips";
 import type { Chip, ChipKeyFact } from "./compose/chips";
 import { gmailSendAsWarning } from "./compose/sendAs";
 import { useAccounts } from "./useAccounts";
@@ -164,6 +164,11 @@ interface Props {
    * move its URL to it without remounting this composer (#612). */
   onDraftSaved?: (draftId: Id) => void;
 }
+
+/** Above this many people in To and Cc, a group is suggested for Bcc (ADR-071). */
+const MANY_RECIPIENTS = 20;
+
+const addressesOf = (...fields: (readonly Chip[])[]): string[] => fields.flat().map((c) => c.address);
 
 /** How often the autosave scheduler asks whether to save. Shorter than the
  * interval it enforces, so "15 s since the last save" is answered within a few
@@ -589,6 +594,10 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   const [bcc, setBcc] = useState<Chip[]>(() => (resumed ? chipsFrom(resumed.bcc) : []));
   const [ccOpen, setCcOpen] = useState(cc.length > 0);
   const [bccOpen, setBccOpen] = useState(bcc.length > 0);
+  // Who came from groups, while Bcc is suggested for them. Once: after an answer
+  // there is no second suggestion in this message.
+  const [bccHint, setBccHint] = useState<readonly string[] | null>([]);
+  const suggestBcc = (added: Chip[]): void => setBccHint((h) => h && [...h, ...added.map((c) => c.address.toLowerCase())]);
 
   const [subject, setSubject] = useState(() => {
     if (resumed) return resumed.subject ?? "";
@@ -853,6 +862,16 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
    * held" (core/jmap/client.ts contactForAddress).
    */
   const [contacts, setContacts] = useState<Record<string, Contact | null>>({});
+  const moveGroupToBcc = (): void => {
+    const fromGroup = (c: Chip): boolean => bccHint?.includes(c.address.toLowerCase()) ?? false;
+    markTouched();
+    setBcc(addChips(bcc, [...to, ...cc].filter(fromGroup)));
+    setTo(to.filter((c) => !fromGroup(c)));
+    setCc(cc.filter((c) => !fromGroup(c)));
+    setBccOpen(true);
+    setBccHint(null);
+  };
+
   /** Addresses already asked about, so a chip removed and re-added is not a second
    * round trip and an in-flight lookup is not duplicated. */
   const asked = useRef<Set<string>>(new Set());
@@ -1875,6 +1894,8 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
         <RecipientChips
           label={t("compose.to")}
           chips={to}
+          taken={addressesOf(cc, bcc)}
+          onGroup={suggestBcc}
           onChips={(c) => {
             markTouched();
             setTo(c);
@@ -1890,6 +1911,8 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           <RecipientChips
             label={t("compose.cc")}
             chips={cc}
+            taken={addressesOf(to, bcc)}
+            onGroup={suggestBcc}
             onChips={(c) => {
               markTouched();
               setCc(c);
@@ -1903,6 +1926,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           <RecipientChips
             label={t("compose.bcc")}
             chips={bcc}
+            taken={addressesOf(to, cc)}
             onChips={(c) => {
               markTouched();
               setBcc(c);
@@ -1911,6 +1935,17 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
             onNeedFact={needFact}
             keysAvailable={keysAvailable}
           />
+        ) : null}
+        {bccHint && bccHint.length > 0 && to.length + cc.length > MANY_RECIPIENTS ? (
+          <div className="hint compose-bcc-hint" role="status">
+            <p>{t("compose.group.bcc", { count: to.length + cc.length })}</p>
+            <button type="button" className="link-button" onClick={moveGroupToBcc}>
+              {t("compose.group.bcc.move")}
+            </button>{" "}
+            <button type="button" className="link-button" onClick={() => setBccHint(null)}>
+              {t("compose.group.bcc.leave")}
+            </button>
+          </div>
         ) : null}
         {!ccOpen || !bccOpen ? (
           <p className="compose-more-recipients">

@@ -3,7 +3,7 @@
 
 How to manage the people you write to, answer meeting invitations, and set an automatic reply.
 
-**On this page:** [Contacts](#contacts) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
+**On this page:** [Contacts](#contacts) · [Groups](#contact-groups) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
 
 ## Contacts
 
@@ -21,6 +21,17 @@ Open a contact to see their addresses, how often you have written, recent mail (
 - **Details** holds phone numbers, postal addresses, websites, a birthday and more. Choose **Add details** (or **Edit details**), add as many as you like, give each a label such as "work", and choose **Save details**.
 - **Notes** holds up to 4,000 characters, for you only.
 - **Remove from contacts…** hides them from the list. Nothing is deleted: mail, keys, notes and any block stay.
+
+## Contact groups
+
+A group is a list of people with a name, such as "Family". Choose one under **Group** on the Contacts page to see everyone in it.
+
+- **Make one** with **New group…**.
+- **Put people in it.** Choose **Choose contacts…** under the list, check the people, then **Add to group…**. On a contact's page, **Add to group…** does the same for that person. **Remove from …** takes people out.
+- **Write to a group.** Type its name in **To**, **Cc** or **Bcc** and choose it. Everyone in it is added at once, so you can see who gets the message and remove anyone. Mailroom names those it left out because they have no email address.
+- **Rename…** and **Delete group…** are above the list. Deleting a group asks first. The people in it stay in your contacts.
+
+**Groups and your address book.** Groups in a connected address book appear in Mailroom, and a group with the same name in two address books is one group here. What you change goes to the address book within about a minute, and deleting the group deletes it there too. A group you make in Mailroom stays in Mailroom until you choose **Add to address book…** above its list. People who have no card in that address book stay in the group in Mailroom only, and the group says how many they are.
 
 ## VIPs and blocking
 
@@ -46,7 +57,7 @@ Mailroom can sign in to the address book your phone uses, and bring in the peopl
 - **Cards are matched by email address**, never by name, and Mailroom never merges two people by itself. A card whose addresses could belong to more than one person waits in the list until you say whose it is.
 - **What you wrote in Mailroom stays**: a name you gave a contact, your notes, VIP and blocks.
 - **Your edits are sent back.** When you change the name or the details of a contact that came from an address book, the change is there within about a minute. Your notes, VIP, blocks and addresses learned from mail are never sent, and importing by itself changes nothing in the address book.
-- **Add a contact to your address book** with **Add to address book…** on the contact's page. You choose which of their email addresses go. For several at once, use **Choose contacts for an address book…** under the list of contacts. Nothing is added by itself, however often you write to someone.
+- **Add a contact to your address book** with **Add to address book…** on the contact's page. You choose which of their email addresses go. For several at once, use **Choose contacts…** under the list of contacts. Nothing is added by itself, however often you write to someone.
 - **Email addresses Mailroom learned from mail** stay in Mailroom until you send them. When someone's entry lacks one, their contact page says so, and **Add there…** lets you choose which to add.
 - **Delete someone from your address book** with **Delete…** next to its name on the contact's page. They are deleted on your phone too, and stay in Mailroom. Removing a contact in Mailroom never deletes them from the address book.
 - **When a change can't be sent**, the contact's page and **Address books** in Settings say what it was and why. If the same thing was changed on your phone, that version stays. **Apply again** sends yours once more: a name or a birthday is replaced, and a phone number or other detail is added next to theirs. **Dismiss** takes it off the list. Mailroom keeps these for 30 days.

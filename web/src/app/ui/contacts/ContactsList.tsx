@@ -23,13 +23,14 @@ import type { ContactError, ContactsFilter } from "@mailroom/client-core/mail";
 import type { AddressBook, Contact, Id } from "@mailroom/client-core/jmap";
 import { contactsListOf, formatRoute } from "../../../core/routes";
 import type { ContactsRoute } from "../../../core/routes";
-import { keyDateLong } from "@mailroom/client-core/mail";
+import { groupName, keyDateLong } from "@mailroom/client-core/mail";
 import { looksLikeAddress } from "../compose/chips";
 import { loadPosition, navigate, savePosition } from "../../routing";
 import { t, tCount } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import type { ContactsApi } from "./api";
 import { AddManyToBook, takesContacts } from "./AddManyToBook";
+import { AddToGroup, GroupBar, GroupPicker, useContactGroups } from "./ContactGroups";
 import { contactErrorText } from "./text";
 
 const FILTER_LABEL: Record<ContactsFilter, MessageKey> = {
@@ -54,7 +55,7 @@ type Reading =
 
 /** Where the list's scroll is remembered (routing.ts savePosition). */
 function positionKey(r: ContactsRoute): string {
-  return `contacts:${r.filter ?? "saved"}:${r.sort ?? "name"}:${r.q ?? ""}`;
+  return `contacts:${r.group ?? ""}:${r.filter ?? "saved"}:${r.sort ?? "name"}:${r.q ?? ""}`;
 }
 
 /** A plain click navigates through the router (so Back and Escape agree); a
@@ -89,15 +90,20 @@ export function ContactsList({
   const [addName, setAddName] = useState("");
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  // Choosing contacts for an address book: null when not.
+  // Choosing contacts for an address book or a group: null when not.
   const [chosen, setChosen] = useState<ReadonlySet<Id> | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [books, setBooks] = useState<AddressBook[]>([]);
+  const [asking, setAsking] = useState<"book" | "group" | null>(null);
+  const [taking, setTaking] = useState(false);
+  const [allBooks, setBooks] = useState<AddressBook[]>([]);
+  const books = allBooks.filter(takesContacts);
+  const { groups, reload: reloadGroups } = useContactGroups(api, version);
+  const group = route.group;
+  const opened = groups?.find((g) => g.id === group);
   const chooseRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     let cancelled = false;
     void api.addressBooks().then((r) => {
-      if (!cancelled && r !== null) setBooks(r.books.filter(takesContacts));
+      if (!cancelled && r !== null) setBooks(r.books);
     });
     return () => {
       cancelled = true;
@@ -130,14 +136,14 @@ export function ContactsList({
 
   const read = useCallback(
     async (limit: number): Promise<Reading> => {
-      const out = await api.query(contactsQueryArgs({ filter, sort, text, position: 0, limit }));
+      const out = await api.query(contactsQueryArgs({ filter, sort, text, position: 0, limit, ...(group ? { group } : {}) }));
       if (!out.ok) return out.error === "unavailable" ? { kind: "unavailable" } : { kind: "failed", error: out.error };
       // A server before #816 ignores `isSaved` and answers with contacts that
       // carry no saved state at all: that is "cannot say", not a list.
       if (out.value.list.some((c) => !hasSavedSurface(c))) return { kind: "unavailable" };
       return { kind: "loaded", list: out.value.list, total: out.value.total };
     },
-    [api, filter, sort, text],
+    [api, filter, sort, text, group],
   );
 
   // A new filter, sort or text starts from the first page. A change made on a
@@ -146,7 +152,7 @@ export function ContactsList({
   const lastQuery = useRef("");
   useEffect(() => {
     let cancelled = false;
-    const queryKey = `${filter}|${sort}|${text}`;
+    const queryKey = `${group ?? ""}|${filter}|${sort}|${text}`;
     const sameQuery = lastQuery.current === queryKey;
     lastQuery.current = queryKey;
     const limit = sameQuery ? Math.min(100, Math.max(CONTACTS_PAGE, shownRef.current)) : CONTACTS_PAGE;
@@ -157,12 +163,12 @@ export function ContactsList({
     return () => {
       cancelled = true;
     };
-  }, [read, filter, sort, text, version]);
+  }, [read, filter, sort, text, group, version]);
 
   const showMore = async (): Promise<void> => {
     if (reading.kind !== "loaded") return;
     setMore(true);
-    const out = await api.query(contactsQueryArgs({ filter, sort, text, position: reading.list.length }));
+    const out = await api.query(contactsQueryArgs({ filter, sort, text, position: reading.list.length, ...(group ? { group } : {}) }));
     setMore(false);
     if (!out.ok) {
       onMessage(contactErrorText(out.error));
@@ -196,6 +202,11 @@ export function ContactsList({
     navigate(f === "saved" ? rest : { ...rest, filter: f }, { replace: true });
   };
 
+  const setGroup = (g: Id | undefined): void => {
+    const { group: _g, filter: _f, ...rest } = listRoute;
+    navigate(g === undefined ? rest : { ...rest, group: g });
+  };
+
   const setSort = (s: "name" | "last"): void => {
     const { sort: _s, ...rest } = route;
     navigate(s === "name" ? rest : { ...rest, sort: s }, { replace: true });
@@ -208,6 +219,17 @@ export function ContactsList({
     setChosen(null);
     // The buttons that had the focus go away.
     setTimeout(() => chooseRef.current?.focus());
+  };
+
+  const takeOut = async (): Promise<void> => {
+    if (!opened || picked.length === 0) return;
+    setTaking(true);
+    const no = await api.updateContactGroup(opened.id, { remove: picked.map((c) => c.id) });
+    setTaking(false);
+    if (no !== null) return onMessage(t(no.type === "forbidden" ? "contacts.groups.error.readOnly" : "contacts.error.failed"));
+    onMessage(tCount("contacts.groups.take.done", picked.length, { name: groupName(opened) }));
+    stopChoosing();
+    onChanged();
   };
 
   // A name, an address, or both; an address only when it is one.
@@ -276,7 +298,21 @@ export function ContactsList({
           value={box}
           onChange={(ev) => setBox(ev.target.value)}
         />
-        <div className="contacts-filters" role="group" aria-label={t("contacts.filter.label")}>
+        {groups !== null ? (
+          <GroupPicker
+            api={api}
+            groups={groups}
+            open={group}
+            onOpen={setGroup}
+            onMade={(id, name) => {
+              onMessage(t("contacts.groups.made", { name }));
+              reloadGroups();
+              setGroup(id);
+            }}
+          />
+        ) : null}
+        {/* A group shows everyone in it, so these don't go with one. */}
+        {group === undefined ? <div className="contacts-filters" role="group" aria-label={t("contacts.filter.label")}>
           {CONTACTS_FILTERS.map((f) => (
             <button
               key={f}
@@ -288,7 +324,7 @@ export function ContactsList({
               {t(FILTER_LABEL[f])}
             </button>
           ))}
-        </div>
+        </div> : null}
         <label className="contacts-sort">
           <span className="field-label">{t("contacts.sort")}</span>
           <select
@@ -302,6 +338,13 @@ export function ContactsList({
         </label>
       </header>
 
+      {opened ? (
+        <GroupBar key={opened.id} api={api} group={opened} books={allBooks} onChanged={onChanged} onMessage={onMessage} onDeleted={() => {
+          reloadGroups();
+          setGroup(undefined);
+        }} />
+      ) : null}
+
       {reading.kind === "asking" ? (
         <p className="field-hint contacts-state" role="status">
           {t("contacts.loading")}
@@ -314,11 +357,11 @@ export function ContactsList({
         </p>
       ) : reading.list.length === 0 ? (
         <p className="field-hint contacts-state contacts-empty">
-          {text.trim() !== "" ? t("contacts.empty.search", { text: text.trim() }) : t(EMPTY_TEXT[filter])}
+          {text.trim() !== "" ? t("contacts.empty.search", { text: text.trim() }) : t(group === undefined ? EMPTY_TEXT[filter] : groups === null || opened ? "contacts.groups.empty" : "contacts.groups.error.gone")}
         </p>
       ) : (
         <>
-          <ul className="contacts-rows" aria-label={t(FILTER_LABEL[filter])}>
+          <ul className="contacts-rows" aria-label={opened ? groupName(opened) : t(FILTER_LABEL[filter])}>
             {reading.list.map((c) => {
               // The one formatter (core/contacts.ts): cleaned text, and the
               // address shown whenever it is not the name itself.
@@ -395,9 +438,21 @@ export function ContactsList({
         <div className="contacts-choosing" role="group" aria-label={t("contacts.many.label")}>
           <p role="status">{tCount("contacts.many.chosen", picked.length)}</p>
           <div className="own-key-actions">
-            <button type="button" className="button button-primary" disabled={picked.length === 0} onClick={() => setAsking(true)}>
-              {t("contacts.books.add")}
-            </button>
+            {opened ? (
+              <button type="button" className="button" disabled={picked.length === 0 || taking} onClick={() => void takeOut()}>
+                {t("contacts.groups.take", { name: groupName(opened) })}
+              </button>
+            ) : null}
+            {groups !== null ? (
+              <button type="button" className="button" disabled={picked.length === 0} onClick={() => setAsking("group")}>
+                {t("contacts.groups.put")}
+              </button>
+            ) : null}
+            {books.length > 0 ? (
+              <button type="button" className="button" disabled={picked.length === 0} onClick={() => setAsking("book")}>
+                {t("contacts.books.add")}
+              </button>
+            ) : null}
             <button type="button" className="button" disabled={listed.length === 0 || picked.length === listed.length} onClick={() => setChosen(new Set(listed.map((c) => c.id)))}>
               {t("contacts.many.all")}
             </button>
@@ -406,20 +461,34 @@ export function ContactsList({
             </button>
           </div>
         </div>
-      ) : books.length > 0 && listed.length > 0 ? (
+      ) : (books.length > 0 || groups !== null) && listed.length > 0 ? (
         <button type="button" ref={chooseRef} className="button button-quiet contacts-choose" onClick={() => setChosen(new Set())}>
           {t("contacts.many.open")}
         </button>
       ) : null}
-      {asking && picked.length > 0 ? (
+      {asking === "group" && groups !== null && picked.length > 0 ? (
+        <AddToGroup
+          api={api}
+          groups={groups}
+          contacts={picked.map((c) => c.id)}
+          onCancel={() => setAsking(null)}
+          onDone={(message) => {
+            setAsking(null);
+            stopChoosing();
+            onMessage(message);
+            onChanged();
+          }}
+        />
+      ) : null}
+      {asking === "book" && picked.length > 0 ? (
         <AddManyToBook
           api={api}
           books={books}
           contacts={picked}
-          onCancel={() => setAsking(false)}
+          onCancel={() => setAsking(null)}
           onStopped={onChanged}
           onDone={(message, left) => {
-            setAsking(false);
+            setAsking(null);
             if (left.length > 0) setChosen(new Set(left));
             else stopChoosing();
             onMessage(message);

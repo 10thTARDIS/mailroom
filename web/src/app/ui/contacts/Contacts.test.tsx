@@ -18,7 +18,7 @@ import type { Root } from "react-dom/client";
 
 import { axeViolations } from "../settings/apikeys/axe.testdata";
 import { MailStore } from "@mailroom/client-core/sync";
-import type { AddressBook, Contact, ContactDetail, ContactSeparateResult, HeldContactKey, Id } from "@mailroom/client-core/jmap";
+import type { AddressBook, Contact, ContactDetail, ContactGroup, ContactSeparateResult, HeldContactKey, Id } from "@mailroom/client-core/jmap";
 import type { ContactsRoute } from "../../../core/routes";
 import {
   ADA_MERGED,
@@ -75,6 +75,9 @@ let queries: QueryArgs[];
 let books: AddressBook[] | null;
 let sentTo: [Id, Id, string[]][];
 let refuse: Id[];
+let groups: ContactGroup[] | null;
+let groupCalls: unknown[][];
+let groupError: string | null;
 let gate: Promise<void> | undefined;
 let updates: { id: Id; patch: ContactPatch }[];
 let merges: { into: Id; from: Id }[];
@@ -100,6 +103,23 @@ function fakeApi(): ContactsApi {
       sentTo.push([book, contact, addresses]);
       await gate;
       return refuse.includes(contact) ? "stateMismatch" : null;
+    },
+    contactGroups: async () => groups,
+    createContactGroup: async (...args) => {
+      groupCalls.push(["create", ...args]);
+      return groupError ? { type: groupError } : { id: "new" };
+    },
+    updateContactGroup: async (...args) => {
+      groupCalls.push(["update", ...args]);
+      return groupError ? { type: groupError } : null;
+    },
+    deleteContactGroup: async (...args) => {
+      groupCalls.push(["delete", ...args]);
+      return groupError ? { type: groupError } : null;
+    },
+    addGroupToAddressBook: async (...args) => {
+      groupCalls.push(["add", ...args]);
+      return groupError;
     },
     deleteCard: async () => null,
     missingAddresses: async () => [],
@@ -173,6 +193,9 @@ beforeEach(() => {
   books = null;
   sentTo = [];
   refuse = [];
+  groups = null;
+  groupCalls = [];
+  groupError = null;
   gate = undefined;
   updates = [];
   merges = [];
@@ -245,6 +268,155 @@ describe("the Contacts list (#816)", () => {
     expect(queries[0]?.sort).toEqual([{ property: "lastMailAt", isAscending: false }]);
   });
 
+  describe("contact groups (#342)", () => {
+    const person = (id: string, name: string) =>
+      ({ id, displayName: "", name, userName: name, isSaved: true, addresses: [{ id, address: `${name.toLowerCase()}@example.com`, reachedMeAt: null }] }) as Contact;
+    const people = [person("1", "Ann"), person("2", "Bo")];
+    const place = (over = {}): ContactGroup["addressBooks"][number] => ({ addressBookId: "B", form: "card", unknownMembers: 0, isReadOnly: false, isPending: false, ...over });
+    const group = (over: Partial<ContactGroup> = {}): ContactGroup => ({ id: "G", name: "Family", memberIds: { "1": true, "2": true }, onlyInMailroom: [], addressBooks: [], ...over });
+    const book = (id: string, over = {}) => ({ id, addressBookAccountId: "A", name: `Book ${id}`, syncEnabled: true, isReadOnly: false, state: "ok", stateDetail: "", ...over }) as AddressBook;
+    const said: string[] = [];
+    let changes = 0;
+    async function show(route: ContactsRoute): Promise<void> {
+      said.length = changes = 0;
+      pages = () => ({ list: people, total: people.length, position: 0 });
+      const api = fakeApi();
+      flushSync(() => root.render(<ContactsList api={api} route={route} version={0} onChanged={() => changes++} onMessage={(m) => said.push(m)} />));
+      await settleAll();
+    }
+    function pick(select: HTMLSelectElement, value: string): void {
+      flushSync(() => {
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    }
+    const page = (): string => document.body.textContent ?? "";
+
+    it("are not mentioned by a server that has none to give", async () => {
+      await show({ page: "contacts" });
+      expect(page()).not.toMatch(/group/i);
+    });
+
+    it("lists everyone in the chosen one, and not by whether they are saved", async () => {
+      groups = [group(), group({ id: "H", name: "Work\u202e", memberIds: {} })];
+      await show({ page: "contacts" });
+      const select = document.querySelector<HTMLSelectElement>(".contacts-group-select")!;
+      expect([...select.options].map((o) => o.text)).toEqual(["Everyone", "Family (2)", "Work (0)"]);
+      pick(select, "G");
+      expect(window.location.hash).toBe("#/contacts?group=G");
+      await show({ page: "contacts", group: "G", filter: "vip", q: "a" });
+      expect(queries.at(-1)?.filter).toEqual({ inGroup: "G", text: "a" });
+      expect(maybe("button.chip-button", "VIP")).toBeUndefined();
+      expect(page()).toContain("This group is in Mailroom only.");
+      expect(maybe("button", "Add to address book…")).toBeUndefined();
+      expect(await axeViolations()).toEqual([]);
+    });
+
+    it("say where they are kept, and who is not there", async () => {
+      books = [book("B"), book("R", { isReadOnly: true })];
+      groups = [group({ onlyInMailroom: ["2"], addressBooks: [place({ unknownMembers: 3 }), place({ addressBookId: "R", isReadOnly: true })] })];
+      await show({ page: "contacts", group: "G" });
+      expect(page()).toContain("In Book B. 3 more people are in it there, but not in Mailroom.");
+      expect(page()).toContain("In Book R, where Mailroom can’t change it.");
+      expect(page()).toContain("1 person is in this group in Mailroom only.");
+    });
+
+    it("are made with a name, and a name that is taken stays in the form", async () => {
+      groups = [];
+      await show({ page: "contacts" });
+      await click(byText("button", "New group…"));
+      const input = document.querySelector<HTMLInputElement>(".contacts-add-form input")!;
+      expect(document.activeElement).toBe(input);
+      type(input, " Family ");
+      groupError = "alreadyExists";
+      await click(byText("button", "Make group"));
+      expect(byText("[role=alert]", "You have a group with that name already.")).toBeTruthy();
+      groupError = null;
+      await click(byText("button", "Make group"));
+      expect(groupCalls).toEqual([["create", "Family"], ["create", "Family"]]);
+      expect(window.location.hash).toBe("#/contacts?group=new");
+    });
+
+    it("are renamed", async () => {
+      groups = [group()];
+      await show({ page: "contacts", group: "G" });
+      await click(byText("button", "Rename…"));
+      const input = document.querySelector<HTMLInputElement>(".contacts-add-form input")!;
+      expect(input.value).toBe("Family");
+      type(input, "Kin");
+      await click(byText("button", "Save name"));
+      expect(groupCalls).toEqual([["update", "G", { name: "Kin" }]]);
+      expect(changes).toBe(1);
+    });
+
+    it("are deleted only after a question that names the count and the address book", async () => {
+      books = [book("B")];
+      groups = [group({ addressBooks: [place(), place({ form: "category" })] })];
+      await show({ page: "contacts", group: "G" });
+      await click(byText("button", "Delete group…"));
+      const dialog = document.querySelector("[role=dialog]")!;
+      expect(dialog.getAttribute("aria-label")).toBe("Delete the group Family?");
+      expect(dialog.textContent).toContain("2 people are in it. They stay in your contacts.");
+      expect(dialog.textContent!.split("The group is deleted from Book B too.")).toHaveLength(2);
+      expect(groupCalls).toEqual([]);
+      groupError = "forbidden";
+      await click(byText("[role=dialog] button", "Delete group"));
+      expect(byText("[role=dialog] [role=alert]", "An address book that has this group can’t be changed.")).toBeTruthy();
+      groupError = null;
+      await click(byText("[role=dialog] button", "Delete group"));
+      expect(groupCalls).toEqual([["delete", "G"], ["delete", "G"]]);
+      expect(window.location.hash).toBe("#/contacts");
+    });
+
+    it("go to an address book that does not have them", async () => {
+      books = [book("B"), book("C"), book("R", { isReadOnly: true })];
+      groups = [group({ addressBooks: [place()] })];
+      await show({ page: "contacts", group: "G" });
+      await click(byText("button", "Add to address book…"));
+      expect(document.querySelector("[role=dialog]")?.getAttribute("aria-label")).toBe("Add Family to Book C?");
+      await click(byText("[role=dialog] button", "Add"));
+      expect(groupCalls).toEqual([["add", "C", "G"]]);
+    });
+
+    it("take the chosen contacts, or lose them", async () => {
+      groups = [group({ memberIds: { "1": true } }), group({ id: "H", name: "All", memberIds: { "1": true, "2": true } })];
+      await show({ page: "contacts" });
+      await click(byText("button", "Choose contacts…"));
+      expect(maybe("button", "Add to address book…")).toBeUndefined();
+      await click(byText("button", "Choose all shown"));
+      await click(byText("button", "Add to group…"));
+      const select = document.querySelector<HTMLSelectElement>("[role=dialog] select")!;
+      // Not the one they are all in.
+      expect([...select.options].map((o) => o.text)).toEqual(["Family", "New group"]);
+      expect(await axeViolations()).toEqual([]);
+      await click(byText("[role=dialog] button", "Add"));
+      expect(groupCalls).toEqual([["update", "G", { add: ["2"] }]]);
+      expect(said).toEqual(["2 contacts are in Family."]);
+
+      await show({ page: "contacts", group: "H" });
+      await click(byText("button", "Choose contacts…"));
+      await click(byText(".contacts-row-choice", /^Bo/).querySelector("input")!);
+      await click(byText("button", "Remove from All"));
+      expect(groupCalls.at(-1)).toEqual(["update", "H", { remove: ["2"] }]);
+      expect(said).toEqual(["1 contact is no longer in All."]);
+    });
+
+    it("are on a contact's page, to leave and to join, also a new one", async () => {
+      groups = [group(), group({ id: "H", name: "Other", memberIds: { "2": true } })];
+      await renderPage(people[0]!);
+      expect(byText(".contact-page a", "Family").getAttribute("href")).toBe("#/contacts?group=G");
+      expect(maybe(".contact-page a", "Other")).toBeUndefined();
+      await click(document.querySelector('[aria-label="Remove from Family"]')!);
+      expect(groupCalls).toEqual([["update", "G", { remove: ["1"] }]]);
+      await click(byText("button", "Add to group…"));
+      pick(document.querySelector<HTMLSelectElement>("[role=dialog] select")!, "");
+      expect((byText("[role=dialog] button", "Add") as HTMLButtonElement).disabled).toBe(true);
+      type(document.querySelector<HTMLInputElement>("[role=dialog] input")!, "Club");
+      await click(byText("[role=dialog] button", "Add"));
+      expect(groupCalls.at(-1)).toEqual(["create", "Club", ["1"]]);
+    });
+  });
+
   describe("choosing several for an address book", () => {
     const book = (id: string, over = {}) => ({ id, addressBookAccountId: "A", name: `Book ${id}`, syncEnabled: true, isReadOnly: false, state: "ok", stateDetail: "", ...over }) as AddressBook;
     const person = (id: string, name: string, addresses: string[], over = {}) =>
@@ -268,17 +440,17 @@ describe("the Contacts list (#816)", () => {
 
     it("is offered only when an address book can take them", async () => {
       await show();
-      expect(maybe("button", "Choose contacts for an address book…")).toBeUndefined();
+      expect(maybe("button", "Choose contacts…")).toBeUndefined();
       flushSync(() => root.render(null));
       books = [book("1", { isReadOnly: true }), book("2", { syncEnabled: false })];
       await show();
-      expect(maybe("button", "Choose contacts for an address book…")).toBeUndefined();
+      expect(maybe("button", "Choose contacts…")).toBeUndefined();
     });
 
     it("adds those not there yet, with the addresses left checked", async () => {
       books = [book("1")];
       await show();
-      await click(byText("button", "Choose contacts for an address book…"));
+      await click(byText("button", "Choose contacts…"));
       expect(document.querySelectorAll("a.contacts-row")).toHaveLength(0);
       expect((byText("button", "Add to address book…") as HTMLButtonElement).disabled).toBe(true);
       await click(row("Ann"));
@@ -303,7 +475,7 @@ describe("the Contacts list (#816)", () => {
       books = [book("1"), book("2")];
       refuse = ["1"];
       await show();
-      await click(byText("button", "Choose contacts for an address book…"));
+      await click(byText("button", "Choose contacts…"));
       await click(byText("button", "Choose all shown"));
       await click(byText("button", "Add to address book…"));
       const select = document.querySelector<HTMLSelectElement>("[role=dialog] select")!;
@@ -323,7 +495,7 @@ describe("the Contacts list (#816)", () => {
       let go = (): void => {};
       gate = new Promise((done) => (go = done));
       await show();
-      await click(byText("button", "Choose contacts for an address book…"));
+      await click(byText("button", "Choose contacts…"));
       await click(byText("button", "Choose all shown"));
       await click(byText("button", "Add to address book…"));
       await click(byText("[role=dialog] button", "Add"));
@@ -339,7 +511,7 @@ describe("the Contacts list (#816)", () => {
     it("sends no nameless contact without an address, and nothing after Cancel", async () => {
       books = [book("1")];
       await show([person("5", "", ["only@example.com"]), people[2]!]);
-      await click(byText("button", "Choose contacts for an address book…"));
+      await click(byText("button", "Choose contacts…"));
       await click(row("only"));
       await click(byText("button", "Add to address book…"));
       await click(document.querySelector("[role=dialog] input[type=checkbox]")!);

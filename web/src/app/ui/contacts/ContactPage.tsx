@@ -53,6 +53,7 @@ import { CorrespondentKeys } from "../settings/keys/CorrespondentKeys";
 import { KeyConfirmDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi, RecentMail } from "./api";
 import { ContactBooks } from "./ContactBooks";
+import { GroupsOfContact } from "./ContactGroups";
 import { ContactDetails } from "./ContactDetails";
 import { LostEdits } from "./LostEdits";
 import { MergeDialog } from "./MergeDialog";
@@ -406,6 +407,15 @@ function ContactBody({
       <ContactDetails api={api} contact={c} onMessage={onMessage} onChanged={onChanged} />
 
       <ContactBooks api={api} contact={c} onMessage={onMessage} onChanged={onChanged} />
+
+      <GroupsOfContact
+        api={api}
+        contact={c}
+        hrefOf={(group) => formatRoute({ page: "contacts", group })}
+        onOpen={(group) => navigate({ page: "contacts", group })}
+        onMessage={onMessage}
+        onChanged={onChanged}
+      />
 
       <section className="contact-section" aria-labelledby={`${headingId}-activity`}>
         <h2 id={`${headingId}-activity`} className="contact-section-heading">

@@ -24,6 +24,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Correct a wrong match.** When an entry from your address book ended up with the wrong contact, **Not this person…** on that contact's page gives it a contact of its own and takes back the name, details and addresses that came with it.
 
+- **Contact groups.** Keep lists of people such as "Family" or "Team". The Contacts page has a new **Group** choice that shows everyone in a group, and **New group…**, **Rename…** and **Delete group…**. Use **Add to group…** on a contact's page, or choose several contacts at once. Groups in your phone's address book appear too, and what you change in Mailroom is on your phone within about a minute. A group you make in Mailroom stays there until you add it to an address book.
+
+- **Write to a group.** Type a group's name in To, Cc or Bcc and choose it. Everyone in it is added right away, so you see who gets the message before you send it and can remove anyone. Mailroom tells you who was left out because they have no email address. With more than 20 people in To and Cc, it suggests Bcc so they don't all see each other's addresses.
+
 - **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
 
 - **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
@@ -31,6 +35,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Activity lists your unsubscribe requests.** Settings, Privacy and security, Activity shows each one with the sender, the website and the answer.
 
 ### For administrators
+
+- **Which address book servers have been tested.** Contact sync and groups are tested against real Nextcloud and Radicale servers. iCloud and Fastmail follow the same standard, but nobody has tried them with Mailroom yet. If you use one, start with the preview, which changes nothing, and report what you find.
 
 - **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.
 

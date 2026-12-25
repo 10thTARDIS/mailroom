@@ -44,10 +44,18 @@ export function lostLines(e: LostEdit): string[] {
       : was === null || was === ""
         ? t("addressBooks.lost.field", { field, now })
         : t("addressBooks.lost.changed", { field, was, now });
+  const g = e.group;
+  if (g && e.op !== "update") return [t(e.op === "add" ? "addressBooks.lost.group.add" : e.op === "delete" ? "addressBooks.lost.group.delete" : "addressBooks.lost.group.putBack")];
+  if (g && e.contactId !== null) {
+    const group = cleanContactText(g.name);
+    return [t(g.adds === 0 ? "addressBooks.lost.group.stillIn" : g.removes === 0 ? "addressBooks.lost.group.notIn" : "addressBooks.lost.group.renamed", { group })];
+  }
   if (e.op === "add") return [t("addressBooks.lost.add")];
   if (e.op === "putBack") return [t("addressBooks.lost.putBack")];
   if (e.op === "delete") return [t("addressBooks.lost.delete")];
-  const out = e.name ? [line(t("addressBooks.lost.name"), cleanContactText(e.name.was), cleanContactText(e.name.now))] : [];
+  const out = e.name ? [line(t(g ? "contacts.groups.name" : "addressBooks.lost.name"), cleanContactText(e.name.was), cleanContactText(e.name.now))] : [];
+  if (g && g.adds > 0) out.push(tCount("addressBooks.lost.group.adds", g.adds));
+  if (g && g.removes > 0) out.push(tCount("addressBooks.lost.group.removes", g.removes));
   for (const { was, now } of e.details) {
     const kind = (now ?? was)?.kind;
     if (kind) out.push(line(t(kind === "email" ? "addressBooks.lost.email" : (KIND_TEXT[kind] ?? "contacts.details.kind.other")), was && detailText(was), now && detailText(now)));
@@ -109,7 +117,8 @@ export function LostEdits({
       <p className="field-hint">{t("addressBooks.lost.body")}</p>
       <ul className="address-book-questions">
         {found.edits.map((e) => {
-          const name = contact === null ? (e.contact && contactLabel(e.contact)) || t(e.contactId === null ? "addressBooks.lost.gone" : "contacts.noName") : null;
+          const group = e.group && e.contactId === null ? cleanContactText(e.group.name) || t("addressBooks.lost.group.gone") : null;
+          const name = group ?? (contact === null ? (e.contact && contactLabel(e.contact)) || t(e.contactId === null ? "addressBooks.lost.gone" : "contacts.noName") : null);
           const lines = lostLines(e);
           return (
             <li key={e.id}>

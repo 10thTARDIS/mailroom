@@ -42,6 +42,7 @@ import type {
   AddressBookQuestion,
   DeletedCard,
   LostEdit,
+  ContactGroup,
   AddressBookSignIn,
   UnsubscribeCheck,
   UnsubscribeSendResult,
@@ -1664,6 +1665,82 @@ export class JmapClient {
     } catch {
       return null;
     }
+  }
+
+  /** The user's contact groups by name, or only those with these ids. Null when
+   * they can't be read, or the server has none to give (contacts revision 2). */
+  async contactGroups(ids: Id[] | null = null): Promise<ContactGroup[] | null> {
+    if (!this.hasAddressBooks()) return null;
+    try {
+      return (await this.call<GetResult<ContactGroup>>("ContactGroup/get", { accountId: this.accountId, ids })).list;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Makes a group, in Mailroom only. The new group's id, or why not. */
+  async createContactGroup(name: string, memberIds: Id[] = []): Promise<{ id: Id } | SetError> {
+    const members = Object.fromEntries(memberIds.map((id) => [id, true]));
+    try {
+      const res = await this.call<SetResult<{ id: Id }>>("ContactGroup/set", { accountId: this.accountId, create: { g: { name, memberIds: members } } });
+      const made = res.created?.["g"];
+      return made ? { id: made.id } : (res.notCreated?.["g"] ?? { type: "serverFail" });
+    } catch {
+      return { type: "serverFail" };
+    }
+  }
+
+  /** Renames a group, or puts people in it and takes them out. Null when done. */
+  async updateContactGroup(id: Id, change: { name?: string; add?: Id[]; remove?: Id[] }): Promise<SetError | null> {
+    const patch: Record<string, unknown> = change.name === undefined ? {} : { name: change.name };
+    for (const c of change.add ?? []) patch[`memberIds/${c}`] = true;
+    for (const c of change.remove ?? []) patch[`memberIds/${c}`] = null;
+    return this.contactGroupSet({ update: { [id]: patch } }, id);
+  }
+
+  /** Deletes a group, in its address books too. The people in it stay. */
+  deleteContactGroup(id: Id): Promise<SetError | null> {
+    return this.contactGroupSet({ destroy: [id] }, id);
+  }
+
+  private async contactGroupSet(change: object, id: Id): Promise<SetError | null> {
+    try {
+      const res = await this.call<SetResult<unknown>>("ContactGroup/set", { accountId: this.accountId, ...change });
+      if ((res.updated && id in res.updated) || res.destroyed?.includes(id)) return null;
+      return res.notUpdated?.[id] ?? res.notDestroyed?.[id] ?? { type: "serverFail" };
+    } catch {
+      return { type: "serverFail" };
+    }
+  }
+
+  /** Puts a group in an address book too. Null when done, else the error type. */
+  async addGroupToAddressBook(addressBookId: Id, contactGroupId: Id): Promise<string | null> {
+    try {
+      await this.call("AddressBook/addGroup", { accountId: this.accountId, addressBookId, contactGroupId });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** Who is in a group now, for addressing a message: read at the moment it is
+   * chosen, since a list from earlier may name someone who has left. In no
+   * particular order. Null when that can't be read, or the group is gone. */
+  async contactGroupMembers(groupId: Id): Promise<Contact[] | null> {
+    const group = (await this.contactGroups([groupId]))?.[0];
+    if (!group) return null;
+    const ids = Object.keys(group.memberIds);
+    const out: Contact[] = [];
+    // With their keys, which the chips show.
+    const using = this.hasCapability(CAP_PGP) ? [...MAILROOM_USING, CAP_PGP] : MAILROOM_USING;
+    try {
+      for (let i = 0; i < ids.length; i += 200) {
+        out.push(...(await this.call<GetResult<Contact>>("Contact/get", { accountId: this.accountId, ids: ids.slice(i, i + 200) }, using)).list);
+      }
+    } catch {
+      return null; // some of them would look like all of them
+    }
+    return out;
   }
 
   /** Queues a card for the contact, with these of its addresses. Null when done,

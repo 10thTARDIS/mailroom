@@ -78,4 +78,4 @@ Where the user takes a card or an address book out of Mailroom and keeps the con
 
 ## What is not known yet
 
-Which form each provider's own apps show. The build tests both forms against the CI server, which stores what it is given and says nothing about what a phone shows. That needs a try with real accounts before 2.3 is final.
+CI runs both forms against a real Radicale and a real Nextcloud: reading, changing while the phone changes the same card, adding, and deleting. **iCloud and Fastmail have not been tried**, and neither has what a phone's own app shows of a group in either form. No account is at hand to try them, so 2.3 doesn't wait for it: its release notes say so, and `mailroom-admin carddav-report` lets someone who has one look before anything changes.
