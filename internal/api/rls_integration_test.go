@@ -1094,6 +1094,21 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			t.Errorf("AddressBook/deleteCard by B: %v, %+v", res, mErr)
 		}
 	},
+	"AddressBook/missingAddresses": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		res, mErr := invokeAs(t, h, "AddressBook/missingAddresses", a.UserID, map[string]any{"contactId": b.ContactID.String()})
+		if mErr != nil || len(res["list"].([]any)) != 0 {
+			t.Errorf("AddressBook/missingAddresses of B's contact: %v, %+v", res, mErr)
+		}
+	},
+	"AddressBook/addAddresses": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedLostEdit(t, h, b) // links the card
+		setBookSync(t, h, b, true)
+		defer setBookSync(t, h, b, false)
+		res, mErr := invokeAs(t, h, "AddressBook/addAddresses", a.UserID, map[string]any{"cardId": b.AddressBookCardID.String(), "addresses": []string{"a@example.com"}})
+		if mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/addAddresses to B's card: %v, %+v", res, mErr)
+		}
+	},
 	"AddressBook/detachCard": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		seedLostEdit(t, h, b) // links the card
 		setBookSync(t, h, b, true)

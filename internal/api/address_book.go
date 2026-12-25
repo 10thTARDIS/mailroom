@@ -38,6 +38,8 @@ type AddressBookConnector interface {
 	Preview(ctx context.Context, st *store.Store, userID ulid.ULID, a store.AddressBookAccount, book store.AddressBook) (addressbook.Report, error)
 	Questions(ctx context.Context, st *store.Store, userID, book ulid.ULID, limit int) ([]addressbook.Question, int, error)
 	Answer(ctx context.Context, st *store.Store, userID, card ulid.ULID, contacts []ulid.ULID) (ulid.ULID, error)
+	MissingAddresses(ctx context.Context, st *store.Store, userID, contact ulid.ULID) ([]addressbook.MissingAddresses, error)
+	AddAddresses(ctx context.Context, st *store.Store, userID, card ulid.ULID, addresses []string) error
 	Detach(ctx context.Context, st *store.Store, userID, card ulid.ULID) (contact ulid.ULID, err error)
 	DeletedCards(ctx context.Context, st *store.Store, userID ulid.ULID, limit int) ([]addressbook.DeletedCard, int, error)
 	ApplyLostEdit(ctx context.Context, st *store.Store, userID, edit ulid.ULID) error

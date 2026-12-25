@@ -106,8 +106,14 @@ func again(lost store.CardFields, there ReadCard, waiting []store.CardEdit, here
 			fields.Name = &store.NameEdit{Was: was, Now: n.Now}
 		}
 	}
-	list := slices.Clone(here)
+	list, emails := slices.Clone(here), 0
 	for _, d := range lost.Details {
+		if d.Now != nil && d.Now.Kind == store.DetailEmail {
+			// The contact has it. When the card has it too by now, sending finds that.
+			fields.Details = append(fields.Details, d)
+			emails++
+			continue
+		}
 		if d.Now == nil {
 			if d.Was == nil {
 				continue
@@ -135,7 +141,7 @@ func again(lost store.CardFields, there ReadCard, waiting []store.CardEdit, here
 			fields.Details = append(fields.Details, edit)
 		}
 	}
-	if len(lost.Details) > 0 {
+	if len(lost.Details) > emails {
 		patch.Details = &list
 	}
 	return patch, fields

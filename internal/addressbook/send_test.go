@@ -4,7 +4,6 @@ package addressbook
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -108,7 +107,7 @@ func TestMergeEdits(t *testing.T) {
 	if _, err := mergeEdits([]byte("BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Ada\r\nEND:VCARD\r\n"), "Ada", []store.CardEdit{{}}, time.Now()); !errors.Is(err, vcard.ErrReadOnly) {
 		t.Errorf("a card that must not be written to: %v", err)
 	}
-	if fmt.Sprint(len(itemKinds)) != fmt.Sprint(len(store.DetailKinds)) {
+	if len(itemKinds) != len(store.DetailKinds)+1 { // and email addresses
 		t.Error("a kind of detail has no place in a card")
 	}
 }

@@ -342,3 +342,8 @@ a.contact-detail-value { color: var(--accent); }
 .deleted-cards > .sheet-actions {
   margin-block-end: 12px;
 }
+
+/* Email addresses to choose from in a dialog (#341): a long one wraps. */
+.address-choice { min-width: 0; }
+.address-choice .checkbox { min-width: 0; white-space: normal; }
+.address-choice .checkbox > span { min-width: 0; overflow-wrap: anywhere; }
