@@ -183,7 +183,7 @@ func (tx *UserTx) ChangeCard(ctx context.Context, c CardChange) (changed bool, e
 		// Another card may list the address too, so it goes only with the last.
 		if err := count(`
 			DELETE FROM app.contact_addresses
-			 WHERE user_id = $1 AND contact_id = $2 AND address = ANY($3::citext[]) AND NOT address = ANY($4::citext[])
+			 WHERE user_id = $1 AND contact_id = $2 AND address = ANY($3::citext[]) AND NOT address = ANY(COALESCE($4::citext[], '{}'))
 			   AND seen_count = 0 AND outbound_count = 0
 			   AND NOT EXISTS (SELECT 1 FROM app.address_book_cards o WHERE o.user_id = $1 AND o.contact_id = $2 AND o.id <> $5)`,
 			c.OldAddresses, c.Addresses, c.Card.ID.String()); err != nil {

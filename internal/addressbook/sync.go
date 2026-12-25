@@ -50,7 +50,7 @@ func (c *Connector) Sync(ctx context.Context, st *store.Store, userID ulid.ULID,
 	}
 	defer crypto.Zero(master)
 	s := &syncRun{st: st, master: master, userID: userID, server: server, book: book,
-		byURL: map[string]store.StoredCard{}, gone: map[ulid.ULID]store.StoredCard{}, etags: map[string]string{}}
+		byURL: map[string]store.StoredCard{}, gone: map[ulid.ULID]store.StoredCard{}, etags: map[string]string{}, limit: c.MaxBookBytes}
 	err = s.run(ctx, removeMany)
 	return s.r, err
 }
@@ -64,11 +64,15 @@ type syncRun struct {
 
 	r     Report
 	bytes int64
+	limit int64 // of bytes; 0 means maxBookBytes
 	// byURL are the cards Mailroom had when the run began, gone those that the
 	// server seems not to have any more, and etags what the listing said.
 	byURL map[string]store.StoredCard
 	gone  map[ulid.ULID]store.StoredCard
 	etags map[string]string
+	// unsure: a card that seems gone could not be asked for. The server names a
+	// deletion once, so the token must not move on.
+	unsure bool
 }
 
 func (s *syncRun) run(ctx context.Context, removeMany bool) error {
@@ -144,7 +148,7 @@ func (s *syncRun) run(ctx context.Context, removeMany bool) error {
 		return err
 	}
 	token := &ch.Token
-	if s.r.NotFetched > 0 {
+	if s.r.NotFetched > 0 || s.unsure {
 		// The server names a change once. With the old token it names it again.
 		token = nil
 	}
@@ -200,7 +204,7 @@ func (s *syncRun) etag(c carddav.Card) string { return cmp.Or(c.ETag, s.etags[c.
 // grow counts what the book takes up when raw replaces old.
 func (s *syncRun) grow(old, raw []byte) error {
 	n := min(len(raw), vcard.MaxBytes) - len(old)
-	if s.bytes += int64(n); n > 0 && s.bytes > maxBookBytes {
+	if s.bytes += int64(n); n > 0 && s.bytes > cmp.Or(s.limit, maxBookBytes) {
 		return ErrBookTooLarge
 	}
 	return nil
@@ -227,9 +231,15 @@ func (s *syncRun) addNew(ctx context.Context, urls []string) error {
 		}
 		c.ETag = s.etag(c)
 		card := Read(c)
-		if moved, err := s.moved(ctx, card.UID()); err != nil {
+		moved, wait, err := s.moved(ctx, card.UID())
+		if err != nil {
 			return err
-		} else if moved != nil {
+		}
+		if wait {
+			s.r.NotFetched++
+			return nil
+		}
+		if moved != nil {
 			s.r.Moved++
 			if err := s.locked(ctx, func(tx *store.UserTx) error { return tx.MoveCard(ctx, moved.ID, c.URL) }); err != nil {
 				return err
@@ -250,27 +260,33 @@ func (s *syncRun) addNew(ctx context.Context, urls []string) error {
 }
 
 // moved finds the card that disappeared and has the same UID as a new one: it is
-// at another address now, and keeps its link.
-func (s *syncRun) moved(ctx context.Context, uid string) (*store.StoredCard, error) {
+// at another address now, and keeps its link. wait means that can't be told yet;
+// importing the card now would make a second one of it.
+func (s *syncRun) moved(ctx context.Context, uid string) (card *store.StoredCard, wait bool, err error) {
 	if uid == "" {
-		return nil, nil
+		return nil, false, nil
 	}
 	for id, c := range s.gone {
 		if c.UID != uid {
 			continue
 		}
-		if really, err := s.reallyGone(ctx, c); err != nil || !really {
-			return nil, err
+		was := s.unsure
+		s.unsure = false
+		really, err := s.reallyGone(ctx, c)
+		wait, s.unsure = s.unsure, s.unsure || was
+		if err != nil || !really {
+			return nil, wait, err
 		}
 		delete(s.gone, id)
-		return &c, nil
+		return &c, false, nil
 	}
-	return nil, nil
+	return nil, false, nil
 }
 
 // reallyGone asks for the card itself: a listing alone never deletes.
 func (s *syncRun) reallyGone(ctx context.Context, c store.StoredCard) (bool, error) {
 	now, err := s.server.Card(ctx, c.URL)
+	s.unsure = s.unsure || now.Err != nil
 	return now.Gone, err
 }
 
@@ -322,14 +338,17 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 		if err != nil || !found {
 			return err
 		}
-		if had.State != store.CardLinked {
-			// Linked to nothing, so nothing is lost by deciding afresh.
-			again = true
-			return tx.DropCard(ctx, id)
-		}
 		old, err := s.open(had)
 		if err != nil {
 			return err
+		}
+		if had.State != store.CardLinked {
+			// Linked to nothing, so nothing is lost by deciding afresh.
+			if err := s.grow(old.Raw, c.Raw); err != nil {
+				return err
+			}
+			again = true
+			return tx.DropCard(ctx, id)
 		}
 		if now.Unreadable != "" || now.Person.IsGroup {
 			return tx.KeepUnreadableCard(ctx, id, c.ETag)

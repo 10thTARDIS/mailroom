@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"testing"
@@ -700,4 +701,70 @@ func TestCarddavSyncToken(t *testing.T) {
 	if got := strings.Join(server.asked, ","); got != ",t1,t1,t3,t4" {
 		t.Errorf("asked with %q", got)
 	}
+}
+
+// A card that loses its last address takes it from the contact.
+func TestCarddavSyncLastAddress(t *testing.T) {
+	b := newCarddavBook(t)
+	b.put("l.vcf", `"1"`, "FN:Lee", "UID:lee", "EMAIL:lee@example.com", "TEL:1")
+	b.want("first", "same 0 changed 0 moved 0 removed 0 rows 1")
+	b.put("l.vcf", `"2"`, "FN:Lee", "UID:lee", "TEL:1")
+	b.want("no address", "same 0 changed 1 moved 0 removed 0 rows 1")
+	if n := b.text(`SELECT count(*)::text FROM app.contact_addresses WHERE user_id = $1 AND address = 'lee@example.com'`); n != "0" {
+		t.Error("the address is still there")
+	}
+}
+
+// When a card that seems gone can't be asked for, nothing is decided and the
+// token stays, or the deletion would never be named again.
+func TestCarddavSyncUnsure(t *testing.T) {
+	b := newCarddavBook(t)
+	b.put("a.vcf", `"1"`, "FN:A", "UID:a", "EMAIL:a1@example.com")
+	const a, moved = base + "empty/a.vcf", base + "empty/z.vcf"
+	server := &tokenBook{fakeBook: b.f.server}
+	run := func(step string, next carddav.Changes, want string) {
+		t.Helper()
+		server.next = next
+		r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, server, b.book, false)
+		got := fmt.Sprintf("moved %d removed %d waiting %d cards %s token %s", r.Moved, r.Removed, r.NotFetched,
+			b.text(`SELECT count(*)::text FROM app.address_book_cards WHERE user_id = $1 AND book_id = $2`, b.book.ID.String()),
+			b.text(`SELECT sync_token FROM app.address_books WHERE user_id = $1 AND id = $2`, b.book.ID.String()))
+		if err != nil || got != want {
+			t.Errorf("%s: %s, %v\nwant %s", step, got, err, want)
+		}
+	}
+	run("first", carddav.Changes{Cards: []carddav.Ref{{URL: a, ETag: `"1"`}}, Token: "t1", Complete: true}, "moved 0 removed 0 waiting 0 cards 1 token t1")
+	cards := b.f.server[base+"empty/"].cards
+	cards[a] = carddav.Card{Err: errors.New("500")}
+	run("deleted, says the listing", carddav.Changes{Gone: []string{a}, Token: "t2"}, "moved 0 removed 0 waiting 0 cards 1 token t1")
+	b.put("z.vcf", `"1"`, "FN:A", "UID:a", "EMAIL:a1@example.com")
+	both := carddav.Changes{Cards: []carddav.Ref{{URL: moved, ETag: `"1"`}}, Gone: []string{a}, Token: "t3"}
+	run("moved, says the listing", both, "moved 0 removed 0 waiting 1 cards 1 token t1")
+	delete(cards, a)
+	run("now it answers", both, "moved 1 removed 0 waiting 0 cards 1 token t3")
+}
+
+// The size limit holds for every way a card gets in.
+func TestCarddavSyncSizeLimit(t *testing.T) {
+	b := newCarddavBook(t)
+	b.conn.MaxBookBytes = 1000
+	b.put("q.vcf", `"1"`, "FN:Q", "EMAIL:ada@example.com", "EMAIL:bea@example.com") // a question, linked to nothing
+	b.put("l.vcf", `"1"`, "FN:L", "EMAIL:l@example.com")
+	b.want("first", "same 0 changed 0 moved 0 removed 0 rows 1")
+	big := "NOTE:" + strings.Repeat("x", 1000)
+	for name, put := range map[string]func(){
+		"unlinked": func() { b.put("q.vcf", `"2"`, "FN:Q", "EMAIL:ada@example.com", "EMAIL:bea@example.com", big) },
+		"linked":   func() { b.put("l.vcf", `"2"`, "FN:L", "EMAIL:l@example.com", big) },
+		"new":      func() { b.put("n.vcf", `"1"`, "FN:N", big) },
+	} {
+		cards := b.f.server[base+"empty/"].cards
+		before := maps.Clone(cards)
+		put()
+		if got, err := b.sync(false); !errors.Is(err, addressbook.ErrBookTooLarge) {
+			t.Errorf("%s: %s, %v", name, got, err)
+		}
+		clear(cards)
+		maps.Copy(cards, before)
+	}
+	b.want("small again", "same 2 changed 0 moved 0 removed 0 rows 0")
 }
