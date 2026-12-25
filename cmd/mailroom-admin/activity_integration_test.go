@@ -56,7 +56,7 @@ func seedAdminActivity(t *testing.T, super *pgxpool.Pool, tag string) adminActiv
 		store.NewULID().String(), s.user, store.NewULID().String())
 	account, book := store.NewULID().String(), store.NewULID().String()
 	exec(`INSERT INTO app.address_book_accounts (id, user_id, name, server_url, username, credentials_ct, credentials_dek)
-	      VALUES ($1,$2,'Family','https://dav.example.net/','ann','x','x')`, account, s.user)
+	      VALUES ($1,$2,'Family','https://dav.example.net/','ann','x',$3)`, account, s.user, store.NewULID().String())
 	exec(`INSERT INTO app.address_books (id, user_id, account_id, href, name) VALUES ($1,$2,$3,'/b/','Family')`, book, s.user, account)
 	exec(`INSERT INTO app.contact_intents (id, user_id, book_id, op, idempotency_key, state, dead_reason, applied_at)
 	      VALUES ($1,$2,$3,'create','k','dead','refused',now())`, store.NewULID().String(), s.user, book)
