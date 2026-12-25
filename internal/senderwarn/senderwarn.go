@@ -52,6 +52,7 @@ import (
 	"unicode"
 
 	"golang.org/x/net/idna"
+	"golang.org/x/net/publicsuffix"
 )
 
 // The three warning kinds. Strings rather than an enum because they cross the
@@ -155,21 +156,26 @@ type Sender struct {
 // lookalike that mailed you, so the warning would be pointed at the wrong
 // party (#411). The caller supplies the set; this package does not read it.
 type Index struct {
-	own        map[string]bool
+	own map[string]bool
+	// known and bySkeleton hold registrable domains, own ones included, because
+	// mail.paypa1.example imitates paypal.example as much as paypa1.example does.
 	known      map[string]bool
+	ownReg     map[string]bool
 	bySkeleton map[string]string
 }
 
 // NewIndex prepares the lookup. own is the user's identity domains; known is
 // the rest of the known set (written to, saved contacts).
 func NewIndex(own, known []string) *Index {
-	ix := &Index{own: map[string]bool{}, known: map[string]bool{}, bySkeleton: map[string]string{}}
+	ix := &Index{own: map[string]bool{}, known: map[string]bool{}, ownReg: map[string]bool{}, bySkeleton: map[string]string{}}
 	for _, d := range own {
 		d = normalizeDomain(d)
 		if d == "" {
 			continue
 		}
 		ix.own[d] = true
+		d = registrable(d)
+		ix.known[d], ix.ownReg[d] = true, true
 		ix.bySkeleton[seen(d)] = d
 	}
 	for _, d := range known {
@@ -177,12 +183,13 @@ func NewIndex(own, known []string) *Index {
 		if d == "" {
 			continue
 		}
+		d = registrable(d)
 		ix.known[d] = true
 		// ⚠ An own domain wins the skeleton slot. If a correspondent's domain
 		// and the user's own reduce alike, the more useful thing to say is
 		// "this is not YOUR domain".
 		sk := seen(d)
-		if ix.own[ix.bySkeleton[sk]] {
+		if ix.ownReg[ix.bySkeleton[sk]] {
 			continue
 		}
 		// ⚠ DETERMINISTIC AMONG CORRESPONDENTS. See preferKnown: the winner
@@ -242,19 +249,27 @@ func (ix *Index) Check(s Sender) []Warning {
 	return out
 }
 
-// Lookalike reports the known domain that d imitates: same skeleton, and d
-// neither one of the user's own nor known itself. Two known domains that look
+// Lookalike reports the known domain that d, or the domain it is part of,
+// imitates: same skeleton, and neither one of the user's own nor known itself. Two known domains that look
 // alike are both real to this user, as in linkcheck.Known.
 func (ix *Index) Lookalike(d string) (string, bool) {
 	if ix == nil {
 		return "", false
 	}
-	d = normalizeDomain(d)
-	if d == "" || ix.own[d] || ix.known[d] {
+	d = registrable(normalizeDomain(d))
+	if d == "" || ix.known[d] {
 		return "", false
 	}
 	known, ok := ix.bySkeleton[seen(d)]
 	return known, ok
+}
+
+// registrable is the public suffix plus one label of d, or d when it has none.
+func registrable(d string) string {
+	if reg, err := publicsuffix.EffectiveTLDPlusOne(d); err == nil {
+		return reg
+	}
+	return d
 }
 
 // seen is the skeleton of a domain as it is displayed: a homograph arrives as

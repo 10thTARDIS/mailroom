@@ -319,3 +319,29 @@ func TestLookalikeInPunycode(t *testing.T) {
 		}
 	}
 }
+
+// Whoever owns a look-alike owns its subdomains, and a known subdomain vouches for
+// its domain, but not for a neighbor under a shared suffix.
+func TestLookalikeBySubdomain(t *testing.T) {
+	ix := NewIndex([]string{"mail.me.example"}, []string{"news.paypal.example", "shop.co.uk", "anna.github.io"})
+	for d, want := range map[string]string{
+		"paypa1.example":           "paypal.example",
+		"mail.paypa1.example":      "paypal.example",
+		"a.b.paypa1.example":       "paypal.example",
+		"mail.sh0p.co.uk":          "shop.co.uk",
+		"arma.github.io":           "",
+		"paypal.example":           "",
+		"service.paypal.example":   "",
+		"other.me.example":         "",
+		"paypal.elsewhere.example": "",
+		"bob.github.io":            "",
+	} {
+		if got, ok := ix.Lookalike(d); got != want || ok != (want != "") {
+			t.Errorf("%s resembles %q, want %q", d, got, want)
+		}
+	}
+	// The warning names the sender as the message did.
+	if w := ix.Check(Sender{Domain: "mail.paypa1.example", AuthPassed: true}); len(w) != 1 || w[0].Domain != "mail.paypa1.example" {
+		t.Errorf("warning: %+v", w)
+	}
+}
