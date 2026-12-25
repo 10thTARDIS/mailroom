@@ -13,7 +13,7 @@ Mailroom builds your contacts from your mail: people you send to appear by thems
 - show **All saved**, **VIP**, **Has a key** or **Blocked senders**;
 - sort by **Name** or **Last mail (newest first)**.
 
-To add someone you have mail from but have not written to, choose **Add a contact by address…**. You can add only addresses that already appear in your mail.
+To add someone else, choose **Add a contact…** and fill in a name, an email address, or both. They don't need to have written to you. If Mailroom already knows the address from your mail, that person is added with their history. Your own addresses can't be contacts.
 
 Open a contact to see their addresses, how often you have written, recent mail (**See all mail with …** runs a search), and the key you hold for them.
 
@@ -35,7 +35,7 @@ If someone writes from two addresses:
 2. Search for the other and review **What will be combined**.
 3. Choose **Merge**.
 
-Keys stay tied to each address. Both contacts' details are kept, so remove any you now have twice. **Separate…** splits them apart again and gives each contact its own details back.
+Keys stay tied to each address. Both contacts' details are kept, so remove any you now have twice. **Separate…** splits them apart again and gives each contact its own details back. A contact that had no email address is listed there by name.
 
 ## Meeting invitations
 

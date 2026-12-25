@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { CONTACTS_FILTERS, CONTACTS_PAGE, contactIdentity, contactLabel, contactsQueryArgs, hasSavedSurface } from "@mailroom/client-core/mail";
+import { CONTACTS_FILTERS, CONTACTS_PAGE, MAX_USER_NAME, contactIdentity, contactLabel, contactsQueryArgs, hasSavedSurface } from "@mailroom/client-core/mail";
 import type { ContactError, ContactsFilter } from "@mailroom/client-core/mail";
 import type { Contact } from "@mailroom/client-core/jmap";
 import { contactsListOf, formatRoute } from "../../../core/routes";
@@ -85,6 +85,7 @@ export function ContactsList({
   const [box, setBox] = useState(text);
   const [adding, setAdding] = useState(false);
   const [addAddress, setAddAddress] = useState("");
+  const [addName, setAddName] = useState("");
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const searchId = useId();
@@ -185,35 +186,53 @@ export function ContactsList({
     navigate(s === "name" ? rest : { ...rest, sort: s }, { replace: true });
   };
 
+  // A name, an address, or both; an address only when it is one.
+  const addable =
+    addAddress.trim() === "" ? addName.trim() !== "" : looksLikeAddress(addAddress.trim());
+
+  // An address Mailroom knows from mail already has a contact: that one is
+  // saved, under the typed name unless the user named it before. Anything else
+  // is a new contact.
   const add = async (): Promise<void> => {
+    if (!addable) return;
     const address = addAddress.trim();
-    if (!looksLikeAddress(address)) return;
+    const userName = addName.trim();
     setAddBusy(true);
     setAddError(null);
-    const found = await api.byAddress(address);
-    if (!found.ok) {
+    const fail = (message: string): void => {
       setAddBusy(false);
-      setAddError(contactErrorText(found.error));
-      return;
+      setAddError(message);
+    };
+    let c: Contact | null = null;
+    if (address !== "") {
+      const found = await api.byAddress(address);
+      if (!found.ok) return fail(contactErrorText(found.error));
+      c = found.value;
     }
-    const c = found.value;
     if (c === null) {
-      setAddBusy(false);
-      setAddError(t("contacts.add.unknown", { address }));
-      return;
-    }
-    if (c.isSaved !== true) {
-      const saved = await api.update(c.id, { isSaved: true });
-      if (!saved.ok) {
-        setAddBusy(false);
-        setAddError(contactErrorText(saved.error));
-        return;
+      const made = await api.create({ ...(userName ? { userName } : {}), ...(address ? { address } : {}) });
+      if (!made.ok) {
+        return fail(
+          made.error === "unavailable" && address !== ""
+            ? t("contacts.add.unknown", { address })
+            : contactErrorText(made.error),
+        );
       }
+      c = made.value;
       onMessage(t("contacts.added", { name: contactLabel(c) }));
       onChanged();
+    } else {
+      const name = userName !== "" && !c.userName ? { userName } : {};
+      if (c.isSaved !== true || "userName" in name) {
+        const saved = await api.update(c.id, { isSaved: true, ...name });
+        if (!saved.ok) return fail(contactErrorText(saved.error));
+        onMessage(t("contacts.added", { name: userName !== "" && !c.userName ? userName : contactLabel(c) }));
+        onChanged();
+      }
     }
     setAddBusy(false);
     setAddAddress("");
+    setAddName("");
     setAdding(false);
     navigate({ ...listRoute, id: c.id });
   };
@@ -293,7 +312,7 @@ export function ContactsList({
                       open(c);
                     }}
                   >
-                    <span className="contacts-row-name">{name}</span>
+                    <span className="contacts-row-name">{name || t("contacts.noName")}</span>
                     {address !== name ? <span className="contacts-row-address">{address}</span> : null}
                     <span className="contacts-row-meta">
                       {c.lastMailAt ? (
@@ -347,6 +366,17 @@ export function ContactsList({
               void add();
             }}
           >
+            <label className="field-label" htmlFor={`${addId}-name`}>
+              {t("contacts.add.name")}
+            </label>
+            <input
+              id={`${addId}-name`}
+              className="text-input"
+              autoComplete="off"
+              maxLength={MAX_USER_NAME}
+              value={addName}
+              onChange={(ev) => setAddName(ev.target.value)}
+            />
             <label className="field-label" htmlFor={addId}>
               {t("contacts.add.label")}
             </label>
@@ -362,11 +392,12 @@ export function ContactsList({
               <button
                 type="submit"
                 className="button"
-                disabled={addBusy || !looksLikeAddress(addAddress.trim())}
+                disabled={addBusy || !addable}
               >
                 {addBusy ? t("contacts.add.busy") : t("contacts.add.submit")}
               </button>
             </div>
+            <p className="field-hint">{t("contacts.add.hint")}</p>
             {addError ? (
               <p className="field-error" role="alert">
                 {addError}

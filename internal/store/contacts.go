@@ -14,7 +14,8 @@ import (
 
 // This file holds the auto-derived internal Contacts layer (spec §10a, #37).
 //
-// Contacts are NOT hand-maintained: they are a by-product of ingest. Every
+// Contacts are mostly a by-product of ingest (the user can also write one,
+// contact_create.go). Every
 // message that lands teaches the address book who the user corresponds with,
 // what name that correspondent goes by, and — the alias story (spec §5) —
 // which of the USER'S own addresses that correspondent reached them at, which
@@ -72,6 +73,9 @@ type Contact struct {
 	// Details are the contact's phones, postal addresses and so on, in the
 	// user's order (#338, ADR-066).
 	Details []ContactDetail
+	// MergedNoAddress lists the contacts merged into this one that brought no
+	// address, which Contact/separate names by contact id (#338).
+	MergedNoAddress []MergedContact
 }
 
 // DisplayedName is the name a client shows: the user's own name for the
@@ -98,11 +102,15 @@ func (c Contact) MailCounts() (inbound, outbound int) {
 }
 
 // MailSpan is the earliest first_seen_at and the latest last_seen_at over the
-// contact's addresses (zero times when it has none). After
+// contact's addresses (zero times when it has none). An address the user typed
+// and no mail has used yet has no dates (contact_create.go). After
 // contact-dates-backfill these are message dates; before it they may be
 // ingest times (#816).
 func (c Contact) MailSpan() (first, last time.Time) {
 	for _, a := range c.Addresses {
+		if a.SeenCount == 0 {
+			continue
+		}
 		if !a.FirstSeen.IsZero() && (first.IsZero() || a.FirstSeen.Before(first)) {
 			first = a.FirstSeen
 		}
@@ -340,7 +348,8 @@ type contactSighting struct {
 
 // bumpContactSighting refreshes an existing address's sighting: it increments
 // seen_count, moves first_seen_at/last_seen_at to cover the sighting's date (LEAST/GREATEST, so
-// out-of-order and bulk-imported mail never move them the wrong way; #829), and refreshes reached_me_at when this message
+// out-of-order and bulk-imported mail never move them the wrong way; #829; the
+// first sighting of an address the user typed sets both), and refreshes reached_me_at when this message
 // carries one. It reports the owning contact id, whether reached_me_at actually
 // changed, and whether the address existed at all (existed == false leaves the
 // caller to create it).
@@ -362,9 +371,11 @@ func (tx *UserTx) bumpContactSighting(ctx context.Context, addr, rma string, wro
 		UPDATE app.contact_addresses ca
 		   SET seen_count     = ca.seen_count + 1,
 		       outbound_count = ca.outbound_count + $4,
-		       first_seen_at  = CASE WHEN $6::boolean THEN ca.first_seen_at
+		       first_seen_at  = CASE WHEN ca.seen_count = 0 THEN LEAST(COALESCE($5::timestamptz, now()), now())
+		                             WHEN $6::boolean THEN ca.first_seen_at
 		                             ELSE LEAST(ca.first_seen_at, LEAST(COALESCE($5::timestamptz, now()), now())) END,
-		       last_seen_at   = CASE WHEN $6::boolean THEN ca.last_seen_at
+		       last_seen_at   = CASE WHEN ca.seen_count = 0 THEN LEAST(COALESCE($5::timestamptz, now()), now())
+		                             WHEN $6::boolean THEN ca.last_seen_at
 		                             ELSE GREATEST(ca.last_seen_at, LEAST(COALESCE($5::timestamptz, now()), now())) END,
 		       reached_me_at  = COALESCE(NULLIF($3::text, '')::citext, ca.reached_me_at)
 		  FROM cur
@@ -489,7 +500,10 @@ func (tx *UserTx) GetContacts(ctx context.Context, ids []ulid.ULID) ([]Contact, 
 		return nil, err
 	}
 	rows.Close()
-	return out, tx.attachContactDetails(ctx, out)
+	if err := tx.attachContactDetails(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, tx.attachMergedNoAddress(ctx, out)
 }
 
 // ListContacts returns every contact for the caller — the "all contacts" form
@@ -514,7 +528,10 @@ func (tx *UserTx) ListContacts(ctx context.Context) ([]Contact, error) {
 		return nil, err
 	}
 	rows.Close()
-	return out, tx.attachContactDetails(ctx, out)
+	if err := tx.attachContactDetails(ctx, out); err != nil {
+		return nil, err
+	}
+	return out, tx.attachMergedNoAddress(ctx, out)
 }
 
 // contactColumns is the projection scanContacts reads (c = app.contacts, ca =

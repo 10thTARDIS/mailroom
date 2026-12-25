@@ -40,7 +40,7 @@ func (f *savedFixture) separate(id ulid.ULID, addrs ...string) SeparateResult {
 	var res SeparateResult
 	if err := f.s.UserTx(context.Background(), f.aID, func(tx *UserTx) error {
 		var e error
-		res, e = tx.SeparateContact(context.Background(), id, ids)
+		res, e = tx.SeparateContact(context.Background(), id, ids, nil)
 		return e
 	}); err != nil {
 		f.t.Fatalf("separate %v from %s: %v", addrs, id, err)

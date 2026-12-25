@@ -729,7 +729,7 @@ func TestContactSeparateRestores(t *testing.T) {
 	var res SeparateResult
 	if err := f.s.UserTx(ctx, f.aID, func(tx *UserTx) error {
 		var e error
-		res, e = tx.SeparateContact(ctx, into, []ulid.ULID{fromAddrID})
+		res, e = tx.SeparateContact(ctx, into, []ulid.ULID{fromAddrID}, nil)
 		return e
 	}); err != nil {
 		t.Fatal(err)
@@ -769,13 +769,13 @@ func TestContactSeparateRestores(t *testing.T) {
 	// Separating the last address, or one that is not the contact's, is refused.
 	c, _ = f.get(into)
 	if err := f.s.UserTx(ctx, f.aID, func(tx *UserTx) error {
-		_, e := tx.SeparateContact(ctx, into, []ulid.ULID{c.Addresses[0].ID})
+		_, e := tx.SeparateContact(ctx, into, []ulid.ULID{c.Addresses[0].ID}, nil)
 		return e
 	}); !errors.Is(err, ErrSeparateAll) {
 		t.Errorf("separating every address: err=%v", err)
 	}
 	if err := f.s.UserTx(ctx, f.aID, func(tx *UserTx) error {
-		_, e := tx.SeparateContact(ctx, into, []ulid.ULID{fromAddrID})
+		_, e := tx.SeparateContact(ctx, into, []ulid.ULID{fromAddrID}, nil)
 		return e
 	}); !errors.Is(err, ErrContactAddressNotFound) {
 		t.Errorf("separating an address the contact no longer has: err=%v", err)
@@ -807,7 +807,7 @@ func TestContactMergeAcrossUsersRefused(t *testing.T) {
 		t.Errorf("A merging A's contact into B's: err=%v", err)
 	}
 	if err := f.s.UserTx(ctx, f.aID, func(tx *UserTx) error {
-		_, e := tx.SeparateContact(ctx, theirID, []ulid.ULID{mustULID(t, theirAddrID)})
+		_, e := tx.SeparateContact(ctx, theirID, []ulid.ULID{mustULID(t, theirAddrID)}, nil)
 		return e
 	}); !errors.Is(err, ErrContactNotFound) {
 		t.Errorf("A separating B's contact: err=%v", err)
@@ -829,7 +829,7 @@ func TestContactMergeAcrossUsersRefused(t *testing.T) {
 	// A's contact now has two addresses; naming B's address id is not one of them.
 	f.received(f.addr("third"), "")
 	if err := f.s.UserTx(ctx, f.aID, func(tx *UserTx) error {
-		_, e := tx.SeparateContact(ctx, mineID, []ulid.ULID{mustULID(t, theirAddrID)})
+		_, e := tx.SeparateContact(ctx, mineID, []ulid.ULID{mustULID(t, theirAddrID)}, nil)
 		return e
 	}); !errors.Is(err, ErrContactAddressNotFound) {
 		t.Errorf("A separating B's address out of A's contact: err=%v", err)

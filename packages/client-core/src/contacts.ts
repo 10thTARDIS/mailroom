@@ -271,12 +271,32 @@ export function mergePreview(into: Contact, from: Contact): MergePreview {
   };
 }
 
-/** Separate: which address ids may be split off — at least one, never all. */
+/** Every address was merged in, and the contact has something else to go by:
+ * it had no address before the merge, so all of them may go (#338). */
+function addressesAllMerged(c: Contact): boolean {
+  return (
+    c.addresses.every((a) => a.isMerged === true) &&
+    (cleanContactText(c.userName) !== "" || (c.details?.length ?? 0) > 0)
+  );
+}
+
+/** Separate: which may be split off. `chosen` holds address ids and the ids of
+ * merged contacts that brought no address: at least one, and never every
+ * address unless the contact had none of its own. */
 export function separateAllowed(c: Contact, chosen: ReadonlySet<Id>): "ok" | "none" | "all" {
   if (chosen.size === 0) return "none";
   const ids = c.addresses.map((a) => a.id).filter((x): x is Id => typeof x === "string");
-  if (ids.every((id) => chosen.has(id))) return "all";
+  if (ids.length > 0 && ids.every((id) => chosen.has(id)) && !addressesAllMerged(c)) return "all";
   return "ok";
+}
+
+/** Whether there is anything to separate. */
+export function canSeparate(c: Contact): boolean {
+  return (
+    c.addresses.length >= 2 ||
+    (c.mergedNoAddress?.length ?? 0) > 0 ||
+    (c.addresses.length === 1 && addressesAllMerged(c))
+  );
 }
 
 /** The fields a separate can report as kept that the user can edit, in the
@@ -305,6 +325,8 @@ export type ContactError =
   | "userNameTooLong"
   | "notesTooLong"
   | "detailsRefused"
+  | "addressRefused"
+  | "addressTaken"
   | "vipConflict"
   | "invalid"
   | "stateMismatch"
@@ -314,12 +336,14 @@ export type ContactError =
 /** A SetError from Contact/set, named by the property the server refused. */
 export function contactSetErrorOf(e: SetError): ContactError {
   if (e.type === "notFound") return "notFound";
+  if (e.type === "alreadyExists") return "addressTaken";
   if (e.type === "invalidProperties") {
     const props = e.properties ?? [];
     if (props.includes("isVip") && props.includes("isSaved")) return "vipConflict";
     if (props.includes("userName")) return "userNameTooLong";
     if (props.includes("notes")) return "notesTooLong";
     if (props.includes("details")) return "detailsRefused";
+    if (props.includes("addresses")) return "addressRefused";
     return "invalid";
   }
   return "failed";

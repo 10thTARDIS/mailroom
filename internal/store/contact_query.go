@@ -134,9 +134,9 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 		                         SELECT 1 FROM app.messages m
 		                          WHERE m.user_id = x.user_id AND m.from_address = x.address AND NOT m.is_draft)))`
 		if *f.OnlyCoRecipient {
-			// Seen on someone's mail, so it has an address: a card with none
-			// was never a co-recipient.
-			cond += ` AND ca.id IS NOT NULL AND NOT ` + mail
+			// Seen on someone's mail, so it has an address mail has used: a card
+			// with none, or one the user typed, was never a co-recipient.
+			cond += ` AND ca.seen_count > 0 AND NOT ` + mail
 		} else {
 			cond += ` AND ` + mail
 		}
@@ -156,7 +156,7 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 		order = `lower(COALESCE(NULLIF(c.user_display_name, ''), NULLIF(c.display_name, ''), min(ca.address)::text)) ` + dir + ` NULLS LAST, c.id ` + dir
 	case ContactSortLastMailAt:
 		order = `(SELECT max(y.last_seen_at) FROM app.contact_addresses y
-		           WHERE y.user_id = c.user_id AND y.contact_id = c.id) ` + dir + ` NULLS LAST, c.id ` + dir
+		           WHERE y.user_id = c.user_id AND y.contact_id = c.id AND y.seen_count > 0) ` + dir + ` NULLS LAST, c.id ` + dir
 	default:
 		return nil, 0, 0, ErrContactSortInvalid
 	}

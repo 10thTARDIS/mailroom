@@ -13,6 +13,8 @@ export const CONTACT_ERROR_TEXT: Record<ContactError, MessageKey> = {
   userNameTooLong: "contacts.error.userNameTooLong",
   notesTooLong: "contacts.error.notesTooLong",
   detailsRefused: "contacts.error.detailsRefused",
+  addressRefused: "contacts.error.addressRefused",
+  addressTaken: "contacts.error.addressTaken",
   vipConflict: "contacts.error.vipConflict",
   invalid: "contacts.error.invalid",
   stateMismatch: "contacts.error.stateMismatch",

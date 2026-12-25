@@ -43,6 +43,7 @@ const (
 	setNotFound       = "notFound"
 	setForbidden      = "forbidden"
 	setInvalidProps   = "invalidProperties"
+	setAlreadyExists  = "alreadyExists"
 	setInvalidPatch   = "invalidPatch"
 	setStateMismatch  = "stateMismatch"
 	setWillDestroy    = "willDestroy"
@@ -80,6 +81,9 @@ type SetError struct {
 	Type        string   `json:"type"`
 	Description string   `json:"description,omitempty"`
 	Properties  []string `json:"properties,omitempty"`
+	// ExistingID is set on an "alreadyExists" SetError when the client can go to
+	// the object that is in the way (Contact/set create, #338).
+	ExistingID string `json:"existingId,omitempty"`
 	// PendingActionID is set on a "pendingApproval" SetError: the call was
 	// held for a person, and this is the PendingAction to poll (#49, ADR-042 §7).
 	PendingActionID string `json:"pendingActionId,omitempty"`

@@ -695,6 +695,36 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		if vip || blocked {
 			t.Errorf("A's Contact/set reached B's contact: vip=%v blocked=%v", vip, blocked)
 		}
+		// #338: an address only B holds is free for A, and stays B's. Its own
+		// address, because other probes give A a contact at b.ContactAddr.
+		addr := "only-b-" + strings.ToLower(store.NewULID().String()) + "@example.net"
+		create := map[string]any{"create": map[string]any{"n": map[string]any{"addresses": []map[string]any{{"address": addr}}}}}
+		made := func(who rlsUser) string {
+			t.Helper()
+			res, mErr := invokeAs(t, h, "Contact/set", who.UserID, create)
+			if mErr != nil {
+				t.Fatalf("Contact/set create: %+v", mErr)
+			}
+			obj, _ := res["created"].(map[string]any)["n"].(map[string]any)
+			if obj == nil {
+				t.Fatalf("creating a contact at an address this user does not hold: %v", res)
+			}
+			return obj["id"].(string)
+		}
+		bNew, aNew := made(b), made(a)
+		var owner string
+		superScan(t, h, &owner, `SELECT user_id FROM app.contacts WHERE id=$1`, bNew)
+		if aNew == bNew || owner != b.UserID.String() {
+			t.Errorf("A and B share the contact %s (owner %s)", bNew, owner)
+		}
+		// The control: the refusal does fire, for one's own.
+		res, mErr = invokeAs(t, h, "Contact/set", a.UserID, create)
+		if mErr != nil {
+			t.Fatalf("Contact/set create again: %+v", mErr)
+		}
+		if no, _ := res["notCreated"].(map[string]any)["n"].(map[string]any); no["existingId"] != aNew {
+			t.Errorf("A's second create = %v, want alreadyExists naming A's own %s", res, aNew)
+		}
 	},
 
 	// #448/#374 increment 1: A's own keys list must show nothing of B's, and
