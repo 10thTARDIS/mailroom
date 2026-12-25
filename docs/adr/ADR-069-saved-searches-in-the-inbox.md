@@ -1,6 +1,6 @@
 # ADR-069: Saved searches in the Inbox: where they show, duplicates, limit and refresh
 
-- **Status:** Proposed (2026-12-25). Where they show, or whether to build this at all, is with the maintainer (Q159, section 1). Nothing is built until it is answered.
+- **Status:** Accepted (2026-12-25). Q159 answered by the maintainer as recommended.
 - **Issue:** #360 (parent #41). Carried out by #361–#363.
 - **Builds on:** ADR-049 (each message's area is stored), the saved searches capability (`docs/api/savedsearches.md`), `docs/client-design-exploration.md`.
 
@@ -75,3 +75,11 @@ A block calls `Email/query` with the saved text, like the search box. There is n
 - #361 stores a place, an order and an open state for each saved search. #362 has little left to build beyond its parity test. #363 is most of the work.
 - "Unread" as a block costs the most on very large mailboxes. It is allowed, and refreshes less often.
 - If the maintainer decides the sidebar pin is enough, #41 and its children close without code.
+
+## Decisions recorded
+
+Answered on 2026-12-25, each as recommended.
+
+| Question | Answer |
+|---|---|
+| Q159: are saved searches in the Inbox still wanted, and where? (section 1) | Yes: blocks above the list on the All tab. |

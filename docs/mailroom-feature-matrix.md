@@ -54,7 +54,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Reading-pane layouts (vertical/horizontal/none) | | shipped |
 | View source / raw headers | **View source…** in a message's More menu opens the raw message as text in a monospace block (never rendered as HTML), with a Headers tab (every header in order, folded lines joined), Copy, and a .eml download through the existing blob download; a message over 1 MiB is shown truncated with a note (`web/src/app/ui/ViewSourceDialog.tsx`, `packages/client-core/src/messageSource.ts`) | **shipped (v1.101.0)** — #43 |
 | Print / export message to PDF | Browser print-to-PDF, deliberately, rather than a bespoke renderer | shipped (v1.1.0) |
-| Message translation | Needs T2 or ext. service | v2 — #4 |
+| Message translation | Needs T2 (ADR-068) | v2 — #4 |
 | Read receipts — request/send | Privacy-sensitive, optional | v2 — #11 |
 | Sender authentication display (SPF/DKIM/DMARC) | Trust badges | shipped |
 | External-sender / spoofing warnings | ⚠ Ships as SENDER-DOMAIN warnings only. Measured on a real corpus: external-sender marking fires on nearly every message of a catch-all mailbox, and display-name impersonation fires on a few percent with no true positives (it measures ESP delegation), so neither was built. What ships is a domain that visually collides with one you correspond with, a punycode sending domain, and mail claiming your own domain unauthenticated. | shipped |
@@ -79,8 +79,8 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Per-identity signatures | Bound to an identity; one may be marked default and is inserted automatically (ADR-017) | shipped |
 | Templates / canned responses / snippets | Same object as signatures, one table with a kind (ADR-017) | shipped |
 | Spell check | Browser-native to start | shipped (v1.0.0) |
-| Grammar / style assist | T2 optional | v2 — #4 |
-| Smart-reply / smart-compose | T2 optional | v2 — #4 |
+| Grammar / style assist | T2 optional (ADR-068) | v2 — #4 |
+| Smart-reply / smart-compose | T2 optional (ADR-068) | v2 — #4 |
 | Large-attachment handling (link instead of attach) | | v3 — #20 |
 | Markdown compose | Own renderer, documented subset; source stays the text part (hostile-content §2.9) | shipped (v1.15.0) |
 | Dictation | Platform-native (native apps) | v2 — #5 |
@@ -118,8 +118,8 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Attachment-content search | Word, Excel, PowerPoint and OpenDocument text is searchable: bare words, `body:` and `attachment:` find it, ranked below subject and body matches. **On by default, including existing mail** (operator decision; the spec said opt-in, ADR-058 §9), per-user switch in Settings. New mail is read when it arrives; older mail by a newest-first backfill at 10 messages a minute per user, sharing the preview's four extraction slots. Same bounds and gates as the preview; held, risky, macro-enabled and encrypted-mail attachments are never read. The text is stored sealed under the user's mail key and `extracted_text_hash` is written; turning the switch off deletes it. Report first: `mailroom-admin attachment-text-report` | v1.107.0 — #21 |
 | Office and OpenDocument text preview | docx, xlsx, pptx, odt, ods, odp as extracted text (formatting, images and embedded objects not shown), by a bounded pure-Go extractor in-process; macro-enabled, legacy binary and password-protected files are refused with a reason; runs after the quarantine and risky-type gates; ADR-058 | v1.107.0 — #21 |
 | Saved searches / smart folders | | shipped (v1.20.0) |
-| Semantic ("about X") search | Static embeddings | v2 — #8 |
-| Natural-language search | T2 optional | v2 — #4 |
+| Semantic ("about X") search | Static embeddings, English first, only when asked with `about:` (ADR-067) | v2 — #8 |
+| Natural-language search | T2 optional (ADR-068) | v2 — #4 |
 | Search suggestions/history | ⚠ Known bug: suggestions offer `is:unflagged`/`is:snoozed`/`is:pinned`, which the server parser doesn't recognize, so picking one returns no results and no error | shipped |
 
 ## 6. Triage & intelligence
@@ -139,8 +139,8 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | One-click + bulk unsubscribe | Bulk half: the clean-up view surfaces each sender's unsubscribe through the existing affordance — asked first, never executed on its own. One-click (RFC 8058) stays deliberately unbuilt | partial (v1.89.0); one-click v2 |
 | Newsletter bundling / digest | A bundle is an area shown grouped by sender; membership by your choice only; per-bundle notifications, off by default; a digest reading view (ADR-065) | v2.2.0 — #7 (scheduled delivery later: #336) |
 | Archive cleanup assistant (triage-clustered bulk actions) | Settings › Clean up: senders, domains or mailing lists ranked by volume or by neglect (unread, or archived unread from Mailroom) over 30/90/365 days or all time; per row unsubscribe (existing affordance), archive all, move all to an area (with a count, confirm and "Move the rest"), block. Measured at ~0.2 s all-time on a seeded 25k mailbox. Not clustered by the T1 model — ranked by counts | shipped (v1.89.0) |
-| Thread summarization | T2 optional | v2 — #4 |
-| Task / date extraction | T2 optional | v2 — #4 |
+| Thread summarization | T2 optional (ADR-068) | v2 — #4 |
+| Task / date extraction | T2 optional (ADR-068) | v2 — #4 |
 | Junk filtering | Provider-side (for example rspamd); we mirror Junk; "Not junk" writes back (spec §6), clearing `$Junk`/`Junk` and setting `$NotJunk` where the provider accepts keywords, so a rescue survives the next sync | — (provider's job; mirroring shipped, v1.89.0). **ADR-064 (Accepted; build v2.2.0):** per-account junk learning for providers that do not learn. On by default (the user can switch it off), report-only until it passes its precision gate, and it only ever adds a junk placement, written back like the user's own moves (never clears a provider verdict). |
 
 ## 7. Contacts
@@ -153,7 +153,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Autocomplete from contacts | | shipped (v1.0.0) |
 | VIP / block sender | Contacts-level markers, set from the sender card or Settings › Senders. Block matches the exact From address and sends new mail to Junk (default) or Trash at ingest, before rules and learned placement, through the ordinary move with writeback; existing mail moves only when asked. VIP drives `is:vip`, the VIP push modes and the quiet-hours exception | shipped (v1.89.0) |
 | Contact groups | | v2 — #6 |
-| CardDAV sync (Nextcloud/Apple) | | v2 — #6 |
+| CardDAV sync (Nextcloud/Apple) | Matched by address; asks before merging; nothing goes out unless the user adds it (ADR-066) | v2 — #6 |
 | Google contacts sync (CardDAV/People API) | | v2 — #6 |
 | Contact photos / details | | v2 — #6 |
 

@@ -1,8 +1,8 @@
 # ADR-066: Address book sync (CardDAV): matching, conflicts, deletion, and what goes out
 
-- **Status:** Proposed (2026-12-24). Q151–Q153 are answered; Q154 is with the maintainer again, as Q155, with more about RFC 9610. Nothing in v2.3.0 is built until it is answered.
+- **Status:** Accepted (2026-12-25). Q151–Q153 and Q155 answered by the maintainer, each as recommended.
 - **Issue:** #337 (parent #6)
-- **Amends (once accepted):** spec §4a (address-book edits are intents too), §9 (threat-model table) and §10a (what `go-webdav` gives us); feature matrix §7; the acceptance criterion of #341 (section 8).
+- **Amends:** spec §4a (address-book edits are intents too), §9 (threat-model table) and §10a (what `go-webdav` gives us); feature matrix §7; the acceptance criterion of #341 (section 8).
 - **Builds on:** ADR-041 (saved contacts, merge by tombstone), ADR-040 (contact keys), spec §3's rule that third-party protocol code sits behind our own interfaces, `internal/egress`.
 
 ## Context
@@ -142,7 +142,7 @@ A `PUT` whose response was lost is not repeated blindly: the card is read first,
 
 Both vCard 3.0 and 4.0 are read. A card is written in the version it came in; a new card is 3.0, which every server we target accepts. Details are ordinary rows, readable by the server like names and notes today; the raw card is a sealed blob.
 
-### 10. The API: extend `urn:mailroom:contacts` (Q154)
+### 10. The API: extend `urn:mailroom:contacts` (Q155)
 
 Revision 2 adds `details` and `cards` (book, state, read-only or not) to Contact, `create` in `Contact/set`, and an `AddressBook` object. It is additive, so revision 1 clients keep working.
 
@@ -179,11 +179,11 @@ Actions: **Add to address book**, **Delete from address book**, **Put back**, **
 
 ## Decisions recorded
 
-Q151–Q153 were answered on 2026-12-24, each as recommended.
+Q151–Q153 were answered on 2026-12-24 and Q155 on 2026-12-25, each as recommended.
 
 | Question | Answer |
 |---|---|
 | Q151: how does a card find its contact? (section 2) | By address only, and ask before merging. |
 | Q152: what does deleting a card on the server do? (section 4) | Remove the details that came from the card, and keep what is Mailroom's own. |
 | Q153: what does Mailroom send to the address book? (section 5) | Only people the user adds. |
-| Q154, asked again as Q155: extend our contacts API, or adopt RFC 9610? (section 10) | Open. |
+| Q154, asked again as Q155: extend our contacts API, or adopt RFC 9610? (section 10) | Extend our own API now. Add the standard later if an app needs it. |

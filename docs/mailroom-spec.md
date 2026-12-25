@@ -81,7 +81,7 @@ Re-verified against the 2026 market: every capable AI-triage email product (alfr
 
 **[v0.4] Crypto libraries:** `golang.org/x/crypto/openpgp` is deprecated/frozen — OpenPGP uses **ProtonMail's go-crypto fork + gopenpgp**. S/MIME support in Go is thin (the commonly-referenced pkcs7 package is archived); the S/MIME library choice is deferred to the crypto release and is priced as meaningfully more work than PGP (see feature matrix §8).
 
-**ML: Go-only to start (no Python required).** Tier-1 uses Naive Bayes + online logistic regression — both naturally incremental, explainable, CPU-trivial, and easy to implement directly in Go. This keeps Mailroom one language / zero external ML deps, matching the "no required dependencies" goal. The model layer sits behind an interface; **if** we later hit a quality ceiling we add a Python `mailroom-trainer` sidecar (training only — inference stays in Go via ONNX). Static embeddings (model2vec/fastText) can run via ONNX-in-Go when we want semantic features.
+**ML: Go-only to start (no Python required).** Tier-1 uses Naive Bayes + online logistic regression — both naturally incremental, explainable, CPU-trivial, and easy to implement directly in Go. This keeps Mailroom one language / zero external ML deps, matching the "no required dependencies" goal. The model layer sits behind an interface; **if** we later hit a quality ceiling we add a Python `mailroom-trainer` sidecar (training only — inference stays in Go via ONNX). Static embeddings (model2vec) run in plain Go for search by meaning: no ONNX and no second CGO dependency (ADR-067).
 
 **Frontend:** React + TanStack Query (consistent with HomeBooks), packaged so the web app, PWA, and a Tauri desktop shell reuse one codebase. A shared **TypeScript client-core** library holds JMAP client logic, offline cache, sync/action-queue, and local search — reused by every client.
 
@@ -108,6 +108,7 @@ Re-verified against the 2026 market: every capable AI-triage email product (alfr
 ### 4a. [v0.4] Writeback conflict model (intents, not states)
 - Every user action is stored as an **intent delta** with an idempotency key: `(+\Seen, msg X)`, `(-label:foo, msg X)`, `(move:Archive, msg X)` — never "set flags to {...}". Deltas commute with concurrent remote changes and replay safely after reconnect.
 - On reconcile (QRESYNC/CONDSTORE diff), remote changes are ingested as their own deltas. Genuine conflicts (both sides toggled the same flag opposite ways within one reconcile window) resolve **remote-wins for IMAP-representable state** (the other client's user saw the message — believe them) and **local-wins for Mailroom-only concepts** (local labels, snooze, pin, triage). Every conflict resolution is written to the audit log.
+- **Address-book edits are intents too (ADR-066, planned for v2.3):** a local edit names the fields it changes, never "the card is now this". It is sent with `If-Match`; when the same field changed on both sides, the server's value wins and the user's edit is recorded as not applied, with a way to apply it again.
 - **Disappearing-UID rule:** actions target `(mailbox, uidvalidity, uid)`. If UIDVALIDITY changed or the UID is gone (e.g. the phone client moved the message), re-resolve via the canonical message's other provenances or by content-hash lookup in the new mailbox generation; if unresolvable, the action goes to a **dead-letter queue and is surfaced to the user** — a user's "archive" is never silently dropped.
 
 ---
@@ -146,7 +147,7 @@ Re-verified against the 2026 market: every capable AI-triage email product (alfr
 - Typo tolerance, prefix/as-you-type, phrase, field filters (`from:`/`to:`/`label:`/`has:`/`is:`/`account:`/date), ranked relevance, highlighting.
 - **Per-user index** (hard multi-tenant isolation — a security control, not just organization). **[v0.4]** Honesty note: the index is the **weakest isolation layer** (per-user directories + filesystem permissions within one process); the compensating controls are the crypto backstop for blobs and the deployment requirement below.
 - **Encrypted-mail consequence (amended by ADR-037):** mail that arrives PGP-encrypted is decrypted only when it is opened, and the decrypted text is never stored, so **it is not in the index and is not searchable by content**. (v0.4 said the opposite.) The index does hold the plaintext of all other mail, and Tantivy has no native encryption, so **index directories (and ML model files) require at-rest encryption at the volume/filesystem level (LUKS/dm-crypt or equivalent) as a stated deployment requirement**, listed in §11's inventory.
-- Optional CPU semantic search via static embeddings.
+- **Optional search by meaning (ADR-067, planned for v2.4):** a small static English embedding model shipped in the image, vectors in the same per-user index directory on the same cursor, scanned in full on the CPU. Off by default, and it runs only when the user asks (`about:` or the "by meaning" control), after the strict matches. Ordinary search does not change.
 - **Scale note:** archives are large (tens of GB per user is realistic). Tantivy is a **disk-backed, memory-mapped** index, so RAM stays modest even as the corpus grows — a key reason for the embedded choice. The extracted-text index is a fraction of raw size; content-hash dedup (esp. Gmail label-copies) keeps it lean. Bulk import builds the index incrementally in the background so search is usable before the full archive finishes.
 
 ---
@@ -166,7 +167,7 @@ Fully functional on **T0 + T1** alone; **T2 is enhancement only**.
   - **[v0.4] Eval harness before tuning:** replay held-out user actions against candidate models and report ranking metrics. Built *before* any accuracy work; also serves as regression protection across model-code changes.
   - **[v0.4] Cold start, concretely:** week one runs on T0 rules + explicit heuristics (direct-to-you beats list mail; replied-to senders beat strangers; auth-failing bulk sinks) so the priority inbox is *useful before it is learned* — first impressions decide whether users trust triage at all.
   - **[v0.4] Isolation rule:** feature extraction must never read cross-user state. Global priors are permitted **only** if trained on public/synthetic data. ("Global sender reputation" is a tempting future feature; it is explicitly out unless redesigned to preserve isolation.)
-- **T2 — LLM (optional, pluggable, self-hosted first):** any OpenAI-compatible endpoint; default local Ollama/vLLM/llama.cpp; external providers opt-in per user with data-egress warning. Unlocks summaries, smart-reply drafts, NL search, cold-start labeling, task/date extraction. All degrade gracefully to T0/T1 if absent. No GPU ever required for a complete product.
+- **T2 — LLM (optional, pluggable, self-hosted first):** any OpenAI-compatible endpoint, **set up by the operator only** (ADR-068, planned for v2.4); default local Ollama/vLLM/llama.cpp; an outside provider also needs each user's own consent for that host and model. Runs only when the user asks, on one message or thread. Encrypted mail, attachments, hidden text and full links are never sent; output is untrusted plain text that triggers nothing and is not stored. Unlocks summaries, translation, smart-reply drafts, NL search, task/date extraction. All degrade gracefully to T0/T1 if absent. No GPU ever required for a complete product.
 
 ---
 
@@ -181,6 +182,8 @@ Fully functional on **T0 + T1** alone; **T2 is enhancement only**.
 | All mail plaintext | Store *and* search index contain readable content. Mail that arrived PGP-encrypted is stored only in its encrypted form (ADR-037), but the attacker also holds the keys that open it |
 | All account credentials / OAuth tokens | They must be usable for sync, so they are recoverable by the server — attacker can act against providers until rotated. Passwords and OAuth refresh tokens are sealed under the master key; OAuth access tokens are held only in memory (ADR-046). A Gmail grant is full mailbox control (read, send, permanent delete) until the user revokes it or the token dies; a Microsoft grant is limited to IMAP and SMTP |
 | All private keys | Attacker can decrypt previously captured ciphertext to the users' addresses and can sign/decrypt **as every user** until keys are rotated, revoked, and republished |
+| Address-book passwords (once ADR-066 ships, v2.3) | Read, change and delete the user's address book until the password is revoked; with a provider's main password, more than that |
+| AI provider keys (once ADR-068 ships, v2.4) | Use the operator's provider accounts, and send mail text to any provider |
 
 Mitigations that still matter: the crypto-process boundary (below) raises the bar from "SQL injection" to "process compromise"; per-user DEKs contain partial compromises; audit + anomaly detection shorten dwell time. **Admin blindness (§10) is software policy + audit, not cryptography** — whoever holds the master key can technically read everything; the docs must never imply otherwise.
 
@@ -227,14 +230,14 @@ S/MIME's trust model differs from PGP: a Certificate Authority vouches for the n
 ### 10a. [NEW] Contacts
 Integrated because it's the connective tissue for identity + crypto + triage:
 - **v1 (internal, auto-derived):** names, every address seen, **the alias each person reached you at** (→ reply-from default), discovered public keys (WKD/Autocrypt), autocomplete, VIP/block.
-- **v2 (CardDAV sync):** bidirectional with Nextcloud + Apple/iCloud over CardDAV; Google via CardDAV or People API. `go-webdav` gives us the CardDAV client, so this is less work than it'd otherwise be.
+- **v2 (CardDAV sync):** bidirectional with Nextcloud + Apple/iCloud over CardDAV; Google via CardDAV or People API. The model is ADR-066: cards match contacts by address only and Mailroom asks before merging; deleting a card never removes VIP, block, keys or notes; nothing goes out unless the user adds it. **Our own small client, not `go-webdav`:** the libraries change most cards on a round trip, so a card is edited line by line and never regenerated.
 - Contacts kept **inside Mailroom** (a module, not a satellite project) due to tight coupling.
 
 ---
 
 ## 11. [v0.4] Security (first-class)
 
-**Threat model:** server/DB compromise (see §9 impact table); network interception; hostile email (HTML XSS, tracking pixels, phishing, malware attachments); credential/key theft; cross-user leakage; SSRF; supply chain; runaway API/MCP agents (§13a).
+**Threat model:** server/DB compromise (see §9 impact table); network interception; hostile email (HTML XSS, tracking pixels, phishing, malware attachments); credential/key theft; cross-user leakage; SSRF; supply chain; runaway API/MCP agents (§13a); instructions planted in mail for a language model, and mail text reaching an outside provider (ADR-068).
 
 **Controls:**
 - **[v0.4] At-rest encryption inventory (complete):** raw MIME, attachments, credentials, private keys (envelope encryption, per-user data keys, `KeyProvider`-wrapped master) — **plus the search index directories and ML model files via volume/filesystem-level encryption (LUKS/dm-crypt or equivalent), a stated deployment requirement** since they contain the same plaintext (decrypted PGP mail excepted: it is never stored, ADR-037).
@@ -359,7 +362,7 @@ Per-account: sync lag seconds, IDLE connection state, action-queue depth, writeb
 
 **1.x — v1-line features:** PGP sign/verify/encrypt (server-side keys) + **WKD key authority** + Autocrypt + key pages (+ S/MIME if its cost is accepted, §9); **ManageSieve filter + vacation-responder editing**; **archive cleanup assistant** (triage-clustered bulk actions to tame large imports); **live Gmail IMAP via OAuth** (operator-owned OAuth client — see §18); snooze/mute/pin polish; attachment-text search; MCP server + scoped API keys (hardened defaults, §13a); per-identity signatures/templates; send-later UI; saved searches/smart folders; per-user data export (format already defined, §10).
 
-**2.x:** optional LLM (Ollama) features (summaries, smart reply, NL search, cold-start labeling); **native iOS/Android apps** (cross-platform, offline); **CardDAV contacts sync** (Nextcloud/Apple/Google); one-click + bulk unsubscribe; semantic search; S/MIME if deferred from 1.x.
+**2.x:** optional LLM (Ollama) features (summaries, translation, smart reply, NL search, task/date extraction; ADR-068); **native iOS/Android apps** (cross-platform, offline); **CardDAV contacts sync** (Nextcloud/Apple/Google; ADR-066); one-click + bulk unsubscribe; semantic search; S/MIME if deferred from 1.x.
 
 **3.x:** **desktop thick client (Tauri)**; shared mailboxes/delegation; CalDAV/calendar hooks (iTIP accept/decline); optional Python `mailroom-trainer` if a model-quality ceiling is hit; DNS `OPENPGPKEY` publishing.
 
