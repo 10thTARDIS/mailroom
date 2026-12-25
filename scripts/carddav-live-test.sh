@@ -8,6 +8,9 @@
 # themselves be containers with a socket-mounted Docker, so host paths and host
 # ports do not resolve from inside one.
 #
+# With a Postgres beside it, the test in internal/api then goes the whole way of
+# an address book: connect, preview, import, sync, disconnect (#340).
+#
 # It FAILS rather than skips when the server is missing (#263, #159).
 set -eu
 
@@ -25,12 +28,16 @@ command -v docker >/dev/null 2>&1 || { echo "docker is required" >&2; exit 2; }
 UNIQ="$$-$(od -An -N4 -tu4 < /dev/urandom 2>/dev/null | tr -dc '0-9' || date +%s)"
 [ -n "${UNIQ#*-}" ] || UNIQ="$$-$(date +%s)"
 NET="mailroom-carddav-$UNIQ"
+PG_IMAGE="${MAILROOM_PG_IMAGE:-postgres:18}"
+PW="it-$UNIQ"
 RADID=""
+PGCID=""
 GOCID=""
 WORK="$(mktemp -d)"
 
 cleanup() {
   [ -n "$GOCID" ] && docker rm -fv "$GOCID" >/dev/null 2>&1
+  [ -n "$PGCID" ] && docker rm -fv "$PGCID" >/dev/null 2>&1
   [ -n "$RADID" ] && docker rm -fv "$RADID" >/dev/null 2>&1
   docker network rm "$NET" >/dev/null 2>&1
   rm -rf "$WORK"
@@ -49,6 +56,7 @@ d = "/tmp/carddav"
 root = d + "/data/collection-root/ada"
 for name, props in {
     "friends": {"tag": "VADDRESSBOOK", "D:displayname": "Freunde & Familie"},
+    "phone": {"tag": "VADDRESSBOOK", "D:displayname": "Phone"},
     "company": {"tag": "VADDRESSBOOK", "D:displayname": "Company"},
     "calendar": {"tag": "VCALENDAR", "D:displayname": "Calendar"},
 }.items():
@@ -97,7 +105,28 @@ done
 mkdir "$WORK/ca"
 docker cp "$RADID:/tmp/carddav/cert.pem" "$WORK/ca/cert.pem"
 
-echo "--- running internal/carddav live tests"
+# The schema is applied by the owner role, as in production; the reasons are in
+# scripts/integration-test.sh.
+PGCID=$(docker run -d --network "$NET" --network-alias pg -e POSTGRES_PASSWORD="$PW" -e POSTGRES_DB=mailroom "$PG_IMAGE")
+i=0
+until docker exec "$PGCID" pg_isready -h 127.0.0.1 -U postgres -d mailroom -q; do
+  i=$((i + 1))
+  [ "$i" -gt 60 ] && { echo "postgres did not start" >&2; exit 1; }
+  sleep 1
+done
+docker exec "$PGCID" psql -v ON_ERROR_STOP=1 -q -U postgres -d mailroom \
+  -c "CREATE EXTENSION IF NOT EXISTS citext;" \
+  -c "CREATE ROLE mailroom_owner LOGIN PASSWORD '$PW' CREATEROLE;" \
+  -c "GRANT ALL ON SCHEMA public TO mailroom_owner;" \
+  -c "GRANT ALL ON DATABASE mailroom TO mailroom_owner;"
+docker cp "$HOSTDIR/db/schema.sql" "$PGCID:/schema.sql"
+docker exec -e PGPASSWORD="$PW" "$PGCID" \
+  psql -v ON_ERROR_STOP=1 -q -h 127.0.0.1 -U mailroom_owner -d mailroom -f /schema.sql
+docker exec "$PGCID" psql -v ON_ERROR_STOP=1 -q -U postgres -d mailroom \
+  -c "ALTER ROLE mailroom_app LOGIN PASSWORD '$PW';" \
+  -c "ALTER DATABASE mailroom SET lock_timeout = '30s';"
+
+echo "--- running the live tests"
 # SSL_CERT_DIR adds the server's certificate; the system bundle, which is a file,
 # is still read, so modules can be fetched.
 GOCID=$(docker create --network "$NET" -w /src \
@@ -105,7 +134,9 @@ GOCID=$(docker create --network "$NET" -w /src \
   -v mailroom-gobuild:/root/.cache/go-build \
   -e MAILROOM_TEST_CARDDAV_SERVER=radicale:5232 \
   -e SSL_CERT_DIR=/carddav-ca \
-  "$GO_IMAGE" go test -tags carddavlive -count=1 -timeout 5m -run Live -v ./internal/carddav/)
+  -e MAILROOM_TEST_SUPER_URL="postgres://postgres:$PW@pg:5432/mailroom?sslmode=disable" \
+  -e MAILROOM_TEST_APP_URL="postgres://mailroom_app:$PW@pg:5432/mailroom?sslmode=disable" \
+  "$GO_IMAGE" go test -tags integration,carddavlive -count=1 -timeout 10m -run '^TestLive' -v ./internal/carddav/ ./internal/api/)
 docker cp "$HOSTDIR/." "$GOCID:/src"
 docker cp "$WORK/ca" "$GOCID:/carddav-ca"
 docker start -a "$GOCID" || { docker logs "$RADID" 2>&1 | tail -20 >&2; exit 1; }

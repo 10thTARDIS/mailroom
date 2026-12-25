@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//go:build integration && carddavlive
+
+package api
+
+// The whole way of an address book (#340): the API methods the Settings page
+// calls, the real client, runner and sealing, a real Postgres, and a real
+// Radicale. Run by scripts/carddav-live-test.sh; a missing server or database
+// fails it, never skips it.
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"mailroom/internal/addressbook"
+	"mailroom/internal/carddav"
+)
+
+func TestLiveAddressBookSync(t *testing.T) {
+	server := os.Getenv("MAILROOM_TEST_CARDDAV_SERVER")
+	if server == "" || os.Getenv("MAILROOM_TEST_APP_URL") == "" {
+		t.Fatal("no server or no database: run scripts/carddav-live-test.sh")
+	}
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+	conn := &addressbook.Connector{Keys: fakeMasterKeys{}, Transport: carddav.NewTransport([]string{"radicale"})}
+	WithAddressBooks(conn)(h.api)
+	runner := conn.NewRunner(h.store, slog.New(slog.NewTextHandler(t.Output(), nil)))
+	ctx := context.Background()
+	now := time.Now()
+
+	// What a phone does to the address book.
+	phone := func(method, name string, lines ...string) {
+		t.Helper()
+		body := ""
+		if lines != nil {
+			body = "BEGIN:VCARD\r\nVERSION:3.0\r\n" + strings.Join(lines, "\r\n") + "\r\nEND:VCARD\r\n"
+		}
+		req, err := http.NewRequestWithContext(ctx, method, "https://"+server+"/ada/phone/"+name, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.SetBasicAuth("ada", "right-password")
+		req.Header.Set("Content-Type", "text/vcard")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 300 {
+			t.Fatalf("%s %s: %d %s", method, name, resp.StatusCode, msg)
+		}
+	}
+	pass := func() {
+		t.Helper()
+		now = now.Add(16 * time.Minute)
+		if err := runner.Pass(ctx, a.UserID, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	contact := func(address string) string {
+		t.Helper()
+		var s string
+		if err := h.super.QueryRow(ctx, `SELECT COALESCE((SELECT concat_ws('|', COALESCE(c.user_display_name, c.display_name), c.saved_at IS NOT NULL,
+			(SELECT string_agg(d.kind || ' ' || d.value, ', ' ORDER BY d.position) FROM app.contact_details d WHERE d.contact_id = c.id))
+			FROM app.contacts c JOIN app.contact_addresses x ON x.contact_id = c.id WHERE c.user_id = $1 AND x.address = $2::citext), 'nobody')`,
+			a.UserID.String(), address).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	is := func(step, address, want string) {
+		t.Helper()
+		if got := contact(address); got != want {
+			t.Errorf("%s, %s: %q, want %q", step, address, got, want)
+		}
+	}
+	rows := func() (n int) {
+		t.Helper()
+		if err := h.super.QueryRow(ctx, `SELECT count(*) FROM app.change_log WHERE user_id = $1 AND object_type IN ('Contact', 'AddressBook', 'AddressBookAccount')`,
+			a.UserID.String()).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	phone("PUT", "bo.vcf", "UID:bo", "FN:Bo Å. Berg", "N:Berg;Bo;Å.;;", "EMAIL;TYPE=INTERNET:bo@people.example", "TEL;TYPE=CELL:+47 1", "NOTE:Line one\\nline two")
+	phone("PUT", "cat.vcf", "UID:cat", "FN:Cat", "N:;Cat;;;", "EMAIL:cat@people.example", "item1.ADR:;;1 Road;Town;;AB1;Land", "item1.X-ABLabel:_$!<Home>!$_")
+	phone("PUT", "tel.vcf", "UID:tel", "FN:Phone Only", "N:Only;Phone;;;", "TEL:2")
+
+	// Connect, look, and import, as the page does.
+	res := call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"create": map[string]any{"n": map[string]any{
+		"serverUrl": server, "username": "ada", "password": "right-password"}}})
+	created, _ := res["created"].(map[string]any)["n"].(map[string]any)
+	if created == nil {
+		t.Fatalf("connect: %v", res)
+	}
+	id := ""
+	for _, b := range call(t, h.api.addressBookGet, a.UserID, map[string]any{})["list"].([]any) {
+		if b := b.(map[string]any); b["name"] == "Phone" {
+			id = b["id"].(string)
+		}
+	}
+	pass()
+	is("connected, and not switched on", "bo@people.example", "nobody")
+	var look map[string]any
+	for range 100 {
+		if look = call(t, h.api.addressBookPreview, a.UserID, map[string]any{"addressBookId": id}); look["status"] != "running" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	rep, _ := look["report"].(map[string]any)
+	if fmt.Sprintf("%v %v %v %v", look["status"], rep["cards"], rep["newContacts"], rep["newWithoutAddress"]) != "done 3 2 1" {
+		t.Fatalf("preview: %v", look)
+	}
+	is("only looked at", "bo@people.example", "nobody")
+	call(t, h.api.addressBookSet, a.UserID, map[string]any{"update": map[string]any{id: map[string]any{"syncEnabled": true}}})
+	pass()
+	is("imported", "bo@people.example", "Bo Å. Berg|t|phone +47 1, note Line one\nline two")
+	is("imported", "cat@people.example", "Cat|t|address 1 Road, Town, AB1, Land")
+
+	// Nothing new: nothing written.
+	before := rows()
+	pass()
+	if n := rows(); n != before {
+		t.Errorf("a quiet sync wrote %d change rows", n-before)
+	}
+
+	// An edit, an addition and a deletion on the phone.
+	phone("PUT", "bo.vcf", "UID:bo", "FN:Bo Berg", "N:Berg;Bo;;;", "EMAIL:bo@people.example", "TEL;TYPE=CELL:+47 3")
+	phone("PUT", "dan.vcf", "UID:dan", "FN:Dan", "N:;Dan;;;", "EMAIL:dan@people.example")
+	phone("DELETE", "cat.vcf")
+	before = rows()
+	pass()
+	is("edited", "bo@people.example", "Bo Berg|t|phone +47 3")
+	is("added", "dan@people.example", "Dan|t")
+	is("deleted", "cat@people.example", "Cat|f")
+	if n := rows(); n != before+3 {
+		t.Errorf("%d change rows for three changes", n-before)
+	}
+
+	// Disconnect, taking the import away.
+	call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"destroy": []string{created["id"].(string)}, "removeImported": true})
+	is("disconnected", "bo@people.example", "Bo Berg|f")
+	pass()
+}
