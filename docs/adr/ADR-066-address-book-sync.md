@@ -58,11 +58,13 @@ By email address only, compared as `contact_addresses` compares them. Never by n
 | They belong to several contacts | **A proposal.** Nothing is linked or merged until the user says so |
 | The card has no address | A new contact, linked |
 | Another card in the same book already linked that contact | **A proposal**: same person, or two people sharing an address? |
-| The card can't be parsed | Counted, kept and shown; never written back |
+| The card can't be parsed, or holds nothing to tell a person by | Counted, kept and shown; never written back |
+| The card is a group: a list of other cards | Counted and kept, with no contact (#342) |
 
 - The report comes first (#340): a count for each row above, before anything is created.
 - A match is only ever made on an address **in the card**. Addresses Mailroom learned by itself never cause one.
 - **The first link overwrites nothing typed by hand.** If the user gave the contact a name in Mailroom and the card has another, Mailroom keeps showing the user's, pushes neither, and offers "Use the name from the address book". The report counts these.
+- With no name typed by the user, the contact takes the card's, in place of one learned from mail. A detail the contact already has is not repeated, and one a contact can't hold stays in the card and is counted.
 - Linking marks the contact saved, and remembers whether it was saved before (section 4 needs it).
 
 ### 3. Conflicts

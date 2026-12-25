@@ -45,6 +45,14 @@ const maxCardAddresses = store.MaxContactCreateAddresses
 type ReadCard struct {
 	URL, ETag string
 	Person    vcard.Person
+	// Raw is what the server sent.
+	Raw []byte
+	// Name is the card's name as a contact has it.
+	Name string
+	// Details are what else the card says of the person. LeftOut counts values
+	// that can't be shown, which stay in Raw.
+	Details []store.ContactDetail
+	LeftOut int
 	// Unreadable says why the card could not be read; "" when it could.
 	Unreadable string
 	// ReadOnly: it was read, and must not be written to.
@@ -57,7 +65,7 @@ type ReadCard struct {
 
 // Read reads a fetched card.
 func Read(c carddav.Card) ReadCard {
-	out := ReadCard{URL: c.URL, ETag: c.ETag}
+	out := ReadCard{URL: c.URL, ETag: c.ETag, Raw: c.Raw}
 	card, err := vcard.Parse(c.Raw)
 	if err != nil {
 		out.Unreadable = err.Error()
@@ -78,6 +86,11 @@ func Read(c carddav.Card) ReadCard {
 		}
 		out.Addresses = append(out.Addresses, a)
 	}
+	out.Name = store.CleanLearnedContactName(out.Person.Name)
+	out.Details, out.LeftOut = details(out.Person)
+	if out.Name == "" && len(out.Addresses) == 0 && len(out.Details) == 0 && !out.Person.IsGroup {
+		out.Unreadable = "nothing in it to tell a person by"
+	}
 	return out
 }
 
@@ -85,6 +98,8 @@ func Read(c carddav.Card) ReadCard {
 type Outcome struct {
 	Card ReadCard
 	Case Case
+	// Addresses are the card's, without the user's own.
+	Addresses []string
 	// Contact is the one linked to or made, and zero in the other cases.
 	Contact ulid.ULID
 	// Ask are the contacts the user is asked about.
@@ -121,14 +136,13 @@ func Match(cards []ReadCard, known store.AddressBookMatching) []Outcome {
 	out := make([]Outcome, 0, len(cards))
 	for _, c := range cards {
 		o := Outcome{Card: c}
-		var mine []string
 		var found []ulid.ULID
 		for _, a := range c.Addresses {
 			if known.Own[a] {
 				o.Own++
 				continue
 			}
-			mine = append(mine, a)
+			o.Addresses = append(o.Addresses, a)
 			if id, ok := holder[a]; ok && !slices.Contains(found, id) {
 				found = append(found, id)
 			}
@@ -147,16 +161,16 @@ func Match(cards []ReadCard, known store.AddressBookMatching) []Outcome {
 			// A contact made earlier in this pass is linked, so it is not here.
 			info := known.Contacts[found[0]]
 			o.Saves = !info.Saved
-			o.KeepsName = info.UserName != "" && c.Person.Name != "" && info.UserName != c.Person.Name
+			o.KeepsName = info.UserName != "" && c.Name != "" && info.UserName != c.Name
 		default:
 			o.Case, o.Contact, o.Saves = CaseNew, store.NewULID(), true
-			if len(mine) == 0 {
+			if len(o.Addresses) == 0 {
 				o.Case = CaseNoAddress
 			}
 		}
 		if o.Contact != (ulid.ULID{}) {
 			linked[o.Contact] = true
-			for _, a := range mine {
+			for _, a := range o.Addresses {
 				holder[a] = o.Contact
 			}
 		}

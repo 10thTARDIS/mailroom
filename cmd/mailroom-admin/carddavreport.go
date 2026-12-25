@@ -60,6 +60,7 @@ func renderCarddavBook(w io.Writer, name string, r addressbook.Report) {
 	line(r.ReadOnly, "cards would be shown and never changed, because part of them isn't understood")
 	line(r.OwnAddresses, "addresses are the user's own and are left out")
 	line(r.BadAddresses, "addresses can't be used and are left out")
+	line(r.LeftOut, "other values can't be shown on a contact and stay in the card")
 }
 
 func runCarddavReport(ctx context.Context, args []string) error {

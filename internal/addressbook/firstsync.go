@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/oklog/ulid/v2"
 
@@ -47,29 +48,31 @@ type Report struct {
 	// own, and those that are not usable.
 	OwnAddresses int
 	BadAddresses int
+	// LeftOut are other values a contact can't hold. They stay in the card.
+	LeftOut int
 }
 
 // Count is the number of cards in a case.
 func (r Report) Count(c Case) int { return r.Cases[c] }
 
-// FirstSync reads a whole address book and reports what importing it would do.
-// Nothing is written, here or on the server. No transaction is open while the
-// server is answering.
-func FirstSync(ctx context.Context, st *store.Store, userID ulid.ULID, server Book, book store.AddressBook) (Report, error) {
+// readBook lists a book and gives each card Mailroom doesn't have yet to card, in
+// the order Match works in. r gets the counts of the others. No transaction is
+// open while the server is answering.
+func readBook(ctx context.Context, st *store.Store, userID ulid.ULID, server Book, book store.AddressBook, r *Report, card func(ReadCard) error) error {
 	ch, err := server.Changes(ctx, book.Href, "")
 	if err != nil {
-		return Report{}, err
+		return err
 	}
 	if !ch.Complete {
-		return Report{}, ErrIncomplete
+		return ErrIncomplete
 	}
-	r := Report{Listed: len(ch.Cards)}
+	r.Listed = len(ch.Cards)
 	var here map[string]bool
 	if err := st.UserTx(ctx, userID, func(tx *store.UserTx) (e error) {
 		here, e = tx.AddressBookCardURLs(ctx, book.ID)
 		return e
 	}); err != nil {
-		return Report{}, err
+		return err
 	}
 	var urls []string
 	for _, c := range ch.Cards {
@@ -79,19 +82,57 @@ func FirstSync(ctx context.Context, st *store.Store, userID ulid.ULID, server Bo
 		}
 		urls = append(urls, c.URL)
 	}
-	var cards []ReadCard
-	var addresses []string
-	if err := server.Cards(ctx, book.Href, urls, func(c carddav.Card) error {
+	slices.Sort(urls)
+	return server.Cards(ctx, book.Href, urls, func(c carddav.Card) error {
 		switch {
 		case c.Gone:
 			r.Gone++
 		case c.Err != nil:
 			r.NotFetched++
 		default:
-			card := Read(c)
-			cards = append(cards, card)
-			addresses = append(addresses, card.Addresses...)
+			return card(Read(c))
 		}
+		return nil
+	})
+}
+
+func (r *Report) count(outcomes []Outcome) {
+	for _, o := range outcomes {
+		r.Cases[o.Case]++
+		r.OwnAddresses += o.Own
+		r.BadAddresses += o.Card.BadAddresses
+		r.LeftOut += o.Card.LeftOut
+		if o.Card.ReadOnly {
+			r.ReadOnly++
+		}
+		if o.KeepsName {
+			r.KeepsName++
+		}
+		if o.Saves {
+			r.Saves++
+		}
+	}
+}
+
+// addsUp fails when a card was lost on the way.
+func (r Report) addsUp() error {
+	if n := r.AlreadyHere + r.Gone + r.NotFetched + sum(r.Cases[:]); n != r.Listed {
+		return fmt.Errorf("addressbook: %d cards listed and %d accounted for", r.Listed, n)
+	}
+	return nil
+}
+
+// FirstSync reads a whole address book and reports what importing it would do.
+// Nothing is written, here or on the server. No transaction is open while the
+// server is answering.
+func FirstSync(ctx context.Context, st *store.Store, userID ulid.ULID, server Book, book store.AddressBook) (Report, error) {
+	var r Report
+	var cards []ReadCard
+	var addresses []string
+	if err := readBook(ctx, st, userID, server, book, &r, func(c ReadCard) error {
+		addresses = append(addresses, c.Addresses...)
+		c.Raw = nil // thousands of cards, some with photos
+		cards = append(cards, c)
 		return nil
 	}); err != nil {
 		return Report{}, err
@@ -103,24 +144,8 @@ func FirstSync(ctx context.Context, st *store.Store, userID ulid.ULID, server Bo
 	}); err != nil {
 		return Report{}, err
 	}
-	for _, o := range Match(cards, known) {
-		r.Cases[o.Case]++
-		r.OwnAddresses += o.Own
-		r.BadAddresses += o.Card.BadAddresses
-		if o.Card.ReadOnly {
-			r.ReadOnly++
-		}
-		if o.KeepsName {
-			r.KeepsName++
-		}
-		if o.Saves {
-			r.Saves++
-		}
-	}
-	if n := r.AlreadyHere + r.Gone + r.NotFetched + sum(r.Cases[:]); n != r.Listed {
-		return Report{}, fmt.Errorf("addressbook: %d cards listed and %d accounted for", r.Listed, n)
-	}
-	return r, nil
+	r.count(Match(cards, known))
+	return r, r.addsUp()
 }
 
 func sum(v []int) (n int) {
