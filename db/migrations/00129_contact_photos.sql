@@ -10,7 +10,10 @@
 --
 -- The id names the bytes to clients, so another picture is another row.
 --
--- EXPAND-ONLY (ADR-008): one table.
+-- client_preferences.row_photos: photos show in the message list too. Off for
+-- everyone until they turn it on.
+--
+-- EXPAND-ONLY (ADR-008): one table, one column with a default.
 
 -- +goose Up
 CREATE TABLE app.contact_photos (
@@ -38,5 +41,8 @@ CREATE POLICY contact_photos_isolation ON app.contact_photos
   WITH CHECK (user_id = app.current_user_id());
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_photos TO mailroom_app;
 
+ALTER TABLE app.client_preferences ADD COLUMN row_photos boolean NOT NULL DEFAULT false;
+
 -- +goose Down
+ALTER TABLE app.client_preferences DROP COLUMN IF EXISTS row_photos;
 DROP TABLE IF EXISTS app.contact_photos;

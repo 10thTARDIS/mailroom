@@ -254,6 +254,7 @@ type contactQueryArgs struct {
 		IsSaved         *bool   `json:"isSaved"`
 		OnlyCoRecipient *bool   `json:"onlyCoRecipient"`
 		InGroup         *string `json:"inGroup"`
+		HasPhoto        *bool   `json:"hasPhoto"`
 	} `json:"filter"`
 	Sort []struct {
 		Property    string `json:"property"`
@@ -325,6 +326,10 @@ func (a *API) contactQuery(ctx context.Context, userID ulid.ULID, rawArgs json.R
 		inGroup = &g
 	}
 
+	if args.Filter.HasPhoto != nil && keyCaller {
+		return nil, &MethodError{Type: errForbidden, Description: "an API key can't ask for contact photos"}
+	}
+
 	var (
 		ids   []ulid.ULID
 		total int
@@ -342,6 +347,7 @@ func (a *API) contactQuery(ctx context.Context, userID ulid.ULID, rawArgs json.R
 			IsSaved:         args.Filter.IsSaved,
 			OnlyCoRecipient: args.Filter.OnlyCoRecipient,
 			InGroup:         inGroup,
+			HasPhoto:        args.Filter.HasPhoto,
 		}, page)
 		if err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}

@@ -54,6 +54,7 @@ export function lostLines(e: LostEdit): string[] {
   if (e.op === "putBack") return [t("addressBooks.lost.putBack")];
   if (e.op === "delete") return [t("addressBooks.lost.delete")];
   const out = e.name ? [line(t(g ? "contacts.groups.name" : "addressBooks.lost.name"), cleanContactText(e.name.was), cleanContactText(e.name.now))] : [];
+  if (e.photo) out.push(t(e.photo === "removed" ? "addressBooks.lost.photo.removed" : "addressBooks.lost.photo.chosen"));
   if (g && g.adds > 0) out.push(tCount("addressBooks.lost.group.adds", g.adds));
   if (g && g.removes > 0) out.push(tCount("addressBooks.lost.group.removes", g.removes));
   for (const { was, now } of e.details) {

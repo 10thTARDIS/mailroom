@@ -24,6 +24,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Correct a wrong match.** When an entry from your address book ended up with the wrong contact, **Not this person…** on that contact's page gives it a contact of its own and takes back the name, details and addresses that came with it.
 
+- **Photos for your contacts.** Photos from your address book now show in the contacts list, on the contact's page and on the card you get when you select a sender's name. Choose **Add photo** or **Change photo** on a contact's page to use one of your own, and it is on your phone within about a minute when the contact is in an address book. Mailroom keeps a small copy without the place and time your camera adds. If an address book has only a web address for a photo, Mailroom doesn't open it, because that would tell its owner that you looked. Your archive export includes the photos.
+
+- **Faces in the message list, if you want them.** Turn on **Show photos in the message list** under Appearance in Settings for a small photo beside the names of contacts who have one. No photo shows in Junk or next to a warning about the sender, because a photo doesn't prove who sent a message.
+
 - **Contact groups.** Keep lists of people such as "Family" or "Team". The Contacts page has a new **Group** choice that shows everyone in a group, and **New group…**, **Rename…** and **Delete group…**. Use **Add to group…** on a contact's page, or choose several contacts at once. Groups in your phone's address book appear too, and what you change in Mailroom is on your phone within about a minute. A group you make in Mailroom stays there until you add it to an address book.
 
 - **Write to a group.** Type a group's name in To, Cc or Bcc and choose it. Everyone in it is added right away, so you see who gets the message before you send it and can remove anyone. Mailroom tells you who was left out because they have no email address. With more than 20 people in To and Cc, it suggests Bcc so they don't all see each other's addresses.

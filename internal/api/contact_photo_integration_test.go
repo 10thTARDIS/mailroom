@@ -114,6 +114,13 @@ func TestContactPhotoSurface(t *testing.T) {
 		t.Errorf("a key removes it: %s %v", raw, mErr)
 	}
 
+	if _, mErr := h.api.contactQuery(key, a.UserID, json.RawMessage(`{"filter":{"hasPhoto":true}}`)); mErr == nil || mErr.Type != errForbidden {
+		t.Errorf("a key asks who has one: %v", mErr)
+	}
+	if ids := call(t, h.api.contactQuery, a.UserID, map[string]any{"filter": map[string]any{"hasPhoto": true}})["ids"].([]any); len(ids) != 1 || ids[0] != id {
+		t.Errorf("who has a photo: %v", ids)
+	}
+
 	// The upload is gone, and with it what it said of the place.
 	if rec := download(a.UserID, up); rec.Code != http.StatusNotFound {
 		t.Errorf("the upload is still there: %d", rec.Code)

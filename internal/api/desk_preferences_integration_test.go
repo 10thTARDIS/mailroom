@@ -246,7 +246,7 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 
 	// ---- the round trip ---------------------------------------------------
 	setRes := call(t, h.api.clientPreferencesSet, a.UserID, map[string]any{
-		"update": map[string]any{id: map[string]any{"textSize": "xl", "rowLayout": "multiLine"}},
+		"update": map[string]any{id: map[string]any{"textSize": "xl", "rowLayout": "multiLine", "rowPhotos": true}},
 	})
 	if updated, _ := setRes["updated"].(map[string]any); updated == nil {
 		t.Fatalf("the reading-comfort update was refused: %#v", setRes)
@@ -257,6 +257,9 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 	if got, _ := obj["textSize"].(string); got != "xl" {
 		t.Errorf("textSize = %q after update, want xl", got)
 	}
+	if obj["rowPhotos"] != true {
+		t.Errorf("rowPhotos = %v after update", obj["rowPhotos"])
+	}
 	if got, _ := obj["rowLayout"].(string); got != "multiLine" {
 		t.Errorf("rowLayout = %q after update, want multiLine", got)
 	}
@@ -265,9 +268,14 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 	//
 	// Both directions, because a validator that names the wrong property is a
 	// settings form that highlights the wrong control.
-	for _, bad := range []struct{ prop, value string }{
+	for _, bad := range []struct {
+		prop  string
+		value any
+	}{
 		{"textSize", "huge"},
 		{"rowLayout", "twoLine"},
+		{"rowPhotos", nil},
+		{"rowPhotos", "yes"},
 	} {
 		setRes = call(t, h.api.clientPreferencesSet, a.UserID, map[string]any{
 			"update": map[string]any{id: map[string]any{bad.prop: bad.value}},
@@ -275,10 +283,10 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 		notUpdated, _ := setRes["notUpdated"].(map[string]any)
 		serr, ok := notUpdated[id].(map[string]any)
 		if !ok {
-			t.Fatalf("%s %q was not refused: %#v", bad.prop, bad.value, setRes)
+			t.Fatalf("%s %v was not refused: %#v", bad.prop, bad.value, setRes)
 		}
 		if props, _ := serr["properties"].([]any); len(props) != 1 || props[0] != bad.prop {
-			t.Errorf("refusing %s %q did not name it: %#v", bad.prop, bad.value, serr)
+			t.Errorf("refusing %s %v did not name it: %#v", bad.prop, bad.value, serr)
 		}
 	}
 	// And the refusal changed nothing.

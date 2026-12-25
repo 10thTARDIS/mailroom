@@ -314,6 +314,9 @@
               },
               "inGroup": {
                 "type": "string"
+              },
+              "hasPhoto": {
+                "type": "boolean"
               }
             }
           },

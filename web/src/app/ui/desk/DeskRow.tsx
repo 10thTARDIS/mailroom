@@ -34,6 +34,7 @@ import { aliasOf, rowTime } from "./format";
 import { warningText } from "./rowName";
 import { swipeDecision } from "./swipe";
 import type { SwipeAction } from "./swipe";
+import { RowPhoto } from "../contacts/Photo";
 
 /** How long a finger has to rest on a row before it selects it (#375 increment
  * 7). Half a second is the platform convention on both mobile platforms; below
@@ -390,6 +391,7 @@ export function DeskRow({
               style={account.color === null ? undefined : { background: account.color }}
             />
           ) : null}
+          {warning ? null : <RowPhoto address={email.from?.[0]?.email} />}
           <span className="desk-sender-name">
             {sender.name || sender.address || t("list.noSender")}
             {sender.showAddress ? (

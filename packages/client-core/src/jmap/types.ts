@@ -981,6 +981,8 @@ export interface LostEdit {
   /** For an edit about a contact group. Its name is "" when it is gone. `adds`
    * and `removes`: how many people or groups, on that card. */
   group?: { name: string; adds: number; removes: number } | null;
+  /** "chosen" or "removed" when it is about the photo. */
+  photo?: string | null;
   canApply: boolean;
 }
 
@@ -1439,6 +1441,12 @@ export interface Contact {
   /** Its cards in address books, with `id` null for one on its way there.
    * Absent from a server before contacts revision 2. */
   cards?: { id: Id | null; addressBookId: Id; isReadOnly: boolean; isDeleting: boolean }[];
+  /** The photo the contact shows (#343), or null. `blobId` goes into the download
+   * URL. Absent from a server before contacts revision 2. */
+  photo?: { blobId: BlobId; source: string } | null;
+  /** It shows none, and an address book has the web address of one, which nobody
+   * opens. */
+  photoIsLink?: boolean;
   displayName: string;
   addresses: ContactAddress[];
   keys?: ContactKey[];
@@ -2915,6 +2923,9 @@ export interface ClientPreferences {
    * in whatever room the subject leaves) or `multiLine` (sender and time,
    * subject, snippet). Server-exact, like textSize. */
   rowLayout: "oneLine" | "multiLine";
+  /** Whether the message list shows the photos of contacts (#343). Absent from a
+   * server before desk revision 8, which keeps no such choice. */
+  rowPhotos?: boolean;
 }
 
 // ---- day-one setup (urn:mailroom:desk, #446) -------------------------------

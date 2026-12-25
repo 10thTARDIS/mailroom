@@ -40,6 +40,7 @@ import {
   applyPaneLayout,
   applyPaneSplit,
   applyRowLayout,
+  applyRowPhotos,
   applyTextSize,
   applyTheme,
   contentSizePx,
@@ -311,6 +312,7 @@ export function Shell({
       applyDensity(densityFromServer(p.density));
       applyTextSize(textSizeFromServer(p.textSize));
       applyRowLayout(rowLayoutFromServer(p.rowLayout));
+      applyRowPhotos(p.rowPhotos === true);
       const layout: PaneLayout = p.messageOpens === "focused" ? "off" : loadBesideLayout();
       applyLayoutLocally(layout);
       // The split belongs to the orientation it is VISIBLE in: with the pane

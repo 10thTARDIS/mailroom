@@ -67,6 +67,15 @@ func colorOf(t *testing.T, b []byte) string {
 func (b *carddavBook) photo(address string) (out string) {
 	b.t.Helper()
 	c := b.contact(address)
+	// The filter says the same as the contact.
+	b.in(func(tx *store.UserTx) error {
+		yes := true
+		ids, _, err := tx.QueryContacts(context.Background(), store.ContactQueryFilter{HasPhoto: &yes}, 100, true)
+		if slices.Contains(ids, c.ID) != (c.Photo != nil) {
+			b.t.Errorf("%s: the filter disagrees with the photo %v", address, c.Photo)
+		}
+		return err
+	})
 	if c.PhotoIsLink {
 		out = "link"
 	}

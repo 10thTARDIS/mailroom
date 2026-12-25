@@ -2697,6 +2697,9 @@
                 },
                 "rowLayout": {
                   "type": "string"
+                },
+                "rowPhotos": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -2837,6 +2840,9 @@
                 },
                 "rowLayout": {
                   "type": "string"
+                },
+                "rowPhotos": {
+                  "type": "boolean"
                 }
               },
               "additionalProperties": true

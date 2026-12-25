@@ -29,7 +29,7 @@ Photos come in cards, as image data in the `PHOTO` line or as a link, and the us
 ### 3. Where it is kept, and whose it is
 
 - A row in `app.contact_photos`, sealed like a card, and belonging to **a card** or to **a contact** (one chosen in Mailroom). Not a file in the blob store, as #343 first had it: a photo is some tens of kilobytes, and a row goes with its card or contact, is in every backup and needs no cleaning up after.
-- **A contact shows the one chosen in Mailroom, else that of its card linked first.** That is worked out when it is read, so merging, separating, linking and deleting a card have no photo to move.
+- **A contact shows the one chosen in Mailroom, else that of its card linked first.** That is worked out when it is read, so merging, separating, linking and deleting a card have no photo to move. A photo the user chose stays theirs when it can't go to the card: a read-only card's photo doesn't take its place.
 
 ### 4. What goes out
 
@@ -47,9 +47,9 @@ Photos come in cards, as image data in the `PHOTO` line or as a link, and the us
 
 ### 6. Where it shows
 
-On the contact's page, in the contacts list and on the sender's card. In the message list it is a setting, **Show photos in the message list**, off until it is turned on: it takes room from the subject on every row, for the few senders who have one.
+On the contact's page, in the contacts list and on the sender's card. In the message list it is a setting, **Show photos in the message list**, off until it is turned on: it takes room from the sender's name. Only a sender with a photo gets one, with no letter or empty circle for the others.
 
-A photo proves nothing about who sent a message. It shows beside the address, never instead of a warning, and on the sender's card only where the address belongs to that contact.
+A photo proves nothing about who sent a message. It shows beside the address, never instead of a warning, and only where the address belongs to that contact. Where Mailroom warns about the sender, no photo shows: a familiar face would argue against the warning. In Junk the list shows none at all. The list knows some warnings only once a message has been opened, which the setting's text allows for: a photo doesn't prove who sent a message.
 
 ## Alternatives considered
 

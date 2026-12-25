@@ -66,7 +66,7 @@ Every section of Settings on one page, with where to read more.
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Appearance** | **Theme**, **Density**, **Text size**, **Rows**, **Reading pane** and **Message opens** | [Getting started](getting-started.md#choose-a-theme) |
+| **Appearance** | **Theme**, **Density**, **Text size**, **Rows**, **Show photos in the message list**, **Reading pane** and **Message opens** | [Getting started](getting-started.md#choose-a-theme) |
 | **Keyboard shortcuts** | Change, remove or reset the key for a command, or turn single-key shortcuts off. Your choices follow you to every device | [Keyboard shortcuts](keyboard-shortcuts.md#change-a-shortcut) |
 | **Offline reading** | One switch, **Keep recently read mail on this device for offline reading** (on by default, for this browser only), and how many messages are stored and about how much space they take | [FAQ](faq.md#can-i-read-my-mail-without-a-connection) |
 

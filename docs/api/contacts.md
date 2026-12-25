@@ -21,7 +21,7 @@ cannot be destroyed by a client.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. `inGroup` in the filter of `Contact/query`. `photo`, settable, and `photoIsLink` on Contact. The AddressBookAccount, AddressBook and ContactGroup objects and their methods. |
+| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. `inGroup` and `hasPhoto` in the filter of `Contact/query`. `photo`, settable, and `photoIsLink` on Contact. The AddressBookAccount, AddressBook and ContactGroup objects and their methods. |
 
 ## Capability object
 
@@ -104,14 +104,15 @@ address, case-insensitive), `isVip`, `isBlocked`, `isSaved` (Boolean each),
 `onlyCoRecipient` (Boolean: true means contacts whose addresses were only ever
 seen on other people's mail, never as a sender and never written to), `inGroup`
 (Id of a ContactGroup, since revision 2: the contacts in it, saved or not; an API
-key can't use it).
+key can't use it), `hasPhoto` (Boolean, since revision 2: the contacts whose `photo`
+is not null, or the others; an API key can't use it).
 
 **Response**: `accountId`, `queryState`, `canCalculateChanges` (always
 `false`), `position`, `total`, `ids`, and `limit` when the server used a limit
 other than the one requested.
 
 **Errors**: `invalidArguments`, `accountNotFound`, `unsupportedSort`,
-`forbidden` (an API key used `inGroup`), `serverFail`.
+`forbidden` (an API key used `inGroup` or `hasPhoto`), `serverFail`.
 
 **Who may call it**: a person; an API key with `contacts:read` (its query always
 runs with a limit: 50 when none is sent, and never more than 100; the limit is

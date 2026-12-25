@@ -3,7 +3,7 @@
 
 How to manage the people you write to, answer meeting invitations, and set an automatic reply.
 
-**On this page:** [Contacts](#contacts) · [Groups](#contact-groups) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
+**On this page:** [Contacts](#contacts) · [Groups](#contact-groups) · [Photos](#photos) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
 
 ## Contacts
 
@@ -17,6 +17,7 @@ To add someone else, choose **Add a contact…** and fill in a name, an email ad
 
 Open a contact to see their addresses, how often you have written, recent mail (**See all mail with …** runs a search), and the key you hold for them.
 
+- **Add photo** puts a picture on the contact. See [Photos](#photos).
 - **Edit name** sets *your* name for them. **Use theirs** goes back to the name their mail uses.
 - **Details** holds phone numbers, postal addresses, websites, a birthday and more. Choose **Add details** (or **Edit details**), add as many as you like, give each a label such as "work", and choose **Save details**.
 - **Notes** holds up to 4,000 characters, for you only.
@@ -32,6 +33,16 @@ A group is a list of people with a name, such as "Family". Choose one under **Gr
 - **Rename…** and **Delete group…** are above the list. Deleting a group asks first. The people in it stay in your contacts.
 
 **Groups and your address book.** Groups in a connected address book appear in Mailroom, and a group with the same name in two address books is one group here. What you change goes to the address book within about a minute, and deleting the group deletes it there too. A group you make in Mailroom stays in Mailroom until you choose **Add to address book…** above its list. People who have no card in that address book stay in the group in Mailroom only, and the group says how many they are.
+
+## Photos
+
+Photos in a connected address book show in the contacts list, on the contact's page and on the card you get when you select a sender's name.
+
+- **Add photo** or **Change photo** on a contact's page uses a picture of your own. When the contact is in an address book you can change, it goes there too, and so to your phone. **Remove photo** removes it in both, after asking.
+- **Mailroom keeps a small copy** without the place and time your camera adds, and never sends that copy over a photo you didn't change.
+- **A web address instead of a photo** is never opened, because that would tell its owner that you looked. The contact's page says so. You can add a photo yourself.
+- **In the message list**, turn on **Show photos in the message list** in Settings → **Appearance**. It is off at first. None shows in Junk or next to a warning about the sender.
+- **A photo doesn't prove who sent a message.** Look at the address and any warning.
 
 ## VIPs and blocking
 

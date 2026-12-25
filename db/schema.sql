@@ -4332,6 +4332,8 @@ CREATE TABLE app.client_preferences (
   -- two schemas column-for-column, order included.
   text_size      text NOT NULL DEFAULT 'm' CHECK (text_size IN ('xs', 's', 'm', 'l', 'xl')),
   row_layout     text NOT NULL DEFAULT 'oneLine' CHECK (row_layout IN ('oneLine', 'multiLine')),
+  -- contact photos in the message list too (migration 00129, #343).
+  row_photos     boolean NOT NULL DEFAULT false,
   UNIQUE (user_id, family)
 );
 ALTER TABLE app.client_preferences ENABLE ROW LEVEL SECURITY;
