@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package photo
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"testing"
+)
+
+// corners is a picture with a color of its own in each corner: red, green, blue
+// and black, clockwise from the top left.
+func corners(w, h int) *image.RGBA {
+	m := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			c := color.RGBA{0xFF, 0, 0, 0xFF}
+			switch right, low := x >= w/2, y >= h/2; {
+			case right && low:
+				c = color.RGBA{0, 0, 0xFF, 0xFF}
+			case right:
+				c = color.RGBA{0, 0xFF, 0, 0xFF}
+			case low:
+				c = color.RGBA{0, 0, 0, 0xFF}
+			}
+			m.SetRGBA(x, y, c)
+		}
+	}
+	return m
+}
+
+// see names the corners of a cleaned picture, clockwise from the top left.
+func see(t *testing.T, raw []byte) (string, image.Rectangle) {
+	t.Helper()
+	m, err := jpeg.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := m.Bounds()
+	out := ""
+	for _, p := range [][2]int{{b.Dx() / 8, b.Dy() / 8}, {b.Dx() * 7 / 8, b.Dy() / 8}, {b.Dx() * 7 / 8, b.Dy() * 7 / 8}, {b.Dx() / 8, b.Dy() * 7 / 8}} {
+		r, g, bl, _ := m.At(p[0], p[1]).RGBA()
+		switch hi := uint32(0xB000); {
+		case r > hi && g > hi && bl > hi:
+			out += "W"
+		case r > hi:
+			out += "R"
+		case g > hi:
+			out += "G"
+		case bl > hi:
+			out += "B"
+		default:
+			out += "K"
+		}
+	}
+	return out, b
+}
+
+func asJPEG(t *testing.T, m image.Image) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, m, &jpeg.Options{Quality: 95}); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+type order interface {
+	binary.ByteOrder
+	binary.AppendByteOrder
+}
+
+// withEXIF puts an EXIF block with an orientation and a tell-tale in a JPEG.
+func withEXIF(raw []byte, order order, turn uint16) []byte {
+	tiff := []byte("MM\x00*")
+	if order.String() == "LittleEndian" {
+		tiff = []byte("II*\x00")
+	}
+	tiff = order.AppendUint32(tiff, 8)
+	tiff = order.AppendUint16(tiff, 1)
+	tiff = order.AppendUint16(tiff, 0x0112)
+	tiff = order.AppendUint16(tiff, 3)
+	tiff = order.AppendUint32(tiff, 1)
+	tiff = order.AppendUint16(tiff, turn)
+	tiff = append(tiff, 0, 0, 0, 0, 0, 0)
+	seg := append([]byte("Exif\x00\x00"), tiff...)
+	seg = append(seg, "GPS: SECRET PLACE"...)
+	out := append([]byte{}, raw[:2]...)
+	out = append(out, 0xFF, 0xE1)
+	out = binary.BigEndian.AppendUint16(out, uint16(len(seg)+2)) //nolint:gosec // small
+	out = append(out, seg...)
+	return append(out, raw[2:]...)
+}
+
+func TestCleanReadsAndShrinks(t *testing.T) {
+	var p, g bytes.Buffer
+	if err := png.Encode(&p, corners(1000, 500)); err != nil {
+		t.Fatal(err)
+	}
+	if err := gif.Encode(&g, corners(40, 80), nil); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		raw  []byte
+		w, h int
+	}{
+		"jpeg": {asJPEG(t, corners(500, 2000)), 128, 512},
+		"png":  {p.Bytes(), 512, 256},
+		"gif":  {g.Bytes(), 40, 80}, // never made larger
+	} {
+		out, err := Clean(c.raw)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if got, b := see(t, out); got != "RGBK" || b.Dx() != c.w || b.Dy() != c.h {
+			t.Errorf("%s: %s %v, want RGBK %dx%d", name, got, b, c.w, c.h)
+		}
+	}
+	// A line one pixel high is still a picture.
+	if out, err := Clean(asJPEG(t, corners(4000, 1))); err != nil {
+		t.Error(err)
+	} else if _, b := see(t, out); b.Dx() != 512 || b.Dy() != 1 {
+		t.Errorf("a line: %v", b)
+	}
+	// What is transparent is white.
+	p.Reset()
+	if err := png.Encode(&p, image.NewNRGBA(image.Rect(0, 0, 20, 20))); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := Clean(p.Bytes()); err != nil {
+		t.Error(err)
+	} else if got, _ := see(t, out); got != "WWWW" {
+		t.Errorf("transparent: %s", got)
+	}
+}
+
+func TestCleanTurnsUprightAndKeepsNoMetadata(t *testing.T) {
+	plain := asJPEG(t, corners(80, 40))
+	for turn, want := range map[uint16]string{0: "RGBK", 1: "RGBK", 2: "GRKB", 3: "BKRG", 4: "KBGR", 5: "RKBG", 6: "KRGB", 7: "BGRK", 8: "GBKR", 9: "RGBK"} {
+		for _, order := range []order{binary.BigEndian, binary.LittleEndian} {
+			raw := append(withEXIF(plain, order, turn), "SECRET TAIL"...)
+			out, err := Clean(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, b := see(t, out)
+			if tall := turn >= 5 && turn <= 8; got != want || (b.Dy() > b.Dx()) != tall {
+				t.Errorf("orientation %d %v: %s %v, want %s", turn, order, got, b, want)
+			}
+			if !bytes.Contains(raw, []byte("SECRET PLACE")) || bytes.Contains(out, []byte("SECRET")) || bytes.Contains(out, []byte("Exif")) {
+				t.Error("something of the file came through")
+			}
+		}
+	}
+}
+
+// bomb is a PNG of a few bytes that says it is w by h.
+func bomb(w, h uint32) []byte {
+	out := []byte("\x89PNG\r\n\x1a\n")
+	chunk := func(kind string, data []byte) {
+		out = binary.BigEndian.AppendUint32(out, uint32(len(data))) //nolint:gosec // small
+		body := append([]byte(kind), data...)
+		out = append(out, body...)
+		out = binary.BigEndian.AppendUint32(out, crc32.ChecksumIEEE(body))
+	}
+	head := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(nil, w), h)
+	chunk("IHDR", append(head, 8, 6, 0, 0, 0))
+	chunk("IDAT", nil)
+	return out
+}
+
+func TestCleanRefuses(t *testing.T) {
+	good := asJPEG(t, corners(60, 60))
+	for name, c := range map[string]struct {
+		raw  []byte
+		want error
+	}{
+		"nothing":        {nil, ErrNotPhoto},
+		"svg":            {[]byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), ErrNotPhoto},
+		"html":           {[]byte("<html>"), ErrNotPhoto},
+		"webp":           {[]byte("RIFF\x00\x00\x00\x00WEBPVP8 "), ErrNotPhoto},
+		"cut off":        {good[:len(good)/2], ErrNotPhoto},
+		"only its start": {good[:3], ErrNotPhoto},
+		"too many bytes": {append(append([]byte{}, good...), make([]byte, MaxBytes)...), ErrTooLarge},
+		"a bomb":         {bomb(60000, 60000), ErrTooLarge},
+		"a line bomb":    {bomb(1, 1<<31-1), ErrTooLarge},
+		"no size":        {bomb(0, 5), ErrNotPhoto},
+	} {
+		if out, err := Clean(c.raw); !errors.Is(err, c.want) || out != nil {
+			t.Errorf("%s: %d bytes, %v, want %v", name, len(out), err, c.want)
+		}
+	}
+	// The limit is on what the header says, not on the bytes: just under it, the
+	// same file is read as far as it goes, and is broken.
+	if _, err := Clean(bomb(4000, 6000)); !errors.Is(err, ErrNotPhoto) {
+		t.Errorf("at the limit: %v", err)
+	}
+}
+
+func FuzzClean(f *testing.F) {
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, corners(16, 8), nil); err != nil {
+		f.Fatal(err)
+	}
+	f.Add(withEXIF(b.Bytes(), binary.LittleEndian, 6))
+	f.Add(withEXIF(b.Bytes(), binary.BigEndian, 3))
+	f.Add(bomb(10, 10))
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		if len(raw) > 1<<16 {
+			return
+		}
+		out, err := Clean(raw)
+		if err != nil {
+			return
+		}
+		c, err := jpeg.DecodeConfig(bytes.NewReader(out))
+		if err != nil || c.Width > Side || c.Height > Side {
+			t.Errorf("made %+v, %v", c, err)
+		}
+	})
+}
