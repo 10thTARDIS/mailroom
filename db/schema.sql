@@ -221,7 +221,7 @@ CREATE TYPE app.object_type      AS ENUM ('Email', 'Mailbox', 'Thread',
                                           'Area', 'DeskPreferences',
                                           'ClientPreferences', 'SetupRun',
                                           'OutOfOffice', 'ServerFilters',
-                                          'AddressBook');
+                                          'AddressBook', 'AddressBookAccount');
 -- The Gmail-style category tabs (migration 00028, #219). A closed vocabulary:
 -- a tab is only useful if something can decide it and the decider is code, so a
 -- sixth tab needs a release regardless of how it is stored.

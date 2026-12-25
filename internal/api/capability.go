@@ -134,7 +134,8 @@ var capabilityRevision = map[string]int{
 	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
 	// the facts behind device and keyName (2.2.0).
 	capActivity: 2,
-	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate (2.3.0).
+	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
+	// AddressBookAccount and AddressBook (2.3.0).
 	capContacts: 2,
 }
 
@@ -310,6 +311,13 @@ var methodCapabilities = map[string]string{
 	"SenderStats/emailIds": capContacts,
 	"Contact/query":        capContacts,
 	"Contact/changes":      capContacts,
+	// Address books on other servers (#339, ADR-066).
+	"AddressBookAccount/get":     capContacts,
+	"AddressBookAccount/changes": capContacts,
+	"AddressBookAccount/set":     capContacts,
+	"AddressBook/get":            capContacts,
+	"AddressBook/changes":        capContacts,
+	"AddressBook/set":            capContacts,
 
 	// #448/#374 increment 1: the login's own keys, public facts only.
 	"UserKey/get": capPGP,

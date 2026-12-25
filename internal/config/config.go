@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -525,6 +526,11 @@ const (
 	// private/loopback hosts (#527, #625 §3). See Config.AllowPrivateAccountHosts.
 	EnvAllowPrivateAccountHosts = "MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS"
 
+	// EnvPrivateAddressBookHosts lists the address book servers, by host name,
+	// that may have a private address (ADR-066 section 7). See
+	// Config.PrivateAddressBookHosts.
+	EnvPrivateAddressBookHosts = "MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS"
+
 	// Send. The undo-send hold window is how long a submission sits cancelable
 	// before the durable job fires (spec §5: Undo Send and Send Later are the
 	// same mechanism).
@@ -865,6 +871,13 @@ type Config struct {
 	// variable so the way out is discoverable from the error.
 	AllowPrivateAccountHosts bool
 
+	// PrivateAddressBookHosts are the only host names an address book server may
+	// have while resolving to a private, loopback or unique-local address. Empty,
+	// the default, allows none. It is a list of names and not a switch like the
+	// one above, because every user of the instance chooses these requests and
+	// they are HTTP. Link-local addresses stay refused for all of them.
+	PrivateAddressBookHosts []string
+
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is believed
 	// when recording the address a session last connected from
 	// (MAILROOM_TRUSTED_PROXIES: comma-separated IPs or CIDRs). Empty, the
@@ -1087,6 +1100,16 @@ func Load() (*Config, error) {
 		problems = append(problems, err.Error())
 	}
 	cfg.TrustedProxies = trusted
+
+	// A malformed name would never match a server, so it is a startup error too.
+	for _, h := range envFields(EnvPrivateAddressBookHosts) {
+		if !hostNamePattern.MatchString(h) {
+			problems = append(problems, fmt.Sprintf(
+				"%s takes host names only, with no scheme, port, path or wildcard, got %q", EnvPrivateAddressBookHosts, h))
+			continue
+		}
+		cfg.PrivateAddressBookHosts = append(cfg.PrivateAddressBookHosts, h)
+	}
 
 	dbURL, err := resolveSecret(EnvDatabaseURL)
 	if err != nil {
@@ -1689,6 +1712,9 @@ func ValidateAuthservIDs() error {
 	}
 	return nil
 }
+
+// hostNamePattern is a host name or an IPv4 address, Unicode letters included.
+var hostNamePattern = regexp.MustCompile(`^[\p{L}\p{N}]([\p{L}\p{N}\p{M}._-]*[\p{L}\p{N}])?$`)
 
 // ParseTrustedProxies parses MAILROOM_TRUSTED_PROXIES: comma-separated IP
 // addresses or CIDR prefixes, surrounding space ignored, blank entries skipped
