@@ -1560,12 +1560,14 @@ export class JmapClient {
     kind: "create" | "update" | "destroy",
     id: string,
     value?: object,
+    more: object = {},
   ): Promise<SetError | null> {
     const failed: SetError = { type: "serverFail" };
     try {
       const res = await this.call<SetResult<unknown>>(method, {
         accountId: this.accountId,
         [kind]: kind === "destroy" ? [id] : { [id]: value },
+        ...more,
       });
       const no = { create: res.notCreated, update: res.notUpdated, destroy: res.notDestroyed }[kind];
       const done = { create: res.created, update: res.updated, destroy: res.destroyed }[kind];
@@ -1586,9 +1588,10 @@ export class JmapClient {
     return this.addressBookChange("AddressBookAccount/set", "update", id, patch);
   }
 
-  /** Removes a server from Mailroom. Nothing changes on the server itself. */
-  disconnectAddressBooks(id: Id): Promise<SetError | null> {
-    return this.addressBookChange("AddressBookAccount/set", "destroy", id);
+  /** Removes a server from Mailroom, and what was imported if asked. Nothing
+   * changes on the server itself. */
+  disconnectAddressBooks(id: Id, removeImported = false): Promise<SetError | null> {
+    return this.addressBookChange("AddressBookAccount/set", "destroy", id, undefined, removeImported ? { removeImported } : {});
   }
 
   setAddressBookSync(id: Id, syncEnabled: boolean): Promise<SetError | null> {

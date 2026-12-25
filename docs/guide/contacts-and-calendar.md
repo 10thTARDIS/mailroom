@@ -52,7 +52,8 @@ Mailroom can sign in to the address book your phone uses, and bring in the peopl
 - **Google contacts can't be connected.** Google doesn't accept a password for them.
 - **"Sign in to … ?"** appears when your provider sends Mailroom to a server under another name. Your password has not been sent there. Choose **Sign in there** only if you know the name belongs to your provider.
 - **A server on your own network** has to be allowed by the person who runs your Mailroom. The message says which setting to use.
-- **Change password** signs in again with a new one. **Disconnect…** makes Mailroom forget the password and the address books. Nothing is deleted on the server.
+- **Change password** signs in again with a new one. **Disconnect…** makes Mailroom forget the password and the address books, and asks whether to remove what was imported. Nothing is deleted on the server.
+- **Unchecking Sync** only stops the updates. Your contacts stay as they are, and checking it again goes on from there.
 
 ## Merge two addresses into one contact
 

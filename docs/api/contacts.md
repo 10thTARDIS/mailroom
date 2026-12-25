@@ -489,7 +489,11 @@ the same update, unless the account's `state` is `needsHost` and `stateDetail`
 names that host. `serverUrl` and `username` can't be changed: connect again.
 
 **Destroy** removes the account, its password and its address books from
-Mailroom. Nothing is deleted on the server.
+Mailroom. Nothing is deleted on the server. The contacts stay, with what was
+imported into them. With the argument `removeImported` (Boolean) set to `true`,
+the phones and other details that came from the account's cards are removed, and
+the contacts that only the import had saved are no longer saved. Their names,
+addresses, mail and the person's notes stay.
 
 **Set errors**: `invalidProperties`; `alreadyExists` (this server and user name
 are connected already; `existingId` names the account); `overQuota` (at most 10

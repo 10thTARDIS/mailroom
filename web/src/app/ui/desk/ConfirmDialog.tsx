@@ -14,7 +14,7 @@
 // cancels, and canceling is what the backdrop does too.
 
 import { useEffect, useRef } from "react";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 
 import { t } from "../../i18n";
 import { trapTab } from "../focusTrap";
@@ -26,6 +26,7 @@ export function ConfirmDialog({
   busy,
   onConfirm,
   onCancel,
+  children,
 }: {
   title: string;
   body: string;
@@ -33,6 +34,8 @@ export function ConfirmDialog({
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** A choice that goes with the question, between it and the buttons. */
+  children?: ReactNode;
 }): JSX.Element {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
@@ -68,6 +71,7 @@ export function ConfirmDialog({
         </header>
         <div className="sheet-body">
           <p>{body}</p>
+          {children}
           <div className="sheet-actions">
             <button type="button" className="button" onClick={onCancel} ref={cancelRef}>
               {t("action.cancel")}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -346,8 +347,9 @@ func (tx *UserTx) SetAddressBookSync(ctx context.Context, id ulid.ULID, on bool)
 }
 
 // DeleteAddressBookAccount removes the account, its password and its address
-// books from Mailroom. Nothing is sent to the server.
-func (tx *UserTx) DeleteAddressBookAccount(ctx context.Context, id ulid.ULID) (found bool, err error) {
+// books from Mailroom. Nothing is sent to the server. The contacts stay; what was
+// imported into them stays too, unless removeImported.
+func (tx *UserTx) DeleteAddressBookAccount(ctx context.Context, id ulid.ULID, removeImported bool) (found bool, err error) {
 	err = tx.addressBookSavepoint(ctx, "delete", func(sp pgx.Tx) error {
 		rows, err := sp.Query(ctx, `SELECT id FROM app.address_books WHERE user_id = $1 AND account_id = $2`,
 			tx.userID.String(), id.String())
@@ -357,6 +359,11 @@ func (tx *UserTx) DeleteAddressBookAccount(ctx context.Context, id ulid.ULID) (f
 		books, err := collectULIDs(rows)
 		if err != nil {
 			return err
+		}
+		if removeImported {
+			if err := tx.removeImported(ctx, sp, id); err != nil {
+				return err
+			}
 		}
 		tag, err := sp.Exec(ctx, `DELETE FROM app.address_book_accounts WHERE user_id = $1 AND id = $2`,
 			tx.userID.String(), id.String())
@@ -391,4 +398,41 @@ func (tx *UserTx) addressBookSavepoint(ctx context.Context, what string, fn func
 		return fmt.Errorf("store: %s address book account (release): %w", what, err)
 	}
 	return nil
+}
+
+// removeImported takes the details that came from an account's cards off their
+// contacts, and unsaves the contacts that only its import had saved. Names stay:
+// a contact without one would be hard to find again. It is one statement per
+// step, since an account can have thousands of cards.
+func (tx *UserTx) removeImported(ctx context.Context, sp pgx.Tx, account ulid.ULID) error {
+	const cards = `SELECT c.id FROM app.address_book_cards c JOIN app.address_books b ON b.user_id = c.user_id AND b.id = c.book_id
+	                WHERE c.user_id = $1 AND b.account_id = $2`
+	var changed []ulid.ULID
+	for _, sql := range []string{
+		`WITH gone AS (DELETE FROM app.contact_details d WHERE d.user_id = $1 AND d.card_id IN (` + cards + `) RETURNING d.contact_id)
+		 SELECT DISTINCT contact_id FROM gone`,
+		// Another account's card keeps the contact saved, and then is what did:
+		// "not saved before" passes to it, as when a single card is deleted.
+		`WITH mine AS (SELECT DISTINCT contact_id FROM app.address_book_cards
+		                WHERE user_id = $1 AND id IN (` + cards + `) AND contact_id IS NOT NULL AND contact_was_saved = false),
+		      passed AS (UPDATE app.address_book_cards o SET contact_was_saved = false FROM mine
+		                  WHERE o.user_id = $1 AND o.contact_id = mine.contact_id AND o.id NOT IN (` + cards + `)
+		                 RETURNING o.contact_id)
+		 UPDATE app.contacts c SET saved_at = NULL FROM mine
+		  WHERE c.user_id = $1 AND c.id = mine.contact_id AND c.saved_at IS NOT NULL
+		    AND c.id NOT IN (SELECT contact_id FROM passed)
+		 RETURNING c.id`,
+	} {
+		rows, err := sp.Query(ctx, sql, tx.userID.String(), account.String())
+		if err != nil {
+			return err
+		}
+		ids, err := collectULIDs(rows)
+		if err != nil {
+			return err
+		}
+		changed = append(changed, ids...)
+	}
+	slices.SortFunc(changed, ulid.ULID.Compare)
+	return tx.AppendChanges(ctx, ObjectContact, slices.Compact(changed), OpUpdated)
 }

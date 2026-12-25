@@ -139,7 +139,7 @@ func TestAddressBookAccountLifecycle(t *testing.T) {
 		sync, _ := tx.SetAddressBookSync(ctx, now[friends].ID, false)
 		renamed, _ := tx.RenameAddressBookAccount(ctx, acct.ID, "mine")
 		reconnected, _ := tx.ReconnectAddressBookAccount(ctx, acct, nil)
-		deleted, _ := tx.DeleteAddressBookAccount(ctx, acct.ID)
+		deleted, _ := tx.DeleteAddressBookAccount(ctx, acct.ID, false)
 		if sync || renamed || reconnected || deleted {
 			t.Error("another user changed the account")
 		}
@@ -149,7 +149,7 @@ func TestAddressBookAccountLifecycle(t *testing.T) {
 	}
 
 	if n := changed(func(tx *UserTx) error {
-		_, err := tx.DeleteAddressBookAccount(ctx, acct.ID)
+		_, err := tx.DeleteAddressBookAccount(ctx, acct.ID, false)
 		return err
 	}); n != [2]int{1, 2} {
 		t.Errorf("delete logged %v, want the account and its two address books", n)

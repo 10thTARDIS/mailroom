@@ -230,8 +230,21 @@ describe("a connected server", () => {
     expect(api.disconnectAddressBooks).not.toHaveBeenCalled();
     expect(text()).toContain("Nothing is deleted on the server");
     await click("Disconnect");
-    expect(api.disconnectAddressBooks.mock.calls).toEqual([["A1"]]);
+    expect(api.disconnectAddressBooks.mock.calls).toEqual([["A1", false]]);
     expect(notify).toHaveBeenCalledWith({ kind: "info", message: "Disconnected dav.example.com." });
+  });
+
+  it("removes what was imported only when asked, and asks afresh each time", async () => {
+    render(loaded());
+    const box = (): HTMLInputElement => host.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!;
+    await click("Disconnect…");
+    flushSync(() => box().click());
+    await click("Cancel");
+    await click("Disconnect…");
+    expect(box().checked).toBe(false);
+    flushSync(() => box().click());
+    await click("Disconnect");
+    expect(api.disconnectAddressBooks.mock.calls).toEqual([["A1", true]]);
   });
 
   it("has no accessibility violations, with the question open or not", async () => {
