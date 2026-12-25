@@ -398,6 +398,7 @@ type API struct {
 	// Account read/metadata paths still work, but a create (or connection change)
 	// returns notImplemented rather than storing an unsealed secret.
 	accountSecrets AccountSecrets
+	addressBooks   AddressBookConnector
 	// accountDialer validates a new/changed account by dialing its IMAP server.
 	// Nil means "use onboarding's production sync.Dial"; tests inject a fake.
 	accountDialer onboarding.Dialer
@@ -733,6 +734,12 @@ func New(st *store.Store, opts ...Option) *API {
 		"Contact/set":                   a.contactSet,
 		"Contact/merge":                 a.contactMerge,
 		"Contact/separate":              a.contactSeparate,
+		"AddressBookAccount/get":        a.addressBookAccountGet,
+		"AddressBookAccount/changes":    a.addressBookAccountChanges,
+		"AddressBookAccount/set":        a.addressBookAccountSet,
+		"AddressBook/get":               a.addressBookGet,
+		"AddressBook/changes":           a.addressBookChanges,
+		"AddressBook/set":               a.addressBookSet,
 		"SenderStats/get":               a.senderStatsGet,
 		"FollowUp/get":                  a.followUpGet,
 		"FollowUp/set":                  a.followUpSet,

@@ -63,10 +63,12 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/api"
 	"mailroom/internal/attachtext"
 	"mailroom/internal/auth"
 	"mailroom/internal/blob"
+	"mailroom/internal/carddav"
 	"mailroom/internal/changelog"
 	"mailroom/internal/clamd"
 	"mailroom/internal/compose"
@@ -965,6 +967,9 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// production IMAP dialer defaults to sync.Dial inside the API.
 	opts = append(opts, api.WithAccountSecrets(&keyResolver{keys: keys}))
 	opts = append(opts, api.WithAllowPrivateAccountHosts(cfg.AllowPrivateAccountHosts))
+	// Address books on other servers (#339, ADR-066).
+	opts = append(opts, api.WithAddressBooks(&addressbook.Connector{
+		Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}))
 	// Connect by signing in at the provider (#52, ADR-046): the two methods,
 	// the oauthProviders capability field, and Forget on account deletion.
 	// Left unwired (not a typed nil) when no provider is configured.

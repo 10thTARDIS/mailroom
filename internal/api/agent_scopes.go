@@ -243,6 +243,13 @@ var keyPolicies = map[string]keyPolicy{
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),
 
+	"AddressBookAccount/get":     sessionOnly(whyCredentials),
+	"AddressBookAccount/changes": sessionOnly(whyCredentials),
+	"AddressBookAccount/set":     sessionOnly(whyCredentials),
+	"AddressBook/get":            sessionOnly(whyCredentials),
+	"AddressBook/changes":        sessionOnly(whyCredentials),
+	"AddressBook/set":            sessionOnly(whyCredentials),
+
 	"Email/replyToInvite": sessionOnly(whySendsOutside),
 	// A read receipt is a tracking signal sent only because a person pressed Send.
 	"MDN/send":                sessionOnly(whySendsOutside),
