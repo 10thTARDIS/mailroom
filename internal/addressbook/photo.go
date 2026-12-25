@@ -90,6 +90,11 @@ func (c *Connector) OpenPhoto(ctx context.Context, userID, id ulid.ULID, ct []by
 		return nil, fmt.Errorf("addressbook: master key: %w", err)
 	}
 	defer crypto.Zero(master)
+	return OpenPhoto(master, userID, id, ct)
+}
+
+// OpenPhoto opens a photo with the master key.
+func OpenPhoto(master []byte, userID, id ulid.ULID, ct []byte) ([]byte, error) {
 	return open(master, photoInfoV1, userID, id, ct)
 }
 

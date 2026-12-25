@@ -20,7 +20,7 @@ import (
 //
 // Contact/set (#59, #816) is deliberately NARROW: it updates the user's own
 // state on an existing contact — isVip, isBlocked, blockDestination, isSaved,
-// userName (the user's own name for them), notes and details (#338) — and
+// userName (the user's own name for them), notes, details (#338) and photo (#343) — and
 // nothing else. It also creates one the user writes (#338, contact_create.go).
 // A contact is never destroyed by a client; the learned displayName or an
 // address in a patch is refused by name. Contact/merge and Contact/separate (#816,
@@ -94,6 +94,8 @@ func contactObject(c store.Contact, keys []store.ContactKey, props map[string]bo
 		"notes":            c.Notes,
 		"details":          contactDetailObjects(c.Details),
 		"cards":            contactCardObjects(c.Cards),
+		"photo":            contactPhotoObject(c.Photo),
+		"photoIsLink":      c.PhotoIsLink,
 		"mergedNoAddress":  mergedNoAddressObjects(c.MergedNoAddress),
 		"isSaved":          c.SavedAt != nil,
 		"savedAt":          jmapDatePtr(c.SavedAt),
@@ -192,6 +194,7 @@ func (a *API) contactGet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 		return nil, mErr
 	}
 
+	keyCaller := principalFrom(ctx) != nil // photos are not for API keys (ADR-072)
 	out := make([]map[string]any, 0, len(requested))
 	for _, req := range requested {
 		if !req.ok {
@@ -202,7 +205,12 @@ func (a *API) contactGet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 			notFound = append(notFound, req.raw)
 			continue
 		}
-		out = append(out, contactObject(cv, keysByID[req.id], props))
+		obj := contactObject(cv, keysByID[req.id], props)
+		if keyCaller {
+			delete(obj, "photo")
+			delete(obj, "photoIsLink")
+		}
+		out = append(out, obj)
 	}
 	return mustMarshal(getResult{
 		AccountID: userID.String(),
@@ -388,6 +396,10 @@ func (a *API) contactSet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 		NotUpdated:   map[string]SetError{},
 		NotDestroyed: map[string]SetError{},
 	}
+	photos, mErr := a.contactPhotos(ctx, userID, args)
+	if mErr != nil {
+		return nil, mErr
+	}
 	var stateErr *MethodError
 	err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
 		oldState, err := tx.ChangeState(ctx, store.ObjectContact)
@@ -400,7 +412,7 @@ func (a *API) contactSet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 			return errMethodRollback
 		}
 		for cid, raw := range args.Create {
-			obj, serr, err := createContact(ctx, tx, raw)
+			obj, serr, err := a.createContact(ctx, tx, raw, photos["c"+cid])
 			if err != nil {
 				return err
 			}
@@ -415,9 +427,20 @@ func (a *API) contactSet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 				Description: "a contact cannot be destroyed; set isSaved to false to remove it from your contacts"}
 		}
 		for id, raw := range args.Update {
+			p, hasPhoto := photos["u"+id]
+			if p.refuse != nil {
+				res.NotUpdated[id] = *p.refuse
+				continue
+			}
 			if serr := updateContactMarkers(ctx, tx, id, raw); serr != nil {
 				res.NotUpdated[id] = *serr
 				continue
+			}
+			if hasPhoto {
+				// The markers found the contact, so an error is ours.
+				if err := a.setPhoto(ctx, tx, ulid.MustParse(id), p); err != nil {
+					return err
+				}
 			}
 			res.Updated[id] = nil
 		}
@@ -526,9 +549,10 @@ func parseContactMarkers(ctx context.Context, patch map[string]json.RawMessage) 
 				return p, serr
 			}
 			p.Details = &list
+		case "photo": // read before the transaction (contactPhotos)
 		default:
 			return p, &SetError{Type: setInvalidProps,
-				Description: "only isVip, isBlocked, blockDestination, isSaved, userName, notes and details can be set on a contact",
+				Description: "only isVip, isBlocked, blockDestination, isSaved, userName, notes, details and photo can be set on a contact",
 				Properties:  []string{key}}
 		}
 	}

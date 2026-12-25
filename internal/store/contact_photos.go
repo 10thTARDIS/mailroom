@@ -316,3 +316,24 @@ func (tx *UserTx) writableCards(ctx context.Context, contact ulid.ULID) ([]cardT
 	}
 	return cards, nil
 }
+
+// UploadSize returns the size of an upload that is not a message's bytes.
+func (tx *UserTx) UploadSize(ctx context.Context, hash []byte) (size int64, found bool, err error) {
+	err = tx.tx.QueryRow(ctx, `
+		SELECT size_plain FROM app.blobs b WHERE user_id = $1 AND content_hash = $2
+		   AND NOT EXISTS (SELECT 1 FROM app.messages m WHERE m.user_id = $1 AND m.content_hash = b.content_hash)`,
+		tx.userID.String(), hash).Scan(&size)
+	if isNoRows(err) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("store: read an upload: %w", err)
+	}
+	return size, true, nil
+}
+
+// ReclaimUpload drops an upload that nothing uses. The caller deletes the file of
+// what comes back, before the transaction ends (blobreclaim.go).
+func (tx *UserTx) ReclaimUpload(ctx context.Context, hash []byte) ([][]byte, error) {
+	return tx.reclaimUnreferencedBlobs(ctx, [][]byte{hash})
+}

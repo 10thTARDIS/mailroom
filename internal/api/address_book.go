@@ -43,6 +43,8 @@ type AddressBookConnector interface {
 	Detach(ctx context.Context, st *store.Store, userID, card ulid.ULID) (contact ulid.ULID, err error)
 	DeletedCards(ctx context.Context, st *store.Store, userID ulid.ULID, limit int) ([]addressbook.DeletedCard, int, error)
 	ApplyLostEdit(ctx context.Context, st *store.Store, userID, edit ulid.ULID) error
+	PreparePhoto(ctx context.Context, userID ulid.ULID, raw []byte) (p *store.SealedPhoto, digest string, err error)
+	OpenPhoto(ctx context.Context, userID, id ulid.ULID, ct []byte) ([]byte, error)
 }
 
 // WithAddressBooks enables connecting to address books. Without it
