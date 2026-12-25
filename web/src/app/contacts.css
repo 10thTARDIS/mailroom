@@ -346,4 +346,22 @@ a.contact-detail-value { color: var(--accent); }
 /* Email addresses to choose from in a dialog (#341): a long one wraps. */
 .address-choice { min-width: 0; }
 .address-choice .checkbox { min-width: 0; white-space: normal; }
+.address-choice .checkbox > input { flex: none; }
 .address-choice .checkbox > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Choosing several contacts for an address book (#341). */
+.contacts-choose { align-self: flex-start; margin-top: 8px; }
+.contacts-row-choice { flex-direction: row; align-items: flex-start; gap: 10px; cursor: pointer; }
+.contacts-row-choice > input { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+.contacts-row-choice > span { display: flex; flex-direction: column; min-width: 0; }
+.contacts-row-choice:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.contacts-choosing {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.contacts-choosing > p { margin: 0 0 8px; }
+.contacts-many p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.contacts-many legend { overflow-wrap: anywhere; text-transform: none; letter-spacing: normal; font-size: 1rem; font-weight: 600; color: var(--fg); }

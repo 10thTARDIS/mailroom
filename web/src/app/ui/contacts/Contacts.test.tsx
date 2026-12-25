@@ -16,8 +16,9 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
+import { axeViolations } from "../settings/apikeys/axe.testdata";
 import { MailStore } from "@mailroom/client-core/sync";
-import type { Contact, ContactDetail, ContactSeparateResult, HeldContactKey, Id } from "@mailroom/client-core/jmap";
+import type { AddressBook, Contact, ContactDetail, ContactSeparateResult, HeldContactKey, Id } from "@mailroom/client-core/jmap";
 import type { ContactsRoute } from "../../../core/routes";
 import {
   ADA_MERGED,
@@ -71,6 +72,10 @@ import { settle } from "../../../testing/settle";
 
 type QueryArgs = Parameters<ContactsApi["query"]>[0];
 let queries: QueryArgs[];
+let books: AddressBook[] | null;
+let sentTo: [Id, Id, string[]][];
+let refuse: Id[];
+let gate: Promise<void> | undefined;
 let updates: { id: Id; patch: ContactPatch }[];
 let merges: { into: Id; from: Id }[];
 let creates: Parameters<ContactsApi["create"]>[0][];
@@ -90,8 +95,12 @@ function fakeApi(): ContactsApi {
       queries.push(args);
       return ok(pages(args));
     },
-    addressBooks: async () => null,
-    addToAddressBook: async () => null,
+    addressBooks: async () => (books === null ? null : { accounts: [], books }),
+    addToAddressBook: async (book, contact, addresses) => {
+      sentTo.push([book, contact, addresses]);
+      await gate;
+      return refuse.includes(contact) ? "stateMismatch" : null;
+    },
     deleteCard: async () => null,
     missingAddresses: async () => [],
     addCardAddresses: async () => null,
@@ -161,6 +170,10 @@ const maybe = (sel: string, text: string): HTMLElement | undefined =>
 let root: Root;
 beforeEach(() => {
   queries = [];
+  books = null;
+  sentTo = [];
+  refuse = [];
+  gate = undefined;
   updates = [];
   merges = [];
   creates = [];
@@ -230,6 +243,118 @@ describe("the Contacts list (#816)", () => {
   it("sorts by last mail newest first when the route says so", async () => {
     await renderList({ page: "contacts", sort: "last" });
     expect(queries[0]?.sort).toEqual([{ property: "lastMailAt", isAscending: false }]);
+  });
+
+  describe("choosing several for an address book", () => {
+    const book = (id: string, over = {}) => ({ id, addressBookAccountId: "A", name: `Book ${id}`, syncEnabled: true, isReadOnly: false, state: "ok", stateDetail: "", ...over }) as AddressBook;
+    const person = (id: string, name: string, addresses: string[], over = {}) =>
+      ({ id, displayName: "", name, userName: name || null, isSaved: true, addresses: addresses.map((address) => ({ id: address, address, reachedMeAt: null })), ...over }) as Contact;
+    const people = [
+      person("1", "Ann", ["ann@example.com", "learned@example.com"]),
+      person("2", "Bo", ["bo@example.com"]),
+      person("3", "Cy", ["cy@example.com"], { cards: [{ id: "K", addressBookId: "1", isReadOnly: false, isDeleting: false }] }),
+      person("4", "Di", []),
+    ];
+    const said: string[] = [];
+    let changes = 0;
+    async function show(list = people): Promise<void> {
+      said.length = changes = 0;
+      pages = () => ({ list, total: list.length, position: 0 });
+      const api = fakeApi();
+      flushSync(() => root.render(<ContactsList api={api} route={{ page: "contacts" }} version={0} onChanged={() => changes++} onMessage={(m) => said.push(m)} />));
+      await settleAll();
+    }
+    const row = (name: string): HTMLInputElement => byText(".contacts-row-choice", new RegExp(`^${name}`)).querySelector("input")!;
+
+    it("is offered only when an address book can take them", async () => {
+      await show();
+      expect(maybe("button", "Choose contacts for an address book…")).toBeUndefined();
+      flushSync(() => root.render(null));
+      books = [book("1", { isReadOnly: true }), book("2", { syncEnabled: false })];
+      await show();
+      expect(maybe("button", "Choose contacts for an address book…")).toBeUndefined();
+    });
+
+    it("adds those not there yet, with the addresses left checked", async () => {
+      books = [book("1")];
+      await show();
+      await click(byText("button", "Choose contacts for an address book…"));
+      expect(document.querySelectorAll("a.contacts-row")).toHaveLength(0);
+      expect((byText("button", "Add to address book…") as HTMLButtonElement).disabled).toBe(true);
+      await click(row("Ann"));
+      expect(byText("[role=status]", "1 contact chosen")).toBeTruthy();
+      await click(byText("button", "Choose all shown"));
+      await click(row("Bo"));
+      expect(byText("[role=status]", "3 contacts chosen")).toBeTruthy();
+      await click(byText("button", "Add to address book…"));
+      expect(document.querySelector("[role=dialog]")?.getAttribute("aria-label")).toBe("Add 2 contacts to Book 1?");
+      expect(document.body.textContent).toContain("1 of them is there already.");
+      expect(sentTo).toEqual([]);
+      expect(await axeViolations()).toEqual([]);
+      await click(byText("[role=dialog] label", "learned@example.com").querySelector("input")!);
+      await click(byText("[role=dialog] button", "Add"));
+      expect(sentTo).toEqual([["1", "1", ["ann@example.com"]], ["1", "4", []]]);
+      expect(said).toEqual(["2 contacts go to Book 1 within about a minute."]);
+      expect(changes).toBe(1);
+      expect(document.querySelector("[role=dialog], .contacts-row-choice")).toBeNull();
+    });
+
+    it("keeps those chosen that could not be added", async () => {
+      books = [book("1"), book("2")];
+      refuse = ["1"];
+      await show();
+      await click(byText("button", "Choose contacts for an address book…"));
+      await click(byText("button", "Choose all shown"));
+      await click(byText("button", "Add to address book…"));
+      const select = document.querySelector<HTMLSelectElement>("[role=dialog] select")!;
+      flushSync(() => {
+        select.value = "2";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await click(byText("[role=dialog] button", "Add"));
+      expect(sentTo.map((s) => s.slice(0, 2))).toEqual([["2", "1"], ["2", "2"], ["2", "3"], ["2", "4"]]);
+      expect(said).toEqual(["3 contacts go to Book 2 within about a minute. 1 could not be added, and is still chosen."]);
+      expect(row("Ann").checked).toBe(true);
+      expect(row("Bo").checked).toBe(false);
+    });
+
+    it("adds no more after Cancel", async () => {
+      books = [book("2")];
+      let go = (): void => {};
+      gate = new Promise((done) => (go = done));
+      await show();
+      await click(byText("button", "Choose contacts for an address book…"));
+      await click(byText("button", "Choose all shown"));
+      await click(byText("button", "Add to address book…"));
+      await click(byText("[role=dialog] button", "Add"));
+      expect(byText("[role=dialog] button", "Adding…")).toBeTruthy();
+      await click(byText("[role=dialog] button", "Cancel"));
+      go();
+      await settleAll();
+      expect(sentTo).toHaveLength(1);
+      expect(said).toEqual([]);
+      expect(changes).toBe(1);
+    });
+
+    it("sends no nameless contact without an address, and nothing after Cancel", async () => {
+      books = [book("1")];
+      await show([person("5", "", ["only@example.com"]), people[2]!]);
+      await click(byText("button", "Choose contacts for an address book…"));
+      await click(row("only"));
+      await click(byText("button", "Add to address book…"));
+      await click(document.querySelector("[role=dialog] input[type=checkbox]")!);
+      expect((byText("[role=dialog] button", "Add") as HTMLButtonElement).disabled).toBe(true);
+      await click(byText("[role=dialog] button", "Cancel"));
+      await click(row("only"));
+      await click(row("Cy"));
+      await click(byText("button", "Add to address book…"));
+      expect(document.querySelector("[role=dialog]")?.getAttribute("aria-label")).toBe("They are all in Book 1");
+      expect((byText("[role=dialog] button", "Add") as HTMLButtonElement).disabled).toBe(true);
+      await click(byText("[role=dialog] button", "Cancel"));
+      await click(byText(".contacts-choosing button", "Cancel"));
+      expect(document.querySelectorAll("a.contacts-row")).toHaveLength(2);
+      expect(sentTo).toEqual([]);
+    });
   });
 
   it("says the bound of a page, and Show more asks from where it stopped", async () => {
