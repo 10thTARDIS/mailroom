@@ -17,7 +17,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
 import { MailStore } from "@mailroom/client-core/sync";
-import type { Contact, ContactSeparateResult, HeldContactKey, Id } from "@mailroom/client-core/jmap";
+import type { Contact, ContactDetail, ContactSeparateResult, HeldContactKey, Id } from "@mailroom/client-core/jmap";
 import type { ContactsRoute } from "../../../core/routes";
 import {
   ADA_MERGED,
@@ -368,6 +368,87 @@ describe("a contact's page (#816)", () => {
     expect(document.querySelector(".contact-notes-count")?.textContent).toBe("4,000 of 4,000 characters");
     await click(byText("button", "Save notes"));
     expect(updates).toEqual([{ id: ADA_NAMED.id, patch: { notes: "n".repeat(4000) } }]);
+  });
+
+  const DETAILS: ContactDetail[] = [
+    { id: "d1", kind: "phone", label: "work", value: "+1 555 0100", address: null },
+    { id: "d2", kind: "birthday", label: "", value: "--02-29", address: null },
+    { id: "d3", kind: "url", label: "", value: "https://example.com/me", address: null },
+    { id: "d4", kind: "organization", label: "", value: "javascript:alert(1)", address: null },
+  ];
+  const button = (name: string): HTMLButtonElement => {
+    const b = [...document.body.querySelectorAll("button")].find((x) => x.textContent === name);
+    if (!b) throw new Error(`no button ${name}`);
+    return b;
+  };
+  const field = (label: string, n = 0): HTMLInputElement => {
+    const l = [...document.body.querySelectorAll("label")].filter((x) => x.textContent === label)[n];
+    const el = l ? document.getElementById(l.htmlFor) : null;
+    if (!el) throw new Error(`no field ${label}`);
+    return el as HTMLInputElement;
+  };
+
+  it("details: shown with links for a phone and a website only, and absent on a server without them", async () => {
+    await renderPage({ ...ADA_NAMED, details: DETAILS });
+    const box = document.body.querySelector(".contact-details")!;
+    expect(box.textContent).toContain("Phone (work)");
+    expect(box.textContent).toMatch(/29/);
+    expect([...box.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["tel:+15550100", "https://example.com/me"]);
+    await renderPage({ ...ADA_PRE_MERGE, details: undefined });
+    expect(document.body.textContent).not.toContain("Add details");
+  });
+
+  it("details: saves the whole list, keeping each id, and focuses what was added", async () => {
+    await renderPage({ ...ADA_NAMED, details: DETAILS.slice(0, 2) });
+    await click(button("Edit details"));
+    expect(document.activeElement).toBe(field("Phone"));
+    type(field("Phone"), "+1 555 0199");
+    const kind = field("Add another detail") as unknown as HTMLSelectElement;
+    flushSync(() => {
+      kind.value = "url";
+      kind.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button("Add"));
+    expect(document.activeElement).toBe(field("Website"));
+    type(field("Website"), "example.org");
+    await click(button("Save details"));
+    expect(updates).toEqual([
+      {
+        id: ADA_NAMED.id,
+        patch: {
+          details: [
+            { id: "d1", kind: "phone", label: "work", value: "+1 555 0199" },
+            { id: "d2", kind: "birthday", label: "", value: "--02-29" },
+            { kind: "url", label: "", value: "https://example.org" },
+          ],
+        },
+      },
+    ]);
+    expect(document.activeElement).toBe(button("Edit details"));
+  });
+
+  it("details: an entry the server would refuse is said beside it, and nothing is sent", async () => {
+    await renderPage({ ...ADA_NAMED, details: [] });
+    await click(button("Add details"));
+    await click(button("Save details"));
+    expect(updates).toEqual([]);
+    const el = field("Phone");
+    expect(el.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(el.getAttribute("aria-describedby")!)?.textContent).toContain("empty");
+    expect(document.activeElement).toBe(el);
+  });
+
+  it("details: a list that changed elsewhere is not overwritten, and the draft stays", async () => {
+    await renderPage({ ...ADA_NAMED, details: DETAILS.slice(0, 1) });
+    await click(button("Edit details"));
+    type(field("Phone"), "+1 555 0199");
+    current = { ...ADA_NAMED, details: DETAILS.slice(0, 2) }; // another device
+    await click(button("Save details"));
+    expect(updates).toEqual([]);
+    expect(document.body.querySelector(".contact-details-form [role=alert]")?.textContent).toContain("changed somewhere else");
+    expect(field("Phone").value).toBe("+1 555 0199");
+    await click(button("Cancel"));
+    expect(document.body.querySelectorAll(".contact-detail")).toHaveLength(2);
   });
 
   it("Remove on a VIP says they stay a VIP, and sends only isSaved:false (the server keeps VIP)", async () => {

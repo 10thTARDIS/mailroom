@@ -7,11 +7,11 @@ package api
 //
 //	Contact/merge {accountId, into, from, ifInState?}
 //	  -> {accountId, oldState, newState, id (= into), destroyedId (= from),
-//	      addressesMoved, keysMoved, keysCombined}
+//	      addressesMoved, keysMoved, keysCombined, detailsMoved}
 //
 //	Contact/separate {accountId, id, addressIds: [addressId], ifInState?}
 //	  -> {accountId, oldState, newState, id, created: [contactId],
-//	      addressContacts: {addressId: contactId}, keysMoved,
+//	      addressContacts: {addressId: contactId}, keysMoved, detailsMoved,
 //	      restored, keptFields: [property]}
 //
 // restored (#834): the separate took back every address of each merge the
@@ -62,6 +62,7 @@ type contactMergeResult struct {
 	AddressesMoved int    `json:"addressesMoved"`
 	KeysMoved      int    `json:"keysMoved"`
 	KeysCombined   int    `json:"keysCombined"`
+	DetailsMoved   int    `json:"detailsMoved"`
 }
 
 func parseContactID(raw, name string) (ulid.ULID, *MethodError) {
@@ -130,6 +131,7 @@ func (a *API) contactMerge(ctx context.Context, userID ulid.ULID, rawArgs json.R
 			return contactWriteError(err)
 		}
 		res.AddressesMoved, res.KeysMoved, res.KeysCombined = m.Addresses, m.Keys, m.KeysCombined
+		res.DetailsMoved = m.Details
 		st, err := tx.ChangeState(ctx, store.ObjectContact)
 		if err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}
@@ -158,6 +160,7 @@ type contactSeparateResult struct {
 	Created         []string          `json:"created"`
 	AddressContacts map[string]string `json:"addressContacts"`
 	KeysMoved       int               `json:"keysMoved"`
+	DetailsMoved    int               `json:"detailsMoved"`
 	Restored        bool              `json:"restored"`
 	KeptFields      []string          `json:"keptFields"`
 }
@@ -205,7 +208,7 @@ func (a *API) contactSeparate(ctx context.Context, userID ulid.ULID, rawArgs jso
 		for a, c := range s.AddressContact {
 			res.AddressContacts[a.String()] = c.String()
 		}
-		res.KeysMoved = s.Keys
+		res.KeysMoved, res.DetailsMoved = s.Keys, s.Details
 		res.Restored = s.Restored
 		if s.KeptFields != nil {
 			res.KeptFields = s.KeptFields

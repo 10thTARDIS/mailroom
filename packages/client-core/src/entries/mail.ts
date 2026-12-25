@@ -15,6 +15,7 @@ export * from "../keyWarnings";
 export * from "../keyImport";
 export * from "../userKeys";
 export * from "../contacts";
+export * from "../contactDetails";
 export * from "../draftLineage";
 export * from "../flowed";
 export * from "../markdown";

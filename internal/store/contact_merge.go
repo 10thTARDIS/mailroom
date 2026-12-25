@@ -15,14 +15,14 @@ import (
 
 // MERGE AND SEPARATE (#816, ADR-041 §4).
 //
-// Merge moves every address and key of `from` into `into`, combines the user's
+// Merge moves every address, key and detail of `from` into `into`, combines the user's
 // state by fixed rules, and leaves `from` behind as a TOMBSTONE
 // (contacts.merged_into = into): hidden from every read, reported destroyed,
 // and still holding its own pre-merge state. Each moved row records its home
 // (merged_from_contact, set only when NULL so a merge of a merge keeps the
 // original home). Separate moves addresses back out into a NEW contact made
-// from their home tombstone's state; a home's keys go with the last of its
-// addresses. Each merge also writes a record of what it borrowed
+// from their home tombstone's state; a home's keys and details go with the
+// last of its addresses. Each merge also writes a record of what it borrowed
 // (app.contact_merges, #834), and a separate that takes back every address a
 // merge moved undoes it (contact_merge_record.go).
 //
@@ -199,6 +199,8 @@ type ContactMergeResult struct {
 	// fingerprint): from's copy was merged into into's row, its history moved
 	// onto it, and its row deleted.
 	Keys, KeysCombined int
+	// Details moved to into, after into's own.
+	Details int
 }
 
 // MergeContacts merges contact from into contact into (ADR-041 §4). Change
@@ -244,6 +246,10 @@ func (tx *UserTx) MergeContacts(ctx context.Context, into, from ulid.ULID) (Cont
 			return fmt.Errorf("store: merge keys: %w", err)
 		}
 		res.Keys = int(tag.RowsAffected())
+
+		if res.Details, err = tx.moveDetailsForMerge(ctx, into, from); err != nil {
+			return err
+		}
 
 		// The tombstone, and every older tombstone that pointed at it, now
 		// point at the live contact.
@@ -376,8 +382,10 @@ type SeparateResult struct {
 	Created []ulid.ULID
 	// AddressContact maps each separated address id to its new contact.
 	AddressContact map[ulid.ULID]ulid.ULID
-	// Keys is how many keys moved with their home's last address.
-	Keys int
+	// Keys is how many keys moved with their home's last address, and Details
+	// how many details did.
+	Keys    int
+	Details int
 	// Restored: the separate took back every address of each merge the
 	// separated addresses came in by, so those merges were undone on this
 	// contact (#834). False for a partial separate, for addresses whose home
@@ -396,8 +404,8 @@ type SeparateResult struct {
 // home H (a tombstone) go to a new contact made from H's own state — its
 // names, notes, VIP, saved and block. Addresses whose home is this contact go
 // to one new contact that copies this contact's learned name, saved, VIP and
-// block, without its notes or the user's name. H's keys go with them when no
-// address from H is left behind.
+// block, without its notes, details or the user's name. H's keys and details
+// go with them when no address from H is left behind.
 //
 // UNDOING THE MERGE (#834). When the separated addresses include every
 // address a recorded merge moved (that is still here), that merge is undone
@@ -541,6 +549,11 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs 
 						return fmt.Errorf("store: move separated keys: %w", err)
 					}
 					res.Keys += int(tag.RowsAffected())
+					n, err := tx.moveDetailsForSeparate(ctx, id, h, newState.id)
+					if err != nil {
+						return err
+					}
+					res.Details += n
 					if _, err := tx.tx.Exec(ctx, `
 						UPDATE app.contact_merges SET into_contact = $3
 						 WHERE user_id = $1 AND into_contact = $2`,

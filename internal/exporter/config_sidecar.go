@@ -286,6 +286,29 @@ type sidecarContact struct {
 	VIP              bool   `json:"vip,omitempty"`
 	Blocked          bool   `json:"blocked,omitempty"`
 	BlockDestination string `json:"block_destination,omitempty"`
+	// What else the user wrote or chose (#816), and the details (#338).
+	SavedAt  string                 `json:"saved_at,omitempty"`
+	UserName string                 `json:"user_name,omitempty"`
+	Notes    string                 `json:"notes,omitempty"`
+	Details  []sidecarContactDetail `json:"details,omitempty"`
+}
+
+type sidecarContactDetail struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label,omitempty"`
+	Value string `json:"value"`
+	// Address holds a postal address's parts; Value is the same on one line.
+	Address *sidecarPostalAddress `json:"address,omitempty"`
+}
+
+type sidecarPostalAddress struct {
+	POBox      string `json:"po_box,omitempty"`
+	Extended   string `json:"extended,omitempty"`
+	Street     string `json:"street,omitempty"`
+	Locality   string `json:"locality,omitempty"`
+	Region     string `json:"region,omitempty"`
+	PostalCode string `json:"postal_code,omitempty"`
+	Country    string `json:"country,omitempty"`
 }
 
 type sidecarSubmission struct {
@@ -633,7 +656,21 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 
 	outContacts := make([]sidecarContact, 0, len(contacts))
 	for _, c := range contacts {
-		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked}
+		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked, Notes: c.Notes}
+		if c.SavedAt != nil {
+			e.SavedAt = c.SavedAt.UTC().Format(rfc3339)
+		}
+		if c.UserDisplayName != nil {
+			e.UserName = *c.UserDisplayName
+		}
+		for _, d := range c.Details {
+			sd := sidecarContactDetail{Kind: d.Kind, Label: d.Label, Value: d.Value}
+			if d.Parts != nil {
+				p := sidecarPostalAddress(*d.Parts)
+				sd.Address = &p
+			}
+			e.Details = append(e.Details, sd)
+		}
 		if c.Blocked {
 			e.BlockDestination = c.BlockDestination
 		}

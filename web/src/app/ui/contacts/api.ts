@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 
 import { contactMethodErrorOf, contactSetErrorOf, recentMailQuery } from "@mailroom/client-core/mail";
-import type { ContactError } from "@mailroom/client-core/mail";
+import type { ContactError, DetailInput } from "@mailroom/client-core/mail";
 import type {
   BlockDestination,
   Contact,
@@ -28,6 +28,8 @@ export interface ContactPatch {
   blockDestination?: BlockDestination;
   userName?: string | null;
   notes?: string;
+  /** The whole list; an entry with its id is kept, one without is new. */
+  details?: DetailInput[];
 }
 
 export interface ContactsPage {

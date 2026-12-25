@@ -18,6 +18,7 @@ To add someone you have mail from but have not written to, choose **Add a contac
 Open a contact to see their addresses, how often you have written, recent mail (**See all mail with …** runs a search), and the key you hold for them.
 
 - **Edit name** sets *your* name for them. **Use theirs** goes back to the name their mail uses.
+- **Details** holds phone numbers, postal addresses, websites, a birthday and more. Choose **Add details** (or **Edit details**), add as many as you like, give each a label such as "work", and choose **Save details**.
 - **Notes** holds up to 4,000 characters, for you only.
 - **Remove from contacts…** hides them from the list. Nothing is deleted: mail, keys, notes and any block stay.
 
@@ -34,7 +35,7 @@ If someone writes from two addresses:
 2. Search for the other and review **What will be combined**.
 3. Choose **Merge**.
 
-Keys stay tied to each address. **Separate…** splits them apart again.
+Keys stay tied to each address. Both contacts' details are kept, so remove any you now have twice. **Separate…** splits them apart again and gives each contact its own details back.
 
 ## Meeting invitations
 

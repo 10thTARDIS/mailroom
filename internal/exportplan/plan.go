@@ -123,6 +123,8 @@ var plan = map[string]Entry{
 	"contacts": {Exported, "contacts.json", ""},
 	"contact_addresses": {Exported, "contacts.json (nested under their contact)",
 		""},
+	"contact_details": {Exported, "contacts.json (nested under their contact)",
+		""},
 	"contact_keys": {Exported, "contacts.json (public keys only)", ""},
 	// Encryption pins (#47, migration 00068): which key was last encrypted to for
 	// an address. Re-derivable trust state on this instance, not the user's data.

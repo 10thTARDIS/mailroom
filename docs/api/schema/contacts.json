@@ -145,6 +145,72 @@
                     "string",
                     "null"
                   ]
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "phone",
+                          "address",
+                          "url",
+                          "organization",
+                          "title",
+                          "birthday",
+                          "nickname",
+                          "note"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "poBox": {
+                            "type": "string"
+                          },
+                          "extended": {
+                            "type": "string"
+                          },
+                          "street": {
+                            "type": "string"
+                          },
+                          "locality": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "postalCode": {
+                            "type": "string"
+                          },
+                          "country": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "label",
+                      "value",
+                      "address"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -382,6 +448,71 @@
                     "junk",
                     "trash"
                   ]
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "phone",
+                          "address",
+                          "url",
+                          "organization",
+                          "title",
+                          "birthday",
+                          "nickname",
+                          "note"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "poBox": {
+                            "type": "string"
+                          },
+                          "extended": {
+                            "type": "string"
+                          },
+                          "street": {
+                            "type": "string"
+                          },
+                          "locality": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "postalCode": {
+                            "type": "string"
+                          },
+                          "country": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  }
                 }
               }
             }
@@ -513,6 +644,72 @@
                     "string",
                     "null"
                   ]
+                },
+                "details": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "phone",
+                          "address",
+                          "url",
+                          "organization",
+                          "title",
+                          "birthday",
+                          "nickname",
+                          "note"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "address": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "poBox": {
+                            "type": "string"
+                          },
+                          "extended": {
+                            "type": "string"
+                          },
+                          "street": {
+                            "type": "string"
+                          },
+                          "locality": {
+                            "type": "string"
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "postalCode": {
+                            "type": "string"
+                          },
+                          "country": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "label",
+                      "value",
+                      "address"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -659,6 +856,9 @@
           },
           "keysCombined": {
             "type": "integer"
+          },
+          "detailsMoved": {
+            "type": "integer"
           }
         },
         "required": [
@@ -669,7 +869,8 @@
           "destroyedId",
           "addressesMoved",
           "keysMoved",
-          "keysCombined"
+          "keysCombined",
+          "detailsMoved"
         ],
         "additionalProperties": true
       }
@@ -738,6 +939,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "detailsMoved": {
+            "type": "integer"
           }
         },
         "required": [
@@ -749,7 +953,8 @@
           "addressContacts",
           "keysMoved",
           "restored",
-          "keptFields"
+          "keptFields",
+          "detailsMoved"
         ],
         "additionalProperties": true
       }

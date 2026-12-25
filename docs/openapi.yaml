@@ -2782,7 +2782,8 @@ components:
         **Contact/set** changes ONLY the user's own state: isVip,
         isBlocked, blockDestination, isSaved, userName (string, or null to
         clear; trimmed, control and directional characters removed, at most
-        200 characters) and notes (at most 4,000 characters; newlines kept).
+        200 characters), notes (at most 4,000 characters; newlines kept)
+        and details (the whole list, replaced; an entry keeps its id).
         isVip:true also saves the contact; isBlocked does not; isSaved:false
         deletes nothing (keys, history, VIP and block stay). isVip:true with
         isSaved:false in one patch is invalidProperties. displayName (the
@@ -2800,8 +2801,8 @@ components:
 
         **Contact/merge** `{accountId, into, from, ifInState?}` →
         `{accountId, oldState, newState, id, destroyedId, addressesMoved,
-        keysMoved, keysCombined}`: every address and key of `from` moves to
-        `into`; saved and VIP if either; blocked if either, with the earlier
+        keysMoved, keysCombined, detailsMoved}`: every address, key and detail
+        of `from` moves to `into`; saved and VIP if either; blocked if either, with the earlier
         blockedAt and the stricter destination (trash over junk); notes joined
         with a `---` separator; userName from `into` unless it has none.
         Pins stay per address. `from` is reported destroyed. Errors:
@@ -2811,11 +2812,11 @@ components:
 
         **Contact/separate** `{accountId, id, addressIds, ifInState?}` →
         `{accountId, oldState, newState, id, created: [id],
-        addressContacts: {addressId: contactId}, keysMoved, restored,
-        keptFields: [property]}`: the named addresses move to new contacts
+        addressContacts: {addressId: contactId}, keysMoved, detailsMoved,
+        restored, keptFields: [property]}`: the named addresses move to new contacts
         (one per contact they were merged in from), restored from that
-        contact's own state, block included; keys go with the last address of
-        their original contact. When the named addresses are every address a
+        contact's own state, block included; keys and details go with the last
+        address of their original contact. When the named addresses are every address a
         merge moved, that merge is undone on `id`: each field it wrote
         (displayName, userName, notes, isVip, isSaved, isBlocked) goes back to
         its pre-merge value unless it was changed since; `keptFields` names
@@ -2834,6 +2835,27 @@ components:
         name: { type: string, description: "The displayed name: userName when set, else displayName." }
         userName: { type: [string, "null"], description: "The user's own name for the contact; ingest never writes it." }
         notes: { type: string, description: "The user's notes, at most 4,000 characters." }
+        details:
+          type: array
+          description: Phones, postal addresses and so on, in the user's order; at most 100.
+          items:
+            type: object
+            properties:
+              id: { type: string, description: Left out for a new detail. }
+              kind: { type: string, enum: [phone, address, url, organization, title, birthday, nickname, note] }
+              label: { type: string, description: At most 60 characters. }
+              value: { type: string, description: "What to show. Birthday: YYYY-MM-DD or --MM-DD. Address: made by the server from address." }
+              address:
+                type: [object, "null"]
+                description: The parts of a postal address; null for every other kind.
+                properties:
+                  poBox: { type: string }
+                  extended: { type: string }
+                  street: { type: string }
+                  locality: { type: string }
+                  region: { type: string }
+                  postalCode: { type: string }
+                  country: { type: string }
         isSaved: { type: boolean, description: "Listed on the Contacts page: set by sending to the contact, by isSaved, or by isVip." }
         savedAt: { type: [string, "null"], description: UTCDate it was saved; null while not saved. }
         inboundCount:

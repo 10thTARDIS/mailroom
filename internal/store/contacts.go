@@ -69,6 +69,9 @@ type Contact struct {
 	UserDisplayName *string
 	// Notes is the user's free text (at most MaxContactNotes characters).
 	Notes string
+	// Details are the contact's phones, postal addresses and so on, in the
+	// user's order (#338, ADR-066).
+	Details []ContactDetail
 }
 
 // DisplayedName is the name a client shows: the user's own name for the
@@ -481,7 +484,12 @@ func (tx *UserTx) GetContacts(ctx context.Context, ids []ulid.ULID) ([]Contact, 
 		return nil, fmt.Errorf("store: get contacts: %w", err)
 	}
 	defer rows.Close()
-	return scanContacts(rows)
+	out, err := scanContacts(rows)
+	if err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return out, tx.attachContactDetails(ctx, out)
 }
 
 // ListContacts returns every contact for the caller — the "all contacts" form
@@ -501,7 +509,12 @@ func (tx *UserTx) ListContacts(ctx context.Context) ([]Contact, error) {
 		return nil, fmt.Errorf("store: list contacts: %w", err)
 	}
 	defer rows.Close()
-	return scanContacts(rows)
+	out, err := scanContacts(rows)
+	if err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return out, tx.attachContactDetails(ctx, out)
 }
 
 // contactColumns is the projection scanContacts reads (c = app.contacts, ca =

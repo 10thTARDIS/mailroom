@@ -52,6 +52,9 @@ type ContactMarkersPatch struct {
 	UserName    *string
 	// Notes, when non-nil, replaces the notes ("" clears them).
 	Notes *string
+	// Details, when non-nil, replaces the contact's whole list of details, in
+	// this order (contact_details.go).
+	Details *[]ContactDetail
 }
 
 // isBidiControl reports the explicit directional formatting characters
@@ -187,6 +190,13 @@ func (tx *UserTx) SetContactMarkers(ctx context.Context, id ulid.ULID, patch Con
 		notes = &clean
 	}
 
+	var details []ContactDetail
+	if patch.Details != nil {
+		if details, err = cleanContactDetails(*patch.Details); err != nil {
+			return false, err
+		}
+	}
+
 	err = tx.inSavepoint(ctx, func() error {
 		var cur contactEditable
 		e := tx.tx.QueryRow(ctx, `
@@ -225,6 +235,13 @@ func (tx *UserTx) SetContactMarkers(ctx context.Context, id ulid.ULID, patch Con
 		visible := next.vip != cur.vip || next.blocked != cur.blocked || next.dest != cur.dest ||
 			!sameStringPtr(next.userName, cur.userName) || next.notes != cur.notes ||
 			(saveNow && cur.savedAt == nil) || (unsave && cur.savedAt != nil)
+		if patch.Details != nil {
+			wrote, e := tx.replaceContactDetails(ctx, id, details)
+			if e != nil {
+				return e
+			}
+			visible = visible || wrote
+		}
 		if !visible {
 			return nil // a true no-op: nothing changed, so no change row
 		}

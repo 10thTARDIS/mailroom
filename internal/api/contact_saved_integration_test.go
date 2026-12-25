@@ -214,3 +214,77 @@ func TestContactSavedSurfaceEndToEnd(t *testing.T) {
 		t.Errorf("empty addressIds: %s %+v", raw, mErr)
 	}
 }
+
+// Contact.details over the API (#338): set, read, refusals named by property,
+// and the counts a merge and a separate report.
+func TestContactDetailsSurface(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+	run := strings.ToLower(store.NewULID().String())
+	one, two := "one-"+run+"@corp.test", "two-"+run+"@corp.test"
+	seedContact(t, h, a.UserID, "One", one, "")
+	seedContact(t, h, a.UserID, "Two", two, "")
+	oneID, twoID := contactIDFor(t, h, a.UserID, one), contactIDFor(t, h, a.UserID, two)
+	details := func(id ulid.ULID) []any {
+		t.Helper()
+		res := call(t, h.api.contactGet, a.UserID, map[string]any{"ids": []string{id.String()}})
+		return res["list"].([]any)[0].(map[string]any)["details"].([]any)
+	}
+	set := func(id ulid.ULID, v any) map[string]any {
+		t.Helper()
+		return call(t, h.api.contactSet, a.UserID, map[string]any{"update": map[string]any{id.String(): map[string]any{"details": v}}})
+	}
+	if d := details(oneID); len(d) != 0 {
+		t.Fatalf("fresh contact has details %v", d)
+	}
+	res := set(oneID, []map[string]any{
+		{"kind": "phone", "label": "work", "value": "+1 555 0100"},
+		{"kind": "address", "value": "ignored", "address": map[string]any{"street": "1 Main St", "locality": "Springfield"}},
+	})
+	if _, ok := res["updated"].(map[string]any)[oneID.String()]; !ok {
+		t.Fatalf("details not set: %v", res)
+	}
+	d := details(oneID)
+	if len(d) != 2 {
+		t.Fatalf("details = %v", d)
+	}
+	phone, address := d[0].(map[string]any), d[1].(map[string]any)
+	if phone["id"] == "" || phone["label"] != "work" || phone["address"] != nil ||
+		address["value"] != "1 Main St, Springfield" || address["address"].(map[string]any)["locality"] != "Springfield" {
+		t.Errorf("details = %v", d)
+	}
+	// What was read goes back as it is.
+	if res := set(oneID, d); len(res["updated"].(map[string]any)) != 1 || res["oldState"] != res["newState"] {
+		t.Errorf("sending back the list that was read: %v", res)
+	}
+	for why, v := range map[string]any{
+		"unknown property": []map[string]any{{"kind": "phone", "value": "1", "fax": true}},
+		"unknown kind":     []map[string]any{{"kind": "fax", "value": "1"}},
+		"bad link":         []map[string]any{{"kind": "url", "value": "javascript:alert(1)"}},
+		"another's id":     []map[string]any{{"id": store.NewULID().String(), "kind": "phone", "value": "1"}},
+		"malformed id":     []map[string]any{{"id": "x", "kind": "phone", "value": "1"}},
+		"null":             nil,
+	} {
+		nu, _ := set(oneID, v)["notUpdated"].(map[string]any)[oneID.String()].(map[string]any)
+		if nu["type"] != setInvalidProps || !strings.Contains(mustJSONString(t, nu["properties"]), "details") {
+			t.Errorf("%s: %v, want invalidProperties naming details", why, nu)
+		}
+	}
+	if len(details(oneID)) != 2 {
+		t.Error("a refused list changed the details")
+	}
+	set(twoID, []map[string]any{{"kind": "nickname", "value": "Deux"}})
+	m := call(t, h.api.contactMerge, a.UserID, map[string]any{"into": oneID.String(), "from": twoID.String()})
+	if m["detailsMoved"] != float64(1) || len(details(oneID)) != 3 {
+		t.Errorf("merge = %v, details %v", m, details(oneID))
+	}
+	var addrID string
+	if err := h.super.QueryRow(context.Background(), `SELECT id FROM app.contact_addresses WHERE user_id = $1 AND address = $2`,
+		a.UserID.String(), two).Scan(&addrID); err != nil {
+		t.Fatal(err)
+	}
+	s := call(t, h.api.contactSeparate, a.UserID, map[string]any{"id": oneID.String(), "addressIds": []string{addrID}})
+	if s["detailsMoved"] != float64(1) || len(details(oneID)) != 2 {
+		t.Errorf("separate = %v, details %v", s, details(oneID))
+	}
+}

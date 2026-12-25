@@ -134,6 +134,8 @@ var capabilityRevision = map[string]int{
 	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
 	// the facts behind device and keyName (2.2.0).
 	capActivity: 2,
+	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate (2.3.0).
+	capContacts: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability
