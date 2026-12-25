@@ -304,6 +304,7 @@ export type ContactError =
   | "notFound"
   | "userNameTooLong"
   | "notesTooLong"
+  | "detailsRefused"
   | "vipConflict"
   | "invalid"
   | "stateMismatch"
@@ -318,6 +319,7 @@ export function contactSetErrorOf(e: SetError): ContactError {
     if (props.includes("isVip") && props.includes("isSaved")) return "vipConflict";
     if (props.includes("userName")) return "userNameTooLong";
     if (props.includes("notes")) return "notesTooLong";
+    if (props.includes("details")) return "detailsRefused";
     return "invalid";
   }
   return "failed";

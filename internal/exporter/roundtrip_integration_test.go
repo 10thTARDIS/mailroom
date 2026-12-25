@@ -782,3 +782,52 @@ func (h *harness) seedSubmission(t *testing.T, accountID, identityID, msgID stri
 	}
 	return id
 }
+
+// TestContactsJSONCarriesWhatTheUserWrote: the user's own name, notes, saved
+// state and details (#338) reach contacts.json, address parts included, with no
+// internal id.
+func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	id := store.NewULID()
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.contacts (id, user_id, display_name) VALUES ($1, $2, 'Learned')`,
+		id.String(), h.userID.String()); err != nil {
+		t.Fatal(err)
+	}
+	name, notes, saved := "Mine", "met once", true
+	if err := h.st.UserTx(ctx, h.userID, func(tx *store.UserTx) error {
+		_, err := tx.SetContactMarkers(ctx, id, store.ContactMarkersPatch{
+			UserNameSet: true, UserName: &name, Notes: &notes, Saved: &saved,
+			Details: &[]store.ContactDetail{
+				{Kind: store.DetailPhone, Label: "work", Value: "+1 555 0100"},
+				{Kind: store.DetailAddress, Parts: &store.PostalAddress{Street: "1 Main St", Locality: "Springfield"}},
+			}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "archive")
+	if _, err := exporter.Export(ctx, h.st, h.blobs, h.dek, exporter.Options{UserID: h.userID, OutDir: out}); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(out, "contacts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"user_name":"Mine"`, `"notes":"met once"`, `"saved_at":"`,
+		`{"kind":"phone","label":"work","value":"+1 555 0100"}`,
+		`{"kind":"address","value":"1 Main St, Springfield","address":{"street":"1 Main St","locality":"Springfield"}}`,
+	} {
+		if !strings.Contains(compact.String(), want) {
+			t.Errorf("contacts.json lacks %s:\n%s", want, raw)
+		}
+	}
+	if bytes.Contains(raw, []byte(id.String())) {
+		t.Error("contacts.json holds the contact's internal id")
+	}
+}

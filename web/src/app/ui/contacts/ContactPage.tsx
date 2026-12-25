@@ -15,6 +15,7 @@
 //     VIP when a VIP is un-saved (captured: store.SetContactMarkers), so the
 //     confirm says that — they stay a VIP, under the VIP filter — rather than
 //     promising a removal the server does not make.
+//   * DETAILS (#338): phones, postal addresses and so on (ContactDetails.tsx).
 //   * NOTES, capped at the server's 4,000 characters, counted as it counts them.
 //   * THE KEY: Settings → Keys' own component, narrowed to this contact.
 //   * RECENT MAIL from or to ANY of the addresses, through the search path.
@@ -50,6 +51,7 @@ import { useKeysApi } from "../settings/keys/api";
 import { CorrespondentKeys } from "../settings/keys/CorrespondentKeys";
 import { KeyConfirmDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi, RecentMail } from "./api";
+import { ContactDetails } from "./ContactDetails";
 import { MergeDialog } from "./MergeDialog";
 import { SeparateDialog } from "./SeparateDialog";
 import { contactErrorText, separateOutcomeText } from "./text";
@@ -261,7 +263,7 @@ function ContactBody({
   const onKeyDown = (ev: React.KeyboardEvent): void => {
     if (ev.key !== "Escape") return;
     const el = ev.target as HTMLElement;
-    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.tagName === "SELECT") {
       ev.stopPropagation();
       if (editing && el === nameInput.current) {
         setEditing(false);
@@ -395,6 +397,8 @@ function ContactBody({
           </div>
         ) : null}
       </section>
+
+      <ContactDetails api={api} contact={c} onMessage={onMessage} onChanged={onChanged} />
 
       <section className="contact-section" aria-labelledby={`${headingId}-activity`}>
         <h2 id={`${headingId}-activity`} className="contact-section-heading">

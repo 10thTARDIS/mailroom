@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:contacts
 stability: stable
-revision: 1
+revision: 2
 ---
 # Contacts (`urn:mailroom:contacts`)
 
@@ -9,7 +9,7 @@ Contacts are created from the person's mail: every sender and recipient Mailroom
 sees becomes (part of) a contact, with the addresses it has been seen at, mail
 counts, and any correspondent encryption keys held. The person's own state on a
 contact is a small set of markers: whether it is saved, a name of their own,
-notes, VIP, and blocked. This capability reads contacts, edits those markers,
+notes, details such as phones and postal addresses, VIP, and blocked. This capability reads contacts, edits those markers,
 merges two contacts the person says are one (and separates them again), and
 ranks senders for the clean-up view (`SenderStats/*`).
 
@@ -20,6 +20,7 @@ Contacts cannot be created or destroyed by a client.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. |
 
 ## Capability object
 
@@ -31,7 +32,7 @@ No capability-specific properties.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:contacts": { "revision": 1, "stability": "stable" }
+"urn:mailroom:contacts": { "revision": 2, "stability": "stable" }
 ```
 
 ## Methods
@@ -171,7 +172,7 @@ Edits the person's own markers on a contact. Only update is available.
 | `accountId` | Id | no | |
 | `ifInState` | String | no | Mismatch is `stateMismatch`. |
 | `create` | Map | no | Every entry is refused (`forbidden`): contacts are created from mail; use `isSaved`. |
-| `update` | Map of Id to patch | no | Patch properties: `isSaved` (Boolean), `userName` (String or null; at most 200 characters), `notes` (String; at most 4000 characters), `isVip` (Boolean), `isBlocked` (Boolean), `blockDestination` (`"junk"` or `"trash"`). Any other property is `invalidProperties`. |
+| `update` | Map of Id to patch | no | Patch properties: `isSaved` (Boolean), `userName` (String or null; at most 200 characters), `notes` (String; at most 4000 characters), `details` (ContactDetail[], the whole list; see below), `isVip` (Boolean), `isBlocked` (Boolean), `blockDestination` (`"junk"` or `"trash"`). Any other property is `invalidProperties`. |
 | `destroy` | Id[] | no | Every id is refused (`forbidden`). |
 
 **Response**: `accountId`, `oldState`, `newState`, `created` (always empty),
@@ -188,7 +189,13 @@ Edits the person's own markers on a contact. Only update is available.
 | `forbidden` | On `create` or `destroy`. An API key setting `isVip`, `isBlocked` or `blockDestination`, or an app device doing so (a block decides whose mail is blocked; a VIP decides whose mail wakes the person; set these in a browser). `properties` names the property. |
 | `notFound` | The id does not parse or is not one of the person's contacts. |
 | `invalidPatch` | The patch is not an object. |
-| `invalidProperties` | A wrong type, an unsupported property, `blockDestination` not `junk` or `trash`, `userName` or `notes` too long, or `isVip` together with removing the contact from contacts in one change (`isVip`, `isSaved`). |
+| `invalidProperties` | A wrong type, an unsupported property, `blockDestination` not `junk` or `trash`, `userName` or `notes` too long, a detail that cannot be stored (the description says which and why), or `isVip` together with removing the contact from contacts in one change (`isVip`, `isSaved`). |
+
+**Setting `details`** replaces the whole list, in the order given; `[]` removes
+every detail. Send back the entries you read, changed as needed: an entry that
+carries its `id` is edited in place, and one without an `id` is new. An `id`
+the contact no longer has is refused, so read the contact again and retry. A
+property ContactDetail does not list is refused rather than dropped.
 
 **Who may call it**: a person; an API key with `contacts:write` (but not for
 `isVip`, `isBlocked`, `blockDestination`); an app device (same exclusion).
@@ -212,8 +219,9 @@ Example response:
 
 ### Contact/merge
 
-Merges contact `from` into contact `into`: the addresses and held keys of
-`from` move to `into`, and `from` is destroyed. Reversible with
+Merges contact `from` into contact `into`: the addresses, held keys and
+details of `from` move to `into`, and `from` is destroyed. Two details alike
+stay two. Reversible with
 `Contact/separate`.
 
 **Arguments**
@@ -235,6 +243,7 @@ Merges contact `from` into contact `into`: the addresses and held keys of
 | `destroyedId` | Id | `from`. |
 | `addressesMoved` | UnsignedInt | |
 | `keysMoved` | UnsignedInt | |
+| `detailsMoved` | UnsignedInt | Since revision 2. |
 | `keysCombined` | UnsignedInt | Held keys that were the same key on both contacts and became one. |
 
 **Errors**: `invalidArguments` (malformed id; `into` equals `from`),
@@ -259,7 +268,7 @@ Example response:
 ["Contact/merge", {
   "accountId": "01JEXAMPLEACCOUNT0000000000", "oldState": "s91", "newState": "s92",
   "id": "01JEXAMPLECONTACT0000000A", "destroyedId": "01JEXAMPLECONTACT0000000B",
-  "addressesMoved": 1, "keysMoved": 0, "keysCombined": 0
+  "addressesMoved": 1, "keysMoved": 0, "keysCombined": 0, "detailsMoved": 0
 }, "c1"]
 ```
 
@@ -287,6 +296,7 @@ contact they were merged from).
 | `created` | Id[] | The contacts created. |
 | `addressContacts` | Map of address id to contact id | Where each named address went. |
 | `keysMoved` | UnsignedInt | |
+| `detailsMoved` | UnsignedInt | Since revision 2. |
 | `restored` | Boolean | The separate took back every address of each merge the named addresses came in by, so those merges were undone on `id`: each field the merge wrote is back to its pre-merge value. A partial separate restores nothing and says `false`. |
 | `keptFields` | String[] | Fields a merge wrote that were changed after it, and were therefore kept (for example `displayName`, `userName`, `notes`, `isVip`, `isSaved`, `isBlocked`). Empty unless `restored`. |
 
@@ -311,7 +321,7 @@ Example response:
   "accountId": "01JEXAMPLEACCOUNT0000000000", "oldState": "s92", "newState": "s93",
   "id": "01JEXAMPLECONTACT0000000A", "created": ["01JEXAMPLECONTACT0000000B"],
   "addressContacts": { "01JEXAMPLEADDR000000000B": "01JEXAMPLECONTACT0000000B" },
-  "keysMoved": 0, "restored": true, "keptFields": []
+  "keysMoved": 0, "detailsMoved": 0, "restored": true, "keptFields": []
 }, "c1"]
 ```
 
@@ -429,6 +439,7 @@ Example response:
 | `name` | String | The name to show: the person's own `userName` when set, else `displayName`. |
 | `userName` | String or null | The person's own name for the contact. |
 | `notes` | String | The person's notes. |
+| `details` | ContactDetail[] | Phones, postal addresses and so on, in the person's order. Since revision 2. |
 | `isSaved` | Boolean | Listed on the Contacts page. Set by sending to the contact, by `isSaved` or by `isVip`. |
 | `savedAt` | UTCDate or null | |
 | `inboundCount` | UnsignedInt | Sightings other than the person's own sent mail (mail from them, or mail they were a co-recipient of). Statistics, not synced state. |
@@ -445,6 +456,16 @@ Example response:
 **ContactAddress**: `id` (Id, what `Contact/separate` names), `address`,
 `reachedMeAt` (String or null: the person's own address the correspondent
 reached them at, when known).
+
+**ContactDetail** (since revision 2; at most 100 on a contact):
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | Id | Leave it out for a new detail. |
+| `kind` | String | `phone`, `address`, `url`, `organization`, `title`, `birthday`, `nickname` or `note`. |
+| `label` | String | The person's label, such as `work`; may be empty. At most 60 characters. |
+| `value` | String | What to show. At most 1000 characters (4000 for a `note`). A `birthday` is `YYYY-MM-DD`, or `--MM-DD` when the year is not known. A `url` starts with `https://` or `http://`. For an `address` the server makes it from `address` and ignores what is sent. |
+| `address` | PostalAddress or null | For the kind `address` only: `poBox`, `extended`, `street`, `locality`, `region`, `postalCode` and `country`, each a String. |
 
 **ContactKeySummary**: `fingerprint` (String), `kind` (see Vocabularies),
 `source` (String), `refused` (Boolean: the person chose to keep an older key

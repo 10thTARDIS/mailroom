@@ -57,6 +57,7 @@ var appTables = []string{
 	"contact_key_pins",
 	"contact_key_events",
 	"contact_merges",
+	"contact_details",
 	"writeback_intents", "ingest_failures", "junk_evidence", "jobs",
 	"submissions", "outbound_ledger", "dsn_events", "mdn_events", "account_sync_status",
 	"triage_scores", "feedback_events", "ml_models", "rules", "label_suggestions",
@@ -503,6 +504,9 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.contact_addresses (id, user_id, contact_id, address, reached_me_at)
 	      VALUES ($1, $2, $3, 'friend@example.com', $4)`,
 		NewULID().String(), u.ID, contactID, tag+"@example.com")
+	exec(`INSERT INTO app.contact_details (id, user_id, contact_id, kind, label, value, position)
+	      VALUES ($1, $2, $3, 'phone', 'home', '+1 555 0100', 0)`,
+		NewULID().String(), u.ID, contactID)
 	contactKeyID := NewULID().String()
 	exec(`INSERT INTO app.contact_keys (id, user_id, contact_id, kind, fingerprint,
 	        public_key, source)

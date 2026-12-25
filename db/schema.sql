@@ -2567,6 +2567,39 @@ CREATE POLICY contact_merges_isolation ON app.contact_merges
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 
+-- Contact details (migration 00121, #338, ADR-066): phones, postal addresses,
+-- links, birthday. Part of the Contact object, so a write rides with the
+-- contact's own change row; a merge moves them and records their home.
+CREATE TABLE app.contact_details (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  contact_id    app.ulid NOT NULL REFERENCES app.contacts(id) ON DELETE CASCADE,
+  kind          text NOT NULL CHECK (kind IN ('phone', 'address', 'url', 'organization',
+                                              'title', 'birthday', 'nickname', 'note')),
+  label         text NOT NULL DEFAULT '',
+  -- what is shown; for an address, its parts on one line.
+  value         text NOT NULL,
+  -- an address's seven parts in vCard ADR order (PO box, extended, street,
+  -- locality, region, postal code, country); NULL for every other kind.
+  parts         text[],
+  position      int NOT NULL,
+  -- the home contact this detail was merged in from (now a tombstone), as on
+  -- contact_addresses; NULL while it is in its home contact.
+  merged_from_contact app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT contact_details_label_length CHECK (char_length(label) <= 60),
+  CONSTRAINT contact_details_value_length CHECK (char_length(value) BETWEEN 1 AND 4000),
+  CONSTRAINT contact_details_parts CHECK ((kind = 'address') = (parts IS NOT NULL)
+                                          AND (parts IS NULL OR cardinality(parts) = 7))
+);
+CREATE INDEX contact_details_by_contact ON app.contact_details (user_id, contact_id, position);
+ALTER TABLE app.contact_details ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_details FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_details_isolation ON app.contact_details
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
 -- Trust on first use for encryption (migration 00068, #47, ADR-038): the
 -- fingerprint actually encrypted to for each address. A later send whose
 -- resolved key differs is refused until the user confirms the change.
@@ -5501,6 +5534,7 @@ GRANT SELECT, INSERT ON app.pgp_decrypt_audit TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_key_pins TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_key_events TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_merges TO mailroom_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_details TO mailroom_app;
 
 -- Mail-provider OAuth (#52, migration 00078). Grants change state and rotate;
 -- flows are written once and consumed by DELETE, never edited — no UPDATE.

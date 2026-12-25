@@ -1276,6 +1276,10 @@ export interface ContactKey {
  * to say. */
 export interface Contact {
   id: Id;
+  /** Phones, postal addresses and so on, in the user's order (#338). Set as a
+   * whole list. Absent from a server before revision 2 of
+   * `urn:mailroom:contacts`, which cannot store them. */
+  details?: ContactDetail[];
   displayName: string;
   addresses: ContactAddress[];
   keys?: ContactKey[];
@@ -1314,6 +1318,40 @@ export interface Contact {
   lastMailAt?: string | null;
 }
 
+/** The kinds of contact detail (#338, ADR-066). */
+export type ContactDetailKind =
+  | "phone"
+  | "address"
+  | "url"
+  | "organization"
+  | "title"
+  | "birthday"
+  | "nickname"
+  | "note";
+
+/** One detail of a contact. */
+export interface ContactDetail {
+  id: Id;
+  kind: ContactDetailKind;
+  /** The user's label, such as "work"; "" when none. At most 60 characters. */
+  label: string;
+  /** What to show. A birthday is `YYYY-MM-DD`, or `--MM-DD` without the year;
+   * an address's value is made by the server from `address`. */
+  value: string;
+  /** The parts of a postal address; null for every other kind. */
+  address: PostalAddress | null;
+}
+
+export interface PostalAddress {
+  poBox: string;
+  extended: string;
+  street: string;
+  locality: string;
+  region: string;
+  postalCode: string;
+  country: string;
+}
+
 /** `Contact/merge` (#816, ADR-041 §4): `from` becomes a tombstone and is
  * reported destroyed; `id` is `into`. */
 export interface ContactMergeResult {
@@ -1322,6 +1360,8 @@ export interface ContactMergeResult {
   addressesMoved: number;
   keysMoved: number;
   keysCombined: number;
+  /** Absent from a server before contacts revision 2. */
+  detailsMoved?: number;
   oldState?: string;
   newState?: string;
 }
@@ -1333,6 +1373,8 @@ export interface ContactSeparateResult {
   created: Id[];
   addressContacts: Record<Id, Id>;
   keysMoved?: number;
+  /** Absent from a server before contacts revision 2. */
+  detailsMoved?: number;
   /** #834: every address of each merge the separated addresses came in by
    * was taken back, so those merges were undone on `id`. False for a partial
    * separate (nothing on `id` changed back). Absent from an older server. */

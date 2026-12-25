@@ -20,7 +20,8 @@ import (
 //
 // Contact/set (#59, #816) is deliberately NARROW: it updates the user's own
 // state on an existing contact — isVip, isBlocked, blockDestination, isSaved,
-// userName (the user's own name for them) and notes — and nothing else.
+// userName (the user's own name for them), notes and details (#338) — and
+// nothing else.
 // Contacts are still created only by ingest (and by Contact/separate) and
 // never destroyed by a client; the learned displayName or an address in a
 // patch is refused by name. Contact/merge and Contact/separate (#816,
@@ -91,6 +92,7 @@ func contactObject(c store.Contact, keys []store.ContactKey, props map[string]bo
 		"name":             c.DisplayedName(),
 		"userName":         userName,
 		"notes":            c.Notes,
+		"details":          contactDetailObjects(c.Details),
 		"isSaved":          c.SavedAt != nil,
 		"savedAt":          jmapDatePtr(c.SavedAt),
 		"inboundCount":     inbound,
@@ -478,9 +480,15 @@ func updateContactMarkers(ctx context.Context, tx *store.UserTx, id string, raw 
 				return &SetError{Type: setInvalidProps, Description: "notes must be a string", Properties: []string{key}}
 			}
 			p.Notes = &s
+		case "details":
+			list, serr := parseContactDetails(val)
+			if serr != nil {
+				return serr
+			}
+			p.Details = &list
 		default:
 			return &SetError{Type: setInvalidProps,
-				Description: "only isVip, isBlocked, blockDestination, isSaved, userName and notes can be set on a contact",
+				Description: "only isVip, isBlocked, blockDestination, isSaved, userName, notes and details can be set on a contact",
 				Properties:  []string{key}}
 		}
 	}
@@ -494,6 +502,8 @@ func updateContactMarkers(ctx context.Context, tx *store.UserTx, id string, raw 
 			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"userName"}}
 		case errors.Is(err, store.ErrContactNotesTooLong):
 			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"notes"}}
+		case errors.Is(err, store.ErrContactDetailInvalid):
+			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"details"}}
 		case errors.Is(err, store.ErrContactSaveConflict):
 			return &SetError{Type: setInvalidProps, Description: err.Error(), Properties: []string{"isVip", "isSaved"}}
 		}
