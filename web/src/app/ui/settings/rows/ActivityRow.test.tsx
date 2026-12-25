@@ -280,7 +280,7 @@ describe("the filters", () => {
     expect(calls[0]!.sources).toBeUndefined();
     await act_toggle(/Decryptions/);
     await act_toggle(/Deletes/);
-    expect(calls.at(-1)!.sources).toEqual(["ai_tool", "session", "bulk", "address_book"]);
+    expect(calls.at(-1)!.sources).toEqual(["ai_tool", "session", "bulk", "unsubscribe", "address_book"]);
   });
 
   it("starts again from the first page when a filter changes (no stale cursor)", async () => {
@@ -314,7 +314,7 @@ describe("the filters", () => {
     expect(calls.length).toBe(before);
     expect(text()).toContain("The first date is after the last date");
     await change(dates[0]!, "");
-    for (const l of [/AI tools/, /Decryptions/, /Deletes/, /Sign-ins/, /Bulk changes/, /Address books/]) await act_toggle(l);
+    for (const l of [/AI tools/, /Decryptions/, /Deletes/, /Sign-ins/, /Bulk changes/, /Unsubscribe requests/, /Address books/]) await act_toggle(l);
     expect(text()).toContain("Choose at least one kind of activity to show.");
   });
 
@@ -366,6 +366,21 @@ describe("the model", () => {
     expect(entryWords({ ...e, keyName: "" }).name).toBe("Unnamed address book");
     expect(entryLink(e)).toEqual({ route: { page: "contacts", id: "C1" }, label: "Open contact" });
     expect(entryLink({ ...e, object: { type: "Contact", id: "C1", exists: false } })).toBeNull();
+  });
+
+  it("words a one-click unsubscribe with its sender, host and outcome", () => {
+    const e = entry({ id: "unsubscribe:1", kind: "unsubscribe", source: "unsubscribe", outcome: "accepted", keyName: "news@example.net", method: "u.example.net" });
+    expect(entryWords(e)).toEqual({
+      template: "You unsubscribed from {name}. u.example.net accepted the request.",
+      name: "news@example.net",
+      tone: "plain",
+    });
+    for (const [outcome, words] of [["refused", "refused the request"], ["unreachable", "didn't answer"], ["pending", "no answer from u.example.net"]] as const) {
+      const w = entryWords({ ...e, outcome });
+      expect(w.template).toContain(words);
+      expect(w.template).toMatch(/^You tried to/);
+      expect(w.tone).toBe("warn");
+    }
   });
 
   it("words an app device entry (ADR-061) for each event, warning on reuse, replay and refusal", () => {

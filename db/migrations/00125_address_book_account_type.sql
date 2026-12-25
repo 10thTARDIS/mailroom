@@ -2,7 +2,7 @@
 --
 -- ADDRESS BOOK ACCOUNTS ARE JMAP-VISIBLE (#339, ADR-066): a user connects,
 -- renames and disconnects them through AddressBookAccount/*, so their changes
--- need a type of their own in the change log. 'AddressBook' (00122) is one
+-- need a type of their own in the change log. 'AddressBook' (00123) is one
 -- collection in such an account.
 --
 -- EXPAND-ONLY (ADR-008): one new object type.

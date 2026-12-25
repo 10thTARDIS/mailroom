@@ -296,6 +296,11 @@ var plan = map[string]Entry{
 	"learned_sender_events": {Dropped, "",
 		"the sender addresses behind Activity entries for Forget and trust; the Activity record itself is not exported"},
 
+	// One-click unsubscribe requests (migration 00121). DROPPED, like the other
+	// Activity records: what the user asked for here, not their mail.
+	"unsubscribe_requests": {Dropped, "",
+		"the record of one-click unsubscribe requests behind Activity; the Activity record itself is not exported"},
+
 	// Stored-area readiness (ADR-049, migration 00086). DROPPED: whether THIS
 	// instance's stored area column is complete for the user; an import writes
 	// messages through the triggers and the flag is earned by `area-index`.
