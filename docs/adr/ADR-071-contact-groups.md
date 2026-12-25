@@ -1,6 +1,6 @@
 # ADR-071: Contact groups: one list by name, synced where it came from
 
-- **Status:** Proposed (2026-12-25). Sections 3, 4 and 7 wait for the maintainer (Q162–Q164).
+- **Status:** Accepted (2026-12-25; Q162–Q164 answered as proposed).
 - **Issue:** #342 (parent #6)
 - **Builds on:** ADR-066 (cards, edits as intents, what goes out), ADR-041 (merge by tombstone).
 
@@ -39,7 +39,7 @@ Three harms, worst first:
 
 ### 3. What goes out (Q162)
 
-**Proposed: a group syncs where it came from. A group made in Mailroom stays in Mailroom until the user adds it to an address book.** That is ADR-066 section 5's rule, applied to groups.
+**A group syncs where it came from. A group made in Mailroom stays in Mailroom until the user adds it to an address book.** That is ADR-066 section 5's rule, applied to groups.
 
 - Adding or removing a member edits the group's places in the address books where that contact has a card. A member without a card there is in the group in Mailroom only, and the group says how many those are. Nobody gets a card because of a group.
 - Edits are intents on one membership ("add this UID", "remove this category"), with `If-Match` and a fresh read, as for details. Both sides adding different members keeps both.
@@ -48,7 +48,7 @@ Three harms, worst first:
 
 ### 4. Deleting (Q163)
 
-**Proposed: deleting a group asks first, says how many people are in it, and deletes the group from its address books too.** The people and their cards stay. Deleted on the server, a group that has no other place goes from Mailroom. The group card is kept for 30 days and can be put back like any other card.
+**Deleting a group asks first, says how many people are in it, and deletes the group from its address books too.** The people and their cards stay. Deleted on the server, a group that has no other place goes from Mailroom. The group card is kept for 30 days and can be put back like any other card.
 
 ### 5. Addressing mail
 
@@ -64,7 +64,7 @@ Three harms, worst first:
 
 ### 7. Search (Q164)
 
-**Proposed: not in 2.3.** `from:group:family` would be useful, and it needs the group's addresses resolved at query time, saved searches that change when the group does, and a rule for a group that is gone. That is a change of the search language, and gets its own issue.
+**Not in 2.3.** `from:group:family` would be useful, and it needs the group's addresses resolved at query time, saved searches that change when the group does, and a rule for a group that is gone. That is a change of the search language, and has its own issue (#523).
 
 ## Alternatives considered
 
