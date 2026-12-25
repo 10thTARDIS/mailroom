@@ -91,6 +91,21 @@ func (s *syncRun) deleted(ctx context.Context, d store.CardDeletion, reason stri
 				d.Contact = had.Contact // a merge may have moved it
 				s.r.Sent++
 			}
+		} else if had, found, err := tx.LockCard(ctx, d.Card); err != nil {
+			return err
+		} else if found && had.State == store.CardGroup {
+			// It is still there, so the group is too.
+			card, err := s.open(had)
+			if err != nil {
+				return err
+			}
+			ch, err := s.version(had, card, card)
+			if err != nil {
+				return err
+			}
+			if err := tx.ChangeGroupCard(ctx, ch); err != nil {
+				return err
+			}
 		}
 		return tx.EndNewCard(ctx, d.NewCardRequest, reason)
 	})

@@ -39,12 +39,15 @@ func (c *Connector) ApplyLostEdit(ctx context.Context, st *store.Store, userID, 
 			if err := tx.DropLostEdit(ctx, id); err != nil {
 				return err
 			}
+			if e.Group != nil {
+				return cantApply(tx.UpdateContactGroup(ctx, e.Group.ID, store.ContactGroupPatch{AddTo: &e.Book}))
+			}
 			if e.Card != (ulid.ULID{}) {
 				return cantApply(tx.PutBackCard(ctx, e.Card))
 			}
 			return cantApply(tx.AddToAddressBook(ctx, e.Book, *e.Contact, e.Addresses))
 		}
-		if e.Delete {
+		if e.Delete && e.Group == nil {
 			if err := tx.DropLostEdit(ctx, id); err != nil {
 				return err
 			}
@@ -60,7 +63,7 @@ func (c *Connector) ApplyLostEdit(ctx context.Context, st *store.Store, userID, 
 		if err != nil {
 			return err
 		}
-		if !found || card.Contact == nil {
+		if !found || card.Contact == nil && card.State != store.CardGroup {
 			return ErrCantApply
 		}
 		waiting, err := tx.CardEdits(ctx, card)
@@ -76,6 +79,9 @@ func (c *Connector) ApplyLostEdit(ctx context.Context, st *store.Store, userID, 
 		}
 		if !e.CanApply {
 			return ErrCantApply
+		}
+		if e.Group != nil {
+			return tx.ApplyGroupEditAgain(ctx, card, e)
 		}
 		there, err := openCard(master, userID, card)
 		if err != nil {
@@ -179,7 +185,8 @@ func valueAt(list []store.ContactDetail, want store.EditedDetail) int {
 
 // cantApply is ErrCantApply for whatever keeps a contact out of a book.
 func cantApply(err error) error {
-	for _, e := range []error{store.ErrCantAddToBook, store.ErrInBook, store.ErrCantDeleteCard, store.ErrCantPutBack, store.ErrNothingToAdd, store.ErrContactAddressNotFound, store.ErrContactNotFound} {
+	for _, e := range []error{store.ErrCantAddToBook, store.ErrInBook, store.ErrCantDeleteCard, store.ErrCantPutBack, store.ErrNothingToAdd, store.ErrContactAddressNotFound, store.ErrContactNotFound,
+		store.ErrNoContactGroup, store.ErrContactGroupInBook} {
 		if errors.Is(err, e) {
 			return ErrCantApply
 		}

@@ -32,6 +32,9 @@ type LostEdit struct {
 	// Add: the contact was to be added to the book, with these Addresses, or a
 	// deleted Card put back. Nothing is in Lost.
 	Add bool
+	// Group: with Add, the group that was to have a card there; else the card is a
+	// group's own.
+	Group *LostGroup
 	// Delete: the card was to be deleted. Nothing is in Lost.
 	Delete    bool
 	Addresses []string
@@ -39,16 +42,25 @@ type LostEdit struct {
 	CanApply bool
 }
 
+// LostGroup names the group a lost edit is about.
+type LostGroup struct {
+	ID   ulid.ULID // zero unless with Add
+	Name string    // "" when it is gone
+}
+
 const lostEdits = `
 	SELECT i.id, i.book_id, COALESCE(i.card_id::text, ''), i.contact_id, i.op = 'create', i.op = 'delete', COALESCE(i.dead_reason, ''), i.applied_at, i.payload,
+	       COALESCE(g.name, ''), COALESCE(c.state, '') = 'group',
 	       CASE WHEN i.op = 'create' AND i.card_id IS NOT NULL THEN c.state = 'removed'
+	            WHEN i.payload ? 'group' AND i.op = 'create' THEN g.id IS NOT NULL
 	            WHEN i.op = 'create' THEN i.contact_id IS NOT NULL AND NOT EXISTS (
 	                 SELECT 1 FROM app.address_book_cards o WHERE o.user_id = i.user_id AND o.book_id = i.book_id AND o.contact_id = i.contact_id)
-	            ELSE c.state = 'linked' AND c.contact_id IS NOT NULL AND (i.op = 'delete' OR NOT c.read_only) END
+	            ELSE (c.state = 'linked' AND c.contact_id IS NOT NULL OR c.state = 'group') AND (i.op = 'delete' OR NOT c.read_only) END
 	         AND b.sync_enabled AND NOT b.read_only
 	         AND COALESCE(i.dead_reason, '') <> '` + EditCantHold + `'
 	  FROM app.contact_intents i
 	  LEFT JOIN app.address_book_cards c ON c.user_id = i.user_id AND c.id = i.card_id
+	  LEFT JOIN app.contact_groups g ON g.user_id = i.user_id AND g.id = CASE WHEN i.op = 'create' THEN i.payload->>'group' END
 	  JOIN app.address_books b ON b.user_id = i.user_id AND b.id = i.book_id
 	 WHERE i.user_id = $1 AND i.state = 'dead' `
 
@@ -56,7 +68,9 @@ func (tx *UserTx) scanLostEdit(r interface{ Scan(...any) error }) (e LostEdit, e
 	var id, book, card string
 	var contact *string
 	var payload []byte
-	if err = r.Scan(&id, &book, &card, &contact, &e.Add, &e.Delete, &e.Reason, &e.At, &payload, &e.CanApply); err != nil {
+	var group string
+	var ofGroup bool
+	if err = r.Scan(&id, &book, &card, &contact, &e.Add, &e.Delete, &e.Reason, &e.At, &payload, &group, &ofGroup, &e.CanApply); err != nil {
 		return e, err
 	}
 	e.CanApply = e.CanApply && !tx.writebackDisabled
@@ -77,11 +91,28 @@ func (tx *UserTx) scanLostEdit(r interface{ Scan(...any) error }) (e LostEdit, e
 	}
 	if e.Add {
 		var p newCardPayload
-		err = json.Unmarshal(payload, &p)
+		if err = json.Unmarshal(payload, &p); err != nil {
+			return e, err
+		}
 		e.Addresses = p.Addresses
+		if p.Group != "" {
+			e.Group = &LostGroup{Name: group}
+			e.Group.ID, err = ulid.Parse(p.Group)
+		}
 		return e, err
 	}
-	return e, json.Unmarshal(payload, &e.Lost)
+	if err = json.Unmarshal(payload, &e.Lost); err != nil {
+		return e, err
+	}
+	switch g := e.Lost.Group; {
+	case g != nil:
+		e.Group = &LostGroup{Name: g.Name}
+	case ofGroup && e.Lost.Name != nil:
+		e.Group = &LostGroup{Name: e.Lost.Name.Was}
+	case ofGroup:
+		e.Group = &LostGroup{}
+	}
+	return e, nil
 }
 
 // LostEdits returns the newest lost edits, of one contact or of all, and how many
@@ -148,6 +179,7 @@ func (tx *UserTx) ApplyEditAgain(ctx context.Context, c StoredCard, patch Contac
 		if fields.Empty() {
 			return nil
 		}
-		return tx.insertCardEdit(ctx, c.Book.String(), c.ID.String(), c.Contact.String(), fields)
+		who := c.Contact.String()
+		return tx.insertCardEdit(ctx, c.Book.String(), c.ID.String(), &who, fields)
 	})
 }

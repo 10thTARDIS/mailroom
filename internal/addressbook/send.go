@@ -3,6 +3,7 @@
 package addressbook
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -65,12 +66,14 @@ func (s *syncRun) sendCard(ctx context.Context, id ulid.ULID) error {
 		if edits, err = tx.CardEdits(ctx, had); err != nil {
 			return err
 		}
-		if had.Contact == nil {
+		if had.Contact == nil && had.State != store.CardGroup {
 			return end(ctx, tx, edits, store.EditDeletedThere)
 		}
-		old, err = s.open(had)
+		if old, err = s.open(had); err == nil && had.State == store.CardGroup {
+			ownName(old.Name, edits)
+		}
 		return err
-	}); err != nil || len(edits) == 0 || had.Contact == nil {
+	}); err != nil || len(edits) == 0 || had.Contact == nil && had.State != store.CardGroup {
 		return err
 	}
 
@@ -144,7 +147,7 @@ func (s *syncRun) sent(ctx context.Context, id ulid.ULID, c carddav.Card, edits 
 	now := Read(c)
 	return s.locked(ctx, func(tx *store.UserTx) error {
 		had, found, err := tx.LockCard(ctx, id)
-		if err != nil || !found || had.Contact == nil {
+		if err != nil || !found || had.Contact == nil && had.State != store.CardGroup {
 			return err
 		}
 		waiting, err := tx.CardEdits(ctx, had)
@@ -166,9 +169,15 @@ func (s *syncRun) sent(ctx context.Context, id ulid.ULID, c carddav.Card, edits 
 			// the server's won.
 			old.Name = done.name
 		}
-		if now.Unreadable != "" || now.Person.IsGroup {
+		switch {
+		case now.Unreadable != "" || now.Person.IsGroup != (had.State == store.CardGroup):
 			err = tx.KeepUnreadableCard(ctx, id, now.ETag)
-		} else {
+		case now.Person.IsGroup:
+			var ch store.CardChange
+			if ch, err = s.version(had, old, now); err == nil {
+				err = tx.ChangeGroupCard(ctx, ch)
+			}
+		default:
 			added := slices.DeleteFunc(done.added, func(d store.EditedDetail) bool {
 				return !slices.ContainsFunc(now.Details, func(n store.ContactDetail) bool { return n.Kind == d.Kind && n.Value == d.Value })
 			})
@@ -225,6 +234,17 @@ func nameChain(stored string, edits []store.CardEdit) *chain[string] {
 		}
 	}
 	return out
+}
+
+// ownName makes the first new name of a group's card a change of the name the card
+// has. Two address books can write one group's name in two ways.
+func ownName(stored string, edits []store.CardEdit) {
+	for _, e := range edits {
+		if e.Fields.Name != nil {
+			e.Fields.Name.Was = stored
+			return
+		}
+	}
 }
 
 func sameEdited(a, b *store.EditedDetail) bool {
@@ -315,14 +335,68 @@ func mergeEdits(raw []byte, stored string, edits []store.CardEdit, at time.Time)
 			out.added = append(out.added, *c.now)
 		}
 	}
-	if name == nil && len(changes) == 0 {
-		return out, nil
+	if name != nil || len(changes) > 0 {
+		if out.raw, err = card.Edit(name, changes, at); err != nil {
+			return out, err
+		}
+		out.changed = true
 	}
-	if out.raw, err = card.Edit(name, changes, at); err != nil {
-		return out, err
+	return out, mergeGroups(&out, edits, at)
+}
+
+// mergeGroups makes the edits of groups to out. Each is about one membership, so
+// what was changed there meanwhile stays.
+func mergeGroups(out *merged, edits []store.CardEdit, at time.Time) error {
+	card, err := vcard.Parse(out.raw)
+	if err != nil {
+		return err
 	}
-	out.changed = true
-	return out, nil
+	edit, key := card.EditCategories, vcard.GroupKey
+	if card.Person().IsGroup {
+		edit, key = card.EditMembers, vcard.MemberKey
+	}
+	want := map[string]*string{} // nil: out
+	var order []string
+	put := func(vals []string, in bool) {
+		for _, v := range vals {
+			k := key(v)
+			if _, ok := want[k]; !ok {
+				order = append(order, k)
+			}
+			if want[k] = nil; in {
+				want[k] = &v
+			}
+		}
+	}
+	for _, e := range edits {
+		if g := e.Fields.Group; g != nil {
+			put(g.Remove, false)
+			put(g.Add, true)
+		}
+	}
+	if len(order) == 0 {
+		return nil
+	}
+	var add, remove []string
+	for _, k := range order {
+		if v := want[k]; v != nil {
+			add = append(add, *v)
+		} else {
+			remove = append(remove, k)
+		}
+	}
+	raw, err := edit(add, remove, at)
+	if err != nil {
+		for i, e := range edits {
+			if e.Fields.Group != nil {
+				out.reasons[i], out.lost[i].Group = store.EditCantHold, e.Fields.Group
+			}
+		}
+		return nil
+	}
+	out.changed = out.changed || !bytes.Equal(raw, out.raw)
+	out.raw = raw
+	return nil
 }
 
 // detailChange is what a run of edits of one detail does to the card: nil when it

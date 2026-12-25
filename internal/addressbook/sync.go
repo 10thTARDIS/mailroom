@@ -370,6 +370,10 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 			if now.Unreadable != "" {
 				return tx.KeepUnreadableCard(ctx, id, c.ETag)
 			}
+			if edits, err := tx.CardEdits(ctx, had); err != nil || len(edits) > 0 {
+				s.unsure = true // as for a person's card, below
+				return err
+			}
 			ch, err := s.version(had, old, now)
 			if err != nil {
 				return err

@@ -67,6 +67,8 @@ type GroupPlace struct {
 	ByCategory bool
 	// Unknown is how many in a group's card are nobody Mailroom has.
 	Unknown int
+	// Pending: it is on its way there.
+	Pending bool
 }
 
 // groupPlaceMembers are the people in groups by what is in address books, with
@@ -95,7 +97,7 @@ const groupMembers = `
 
 // groupPlaces are the address books that keep groups.
 const groupPlaces = `
-	SELECT p.group_id, k.book_id, p.by_category, COALESCE(sum(n.unknown), 0)::int AS unknown
+	SELECT p.group_id, k.book_id, p.by_category, COALESCE(sum(n.unknown), 0)::int AS unknown, false AS pending
 	  FROM app.contact_group_places p
 	  JOIN app.address_book_cards k ON k.user_id = p.user_id AND k.id = p.card_id
 	  LEFT JOIN LATERAL (
@@ -104,13 +106,16 @@ const groupPlaces = `
 	          AND NOT EXISTS (SELECT 1 FROM app.address_book_cards o WHERE o.user_id = p.user_id AND o.book_id = k.book_id
 	                             AND o.member_key = u.uid AND o.state = 'linked' AND o.contact_id IS NOT NULL)) n ON true
 	 WHERE p.user_id = $1
-	 GROUP BY p.group_id, k.book_id, p.by_category`
+	 GROUP BY p.group_id, k.book_id, p.by_category
+	UNION ALL
+	SELECT (i.payload->>'group')::app.ulid, i.book_id, false, 0, true FROM app.contact_intents i
+	 WHERE i.user_id = $1 AND i.op = 'create' AND i.state IN ('pending', 'inflight') AND i.payload ? 'group'`
 
 // ContactGroups returns the user's groups by name.
 func (tx *UserTx) ContactGroups(ctx context.Context) ([]ContactGroup, error) {
 	rows, err := tx.tx.Query(ctx, `
 		WITH m AS (SELECT group_id, array_agg(contact_id::text ORDER BY contact_id::text) AS ids FROM (`+groupMembers+`) x GROUP BY group_id),
-		     p AS (SELECT group_id, jsonb_agg(jsonb_build_object('Book', book_id, 'ByCategory', by_category, 'Unknown', unknown)
+		     p AS (SELECT group_id, jsonb_agg(jsonb_build_object('Book', book_id, 'ByCategory', by_category, 'Unknown', unknown, 'Pending', pending)
 		                                      ORDER BY book_id::text, by_category) AS places FROM (`+groupPlaces+`) y GROUP BY group_id)
 		SELECT g.id, g.name, m.ids, COALESCE(p.places, '[]')
 		  FROM app.contact_groups g LEFT JOIN m ON m.group_id = g.id LEFT JOIN p ON p.group_id = g.id
@@ -178,19 +183,13 @@ func (tx *UserTx) setCardGroups(ctx context.Context, card ulid.ULID, g CardGroup
 			return err
 		}
 	}
-	ids := make([]string, len(keys))
-	for i := range ids {
-		ids[i] = NewULID().String()
+	if err := tx.ensureGroups(ctx, names); err != nil {
+		return err
 	}
 	for _, q := range []struct {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO app.contact_groups (id, user_id, name, name_key)
-		  SELECT id, $1::app.ulid, name, key FROM unnest($2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS n(id, name, key, i)
-		   WHERE NOT EXISTS (SELECT 1 FROM app.contact_groups g WHERE g.user_id = $1 AND g.name_key = n.key)
-		   ORDER BY i LIMIT GREATEST($5 - (SELECT count(*) FROM app.contact_groups WHERE user_id = $1), 0)`,
-			[]any{uid, ids, names, keys, MaxContactGroups}},
 		{`DELETE FROM app.contact_group_places p USING app.contact_groups g
 		   WHERE p.user_id = $1 AND p.card_id = $2 AND g.user_id = $1 AND g.id = p.group_id
 		     AND (p.by_category = $4 OR NOT g.name_key = ANY(COALESCE($3::text[], '{}')))`,
@@ -208,6 +207,21 @@ func (tx *UserTx) setCardGroups(ctx context.Context, card ulid.ULID, g CardGroup
 		}
 	}
 	return nil
+}
+
+// ensureGroups makes the groups of these names that there are not, up to
+// MaxContactGroups in all. The caller has lockGroups.
+func (tx *UserTx) ensureGroups(ctx context.Context, names []string) error {
+	ids := make([]string, len(names))
+	for i := range ids {
+		ids[i] = NewULID().String()
+	}
+	return tx.groupExec(ctx, "make contact groups", `
+		INSERT INTO app.contact_groups (id, user_id, name, name_key)
+		SELECT id, $1::app.ulid, name, key FROM unnest($2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS n(id, name, key, i)
+		 WHERE NOT EXISTS (SELECT 1 FROM app.contact_groups g WHERE g.user_id = $1 AND g.name_key = n.key)
+		 ORDER BY i LIMIT GREATEST($5 - (SELECT count(*) FROM app.contact_groups WHERE user_id = $1), 0)`,
+		ids, names, groupKeys(names), MaxContactGroups)
 }
 
 // renameWithCard gives the group that only this card keeps the card's new name.
@@ -340,7 +354,7 @@ func (tx *UserTx) settleGroups(ctx context.Context) error {
 	}
 	moved, err := changed(`
 		WITH m AS (SELECT group_id, string_agg(contact_id::text, ',' ORDER BY contact_id::text) AS s FROM (` + groupMembers + `) x GROUP BY group_id),
-		     p AS (SELECT group_id, string_agg(concat_ws(' ', book_id, by_category, unknown), ',' ORDER BY book_id::text, by_category) AS s
+		     p AS (SELECT group_id, string_agg(concat_ws(' ', book_id, by_category, unknown, pending), ',' ORDER BY book_id::text, by_category) AS s
 		             FROM (` + groupPlaces + `) y GROUP BY group_id),
 		     now AS (SELECT g.id, md5(jsonb_build_array(g.name, m.s, p.s)::text) AS shown
 		               FROM app.contact_groups g LEFT JOIN m ON m.group_id = g.id LEFT JOIN p ON p.group_id = g.id WHERE g.user_id = $1)

@@ -90,10 +90,13 @@ type NewCardRequest struct {
 	Addresses []string
 	// Card is a deleted card to put back as it was, or nil.
 	Card *ulid.ULID
+	// Group is a group that is to have a card of its own there, or nil.
+	Group *ulid.ULID
 }
 
 type newCardPayload struct {
 	Addresses []string `json:"addresses"`
+	Group     string   `json:"group,omitempty"`
 }
 
 // AddToAddressBook queues a new card for the contact, with these of its addresses.
@@ -177,9 +180,18 @@ func scanNewCardRequest(r pgx.Row) (n NewCardRequest, err error) {
 		n.Contact = &c
 	}
 	var p newCardPayload
-	err = json.Unmarshal(payload, &p)
+	if err = json.Unmarshal(payload, &p); err != nil {
+		return n, err
+	}
 	n.Addresses = p.Addresses
-	return n, err
+	if p.Group != "" {
+		g, err := ulid.Parse(p.Group)
+		if err != nil {
+			return n, err
+		}
+		n.Group = &g
+	}
+	return n, nil
 }
 
 // NewCardRequests are the contacts on their way to a book, oldest first.
@@ -234,6 +246,9 @@ func (tx *UserTx) EndNewCard(ctx context.Context, n NewCardRequest, reason strin
 		if err := tx.FinishCardEdit(ctx, n.ID, reason, CardFields{}); err != nil {
 			return err
 		}
+		if n.Group != nil {
+			tx.noteGroups()
+		}
 		if n.Contact == nil {
 			return nil
 		}
@@ -255,7 +270,8 @@ func (tx *UserTx) CatchUpCard(ctx context.Context, book, card ulid.ULID, sentNam
 	if f.Empty() {
 		return nil
 	}
-	return tx.insertCardEdit(ctx, book.String(), card.String(), now.ID.String(), f)
+	who := now.ID.String()
+	return tx.insertCardEdit(ctx, book.String(), card.String(), &who, f)
 }
 
 // ErrCantDeleteCard: the card is gone, is on its way out, or can't be written to.
