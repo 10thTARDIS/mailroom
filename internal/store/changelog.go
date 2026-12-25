@@ -20,9 +20,12 @@ const (
 	ObjectIdentity        ObjectType = "Identity"
 	ObjectEmailSubmission ObjectType = "EmailSubmission"
 	ObjectContact         ObjectType = "Contact"
-	ObjectLabel           ObjectType = "Label"
-	ObjectRule            ObjectType = "Rule"
-	ObjectKey             ObjectType = "Key"
+	// ObjectAddressBook is one address book on another server (#338, ADR-066,
+	// app.address_books). The app.object_type enum carries it as of migration 00122.
+	ObjectAddressBook ObjectType = "AddressBook"
+	ObjectLabel       ObjectType = "Label"
+	ObjectRule        ObjectType = "Rule"
+	ObjectKey         ObjectType = "Key"
 	// ObjectAccount is the user's mail account (app.accounts). It became a
 	// JMAP-visible object with in-UI account management (mailroom#98/#45): the
 	// urn:mailroom:accounts extension's Account/set appends its change_log rows.

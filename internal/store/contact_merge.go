@@ -15,14 +15,14 @@ import (
 
 // MERGE AND SEPARATE (#816, ADR-041 §4).
 //
-// Merge moves every address, key and detail of `from` into `into`, combines the user's
+// Merge moves every address, key, detail and address book card of `from` into `into`, combines the user's
 // state by fixed rules, and leaves `from` behind as a TOMBSTONE
 // (contacts.merged_into = into): hidden from every read, reported destroyed,
 // and still holding its own pre-merge state. Each moved row records its home
 // (merged_from_contact, set only when NULL so a merge of a merge keeps the
 // original home). Separate moves addresses back out into a NEW contact made
-// from their home tombstone's state; a home's keys and details go with the
-// last of its addresses. Each merge also writes a record of what it borrowed
+// from their home tombstone's state; a home's keys, details and cards go
+// with the last of its addresses. Each merge also writes a record of what it borrowed
 // (app.contact_merges, #834), and a separate that takes back every address a
 // merge moved undoes it (contact_merge_record.go).
 //
@@ -248,6 +248,10 @@ func (tx *UserTx) MergeContacts(ctx context.Context, into, from ulid.ULID) (Cont
 		res.Keys = int(tag.RowsAffected())
 
 		if res.Details, err = tx.moveDetailsForMerge(ctx, into, from); err != nil {
+			return err
+		}
+
+		if err := tx.moveCardsForMerge(ctx, into, from); err != nil {
 			return err
 		}
 
@@ -554,6 +558,9 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs 
 						return err
 					}
 					res.Details += n
+					if err := tx.moveCardsForSeparate(ctx, id, h, newState.id); err != nil {
+						return err
+					}
 					if _, err := tx.tx.Exec(ctx, `
 						UPDATE app.contact_merges SET into_contact = $3
 						 WHERE user_id = $1 AND into_contact = $2`,

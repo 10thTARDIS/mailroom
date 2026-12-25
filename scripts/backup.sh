@@ -11,7 +11,8 @@
 #     never decrypts anything.
 #   * The wrapped key store — in Mailroom 0.5 this lives INSIDE Postgres
 #     (app.accounts.credentials_ct, app.user_keys.private_key_ct,
-#     app.api_keys.api_key_ct), so the dump carries it. There is no separate
+#     app.api_keys.api_key_ct, and the address book password and
+#     cards in app.address_book_*), so the dump carries it. There is no separate
 #     on-disk key store to copy. The manifest records that fact so a future
 #     release that splits keys out cannot quietly leave them behind.
 #
@@ -597,7 +598,7 @@ cat > "$PAYLOAD/manifest.json" <<MANIFEST
   },
   "wrapped_key_store": {
     "location": "inside postgres.dump",
-    "columns": ["app.accounts.credentials_ct", "app.user_keys.private_key_ct", "app.api_keys.api_key_ct"]
+    "columns": ["app.accounts.credentials_ct", "app.user_keys.private_key_ct", "app.api_keys.api_key_ct", "app.address_book_accounts.credentials_ct", "app.address_book_cards.raw_ct"]
   },
   "search_index": {
     "included": false,
