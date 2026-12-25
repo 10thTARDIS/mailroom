@@ -21,10 +21,10 @@ const (
 	ObjectEmailSubmission ObjectType = "EmailSubmission"
 	ObjectContact         ObjectType = "Contact"
 	// ObjectAddressBook is one address book on another server (#338, ADR-066,
-	// app.address_books). The app.object_type enum carries it as of migration 00122.
+	// app.address_books). The app.object_type enum carries it as of migration 00123.
 	ObjectAddressBook ObjectType = "AddressBook"
 	// ObjectAddressBookAccount is a server the user signs in to for contacts
-	// (#339, app.address_book_accounts), as of migration 00124.
+	// (#339, app.address_book_accounts), as of migration 00125.
 	ObjectAddressBookAccount ObjectType = "AddressBookAccount"
 	ObjectLabel              ObjectType = "Label"
 	ObjectRule               ObjectType = "Rule"

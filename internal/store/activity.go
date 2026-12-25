@@ -37,6 +37,8 @@ const (
 	ActivitySourceBulk       = "bulk"
 	// ActivitySourceAddressBook: edits of a contact that did not reach its card.
 	ActivitySourceAddressBook = "address_book"
+	// ActivitySourceUnsubscribe: one-click unsubscribe requests (ADR-070).
+	ActivitySourceUnsubscribe = "unsubscribe"
 
 	ActivityKindAITool     = "ai_tool"
 	ActivityKindAIKey      = "ai_key"
@@ -64,6 +66,10 @@ const (
 	// book card (contact_lost.go). reason is why, key_name the address book's
 	// name. What was edited is not here.
 	ActivityKindLostEdit = "lost_edit"
+	// ActivityKindUnsubscribe: a one-click unsubscribe request, read from
+	// app.unsubscribe_requests. outcome is its outcome, key_name the sender,
+	// method the host it went to.
+	ActivityKindUnsubscribe = "unsubscribe"
 
 	// The audit_log vocabulary of a rule bulk apply (ADR-053, gap 1).
 	RuleApplyObjectType = "Rule"
@@ -74,7 +80,8 @@ const (
 // ActivitySources is the closed list a filter may name, in display order.
 var ActivitySources = []string{
 	ActivitySourceAITool, ActivitySourceDecryption, ActivitySourcePurge,
-	ActivitySourceSession, ActivitySourceBulk, ActivitySourceAddressBook,
+	ActivitySourceSession, ActivitySourceBulk, ActivitySourceUnsubscribe,
+	ActivitySourceAddressBook,
 }
 
 // Activity page bounds: Limit is 1..ActivityMaxLimit.
@@ -115,6 +122,17 @@ var kindSource = map[string]string{
 	ActivityKindLearnedSender: ActivitySourceBulk,
 	ActivityKindAppDevice:     ActivitySourceSession,
 	ActivityKindLostEdit:      ActivitySourceAddressBook,
+	ActivityKindUnsubscribe:   ActivitySourceUnsubscribe,
+}
+
+// ActivityKinds is every kind the store can return, sorted.
+func ActivityKinds() []string {
+	kinds := make([]string, 0, len(kindSource))
+	for k := range kindSource {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+	return kinds
 }
 
 // ActivitySourceOf is the filter group of a kind ("" for an unknown kind).
@@ -391,6 +409,16 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		  WHERE i.user_id = $1 AND i.state = 'dead'` +
 			b.timeCond(f, kind, "i.applied_at", "i.id", false) + `
 		  ORDER BY i.applied_at DESC, i.id DESC LIMIT ` + n + `)`
+	case ActivityKindUnsubscribe:
+		return `(SELECT q.created_at AS at, 'unsubscribe' AS kind, q.id::text AS id, q.outcome::text AS outcome,
+			q.sender::text AS key_name, q.host::text AS method, NULL::text AS reason,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			'Email'::text AS object_type, q.message_id::text AS object_id,
+			EXISTS (SELECT 1 FROM app.messages m WHERE m.user_id = $1 AND m.id = q.message_id) AS object_exists
+		   FROM app.unsubscribe_requests q
+		  WHERE q.user_id = $1` +
+			b.timeCond(f, kind, "q.created_at", "q.id", false) + `
+		  ORDER BY q.created_at DESC, q.id DESC LIMIT ` + n + `)`
 	case ActivityKindRuleApply:
 		return `(SELECT a.created_at AS at, 'rule_apply' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
 			r.name::text AS key_name, NULL::text AS method, NULL::text AS reason,
@@ -534,8 +562,9 @@ func (tx *UserTx) activityCovers(ctx context.Context, kinds []string) (map[strin
 		ActivityKindDecryption: `SELECT min(decrypted_at) FROM app.pgp_decrypt_audit WHERE user_id = $1`,
 		ActivityKindPurge: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = 'Email' AND a.action = '` + PurgeAction + `'`,
-		ActivityKindSignIn:  `SELECT min(created_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser'`,
-		ActivityKindSignOut: `SELECT min(revoked_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser' AND revoked_at IS NOT NULL AND revoked_reason <> 'replaced'`,
+		ActivityKindUnsubscribe: `SELECT min(created_at) FROM app.unsubscribe_requests WHERE user_id = $1`,
+		ActivityKindSignIn:      `SELECT min(created_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser'`,
+		ActivityKindSignOut:     `SELECT min(revoked_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser' AND revoked_at IS NOT NULL AND revoked_reason <> 'replaced'`,
 		ActivityKindPlacement: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + backfillObjectType + `'`,
 		ActivityKindRuleApply: `SELECT min(a.created_at) FROM app.audit_log a

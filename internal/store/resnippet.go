@@ -204,11 +204,12 @@ func (tx *UserTx) MessageAuthRefByID(ctx context.Context, id ulid.ULID) (Message
 	var r MessageAuthRef
 	err := tx.tx.QueryRow(ctx, `
 		SELECT id, content_hash, COALESCE(from_address::text, ''), auth_fail,
-		       local_mailbox_id IS NOT NULL, received_at
+		       local_mailbox_id IS NOT NULL, received_at,
+		       `+providerDatedExpr("app.messages")+`
 		  FROM app.messages
 		 WHERE user_id = $1 AND id = $2`,
 		tx.userID.String(), id.String()).Scan(
-		&r.ID, &r.ContentHash, &r.FromAddress, &r.StoredAuthFail, &r.LocallyAuthored, &r.ReceivedAt)
+		&r.ID, &r.ContentHash, &r.FromAddress, &r.StoredAuthFail, &r.LocallyAuthored, &r.ReceivedAt, &r.ProviderDated)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return MessageAuthRef{}, ErrMessageNotFound

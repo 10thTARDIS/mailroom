@@ -124,10 +124,9 @@ const (
 	capComposeSnippets = "urn:mailroom:composesnippets"
 	// capUnsubscribe is unsubscribe detection (#58, matrix §6): the `unsubscribe`
 	// property on Email, which is List-Unsubscribe (RFC 2369) parsed into an https
-	// link and a mailto. Read-only, and SURFACING ONLY — nothing here sends an
-	// unsubscribe, and RFC 8058 one-click is deliberately not implemented, because a
-	// server-side POST to a URL out of a message would be this project's first
-	// outbound fetch on behalf of a message (docs/hostile-content.md §2.3).
+	// link and a mailto, and one-click unsubscribe (RFC 8058, ADR-070):
+	// Unsubscribe/check and Unsubscribe/send. The property is read-only and sends
+	// nothing; Unsubscribe/send makes one request, for a person who confirmed.
 	//
 	// Its own capability rather than a corner of capMail, because RFC 8621 defines no
 	// such property and naming it separately keeps the mail capability honestly
@@ -142,10 +141,7 @@ const (
 	// it. The safety of the value does not rest on the capability at all — it rests on
 	// parseListUnsubscribe having refused everything it could not vouch for.
 	//
-	// This URN in fact gates NO METHOD AT ALL — there is no Unsubscribe/* method,
-	// because nothing here sends one — so it is purely a conformance signal. It is
-	// listed as such, and that listing is asserted, in capability.go's
-	// capabilitiesGatingNoMethod (Forgejo #310).
+	// It does gate the two methods.
 	capUnsubscribe = "urn:mailroom:unsubscribe"
 	// capSenderAuth is what the reading pane can say about a SENDER (#55, #397,
 	// matrix §2). Two read-only properties on Email, and they answer different
@@ -188,7 +184,7 @@ const (
 	// mailbox) and display-name impersonation (wrong every time, because
 	// it measures ESP delegation). See internal/senderwarn.
 	//
-	// Like capUnsubscribe and capSearch this URN gates NO METHOD AT ALL — there is
+	// Like capSearch this URN gates NO METHOD AT ALL — there is
 	// no SenderAuth/* method, because there is nothing to call — so it is purely a
 	// conformance signal, listed and asserted as such in capability.go's
 	// capabilitiesGatingNoMethod.
@@ -489,6 +485,9 @@ type API struct {
 	// keyFetcher looks up recipients' keys over WKD for RecipientKey/lookup
 	// (#47, ADR-038). Nil means only stored keys are consulted.
 	keyFetcher KeyFetcher
+	// oneClick sends one-click unsubscribe requests (ADR-070). Nil means every
+	// message answers "unavailable".
+	oneClick *oneClick
 	// custody is the crypto process's key verbs for own-key management (#796,
 	// user_key_manage.go). Nil means those methods answer
 	// keyManagementUnavailable.
@@ -819,6 +818,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"ApiKey/set":                    a.apiKeySet,
 		"ApiKey/getEvents":              a.apiKeyGetEvents,
 		"Activity/list":                 a.activityList,
+		"Unsubscribe/check":             a.unsubscribeCheck,
+		"Unsubscribe/send":              a.unsubscribeSend,
 		"Email/linkFindings":            a.emailLinkFindings,
 		"OAuthClient/get":               a.oauthClientGet,
 		"OAuthClient/set":               a.oauthClientSet,
