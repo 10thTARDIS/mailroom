@@ -127,6 +127,11 @@ func Clean(ctx context.Context, who string, raw []byte) (out []byte, err error) 
 	case bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")):
 		config = func() (image.Config, error) { return png.DecodeConfig(r()) }
 		decode = func() (image.Image, error) { return png.Decode(r()) }
+		// The bits a color, from the header and not from the color model: a gray
+		// picture with a transparent shade is decoded as one with colors.
+		if len(raw) > 24 && raw[24] == 16 {
+			most = maxHeavy
+		}
 	case bytes.HasPrefix(raw, []byte("GIF87a")), bytes.HasPrefix(raw, []byte("GIF89a")):
 		config = func() (image.Config, error) { return gif.DecodeConfig(r()) }
 		decode = func() (image.Image, error) { return gif.Decode(r()) } // the first frame
@@ -136,9 +141,6 @@ func Clean(ctx context.Context, who string, raw []byte) (out []byte, err error) 
 	c, err := config()
 	if err != nil || c.Width <= 0 || c.Height <= 0 {
 		return nil, ErrNotPhoto
-	}
-	if c.ColorModel == color.NRGBA64Model || c.ColorModel == color.RGBA64Model {
-		most = maxHeavy
 	}
 	if max(c.Width, c.Height) > maxSide || int64(c.Width)*int64(c.Height) > most {
 		return nil, ErrTooLarge

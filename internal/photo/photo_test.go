@@ -166,9 +166,9 @@ func TestCleanTurnsUprightAndKeepsNoMetadata(t *testing.T) {
 }
 
 // bomb is a PNG of a few bytes that says it is w by h.
-func bomb(w, h uint32) []byte { return bombOf(w, h, 8) }
+func bomb(w, h uint32) []byte { return bombOf(w, h, 8, 6) }
 
-func bombOf(w, h uint32, depth byte) []byte {
+func bombOf(w, h uint32, depth, kind byte) []byte {
 	out := []byte("\x89PNG\r\n\x1a\n")
 	chunk := func(kind string, data []byte) {
 		out = binary.BigEndian.AppendUint32(out, uint32(len(data))) //nolint:gosec // small
@@ -177,7 +177,7 @@ func bombOf(w, h uint32, depth byte) []byte {
 		out = binary.BigEndian.AppendUint32(out, crc32.ChecksumIEEE(body))
 	}
 	head := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(nil, w), h)
-	chunk("IHDR", append(head, depth, 6, 0, 0, 0))
+	chunk("IHDR", append(head, depth, kind, 0, 0, 0))
 	chunk("IDAT", nil)
 	return out
 }
@@ -199,7 +199,8 @@ func TestCleanRefuses(t *testing.T) {
 		"a line bomb":    {bomb(1, 1<<31-1), ErrTooLarge},
 		"one long row":   {bomb(24_000_000, 1), ErrTooLarge},
 		"a long column":  {bomb(1, maxSide+1), ErrTooLarge},
-		"16 bits":        {bombOf(4000, 3001, 16), ErrTooLarge},
+		"16 bits":        {bombOf(4000, 3001, 16, 6), ErrTooLarge},
+		"16 bits, gray":  {bombOf(4000, 3001, 16, 0), ErrTooLarge},
 		"no size":        {bomb(0, 5), ErrNotPhoto},
 	} {
 		if out, err := Clean(t.Context(), "ada", c.raw); !errors.Is(err, c.want) || out != nil {
@@ -275,7 +276,7 @@ func TestCleanBoundsTheWork(t *testing.T) {
 	if _, err := Clean(t.Context(), "ada", progressive(500, 2)); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("a large progressive picture: %v", err)
 	}
-	if _, err := Clean(t.Context(), "ada", bombOf(4000, 3000, 16)); !errors.Is(err, ErrNotPhoto) {
+	if _, err := Clean(t.Context(), "ada", bombOf(4000, 3000, 16, 6)); !errors.Is(err, ErrNotPhoto) {
 		t.Errorf("16 bits at the limit: %v", err)
 	}
 	// Nobody waits for their turn after the caller has gone.
