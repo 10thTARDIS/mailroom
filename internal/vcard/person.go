@@ -160,7 +160,9 @@ func phone(p Property) string {
 	num, params, _ := strings.Cut(num, ";")
 	for _, q := range strings.Split(params, ";") {
 		if ext := cutScheme(q, "ext="); ext != q && ext != "" {
-			num += " ext. " + ext
+			// Only the first: a URI has one (RFC 3966), and adding up every one a
+			// hostile card repeats would take time in the square of its size.
+			return num + " ext. " + ext
 		}
 	}
 	return num

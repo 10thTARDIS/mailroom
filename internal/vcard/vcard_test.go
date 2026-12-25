@@ -139,6 +139,7 @@ func TestParseIsLinear(t *testing.T) {
 		"parameters":       "TEL" + fill(";TYPE=a") + ":1",
 		"parameter values": "TEL;TYPE=" + fill("a,") + ":1",
 		"quotes":           "TEL;A=" + fill(`"`) + ":1",
+		"extensions":       "TEL;VALUE=uri:tel:1" + fill(";ext=a"),
 		"nicknames":        "NICKNAME:" + fill("a,"),
 		"spaces in a name": "N:" + fill("a "),
 		"long lines":       fill("X-A;TYPE=" + strings.Repeat("b,", 200) + ":1\r\n"),
