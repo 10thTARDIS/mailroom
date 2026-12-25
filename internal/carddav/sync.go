@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 const (
@@ -21,11 +22,19 @@ const (
 	maxPages = 500
 	// cardsPerRequest keeps an answer of ordinary cards well under maxResponse.
 	cardsPerRequest = 50
+	// The count of cards bounds a listing's memory only while each is small, and
+	// a server names them: these are far over any real one.
+	maxHref  = 2000
+	maxETag  = 1000
+	maxToken = 4000
+	// changesTimeout bounds a server that answers every page slowly.
+	changesTimeout = 10 * time.Minute
 )
 
 var (
 	// ErrTooManyCards: the book is over the limit. Nothing of it is returned.
 	ErrTooManyCards = fmt.Errorf("carddav: the address book has more than %d cards", MaxCards)
+	errOverlong     = fmt.Errorf("%w: an address, ETag or token that is far too long", ErrResponse)
 	// errCardMissing: the server left a card out of its answer, or sent it empty.
 	errCardMissing = fmt.Errorf("%w: a card with nothing in it", ErrResponse)
 )
@@ -58,6 +67,8 @@ type Changes struct {
 // named in Gone or missing from a complete listing is only a candidate for
 // deletion: Card has the last word (ADR-066 §4).
 func (c *Client) Changes(ctx context.Context, book, token string) (Changes, error) {
+	ctx, cancel := context.WithTimeout(ctx, changesTimeout)
+	defer cancel()
 	u, err := c.address(book)
 	if err != nil {
 		return Changes{}, err
@@ -108,6 +119,9 @@ func (c *Client) collect(ctx context.Context, u *url.URL, token string) (Changes
 			return Changes{}, err
 		}
 		next := strings.TrimSpace(ms.SyncToken)
+		if len(next) > maxToken {
+			return Changes{}, errOverlong
+		}
 		if !found.cut {
 			return found.changes(next, token == ""), nil
 		}
@@ -171,14 +185,17 @@ func (l *listing) add(ms *multistatus, book *url.URL) error {
 		}
 		// Any other status is a card that is there and could not be described: it
 		// is listed without an ETag, so it is asked for by itself.
-		key := u.String()
+		key, etag := u.String(), strings.TrimSpace(p.ETag)
+		if len(key) > maxHref || len(etag) > maxETag {
+			return errOverlong
+		}
 		if _, ok := l.cards[key]; !ok {
 			if len(l.order) == MaxCards {
 				return ErrTooManyCards
 			}
 			l.order = append(l.order, key)
 		}
-		l.cards[key] = listed{etag: strings.TrimSpace(p.ETag), gone: isGone(status)}
+		l.cards[key] = listed{etag: etag, gone: isGone(status)}
 	}
 	return nil
 }
