@@ -122,6 +122,9 @@ type rlsUser struct {
 	BookLogin                           string
 	// AddressBookCardID is a card of it that waits for the user's answer (#340).
 	AddressBookCardID ulid.ULID
+	// ContactGroupID is a group with that name and ContactID in it (#342).
+	ContactGroupID   ulid.ULID
+	ContactGroupName string
 }
 
 // identifiers is every id/atom that is B's and must NEVER surface in A's
@@ -140,6 +143,7 @@ func (u rlsUser) identifiers() []string {
 		u.SetupRunID.String(), u.SetupLabelID.String(),
 		u.OOFSubject, u.SFValue,
 		u.AddressBookAccountID.String(), u.AddressBookID.String(), u.BookLogin, u.AddressBookCardID.String(),
+		u.ContactGroupID.String(), u.ContactGroupName,
 	}
 }
 
@@ -418,6 +422,12 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	      VALUES ($1, $2, $3, 'https://dav.example.com/q.vcf', $4, $5, 'ask')`,
 		cardID.String(), f.UserID.String(), bookID.String(), cardCT, addressbook.CardSchemeV1.String())
 
+	groupID, groupName := store.NewULID(), "Group "+tag
+	exec(`INSERT INTO app.contact_groups (id, user_id, name, name_key, made_here, shown) VALUES ($1, $2, $3, lower($3), true, 'x')`,
+		groupID.String(), f.UserID.String(), groupName)
+	exec(`INSERT INTO app.contact_group_members (user_id, group_id, contact_id) VALUES ($1, $2, $3)`,
+		f.UserID.String(), groupID.String(), contactID.String())
+
 	return rlsUser{apiFixture: f, IdentityID: idID, SFValue: sfValue, SubmissionID: subID, RuleID: ruleID,
 		OOFSubject:    oofSubject,
 		RemoteAllowID: allowID, RemoteAllowValue: allowValue,
@@ -429,7 +439,8 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 		AreaID: areaID, ClientPrefWebID: clientPrefID,
 		UserKeyID: userKeyID, UserKeyFingerprint: userKeyFingerprint,
 		SetupRunID: setupRunID, SetupLabelID: setupLabelID,
-		AddressBookAccountID: bookAccountID, AddressBookID: bookID, BookLogin: bookLogin, AddressBookCardID: cardID}
+		AddressBookAccountID: bookAccountID, AddressBookID: bookID, BookLogin: bookLogin, AddressBookCardID: cardID,
+		ContactGroupID: groupID, ContactGroupName: groupName}
 }
 
 // TestRLSCrossUserEveryMethod is the suite. It first re-checks the forcing
@@ -1061,6 +1072,72 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		args["contactIds"] = []string{a.ContactID.String()}
 		if res, mErr = invokeAs(t, h, "AddressBook/answer", b.UserID, args); mErr == nil || mErr.Type != errStateMismatch {
 			t.Errorf("AddressBook/answer by B: %v, %+v", res, mErr)
+		}
+	},
+	"ContactGroup/get":     probeGetFindsNothing("ContactGroup/get", "ids", func(b rlsUser) string { return b.ContactGroupID.String() }),
+	"ContactGroup/changes": probeChangesNoLeak("ContactGroup/changes"),
+	"ContactGroup/query": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, f := range []map[string]any{nil, {"hasMember": b.ContactID.String()}} {
+			res, mErr := invokeAs(t, h, "ContactGroup/query", a.UserID, map[string]any{"filter": f})
+			if mErr != nil {
+				t.Fatalf("ContactGroup/query: %+v", mErr)
+			}
+			assertNoBLeak(t, "ContactGroup/query", res, b)
+		}
+		res, mErr := invokeAs(t, h, "ContactGroup/query", b.UserID, map[string]any{"filter": map[string]any{"hasMember": b.ContactID.String()}})
+		if mErr != nil || len(asArr(res["ids"])) != 1 {
+			t.Errorf("ContactGroup/query by B: %v, %+v", res, mErr)
+		}
+	},
+	"ContactGroup/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		set := func(who ulid.ULID, args map[string]any) map[string]any {
+			t.Helper()
+			res, mErr := invokeAs(t, h, "ContactGroup/set", who, args)
+			if mErr != nil {
+				t.Fatalf("ContactGroup/set: %+v", mErr)
+			}
+			return res
+		}
+		id := b.ContactGroupID.String()
+		res := set(a.UserID, map[string]any{"update": map[string]any{id: map[string]any{"name": "A's now"}}, "destroy": []string{id}})
+		assertSetRefused(t, "ContactGroup/set", res, id)
+		if !mapHasKey(res, "notDestroyed", id) {
+			t.Errorf("destroying B's group: %v", res)
+		}
+		// B's contact can't be put in A's group.
+		mine := a.ContactGroupID.String()
+		assertSetRefused(t, "ContactGroup/set of B's contact",
+			set(a.UserID, map[string]any{"update": map[string]any{mine: map[string]any{"memberIds/" + b.ContactID.String(): true}}}), mine)
+		// A name only B uses is free for A.
+		res = set(a.UserID, map[string]any{"create": map[string]any{"n": map[string]any{"name": b.ContactGroupName}}})
+		made, _ := res["created"].(map[string]any)["n"].(map[string]any)
+		if made == nil {
+			t.Fatalf("a name of B's: %v", res)
+		}
+		set(a.UserID, map[string]any{"destroy": []any{made["id"]}})
+		var name string
+		superScan(t, h, &name, `SELECT name FROM app.contact_groups WHERE id = $1`, id)
+		if name != b.ContactGroupName {
+			t.Errorf("B's group is called %q", name)
+		}
+	},
+	"AddressBook/addGroup": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, u := range []rlsUser{a, b} {
+			setBookSync(t, h, u, true)
+			defer setBookSync(t, h, u, false)
+		}
+		add := func(who, book, group ulid.ULID) *MethodError {
+			_, mErr := invokeAs(t, h, "AddressBook/addGroup", who, map[string]any{"addressBookId": book.String(), "contactGroupId": group.String()})
+			return mErr
+		}
+		if mErr := add(a.UserID, b.AddressBookID, a.ContactGroupID); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/addGroup to B's address book: %+v", mErr)
+		}
+		if mErr := add(a.UserID, a.AddressBookID, b.ContactGroupID); mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("AddressBook/addGroup of B's group: %+v", mErr)
+		}
+		if mErr := add(b.UserID, b.AddressBookID, b.ContactGroupID); mErr != nil {
+			t.Errorf("AddressBook/addGroup by B: %+v", mErr)
 		}
 	},
 	"AddressBook/addContact": func(t *testing.T, h *rlsHarness, a, b rlsUser) {

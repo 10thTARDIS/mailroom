@@ -421,6 +421,7 @@ func (tx *UserTx) FinishAddressBookSync(ctx context.Context, book ulid.ULID, tok
 // that can't be shown. The contact and the stored card stay as they are: that
 // version is the last one that says which name and addresses came from the card.
 func (tx *UserTx) KeepUnreadableCard(ctx context.Context, id ulid.ULID, etag string) error {
+	tx.noteGroups()
 	if !utf8.ValidString(etag) {
 		etag = ""
 	}

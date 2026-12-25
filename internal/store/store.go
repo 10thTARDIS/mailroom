@@ -165,7 +165,7 @@ func (s *Store) UserTx(ctx context.Context, userID ulid.ULID, fn func(tx *UserTx
 		}
 		// The Mailbox count rows go in the SAME transaction as the mutations that
 		// noted them (the load-bearing invariant), and only when fn succeeded.
-		if err := utx.settleGroups(ctx); err != nil {
+		if err := utx.SettleGroups(ctx); err != nil {
 			return err
 		}
 		return utx.flushMailboxCounts(ctx)

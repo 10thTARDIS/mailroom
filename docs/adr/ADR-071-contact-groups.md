@@ -57,7 +57,7 @@ Where the user takes a card or an address book out of Mailroom and keeps the con
 
 - Compose offers groups next to contacts. Choosing one **puts its members in the field at once**, one chip each, where the user can remove any of them. Nothing about the group is stored in the draft, and nothing is expanded at send time (harm 1).
 - Members without an address are left out, and the field says who.
-- One with several addresses gets the one with the most recent mail, else the first.
+- One with several addresses gets the one with the most mail, as when the contact is chosen alone.
 - An address that is in To, Cc or Bcc already is not added again.
 - Above 20 people in To or Cc, compose suggests Bcc once, since every member would see the others' addresses.
 

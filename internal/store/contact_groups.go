@@ -18,7 +18,7 @@ import (
 // CONTACT GROUPS (#342, ADR-071). What is stored is where a group is kept and what
 // was read there; who is in it follows from that when it is asked for. So linking,
 // merging or deleting a card has no list of members to bring in line. It has to
-// call noteGroups, and settleGroups then tells the clients what came of it, once
+// call noteGroups, and SettleGroups then tells the clients what came of it, once
 // for each transaction.
 //
 // LOCKS: whoever writes here holds the user's Contact change counter (lockGroups).
@@ -57,7 +57,9 @@ type ContactGroup struct {
 	ID      ulid.ULID
 	Name    string
 	Members []ulid.ULID
-	Places  []GroupPlace
+	// OnlyHere are the members that no address book has in it.
+	OnlyHere []ulid.ULID
+	Places   []GroupPlace
 }
 
 // GroupPlace is an address book that keeps a group.
@@ -67,6 +69,10 @@ type GroupPlace struct {
 	ByCategory bool
 	// Unknown is how many in a group's card are nobody Mailroom has.
 	Unknown int
+	// ReadOnly: what Mailroom has of it there can't be changed.
+	ReadOnly bool
+	// Pending: it is on its way there.
+	Pending bool
 }
 
 // groupPlaceMembers are the people in groups by what is in address books, with
@@ -85,34 +91,41 @@ const groupPlaceMembers = `
 	 WHERE p.user_id = $1 AND NOT p.by_category AND k.contact_id IS NOT NULL`
 
 // groupMembers are the people in groups, each once. One who was merged into
-// another is that one.
+// another is that one. placed: an address book says so.
 const groupMembers = `
-	SELECT group_id, contact_id FROM (` + groupPlaceMembers + `) here
-	UNION
-	SELECT m.group_id, COALESCE(c.merged_into, c.id)
-	  FROM app.contact_group_members m JOIN app.contacts c ON c.user_id = m.user_id AND c.id = m.contact_id
-	 WHERE m.user_id = $1`
+	SELECT group_id, contact_id, bool_or(placed) AS placed FROM (
+	       SELECT group_id, contact_id, true AS placed FROM (` + groupPlaceMembers + `) here
+	       UNION ALL
+	       SELECT m.group_id, COALESCE(c.merged_into, c.id), false
+	         FROM app.contact_group_members m JOIN app.contacts c ON c.user_id = m.user_id AND c.id = m.contact_id
+	        WHERE m.user_id = $1) either
+	 GROUP BY group_id, contact_id`
 
 // groupPlaces are the address books that keep groups.
 const groupPlaces = `
-	SELECT p.group_id, k.book_id, p.by_category, COALESCE(sum(n.unknown), 0)::int AS unknown
+	SELECT p.group_id, k.book_id, p.by_category, COALESCE(sum(n.unknown), 0)::int AS unknown, false AS pending, bool_or(k.read_only OR b.read_only) AS read_only
 	  FROM app.contact_group_places p
 	  JOIN app.address_book_cards k ON k.user_id = p.user_id AND k.id = p.card_id
+	  JOIN app.address_books b ON b.user_id = k.user_id AND b.id = k.book_id
 	  LEFT JOIN LATERAL (
 	       SELECT count(*) AS unknown FROM app.contact_group_uids u
 	        WHERE NOT p.by_category AND u.user_id = p.user_id AND u.card_id = p.card_id
 	          AND NOT EXISTS (SELECT 1 FROM app.address_book_cards o WHERE o.user_id = p.user_id AND o.book_id = k.book_id
 	                             AND o.member_key = u.uid AND o.state = 'linked' AND o.contact_id IS NOT NULL)) n ON true
 	 WHERE p.user_id = $1
-	 GROUP BY p.group_id, k.book_id, p.by_category`
+	 GROUP BY p.group_id, k.book_id, p.by_category
+	UNION ALL
+	SELECT (i.payload->>'group')::app.ulid, i.book_id, false, 0, true, false FROM app.contact_intents i
+	 WHERE i.user_id = $1 AND i.op = 'create' AND i.state IN ('pending', 'inflight') AND i.payload ? 'group'`
 
 // ContactGroups returns the user's groups by name.
 func (tx *UserTx) ContactGroups(ctx context.Context) ([]ContactGroup, error) {
 	rows, err := tx.tx.Query(ctx, `
-		WITH m AS (SELECT group_id, array_agg(contact_id::text ORDER BY contact_id::text) AS ids FROM (`+groupMembers+`) x GROUP BY group_id),
-		     p AS (SELECT group_id, jsonb_agg(jsonb_build_object('Book', book_id, 'ByCategory', by_category, 'Unknown', unknown)
+		WITH m AS (SELECT group_id, array_agg(contact_id::text ORDER BY contact_id::text) AS ids,
+		                   array_agg(contact_id::text ORDER BY contact_id::text) FILTER (WHERE NOT placed) AS here FROM (`+groupMembers+`) x GROUP BY group_id),
+		     p AS (SELECT group_id, jsonb_agg(jsonb_build_object('Book', book_id, 'ByCategory', by_category, 'Unknown', unknown, 'Pending', pending, 'ReadOnly', read_only)
 		                                      ORDER BY book_id::text, by_category) AS places FROM (`+groupPlaces+`) y GROUP BY group_id)
-		SELECT g.id, g.name, m.ids, COALESCE(p.places, '[]')
+		SELECT g.id, g.name, m.ids, m.here, COALESCE(p.places, '[]')
 		  FROM app.contact_groups g LEFT JOIN m ON m.group_id = g.id LEFT JOIN p ON p.group_id = g.id
 		 WHERE g.user_id = $1 ORDER BY g.name_key`, tx.userID.String())
 	if err != nil {
@@ -120,19 +133,21 @@ func (tx *UserTx) ContactGroups(ctx context.Context) ([]ContactGroup, error) {
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (g ContactGroup, err error) {
 		var id string
-		var members []string
-		if err = row.Scan(&id, &g.Name, &members, &g.Places); err != nil {
+		var members, here []string
+		if err = row.Scan(&id, &g.Name, &members, &here, &g.Places); err != nil {
 			return g, err
 		}
 		if g.ID, err = ulid.Parse(id); err != nil {
 			return g, err
 		}
-		for _, m := range members {
-			c, err := ulid.Parse(m)
-			if err != nil {
-				return g, err
+		for to, from := range map[*[]ulid.ULID][]string{&g.Members: members, &g.OnlyHere: here} {
+			for _, m := range from {
+				c, err := ulid.Parse(m)
+				if err != nil {
+					return g, err
+				}
+				*to = append(*to, c)
 			}
-			g.Members = append(g.Members, c)
 		}
 		return g, nil
 	})
@@ -178,19 +193,13 @@ func (tx *UserTx) setCardGroups(ctx context.Context, card ulid.ULID, g CardGroup
 			return err
 		}
 	}
-	ids := make([]string, len(keys))
-	for i := range ids {
-		ids[i] = NewULID().String()
+	if err := tx.ensureGroups(ctx, names); err != nil {
+		return err
 	}
 	for _, q := range []struct {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO app.contact_groups (id, user_id, name, name_key)
-		  SELECT id, $1::app.ulid, name, key FROM unnest($2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS n(id, name, key, i)
-		   WHERE NOT EXISTS (SELECT 1 FROM app.contact_groups g WHERE g.user_id = $1 AND g.name_key = n.key)
-		   ORDER BY i LIMIT GREATEST($5 - (SELECT count(*) FROM app.contact_groups WHERE user_id = $1), 0)`,
-			[]any{uid, ids, names, keys, MaxContactGroups}},
 		{`DELETE FROM app.contact_group_places p USING app.contact_groups g
 		   WHERE p.user_id = $1 AND p.card_id = $2 AND g.user_id = $1 AND g.id = p.group_id
 		     AND (p.by_category = $4 OR NOT g.name_key = ANY(COALESCE($3::text[], '{}')))`,
@@ -208,6 +217,21 @@ func (tx *UserTx) setCardGroups(ctx context.Context, card ulid.ULID, g CardGroup
 		}
 	}
 	return nil
+}
+
+// ensureGroups makes the groups of these names that there are not, up to
+// MaxContactGroups in all. The caller has lockGroups.
+func (tx *UserTx) ensureGroups(ctx context.Context, names []string) error {
+	ids := make([]string, len(names))
+	for i := range ids {
+		ids[i] = NewULID().String()
+	}
+	return tx.groupExec(ctx, "make contact groups", `
+		INSERT INTO app.contact_groups (id, user_id, name, name_key)
+		SELECT id, $1::app.ulid, name, key FROM unnest($2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS n(id, name, key, i)
+		 WHERE NOT EXISTS (SELECT 1 FROM app.contact_groups g WHERE g.user_id = $1 AND g.name_key = n.key)
+		 ORDER BY i LIMIT GREATEST($5 - (SELECT count(*) FROM app.contact_groups WHERE user_id = $1), 0)`,
+		ids, names, groupKeys(names), MaxContactGroups)
 }
 
 // renameWithCard gives the group that only this card keeps the card's new name.
@@ -307,10 +331,10 @@ func (tx *UserTx) moveGroupsForSeparate(ctx context.Context, home, to ulid.ULID)
 	return nil
 }
 
-// settleGroups drops the groups that are kept nowhere any more, and appends the
+// SettleGroups drops the groups that are kept nowhere any more, and appends the
 // ContactGroup change rows for what is different since the last time. Store.UserTx
 // calls it before commit; a caller that needs the new state calls it itself.
-func (tx *UserTx) settleGroups(ctx context.Context) error {
+func (tx *UserTx) SettleGroups(ctx context.Context) error {
 	if !tx.groupsNoted {
 		return nil
 	}
@@ -339,8 +363,8 @@ func (tx *UserTx) settleGroups(ctx context.Context) error {
 		return fmt.Errorf("store: read new contact groups: %w", err)
 	}
 	moved, err := changed(`
-		WITH m AS (SELECT group_id, string_agg(contact_id::text, ',' ORDER BY contact_id::text) AS s FROM (` + groupMembers + `) x GROUP BY group_id),
-		     p AS (SELECT group_id, string_agg(concat_ws(' ', book_id, by_category, unknown), ',' ORDER BY book_id::text, by_category) AS s
+		WITH m AS (SELECT group_id, string_agg(contact_id::text || CASE WHEN placed THEN '' ELSE '*' END, ',' ORDER BY contact_id::text) AS s FROM (` + groupMembers + `) x GROUP BY group_id),
+		     p AS (SELECT group_id, string_agg(concat_ws(' ', book_id, by_category, unknown, pending, read_only), ',' ORDER BY book_id::text, by_category) AS s
 		             FROM (` + groupPlaces + `) y GROUP BY group_id),
 		     now AS (SELECT g.id, md5(jsonb_build_array(g.name, m.s, p.s)::text) AS shown
 		               FROM app.contact_groups g LEFT JOIN m ON m.group_id = g.id LEFT JOIN p ON p.group_id = g.id WHERE g.user_id = $1)

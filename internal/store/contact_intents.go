@@ -66,10 +66,20 @@ func (e EditedDetail) Detail() ContactDetail {
 type CardFields struct {
 	Name    *NameEdit    `json:"name,omitempty"`
 	Details []DetailEdit `json:"details,omitempty"`
+	Group   *GroupEdit   `json:"group,omitempty"`
+}
+
+// GroupEdit is a change of the groups a person's card says they are in, by name, or
+// of the UIDs a group's own card lists.
+type GroupEdit struct {
+	// Name is the group's, for the user to tell it by.
+	Name   string   `json:"name"`
+	Add    []string `json:"add,omitempty"`
+	Remove []string `json:"remove,omitempty"`
 }
 
 // Empty reports whether nothing is in it.
-func (f CardFields) Empty() bool { return f.Name == nil && len(f.Details) == 0 }
+func (f CardFields) Empty() bool { return f.Name == nil && len(f.Details) == 0 && f.Group == nil }
 
 // CardEdit is one waiting edit of a card.
 type CardEdit struct {
@@ -114,6 +124,7 @@ func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *N
 	if len(cards) == 0 {
 		return nil
 	}
+	who := contact.String()
 	fields := map[string]*CardFields{}
 	for _, c := range cards {
 		fields[c.card] = &CardFields{Name: name}
@@ -134,7 +145,7 @@ func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *N
 	}
 	for _, c := range cards {
 		if f := fields[c.card]; c.card != except && !f.Empty() {
-			if err := tx.insertCardEdit(ctx, c.book, c.card, contact.String(), *f); err != nil {
+			if err := tx.insertCardEdit(ctx, c.book, c.card, &who, *f); err != nil {
 				return err
 			}
 		}
@@ -173,7 +184,7 @@ func detailEdits(before, after []ContactDetail) (out []detailEdit) {
 	return out
 }
 
-func (tx *UserTx) insertCardEdit(ctx context.Context, book, card, contact string, f CardFields) error {
+func (tx *UserTx) insertCardEdit(ctx context.Context, book, card string, contact *string, f CardFields) error {
 	payload, err := json.Marshal(f)
 	if err != nil {
 		return fmt.Errorf("store: encode a card edit: %w", err)
@@ -226,13 +237,17 @@ func (tx *UserTx) BooksWithNewEdits(ctx context.Context) (map[ulid.ULID]bool, er
 }
 
 // CardEdits are the waiting edits of a card, oldest first. It holds the card's
-// contact until the end of the transaction, so that none is added meanwhile. The
+// contact, or for a group's own card the groups, until the end of the transaction, so that none is added meanwhile. The
 // caller holds the card.
 func (tx *UserTx) CardEdits(ctx context.Context, c StoredCard) ([]CardEdit, error) {
 	if c.Contact != nil {
 		if _, err := tx.tx.Exec(ctx, `SELECT 1 FROM app.contacts WHERE user_id = $1 AND id = $2 FOR UPDATE`,
 			tx.userID.String(), c.Contact.String()); err != nil {
 			return nil, fmt.Errorf("store: lock a card's contact: %w", err)
+		}
+	} else if c.State == CardGroup {
+		if err := tx.lockGroups(ctx); err != nil {
+			return nil, err
 		}
 	}
 	rows, err := tx.tx.Query(ctx, `

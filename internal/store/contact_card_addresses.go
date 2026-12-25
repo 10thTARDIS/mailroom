@@ -88,7 +88,8 @@ func (tx *UserTx) QueueCardAddresses(ctx context.Context, c WritableCard, addres
 		f.Details = append(f.Details, DetailEdit{Now: &EditedDetail{Kind: DetailEmail, Value: a}})
 	}
 	return tx.inSavepoint(ctx, func() error {
-		if err := tx.insertCardEdit(ctx, c.Book.String(), c.ID.String(), c.Contact.String(), f); err != nil {
+		who := c.Contact.String()
+		if err := tx.insertCardEdit(ctx, c.Book.String(), c.ID.String(), &who, f); err != nil {
 			return err
 		}
 		_, err := tx.AppendChange(ctx, ObjectContact, *c.Contact, OpUpdated)

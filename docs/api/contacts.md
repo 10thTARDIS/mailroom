@@ -21,7 +21,7 @@ cannot be destroyed by a client.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. The AddressBookAccount and AddressBook objects and their methods. |
+| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. `inGroup` in the filter of `Contact/query`. The AddressBookAccount, AddressBook and ContactGroup objects and their methods. |
 
 ## Capability object
 
@@ -102,14 +102,16 @@ address, the contact's learned name or the person's own name for it), `hasKey`
 (Boolean: at least one correspondent key held, or none), `address` (one exact
 address, case-insensitive), `isVip`, `isBlocked`, `isSaved` (Boolean each),
 `onlyCoRecipient` (Boolean: true means contacts whose addresses were only ever
-seen on other people's mail, never as a sender and never written to).
+seen on other people's mail, never as a sender and never written to), `inGroup`
+(Id of a ContactGroup, since revision 2: the contacts in it, saved or not; an API
+key can't use it).
 
 **Response**: `accountId`, `queryState`, `canCalculateChanges` (always
 `false`), `position`, `total`, `ids`, and `limit` when the server used a limit
 other than the one requested.
 
 **Errors**: `invalidArguments`, `accountNotFound`, `unsupportedSort`,
-`serverFail`.
+`forbidden` (an API key used `inGroup`), `serverFail`.
 
 **Who may call it**: a person; an API key with `contacts:read` (its query always
 runs with a limit: 50 when none is sent, and never more than 100; the limit is
@@ -340,6 +342,85 @@ Example response:
   "addressContacts": { "01JEXAMPLEADDR000000000B": "01JEXAMPLECONTACT0000000B" },
   "mergedContacts": {},
   "keysMoved": 0, "detailsMoved": 0, "restored": true, "keptFields": []
+}, "c1"]
+```
+
+### ContactGroup/get
+
+The person's contact groups, such as "Family". Since revision 2, like the other
+ContactGroup methods. A standard `/get` (RFC 8620 section 5.1); `ids` `null`
+returns them all, by name.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person, or their app on a device.
+
+### ContactGroup/query
+
+The ids of the groups, by name.
+
+**Arguments**: `accountId` and `filter` (Object or null) with `hasMember` (Id of a
+contact, optional). There are no pages: a person has at most 1,000 groups.
+
+**Response**: `accountId`, `queryState`, `canCalculateChanges` (`false`),
+`position` (0), `ids` and `total`.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `serverFail`.
+
+**Who may call it**: a person, or their app on a device.
+
+### ContactGroup/changes
+
+A standard `/changes` (RFC 8620 section 5.2). A group is `updated` when its name,
+its members or its address books change.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `cannotCalculateChanges`,
+`serverFail`.
+
+**Who may call it**: a person, or their app on a device.
+
+### ContactGroup/set
+
+Makes, changes and deletes groups. A change goes to the address books that have
+the group within about a minute: to its card there, or to its members' cards. What
+does not get there is in `AddressBook/lostEdits`.
+
+**Arguments**: `accountId`, `ifInState`, `create`, `update` and `destroy`, as in
+RFC 8620 section 5.3.
+
+**Create** takes `name` (String, required) and `memberIds`. The group is in
+Mailroom only until `AddressBook/addGroup`.
+
+**Update** takes `name`, `memberIds` as a whole, or `memberIds/` and a contact id,
+`true` to add and `null` to remove. Someone with no card in an address book that
+has the group is in it in Mailroom only. Nobody gets a card because of a group.
+
+**Destroy** deletes the group in Mailroom and in its address books. The people in it
+and their cards stay. Ask first, and say how many people are in it.
+
+**Set errors**: `invalidProperties`; `alreadyExists` (another group has the name;
+case and extra spaces don't count); `overQuota` (at most 1,000 groups, and 5,000
+people in one); `notFound`; and `forbidden`: an address book that has the group
+can't be changed, and the change would have to be made there.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `stateMismatch`, `forbidden`,
+`serverFail`.
+
+**Who may call it**: a person.
+
+Example request:
+
+```json
+["ContactGroup/set", { "update": { "01JEXAMPLEGROUP0000000000A": { "memberIds/01JEXAMPLECONTACT00000000A": true } } }, "c1"]
+```
+
+Example response:
+
+```json
+["ContactGroup/set", {
+  "accountId": "01JEXAMPLEUSER0000000000000", "oldState": "4", "newState": "5",
+  "created": {}, "updated": { "01JEXAMPLEGROUP0000000000A": null }, "destroyed": [],
+  "notCreated": {}, "notUpdated": {}, "notDestroyed": {}
 }, "c1"]
 ```
 
@@ -667,6 +748,23 @@ it has no name and no address is named), `accountNotFound`, `serverFail`, and:
 
 **Who may call it**: a person.
 
+### AddressBook/addGroup
+
+Puts a contact group in an address book too, within about a minute. It takes the
+form that address book uses: a card of its own, or a category on its members' cards.
+Members with no card there stay in it in Mailroom only.
+
+**Arguments**: `accountId`, `addressBookId` (Id, required) and `contactGroupId`
+(Id, required).
+
+**Response**: `accountId`, `addressBookId` and `contactGroupId`.
+
+**Errors**: `invalidArguments`, `accountNotFound`, `forbidden`, `serverFail`,
+`notFound` (there is no such group), and `stateMismatch`: the address book is
+read-only or not syncing, or has the group already.
+
+**Who may call it**: a person.
+
 ### AddressBook/deleteCard
 
 Deletes a contact's card from its address book, on the server and so on every
@@ -867,6 +965,19 @@ deleted there).
 rather than this one, so it is never encrypted to), `fetchedAt` (UTCDate: when
 the key was last seen). Public facts only.
 
+### ContactGroup
+
+Since revision 2. Two groups never have the same name: "Family" in two address books
+is one group.
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | Id | |
+| `name` | String | At most 200 characters. |
+| `memberIds` | Id[Boolean] | The contacts in it, each `true`. |
+| `onlyInMailroom` | Id[] | Those of them that no address book has in the group. |
+| `addressBooks` | Object[] | Where the group is kept; empty for one that is in Mailroom only. Each has `addressBookId` (Id), `form` (String: `card` or `category`), `unknownMembers` (UnsignedInt: how many in it there are nobody Mailroom has), `isReadOnly` (Boolean) and `isPending` (Boolean: it is on its way there). |
+
 ### AddressBookAccount
 
 Since revision 2.
@@ -935,6 +1046,7 @@ Since revision 2.
 | `at` | UTCDate | When Mailroom gave up. |
 | `name` | Object\|null | The name that did not get there: `was` and `now` (String). |
 | `details` | Object[] | The details that did not: `was` and `now`, each `null` or an object with `kind`, `label` and `value` as on Contact, or with the kind `email` for an email address. A detail without `was` was added, one without `now` removed. |
+| `group` | Object\|null | For an edit about a contact group: its `name` (String), and how many people or groups the edit `adds` and `removes` (UnsignedInt) on that card. With `op` `add`, the group that was not added to the address book; with `delete`, the one that is still there. |
 | `canApply` | Boolean | Whether `AddressBook/applyLostEdit` can work: the card is there and can be written to, its address book syncs, and the reason is not `cantHold`. |
 
 ### AddressBookReport

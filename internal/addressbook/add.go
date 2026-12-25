@@ -39,7 +39,7 @@ func (s *syncRun) sendNew(ctx context.Context) error {
 func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 	var sent *store.Contact
 	var raw []byte
-	var back *ulid.ULID
+	var back, group *ulid.ULID
 	name := ""
 	if err := s.locked(ctx, func(tx *store.UserTx) error {
 		n, c, found, err := tx.NewCardRequest(ctx, s.book.ID, id)
@@ -47,6 +47,21 @@ func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 			return err
 		}
 		if back = n.Card; back != nil {
+			return nil
+		}
+		if group = n.Group; group != nil {
+			name, uids, there, err := tx.NewGroupCard(ctx, *group, s.book.ID)
+			if err != nil {
+				return err
+			}
+			if !there {
+				group = nil
+				return tx.EndNewCard(ctx, n, "")
+			}
+			if raw, err = vcard.NewGroup(id.String(), name, uids, time.Now()); err != nil {
+				group = nil
+				return tx.EndNewCard(ctx, n, store.EditCantHold)
+			}
 			return nil
 		}
 		if c == nil || s.inBook(*c) {
@@ -64,11 +79,14 @@ func (s *syncRun) sendOne(ctx context.Context, id ulid.ULID) error {
 	if back != nil {
 		return s.putBack(ctx, id, *back)
 	}
-	if sent == nil {
+	if sent == nil && group == nil {
 		return nil
 	}
 
 	card, err := s.create(ctx, id, id.String(), raw)
+	if err == nil && group != nil {
+		return s.addedGroup(ctx, id, *group, card)
+	}
 	if err == nil {
 		return s.added(ctx, id, card, *sent, name)
 	}
@@ -173,6 +191,35 @@ func (s *syncRun) added(ctx context.Context, id ulid.ULID, card carddav.Card, se
 			return err
 		}
 		s.r.Sent++
-		return tx.CatchUpCard(ctx, s.book.ID, row.ID, name, sent.Details, *c)
+		if err := tx.CatchUpCard(ctx, s.book.ID, row.ID, name, sent.Details, *c); err != nil {
+			return err
+		}
+		return tx.PlaceGroupsOf(ctx, c.ID, s.book.ID)
+	})
+}
+
+// addedGroup stores a group's own card that the server has now.
+func (s *syncRun) addedGroup(ctx context.Context, id, group ulid.ULID, card carddav.Card) error {
+	read := Read(card)
+	return s.locked(ctx, func(tx *store.UserTx) error {
+		n, _, found, err := tx.NewCardRequest(ctx, s.book.ID, id)
+		if err != nil || !found {
+			return err // the user deleted the group. This run finds its card as a new one
+		}
+		if err := tx.EndNewCard(ctx, n, ""); err != nil {
+			return err
+		}
+		if read.Unreadable != "" || !read.Person.IsGroup {
+			return nil
+		}
+		if err := s.grow(nil, card.Raw); err != nil {
+			return err
+		}
+		row, err := newCard(s.master, s.userID, s.book.ID, Outcome{Card: read, Case: CaseGroup})
+		if err != nil {
+			return err
+		}
+		s.r.Sent++
+		return tx.AddedGroupCard(ctx, group, row)
 	})
 }
