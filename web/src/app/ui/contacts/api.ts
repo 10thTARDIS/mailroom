@@ -18,6 +18,7 @@ import type {
   Id,
 } from "@mailroom/client-core/jmap";
 import { useApp } from "../../state";
+import type { ContactBooksApi } from "./ContactBooks";
 import type { LostEditsApi } from "./LostEdits";
 
 export type ContactOutcome<T = undefined> = { ok: true; value: T } | { ok: false; error: ContactError };
@@ -53,7 +54,7 @@ export interface RecentMail {
 /** How many recent messages the page shows. */
 export const RECENT_MAIL = 10;
 
-export interface ContactsApi extends LostEditsApi {
+export interface ContactsApi extends LostEditsApi, ContactBooksApi {
   query(args: {
     filter: Record<string, unknown>;
     sort: { property: string; isAscending: boolean }[];
@@ -79,6 +80,8 @@ export function useContactsApi(): ContactsApi {
   const { client, sync } = useApp();
   return useMemo<ContactsApi>(() => {
     const api: ContactsApi = {
+      addressBooks: () => client.addressBooks(),
+      addToAddressBook: (book, contact, addresses) => client.addToAddressBook(book, contact, addresses),
       lostEdits: (id, limit) => client.lostEdits(id, limit),
       applyLostEdit: (id) => client.applyLostEdit(id),
       dismissLostEdit: (id) => client.dismissLostEdit(id),

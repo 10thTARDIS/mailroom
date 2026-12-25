@@ -645,6 +645,28 @@ An address that a contact not named has stays with that contact.
 
 **Who may call it**: a person.
 
+### AddressBook/addContact
+
+Adds a contact to an address book. The card is written to the server within about
+a minute, with the contact's name, its details and the addresses named here. From
+then on, changes to the contact go there too. The person's notes and markers never
+do. A detail that a card can't hold stays in Mailroom only.
+
+**Arguments**: `accountId`, `addressBookId` (Id), `contactId` (Id) and `addresses`
+(String[], required: those of the contact's email addresses to send. Some may have
+been learned from mail, so show them to the person first).
+
+**Response**: `accountId`, `addressBookId` and `contactId`.
+
+**Errors**: `invalidArguments` (also when an address is not the contact's, or when
+it has no name and no address is named), `accountNotFound`, `serverFail`, and:
+
+- `notFound`: there is no such contact.
+- `stateMismatch`: the contact is in the address book or on its way there, or the
+  address book is read-only, not syncing or not there.
+
+**Who may call it**: a person.
+
 ### AddressBook/lostEdits
 
 The edits of contacts that did not reach their address book card, newest first.
@@ -704,6 +726,7 @@ when there is no such lost edit (any more).
 | `userName` | String or null | The person's own name for the contact. |
 | `notes` | String | The person's notes. |
 | `details` | ContactDetail[] | Phones, postal addresses and so on, in the person's order. Since revision 2. |
+| `cards` | ContactCard[] | Its cards in address books. Since revision 2. |
 | `isSaved` | Boolean | Listed on the Contacts page. Set by sending to the contact, by `isSaved` or by `isVip`. |
 | `savedAt` | UTCDate or null | |
 | `inboundCount` | UnsignedInt | Sightings other than the person's own sent mail (mail from them, or mail they were a co-recipient of). Statistics, not synced state. |
@@ -732,6 +755,10 @@ into this one; since revision 2).
 | `label` | String | The person's label, such as `work`; may be empty. At most 60 characters. |
 | `value` | String | What to show. At most 1000 characters (4000 for a `note`). A `birthday` is `YYYY-MM-DD`, or `--MM-DD` when the year is not known. A `url` starts with `https://` or `http://`. For an `address` the server makes it from `address` and ignores what is sent. |
 | `address` | PostalAddress or null | For the kind `address` only: `poBox`, `extended`, `street`, `locality`, `region`, `postalCode` and `country`, each a String. |
+
+**ContactCard** (since revision 2): `id` (Id or null: `null` while the card is on
+its way to the server), `addressBookId` (Id) and `isReadOnly` (Boolean: changes
+to the contact are not sent to it).
 
 **ContactKeySummary**: `fingerprint` (String), `kind` (see Vocabularies),
 `source` (String), `refused` (Boolean: the person chose to keep an older key
@@ -785,6 +812,7 @@ Since revision 2.
 | Property | Type | Description |
 |---|---|---|
 | `id` | Id | |
+| `op` | String | `update`: an edit of a card. `add`: the contact was not added to the address book; `name` is `null` and `details` is empty. |
 | `addressBookId` | Id | |
 | `contactId` | Id\|null | `null` when the contact is gone. |
 | `reason` | String | Why: `changedThere` (the address book had changed the same thing, and that version stayed), `deletedThere` (the card is gone), `refused` (the server did not allow it), `readOnly` (the card can't be changed safely), `cantHold` (a card can't hold the value) or `trouble` (the server failed five times). More may be added. |

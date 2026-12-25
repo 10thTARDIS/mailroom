@@ -112,7 +112,7 @@ describe("address books on the wire", () => {
   });
 
   it("reads the lost edits, with their contacts when they are of several, and acts on one", async () => {
-    const e = { id: "E", addressBookId: "B", contactId: "C", reason: "refused", at: "2026-12-25T00:00:00Z", name: null, details: [], canApply: true };
+    const e = { id: "E", op: "update", addressBookId: "B", contactId: "C", reason: "refused", at: "2026-12-25T00:00:00Z", name: null, details: [], canApply: true };
     const { client, sent } = await clientWith(2, ([name]) =>
       name === "Contact/get" ? { list: [{ id: "C", addresses: [] }] } : { list: [e, { ...e, id: "F", contactId: null }], total: 3 },
     );
@@ -135,6 +135,16 @@ describe("address books on the wire", () => {
     const old = await clientWith(1, () => ({}));
     expect(await old.client.lostEdits(null)).toBeNull();
     expect(old.sent).toEqual([]);
+  });
+
+  it("adds a contact to an address book", async () => {
+    const { client, sent } = await clientWith(2, () => ({}));
+    expect(await client.addToAddressBook("B", "C", ["ada@example.com"])).toBeNull();
+    expect(sent[0]!.methodCalls[0]!.slice(0, 2)).toEqual(["AddressBook/addContact", { accountId: "acct", addressBookId: "B", contactId: "C", addresses: ["ada@example.com"] }]);
+    const broken = await clientWith(2, () => {
+      throw new Error("network down");
+    });
+    expect(await broken.client.addToAddressBook("B", "C", [])).toBe("serverFail");
   });
 
   it("asks for no contacts when no card has any, and never throws", async () => {

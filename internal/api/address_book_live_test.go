@@ -194,6 +194,41 @@ func TestLiveAddressBookSync(t *testing.T) {
 		t.Errorf("our own write came back as %d change rows", n-before)
 	}
 
+	// A contact of Mailroom's own is added, and edited after that.
+	made := call(t, h.api.contactSet, a.UserID, map[string]any{"create": map[string]any{"n": map[string]any{"userName": "Eve Å. Dahl",
+		"addresses": []any{map[string]any{"address": "eve@people.example"}}, "details": []any{map[string]any{"kind": "phone", "label": "boat", "value": "+47 9"}}}}})
+	eve := made["created"].(map[string]any)["n"].(map[string]any)["id"].(string)
+	call(t, h.api.addressBookAddContact, a.UserID, map[string]any{"addressBookId": id, "contactId": eve, "addresses": []string{"eve@people.example"}})
+	pass()
+	cards := func() []any {
+		got := call(t, h.api.contactGet, a.UserID, map[string]any{"ids": []string{eve}})
+		return got["list"].([]any)[0].(map[string]any)["cards"].([]any)
+	}
+	if c := cards(); len(c) != 1 || c[0].(map[string]any)["id"] == nil {
+		t.Fatalf("added: %v", c)
+	}
+	var href string
+	if err := h.super.QueryRow(ctx, `SELECT href FROM app.address_book_cards WHERE contact_id = $1`, eve).Scan(&href); err != nil {
+		t.Fatal(err)
+	}
+	file := href[strings.LastIndex(href, "/")+1:]
+	card = phone("GET", file)
+	for _, want := range []string{"FN:Eve Å. Dahl\r\n", "EMAIL:eve@people.example\r\n", "TEL:+47 9\r\n", "X-ABLabel:boat\r\n"} {
+		if !strings.Contains(card, want) && !strings.Contains(strings.ReplaceAll(card, "X-ABLABEL", "X-ABLabel"), want) {
+			t.Errorf("no %q in the new card:\n%s", want, card)
+		}
+	}
+	before = rows()
+	pass()
+	if n := rows(); n != before {
+		t.Errorf("our own card came back as %d change rows", n-before)
+	}
+	call(t, h.api.contactSet, a.UserID, map[string]any{"update": map[string]any{eve: map[string]any{"userName": "Eve Dahl"}}})
+	pass()
+	if card = phone("GET", file); !strings.Contains(card, "FN:Eve Dahl\r\n") {
+		t.Errorf("edited after it was added:\n%s", card)
+	}
+
 	// Disconnect, taking the import away.
 	call(t, h.api.addressBookAccountSet, a.UserID, map[string]any{"destroy": []string{created["id"].(string)}, "removeImported": true})
 	is("disconnected", "bo@people.example", "Bo Beck|f")

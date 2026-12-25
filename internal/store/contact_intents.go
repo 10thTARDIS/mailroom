@@ -129,23 +129,8 @@ func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *N
 			f.Details = append(f.Details, e)
 		}
 	}
-	for _, was := range before {
-		i := slices.IndexFunc(after, func(d ContactDetail) bool { return d.ID == was.ID })
-		own := was.card == ""
-		switch {
-		case i < 0:
-			put(was.card, DetailEdit{Was: EditedOf(was), Own: own})
-		case after[i].Kind != was.Kind:
-			put(was.card, DetailEdit{Was: EditedOf(was), Own: own})
-			put(was.card, DetailEdit{Now: EditedOf(after[i])})
-		case !sameDetail(was, after[i]):
-			put(was.card, DetailEdit{Was: EditedOf(was), Now: EditedOf(after[i]), Own: own})
-		}
-	}
-	for _, d := range after {
-		if d.ID == (ulid.ULID{}) {
-			put("", DetailEdit{Now: EditedOf(d)})
-		}
+	for _, e := range detailEdits(before, after) {
+		put(e.card, e.DetailEdit)
 	}
 	for _, c := range cards {
 		if f := fields[c.card]; c.card != except && !f.Empty() {
@@ -155,6 +140,37 @@ func (tx *UserTx) queueCardEdits(ctx context.Context, contact ulid.ULID, name *N
 		}
 	}
 	return nil
+}
+
+// detailEdit is one with the card the detail came from, or "".
+type detailEdit struct {
+	DetailEdit
+	card string
+}
+
+// detailEdits are the differences between two lists of a contact's details. One
+// without an id, or one that was not there before, is new.
+func detailEdits(before, after []ContactDetail) (out []detailEdit) {
+	for _, was := range before {
+		i := slices.IndexFunc(after, func(d ContactDetail) bool { return d.ID == was.ID })
+		own := was.card == ""
+		add := func(e DetailEdit) { out = append(out, detailEdit{e, was.card}) }
+		switch {
+		case i < 0:
+			add(DetailEdit{Was: EditedOf(was), Own: own})
+		case after[i].Kind != was.Kind:
+			add(DetailEdit{Was: EditedOf(was), Own: own})
+			add(DetailEdit{Now: EditedOf(after[i])})
+		case !sameDetail(was, after[i]):
+			add(DetailEdit{Was: EditedOf(was), Now: EditedOf(after[i]), Own: own})
+		}
+	}
+	for _, d := range after {
+		if !slices.ContainsFunc(before, func(was ContactDetail) bool { return was.ID == d.ID }) {
+			out = append(out, detailEdit{DetailEdit{Now: EditedOf(d)}, ""})
+		}
+	}
+	return out
 }
 
 func (tx *UserTx) insertCardEdit(ctx context.Context, book, card, contact string, f CardFields) error {
@@ -243,7 +259,7 @@ func (tx *UserTx) CardEdits(ctx context.Context, c StoredCard) ([]CardEdit, erro
 }
 
 // FinishCardEdit ends an edit. With a reason, lost are the fields that did not
-// reach the card.
+// reach the card. A request for a new card keeps what it was.
 func (tx *UserTx) FinishCardEdit(ctx context.Context, id ulid.ULID, reason string, lost CardFields) error {
 	payload, err := json.Marshal(lost)
 	if err != nil {
@@ -253,7 +269,7 @@ func (tx *UserTx) FinishCardEdit(ctx context.Context, id ulid.ULID, reason strin
 		UPDATE app.contact_intents
 		   SET state = CASE WHEN $3 = '' THEN 'applied' ELSE 'dead' END::app.intent_state,
 		       dead_reason = NULLIF($3, ''), attempts = attempts + 1, applied_at = now(),
-		       payload = CASE WHEN $3 = '' THEN payload ELSE $4::jsonb END
+		       payload = CASE WHEN $3 = '' OR op <> 'update' THEN payload ELSE $4::jsonb END
 		 WHERE user_id = $1 AND id = $2`, tx.userID.String(), id.String(), reason, payload); err != nil {
 		return fmt.Errorf("store: finish a card edit: %w", err)
 	}

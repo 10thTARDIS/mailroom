@@ -945,6 +945,8 @@ export interface LostDetail {
 /** An edit of a contact that did not reach its address book card. */
 export interface LostEdit {
   id: Id;
+  /** "add": the contact did not get into the address book at all. */
+  op: "update" | "add";
   addressBookId: Id;
   /** Null when the contact is gone. */
   contactId: Id | null;
@@ -1398,6 +1400,9 @@ export interface Contact {
    * `Contact/separate` names by id. `name` may be "". Absent from a server
    * before contacts revision 2. */
   mergedNoAddress?: { id: Id; name: string }[];
+  /** Its cards in address books, with `id` null for one on its way there.
+   * Absent from a server before contacts revision 2. */
+  cards?: { id: Id | null; addressBookId: Id; isReadOnly: boolean }[];
   displayName: string;
   addresses: ContactAddress[];
   keys?: ContactKey[];

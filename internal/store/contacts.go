@@ -73,6 +73,9 @@ type Contact struct {
 	// Details are the contact's phones, postal addresses and so on, in the
 	// user's order (#338, ADR-066).
 	Details []ContactDetail
+	// Cards are the contact's cards in address books, those linked first in front
+	// (contact_cards.go).
+	Cards []ContactCard
 	// MergedNoAddress lists the contacts merged into this one that brought no
 	// address, which Contact/separate names by contact id (#338).
 	MergedNoAddress []MergedContact
@@ -503,6 +506,9 @@ func (tx *UserTx) GetContacts(ctx context.Context, ids []ulid.ULID) ([]Contact, 
 	if err := tx.attachContactDetails(ctx, out); err != nil {
 		return nil, err
 	}
+	if err := tx.attachContactCards(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, tx.attachMergedNoAddress(ctx, out)
 }
 
@@ -529,6 +535,9 @@ func (tx *UserTx) ListContacts(ctx context.Context) ([]Contact, error) {
 	}
 	rows.Close()
 	if err := tx.attachContactDetails(ctx, out); err != nil {
+		return nil, err
+	}
+	if err := tx.attachContactCards(ctx, out); err != nil {
 		return nil, err
 	}
 	return out, tx.attachMergedNoAddress(ctx, out)

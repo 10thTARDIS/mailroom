@@ -388,7 +388,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 			'Contact'::text AS object_type, i.contact_id::text AS object_id, (i.contact_id IS NOT NULL) AS object_exists
 		   FROM app.contact_intents i
 		   JOIN app.address_books b ON b.user_id = $1 AND b.id = i.book_id
-		  WHERE i.user_id = $1 AND i.state = 'dead' AND i.op = 'update'` +
+		  WHERE i.user_id = $1 AND i.state = 'dead'` +
 			b.timeCond(f, kind, "i.applied_at", "i.id", false) + `
 		  ORDER BY i.applied_at DESC, i.id DESC LIMIT ` + n + `)`
 	case ActivityKindRuleApply:
@@ -544,7 +544,7 @@ func (tx *UserTx) activityCovers(ctx context.Context, kinds []string) (map[strin
 		   WHERE a.user_id = $1 AND a.object_type = '` + LearnedSenderObjectType + `'`,
 		ActivityKindAppDevice: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + DeviceAuditObjectType + `'`,
-		ActivityKindLostEdit: `SELECT min(applied_at) FROM app.contact_intents WHERE user_id = $1 AND state = 'dead' AND op = 'update'`,
+		ActivityKindLostEdit: `SELECT min(applied_at) FROM app.contact_intents WHERE user_id = $1 AND state = 'dead'`,
 	}
 	out := map[string]*time.Time{}
 	for _, k := range kinds {

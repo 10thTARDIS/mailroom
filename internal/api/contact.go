@@ -93,6 +93,7 @@ func contactObject(c store.Contact, keys []store.ContactKey, props map[string]bo
 		"userName":         userName,
 		"notes":            c.Notes,
 		"details":          contactDetailObjects(c.Details),
+		"cards":            contactCardObjects(c.Cards),
 		"mergedNoAddress":  mergedNoAddressObjects(c.MergedNoAddress),
 		"isSaved":          c.SavedAt != nil,
 		"savedAt":          jmapDatePtr(c.SavedAt),

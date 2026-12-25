@@ -211,6 +211,31 @@
                       "address"
                     ]
                   }
+                },
+                "cards": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "addressBookId": {
+                        "type": "string"
+                      },
+                      "isReadOnly": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "addressBookId",
+                      "isReadOnly"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -2393,6 +2418,9 @@
                 },
                 "canApply": {
                   "type": "boolean"
+                },
+                "op": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -2403,7 +2431,8 @@
                 "at",
                 "name",
                 "details",
-                "canApply"
+                "canApply",
+                "op"
               ],
               "additionalProperties": true
             }
@@ -2482,6 +2511,54 @@
         "required": [
           "accountId",
           "id"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "AddressBook/addContact": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "addressBookId": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "addressBookId",
+          "contactId",
+          "addresses"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "addressBookId": {
+            "type": "string"
+          },
+          "contactId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "addressBookId",
+          "contactId"
         ],
         "additionalProperties": true
       }

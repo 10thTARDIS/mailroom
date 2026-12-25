@@ -1660,6 +1660,17 @@ export class JmapClient {
     }
   }
 
+  /** Queues a card for the contact, with these of its addresses. Null when done,
+   * else the error type. */
+  async addToAddressBook(addressBookId: Id, contactId: Id, addresses: string[]): Promise<string | null> {
+    try {
+      await this.call("AddressBook/addContact", { accountId: this.accountId, addressBookId, contactId, addresses });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
   /** Makes a lost edit again. Null when done, else the error type. */
   applyLostEdit(id: Id): Promise<string | null> {
     return this.lostEdit("AddressBook/applyLostEdit", id);

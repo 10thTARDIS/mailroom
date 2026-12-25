@@ -60,7 +60,8 @@ func (c *Client) Save(ctx context.Context, was Card, raw []byte) (Card, error) {
 }
 
 // Create writes a new card with this file name to a book, and never over one that
-// is there. The answer is as for Save; its URL is where the server put the card.
+// is there: ErrChanged then comes with a Card that has only the URL. Otherwise the
+// answer is as for Save, and its URL is where the server put the card.
 func (c *Client) Create(ctx context.Context, book, name string, raw []byte) (Card, error) {
 	b, err := c.address(book)
 	if err != nil {
@@ -71,6 +72,9 @@ func (c *Client) Create(ctx context.Context, book, name string, raw []byte) (Car
 	}
 	u := b.JoinPath(url.PathEscape(name))
 	resp, err := c.write(ctx, http.MethodPut, u, map[string]string{"If-None-Match": "*", "Content-Type": contentTypeCard}, raw)
+	if errors.Is(err, ErrChanged) {
+		return Card{URL: u.String()}, err
+	}
 	if err != nil {
 		return Card{}, err
 	}

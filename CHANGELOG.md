@@ -20,6 +20,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Edit a contact in Mailroom, and your phone has it too.** When a contact came from an address book, a change to its name or details is sent there within about a minute. Only the lines you changed are touched, and everything else in the card stays as it was. If the card was changed on your phone in the meantime, both changes are kept, and when both changed the same thing, the address book's version stays. Your notes, VIP and block, and addresses Mailroom learned from mail, are never sent. Address books and cards that are read-only are left alone. When a change can't be sent, the contact's page and Settings show what it was and why, with **Apply again** and **Dismiss**, and Activity records it.
 
+- **Put a contact in your phone's address book.** A contact's page has **Add to address book…**. You choose the address book and which email addresses go, and the contact is on your phone within about a minute, with its phone numbers and other details. Nobody is added unless you do it.
+
 ### For administrators
 
 - **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.
