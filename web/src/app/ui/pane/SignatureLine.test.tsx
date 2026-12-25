@@ -22,13 +22,13 @@ vi.mock("../../state", () => ({
 }));
 
 import { SignatureLine } from "./SignatureLine";
+import { settle } from "../../../testing/settle";
 
 const OLD = "0123456789ABCDEF0123456789ABCDEF01234567";
 const NEW = "FEDCBA9876543210FEDCBA9876543210FEDCBA98";
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

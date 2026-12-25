@@ -40,6 +40,7 @@ vi.mock("./shellContext", () => ({
 import { AttachmentList } from "./ThreadPane";
 import { PreviewBody } from "./attachmentPreview";
 import { blockedMessage } from "./blobGuard";
+import { settle } from "../../testing/settle";
 
 function part(partId: string, type: string, name: string): EmailBodyPart {
   return { partId, blobId: `B.${partId}`, size: 2048, name, type, charset: null, disposition: "attachment", cid: null };
@@ -52,7 +53,6 @@ let clicked: string[];
 const userClick = (el: HTMLElement): void => {
   el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 };
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

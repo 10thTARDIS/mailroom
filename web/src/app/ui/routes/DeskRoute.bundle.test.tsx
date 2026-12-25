@@ -77,6 +77,7 @@ vi.mock("../UnsubscribePanel", () => ({ UnsubscribePanel: () => <p>unsubscribe p
 
 import { navigate } from "../../routing";
 import { DeskRoute } from "./DeskRoute";
+import { settle } from "../../../testing/settle";
 
 // Three messages from one sender (two unread) and one from another.
 const MAIL: Array<{ id: string; from: string; name: string; seen: boolean; list?: string }> = [
@@ -176,13 +177,15 @@ function stubGeometry(): void {
   });
 }
 
-const settle = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+const drawn = async (): Promise<void> => {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await settle();
+};
 
 async function click(target: Element | null): Promise<void> {
   if (!target) throw new Error("nothing to click");
   flushSync(() => (target as HTMLElement).click());
-  await settle();
+  await drawn();
 }
 
 const memberRows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".bundle-member")];
@@ -204,8 +207,8 @@ describe("a bundle on the Inbox", () => {
     document.body.replaceChildren(app);
     root = createRoot(app);
     flushSync(() => root.render(<DeskRoute />));
-    await settle();
-    await settle();
+    await drawn();
+    await drawn();
   }
 
   afterEach(() => {
@@ -284,7 +287,7 @@ describe("a bundle on the Inbox", () => {
     await mount();
     restore.push(() => store.revertMove(["m4"])); // the store outlives this test
     flushSync(() => void store.applyMove(["m4"], "archive"));
-    await settle();
+    await drawn();
     expect(memberRows()).toHaveLength(1); // the row did leave
     expect(document.querySelector(".bundle-partial")).toBeNull();
   });
@@ -319,8 +322,8 @@ describe("Read as digest", () => {
     document.body.replaceChildren(app);
     root = createRoot(app);
     flushSync(() => root.render(<DeskRoute />));
-    await settle();
-    await settle();
+    await drawn();
+    await drawn();
   }
 
   afterEach(() => {
@@ -378,7 +381,7 @@ describe("Read as digest", () => {
     flushSync(() => {
       first.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
-    await settle();
+    await drawn();
     expect(document.querySelector(".digest")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
@@ -393,7 +396,7 @@ describe("Read as digest", () => {
     flushSync(() => {
       expect(shellKeys.current?.closeTopPopover()).toBe(true);
     });
-    await settle();
+    await drawn();
     expect(document.querySelector(".digest")).toBeNull();
     expect(shellKeys.current?.blocksVerbs()).toBe(false);
     expect(document.activeElement).toBe(opener);

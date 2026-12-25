@@ -26,6 +26,7 @@ vi.mock("../../../state", () => ({
 }));
 
 import { LabelsBody } from "./LabelsRow";
+import { settle } from "../../../../testing/settle";
 
 const label = (id: string, name: string): Label =>
   ({ id, name, color: null, parentId: null, mirrorToImap: false, keyword: null, tab: null }) as Label;
@@ -53,7 +54,6 @@ afterEach(() => {
   host.remove();
 });
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 async function click(el: Element | null): Promise<void> {
   if (!el) throw new Error("nothing to click");
   flushSync(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));

@@ -21,6 +21,7 @@ vi.mock("../../../state", () => ({
 
 import { offlineMirror } from "../../../offline";
 import { OfflineBody, storedLine } from "./OfflineRow";
+import { settle } from "../../../../testing/settle";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,7 +45,7 @@ afterEach(() => {
 async function flush(): Promise<void> {
   await act(async () => {
     for (let i = 0; i < 30; i++) await Promise.resolve();
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
   });
 }
 

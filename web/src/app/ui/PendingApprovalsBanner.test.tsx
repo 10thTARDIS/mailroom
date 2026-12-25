@@ -28,10 +28,10 @@ vi.mock("../state", () => ({
 import { POLL_MS } from "./pendingApprovals";
 import { PendingApprovalsBanner } from "./PendingApprovalsBanner";
 import { axeViolations } from "./settings/apikeys/axe.testdata";
+import { settle } from "../../testing/settle";
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   vi.clearAllMocks();

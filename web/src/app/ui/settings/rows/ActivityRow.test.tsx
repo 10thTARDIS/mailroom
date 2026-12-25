@@ -19,6 +19,7 @@ import { dateRange, entryLink, entryWords, rangeIsBackwards } from "../activity/
 import { axeViolations } from "../apikeys/axe.testdata";
 import { ACTIVITY_PAGE, ActivityBody, NO_FILTERS, activityFacts, useActivity } from "./ActivityRow";
 import type { ActivityFilters } from "./ActivityRow";
+import { settle } from "../../../../testing/settle";
 
 const MSG = "01JMESSAGE00000000000000AA";
 const KEY = "01JKEY0000000000000000000A";
@@ -77,7 +78,6 @@ const SIGNIN = entry({ id: "sign_in:5", kind: "sign_in", source: "session", devi
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const calls: ActivityQuery[] = [];
 
 function page(list: ActivityEntry[], next: string | null = null, covers: ActivityPage["covers"] = {}): ActivityPage {

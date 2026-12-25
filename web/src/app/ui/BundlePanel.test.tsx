@@ -30,6 +30,7 @@ vi.mock("../state", () => ({
 }));
 
 import { BundlePanel } from "./BundlePanel";
+import { settle } from "../../testing/settle";
 
 function area(over: Partial<Area> = {}): Area {
   return {
@@ -97,8 +98,8 @@ function mount(areas: Area[], listId: string | null = null): void {
 }
 
 const tick = async (): Promise<void> => {
-  await new Promise((r) => setTimeout(r, 0));
-  await new Promise((r) => setTimeout(r, 0));
+  await settle();
+  await settle();
 };
 const click = (el: Element | null | undefined): void => {
   if (!el) throw new Error("nothing to click");
