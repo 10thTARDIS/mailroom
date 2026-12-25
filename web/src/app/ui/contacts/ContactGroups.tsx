@@ -123,7 +123,7 @@ export function GroupPicker({
   };
   return (
     <>
-      <div className="contacts-sort">
+      <div className="contacts-group-pick">
         {groups.length > 0 ? (
           <label className="contacts-sort">
             <span className="field-label">{t("contacts.groups.pick")}</span>

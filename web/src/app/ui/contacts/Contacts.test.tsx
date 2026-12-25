@@ -318,7 +318,7 @@ describe("the Contacts list (#816)", () => {
       await show({ page: "contacts", group: "G" });
       expect(page()).toContain("In Book B. 3 more people are in it there, but not in Mailroom.");
       expect(page()).toContain("In Book R, where Mailroom can’t change it.");
-      expect(page()).toContain("1 person is in it in Mailroom only.");
+      expect(page()).toContain("1 person is in this group in Mailroom only.");
     });
 
     it("are made with a name, and a name that is taken stays in the form", async () => {

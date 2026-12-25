@@ -347,7 +347,7 @@ export function RecipientChips({
                   ? [groupName(o), tCount("compose.group.option", groupSize(o))]
                   : [o.displayName, o.addresses[0]?.address ?? ""];
                 return (
-                  <li key={o.id}>
+                  <li key={o.id} role="presentation">
                     <button
                       type="button"
                       role="option"

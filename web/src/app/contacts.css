@@ -353,6 +353,7 @@ a.contact-detail-value { color: var(--accent); }
 .contacts-group { margin-top: 10px; }
 .contacts-group-name { margin: 0; font-size: 1.1429rem; overflow-wrap: anywhere; }
 .contacts-group .own-key-actions { margin-top: 8px; }
+.contacts-group-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .contacts-group-select { max-width: 100%; }
 
 /* Choosing several contacts, for an address book (#341) or a group. */
