@@ -4445,6 +4445,9 @@ export const en = {
   "addressBooks.disconnect.body":
     "Mailroom forgets the password and stops syncing its address books. Nothing is deleted on the server.",
   "addressBooks.disconnect.confirm": "Disconnect",
+  "addressBooks.disconnect.remove": "Also remove what was imported",
+  "addressBooks.disconnect.remove.hint":
+    "This removes the phone numbers and other details that came from it, and takes people off your Contacts page if only the import put them there. Names, email addresses, mail and your notes stay.",
   "addressBooks.disconnected": "Disconnected {name}.",
   "addressBooks.connect": "Connect an address book",
   "addressBooks.server": "Server address",

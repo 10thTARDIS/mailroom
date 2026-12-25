@@ -66,12 +66,14 @@ describe("address books on the wire", () => {
     expect(await client.disconnectAddressBooks("A")).toBeNull();
     expect(await client.setAddressBookSync("B", true)).toBeNull();
     expect(await client.removeMissingCards("B", 12)).toBeNull();
+    expect(await client.disconnectAddressBooks("A", true)).toBeNull();
     expect(sent.map((s) => s.methodCalls[0]!.slice(0, 2))).toEqual([
       ["AddressBookAccount/set", { accountId: "acct", create: { n: signIn } }],
       ["AddressBookAccount/set", { accountId: "acct", update: { A: { password: "n3w" } } }],
       ["AddressBookAccount/set", { accountId: "acct", destroy: ["A"] }],
       ["AddressBook/set", { accountId: "acct", update: { B: { syncEnabled: true } } }],
       ["AddressBook/set", { accountId: "acct", update: { B: { removeMissing: 12 } } }],
+      ["AddressBookAccount/set", { accountId: "acct", destroy: ["A"], removeImported: true }],
     ]);
   });
 

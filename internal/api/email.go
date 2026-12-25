@@ -1871,6 +1871,9 @@ type emailSetArgs struct {
 	// key's OWN unsent drafts to move to Trash, under mail:draft. A session
 	// destroys a draft instead.
 	DiscardDrafts []string `json:"discardDrafts"`
+	// RemoveImported is for AddressBookAccount/set only: destroy also takes what
+	// was imported off the contacts.
+	RemoveImported bool `json:"removeImported"`
 }
 
 type setResult struct {

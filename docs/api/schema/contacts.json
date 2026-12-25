@@ -1433,6 +1433,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "removeImported": {
+            "type": "boolean"
           }
         },
         "additionalProperties": true

@@ -378,6 +378,8 @@ function ImportPreview({ book, name, api, busy, onImport, onCancel }: { book: Ad
 function Account({ account, books, api, reload, notify }: { account: AddressBookAccount; books: AddressBook[]; api: AddressBooksApi; reload: () => void; notify: Notify }): JSX.Element {
   const [form, setForm] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [removeImported, setRemoveImported] = useState(false);
+  const removeHint = useId();
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const change = async (what: Promise<SetError | null>, done?: string): Promise<void> => {
@@ -476,7 +478,10 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
           <button type="button" className="button" aria-label={t("addressBooks.changePasswordFor", { name: account.name })} onClick={() => setForm(true)}>
             {t("addressBooks.changePassword")}
           </button>
-          <button type="button" className="button" aria-label={t("addressBooks.disconnectFor", { name: account.name })} onClick={() => setConfirming(true)}>
+          <button type="button" className="button" aria-label={t("addressBooks.disconnectFor", { name: account.name })} onClick={() => {
+            setRemoveImported(false);
+            setConfirming(true);
+          }}>
             {t("addressBooks.disconnect")}
           </button>
         </div>
@@ -487,9 +492,17 @@ function Account({ account, books, api, reload, notify }: { account: AddressBook
           body={t("addressBooks.disconnect.body")}
           confirmLabel={t("addressBooks.disconnect.confirm")}
           busy={busy}
-          onConfirm={() => void change(api.disconnectAddressBooks(account.id), t("addressBooks.disconnected", { name: account.name }))}
+          onConfirm={() => void change(api.disconnectAddressBooks(account.id, removeImported), t("addressBooks.disconnected", { name: account.name }))}
           onCancel={() => setConfirming(false)}
-        />
+        >
+          <label className="checkbox">
+            <input type="checkbox" checked={removeImported} onChange={(e) => setRemoveImported(e.target.checked)} aria-describedby={removeHint} />
+            <span>{t("addressBooks.disconnect.remove")}</span>
+          </label>
+          <p id={removeHint} className="field-hint">
+            {t("addressBooks.disconnect.remove.hint")}
+          </p>
+        </ConfirmDialog>
       ) : null}
     </li>
   );

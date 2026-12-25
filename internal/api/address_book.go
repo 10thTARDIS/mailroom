@@ -424,7 +424,7 @@ func (a *API) addressBookAccountSet(ctx context.Context, userID ulid.ULID, rawAr
 			aid, err := ulid.Parse(id)
 			found := false
 			if err == nil {
-				if found, err = tx.DeleteAddressBookAccount(ctx, aid); err != nil {
+				if found, err = tx.DeleteAddressBookAccount(ctx, aid, args.RemoveImported); err != nil {
 					return err
 				}
 			}

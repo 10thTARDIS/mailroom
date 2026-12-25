@@ -97,7 +97,8 @@ A `PUT` whose response was lost is not repeated blindly: the card is read first,
 **From Mailroom:**
 - Unsaving a contact never touches the server.
 - "Delete from address book" is its own action. It names the book, asks for confirmation, and sends `DELETE` with `If-Match`; if the card changed since, it asks again.
-- Turning a book off, or disconnecting the account, deletes nothing on the server. Mailroom removes the links, raw cards and password; the user chooses whether the imported details stay.
+- Disconnecting the account deletes nothing on the server. Mailroom removes the links, raw cards and password; the user chooses whether the imported details stay. Names stay either way.
+- Turning a book off only stops its sync. The links and cards stay, so turning it on again goes on from there. (Changed on 2026-12-25 while building it: this first said that turning a book off removes them too. A switch should be safe to flip, and importing again would make a second contact of every card without an email address.)
 
 ### 5. What goes out (Q153)
 

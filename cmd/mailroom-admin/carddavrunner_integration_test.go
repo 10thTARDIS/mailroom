@@ -174,3 +174,63 @@ func TestAddressBookAccountStateStale(t *testing.T) {
 		}
 	}
 }
+
+func TestCarddavDisconnect(t *testing.T) {
+	for _, remove := range []bool{false, true} {
+		b := newCarddavBook(t)
+		ctx := context.Background()
+		b.put("a.vcf", `"1"`, "FN:Ada L.", "EMAIL:ada@example.com", "TEL:1") // saved by the user
+		b.put("d.vcf", `"1"`, "FN:Dee D.", "EMAIL:dee@example.com", "TEL:2") // known from mail, not saved
+		b.put("n.vcf", `"1"`, "FN:Nan", "EMAIL:nan@example.com")             // made by the import
+		b.want("first", "same 0 changed 0 moved 0 removed 0 rows 3")
+		if _, err := b.f.h.super.Exec(ctx, `INSERT INTO app.contact_details (id, user_id, contact_id, kind, value, position)
+			SELECT $2, user_id, contact_id, 'phone', '999', 9 FROM app.contact_addresses WHERE user_id = $1 AND address = 'dee@example.com'`,
+			b.f.uid.String(), store.NewULID().String()); err != nil {
+			t.Fatal(err)
+		}
+		// Nan has a card in another account too, which keeps her saved.
+		other, book := store.NewULID(), ""
+		if err := b.f.h.store.UserTx(ctx, b.f.uid, func(tx *store.UserTx) error {
+			return tx.CreateAddressBookAccount(ctx, store.AddressBookAccount{ID: other, ServerURL: "https://two.example.com/", Username: "ada",
+				CredentialsCT: []byte("x"), CredentialsDEK: store.NewULID()}, "two", []store.FoundAddressBook{{Href: "https://two.example.com/b/"}})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		book = b.text(`SELECT id FROM app.address_books WHERE user_id = $1 AND account_id = $2`, other.String())
+		if _, err := b.f.h.super.Exec(ctx, `INSERT INTO app.address_book_cards (id, user_id, book_id, contact_id, href, raw_ct, raw_dek, state, contact_was_saved)
+			SELECT $2, user_id, $3, contact_id, 'x', 'x', $2, 'linked', true FROM app.contact_addresses WHERE user_id = $1 AND address = 'nan@example.com'`,
+			b.f.uid.String(), store.NewULID().String(), book); err != nil {
+			t.Fatal(err)
+		}
+		const rows = `SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'Contact'`
+		before := b.text(rows)
+		if err := b.f.h.store.UserTx(ctx, b.f.uid, func(tx *store.UserTx) error {
+			found, err := tx.DeleteAddressBookAccount(ctx, b.f.acct.ID, remove)
+			if !found {
+				t.Error("no such account")
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{"ada@example.com": "Ada|saved|ada@example.com ada@work.example|1",
+			"dee@example.com": "Dee D.|saved|dee@example.com|2 999", "nan@example.com": "Nan|saved|nan@example.com"}
+		wantRows := 0
+		if remove {
+			want["ada@example.com"] = "Ada|saved|ada@example.com ada@work.example"
+			want["dee@example.com"] = "Dee D.|unsaved|dee@example.com|999"
+			wantRows = 2
+		}
+		for address, w := range want {
+			if got := b.person(address); got != w {
+				t.Errorf("remove %v, %s: %q, want %q", remove, address, got, w)
+			}
+		}
+		if got := b.text(`SELECT (count(*) - $2::int)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'Contact'`, before); got != fmt.Sprint(wantRows) {
+			t.Errorf("remove %v: %s Contact change rows, want %d", remove, got, wantRows)
+		}
+		if got := b.text(`SELECT concat_ws(' ', (SELECT count(*) FROM app.address_book_cards WHERE user_id = $1), (SELECT contact_was_saved FROM app.address_book_cards WHERE user_id = $1 AND href = 'x'))`); got != map[bool]string{false: "1 t", true: "1 f"}[remove] {
+			t.Errorf("remove %v: cards %s", remove, got)
+		}
+	}
+}
