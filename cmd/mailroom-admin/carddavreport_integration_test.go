@@ -51,6 +51,26 @@ func (f fakeBook) Cards(_ context.Context, book string, urls []string, each func
 	return nil
 }
 
+// Save checks the version as a server does. A card named busy.vcf changes under
+// every write, and one named refused.vcf can't be written to.
+func (f fakeBook) Save(_ context.Context, was carddav.Card, raw []byte) (carddav.Card, error) {
+	for _, b := range f {
+		c, ok := b.cards[was.URL]
+		switch {
+		case !ok:
+			continue
+		case c.ETag != was.ETag || strings.HasSuffix(was.URL, "/busy.vcf"):
+			return carddav.Card{}, carddav.ErrChanged
+		case strings.HasSuffix(was.URL, "/refused.vcf"):
+			return carddav.Card{}, &carddav.StatusError{Method: "PUT", Status: 403}
+		}
+		c = carddav.Card{URL: was.URL, ETag: was.ETag + "+", Raw: raw}
+		b.cards[was.URL] = c
+		return c, nil
+	}
+	return carddav.Card{}, carddav.ErrChanged
+}
+
 const base = "https://dav.example.com/ada/"
 
 // carddavFixture has a user with contacts, and a server on which every case

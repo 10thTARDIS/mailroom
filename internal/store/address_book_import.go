@@ -62,7 +62,7 @@ type NewCard struct {
 // can't interleave and it can't be switched off in between.
 func (tx *UserTx) LockAddressBook(ctx context.Context, id ulid.ULID) error {
 	var on bool
-	err := tx.tx.QueryRow(ctx, `SELECT sync_enabled FROM app.address_books WHERE user_id = $1 AND id = $2 FOR UPDATE`,
+	err := tx.tx.QueryRow(ctx, `SELECT sync_enabled FROM app.address_books WHERE user_id = $1 AND id = $2 FOR NO KEY UPDATE`,
 		tx.userID.String(), id.String()).Scan(&on)
 	if isNoRows(err) || err == nil && !on {
 		return ErrAddressBookNotSyncing

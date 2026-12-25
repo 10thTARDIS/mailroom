@@ -132,7 +132,7 @@ func (tx *UserTx) CreateContact(ctx context.Context, addresses []string, patch C
 			return &ContactAddressTakenError{Contact: h, Address: a}
 		}
 		if len(clean.details) > 0 {
-			if _, e := tx.replaceContactDetails(ctx, id, clean.details); e != nil {
+			if _, _, e := tx.replaceContactDetails(ctx, id, clean.details); e != nil {
 				return e
 			}
 		}

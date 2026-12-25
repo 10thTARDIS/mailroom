@@ -38,7 +38,7 @@ var (
 
 // Sync brings Mailroom in line with a book on the server: new cards are imported
 // as FirstSync said, changed ones are read again, and deleted ones are unlinked.
-// Nothing is sent to the server.
+// The user's own edits are sent first (send.go). Nothing else is.
 //
 // The user must have turned the book's sync on, and turning it off stops the run
 // at the next step. An error part way leaves the finished steps, and the next run
@@ -71,20 +71,33 @@ type syncRun struct {
 	byURL map[string]store.StoredCard
 	gone  map[ulid.ULID]store.StoredCard
 	etags map[string]string
-	// unsure: a card that seems gone could not be asked for. The server names a
-	// deletion once, so the token must not move on.
+	// unsure: a card that seems gone could not be asked for, or a new version could
+	// not be stored yet. The server names a change once, so the token must not move
+	// on.
 	unsure bool
 }
 
 func (s *syncRun) run(ctx context.Context, mayRemove int) error {
 	var before store.AddressBookSync
-	if err := s.st.UserTx(ctx, s.userID, func(tx *store.UserTx) (err error) {
-		before, err = tx.ReadAddressBookSync(ctx, s.book.ID)
-		return err
-	}); err != nil {
+	read := func() error {
+		err := s.st.UserTx(ctx, s.userID, func(tx *store.UserTx) (err error) {
+			before, err = tx.ReadAddressBookSync(ctx, s.book.ID)
+			return err
+		})
+		s.bytes = before.Bytes
 		return err
 	}
-	s.bytes = before.Bytes
+	// Before sending, for the size limit: a card can come back larger. And after,
+	// for the versions that were sent.
+	if err := read(); err != nil {
+		return err
+	}
+	if err := s.sendEdits(ctx); err != nil {
+		return err
+	}
+	if err := read(); err != nil {
+		return err
+	}
 	for _, c := range before.Cards {
 		s.byURL[c.URL] = c
 	}
@@ -351,32 +364,48 @@ func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) erro
 			again = true
 			return tx.DropCard(ctx, id)
 		}
+		edits, err := tx.CardEdits(ctx, had)
+		if err != nil {
+			return err
+		}
+		if len(edits) > 0 {
+			// Storing this version would undo in Mailroom what is on its way to the
+			// server. Sending it takes in this version.
+			s.unsure = true
+			return nil
+		}
 		if now.Unreadable != "" || now.Person.IsGroup {
 			return tx.KeepUnreadableCard(ctx, id, c.ETag)
 		}
-		if err := s.grow(old.Raw, c.Raw); err != nil {
-			return err
-		}
-		ct, err := SealCard(s.master, s.userID, id, c.Raw)
-		if err != nil {
-			return err
-		}
-		ch := store.CardChange{Card: had, UID: now.UID(), ETag: c.ETag, RawCT: ct, ReadOnly: now.ReadOnly,
-			OldName: old.Name, Name: now.Name, OldAddresses: old.Addresses, Details: now.Details}
-		known, err := tx.MatchAddressBook(ctx, s.book.ID, now.Addresses)
-		if err != nil {
-			return err
-		}
-		for _, a := range now.Addresses {
-			if !known.Own[a] {
-				ch.Addresses = append(ch.Addresses, a)
-			}
-		}
-		_, err = tx.ChangeCard(ctx, ch)
-		return err
+		return s.storeVersion(ctx, tx, had, old, now)
 	}); err != nil || !again {
 		return err
 	}
 	_, err := importCards(ctx, s.st, s.master, s.userID, s.book.ID, []ReadCard{now})
+	return err
+}
+
+// storeVersion stores now over old, which is had opened, and brings the contact
+// in line with it.
+func (s *syncRun) storeVersion(ctx context.Context, tx *store.UserTx, had store.StoredCard, old, now ReadCard) error {
+	if err := s.grow(old.Raw, now.Raw); err != nil {
+		return err
+	}
+	ct, err := SealCard(s.master, s.userID, had.ID, now.Raw)
+	if err != nil {
+		return err
+	}
+	ch := store.CardChange{Card: had, UID: now.UID(), ETag: now.ETag, RawCT: ct, ReadOnly: now.ReadOnly,
+		OldName: old.Name, Name: now.Name, OldAddresses: old.Addresses, Details: now.Details}
+	known, err := tx.MatchAddressBook(ctx, s.book.ID, now.Addresses)
+	if err != nil {
+		return err
+	}
+	for _, a := range now.Addresses {
+		if !known.Own[a] {
+			ch.Addresses = append(ch.Addresses, a)
+		}
+	}
+	_, err = tx.ChangeCard(ctx, ch)
 	return err
 }

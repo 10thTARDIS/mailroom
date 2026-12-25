@@ -91,8 +91,10 @@ func (r *Runner) Pass(ctx context.Context, userID ulid.ULID, now time.Time) erro
 	if !now.Before(r.forget) {
 		var n int64
 		if err := r.Store.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
-			n, err = tx.ForgetRemovedCards(ctx, now.Add(-keepRemoved))
-			return err
+			if n, err = tx.ForgetRemovedCards(ctx, now.Add(-keepRemoved)); err != nil {
+				return err
+			}
+			return tx.ForgetCardEdits(ctx, now.Add(-keepRemoved))
 		}); err != nil {
 			return err
 		}
@@ -103,11 +105,15 @@ func (r *Runner) Pass(ctx context.Context, userID ulid.ULID, now time.Time) erro
 	}
 	var accounts []store.AddressBookAccount
 	var books []store.AddressBook
+	var edited map[ulid.ULID]bool
 	if err := r.Store.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
 		if accounts, err = tx.ListAddressBookAccounts(ctx); err != nil {
 			return err
 		}
-		books, err = tx.ListAddressBooks(ctx)
+		if books, err = tx.ListAddressBooks(ctx); err != nil {
+			return err
+		}
+		edited, err = tx.BooksWithNewEdits(ctx)
 		return err
 	}); err != nil {
 		return err
@@ -136,7 +142,8 @@ func (r *Runner) Pass(ctx context.Context, userID ulid.ULID, now time.Time) erro
 			if !seen && b.LastSyncedAt != nil && b.State == store.AddressBookOK {
 				at = b.LastSyncedAt.Add(syncEvery) // after a restart
 			}
-			if !now.Before(at) {
+			// An edit goes out at once, unless the server is in trouble.
+			if !now.Before(at) || edited[b.ID] && !r.Store.WritebackDisabled() && r.failures[a.ID] == 0 && b.State != store.AddressBookError {
 				due = append(due, b)
 			}
 		}
@@ -166,8 +173,8 @@ func (r *Runner) account(ctx context.Context, userID ulid.ULID, a store.AddressB
 		detail := ""
 		switch {
 		case err == nil:
-			if rep.Saves+rep.Changed+rep.Moved+rep.Removed+rep.NotFetched > 0 {
-				log.InfoContext(ctx, "address book synced", "address_book", b.ID.String(), "listed", rep.Listed, "saved", rep.Saves,
+			if rep.Sent+rep.Saves+rep.Changed+rep.Moved+rep.Removed+rep.NotFetched > 0 {
+				log.InfoContext(ctx, "address book synced", "address_book", b.ID.String(), "listed", rep.Listed, "sent", rep.Sent, "saved", rep.Saves,
 					"changed", rep.Changed, "moved", rep.Moved, "removed", rep.Removed, "not_fetched", rep.NotFetched)
 			}
 			continue

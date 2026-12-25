@@ -4423,7 +4423,7 @@ export const en = {
   "addressBooks.preview.unreadable.other": "{count} cards can't be read and are left out",
   "addressBooks.preview.alreadyHere.one": "1 card is already in Mailroom",
   "addressBooks.preview.alreadyHere.other": "{count} cards are already in Mailroom",
-  "addressBooks.preview.after": "Mailroom then checks for changes every 15 minutes. Nothing is changed on the server.",
+  "addressBooks.preview.after": "Mailroom then checks for changes every 15 minutes. Importing changes nothing on the server. If you later edit one of these contacts, the change is sent to the address book.",
   "addressBooks.preview.import": "Import",
   "addressBooks.preview.started": "Importing {name}. Your contacts will appear over the next few minutes.",
   "addressBooks.preview.retry": "Try again",
