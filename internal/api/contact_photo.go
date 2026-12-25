@@ -157,7 +157,21 @@ func (a *API) readUploadedPhoto(ctx context.Context, userID ulid.ULID, blobID st
 	}
 	p.upload = ref.hash
 	p.photo, p.digest, err = a.addressBooks.PreparePhoto(ctx, userID, raw)
+	if errors.Is(err, photo.ErrNotPhoto) || errors.Is(err, photo.ErrTooLarge) {
+		// It was sent to be a photo, and nothing else will take it away.
+		if err := a.store.UserTx(ctx, userID, func(tx *store.UserTx) error { return a.dropUpload(ctx, tx, ref.hash) }); err != nil {
+			return p, err
+		}
+	}
 	return p, err
+}
+
+func (a *API) dropUpload(ctx context.Context, tx *store.UserTx, hash []byte) error {
+	gone, err := tx.ReclaimUpload(ctx, hash)
+	if err != nil {
+		return err
+	}
+	return a.reclaimBlobFiles(ctx, tx.UserID(), gone)
 }
 
 // setPhoto writes one. The upload goes: it can say where the picture was taken, and
@@ -169,11 +183,7 @@ func (a *API) setPhoto(ctx context.Context, tx *store.UserTx, contact ulid.ULID,
 	if p.upload == nil {
 		return nil
 	}
-	gone, err := tx.ReclaimUpload(ctx, p.upload)
-	if err != nil {
-		return err
-	}
-	return a.reclaimBlobFiles(ctx, tx.UserID(), gone)
+	return a.dropUpload(ctx, tx, p.upload)
 }
 
 func photoBlobID(s string) (id string, ok bool) { return strings.CutPrefix(s, photoBlobPrefix) }

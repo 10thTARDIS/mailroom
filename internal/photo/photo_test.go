@@ -13,6 +13,7 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"sync"
 	"testing"
 	"time"
 )
@@ -117,7 +118,7 @@ func TestCleanReadsAndShrinks(t *testing.T) {
 		"png":  {p.Bytes(), 512, 256},
 		"gif":  {g.Bytes(), 40, 80}, // never made larger
 	} {
-		out, err := Clean(t.Context(), c.raw)
+		out, err := Clean(t.Context(), "ada", c.raw)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -127,7 +128,7 @@ func TestCleanReadsAndShrinks(t *testing.T) {
 		}
 	}
 	// A line one pixel high is still a picture.
-	if out, err := Clean(t.Context(), asJPEG(t, corners(4000, 1))); err != nil {
+	if out, err := Clean(t.Context(), "ada", asJPEG(t, corners(4000, 1))); err != nil {
 		t.Error(err)
 	} else if _, b := see(t, out); b.Dx() != 512 || b.Dy() != 1 {
 		t.Errorf("a line: %v", b)
@@ -137,7 +138,7 @@ func TestCleanReadsAndShrinks(t *testing.T) {
 	if err := png.Encode(&p, image.NewNRGBA(image.Rect(0, 0, 20, 20))); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := Clean(t.Context(), p.Bytes()); err != nil {
+	if out, err := Clean(t.Context(), "ada", p.Bytes()); err != nil {
 		t.Error(err)
 	} else if got, _ := see(t, out); got != "WWWW" {
 		t.Errorf("transparent: %s", got)
@@ -149,7 +150,7 @@ func TestCleanTurnsUprightAndKeepsNoMetadata(t *testing.T) {
 	for turn, want := range map[uint16]string{0: "RGBK", 1: "RGBK", 2: "GRKB", 3: "BKRG", 4: "KBGR", 5: "RKBG", 6: "KRGB", 7: "BGRK", 8: "GBKR", 9: "RGBK"} {
 		for _, order := range []order{binary.BigEndian, binary.LittleEndian} {
 			raw := append(withEXIF(plain, order, turn), "SECRET TAIL"...)
-			out, err := Clean(t.Context(), raw)
+			out, err := Clean(t.Context(), "ada", raw)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -165,7 +166,9 @@ func TestCleanTurnsUprightAndKeepsNoMetadata(t *testing.T) {
 }
 
 // bomb is a PNG of a few bytes that says it is w by h.
-func bomb(w, h uint32) []byte {
+func bomb(w, h uint32) []byte { return bombOf(w, h, 8) }
+
+func bombOf(w, h uint32, depth byte) []byte {
 	out := []byte("\x89PNG\r\n\x1a\n")
 	chunk := func(kind string, data []byte) {
 		out = binary.BigEndian.AppendUint32(out, uint32(len(data))) //nolint:gosec // small
@@ -174,7 +177,7 @@ func bomb(w, h uint32) []byte {
 		out = binary.BigEndian.AppendUint32(out, crc32.ChecksumIEEE(body))
 	}
 	head := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(nil, w), h)
-	chunk("IHDR", append(head, 8, 6, 0, 0, 0))
+	chunk("IHDR", append(head, depth, 6, 0, 0, 0))
 	chunk("IDAT", nil)
 	return out
 }
@@ -194,15 +197,18 @@ func TestCleanRefuses(t *testing.T) {
 		"too many bytes": {append(append([]byte{}, good...), make([]byte, MaxBytes)...), ErrTooLarge},
 		"a bomb":         {bomb(60000, 60000), ErrTooLarge},
 		"a line bomb":    {bomb(1, 1<<31-1), ErrTooLarge},
+		"one long row":   {bomb(24_000_000, 1), ErrTooLarge},
+		"a long column":  {bomb(1, maxSide+1), ErrTooLarge},
+		"16 bits":        {bombOf(4000, 3001, 16), ErrTooLarge},
 		"no size":        {bomb(0, 5), ErrNotPhoto},
 	} {
-		if out, err := Clean(t.Context(), c.raw); !errors.Is(err, c.want) || out != nil {
+		if out, err := Clean(t.Context(), "ada", c.raw); !errors.Is(err, c.want) || out != nil {
 			t.Errorf("%s: %d bytes, %v, want %v", name, len(out), err, c.want)
 		}
 	}
 	// The limit is on what the header says, not on the bytes: just under it, the
 	// same file is read as far as it goes, and is broken.
-	if _, err := Clean(t.Context(), bomb(4000, 6000)); !errors.Is(err, ErrNotPhoto) {
+	if _, err := Clean(t.Context(), "ada", bomb(4000, 6000)); !errors.Is(err, ErrNotPhoto) {
 		t.Errorf("at the limit: %v", err)
 	}
 }
@@ -219,7 +225,7 @@ func FuzzClean(f *testing.F) {
 		if len(raw) > 1<<16 {
 			return
 		}
-		out, err := Clean(t.Context(), raw)
+		out, err := Clean(t.Context(), "ada", raw)
 		if err != nil {
 			return
 		}
@@ -259,22 +265,25 @@ func TestCleanBoundsTheWork(t *testing.T) {
 	if _, err := jpeg.Decode(bytes.NewReader(progressive(16, maxScans+1))); err != nil {
 		t.Fatalf("the decoder takes no such file, so this shows nothing: %v", err)
 	}
-	if _, err := Clean(t.Context(), progressive(16, maxScans)); err != nil {
+	if _, err := Clean(t.Context(), "ada", progressive(16, maxScans)); err != nil {
 		t.Errorf("%d passes: %v", maxScans, err)
 	}
-	if _, err := Clean(t.Context(), progressive(16, maxScans+1)); !errors.Is(err, ErrNotPhoto) {
+	if _, err := Clean(t.Context(), "ada", progressive(16, maxScans+1)); !errors.Is(err, ErrNotPhoto) {
 		t.Errorf("%d passes: %v", maxScans+1, err)
 	}
 	// 16 megapixels: too many for a progressive one.
-	if _, err := Clean(t.Context(), progressive(500, 2)); !errors.Is(err, ErrTooLarge) {
+	if _, err := Clean(t.Context(), "ada", progressive(500, 2)); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("a large progressive picture: %v", err)
+	}
+	if _, err := Clean(t.Context(), "ada", bombOf(4000, 3000, 16)); !errors.Is(err, ErrNotPhoto) {
+		t.Errorf("16 bits at the limit: %v", err)
 	}
 	// Nobody waits for their turn after the caller has gone.
 	one <- struct{}{}
 	defer func() { <-one }()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	if _, err := Clean(ctx, asJPEG(t, corners(20, 10))); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := Clean(ctx, "ada", asJPEG(t, corners(20, 10))); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("waiting: %v", err)
 	}
 }
@@ -289,5 +298,40 @@ func TestTimedReaderEnds(t *testing.T) {
 	cancel()
 	if _, err := r.Read(make([]byte, 2000)); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
+	}
+}
+
+// One person's pictures wait behind each other, and only one of them is in the line
+// that everybody shares.
+func TestQueueIsFair(t *testing.T) {
+	hold, err := queue(t.Context(), "someone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	order := make(chan string, 8)
+	var all sync.WaitGroup
+	join := func(who string) {
+		all.Go(func() {
+			done, err := queue(t.Context(), who)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			order <- who
+			done()
+		})
+		time.Sleep(20 * time.Millisecond) // so that they come in this order
+	}
+	for range 5 {
+		join("greedy")
+	}
+	join("ada")
+	hold()
+	all.Wait()
+	if first, second := <-order, <-order; first != "greedy" || second != "ada" {
+		t.Errorf("order: %s, %s, want ada second", first, second)
+	}
+	if len(line) != 0 {
+		t.Errorf("%d left in line", len(line))
 	}
 }

@@ -166,7 +166,7 @@ func cardOf(uid ulid.ULID, c store.Contact, addresses []string) (name string, ra
 
 // added links the card the server has now to its contact.
 func (s *syncRun) added(ctx context.Context, id ulid.ULID, card carddav.Card, sent store.Contact, name string, pic []byte) error {
-	read, err := Read(card).withPicture(ctx)
+	read, err := Read(card).withPicture(ctx, s.userID)
 	if err != nil {
 		return err
 	}

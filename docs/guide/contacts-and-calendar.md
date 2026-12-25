@@ -41,7 +41,7 @@ Photos in a connected address book show in the contacts list, on the contact's p
 - **Add photo** or **Change photo** on a contact's page uses a picture of your own. When the contact is in an address book you can change, it goes there too, and so to your phone. **Remove photo** removes it in both, after asking.
 - **Mailroom keeps a small copy** without the place and time your camera adds, and never sends that copy over a photo you didn't change.
 - **A web address instead of a photo** is never opened, because that would tell its owner that you looked. The contact's page says so. You can add a photo yourself.
-- **In the message list**, turn on **Show photos in the message list** in Settings → **Appearance**. It is off at first. None shows in Junk or next to a warning about the sender.
+- **In the message list**, turn on **Show photos in the message list** in Settings → **Appearance**. It is off at first. A photo shows only when a check confirmed the sender's address, and never in Junk. If you see none, ask the person who runs your Mailroom whether older mail has been checked.
 - **A photo doesn't prove who sent a message.** Look at the address and any warning.
 
 ## VIPs and blocking

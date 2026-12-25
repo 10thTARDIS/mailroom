@@ -150,6 +150,12 @@ func TestContactPhotoSurface(t *testing.T) {
 		t.Errorf("the other account's upload: %d", rec.Code)
 	}
 
+	svg := upload(a.UserID, []byte(`<svg id="2"/>`))
+	set(svg)
+	if rec := download(a.UserID, svg); rec.Code != http.StatusNotFound {
+		t.Errorf("an upload that is no photo stays: %d", rec.Code)
+	}
+
 	// A bad property next to it changes neither.
 	next := upload(a.UserID, pngOf(red, 20, 20))
 	res := call(t, h.api.contactSet, a.UserID, map[string]any{"update": map[string]any{id: map[string]any{"photo": next, "fax": 1}}})

@@ -139,6 +139,8 @@ var capabilityRevision = map[string]int{
 	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
 	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
 	capContacts: 2,
+	// 2: Email.fromVerified (2.3.0).
+	capSenderAuth: 2,
 	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.2.0).
 	capUnsubscribe: 2,
 }

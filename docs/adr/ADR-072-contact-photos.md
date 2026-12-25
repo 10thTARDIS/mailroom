@@ -18,7 +18,7 @@ Photos come in cards, as image data in the `PHOTO` line or as a link, and the us
 ### 1. Every photo is made again
 
 - Only JPEG, PNG and GIF **data** is read, told by its first bytes and never by its label. Everything else, SVG and WebP included, is no photo. The browser turns what the user chooses into a JPEG first, so the user can choose anything their browser shows.
-- The size in the header is checked **before** anything is decoded: at most 10 MB of data, and at most 24 megapixels (12 for a progressive JPEG). A JPEG may ask for at most 100 passes over the picture: a few bytes ask for one, and each goes over every pixel. One picture is decoded at a time, for at most 20 seconds.
+- The size in the header is checked **before** anything is decoded: at most 10 MB of data, and at most 24 megapixels (12 for a progressive JPEG and for 16 bits a color) and 16,384 pixels a side. A JPEG may ask for at most 100 passes over the picture: a few bytes ask for one, and each goes over every pixel. One picture is decoded at a time, for at most 20 seconds, and each person has one place in that line. A photo that is the same in a new version of its card is not decoded again.
 - The picture is turned upright by its EXIF orientation, scaled to at most 512 pixels a side, put on white where it was transparent, and written as a new JPEG. So nothing of the original file is stored or served: no metadata, no trailing data, no second image.
 - The original stays in the sealed card, untouched.
 
@@ -35,8 +35,8 @@ Photos come in cards, as image data in the `PHOTO` line or as a link, and the us
 
 - A photo chosen in Mailroom goes to the contact's card, as an edit like the others: `If-Match`, a fresh read, only the `PHOTO` lines replaced. **Once it is there, the card's is the contact's photo**, so a newer one from the phone shows.
 - If the phone changed the photo meanwhile, the phone's stays and the edit is listed as lost, as for a name.
-- **A photo is sent only when the user chose or removed one.** Mailroom's small copy of a card's own photo is never written back.
-- "Add to address book…" takes a photo chosen in Mailroom along.
+- **A photo is sent only when the user chose or removed one.** Mailroom's small copy of a card's own photo is never written back over it.
+- "Add to address book…" takes a photo chosen in Mailroom along. So does one that stayed with the contact when its card or address book was let go: it is the contact's own by then, like the phone numbers that stayed.
 - Without a card, or with one that can't be changed, it stays in Mailroom.
 
 ### 5. The API
@@ -49,7 +49,14 @@ Photos come in cards, as image data in the `PHOTO` line or as a link, and the us
 
 On the contact's page, in the contacts list and on the sender's card. In the message list it is a setting, **Show photos in the message list**, off until it is turned on: it takes room from the sender's name. Only a sender with a photo gets one, with no letter or empty circle for the others.
 
-A photo proves nothing about who sent a message. It shows beside the address, never instead of a warning, and only where the address belongs to that contact. Where Mailroom warns about the sender, no photo shows: a familiar face would argue against the warning. In Junk the list shows none at all. The list knows some warnings only once a message has been opened, which the setting's text allows for: a photo doesn't prove who sent a message.
+A photo proves nothing about who sent a message, and a familiar face argues against a warning. So:
+
+- It shows beside the address, never instead of it, and only where the address belongs to that contact.
+- On the sender's card none shows when Mailroom warns about the sender or their checks failed.
+- **In the message list one shows only when the sender's domain was vouched for as the message arrived**, by a trusted server's DMARC pass or Mailroom's own DKIM check. The list knows no warnings of a message that was never opened, and that is when the user decides whether to open it. The answer is stored with the message (`messages.from_verified`, `Email.fromVerified`), and `mailroom-admin backfill-from-verified` fills it in for older mail. A server that verifies nothing therefore shows no photos there.
+- In Junk none shows, nor for a message in Junk that a search finds.
+
+This leaves the person who can write to a shared address book and gives their own address a colleague's name and photo. Their name shows in the same way, and the address is on the sender's card.
 
 ## Alternatives considered
 

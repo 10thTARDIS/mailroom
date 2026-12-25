@@ -7,8 +7,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { contactIdentity, contactLabel } from "@mailroom/client-core/mail";
-import type { Contact } from "@mailroom/client-core/jmap";
+import { contactIdentity, contactLabel, senderAuthNotice, senderWarningsList } from "@mailroom/client-core/mail";
+import type { Contact, Email } from "@mailroom/client-core/jmap";
 import { refreshRowPhotos, useRowPhoto } from "../../rowPhotos";
 import { useApp } from "../../state";
 import { t } from "../../i18n";
@@ -34,10 +34,13 @@ export function Photo({ blobId, size }: { blobId: string; size: "row" | "list" |
   );
 }
 
-/** The photo of whoever wrote a message, when the message list shows photos. */
-export function RowPhoto({ address }: { address: string | null | undefined }): JSX.Element | null {
-  const blobId = useRowPhoto(address);
-  return blobId === null ? null : <Photo blobId={blobId} size="row" />;
+/** The photo of whoever wrote a message, when the message list shows photos. It says
+ * "you know them", so it shows only when the sender's domain was vouched for, and
+ * nothing that is known of the message speaks against it. */
+export function RowPhoto({ email: e }: { email: Pick<Email, "from" | "fromVerified" | "senderWarnings" | "authResults"> }): JSX.Element | null {
+  const blobId = useRowPhoto(e.from?.[0]?.email);
+  const sure = e.fromVerified === true && senderWarningsList(e.senderWarnings).length === 0 && senderAuthNotice(e.authResults) === null;
+  return blobId === null || !sure ? null : <Photo blobId={blobId} size="row" />;
 }
 
 /** The first letter of the name, where others in the list have a photo. */

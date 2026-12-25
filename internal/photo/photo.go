@@ -17,6 +17,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"sync"
 	"time"
 )
 
@@ -26,9 +27,13 @@ const (
 	// MaxPixels is checked against the header, before anything is decoded. A
 	// decoded picture takes up to 8 bytes for each pixel (16-bit PNG).
 	MaxPixels = 24_000_000
-	// maxProgressive is MaxPixels for a progressive JPEG, whose decoder keeps
-	// another 12 bytes for each pixel.
-	maxProgressive = 12_000_000
+	// maxHeavy is MaxPixels where the decoder keeps more: another 12 bytes for each
+	// pixel of a progressive JPEG, and twice the picture for an interlaced PNG with
+	// 16 bits a color.
+	maxHeavy = 12_000_000
+	// maxSide bounds each side: a PNG decoder also keeps two rows, so one long row
+	// would cost several times what its pixels do.
+	maxSide = 16_384
 	// maxScans is how many passes over the picture a JPEG may ask for. Cameras and
 	// programs write about ten. One takes a few bytes to ask for and goes over
 	// every pixel, so a small file could keep the decoder busy for hours.
@@ -48,12 +53,56 @@ var (
 	ErrTooLarge = errors.New("photo: too large")
 )
 
-// one lets a single picture be decoded at a time: each can take 200 MB.
-var one = make(chan struct{}, 1)
+// one lets a single picture be decoded at a time: each can take 200 MB. A person
+// has one in the line for it, so that nobody waits behind all of someone else's.
+var (
+	one  = make(chan struct{}, 1)
+	mu   sync.Mutex
+	line = map[string]*place{}
+)
+
+type place struct {
+	turn  chan struct{}
+	users int
+}
+
+// queue waits for who's turn and then for the decoder's. done gives both back.
+func queue(ctx context.Context, who string) (done func(), err error) {
+	mu.Lock()
+	p := line[who]
+	if p == nil {
+		p = &place{turn: make(chan struct{}, 1)}
+		line[who] = p
+	}
+	p.users++
+	mu.Unlock()
+	leave := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if p.users--; p.users == 0 {
+			delete(line, who)
+		}
+	}
+	select {
+	case p.turn <- struct{}{}:
+	case <-ctx.Done():
+		leave()
+		return nil, ctx.Err()
+	}
+	select {
+	case one <- struct{}{}:
+	case <-ctx.Done():
+		<-p.turn
+		leave()
+		return nil, ctx.Err()
+	}
+	return func() { <-one; <-p.turn; leave() }, nil
+}
 
 // Clean returns the picture as a new JPEG, upright and at most Side on a side.
-// What it is is told by its first bytes. It waits for its turn until ctx ends.
-func Clean(ctx context.Context, raw []byte) (out []byte, err error) {
+// What it is is told by its first bytes. It waits for its turn until ctx ends; who is
+// whose picture it is.
+func Clean(ctx context.Context, who string, raw []byte) (out []byte, err error) {
 	if len(raw) > MaxBytes {
 		return nil, ErrTooLarge
 	}
@@ -73,7 +122,7 @@ func Clean(ctx context.Context, raw []byte) (out []byte, err error) {
 			return nil, ErrNotPhoto
 		}
 		if progressive {
-			most = maxProgressive
+			most = maxHeavy
 		}
 	case bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")):
 		config = func() (image.Config, error) { return png.DecodeConfig(r()) }
@@ -88,15 +137,17 @@ func Clean(ctx context.Context, raw []byte) (out []byte, err error) {
 	if err != nil || c.Width <= 0 || c.Height <= 0 {
 		return nil, ErrNotPhoto
 	}
-	if int64(c.Width)*int64(c.Height) > most {
+	if c.ColorModel == color.NRGBA64Model || c.ColorModel == color.RGBA64Model {
+		most = maxHeavy
+	}
+	if max(c.Width, c.Height) > maxSide || int64(c.Width)*int64(c.Height) > most {
 		return nil, ErrTooLarge
 	}
-	select {
-	case one <- struct{}{}:
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	done, err := queue(ctx, who)
+	if err != nil {
+		return nil, err
 	}
-	defer func() { <-one }()
+	defer done()
 	defer time.AfterFunc(maxTime, cancel).Stop()
 	img, err := decode()
 	if err != nil {

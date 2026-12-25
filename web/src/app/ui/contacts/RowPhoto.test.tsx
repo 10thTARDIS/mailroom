@@ -28,11 +28,11 @@ import { MessageList } from "../MessageList";
 import { SenderPopover } from "../pane/SenderPopover";
 
 const warned = { senderWarnings: [{ kind: "selfSpoof", domain: "example.com" }] };
-const failed = { authResults: { dmarc: "fail", spf: "fail", dkim: "fail" } };
+const failed = { authResults: { present: true, dmarc: ["fail"], spf: ["fail"], dkim: ["fail"] } };
 
 function email(more: object = {}): NonNullable<ReturnType<typeof effectiveEmail>> {
   store.putEmails([
-    { id: "m", blobId: "b", threadId: "t", mailboxIds: {}, keywords: {}, labelIds: {}, size: 1, receivedAt: "2026-10-01T00:00:00Z", subject: "Hi", preview: "", from: [{ name: "Ann", email: "Ann@example.com" }], hasAttachment: false, senderWarnings: null, authResults: null, ...more } as unknown as Email,
+    { id: "m", blobId: "b", threadId: "t", mailboxIds: {}, keywords: {}, labelIds: {}, size: 1, receivedAt: "2026-10-01T00:00:00Z", subject: "Hi", preview: "", from: [{ name: "Ann", email: "Ann@example.com" }], hasAttachment: false, senderWarnings: null, authResults: null, fromVerified: true, ...more } as unknown as Email,
   ]);
   return effectiveEmail(store.getState(), "m")!;
 }
@@ -64,6 +64,11 @@ describe("a sender's photo", () => {
     expect(photos()).toBe(1);
     show(warned);
     expect(photos()).toBe(0);
+    // Not opened yet, so nothing is known of a warning.
+    for (const more of [{ fromVerified: false }, { fromVerified: undefined }, failed]) {
+      show({ senderWarnings: undefined, ...more });
+      expect(photos()).toBe(0);
+    }
     show();
     setRowPhotos(false);
     await settle();
@@ -80,7 +85,12 @@ describe("a sender's photo", () => {
     expect(photos()).toBe(1);
     show(warned);
     expect(photos()).toBe(0);
+    show({ fromVerified: false, senderWarnings: undefined, authResults: undefined });
+    expect(photos()).toBe(0);
     show({}, true);
+    expect(photos()).toBe(0);
+    // Found by a search, whose view is not Junk.
+    show({ keywords: { $junk: true } });
     expect(photos()).toBe(0);
   });
 

@@ -150,7 +150,7 @@ func (s *syncRun) endAll(ctx context.Context, edits []store.CardEdit, reason str
 
 // sent stores the card as the server now has it, and brings the contact in line.
 func (s *syncRun) sent(ctx context.Context, id ulid.ULID, c carddav.Card, edits []store.CardEdit, done merged) error {
-	now, err := Read(c).withPicture(ctx)
+	now, err := Read(c).withPicture(ctx, s.userID)
 	if err != nil {
 		return err
 	}
@@ -204,7 +204,10 @@ func (s *syncRun) sent(ctx context.Context, id ulid.ULID, c carddav.Card, edits 
 		}
 		s.r.Sent++
 		if _, _, at := photoEdits("", edits); at >= 0 && had.Contact != nil && now.Unreadable == "" {
-			lost := done.lost[at].Photo != nil && done.reasons[at] == store.EditChangedThere
+			lost := done.lost[at].Photo != nil
+			if lost && done.reasons[at] != store.EditChangedThere {
+				return nil // the card can't hold it, so it stays in Mailroom
+			}
 			return tx.SettleContactPhoto(ctx, *had.Contact, lost)
 		}
 		return nil

@@ -1149,6 +1149,11 @@ CREATE TABLE app.messages (
   rcpt_bcc               text,
   rcpt_to_sort           text,
   list_id_key            text,
+  -- The From domain was vouched for as the message arrived (#343, migration 00129):
+  -- a DMARC pass by a server the operator trusts, or Mailroom's own DKIM check.
+  -- NULL is a message from before the column. Only ever a reason to show less
+  -- when it is not true. Declared last to match ADD COLUMN order.
+  from_verified          boolean,
   UNIQUE (user_id, content_hash),
   FOREIGN KEY (user_id, content_hash)
     REFERENCES app.blobs (user_id, content_hash)

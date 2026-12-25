@@ -67,7 +67,7 @@ func (s *syncRun) putBack(ctx context.Context, id, card ulid.ULID) error {
 	if err != nil {
 		return s.notAdded(ctx, id, err)
 	}
-	read, err := Read(now).withPicture(ctx)
+	read, err := Read(now).withPicture(ctx, s.userID)
 	if err != nil {
 		return err
 	}

@@ -35,14 +35,15 @@ func photoDigest(b []byte) string {
 // withPicture reads the card's photo, which Read leaves alone: that takes time, so it
 // is done before a transaction begins. A photo that can't be read is none, and the
 // card keeps it.
-func (c ReadCard) withPicture(ctx context.Context) (ReadCard, error) {
+func (c ReadCard) withPicture(ctx context.Context, user ulid.ULID) (ReadCard, error) {
 	if len(c.photoData) == 0 {
 		return c, nil
 	}
-	jpeg, err := photo.Clean(ctx, c.photoData)
+	jpeg, err := photo.Clean(ctx, user.String(), c.photoData)
 	if err != nil && ctx.Err() != nil {
 		return c, ctx.Err()
 	}
+	c.photoData = nil // the card has it, and a batch holds many
 	if c.picture = jpeg; err != nil {
 		c.LeftOut++
 	}
@@ -70,7 +71,7 @@ func sealPhoto(master []byte, userID ulid.ULID, jpeg []byte) (*store.SealedPhoto
 // PreparePhoto makes a picture the user chose ready for store.SetContactPhoto. The
 // error is one of internal/photo's when it can't be used.
 func (c *Connector) PreparePhoto(ctx context.Context, userID ulid.ULID, raw []byte) (*store.SealedPhoto, string, error) {
-	jpeg, err := photo.Clean(ctx, raw)
+	jpeg, err := photo.Clean(ctx, userID.String(), raw)
 	if err != nil {
 		return nil, "", err
 	}

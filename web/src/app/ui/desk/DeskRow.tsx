@@ -391,7 +391,7 @@ export function DeskRow({
               style={account.color === null ? undefined : { background: account.color }}
             />
           ) : null}
-          {warning ? null : <RowPhoto address={email.from?.[0]?.email} />}
+          <RowPhoto email={email} />
           <span className="desk-sender-name">
             {sender.name || sender.address || t("list.noSender")}
             {sender.showAddress ? (

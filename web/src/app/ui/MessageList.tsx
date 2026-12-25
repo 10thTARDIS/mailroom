@@ -15,7 +15,7 @@ import type { JSX } from "react";
 
 import { effectiveEmail } from "@mailroom/client-core/sync";
 import { formatWake } from "@mailroom/client-core/mail";
-import { senderIdentity, senderWarningsList, stripBidiControls } from "@mailroom/client-core/mail";
+import { isInJunk, senderIdentity, stripBidiControls } from "@mailroom/client-core/mail";
 import type { QueueGroup, QueueLayout } from "@mailroom/client-core/mail";
 import type { Id } from "@mailroom/client-core/jmap";
 import { useMailState } from "../state";
@@ -483,8 +483,8 @@ export function MessageList(props: Props): JSX.Element {
                 // apart; the row reads "sender subject snippet ... date".
               >
                 <span className="sender">
-                  {/* Never in Junk, nor beside a warning: a photo says "you know them". */}
-                  {inJunk || senderWarningsList(e.senderWarnings).length > 0 ? null : <RowPhoto address={e.from?.[0]?.email} />}
+                  {/* Never in Junk, a search that finds something there included. */}
+                  {inJunk || isInJunk(state, e.id) ? null : <RowPhoto email={e} />}
                   {sender.name || sender.address || t("list.noSender")}
                   {/* The real address, shown only when the display name is a
                       confusable one (#307). A separate element rather than one

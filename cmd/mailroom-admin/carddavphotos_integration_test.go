@@ -377,10 +377,17 @@ func TestCarddavPhotosDisconnect(t *testing.T) {
 		b.choose(bo, "blue")
 		p := &photoSteps{carddavBook: b}
 		p.is("before", ann, "red", "", "", true)
+		told := func() string {
+			return b.text(`SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_id = '` + b.contact(bo).ID.String() + `'`)
+		}
+		before := told()
 		b.in(func(tx *store.UserTx) error {
 			_, err := tx.DeleteAddressBookAccount(context.Background(), b.f.acct.ID, remove)
 			return err
 		})
+		if told() == before {
+			t.Errorf("remove %t: no client learns that Bo left the address book", remove)
+		}
 		p.is("after", ann, map[bool]string{false: "red*", true: ""}[remove], "", "", true)
 		if got := b.photo(bo); got != "blue*" {
 			t.Errorf("Bo's own: %s", got)
@@ -410,6 +417,52 @@ func TestCarddavPhotoRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := b.photo(ann) + " " + b.photoThere("a.vcf"); got != "blue blue" {
+		t.Error(got)
+	}
+}
+
+// A card with no room for it: the photo stays in Mailroom, and shows.
+func TestCarddavPhotoNoRoom(t *testing.T) {
+	b := newCarddavBook(t)
+	p := &photoSteps{carddavBook: b}
+	const ann = "ann@example.com"
+	b.put("a.vcf", `"1"`, "FN:Ann", "UID:ann", "EMAIL:"+ann, "NOTE:"+strings.Repeat("x", vcard.MaxBytes-200))
+	p.synced("imported", ann, "", "", "", true)
+	b.choose(ann, "blue")
+	p.synced("no room", ann, "blue*", "", "", true)
+	lost := b.lost()
+	if len(lost) != 1 || lost[0].Reason != store.EditCantHold || lost[0].Lost.Photo == nil {
+		t.Fatalf("lost: %+v", lost)
+	}
+	b.put("a.vcf", `"2"`, "FN:Ann", "UID:ann", "EMAIL:"+ann)
+	p.synced("room again", ann, "blue*", "a.vcf", "", false)
+	b.choose(ann, "blue")
+	p.seq = ""
+	p.synced("sent", ann, "blue", "a.vcf", "blue", true)
+}
+
+// A server that calls every card changed at every sync makes no work of a photo that
+// is the same, and one that did change is still read.
+func TestCarddavPhotoReadOnce(t *testing.T) {
+	b := newCarddavBook(t)
+	const ann = "ann@example.com"
+	b.put("a.vcf", `"1"`, "FN:Ann", "UID:ann", "EMAIL:"+ann, photoLine("red"))
+	if _, err := b.sync(0); err != nil {
+		t.Fatal(err)
+	}
+	id := b.contact(ann).Photo.ID
+	b.put("a.vcf", `"2"`, "FN:Ann C", "UID:ann", "EMAIL:"+ann, photoLine("red"))
+	if _, err := b.sync(0); err != nil {
+		t.Fatal(err)
+	}
+	if c := b.contact(ann); c.UserDisplayName == nil || *c.UserDisplayName != "Ann C" || c.Photo == nil || c.Photo.ID != id {
+		t.Errorf("the same photo in a new version: %+v", c)
+	}
+	b.put("a.vcf", `"3"`, "FN:Ann C", "UID:ann", "EMAIL:"+ann, photoLine("green"))
+	if _, err := b.sync(0); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.photo(ann); got != "green" {
 		t.Error(got)
 	}
 }

@@ -13,7 +13,12 @@
 -- client_preferences.row_photos: photos show in the message list too. Off for
 -- everyone until they turn it on.
 --
--- EXPAND-ONLY (ADR-008): one table, one column with a default.
+-- messages.from_verified: the From domain was vouched for as the message arrived, by
+-- a trusted server's DMARC pass or Mailroom's own DKIM check. The message list shows
+-- a photo only then: a familiar face beside a forged address would vouch for it.
+-- NULL for older mail until `mailroom-admin backfill-from-verified --apply`.
+--
+-- EXPAND-ONLY (ADR-008): one table, one column with a default, one without.
 
 -- +goose Up
 CREATE TABLE app.contact_photos (
@@ -42,7 +47,9 @@ CREATE POLICY contact_photos_isolation ON app.contact_photos
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_photos TO mailroom_app;
 
 ALTER TABLE app.client_preferences ADD COLUMN row_photos boolean NOT NULL DEFAULT false;
+ALTER TABLE app.messages ADD COLUMN from_verified boolean;
 
 -- +goose Down
+ALTER TABLE app.messages DROP COLUMN IF EXISTS from_verified;
 ALTER TABLE app.client_preferences DROP COLUMN IF EXISTS row_photos;
 DROP TABLE IF EXISTS app.contact_photos;

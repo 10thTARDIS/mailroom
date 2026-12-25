@@ -2239,6 +2239,10 @@ export interface Email {
    * core/senderWarnings.ts — away from the JSX, under test, for the same reason
    * senderAuthNotice does. Body-only: absent from the list-view property set. */
   senderWarnings?: SenderWarningRaw[] | null;
+  /** urn:mailroom:senderauth revision 2 (#343): the From domain was vouched for as
+   * the message arrived. False is not a warning; it is only no reason to show
+   * something that vouches for the sender. Missing from an older server. */
+  fromVerified?: boolean;
   /** urn:mailroom:linkwarnings: the message's http(s) links with their findings,
    * `null` when the stored bytes could not be read. Only when asked for. */
   linkFindings?: LinkEntry[] | null;
@@ -2394,6 +2398,8 @@ export const EMAIL_LIST_PROPERTIES = [
   // membership is keyed, and a client cannot group a section by a value it does
   // not have. A short plain string, so it costs a row almost nothing.
   "listId",
+  // urn:mailroom:senderauth revision 2: stored on the row, for the photo beside it.
+  "fromVerified",
   "messageId",
   "inReplyTo",
   "references",

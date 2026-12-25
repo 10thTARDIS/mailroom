@@ -367,8 +367,24 @@ func (tx *UserTx) DeleteAddressBookAccount(ctx context.Context, id ulid.ULID, re
 			}
 		} else if err := tx.keepGroupsHere(ctx, id, true); err != nil {
 			return err
-		} else if err := tx.keepPhotosHere(ctx, id); err != nil {
-			return err
+		} else {
+			// Their list of address books changes, and maybe the photo they show.
+			rows, err := sp.Query(ctx, `
+				SELECT DISTINCT c.contact_id FROM app.address_book_cards c JOIN app.address_books b ON b.user_id = c.user_id AND b.id = c.book_id
+				 WHERE c.user_id = $1 AND b.account_id = $2 AND c.contact_id IS NOT NULL`, tx.userID.String(), id.String())
+			if err != nil {
+				return err
+			}
+			linked, err := collectULIDs(rows)
+			if err != nil {
+				return err
+			}
+			if err := tx.keepPhotosHere(ctx, id); err != nil {
+				return err
+			}
+			if err := tx.AppendChanges(ctx, ObjectContact, linked, OpUpdated); err != nil {
+				return err
+			}
 		}
 		tx.noteGroups()
 		tag, err := sp.Exec(ctx, `DELETE FROM app.address_book_accounts WHERE user_id = $1 AND id = $2`,

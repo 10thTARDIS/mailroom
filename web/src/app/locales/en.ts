@@ -2233,7 +2233,7 @@ export const en = {
   // ROWS (#514).
   "settings.rowPhotos": "Photos",
   "settings.rowPhotos.show": "Show photos in the message list",
-  "settings.rowPhotos.hint": "A small photo beside the sender's name, for contacts who have one. A photo doesn't prove who sent a message.",
+  "settings.rowPhotos.hint": "A small photo beside the sender's name, for contacts who have one. It shows only when a check confirmed the sender's address.",
   "settings.rows": "Rows",
   "settings.rows.oneLine": "One line",
   "settings.rows.multiLine": "Multi-line",
