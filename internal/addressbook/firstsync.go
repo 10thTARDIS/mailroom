@@ -18,6 +18,7 @@ import (
 type Book interface {
 	Changes(ctx context.Context, book, token string) (carddav.Changes, error)
 	Cards(ctx context.Context, book string, urls []string, each func(carddav.Card) error) error
+	Card(ctx context.Context, url string) (carddav.Card, error)
 }
 
 // ErrIncomplete: the server cut its listing short, so no count can be trusted.
@@ -26,12 +27,15 @@ var ErrIncomplete = errors.New("addressbook: the server did not list the whole a
 // Report is what the first sync of a book would do. Nothing was written.
 type Report struct {
 	// Listed is how many cards the server says there are. Every one of them is in
-	// exactly one of AlreadyHere, Gone, NotFetched and Cases.
+	// exactly one of AlreadyHere, Gone, NotFetched, Moved, Changed and Cases.
 	Listed int
 	// AlreadyHere: Mailroom has the card from an earlier sync.
 	AlreadyHere int
 	// Gone: deleted on the server between the listing and the fetch.
 	Gone int
+	// Moved and Changed are cards Mailroom had, and Removed those it had that the
+	// server deleted. A first sync has none.
+	Moved, Changed, Removed int
 	// NotFetched: the server has a problem with that card alone.
 	NotFetched int
 	Cases      [caseCount]int
@@ -116,7 +120,7 @@ func (r *Report) count(outcomes []Outcome) {
 
 // addsUp fails when a card was lost on the way.
 func (r Report) addsUp() error {
-	if n := r.AlreadyHere + r.Gone + r.NotFetched + sum(r.Cases[:]); n != r.Listed {
+	if n := r.AlreadyHere + r.Gone + r.NotFetched + r.Moved + r.Changed + sum(r.Cases[:]); n != r.Listed {
 		return fmt.Errorf("addressbook: %d cards listed and %d accounted for", r.Listed, n)
 	}
 	return nil

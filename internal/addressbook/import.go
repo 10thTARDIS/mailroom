@@ -5,11 +5,9 @@ package addressbook
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/oklog/ulid/v2"
 
-	"mailroom/internal/crypto"
 	"mailroom/internal/store"
 	"mailroom/internal/vcard"
 )
@@ -24,46 +22,7 @@ const (
 	importTries = 5
 )
 
-// Import brings in every card of a book that Mailroom doesn't have, and reports
-// what it did in the terms FirstSync used to say what it would do. An error part
-// way leaves the finished batches, and the next run goes on from there.
-//
-// The user must have turned the book's sync on, and turning it off stops the run
-// at the next batch.
-func (c *Connector) Import(ctx context.Context, st *store.Store, userID ulid.ULID, server Book, book store.AddressBook) (Report, error) {
-	master, err := c.Keys.MasterKey(ctx)
-	if err != nil {
-		return Report{}, fmt.Errorf("addressbook: master key: %w", err)
-	}
-	defer crypto.Zero(master)
-	var r Report
-	var batch []ReadCard
-	flush := func() error {
-		if len(batch) == 0 {
-			return nil
-		}
-		done, err := importCards(ctx, st, master, userID, book.ID, batch)
-		if err != nil {
-			return err
-		}
-		r.count(done)
-		batch = batch[:0]
-		return nil
-	}
-	if err := readBook(ctx, st, userID, server, book, &r, func(card ReadCard) error {
-		if batch = append(batch, card); len(batch) < importBatch {
-			return nil
-		}
-		return flush()
-	}); err != nil {
-		return r, err
-	}
-	if err := flush(); err != nil {
-		return r, err
-	}
-	return r, r.addsUp()
-}
-
+// importCards matches and stores cards Mailroom doesn't have, in one transaction.
 func importCards(ctx context.Context, st *store.Store, master []byte, userID, book ulid.ULID, cards []ReadCard) (done []Outcome, err error) {
 	var addresses []string
 	for _, c := range cards {
@@ -119,7 +78,7 @@ func newCard(master []byte, userID, book ulid.ULID, o Outcome) (store.NewCard, e
 	if err != nil {
 		return store.NewCard{}, err
 	}
-	return store.NewCard{ID: id, BookID: book, URL: o.Card.URL, UID: store.CleanLearnedContactName(o.Card.Person.UID), ETag: o.Card.ETag,
+	return store.NewCard{ID: id, BookID: book, URL: o.Card.URL, UID: o.Card.UID(), ETag: o.Card.ETag,
 		RawCT: ct, RawDEK: CardSchemeV1, State: cardStates[o.Case], ReadOnly: o.Card.ReadOnly,
 		Contact: o.Contact, Make: o.Case == CaseNew || o.Case == CaseNoAddress,
 		Name: o.Card.Name, Addresses: o.Addresses, Details: o.Card.Details}, nil

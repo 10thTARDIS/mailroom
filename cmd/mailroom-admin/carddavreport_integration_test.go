@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func (f fakeBook) Changes(_ context.Context, book, token string) (carddav.Change
 		return ch, errors.New("a first sync has no token")
 	}
 	for u := range b.cards {
-		ch.Cards = append(ch.Cards, carddav.Ref{URL: u})
+		ch.Cards = append(ch.Cards, carddav.Ref{URL: u, ETag: b.cards[u].ETag})
 	}
 	return ch, b.err
 }
@@ -116,8 +117,8 @@ func newCarddavFixture(t *testing.T) carddavFixture {
 	exec(`INSERT INTO app.contacts (id, user_id, display_name) VALUES ($1, $2, 'Dee')`, seen, uid.String())
 	exec(`INSERT INTO app.contact_addresses (id, user_id, contact_id, address) VALUES ($1, $2, $3, 'dee@example.com')`,
 		store.NewULID().String(), uid.String(), seen)
-	exec(`INSERT INTO app.address_book_cards (id, user_id, book_id, contact_id, href, raw_ct, raw_dek, state)
-	      SELECT $1, user_id, id, $3, $4, 'x', $5, 'linked' FROM app.address_books WHERE user_id = $2 AND href = $6`,
+	exec(`INSERT INTO app.address_book_cards (id, user_id, book_id, contact_id, href, raw_ct, raw_dek, state, etag)
+	      SELECT $1, user_id, id, $3, $4, 'x', $5, 'linked', '"1"' FROM app.address_books WHERE user_id = $2 AND href = $6`,
 		store.NewULID().String(), uid.String(), linked.String(), base+"friends/here.vcf", addressbook.CardSchemeV1.String(), base+"friends/")
 
 	card := func(lines ...string) carddav.Card {
@@ -140,6 +141,7 @@ func newCarddavFixture(t *testing.T) carddavFixture {
 		"gone.vcf":    {Gone: true},
 		"refused.vcf": {Err: errors.New("403")},
 	} {
+		c.ETag = `"1"`
 		b.cards[base+"friends/"+name] = c
 	}
 	server[base+"friends/"] = b
@@ -148,6 +150,16 @@ func newCarddavFixture(t *testing.T) carddavFixture {
 	b.cut, b.err = false, carddav.ErrPassword
 	server[base+"down/"] = b
 	return carddavFixture{h: h, uid: uid, other: other, acct: acct, server: server}
+}
+
+func (f fakeBook) Card(_ context.Context, url string) (carddav.Card, error) {
+	for _, b := range f {
+		if c, ok := b.cards[url]; ok {
+			c.URL = url
+			return c, nil
+		}
+	}
+	return carddav.Card{URL: url, Gone: true}, nil
 }
 
 // Every case once or more, counted by hand, against a real Postgres.
@@ -257,7 +269,7 @@ func TestCarddavImport(t *testing.T) {
 
 	// Off until the user turns it on.
 	all, before := changes()
-	if _, err := conn.Import(ctx, f.h.store, f.uid, f.server, book); !errors.Is(err, store.ErrAddressBookNotSyncing) {
+	if _, err := conn.Sync(ctx, f.h.store, f.uid, f.server, book, false); !errors.Is(err, store.ErrAddressBookNotSyncing) {
 		t.Fatalf("a book that is not syncing: %v", err)
 	}
 	if n, _ := changes(); n != all {
@@ -269,7 +281,7 @@ func TestCarddavImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	did, err := conn.Import(ctx, f.h.store, f.uid, f.server, book)
+	did, err := conn.Sync(ctx, f.h.store, f.uid, f.server, book, false)
 	if err != nil || did != said {
 		t.Fatalf("the report said %+v\nthe import did %+v, %v", said, did, err)
 	}
@@ -328,7 +340,7 @@ func TestCarddavImport(t *testing.T) {
 
 	// Again, with nothing changed.
 	all, _ = changes()
-	did, err = conn.Import(ctx, f.h.store, f.uid, f.server, book)
+	did, err = conn.Sync(ctx, f.h.store, f.uid, f.server, book, false)
 	if err != nil || did.AlreadyHere != 10 || did.Saves != 0 {
 		t.Errorf("the second run: %+v, %v", did, err)
 	}
@@ -368,7 +380,7 @@ func TestCarddavImportInBatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	did, err := (&addressbook.Connector{Keys: fakeMasterKeyProvider{key: accountsReportMaster}}).Import(ctx, f.h.store, f.uid, f.server, book)
+	did, err := (&addressbook.Connector{Keys: fakeMasterKeyProvider{key: accountsReportMaster}}).Sync(ctx, f.h.store, f.uid, f.server, book, false)
 	if err != nil || did != said || did.Count(addressbook.CaseNew) == 0 || did.Count(addressbook.CaseSecond) == 0 {
 		t.Errorf("the report said %+v\nthe import did %+v, %v", said, did, err)
 	}
@@ -399,5 +411,293 @@ func TestImportCardStale(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// carddavBook gives an empty address book of the fixture, syncing, and what a
+// test asks of it.
+type carddavBook struct {
+	t    *testing.T
+	f    carddavFixture
+	book store.AddressBook
+	conn *addressbook.Connector
+}
+
+func newCarddavBook(t *testing.T) *carddavBook {
+	t.Helper()
+	b := &carddavBook{t: t, f: newCarddavFixture(t), conn: &addressbook.Connector{Keys: fakeMasterKeyProvider{key: accountsReportMaster}}}
+	if err := b.f.h.store.UserTx(context.Background(), b.f.uid, func(tx *store.UserTx) error {
+		books, err := tx.ListAddressBooks(context.Background())
+		for _, x := range books {
+			if x.Href == base+"empty/" {
+				b.book = x
+			}
+		}
+		if err == nil {
+			_, err = tx.SetAddressBookSync(context.Background(), b.book.ID, true)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	x := b.f.server[base+"empty/"]
+	x.cards = map[string]carddav.Card{}
+	b.f.server[base+"empty/"] = x
+	return b
+}
+
+func (b *carddavBook) put(name, etag string, lines ...string) {
+	b.f.server[base+"empty/"].cards[base+"empty/"+name] = carddav.Card{ETag: etag,
+		Raw: []byte("BEGIN:VCARD\r\nVERSION:3.0\r\n" + strings.Join(lines, "\r\n") + "\r\nEND:VCARD\r\n")}
+}
+
+func (b *carddavBook) del(name string) {
+	delete(b.f.server[base+"empty/"].cards, base+"empty/"+name)
+}
+
+func (b *carddavBook) text(sql string, args ...any) string {
+	b.t.Helper()
+	var s *string
+	if err := b.f.h.super.QueryRow(context.Background(), sql, append([]any{b.f.uid.String()}, args...)...).Scan(&s); err != nil {
+		b.t.Fatalf("%s: %v", sql, err)
+	}
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// sync runs once and says what it did, with the Contact rows it logged.
+func (b *carddavBook) sync(removeMany bool) (string, error) {
+	b.t.Helper()
+	const rows = `SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'Contact'`
+	before, _ := strconv.Atoi(b.text(rows))
+	r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, b.f.server, b.book, removeMany)
+	after, _ := strconv.Atoi(b.text(rows))
+	return fmt.Sprintf("same %d changed %d moved %d removed %d rows %d", r.AlreadyHere, r.Changed, r.Moved, r.Removed, after-before), err
+}
+
+func (b *carddavBook) want(step, want string) {
+	b.t.Helper()
+	if got, err := b.sync(false); err != nil || got != want {
+		b.t.Errorf("%s: %s, %v\nwant %s", step, got, err, want)
+	}
+}
+
+// person is all a contact shows, found by an address.
+func (b *carddavBook) person(address string) string {
+	b.t.Helper()
+	return b.text(`SELECT concat_ws('|', COALESCE(c.user_display_name, c.display_name), CASE WHEN c.saved_at IS NULL THEN 'unsaved' ELSE 'saved' END,
+		(SELECT string_agg(a.address::text, ' ' ORDER BY a.address) FROM app.contact_addresses a WHERE a.contact_id = c.id),
+		(SELECT string_agg(d.value, ' ' ORDER BY d.position) FROM app.contact_details d WHERE d.contact_id = c.id))
+		FROM app.contacts c JOIN app.contact_addresses x ON x.contact_id = c.id WHERE c.user_id = $1 AND x.address = $2::citext`, address)
+}
+
+func TestCarddavSyncChanges(t *testing.T) {
+	b := newCarddavBook(t)
+	b.put("d.vcf", `"1"`, "FN:Dee D.", "UID:dee", "EMAIL:dee@example.com", "EMAIL:typo@example.com", "TEL:1", "TEL:2")
+	b.put("e.vcf", `"1"`, "FN:Eve", "UID:eve", "EMAIL:eve@example.com")
+	b.want("first", "same 0 changed 0 moved 0 removed 0 rows 2")
+	is := func(step, address, want string) {
+		t.Helper()
+		if got := b.person(address); got != want {
+			t.Errorf("%s: %q, want %q", step, got, want)
+		}
+	}
+	is("first", "dee@example.com", "Dee D.|saved|dee@example.com typo@example.com|1 2")
+	bookRows := `SELECT count(*)::text FROM app.change_log WHERE user_id = $1 AND object_type = 'AddressBook'`
+	quiet := b.text(bookRows)
+	b.want("nothing new", "same 2 changed 0 moved 0 removed 0 rows 0")
+	if b.text(bookRows) != quiet {
+		t.Error("a quiet sync logged a change to the address book")
+	}
+
+	// A remote edit is exactly one change. The kept phone number keeps its row.
+	two := b.text(`SELECT id FROM app.contact_details WHERE user_id = $1 AND value = '2'`)
+	b.put("d.vcf", `"2"`, "FN:Dee Dee", "UID:dee", "EMAIL:dee@example.com", "EMAIL:right@example.com", "TEL:2", "TEL:3", "X-NEW:kept")
+	b.want("edited", "same 1 changed 1 moved 0 removed 0 rows 1")
+	is("edited", "dee@example.com", "Dee Dee|saved|dee@example.com right@example.com|2 3")
+	if b.text(`SELECT id FROM app.contact_details WHERE user_id = $1 AND value = '2'`) != two {
+		t.Error("a detail that did not change was replaced")
+	}
+	// A new version that shows nothing new is no change.
+	b.put("d.vcf", `"3"`, "FN:Dee Dee", "UID:dee", "EMAIL:dee@example.com", "EMAIL:right@example.com", "TEL:2", "TEL:3", "REV:20260101T000000Z")
+	b.want("only REV", "same 1 changed 1 moved 0 removed 0 rows 0")
+
+	// The user's own name stands, and an address with mail stays.
+	if _, err := b.f.h.super.Exec(context.Background(), `UPDATE app.contacts SET user_display_name = 'Mine' WHERE id = (SELECT contact_id FROM app.contact_addresses WHERE user_id = $1 AND address = 'dee@example.com')`, b.f.uid.String()); err != nil {
+		t.Fatal(err)
+	}
+	b.put("d.vcf", `"4"`, "FN:Dolly", "UID:dee", "EMAIL:right@example.com", "TEL:3")
+	b.want("renamed there", "same 1 changed 1 moved 0 removed 0 rows 1")
+	is("renamed there", "dee@example.com", "Mine|saved|dee@example.com right@example.com|3")
+
+	// An address another contact has stays there.
+	b.put("d.vcf", `"5"`, "FN:Dolly", "UID:dee", "EMAIL:right@example.com", "EMAIL:eve@example.com", "TEL:3")
+	b.want("shared address", "same 1 changed 1 moved 0 removed 0 rows 0")
+	is("shared address", "eve@example.com", "Eve|saved|eve@example.com")
+
+	// Garbage takes nothing away, and is recovered from.
+	b.put("e.vcf", `"2"`, "X-ODD:1")
+	b.want("unreadable", "same 1 changed 1 moved 0 removed 0 rows 0")
+	is("unreadable", "eve@example.com", "Eve|saved|eve@example.com")
+	b.put("e.vcf", `"3"`, "FN:Eva", "UID:eve", "EMAIL:eve@example.com")
+	b.want("readable again", "same 1 changed 1 moved 0 removed 0 rows 1")
+	is("readable again", "eve@example.com", "Eva|saved|eve@example.com")
+
+	// The same card at another address keeps its link.
+	card := b.text(`SELECT id FROM app.address_book_cards WHERE user_id = $1 AND uid = 'eve'`)
+	b.del("e.vcf")
+	b.put("moved.vcf", `"1"`, "FN:Eva", "UID:eve", "EMAIL:eve@example.com", "TEL:9")
+	b.want("moved", "same 1 changed 0 moved 1 removed 0 rows 1")
+	if b.text(`SELECT id FROM app.address_book_cards WHERE user_id = $1 AND uid = 'eve' AND state = 'linked' AND href LIKE '%moved.vcf'`) != card {
+		t.Error("a moved card lost its row")
+	}
+
+	// A card that asked and is now clear is decided afresh.
+	b.put("q.vcf", `"1"`, "FN:Q", "EMAIL:ada@example.com", "EMAIL:bea@example.com")
+	b.want("a question", "same 2 changed 0 moved 0 removed 0 rows 0")
+	b.put("q.vcf", `"2"`, "FN:Q", "EMAIL:q@example.com")
+	b.want("answered there", "same 2 changed 1 moved 0 removed 0 rows 1")
+	is("answered there", "q@example.com", "Q|saved|q@example.com")
+}
+
+func TestCarddavSyncDeletes(t *testing.T) {
+	b := newCarddavBook(t)
+	ctx := context.Background()
+	// Dee was known from mail and not saved; Ada the user saved and named.
+	b.put("d.vcf", `"1"`, "FN:Dee D.", "UID:dee", "EMAIL:dee@example.com", "EMAIL:dee2@example.com", "TEL:1")
+	b.put("a.vcf", `"1"`, "FN:Ada L.", "EMAIL:ada@example.com", "TEL:2")
+	b.put("n.vcf", `"1"`, "FN:Nan", "UID:nan", "EMAIL:nan@example.com")
+	b.want("first", "same 0 changed 0 moved 0 removed 0 rows 3")
+	if _, err := b.f.h.super.Exec(ctx, `UPDATE app.contacts SET notes = 'mine', vip = true WHERE id = (SELECT contact_id FROM app.contact_addresses WHERE user_id = $1 AND address = 'dee@example.com')`, b.f.uid.String()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Missing from the listing, and still there when asked for: nothing happens.
+	hidden := b.f.server[base+"empty/"].cards[base+"empty/d.vcf"]
+	b.del("d.vcf")
+	elsewhere := b.f.server[base+"cut/"]
+	elsewhere.cards = map[string]carddav.Card{base + "empty/d.vcf": hidden}
+	b.f.server[base+"cut/"] = elsewhere
+	b.want("a listing that is wrong", "same 2 changed 0 moved 0 removed 0 rows 0")
+
+	elsewhere.cards = nil
+	b.f.server[base+"cut/"] = elsewhere
+	// "Friends" has cards of the same names under its own address only.
+	b.del("a.vcf")
+	b.del("n.vcf")
+	b.want("deleted", "same 0 changed 0 moved 0 removed 3 rows 3")
+	for address, want := range map[string]string{
+		"dee@example.com": "Dee|unsaved|dee2@example.com dee@example.com", // as it was, with its learned name
+		"ada@example.com": "Ada|saved|ada@example.com ada@work.example",
+		"nan@example.com": "Nan|unsaved|nan@example.com", // no other name to show
+	} {
+		if got := b.person(address); got != want {
+			t.Errorf("%s: %q, want %q", address, got, want)
+		}
+	}
+	if got := b.text(`SELECT notes || vip FROM app.contacts c JOIN app.contact_addresses a ON a.contact_id = c.id WHERE c.user_id = $1 AND a.address = 'dee@example.com'`); got != "minetrue" {
+		t.Errorf("what is Mailroom's own: %s", got)
+	}
+	if got := b.text(`SELECT count(*)::text FROM app.address_book_cards WHERE user_id = $1 AND state = 'removed' AND removed_at IS NOT NULL AND octet_length(raw_ct) > 50`); got != "3" {
+		t.Errorf("%s cards kept for Put back, want 3", got)
+	}
+	b.want("again", "same 0 changed 0 moved 0 removed 0 rows 0")
+	b.put("d.vcf", `"1"`, "FN:Dee D.", "UID:dee", "EMAIL:dee@example.com")
+	b.want("back on the server", "same 0 changed 0 moved 0 removed 0 rows 1")
+	if got := b.person("dee@example.com"); got != "Dee D.|saved|dee2@example.com dee@example.com" {
+		t.Errorf("back: %q", got)
+	}
+}
+
+func TestCarddavSyncManyGone(t *testing.T) {
+	b := newCarddavBook(t)
+	for i := range 55 {
+		b.put(fmt.Sprintf("%02d.vcf", i), `"1"`, fmt.Sprintf("FN:P%d", i), fmt.Sprintf("EMAIL:p%d@example.com", i))
+	}
+	b.want("first", "same 0 changed 0 moved 0 removed 0 rows 55")
+	for i := range 11 {
+		b.del(fmt.Sprintf("%02d.vcf", i))
+	}
+	b.want("11 of 55 is a fifth, not more", "same 44 changed 0 moved 0 removed 11 rows 11")
+	b.put("new.vcf", `"1"`, "FN:New", "EMAIL:brand@example.com")
+	for i := 11; i < 22; i++ {
+		b.del(fmt.Sprintf("%02d.vcf", i))
+	}
+	if got, err := b.sync(false); !errors.Is(err, addressbook.ErrManyGone) || !strings.HasSuffix(got, "removed 0 rows 0") {
+		t.Errorf("11 of 44: %s, %v", got, err)
+	}
+	if got := b.text(`SELECT state || ' ' || state_detail FROM app.address_books WHERE user_id = $1 AND id = $2`, b.book.ID.String()); got != "paused 11 of 44" {
+		t.Errorf("the address book is %q", got)
+	}
+	if got, err := b.sync(true); err != nil || got != "same 33 changed 0 moved 0 removed 11 rows 12" {
+		t.Errorf("with the user's yes: %s, %v", got, err)
+	}
+	if got := b.text(`SELECT state FROM app.address_books WHERE user_id = $1 AND id = $2`, b.book.ID.String()); got != "ok" {
+		t.Errorf("the address book is %q", got)
+	}
+
+	// Listed as changed, and each of them gone when asked for.
+	x := b.f.server[base+"empty/"]
+	for u := range x.cards {
+		x.cards[u] = carddav.Card{ETag: `"2"`, Gone: true}
+	}
+	if got, err := b.sync(false); !errors.Is(err, addressbook.ErrManyGone) || !strings.HasSuffix(got, "removed 0 rows 0") {
+		t.Errorf("found gone one by one: %s, %v", got, err)
+	}
+}
+
+// tokenBook answers with a token, and records which it was asked with.
+type tokenBook struct {
+	fakeBook
+	asked []string
+	next  carddav.Changes
+	// checked are the cards asked for by themselves.
+	checked []string
+}
+
+func (b *tokenBook) Card(ctx context.Context, url string) (carddav.Card, error) {
+	b.checked = append(b.checked, url)
+	return b.fakeBook.Card(ctx, url)
+}
+
+func (b *tokenBook) Changes(_ context.Context, _, token string) (carddav.Changes, error) {
+	b.asked = append(b.asked, token)
+	return b.next, nil
+}
+
+func TestCarddavSyncToken(t *testing.T) {
+	b := newCarddavBook(t)
+	b.put("a.vcf", `"1"`, "FN:A", "EMAIL:a1@example.com")
+	b.put("b.vcf", `"1"`, "FN:B", "EMAIL:b1@example.com")
+	const a, bb = base + "empty/a.vcf", base + "empty/b.vcf"
+	server := &tokenBook{fakeBook: b.f.server}
+	run := func(step string, next carddav.Changes, removed int) {
+		t.Helper()
+		server.next = next
+		r, err := b.conn.Sync(context.Background(), b.f.h.store, b.f.uid, server, b.book, false)
+		if err != nil || r.Removed != removed {
+			t.Errorf("%s: %+v, %v", step, r, err)
+		}
+	}
+	run("all", carddav.Changes{Cards: []carddav.Ref{{URL: a, ETag: `"1"`}, {URL: bb, ETag: `"1"`}}, Token: "t1", Complete: true}, 0)
+	// A card the server will not give: the token stays, or the change is lost.
+	cards := b.f.server[base+"empty/"].cards
+	good := cards[a]
+	cards[a] = carddav.Card{Err: errors.New("500")}
+	run("one refused", carddav.Changes{Cards: []carddav.Ref{{URL: a, ETag: `"2"`}}, Token: "t2"}, 0)
+	cards[a] = good
+	// Cards a partial answer leaves out are not gone.
+	run("nothing named", carddav.Changes{Token: "t3"}, 0)
+	delete(cards, bb)
+	run("one named gone", carddav.Changes{Gone: []string{bb}, Token: "t4"}, 1)
+	run("last", carddav.Changes{Token: "t5"}, 0)
+	// Not even suspected: only the card named gone was checked.
+	if len(server.checked) != 1 || server.checked[0] != bb {
+		t.Errorf("checked %q", server.checked)
+	}
+	if got := strings.Join(server.asked, ","); got != ",t1,t1,t3,t4" {
+		t.Errorf("asked with %q", got)
 	}
 }

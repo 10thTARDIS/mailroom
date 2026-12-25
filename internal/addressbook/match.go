@@ -63,6 +63,9 @@ type ReadCard struct {
 	BadAddresses int
 }
 
+// UID is the card's own name for itself, as it is stored.
+func (c ReadCard) UID() string { return store.CleanLearnedContactName(c.Person.UID) }
+
 // Read reads a fetched card.
 func Read(c carddav.Card) ReadCard {
 	out := ReadCard{URL: c.URL, ETag: c.ETag, Raw: c.Raw}

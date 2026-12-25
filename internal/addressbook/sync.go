@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package addressbook
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/carddav"
+	"mailroom/internal/crypto"
+	"mailroom/internal/store"
+	"mailroom/internal/vcard"
+)
+
+const (
+	// More than manyCards deletions at once, that are also more than one in
+	// manyShare of the book, wait for the user (ADR-066 section 4).
+	manyCards = 10
+	manyShare = 5
+	// maxBookBytes bounds what one address book takes up: each card has a limit,
+	// and ten thousand of the largest would be 20 GB.
+	maxBookBytes = 1 << 30
+)
+
+var (
+	// ErrManyGone: so many cards disappeared at once that the user is asked
+	// first. None was removed. An emptied book, a restored server and a wrong
+	// address all look like this.
+	ErrManyGone = errors.New("addressbook: many cards disappeared at once")
+	// ErrBookTooLarge: the cards take up more than Mailroom keeps for one book.
+	ErrBookTooLarge = fmt.Errorf("addressbook: the address book is larger than %d MB", maxBookBytes>>20)
+)
+
+// Sync brings Mailroom in line with a book on the server: new cards are imported
+// as FirstSync said, changed ones are read again, and deleted ones are unlinked.
+// Nothing is sent to the server.
+//
+// The user must have turned the book's sync on, and turning it off stops the run
+// at the next step. An error part way leaves the finished steps, and the next run
+// goes on from there. removeMany is the user's answer to ErrManyGone.
+func (c *Connector) Sync(ctx context.Context, st *store.Store, userID ulid.ULID, server Book, book store.AddressBook, removeMany bool) (Report, error) {
+	master, err := c.Keys.MasterKey(ctx)
+	if err != nil {
+		return Report{}, fmt.Errorf("addressbook: master key: %w", err)
+	}
+	defer crypto.Zero(master)
+	s := &syncRun{st: st, master: master, userID: userID, server: server, book: book,
+		byURL: map[string]store.StoredCard{}, gone: map[ulid.ULID]store.StoredCard{}, etags: map[string]string{}}
+	err = s.run(ctx, removeMany)
+	return s.r, err
+}
+
+type syncRun struct {
+	st     *store.Store
+	master []byte
+	userID ulid.ULID
+	server Book
+	book   store.AddressBook
+
+	r     Report
+	bytes int64
+	// byURL are the cards Mailroom had when the run began, gone those that the
+	// server seems not to have any more, and etags what the listing said.
+	byURL map[string]store.StoredCard
+	gone  map[ulid.ULID]store.StoredCard
+	etags map[string]string
+}
+
+func (s *syncRun) run(ctx context.Context, removeMany bool) error {
+	var before store.AddressBookSync
+	if err := s.st.UserTx(ctx, s.userID, func(tx *store.UserTx) (err error) {
+		before, err = tx.ReadAddressBookSync(ctx, s.book.ID)
+		return err
+	}); err != nil {
+		return err
+	}
+	s.bytes = before.Bytes
+	for _, c := range before.Cards {
+		s.byURL[c.URL] = c
+	}
+	ch, err := s.server.Changes(ctx, s.book.Href, before.Token)
+	if err != nil {
+		return err
+	}
+	if before.Token == "" && !ch.Complete {
+		return ErrIncomplete
+	}
+	s.r.Listed = len(ch.Cards)
+	var fresh, changed []string
+	listed := map[string]bool{}
+	for _, ref := range ch.Cards {
+		listed[ref.URL], s.etags[ref.URL] = true, ref.ETag
+		switch had, ok := s.byURL[ref.URL]; {
+		case !ok:
+			fresh = append(fresh, ref.URL)
+		case ref.ETag == "" || had.ETag != ref.ETag:
+			changed = append(changed, ref.URL)
+		default:
+			s.r.AlreadyHere++
+		}
+	}
+	for _, url := range ch.Gone {
+		if c, ok := s.byURL[url]; ok {
+			s.gone[c.ID] = c
+		}
+	}
+	if ch.Complete {
+		for url, c := range s.byURL {
+			if !listed[url] {
+				s.gone[c.ID] = c
+			}
+		}
+	}
+	if err := s.manyGone(ctx, removeMany); err != nil {
+		return err
+	}
+
+	if err := s.addNew(ctx, fresh); err != nil {
+		return err
+	}
+	if err := s.server.Cards(ctx, s.book.Href, changed, func(c carddav.Card) error {
+		had := s.byURL[c.URL]
+		if !s.fetched(c) {
+			return nil
+		}
+		s.r.Changed++
+		return s.change(ctx, had.ID, c)
+	}); err != nil {
+		return err
+	}
+	// Again, for those that turned out to be gone when they were asked for.
+	if err := s.manyGone(ctx, removeMany); err != nil {
+		return err
+	}
+	if err := s.removeGone(ctx); err != nil {
+		return err
+	}
+	if err := s.r.addsUp(); err != nil {
+		return err
+	}
+	token := &ch.Token
+	if s.r.NotFetched > 0 {
+		// The server names a change once. With the old token it names it again.
+		token = nil
+	}
+	return s.finish(ctx, token, store.AddressBookOK, "")
+}
+
+func (s *syncRun) manyGone(ctx context.Context, allowed bool) error {
+	n := len(s.gone)
+	if allowed || n <= manyCards || n*manyShare <= len(s.byURL) {
+		return nil
+	}
+	if err := s.finish(ctx, nil, store.AddressBookPaused, fmt.Sprintf("%d of %d", n, len(s.byURL))); err != nil {
+		return err
+	}
+	return ErrManyGone
+}
+
+func (s *syncRun) finish(ctx context.Context, token *string, state, detail string) error {
+	return s.locked(ctx, func(tx *store.UserTx) error {
+		return tx.FinishAddressBookSync(ctx, s.book.ID, token, state, detail)
+	})
+}
+
+func (s *syncRun) locked(ctx context.Context, fn func(*store.UserTx) error) error {
+	return s.st.UserTx(ctx, s.userID, func(tx *store.UserTx) error {
+		if err := tx.LockAddressBook(ctx, s.book.ID); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
+}
+
+// fetched counts a card that did not come, and says whether this one did.
+func (s *syncRun) fetched(c carddav.Card) bool {
+	switch {
+	case c.Gone:
+		s.r.Gone++
+		if had, ok := s.byURL[c.URL]; ok {
+			s.gone[had.ID] = had
+		}
+	case c.Err != nil:
+		s.r.NotFetched++
+	default:
+		return true
+	}
+	return false
+}
+
+// etag is the card's own, or the listing's when the answer had none. If the card
+// changed in between, the listing's is out of date and it is read again.
+func (s *syncRun) etag(c carddav.Card) string { return cmp.Or(c.ETag, s.etags[c.URL]) }
+
+// grow counts what the book takes up when raw replaces old.
+func (s *syncRun) grow(old, raw []byte) error {
+	n := min(len(raw), vcard.MaxBytes) - len(old)
+	if s.bytes += int64(n); n > 0 && s.bytes > maxBookBytes {
+		return ErrBookTooLarge
+	}
+	return nil
+}
+
+func (s *syncRun) addNew(ctx context.Context, urls []string) error {
+	slices.Sort(urls)
+	var batch []ReadCard
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		done, err := importCards(ctx, s.st, s.master, s.userID, s.book.ID, batch)
+		if err != nil {
+			return err
+		}
+		s.r.count(done)
+		batch = batch[:0]
+		return nil
+	}
+	if err := s.server.Cards(ctx, s.book.Href, urls, func(c carddav.Card) error {
+		if !s.fetched(c) {
+			return nil
+		}
+		c.ETag = s.etag(c)
+		card := Read(c)
+		if moved, err := s.moved(ctx, card.UID()); err != nil {
+			return err
+		} else if moved != nil {
+			s.r.Moved++
+			if err := s.locked(ctx, func(tx *store.UserTx) error { return tx.MoveCard(ctx, moved.ID, c.URL) }); err != nil {
+				return err
+			}
+			return s.change(ctx, moved.ID, c)
+		}
+		if err := s.grow(nil, c.Raw); err != nil {
+			return err
+		}
+		if batch = append(batch, card); len(batch) < importBatch {
+			return nil
+		}
+		return flush()
+	}); err != nil {
+		return err
+	}
+	return flush()
+}
+
+// moved finds the card that disappeared and has the same UID as a new one: it is
+// at another address now, and keeps its link.
+func (s *syncRun) moved(ctx context.Context, uid string) (*store.StoredCard, error) {
+	if uid == "" {
+		return nil, nil
+	}
+	for id, c := range s.gone {
+		if c.UID != uid {
+			continue
+		}
+		if really, err := s.reallyGone(ctx, c); err != nil || !really {
+			return nil, err
+		}
+		delete(s.gone, id)
+		return &c, nil
+	}
+	return nil, nil
+}
+
+// reallyGone asks for the card itself: a listing alone never deletes.
+func (s *syncRun) reallyGone(ctx context.Context, c store.StoredCard) (bool, error) {
+	now, err := s.server.Card(ctx, c.URL)
+	return now.Gone, err
+}
+
+func (s *syncRun) removeGone(ctx context.Context) error {
+	cards := make([]store.StoredCard, 0, len(s.gone))
+	for _, c := range s.gone {
+		cards = append(cards, c)
+	}
+	slices.SortFunc(cards, func(a, b store.StoredCard) int { return cmp.Compare(a.URL, b.URL) })
+	for _, c := range cards {
+		if really, err := s.reallyGone(ctx, c); err != nil {
+			return err
+		} else if !really {
+			continue
+		}
+		if err := s.locked(ctx, func(tx *store.UserTx) error {
+			now, found, err := tx.LockCard(ctx, c.ID)
+			if err != nil || !found {
+				return err
+			}
+			old, err := s.open(now)
+			if err != nil {
+				return err
+			}
+			return tx.RemoveCard(ctx, now, old.Name)
+		}); err != nil {
+			return err
+		}
+		s.r.Removed++
+	}
+	return nil
+}
+
+func (s *syncRun) open(c store.StoredCard) (ReadCard, error) {
+	raw, err := OpenCard(s.master, s.userID, c.ID, c.RawCT)
+	if err != nil {
+		return ReadCard{}, err
+	}
+	return Read(carddav.Card{URL: c.URL, ETag: c.ETag, Raw: raw}), nil
+}
+
+// change stores a new version of a card Mailroom has.
+func (s *syncRun) change(ctx context.Context, id ulid.ULID, c carddav.Card) error {
+	c.ETag = s.etag(c)
+	now := Read(c)
+	again := false
+	if err := s.locked(ctx, func(tx *store.UserTx) error {
+		had, found, err := tx.LockCard(ctx, id)
+		if err != nil || !found {
+			return err
+		}
+		if had.State != store.CardLinked {
+			// Linked to nothing, so nothing is lost by deciding afresh.
+			again = true
+			return tx.DropCard(ctx, id)
+		}
+		old, err := s.open(had)
+		if err != nil {
+			return err
+		}
+		if now.Unreadable != "" || now.Person.IsGroup {
+			return tx.KeepUnreadableCard(ctx, id, c.ETag)
+		}
+		if err := s.grow(old.Raw, c.Raw); err != nil {
+			return err
+		}
+		ct, err := SealCard(s.master, s.userID, id, c.Raw)
+		if err != nil {
+			return err
+		}
+		ch := store.CardChange{Card: had, UID: now.UID(), ETag: c.ETag, RawCT: ct, ReadOnly: now.ReadOnly,
+			OldName: old.Name, Name: now.Name, OldAddresses: old.Addresses, Details: now.Details}
+		known, err := tx.MatchAddressBook(ctx, s.book.ID, now.Addresses)
+		if err != nil {
+			return err
+		}
+		for _, a := range now.Addresses {
+			if !known.Own[a] {
+				ch.Addresses = append(ch.Addresses, a)
+			}
+		}
+		_, err = tx.ChangeCard(ctx, ch)
+		return err
+	}); err != nil || !again {
+		return err
+	}
+	_, err := importCards(ctx, s.st, s.master, s.userID, s.book.ID, []ReadCard{now})
+	return err
+}

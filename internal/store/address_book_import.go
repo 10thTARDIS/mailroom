@@ -118,7 +118,7 @@ func (tx *UserTx) ImportCard(ctx context.Context, c NewCard) error {
 		if err := tx.insertCard(ctx, c, &c.Contact, &wasSaved); err != nil {
 			return err
 		}
-		if err := tx.insertCardDetails(ctx, c); err != nil {
+		if _, err := tx.insertCardDetails(ctx, c.Contact, c.ID, c.Details); err != nil {
 			return err
 		}
 		op := OpUpdated
@@ -157,6 +157,11 @@ func (tx *UserTx) insertCard(ctx context.Context, c NewCard, contact *ulid.ULID,
 		s := contact.String()
 		id = &s
 	}
+	// The address may be that of a card that was deleted, and kept for a while.
+	if _, err := tx.tx.Exec(ctx, `DELETE FROM app.address_book_cards WHERE user_id = $1 AND book_id = $2 AND href = $3 AND state = 'removed'`,
+		tx.userID.String(), c.BookID.String(), c.URL); err != nil {
+		return fmt.Errorf("store: forget a deleted card: %w", err)
+	}
 	if _, err := tx.tx.Exec(ctx, `
 		INSERT INTO app.address_book_cards (id, user_id, book_id, contact_id, href, uid, etag, raw_ct, raw_dek,
 		                                    state, read_only, contact_was_saved, linked_at)
@@ -170,22 +175,22 @@ func (tx *UserTx) insertCard(ctx context.Context, c NewCard, contact *ulid.ULID,
 
 // insertCardDetails puts the card's details after the contact's own. One the
 // contact already has, typed by the user or from another card, is not repeated.
-func (tx *UserTx) insertCardDetails(ctx context.Context, c NewCard) error {
-	byID, err := tx.contactDetails(ctx, []ulid.ULID{c.Contact})
+func (tx *UserTx) insertCardDetails(ctx context.Context, contact, card ulid.ULID, details []ContactDetail) (added int, err error) {
+	byID, err := tx.contactDetails(ctx, []ulid.ULID{contact})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	have := map[[2]string]bool{}
-	for _, d := range byID[c.Contact] {
+	for _, d := range byID[contact] {
 		have[[2]string{d.Kind, d.Value}] = true
 	}
 	var next int
 	if err := tx.tx.QueryRow(ctx, `SELECT COALESCE(max(position) + 1, 0) FROM app.contact_details WHERE user_id = $1 AND contact_id = $2`,
-		tx.userID.String(), c.Contact.String()).Scan(&next); err != nil {
-		return fmt.Errorf("store: read contact details: %w", err)
+		tx.userID.String(), contact.String()).Scan(&next); err != nil {
+		return 0, fmt.Errorf("store: read contact details: %w", err)
 	}
 	batch := &pgx.Batch{}
-	for _, d := range c.Details {
+	for _, d := range details {
 		if key := [2]string{d.Kind, d.Value}; have[key] {
 			continue
 		} else {
@@ -198,11 +203,11 @@ func (tx *UserTx) insertCardDetails(ctx context.Context, c NewCard) error {
 		batch.Queue(`
 			INSERT INTO app.contact_details (id, user_id, contact_id, kind, label, value, parts, position, card_id)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-			NewULID().String(), tx.userID.String(), c.Contact.String(), d.Kind, d.Label, d.Value, parts, next, c.ID.String())
+			NewULID().String(), tx.userID.String(), contact.String(), d.Kind, d.Label, d.Value, parts, next, card.String())
 		next++
 	}
 	if err := tx.tx.SendBatch(ctx, batch).Close(); err != nil {
-		return fmt.Errorf("store: write a card's details: %w", err)
+		return 0, fmt.Errorf("store: write a card's details: %w", err)
 	}
-	return nil
+	return batch.Len(), nil
 }
