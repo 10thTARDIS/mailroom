@@ -92,7 +92,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
     id: "device",
     name: "settings.group.device",
     sections: [
-      { id: "appearance", name: "settings.appearanceShortcuts", rows: ["appearance"] },
+      { id: "appearance", name: "settings.appearance", rows: ["appearance"] },
+      { id: "keyboard", name: "settings.shortcuts", rows: ["keyboard"] },
       { id: "offline", name: "settings.offline", rows: ["offline"] },
     ],
   },

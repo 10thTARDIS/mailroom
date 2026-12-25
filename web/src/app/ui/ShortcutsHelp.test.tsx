@@ -11,7 +11,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import { ShortcutsHelp, SHORTCUT_GROUPS } from "./ShortcutsHelp";
+import { ShortcutsHelp, shortcutGroups } from "./ShortcutsHelp";
+import { applyShortcuts } from "./shortcuts";
 
 const guides = import.meta.glob("../../../../docs/guide/keyboard-shortcuts.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
@@ -53,7 +54,7 @@ describe("the shortcut sheet", () => {
   });
 
   it("puts the keys where the guide does", () => {
-    const where = (key: string): string | undefined => SHORTCUT_GROUPS.find((g) => g.keys.some(([k]) => k === key))?.id;
+    const where = (key: string): string | undefined => shortcutGroups().find((g) => g.keys.some(([k]) => k === key))?.id;
     expect(where("j / k / ↑ / ↓")).toBe("moving");
     expect(where("g then g")).toBe("moving");
     expect(where("e")).toBe("acting");
@@ -85,7 +86,7 @@ describe("the shortcut sheet", () => {
   });
 
   it("no key is listed twice, and the in-tray flag is called the in-tray", () => {
-    const all = SHORTCUT_GROUPS.flatMap((g) => g.keys.map(([k]) => k));
+    const all = shortcutGroups().flatMap((g) => g.keys.map(([k]) => k));
     expect(new Set(all).size).toBe(all.length);
     flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
     const s = Array.from(host.querySelectorAll(".shortcut")).find((r) => r.querySelector("kbd")?.textContent === "s");
@@ -101,5 +102,21 @@ describe("the shortcut sheet", () => {
     expect(rows.find(([k]) => k === "u / Esc")?.[1]).toContain("digest");
     const guide = Object.values(guides)[0] ?? "";
     expect(guide).toContain("| `Shift+E` | Archive all read messages (in a digest) |");
+  });
+
+  it("prints the user's own keys, and leaves out what has none (#369)", () => {
+    const shown = (): string[] => Array.from(host.querySelectorAll("kbd")).map((k) => k.textContent ?? "");
+    applyShortcuts({ singleKey: true, keys: { "mail.archive": "y", "mail.mute": null, "app.goto": "G" } });
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} />));
+    expect(shown()).toContain("y");
+    expect(shown()).not.toContain("e");
+    expect(shown()).not.toContain("m");
+    expect(shown()).toContain("Shift+G then g");
+    applyShortcuts({ singleKey: false, keys: {} });
+    flushSync(() => root.render(<ShortcutsHelp onClose={() => {}} key="off" />));
+    expect(host.textContent).toContain("Single-key shortcuts are off");
+    expect(shown()).toContain("Ctrl/⌘+K");
+    expect(shown().filter((k) => /^\S$/.test(k) && !/[↑↓←→]/.test(k))).toEqual([]);
+    applyShortcuts(undefined);
   });
 });

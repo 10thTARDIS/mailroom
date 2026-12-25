@@ -204,6 +204,11 @@ export function putInForce(keymap: Record<Scope, readonly Binding[]>): void {
   inForce = keymap;
 }
 
+/** What a scope binds for this user. */
+export function keysInForce(scope: Scope): readonly Binding[] {
+  return inForce[scope];
+}
+
 /** What a keystroke means in a scope, or null when the scope does not bind it. */
 export function commandFor<S extends Scope>(scope: S, ev: KeyLike): { command: CommandIn<S>; n: number } | null {
   const hit = inForce[scope].find((b) => matches(b, ev));

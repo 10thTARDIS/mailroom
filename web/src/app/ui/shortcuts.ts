@@ -19,6 +19,7 @@ import type { ShortcutPrefs } from "@mailroom/client-core/jmap";
 
 import { KEYMAP, ROUTE_SCOPES, conflicts, putInForce } from "./keymap";
 import type { Binding, KeyLike, Scope } from "./keymap";
+import type { MessageKey } from "../i18n";
 
 type Family = "app" | "mail";
 /** `mail.archive`, `app.compose`. */
@@ -58,6 +59,49 @@ export const DEFAULT_KEYS: ReadonlyMap<CommandId, string> = new Map(
     }),
   ),
 );
+
+/** The same commands as the Settings page names and groups them (#369).
+ * ui/shortcuts.test.ts requires every one of them to be here. */
+export const COMMANDS = {
+  moving: {
+    "mail.next": "shortcuts.command.next",
+    "mail.previous": "shortcuts.command.previous",
+    "mail.open": "shortcuts.open",
+    "app.back": "shortcuts.command.back",
+    "app.goto": "shortcuts.command.goto",
+    "app.search": "shortcuts.search",
+    "app.help": "shortcuts.command.help",
+  },
+  acting: {
+    "mail.archive": "shortcuts.command.archive",
+    "mail.archiveRead": "shortcuts.digestArchiveRead",
+    "mail.trash": "shortcuts.trash",
+    "mail.markJunk": "shortcuts.command.markJunk",
+    "mail.star": "shortcuts.star",
+    "mail.pin": "shortcuts.pin",
+    "mail.snooze": "shortcuts.command.snooze",
+    "mail.important": "shortcuts.important",
+    "mail.notImportant": "shortcuts.notImportant",
+    "mail.mute": "shortcuts.mute",
+    "mail.markRead": "shortcuts.command.markRead",
+    "mail.markUnread": "shortcuts.command.markUnread",
+    "mail.label": "action.label",
+    "mail.dismiss": "shortcuts.dismiss",
+    "mail.select": "shortcuts.command.select",
+    "mail.selectRange": "shortcuts.command.selectRange",
+  },
+  writing: {
+    "app.compose": "shortcuts.compose",
+    "mail.reply": "shortcuts.reply",
+    "mail.replyAll": "shortcuts.replyAll",
+    "mail.forward": "shortcuts.forward",
+    "mail.forwardAsAttachment": "shortcuts.forwardAsAttachment",
+  },
+  desk: {
+    "mail.previousTab": "shortcuts.command.previousTab",
+    "mail.nextTab": "shortcuts.command.nextTab",
+  },
+} as const satisfies Record<string, Partial<Record<CommandId, MessageKey>>>;
 
 function overlay(keys: ShortcutPrefs["keys"]): Keymap {
   const one = (scope: Scope): Binding[] =>
@@ -129,6 +173,12 @@ function usableKeys(saved: ShortcutPrefs["keys"]): ShortcutPrefs["keys"] {
     if (bad.length === 0) return keys;
     for (const id of bad) delete keys[id];
   }
+}
+
+/** The key a command has, whether or not single keys are on; null for none. */
+export function currentKey(prefs: ShortcutPrefs, id: CommandId): string | null {
+  const key = usableKeys(prefs.keys)[id];
+  return key === undefined ? (DEFAULT_KEYS.get(id) ?? null) : key;
 }
 
 /** The keys as they work for this user. */

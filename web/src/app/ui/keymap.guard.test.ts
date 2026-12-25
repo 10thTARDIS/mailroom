@@ -100,6 +100,7 @@ const WIDGET_KEYS: Record<string, string[]> = {
   "settings/SettingsLayout.tsx": ["Escape"],
   "settings/keys/KeyDialog.tsx": ["Escape", "Tab"],
   "settings/keys/RevokeKeyDialog.tsx": ["Enter"],
+  "settings/rows/KeyboardRow.tsx": ["Escape", "Tab"],
   "viewer/Viewer.tsx": ["ArrowLeft", "ArrowRight", "Escape", "Tab"],
 };
 
@@ -108,6 +109,7 @@ const UNRESOLVED: Record<string, string> = {
   "PaneSplitter.tsx": "the two arrows that grow and shrink the pane, whichever way it is split",
   "Shell.tsx": "hands the key after `g` to gotoTarget, which asks the registry",
   "SidebarViews.tsx": "`e` is a sidebar entry there, and `key` is its React key",
+  "settings/rows/KeyboardRow.tsx": "records the key pressed, whichever it is, for a command (#369)",
   "shortcuts.ts": "acts on no key: it decides which one a user may give a command",
 };
 

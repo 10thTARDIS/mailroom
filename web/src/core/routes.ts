@@ -42,12 +42,10 @@ import type { ContactsFilter, ContactsSort } from "@mailroom/client-core/mail";
  * shape of the desk next, then the things that act on mail, then the things
  * that only change how it looks, then the door marked out.
  *
- * `shortcuts` IS NOT A ROW. It is the keyboard sheet the `?` key and the settings
- * page's own "Keyboard shortcuts" button open, and it is a sheet rather than a
- * row because it holds no settings at all — nothing on it can be changed,
- * searched for by value, or scoped. (It is spelled out rather than shortened to
- * "Keys" because the KEYS row on the same page is about OpenPGP.) Keeping it in
- * this union is what lets `#/settings/shortcuts` go on meaning what it always
+ * `shortcuts` IS NOT A ROW. It is the keyboard sheet that `?` and the button on the
+ * `keyboard` row open: a list to read, with nothing on it to change. The keys
+ * themselves are changed on `keyboard` (#369), and `keys` is about OpenPGP. Keeping
+ * it in this union is what lets `#/settings/shortcuts` go on meaning what it always
  * meant.
  */
 export type SettingsSection =
@@ -71,6 +69,7 @@ export type SettingsSection =
   | "activity"
   | "saved-searches"
   | "appearance"
+  | "keyboard"
   | "offline"
   | "data"
   | "shortcuts";
@@ -107,6 +106,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "activity",
   "saved-searches",
   "appearance",
+  "keyboard",
   "offline",
   "data",
 ];

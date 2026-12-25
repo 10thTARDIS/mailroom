@@ -2242,3 +2242,66 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* ---- keyboard shortcuts (#369) ------------------------------------------- */
+
+/* The groups take the whole section and as many columns as fit: one on a phone, three
+   or four on a large monitor. */
+.settings-page .setting-blocks > .shortcut-groups {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: 16px 48px;
+  align-items: start;
+  width: 100%;
+  max-width: none;
+}
+
+/* A row's layout follows the width of its own group, not of the page. */
+.settings-page .shortcut-groups > .shortcut-rows {
+  container: shortcut-rows / inline-size;
+  min-width: 0;
+  max-width: none;
+}
+
+.shortcut-rows ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortcut-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.shortcut-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shortcut-row-actions,
+.shortcut-row-refused {
+  grid-column: 1 / -1;
+}
+
+.shortcut-row-refused {
+  color: var(--danger);
+}
+
+/* Room for one line: the name, the key, and up to three buttons in a fixed column, so
+   the keys line up down the group. */
+@container shortcut-rows (min-width: 34rem) {
+  .shortcut-row {
+    grid-template-columns: minmax(0, 1fr) 5rem 19rem;
+  }
+
+  .shortcut-row-actions {
+    grid-column: auto;
+  }
+}

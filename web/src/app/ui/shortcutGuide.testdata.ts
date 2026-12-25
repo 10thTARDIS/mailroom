@@ -20,6 +20,19 @@ Shortcuts work when you are not typing in a box. \`Ctrl/⌘\` means Ctrl on Wind
 `;
 
 const RELATED = `
+## Change a shortcut
+
+This page lists the keys Mailroom comes with. To use your own, go to Settings → **This device** → **Keyboard shortcuts**.
+
+1. Find the command and choose **Change**.
+2. Press the key you want: a letter or a symbol, with or without Shift. If you can't use it, Mailroom says why. \`Esc\` cancels.
+
+**Remove** leaves a command without a key, and **Reset** brings its original key back. Your keys work in every list of mail and on every device you sign in from, and pressing \`?\` shows them.
+
+Numbers, Enter, the arrow keys, the second key after \`g\`, and shortcuts with Ctrl or ⌘ can't be changed.
+
+**Use single-key shortcuts** turns every single-letter, number and symbol shortcut off. That helps with speech input, which can set them off by accident.
+
 ## Related
 
 - [The Inbox and areas](desk-and-areas.md)

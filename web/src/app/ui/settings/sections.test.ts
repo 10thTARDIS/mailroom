@@ -40,7 +40,7 @@ describe("the section mapping", () => {
     expect(ids("accounts")).toEqual(["accounts", "identities", "out-of-office", "notifications"]);
     expect(ids("privacy")).toEqual(["senders", "reading", "search", "keys", "api-keys", "activity", "devices"]);
     expect(ids("data")).toEqual(["cleanup", "data"]);
-    expect(ids("device")).toEqual(["appearance", "offline"]);
+    expect(ids("device")).toEqual(["appearance", "keyboard", "offline"]);
   });
 
   it("gives Reading and safety its own section, under its own name (#462)", () => {
