@@ -199,6 +199,34 @@ func TestChangesRefuses(t *testing.T) {
 	}
 }
 
+// A redirect can't widen what counts as inside the book.
+func TestChangesFollowsAMovedBookOnlySoFar(t *testing.T) {
+	for to, ok := range map[string]bool{
+		"https://b.example.com/ada/friends/": true,
+		"/ada/friends":                       true,
+		"/":                                  false,
+		"/ada/":                              false,
+		"/ada/company/":                      false,
+	} {
+		f, tr := newFake(t)
+		answer := &book{list: func() string { return self + entry("a.vcf", `"1"`) }, collect: func(string) string { return entry("a.vcf", `"1"`) }}
+		for _, listOnly := range []bool{false, true} {
+			if listOnly {
+				answer.collect = nil
+			}
+			f.routes[bookPath] = redirect(308, to)
+			if !strings.Contains(to, "://") {
+				f.routes["dav.example.com"+to] = answer.ServeHTTP
+			}
+			f.routes["b.example.com/ada/friends/"] = answer.ServeHTTP
+			got, err := f.client(tr, "dav.example.com").Changes(context.Background(), bookURL, "")
+			if ok && (err != nil || len(got.Cards) != 1) || !ok && (!errors.Is(err, ErrResponse) || len(got.Cards) != 0) {
+				t.Errorf("redirected to %s (plain listing %v): %+v, %v", to, listOnly, got, err)
+			}
+		}
+	}
+}
+
 // A busy or broken server is not one that refuses: nothing else is tried.
 func TestChangesStopsWhenTheServerIsBusy(t *testing.T) {
 	for _, status := range []int{408, 429, 502, 503} {

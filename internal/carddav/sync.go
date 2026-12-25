@@ -111,14 +111,14 @@ func (c *Client) collect(ctx context.Context, u *url.URL, token string) (Changes
 	for range maxPages {
 		body := `<?xml version="1.0" encoding="utf-8"?>
 <sync-collection xmlns="DAV:"><sync-token>` + escape(since) + `</sync-token><sync-level>1</sync-level><prop><getetag/><resourcetype/></prop></sync-collection>`
-		ms, at, err := c.multistatus(ctx, "REPORT", u, "0", body)
+		ms, at, err := c.about(ctx, "REPORT", u, "0", body)
 		if err != nil {
 			return Changes{}, err
 		}
 		if err := found.add(ms, at); err != nil {
 			return Changes{}, err
 		}
-		next := strings.TrimSpace(ms.SyncToken)
+		next := strings.Clone(strings.TrimSpace(ms.SyncToken)) // not the spaces around it
 		if len(next) > maxToken {
 			return Changes{}, errOverlong
 		}
@@ -134,11 +134,22 @@ func (c *Client) collect(ctx context.Context, u *url.URL, token string) (Changes
 	return Changes{}, fmt.Errorf("%w: a listing that does not end", ErrResponse)
 }
 
+// about is multistatus for one address book. A redirect may lead to another host
+// the password may go to, but only to the same path there: one to the server's
+// root or to another book would make every card in it look like one of ours.
+func (c *Client) about(ctx context.Context, method string, book *url.URL, depth, body string) (*multistatus, *url.URL, error) {
+	ms, at, err := c.multistatus(ctx, method, book, depth, body)
+	if err == nil && strings.TrimSuffix(at.Path, "/") != strings.TrimSuffix(book.Path, "/") {
+		return nil, nil, fmt.Errorf("%w: the address book has moved", ErrResponse)
+	}
+	return ms, at, err
+}
+
 // list reads the whole book with PROPFIND, for a server without sync-collection.
 func (c *Client) list(ctx context.Context, u *url.URL) (Changes, error) {
 	const body = `<?xml version="1.0" encoding="utf-8"?>
 <propfind xmlns="DAV:"><prop><getetag/><resourcetype/></prop></propfind>`
-	ms, at, err := c.propfind(ctx, u, "1", body)
+	ms, at, err := c.about(ctx, "PROPFIND", u, "1", body)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -195,7 +206,7 @@ func (l *listing) add(ms *multistatus, book *url.URL) error {
 			}
 			l.order = append(l.order, key)
 		}
-		l.cards[key] = listed{etag: etag, gone: isGone(status)}
+		l.cards[key] = listed{etag: strings.Clone(etag), gone: isGone(status)}
 	}
 	return nil
 }
@@ -362,7 +373,7 @@ func (c *Client) multiget(ctx context.Context, book *url.URL, urls []string) (ma
 		b.WriteString("<href>" + escape(u.EscapedPath()) + "</href>")
 	}
 	b.WriteString("</C:addressbook-multiget>")
-	ms, at, err := c.multistatus(ctx, "REPORT", book, "1", b.String())
+	ms, at, err := c.about(ctx, "REPORT", book, "1", b.String())
 	if err != nil {
 		return nil, err
 	}
