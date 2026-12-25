@@ -15,9 +15,14 @@ import (
 func TestIndexerCannotDecrypt(t *testing.T) {
 	decrypting := []string{"mailroom/internal/pgpkeyd", "mailroom/internal/pgpwire", "mailroom/internal/pgpmail"}
 	deps := func(pkg string) []string {
-		out, err := exec.Command("go", "list", "-deps", pkg).Output()
+		// -buildvcs=false: listing a main package otherwise asks git about the
+		// checkout, which fails in a container that does not own it.
+		cmd := exec.Command("go", "list", "-buildvcs=false", "-deps", pkg)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
 		if err != nil {
-			t.Fatalf("go list -deps %s: %v", pkg, err)
+			t.Fatalf("go list -deps %s: %v\n%s", pkg, err, stderr.String())
 		}
 		return strings.Fields(string(out))
 	}
