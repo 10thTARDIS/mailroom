@@ -12,20 +12,22 @@ Since it was written, the Inbox got one tab for each area, and a saved search ca
 
 ### What a section costs
 
-Measured on the shared test host with synthetic mailboxes, 20 runs each, while other work was running. Two passes of the 100,000-message case differed by up to three times, so these are sizes, not precise figures. The table has the second pass, with the stored area index ready as on a real server; every saved search was slower in it. "Newest 5 conversations and the total" is what a section needs.
+Measured on the shared test host with synthetic mailboxes. Each search ran 30 times, taking turns with the others so that other work on the host affected all of them alike. Two passes at 100,000 messages agreed within 5% on the medians. "Newest 5 conversations and the total" is what a section needs.
 
 | Saved search | 20,000 messages, median | 100,000 messages, median | 100,000 messages, 95th percentile |
 |---|---|---|---|
-| Words, sender or subject, 500 matches: the database part | 17 ms | 24 ms | 32 ms |
-| Starred | 3 ms | 38 ms | 60 ms |
-| Last 30 days | 30 ms | 110 ms | 136 ms |
-| Unread, all mail | 39 ms | 518 ms | 909 ms |
-| Unread, Inbox only | 64 ms | 1,047 ms | 1,241 ms |
-| *For comparison: the Inbox's own counts today* | *69 ms* | *1,257 ms* | *1,609 ms* |
+| Words, sender or subject, 500 matches: the database part | 18 ms | 46 ms | 74 ms |
+| Starred | 4 ms | 13 ms | 29 ms |
+| Last 30 days | 31 ms | 32 ms | 59 ms |
+| Unread, all mail | 41 ms | 210 ms | 535 ms |
+| Unread, Inbox only | 61 ms | 320 ms | 924 ms |
+| *For comparison: the Inbox's own counts today* | *67 ms* | *408 ms* | *948 ms* |
+
+The 95th percentiles are the higher of the two passes, and other work on the host is part of them.
 
 The search engine adds about 36 ms for 500 matches, measured separately on 100,000 messages. The two parts were not measured together.
 
-So a search for words or a sender costs about 60 ms, and a broad one such as "unread" costs about as much as the Inbox's own counts.
+So a search for words or a sender costs about 80 ms, and a broad one such as "unread" costs nearly as much as the Inbox's own counts.
 
 ## Decision
 
@@ -44,7 +46,7 @@ A message in a block also stays in its area. The area counts keep their meaning,
 ### 3. At most five
 
 - Enforced by the server, with a clear refusal.
-- Five word or sender searches come to about 0.3 seconds of work on 100,000 messages. Five of the costliest come to about 5 seconds, which is why section 4 exists. A larger number would also push the Inbox itself off a laptop screen.
+- Five word or sender searches come to about 0.4 seconds of work on 100,000 messages. Five of the costliest come to about 1.6 seconds, on every change to the mailbox, which is why section 4 exists. A larger number would also push the Inbox itself off a laptop screen.
 
 ### 4. Refresh: with the Inbox, after it, one at a time
 
@@ -71,5 +73,5 @@ A block calls `Email/query` with the saved text, like the search box. There is n
 ## Consequences
 
 - #361 stores a place, an order and an open state for each saved search. #362 has little left to build beyond its parity test. #363 is most of the work.
-- "Unread" as a block is slow on very large mailboxes. It is allowed, and refreshes less often.
+- "Unread" as a block costs the most on very large mailboxes. It is allowed, and refreshes less often.
 - If the maintainer decides the sidebar pin is enough, #41 and its children close without code.
