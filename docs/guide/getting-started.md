@@ -72,7 +72,7 @@ On iPhone, notifications work only after Mailroom is installed to the Home Scree
 
 ## Choose a theme
 
-Go to Settings → **This device** → **Appearance and shortcuts**. **Theme** offers **Match system**, **Light** and **Dark**. The same section sets **Density**, **Text size**, **Rows** and the **Reading pane** layout.
+Go to Settings → **This device** → **Appearance**. **Theme** offers **Match system**, **Light** and **Dark**. The same section sets **Density**, **Text size**, **Rows** and the **Reading pane** layout.
 
 ## Related
 

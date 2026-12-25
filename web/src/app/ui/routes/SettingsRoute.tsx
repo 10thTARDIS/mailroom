@@ -80,6 +80,8 @@ import { useMediaQuery } from "../useMediaQuery";
 import type { AccountsSnapshot } from "../useAccounts";
 import { thresholdText } from "../desk/format";
 import { ShortcutsHelp } from "../ShortcutsHelp";
+import { COMMANDS } from "../shortcuts";
+import { KeyboardBody } from "../settings/rows/KeyboardRow";
 import { CategoryTabsBody } from "../CategoryTabsSheet";
 import { RemoteAllowsBody } from "../RemoteAllowsSheet";
 import { SavedSearchesBody } from "../SavedSearchesSheet";
@@ -847,14 +849,25 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       // line when they are NOT the default (AppearanceRow.tsx says why), so
       // without this a user at the default could not find the setting they were
       // looking for by typing its name — which is the one moment they need to.
-      values: [t("settings.textSize"), t("settings.rows"), t("settings.shortcuts"), "keyboard", "keys"],
+      values: [t("settings.textSize"), t("settings.rows")],
+      body: <AppearanceBody api={appearance} />,
+      extra: <AppearanceMore />,
+    }),
+    keyboard: row({
+      id: "keyboard",
+      title: t("settings.panel.keyboard"),
+      blocks: true,
+      name: t("settings.shortcuts"),
+      scopes: ["login"],
+      facts: keyboardFacts(state),
+      // Every command, so a search for "archive" or "snooze" finds its key.
+      values: ["keyboard", "keys", ...Object.values(COMMANDS).flatMap((g) => Object.values(g).map((k) => t(k)))],
       body: (
         <>
-          <AppearanceBody api={appearance} />
+          <KeyboardBody />
           <ShortcutsEntry />
         </>
       ),
-      extra: <AppearanceMore />,
     }),
     offline: row({
       id: "offline",
@@ -986,9 +999,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   );
 }
 
-/** The keyboard sheet's door, in the section it belongs to: nothing on it can be
- * changed, so it is a sheet and not a setting, but it is where a reader looking at
- * how this device behaves expects to find it. `?` still opens it from anywhere. */
+/** The keyboard sheet's door, under the keys it lists. `?` opens it from anywhere. */
 function ShortcutsEntry(): JSX.Element {
   const route = useRoute();
   const acct = route.acct ? { acct: route.acct } : {};
@@ -999,10 +1010,21 @@ function ShortcutsEntry(): JSX.Element {
         className="button button-quiet"
         onClick={() => navigate({ page: "settings", section: "shortcuts", ...acct })}
       >
-        {t("settings.shortcuts")}
+        {t("settings.keyboard.sheet")}
       </button>
     </p>
   );
+}
+
+/** What the user changed about the keyboard; nothing when it is all as it came. */
+function keyboardFacts(state: MailState): StateFact[] {
+  const s = state.deskPreferences?.shortcuts;
+  if (!s) return [];
+  const changed = Object.keys(s.keys).length;
+  return [
+    ...(s.singleKey ? [] : [fact(t("settings.keyboard.state.off"))]),
+    ...(changed === 0 ? [] : [fact(t("settings.keyboard.state.changed", { count: changed }))]),
+  ];
 }
 
 /** `On` or `off` for Learned sorting — said only when the server sent the field

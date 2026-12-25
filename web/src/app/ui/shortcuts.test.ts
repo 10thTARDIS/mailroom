@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { KEYMAP, ROUTE_SCOPES, commandFor, conflicts, putInForce } from "./keymap";
 import type { Scope } from "./keymap";
-import { DEFAULT_KEYS, DEFAULT_SHORTCUTS, applyShortcuts, effectiveKeymap, refusal, withKey } from "./shortcuts";
+import { COMMANDS, DEFAULT_KEYS, DEFAULT_SHORTCUTS, applyShortcuts, effectiveKeymap, refusal, withKey } from "./shortcuts";
 import type { CommandId } from "./shortcuts";
 
 const using = (keys: Record<string, string | null>, singleKey = true) => putInForce(effectiveKeymap({ singleKey, keys }));
@@ -138,6 +138,15 @@ describe("the synced setting", () => {
     expect([press("desk", "y"), press("desk", "e")]).toEqual(["archive", null]);
     applyShortcuts(undefined); // signed out, or a server without the setting
     expect([press("desk", "y"), press("desk", "e")]).toEqual([null, "archive"]);
+  });
+});
+
+describe("the names on the Settings page", () => {
+  it("cover every command whose key can change, once each, and no other", () => {
+    const named = Object.values(COMMANDS).flatMap((g) => Object.keys(g));
+    expect([...named].sort()).toEqual([...DEFAULT_KEYS.keys()].sort());
+    const texts = Object.values(COMMANDS).flatMap((g) => Object.values(g));
+    expect(new Set(texts).size).toBe(texts.length);
   });
 });
 

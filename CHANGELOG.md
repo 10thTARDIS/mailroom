@@ -12,6 +12,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### What's new
 
+- **Choose your own keyboard shortcuts.** Settings has a new **Keyboard shortcuts** section that lists every command whose key you can change. Choose **Change** and press the key you want; if it is taken or belongs to your browser, Mailroom says so. You can also remove a key, or reset one or all of them. Your keys work in every list and follow you to every device, and pressing `?` shows them. **Use single-key shortcuts** turns all single-letter, number and symbol shortcuts off, which helps with speech input. The Appearance section no longer has the shortcuts button.
+
 - **Activity and Signed-in devices follow your language.** Both pages now describe each browser, app and device in the language you chose, where a few phrases used to be English whatever you picked. Phones and computers are named the way their makers write them, "iOS" instead of "ios", and an app that gave no name for its device now shows as being on "an unnamed device". Apps made for earlier versions keep working as they did.
 
 - **The categories have new names.** Mailroom's categories are now called Personal, Social, Promotional, Notifications and Forums, so they no longer share names with your Inbox areas. Your areas keep their names.
@@ -32,7 +34,6 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Under the hood
 
-- **Mailroom can remember your own keyboard shortcuts.** Your account can now hold a different key for a command, or no key at all, and a switch that turns off every single-character shortcut. The web app follows them on every device. There is no page to change them yet; apps can set them through the API.
 - **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
 - **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown.
 

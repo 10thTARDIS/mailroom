@@ -8,7 +8,7 @@
 // requires every binding to be on a row, or to be excused there by name.
 
 import type { MessageKey } from "../i18n";
-import { KEYMAP } from "./keymap";
+import { keysInForce } from "./keymap";
 import type { Binding, CommandIn, Scope } from "./keymap";
 
 export type Ref = { [S in Scope]: `${S}.${CommandIn<S>}` }[Scope];
@@ -130,25 +130,29 @@ export function keyName(b: Binding): string {
 /** The scope and bindings a reference stands for. */
 export function bindingsOf(ref: Ref): { scope: Scope; bindings: Binding[] } {
   const [scope, command] = ref.split(".") as [Scope, string];
-  const all: readonly Binding[] = KEYMAP[scope];
-  return { scope, bindings: all.filter((b) => b.command === command) };
+  return { scope, bindings: keysInForce(scope).filter((b) => b.command === command) };
 }
 
-/** A row's keys: `["1–9"]` for a run of digits, one entry per key otherwise. */
+/** A row's keys: `["1–9"]` for a run of digits, one entry per key otherwise. None
+ * when the user has taken the keys away, or the key that has to come first. */
 export function rowKeys(refs: Ref[]): { prefix: string | undefined; keys: string[] } {
   const found = refs.map(bindingsOf);
   const names = [...new Set(found.flatMap((f) => f.bindings.map(keyName)))];
   const run = names.length > 1 && names.every((n) => /^[0-9]$/.test(n));
   const opener = found[0] && OPENED_BY[found[0].scope];
+  const prefix = opener && bindingsOf(opener).bindings.map(keyName)[0];
+  if (opener && prefix === undefined) return { prefix, keys: [] };
   return {
-    prefix: opener && bindingsOf(opener).bindings.map(keyName)[0],
+    prefix,
     keys: run ? [`${names[0]}–${names[names.length - 1]}`] : names,
   };
 }
 
-/** The keys as the sheet prints them: `j / k / ↑ / ↓`, `g then 0–9`. */
+/** The keys as the sheet prints them: `j / k / ↑ / ↓`, `g then 0–9`. Empty when the
+ * row has no key left. */
 export function sheetKeys(row: RowSpec): string {
   if ("gesture" in row) return row.gesture;
   const { prefix, keys } = rowKeys(row.of);
+  if (keys.length === 0) return "";
   return prefix === undefined ? keys.join(" / ") : `${prefix} then ${keys.join("/")}`;
 }

@@ -1418,6 +1418,38 @@ const SURFACES = [
     },
   },
   {
+    // YOUR OWN SHORTCUTS (#369), with a refusal showing. Then the point of the page:
+    // a new key for Archive is the key the sheet prints, and Reset undoes it.
+    name: "settings-keyboard-section",
+    async open(page) {
+      const row = '.settings-page [data-command="mail.archive"]';
+      const shown = () => page.evaluate((s) => document.querySelector(s + " kbd")?.textContent ?? "", row);
+      await load(page, "#/settings/keyboard");
+      await waitForSelectorD(page, row, { timeout: 30000 });
+      await page.focus(row + " button");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("y");
+      await until("settings-keyboard: Archive is y", 30000, async () => (await shown()) === "y");
+      await gotoHash(page, "#/settings/shortcuts");
+      await until("settings-keyboard: the sheet prints y for Archive", 30000, () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll(".sheet .shortcut")].some(
+            (r) => r.querySelector("dt")?.textContent === "y" && r.querySelector("dd")?.textContent?.startsWith("Archive"),
+          ),
+        ),
+      );
+      await gotoHash(page, "#/settings/keyboard");
+      await waitForSelectorD(page, row, { timeout: 30000 });
+      await page.focus(row + " button:last-of-type");
+      await page.keyboard.press("Enter");
+      await until("settings-keyboard: Archive is e again", 30000, async () => (await shown()) === "e");
+      await page.focus(row + " button");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("s");
+      await waitForSelectorD(page, row + ' [role="alert"]', { timeout: 30000 });
+    },
+  },
+  {
     name: "settings-cleanup-section",
     async open(page) {
       await load(page, "#/settings/cleanup");
