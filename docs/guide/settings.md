@@ -36,6 +36,7 @@ Every section of Settings on one page, with where to read more.
 | Section | What it is for | Guide |
 |---|---|---|
 | **Accounts** | Add, pause, reconnect or remove a mail account; account health and color; which folders sync; **Junk learning folders**; **Ingest only** | [Getting started](getting-started.md#add-a-mail-account) |
+| **Address books** | Connect the address book your phone uses, choose what to sync, change its password or disconnect it | [Contacts](contacts-and-calendar.md#connect-an-address-book) |
 | **Addresses and signatures** | The addresses you send from, signatures and templates | [Writing](writing.md#signatures-and-templates) |
 | **Out of office** | An automatic reply, per account | [Contacts and calendar](contacts-and-calendar.md#out-of-office) |
 | **Notifications** | Push on this device, what notifies you, **Quiet hours**, which accounts notify | [Getting started](getting-started.md#turn-on-notifications) |

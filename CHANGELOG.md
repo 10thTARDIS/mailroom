@@ -16,9 +16,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Add anyone to your contacts.** **Add a contact…** on the Contacts page now takes a name, an email address, or both, for people who have never written to you. If Mailroom already knows the address from your mail, it adds that person with their history. Add phone numbers and the rest on the contact's page. **Separate…** can also split off a merged contact that had no email address.
 
-### Under the hood
+- **Connect an address book.** The new **Address books** section in Settings signs in to the address book your phone uses, such as iCloud, Fastmail or Nextcloud, and lists what is there so you can choose what to sync. If your provider sends Mailroom to a server under another name, it asks you before your password goes there.
 
-- **The groundwork for address books.** Mailroom can now sign in to an address book (CardDAV) server, find the address books there and keep the password encrypted. The page to connect one and the sync itself come next. If your address book server is on your own network, the new `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` setting lists the server names Mailroom may reach there; it is empty by default, which allows none.
+### For administrators
+
+- **Address book servers on your own network.** Mailroom refuses servers with a private address unless their names are in the new `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` setting. It is empty by default, which allows none.
 
 - **See what importing an address book would do, before it does it.** For people who run a Mailroom server: `mailroom-admin carddav-report` reads each connected address book and counts how many cards would become new contacts, link to contacts you have, or need a question answered first. It changes nothing.
 

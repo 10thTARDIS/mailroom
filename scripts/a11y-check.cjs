@@ -12123,7 +12123,7 @@ async function designShots(page) {
   if (all) {
     sections.length = 0;
     sections.push(["00-top", "#/settings"]);
-    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "identities", "out-of-office", "notifications", "senders", "reading", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance", "offline"]) {
+    for (const id of ["areas", "line", "learned", "rules", "saved-searches", "tray", "accounts", "address-books", "identities", "out-of-office", "notifications", "senders", "reading", "keys", "api-keys", "activity", "devices", "cleanup", "data", "appearance", "offline"]) {
       sections.push([id, "#/settings/" + id]);
       // The Rules page again with one server filter built through it.
       if (id === "rules") sections.push(["rules-filled", "#/settings/rules", serverFiltersFill]);

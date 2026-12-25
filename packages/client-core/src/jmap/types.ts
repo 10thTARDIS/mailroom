@@ -856,6 +856,49 @@ export interface SetError {
   properties?: string[];
   /** On `alreadyExists`: the object that is in the way, when there is one. */
   existingId?: Id;
+  /** On `validationFailed` from AddressBookAccount/set: why the sign-in failed. */
+  reason?: string;
+  /** With the reason `host`: the other host the person has to agree to. */
+  host?: string;
+}
+
+/** An address book server the person signs in to (contacts revision 2, 2.3).
+ * The password is write-only and never comes back. */
+export interface AddressBookAccount {
+  id: Id;
+  name: string;
+  serverUrl: string;
+  username: string;
+  allowedHosts: string[];
+  /** `new`, `ok`, `needsPassword`, `needsHost` or `error`. */
+  state: string;
+  /** For `needsHost`, the host to agree to; otherwise words for people. */
+  stateDetail: string;
+  checkedAt: string | null;
+}
+
+/** One address book on such a server. */
+export interface AddressBook {
+  id: Id;
+  addressBookAccountId: Id;
+  /** May be empty. */
+  name: string;
+  url: string;
+  syncEnabled: boolean;
+  isReadOnly: boolean;
+  /** `idle`, `ok`, `paused` or `error`. */
+  state: string;
+  stateDetail: string;
+  lastSyncedAt: string | null;
+}
+
+/** What `AddressBookAccount/set` create takes. */
+export interface AddressBookSignIn {
+  serverUrl: string;
+  username: string;
+  password: string;
+  name?: string;
+  allowedHosts?: string[];
 }
 
 /** A JMAP method-level error (RFC 8620 §3.6.2; internal/api/errors.go). */
