@@ -410,3 +410,35 @@ type refusing struct{ fakeBook }
 func (refusing) Save(context.Context, carddav.Card, []byte) (carddav.Card, error) {
 	return carddav.Card{}, &carddav.StatusError{Status: 403}
 }
+
+// Two cards, and the first can't be written to: once the other has the user's photo,
+// theirs still shows, and not the first card's.
+func TestCarddavPhotoTwoCards(t *testing.T) {
+	b := newCarddavBook(t)
+	const ann, bo = "ann@example.com", "bo@example.com"
+	b.put("a.vcf", `"1"`, "FN:Ann", "UID:ann", "EMAIL:"+ann, photoLine("red"))
+	if _, err := b.sync(0); err != nil {
+		t.Fatal(err)
+	}
+	b.put("b.vcf", `"1"`, "FN:Bo", "UID:bo", "EMAIL:"+bo)
+	if _, err := b.sync(0); err != nil {
+		t.Fatal(err)
+	}
+	b.in(func(tx *store.UserTx) error {
+		_, err := tx.MergeContacts(context.Background(), b.contact(ann).ID, b.contact(bo).ID)
+		return err
+	})
+	b.text(`WITH u AS (UPDATE app.address_book_cards SET read_only = true WHERE user_id = $1 AND uid = 'ann' RETURNING 1) SELECT count(*)::text FROM u`)
+	for _, step := range []struct{ choose, shows, there string }{{"blue", "blue*", "blue"}, {"", "", ""}, {"green", "green*", "green"}} {
+		b.choose(ann, step.choose)
+		if _, err := b.sync(0); err != nil {
+			t.Fatal(err)
+		}
+		if got := b.photo(ann); got != step.shows {
+			t.Errorf("chose %q: shows %q", step.choose, got)
+		}
+		if got := b.photoThere("b.vcf") + ", " + b.photoThere("a.vcf"); got != step.there+", red (the original)" {
+			t.Errorf("chose %q: the cards have %s", step.choose, got)
+		}
+	}
+}
