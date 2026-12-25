@@ -57,6 +57,9 @@ const api = {
   previewAddressBook: vi.fn(async (): Promise<AddressBookPreview | null> => null),
   addressBookQuestions: vi.fn(async (): Promise<{ questions: AddressBookQuestion[]; total: number } | null> => null),
   answerAddressBookQuestion: vi.fn(async (): Promise<string | null> => null),
+  lostEdits: vi.fn(async (): Promise<null> => null),
+  applyLostEdit: vi.fn(async (): Promise<string | null> => null),
+  dismissLostEdit: vi.fn(async (): Promise<string | null> => null),
 } satisfies AddressBooksApi;
 
 beforeEach(() => {

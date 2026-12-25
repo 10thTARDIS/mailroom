@@ -34,7 +34,7 @@ import type { MessageKey } from "../../i18n";
 import type { ContactsApi } from "./api";
 import { contactErrorText } from "./text";
 
-const KIND_TEXT: Record<ContactDetailKind, MessageKey> = {
+export const KIND_TEXT: Record<ContactDetailKind, MessageKey> = {
   phone: "contacts.details.kind.phone",
   address: "contacts.details.kind.address",
   url: "contacts.details.kind.url",
@@ -64,7 +64,7 @@ const PART_FIELDS: readonly { part: AddressPart; text: MessageKey }[] = [
 ];
 
 /** A month's or a birthday's words, from UTC so no time zone moves the day. */
-function dayText(value: string): string {
+export function dayText(value: string): string {
   const f = birthdayFields(value);
   if (!f) return cleanContactText(value);
   const d = new Date(0);

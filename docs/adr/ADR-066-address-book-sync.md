@@ -79,6 +79,8 @@ A local edit is an intent on named fields ("the name is now X", "phone 2 is remo
    - Changed on both sides: **the server's value wins**, as spec §4a rules for anything a remote server can represent. The user's value is not lost silently: Activity records that their edit was not applied, with a button to apply it again.
 3. After 5 rounds, or on a permanent refusal, the intent is dead-lettered and shown on account health.
 
+*Added on 2026-12-25 while building it.* Edits that did not get there are listed with their values on the contact's page and under Settings → Address books, each with "Apply again" and "Dismiss". Activity says that one was lost and links to the contact; it doesn't say what was edited, because no Activity entry carries content. "Apply again" replaces a name or a birthday. Any other detail that was changed there is not known to be the same one any more, so the user's is added next to it and nothing of the server's is lost.
+
 A `PUT` whose response was lost is not repeated blindly: the card is read first, and an edit already there counts as done. Weak ETags can't be used with `If-Match`; a server that gives only those gets a read-compare-write with the window stated in the docs, and its report says so.
 
 `app.writeback_intents` needs a mail account and a message, so contacts get a table of their own with the same states.

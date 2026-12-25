@@ -40,6 +40,7 @@ import type {
   AddressBookAccount,
   AddressBookPreview,
   AddressBookQuestion,
+  LostEdit,
   AddressBookSignIn,
   PendingAction,
   SuppressedRefusal,
@@ -1637,6 +1638,41 @@ export class JmapClient {
   async answerAddressBookQuestion(cardId: Id, contactIds: Id[]): Promise<string | null> {
     try {
       await this.call("AddressBook/answer", { accountId: this.accountId, cardId, contactIds });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** The newest edits that did not reach an address book, of one contact or of
+   * all, each with its contact, and how many there are; null when that can't be
+   * read. */
+  async lostEdits(contactId: Id | null, limit = 20): Promise<{ edits: (LostEdit & { contact: Contact | null })[]; total: number } | null> {
+    if (!this.hasAddressBooks()) return null;
+    const accountId = this.accountId;
+    try {
+      const { list, total } = await this.call<{ list: LostEdit[]; total: number }>("AddressBook/lostEdits", { accountId, ...(contactId === null ? {} : { contactId }), limit });
+      const ids = [...new Set(list.map((e) => e.contactId).filter((id): id is Id => id !== null))];
+      const contacts = contactId !== null || ids.length === 0 ? [] : (await this.call<GetResult<Contact>>("Contact/get", { accountId, ids })).list;
+      return { edits: list.map((e) => ({ ...e, contact: contacts.find((c) => c.id === e.contactId) ?? null })), total };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Makes a lost edit again. Null when done, else the error type. */
+  applyLostEdit(id: Id): Promise<string | null> {
+    return this.lostEdit("AddressBook/applyLostEdit", id);
+  }
+
+  /** Takes a lost edit off the list. Null when done, else the error type. */
+  dismissLostEdit(id: Id): Promise<string | null> {
+    return this.lostEdit("AddressBook/dismissLostEdit", id);
+  }
+
+  private async lostEdit(method: string, id: Id): Promise<string | null> {
+    try {
+      await this.call(method, { accountId: this.accountId, id });
       return null;
     } catch (e) {
       return e instanceof JmapMethodError ? e.type : "serverFail";

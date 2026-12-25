@@ -53,6 +53,7 @@ import { CorrespondentKeys } from "../settings/keys/CorrespondentKeys";
 import { KeyConfirmDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi, RecentMail } from "./api";
 import { ContactDetails } from "./ContactDetails";
+import { LostEdits } from "./LostEdits";
 import { MergeDialog } from "./MergeDialog";
 import { SeparateDialog, mergedName } from "./SeparateDialog";
 import { contactErrorText, separateOutcomeText } from "./text";
@@ -360,6 +361,8 @@ function ContactBody({
           </p>
         )}
       </header>
+
+      <LostEdits api={api} contact={c} onMessage={onMessage} onApplied={onChanged} />
 
       <section className="contact-section" aria-labelledby={`${headingId}-addresses`}>
         <h2 id={`${headingId}-addresses`} className="contact-section-heading">

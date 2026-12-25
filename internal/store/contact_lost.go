@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/oklog/ulid/v2"
+)
+
+// EDITS THAT DID NOT REACH THEIR CARD (#341, ADR-066 section 3). They stay for 30
+// days with the fields that were lost, for the user to apply again or dismiss.
+
+// ErrNoLostEdit: it was applied again, dismissed or forgotten.
+var ErrNoLostEdit = errors.New("store: no such lost edit")
+
+// LostEdit is one of them.
+type LostEdit struct {
+	ID   ulid.ULID
+	Book ulid.ULID
+	Card ulid.ULID
+	// Contact is nil when it is gone.
+	Contact *ulid.ULID
+	Reason  string
+	At      time.Time
+	// Lost are the fields that did not get there.
+	Lost CardFields
+	// CanApply: trying again could work.
+	CanApply bool
+}
+
+const lostEdits = `
+	SELECT i.id, i.book_id, i.card_id, i.contact_id, COALESCE(i.dead_reason, ''), i.applied_at, i.payload,
+	       c.state = 'linked' AND c.contact_id IS NOT NULL AND NOT c.read_only AND b.sync_enabled AND NOT b.read_only
+	         AND COALESCE(i.dead_reason, '') <> '` + EditCantHold + `'
+	  FROM app.contact_intents i
+	  JOIN app.address_book_cards c ON c.user_id = i.user_id AND c.id = i.card_id
+	  JOIN app.address_books b ON b.user_id = i.user_id AND b.id = i.book_id
+	 WHERE i.user_id = $1 AND i.state = 'dead' AND i.op = 'update'`
+
+func (tx *UserTx) scanLostEdit(r interface{ Scan(...any) error }) (e LostEdit, err error) {
+	var id, book, card string
+	var contact *string
+	var payload []byte
+	if err = r.Scan(&id, &book, &card, &contact, &e.Reason, &e.At, &payload, &e.CanApply); err != nil {
+		return e, err
+	}
+	e.CanApply = e.CanApply && !tx.writebackDisabled
+	for to, from := range map[*ulid.ULID]string{&e.ID: id, &e.Book: book, &e.Card: card} {
+		if *to, err = ulid.Parse(from); err != nil {
+			return e, err
+		}
+	}
+	if contact != nil {
+		c, err := ulid.Parse(*contact)
+		if err != nil {
+			return e, err
+		}
+		e.Contact = &c
+	}
+	return e, json.Unmarshal(payload, &e.Lost)
+}
+
+// LostEdits returns the newest lost edits, of one contact or of all, and how many
+// there are.
+func (tx *UserTx) LostEdits(ctx context.Context, contact *ulid.ULID, limit int) (out []LostEdit, total int, err error) {
+	var who *string
+	if contact != nil {
+		s := contact.String()
+		who = &s
+	}
+	const of = ` AND ($2::text IS NULL OR i.contact_id = $2)`
+	if err := tx.tx.QueryRow(ctx, `SELECT count(*) FROM (`+lostEdits+of+`) l`, tx.userID.String(), who).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("store: count lost edits: %w", err)
+	}
+	rows, err := tx.tx.Query(ctx, lostEdits+of+` ORDER BY i.applied_at DESC, i.id DESC LIMIT $3`, tx.userID.String(), who, limit)
+	if err != nil {
+		return nil, 0, fmt.Errorf("store: list lost edits: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		e, err := tx.scanLostEdit(rows)
+		if err != nil {
+			return nil, 0, fmt.Errorf("store: list lost edits: %w", err)
+		}
+		out = append(out, e)
+	}
+	return out, total, rows.Err()
+}
+
+// ReadLostEdit reads one.
+func (tx *UserTx) ReadLostEdit(ctx context.Context, id ulid.ULID) (LostEdit, error) {
+	e, err := tx.scanLostEdit(tx.tx.QueryRow(ctx, lostEdits+` AND i.id = $2`, tx.userID.String(), id.String()))
+	if isNoRows(err) {
+		return e, ErrNoLostEdit
+	}
+	if err != nil {
+		return e, fmt.Errorf("store: read a lost edit: %w", err)
+	}
+	return e, nil
+}
+
+// DropLostEdit takes one off the list: it is applied again, or the user is done
+// with it.
+func (tx *UserTx) DropLostEdit(ctx context.Context, id ulid.ULID) error {
+	tag, err := tx.tx.Exec(ctx, `DELETE FROM app.contact_intents WHERE user_id = $1 AND id = $2 AND state = 'dead'`, tx.userID.String(), id.String())
+	if err != nil {
+		return fmt.Errorf("store: drop a lost edit: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNoLostEdit
+	}
+	return nil
+}
+
+// ApplyEditAgain brings the contact in line with patch, and queues fields for the
+// card. The patch itself queues nothing for that card: what it says of the
+// contact and what the card needs can differ.
+func (tx *UserTx) ApplyEditAgain(ctx context.Context, c StoredCard, patch ContactMarkersPatch, fields CardFields) error {
+	return tx.inSavepoint(ctx, func() error {
+		patch.notToCard = c.ID.String()
+		if _, err := tx.SetContactMarkers(ctx, *c.Contact, patch); err != nil {
+			return err
+		}
+		if fields.Empty() {
+			return nil
+		}
+		return tx.insertCardEdit(ctx, c.Book.String(), c.ID.String(), c.Contact.String(), fields)
+	})
+}

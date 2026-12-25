@@ -1063,6 +1063,23 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			t.Errorf("AddressBook/answer by B: %v, %+v", res, mErr)
 		}
 	},
+	"AddressBook/lostEdits": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		id := seedLostEdit(t, h, b)
+		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
+			for _, args := range []map[string]any{{}, {"contactId": b.ContactID.String()}} {
+				res, mErr := invokeAs(t, h, "AddressBook/lostEdits", who, args)
+				if mErr != nil || res["total"] != want || strings.Contains(fmt.Sprint(res["list"]), id) != (want == 1) {
+					t.Errorf("AddressBook/lostEdits with B's %v: %v, %+v, want %v", args, res, mErr, want)
+				}
+			}
+		}
+	},
+	"AddressBook/applyLostEdit": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeLostEdit(t, h, a, b, "AddressBook/applyLostEdit")
+	},
+	"AddressBook/dismissLostEdit": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeLostEdit(t, h, a, b, "AddressBook/dismissLostEdit")
+	},
 	"AddressBook/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		id := b.AddressBookID.String()
 		res, mErr := invokeAs(t, h, "AddressBook/set", a.UserID, map[string]any{

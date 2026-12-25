@@ -10,8 +10,8 @@ import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
 import { appOnDeviceWords, browserWords } from "../devices/words";
 
-/** The five filter groups, in display order. */
-export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk"];
+/** The filter groups, in display order. */
+export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk", "address_book"];
 
 export function sourceLabel(s: ActivitySource): string {
   return t(`activity.source.${s}`);
@@ -167,6 +167,8 @@ export function entryWords(e: ActivityEntry): EntryWords {
       const undo = e.outcome === "rule.apply_undo";
       return { template: tCount(undo ? "activity.rule.undo" : "activity.rule.apply", n, { name: NAME }), name: key, tone: "plain" };
     }
+    case "lost_edit":
+      return { template: withName("activity.lostEdit"), name: e.keyName || t("addressBooks.unnamed"), tone: "warn" };
     default:
       return { template: t("activity.unknown"), name: null, tone: "plain" };
   }
@@ -181,6 +183,7 @@ export function entryLink(e: ActivityEntry): { route: Route; label: string } | n
   if (o.type === "Email") return { route: { page: "all", m: o.id }, label: t("activity.link.message") };
   if (o.type === "ApiKey") return { route: { page: "settings", section: "api-keys", apiKeyId: o.id }, label: t("activity.link.key") };
   if (o.type === "Rule") return { route: { page: "settings", section: "rules" }, label: t("activity.link.rule") };
+  if (o.type === "Contact") return { route: { page: "contacts", id: o.id }, label: t("activity.link.contact") };
   return null;
 }
 

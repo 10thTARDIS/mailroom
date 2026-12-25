@@ -118,15 +118,18 @@ var devicePolicies = map[string]deviceDecision{
 	"Account/dismissImportFailures": deviceAllow(whyDevResolve),
 
 	// Address book servers (#339): no app connects to one yet.
-	"AddressBook/get":            deviceDeny(whyDevCreds),
-	"AddressBook/changes":        deviceDeny(whyDevCreds),
-	"AddressBook/set":            deviceDeny(whyDevCreds),
-	"AddressBook/preview":        deviceDeny(whyDevCreds),
-	"AddressBook/questions":      deviceDeny(whyDevCreds),
-	"AddressBook/answer":         deviceDeny(whyDevCreds),
-	"AddressBookAccount/get":     deviceDeny(whyDevCreds),
-	"AddressBookAccount/changes": deviceDeny(whyDevCreds),
-	"AddressBookAccount/set":     deviceDeny(whyDevCreds),
+	"AddressBook/get":             deviceDeny(whyDevCreds),
+	"AddressBook/changes":         deviceDeny(whyDevCreds),
+	"AddressBook/set":             deviceDeny(whyDevCreds),
+	"AddressBook/preview":         deviceDeny(whyDevCreds),
+	"AddressBook/questions":       deviceDeny(whyDevCreds),
+	"AddressBook/answer":          deviceDeny(whyDevCreds),
+	"AddressBook/lostEdits":       deviceDeny(whyDevCreds),
+	"AddressBook/applyLostEdit":   deviceDeny(whyDevCreds),
+	"AddressBook/dismissLostEdit": deviceDeny(whyDevCreds),
+	"AddressBookAccount/get":      deviceDeny(whyDevCreds),
+	"AddressBookAccount/changes":  deviceDeny(whyDevCreds),
+	"AddressBookAccount/set":      deviceDeny(whyDevCreds),
 
 	// --- Denied in increment 1 ------------------------------------------------
 	"ApiKey/get":              deviceDeny(whyDevKeys),

@@ -308,7 +308,7 @@ export interface SignedInDevice {
 export const CAP_ACTIVITY = "urn:mailroom:activity";
 
 /** The filter groups of the Activity list, in display order. */
-export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk";
+export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "address_book";
 
 /** The branch an entry came from (finer than its source). */
 export type ActivityKind =
@@ -321,7 +321,8 @@ export type ActivityKind =
   | "placement"
   | "rule_apply"
   | "learned_sender"
-  | "app_device";
+  | "app_device"
+  | "lost_edit";
 
 /** One entry. Fields a kind does not have are null. Never message content. */
 export interface ActivityEntry {
@@ -932,6 +933,29 @@ export interface AddressBookQuestion {
   contacts: Contact[];
   /** The one contact it may belong to has another card of this address book. */
   hasOtherCard: boolean;
+}
+
+/** One side of an edited detail. */
+export interface LostDetail {
+  kind: ContactDetailKind;
+  label: string;
+  value: string;
+}
+
+/** An edit of a contact that did not reach its address book card. */
+export interface LostEdit {
+  id: Id;
+  addressBookId: Id;
+  /** Null when the contact is gone. */
+  contactId: Id | null;
+  /** "changedThere", "deletedThere", "refused", "readOnly", "cantHold",
+   * "trouble", or one that is newer than this client. */
+  reason: string;
+  at: string;
+  name: { was: string; now: string } | null;
+  /** Without `was` it was added, without `now` removed. */
+  details: { was: LostDetail | null; now: LostDetail | null }[];
+  canApply: boolean;
 }
 
 /** What `AddressBookAccount/set` create takes. */

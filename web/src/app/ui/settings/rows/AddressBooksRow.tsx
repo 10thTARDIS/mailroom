@@ -20,6 +20,8 @@ import type { JmapClient } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../../i18n";
 import type { MessageKey } from "../../../i18n";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
+import { LostEdits } from "../../contacts/LostEdits";
+import type { LostEditsApi } from "../../contacts/LostEdits";
 import type { StateFact } from "../SettingsRow";
 
 export type AddressBooksApi = Pick<
@@ -34,7 +36,8 @@ export type AddressBooksApi = Pick<
   | "removeMissingCards"
   | "addressBookQuestions"
   | "answerAddressBookQuestion"
->;
+> &
+  LostEditsApi;
 
 export type AddressBooksReading =
   | { kind: "unavailable" }
@@ -611,6 +614,7 @@ export function AddressBooksBody({ reading, reload, api, notify }: { reading: Ad
   return (
     <div className="address-books">
       <p className="field-hint">{t("addressBooks.intro")}</p>
+      {reading.accounts.length > 0 ? <LostEdits api={api} contact={null} onMessage={(message, kind) => notify({ kind: kind ?? "info", message })} /> : null}
       {reading.accounts.length > 0 ? (
         <ul className="own-key-list">
           {reading.accounts.map((a) => (

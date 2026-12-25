@@ -35,6 +35,8 @@ const (
 	ActivitySourcePurge      = "purge"
 	ActivitySourceSession    = "session"
 	ActivitySourceBulk       = "bulk"
+	// ActivitySourceAddressBook: edits of a contact that did not reach its card.
+	ActivitySourceAddressBook = "address_book"
 
 	ActivityKindAITool     = "ai_tool"
 	ActivityKindAIKey      = "ai_key"
@@ -58,6 +60,10 @@ const (
 	// is empty, or LegacyUnnamedDevice, when the app gave none), method
 	// the platform; the session row may be gone, and then both are null.
 	ActivityKindAppDevice = "app_device"
+	// ActivityKindLostEdit: an edit of a contact that did not reach its address
+	// book card (contact_lost.go). reason is why, key_name the address book's
+	// name. What was edited is not here.
+	ActivityKindLostEdit = "lost_edit"
 
 	// The audit_log vocabulary of a rule bulk apply (ADR-053, gap 1).
 	RuleApplyObjectType = "Rule"
@@ -68,7 +74,7 @@ const (
 // ActivitySources is the closed list a filter may name, in display order.
 var ActivitySources = []string{
 	ActivitySourceAITool, ActivitySourceDecryption, ActivitySourcePurge,
-	ActivitySourceSession, ActivitySourceBulk,
+	ActivitySourceSession, ActivitySourceBulk, ActivitySourceAddressBook,
 }
 
 // Activity page bounds: Limit is 1..ActivityMaxLimit.
@@ -108,6 +114,7 @@ var kindSource = map[string]string{
 	ActivityKindPlacement: ActivitySourceBulk, ActivityKindRuleApply: ActivitySourceBulk,
 	ActivityKindLearnedSender: ActivitySourceBulk,
 	ActivityKindAppDevice:     ActivitySourceSession,
+	ActivityKindLostEdit:      ActivitySourceAddressBook,
 }
 
 // ActivitySourceOf is the filter group of a kind ("" for an unknown kind).
@@ -374,6 +381,16 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		    AND a.action IN ('` + LearnedSenderForget + `', '` + LearnedSenderTrust + `', '` + LearnedSenderUntrust + `')` +
 			b.timeCond(f, kind, "a.created_at", "a.id", true) + `
 		  ORDER BY a.created_at DESC, a.id DESC LIMIT ` + n + `)`
+	case ActivityKindLostEdit:
+		return `(SELECT i.applied_at AS at, 'lost_edit' AS kind, i.id::text AS id, NULL::text AS outcome,
+			b.name::text AS key_name, NULL::text AS method, i.dead_reason::text AS reason,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			'Contact'::text AS object_type, i.contact_id::text AS object_id, (i.contact_id IS NOT NULL) AS object_exists
+		   FROM app.contact_intents i
+		   JOIN app.address_books b ON b.user_id = $1 AND b.id = i.book_id
+		  WHERE i.user_id = $1 AND i.state = 'dead' AND i.op = 'update'` +
+			b.timeCond(f, kind, "i.applied_at", "i.id", false) + `
+		  ORDER BY i.applied_at DESC, i.id DESC LIMIT ` + n + `)`
 	case ActivityKindRuleApply:
 		return `(SELECT a.created_at AS at, 'rule_apply' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
 			r.name::text AS key_name, NULL::text AS method, NULL::text AS reason,
@@ -527,6 +544,7 @@ func (tx *UserTx) activityCovers(ctx context.Context, kinds []string) (map[strin
 		   WHERE a.user_id = $1 AND a.object_type = '` + LearnedSenderObjectType + `'`,
 		ActivityKindAppDevice: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + DeviceAuditObjectType + `'`,
+		ActivityKindLostEdit: `SELECT min(applied_at) FROM app.contact_intents WHERE user_id = $1 AND state = 'dead' AND op = 'update'`,
 	}
 	out := map[string]*time.Time{}
 	for _, k := range kinds {

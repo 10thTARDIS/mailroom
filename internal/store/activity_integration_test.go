@@ -40,7 +40,7 @@ type activitySeed struct {
 var activityKinds = []string{
 	ActivityKindAITool, ActivityKindAIKey, ActivityKindDecryption, ActivityKindPurge,
 	ActivityKindSignIn, ActivityKindSignOut, ActivityKindPlacement, ActivityKindRuleApply,
-	ActivityKindAppDevice,
+	ActivityKindAppDevice, ActivityKindLostEdit,
 }
 
 // seedActivity writes one record for every kind, one minute apart from base
@@ -108,6 +108,12 @@ func seedActivity(t *testing.T, super *pgxpool.Pool, u fixtureUser, base time.Ti
 	      VALUES ($1,'system',$2,$3,$4,'{}'::jsonb,$5)`, u.ID, DeviceAuditReuse, DeviceAuditObjectType, appID, at(15))
 	exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id, detail, created_at)
 	      VALUES ($1,'system','device.approve',$2,$3,'{}'::jsonb,$4)`, u.ID, DeviceAuditObjectType, appID, at(17))
+	// An edit that did not reach its card, and one that did (NOT listed).
+	for state, reason := range map[string]any{"dead": "refused", "applied": nil} {
+		exec(`INSERT INTO app.contact_intents (id, user_id, book_id, card_id, contact_id, op, idempotency_key, state, dead_reason, applied_at)
+		      SELECT $1::text, user_id, book_id, card_id, contact_id, 'update', $1::text, $3::app.intent_state, $4, $5
+		        FROM app.contact_intents WHERE user_id = $2 LIMIT 1`, NewULID().String(), u.ID, state, reason, at(18))
+	}
 	return s
 }
 
@@ -145,7 +151,7 @@ func TestActivityIsolationPerKind(t *testing.T) {
 	got := kindsOf(activityPage(t, st, a.ID, ActivityFilter{}).Entries)
 	want := map[string]int{ActivityKindAITool: 2, ActivityKindAIKey: 1, ActivityKindDecryption: 2, ActivityKindPurge: 1,
 		ActivityKindSignIn: 3, ActivityKindSignOut: 1, ActivityKindPlacement: 1, ActivityKindRuleApply: 1,
-		ActivityKindAppDevice: 2}
+		ActivityKindAppDevice: 2, ActivityKindLostEdit: 1}
 	// seedUser adds a decrypt row and a live session of its own (one more of each).
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("A's kinds = %v, want %v", got, want)
@@ -271,11 +277,12 @@ func TestActivityFilters(t *testing.T) {
 	seedActivity(t, h.super, a, base)
 
 	for src, kinds := range map[string][]string{
-		ActivitySourceAITool:     {ActivityKindAITool, ActivityKindAIKey},
-		ActivitySourceDecryption: {ActivityKindDecryption},
-		ActivitySourcePurge:      {ActivityKindPurge},
-		ActivitySourceSession:    {ActivityKindSignIn, ActivityKindSignOut, ActivityKindAppDevice},
-		ActivitySourceBulk:       {ActivityKindPlacement, ActivityKindRuleApply},
+		ActivitySourceAITool:      {ActivityKindAITool, ActivityKindAIKey},
+		ActivitySourceDecryption:  {ActivityKindDecryption},
+		ActivitySourcePurge:       {ActivityKindPurge},
+		ActivitySourceSession:     {ActivityKindSignIn, ActivityKindSignOut, ActivityKindAppDevice},
+		ActivitySourceBulk:        {ActivityKindPlacement, ActivityKindRuleApply},
+		ActivitySourceAddressBook: {ActivityKindLostEdit},
 	} {
 		p := activityPage(t, st, a.ID, ActivityFilter{Sources: []string{src}})
 		if len(p.Entries) == 0 {

@@ -55,6 +55,9 @@ type ContactMarkersPatch struct {
 	// Details, when non-nil, replaces the contact's whole list of details, in
 	// this order (contact_details.go).
 	Details *[]ContactDetail
+
+	// notToCard is a card that gets no edit from this (ApplyEditAgain).
+	notToCard string
 }
 
 // isBidiControl reports the explicit directional formatting characters
@@ -271,7 +274,7 @@ func (tx *UserTx) SetContactMarkers(ctx context.Context, id ulid.ULID, patch Con
 				name.Was = *cur.userName
 			}
 		}
-		if e := tx.queueCardEdits(ctx, id, name, before, after); e != nil {
+		if e := tx.queueCardEdits(ctx, id, name, before, after, patch.notToCard); e != nil {
 			return e
 		}
 		if _, e := tx.tx.Exec(ctx, `

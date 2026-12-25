@@ -332,3 +332,11 @@ a.contact-detail-value { color: var(--accent); }
 /* The real address under a name that could pass for another contact (#816:
    the name contained "@" or directional controls; core/contacts.ts). */
 .contact-real-address { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 600; }
+
+/* Edits that did not reach the address book (#341): the fields of one together. */
+.lost-edits .own-key-facts {
+  margin-block: 0 4px;
+}
+.lost-edits > .sheet-actions {
+  margin-block-end: 12px;
+}
