@@ -48,6 +48,7 @@ func TestLiveDiscover(t *testing.T) {
 	want := []Book{
 		{URL: base + "/ada/company/", Name: "Company", ReadOnly: true},
 		{URL: base + "/ada/friends/", Name: "Freunde & Familie"},
+		{URL: base + "/ada/phone/", Name: "Phone"},
 	}
 	if d.Home != base+"/ada/" || !slices.Equal(d.Books, want) {
 		t.Errorf("discovered %+v, want %+v (and not the calendar)", d, want)
