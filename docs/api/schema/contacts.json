@@ -294,6 +294,9 @@
               },
               "onlyCoRecipient": {
                 "type": "boolean"
+              },
+              "inGroup": {
+                "type": "string"
               }
             }
           },

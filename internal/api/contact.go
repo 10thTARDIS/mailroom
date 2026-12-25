@@ -238,13 +238,14 @@ func (a *API) contactGet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 type contactQueryArgs struct {
 	AccountID string `json:"accountId"`
 	Filter    struct {
-		Text            string `json:"text"`
-		HasKey          *bool  `json:"hasKey"`
-		Address         string `json:"address"`
-		IsVIP           *bool  `json:"isVip"`
-		IsBlocked       *bool  `json:"isBlocked"`
-		IsSaved         *bool  `json:"isSaved"`
-		OnlyCoRecipient *bool  `json:"onlyCoRecipient"`
+		Text            string  `json:"text"`
+		HasKey          *bool   `json:"hasKey"`
+		Address         string  `json:"address"`
+		IsVIP           *bool   `json:"isVip"`
+		IsBlocked       *bool   `json:"isBlocked"`
+		IsSaved         *bool   `json:"isSaved"`
+		OnlyCoRecipient *bool   `json:"onlyCoRecipient"`
+		InGroup         *string `json:"inGroup"`
 	} `json:"filter"`
 	Sort []struct {
 		Property    string `json:"property"`
@@ -303,6 +304,19 @@ func (a *API) contactQuery(ctx context.Context, userID ulid.ULID, rawArgs json.R
 		page.Ascending = args.Sort[0].IsAscending == nil || *args.Sort[0].IsAscending
 	}
 
+	var inGroup *ulid.ULID
+	if args.Filter.InGroup != nil {
+		// Groups are not for keys (ContactGroup/get).
+		if keyCaller {
+			return nil, &MethodError{Type: errForbidden, Description: "an API key can't ask for a contact group"}
+		}
+		g, err := ulid.ParseStrict(*args.Filter.InGroup)
+		if err != nil {
+			return nil, &MethodError{Type: errInvalidArguments, Description: "inGroup is the id of a contact group"}
+		}
+		inGroup = &g
+	}
+
 	var (
 		ids   []ulid.ULID
 		total int
@@ -319,6 +333,7 @@ func (a *API) contactQuery(ctx context.Context, userID ulid.ULID, rawArgs json.R
 			IsBlocked:       args.Filter.IsBlocked,
 			IsSaved:         args.Filter.IsSaved,
 			OnlyCoRecipient: args.Filter.OnlyCoRecipient,
+			InGroup:         inGroup,
 		}, page)
 		if err != nil {
 			return &MethodError{Type: errServerFail, Description: err.Error()}

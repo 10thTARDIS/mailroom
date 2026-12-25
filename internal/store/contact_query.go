@@ -39,6 +39,9 @@ type ContactQueryFilter struct {
 	// contact-dates-report does: production measured 53 vs 51, close enough
 	// for a filter, and a query cannot read blobs.
 	OnlyCoRecipient *bool
+	// InGroup, when non-nil, requires the contact to be in this contact group
+	// (#342). One that is gone has nobody in it.
+	InGroup *ulid.ULID
 }
 
 // Contact/query sorts (#816). The empty sort is the autocomplete order.
@@ -140,6 +143,10 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 		} else {
 			cond += ` AND ` + mail
 		}
+	}
+	if f.InGroup != nil {
+		// A ULID prints as 26 letters and digits, so it needs no bind.
+		cond += ` AND c.id IN (SELECT g.contact_id FROM (` + groupMembers + `) g WHERE g.group_id = '` + f.InGroup.String() + `')`
 	}
 	cond += ` AND ( $4::text = '' OR c.id IN (SELECT x.contact_id FROM app.contact_addresses x WHERE x.user_id = $1 AND x.address = $4::citext) )`
 	exact := NormalizeAddress(f.Address)

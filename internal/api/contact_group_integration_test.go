@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"mailroom/internal/store"
@@ -82,6 +83,33 @@ func TestContactGroups(t *testing.T) {
 	}
 	update(map[string]any{"memberIds": map[string]bool{who[0]: true, who[1]: true}})
 	is("given whole", "Kin", who[0], who[1])
+
+	// Contact/query for one group: none of them is saved.
+	in := func(group string, more map[string]any) any {
+		more["inGroup"] = group
+		return call("Contact/query", map[string]any{"filter": more, "sort": []any{map[string]any{"property": "name"}}, "limit": 1})
+	}
+	first := in(id, map[string]any{}).(map[string]any)
+	if first["total"] != 2.0 || !reflect.DeepEqual(first["ids"], []any{who[0]}) {
+		t.Errorf("the people in the group: %v", first)
+	}
+	if one := in(id, map[string]any{"text": "p1@"}).(map[string]any); !reflect.DeepEqual(one["ids"], []any{who[1]}) {
+		t.Errorf("searched in the group: %v", one)
+	}
+	if none := in(store.NewULID().String(), map[string]any{}).(map[string]any); none["total"] != 0.0 {
+		t.Errorf("a group there is not: %v", none)
+	}
+	if _, mErr := h.api.methods["Contact/query"](ctx, u.UserID, mustJSON(t, map[string]any{"filter": map[string]any{"inGroup": "x' OR '1'='1"}})); mErr == nil || mErr.Type != errInvalidArguments {
+		t.Errorf("a group id that is none: %+v", mErr)
+	}
+	key := withPrincipal(ctx, newPrincipal(store.APIKey{ID: store.NewULID()}, ""))
+	if _, mErr := h.api.methods["Contact/query"](key, u.UserID, mustJSON(t, map[string]any{"filter": map[string]any{"inGroup": id}})); mErr == nil || mErr.Type != errForbidden {
+		t.Errorf("an API key asked who is in a group: %+v", mErr)
+	}
+	stranger := seedAPIUser(t, h.super, "groups-other-"+store.NewULID().String())
+	if raw, mErr := h.api.methods["Contact/query"](ctx, stranger.UserID, mustJSON(t, map[string]any{"filter": map[string]any{"inGroup": id}})); mErr != nil || !strings.Contains(string(raw), `"total":0`) {
+		t.Errorf("another person's group: %s %+v", raw, mErr)
+	}
 
 	for _, bad := range []map[string]any{
 		{"name": nil}, {"name": 1}, {"memberIds": nil}, {"memberIds": map[string]bool{who[0]: false}}, {"memberIds/" + who[0]: false},
