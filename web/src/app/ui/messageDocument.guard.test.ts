@@ -46,7 +46,7 @@ describe("messageDocument", () => {
   it("marks only the rewritten links, with no new script", () => {
     const doc = messageDocument(BODY, false, ORIGIN);
     expect(doc).toContain(`a[href^="${ORIGIN}/#/go/"]::after`);
-    expect(doc.match(/<script>/g)).toHaveLength(1);
+    expect(doc.toLowerCase().split("<script").length - 1).toBe(1);
     expect(doc).toContain(`'${REPORTER_SHA256}'`);
   });
 });
