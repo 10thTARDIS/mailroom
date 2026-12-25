@@ -10,57 +10,65 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
-### What's new
+## [2.3.0-beta.1] — 2026-12-25
+
+**Mailroom 2.3 gives you a real address book, and keeps it in step with the one on your phone.** Contacts can have phone numbers, addresses, birthdays and photos, you can sort people into groups and write to a whole group, and changes go both ways between Mailroom and address books such as Nextcloud. Mailroom also warns you when a sender's domain imitates one you know. This is a first test version. It includes everything in the 2.2 test versions.
+
+### Contacts
 
 - **Keep phone numbers, addresses and birthdays on a contact.** A contact's page has a new **Details** section for phone numbers, postal addresses, websites, organization, job title, birthday, nickname and notes, each with a label such as "work" if you want one. Choose **Add details** or **Edit details**, change what you like, and choose **Save details**. Phone numbers and websites are links. A birthday can leave out the year. Merging two contacts keeps the details of both, and separating them gives each its own back. If the details changed on another device while you were editing, Mailroom tells you instead of overwriting them. Your archive export includes them, together with your own names and notes for contacts, which it used to leave out.
-
 - **Add anyone to your contacts.** **Add a contact…** on the Contacts page now takes a name, an email address, or both, for people who have never written to you. If Mailroom already knows the address from your mail, it adds that person with their history. Add phone numbers and the rest on the contact's page. **Separate…** can also split off a merged contact that had no email address.
-
-- **Bring in your phone's contacts.** The new **Address books** section in Settings signs in to the address book your phone uses, such as iCloud, Fastmail or Nextcloud. Check **Sync** next to an address book and Mailroom shows what importing it would do: how many new contacts, how many cards join people you already have, and what is left out. Nothing changes until you choose **Import**. After that, new, changed and deleted cards are picked up every 15 minutes. Cards are matched by email address and never merge two people, and a name or note you wrote in Mailroom stays. When a card could belong to more than one person, it waits in Settings until you say whose it is. If many cards disappear at once, Mailroom pauses and asks you first. Importing changes nothing in the address book. If your provider sends Mailroom to a server under another name, it asks you before your password goes there. When you disconnect, you choose whether what was imported stays.
-
-- **Edit a contact in Mailroom, and your phone has it too.** When a contact came from an address book, a change to its name or details is sent there within about a minute. Only the lines you changed are touched, and everything else in the card stays as it was. If the card was changed on your phone in the meantime, both changes are kept, and when both changed the same thing, the address book's version stays. Your notes, VIP and block, and addresses Mailroom learned from mail, are never sent. Address books and cards that are read-only are left alone. When a change can't be sent, the contact's page and Settings show what it was and why, with **Apply again** and **Dismiss**, and Activity records it.
-
-- **Put a contact in your phone's address book.** A contact's page has **Add to address book…**. You choose the address book and which email addresses go, and the contact is on your phone within about a minute, with its phone numbers and other details. Nobody is added unless you do it. The list of contacts lets you choose several and add them together. When Mailroom later learns another email address of theirs, the page offers to add that too. **Delete…** next to the address book takes them out again, on your phone too, and keeps them in Mailroom. If the card was changed on your phone in the meantime, Mailroom asks you again first.
-
-- **Correct a wrong match.** When an entry from your address book ended up with the wrong contact, **Not this person…** on that contact's page gives it a contact of its own and takes back the name, details and addresses that came with it.
-
 - **Photos for your contacts.** Photos from your address book now show in the contacts list, on the contact's page and on the card you get when you select a sender's name. Choose **Add photo** or **Change photo** on a contact's page to use one of your own, and it is on your phone within about a minute when the contact is in an address book. Mailroom keeps a small copy without the place and time your camera adds. If an address book has only a web address for a photo, Mailroom doesn't open it, because that would tell its owner that you looked. Your archive export includes the photos.
-
 - **Faces in the message list, if you want them.** Turn on **Show photos in the message list** under Appearance in Settings for a small photo beside the names of contacts who have one. A photo shows only when a check confirmed the sender's address, and never in Junk, so a forged message doesn't arrive with a friend's face.
-
 - **Contact groups.** Keep lists of people such as "Family" or "Team". The Contacts page has a new **Group** choice that shows everyone in a group, and **New group…**, **Rename…** and **Delete group…**. Use **Add to group…** on a contact's page, or choose several contacts at once. Groups in your phone's address book appear too, and what you change in Mailroom is on your phone within about a minute. A group you make in Mailroom stays there until you add it to an address book.
-
 - **Write to a group.** Type a group's name in To, Cc or Bcc and choose it. Everyone in it is added right away, so you see who gets the message before you send it and can remove anyone. Mailroom tells you who was left out because they have no email address. With more than 20 people in To and Cc, it suggests Bcc so they don't all see each other's addresses.
 
-- **A warning when a sender's domain imitates one you know.** If a message comes from a domain that looks like one you have written to or saved a contact at, such as `examp1e.com` for `example.com`, Mailroom now says so above the message and names the real one. A domain that has only written to you doesn't count as known, so an imitation can't make itself look familiar. If you have written to both, neither gets the warning. Mail with this warning isn't sorted by what Mailroom has learned.
+### Your phone's address book
 
+- **Bring in your phone's contacts.** The new **Address books** section in Settings signs in to the address book your phone uses, such as iCloud, Fastmail or Nextcloud. Check **Sync** next to an address book and Mailroom shows what importing it would do: how many new contacts, how many cards join people you already have, and what is left out. Nothing changes until you choose **Import**. After that, new, changed and deleted cards are picked up every 15 minutes. Cards are matched by email address and never merge two people, and a name or note you wrote in Mailroom stays. When a card could belong to more than one person, it waits in Settings until you say whose it is. If many cards disappear at once, Mailroom pauses and asks you first. Importing changes nothing in the address book. If your provider sends Mailroom to a server under another name, it asks you before your password goes there. When you disconnect, you choose whether what was imported stays.
+- **Edit a contact in Mailroom, and your phone has it too.** When a contact came from an address book, a change to its name or details is sent there within about a minute. Only the lines you changed are touched, and everything else in the card stays as it was. If the card was changed on your phone in the meantime, both changes are kept, and when both changed the same thing, the address book's version stays. Your notes, VIP and block, and addresses Mailroom learned from mail, are never sent. Address books and cards that are read-only are left alone. When a change can't be sent, the contact's page and Settings show what it was and why, with **Apply again** and **Dismiss**, and Activity records it.
+- **Put a contact in your phone's address book.** A contact's page has **Add to address book…**. You choose the address book and which email addresses go, and the contact is on your phone within about a minute, with its phone numbers and other details. Nobody is added unless you do it. The list of contacts lets you choose several and add them together. When Mailroom later learns another email address of theirs, the page offers to add that too. **Delete…** next to the address book takes them out again, on your phone too, and keeps them in Mailroom. If the card was changed on your phone in the meantime, Mailroom asks you again first.
+- **Correct a wrong match.** When an entry from your address book ended up with the wrong contact, **Not this person…** on that contact's page gives it a contact of its own and takes back the name, details and addresses that came with it.
+- **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
+
+### Safety
+
+- **A warning when a sender's domain imitates one you know.** If a message comes from a domain that looks like one you have written to or saved a contact at, such as `examp1e.com` for `example.com`, Mailroom now says so above the message and names the real one. A domain that has only written to you doesn't count as known, so an imitation can't make itself look familiar. If you have written to both, neither gets the warning. Mail with this warning isn't sorted by what Mailroom has learned.
 - **Forged mail can't add people to your contacts.** Mailroom saves the people you write to as contacts and treats their addresses as familiar. It now does so only when something besides the From line shows that you wrote the message, such as finding it in Sent. A message that somebody else sent in your name no longer counts.
 
-- **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
+### For administrators
+
+- **Which address book servers have been tested.** Contact sync and groups are tested against real Nextcloud and Radicale servers. iCloud and Fastmail follow the same standard, but nobody has tried them with Mailroom yet. If you use one, start with the preview, which changes nothing, and report what you find.
+- **See what importing an address book would do, before it does it.** For people who run a Mailroom server: `mailroom-admin carddav-report` reads each connected address book and counts how many cards would become new contacts, link to contacts you have, or need a question answered first. It changes nothing.
+- **Address book servers on your own network.** Mailroom refuses servers with a private address unless their names are in the new `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` setting. It is empty by default, which allows none.
+- **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.
+- **Contact photos in the message list need checked mail.** Mailroom shows one only when a mail server you trust (`MAILROOM_AUTHSERV_IDS`), or its own signature check, confirmed the sender. New mail is covered. For mail you already have, run `mailroom-admin backfill-from-verified`, which reports first and writes with `--apply`.
+- **Look for people that forged mail added.** Until now, a forged message with your own address as its sender could mark the people it was sent to as people you have written to. New mail can't do that anymore. To find earlier cases, run `mailroom-admin backfill-from-verified --apply`, then `mailroom-admin repair-contacts --user-id U`, which lists them. Add `--clear-unproven --apply` to set them back. It lists people too when you have deleted everything you wrote to them, so read the list first. It doesn't remove anyone from your contacts.
+- **The restore drill checks address books too.** It now also opens each address book password and one stored card from the restored backup, so you know your key covers them.
+- **Deleted cards don't stay forever.** When a card is deleted on the address book server, Mailroom keeps its encrypted copy for 30 days and then removes it.
+
+### Upgrading
+
+- Eight database migrations run on start-up after 2.2.0-beta.2. They add to what is stored and change no mail. No settings need to change.
+- To show contact photos beside mail you already have, run `mailroom-admin backfill-from-verified --apply`.
+
+## [2.2.0-beta.2] — 2026-12-25
+
+**This second test version of 2.2 adds one-click unsubscribe.** When a newsletter supports it, you can stop it from inside Mailroom without opening a web page. Everything from the first test version is here too. Suggestions for what to bundle and learning from your junk decisions are still to come.
+
+### What's new
 
 - **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
 - **You stay in control of it.** Mailroom sends the request only when you press the button. Your rules, AI assistants and API keys can't. It first checks a signature that proves the sender wrote the unsubscribe address; if it can't, it sends nothing and says so. When another company signed the message for the sender, such as a mailing service, the question names it. If you asked the same sender in the last day, Mailroom tells you what happened and asks before sending again.
 - **Activity lists your unsubscribe requests.** Settings, Privacy and security, Activity shows each one with the sender, the website and the answer.
 
-### For administrators
-
-- **Look for people that forged mail added.** Until now, a forged message with your own address as its sender could mark the people it was sent to as people you have written to. New mail can't do that anymore. To find earlier cases, run `mailroom-admin backfill-from-verified --apply`, then `mailroom-admin repair-contacts --user-id U`, which lists them. Add `--clear-unproven --apply` to set them back. It lists people too when you have deleted everything you wrote to them, so read the list first. It doesn't remove anyone from your contacts.
-- **Contact photos in the message list need checked mail.** Mailroom shows one only when a mail server you trust (`MAILROOM_AUTHSERV_IDS`), or its own signature check, confirmed the sender. New mail is covered. For mail you already have, run `mailroom-admin backfill-from-verified`, which reports first and writes with `--apply`.
-- **Which address book servers have been tested.** Contact sync and groups are tested against real Nextcloud and Radicale servers. iCloud and Fastmail follow the same standard, but nobody has tried them with Mailroom yet. If you use one, start with the preview, which changes nothing, and report what you find.
-
-- **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.
-
-- **Address book servers on your own network.** Mailroom refuses servers with a private address unless their names are in the new `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` setting. It is empty by default, which allows none.
-
-- **See what importing an address book would do, before it does it.** For people who run a Mailroom server: `mailroom-admin carddav-report` reads each connected address book and counts how many cards would become new contacts, link to contacts you have, or need a question answered first. It changes nothing.
-
-- **The restore drill checks address books too.** It now also opens each address book password and one stored card from the restored backup, so you know your key covers them.
-
-- **Deleted cards don't stay forever.** When a card is deleted on the address book server, Mailroom keeps its encrypted copy for 30 days and then removes it.
-
 ### Under the hood
 
 - **Mailroom's server contacts the sender's website for this.** The website sees your server's network address instead of your browser's. The request can only go to a public address, follows no redirects, and is never repeated on its own. Upgrading adds one small table to the database.
+
+### Upgrading
+
+- There is nothing to do by hand. The database is updated when the new version starts.
 
 ## [2.2.0-beta.1] — 2026-12-25
 
