@@ -4153,7 +4153,7 @@ export const en = {
   "contacts.details.full": "A contact can have at most {max} details. Remove one to add another.",
   "contacts.details.emptied": "Saving now removes every detail from this contact.",
   "contacts.details.entry": "{number}. {kind}",
-  "contacts.details.label": "Label (optional), such as work or home",
+  "contacts.details.label": "Label (optional)",
   "contacts.details.remove": "Remove",
   "contacts.details.remove.named": "Remove {number}. {kind}",
   "contacts.details.save": "Save details",

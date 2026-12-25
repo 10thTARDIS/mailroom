@@ -220,6 +220,7 @@
 .contact-detail dt { color: var(--fg-muted); overflow-wrap: anywhere; }
 .contact-detail dd { margin: 0; }
 .contact-detail-value { overflow-wrap: anywhere; }
+a.contact-detail-value { color: var(--accent); }
 .contact-detail-lines { white-space: pre-line; }
 .contact-details-form {
   display: flex;
@@ -232,13 +233,14 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0 8px;
 }
+/* The value and its label share a line; everything else takes the row. */
+.contact-detail-fields > :not(.field) { grid-column: 1 / -1; }
 .contact-detail-fields legend { padding: 0 4px; font-weight: 600; }
-.contact-detail-fields > .button { align-self: flex-start; }
+.contact-detail-fields > .button { justify-self: start; }
 .contact-detail-parts,
 .contact-detail-birthday {
   display: grid;
@@ -246,6 +248,7 @@
   gap: 8px;
 }
 .contact-detail-street { min-height: 0; width: 100%; }
+.contact-details-add .select { width: auto; }
 .contact-details-add {
   display: flex;
   flex-wrap: wrap;
@@ -253,7 +256,8 @@
   gap: 6px;
 }
 @media (max-width: 480px) {
-  .contact-detail { grid-template-columns: minmax(0, 1fr); }
+  .contact-detail,
+  .contact-detail-fields { grid-template-columns: minmax(0, 1fr); }
 }
 
 .contact-actions {
