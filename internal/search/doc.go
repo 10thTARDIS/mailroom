@@ -41,10 +41,11 @@
 //
 // # At-rest encryption (a DEPLOYMENT requirement, spec §7/§11)
 //
-// Mailroom holds the keys, so encrypted mail is decrypted server-side and
-// indexed like anything else: THE INDEX CONTAINS THE PLAINTEXT OF ENCRYPTED
-// MAIL. Tantivy has no native encryption. The index root MUST therefore sit on
-// an at-rest-encrypted volume (LUKS/dm-crypt or equivalent). Nothing in this
+// THE INDEX CONTAINS THE PLAINTEXT OF MAIL. The exception is mail that arrived
+// PGP-encrypted: it is decrypted only when opened and its text is never stored
+// (ADR-037), so the index sees the encrypted message and nothing inside it.
+// Tantivy has no native encryption. The index root MUST therefore sit on an
+// at-rest-encrypted volume (LUKS/dm-crypt or equivalent). Nothing in this
 // package can compensate for that, so nothing in this package pretends to.
 //
 // What is deliberately NOT indexed: credentials of any kind. The indexer reads

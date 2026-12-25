@@ -83,8 +83,8 @@ const (
 	// DefaultSearchRoot is where the per-user search indexes live (spec §7). It
 	// is a DISPOSABLE CACHE: never back it up, and losing it costs only a
 	// reindex. It must sit on an at-rest-encrypted volume — the index holds the
-	// plaintext of every message, including mail that arrived encrypted
-	// (spec §7/§11, ADR-006).
+	// plaintext of mail (spec §7/§11, ADR-006; not of mail that arrived
+	// encrypted, ADR-037).
 	DefaultSearchRoot = "/var/lib/mailroom/search"
 	// DefaultIndexInterval is how often the indexer drains the change log when
 	// idle. Seconds, not minutes: spec §15's "new mail visible within seconds"
@@ -816,7 +816,7 @@ type Config struct {
 	// both directions: this directory is a CACHE. Do not back it up (it is
 	// rebuildable from Postgres at any time, and a restored-but-stale index is
 	// worse than no index). DO put it on an at-rest-encrypted volume: it holds
-	// the plaintext of every message, including mail that arrived encrypted,
+	// the plaintext of mail (not of mail that arrived encrypted, ADR-037),
 	// and Tantivy has no encryption of its own (spec §7/§11, ADR-006).
 	SearchRoot string
 
