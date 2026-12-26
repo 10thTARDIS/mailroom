@@ -282,10 +282,17 @@ func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) 
 				continue
 			}
 			prop = strings.TrimSpace(prop)
+			if strings.Contains(prop, `\`) || strings.Contains(val, `\`) && prop != "font-family" && prop != "font" && !strings.HasPrefix(prop, "mso-") {
+				// Letters written as escapes, which nobody needs for a color or a size.
+				return decl, []declaration{{prop: "display", val: "none"}}
+			}
 			imp := important.MatchString(val)
 			val = strings.Join(strings.Fields(important.ReplaceAllString(val, "")), " ")
 			if prop == "background" {
-				color, picture, plain := background(val)
+				color, picture, plain, known := background(val)
+				if !known {
+					return decl, []declaration{{prop: "display", val: "none"}} // counts as hidden
+				}
 				if odd || !plain {
 					perhaps = append(perhaps, declaration{prop: "background", val: val})
 					continue
@@ -315,10 +322,11 @@ var plainlyVisible = map[string]bool{
 	"visible": true, "visible visible": true, "inherit": true, "initial": true, "unset": true, "revert": true, "revert-layer": true,
 }
 
-// background splits the shorthand. plain: it is one color or one picture. Only then is it
+// background splits the shorthand. known: it has no word that this code does not know.
+// plain: it is one color or one picture. Only then is it
 // certain that every browser takes it, and sees the same in it.
-func background(v string) (color, picture string, plain bool) {
-	color, picture = "transparent", "none"
+func background(v string) (color, picture string, plain, known bool) {
+	color, picture, known = "transparent", "none", true
 	depth, start, words := 0, 0, 0
 	for i := 0; i <= len(v); i++ {
 		if i < len(v) {
@@ -340,15 +348,26 @@ func background(v string) (color, picture string, plain bool) {
 				color, plain = word, !c.unknown
 			} else if oneURL.MatchString(word) {
 				picture, plain = "picture", true
-			} else if strings.Contains(word, "(") {
+			} else if imageFunction.MatchString(word) {
 				picture = "picture"
+			} else if word == "none" {
+				plain = true
 			} else {
-				plain = plain || word == "none"
+				known = known && (backgroundWords[word] || lengthUnit.MatchString(word))
 			}
 		}
 	}
-	return color, picture, plain && words == 1
+	return color, picture, plain && words == 1, known
 }
+
+var backgroundWords = map[string]bool{
+	"/": true, "repeat": true, "repeat-x": true, "repeat-y": true, "no-repeat": true, "space": true, "round": true,
+	"scroll": true, "fixed": true, "local": true, "top": true, "bottom": true, "left": true, "right": true, "center": true,
+	"auto": true, "cover": true, "contain": true, "border-box": true, "padding-box": true, "content-box": true,
+	"inherit": true, "initial": true, "unset": true, "revert": true, "revert-layer": true,
+}
+
+var imageFunction = regexp.MustCompile(`^(?:url|(?:-webkit-)?image-set|(?:repeating-)?(?:linear|radial|conic)-gradient)\(.*\)$`)
 
 var oneURL = regexp.MustCompile(`^url\([^()"'\s]+\)$`)
 
@@ -474,7 +493,7 @@ func (p palette) under(n *html.Node, decl map[string]string, perhaps []declarati
 		}
 		taken, skipped := maps.Clone(decl), maps.Clone(decl)
 		if d.prop == "background" {
-			taken["background-color"], taken["background-image"], _ = background(d.val)
+			taken["background-color"], taken["background-image"], _, _ = background(d.val)
 		} else {
 			taken[d.prop] = d.val
 		}

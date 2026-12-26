@@ -223,16 +223,22 @@ var crossUserProbedMethods = map[string]bool{
 	"Activity/list": true,
 	// One-click unsubscribe (ADR-070): another user's message, and what they
 	// unsubscribed from.
-	"Unsubscribe/check": true,
-	"Unsubscribe/send":  true,
-	"Assist/get":        true,
-	"Assist/turnOn":     true,
-	"Assist/turnOff":    true,
-	"OAuthClient/get":   true,
-	"OAuthClient/set":   true,
-	"OAuthFamily/set":   true,
-	"PendingAction/get": true,
-	"PendingAction/set": true,
+	"Unsubscribe/check":   true,
+	"Unsubscribe/send":    true,
+	"Assist/get":          true,
+	"Assist/turnOn":       true,
+	"Assist/turnOff":      true,
+	"Assist/summarize":    true,
+	"Assist/findDates":    true,
+	"Assist/translate":    true,
+	"Assist/draftReplies": true,
+	"Assist/improve":      true,
+	"Assist/search":       true,
+	"OAuthClient/get":     true,
+	"OAuthClient/set":     true,
+	"OAuthFamily/set":     true,
+	"PendingAction/get":   true,
+	"PendingAction/set":   true,
 
 	// Registered only when a search service is installed (API.SetSearch); the
 	// full-method fixture below installs one so this is always in scope.

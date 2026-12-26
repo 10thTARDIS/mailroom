@@ -92,6 +92,7 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		"MDN/send": true,
 		// v2.2: a one-click unsubscribe, sent only when a person confirms (ADR-070).
 		"Unsubscribe/check": true, "Unsubscribe/send": true, "Assist/get": true, "Assist/turnOff": true,
+		"Assist/summarize": true, "Assist/findDates": true, "Assist/translate": true, "Assist/draftReplies": true, "Assist/improve": true, "Assist/search": true,
 		// Added by the operator (Q122, 2026-12-12).
 		"Account/syncNow": true, "Account/retryStuckChanges": true, "Account/dismissStuckChanges": true,
 		"Account/retryImportFailures": true, "Account/dismissImportFailures": true,

@@ -138,7 +138,7 @@ func TestInvisibleColors(t *testing.T) {
 		t.Errorf("color attributes: %q", got)
 	}
 	for _, style := range []string{
-		"color:gray", "color:nonsense", "background:navy;color:white", "background:url(x);color:white",
+		"color:gray", "color:nonsense", "background:navy;color:white", "background:url(x);color:white", "background:#fff url(x) no-repeat center / cover", `font-family:"\\@Arial";color:black`,
 		"color:black!important;color:white", "display:none;display:block", "color:hsl(0,0%,40%)", "font:14px Caf\u00e9",
 		"margin-left:calc(50% - 320px)", "width:calc(100% - 20px);overflow:hidden", "font-size:clamp(14px, 2vw, 18px)",
 		"background-color:navy;background:none",
@@ -161,6 +161,10 @@ func TestColorsNobodyCanBeSureOf(t *testing.T) {
 		`<div style="background:navy">Seen.<p style="background:white white;color:navy">secret</p></div>`,
 		`<div style="background:navy">Seen.<p style="background:foo(1) white;color:navy">secret</p></div>`,
 		`<div>Seen.<p style="background:white 5 5;background-color:navy;color:navy">secret</p></div>`,
+		`<div style="background:navy"><p style="color:white">Seen.</p><p style="background:white calc(0px) 0;color:white">secret</p></div>`,
+		`<div style="background:navy"><p style="color:white">Seen.</p><p style="background:none,white;color:white">secret</p></div>`,
+		`<div style="background:navy"><p style="color:white">Seen.</p><p style="background:wh\69te;color:white">secret</p></div>`,
+		`<div>Seen.<p style="col\6fr:white">secret</p></div>`,
 		`<div>Seen.<p style="color:lab(1 1 1);background:lab(2 2 2)">secret</p></div>`,
 		`<div style="background:navy"><p style="color:white">Seen.</p><p style="color:navy">secret</p></div>`,
 	} {

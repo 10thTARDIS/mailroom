@@ -65,6 +65,7 @@ const (
 	// Denials: so a stolen phone cannot persist, exfiltrate or lock the owner out.
 	whyDevUnsub   = "a one-click unsubscribe, sent only when a person confirms it"
 	whyDevAIOff   = "turning AI help off only takes a permission away"
+	whyDevAIAsk   = "asking a language model the person agreed to in a browser, within their daily limit; it changes nothing"
 	whyDevAIOn    = "agreeing to send mail to a language model outlives the device and is decided in a browser"
 	whyDevKeys    = "key and grant management is for a person in a browser: a device must never mint, widen or approve another credential"
 	whyDevPrivate = "operations with your private keys are for a person in a browser"
@@ -95,6 +96,12 @@ var devicePolicies = map[string]deviceDecision{
 	"Unsubscribe/send":    deviceAllow(whyDevUnsub),
 	"Assist/get":          deviceAllow(whyDevRead),
 	"Assist/turnOff":      deviceAllow(whyDevAIOff),
+	"Assist/summarize":    deviceAllow(whyDevAIAsk),
+	"Assist/findDates":    deviceAllow(whyDevAIAsk),
+	"Assist/translate":    deviceAllow(whyDevAIAsk),
+	"Assist/draftReplies": deviceAllow(whyDevAIAsk),
+	"Assist/improve":      deviceAllow(whyDevAIAsk),
+	"Assist/search":       deviceAllow(whyDevAIAsk),
 	"ContactKey/get":      deviceAllow(whyDevRead),
 	"ContactKey/history":  deviceAllow(whyDevRead),
 	"RecipientKey/lookup": deviceAllow(whyDevRead),

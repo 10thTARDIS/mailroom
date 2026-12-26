@@ -210,9 +210,15 @@ var keyPolicies = map[string]keyPolicy{
 
 	// AI help (ADR-068 section 8): a key's owner has a model already, and a key must
 	// not use a consent or a limit the person gave for themselves.
-	"Assist/get":     sessionOnly(whyAIHelp),
-	"Assist/turnOn":  sessionOnly(whyAIHelp),
-	"Assist/turnOff": sessionOnly(whyAIHelp),
+	"Assist/get":          sessionOnly(whyAIHelp),
+	"Assist/turnOn":       sessionOnly(whyAIHelp),
+	"Assist/turnOff":      sessionOnly(whyAIHelp),
+	"Assist/summarize":    sessionOnly(whyAIHelp),
+	"Assist/findDates":    sessionOnly(whyAIHelp),
+	"Assist/translate":    sessionOnly(whyAIHelp),
+	"Assist/draftReplies": sessionOnly(whyAIHelp),
+	"Assist/improve":      sessionOnly(whyAIHelp),
+	"Assist/search":       sessionOnly(whyAIHelp),
 
 	// OAuth clients and token families (ADR-050): managing what may connect to
 	// the account is a person's, never a key's.
