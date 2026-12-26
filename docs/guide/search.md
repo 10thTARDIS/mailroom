@@ -77,6 +77,10 @@ The search box then shows `about:"money I lent to family"`. You can type that yo
 
 Choose **Newest first** or **Best match** to go back to searching for the words.
 
+## Ask a question
+
+If you turned on AI help, you can search for a question in plain words and have it turned into a search. See [AI help](ai-help.md#while-searching).
+
 ## OR and brackets
 
 Words are combined with "and" by default. Write `OR` in capitals for either.

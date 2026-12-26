@@ -97,6 +97,7 @@ export function AIHelpBody({
       <ul>
         <li>{t("aiHelp.sent.text")}</li>
         <li>{t("aiHelp.sent.links")}</li>
+        <li>{t("aiHelp.sent.own")}</li>
       </ul>
       <h3>{t("aiHelp.notSent.heading")}</h3>
       <ul>

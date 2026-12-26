@@ -142,6 +142,15 @@ describe("AI help in the composer", () => {
     expect(actions.sendMessage).not.toHaveBeenCalled();
   });
 
+  it("leaves the signature out of a draft that was opened again", async () => {
+    mailState.composeSnippets = { S1: signature };
+    const html = "<p>It are fine.</p><p>Sam, 555 0100</p>";
+    await open({ kind: "draft", draft: parent({ htmlBody: [{ partId: "h", blobId: "BH", size: 9, type: "text/html" }], bodyValues: { h: { value: html, isTruncated: false } } }) });
+    reply = said({ text: "It is fine." });
+    await press("Check my text");
+    expect(asked).toEqual([["Assist/improve", { text: "It are fine." }]]);
+  });
+
   it("works on a plain-text draft, and drops its places once the text was changed by hand", async () => {
     await open({ kind: "reply", parent: parent() });
     await press("Plain text");

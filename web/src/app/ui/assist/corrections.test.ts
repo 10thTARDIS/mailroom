@@ -7,7 +7,7 @@ import { afterMaking, corrections, ownText, withCorrection } from "./corrections
 
 /** Every change, made one after the other in this order. */
 function makeAll(body: string, rich: boolean, better: string, last = false): string {
-  let list = corrections(ownText(body, rich, null), better)!;
+  let list = corrections(ownText(body, rich, []), better)!;
   while (list.length > 0) {
     const c = last ? list[list.length - 1]! : list[0]!;
     body = withCorrection(body, rich, c);
@@ -19,12 +19,14 @@ const pairs = (a: string, b: string): string[] => corrections(a, b)!.map((c) => 
 
 describe("what is sent to be corrected", () => {
   it("is only what the person wrote: no quote, and nothing from the signature on", () => {
-    expect(ownText("Hello Ann\n\n> SECRET quote\n>> older\nIt are fine.\n", false, null)).toBe("Hello Ann\n\nIt are fine.");
-    expect(ownText("Fine.\n\nSam\n555 0100\nOn Monday Ann wrote:\n> SECRET", false, "Sam\n555 0100")).toBe("Fine.");
-    expect(ownText("Fine.\n-- \nSam\n555 0100", false, null)).toBe("Fine.");
+    expect(ownText("Hello Ann\n\n> SECRET quote\n>> older\nIt are fine.\n", false, [])).toBe("Hello Ann\n\nIt are fine.");
+    expect(ownText("Fine.\n\nSam\n555 0100\nOn Monday Ann wrote:\n> SECRET", false, ["Sam\n555 0100"])).toBe("Fine.");
+    expect(ownText("Sam said Sam is in.\nSam\n", false, ["Sam"])).toBe("Sam said Sam is in.");
+    expect(ownText("Sam said Sam is in.", false, ["Sam"])).toBe("Sam said Sam is in.");
+    expect(ownText("Fine.\n-- \nSam\n555 0100", false, [])).toBe("Fine.");
     const html = "<p>It are <b>fine</b>.</p><ul><li>one</li><li>two</li></ul><p>Sam<br>555 0100</p><p>Ann wrote:</p><blockquote><p>SECRET</p></blockquote>";
-    expect(ownText(html, true, "<p>Sam<br>555 0100</p>")).toBe("It are fine.\none\ntwo");
-    expect(ownText("<p>Fine.</p><blockquote><p>SECRET <b>x</b></p></blockquote><p>And you?</p>", true, null)).toBe("Fine.\nAnd you?");
+    expect(ownText(html, true, ["<p>Other</p>", "<p>Sam<br>555 0100</p>"])).toBe("It are fine.\none\ntwo");
+    expect(ownText("<p>Fine.</p><blockquote><p>SECRET <b>x</b></p></blockquote><p>And you?</p>", true, [])).toBe("Fine.\nAnd you?");
   });
 });
 
@@ -76,7 +78,7 @@ describe("making one", () => {
       const squeeze = (s: string): string => s.replace(/\s+/g, " ").trim();
       for (const last of [false, true]) {
         expect(squeeze(makeAll(from, false, to, last)), `${from} -> ${to}`).toBe(squeeze(to));
-        expect(squeeze(ownText(makeAll(html, true, to, last), true, null)), `${html} -> ${to}`).toBe(squeeze(to));
+        expect(squeeze(ownText(makeAll(html, true, to, last), true, [])), `${html} -> ${to}`).toBe(squeeze(to));
       }
     }
   });

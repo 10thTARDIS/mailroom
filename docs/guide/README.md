@@ -30,6 +30,7 @@ New here? Start with [Getting started](getting-started.md).
 ### Staying safe
 - [Reading mail safely](reading.md): images, tracking, sender warnings, attachments.
 - [Encryption (PGP)](encryption.md): your keys, encrypting, signing, changed keys.
+- [AI help](ai-help.md): summaries, translations and more from a language model, only if you turn it on.
 - [AI assistants](ai-assistants.md): letting a tool help, with limits and approvals.
 
 ### Power features and help

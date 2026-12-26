@@ -21,6 +21,19 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Your mail stays on your server.** The model is part of Mailroom and runs on the server's own processor. Nothing is sent anywhere.
 - **AI assistants can use it too**, if their key may search your mail.
 
+### AI help
+
+Mailroom can now ask a language model about your mail when you press a button for it. **It is off until you turn it on** in Settings, under **AI help**, and it is there only if the person who runs your server set up a language model. The page says what is sent and what never is.
+
+- **Summarize a conversation.** Each line links to the message it comes from. A line with a date or number that isn't in the mail is left out, and you are told.
+- **Find dates and tasks in a message.** You see the exact words, and can snooze the message until that day. When words can mean two days, such as "next Friday", you are asked to check.
+- **Translate a message** that is in a language you don't read. The original stays below it.
+- **Get a reply to start from.** Choose one of three short replies and edit it. Nothing is sent until you send it.
+- **Check your own text.** Corrections are shown one by one, and only those you accept are made.
+- **Search with a question**, such as "unread mail from Ann since March". You see how it was read, and can take out any part.
+- **Encrypted mail is never sent to a language model**, and neither are attachments, mail in Junk, or text a message hides from you where Mailroom can tell. Each question is listed in Activity.
+- **Answers can be wrong.** Each one names the model that wrote it, is shown as plain text, and is gone when you close it.
+
 ### For administrators
 
 - **Search by meaning is off until you turn it on** with `MAILROOM_SEARCH_BY_MEANING=1`. Run `mailroom-admin meaning-report` first: it says how much disk space it takes for each user and how much of their mail it can use. Turning it on makes every search index again in the background, while the old one keeps working. The account health panel shows how far it is. The new page "Search by meaning" in the administrator documentation has the details.

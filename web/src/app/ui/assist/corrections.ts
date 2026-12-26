@@ -75,13 +75,23 @@ function piecesOfText(lines: string[]): { text: string; pieces: Piece[] } {
 
 const parse = (html: string): Document => new DOMParser().parseFromString(html, "text/html");
 
-/** The person's own words in a draft. `signature` is the one in it, in the same form. */
-export function ownText(body: string, rich: boolean, signature: string | null): string {
+/** Where these lines stand last in the text, as whole lines, or -1. A signature that is
+ * only a name must not be found inside a sentence. */
+function lastWholeLines(text: string, lines: string): number {
+  if (lines === "") return -1;
+  for (let i = text.lastIndexOf(lines); i >= 0; i = i === 0 ? -1 : text.lastIndexOf(lines, i - 1)) {
+    if ((i === 0 || text[i - 1] === "\n") && /^[^\S\n]*(\n|$)/.test(text.slice(i + lines.length))) return i;
+  }
+  return -1;
+}
+
+/** The person's own words in a draft. `signatures` are the ones that can be in it, in the
+ * same form: a draft opened again does not say which it has. */
+export function ownText(body: string, rich: boolean, signatures: readonly string[]): string {
   const { text } = rich ? piecesOfHtml(parse(body)) : piecesOfText(body.split("\n"));
-  const sig = signature ? ownText(signature, rich, null).trim() : "";
-  let end = sig === "" ? -1 : text.lastIndexOf(sig);
-  if (end < 0) end = text.search(/^-- ?$/m);
-  return (end < 0 ? text : text.slice(0, end)).trimEnd();
+  const ends = signatures.map((s) => lastWholeLines(text, ownText(s, rich, []).trim()));
+  ends.push(text.search(/^-- ?$/m));
+  return text.slice(0, Math.min(text.length, ...ends.filter((e) => e >= 0))).trimEnd();
 }
 
 /** The draft with one change made. */

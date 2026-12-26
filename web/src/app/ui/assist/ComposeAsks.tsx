@@ -23,8 +23,8 @@ const MOST_BYTES = 20_000;
 export interface Draft {
   body: string;
   rich: boolean;
-  /** The signature in it, in the same form. */
-  signature: string | null;
+  /** The person's signatures, in the same form. */
+  signatures: readonly string[];
 }
 
 /** The changes, each with its own buttons. */
@@ -54,12 +54,12 @@ function Changes({
       </p>
     );
   // The places are places in the text that was sent.
-  if (ownText(draft.body, draft.rich, draft.signature) !== known) return <p>{t("ask.improve.stale")}</p>;
+  if (ownText(draft.body, draft.rich, draft.signatures) !== known) return <p>{t("ask.improve.stale")}</p>;
 
   const decide = (c: Correction, make: boolean, i: number): void => {
     if (make) {
       const body = withCorrection(draft.body, draft.rich, c);
-      setKnown(ownText(body, draft.rich, draft.signature));
+      setKnown(ownText(body, draft.rich, draft.signatures));
       onBody(body);
     }
     setLeft(make ? afterMaking(left, c) : left.filter((x) => x !== c));
@@ -145,7 +145,7 @@ export function ComposeAsks({
         ),
       ),
     );
-  const own = ownText(draft.body, draft.rich, draft.signature);
+  const own = ownText(draft.body, draft.rich, draft.signatures);
   if (own.trim() !== "") {
     const improve = askOf(
       client,

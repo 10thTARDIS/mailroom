@@ -2040,7 +2040,10 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           draft={{
             body: richMode ? htmlBody : body,
             rich: richMode,
-            signature: (richMode ? currentSignature.current?.html : currentSignature.current?.text) ?? null,
+            signatures: [
+              currentSignature.current,
+              ...snippets.filter((s) => s.kind === "signature").map((s) => signatureBlockStrings({ html: s.bodyHtml, text: s.bodyText })),
+            ].flatMap((s) => (s ? [richMode ? s.html : s.text] : [])),
           }}
           onReply={(text) => insertAtTop(textToHtml(text), text)}
           onBody={(next) => {

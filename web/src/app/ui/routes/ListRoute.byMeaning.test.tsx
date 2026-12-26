@@ -21,7 +21,7 @@ const noop = new Proxy({}, { get: () => vi.fn(async () => true) });
 
 vi.mock("../../state", () => ({
   useApp: () => ({
-    actions: noop, sync: noop, store, view, client: { findsByMeaning: () => on },
+    actions: noop, sync: noop, store, view, client: { aiProviders: () => null, findsByMeaning: () => on },
     setView: () => {}, pushToast: () => 1, offerUndo: () => {},
   }),
   useMailState: () => useSyncExternalStore(store.subscribe, store.getState),
