@@ -44,6 +44,7 @@ No defense reliably stops a model from following instructions found in its input
 
 - One call covers one message, or one thread. Mail from different threads is never put in one prompt, so a message can only affect a result about its own conversation.
 - A **reply draft** sees only the message being answered and what that message quotes. A thread can contain messages this recipient never received, and a draft must not repeat them.
+- **Tasks and dates** are looked for in one message (#354). Asked about a whole thread, a model also offered the dates that a later message had changed, in 12 of 28 cases.
 - One-time codes in the text are sent like other words. There is no reliable way to recognize them, and the consent text says that whole messages are sent.
 
 ### 3. Consent, and when it runs

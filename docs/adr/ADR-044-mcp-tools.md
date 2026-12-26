@@ -138,12 +138,14 @@ tool's methods and scopes.
   `aria-hidden="true"`, or an inline style of `display:none`,
   `visibility:hidden|collapse`, `opacity:0`, `font-size:0` (any unit),
   `color:transparent` (or a zero-alpha `rgba`/`hsla`), or a zero
-  height/width/max-height/max-width with `overflow:hidden`. **Residual:** it
-  cannot see hiding done by a `<style>` block or a class, text coloured like
-  its background, text positioned off-screen, or a font merely too small to
-  read. Those cannot be solved without rendering the message; scopes,
-  approvals, soft deletes and send-only-own-drafts are what bound an agent
-  that is fooled by them.
+  height/width/max-height/max-width with `overflow:hidden`. Since 2.4
+  (#354) the converter lives in `internal/mailtext`, shared with AI help, and
+  also drops a font under 3px, text positioned off the page, and text in the
+  color of its background or nearly so, reading styles as a browser does.
+  **Residual:** it cannot see hiding done by a `<style>` block or a class,
+  text over a picture, or text that something else covers. Those cannot be
+  solved without rendering the message; scopes, approvals, soft deletes and
+  send-only-own-drafts are what bound an agent that is fooled by them.
 
 ### 6. The SDK, behind our own interface
 

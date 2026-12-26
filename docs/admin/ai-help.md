@@ -26,7 +26,7 @@ longer counts and they are asked again.
   company gets the whole text of each message a person asks about, can keep it, and Mailroom can't
   call it back.
 - **What is never sent:** mail that arrived encrypted, attachments, mail in Junk, text a message
-  hides, contacts, settings, and the full address of a link (only the website's name goes).
+  hides (where Mailroom can tell), contacts, settings, and the full address of a link (only the website's name goes).
 - **Answers can be wrong**, and a message can be written to mislead a model. Mailroom shows answers
   as plain text and never acts on them.
 - A model without a graphics card can be slow. Try yours with `ai-help-report --ask` below.
@@ -74,6 +74,9 @@ longer counts and they are asked again.
    ```
    docker compose -f deploy/compose.yml exec mailroom /mailroom-admin ai-help-report --ask
    ```
+
+To see how good a model's answers are, run [`ai-help-measure`](admin-cli.md#ai-help-measure). It asks
+several hundred questions about invented mail, so choose a time when nobody needs the model.
 
 People then find **AI help** in Settings, under Privacy and security.
 

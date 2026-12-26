@@ -4769,7 +4769,7 @@ export const en = {
   "aiHelp.notSent.heading": "What is never sent",
   "aiHelp.notSent.encrypted": "Mail that arrived encrypted, even when it is open.",
   "aiHelp.notSent.attachments": "Attachments, and mail in Junk.",
-  "aiHelp.notSent.hidden": "Text that a message hides from you.",
+  "aiHelp.notSent.hidden": "Text that a message hides from you, where Mailroom can tell.",
   "aiHelp.notSent.other": "Your contacts, your settings and the rest of your mail.",
   "aiHelp.answers": "Answers can be wrong, and a message can be written to mislead a language model. Mailroom shows what it says as plain text, never acts on it and doesn't keep it.",
   "aiHelp.agree.title": "Send mail to {host}?",

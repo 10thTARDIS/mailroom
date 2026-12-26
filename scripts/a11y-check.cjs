@@ -12170,6 +12170,7 @@ async function designShots(page) {
     ["accounts-identities", "#/settings/identities"],
     ["privacy-senders", "#/settings/senders"],
     ["privacy-keys", "#/settings/keys"],
+    ["privacy-ai-help", "#/settings/ai-help"],
     ["data-cleanup", "#/settings/cleanup"],
     ["device-appearance", "#/settings/appearance"],
   ];

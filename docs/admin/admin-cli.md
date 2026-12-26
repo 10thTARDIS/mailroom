@@ -184,6 +184,19 @@ Read-only, and it changes nothing about where mail goes. It prints counts and yo
 `--split-days` (default 45) sets the split day D, printed in the report, and `--window-days`
 (default 365) how far back sections 4 and 5 read.
 
+## `ai-help-measure`
+
+How often a language model answers rightly (ADR-068, #354). It reads no mail and opens no database: the
+questions are about [invented mail](../ai-help-evaluation.md).
+
+```
+mailroom-admin ai-help-measure [--model NAME] [--feature NAME] [--only tuning|held-out] [--parallel N] [--all] [--file PATH]
+```
+
+`--model` names a model from the settings file, and is needed only when there are several. `--parallel` is how
+many questions are asked at the same time (default 2). `--all` prints every answer, not only those with a
+mistake. It sends several hundred questions, and a company's model charges for them.
+
 ## `ai-help-report`
 
 What [AI help](ai-help.md) is set up to do (ADR-068). **Read-only.**

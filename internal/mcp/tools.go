@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"mailroom/internal/mailtext"
 	"net/mail"
 	"slices"
 	"sort"
@@ -331,7 +332,7 @@ func readMessage() tool {
 					truncated = true
 				}
 				if str(part["type"]) == "text/html" {
-					text = htmlText(text)
+					text = mailtext.FromHTML(text)
 				} else if !strings.HasPrefix(str(part["type"]), "text/") {
 					continue
 				}
@@ -339,7 +340,7 @@ func readMessage() tool {
 					parts = append(parts, text)
 				}
 			}
-			body, cut := capUTF8(cleanText(strings.Join(parts, "\n\n")), maxBodyBytes)
+			body, cut := mailtext.Cap(mailtext.Clean(strings.Join(parts, "\n\n")), maxBodyBytes)
 			truncated = truncated || cut
 			atts := []any{}
 			for _, a := range arr(m["attachments"]) {
