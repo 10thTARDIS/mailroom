@@ -90,7 +90,7 @@ func parseColor(v string) (c css, ok bool) {
 }
 
 // cssNumber leaves out what only Go reads as a number, such as "inf" and "0x1p4".
-var cssNumber = regexp.MustCompile(`^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$`)
+var cssNumber = regexp.MustCompile(`^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$`)
 
 func allNumbers(parts []string) bool {
 	for _, p := range parts {

@@ -119,6 +119,8 @@ func TestInvisibleColors(t *testing.T) {
 		"font-size:0;font-size:-1px", "font-size:0e5px", "font-size:0dvw", "font-size:0;font-size:calc(x)", "opacity:0;opacity:max(",
 		"opacity:0;opacity:calc(1)", "opacity:0.01", "opacity:3%", "color:white;color:color-mix(in x)", "color:white;color:rgb(calc(q),0,0)",
 		"max-height:0;overflow:hidden;max-height:-5px",
+		"max-height:0;overflow:hidden;max-height:auto", "height:0;overflow:hidden;height:none", "font-size:0;font-size:12.px",
+		"font-size:0;font-size:12", "font-size:0;font-size:2dvw", "height:0;overflow:hidden;overflow:visible x", "height:0;overflow:visible hidden",
 	} {
 		if got := FromHTML(`<p>Seen.</p><p style="` + style + `">secret</p>`); got != "Seen." {
 			t.Errorf("%s: %q", style, got)

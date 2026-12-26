@@ -196,7 +196,7 @@ func hiddenElement(n *html.Node, decl map[string]string) bool {
 		offPage(decl["left"]), offPage(decl["top"]), offPage(decl["text-indent"]), offPage(decl["margin-left"]), offPage(decl["margin-top"]):
 		return true
 	}
-	if decl["overflow"] == "hidden" || decl["overflow-y"] == "hidden" || decl["overflow-x"] == "hidden" {
+	if strings.Contains(decl["overflow"], "hidden") || decl["overflow-y"] == "hidden" || decl["overflow-x"] == "hidden" {
 		for _, p := range []string{"height", "max-height", "width", "max-width"} {
 			if isZero(decl[p]) {
 				return true
@@ -290,8 +290,19 @@ func certain(prop, val string) bool {
 		c, ok := parseColor(val)
 		return ok && !c.unknown
 	}
+	switch prop {
+	case "font-size", "height", "max-height", "width", "max-width", "left", "top", "text-indent", "margin-left", "margin-top":
+		// Every browser takes these units. A number without one counts only in old pages.
+		f, starts := leading(val)
+		return !starts || f == 0 || everyUnit.MatchString(val)
+	}
 	return true
 }
+
+var (
+	everyUnit = regexp.MustCompile(`(?:px|pt|pc|cm|mm|in|em|rem|ex|ch|%|vw|vh|vmin|vmax)$`)
+	overflows = map[string]bool{"visible": true, "hidden": true, "clip": true, "scroll": true, "auto": true}
+)
 
 // validFor says whether a browser would accept val, for the properties read here.
 func validFor(prop, val string) bool {
@@ -313,13 +324,21 @@ func validFor(prop, val string) bool {
 		return cssNumber.MatchString(strings.TrimSuffix(val, "%")) || computed(val)
 	case "font-size":
 		return isLength(val) && val[0] != '-' || fontWords[val]
-	case "height", "max-height", "width", "max-width":
-		return isLength(val) && val[0] != '-' || val == "auto" || val == "none" || val == "min-content" || val == "max-content" || val == "fit-content"
+	case "height", "width", "max-height", "max-width":
+		if val == "auto" || val == "none" {
+			return (val == "none") == strings.HasPrefix(prop, "max-")
+		}
+		return isLength(val) && val[0] != '-' || val == "min-content" || val == "max-content" || val == "fit-content"
 	case "left", "top", "text-indent", "margin-left", "margin-top":
 		return isLength(val) || val == "auto"
 	case "overflow", "overflow-x", "overflow-y":
-		first, _, _ := strings.Cut(val, " ")
-		return first == "visible" || first == "hidden" || first == "clip" || first == "scroll" || first == "auto"
+		words := strings.Split(val, " ")
+		for _, w := range words {
+			if !overflows[w] {
+				return false
+			}
+		}
+		return len(words) == 1 || prop == "overflow" && len(words) == 2
 	}
 	return true
 }
@@ -338,7 +357,7 @@ var fontWords = map[string]bool{
 
 // lengthUnit is a number with a unit, or 0. A browser may take a number without one in
 // an old page, so that counts too.
-var lengthUnit = regexp.MustCompile(`^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?:px|pt|pc|cm|mm|q|in|%|r?(?:em|ex|ch|ic|cap|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max))?$`)
+var lengthUnit = regexp.MustCompile(`^([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)(?:px|pt|pc|cm|mm|q|in|%|r?(?:em|ex|ch|ic|cap|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max))?$`)
 
 func isLength(v string) bool { return lengthUnit.MatchString(v) || computed(v) }
 
@@ -429,7 +448,7 @@ func leading(v string) (float64, bool) {
 	return f, err == nil
 }
 
-var leadingNumber = regexp.MustCompile(`^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`)
+var leadingNumber = regexp.MustCompile(`^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?`)
 
 // isZero reports a CSS length whose value is zero or next to it, whatever its unit:
 // "0", "0.0", ".0", "0px", "0em", "0%", "1e-9em".
