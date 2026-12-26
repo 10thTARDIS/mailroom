@@ -96,3 +96,22 @@ func TestALongMessageIsQuick(t *testing.T) {
 		t.Error("does not say that it was cut")
 	}
 }
+
+func TestAnAddressOverVeryManyLines(t *testing.T) {
+	for in, want := range map[string]string{
+		// The word after "=" goes too: nothing says that it is not the last of it.
+		"https://a.example.com/x?t=" + strings.Repeat("\nS3CRET99=", 200) + "\nBye now": "a.example.com\nnow",
+		"<https://a.example.com/x" + strings.Repeat("\nS3CRET", 200) + ">\nBye now":     "a.example.com\nBye now",
+	} {
+		if got := prepare(in); got != want {
+			t.Errorf("%.30s: %.200q", in, got)
+		}
+	}
+}
+
+func TestNoRoomForAnOlderMessage(t *testing.T) {
+	ms := []Message{{From: "Ann"}, {From: "Bo", Text: strings.Repeat("word ", 5000)}}
+	if m := NewMaterial(ms, 500); !m.Cut || !slices.Equal(m.Sent, []int{1}) {
+		t.Errorf("%v, cut %t", m.Sent, m.Cut)
+	}
+}

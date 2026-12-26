@@ -50,7 +50,7 @@ func NewMaterial(messages []Message, maxTokens int64) Material {
 			i+1, line(m.From), m.Date.Format("Monday, 2 January 2006, 15:04"), line(m.Subject))
 		const tail = "\n</message>\n"
 		room := left - EstimateTokens(head) - EstimateTokens(tail)
-		if room < minPart && len(m.Text) > 0 {
+		if room < 0 || room < minPart && m.Text != "" {
 			out.Cut = true
 			break
 		}
@@ -153,21 +153,35 @@ func rejoin(s string) string {
 	lines := strings.Split(s, "\n")
 	out := lines[:0:0]
 	joined := 0
+	tail := "" // stands for the last line of out once enough is joined to it
 	for i, l := range lines {
-		if len(out) > 0 && joined < maxJoined {
+		if len(out) > 0 {
 			prev := strings.TrimRight(out[len(out)-1], " \t")
+			if tail != "" {
+				prev = tail
+			}
 			next := strings.TrimLeft(l, "> \t")
 			if n := continues(prev, next, i > 0 && utf8.RuneCountInString(lines[i-1]) >= wrapped); n > 0 {
-				out[len(out)-1] = prev + next[:n]
+				if joined++; joined < maxJoined {
+					out[len(out)-1] = prev + next[:n]
+				} else {
+					// Only the host is wanted, so the rest is left out here. What decides
+					// whether the next line belongs to it is the bracket and the last letter.
+					last, _ := utf8.DecodeLastRuneInString(next[:n])
+					tail = "https://a.invalid/" + string(last)
+					if strings.LastIndexByte(prev, '<') > strings.LastIndexByte(prev, '>') {
+						tail = "<" + tail
+					}
+				}
 				if rest := strings.TrimSpace(next[n:]); rest != "" {
 					out = append(out, rest)
+					joined, tail = 0, ""
 				}
-				joined++
 				continue
 			}
 		}
 		out = append(out, l)
-		joined = 0
+		joined, tail = 0, ""
 	}
 	return strings.Join(out, "\n")
 }

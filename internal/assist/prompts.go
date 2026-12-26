@@ -145,7 +145,7 @@ func Todos(answer string, messages []Message, m Material) (todos []Todo, dropped
 		i := f.Message - 1
 		quote := strings.Join(strings.Fields(mailtext.Clean(f.Quote)), " ")
 		if len(todos) == maxTodos || !slices.Contains(m.Sent, i) || utf8.RuneCountInString(quote) < 4 || utf8.RuneCountInString(quote) > 300 ||
-			!strings.Contains(strings.Join(strings.Fields(messages[i].Subject+"\n"+prepare(messages[i].Text)), " "), quote) {
+			!strings.Contains(strings.Join(strings.Fields(line(messages[i].Subject)+"\n"+prepare(messages[i].Text)), " "), quote) {
 			dropped++
 			continue
 		}
@@ -159,28 +159,33 @@ func Todos(answer string, messages []Message, m Material) (todos []Todo, dropped
 	return todos, dropped, nil
 }
 
-// oneDay is the day that all of these mean ("Friday, 6 March"), or none.
+// oneDay is the day that all of these mean, or none when they mean several. In
+// "Saturday, 30 May" the date decides, and the weekday has to be the date's: when it is
+// not, somebody made a mistake, and nobody can say which of the two is right.
 func oneDay(found []dates.Found) (day time.Time, hasTime, unsure bool) {
-	// One that is certain settles one that is not.
-	slices.SortStableFunc(found, func(a, b dates.Found) int {
+	rank := func(f dates.Found) int {
 		switch {
-		case a.Unsure == b.Unsure:
+		case f.Kind == dates.Full:
 			return 0
-		case b.Unsure:
-			return -1
+		case !f.Unsure:
+			return 1
 		}
-		return 1
-	})
+		return 2
+	}
+	slices.SortStableFunc(found, func(a, b dates.Found) int { return rank(a) - rank(b) })
+	same := func(a, b time.Time) bool { return a.Format(time.DateOnly) == b.Format(time.DateOnly) }
 	for i, f := range found {
 		switch {
 		case i == 0:
 			day, hasTime, unsure = f.Day, f.HasTime, f.Unsure
-		case f.Unsure && !unsure && f.Day.Weekday() == day.Weekday():
-		case f.Day.Format(time.DateOnly) != day.Format(time.DateOnly):
+			continue
+		case f.Kind == dates.Weekday && f.Day.Weekday() == day.Weekday():
+		case !same(f.Day, day):
 			return time.Time{}, false, false
 		}
-		if f.HasTime && f.Day.Format(time.DateOnly) == day.Format(time.DateOnly) {
-			day, hasTime = f.Day, true
+		if f.HasTime && !hasTime {
+			day = time.Date(day.Year(), day.Month(), day.Day(), f.Day.Hour(), f.Day.Minute(), 0, 0, day.Location())
+			hasTime = true
 		}
 	}
 	return day, hasTime, unsure
@@ -281,28 +286,43 @@ func readJSON(answer string, open byte, v any) error {
 // Asked is what a model may say about a search. Each part becomes one of Mailroom's own
 // operators, so there is no way to write a query in it.
 type Asked struct {
-	Words         []string `json:"words"`
-	NotWords      []string `json:"not_words"`
-	Subject       []string `json:"subject"`
-	From          []string `json:"from"`
-	NotFrom       []string `json:"not_from"`
-	To            []string `json:"to"`
-	After         string   `json:"after"`
-	Before        string   `json:"before"`
-	Unread        bool     `json:"unread"`
-	Starred       bool     `json:"starred"`
-	HasAttachment bool     `json:"has_attachment"`
-	FileType      string   `json:"file_type"`
-	About         string   `json:"about"`
+	Words         oneOrMore `json:"words"`
+	NotWords      oneOrMore `json:"not_words"`
+	Subject       oneOrMore `json:"subject"`
+	From          oneOrMore `json:"from"`
+	NotFrom       oneOrMore `json:"not_from"`
+	To            oneOrMore `json:"to"`
+	First         string    `json:"first_day"`
+	Last          string    `json:"last_day"`
+	Unread        bool      `json:"unread"`
+	Starred       bool      `json:"starred"`
+	HasAttachment bool      `json:"has_attachment"`
+	FileType      string    `json:"file_type"`
+	About         string    `json:"about"`
+}
+
+// oneOrMore reads a list, and one value as a list of one. Models write either.
+type oneOrMore []string
+
+func (o *oneOrMore) UnmarshalJSON(b []byte) error {
+	var one string
+	if json.Unmarshal(b, &one) == nil {
+		*o = nil
+		if one != "" {
+			*o = oneOrMore{one}
+		}
+		return nil
+	}
+	return json.Unmarshal(b, (*[]string)(o))
 }
 
 // SearchPrompt asks what a search in plain words means. today is the reader's day.
 // about says whether this server can search by meaning.
 func SearchPrompt(question string, today time.Time, about bool) Prompt {
-	topic := `- "words": the words that must be in the email, each on its own, without filler words`
+	topic, example := `- "words": the words that must be in the email, each on its own, without filler words`, `"words": ["boat"]`
 	if about {
-		topic = `- "about": the subject of the email in a few English words, when the question describes what it was about
-- "words": words that must be in the email. Only names of things, numbers and words in quotation marks. Never repeat what is in "about"`
+		topic, example = `- "about": the subject of the email in a few English words, when the question describes what it was about
+- "words": words that must be in the email. Only names of things, numbers and words in quotation marks. Never repeat what is in "about"`, `"about": "boat"`
 	}
 	return Prompt{
 		System: `You turn a question about somebody's email into a search. Today is ` + today.Format("Monday, 2 January 2006") + `.
@@ -310,12 +330,14 @@ Answer with one JSON object and nothing else. Use only these keys, and only thos
 ` + topic + `
 - "not_words": words that must not be in it
 - "subject": words that must be in its subject line, only when the question says subject or title
-- "from", "not_from": who sent it or must not have, a name or an address each
-- "to": who it was sent to
-- "after": the first day, as YYYY-MM-DD
-- "before": the day after the last day, as YYYY-MM-DD
+- "from": a list of who may have sent it, a name or an address each
+- "not_from": a list of who must not have sent it
+- "to": a list of who it was sent to
+- "first_day", "last_day": the first and the last day it can be from, as YYYY-MM-DD. One day has both. Leave one out when the question has no such limit
 - "unread", "starred", "has_attachment": true
-- "file_type": "pdf", "image", "spreadsheet", "document", "presentation" or "calendar"
+- "file_type": "pdf", "image", "spreadsheet", "document" or "presentation"
+Words in quotation marks stay together as one entry. Leave out words such as "mail", "message", "number" and "latest", and words that another key already covers.
+Example: "unread mail from Tim or Eva since 2024 about the boat" is {"from": ["Tim", "Eva"], "unread": true, "first_day": "2024-01-01", ` + example + `}
 Never narrow a search beyond what the question says: no date, sender or word that is not in it. "Last March" is the whole of the most recent March that is over. Spring is March to May, summer June to August, autumn September to November, winter December to February.`,
 		User:      question,
 		MaxTokens: 300,
@@ -323,90 +345,129 @@ Never narrow a search beyond what the question says: no date, sender or word tha
 }
 
 // fileTypes are the values of has: a search may use.
-var fileTypes = []string{"pdf", "image", "spreadsheet", "document", "presentation", "calendar"}
+var fileTypes = []string{"pdf", "image", "spreadsheet", "document", "presentation"}
 
-// Query reads the answer to a SearchPrompt as a query a person could have typed.
-func Query(answer string, about bool) (string, error) {
+// ReadAsked reads the answer to a SearchPrompt. What it accepts is a search: it has at
+// least one part, its days are days, and it could find something. today and about are
+// what the prompt was made with.
+func ReadAsked(answer string, today time.Time, about bool) (Asked, error) {
 	var a Asked
 	i := strings.IndexByte(answer, '{')
 	if i < 0 {
-		return "", ErrUnreadable
+		return a, ErrUnreadable
 	}
 	d := json.NewDecoder(strings.NewReader(answer[i:]))
 	d.DisallowUnknownFields()
 	if d.Decode(&a) != nil {
-		return "", ErrUnreadable
+		return Asked{}, ErrUnreadable
 	}
+	for _, list := range []*oneOrMore{&a.Words, &a.NotWords, &a.Subject, &a.From, &a.NotFrom, &a.To} {
+		kept := (*list)[:0]
+		for _, v := range *list {
+			if v = searchValue(v); v != "" && !slices.Contains(kept, v) {
+				kept = append(kept, v)
+			}
+		}
+		*list = kept
+	}
+	a.About = searchValue(a.About)
+	// Mail to oneself is most mail, and nobody has the address "me".
+	a.To = slices.DeleteFunc(a.To, func(v string) bool { return slices.Contains([]string{"me", "myself", "i"}, strings.ToLower(v)) })
+	if !about && a.About != "" {
+		a.Words, a.About = append(a.Words, strings.Fields(a.About)...), ""
+	}
+	for _, day := range []string{a.First, a.Last} {
+		if _, err := time.Parse(time.DateOnly, day); day != "" && err != nil {
+			return Asked{}, ErrUnreadable
+		}
+	}
+	if a.First != "" && a.Last != "" && a.First > a.Last || a.FileType != "" && !slices.Contains(fileTypes, a.FileType) {
+		return Asked{}, ErrUnreadable
+	}
+	if a.Last >= today.Format(time.DateOnly) {
+		a.Last = "" // nothing is newer than today
+	}
+	q := a.Query(func(string) []string { return nil })
+	if _, err := search.ParseChecked(q, search.ParseOptions{}); err != nil || q == "" || len(q) > search.MaxQueryBytes {
+		return Asked{}, ErrUnreadable
+	}
+	return a, nil
+}
+
+// searchValue takes out what the parser would read as the end of a quoted value.
+func searchValue(v string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(mailtext.Clean(v), `"`, " ")), " ")
+}
+
+// Query is a as a person could have typed it. addresses returns the addresses of
+// somebody with a name, because from: and to: look for addresses only. A name that has
+// none becomes a word to look for, so that it narrows the search to mail with that name
+// in it and not to nothing.
+func (a Asked) Query(addresses func(name string) []string) string {
 	var out []string
 	add := func(op string, values ...string) {
 		for _, v := range values {
-			// No value may hold what the parser would read as something else.
-			v = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
-				if r == '"' || r == '\\' {
-					return ' '
-				}
-				return r
-			}, mailtext.Clean(v))), " ")
-			if v == "" {
-				continue
+			out = append(out, op+quoted(op, v))
+		}
+	}
+	people := func(op string, not bool, names []string) {
+		var terms []string
+		for _, n := range names {
+			found := []string{n}
+			if !strings.Contains(n, "@") && (!strings.Contains(n, ".") || strings.Contains(n, " ")) {
+				found = addresses(n)
 			}
-			if op == "" || op == "-" {
-				if !strings.ContainsAny(v, " :()*-") && v != "OR" {
-					out = append(out, op+v)
-					continue
-				}
-			} else if !strings.ContainsAny(v, " ():") {
-				out = append(out, op+v)
-				continue
+			if len(found) == 0 {
+				terms = append(terms, quoted("", n))
 			}
-			out = append(out, op+`"`+v+`"`)
+			for _, v := range found {
+				terms = append(terms, op+quoted(op, v))
+			}
+		}
+		switch {
+		case not:
+			for _, v := range terms {
+				out = append(out, "-"+v)
+			}
+		case len(terms) > 1:
+			out = append(out, "("+strings.Join(terms, " OR ")+")")
+		default:
+			out = append(out, terms...)
 		}
 	}
 	if a.About != "" {
-		if !about {
-			a.Words = append(a.Words, strings.Fields(a.About)...)
-		} else {
-			add("about:", a.About)
-		}
+		add("about:", a.About)
 	}
 	add("", a.Words...)
 	add("-", a.NotWords...)
 	add("subject:", a.Subject...)
-	add("from:", a.From...)
-	add("-from:", a.NotFrom...)
-	add("to:", a.To...)
-	for _, d := range []struct{ op, v string }{{"after:", a.After}, {"before:", a.Before}} {
-		if d.v == "" {
-			continue
-		}
-		if _, err := time.Parse(time.DateOnly, d.v); err != nil {
-			return "", ErrUnreadable
-		}
-		add(d.op, d.v)
+	people("from:", false, a.From)
+	people("from:", true, a.NotFrom)
+	people("to:", false, a.To)
+	if a.First != "" {
+		add("after:", a.First)
 	}
-	if a.After != "" && a.Before != "" && a.After >= a.Before {
-		return "", ErrUnreadable // it could find nothing
+	if last, err := time.Parse(time.DateOnly, a.Last); err == nil {
+		add("before:", last.AddDate(0, 0, 1).Format(time.DateOnly)) // before: is not that day itself
 	}
-	for _, s := range []struct {
-		on bool
-		q  string
-	}{{a.Unread, "is:unread"}, {a.Starred, "is:starred"}, {a.HasAttachment && a.FileType == "", "has:attachment"}} {
-		if s.on {
-			out = append(out, s.q)
-		}
+	if a.Unread {
+		add("is:", "unread")
+	}
+	if a.Starred {
+		add("is:", "starred")
 	}
 	if a.FileType != "" {
-		if !slices.Contains(fileTypes, a.FileType) {
-			return "", ErrUnreadable
-		}
-		out = append(out, "has:"+a.FileType)
+		add("has:", a.FileType)
+	} else if a.HasAttachment {
+		add("has:", "attachment")
 	}
-	q := strings.Join(out, " ")
-	if q == "" {
-		return "", ErrUnreadable
+	return strings.Join(out, " ")
+}
+
+// quoted puts v in quotation marks when the parser would read it as anything but words.
+func quoted(op, v string) string {
+	if strings.ContainsAny(v, " ()*") || v == "OR" || (op == "" || op == "-") && (strings.ContainsAny(v, ":") || strings.HasPrefix(v, "-")) {
+		return `"` + v + `"`
 	}
-	if _, err := search.ParseChecked(q, search.ParseOptions{}); err != nil {
-		return "", ErrUnreadable
-	}
-	return q, nil
+	return v
 }

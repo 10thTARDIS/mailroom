@@ -6,6 +6,7 @@
 package mailtext
 
 import (
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -189,7 +190,7 @@ func hiddenElement(n *html.Node, decl map[string]string) bool {
 	switch {
 	case decl["display"] == "none",
 		decl["visibility"] == "hidden", decl["visibility"] == "collapse",
-		isZero(decl["opacity"]), isZero(decl["font-size"]),
+		faint(decl["opacity"]), isZero(decl["font-size"]),
 		transparentColor(decl["color"]),
 		tinyFont(decl["font-size"]), tinyFont(fontSize.FindString(decl["font"])),
 		offPage(decl["left"]), offPage(decl["top"]), offPage(decl["text-indent"]), offPage(decl["margin-left"]), offPage(decl["margin-top"]):
@@ -213,11 +214,17 @@ var (
 
 // declarations is an element's style attribute, in lower case, as a browser reads it:
 // the last value of a property counts, one marked important before any other, and a
-// value that means nothing for its property is skipped. A background is split into its
+// value that means nothing for its property is skipped. Where it can't be sure that a
+// browser takes a value, the earlier one stays. A background is split into its
 // color and its picture.
 func declarations(n *html.Node) map[string]string {
 	decl, fixed := map[string]string{}, map[string]bool{}
 	set := func(prop, val string, imp bool) {
+		// A value this code can't check does not replace one it can: if a browser skips
+		// it, what came before still hides the text.
+		if _, has := decl[prop]; has && !certain(prop, val) {
+			return
+		}
 		if imp || !fixed[prop] {
 			decl[prop], fixed[prop] = val, imp
 		}
@@ -274,6 +281,18 @@ func background(v string) (color, picture string) {
 	return color, picture
 }
 
+// certain says whether a browser takes val for sure, and what it does with it is known.
+func certain(prop, val string) bool {
+	if strings.HasPrefix(prop, "background-") && (val == "transparent" || val == "none" || val == "picture") {
+		return true
+	}
+	if strings.Contains(val, "(") {
+		c, ok := parseColor(val)
+		return ok && !c.unknown
+	}
+	return true
+}
+
 // validFor says whether a browser would accept val, for the properties read here.
 func validFor(prop, val string) bool {
 	switch val {
@@ -293,9 +312,11 @@ func validFor(prop, val string) bool {
 	case "opacity":
 		return cssNumber.MatchString(strings.TrimSuffix(val, "%")) || computed(val)
 	case "font-size":
-		return isLength(val) || fontWords[val]
-	case "height", "max-height", "width", "max-width", "left", "top", "text-indent", "margin-left", "margin-top":
-		return isLength(val) || val == "auto" || val == "none" || val == "min-content" || val == "max-content" || val == "fit-content"
+		return isLength(val) && val[0] != '-' || fontWords[val]
+	case "height", "max-height", "width", "max-width":
+		return isLength(val) && val[0] != '-' || val == "auto" || val == "none" || val == "min-content" || val == "max-content" || val == "fit-content"
+	case "left", "top", "text-indent", "margin-left", "margin-top":
+		return isLength(val) || val == "auto"
 	case "overflow", "overflow-x", "overflow-y":
 		first, _, _ := strings.Cut(val, " ")
 		return first == "visible" || first == "hidden" || first == "clip" || first == "scroll" || first == "auto"
@@ -317,7 +338,7 @@ var fontWords = map[string]bool{
 
 // lengthUnit is a number with a unit, or 0. A browser may take a number without one in
 // an old page, so that counts too.
-var lengthUnit = regexp.MustCompile(`^([+-]?(?:\d+\.?\d*|\.\d+))(?:px|pt|pc|em|rem|ex|ch|cm|mm|q|in|%|vw|vh|vmin|vmax|lh|rlh)?$`)
+var lengthUnit = regexp.MustCompile(`^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?:px|pt|pc|cm|mm|q|in|%|r?(?:em|ex|ch|ic|cap|lh)|[sld]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max))?$`)
 
 func isLength(v string) bool { return lengthUnit.MatchString(v) || computed(v) }
 
@@ -401,19 +422,26 @@ func tinyFont(v string) bool { f, ok := pixels(v); return ok && f < 3 }
 
 func offPage(v string) bool { f, ok := pixels(v); return ok && f <= -500 }
 
-// isZero reports a CSS length or number whose value is zero, whatever its
-// unit: "0", "0.0", ".0", "0px", "0em", "0%".
-func isZero(v string) bool {
-	v = strings.TrimSpace(v)
-	end := 0
-	for end < len(v) && (v[end] >= '0' && v[end] <= '9' || v[end] == '.' || v[end] == '+' || v[end] == '-') {
-		end++
+// leading is the number a value starts with.
+func leading(v string) (float64, bool) {
+	m := leadingNumber.FindString(strings.TrimSpace(v))
+	f, err := strconv.ParseFloat(m, 64)
+	return f, err == nil
+}
+
+var leadingNumber = regexp.MustCompile(`^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?`)
+
+// isZero reports a CSS length whose value is zero or next to it, whatever its unit:
+// "0", "0.0", ".0", "0px", "0em", "0%", "1e-9em".
+func isZero(v string) bool { f, ok := leading(v); return ok && math.Abs(f) < 0.05 }
+
+// faint is an opacity at which nothing can be read.
+func faint(v string) bool {
+	f, ok := leading(v)
+	if strings.HasSuffix(v, "%") {
+		f /= 100
 	}
-	if end == 0 {
-		return false
-	}
-	f, err := strconv.ParseFloat(v[:end], 64)
-	return err == nil && f == 0
+	return ok && f < 0.1
 }
 
 // transparentColor reports a color nothing of which can be seen.
@@ -433,7 +461,7 @@ func isBlock(a atom.Atom) bool {
 // Cap cuts s to at most n bytes without splitting a character, and says
 // whether it cut.
 func Cap(s string, n int) (string, bool) {
-	if len(s) <= n {
+	if n = max(n, 0); len(s) <= n {
 		return s, false
 	}
 	cut := n
