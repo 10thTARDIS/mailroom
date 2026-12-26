@@ -135,6 +135,7 @@ function fakeApi(): ContactsApi {
       if (current) current = { ...current, ...patch } as Contact;
       return ok(undefined);
     },
+    setPhoto: async () => ok(undefined),
     merge: async (into, from) => {
       merges.push({ into, from });
       return ok(MERGE_RESULT);

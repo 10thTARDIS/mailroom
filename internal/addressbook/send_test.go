@@ -3,11 +3,13 @@
 package addressbook
 
 import (
+	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"mailroom/internal/carddav"
 	"mailroom/internal/store"
 	"mailroom/internal/vcard"
 )
@@ -76,7 +78,7 @@ func TestMergeEdits(t *testing.T) {
 		for _, f := range tc.edits {
 			in = append(in, store.CardEdit{Fields: f})
 		}
-		got, err := mergeEdits([]byte(card(tc.there)), "Ada", in, time.Now())
+		got, err := mergeEdits([]byte(card(tc.there)), storedCard{name: "Ada"}, in, time.Now())
 		if err != nil {
 			t.Errorf("%s: %v", what, err)
 			continue
@@ -104,10 +106,73 @@ func TestMergeEdits(t *testing.T) {
 			t.Errorf("%s: lost %q %q, want %q %q", what, lost, got.reasons, tc.lost, tc.reason)
 		}
 	}
-	if _, err := mergeEdits([]byte("BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Ada\r\nEND:VCARD\r\n"), "Ada", []store.CardEdit{{}}, time.Now()); !errors.Is(err, vcard.ErrReadOnly) {
+	if _, err := mergeEdits([]byte("BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Ada\r\nEND:VCARD\r\n"), storedCard{name: "Ada"}, []store.CardEdit{{}}, time.Now()); !errors.Is(err, vcard.ErrReadOnly) {
 		t.Errorf("a card that must not be written to: %v", err)
 	}
 	if len(itemKinds) != len(store.DetailKinds)+1 { // and email addresses
 		t.Error("a kind of detail has no place in a card")
+	}
+}
+
+// The photo, three ways too: what the card had, what the user chose, what it has now.
+func TestMergePhoto(t *testing.T) {
+	line := func(pic string) string {
+		return "PHOTO;ENCODING=b;TYPE=JPEG:" + base64.StdEncoding.EncodeToString([]byte(pic))
+	}
+	put := func(pics ...string) (out []store.CardEdit) {
+		for _, p := range pics {
+			out = append(out, store.CardEdit{Fields: store.CardFields{Photo: &store.PhotoEdit{Now: photoDigest([]byte(p))}}})
+		}
+		return out
+	}
+	const link = "PHOTO;VALUE=uri:https://example.com/a.jpg"
+	for what, tc := range map[string]struct {
+		stored, there string // a PHOTO line
+		edits         []store.CardEdit
+		want          string // the PHOTO line sent, "none", or "" when nothing is
+		reason        string
+	}{
+		"a first photo":               {"", "", put("new"), line("new"), ""},
+		"another photo":               {line("old"), line("old"), put("new"), line("new"), ""},
+		"in place of an address":      {link, link, put("new"), line("new"), ""},
+		"none":                        {line("old"), line("old"), put(""), "none", ""},
+		"none, gone there too":        {line("old"), "", put(""), "", ""},
+		"there already":               {line("old"), line("new"), put("new"), "", ""},
+		"an earlier one got there":    {line("old"), line("mid"), put("mid", "new"), line("new"), ""},
+		"an earlier removal did":      {line("old"), "", put("", "new"), line("new"), ""},
+		"changed there":               {line("old"), line("theirs"), put("new"), "", "changedThere"},
+		"removed there":               {line("old"), "", put("new"), "", "changedThere"},
+		"removed here, changed there": {line("old"), line("theirs"), put(""), "", "changedThere"},
+		"the picture is gone here":    {"", "", put("other"), "", "cantHold"},
+	} {
+		card := func(photo string) []byte {
+			s := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:1\r\nFN:Ada\r\nN:;Ada;;;\r\n"
+			if photo != "" {
+				s += photo + "\r\n"
+			}
+			return []byte(s + "END:VCARD\r\n")
+		}
+		had := storedCard{name: "Ada", photo: Read(carddav.Card{Raw: card(tc.stored)}).Photo}
+		if last := tc.edits[len(tc.edits)-1].Fields.Photo.Now; last == photoDigest([]byte("new")) {
+			had.picture = []byte("new")
+		}
+		// With an edit of the name, so that each finds the other's work in place.
+		tc.edits[0].Fields.Name = &store.NameEdit{Was: "Ada", Now: "Ada B"}
+		got, err := mergeEdits(card(tc.there), had, tc.edits, time.Now())
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		last := len(tc.edits) - 1
+		if got.reasons[last] != tc.reason || (got.lost[last].Photo != nil) != (tc.reason != "") {
+			t.Errorf("%s: %q %+v", what, got.reasons[last], got.lost[last])
+		}
+		want := map[string]string{"": tc.there, "none": ""}[tc.want]
+		if tc.want != "" && tc.want != "none" {
+			want = tc.want
+		}
+		now := Read(carddav.Card{Raw: got.raw})
+		if now.Photo != Read(carddav.Card{Raw: card(want)}).Photo || now.Name != "Ada B" {
+			t.Errorf("%s: sent %s", what, got.raw)
+		}
 	}
 }

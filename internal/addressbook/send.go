@@ -54,6 +54,7 @@ func (s *syncRun) sendCard(ctx context.Context, id ulid.ULID) error {
 	var had store.StoredCard
 	var old ReadCard
 	var edits []store.CardEdit
+	var pic []byte
 	if err := s.locked(ctx, func(tx *store.UserTx) error {
 		var found bool
 		var err error
@@ -71,6 +72,11 @@ func (s *syncRun) sendCard(ctx context.Context, id ulid.ULID) error {
 		}
 		if old, err = s.open(had); err == nil && had.State == store.CardGroup {
 			ownName(old.Name, edits)
+		}
+		if err == nil && had.Contact != nil {
+			if want, _, _ := photoEdits("", edits); want != "" {
+				pic, err = ownPhoto(ctx, tx, s.master, s.userID, *had.Contact, want)
+			}
 		}
 		return err
 	}); err != nil || len(edits) == 0 || had.Contact == nil && had.State != store.CardGroup {
@@ -91,7 +97,7 @@ func (s *syncRun) sendCard(ctx context.Context, id ulid.ULID) error {
 		if now.Gone {
 			return s.endAll(ctx, edits, store.EditDeletedThere)
 		}
-		if done, err = mergeEdits(now.Raw, old.Name, edits, time.Now()); err != nil {
+		if done, err = mergeEdits(now.Raw, storedCard{old.Name, old.Photo, pic}, edits, time.Now()); err != nil {
 			return s.endAll(ctx, edits, store.EditReadOnly)
 		}
 		if done.changed {
@@ -144,7 +150,10 @@ func (s *syncRun) endAll(ctx context.Context, edits []store.CardEdit, reason str
 
 // sent stores the card as the server now has it, and brings the contact in line.
 func (s *syncRun) sent(ctx context.Context, id ulid.ULID, c carddav.Card, edits []store.CardEdit, done merged) error {
-	now := Read(c)
+	now, err := Read(c).withPicture(ctx, s.userID)
+	if err != nil {
+		return err
+	}
 	return s.locked(ctx, func(tx *store.UserTx) error {
 		had, found, err := tx.LockCard(ctx, id)
 		if err != nil || !found || had.Contact == nil && had.State != store.CardGroup {
@@ -194,6 +203,13 @@ func (s *syncRun) sent(ctx context.Context, id ulid.ULID, c carddav.Card, edits 
 			}
 		}
 		s.r.Sent++
+		if _, _, at := photoEdits("", edits); at >= 0 && had.Contact != nil && now.Unreadable == "" {
+			lost := done.lost[at].Photo != nil
+			if lost && done.reasons[at] != store.EditChangedThere {
+				return nil // the card can't hold it, so it stays in Mailroom
+			}
+			return tx.SettleContactPhoto(ctx, *had.Contact, lost)
+		}
 		return nil
 	})
 }
@@ -210,6 +226,13 @@ type merged struct {
 	// added are details the card may have now: those not yet the card's in Mailroom
 	// become so.
 	added []store.EditedDetail
+}
+
+// storedCard is what mergeEdits needs of the stored card, and of the contact:
+// picture is the photo the user chose.
+type storedCard struct {
+	name, photo string
+	picture     []byte
 }
 
 // chain is what a run of edits did to one field. The card may have any version of
@@ -276,8 +299,8 @@ func detailChains(edits []store.CardEdit) (out []*chain[store.EditedDetail]) {
 // field. Where the server still has what the user saw, theirs goes in. Where it
 // has something else, that was changed there too and stays (spec section 4a).
 //
-// stored is the name in the card as Mailroom last had it.
-func mergeEdits(raw []byte, stored string, edits []store.CardEdit, at time.Time) (merged, error) {
+// stored is the card as Mailroom last had it.
+func mergeEdits(raw []byte, stored storedCard, edits []store.CardEdit, at time.Time) (merged, error) {
 	out := merged{raw: raw, reasons: make([]string, len(edits)), lost: make([]store.CardFields, len(edits))}
 	card, err := vcard.Parse(raw)
 	if err != nil {
@@ -300,7 +323,7 @@ func mergeEdits(raw []byte, stored string, edits []store.CardEdit, at time.Time)
 	}
 
 	var name *string
-	if c := nameChain(stored, edits); c != nil {
+	if c := nameChain(stored.name, edits); c != nil {
 		out.name = *c.now
 		switch there := store.CleanLearnedContactName(card.Person().Name); {
 		case there == *c.now:
@@ -341,7 +364,50 @@ func mergeEdits(raw []byte, stored string, edits []store.CardEdit, at time.Time)
 		}
 		out.changed = true
 	}
+	if err := mergePhoto(&out, card, stored, edits, at); err != nil {
+		return out, err
+	}
 	return out, mergeGroups(&out, edits, at)
+}
+
+// mergePhoto puts the photo the user chose into out, or takes the card's away. there
+// is the card without the other edits.
+func mergePhoto(out *merged, there *vcard.Card, stored storedCard, edits []store.CardEdit, at time.Time) error {
+	want, seen, last := photoEdits(stored.photo, edits)
+	if last < 0 {
+		return nil
+	}
+	lose := func(why string) error {
+		out.reasons[last], out.lost[last].Photo = why, &store.PhotoEdit{Now: want}
+		return nil
+	}
+	data, link := there.Photo()
+	has := photoDigest(data)
+	if link {
+		has = linkedPhoto
+	}
+	switch {
+	case has == want:
+		return nil
+	case !slices.Contains(seen, has):
+		return lose(store.EditChangedThere)
+	case want != "" && stored.picture == nil:
+		return lose(store.EditCantHold)
+	}
+	card, err := vcard.Parse(out.raw)
+	if err != nil {
+		return err
+	}
+	var pic []byte
+	if want != "" {
+		pic = stored.picture
+	}
+	raw, err := card.EditPhoto(pic, at)
+	if err != nil {
+		return lose(store.EditCantHold)
+	}
+	out.raw, out.changed = raw, true
+	return nil
 }
 
 // mergeGroups makes the edits of groups to out. Each is about one membership, so

@@ -19,6 +19,7 @@
 //                             step is where everyone who never opens the
 //                             control already is
 //   rowLayout    `oneLine`  — the single line, redrawn (#514) but still one line
+//   rowPhotos    off        — prefs.ts loadRowPhotos()'s fallback
 //   density      `cozy`     — prefs.ts loadDensity()'s fallback, which is the
 //                             server's `normal` (densityToServer); the row prints
 //                             the server's word because the design prints the
@@ -38,7 +39,7 @@
 import { DEFAULT_ROW_LAYOUT, DEFAULT_TEXT_SIZE } from "../../prefs";
 import type { Density, RowLayout, TextSize, Theme } from "../../prefs";
 
-/** The six controls the Appearance row owns. `split` is the divider position;
+/** The seven controls the Appearance row owns. `split` is the divider position;
  * the ORIENTATION (beside-left vs beside-below) is deliberately not here — it is
  * device-only, has no synced default to differ from, and lives behind the row's
  * `more`. */
@@ -47,6 +48,7 @@ export type AppearanceControl =
   | "density"
   | "textSize"
   | "rowLayout"
+  | "rowPhotos"
   | "messageOpens"
   | "split";
 
@@ -60,6 +62,8 @@ export interface AppearanceState {
   textSize: TextSize;
   /** One line per message, or three (#514). */
   rowLayout: RowLayout;
+  /** Contact photos in the message list (#343). */
+  rowPhotos: boolean;
   messageOpens: "beside" | "focused";
   /** The LIST pane's share of the content area, as a whole percent. */
   splitPct: number;
@@ -76,6 +80,7 @@ export const APPEARANCE_DEFAULTS: Readonly<AppearanceState> = {
   // shared constant ambiguous.
   textSize: DEFAULT_TEXT_SIZE,
   rowLayout: DEFAULT_ROW_LAYOUT,
+  rowPhotos: false,
   messageOpens: "beside",
   splitPct: 58,
 };
@@ -94,6 +99,7 @@ export function changedControls(state: AppearanceState): AppearanceControl[] {
   if (state.density !== APPEARANCE_DEFAULTS.density) out.push("density");
   if (state.textSize !== APPEARANCE_DEFAULTS.textSize) out.push("textSize");
   if (state.rowLayout !== APPEARANCE_DEFAULTS.rowLayout) out.push("rowLayout");
+  if (state.rowPhotos !== APPEARANCE_DEFAULTS.rowPhotos) out.push("rowPhotos");
   if (state.messageOpens !== APPEARANCE_DEFAULTS.messageOpens) out.push("messageOpens");
   // Rounded before comparing: the percent arrives from a division by a measured
   // container (prefs.ts pxToPct), so 58.0000001 is the DEFAULT and must not be

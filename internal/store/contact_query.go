@@ -42,6 +42,9 @@ type ContactQueryFilter struct {
 	// InGroup, when non-nil, requires the contact to be in this contact group
 	// (#342). One that is gone has nobody in it.
 	InGroup *ulid.ULID
+	// HasPhoto, when non-nil, requires (true) or forbids (false) that the contact
+	// shows a photo (#343).
+	HasPhoto *bool
 }
 
 // Contact/query sorts (#816). The empty sort is the autocomplete order.
@@ -147,6 +150,15 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 	if f.InGroup != nil {
 		// A ULID prints as 26 letters and digits, so it needs no bind.
 		cond += ` AND c.id IN (SELECT g.contact_id FROM (` + groupMembers + `) g WHERE g.group_id = '` + f.InGroup.String() + `')`
+	}
+	if f.HasPhoto != nil {
+		// As shownPhotos has it, without the order.
+		const own = `SELECT 1 FROM app.contact_photos p WHERE p.user_id = c.user_id AND p.contact_id = c.id AND NOT p.lost`
+		cond += ` AND ` + boolLit(*f.HasPhoto) + ` = (EXISTS (` + own + ` AND p.ct IS NOT NULL) OR NOT EXISTS (` + own + `) AND (
+			EXISTS (SELECT 1 FROM app.contact_photos p JOIN app.contacts m ON m.user_id = p.user_id AND m.id = p.contact_id
+			         WHERE p.user_id = c.user_id AND m.merged_into = c.id AND p.ct IS NOT NULL AND NOT p.lost)
+			OR EXISTS (SELECT 1 FROM app.contact_photos p JOIN app.address_book_cards k ON k.user_id = p.user_id AND k.id = p.card_id
+			            WHERE p.user_id = c.user_id AND k.contact_id = c.id AND p.ct IS NOT NULL)))`
 	}
 	cond += ` AND ( $4::text = '' OR c.id IN (SELECT x.contact_id FROM app.contact_addresses x WHERE x.user_id = $1 AND x.address = $4::citext) )`
 	exact := NormalizeAddress(f.Address)

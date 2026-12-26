@@ -238,7 +238,7 @@ export const WEB_CLIENT_FAMILY = "web";
 export type ClientPreferencesPatch = Partial<
   Pick<
     ClientPreferences,
-    "theme" | "density" | "messageOpens" | "paneSplitPct" | "textSize" | "rowLayout"
+    "theme" | "density" | "messageOpens" | "paneSplitPct" | "textSize" | "rowLayout" | "rowPhotos"
   >
 >;
 

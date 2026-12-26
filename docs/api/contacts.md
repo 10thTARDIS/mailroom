@@ -21,7 +21,7 @@ cannot be destroyed by a client.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. `inGroup` in the filter of `Contact/query`. The AddressBookAccount, AddressBook and ContactGroup objects and their methods. |
+| 2 | 2.3.0 | `details` on Contact, readable and settable: phones, postal addresses, links, birthday and more. `detailsMoved` in the responses of `Contact/merge` and `Contact/separate`. `create` in `Contact/set`. Contacts with no address, `mergedNoAddress` on Contact, `isMerged` on ContactAddress, and `mergedContactIds` and `mergedContacts` in `Contact/separate`. `inGroup` and `hasPhoto` in the filter of `Contact/query`. `photo`, settable, and `photoIsLink` on Contact. The AddressBookAccount, AddressBook and ContactGroup objects and their methods. |
 
 ## Capability object
 
@@ -104,14 +104,15 @@ address, case-insensitive), `isVip`, `isBlocked`, `isSaved` (Boolean each),
 `onlyCoRecipient` (Boolean: true means contacts whose addresses were only ever
 seen on other people's mail, never as a sender and never written to), `inGroup`
 (Id of a ContactGroup, since revision 2: the contacts in it, saved or not; an API
-key can't use it).
+key can't use it), `hasPhoto` (Boolean, since revision 2: the contacts whose `photo`
+is not null, or the others; an API key can't use it).
 
 **Response**: `accountId`, `queryState`, `canCalculateChanges` (always
 `false`), `position`, `total`, `ids`, and `limit` when the server used a limit
 other than the one requested.
 
 **Errors**: `invalidArguments`, `accountNotFound`, `unsupportedSort`,
-`forbidden` (an API key used `inGroup`), `serverFail`.
+`forbidden` (an API key used `inGroup` or `hasPhoto`), `serverFail`.
 
 **Who may call it**: a person; an API key with `contacts:read` (its query always
 runs with a limit: 50 when none is sent, and never more than 100; the limit is
@@ -175,7 +176,7 @@ Edits the person's own markers on a contact, or creates one they write.
 | `accountId` | Id | no | |
 | `ifInState` | String | no | Mismatch is `stateMismatch`. |
 | `create` | Map of creation id to object | no | Since revision 2; before it every entry is `forbidden`. See below. |
-| `update` | Map of Id to patch | no | Patch properties: `isSaved` (Boolean), `userName` (String or null; at most 200 characters), `notes` (String; at most 4000 characters), `details` (ContactDetail[], the whole list; see below), `isVip` (Boolean), `isBlocked` (Boolean), `blockDestination` (`"junk"` or `"trash"`). Any other property is `invalidProperties`. |
+| `update` | Map of Id to patch | no | Patch properties: `isSaved` (Boolean), `userName` (String or null; at most 200 characters), `notes` (String; at most 4000 characters), `details` (ContactDetail[], the whole list; see below), `photo` (Id or null: the `blobId` of an upload, or `null` to show none; see below), `isVip` (Boolean), `isBlocked` (Boolean), `blockDestination` (`"junk"` or `"trash"`). Any other property is `invalidProperties`. |
 | `destroy` | Id[] | no | Every id is refused (`forbidden`). |
 
 **Response**: `accountId`, `oldState`, `newState`, `created` (map of
@@ -189,11 +190,11 @@ creation id to the whole new Contact), `updated` (map of id to `null`), `destroy
 
 | Type | When |
 |---|---|
-| `forbidden` | On `destroy`. An API key setting `isVip`, `isBlocked` or `blockDestination`, or an app device doing so (a block decides whose mail is blocked; a VIP decides whose mail wakes the person; set these in a browser). `properties` names the property. |
+| `forbidden` | On `destroy`. An API key setting `photo`. An API key setting `isVip`, `isBlocked` or `blockDestination`, or an app device doing so (a block decides whose mail is blocked; a VIP decides whose mail wakes the person; set these in a browser). `properties` names the property. |
 | `notFound` | The id does not parse or is not one of the person's contacts. |
 | `alreadyExists` | On `create`: another contact has one of the addresses. `existingId` names it; save or edit that contact instead. |
 | `invalidPatch` | The patch is not an object. |
-| `invalidProperties` | A wrong type, an unsupported property, `blockDestination` not `junk` or `trash`, `userName` or `notes` too long, a detail that cannot be stored (the description says which and why), or `isVip` together with removing the contact from contacts in one change (`isVip`, `isSaved`). |
+| `invalidProperties` | A wrong type, an unsupported property, `blockDestination` not `junk` or `trash`, `userName` or `notes` too long, a detail that cannot be stored (the description says which and why), a `photo` that is no upload or no picture the server reads, or `isVip` together with removing the contact from contacts in one change (`isVip`, `isSaved`). |
 
 **Creating a contact** takes `addresses` (a list of `{"address": "..."}`, at most
 50) and any property an update takes. It needs a name, an address or a detail,
@@ -202,8 +203,14 @@ given twice, or one of the person's own is `invalidProperties` naming
 `addresses`. An address no mail has used yet adds nothing to the counts, and
 `firstMailAt` and `lastMailAt` stay `null` until mail arrives.
 
-**A contact from an address book**: a new `userName` and changed `details` are
-sent to its card within about a minute, unless the card or the address book is
+**Setting `photo`**: upload the picture first (a JPEG, PNG or GIF of at most 10 MB
+and 24 megapixels, or 12 for a progressive JPEG), then name its `blobId`. The
+server makes a JPEG of its own from it and deletes the upload. A client that can
+show other formats converts them first. One call sets at most 10 photos. `null`
+makes the contact show none, also when an address book has one.
+
+**A contact from an address book**: a new `userName`, changed `details` and a
+`photo` chosen or removed are sent to its card within about a minute, unless the card or the address book is
 read-only. A field that was changed there too keeps the address book's version,
 and the contact then changes back to it. Taking `userName` away (null) is not
 sent. `notes`, `isVip` and `isBlocked` never are.
@@ -933,12 +940,20 @@ when there is no such lost edit (any more).
 | `firstMailAt` | UTCDate or null | The earliest sighting across the contact's addresses. |
 | `lastMailAt` | UTCDate or null | The latest sighting. |
 | `addresses` | ContactAddress[] | May be empty. |
+| `photo` | ContactPhoto or null | The photo the contact shows: the one chosen in Mailroom, else the one of its card linked first. Since revision 2. Not for API keys. |
+| `photoIsLink` | Boolean | It shows none, and an address book has the web address of one. Mailroom does not open it, and neither should a client. Since revision 2. Not for API keys. |
 | `mergedNoAddress` | MergedContact[] | The contacts merged into this one that brought no address, each `{id, name}`; `name` may be empty. Since revision 2. |
 | `keys` | ContactKeySummary[] | Correspondent public keys held. |
 | `isVip` | Boolean | The person's marker. |
 | `isBlocked` | Boolean | New mail from a blocked contact's addresses goes to `blockDestination`; stored mail is not moved. |
 | `blockDestination` | String | `"junk"` or `"trash"`. |
 | `blockedAt` | UTCDate or null | |
+
+**ContactPhoto**: `blobId` (Id, for the download URL; another picture has another
+one) and `source` (`"mailroom"`: the person chose it; `"addressBook"`: it is a
+card's. More may be added). The download is always a JPEG of at most 512 pixels a
+side that the server made itself, without the metadata of the original. The `blobId`
+can't be attached to a message.
 
 **ContactAddress**: `id` (Id, what `Contact/separate` names), `address`,
 `reachedMeAt` (String or null: the person's own address the correspondent
@@ -1046,6 +1061,7 @@ Since revision 2.
 | `at` | UTCDate | When Mailroom gave up. |
 | `name` | Object\|null | The name that did not get there: `was` and `now` (String). |
 | `details` | Object[] | The details that did not: `was` and `now`, each `null` or an object with `kind`, `label` and `value` as on Contact, or with the kind `email` for an email address. A detail without `was` was added, one without `now` removed. |
+| `photo` | String\|null | `chosen` or `removed`, when the photo is what did not get there. |
 | `group` | Object\|null | For an edit about a contact group: its `name` (String), and how many people or groups the edit `adds` and `removes` (UnsignedInt) on that card. With `op` `add`, the group that was not added to the address book; with `delete`, the one that is still there. |
 | `canApply` | Boolean | Whether `AddressBook/applyLostEdit` can work: the card is there and can be written to, its address book syncs, and the reason is not `cantHold`. |
 

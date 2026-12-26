@@ -109,6 +109,12 @@ func TestAutocryptKeyRecordsWhetherTheMessageWasAuthenticated(t *testing.T) {
 	if _, err := ing.Ingest(ctx, f.userID, f.dek, f.dekID, []byte(signedOther), f.prov(f.mailboxA, 2001, nil)); err != nil {
 		t.Fatal(err)
 	}
+	// messages.from_verified (#343) says the same, but for relaxed alignment.
+	for id, want := range map[string]int{"forged": 0, "dmarc": 1, "otherdom": 0, "untrusted": 0, "orgonly": 1, "dkim": 1, "dkim2": 0} {
+		if n := f.scalar(t, `SELECT count(*) FROM app.messages WHERE user_id = $1 AND message_id_hint LIKE '%' || $2 || '@example.com%' AND from_verified`, f.userID.String(), id); n != want {
+			t.Errorf("from_verified of %s: %d, want %d", id, n, want)
+		}
+	}
 	if stored(fpr2) != 1 || authenticatedOf(fpr2) != 0 {
 		t.Errorf("a non-aligned DKIM pass authenticated the key (stored=%d authenticated=%d)", stored(fpr2), authenticatedOf(fpr2))
 	}

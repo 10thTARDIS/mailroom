@@ -98,6 +98,7 @@ See [accounts](accounts.md).
 | Command | What it does |
 |---|---|
 | `backfill-recipients [--user U] [--apply] [--batch N]` | Fill To, Cc, Bcc and list-id columns for older mail. |
+| `backfill-from-verified [--user U] [--apply] [--batch N]` | Record for older mail whether its sender was vouched for. Contact photos show in the message list only on such mail. |
 | `placement-backfill-summaries --user-id U [--apply]` | Write Activity rows for older placement backfills. |
 | `area-index [--user-id U] [--apply] [--batch N]` | Fill the stored area of existing mail. |
 | `backfill-attachments --user U [--apply]` | Create missing attachment rows. |
@@ -105,7 +106,7 @@ See [accounts](accounts.md).
 | `backfill-dedup-hash --user-id U [--apply] [--recompute]`, `collapse-duplicates --user-id U [--apply --limit N]` | Hash and merge duplicate messages. |
 | `collapse-provenance --user-id U [--apply]` | Restore label attribution lost by past merges. |
 | `contact-dates-backfill`, `contact-names-clean --user-id U [--apply]` | Correct contact first/last seen dates; strip control characters from names. |
-| `repair-contacts`, `repair-sent-drafts`, `backfill-alias --user-id U [--apply]` | Contact, Sent/Draft and alias clean-ups. |
+| `repair-contacts`, `repair-sent-drafts`, `backfill-alias --user-id U [--apply]` | Contact, Sent/Draft and alias clean-ups. `repair-contacts` also lists addresses that count as written to although no message shows it, and with `--clear-unproven --apply` sets them back. Run `backfill-from-verified --apply` before that. |
 | `thread-report --user U [--apply]` | Find (and with `--apply` merge) conversations split by a shared Message-ID. |
 | `resnippet --user-id U [--apply]` | Recompute message snippets. |
 

@@ -75,7 +75,7 @@ Some senders ask to be told when you open their message. A read receipt tells th
 
 Click or tap a sender's name to open their card. It is a small card that fits on one screen, even a short one, and has four parts:
 
-1. **The sender**: their name (a link to their contact page if you have saved them) and their address.
+1. **The sender**: their photo if you have one, their name (a link to their contact page if you have saved them) and their address. No photo shows when Mailroom warns about the sender.
 2. **One row of short actions**:
    - **Images** always loads pictures from this address (press it again to stop).
    - **VIP** adds them to your VIPs.

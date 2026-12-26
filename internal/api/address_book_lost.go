@@ -89,6 +89,13 @@ func (a *API) lostEditObject(e store.LostEdit) map[string]any {
 		}
 		group = o
 	}
+	var photo any
+	if p := e.Lost.Photo; p != nil {
+		photo = "chosen"
+		if p.Now == "" {
+			photo = "removed"
+		}
+	}
 	op := "update"
 	if e.Add {
 		op = "add"
@@ -100,7 +107,7 @@ func (a *API) lostEditObject(e store.LostEdit) map[string]any {
 		op = "delete"
 	}
 	return map[string]any{"id": e.ID.String(), "op": op, "addressBookId": e.Book.String(), "contactId": contact, "reason": e.Reason,
-		"at": jmapDate(e.At), "name": name, "details": details, "group": group, "canApply": e.CanApply && a.addressBooks != nil}
+		"at": jmapDate(e.At), "name": name, "details": details, "group": group, "photo": photo, "canApply": e.CanApply && a.addressBooks != nil}
 }
 
 // lostEditID reads the arguments of the two methods about one lost edit.
@@ -150,7 +157,7 @@ func (a *API) addressBookDismissLostEdit(ctx context.Context, userID ulid.ULID, 
 		return nil, mErr
 	}
 	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
-		err := tx.DropLostEdit(ctx, id)
+		err := tx.DismissLostEdit(ctx, id)
 		if errors.Is(err, store.ErrNoLostEdit) {
 			return noLostEdit
 		}

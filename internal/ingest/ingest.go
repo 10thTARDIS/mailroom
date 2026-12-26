@@ -897,6 +897,7 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 		ListUnsubscribe: proj.ListUnsubscribe,
 		RecipientCount:  len(proj.Participants),
 		AuthFail:        proj.AuthFail,
+		FromVerified:    in.fromVerified(proj, parsed, localDKIM, prov, localMailbox != nil),
 
 		// #156: the rest of kind.Facts (migration 00027), same reasoning.
 		ListUnsubscribePost: proj.ListUnsubscribePost,
@@ -981,7 +982,22 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	// sender reached the user at. The store applies the me-exclusion and appends
 	// a Contact change_log row only when client-visible state actually moves
 	// (never on a pure re-sighting — see store.UpsertContactsFromMessage).
+	inSent, err := tx.MailboxIsSent(ctx, prov.MailboxID)
+	if err != nil {
+		return err
+	}
+	if localMailbox != nil {
+		if inSent, err = tx.MailboxIsSent(ctx, *localMailbox); err != nil {
+			return err
+		}
+	}
+	if prov.Gmail != nil {
+		// Gmail puts it on what the account sent, wherever the copy was read.
+		inSent = inSent || slices.Contains(prov.Gmail.Labels, `\Sent`)
+	}
 	if err := tx.UpsertContactsFromMessage(ctx, store.ContactSourceMessage{
+		Sent: !flags.Draft && SentByUser(parsed, inSent, localMailbox != nil,
+			in.fromVerified(proj, parsed, localDKIM, prov, localMailbox != nil)),
 		FromName:         proj.FromName,
 		FromAddress:      proj.FromAddress,
 		Recipients:       proj.Participants,
@@ -2025,6 +2041,47 @@ func (in *Ingestor) recordAutocryptKey(ctx context.Context, tx *store.UserTx, pr
 			"from", proj.FromAddress, "fingerprint", key.Fingerprint,
 			"uid_covers_address", key.CoversAddress(proj.FromAddress))
 	}
+}
+
+// SentByUser reports whether there is evidence that the user wrote a message that
+// says it is from them. A forger writes that line, but not one of these:
+//
+//   - the message is in Sent (inSent);
+//   - their domain was vouched for (FromVerified);
+//   - it was never delivered: whatever delivers a message adds a Received line, and
+//     a program that files the user's own copy does not;
+//   - for an imported one, no server checked it. Gmail's exports of sent mail can
+//     have a Received line from when it was handed in.
+func SentByUser(parsed *mime.Message, inSent, archive, fromVerified bool) bool {
+	if inSent || fromVerified {
+		return true
+	}
+	if parsed == nil {
+		return false
+	}
+	return parsed.Header.FieldCount("Received") == 0 ||
+		archive && parsed.Header.FieldCount("Authentication-Results") == 0
+}
+
+// fromVerified is what messages.from_verified records (#343). Nothing the sender can
+// write counts, and an archive's dates are not evidence.
+func (in *Ingestor) fromVerified(proj projection, parsed *mime.Message, local *store.LocalDKIM, prov Provenance, archive bool) bool {
+	at := prov.InternalDate
+	if archive {
+		at, local = time.Time{}, nil
+	}
+	return FromVerified(proj.FromAddress, parsed, in.trustedAuthservIDs, at, local)
+}
+
+// FromVerified reports whether the domain of a message's one From address was
+// vouched for: by a DMARC pass of a server the operator trusts, or by Mailroom's
+// own check of the signature. from is the stored address.
+func FromVerified(from string, parsed *mime.Message, trusted []string, received time.Time, local *store.LocalDKIM) bool {
+	if parsed == nil || from == "" {
+		return false
+	}
+	s := LearnedSender(from, parsed, trusted, received)
+	return !s.Ambiguous() && (s.Auth().DMARCPass || local.LocalDKIMPass() && local.DisplayBlocked == "")
 }
 
 // autocryptAuthenticated reports whether the message that carries an Autocrypt

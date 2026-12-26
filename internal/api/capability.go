@@ -117,7 +117,7 @@ var capabilityRevision = map[string]int{
 	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.2.0).
 	// 6: DeskPreferences.language, the synced language (2.2.0).
 	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.2.0).
-	capDesk: 7,
+	capDesk: 8,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
@@ -139,6 +139,8 @@ var capabilityRevision = map[string]int{
 	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
 	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
 	capContacts: 2,
+	// 2: Email.fromVerified (2.3.0).
+	capSenderAuth: 2,
 	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.2.0).
 	capUnsubscribe: 2,
 }

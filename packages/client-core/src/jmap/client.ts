@@ -2641,6 +2641,21 @@ export class JmapClient {
     return (r.list ?? []).find((c) => c.id === id) ?? null;
   }
 
+  /** Which photo belongs to which address (#343), for the message list: the blobId
+   * by lowercase address. At most 2,000 contacts. A server that has no photos
+   * answers with none. Throws what the query throws. */
+  async contactPhotos(): Promise<Map<string, BlobId>> {
+    const out = new Map<string, BlobId>();
+    for (let position = 0; position < 2000; ) {
+      const page = await this.contactsQuery({ filter: { hasPhoto: true }, position, limit: 100 });
+      for (const c of page.list) if (c.photo) for (const a of c.addresses) out.set(a.address.toLowerCase(), c.photo.blobId);
+      position += page.ids.length;
+      // A server that doesn't know the filter answers with everyone.
+      if (page.ids.length === 0 || position >= page.total || !page.list.some((c) => c.photo)) break;
+    }
+    return out;
+  }
+
   /** `Contact/merge` (#816): `from` into `into`. Throws the method error
    * (invalidArguments, notFound, stateMismatch, notesTooLong). */
   contactMerge(into: Id, from: Id): Promise<ContactMergeResult> {
