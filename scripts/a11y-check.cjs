@@ -1284,7 +1284,7 @@ const SURFACES = [
       await inboxSearches(page, true);
       await load(page, "#/inbox/all");
       await waitForDesk(page);
-      await untilBlocks(page, "the blocks have their mail", (b) => b.length === 4 && b[0].rows === 2 && b[1].rows > 0 && b[2].note !== "" && !b[3].open);
+      await untilBlocks(page, "the blocks have their mail", (b) => b.length === 4 && b[0].rows === 1 && b[1].rows === 3 && b[2].note !== "" && !b[3].open);
     },
     async after(page) {
       await inboxSearchesAreKept(page);
@@ -1300,7 +1300,7 @@ const SURFACES = [
       await waitForDesk(page);
       await untilBlocks(page, "every block is closed on a phone and has its count", (b) => b.length === 4 && b.every((x) => !x.open) && b[0].count === "2 messages");
       await page.click(".inbox-block:nth-of-type(1) [aria-expanded]");
-      await untilBlocks(page, "one opens in place", (b) => b[0].open && b[0].rows === 2);
+      await untilBlocks(page, "one opens in place", (b) => b[0].open && b[0].rows === 1);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (wide > 0) throw new Fail(21, "INBOXSEARCHES the phone page is " + wide + "px wider than the screen");
     },
@@ -8476,7 +8476,7 @@ async function inboxSearches(page, on) {
   const { created } = await savedSearchSet(page, {
     create: {
       a: of("Compiler notes", 'subject:"compiler notes"', 0),
-      b: of("Everything in the Inbox", "in:inbox", 1),
+      b: of("Fixtures", "subject:fixture", 1),
       c: of("Nothing yet", "subject:zebrafinch", 2),
       d: of("Unread", "is:unread", 3, true),
     },
@@ -8504,9 +8504,9 @@ async function untilBlocks(page, label, ok) {
 async function inboxSearchesAreKept(page) {
   await page.focus('.inbox-block [aria-label="Move Compiler notes later"]');
   await page.keyboard.press("Enter");
-  await page.focus('.inbox-block [aria-label="Messages of Everything in the Inbox"]');
+  await page.focus('.inbox-block [aria-label="Messages of Fixtures"]');
   await page.keyboard.press("Enter");
-  const arranged = (b) => b.length === 4 && b[0].name === "Everything in the Inbox" && !b[0].open && b[1].name === "Compiler notes" && b[1].rows === 2;
+  const arranged = (b) => b.length === 4 && b[0].name === "Fixtures" && !b[0].open && b[1].name === "Compiler notes" && b[1].rows === 1;
   await untilBlocks(page, "moved and folded", arranged);
   await load(page, "#/inbox/all");
   await untilBlocks(page, "still moved and folded after a reload", arranged);
