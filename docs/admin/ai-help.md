@@ -75,6 +75,9 @@ longer counts and they are asked again.
    docker compose -f deploy/compose.yml exec mailroom /mailroom-admin ai-help-report --ask
    ```
 
+To see how good a model's answers are, run [`ai-help-measure`](admin-cli.md#ai-help-measure). It asks
+several hundred questions about invented mail, so choose a time when nobody needs the model.
+
 People then find **AI help** in Settings, under Privacy and security.
 
 A mistake in the file, such as an unknown setting or a missing key file, stops the server at
