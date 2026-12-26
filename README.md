@@ -27,6 +27,7 @@ Mailroom is **not a mail server**. Your mail stays with your provider; Mailroom 
 | **Use Mailroom** | [The user guide](docs/guide/README.md): the Inbox, sorting, search, writing, encryption |
 | **Run my own server** | [Install Mailroom](deploy/README.md), then the [operator guide](docs/admin/README.md) |
 | **Connect an AI assistant** | [AI assistants](docs/guide/ai-assistants.md) (for users) or [MCP setup](docs/mcp.md) (technical) |
+| **Tell another program about new mail** | [Webhooks](docs/webhooks.md) |
 | **Build an app on Mailroom** | [The API reference](docs/api/README.md) |
 | **Work on the code** | [Developing Mailroom](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Find anything else** | [All documentation](docs/README.md) |

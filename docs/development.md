@@ -101,5 +101,6 @@ A final release must be on `main`; a prerelease may be on a release branch.
 - [Deploying Mailroom](../deploy/README.md)
 - [Connecting Gmail and Outlook with OAuth](oauth-providers.md)
 - [AI tools over MCP](mcp.md)
+- [Webhooks](webhooks.md)
 - [Migrations](migrations.md)
 - [Backups and restore](backup-restore-runbook.md)

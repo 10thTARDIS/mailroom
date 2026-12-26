@@ -9,6 +9,9 @@ A webhook has Mailroom send a small signed request to an address of the person's
 choice when mail arrives or changes, so that a program does not have to ask again and
 again. It belongs to an API key and never says more than that key may read.
 
+This page has the methods to manage webhooks. What a request holds, how to check its
+signature and when it is sent again are in [Webhooks](../webhooks.md).
+
 **The capability is there only on a server with webhooks turned on.** Without it, a
 request that declares it is refused (`unknownCapability`). The session of an API key
 never has it.
@@ -87,7 +90,7 @@ Properties of a `create` (the first four are required) and an `update`:
 | `name` | String | both | 1 to 100 characters, not used by another webhook. |
 | `url` | String | both | `https`, at a public address, with no user name, password or fragment. A host that the server's operator listed can also be on the server's own network and use `http`. A new address turns the webhook to `new`. |
 | `events` | String[] | both | At least one. The key needs `mail:read`. A key limited to some accounts cannot ask for `mail.deleted`. |
-| `includeDetails` | Boolean | both | Also send the sender, the subject and the time of each message. `false` when absent. |
+| `includeDetails` | Boolean | both | Also send the sender, the subject and the time of each message, within the key's daily budget. `false` when absent. |
 | `enabled` | Boolean | update | Turns the webhook off, or on again. One that is `new` needs `Webhook/test` instead. |
 | `newSecret` | Boolean | update | `true` makes a new signing secret. The one before keeps signing for 24 hours. |
 

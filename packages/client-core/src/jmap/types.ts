@@ -262,6 +262,63 @@ export const CAP_SERVER_FILTERS = "urn:mailroom:serverfilters";
 export const CAP_APIKEYS = "urn:mailroom:apikeys";
 
 /**
+ * Webhooks (ADR-076): Webhook/get|set|test|getAttempts, session-only like the API keys they
+ * belong to. Absent from `MAILROOM_USING` for CAP_APIKEYS's reason, and absent from the
+ * session where the server has them turned off.
+ */
+export const CAP_WEBHOOKS = "urn:mailroom:webhooks";
+
+export interface WebhooksCapability {
+  /** The events a webhook can ask for, in display order. */
+  events?: string[];
+  maxPerKey?: number;
+  maxPerUser?: number;
+}
+
+/** One request to a webhook's receiver. It never holds what the receiver answered. */
+export interface WebhookAttempt {
+  deliveryId: Id;
+  at: string;
+  event: string;
+  messages: number;
+  accepted: boolean;
+  /** Why it was not accepted, from a fixed list; null when it was. */
+  reason: string | null;
+  /** The number of the answer; null without one. */
+  status: number | null;
+}
+
+export interface Webhook {
+  id: Id;
+  apiKeyId: Id;
+  name: string;
+  /** Often holds a password: show `host` in lists. */
+  url: string;
+  host: string;
+  events: string[];
+  includeDetails: boolean;
+  /** "new" (no test was accepted at this address yet), "on" or "off". */
+  state: string;
+  /** "user", "failures" or "gone" when it is off. */
+  offReason: string | null;
+  /** The key is suspended: nothing is sent until it is resumed. */
+  paused: boolean;
+  lastAttempt: WebhookAttempt | null;
+  createdAt: string;
+}
+
+/** The writable part of a webhook. `apiKeyId` only in a create, the last two only in an update. */
+export interface WebhookSettings {
+  apiKeyId?: Id;
+  name?: string;
+  url?: string;
+  events?: string[];
+  includeDetails?: boolean;
+  enabled?: boolean;
+  newSecret?: true;
+}
+
+/**
  * Signed-in devices (#937, ADR-048 §6): the user's live sessions, and signing
  * them out. Absent from `MAILROOM_USING` for CAP_APIKEYS's reason; the helpers
  * in jmap/client.ts add it themselves, only when the session advertises it.

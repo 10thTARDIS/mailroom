@@ -320,7 +320,7 @@ func (d *Dispatcher) settle(ctx context.Context, tx *store.UserTx, p *prepared, 
 			w.Resync, w.DeliveryTo, w.DeliveryEvent = false, nil, ""
 		}
 		at := now.Add(betweenDeliveries)
-		w.DeliveryID, w.Attempts, w.NextAttemptAt = nil, 0, &at
+		w.DeliveryID, w.NextAttemptAt = nil, &at
 		return tx.UpdateWebhook(ctx, w)
 	case res.Reason == ReasonGone:
 		w.SwitchOff(store.WebhookOffGone)

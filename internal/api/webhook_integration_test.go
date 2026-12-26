@@ -220,6 +220,9 @@ func TestWebhookLife(t *testing.T) {
 	if g := h.get(t, id); g["state"] != "on" || g["name"] != "Renamed" || g["includeDetails"] != true {
 		t.Errorf("after the same address: %v", g)
 	}
+	if _, r := h.update(t, id, map[string]any{"name": "Renamed"}); r != nil {
+		t.Errorf("its own name counts as taken: %v", r)
+	}
 	if told, _ := h.update(t, id, map[string]any{"url": "https://other.example.com/"}); told["state"] != "new" {
 		t.Errorf("a new address: told %v", told)
 	}
