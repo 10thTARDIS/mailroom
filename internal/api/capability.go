@@ -139,7 +139,8 @@ var capabilityRevision = map[string]int{
 	// 3: searchByMeaning in Account/getHealth (2.4.0).
 	capAccounts: 3,
 	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
-	capSearch: 2,
+	// 3: Email/query's searchBehind (2.5.0).
+	capSearch: 3,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
 	// description (2.2.0).
 	capDevices: 2,

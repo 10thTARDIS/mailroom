@@ -179,6 +179,18 @@ func (s *Service) SnippetsFor(ctx context.Context, userID ulid.ULID, q Query, id
 	return out, nil
 }
 
+// IndexedTo returns the Email change state the user's index has taken in. The index
+// follows the change log a few seconds behind, so a search can miss newer mail.
+func (s *Service) IndexedTo(ctx context.Context, userID ulid.ULID) (int64, error) {
+	ui, err := s.ix.index(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	ui.mu.RLock()
+	defer ui.mu.RUnlock()
+	return ui.meta.Cursor, nil
+}
+
 // Reindex rebuilds a user's index from Postgres — the first-class operation
 // (spec §7). Exposed here so an operator surface (CLI, admin endpoint) never has
 // to reach past the service.
