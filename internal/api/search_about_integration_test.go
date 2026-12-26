@@ -9,6 +9,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/auth"
 	"mailroom/internal/search"
 	"mailroom/internal/store"
 )
@@ -232,6 +235,22 @@ func TestAboutLimit(t *testing.T) {
 			t.Errorf("%s: %d messages, searchCapped %d", clause, len(got.IDs), got.SearchCapped)
 		}
 	}
+
+	// A clause that matches more mail than is listed is asked about the closest.
+	byRank := []any{map[string]any{"property": "relevance"}}
+	ask := func(clause string) aboutResult {
+		return x.about(t, x.a.UserID, map[string]any{"filter": map[string]any{"query": `about:"voice iny" ` + clause}, "sort": byRank, "limit": 500})
+	}
+	inY := x.ids["inY"].String()
+	if got := ask(""); got.IDs[0] != inY {
+		t.Fatalf("control: the closest is another, and this one at %d", slices.Index(got.IDs, inY))
+	}
+	if got := ask("from:friend@example.com"); got.IDs[0] != inY || len(got.FoundByMeaning) != search.MaxByMeaning {
+		t.Errorf("one that it matches: %d by meaning, at %d", len(got.FoundByMeaning), slices.Index(got.IDs, inY))
+	}
+	if got := ask("-subject:y"); slices.Contains(got.IDs, inY) || len(got.FoundByMeaning) != search.MaxByMeaning {
+		t.Errorf("one that it excludes: %d by meaning, at %d", len(got.FoundByMeaning), slices.Index(got.IDs, inY))
+	}
 }
 
 // Where it cannot be answered it is an error, never a search without it.
@@ -276,5 +295,68 @@ func TestAboutSnippets(t *testing.T) {
 	}
 	if s := list[1].(map[string]any)["subject"]; s != nil {
 		t.Errorf("by meaning: %v", s)
+	}
+}
+
+// A client learns from the session whether it can offer search by meaning, and from
+// getHealth how far the mailbox is.
+func TestSearchByMeaningIsAdvertised(t *testing.T) {
+	x := newOpsFixture(t)
+	session := func() (top, account []string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		auth.DevAuth(http.HandlerFunc(x.h.api.SessionHandler), x.a.UserID).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/jmap/session", nil))
+		type caps map[string]json.RawMessage
+		var s struct {
+			Capabilities caps `json:"capabilities"`
+			Accounts     map[string]struct {
+				AccountCapabilities caps `json:"accountCapabilities"`
+			} `json:"accounts"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
+			t.Fatal(err)
+		}
+		read := func(c caps) []string {
+			var v struct {
+				Operators []string `json:"operators"`
+				Revision  int      `json:"revision"`
+			}
+			if err := json.Unmarshal(c[capSearch], &v); err != nil || v.Revision != 2 || !slices.Contains(v.Operators, "from") {
+				t.Fatalf("search capability %s: %v", c[capSearch], err)
+			}
+			return v.Operators
+		}
+		return read(s.Capabilities), read(s.Accounts[x.a.UserID.String()].AccountCapabilities)
+	}
+	health := func() any { return call(t, x.h.api.accountGetHealth, x.a.UserID, map[string]any{})["searchByMeaning"] }
+
+	if top, account := session(); slices.Contains(top, "about") || slices.Contains(account, "about") || health() != nil {
+		t.Errorf("off: %v, %v, %v", top, account, health())
+	}
+	x.withMeaning(t)
+	if top, account := session(); !slices.Contains(top, "about") || !slices.Contains(account, "about") {
+		t.Errorf("on: %v, %v", top, account)
+	}
+	h, _ := health().(map[string]any)
+	if h["ready"] != true || h["prepared"] != h["messages"] || h["messages"].(float64) < 1 {
+		t.Errorf("ready: %v", h)
+	}
+
+	// On, and this mailbox is not prepared yet.
+	ix, err := search.NewIndexer(t.TempDir(), search.MemoryFactory, search.NewStoreSource(x.h.store), nil, search.WithEmbedder(letterCounts{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ix.Close() })
+	x.h.api.SetSearch(search.NewService(ix, search.NewStoreResolver(x.h.store)))
+	if h, _ := health().(map[string]any); h["ready"] != false || h["prepared"] != 0.0 {
+		t.Errorf("not ready: %v", h)
+	}
+	_, mErr := x.h.api.methods["Email/query"](t.Context(), x.a.UserID, mustJSON(t, map[string]any{"filter": map[string]any{"query": "about:money"}}))
+	if mErr == nil || mErr.Type != errServerUnavailable {
+		t.Errorf("not ready: %+v", mErr)
+	}
+	if _, mErr := x.h.api.methods["Email/query"](t.Context(), x.a.UserID, mustJSON(t, map[string]any{"filter": map[string]any{"query": "money"}})); mErr != nil {
+		t.Errorf("an ordinary search: %+v", mErr)
 	}
 }

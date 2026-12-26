@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/oklog/ulid/v2"
@@ -30,8 +31,8 @@ const MaxByMeaning = 100
 var ErrAbout = errors.New("search: about: can only be answered by a mail query")
 
 var (
-	errAboutPlace = &SyntaxError{Operator: aboutOperator, Reason: "it can't be used with OR or with a minus sign"}
-	errAboutTwice = &SyntaxError{Operator: aboutOperator, Reason: "it can be used once in a search"}
+	errAboutPlace = &SyntaxError{Operator: AboutOperator, Reason: "it can't be used with OR or with a minus sign"}
+	errAboutTwice = &SyntaxError{Operator: AboutOperator, Reason: "it can be used once in a search"}
 )
 
 // ContainsAbout reports whether there is an About anywhere in the tree.
@@ -125,11 +126,53 @@ func (r *Ranking) Next(n int) []Similar {
 	return out
 }
 
+// Keep leaves only the messages in a set.
+func (r *Ranking) Keep(ids map[ulid.ULID]bool) {
+	kept := r.rest[:0]
+	for _, s := range r.rest {
+		if ids[s.ID] {
+			kept = append(kept, s)
+		}
+	}
+	r.rest = kept
+	heap.Init(&r.rest)
+}
+
+// Among returns which of some messages a query finds. It is how a filter that matches
+// a lot of mail is applied to the closest messages: listing all it matches would be
+// slow, and stop at MaxLimit.
+func (s *Service) Among(ctx context.Context, userID ulid.ULID, q Query, ids []ulid.ULID) (map[ulid.ULID]bool, error) {
+	out := make(map[ulid.ULID]bool, len(ids))
+	const chunk = 1000
+	for len(ids) > 0 {
+		n := min(chunk, len(ids))
+		nodes := make([]Node, n)
+		for i, id := range ids[:n] {
+			nodes[i] = IDTerm(FieldID, id)
+		}
+		ids = ids[n:]
+		part := Query{Root: And{Nodes: []Node{q.Root, Or{Nodes: nodes}}}, Fuzzy: q.Fuzzy, Limit: n}
+		res, err := s.Run(ctx, userID, part)
+		if err != nil {
+			return nil, err
+		}
+		for _, h := range res.Hits {
+			out[h.ID] = true
+		}
+	}
+	return out, nil
+}
+
 // FindsByMeaning reports whether About can be answered at all: the feature is on and
 // its model loaded.
 func (s *Service) FindsByMeaning() bool { return s != nil && s.ix.embedder != nil }
 
 // RankByMeaning compares all of the user's messages with a text.
 func (s *Service) RankByMeaning(ctx context.Context, userID ulid.ULID, text string) (*Ranking, error) {
-	return s.ix.Rank(ctx, userID, text)
+	start := time.Now()
+	r, err := s.ix.Rank(ctx, userID, text)
+	if s.timing != nil {
+		s.timing(TimingMeaning, time.Since(start))
+	}
+	return r, err
 }
