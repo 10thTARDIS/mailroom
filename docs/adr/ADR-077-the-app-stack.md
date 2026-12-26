@@ -1,6 +1,6 @@
 # ADR-077: The app stack
 
-- **Status:** Proposed. Sections 1 and 4 wait for the maintainer's answers (Q173, Q174).
+- **Status:** Accepted on 2026-12-26, as proposed (Q173, Q174). Changed the same day for the stores (ADR-074, Q169).
 - **Issue:** #302 (parent #5). Carried out by #303 and later.
 - **Builds on:** ADR-060 (client-core), ADR-061 and ADR-062 (app sign-in and device keys), ADR-074 (how the apps are published), ADR-075 (notifications in the apps).
 
@@ -47,13 +47,13 @@ The Mailroom server never redirects such a request. A broken or hostile proxy in
 
 ## Decision
 
-### 1. React Native (Q173, proposed)
+### 1. React Native (Q173)
 
 - client-core runs in it once three things are added: a random source, a transport of our own, and an upload from a file. The transport is needed for the redirects in any case and brings the streaming with it.
 - Lists, gestures, text size and screen readers are the system's own.
 - What Capacitor would save is the screens we have. They were made for a browser and have a phone layout, but the web app can be installed today and already is that app. A second one in a frame would add little.
 - Capacitor has the harder place for a token: its page also shows mail, and a fault in the page would be next to the key.
-- React Native itself is free software, and an app can be built without proprietary parts. ADR-074 needs that for F-Droid.
+- React Native itself is free software, and an app can be built without proprietary parts.
 
 ### 2. What the app brings
 
@@ -69,9 +69,9 @@ The Mailroom server never redirects such a request. A broken or hostile proxy in
 ### 3. The oldest systems
 
 - **Android 8.0** (API 26). React Native itself runs from 7.0. Notification channels, which ADR-075 needs, exist from 8.0.
-- **iOS 17.4**, for sign-in that returns on a verified https address (ADR-061). No iPhone app is planned yet (ADR-074).
+- **iOS 17.4**, for sign-in that returns on a verified https address (ADR-061). That is the floor of the iPhone app (ADR-074).
 
-### 4. Where it lives (Q174, proposed)
+### 4. Where it lives (Q174)
 
 - A repository of its own, `mailroom-app`, with its own issues and releases, under AGPL-3.0-only. It takes client-core from this repository's releases, as any app would, so the compatibility promise of ADR-060 is tested by its first user.
 - Issues #303 to #309 move there once it exists. Decisions about the server and client-core stay here.
@@ -88,5 +88,5 @@ The Mailroom server never redirects such a request. A broken or hostile proxy in
 ## Consequences
 
 - The measurement is in `packages/client-core/compat/runtimes`, with how to run it. #303 runs the same bundle in the real app, on a phone too.
-- **Not measured:** an iPhone. WebKit on Linux is not an iPhone's web view, and React Native on iOS uses another network layer. Before an iPhone app is started, the same bundle has to run on one.
+- **Not measured:** an iPhone. WebKit on Linux is not an iPhone's web view, and React Native on iOS uses another network layer. The iPhone app starts with running the same bundle on one, in the simulator of a hosted Mac first.
 - Speed was not measured. #305 has to look at a long list and a large mailbox on an inexpensive phone.

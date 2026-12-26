@@ -1,6 +1,6 @@
 # ADR-076: Webhooks
 
-- **Status:** Proposed. Sections 3 and 6 wait for the maintainer's answers (Q171, Q172).
+- **Status:** Accepted on 2026-12-26, as proposed (Q171, Q172).
 - **Issue:** #370 (parent #9). Carried out by #371, #372 and #373, and reviewed in #374.
 - **Builds on:** ADR-042 (API keys and scopes), ADR-026 (the guarded outbound client), the change log (data model section 3).
 
@@ -38,7 +38,7 @@ There is no second list of events. Each webhook has its own position in the chan
 - A receiver that changes mail when it hears `mail.changed` can go round in a circle. The page says so, and the key's daily budget ends it.
 - Changes are collected: one delivery holds up to 100 message ids, and at least 5 seconds lie between two deliveries of one webhook. A thousand changes become ten requests.
 
-### 3. What it says: ids, and sender and subject if you ask (Q171, proposed)
+### 3. What it says: ids, and sender and subject if you ask (Q171)
 
 ```json
 {
@@ -69,7 +69,7 @@ There is no second list of events. Each webhook has its own position in the chan
 - A retry has the same id and the same messages. It can say less than the first attempt if the key was narrowed in between.
 - One delivery at a time for each user, and eight for the server. A receiver that answers slowly delays only its own user.
 
-### 6. Where it may connect (Q172, proposed)
+### 6. Where it may connect (Q172)
 
 - Every request goes through `internal/egress`: HTTPS only, and the address that was checked is the address that is connected to. Loopback, private, link-local and metadata addresses are refused, also when a name resolves to both a public and a private one.
 - **The operator can list hosts on the server's own network**, by name, in `MAILROOM_WEBHOOK_PRIVATE_HOSTS`. It is empty by default. A self-hosted automation tool usually runs there. A listed host may also use plain `http`, because such tools often have no certificate. Link-local addresses stay refused, and every user can send to a listed host. The setting for address books is a separate one.

@@ -1,6 +1,6 @@
 # ADR-078: How an app finds its server
 
-- **Status:** Proposed. Section 1 waits for the maintainer's answer (Q175).
+- **Status:** Accepted on 2026-12-26, as proposed (Q175).
 - **Issue:** #287 (parent #97).
 - **Builds on:** ADR-050 (authorization server metadata), ADR-061 (app sign-in), RFC 8620 section 2.2 (finding a JMAP server), RFC 8414.
 
@@ -15,7 +15,7 @@ Everyone's Mailroom is at another address, so the app has to ask. What the perso
 
 ## Decision
 
-### 1. The person types a server address or an email address (Q175, proposed)
+### 1. The person types a server address or an email address (Q175)
 
 - `mail.example.com` is used as it is, always with https.
 - For `ann@example.com` the app asks `https://example.com/.well-known/jmap`. A redirect there names the server. The app reads where it points and does not follow it. When `example.com` answers itself, it is the server.
