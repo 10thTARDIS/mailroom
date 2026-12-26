@@ -191,6 +191,13 @@ func New(p Policy) *Client {
 	return c
 }
 
+// UseNetwork replaces name resolution and the connection beneath the guard, for the tests
+// of packages that hold a Client: they can then show what was dialled. The guard itself
+// stays in front of both.
+func (c *Client) UseNetwork(r Resolver, dial func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	c.resolver, c.dial = r, dial
+}
+
 // requestCheckKey carries a per-request URL check in a request's context.
 type requestCheckKey struct{}
 

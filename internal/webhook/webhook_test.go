@@ -5,17 +5,24 @@ package webhook
 import (
 	"context"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/egress"
+	"mailroom/internal/egress/egresstest"
 )
 
 // The example the Standard Webhooks libraries test themselves with.
@@ -291,5 +298,136 @@ func TestRetryAfter(t *testing.T) {
 		if got := retryAfter(in, now); got != want {
 			t.Errorf("%q: %v, want %v", in, got, want)
 		}
+	}
+}
+
+// THE GUARD, FROM A WEBHOOK'S POINT OF VIEW (#372). A real https receiver stands in for
+// whatever is at the refused address. Every case is sent twice: as Mailroom does, and with
+// the guard taken away. The second one arrives, so the first would have.
+
+var hookServer *httptest.Server
+
+// TestMain starts the https receiver before anything reads the system's certificates, and
+// has its certificate trusted. It is valid for example.com.
+func TestMain(m *testing.M) {
+	hookServer = httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	f, err := os.CreateTemp("", "hook-*.pem")
+	if err != nil {
+		panic(err)
+	}
+	if err := pem.Encode(f, &pem.Block{Type: "CERTIFICATE", Bytes: hookServer.Certificate().Raw}); err != nil {
+		panic(err)
+	}
+	_ = f.Close()
+	_ = os.Setenv("SSL_CERT_FILE", f.Name())
+	code := m.Run()
+	hookServer.Close()
+	_ = os.Remove(f.Name())
+	os.Exit(code)
+}
+
+// wire makes a Sender find addrs for every name, and connects what gets past the guard to
+// server. It returns the addresses that did.
+func wire(t *testing.T, s *Sender, server string, addrs ...string) *[]string {
+	t.Helper()
+	var dialed []string
+	for _, c := range []*egress.Client{s.open, s.listedTLS, s.listedPlain} {
+		c.UseNetwork(egresstest.NewResolver(t, addrs), func(ctx context.Context, network, addr string) (net.Conn, error) {
+			dialed = append(dialed, addr)
+			return (&net.Dialer{}).DialContext(ctx, network, server)
+		})
+	}
+	return &dialed
+}
+
+// unguarded is a Sender that connects anywhere.
+func unguarded() *Sender {
+	s := NewSender(nil)
+	s.open = egress.New(egress.Policy{Timeout: Timeout, MaxBytes: maxAnswer, MaxRedirects: -1,
+		Exempt: func(netip.Addr) bool { return true }})
+	return s
+}
+
+var refusedAddresses = map[string][]string{
+	"loopback":                   {"127.0.0.1"},
+	"loopback, elsewhere":        {"127.8.8.8"},
+	"loopback, IPv6":             {"::1"},
+	"unspecified":                {"0.0.0.0"},
+	"link-local":                 {"169.254.10.10"},
+	"link-local, IPv6":           {"fe80::1"},
+	"cloud metadata":             {"169.254.169.254"},
+	"cloud metadata, IPv6":       {"fd00:ec2::254"},
+	"RFC 1918, 10":               {"10.0.0.5"},
+	"RFC 1918, 172.16":           {"172.16.0.5"},
+	"RFC 1918, 192.168":          {"192.168.0.5"},
+	"shared address space":       {"100.64.0.5"},
+	"unique local":               {"fc00::5"},
+	"IPv4-mapped loopback":       {"::ffff:127.0.0.1"},
+	"IPv4-mapped private":        {"::ffff:10.0.0.5"},
+	"IPv4-compatible loopback":   {"::127.0.0.1"},
+	"IPv4-compatible private":    {"::10.0.0.5"},
+	"NAT64 around a private one": {"64:ff9b::a00:5"},
+	"public, then private":       {"93.184.216.34", "10.0.0.5"},
+	"private, then public":       {"10.0.0.5", "93.184.216.34"},
+}
+
+func TestSendConnectsToNoAddressOfItsOwnNetwork(t *testing.T) {
+	server := hookServer.Listener.Addr().String()
+	ok := NewSender(nil)
+	dialed := wire(t, ok, server, "93.184.216.34")
+	if res, err := ok.Send(context.Background(), request("https://example.com/hook")); err != nil || res != (Result{Status: 200}) || len(*dialed) != 1 {
+		t.Fatalf("a public address: %+v, %v, %v", res, err, *dialed)
+	}
+	for name, addrs := range refusedAddresses {
+		s := NewSender([]string{"another.example.org"}) // listing one host opens no other
+		dialed := wire(t, s, server, addrs...)
+		if res, err := s.Send(context.Background(), request("https://example.com/hook")); err != nil || res != (Result{Reason: ReasonDenied}) || len(*dialed) != 0 {
+			t.Errorf("%s: %+v, %v, connected to %v", name, res, err, *dialed)
+		}
+		open := unguarded()
+		wire(t, open, server, addrs...)
+		if res, err := open.Send(context.Background(), request("https://example.com/hook")); err != nil || res != (Result{Status: 200}) {
+			t.Errorf("%s: without the guard it does not arrive either (%+v, %v), so the refusal proves nothing", name, res, err)
+		}
+	}
+}
+
+// A listed host may be on the private network, and still never at a link-local address.
+func TestSendToAListedHost(t *testing.T) {
+	server := hookServer.Listener.Addr().String()
+	for addr, want := range map[string]Result{
+		"10.0.0.5": {Status: 200}, "fc00::5": {Status: 200}, "93.184.216.34": {Status: 200},
+		"169.254.169.254": {Reason: ReasonDenied}, "fe80::1": {Reason: ReasonDenied}, "::ffff:169.254.169.254": {Reason: ReasonDenied},
+	} {
+		s := NewSender([]string{"example.com"})
+		dialed := wire(t, s, server, addr)
+		if res, err := s.Send(context.Background(), request("https://example.com/hook")); err != nil || res != want || (len(*dialed) == 1) != (want.Status == 200) {
+			t.Errorf("https, %s: %+v, %v, connected to %v", addr, res, err, *dialed)
+		}
+	}
+	r := newReceiver(t, nil)
+	for addr, want := range map[string]Result{"10.0.0.5": {Status: 200}, "93.184.216.34": {Reason: ReasonDenied}, "169.254.169.254": {Reason: ReasonDenied}} {
+		s := NewSender([]string{"example.com"})
+		dialed := wire(t, s, r.Listener.Addr().String(), addr)
+		if res, err := s.Send(context.Background(), request("http://example.com/hook")); err != nil || res != want || (len(*dialed) == 1) != (want.Status == 200) {
+			t.Errorf("http, %s: %+v, %v, connected to %v", addr, res, err, *dialed)
+		}
+	}
+}
+
+// The name is asked once, and what was checked is what is connected to.
+func TestSendIsNotFooledByANameThatChanges(t *testing.T) {
+	s := NewSender(nil)
+	var dialed []string
+	r := egresstest.NewResolver(t, []string{"93.184.216.34"}, []string{"10.0.0.5"})
+	s.open.UseNetwork(r, func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dialed = append(dialed, addr)
+		return nil, errors.New("test: goes nowhere")
+	})
+	if res, _ := s.Send(context.Background(), request("https://example.com/hook")); res.Reason != ReasonNoWay || r.Calls() != 1 || len(dialed) != 1 || dialed[0] != "93.184.216.34:443" {
+		t.Errorf("%+v, %d lookups, connected to %v", res, r.Calls(), dialed)
+	}
+	if res, _ := s.Send(context.Background(), request("https://example.com/hook")); res.Reason != ReasonDenied || len(dialed) != 1 {
+		t.Errorf("the next request: %+v, connected to %v", res, dialed)
 	}
 }
