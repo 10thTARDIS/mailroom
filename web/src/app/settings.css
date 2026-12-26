@@ -1265,8 +1265,8 @@
 }
 
 /* AI help: what is sent, and the language models to choose from. */
-.settings-page .ai-help h3 {
-  margin: 20px 0 6px;
+.settings-page div.ai-help > h3 {
+  margin-block-start: 24px;
 }
 .settings-page .ai-help ul:not(.ai-help-models) {
   margin: 0;
@@ -1367,6 +1367,7 @@
 .settings-page .sheet-section,
 .settings-page .setting-body :is(h4, h5),
 .settings-page .oof-account h3,
+.settings-page .ai-help > h3,
 .settings-page .setting-group-name,
 .settings-page .areas-tool-heading,
 .settings-page .own-key-heading,
