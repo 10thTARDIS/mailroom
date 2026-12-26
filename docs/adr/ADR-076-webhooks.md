@@ -18,8 +18,9 @@ That is a new way for data to leave the server, and a way to make the server con
 
 - It can send only what the key can read. No webhook without a key, and every mail event needs `mail:read`.
 - The key's scopes and accounts are read again **for each delivery**, never copied into the webhook. Narrowing a key takes effect on the next one.
-- Revoking the key ends its webhooks in the same transaction. Suspending it pauses them.
+- Revoking the key deletes its webhooks in the same transaction, secrets included. Suspending it pauses them.
 - Only a signed-in person creates, changes or tests a webhook. A key cannot: otherwise a stolen key could go on sending mail elsewhere after the thief lost it.
+- A connected app (an OAuth grant) has none.
 - At most 5 for each key and 10 for each user.
 
 ### 2. Events come from the change log
@@ -76,7 +77,9 @@ There is no second list of events. Each webhook has its own position in the chan
 - The operator can turn webhooks off for the whole server with `MAILROOM_WEBHOOKS_DISABLED`.
 - A new webhook, or one with a new address, is off until a test was answered with a 2xx.
 - The page shows the status number and one of a few fixed reasons, such as "The address is not allowed" or "No answer in 10 seconds". It never shows the receiver's answer or which address a name resolved to, so a webhook cannot be used to look around inside a network.
-- The address may hold a secret in its path or query. Logs and Activity name only the host.
+- The address may hold a secret in its path or query. It is stored encrypted like the signing secret, and logs and Activity name only the host.
+- At most 10 tests a minute for each user: a test connects before anyone there agreed to it.
+- A listed host gets plain `http` only while its name leads to a private address. If the name began to lead elsewhere, the request would cross the internet unencrypted.
 
 ## Threats
 

@@ -155,6 +155,10 @@ var devicePolicies = map[string]deviceDecision{
 
 	// --- Denied in increment 1 ------------------------------------------------
 	"ApiKey/get":              deviceDeny(whyDevKeys),
+	"Webhook/get":             deviceDeny(whyDevKeys),
+	"Webhook/set":             deviceDeny(whyDevKeys),
+	"Webhook/test":            deviceDeny(whyDevKeys),
+	"Webhook/getAttempts":     deviceDeny(whyDevKeys),
 	"ApiKey/set":              deviceDeny(whyDevKeys),
 	"ApiKey/getEvents":        deviceDeny(whyDevKeys),
 	"OAuthClient/get":         deviceDeny(whyDevKeys),

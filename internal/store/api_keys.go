@@ -252,6 +252,10 @@ func (tx *UserTx) RevokeAPIKey(ctx context.Context, id ulid.ULID) (found bool, e
 			tx.userID.String(), id.String()); err != nil {
 			return false, fmt.Errorf("store: revoke API key tokens: %w", err)
 		}
+		// Its webhooks end here, in the same transaction (ADR-076 section 1).
+		if err := tx.deleteKeyWebhooks(ctx, id); err != nil {
+			return false, err
+		}
 	}
 	return tag.RowsAffected() == 1, nil
 }

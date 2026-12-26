@@ -448,6 +448,11 @@ var plan = map[string]Entry{
 		"which drafts this instance's API keys wrote; the keys do not travel"},
 	"api_key_suppressed_refusals": {Withheld, "",
 		"counts of refused calls by this instance's API keys; the keys do not travel"},
+	"webhooks": {Withheld, "",
+		"holds signing secrets and the receivers' addresses (encrypted at rest) and belongs to this " +
+			"instance's API keys, which do not travel; the user makes them again"},
+	"webhook_attempts": {Withheld, "",
+		"the last requests this instance's webhooks made; the webhooks do not travel"},
 	"api_key_pending": {Withheld, "",
 		"requests from this instance's API keys waiting for approval; they expire within a day " +
 			"and name keys that do not travel"},

@@ -102,6 +102,7 @@ import (
 	imapsync "mailroom/internal/sync"
 	"mailroom/internal/syncrunner"
 	"mailroom/internal/unsubscribe"
+	"mailroom/internal/webhook"
 	"mailroom/internal/webpush"
 	"mailroom/internal/wkd"
 	"mailroom/internal/writeback"
@@ -974,6 +975,9 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// Address books on other servers (#339, ADR-066).
 	opts = append(opts, api.WithAddressBooks(&addressbook.Connector{
 		Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}))
+	if !cfg.WebhooksDisabled {
+		opts = append(opts, api.WithWebhooks(webhook.Sealer{Keys: keys}, webhook.NewSender(cfg.WebhookPrivateHosts)))
+	}
 	// Connect by signing in at the provider (#52, ADR-046): the two methods,
 	// the oauthProviders capability field, and Forget on account deletion.
 	// Left unwired (not a typed nil) when no provider is configured.

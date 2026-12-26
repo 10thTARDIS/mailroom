@@ -2413,6 +2413,12 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// ---- Webhook/* (#371): where B's mail is announced -----------------------
+	"Webhook/get":         func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "get") },
+	"Webhook/set":         func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "set") },
+	"Webhook/test":        func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "test") },
+	"Webhook/getAttempts": func(t *testing.T, h *rlsHarness, a, b rlsUser) { probeWebhook(t, h, a, b, "getAttempts") },
+
 	// ---- AppDevice/setPush (#293): only the calling device's own registration ---
 	"AppDevice/setPush": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		h.api.vapidPublicKey = "BTestKey"
@@ -3746,5 +3752,59 @@ func importFailuresProbe(method string) func(t *testing.T, h *rlsHarness, a, b r
 		if n, _ := res["changed"].(float64); n != 1 {
 			t.Errorf("control: %s on A's own row changed %v, want 1", method, res["changed"])
 		}
+	}
+}
+
+// probeWebhook: A asks about, changes, tests and deletes B's webhook, and makes one for
+// B's key. B's own call shows that it is there.
+func probeWebhook(t *testing.T, h *rlsHarness, a, b rlsUser, method string) {
+	t.Helper()
+	rec := h.withHooks()
+	hb := &hookHarness{apiHarness: h.apiHarness, rec: rec, user: b.UserID}
+	hb.key = hb.newKey(t, "wh "+method, nil)
+	id, _ := hb.made(t, "B-secret-hook "+method, nil)
+	hb.test(t, id)
+	fn := h.api.methods["Webhook/"+method]
+	sent := len(rec.got)
+	clean := func(what string, raw json.RawMessage, mErr *MethodError) {
+		t.Helper()
+		if mErr != nil {
+			raw = mustJSON(t, mErr)
+		}
+		for _, leak := range []string{"B-secret-hook", "hunter2", "hooks.example.com"} {
+			if strings.Contains(string(raw), leak) {
+				t.Errorf("%s tells A %q: %s", what, leak, raw)
+			}
+		}
+	}
+	if _, mErr := fn(context.Background(), a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String(), "id": id})); mErr == nil || mErr.Type != errAccountNotFound {
+		t.Errorf("naming B's account: %+v, want accountNotFound", mErr)
+	}
+	switch method {
+	case "get":
+		raw, mErr := fn(context.Background(), a.UserID, json.RawMessage(`{"ids":null}`))
+		clean("get all", raw, mErr)
+		raw, mErr = fn(context.Background(), a.UserID, mustJSON(t, map[string]any{"ids": []string{id}}))
+		clean("get B's id", raw, mErr)
+	case "test", "getAttempts":
+		raw, mErr := fn(context.Background(), a.UserID, mustJSON(t, map[string]any{"id": id}))
+		if mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("%s of B's webhook: %s %+v", method, raw, mErr)
+		}
+		clean(method, raw, mErr)
+	case "set":
+		raw, mErr := fn(context.Background(), a.UserID, mustJSON(t, map[string]any{
+			"create":  map[string]any{"w": hb.settings("mine", nil)}, // for B's key
+			"update":  map[string]any{id: map[string]any{"name": "taken over"}},
+			"destroy": []string{id}}))
+		clean("set", raw, mErr)
+		var res map[string]any
+		_ = json.Unmarshal(raw, &res)
+		if !mapHasKey(res, "notCreated", "w") || !mapHasKey(res, "notUpdated", id) || !mapHasKey(res, "notDestroyed", id) {
+			t.Errorf("A's set on B's webhook = %v", res)
+		}
+	}
+	if g := hb.get(t, id); g["name"] != "B-secret-hook "+method || g["state"] != "on" || len(rec.got) != sent {
+		t.Errorf("B's webhook after A's %s: %v, %d requests sent", method, g, len(rec.got)-sent)
 	}
 }
