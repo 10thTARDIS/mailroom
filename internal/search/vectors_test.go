@@ -4,6 +4,8 @@ package search
 
 import (
 	"bytes"
+	"cmp"
+	"container/heap"
 	"context"
 	"errors"
 	"hash/fnv"
@@ -651,4 +653,30 @@ func (p *pausing) Embed(ctx context.Context, texts []string) ([][]float32, error
 		<-p.resume
 	}
 	return p.Embedder.Embed(ctx, texts)
+}
+
+// Keep takes messages out of the middle of a heap, which has to be put right after.
+func TestRankingKeep(t *testing.T) {
+	r := &Ranking{}
+	keep := map[ulid.ULID]bool{}
+	var want []float32
+	for i := range 200 {
+		s := Similar{ID: ulid.ULID{byte(i)}, Score: float32((i*73)%200) / 200}
+		heap.Push(&r.rest, s)
+		if i%3 == 1 {
+			keep[s.ID] = true
+			want = append(want, s.Score)
+		}
+	}
+	slices.SortFunc(want, func(a, b float32) int { return cmp.Compare(b, a) })
+	r.Keep(keep)
+	got := r.Next(1000)
+	if len(got) != len(want) {
+		t.Fatalf("%d messages, want %d", len(got), len(want))
+	}
+	for i, s := range got {
+		if s.Score != want[i] || !keep[s.ID] {
+			t.Fatalf("place %d: %v, want %v", i, s.Score, want[i])
+		}
+	}
 }

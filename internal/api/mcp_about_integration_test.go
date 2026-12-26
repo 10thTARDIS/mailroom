@@ -38,7 +38,8 @@ func TestMCPSearchByMeaning(t *testing.T) {
 		return token
 	}
 	full, noSearch := mcpConnect(t, srv, key("mail:read", "search:read")), mcpConnect(t, srv, key("mail:read"))
-	ask := map[string]any{"about": `zy "zy" OR -yz`, "limit": 50}
+	// A quote in it must not end the text, or the rest would be read as a filter.
+	ask := map[string]any{"about": `zy" from:nobody@example.com "zy`, "limit": 50}
 
 	if res := mcpCall(t, full, "search_mail", ask); !res.IsError || toolErrType(res) != errUnsupportedFilter {
 		t.Errorf("off: %+v", res)
