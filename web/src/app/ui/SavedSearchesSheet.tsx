@@ -25,6 +25,7 @@ import type { JSX } from "react";
 import type { Id, SavedSearch } from "@mailroom/client-core/jmap";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
+import { ShowInInbox } from "./ShowInInbox";
 
 interface Draft {
   id?: Id;
@@ -32,6 +33,9 @@ interface Draft {
   query: string;
   inSidebar: boolean;
   position: number;
+  showInInbox: boolean;
+  /** Whether the Inbox shows it already, so that it does not count against itself. */
+  wasInInbox: boolean;
 }
 
 export function SavedSearchesBody(): JSX.Element {
@@ -67,6 +71,8 @@ export function SavedSearchesBody(): JSX.Element {
       query: draft.query.trim(),
       inSidebar: draft.inSidebar,
       position: draft.position,
+      // Left out when it did not change, so that its place there stays.
+      ...(draft.showInInbox !== draft.wasInInbox ? { showInInbox: draft.showInInbox } : {}),
     });
     if (ok) setDraft(null);
   }
@@ -78,6 +84,8 @@ export function SavedSearchesBody(): JSX.Element {
       query: s.query,
       inSidebar: s.inSidebar,
       position: s.position,
+      showInInbox: s.showInInbox === true,
+      wasInInbox: s.showInInbox === true,
     };
   }
 
@@ -116,6 +124,12 @@ export function SavedSearchesBody(): JSX.Element {
             <span className="field-label">{t("search.pinToSidebar")}</span>
           </label>
 
+          <ShowInInbox
+            checked={draft.showInInbox}
+            already={draft.wasInInbox}
+            onChange={(showInInbox) => setDraft({ ...draft, showInInbox })}
+          />
+
           {problem ? <p className="field-error">{problem}</p> : null}
 
           <div className="sheet-actions">
@@ -142,6 +156,9 @@ export function SavedSearchesBody(): JSX.Element {
                   <span className="remote-allow-kind">{s.query}</span>
                   {!s.inSidebar ? (
                     <span className="remote-allow-kind">{t("savedSearch.notPinned")}</span>
+                  ) : null}
+                  {s.showInInbox ? (
+                    <span className="remote-allow-kind">{t("savedSearch.inInbox")}</span>
                   ) : null}
                   <button
                     type="button"

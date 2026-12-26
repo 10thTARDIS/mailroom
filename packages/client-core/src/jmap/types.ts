@@ -3309,6 +3309,14 @@ export interface SavedSearch {
   inSidebar: boolean;
   /** Sidebar order; ties break by name server-side so the order is total. */
   position: number;
+  /** Shown as a block above the Inbox list (ADR-069). This and the two below are
+   * absent from a server older than 2.5, and leaving them out of an update leaves
+   * them as they are. */
+  showInInbox?: boolean;
+  /** Order among the blocks: a fraction, so that moving one writes one row. */
+  inboxPosition?: number;
+  /** Only its name is shown, and its search does not run. */
+  isInboxCollapsed?: boolean;
 }
 
 export interface RemoteAllow {

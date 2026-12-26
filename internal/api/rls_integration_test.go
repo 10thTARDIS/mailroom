@@ -1305,6 +1305,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			"update": map[string]any{
 				b.SavedID.String(): map[string]any{
 					"name": rlsSentinel, "query": rlsSentinel, "inSidebar": false,
+					"showInInbox": true, "inboxPosition": 7, "isInboxCollapsed": true,
 				},
 			},
 			"destroy": []string{b.SavedID.String()},
@@ -1315,6 +1316,11 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		assertSetRefused(t, "SavedSearch/set", res, b.SavedID.String())
 		assertRowExists(t, h, "saved_searches", b.SavedID)
 		assertRowUnchanged(t, h, "saved_searches", "query", b.SavedID)
+		var shown, folded bool
+		if err := h.super.QueryRow(context.Background(), `SELECT in_inbox, inbox_collapsed FROM app.saved_searches WHERE id = $1`,
+			b.SavedID.String()).Scan(&shown, &folded); err != nil || shown || folded {
+			t.Errorf("A changed how B's Inbox shows it: shown %v, folded %v, %v", shown, folded, err)
+		}
 	},
 
 	// #219. A read must show A their OWN five tabs and nothing of B's. Note the

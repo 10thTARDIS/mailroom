@@ -137,6 +137,8 @@ export const en = {
   "search.save": "Save this search",
   "search.saveAs": "Save as",
   "search.pinToSidebar": "Show in the sidebar",
+  "search.showInInbox": "Show above the Inbox list",
+  "search.showInInbox.full": "The Inbox already shows {max} searches. Take one out first.",
   "search.saved": "Saved {name}.",
   // The search box, #724: the options form, the sort toggle, and the bound.
   "search.options": "Search options",
@@ -185,10 +187,11 @@ export const en = {
   "savedSearch.manage": "Saved searches",
   "savedSearch.none": "You have not saved a search yet.",
   "savedSearch.explain":
-    "A saved search runs the same query you typed. Show one in the sidebar and it behaves like a folder that fills itself.",
+    "A saved search runs the same query you typed. Show one in the sidebar and it behaves like a folder that fills itself. Show one above the Inbox list and you see its newest messages there.",
   "savedSearch.query": "Query",
   "savedSearch.deleteConfirm": "Delete the saved search {name}?",
   "savedSearch.notPinned": "not in the sidebar",
+  "savedSearch.inInbox": "in the Inbox",
   "savedSearch.nameRequired": "Give it a name so you can find it in the sidebar.",
   "savedSearch.queryRequired": "It needs a query to run.",
 
@@ -3212,6 +3215,20 @@ export const en = {
   // this app has no ICU library on purpose (see the file header), and a
   // catalog that pretends one form fits every language is worse than one that
   // is honestly two keys.
+  // Saved searches above the Inbox list (ADR-069).
+  "inboxBlock.open": "Show all results of the search {query}",
+  "inboxBlock.fold": "Messages of {name}",
+  "inboxBlock.earlier": "Move {name} earlier",
+  "inboxBlock.later": "Move {name} later",
+  "inboxBlock.remove": "Take {name} out of the Inbox",
+  "inboxBlock.moved": "{name} is now number {n} of {total}.",
+  "inboxBlock.removed": "{name} is out of the Inbox. It is still in your saved searches.",
+  "inboxBlock.count.one": "1 message",
+  "inboxBlock.count.other": "{count} messages",
+  "inboxBlock.countAtLeast": "at least {count} messages",
+  "inboxBlock.loading": "Searching…",
+  "inboxBlock.empty": "No messages match right now.",
+  "inboxBlock.error": "This search could not run: {reason}",
   "desk.pane": "Inbox",
   "desk.header.inbox": "Inbox",
   "desk.header.allAccounts": "all accounts",

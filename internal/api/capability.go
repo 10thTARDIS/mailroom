@@ -3,6 +3,7 @@
 package api
 
 import (
+	"mailroom/internal/store"
 	"net/http"
 	"slices"
 )
@@ -42,7 +43,7 @@ func capabilityObjects() map[string]any {
 		capComposeSnippets: map[string]any{},
 		capUnsubscribe:     map[string]any{},
 		capSenderAuth:      map[string]any{},
-		capSavedSearches:   map[string]any{},
+		capSavedSearches:   map[string]any{"maxInInbox": store.MaxInboxSearches},
 		capCategoryTabs:    categoryTabsCapability(),
 		capAttachmentScan:  map[string]any{},
 		capSearch:          searchCapability(),
@@ -155,6 +156,9 @@ var capabilityRevision = map[string]int{
 	capSenderAuth: 2,
 	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.2.0).
 	capUnsubscribe: 2,
+	// 2: SavedSearch.showInInbox, inboxPosition and isInboxCollapsed, and maxInInbox
+	// (2.5.0).
+	capSavedSearches: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability

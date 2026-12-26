@@ -10,6 +10,13 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Saved searches in the Inbox
+
+- **See several searches at once, above your Inbox list.** When you save a search, check **Show above the Inbox list**. The **All** tab then starts with a box for it: its name, how many messages it finds and the three newest conversations. You can have five.
+- **Arrange them as you like.** Move, fold or remove a box with its buttons, or drag it by its heading. All your devices show the same order. On a phone each box takes one line until you open it.
+- **Nothing is taken out of your Inbox.** A message in a box is also in its area, and the counts of your areas stay the same.
+- **Saved searches now stay in step between devices** without a reload, in the sidebar too.
+
 ### Fixes
 
 - **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).

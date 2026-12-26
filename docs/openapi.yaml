@@ -732,10 +732,12 @@ components:
         urn:mailroom:savedsearches:
           type: object
           description: |
-            Named queries and the sidebar's smart folders (matrix §7). No
-            capability properties. One SavedSearch object doubles as both — a
+            Named queries and the sidebar's smart folders (matrix §7), and
+            the blocks above the Inbox list (ADR-069), at most `maxInInbox`.
+            One SavedSearch object doubles as both — a
             saved search and a smart folder are the same row plus a pinned
-            flag (`{id, name, query, inSidebar, position}`) — and
+            flag (`{id, name, query, inSidebar, position}`, and for the Inbox
+            `{showInInbox, inboxPosition, isInboxCollapsed}`) — and
             SavedSearch/get, /changes, /set. No /query: a saved search RUNS by
             putting its `query` verbatim into an Email/query filter, exactly
             the path typed text already takes, so there is deliberately no

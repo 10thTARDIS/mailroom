@@ -46,6 +46,7 @@ import type { Suggestion } from "@mailroom/client-core/mail";
 import { clearSearchHistory, loadSearchHistory } from "../searchHistory";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
+import { ShowInInbox } from "./ShowInInbox";
 import { SearchOptions } from "./SearchOptions";
 
 /**
@@ -113,6 +114,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
   const [saving, setSaving] = useState(false);
   const [saveName, setSaveName] = useState("");
   const [pinned, setPinned] = useState(true);
+  const [inInbox, setInInbox] = useState(false);
 
   const save = async (): Promise<void> => {
     const name = saveName.trim();
@@ -125,6 +127,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
       query: value.trim(),
       inSidebar: pinned,
       position: 0,
+      ...(inInbox ? { showInInbox: true } : {}),
     });
     if (ok) {
       setSaving(false);
@@ -364,6 +367,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
           onClick={() => {
             setOptionsOpen(false);
             setSaveName(suggestSearchName(value));
+            setInInbox(false);
             setSaving(true);
           }}
         >
@@ -439,6 +443,7 @@ export function SearchBox({ value, onChange, onSubmit, onLive, onClear, inputRef
             />
             <span>{t("search.pinToSidebar")}</span>
           </label>
+          <ShowInInbox checked={inInbox} onChange={setInInbox} />
           <button type="submit" className="button button-primary" disabled={saveName.trim() === ""}>
             {t("action.save")}
           </button>
