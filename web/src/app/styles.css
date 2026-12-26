@@ -2100,6 +2100,44 @@ li.ProseMirror-selectednode::after {
    so a loud control would be loud on most of the inbox. */
 .unsubscribe-panel { margin: 8px 0 0; }
 
+/* AI help (ADR-068). An answer sits in a sunken box of its own, so it is never
+   taken for the message, which stays on the page under it. */
+.ask { margin: 8px 0; }
+.ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ask-model { font-size: 0.8571rem; color: var(--fg-muted); overflow-wrap: anywhere; }
+.ask-status { margin: 4px 0 0; }
+.ask-status:empty { display: none; }
+.ask-answer {
+  margin: 8px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+}
+.ask-answer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ask-answer-head h2 { font-size: 1.0714rem; font-weight: 600; margin: 0; }
+.ask-answer p { margin: 8px 0 0; }
+.ask-answer .ask-note { font-size: 0.8571rem; color: var(--fg-muted); }
+.ask-points { margin: 8px 0 0; padding-inline-start: 20px; }
+.ask-points li { margin: 0 0 8px; }
+.ask-text { overflow-wrap: anywhere; }
+.ask-translation { margin: 8px 0 0; white-space: pre-wrap; }
+.ask-change del { color: var(--error-fg); }
+.ask-change ins { font-weight: 600; margin-inline-start: 4px; }
+.ask-points .ask-row, .ask-points .button { margin-top: 4px; }
+.ask-parts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.ask-part {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-start: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.ask-part:not(:has(button)) { padding: 4px 12px; }
+.ask-day { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 8px 0; }
+
 /* The invitation card (#725). A raised inset like the priority panel, with an
    accent edge — a meeting is a scheduled event, the same reading .thread-snoozed
    gives the accent. A cancelled card keeps its shape and loses the accent: the

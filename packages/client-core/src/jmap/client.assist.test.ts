@@ -37,4 +37,34 @@ describe("AI help", () => {
     expect(sent[0]!.using).toContain(CAP_ASSIST);
     expect(sent[0]!.methodCalls[0]).toEqual(["Assist/turnOn", { accountId: "u", name: "Example AI", host: "api.example.com", model: "large" }, "h"]);
   });
+  it("says why a question was not answered, and lets a person stop one", async () => {
+    let reply: (init: RequestInit) => Promise<Response> = async () => Response.error();
+    const client = new JmapClient({
+      fetch: async (_url, init) =>
+        init?.method === "POST"
+          ? reply(init)
+          : Response.json({ capabilities: { [CAP_ASSIST]: { providers: [THERE] } }, accounts: { u: {} }, primaryAccounts: {}, apiUrl: "/jmap", username: "", state: "0" }),
+    });
+    await client.connect();
+    const ask = (signal?: AbortSignal) => client.aiAsk("Assist/translate", { emailId: "m1", language: "en" }, signal);
+    const refuse = (type: string) => async () => Response.json({ methodResponses: [["error", { type }, "q"]], sessionState: "0" });
+
+    for (const [type, why] of [
+      ["assistOff", "off"], ["assistAskAgain", "askAgain"], ["assistBusy", "busy"], ["assistNothingToRead", "nothingToRead"],
+      ["overQuota", "overLimit"], ["requestTooLarge", "tooLong"], ["assistFailed", "failed"], ["somethingNew", "failed"],
+    ] as const) {
+      reply = refuse(type);
+      expect(await ask(), type).toEqual({ ok: false, why });
+    }
+    reply = async () => { throw new TypeError("no network"); };
+    expect(await ask()).toEqual({ ok: false, why: "failed" });
+
+    const stop = new AbortController();
+    reply = async (init) => {
+      stop.abort();
+      init.signal!.throwIfAborted();
+      return Response.error();
+    };
+    await expect(ask(stop.signal)).rejects.toThrow();
+  });
 });

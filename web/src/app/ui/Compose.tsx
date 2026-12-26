@@ -70,6 +70,7 @@ import type {
   Identity,
 } from "@mailroom/client-core/jmap";
 import { CAP_PGP } from "@mailroom/client-core/jmap";
+import { isInJunk } from "@mailroom/client-core/mail";
 import { formatWake } from "@mailroom/client-core/mail";
 import { markdownToHtml } from "@mailroom/client-core/mail";
 import { automaticSignatureBody } from "@mailroom/client-core/mail";
@@ -78,6 +79,7 @@ import { htmlToRender, plainBody } from "./bodyChoice";
 import { HtmlBody } from "./ThreadPane";
 import { ImportKeyDialog } from "./ImportKeyDialog";
 import { SendLaterMenu } from "./SendLaterMenu";
+import { ComposeAsks } from "./assist/ComposeAsks";
 import { SnippetPicker } from "./SnippetPicker";
 import { RichEditor } from "./editor/LazyRichEditor";
 import { MAX_PREVIEW_BYTES, createPreviewStore, isPreviewableType } from "./editor/previewStore";
@@ -1567,6 +1569,20 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     currentSignature.current = next;
   };
 
+  /** A template or a suggested reply goes in at the top, above any signature and
+   * quote already there, and never deletes what is present — compose has no undo, so
+   * nothing here may destroy text. It writes to whichever body the editor is showing,
+   * or the insert would land in the mode the user is not looking at. */
+  const insertAtTop = (html: string, text: string): void => {
+    markTouched();
+    if (richMode) {
+      setHtmlBody((cur) => `${html}${cur}`);
+      setEditorGeneration((g) => g + 1);
+    } else {
+      setBody((cur) => `${text}${cur}`);
+    }
+  };
+
   // -- send -------------------------------------------------------------------
 
   /** The original cannot be sent exactly as it arrived: switch THIS draft to a
@@ -2018,6 +2034,24 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
           )}
         </div>
 
+        <ComposeAsks
+          replyTo={(intent.kind === "reply" || intent.kind === "replyAll") && parent && !isInJunk(state, parent.id) ? parent.id : null}
+          secret={encrypting || encryptedParent}
+          draft={{
+            body: richMode ? htmlBody : body,
+            rich: richMode,
+            signature: (richMode ? currentSignature.current?.html : currentSignature.current?.text) ?? null,
+          }}
+          onReply={(text) => insertAtTop(textToHtml(text), text)}
+          onBody={(next) => {
+            markTouched();
+            if (richMode) {
+              setHtmlBody(next);
+              setEditorGeneration((g) => g + 1);
+            } else setBody(next);
+          }}
+        />
+
         {/* THE ORIGINAL (ADR-051 section 8): read-only, below the editor, rendered by
             the reader's own sandboxed frame with remote content blocked as there.
             The server builds it into the message from the original's own bytes;
@@ -2246,19 +2280,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
                 applyPickedSignature(s);
                 return;
               }
-              // A TEMPLATE goes in at the top, above any signature and quote
-              // already there, and never deletes what is present — compose has no
-              // undo, so nothing here may destroy text. It writes to whichever body
-              // the editor is showing, or the insert would land in the mode the
-              // user is not looking at.
-              if (richMode) {
-                const add = s.bodyHtml || textToHtml(s.bodyText);
-                setHtmlBody((cur) => `${add}${cur}`);
-                setEditorGeneration((g) => g + 1);
-              } else {
-                const add = s.bodyText || htmlToText(s.bodyHtml);
-                setBody((cur) => `${add}${cur}`);
-              }
+              insertAtTop(s.bodyHtml || textToHtml(s.bodyText), s.bodyText || htmlToText(s.bodyHtml));
             }}
           />
         </div>
