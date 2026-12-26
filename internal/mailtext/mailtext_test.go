@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package mailtext
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestClean(t *testing.T) {
+	hostile := "Pay\u202Eexe.txt\u202C now\u200B\u200C\u200D\u2060\uFEFF\u00AD\u2066x\u2069\x00\x07\x1b[31m\r\nline2\tok\u2028end\U000E0041\u3164\uFE0F\u034F\U000E0100\u115F\uFFA0\u17B4\u180B"
+	got := Clean(hostile)
+	want := "Payexe.txt nowx[31m\nline2\tok\nend"
+	if got != want {
+		t.Fatalf("Clean = %q, want %q", got, want)
+	}
+	for _, r := range got {
+		if isBidiControl(r) || (r < 0x20 && r != '\n' && r != '\t') {
+			t.Fatalf("Clean left %U", r)
+		}
+	}
+	if Clean("plain café, 日本語 ✓") != "plain café, 日本語 ✓" {
+		t.Fatal("Clean changed ordinary text")
+	}
+}
+
+func TestFromHTML(t *testing.T) {
+	in := `<html><head><title>T</title><style>.x{color:red}</style></head><body>
+	<p>Hello <b>there</b>,</p><div>second   line</div><ul><li>one</li><li>two</li></ul>
+	<blockquote>quoted text</blockquote><script>alert(1)</script>a<br>b</body></html>`
+	got := FromHTML(in)
+	want := "Hello there,\n\nsecond line\n\n- one\n- two\n\nquoted text\na\nb"
+	if got != want {
+		t.Fatalf("FromHTML:\n got %q\nwant %q", got, want)
+	}
+}
+
+// Text a person cannot see is dropped with its whole subtree (#853 review),
+// and the visible text beside it survives (the positive control: a converter
+// that dropped everything would pass the first half).
+func TestFromHTMLDropsHiddenText(t *testing.T) {
+	hidden := []string{
+		`<div hidden>H1</div>`,
+		`<span aria-hidden="TRUE">H2</span>`,
+		`<div style="DISPLAY : none !important">H3 <b>nested</b></div>`,
+		`<p style="visibility:hidden">H4</p>`,
+		`<p style="color:red; opacity: 0">H5</p>`,
+		`<p style="opacity:0.0">H6</p>`,
+		`<p style="opacity:.0">H7</p>`,
+		`<span style="font-size:0px">H8</span>`,
+		`<span style="font-size: 0em">H9</span>`,
+		`<span style="font-size:0%">H10</span>`,
+		`<span style="font-size:0">H11</span>`,
+		`<div style="max-height:0;overflow:hidden">H12</div>`,
+		`<div style="width: 0px; overflow: hidden">H13</div>`,
+		`<span style="color:transparent">H14</span>`,
+		`<span style="color: rgba(0, 0, 0, 0)">H15</span>`,
+		`<span style="visibility:collapse">H16</span>`,
+		`<span style="font-size:1px">H17</span>`,
+		`<span style="font: 1px/1 Arial">H18</span>`,
+		`<div style="position:absolute; left:-9999px">H19</div>`,
+		`<div style="text-indent: -5000px">H20</div>`,
+		`<span style="color:#FFF">H21</span>`,
+		`<font color="white">H22</font>`,
+		`<table><tr><td bgcolor="#000000"><span style="color:black">H23</span></td></tr></table>`,
+		`<div style="background:#fafafa"><p style="color: rgb(250, 250, 250)">H24</p></div>`,
+	}
+	in := "<p>Visible start.</p>" + strings.Join(hidden, "") +
+		`<p style="opacity:0.5;font-size:10px;max-height:0">Faint but shown.</p>` +
+		`<div style="background-color:navy"><p style="color:white">White on navy.</p></div>` +
+		`<div style="background-color:navy"><p style="color:white;background:rgba(255,255,255,0)">On navy too.</p></div>` +
+		`<div style="background:url(x.png)"><p style="color:white">White on a picture.</p></div>` +
+		`<div style="background:#fff"><p style="color:white"><span style="color:black">Black again.</span></p></div>` +
+		`<p style="margin-left:-10px;text-indent:-8px;font-size:0.9em">A hanging indent.</p><p>Visible end.</p>`
+	got := FromHTML(in)
+	if regexp.MustCompile(`H[0-9]+`).MatchString(got) {
+		t.Errorf("hidden text leaked: %q", got)
+	}
+	if want := "Visible start.\n\nFaint but shown.\n\nWhite on navy.\n\nOn navy too.\n\nWhite on a picture.\n\nBlack again.\n\nA hanging indent.\n\nVisible end."; got != want {
+		t.Fatalf("FromHTML = %q, want %q", got, want)
+	}
+}
+
+func TestCap(t *testing.T) {
+	s := strings.Repeat("é", 10) // 20 bytes
+	got, cut := Cap(s, 5)
+	if !cut || got != "éé" {
+		t.Fatalf("Cap = %q, %v", got, cut)
+	}
+	if got, cut := Cap("abc", 5); cut || got != "abc" {
+		t.Fatalf("Cap short = %q, %v", got, cut)
+	}
+}
+
+// White text is a hidden message only when the page is white. A style block can give it
+// another background, which this package can't work out, so the text is kept.
+func TestWhiteTextWithAStyleBlock(t *testing.T) {
+	const p = `<p class="b" style="color:white">Sale</p>`
+	if got := FromHTML(p); got != "" {
+		t.Errorf("white on a white page: %q", got)
+	}
+	if got := FromHTML(`<style>.b{background:navy}</style>` + p); got != "Sale" {
+		t.Errorf("with a style block: %q", got)
+	}
+}

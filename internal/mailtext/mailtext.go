@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package mcp
+// Package mailtext turns a message into text for a language model: what a person would
+// see, without what is hidden from them. The AI tools (internal/mcp) and AI help
+// (internal/assist) share it.
+package mailtext
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,11 +21,11 @@ import (
 //
 // Everything a tool returns — a sender's name, a subject, a body, an
 // attachment name, a label, a contact's notes, an approval summary — passes
-// through cleanValue before it leaves this package. Mail is third-party text,
+// through Clean before it leaves the server. Mail is third-party text,
 // and a model reads code points a person never sees: a bidi override can make
 // "invoice.exe" read as "exe.eciovni", and a zero-width character can split a
 // word a filter or a reviewer was looking for, or hide text between visible
-// letters. cleanText removes:
+// letters. Clean removes:
 //
 //   - C0/C1 control characters, except \n and \t (line breaks are normalized
 //     to \n, and U+2028/U+2029 become \n);
@@ -38,8 +42,8 @@ import (
 // not have. The store's version is unexported and single-line, so it is
 // restated here rather than imported; the predicates are the same.
 
-// cleanText is s with the characters above removed.
-func cleanText(s string) string {
+// Clean is s with the characters above removed.
+func Clean(s string) string {
 	if s == "" {
 		return s
 	}
@@ -72,31 +76,10 @@ func isIgnorable(r rune) bool {
 }
 
 // isBidiControl reports the explicit directional formatting characters
-// (store.isBidiControl's set). They are Cf, so cleanText's Cf rule already
+// (store.isBidiControl's set). They are Cf, so Clean's Cf rule already
 // removes them; naming them keeps the intent readable and the set testable.
 func isBidiControl(r rune) bool {
 	return (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069) || r == 0x200E || r == 0x200F || r == 0x061C
-}
-
-// cleanValue cleans every string in a decoded JSON value, map keys included,
-// so no field of any tool's output can carry the characters cleanText removes.
-func cleanValue(v any) any {
-	switch t := v.(type) {
-	case string:
-		return cleanText(t)
-	case []any:
-		for i := range t {
-			t[i] = cleanValue(t[i])
-		}
-		return t
-	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, val := range t {
-			out[cleanText(k)] = cleanValue(val)
-		}
-		return out
-	}
-	return v
 }
 
 var (
@@ -104,7 +87,7 @@ var (
 	spaceRuns  = regexp.MustCompile(`[ \t\r\n\f\v\x{00A0}]+`)
 )
 
-// htmlText is the readable text of an HTML body: the visible text with block
+// FromHTML is the readable text of an HTML body: the visible text with block
 // boundaries as line breaks, list items marked, and the subtrees a browser
 // never renders as text (script, style, head, title, noscript) dropped
 // entirely. Quoted replies are KEPT: this is "read the message", and the quote
@@ -115,7 +98,7 @@ var (
 // neither fits: ingest's htmlToText (unexported) makes a one-line preview, and
 // nudge.HTMLText drops the quoted reply on purpose (it is looking for the new
 // questions in a message). This one keeps both the lines and the quote.
-func htmlText(s string) string {
+func FromHTML(s string) string {
 	if strings.TrimSpace(s) == "" {
 		return ""
 	}
@@ -124,12 +107,14 @@ func htmlText(s string) string {
 		return s
 	}
 	var b strings.Builder
-	var walk func(n *html.Node)
-	walk = func(n *html.Node) {
+	var walk func(n *html.Node, c colors)
+	walk = func(n *html.Node, c colors) {
 		if n.Type == html.ElementNode {
-			if hiddenElement(n) {
+			style := declarations(n)
+			if hiddenElement(n, style) {
 				return
 			}
+			c = c.under(n, style)
 			switch n.DataAtom {
 			case atom.Script, atom.Style, atom.Head, atom.Title, atom.Noscript, atom.Template:
 				return
@@ -146,20 +131,25 @@ func htmlText(s string) string {
 				}
 			}
 		}
-		if n.Type == html.TextNode {
+		if n.Type == html.TextNode && !c.same() {
 			// Source whitespace (indentation, wrapped lines) is not layout:
 			// every run of it is one space; runs across nodes are collapsed
 			// below.
 			b.WriteString(spaceRuns.ReplaceAllString(n.Data, " "))
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+		for child := n.FirstChild; child != nil; child = child.NextSibling {
+			walk(child, c)
 		}
 		if n.Type == html.ElementNode && isBlock(n.DataAtom) {
 			b.WriteByte('\n')
 		}
 	}
-	walk(doc)
+	// The page is white, unless a style block could say otherwise.
+	page := colors{text: "#000000", back: "#ffffff"}
+	if strings.Contains(strings.ToLower(s), "<style") {
+		page.back = ""
+	}
+	walk(doc, page)
 	lines := strings.Split(b.String(), "\n")
 	for i, l := range lines {
 		lines[i] = strings.TrimSpace(spaceRuns.ReplaceAllString(l, " "))
@@ -179,14 +169,14 @@ func htmlText(s string) string {
 //   - inline display:none, visibility:hidden|collapse, opacity:0, font-size:0
 //     (any unit), color:transparent (or an rgba/hsla color with alpha 0);
 //   - a zero height, max-height, width or max-width together with
-//     overflow:hidden.
+//     overflow:hidden;
+//   - a font under 3px, or a position or indent that puts it off the page;
+//   - text in the color of what is behind it (colors, below).
 //
-// What it cannot see (ADR-044 §5): rules in a <style> block or a class, text
-// colored like its background, text positioned off-screen, and a font too
-// small to read but not zero. Those stay a residual risk, bounded by scopes,
-// approvals and soft deletes.
-func hiddenElement(n *html.Node) bool {
-	var style string
+// What it cannot see (ADR-044 §5): rules in a <style> block or a class, and a color
+// that is only nearly the background's. Those stay a residual risk, bounded by scopes,
+// approvals and soft deletes, and for AI help by ADR-068 section 4.
+func hiddenElement(n *html.Node, decl map[string]string) bool {
 	for _, a := range n.Attr {
 		switch strings.ToLower(a.Key) {
 		case "hidden":
@@ -195,27 +185,15 @@ func hiddenElement(n *html.Node) bool {
 			if strings.EqualFold(strings.TrimSpace(a.Val), "true") {
 				return true
 			}
-		case "style":
-			style = a.Val
 		}
-	}
-	if style == "" {
-		return false
-	}
-	decl := map[string]string{}
-	for _, d := range strings.Split(strings.ToLower(style), ";") {
-		prop, val, ok := strings.Cut(d, ":")
-		if !ok {
-			continue
-		}
-		val = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(val), "!important"))
-		decl[strings.TrimSpace(prop)] = strings.Join(strings.Fields(val), " ")
 	}
 	switch {
 	case decl["display"] == "none",
 		decl["visibility"] == "hidden", decl["visibility"] == "collapse",
 		isZero(decl["opacity"]), isZero(decl["font-size"]),
-		transparentColor(decl["color"]):
+		transparentColor(decl["color"]),
+		tinyFont(decl["font-size"]), tinyFont(fontSize.FindString(decl["font"])),
+		offPage(decl["left"]), offPage(decl["top"]), offPage(decl["text-indent"]), offPage(decl["margin-left"]), offPage(decl["margin-top"]):
 		return true
 	}
 	if decl["overflow"] == "hidden" || decl["overflow-y"] == "hidden" || decl["overflow-x"] == "hidden" {
@@ -227,6 +205,114 @@ func hiddenElement(n *html.Node) bool {
 	}
 	return false
 }
+
+// declarations is an element's style attribute, in lower case.
+func declarations(n *html.Node) map[string]string {
+	decl := map[string]string{}
+	for _, a := range n.Attr {
+		if !strings.EqualFold(a.Key, "style") {
+			continue
+		}
+		for _, d := range strings.Split(strings.ToLower(a.Val), ";") {
+			prop, val, ok := strings.Cut(d, ":")
+			if !ok {
+				continue
+			}
+			val = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(val), "!important"))
+			decl[strings.TrimSpace(prop)] = strings.Join(strings.Fields(val), " ")
+		}
+	}
+	return decl
+}
+
+// colors is the color of text and of what is behind it, as #rrggbb. "" is one that
+// can't be told, such as a picture, and then text counts as visible.
+type colors struct{ text, back string }
+
+func (c colors) same() bool { return c.back != "" && c.text == c.back }
+
+// under is c inside an element.
+func (c colors) under(n *html.Node, decl map[string]string) colors {
+	text, back := decl["color"], ""
+	for _, p := range []string{"background-color", "background"} {
+		if v := decl[p]; v != "" && v != "none" && v != "inherit" && !transparentColor(v) {
+			back = v
+			break
+		}
+	}
+	for _, a := range n.Attr {
+		switch strings.ToLower(a.Key) {
+		case "bgcolor":
+			if back == "" {
+				back = a.Val
+			}
+		case "background": // a picture
+			back = "url"
+		case "color":
+			if text == "" && n.DataAtom == atom.Font {
+				text = a.Val
+			}
+		}
+	}
+	if text != "" && text != "inherit" {
+		c.text = hexColor(text)
+	}
+	if back != "" {
+		c.back = hexColor(back)
+	}
+	return c
+}
+
+var (
+	rgbColor = regexp.MustCompile(`^rgba?\( ?(\d+)[ ,]+(\d+)[ ,]+(\d+)`)
+	fontSize = regexp.MustCompile(`(?:^| )[\d.]+(?:px|pt)`)
+	namedHex = map[string]string{"white": "#ffffff", "snow": "#fffafa", "ivory": "#fffff0", "whitesmoke": "#f5f5f5", "black": "#000000"}
+)
+
+// hexColor is a color as #rrggbb, or "" for one it doesn't know.
+func hexColor(v string) string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if h, ok := namedHex[v]; ok {
+		return h
+	}
+	if m := rgbColor.FindStringSubmatch(v); m != nil {
+		out := "#"
+		for _, d := range m[1:] {
+			n, err := strconv.Atoi(d)
+			if err != nil || n > 255 {
+				return ""
+			}
+			out += fmt.Sprintf("%02x", n)
+		}
+		return out
+	}
+	if h, ok := strings.CutPrefix(v, "#"); ok && strings.Trim(h, "0123456789abcdef") == "" {
+		switch len(h) {
+		case 3:
+			return "#" + strings.Repeat(h[:1], 2) + strings.Repeat(h[1:2], 2) + strings.Repeat(h[2:], 2)
+		case 6:
+			return "#" + h
+		}
+	}
+	return ""
+}
+
+// pixels reads a length in px or pt.
+func pixels(v string) (float64, bool) {
+	v = strings.TrimSpace(v)
+	n, ok := strings.CutSuffix(v, "px")
+	if !ok {
+		if n, ok = strings.CutSuffix(v, "pt"); !ok {
+			return 0, false
+		}
+	}
+	f, err := strconv.ParseFloat(strings.TrimSpace(n), 64)
+	return f, err == nil
+}
+
+func tinyFont(v string) bool { f, ok := pixels(v); return ok && f < 3 }
+
+func offPage(v string) bool { f, ok := pixels(v); return ok && f <= -500 }
 
 // isZero reports a CSS length or number whose value is zero, whatever its
 // unit: "0", "0.0", ".0", "0px", "0em", "0%".
@@ -273,9 +359,9 @@ func isBlock(a atom.Atom) bool {
 	return false
 }
 
-// capUTF8 cuts s to at most n bytes without splitting a character, and says
+// Cap cuts s to at most n bytes without splitting a character, and says
 // whether it cut.
-func capUTF8(s string, n int) (string, bool) {
+func Cap(s string, n int) (string, bool) {
 	if len(s) <= n {
 		return s, false
 	}
