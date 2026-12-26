@@ -213,6 +213,8 @@ var crossUserProbedMethods = map[string]bool{
 	// First-party app devices (ADR-061): an app's own device row, never another
 	// user's.
 	"AppDevice/get": true,
+	// An app's own notifications: never another user's registration.
+	"AppDevice/setPush": true,
 
 	// Agent access (#49): another user's keys, their audit and their approval
 	// queue.

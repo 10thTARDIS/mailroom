@@ -18,6 +18,7 @@ Apple has no such way. Only the holder of the app's key can send to an iPhone ap
 ### 1. Android: the Web Push that exists
 
 - The app registers through UnifiedPush. With a distributor on the phone, it uses the one the user chose. Without one, and with Google's services, it uses Google's. Without either, the app says that it can only check for mail from time to time, and does that.
+- Tried with a real ntfy server (2.39): it accepts Mailroom's requests, VAPID header included, and hands on the encrypted bytes unchanged. The distributor's server needs an `https` address on the internet: one on a private network is refused, as for every endpoint.
 - The server gets an https endpoint and two keys, exactly as from a browser, and sends with the same code and the same VAPID key. No relay, no new credential and no setting for the operator.
 - The rules for a browser's endpoint hold: https only, public addresses only, through `internal/egress`.
 - **To prove first (#294):** a message from Mailroom's sender arrives through ntfy, and through Google's service, on a phone with and without Google.
@@ -36,8 +37,8 @@ Apple has no such way. Only the holder of the app's key can send to an iPhone ap
 
 ### 3. The same on every channel
 
-- **A registration belongs to a device** (ADR-061). It is made by a method only a device can call, listed with the device, and deleted when the device signs out or is revoked.
-- **Which mail notifies** is decided once, in `internal/notify`: modes, quiet hours, VIPs, muted conversations and bundles. A channel only delivers.
+- **A registration belongs to a device** (ADR-061). It is made by a method only a device can call, listed with the device, and deleted when the device signs out or is revoked. The method is `AppDevice/setPush`. It stores a row in the table browsers already use, bound to the device's session, so sign-out needs nothing new. A device has one registration. One whose sign-in has lapsed gets nothing.
+- **Which mail notifies**, and what else does, is decided once, in `internal/notify`: modes, quiet hours, VIPs, muted conversations and bundles. A channel only delivers.
 - **What it says** follows ADR-073: a count, or sender and subject where the user turned that on for this device. It is encrypted on every channel, so a distributor that somebody else runs sees neither.
 - **Security alerts** arrive during quiet hours, as in the browser (ADR-042 section 6).
 - **Archive and Reply** use the device's own token, for the two calls ADR-073 names. While the phone is locked, Archive works and Reply asks to unlock.

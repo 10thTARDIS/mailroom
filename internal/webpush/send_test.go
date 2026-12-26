@@ -132,3 +132,28 @@ func TestSendRejectsBadSubscriptionKeys(t *testing.T) {
 		t.Error("Send issued an HTTP request despite a bad subscription key")
 	}
 }
+
+func TestCheckKeys(t *testing.T) {
+	priv, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := base64.RawURLEncoding.EncodeToString(priv.PublicKey().Bytes())
+	secret := base64.RawURLEncoding.EncodeToString(make([]byte, 16))
+	if err := CheckKeys(pub, secret); err != nil {
+		t.Errorf("good keys: %v", err)
+	}
+	offCurve := append([]byte{4}, make([]byte, 64)...)
+	for name, k := range map[string][2]string{
+		"empty":            {"", secret},
+		"not base64":       {"!!", secret},
+		"not on the curve": {base64.RawURLEncoding.EncodeToString(offCurve), secret},
+		"no secret":        {pub, ""},
+		"a short secret":   {pub, base64.RawURLEncoding.EncodeToString(make([]byte, 15))},
+		"a long secret":    {pub, base64.RawURLEncoding.EncodeToString(make([]byte, 17))},
+	} {
+		if CheckKeys(k[0], k[1]) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

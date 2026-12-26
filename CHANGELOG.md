@@ -30,10 +30,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Ready for the phone apps:** with app sign-in on, the server now says so to anyone who asks, and an app can find it from an email address after one redirect on the website of your mail domain. The authentication page of the administrator documentation shows the line to add. The apps themselves are not out yet.
 - **For whoever publishes an iPhone app:** `mailroom-relay` passes notifications from servers to iPhones, because Apple accepts them only from the publisher. It can't read them and keeps no log of them. It has an image of its own, and nobody who runs a Mailroom server needs it.
-- **For people who build apps with the client package:** `findServer` goes from what a person typed to a checked server.
+- **For people who build apps with the client package:** `findServer` goes from what a person typed to a checked server. `setDevicePush` registers the phone an app runs on for notifications. The registration ends when that device is signed out.
 
 ### Fixes
 
+- **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.
 - **An open search finds mail that has just arrived.** A new message could be missing from the results until some other mail came or changed. The page now looks again a few seconds later.
 - **For people who build apps with the client package:** it now refuses an answer that came through a redirect to another server, which some app runtimes follow although they are told not to. It also accepts `getRandomValues` where `randomUUID` is missing.
 - **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
