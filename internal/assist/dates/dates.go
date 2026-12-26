@@ -81,6 +81,15 @@ func init() {
 	}
 }
 
+// Named is the weekday a word names, one of them or all ("Sundays"), in lower case.
+func Named(word string) (time.Weekday, bool) {
+	d, ok := weekdays[word]
+	if !ok {
+		d, ok = weekdays[strings.TrimSuffix(word, "s")]
+	}
+	return d, ok
+}
+
 // Numbers are the small numbers written as words.
 var Numbers = map[string]int{}
 

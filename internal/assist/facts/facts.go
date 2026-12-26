@@ -111,6 +111,9 @@ func read(sources []Source) known {
 			if n, ok := dates.Numbers[w]; ok {
 				k.numbers[itoa(n)] = true
 			}
+			if d, ok := dates.Named(w); ok { // "closed on Sundays" names no date
+				k.weekdays[d] = true
+			}
 		}
 	}
 	return k

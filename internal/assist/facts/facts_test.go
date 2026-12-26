@@ -10,7 +10,7 @@ import (
 
 var source = []Source{
 	{Sent: time.Date(2026, 3, 2, 9, 30, 0, 0, time.UTC), Text: "Ann Reyes\nBoiler\nThe repair costs 1,240.50 euros. Can you do Friday at 3pm? Otherwise tomorrow."},
-	{Sent: time.Date(2026, 3, 9, 8, 0, 0, 0, time.UTC), Text: "Bo Lind\nRe: Boiler\nNext Friday then. Ring O’Brien’s office, two keys, version 2.4.1. Pay by 1 April, half (50 %) now."},
+	{Sent: time.Date(2026, 3, 9, 8, 0, 0, 0, time.UTC), Text: "Bo Lind\nRe: Boiler\nNext Friday then. Ring O’Brien’s office, two keys, version 2.4.1. Pay by 1 April, half (50 %) now. Closed on Sundays."},
 }
 
 func TestFigures(t *testing.T) {
@@ -27,6 +27,7 @@ func TestFigures(t *testing.T) {
 		"Pay by April 1, 2026.":                     "",
 		"Pay by April 2.":                           "date April 2",
 		"On Wednesday.":                             "", // 1 April is one
+		"Is it open on a Sunday?":                   "",
 		"On Saturday.":                              "date Saturday",
 		"Bring 2 keys.":                             "",
 		"Bring 3 keys.":                             "number 3",
