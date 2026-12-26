@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -71,6 +72,10 @@ type AIProvider struct {
 	// temperature. Some companies' newer models refuse a request without this; many
 	// other servers know only the older name.
 	MaxCompletionTokens bool `json:"max_completion_tokens"`
+	// Extra is added to each request, for settings that only some servers have. Only
+	// the names in aiExtras: anything else could give the model a tool, or send more
+	// than people agreed to.
+	Extra map[string]json.RawMessage `json:"extra"`
 
 	// APIKey is what APIKeyFile holds.
 	APIKey Secret `json:"-"`
@@ -126,6 +131,9 @@ func ParseAIProviders(data []byte) ([]AIProvider, error) {
 	return doc.Providers, nil
 }
 
+// aiExtras are ways to make a model think less or more, and to steady its answers.
+var aiExtras = []string{"chat_template_kwargs", "min_p", "reasoning", "reasoning_effort", "seed", "temperature", "think", "thinking", "top_k", "top_p", "verbosity"}
+
 func plainLine(s string, max int) bool {
 	return s != "" && len(s) <= max && strings.IndexFunc(s, unicode.IsControl) < 0
 }
@@ -174,6 +182,12 @@ func (p *AIProvider) complete() error {
 	}
 	if p.MaxAnswerTokens > p.ContextTokens/2 {
 		return fmt.Errorf("max_answer_tokens must be at most half of context_tokens (%d)", p.ContextTokens)
+	}
+
+	for k := range p.Extra {
+		if !slices.Contains(aiExtras, k) {
+			return fmt.Errorf("extra can't set %q; it can set %s", k, strings.Join(aiExtras, ", "))
+		}
 	}
 
 	if p.APIKeyFile != "" {

@@ -115,6 +115,9 @@ func (o *openAI) Ask(ctx context.Context, p Prompt, onText func(string)) (Answer
 	} else {
 		ask["max_tokens"], ask["temperature"] = p.MaxTokens, 0
 	}
+	for k, v := range o.conf.Extra {
+		ask[k] = v
+	}
 	body, err := json.Marshal(ask)
 	if err != nil {
 		return a, fmt.Errorf("%w: %w", ErrProvider, err)
@@ -206,6 +209,10 @@ func readStream(lines *bufio.Scanner, a *Answer, onText func(string)) error {
 	}
 	if err := lines.Err(); err != nil {
 		return fmt.Errorf("%w: %w", ErrProvider, err)
+	}
+	if finished && strings.TrimSpace(text.String()) == "" {
+		// Usually a model that thinks first and used up its answer on that.
+		return fmt.Errorf("%w: its answer was empty (cut short: %t)", ErrProvider, a.Cut)
 	}
 	if !finished {
 		return fmt.Errorf("%w: its answer ended early", ErrProvider)

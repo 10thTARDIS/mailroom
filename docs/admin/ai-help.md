@@ -93,6 +93,14 @@ startup and says what is wrong.
 | `max_answer_tokens` | 1024 | The longest answer. At most half of `context_tokens`. |
 | `timeout_seconds` | 120 | How long one answer may take, up to 900. |
 | `max_completion_tokens` | `false` | `true` for a company's newer models that refuse a request with `max_tokens`. |
+| `extra` | none | Settings only some servers have, added to each request. Allowed: `chat_template_kwargs`, `min_p`, `reasoning`, `reasoning_effort`, `seed`, `temperature`, `think`, `thinking`, `top_k`, `top_p` and `verbosity`. |
+
+**A model that thinks first** spends its answer on that. If `ai-help-report --ask` says the answer was
+empty, turn thinking off or raise `max_answer_tokens`. With llama.cpp and vLLM, for many models:
+
+```json
+"extra": { "chat_template_kwargs": { "enable_thinking": false } }
+```
 
 ### What `local` means
 

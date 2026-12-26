@@ -4,7 +4,9 @@ package assist
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -47,10 +49,14 @@ func TestAskSendsTheKeyAndTheNewerName(t *testing.T) {
 	m := assisttest.New(t)
 	p := m.Local(t, "Here")
 	p.APIKey, p.MaxCompletionTokens = "k", true
+	p.Extra = map[string]json.RawMessage{"chat_template_kwargs": json.RawMessage(`{"enable_thinking": false}`)}
 	if _, err := newOpenAI(p).Ask(context.Background(), Prompt{MaxTokens: 50}, nil); err != nil {
 		t.Fatal(err)
 	}
 	r := m.Requests()[0]
+	if fmt.Sprint(r.Body["chat_template_kwargs"]) != "map[enable_thinking:false]" {
+		t.Errorf("extra settings: %v", r.Body)
+	}
 	_, old := r.Body["max_tokens"]
 	_, temp := r.Body["temperature"]
 	if r.Authorization != "Bearer k" || r.Body["max_completion_tokens"] != 50.0 || old || temp {
@@ -71,6 +77,7 @@ func TestAskFailures(t *testing.T) {
 	}
 	for name, setup := range map[string]func(*assisttest.Model){
 		"ended early":      func(m *assisttest.Model) { m.Finish = "-" },
+		"empty":            func(m *assisttest.Model) { m.Chunks = []string{"\n"}; m.Finish = "length" },
 		"filtered":         func(m *assisttest.Model) { m.Finish = "content_filter" },
 		"asked for a tool": func(m *assisttest.Model) { m.Finish = "tool_calls" },
 		"refused":          func(m *assisttest.Model) { m.Handler = say("application/json", 400, secret) },

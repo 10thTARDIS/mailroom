@@ -47,6 +47,7 @@ func TestAIProvidersRefused(t *testing.T) {
 		"unknown setting":     {one(`"url": "https://api.example.com", "externl": true`), "unknown field"},
 		"missing key file":    {one(`"url": "https://api.example.com", "api_key_file": "/nonexistent"`), "api_key_file"},
 		"answer over half":    {one(`"url": "https://api.example.com", "context_tokens": 2048, "max_answer_tokens": 1500`), "at most half"},
+		"a tool in extra":     {one(`"url": "https://api.example.com", "extra": {"tools": []}`), "can't set \"tools\""},
 		"no model":            {`{"providers": [{"name": "A", "url": "https://api.example.com"}]}`, "model must be"},
 		"same name twice": {`{"providers": [{"name": "A", "url": "https://a.example.com", "model": "m"},
 			{"name": "a", "url": "https://b.example.com", "model": "m"}]}`, "two providers"},
