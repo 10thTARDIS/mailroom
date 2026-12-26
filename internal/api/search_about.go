@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/oklog/ulid/v2"
+	"golang.org/x/sync/errgroup"
 
 	"mailroom/internal/search"
 	"mailroom/internal/store"
@@ -27,6 +28,9 @@ type aboutSearch struct {
 	// maxListed: then ok is false.
 	among func(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]bool, error)
 	list  func(ctx context.Context) (ids []ulid.ULID, ok bool, _ error)
+	// states are those of them that the database answers for byMean instead, because
+	// it is faster (search.SplitStates); nil for none.
+	states search.Node
 }
 
 // How the closest messages are held against the other clauses. On a 2013 server the
@@ -34,6 +38,7 @@ type aboutSearch struct {
 // faster depends on how much mail a clause matches, and the first batch shows that.
 const (
 	firstBatch     = 150
+	maxNear        = 200  // of the messages with nearly the words, which come after a hundred others
 	maxListed      = 1000 // by the index
 	maxStoreListed = 5000 // by the database, which is faster
 	// Below this share of messages that pass, the matches are listed.
@@ -49,32 +54,43 @@ func findAbout(ctx context.Context, svc *search.Service, userID ulid.ULID, p sea
 	out := &aboutSearch{}
 	q := p.index
 	q.Root = search.And{Nodes: []search.Node{p.index.Root, search.AboutWords(p.about)}}
-	var capped bool
-	var mErr *MethodError
-	q.Fuzzy = false
-	if out.exact, capped, mErr = runIndex(ctx, svc, userID, q, limit); mErr != nil {
-		return nil, mErr
-	}
-	out.capped = out.capped || capped
-	if !capped { // else there is no room after them
-		q.Fuzzy = true
-		if out.near, capped, mErr = runIndex(ctx, svc, userID, q, limit); mErr != nil {
+	strict, loose := q, q
+	strict.Fuzzy, loose.Fuzzy = false, true
+	// None of them needs what another finds, so they run at the same time.
+	var g errgroup.Group
+	var strictErr, looseErr, meanErr *MethodError
+	g.Go(func() error {
+		out.exact, out.capped, strictErr = runIndex(ctx, svc, userID, strict, limit)
+		return nil
+	})
+	g.Go(func() error {
+		out.near, _, looseErr = runIndex(ctx, svc, userID, loose, maxNear)
+		return nil
+	})
+	g.Go(func() error {
+		var err error
+		if out.byMean, err = svc.RankByMeaning(ctx, userID, p.about); errors.Is(err, search.ErrNoVectors) {
+			meanErr = &MethodError{Type: errServerUnavailable, Description: "search by meaning is not ready yet: this mailbox is still being prepared for it"}
+		} else if err != nil {
+			meanErr = &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		return nil
+	})
+	_ = g.Wait()
+	for _, mErr := range []*MethodError{meanErr, strictErr, looseErr} {
+		if mErr != nil {
 			return nil, mErr
 		}
-		out.capped = out.capped || capped
 	}
-	var err error
-	if out.byMean, err = svc.RankByMeaning(ctx, userID, p.about); errors.Is(err, search.ErrNoVectors) {
-		return nil, &MethodError{Type: errServerUnavailable, Description: "search by meaning is not ready yet: this mailbox is still being prepared for it"}
-	} else if err != nil {
-		return nil, &MethodError{Type: errServerFail, Description: err.Error()}
-	}
-	if _, all := p.index.Root.(search.All); !all {
+
+	rest := p.index
+	rest.Root, out.states = search.SplitStates(p.index.Root)
+	if _, all := rest.Root.(search.All); !all {
 		out.among = func(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]bool, error) {
-			return svc.Among(ctx, userID, p.index, ids)
+			return svc.Among(ctx, userID, rest, ids)
 		}
 		out.list = func(ctx context.Context) ([]ulid.ULID, bool, error) {
-			q := p.index
+			q := rest
 			q.Limit = maxListed + 1
 			res, err := svc.Run(ctx, userID, q)
 			if err != nil || len(res.Hits) > maxListed {
@@ -123,6 +139,16 @@ func (s *aboutSearch) candidates(ctx context.Context, tx *store.UserTx, q store.
 	check := q
 	check.SortByRank, check.SortKeys, check.CollapseThreads = false, nil, false
 	check.Position, check.LimitSet = 0, true
+	if s.states != nil {
+		p, err := storePredicate(ctx, tx, s.states)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		if check.Search != nil {
+			p = store.SearchPredicate{Op: store.SearchAnd, Kids: []store.SearchPredicate{*check.Search, p}}
+		}
+		check.Search = &p
+	}
 	byMeaning = map[ulid.ULID]bool{}
 	var asked, inIndex, inStore int // of the closest: all, those that pass the index, and then the database
 	listed, listedStore := s.list == nil, false

@@ -83,6 +83,15 @@ var byRank = []map[string]any{{"property": "relevance"}}
 // less (a filter that comes after the list was cut).
 func TestAboutKeepsEveryFilter(t *testing.T) {
 	x := newOpsFixture(t)
+	for name, set := range map[string]string{
+		"inX1":  "is_answered = true, is_flagged = true",
+		"plain": "is_draft = true, is_seen = true",
+		"inX2":  "received_at = '2001-01-01T00:00:00Z'",
+		"inX3":  "received_at = '2001-01-01T23:59:59.9Z', has_attachments = true",
+		"inY":   "received_at = '2001-01-02T00:00:00Z', is_seen = true",
+	} {
+		mustExecAPI(t, x.h, `UPDATE app.messages SET `+set+` WHERE id = $1`, x.ids[name].String())
+	}
 	x.withMeaning(t)
 	day := time.Now().UTC().Format("2006-01-02")
 	some := 0
@@ -93,9 +102,9 @@ func TestAboutKeepsEveryFilter(t *testing.T) {
 		"filename:pdf", "attachment:budget", "has:attachment", "has:pdf",
 		"label:Work", "label:Nowhere", "area:Work", "area:Nowhere", `area:"Side Projects"`,
 		"account:Nowhere", "list:billing.lists.shop.example", "keyword:nothing",
-		"is:unread", "is:read", "is:starred", "is:snoozed", "is:pinned", "is:muted", "is:important",
+		"is:unread", "is:read", "is:starred", "is:answered", "is:draft", "-is:unread", "-has:attachment", "(is:starred OR has:attachment)", "(is:unread OR on:2001-01-01) before:" + day, "after:" + day + " is:pinned", "is:snoozed", "is:pinned", "is:muted", "is:important",
 		"is:trashed", "in:trash", "is:junk", "in:junk", "in:anywhere",
-		"after:" + day, "since:" + day, "before:2001-01-01", "until:2001-01-01", "on:" + day, "date:" + day[:7], "newer_than:2d", "older_than:2d",
+		"after:" + day, "since:" + day, "before:2001-01-01", "on:" + day, "on:2001-01-01", "after:2001-01-02", "before:2001-01-02", "until:2001-01-01", "date:2001", "date:" + day[:7], "newer_than:2d", "older_than:2d",
 		"larger:1mb", "smaller:1mb",
 		"-is:snoozed", "-from:friend@example.com", "-area:Work invoice", "(is:pinned OR subject:x2) -is:snoozed", "(area:Work OR is:muted)",
 	} {

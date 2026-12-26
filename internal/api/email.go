@@ -1372,10 +1372,10 @@ func (a *API) emailQueryWith(ctx context.Context, svc *search.Service, userID ul
 		IDs:                 ulidStrings(ids),
 		Limit:               serverLimit,
 	}
-	if found.capped || found.about != nil && found.about.capped {
-		res.SearchCapped = plan.searchLimit
-	} else if filled {
+	if filled {
 		res.SearchCapped = search.MaxByMeaning
+	} else if found.capped || found.about != nil && found.about.capped {
+		res.SearchCapped = plan.searchLimit
 	}
 	for _, id := range ids {
 		if byMeaning[id] {

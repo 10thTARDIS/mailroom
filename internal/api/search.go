@@ -470,6 +470,26 @@ func storePredicate(ctx context.Context, tx *store.UserTx, n search.Node) (store
 		return store.SearchPredicate{Op: store.SearchNone}, nil
 	case search.IDSet:
 		return store.SearchPredicate{Op: store.SearchIDs, IDs: v.IDs}, nil
+	case search.DateRange: // this and the next from search.SplitStates
+		days := v.Days()
+		return store.SearchPredicate{Op: store.SearchReceived, From: days.From, To: days.To}, nil
+	case search.Term:
+		if v.Field == search.FieldFlag {
+			switch v.Value {
+			case search.FlagRead:
+				return store.SearchPredicate{Op: store.SearchSeen}, nil
+			case search.FlagUnread:
+				return store.SearchPredicate{Op: store.SearchNot, Kids: []store.SearchPredicate{{Op: store.SearchSeen}}}, nil
+			case search.FlagStarred:
+				return store.SearchPredicate{Op: store.SearchFlagged}, nil
+			case search.FlagAnswered:
+				return store.SearchPredicate{Op: store.SearchAnswered}, nil
+			case search.FlagDraft:
+				return store.SearchPredicate{Op: store.SearchDraft}, nil
+			case search.FlagAttachment:
+				return store.SearchPredicate{Op: store.SearchHasAttachment}, nil
+			}
+		}
 	case search.StoreTerm:
 		switch v.Kind {
 		case search.StoreArea:

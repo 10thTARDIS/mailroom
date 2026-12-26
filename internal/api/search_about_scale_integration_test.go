@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -80,8 +81,11 @@ func TestAboutAtScale(t *testing.T) {
 		t.Fatalf("%+v, %v", st, err)
 	}
 	t.Logf("indexed %d messages, %d pieces, in %s", st.Documents, st.Pieces, time.Since(start).Round(time.Second))
+	var mu sync.Mutex
 	scans := map[search.TimingKind][]time.Duration{}
 	h.api.SetSearch(search.NewService(ix, search.NewStoreResolver(h.store), search.WithSearchTiming(func(k search.TimingKind, d time.Duration) {
+		mu.Lock()
+		defer mu.Unlock()
 		scans[k] = append(scans[k], d)
 	})))
 
@@ -91,7 +95,7 @@ func TestAboutAtScale(t *testing.T) {
 	}
 	var all []time.Duration
 	// The same words without about:, to see what of it is about:.
-	for _, q := range []string{"", " is:unread"} {
+	for _, q := range []string{"", " is:unread", " after:2020-01-01", " is:important"} {
 		var took []time.Duration
 		for i := range 40 {
 			start := time.Now()
