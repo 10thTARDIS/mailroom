@@ -1360,6 +1360,10 @@ export interface QueryResult {
    * value. `total` and `ids` then count only those, so `total` is a LOWER BOUND
    * on the matches, never the number of them. */
   searchCapped?: number;
+  /** Mailroom extension (urn:mailroom:search revision 3): true when the search index
+   * had not yet taken in the newest mail, so it may be missing here. Nothing tells the
+   * client when it has: ask again a little later. */
+  searchBehind?: boolean;
   /** Mailroom extension (urn:mailroom:search revision 2, ADR-067): those of `ids` that
    * an `about:` found only by meaning. They have no words to highlight. */
   foundByMeaning?: Id[];

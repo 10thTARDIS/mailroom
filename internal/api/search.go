@@ -334,6 +334,10 @@ type searchResult struct {
 	// candidates (or an IDSet) may be incomplete — reported to the client as
 	// searchCapped rather than passed off as the total.
 	capped bool
+	// asked is true when the index was asked anything. indexedTo is then the Email
+	// change state it had taken in before the first question.
+	asked     bool
+	indexedTo int64
 	// about is set for a search with `about:`; the candidates are then settled in the
 	// query's transaction (aboutSearch.candidates).
 	about *aboutSearch
@@ -347,15 +351,24 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 		return out, nil
 	}
 	p := f.plan(true)
+	if svc != nil {
+		// Read before the search, never after it: the index may take in more meanwhile,
+		// and the answer would then seem newer than it is.
+		var err error
+		if out.indexedTo, err = svc.IndexedTo(ctx, userID); err != nil {
+			return out, &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+	}
 	if p.store != nil {
-		resolved, capped, mErr := resolveIndexSets(ctx, svc, userID, p.store, p.index.Fuzzy, limit)
+		resolved, asked, capped, mErr := resolveIndexSets(ctx, svc, userID, p.store, p.index.Fuzzy, limit)
 		if mErr != nil {
 			return out, mErr
 		}
-		out.store, out.capped = resolved, capped
+		out.store, out.asked, out.capped = resolved, asked, capped
 	}
 	if p.about != "" {
 		var mErr *MethodError
+		out.asked = true
 		out.about, mErr = findAbout(ctx, svc, userID, p, limit)
 		return out, mErr
 	}
@@ -370,6 +383,7 @@ func searchCandidates(ctx context.Context, svc *search.Service, userID ulid.ULID
 			Description: "this server has no search backend; text filters are unavailable"}
 	}
 	var mErr *MethodError
+	out.asked = true
 	out.candidates, out.capped, mErr = runIndex(ctx, svc, userID, p.index, limit)
 	return out, mErr
 }
@@ -389,9 +403,8 @@ func runIndex(ctx context.Context, svc *search.Service, userID ulid.ULID, q sear
 }
 
 // resolveIndexSets runs each IndexSet of a store tree against the index and
-// replaces it with the IDSet of its hits.
-func resolveIndexSets(ctx context.Context, svc *search.Service, userID ulid.ULID, n search.Node, fuzzy bool, limit int) (search.Node, bool, *MethodError) {
-	capped := false
+// replaces it with the IDSet of its hits. asked is false when there was none.
+func resolveIndexSets(ctx context.Context, svc *search.Service, userID ulid.ULID, n search.Node, fuzzy bool, limit int) (_ search.Node, asked, capped bool, _ *MethodError) {
 	var walk func(n search.Node) (search.Node, *MethodError)
 	walk = func(n search.Node) (search.Node, *MethodError) {
 		switch v := n.(type) {
@@ -400,6 +413,7 @@ func resolveIndexSets(ctx context.Context, svc *search.Service, userID ulid.ULID
 				return nil, &MethodError{Type: errUnsupportedFilter,
 					Description: "this server has no search backend; text filters are unavailable"}
 			}
+			asked = true
 			q := search.Query{Root: v.Node, Fuzzy: fuzzy, Limit: limit}
 			res, err := svc.Run(ctx, userID, q)
 			if err != nil {
@@ -426,7 +440,7 @@ func resolveIndexSets(ctx context.Context, svc *search.Service, userID ulid.ULID
 		return n, nil
 	}
 	out, mErr := walk(n)
-	return out, capped, mErr
+	return out, asked, capped, mErr
 }
 
 func walkAll(ns []search.Node, walk func(search.Node) (search.Node, *MethodError)) ([]search.Node, *MethodError) {

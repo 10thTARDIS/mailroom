@@ -330,7 +330,7 @@ func TestSearchByMeaningIsAdvertised(t *testing.T) {
 				Operators []string `json:"operators"`
 				Revision  int      `json:"revision"`
 			}
-			if err := json.Unmarshal(c[capSearch], &v); err != nil || v.Revision != 2 || !slices.Contains(v.Operators, "from") {
+			if err := json.Unmarshal(c[capSearch], &v); err != nil || v.Revision != 3 || !slices.Contains(v.Operators, "from") {
 				t.Fatalf("search capability %s: %v", c[capSearch], err)
 			}
 			return v.Operators

@@ -3,12 +3,13 @@
 // Saved searches in the Inbox (ADR-069): the same search as typing it, one at a time,
 // after the Inbox, and no more often than their cost allows.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { JmapMethodError, JmapTransportError } from "./jmap/client";
 import type { Call, CallResult, JmapClient } from "./jmap/client";
 import type { Email, SavedSearch } from "./jmap/types";
 import {
+  BLOCK_BEHIND_MAX_MS,
   BLOCK_MIN_WAIT_MS,
   BLOCK_RETRY_MS,
   SearchBlockRunner,
@@ -16,7 +17,7 @@ import {
   positionsFor,
   searchBlockRows,
 } from "./searchBlocks";
-import type { WantedBlock } from "./searchBlocks";
+import type { BlockRun, WantedBlock } from "./searchBlocks";
 import { PUSH_TYPES, emptySyncCursor, pushTypesFor } from "./session";
 import { MailActions } from "./actions";
 import { MailStore } from "./store";
@@ -41,7 +42,7 @@ function email(id: string, threadId = `t-${id}`, day = 1): Email {
   } as unknown as Email;
 }
 
-type Answer = { ids?: string[]; total?: number; searchCapped?: number; error?: JmapMethodError };
+type Answer = { ids?: string[]; total?: number; searchCapped?: number; searchBehind?: boolean; error?: JmapMethodError };
 
 /** A server that answers a search by its text, in the order given. */
 function server(answers: Record<string, Answer>, mail: Email[] = []) {
@@ -65,7 +66,7 @@ function server(answers: Record<string, Answer>, mail: Email[] = []) {
             id: c.id,
             name: c.name,
             error: a.error ?? null,
-            value: a.error ? null : { ids, total: a.total ?? ids.length, queryState: "q1", position: 0, ...(a.searchCapped ? { searchCapped: a.searchCapped } : {}) },
+            value: a.error ? null : { ids, total: a.total ?? ids.length, queryState: "q1", position: 0, ...(a.searchCapped ? { searchCapped: a.searchCapped } : {}), ...(a.searchBehind ? { searchBehind: true } : {}) },
           } as unknown as CallResult);
         } else if (c.name === "Email/get") {
           const query = out.at(-1);
@@ -95,7 +96,7 @@ function engineOn(s: ReturnType<typeof server>) {
     setTimer: (fn) => timers.push(fn),
     clearTimer: () => {},
   });
-  return { store, engine };
+  return { store, engine, timers };
 }
 
 const settle = async (): Promise<void> => {
@@ -229,13 +230,13 @@ describe("when a block runs again", () => {
     const ran: string[] = [];
     let timer: { fn: () => void; ms: number } | null = null;
     let gate: Promise<void> | null = null;
-    let reached = true;
+    let how: BlockRun = "done";
     const r = new SearchBlockRunner({
       run: async (b) => {
         ran.push(b.id);
         if (gate) await gate;
         now += took.shift() ?? 0;
-        return reached;
+        return how;
       },
       inbox: () => inbox,
       setTimer: (fn, ms) => (timer = { fn, ms }),
@@ -254,7 +255,7 @@ describe("when a block runs again", () => {
       },
       hold: (g: Promise<void> | null) => (gate = g),
       inbox: (p: Promise<unknown> | null) => (inbox = p),
-      reached: (v: boolean) => (reached = v),
+      answers: (v: BlockRun) => (how = v),
     };
   }
   const block = (id: string, query = id): WantedBlock => ({ id, query });
@@ -345,12 +346,76 @@ describe("when a block runs again", () => {
     expect(h.ran).toEqual(["a"]);
   });
 
+  it("asks an index that stays behind less and less often, also when mail keeps coming", async () => {
+    const h = runner();
+    h.answers("behind");
+    h.r.show([block("a")]);
+    await settle();
+    const waits: Array<number | null> = [];
+    for (let i = 0; i < 9; i++) {
+      waits.push(h.timer());
+      h.r.mailChanged();
+      h.r.next();
+      h.fire();
+      await settle();
+    }
+    expect(waits.map((w) => (w ?? 0) / 1_000)).toEqual([5, 10, 20, 40, 80, 160, 300, 300, 300]);
+    expect(waits.at(-1)).toBe(BLOCK_BEHIND_MAX_MS);
+
+    // It has caught up: nothing more to do, and the next change starts from five seconds.
+    h.answers("done");
+    h.fire();
+    await settle();
+    expect(h.timer()).toBeNull();
+    h.answers("behind");
+    h.r.mailChanged();
+    h.r.next();
+    h.fire();
+    await settle();
+    expect(h.timer()).toBe(BLOCK_MIN_WAIT_MS);
+  });
+
+  it("keeps to ten times the cost of a slow search when the index is behind", async () => {
+    const h = runner([3_000, 3_000]);
+    h.answers("behind");
+    h.r.show([block("a")]);
+    await settle();
+    expect(h.timer()).toBe(30_000);
+    h.fire();
+    await settle();
+    expect(h.timer()).toBe(30_000);
+  });
+
   it("tries again later when the server was not reached", async () => {
     const h = runner();
-    h.reached(false);
+    h.answers("unreached");
     h.r.show([block("a")]);
     await settle();
     expect(h.timer()).toBe(BLOCK_RETRY_MS);
+  });
+});
+
+describe("when the search index is behind the mail", () => {
+  it("runs the block again without more mail, and shows what it then finds", async () => {
+    const answers: Record<string, Answer> = { zebrafinch: { searchBehind: true } };
+    const s = server(answers);
+    const { store, engine, timers } = engineOn(s);
+    engine.showSearchBlocks([{ id: "s1", query: "zebrafinch" }]);
+    await settle();
+    expect(store.getState().searchBlocks["s1"]?.ids).toEqual([]);
+
+    answers["zebrafinch"] = { ids: ["new"] };
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + BLOCK_MIN_WAIT_MS + 1_000);
+    try {
+      expect(timers).toHaveLength(1);
+      timers[0]?.();
+      await settle();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(store.getState().searchBlocks["s1"]?.ids).toEqual(["new"]);
+    expect(timers).toHaveLength(1);
   });
 });
 

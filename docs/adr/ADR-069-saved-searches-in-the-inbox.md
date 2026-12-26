@@ -54,6 +54,7 @@ A message in a block also stays in its area. The area counts keep their meaning,
 - **One at a time**, so blocks never compete with the Inbox or with each other for the database.
 - Only blocks that are on screen and open.
 - A block waits at least **ten times as long as its last run took**, and never less than 5 seconds, before it runs again. A cheap one stays current, and a costly one uses at most about a tenth of one database connection for each open client.
+- **The search index is a few seconds behind the change that starts a refresh**, so a block can run too early and find nothing. The server says so (`searchBehind` on `Email/query`), and the block then runs again after its wait. Each time it is still behind, the wait doubles, up to five minutes, so an index that is being rebuilt or has stopped is not asked over and over.
 - The user's own action on a message updates the block at once from what the client already has.
 
 ### 5. The same search as typing it
