@@ -6,7 +6,6 @@
 package mailtext
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -145,9 +144,9 @@ func FromHTML(s string) string {
 		}
 	}
 	// The page is white, unless a style block could say otherwise.
-	page := colors{text: "#000000", back: "#ffffff"}
+	page := colors{back: css{r: 255, g: 255, b: 255}}
 	if strings.Contains(strings.ToLower(s), "<style") {
-		page.back = ""
+		page.back = css{unknown: true}
 	}
 	walk(doc, page)
 	lines := strings.Split(b.String(), "\n")
@@ -171,10 +170,10 @@ func FromHTML(s string) string {
 //   - a zero height, max-height, width or max-width together with
 //     overflow:hidden;
 //   - a font under 3px, or a position or indent that puts it off the page;
-//   - text in the color of what is behind it (colors, below).
+//   - text in the color of what is behind it, or nearly so (colors, below).
 //
-// What it cannot see (ADR-044 §5): rules in a <style> block or a class, and a color
-// that is only nearly the background's. Those stay a residual risk, bounded by scopes,
+// What it cannot see (ADR-044 §5): rules in a <style> block or a class, text over a
+// picture, and text that something else covers. Those stay a residual risk, bounded by scopes,
 // approvals and soft deletes, and for AI help by ADR-068 section 4.
 func hiddenElement(n *html.Node, decl map[string]string) bool {
 	for _, a := range n.Attr {
@@ -206,95 +205,165 @@ func hiddenElement(n *html.Node, decl map[string]string) bool {
 	return false
 }
 
-// declarations is an element's style attribute, in lower case.
+var (
+	cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
+	important  = regexp.MustCompile(`\s*!\s*important\s*$`)
+	fontSize   = regexp.MustCompile(`(?:^| )[\d.]+(?:px|pt)`)
+)
+
+// declarations is an element's style attribute, in lower case, as a browser reads it:
+// the last value of a property counts, one marked important before any other, and a
+// value that means nothing for its property is skipped. A background is split into its
+// color and its picture.
 func declarations(n *html.Node) map[string]string {
-	decl := map[string]string{}
+	decl, fixed := map[string]string{}, map[string]bool{}
+	set := func(prop, val string, imp bool) {
+		if imp || !fixed[prop] {
+			decl[prop], fixed[prop] = val, imp
+		}
+	}
 	for _, a := range n.Attr {
 		if !strings.EqualFold(a.Key, "style") {
 			continue
 		}
-		for _, d := range strings.Split(strings.ToLower(a.Val), ";") {
+		for _, d := range strings.Split(cssComment.ReplaceAllString(strings.ToLower(a.Val), " "), ";") {
 			prop, val, ok := strings.Cut(d, ":")
 			if !ok {
 				continue
 			}
-			val = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(val), "!important"))
-			decl[strings.TrimSpace(prop)] = strings.Join(strings.Fields(val), " ")
+			prop = strings.TrimSpace(prop)
+			imp := important.MatchString(val)
+			val = strings.Join(strings.Fields(important.ReplaceAllString(val, "")), " ")
+			if prop == "background" {
+				color, picture := background(val)
+				set("background-color", color, imp)
+				set("background-image", picture, imp)
+				continue
+			}
+			if validFor(prop, val) {
+				set(prop, val, imp)
+			}
 		}
 	}
 	return decl
 }
 
-// colors is the color of text and of what is behind it, as #rrggbb. "" is one that
-// can't be told, such as a picture, and then text counts as visible.
-type colors struct{ text, back string }
+// background splits the shorthand.
+func background(v string) (color, picture string) {
+	color, picture = "transparent", "none"
+	if strings.Contains(v, "url(") || strings.Contains(v, "gradient(") || strings.Contains(v, "image-set(") {
+		picture = "picture"
+	}
+	depth, start := 0, 0
+	for i := 0; i <= len(v); i++ {
+		if i < len(v) {
+			switch v[i] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+			}
+		}
+		if i == len(v) || v[i] == ' ' && depth == 0 {
+			if _, ok := parseColor(v[start:i]); ok || v[start:i] == "currentcolor" {
+				color = v[start:i]
+			}
+			start = i + 1
+		}
+	}
+	return color, picture
+}
 
-func (c colors) same() bool { return c.back != "" && c.text == c.back }
+// validFor says whether a browser would accept val, for the properties read here.
+func validFor(prop, val string) bool {
+	switch val {
+	case "":
+		return false
+	case "inherit", "initial", "unset", "revert", "revert-layer":
+		return true
+	}
+	switch prop {
+	case "color", "background-color":
+		_, ok := parseColor(val)
+		return ok || val == "currentcolor"
+	case "display":
+		return displays[val]
+	case "visibility":
+		return val == "visible" || val == "hidden" || val == "collapse"
+	case "opacity":
+		return startsNumber(val)
+	case "font-size":
+		return startsNumber(val) || strings.HasSuffix(val, "small") || strings.HasSuffix(val, "large") ||
+			val == "medium" || val == "smaller" || val == "larger" || strings.Contains(val, "(")
+	case "height", "max-height", "width", "max-width", "left", "top", "text-indent", "margin-left", "margin-top":
+		return startsNumber(val) || val == "auto" || val == "none" || strings.Contains(val, "(") || strings.HasSuffix(val, "-content")
+	case "overflow", "overflow-x", "overflow-y":
+		first, _, _ := strings.Cut(val, " ")
+		return first == "visible" || first == "hidden" || first == "clip" || first == "scroll" || first == "auto"
+	}
+	return true
+}
+
+var displays = map[string]bool{
+	"none": true, "block": true, "inline": true, "inline-block": true, "flex": true, "inline-flex": true, "grid": true,
+	"inline-grid": true, "flow-root": true, "contents": true, "list-item": true, "table": true, "inline-table": true,
+	"table-row": true, "table-cell": true, "table-row-group": true, "table-header-group": true, "table-footer-group": true,
+	"table-column": true, "table-column-group": true, "table-caption": true, "run-in": true, "ruby": true, "ruby-base": true, "ruby-text": true,
+}
+
+func startsNumber(v string) bool { return v != "" && strings.ContainsRune("0123456789.+-", rune(v[0])) }
+
+// colors is the color of text and of what is behind it. Where one can't be told, such
+// as over a picture, text counts as visible.
+type colors struct{ text, back css }
+
+func (c colors) same() bool { return c.text.looksLike(c.back) }
 
 // under is c inside an element.
 func (c colors) under(n *html.Node, decl map[string]string) colors {
-	text, back := decl["color"], ""
-	for _, p := range []string{"background-color", "background"} {
-		if v := decl[p]; v != "" && v != "none" && v != "inherit" && !transparentColor(v) {
-			back = v
-			break
-		}
-	}
+	text, back, picture := decl["color"], decl["background-color"], decl["background-image"]
 	for _, a := range n.Attr {
 		switch strings.ToLower(a.Key) {
 		case "bgcolor":
 			if back == "" {
-				back = a.Val
+				back = legacyColor(a.Val)
 			}
-		case "background": // a picture
-			back = "url"
+		case "background":
+			if picture == "" {
+				picture = "picture"
+			}
 		case "color":
 			if text == "" && n.DataAtom == atom.Font {
-				text = a.Val
+				text = legacyColor(a.Val)
 			}
 		}
 	}
-	if text != "" && text != "inherit" {
-		c.text = hexColor(text)
+	switch text {
+	case "initial":
+		c.text = css{}
+	default:
+		if t, ok := parseColor(text); ok {
+			c.text = t
+		}
 	}
-	if back != "" {
-		c.back = hexColor(back)
+	if back == "currentcolor" {
+		c.back = c.text
+	} else if b, ok := parseColor(back); ok && !b.clear {
+		c.back = b
+	}
+	if picture != "" && picture != "none" && picture != "initial" {
+		c.back = css{unknown: true}
 	}
 	return c
 }
 
-var (
-	rgbColor = regexp.MustCompile(`^rgba?\( ?(\d+)[ ,]+(\d+)[ ,]+(\d+)`)
-	fontSize = regexp.MustCompile(`(?:^| )[\d.]+(?:px|pt)`)
-	namedHex = map[string]string{"white": "#ffffff", "snow": "#fffafa", "ivory": "#fffff0", "whitesmoke": "#f5f5f5", "black": "#000000"}
-)
-
-// hexColor is a color as #rrggbb, or "" for one it doesn't know.
-func hexColor(v string) string {
-	v = strings.ToLower(strings.TrimSpace(v))
-	if h, ok := namedHex[v]; ok {
-		return h
+// legacyColor is a color attribute: a browser takes "ffffff" there too.
+func legacyColor(v string) string {
+	v = strings.TrimSpace(v)
+	if _, ok := parseHex(v); ok {
+		return "#" + v
 	}
-	if m := rgbColor.FindStringSubmatch(v); m != nil {
-		out := "#"
-		for _, d := range m[1:] {
-			n, err := strconv.Atoi(d)
-			if err != nil || n > 255 {
-				return ""
-			}
-			out += fmt.Sprintf("%02x", n)
-		}
-		return out
-	}
-	if h, ok := strings.CutPrefix(v, "#"); ok && strings.Trim(h, "0123456789abcdef") == "" {
-		switch len(h) {
-		case 3:
-			return "#" + strings.Repeat(h[:1], 2) + strings.Repeat(h[1:2], 2) + strings.Repeat(h[2:], 2)
-		case 6:
-			return "#" + h
-		}
-	}
-	return ""
+	return v
 }
 
 // pixels reads a length in px or pt.
@@ -329,24 +398,8 @@ func isZero(v string) bool {
 	return err == nil && f == 0
 }
 
-// transparentColor reports color:transparent and an rgba()/hsla() (or
-// four-argument rgb()/hsl()) color whose alpha is zero.
-func transparentColor(v string) bool {
-	if v == "transparent" {
-		return true
-	}
-	open := strings.IndexByte(v, '(')
-	if open < 0 || !strings.HasSuffix(v, ")") {
-		return false
-	}
-	switch strings.TrimSpace(v[:open]) {
-	case "rgba", "hsla", "rgb", "hsl":
-	default:
-		return false
-	}
-	args := strings.FieldsFunc(v[open+1:len(v)-1], func(r rune) bool { return r == ',' || r == '/' || r == ' ' })
-	return len(args) == 4 && isZero(args[3])
-}
+// transparentColor reports a color nothing of which can be seen.
+func transparentColor(v string) bool { c, ok := parseColor(v); return ok && c.clear }
 
 func isBlock(a atom.Atom) bool {
 	switch a {

@@ -104,3 +104,31 @@ func TestWhiteTextWithAStyleBlock(t *testing.T) {
 		t.Errorf("with a style block: %q", got)
 	}
 }
+
+// Each of these is invisible on a white page, and each was once read as visible.
+func TestInvisibleColors(t *testing.T) {
+	for _, style := range []string{
+		"color:#ffff", "color:#ffffffff", "color:#fff0", "color:rgb(100% 100% 100%)", "color:rgb(255 255 255 / 1)",
+		"color:hsl(0, 0%, 100%)", "color:hsla(120,50%,50%,0)", "color:#fefefe", "color:snow",
+		"color:white;color:nonsense", "color:white!important;color:black", "color:/**/white",
+		"display:none;display:nonsense", "display:none ! important;display:block", "visibility:hidden;visibility:x",
+		"font-size:0;font-size:big", "background:navy;color:navy", "background:no-repeat navy;color:#000080",
+		"background-color:currentColor",
+	} {
+		if got := FromHTML(`<p>Seen.</p><p style="` + style + `">secret</p>`); got != "Seen." {
+			t.Errorf("%s: %q", style, got)
+		}
+	}
+	if got := FromHTML(`<table bgcolor="000080"><tr><td><font color="navy">secret</font>Seen.</td></tr></table>`); strings.Contains(got, "secret") {
+		t.Errorf("color attributes: %q", got)
+	}
+	for _, style := range []string{
+		"color:gray", "color:nonsense", "background:navy;color:white", "background:url(x) white;color:white",
+		"color:black!important;color:white", "display:none;display:block", "color:var(--x)", "color:hsl(0,0%,40%)",
+		"background-color:navy;background:none", "color:#fff;background:linear-gradient(red, blue)",
+	} {
+		if got := FromHTML(`<p style="` + style + `">seen</p>`); got != "seen" {
+			t.Errorf("%s: %q, want it read", style, got)
+		}
+	}
+}

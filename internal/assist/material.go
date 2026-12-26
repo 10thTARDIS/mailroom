@@ -86,51 +86,118 @@ func firstTokens(s string, maxTokens int64) string {
 }
 
 // line is a header value on one line.
-func line(s string) string { return strings.Join(strings.Fields(prepare(s)), " ") }
+func line(s string) string { return prepare(strings.Join(strings.Fields(mailtext.Clean(s)), " ")) }
 
 // markers are the tags around a message. Text that imitates them could end its message
 // early, and what follows would look like Mailroom's own words.
-var markers = regexp.MustCompile(`(?i)<(\s*/?\s*message)`)
+var markers = regexp.MustCompile(`(?i)<([\s\p{Z}/\\]*message)`)
 
-// prepare cleans text and reduces its web addresses.
+// prepare cleans text and reduces its web addresses. The tags come last, when nothing
+// is taken out of the text any more.
 func prepare(s string) string {
 	return strings.TrimSpace(markers.ReplaceAllString(hostsOnly(mailtext.Clean(s)), "($1"))
 }
 
-// Web addresses. A long one is often written as <https://…> and broken over lines; the
-// first pattern takes all of it. The last is an address without a scheme, which needs
-// something after its host: a host alone gives nothing away.
+// Web addresses. <https://…> goes with its brackets. The last pattern is an address
+// without a scheme, which needs something after its host: a host alone gives nothing
+// away. Its host is a name in any alphabet, a number, or one word with a port.
 var (
-	bracketed = regexp.MustCompile(`<\s*[A-Za-z][A-Za-z0-9+.-]*://[^<>]*>`)
-	schemed   = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s<>"]+`)
-	bare      = regexp.MustCompile(`\b(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?[/?#][^\s<>"]+`)
+	bracketed = regexp.MustCompile(`<\s*[A-Za-z][A-Za-z0-9+.-]*:/{1,3}[^<>]*>`)
+	schemed   = regexp.MustCompile(`(?i)(?:[a-z][a-z0-9+.-]*://|https?:/)[^\s<>"]+`)
+	bare      = regexp.MustCompile(`(?i)(?:[^\s<>"/@:]+:[^\s<>"/@]*@)?` +
+		`((?:[\p{L}\p{N}_-]+\.)+(?:xn--[a-z0-9-]+|\p{L}{2,})(?::\d+)?` +
+		`|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?|\[[0-9a-f:.]+\](?::\d+)?|\p{L}[\p{L}\p{N}-]*:\d{2,5})` +
+		`[/?#\\][^\s<>"]+`)
+	anyAddress = regexp.MustCompile(schemed.String() + `|` + bare.String())
 )
 
 // hostsOnly leaves the host of each web address. The rest is often a password: a link
 // that signs in, resets or unsubscribes (ADR-068 section 2).
 func hostsOnly(s string) string {
+	s = rejoin(s)
 	s = bracketed.ReplaceAllStringFunc(s, func(m string) string {
 		return hostOf(strings.Join(strings.Fields(strings.Trim(m, "<>")), ""))
 	})
 	s = schemed.ReplaceAllStringFunc(s, func(m string) string {
-		// Punctuation after an address belongs to the sentence.
-		addr := strings.TrimRightFunc(m, func(r rune) bool { return strings.ContainsRune(`.,;:!?)]'`, r) })
-		return hostOf(addr) + m[len(addr):]
+		addr, rest := sentenceEnd(m)
+		return hostOf(addr) + rest
 	})
 	return bare.ReplaceAllStringFunc(s, func(m string) string {
-		host := m[:strings.IndexAny(m, "/?#")]
-		last, _ := utf8.DecodeLastRuneInString(m)
-		if strings.ContainsRune(".,;:!?)", last) && !unicode.IsLetter(last) {
-			return host + string(last)
-		}
-		return host
+		_, rest := sentenceEnd(m)
+		return bare.FindStringSubmatch(m)[1] + rest
 	})
 }
 
-func hostOf(addr string) string {
-	u, err := url.Parse(addr)
-	if err != nil || u.Hostname() == "" {
-		return "[web address]"
+// sentenceEnd splits off the punctuation that belongs to the sentence an address is in.
+func sentenceEnd(m string) (addr, rest string) {
+	addr = strings.TrimRight(m, ".,;:!?)]'")
+	return addr, m[len(addr):]
+}
+
+// wrapped is the least length of a line that may have been broken to fit.
+const wrapped = 60
+
+// rejoin puts an address that was broken over lines back together, with the marks of a
+// quoted reply in between taken out. Otherwise the end of it would stay, and the end is
+// where the secret is.
+func rejoin(s string) string {
+	lines := strings.Split(s, "\n")
+	out := lines[:0:0]
+	for i, l := range lines {
+		if len(out) > 0 {
+			prev := strings.TrimRight(out[len(out)-1], " \t")
+			next := strings.TrimLeft(l, "> \t")
+			if n := continues(prev, next, i > 0 && utf8.RuneCountInString(lines[i-1]) >= wrapped); n > 0 {
+				out[len(out)-1] = prev + next[:n]
+				if rest := strings.TrimSpace(next[n:]); rest != "" {
+					out = append(out, rest)
+				}
+				continue
+			}
+		}
+		out = append(out, l)
 	}
-	return u.Hostname()
+	return strings.Join(out, "\n")
+}
+
+// plainWord is a word on its own line, such as "Thanks".
+var plainWord = regexp.MustCompile(`^\p{L}?\p{Ll}{0,14}[.,!:]?$`)
+
+// continues is how much of next belongs to the address prev ends with. full: the line
+// before next was long enough to have been broken.
+func continues(prev, next string, full bool) int {
+	last := prev[strings.LastIndexAny(prev, " \t")+1:]
+	where := anyAddress.FindStringIndex(last)
+	if where == nil || where[1] != len(last) {
+		return 0
+	}
+	n := strings.IndexAny(next, " \t<>\"")
+	if n < 0 {
+		n = len(next)
+	}
+	word := next[:n]
+	if n == 0 || strings.Contains(word, "://") {
+		return 0
+	}
+	if open := strings.LastIndexByte(prev, '<'); open > strings.LastIndexByte(prev, '>') {
+		return n // <https://… goes on until its bracket
+	}
+	letters := strings.ContainsFunc(word, unicode.IsLetter)
+	digits := strings.ContainsFunc(word, unicode.IsDigit)
+	switch {
+	case strings.ContainsAny(prev[len(prev)-1:], "=&?%_-"):
+		return n
+	case !full, plainWord.MatchString(word):
+		return 0
+	case n == len(next), strings.ContainsAny(word, "=&%/_?#"), letters && digits:
+		return n
+	}
+	return 0
+}
+
+func hostOf(addr string) string {
+	if u, err := url.Parse(addr); err == nil && u.Hostname() != "" {
+		return u.Hostname()
+	}
+	return "[web address]"
 }
