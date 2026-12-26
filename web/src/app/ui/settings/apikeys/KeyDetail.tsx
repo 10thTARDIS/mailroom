@@ -11,6 +11,7 @@
 //     the server's reason and time, and the most recent anomaly in the
 //     activity — before the person confirms.
 //   * REVOKE, with a confirmation that names the key. Permanent.
+//   * WEBHOOKS (Webhooks.tsx), where the server has them.
 //   * ACTIVITY, below (Activity.tsx).
 //
 // A revoked key is shown read-only, with its activity: the audit stays.
@@ -50,6 +51,7 @@ import {
 } from "./model";
 import { SetupGuide } from "./SetupGuide";
 import { Untrusted } from "./Untrusted";
+import { Webhooks } from "./Webhooks";
 
 export const ACTIVITY_LIMIT = 50;
 
@@ -74,6 +76,7 @@ export function KeyDetail({
   const cap = api.capability();
   const state = keyState(keyItem);
   const grant = isGrant(keyItem);
+  const hasWebhooks = !grant && state.kind !== "revoked" && api.webhooks.capability() !== null;
   const [activity, setActivity] = useState<ActivityReading>({ kind: "asking" });
   const [generation, setGeneration] = useState(0);
   const [dialog, setDialog] = useState<"revoke" | "suspend" | "reactivate" | null>(null);
@@ -221,6 +224,8 @@ export function KeyDetail({
         />
       ) : null}
 
+      {hasWebhooks ? <Webhooks keyItem={keyItem} api={api.webhooks} /> : null}
+
       <h4>{t("apiKeys.activity.heading")}</h4>
       <Activity reading={activity} cap={cap} limit={ACTIVITY_LIMIT} />
 
@@ -237,7 +242,7 @@ export function KeyDetail({
           paragraphs={
             grant
               ? [t("apiKeys.apps.revoke.what"), t("apiKeys.apps.revoke.permanent")]
-              : [t("apiKeys.revoke.what"), t("apiKeys.revoke.permanent")]
+              : [t("apiKeys.revoke.what"), ...(hasWebhooks ? [t("webhooks.revoke")] : []), t("apiKeys.revoke.permanent")]
           }
           confirmLabel={grant ? t("apiKeys.apps.revoke.submit") : t("apiKeys.revoke.submit")}
           busyLabel={t("apiKeys.revoke.busy")}

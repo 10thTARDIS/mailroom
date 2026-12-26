@@ -17,6 +17,14 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Nothing is taken out of your Inbox.** A message in a box is also in its area, and the counts of your areas stay the same.
 - **Saved searches now stay in step between devices** without a reload, in the sidebar too.
 
+### Webhooks
+
+- **Have Mailroom tell another program when mail arrives or changes**, instead of having the program ask again and again. In Settings, open an API key and press **Add webhook**: give it an address and choose what it is told. It starts when the program accepted a test.
+- **A webhook never says more than its key may read.** It sends message ids only, unless you choose to include the sender and subject. The text of a message is never sent.
+- **Every request is signed**, so the program can tell that it comes from Mailroom. The [webhook guide](docs/webhooks.md) has a receiver to copy.
+- **Nothing gets lost when the program is away for a while.** Mailroom tries again for about 3 days, then turns the webhook off and says so in Activity. The key's page lists the last requests and what became of them.
+- For the person who runs the server: webhooks go only to addresses on the internet. To allow a program on your own network, list its host and port in `MAILROOM_WEBHOOK_PRIVATE_HOSTS`. `MAILROOM_WEBHOOKS_DISABLED` turns webhooks off.
+
 ### Notifications
 
 - **See who wrote, and archive without opening Mailroom.** In Settings, under **Notifications**, check **Show who wrote and the subject**. This device then gets a notification for each message, with **Archive** and **Reply** on it. When more than three messages arrive together, you still get one notification that says how many.

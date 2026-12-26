@@ -3,6 +3,7 @@
 // Approval-request fixtures for the API keys tests (#49).
 
 import type { ApiKey, OAuthClient, PendingAction } from "@mailroom/client-core/jmap";
+import type { WebhooksApi } from "./api";
 
 // A HOSTILE request: the subject tries to close the summary's quotes and invent
 // clauses, carries a right-to-left override, and a fake "(+0 more)"; one
@@ -131,8 +132,20 @@ export const CLIENT: OAuthClient = {
   createdAt: "2026-10-27T08:00:00Z",
 };
 
+/** A server without webhooks. */
+export const NO_WEBHOOKS: WebhooksApi = {
+  capability: () => null,
+  list: async () => null,
+  create: async () => ({ ok: false, error: { type: "unused" } }),
+  update: async () => ({ ok: false, error: { type: "unused" } }),
+  remove: async () => ({ ok: false, error: { type: "unused" } }),
+  test: async () => ({ ok: false, error: { type: "unused" } }),
+  attempts: async () => null,
+};
+
 /** The app-related members of ApiKeysApi for a test that does not exercise them. */
 export const NO_APPS = {
+  webhooks: NO_WEBHOOKS,
   clients: async () => [] as OAuthClient[],
   createClient: async () => ({ ok: false as const, error: { type: "unused" } }),
   deleteClient: async () => ({ ok: true as const }),

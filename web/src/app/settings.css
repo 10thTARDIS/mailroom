@@ -1136,6 +1136,14 @@
   padding: 0;
   font-size: 0.9286rem;
 }
+/* A webhook's last requests, up to 50: scrolled in place, so five webhooks fit a page. */
+.webhook-attempts {
+  max-height: 11rem;
+  overflow-y: auto;
+}
+.webhook h5 {
+  margin: 8px 0 4px;
+}
 .apikey-event {
   padding: 3px 4px;
   border-bottom: 1px solid var(--border);

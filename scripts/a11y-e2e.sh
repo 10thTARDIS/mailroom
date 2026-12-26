@@ -1249,6 +1249,7 @@ APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -e MAILROOM_SYNC_INTERVAL=2s \
   -e MAILROOM_LINK_WARN_SIGNALS=userinfo \
   -e MAILROOM_SEARCH_BY_MEANING=1 \
+  -e MAILROOM_WEBHOOK_PRIVATE_HOSTS=hooks:8099 \
   -e MAILROOM_AI_PROVIDERS_FILE=/tmp/ai-providers.json \
   -e SSL_CERT_FILE=/tmp/dovecot.crt \
   -e MAILROOM_LOG_FORMAT=text \
@@ -2553,7 +2554,8 @@ echo "=== axe + the accessibility tree, in the pinned Chromium =================
 # server put the old value back. Held 1.5 s, that race is lost EVERY run, so a
 # step that stops waiting for its write goes red here rather than once a month
 # on main. Set 0 to measure without it.
-CHKC=$(docker create --network "$NET" --shm-size=1g \
+# --network-alias hooks: the check is also the receiver of the webhook it adds.
+CHKC=$(docker create --network "$NET" --network-alias hooks --shm-size=1g \
   -e NODE_PATH=/usr/src/app/node_modules \
   -e A11Y_CONTRAST_REPORT="${A11Y_CONTRAST_REPORT:-0}" \
   -e A11Y_PREFS_SET_DELAY_MS="${A11Y_PREFS_SET_DELAY_MS:-1500}" \

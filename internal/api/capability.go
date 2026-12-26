@@ -58,6 +58,8 @@ func capabilityObjects() map[string]any {
 		// Only on a server with a language model, and never for an API key: the
 		// session builder fills it in or takes it out (session.go).
 		capAssist: map[string]any{},
+		// Taken out by the session builder when webhooks are off.
+		capWebhooks: webhooksCapability(),
 		// Whether this server can sign outbound mail at all is INSTANCE state (is
 		// a crypto process wired?), not something the code knows, so the session
 		// builder overwrites this entry — in BOTH the top-level and the
@@ -113,7 +115,9 @@ var capabilityStability = map[string]string{
 	capLinkWarnings: "experimental",
 	// New in 2.4.0, and its features are still being built.
 	capAssist: "experimental",
-	capServer: "stable",
+	// New in 2.7.0.
+	capWebhooks: "experimental",
+	capServer:   "stable",
 }
 
 // capabilityRevision is each capability's additive revision (ADR-060 section
@@ -407,6 +411,10 @@ var methodCapabilities = map[string]string{
 	"Unsubscribe/send":  capUnsubscribe,
 
 	"Assist/get":          capAssist,
+	"Webhook/get":         capWebhooks,
+	"Webhook/set":         capWebhooks,
+	"Webhook/test":        capWebhooks,
+	"Webhook/getAttempts": capWebhooks,
 	"Assist/turnOn":       capAssist,
 	"Assist/turnOff":      capAssist,
 	"Assist/summarize":    capAssist,
@@ -513,6 +521,11 @@ func (a *API) validateUsing(using []string) *requestError {
 	if a.assist == nil && slices.Contains(using, capAssist) {
 		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
 			"this server does not support the capability "+capAssist)
+		return &e
+	}
+	if a.webhooks == nil && slices.Contains(using, capWebhooks) {
+		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
+			"this server does not support the capability "+capWebhooks)
 		return &e
 	}
 	return nil

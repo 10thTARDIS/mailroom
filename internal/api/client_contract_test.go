@@ -149,6 +149,13 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		assist[urn] = true
 	}
 
+	// Webhook/* (ADR-076) rides a wider set the same way (MAILROOM_USING + CAP_WEBHOOKS),
+	// behind hasCapability: a server can have webhooks turned off.
+	webhooks := map[string]bool{capWebhooks: true}
+	for urn := range using {
+		webhooks[urn] = true
+	}
+
 	client := readWebSource(t, webClientTS)
 	seen := map[string]bool{}
 	for _, m := range reMethod.FindAllStringSubmatch(client, -1) {
@@ -184,6 +191,9 @@ func TestWebClientDeclaresCapabilitiesForEveryMethodItCalls(t *testing.T) {
 		}
 		if strings.HasPrefix(name, "Assist/") {
 			declared = assist
+		}
+		if strings.HasPrefix(name, "Webhook/") {
+			declared = webhooks
 		}
 
 		urn, known := methodCapabilities[name]

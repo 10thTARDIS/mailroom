@@ -102,6 +102,7 @@ import (
 	imapsync "mailroom/internal/sync"
 	"mailroom/internal/syncrunner"
 	"mailroom/internal/unsubscribe"
+	"mailroom/internal/webhook"
 	"mailroom/internal/webpush"
 	"mailroom/internal/wkd"
 	"mailroom/internal/writeback"
@@ -974,6 +975,9 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// Address books on other servers (#339, ADR-066).
 	opts = append(opts, api.WithAddressBooks(&addressbook.Connector{
 		Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}))
+	if !cfg.WebhooksDisabled {
+		opts = append(opts, api.WithWebhooks(webhook.Sealer{Keys: keys}, webhook.NewSender(cfg.WebhookPrivateHosts)))
+	}
 	// Connect by signing in at the provider (#52, ADR-046): the two methods,
 	// the oauthProviders capability field, and Forget on account deletion.
 	// Left unwired (not a typed nil) when no provider is configured.
@@ -2338,6 +2342,13 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
 		books.NewRunner(st, logger).Run(ctx, userID)
 	})
+	// WEBHOOKS (#372, ADR-076) — returns on context cancellation. One dispatcher for all
+	// users: it holds the limit on open requests. A user with none costs one small read
+	// every few seconds.
+	if !cfg.WebhooksDisabled {
+		hooks := webhook.NewDispatcher(st, webhook.Sealer{Keys: keys}, webhook.NewSender(cfg.WebhookPrivateHosts), logger)
+		tasks = append(tasks, hooks.Run)
+	}
 	if indexer != nil {
 		// INDEX — only ever returns on context cancellation.
 		tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {

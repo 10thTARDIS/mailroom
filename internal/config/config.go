@@ -4,6 +4,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/netip"
 	"net/url"
 	"os"
@@ -543,6 +544,10 @@ const (
 	// Config.PrivateAddressBookHosts.
 	EnvPrivateAddressBookHosts = "MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS"
 
+	// Webhooks (ADR-076 section 6). See Config.WebhookPrivateHosts.
+	EnvWebhookPrivateHosts = "MAILROOM_WEBHOOK_PRIVATE_HOSTS"
+	EnvWebhooksDisabled    = "MAILROOM_WEBHOOKS_DISABLED"
+
 	// Send. The undo-send hold window is how long a submission sits cancelable
 	// before the durable job fires (spec §5: Undo Send and Send Later are the
 	// same mechanism).
@@ -908,6 +913,15 @@ type Config struct {
 	// they are HTTP. Link-local addresses stay refused for all of them.
 	PrivateAddressBookHosts []string
 
+	// WebhookPrivateHosts are the only hosts on the server's own network a webhook may be
+	// sent to, also over plain http: a name or an IP address, with the port or, for the
+	// usual ports of http and https, without. Empty, the default, allows none. A list of
+	// its own, because it is about other programs than the one above.
+	WebhookPrivateHosts []string
+
+	// WebhooksDisabled turns webhooks off for the whole server.
+	WebhooksDisabled bool
+
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is believed
 	// when recording the address a session last connected from
 	// (MAILROOM_TRUSTED_PROXIES: comma-separated IPs or CIDRs). Empty, the
@@ -1054,6 +1068,7 @@ func Load() (*Config, error) {
 		AIDailyTokens:            DefaultAIDailyTokens,
 		AIMaxCalls:               DefaultAIMaxCalls,
 		WritebackDisabled:        envBool(EnvWritebackDisabled),
+		WebhooksDisabled:         envBool(EnvWebhooksDisabled),
 		AllowPrivateAccountHosts: envBool(EnvAllowPrivateAccountHosts),
 
 		OAuthAllowPrivateClientHosts: envBool(EnvOAuthAllowPrivateClientHosts),
@@ -1144,6 +1159,14 @@ func Load() (*Config, error) {
 			continue
 		}
 		cfg.PrivateAddressBookHosts = append(cfg.PrivateAddressBookHosts, h)
+	}
+	for _, h := range envFields(EnvWebhookPrivateHosts) {
+		if !hostMaybePort(h) {
+			problems = append(problems, fmt.Sprintf(
+				"%s takes host names and IP addresses, each with a port or without, and no scheme, path or wildcard, got %q", EnvWebhookPrivateHosts, h))
+			continue
+		}
+		cfg.WebhookPrivateHosts = append(cfg.WebhookPrivateHosts, h)
 	}
 
 	dbURL, err := resolveSecret(EnvDatabaseURL)
@@ -1693,6 +1716,7 @@ var boolToggles = []string{
 	EnvImageProxy,
 	EnvImageProxyPrefetch,
 	EnvLocalDKIM,
+	EnvWebhooksDisabled,
 }
 
 // envFields reads a list separated by commas and/or white space; empty entries
@@ -1764,6 +1788,21 @@ func ValidateAuthservIDs() error {
 }
 
 // hostNamePattern is a host name or an IPv4 address, Unicode letters included.
+// hostMaybePort reports whether h is a host name or an IP address, with a port or without.
+func hostMaybePort(h string) bool {
+	host := h
+	if _, err := netip.ParseAddr(h); err != nil {
+		if name, port, err := net.SplitHostPort(h); err == nil {
+			if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+				return false
+			}
+			host = name
+		}
+	}
+	_, err := netip.ParseAddr(host)
+	return err == nil || hostNamePattern.MatchString(host)
+}
+
 var hostNamePattern = regexp.MustCompile(`^[\p{L}\p{N}]([\p{L}\p{N}\p{M}._-]*[\p{L}\p{N}])?$`)
 
 // ParseTrustedProxies parses MAILROOM_TRUSTED_PROXIES: comma-separated IP

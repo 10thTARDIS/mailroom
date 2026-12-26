@@ -197,6 +197,12 @@ var keyPolicies = map[string]keyPolicy{
 	"ApiKey/get":       sessionOnly(whyKeyManagement),
 	"ApiKey/set":       sessionOnly(whyKeyManagement),
 	"ApiKey/getEvents": sessionOnly(whyKeyManagement),
+	// Where a key's mail is announced (ADR-076). A key must not choose that: whoever
+	// stole one could go on receiving after its owner took it back.
+	"Webhook/get":         sessionOnly(whyKeyManagement),
+	"Webhook/set":         sessionOnly(whyKeyManagement),
+	"Webhook/test":        sessionOnly(whyKeyManagement),
+	"Webhook/getAttempts": sessionOnly(whyKeyManagement),
 
 	// The Activity list records what keys and other sessions did, including
 	// refusals and anomalies (ADR-053): a key must not read the record of its

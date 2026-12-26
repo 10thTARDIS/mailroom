@@ -118,8 +118,12 @@ import type {
   DevicePushInput,
   WebPushSubscription,
   WebPushSubscriptionGetResult,
+  Webhook,
+  WebhookAttempt,
+  WebhookSettings,
+  WebhooksCapability,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, CAP_WEBHOOKS, MAILROOM_USING } from "./types";
 import { ABOUT } from "../searchQuery";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
@@ -281,6 +285,7 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["PendingAction", CAP_APIKEYS],
   ["OAuthClient", CAP_APIKEYS],
   ["OAuthFamily", CAP_APIKEYS],
+  ["Webhook", CAP_WEBHOOKS],
   ["SignedInDevice", CAP_DEVICES],
   ["AppDevice", CAP_DEVICES],
   ["Activity", CAP_ACTIVITY],
@@ -2035,6 +2040,80 @@ export class JmapClient {
       [...MAILROOM_USING, CAP_APIKEYS],
     );
     return r ?? null;
+  }
+
+  /** The `urn:mailroom:webhooks` capability object, or null when this server has none. */
+  webhooksCapability(): WebhooksCapability | null {
+    if (!this.hasCapability(CAP_WEBHOOKS)) return null;
+    return (this.session?.capabilities[CAP_WEBHOOKS] as WebhooksCapability | undefined) ?? {};
+  }
+
+  /** One webhook call: its answer, or why there is none. Never throws. */
+  private async webhookCall<T>(name: string, args: Record<string, unknown>): Promise<{ ok: true; value: T } | { ok: false; error: SetError }> {
+    if (!this.hasCapability(CAP_WEBHOOKS)) return { ok: false, error: { type: "unavailable" } };
+    try {
+      const [r] = await this.request(
+        [{ name, args: { accountId: this.accountId, ...args }, id: "w" }],
+        [...MAILROOM_USING, CAP_WEBHOOKS],
+      );
+      if (!r) return { ok: false, error: { type: "serverFail" } };
+      if (r.error) return { ok: false, error: { type: r.error.type, description: r.error.description ?? "" } };
+      return { ok: true, value: r.value as unknown as T };
+    } catch (err) {
+      return { ok: false, error: { type: "transport", description: String(err) } };
+    }
+  }
+
+  /** The person's webhooks, or null when they cannot be asked for. */
+  async webhooksGet(): Promise<Webhook[] | null> {
+    const r = await this.webhookCall<GetResult<Webhook>>("Webhook/get", { ids: null });
+    return r.ok ? r.value.list : null;
+  }
+
+  /** Makes a webhook. Its signing secret is in the answer exactly once. */
+  async webhookCreate(settings: WebhookSettings): Promise<{ ok: true; webhook: Webhook; secret: string } | { ok: false; error: SetError }> {
+    const r = await this.webhookCall<{
+      created?: Record<string, Webhook & { secret: string }> | null;
+      notCreated?: Record<string, SetError> | null;
+    }>("Webhook/set", { create: { w: settings } });
+    if (!r.ok) return r;
+    const made = r.value.created?.["w"];
+    if (!made) return { ok: false, error: r.value.notCreated?.["w"] ?? { type: "serverFail" } };
+    const { secret, ...webhook } = made;
+    return { ok: true, webhook, secret };
+  }
+
+  /** Changes a webhook. `secret` is the new signing secret when one was asked for. */
+  async webhookUpdate(id: Id, patch: WebhookSettings): Promise<{ ok: true; secret: string | null } | { ok: false; error: SetError }> {
+    const r = await this.webhookCall<{
+      updated?: Record<string, { secret?: string } | null> | null;
+      notUpdated?: Record<string, SetError> | null;
+    }>("Webhook/set", { update: { [id]: patch } });
+    if (!r.ok) return r;
+    if (r.value.updated && id in r.value.updated) return { ok: true, secret: r.value.updated[id]?.secret ?? null };
+    return { ok: false, error: r.value.notUpdated?.[id] ?? { type: "serverFail" } };
+  }
+
+  async webhookDelete(id: Id): Promise<{ ok: true } | { ok: false; error: SetError }> {
+    const r = await this.webhookCall<{ destroyed?: Id[] | null; notDestroyed?: Record<string, SetError> | null }>(
+      "Webhook/set",
+      { destroy: [id] },
+    );
+    if (!r.ok) return r;
+    if (r.value.destroyed?.includes(id)) return { ok: true };
+    return { ok: false, error: r.value.notDestroyed?.[id] ?? { type: "serverFail" } };
+  }
+
+  /** Sends a test and waits for it. A receiver that did not accept it is an ordinary answer. */
+  async webhookTest(id: Id): Promise<{ ok: true; attempt: WebhookAttempt; state: string } | { ok: false; error: SetError }> {
+    const r = await this.webhookCall<{ attempt: WebhookAttempt; state: string }>("Webhook/test", { id });
+    return r.ok ? { ok: true, attempt: r.value.attempt, state: r.value.state } : r;
+  }
+
+  /** The last requests of a webhook, newest first, or null when they cannot be asked for. */
+  async webhookAttempts(id: Id): Promise<WebhookAttempt[] | null> {
+    const r = await this.webhookCall<{ list: WebhookAttempt[] }>("Webhook/getAttempts", { id });
+    return r.ok ? r.value.list : null;
   }
 
   /** Every key (revoked ones included), or null when it cannot be asked. Never throws. */
