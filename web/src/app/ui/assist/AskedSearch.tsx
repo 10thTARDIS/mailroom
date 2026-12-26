@@ -57,7 +57,8 @@ export function AskedSearch({ view, setView }: { view: SearchView; setView: (v: 
   const question = view.query;
   const ask = askOf(client, "Assist/search", { text: question, timeZone: browserTimeZone() }, { label: t("ask.search"), title: t("ask.search.title") }, () => null);
   return (
-    <AskRow
+    <div className="ask-search">
+      <AskRow
       key={question}
       model={model}
       label={t("ask.group.search")}
@@ -77,6 +78,7 @@ export function AskedSearch({ view, setView }: { view: SearchView; setView: (v: 
         },
       ]}
     />
+    </div>
   );
 }
 
@@ -96,7 +98,7 @@ function Reading({ asked: a, setView }: { asked: Asked; setView: (v: View) => vo
     box.current?.focus();
   };
   return (
-    <section className="ask ask-answer" aria-label={t("ask.search.title")} tabIndex={-1} ref={box}>
+    <section className="ask-answer ask-search" aria-label={t("ask.search.title")} tabIndex={-1} ref={box}>
       <p className="ask-text">{t("ask.search.asked", { question: a.question })}</p>
       <ul className="ask-parts" aria-label={t("ask.search.parts")}>
         {parts.map((p, i) => (

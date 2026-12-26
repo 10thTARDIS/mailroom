@@ -2136,6 +2136,10 @@ li.ProseMirror-selectednode::after {
   background: var(--bg);
 }
 .ask-part:not(:has(button)) { padding: 4px 12px; }
+.ask-day .text-input { max-width: 20rem; }
+/* Above search results, where the list itself has no side padding. */
+.ask-search { margin: 8px 12px; }
+.ask-search > .button { margin-top: 8px; }
 .ask-day { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 8px 0; }
 
 /* The invitation card (#725). A raised inset like the priority panel, with an

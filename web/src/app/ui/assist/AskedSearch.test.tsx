@@ -104,7 +104,7 @@ describe("a search in plain words", () => {
     await open(QUESTION);
     await press(ASK);
     flushSync(() => go({ kind: "search", query: "from:bob@example.com" }));
-    expect(host.querySelector(".ask")).toBeNull();
+    expect(host.querySelector(".ask, .ask-answer")).toBeNull();
   });
 
   it("leaves the search for the words as it is when no answer comes, and says so", async () => {

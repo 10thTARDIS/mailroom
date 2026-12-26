@@ -1434,7 +1434,7 @@ const SURFACES = [
     async open(page) {
       await aiHelp(page, true);
       await load(page, "#/all?m=" + FIX.folded.openId);
-      await askFor(page, ".message .ask", "Find dates", ".ask-answer q");
+      await askFor(page, ".message .ask", "Find dates", ".ask-answer .ask-day input");
     },
     after: (page) => aiHelp(page, false),
   },
@@ -8434,8 +8434,25 @@ async function askFor(page, scope, words, answer) {
     30000,
     () => page.evaluate((s) => document.querySelector(s) !== null, answer),
     21,
-    () => page.evaluate(() => (document.querySelector(".ask [role=status]") || {}).textContent || "no status line"),
+    () => page.evaluate(() => [...document.querySelectorAll(".ask")].map((e) => e.textContent).join(" | ") || "no AI help row"),
   );
+  // An answer has to fit a phone: nothing in it may be cut off at the side.
+  const size = page.viewport();
+  await page.setViewport({ width: 360, height: 740 });
+  try {
+    const off = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".ask-answer, .ask-answer *")]
+          .map((e) => ({ e, r: e.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && (r.left < -0.5 || r.right > window.innerWidth + 0.5))
+          .map(({ e, r }) => e.tagName + "." + e.className + " " + Math.round(r.left) + ".." + Math.round(r.right)),
+      );
+    await until("AI help: the answer to " + words + " fits 360px", 10000, async () => (await off()).length === 0, 21, async () => JSON.stringify((await off()).slice(0, 5)));
+    if (SHOTS) await page.screenshot({ path: "/tmp/shots/phone-" + words.toLowerCase().replace(/ /g, "-") + ".png" });
+  } finally {
+    await page.setViewport(size);
+  }
+  await waitForSelectorD(page, answer, { timeout: 15000 });
 }
 
 async function openComposeWith(page, use) {

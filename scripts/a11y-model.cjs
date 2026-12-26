@@ -10,9 +10,9 @@ const http = require("node:http");
 
 /** The first sentence of the last message's own text, to quote. */
 function sentence(mail) {
-  const text = mail.slice(mail.lastIndexOf("<message>")).split("</message>")[0];
+  const text = mail.slice(mail.lastIndexOf("<message ")).split("</message>")[0];
   const body = text.slice(text.search(/\n\s*\n/) + 1);
-  const line = body.split("\n").map((l) => l.trim()).find((l) => /\p{L}{3}.*\p{L}{3}/u.test(l)) || "";
+  const line = body.split("\n").map((l) => l.trim()).findLast((l) => /\p{L}{3}.*\p{L}{3}/u.test(l)) || "";
   return line.slice(0, 120);
 }
 

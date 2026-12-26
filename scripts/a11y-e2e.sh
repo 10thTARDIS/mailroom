@@ -929,6 +929,8 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 
 And the second section is done too.
+
+Please send your comments by next Friday.
 EOF
 docker cp "$WORK_HOST/fold" "$DV:/tmp/fold" >/dev/null
 docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/fold/f1.eml && doveadm save -u '$TESTUSER' -m Archive < /tmp/fold/f2.eml"
