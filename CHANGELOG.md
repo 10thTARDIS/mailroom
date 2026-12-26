@@ -42,6 +42,9 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
+- **A contact's phone number with a long run of spaces no longer makes the page slow.**
+- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
+
 - **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.
 - **An open search finds mail that has just arrived.** A new message could be missing from the results until some other mail came or changed. The page now looks again a few seconds later.
 - **For people who build apps with the client package:** it now refuses an answer that came through a redirect to another server, which some app runtimes follow although they are told not to. It also accepts `getRandomValues` where `randomUUID` is missing.
