@@ -109,7 +109,7 @@ export async function findServer(typed: string, transport: HttpTransport): Promi
     mailDomain = domain;
     origin = await serverOfDomain(domain, transport);
   } else {
-    const o = originOf(text.replace(/[/?#].*$/, ""));
+    const o = originOf(text.split(/[/?#]/, 1)[0]!);
     if (o === null) throw nonsense();
     origin = o;
   }

@@ -81,6 +81,16 @@ describe("a server's address", () => {
     expect((await findServer("[2001:DB8::1]", transport)).origin).toBe("https://[2001:db8::1]");
   });
 
+  it("leaves out what follows the host, however long it is", async () => {
+    // The pattern this replaced took seconds on such a text.
+    const t0 = performance.now();
+    await expect(findServer("#".repeat(200_000) + "\n#", transport)).rejects.toMatchObject({ reason: "notAnAddress" });
+    expect(performance.now() - t0).toBeLessThan(500);
+    for (const rest of ["/", "/a?b#c", "?a/b", "#a"]) {
+      await expect(findServer("mail.example.com" + rest, transport)).resolves.toMatchObject({ origin: "https://mail.example.com" });
+    }
+  });
+
   it("shows a host with other letters in both its forms", async () => {
     mailroom("https://xn--pst-sna.example:8443");
     expect(await findServer("pöst.example:8443", transport)).toMatchObject({
