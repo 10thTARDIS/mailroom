@@ -122,9 +122,11 @@ func (a *apple) providerToken() (string, error) {
 
 // message is what the relay was given, without looking into it.
 type message struct {
-	body    []byte
-	ttl     time.Duration
-	urgent  bool
+	body   []byte
+	ttl    time.Duration
+	urgent bool
+	// probe is a message nobody sees, only to learn whether Apple knows the phone.
+	probe   bool
 	replace string // the RFC 8030 Topic: a later message takes the place of an earlier one
 }
 
@@ -143,7 +145,12 @@ func applePayload(body []byte) ([]byte, error) {
 }
 
 func (a *apple) send(ctx context.Context, e Entry, m message) (outcome, error) {
-	payload, err := applePayload(m.body)
+	payload, kind := []byte(`{"aps":{"content-available":1}}`), "background"
+	var err error
+	if !m.probe {
+		kind = "alert"
+		payload, err = applePayload(m.body)
+	}
 	if err != nil {
 		return unfit, err
 	}
@@ -166,7 +173,7 @@ func (a *apple) send(ctx context.Context, e Entry, m message) (outcome, error) {
 	h.Set("Authorization", "bearer "+token)
 	h.Set("Content-Type", "application/json")
 	h.Set("apns-topic", a.cred.Topic)
-	h.Set("apns-push-type", "alert")
+	h.Set("apns-push-type", kind)
 	h.Set("apns-priority", "10")
 	if !m.urgent {
 		h.Set("apns-priority", "5")

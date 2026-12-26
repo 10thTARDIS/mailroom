@@ -46,20 +46,42 @@ func (h *hourly) untilNextHour() time.Duration {
 	return time.Duration(3600-h.now().Unix()%3600) * time.Second
 }
 
-// addressKey is what a limit counts an address by. One IPv6 customer has a whole /64, so
-// counting single addresses would limit nobody.
-func addressKey(addr string) string {
+// byAddress limits what one address may do, and for IPv6 also what the networks around
+// it may. One customer has at least a /64, often a /56, and a /48 is easy to get: 65,536
+// networks that would each have a limit of their own. A wider network may do more, since
+// several people can be in it, and still far less than everyone together.
+type byAddress struct {
+	limits []*hourly
+}
+
+// addressWidths are the IPv6 networks that are counted, and how many times the limit of
+// one address each may have.
+var addressWidths = []struct{ bits, times int }{{64, 1}, {56, 4}, {48, 16}}
+
+func newByAddress(most int, now func() time.Time) byAddress {
+	var b byAddress
+	for _, w := range addressWidths {
+		b.limits = append(b.limits, newHourly(most*w.times, now))
+	}
+	return b
+}
+
+// allow counts one event. The narrowest network comes first, so one that is over its
+// limit does not use up what its neighbors have.
+func (b byAddress) allow(addr string) bool {
 	ip, err := netip.ParseAddr(addr)
 	if err != nil {
-		return addr
+		return b.limits[0].allow(addr)
 	}
-	ip = ip.Unmap()
+	ip = ip.Unmap().WithZone("")
 	if ip.Is4() {
-		return ip.String()
+		return b.limits[0].allow(ip.String())
 	}
-	p, err := ip.WithZone("").Prefix(64)
-	if err != nil {
-		return addr
+	for i, w := range addressWidths {
+		p, err := ip.Prefix(w.bits)
+		if err != nil || !b.limits[i].allow(p.String()) {
+			return false
+		}
 	}
-	return p.String()
+	return true
 }

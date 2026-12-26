@@ -85,7 +85,8 @@ type Relay struct {
 	log     *slog.Logger
 	now     func() time.Time
 
-	messages, fromAddress, all *hourly
+	messages, all *hourly
+	fromAddress   byAddress
 
 	// refusing is whether Apple turned the relay itself away the last time.
 	refusing atomic.Bool
@@ -102,7 +103,7 @@ func New(c Config) *Relay {
 	r := &Relay{
 		origin: c.Origin, book: c.Book, trusted: c.TrustedProxies, log: c.Log, now: c.Now,
 		messages:    newHourly(c.Limits.Messages, c.Now),
-		fromAddress: newHourly(c.Limits.NewEndpoints, c.Now),
+		fromAddress: newByAddress(c.Limits.NewEndpoints, c.Now),
 		all:         newHourly(c.Limits.NewEndpointsAll, c.Now),
 	}
 	if c.Apple != nil {
@@ -184,8 +185,8 @@ func (r *Relay) create(w http.ResponseWriter, q *http.Request) {
 	}
 	// Counted after the checks, and the address before everyone: one address that is
 	// over its own limit must not use up what is there for all.
-	if !r.fromAddress.allow(addressKey(clientaddr.Of(q, r.trusted))) {
-		r.tooMany(w, r.fromAddress)
+	if !r.fromAddress.allow(clientaddr.Of(q, r.trusted)) {
+		r.tooMany(w, r.all)
 		return
 	}
 	if !r.all.allow("") {
@@ -198,15 +199,29 @@ func (r *Relay) create(w http.ResponseWriter, q *http.Request) {
 		refuse(w, http.StatusServiceUnavailable, "the relay is full")
 		return
 	}
+	// Apple is asked whether there is such a phone. Without this, made-up tokens would
+	// fill the book until nobody else fits in.
+	e := Entry{Token: in.Token, Sandbox: in.Sandbox, Key: in.VAPIDKey, Day: r.today()}
+	ctx, cancel := context.WithTimeout(q.Context(), sendTimeout)
+	defer cancel()
+	switch what, err := r.ask(ctx, e, message{probe: true}); what {
+	case sent:
+	case gone:
+		refuse(w, http.StatusBadRequest, "Apple knows no phone with this token")
+		return
+	default:
+		r.unsent(w, what, err)
+		return
+	}
 	raw := make([]byte, endpointBytes)
 	_, _ = rand.Read(raw) // never fails (crypto/rand)
-	name := base64.RawURLEncoding.EncodeToString(raw)
-	if err := r.book.Add(Entry{Name: name, Token: in.Token, Sandbox: in.Sandbox, Key: in.VAPIDKey, Day: r.today()}, perPhone); err != nil {
+	e.Name = base64.RawURLEncoding.EncodeToString(raw)
+	if err := r.book.Add(e, perPhone); err != nil {
 		r.log.Error("could not store an endpoint", "err", err)
 		refuse(w, http.StatusInternalServerError, "could not be stored")
 		return
 	}
-	reply(w, http.StatusCreated, map[string]string{"endpoint": r.origin + "/p/" + name})
+	reply(w, http.StatusCreated, map[string]string{"endpoint": r.origin + "/p/" + e.Name})
 }
 
 // remove deletes an endpoint. Knowing its name is what it takes: only the phone and its
@@ -260,19 +275,8 @@ func (r *Relay) push(w http.ResponseWriter, q *http.Request) {
 
 	ctx, cancel := context.WithTimeout(q.Context(), sendTimeout)
 	defer cancel()
-	what, err := r.apple.send(ctx, e, m)
-	if what == refused {
-		if !r.refusing.Swap(true) {
-			r.log.Error("Apple refuses this relay: check its key, key id, team id and topic", "err", err)
-		}
-		refuse(w, http.StatusBadGateway, "the relay is not accepted by Apple")
-		return
-	}
-	switch what {
+	switch what, err := r.ask(ctx, e, m); what {
 	case sent:
-		if r.refusing.Swap(false) {
-			r.log.Info("Apple accepts this relay again")
-		}
 		if err := r.book.Used(name, r.today()); err != nil {
 			r.log.Error("could not note that an endpoint is in use", "err", err)
 		}
@@ -282,6 +286,32 @@ func (r *Relay) push(w http.ResponseWriter, q *http.Request) {
 			r.log.Error("could not delete an endpoint", "err", err)
 		}
 		refuse(w, http.StatusGone, "the app is no longer on this phone")
+	default:
+		r.unsent(w, what, err)
+	}
+}
+
+// ask sends to Apple and keeps in mind whether Apple accepts the relay.
+func (r *Relay) ask(ctx context.Context, e Entry, m message) (outcome, error) {
+	what, err := r.apple.send(ctx, e, m)
+	switch what {
+	case refused:
+		if !r.refusing.Swap(true) {
+			r.log.Error("Apple refuses this relay: check its key, key id, team id and topic", "err", err)
+		}
+	case sent:
+		if r.refusing.Swap(false) {
+			r.log.Info("Apple accepts this relay again")
+		}
+	}
+	return what, err
+}
+
+// unsent answers for a message that did not go out and says nothing about the phone.
+func (r *Relay) unsent(w http.ResponseWriter, what outcome, err error) {
+	switch what {
+	case refused:
+		refuse(w, http.StatusBadGateway, "the relay is not accepted by Apple")
 	case busy:
 		w.Header().Set("Retry-After", "60")
 		refuse(w, http.StatusServiceUnavailable, "try again later")

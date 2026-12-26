@@ -15,6 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -41,6 +42,7 @@ type standIn struct {
 	mu     sync.Mutex
 	got    []*http.Request
 	bodies [][]byte
+	probes []*http.Request
 	status int
 	reason string
 }
@@ -76,8 +78,15 @@ func newBench(t *testing.T, change func(*Config)) *bench {
 		body, _ := io.ReadAll(r.Body)
 		b.apple.mu.Lock()
 		defer b.apple.mu.Unlock()
-		b.apple.got = append(b.apple.got, r)
-		b.apple.bodies = append(b.apple.bodies, body)
+		if r.Header.Get("apns-push-type") == "background" {
+			b.apple.probes = append(b.apple.probes, r)
+			if string(body) != `{"aps":{"content-available":1}}` || r.Header.Get("apns-priority") != "5" {
+				t.Errorf("a question about a phone that Apple would refuse, or that shows: %s %v", body, r.Header)
+			}
+		} else {
+			b.apple.got = append(b.apple.got, r)
+			b.apple.bodies = append(b.apple.bodies, body)
+		}
 		if b.apple.status == http.StatusMovedPermanently {
 			w.Header().Set("Location", "/elsewhere")
 		}
@@ -450,6 +459,59 @@ func TestEndpoints(t *testing.T) {
 	}
 }
 
+// Made-up tokens never get into the book, and a fault at Apple is not taken for an answer.
+func TestOnlyRealPhonesGetAnEndpoint(t *testing.T) {
+	b := newBench(t, nil)
+	body, _ := json.Marshal(map[string]any{"token": phoneToken, "sandbox": true, "vapidKey": b.vapid.PublicKeyBase64URL()})
+	for _, c := range []struct {
+		status int
+		reason string
+		want   int
+	}{{400, "BadDeviceToken", 400}, {410, "Unregistered", 400}, {403, "InvalidProviderToken", 502}, {503, "", 503}, {429, "", 503}} {
+		b.apple.answer(c.status, c.reason)
+		if rec := b.ask(string(body), nil); rec.Code != c.want || b.relay.book.Len() != 0 {
+			t.Errorf("Apple says %d %s: %d, %d stored; want %d and none", c.status, c.reason, rec.Code, b.relay.book.Len(), c.want)
+		}
+	}
+	b.apple.answer(200, "")
+	if rec := b.ask(string(body), nil); rec.Code != http.StatusCreated || b.relay.book.Len() != 1 {
+		t.Errorf("a real phone: %d", rec.Code)
+	}
+	if last := b.apple.probes[len(b.apple.probes)-1]; last.URL.Path != "/sandbox/3/device/"+phoneToken {
+		t.Errorf("asked about %s", last.URL.Path)
+	}
+}
+
+// Somebody with a /48 has 65,536 networks of the usual size. They must not add up to
+// what is there for everyone.
+func TestWideNetworksAreLimitedToo(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	b := newByAddress(DefaultLimits().NewEndpoints, func() time.Time { return now })
+	n := 0
+	for i := range 3000 {
+		if b.allow(fmt.Sprintf("2001:db8:1:%x::1", i)) {
+			n++
+		}
+	}
+	if want := 16 * DefaultLimits().NewEndpoints; n != want || 4*n > DefaultLimits().NewEndpointsAll {
+		t.Errorf("one /48 got %d of %d, want %d", n, DefaultLimits().NewEndpointsAll, want)
+	}
+	n = 0
+	for i := range 200 {
+		for range 2 {
+			if b.allow(fmt.Sprintf("2001:db8:2:%x::1", i)) {
+				n++
+			}
+		}
+	}
+	if want := 4 * DefaultLimits().NewEndpoints; n != want {
+		t.Errorf("one /56 got %d, want %d", n, want)
+	}
+	if !b.allow("2001:db8:3::1") || !b.allow("192.0.2.1") {
+		t.Error("somebody else was refused")
+	}
+}
+
 func TestLimits(t *testing.T) {
 	b := newBench(t, func(c *Config) {
 		c.Limits = Limits{Messages: 2, NewEndpoints: 2, NewEndpointsAll: 5}
@@ -545,7 +607,10 @@ func TestTheLogNamesNobody(t *testing.T) {
 	if _, code := b.send(b.vapid, p, endpoint, "x"); code != http.StatusServiceUnavailable {
 		t.Errorf("without Apple: %d", code)
 	}
-	b.endpoint(false)
+	body, _ := json.Marshal(map[string]any{"token": phoneToken, "vapidKey": b.vapid.PublicKeyBase64URL()})
+	if rec := b.ask(string(body), nil); rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), phoneToken) {
+		t.Errorf("an endpoint without Apple: %d %s", rec.Code, rec.Body)
+	}
 	log := b.log.String()
 	if !strings.Contains(log, "level=ERROR") || !strings.Contains(log, "level=WARN") {
 		t.Fatalf("the control: something was logged, or this proves nothing: %q", log)
