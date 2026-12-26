@@ -41,7 +41,7 @@ var activityKinds = []string{
 	ActivityKindAITool, ActivityKindAIKey, ActivityKindDecryption, ActivityKindPurge,
 	ActivityKindSignIn, ActivityKindSignOut, ActivityKindPlacement, ActivityKindRuleApply,
 	ActivityKindAppDevice, ActivityKindLostEdit,
-	ActivityKindUnsubscribe,
+	ActivityKindUnsubscribe, ActivityKindAIHelp,
 }
 
 // seedActivity writes one record for every kind, one minute apart from base
@@ -168,7 +168,7 @@ func TestActivityIsolationPerKind(t *testing.T) {
 		}
 	}
 
-	// B, who has only seedUser's own rows (a decrypt row and a session), sees none
+	// B, who has only seedUser's own rows (a decrypt row, a session and so on), sees none
 	// of A's: by id, per kind, so the leaking branch is named.
 	aIDs := map[string]bool{}
 	for _, e := range activityPage(t, st, a.ID, ActivityFilter{Limit: ActivityMaxLimit}).Entries {
@@ -179,8 +179,8 @@ func TestActivityIsolationPerKind(t *testing.T) {
 			t.Errorf("B sees A's %s entry %s", e.Kind, e.ID)
 		}
 	}
-	if n := len(activityPage(t, st, b.ID, ActivityFilter{Limit: ActivityMaxLimit}).Entries); n != 3 {
-		t.Errorf("B has %d entries, want exactly its own 3 (decrypt row, session, unsubscribe request)", n)
+	if n := len(activityPage(t, st, b.ID, ActivityFilter{Limit: ActivityMaxLimit}).Entries); n != 4 {
+		t.Errorf("B has %d entries, want exactly its own 4 (decrypt row, session, unsubscribe request, call to a language model)", n)
 	}
 	// And through each single-source filter: a branch asked for alone.
 	for _, src := range ActivitySources {
