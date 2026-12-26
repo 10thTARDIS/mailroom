@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
+
 ### Search by meaning
 
 - **Find a message by what it was about.** When you don't remember the words, search for what you do remember, such as "money I lent to family", and choose **By meaning** above the results. Mailroom then finds messages about that, also when they use none of your words. You can add the usual filters, such as a sender or a date, or type `about:` yourself. Ordinary search works exactly as before.
