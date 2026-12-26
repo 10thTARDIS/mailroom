@@ -43,6 +43,26 @@ the app's published metadata document) that the server's operator has listed.
   `temporarily_unavailable` or a network failure means "try again later".
 - `POST /oauth/revoke` with the refresh token signs the device out.
 
+### Finding the server
+
+An app asks for a server's address or an email address (ADR-078). The client
+package's `findServer` does the following.
+
+1. For an email address it asks `https://<domain>/.well-known/jmap`. The domain is
+   its own server when that answers, or it redirects to the server (RFC 8620
+   section 2.2). The part before the @ is not sent.
+2. It reads `https://<server>/.well-known/oauth-authorization-server` (RFC 8414).
+   `issuer` must be exactly the address it asked, and every address in the document
+   must be on that server.
+3. The document must have `"mailroom_app_sign_in": true`. Mailroom adds this member
+   while app sign-in is on (from 2.5.0).
+
+Only https is used, and a redirect in step 2 is refused. `findServer` throws
+`ServerNotFound` with a `reason`: `notAnAddress`, `insecure`, `unreachable`,
+`noServer`, `notMailroom` or `wrongServer`. Before it opens the browser, an app shows
+the host it found by itself and in full. When `outsideMailDomain` is true, it also says
+which domain named that host.
+
 A device is listed under `urn:mailroom:devices` with `kind: "app"`, and some
 methods are not available to a device (each method's section says so). The
 client package's `createDeviceAuth` implements all of the above.

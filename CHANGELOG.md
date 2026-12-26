@@ -28,6 +28,9 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
 
+- **Ready for the phone apps:** with app sign-in on, the server now says so to anyone who asks, and an app can find it from an email address after one redirect on the website of your mail domain. The authentication page of the administrator documentation shows the line to add. The apps themselves are not out yet.
+- **For people who build apps with the client package:** `findServer` goes from what a person typed to a checked server.
+
 ### Fixes
 
 - **An open search finds mail that has just arrived.** A new message could be missing from the results until some other mail came or changed. The page now looks again a few seconds later.
