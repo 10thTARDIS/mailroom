@@ -21,6 +21,12 @@
 //     above_line_or_vip  either
 //
 // A device whose count comes out zero is sent nothing: no "0 new messages".
+//
+// What is not about new mail goes to every device: see Interrupts.
+//
+// The rules know nothing about how a notification travels. A browser, a phone with a
+// distributor of its own and an iPhone behind the publisher's relay are told the same
+// (ADR-075 section 3).
 package notify
 
 import (
@@ -124,6 +130,26 @@ func Choose(m Mode, quietNow, allowVIPWhenQuiet bool) Category {
 	default:
 		return All
 	}
+}
+
+// Event is what a notification is about, when it is not new mail.
+type Event string
+
+// The events. New mail has rules of its own (Choose).
+const (
+	// SecurityAlert: something about access to the mail that the person did not start
+	// themselves, or a new device. It waits for nothing (ADR-042 section 6).
+	SecurityAlert Event = "security_alert"
+	// Approval: something is waiting for the person's decision.
+	Approval Event = "approval"
+	// Reconnect: an account has to be signed in again.
+	Reconnect Event = "reconnect"
+)
+
+// Interrupts reports whether an event is sent now, to every device whatever its mode:
+// none of these is about new mail. During quiet hours only a security alert is.
+func Interrupts(e Event, quietNow bool) bool {
+	return !quietNow || e == SecurityAlert
 }
 
 // QuietHours is the user's quiet-hours setting (DeskPreferences, #59).

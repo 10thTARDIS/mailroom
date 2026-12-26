@@ -298,7 +298,28 @@ export interface SignedInDevice {
   deviceUnnamed?: boolean;
   /** The platform code: "ios", "android", "macos", "windows", "linux" or "other". */
   platform?: string;
+  /** What the device registered for notifications, or null. Absent from a server before
+   * devices revision 3. */
+  push?: DevicePush | null;
 }
+
+/** A device's own registration for notifications. Its id is that of a
+ * `WebPushSubscription`, so a browser can change or remove it there. */
+export interface DevicePush {
+  id: Id;
+  notifyMode: PushMode;
+  showMessage: boolean;
+  createdAt: string;
+  /** Set when the push service said that the endpoint is gone: register again. */
+  expiredAt: string | null;
+}
+
+/** What an app sends to `AppDevice/setPush`: a registration (`endpoint` and `keys`
+ * together), or only the choices to change. An absent choice stays as it was. */
+export type DevicePushInput = { notifyMode?: PushMode; showMessage?: boolean } & (
+  | { endpoint: string; keys: { p256dh: string; auth: string } }
+  | { endpoint?: undefined; keys?: undefined }
+);
 
 /**
  * The merged Activity list (ADR-053): what happened to the user's mail and

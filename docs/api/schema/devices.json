@@ -19,9 +19,22 @@
         "deviceUnnamed": { "type": "boolean" },
         "platform": { "type": "string" },
         "browser": { "type": ["string", "null"] },
-        "system": { "type": ["string", "null"] }
+        "system": { "type": ["string", "null"] },
+        "push": { "anyOf": [{ "$ref": "#/$defs/DevicePush" }, { "type": "null" }] }
       },
-      "required": ["id", "description", "createdAt", "lastSeenAt", "lastAddr", "isCurrent", "kind", "expired", "browser", "system"],
+      "required": ["id", "description", "createdAt", "lastSeenAt", "lastAddr", "isCurrent", "kind", "expired", "browser", "system", "push"],
+      "additionalProperties": true
+    },
+    "DevicePush": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "notifyMode": { "type": "string" },
+        "showMessage": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "expiredAt": { "type": ["string", "null"] }
+      },
+      "required": ["id", "notifyMode", "showMessage", "createdAt", "expiredAt"],
       "additionalProperties": true
     },
     "SetError": {
@@ -93,6 +106,38 @@
           "device": { "$ref": "#/$defs/SignedInDevice" }
         },
         "required": ["accountId", "device"],
+        "additionalProperties": true
+      }
+    },
+    "AppDevice/setPush": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "push": {
+            "type": ["object", "null"],
+            "properties": {
+              "endpoint": { "type": "string" },
+              "keys": {
+                "type": "object",
+                "properties": { "p256dh": { "type": "string" }, "auth": { "type": "string" } },
+                "required": ["p256dh", "auth"]
+              },
+              "notifyMode": { "type": "string" },
+              "showMessage": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["push"]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "push": { "anyOf": [{ "$ref": "#/$defs/DevicePush" }, { "type": "null" }] }
+        },
+        "required": ["accountId", "push"],
         "additionalProperties": true
       }
     }

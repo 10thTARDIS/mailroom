@@ -34,7 +34,7 @@ there is no `WebPushSubscription/changes`, no `state` and no `queryState`.
 
 Both methods are **session-only**. An API key is refused (`forbidden`, "push
 devices are registered by a browser"). A first-party app device is refused with
-`browserRequired` (an app registers for native push through its own method, not
+`browserRequired` (an app registers with [`AppDevice/setPush`](devices.md), not
 this one). Only a browser session may call them.
 
 ### WebPushSubscription/get

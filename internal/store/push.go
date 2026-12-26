@@ -41,6 +41,9 @@ type PushSubscription struct {
 	ShowMessage bool
 	CreatedAt   time.Time
 	ExpiredAt   *time.Time
+	// SessionID is the browser session or app device that registered it. Nil when
+	// nothing did (dev-auth).
+	SessionID *ulid.ULID
 }
 
 // The per-device push modes (app.push_subscriptions.notify_mode, #59). What
@@ -97,6 +100,11 @@ func (tx *UserTx) CreatePushSubscription(ctx context.Context, in PushSubscriptio
 	if in.NotifyMode != nil && !ValidPushMode(*in.NotifyMode) {
 		return PushSubscription{}, ErrPushModeInvalid
 	}
+	if in.SessionID != nil {
+		if _, err := tx.lockLiveSession(ctx, *in.SessionID); err != nil {
+			return PushSubscription{}, err
+		}
+	}
 	id := NewULID()
 	var (
 		returnedID string
@@ -140,7 +148,99 @@ func (tx *UserTx) CreatePushSubscription(ctx context.Context, in PushSubscriptio
 		NotifyMode:  mode,
 		ShowMessage: show,
 		CreatedAt:   createdAt,
+		SessionID:   in.SessionID,
 	}, nil
+}
+
+// ErrSessionEnded is returned when the session registering for notifications is no
+// longer signed in.
+var ErrSessionEnded = errors.New("store: this session is no longer signed in")
+
+// lockLiveSession takes a share lock on one of the caller's live sessions and returns
+// its row. A sign-out updates that row, so the two run one after the other: either the
+// sign-out sees the new registration and deletes it, or the registration sees the
+// sign-out and is refused. Without the lock a registration that began before the
+// sign-out could be stored after it, and a signed-out phone would go on being told
+// about mail.
+func (tx *UserTx) lockLiveSession(ctx context.Context, id ulid.ULID) (SessionRow, error) {
+	r := SessionRow{ID: id}
+	err := tx.tx.QueryRow(ctx, `
+		SELECT kind, COALESCE(device_name, '') FROM app.sessions
+		 WHERE user_id = $1 AND id = $2 AND revoked_at IS NULL
+		   FOR SHARE`, tx.userID.String(), id.String()).Scan(&r.Kind, &r.DeviceName)
+	if isNoRows(err) {
+		return SessionRow{}, ErrSessionEnded
+	}
+	if err != nil {
+		return SessionRow{}, fmt.Errorf("store: lock session: %w", err)
+	}
+	return r, nil
+}
+
+// ErrNotAppDevice is returned when a session that is not an app's tries to register
+// a phone.
+var ErrNotAppDevice = errors.New("store: this session is not an app device")
+
+// SetDevicePush registers the phone an app device runs on, replacing whatever that
+// device registered before (#293, ADR-075). A phone's endpoint changes now and then, and
+// that must not undo a choice: an absent NotifyMode or ShowMessage keeps what this
+// device had. in.SessionID is the device; the name is the device's own.
+func (tx *UserTx) SetDevicePush(ctx context.Context, in PushSubscriptionInput) (PushSubscription, error) {
+	if in.SessionID == nil {
+		return PushSubscription{}, ErrNotAppDevice
+	}
+	dev, err := tx.lockLiveSession(ctx, *in.SessionID)
+	if err != nil {
+		return PushSubscription{}, err
+	}
+	if dev.Kind != SessionKindApp {
+		return PushSubscription{}, ErrNotAppDevice
+	}
+	old, err := tx.DevicePush(ctx, *in.SessionID)
+	if err != nil {
+		return PushSubscription{}, err
+	}
+	if old != nil {
+		if in.NotifyMode == nil {
+			in.NotifyMode = &old.NotifyMode
+		}
+		if in.ShowMessage == nil {
+			in.ShowMessage = &old.ShowMessage
+		}
+		if old.Endpoint != in.Endpoint {
+			if _, err := tx.deleteSessionPush(ctx, []ulid.ULID{*in.SessionID}); err != nil {
+				return PushSubscription{}, err
+			}
+		}
+	}
+	in.DeviceName = GivenDeviceName(dev.DeviceName)
+	return tx.CreatePushSubscription(ctx, in)
+}
+
+// DevicePush is what one session registered, or nil. An app device has at most one.
+func (tx *UserTx) DevicePush(ctx context.Context, session ulid.ULID) (*PushSubscription, error) {
+	all, err := tx.ListPushSubscriptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return PushOfSession(all, session), nil
+}
+
+// PushOfSession picks the newest registration of a session from a list, or nil.
+func PushOfSession(all []PushSubscription, session ulid.ULID) *PushSubscription {
+	var found *PushSubscription
+	for i := range all {
+		if s := all[i].SessionID; s != nil && *s == session {
+			found = &all[i] // the list is oldest first
+		}
+	}
+	return found
+}
+
+// ClearDevicePush removes what a device registered. found is false when it had nothing.
+func (tx *UserTx) ClearDevicePush(ctx context.Context, session ulid.ULID) (found bool, err error) {
+	n, err := tx.deleteSessionPush(ctx, []ulid.ULID{session})
+	return n > 0, err
 }
 
 // SetPushSubscriptionMode changes one device's push mode (#59). found is false
@@ -177,11 +277,22 @@ func (tx *UserTx) SetPushSubscriptionShowMessage(ctx context.Context, id ulid.UL
 // ListActivePushSubscriptions returns the caller's subscriptions that have not
 // been marked expired (expired_at IS NULL) — the set the sync-loop notifier
 // actually sends to. Keys are included: the sender needs them.
+//
+// One registered from a session counts only while that session could still call:
+// not signed out, and for an app, not lapsed (no live refresh token). A phone the
+// server would refuse must not be told who writes to its former user.
 func (tx *UserTx) ListActivePushSubscriptions(ctx context.Context) ([]PushSubscription, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at
-		  FROM app.push_subscriptions
+		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at, session_id
+		  FROM app.push_subscriptions p
 		 WHERE user_id = $1 AND expired_at IS NULL
+		   AND (session_id IS NULL OR EXISTS (
+		          SELECT 1 FROM app.sessions s
+		           WHERE s.user_id = p.user_id AND s.id = p.session_id AND s.revoked_at IS NULL
+		             AND (s.kind <> 'app' OR EXISTS (
+		                    SELECT 1 FROM app.device_tokens t
+		                     WHERE t.user_id = s.user_id AND t.session_id = s.id AND t.kind = 'refresh'
+		                       AND t.revoked_at IS NULL AND t.expires_at > now()))))
 		 ORDER BY created_at, id`,
 		tx.userID.String())
 	if err != nil {
@@ -195,7 +306,7 @@ func (tx *UserTx) ListActivePushSubscriptions(ctx context.Context) ([]PushSubscr
 // expired), ordered stably — the WebPushSubscription/get "ids:null" surface.
 func (tx *UserTx) ListPushSubscriptions(ctx context.Context) ([]PushSubscription, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at
+		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at, session_id
 		  FROM app.push_subscriptions
 		 WHERE user_id = $1
 		 ORDER BY created_at, id`,
@@ -215,7 +326,7 @@ func (tx *UserTx) GetPushSubscriptions(ctx context.Context, ids []ulid.ULID) ([]
 		return nil, nil
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at
+		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at, session_id
 		  FROM app.push_subscriptions
 		 WHERE user_id = $1 AND id = ANY($2)`,
 		tx.userID.String(), ulidStrings(ids))
@@ -266,16 +377,24 @@ func scanPushSubscriptions(rows interface {
 	var out []PushSubscription
 	for rows.Next() {
 		var (
-			ps PushSubscription
-			id string
+			ps  PushSubscription
+			id  string
+			sid *string
 		)
 		if err := rows.Scan(&id, &ps.Endpoint, &ps.KeysP256dh, &ps.KeysAuth,
-			&ps.DeviceName, &ps.NotifyMode, &ps.ShowMessage, &ps.CreatedAt, &ps.ExpiredAt); err != nil {
+			&ps.DeviceName, &ps.NotifyMode, &ps.ShowMessage, &ps.CreatedAt, &ps.ExpiredAt, &sid); err != nil {
 			return nil, fmt.Errorf("store: scan push subscription: %w", err)
 		}
 		var err error
 		if ps.ID, err = ulid.Parse(id); err != nil {
 			return nil, fmt.Errorf("store: parse push subscription id %q: %w", id, err)
+		}
+		if sid != nil {
+			s, err := ulid.Parse(*sid)
+			if err != nil {
+				return nil, fmt.Errorf("store: parse push subscription session %q: %w", *sid, err)
+			}
+			ps.SessionID = &s
 		}
 		out = append(out, ps)
 	}

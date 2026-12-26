@@ -143,7 +143,8 @@ var capabilityRevision = map[string]int{
 	capSearch: 3,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
 	// description (2.2.0).
-	capDevices: 2,
+	// 3: AppDevice/setPush and SignedInDevice.push (2.5.0).
+	capDevices: 3,
 	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
 	// the facts behind device and keyName (2.2.0).
 	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.2.0).
@@ -394,6 +395,7 @@ var methodCapabilities = map[string]string{
 
 	// Signed-in devices (#937, ADR-048 section 6): the user's own browser sessions.
 	"AppDevice/get":      capDevices,
+	"AppDevice/setPush":  capDevices,
 	"SignedInDevice/get": capDevices,
 	"SignedInDevice/set": capDevices,
 

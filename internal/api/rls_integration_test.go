@@ -2413,6 +2413,50 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// ---- AppDevice/setPush (#293): only the calling device's own registration ---
+	"AppDevice/setPush": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		h.api.vapidPublicKey = "BTestKey"
+		_, actx := makeDeviceWith(t, h.apiHarness, a.UserID, "Phone A", nil)
+		bdev, bctx := makeDeviceWith(t, h.apiHarness, b.UserID, "Phone B", nil)
+		reg := func(e string) json.RawMessage {
+			return mustJSON(t, pushArg(map[string]any{"endpoint": e, "keys": phoneKeys(t)}))
+		}
+		if _, mErr := h.api.appDeviceSetPush(bctx, b.UserID, reg(phone1)); mErr != nil {
+			t.Fatalf("B registers: %+v", mErr)
+		}
+		// A registers, changes and stops its own. B's stays as it was throughout.
+		for _, args := range []json.RawMessage{reg(phone2), mustJSON(t, pushArg(map[string]any{"showMessage": true})), json.RawMessage(`{"push":null}`)} {
+			if _, mErr := h.api.appDeviceSetPush(actx, a.UserID, args); mErr != nil {
+				t.Fatalf("A: %+v", mErr)
+			}
+		}
+		if got := pushRows(t, h.apiHarness, b.UserID); got[phone1] != bdev.String() {
+			t.Errorf("B's registration after A's calls: %v", got)
+		}
+		// A's token naming B's account, and A's identity with B's device session.
+		if _, mErr := h.api.appDeviceSetPush(actx, a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String(), "push": nil})); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Errorf("naming B's account: %+v, want accountNotFound", mErr)
+		}
+		if err := h.store.UserTx(context.Background(), a.UserID, func(tx *store.UserTx) error {
+			if p, err := tx.DevicePush(context.Background(), bdev); err != nil || p != nil {
+				t.Errorf("A reads B's registration: %v %v", p, err)
+			}
+			if found, err := tx.ClearDevicePush(context.Background(), bdev); err != nil || found {
+				t.Errorf("A clears B's registration: %v %v", found, err)
+			}
+			_, err := tx.SetDevicePush(context.Background(), store.PushSubscriptionInput{Endpoint: phone2, KeysP256dh: "k", KeysAuth: "a", SessionID: &bdev})
+			if !errors.Is(err, store.ErrSessionEnded) {
+				t.Errorf("A registers for B's device: %v, want ErrSessionEnded", err)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := pushRows(t, h.apiHarness, b.UserID); got[phone1] != bdev.String() {
+			t.Errorf("B's registration is gone: %v", got)
+		}
+	},
+
 	// ---- SearchSnippet/get: the id may be echoed, the CONTENT never ---------
 	"SearchSnippet/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		res, mErr := invokeAs(t, h, "SearchSnippet/get", a.UserID, map[string]any{

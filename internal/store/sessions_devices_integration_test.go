@@ -484,8 +484,14 @@ func TestSweepSessions(t *testing.T) {
 		{"revoked 8d, last seen 46d ago", "sw-10", aID, "8 days", SessionRevokedSignedOut, "46 days", true, "signed_out"},
 	}
 	ids := make([]ulid.ULID, len(rows))
+	var psubRevoked PushSubscription
 	for i, r := range rows {
 		ids[i] = createSession(t, s, r.user, r.secret, nil)
+		if i == 0 {
+			// A leftover of a revoked session. Registered while it was live: a revoked one
+			// is refused (lockLiveSession).
+			psubRevoked = pushSub(t, s, r.user, "https://push.example.com/swept-revoked", &ids[i])
+		}
 		if r.revokedAgo != "" {
 			if _, err := h.super.Exec(ctx,
 				`UPDATE app.sessions SET revoked_at = now() - $2::interval, revoked_reason = $3 WHERE id = $1`,
@@ -500,9 +506,8 @@ func TestSweepSessions(t *testing.T) {
 	}
 	// Push subscriptions: those of swept sessions go WITH them (never unbound and
 	// still receiving), counted apart; those of kept sessions and of no session stay.
-	revokedOld, unseenOld := ids[0], ids[7] // "revoked 8d signed_out", "live unseen 46d"
-	keptLive, keptRecent := ids[8], ids[9]  // "live unseen 44d", "live recent"
-	psubRevoked := pushSub(t, s, aID, "https://push.example.com/swept-revoked", &revokedOld)
+	unseenOld := ids[7]                    // "live unseen 46d" (psubRevoked is ids[0]'s)
+	keptLive, keptRecent := ids[8], ids[9] // "live unseen 44d", "live recent"
 	psubUnseen := pushSub(t, s, aID, "https://push.example.com/swept-unseen", &unseenOld)
 	psubKept := pushSub(t, s, aID, "https://push.example.com/kept-44d", &keptLive)
 	psubRecent := pushSub(t, s, bID, "https://push.example.com/kept-recent", &keptRecent)

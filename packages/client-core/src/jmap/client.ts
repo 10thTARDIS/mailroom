@@ -114,6 +114,8 @@ import type {
   SetupPreviewResult,
   Thread,
   UserKey,
+  DevicePush,
+  DevicePushInput,
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
@@ -280,6 +282,7 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["OAuthClient", CAP_APIKEYS],
   ["OAuthFamily", CAP_APIKEYS],
   ["SignedInDevice", CAP_DEVICES],
+  ["AppDevice", CAP_DEVICES],
   ["Activity", CAP_ACTIVITY],
   ["Assist", CAP_ASSIST],
 ]);
@@ -3015,6 +3018,19 @@ export class JmapClient {
       args as unknown as Record<string, unknown>,
       PUSH_USING,
     );
+  }
+
+  /** For an app signed in as a device (devices revision 3): registers the phone it runs
+   * on for notifications, changes what it is told, or stops with null. Resolves to the
+   * registration as it now is. Rejects when the server refuses: a person asked for this,
+   * so a failure must be shown. */
+  async setDevicePush(push: DevicePushInput | null): Promise<DevicePush | null> {
+    const r = await this.call<{ push: DevicePush | null }>(
+      "AppDevice/setPush",
+      { accountId: this.accountId, push },
+      [...MAILROOM_USING, CAP_DEVICES],
+    );
+    return r.push;
   }
 
   /** Lists this user's stored Web Push subscriptions (no keys — write-only). */
