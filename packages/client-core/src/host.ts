@@ -21,12 +21,14 @@ export type BlobLike = Blob;
  * The minimal subset of `fetch` the core uses. The `url` is absolute, or (web,
  * cookie mode) relative to the page's own origin.
  *
- * An app's transport must do two things that `fetch` does in a browser and not
- * everywhere else (ADR-077 has what was measured):
+ * An app's transport must do three things that `fetch` does not do
+ * everywhere (ADR-077 has what was measured):
  *
  * - `redirect: "error"` FAILS on a redirect. React Native's fetch and Capacitor's
  *   HTTP bridge ignore it and follow, which sends the request on to a server nobody
  *   chose: with a sign-in request, the refresh token in its body.
+ * - `redirect: "manual"` RETURNS the 3xx answer with its `Location` header, and does not
+ *   follow it. Only `findServer` asks for this.
  * - the answer to an event stream has a `body` that can be read as it arrives.
  */
 export interface HttpTransport {
