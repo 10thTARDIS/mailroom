@@ -121,6 +121,7 @@ func deviceOnlyMethod(why string) keyPolicy { return keyPolicy{deviceOnly: true,
 
 const (
 	whyUnsubscribe   = "an unsubscribe tells the sender the address is in use, and is for a person to confirm"
+	whyAIHelp        = "AI help is for a person in Mailroom: a key brings its own model"
 	whyKeyManagement = "key management is session-only: a key can never create, widen or approve keys"
 	whyPrivateKeys   = "operations with your private keys are session-only"
 	whyNotOpened     = "not available to API keys in this release"
@@ -206,6 +207,12 @@ var keyPolicies = map[string]keyPolicy{
 	// tells them the address is in use, is sent for a person who confirmed it.
 	"Unsubscribe/check": sessionOnly(whyUnsubscribe),
 	"Unsubscribe/send":  sessionOnly(whyUnsubscribe),
+
+	// AI help (ADR-068 section 8): a key's owner has a model already, and a key must
+	// not use a consent or a limit the person gave for themselves.
+	"Assist/get":     sessionOnly(whyAIHelp),
+	"Assist/turnOn":  sessionOnly(whyAIHelp),
+	"Assist/turnOff": sessionOnly(whyAIHelp),
 
 	// OAuth clients and token families (ADR-050): managing what may connect to
 	// the account is a person's, never a key's.

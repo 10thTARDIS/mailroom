@@ -24,6 +24,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### For administrators
 
 - **Search by meaning is off until you turn it on** with `MAILROOM_SEARCH_BY_MEANING=1`. Run `mailroom-admin meaning-report` first: it says how much disk space it takes for each user and how much of their mail it can use. Turning it on makes every search index again in the background, while the old one keeps working. The account health panel shows how far it is. The new page "Search by meaning" in the administrator documentation has the details.
+- **AI help can be set up, and is off until you do.** You can name language models people may ask about their mail, on your own network or at an outside company. Each person turns it on for themselves, and first agrees to an outside company by name. Without a model, nothing about it is shown. The new page "AI help" in the administrator documentation says what is sent, what never is, and how to limit it. `mailroom-admin ai-help-report --ask` tests a model without sending any mail.
 - The image is about 31 MB larger, because it contains the model.
 
 ## [2.3.0-beta.1] — 2026-12-25

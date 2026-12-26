@@ -103,6 +103,8 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 | **address** | An address you send from. | identity | |
 | **sign in**, **sign out** | | log in, login, log out, logout | |
 | **app** | A Mailroom app on a phone or computer. | client (in app text) | |
+| **AI help** | Mailroom asking a language model about your mail when you press a button. | AI assistant (that is a tool with a key), T2, LLM | New in 2.4. |
+| **language model** | What AI help asks. | LLM, AI (alone), provider (in app text) | |
 | **AI assistant** | An AI tool connected to Mailroom with a key. | agent, MCP client (in app text) | |
 
 ## Using the check

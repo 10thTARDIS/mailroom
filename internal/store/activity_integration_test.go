@@ -41,7 +41,7 @@ var activityKinds = []string{
 	ActivityKindAITool, ActivityKindAIKey, ActivityKindDecryption, ActivityKindPurge,
 	ActivityKindSignIn, ActivityKindSignOut, ActivityKindPlacement, ActivityKindRuleApply,
 	ActivityKindAppDevice, ActivityKindLostEdit,
-	ActivityKindUnsubscribe,
+	ActivityKindUnsubscribe, ActivityKindAIHelp,
 }
 
 // seedActivity writes one record for every kind, one minute apart from base
@@ -87,6 +87,8 @@ func seedActivity(t *testing.T, super *pgxpool.Pool, u fixtureUser, base time.Ti
 	      VALUES ($1,$2,$3,'body','decrypted','FFEEDDCC',$4)`, NewULID().String(), u.ID, u.MessageID, at(10))
 	exec(`INSERT INTO app.unsubscribe_requests (id, user_id, message_id, sender, host, outcome, status, created_at, answered_at)
 	      VALUES ($1,$2,$3,'news@example.net','u.example.net','accepted',200,$4,$4)`, NewULID().String(), u.ID, u.MessageID, at(18))
+	exec(`INSERT INTO app.ai_usage (id, user_id, provider, is_external, feature, messages, tokens, created_at)
+	      VALUES ($1,$2,'Example AI',true,'test',2,50,$3)`, NewULID().String(), u.ID, at(19))
 	sess := func(id string, created time.Time, revokedMin int, reason string) {
 		h := sha256.Sum256([]byte("act-sess-" + id))
 		if reason == "" {
@@ -154,9 +156,9 @@ func TestActivityIsolationPerKind(t *testing.T) {
 	got := kindsOf(activityPage(t, st, a.ID, ActivityFilter{}).Entries)
 	want := map[string]int{ActivityKindAITool: 2, ActivityKindAIKey: 1, ActivityKindDecryption: 2, ActivityKindPurge: 1,
 		ActivityKindSignIn: 3, ActivityKindSignOut: 1, ActivityKindPlacement: 1, ActivityKindRuleApply: 1,
-		ActivityKindAppDevice: 2, ActivityKindUnsubscribe: 2, ActivityKindLostEdit: 1}
-	// seedUser adds a decrypt row, a live session and an unsubscribe request of
-	// its own (one more of each).
+		ActivityKindAppDevice: 2, ActivityKindUnsubscribe: 2, ActivityKindLostEdit: 1, ActivityKindAIHelp: 2}
+	// seedUser adds a decrypt row, a live session, an unsubscribe request and a call
+	// to a language model of its own (one more of each).
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("A's kinds = %v, want %v", got, want)
 	}
@@ -166,7 +168,7 @@ func TestActivityIsolationPerKind(t *testing.T) {
 		}
 	}
 
-	// B, who has only seedUser's own rows (a decrypt row and a session), sees none
+	// B, who has only seedUser's own rows (a decrypt row, a session and so on), sees none
 	// of A's: by id, per kind, so the leaking branch is named.
 	aIDs := map[string]bool{}
 	for _, e := range activityPage(t, st, a.ID, ActivityFilter{Limit: ActivityMaxLimit}).Entries {
@@ -177,8 +179,8 @@ func TestActivityIsolationPerKind(t *testing.T) {
 			t.Errorf("B sees A's %s entry %s", e.Kind, e.ID)
 		}
 	}
-	if n := len(activityPage(t, st, b.ID, ActivityFilter{Limit: ActivityMaxLimit}).Entries); n != 3 {
-		t.Errorf("B has %d entries, want exactly its own 3 (decrypt row, session, unsubscribe request)", n)
+	if n := len(activityPage(t, st, b.ID, ActivityFilter{Limit: ActivityMaxLimit}).Entries); n != 4 {
+		t.Errorf("B has %d entries, want exactly its own 4 (decrypt row, session, unsubscribe request, call to a language model)", n)
 	}
 	// And through each single-source filter: a branch asked for alone.
 	for _, src := range ActivitySources {
@@ -500,12 +502,12 @@ func TestActivityBranchesScopeByUserWithoutRLS(t *testing.T) {
 		}
 	}
 	// B's own fixture rows (one decrypt row, one session, one unsubscribe
-	// request) are B's. Everything A
+	// request, one call to a language model) are B's. Everything A
 	// seeded for the remaining kinds must be absent.
 	theirs := count(b.ID)
 	for _, k := range activityKinds {
 		own := 0
-		if k == ActivityKindDecryption || k == ActivityKindSignIn || k == ActivityKindUnsubscribe {
+		if k == ActivityKindDecryption || k == ActivityKindSignIn || k == ActivityKindUnsubscribe || k == ActivityKindAIHelp {
 			own = 1
 		}
 		if theirs[k] > own {

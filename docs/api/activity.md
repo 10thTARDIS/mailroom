@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:activity
 stability: stable
-revision: 4
+revision: 5
 ---
 # Activity (`urn:mailroom:activity`)
 
@@ -9,8 +9,8 @@ One merged, newest-first list of what happened to the person's mail and
 access: what AI tools and API keys did (refusals, writes, deletes, sends),
 decryptions, permanent deletions, browser and app sign-ins and sign-outs, and
 bulk actions (rule applies, placement moves, learned-sorting changes), and
-one-click unsubscribe requests, and edits of contacts that did not reach their
-address book. It is read from records the server already keeps, writes nothing, and is not a synced
+one-click unsubscribe requests, edits of contacts that did not reach their
+address book, and calls to a language model. It is read from records the server already keeps, writes nothing, and is not a synced
 object: there is no `Activity/changes` and no `state`. No entry carries message
 content.
 
@@ -22,12 +22,13 @@ content.
 | 2 | 2.2.0 | `deviceKind`, `browser`, `system`, `deviceName` and `senderMissing` on ActivityEntry: the facts behind `device` and `keyName`, so a client can say them in the reader's language. |
 | 3 | 2.2.0 | The `unsubscribe` source and kind: one-click unsubscribe requests. |
 | 4 | 2.3.0 | The source `address_book` with the kind `lost_edit`, and the `object.type` `Contact`. |
+| 5 | 2.4.0 | The source and kind `ai_help`: calls to a language model. `tokens` on ActivityEntry. |
 
 ## Capability object
 
 | Property | Type | Description |
 |---|---|---|
-| `sources` | String[] | The filter groups `Activity/list` accepts in `sources`, in display order: `ai_tool`, `decryption`, `purge`, `session`, `bulk`, `unsubscribe`, `address_book`. |
+| `sources` | String[] | The filter groups `Activity/list` accepts in `sources`, in display order: `ai_tool`, `decryption`, `purge`, `session`, `bulk`, `unsubscribe`, `address_book`, `ai_help`. |
 | `defaultLimit` | UnsignedInt | The page size when `limit` is absent (50). |
 | `maxLimit` | UnsignedInt | The largest `limit` accepted (100). |
 | `revision` | UnsignedInt | This capability's revision. |
@@ -35,8 +36,8 @@ content.
 
 ```json
 "urn:mailroom:activity": {
-  "sources": ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe", "address_book"],
-  "defaultLimit": 50, "maxLimit": 100, "revision": 4, "stability": "stable"
+  "sources": ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe", "address_book", "ai_help"],
+  "defaultLimit": 50, "maxLimit": 100, "revision": 5, "stability": "stable"
 }
 ```
 
@@ -95,7 +96,7 @@ detection). A refused key call is itself audited.
       "at": "2026-03-01T10:15:00Z", "outcome": "denied", "keyName": "Example script",
       "method": "Email/set", "reason": "scope", "purpose": null, "fingerprint": null,
       "device": null, "deviceKind": null, "browser": null, "system": null,
-      "deviceName": null, "senderMissing": false, "count": null,
+      "deviceName": null, "senderMissing": false, "count": null, "tokens": null,
       "object": { "type": "ApiKey", "id": "01J0EXAMPLEKEY0000000001", "exists": true } },
     { "id": "sign_in:01J0EXAMPLESESSION000001", "kind": "sign_in", "source": "session",
       "at": "2026-03-01T09:00:00Z", "outcome": null, "keyName": null, "method": null,
@@ -121,10 +122,10 @@ detection). A refused key call is itself audited.
 | `source` | String | The filter group of the kind. Empty for an unknown kind. |
 | `at` | UTCDate | When it happened. |
 | `outcome` | String\|null | What happened; its values depend on `kind`. |
-| `keyName` | String\|null | The AI key's name; for `app_device` the app's name; for `learned_sender` the sender, or the English words "a sender" when gone (see `senderMissing`); for `rule_apply` the rule's name; for `unsubscribe` the sender's address; for `lost_edit` the address book's name, which can be empty. `null` when the key or rule no longer exists. |
-| `method` | String\|null | For `ai_tool` the JMAP method called; for `ai_key` the audit action; for `app_device` the platform; for `learned_sender` the scope; for `unsubscribe` the host the request went to. |
+| `keyName` | String\|null | The AI key's name; for `app_device` the app's name; for `learned_sender` the sender, or the English words "a sender" when gone (see `senderMissing`); for `rule_apply` the rule's name; for `unsubscribe` the sender's address; for `lost_edit` the address book's name, which can be empty; for `ai_help` the language model's name. `null` when the key or rule no longer exists. |
+| `method` | String\|null | For `ai_tool` the JMAP method called; for `ai_key` the audit action; for `app_device` the platform; for `learned_sender` the scope; for `unsubscribe` the host the request went to; for `ai_help` what it was for. |
 | `reason` | String\|null | For a refused `ai_tool` call, why, from the server's fixed list (see Vocabularies). For `lost_edit`, why the edit did not get there: a [LostEdit](contacts.md#lostedit) `reason`. Always `null` for `app_device`. |
-| `purpose` | String\|null | For `decryption`: `body` or `attachment`. |
+| `purpose` | String\|null | For `decryption`: `body` or `attachment`. For `ai_help`: `outside` when the text went to an outside company, or `local`. |
 | `fingerprint` | String\|null | For `decryption`: the decrypting key's primary fingerprint. |
 | `device` | String\|null | For sessions, a description such as "Firefox on Linux" (the raw user agent is never returned); for `app_device` "App on Device" in the app's own words, or "an app" when its session is gone. Always English: a client that shows other languages composes its own words from the next four properties and `keyName`. |
 | `deviceKind` | String\|null | `browser` for `sign_in` and `sign_out`, `app` for `app_device`, else `null`. Added in revision 2. |
@@ -132,7 +133,8 @@ detection). A refused key call is itself audited.
 | `system` | String\|null | For a browser, its system's product name, such as "Linux"; `null` when it or the browser is not recognized. Added in revision 2. |
 | `deviceName` | String\|null | For an app, the name it gave the device; `null` when it gave none, or when its session is gone (`keyName` is then `null` too). Added in revision 2. |
 | `senderMissing` | Boolean | True for a `learned_sender` entry whose sender is no longer on record. Added in revision 2. |
-| `count` | Number\|null | How many things a bulk action touched; `null` when not recorded. |
+| `count` | Number\|null | How many things a bulk action touched; `null` when not recorded. For `ai_help`, how many messages' text was sent. |
+| `tokens` | Number\|null | For `ai_help`: the tokens the call used, or could have used when the language model did not say. Added in revision 5. |
 | `object` | Object\|null | What the entry concerns: `{ "type": String, "id": String, "exists": Boolean }`. `exists` is true only when the object is still there to link to. `null` when nothing. |
 
 ## Vocabularies
@@ -140,7 +142,7 @@ detection). A refused key call is itself audited.
 Clients must tolerate unknown values in every vocabulary below.
 
 **Sources** (filter groups): `ai_tool`, `decryption`, `purge`, `session`,
-`bulk`, `unsubscribe`, `address_book`. The `sources` argument is closed: an
+`bulk`, `unsubscribe`, `address_book`, `ai_help`. The `sources` argument is closed: an
 unknown source is `invalidArguments`. The list is in the capability object.
 
 **Kinds**, with their source and what `outcome` means:
@@ -159,6 +161,7 @@ unknown source is `invalidArguments`. The list is in the capability object.
 | `learned_sender` | `bulk` | Forget, trust or untrust of a sender for learned sorting. | `learned_sender.forget`, `learned_sender.trust`, `learned_sender.untrust` |
 | `unsubscribe` | `unsubscribe` | A one-click unsubscribe request ([unsubscribe](unsubscribe.md)). The address it went to is not recorded, only the host. | `accepted`, `refused`, `unreachable`, or `pending` when no answer was recorded |
 | `lost_edit` | `address_book` | An edit of a contact did not reach its address book card. What was edited is not in the entry: `AddressBook/lostEdits` has it. The entry goes when the edit is applied again or dismissed, or after 30 days. | `null` |
+| `ai_help` | `ai_help` | A question sent to a language model ([assist](assist.md)). What was asked and answered is not recorded. | `ok`, `failed`, `cancelled`, or `pending` when it did not end in the ordinary way |
 
 **`reason`** of a refused `ai_tool` call: `method`, `session_only`,
 `restriction`, `arguments`, `scope`, `rate`, `budget`, `approval`,

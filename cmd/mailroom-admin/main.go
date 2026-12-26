@@ -249,6 +249,7 @@
 //	                   left at that rate. Read-only; counts and format names only, never a
 //	                   file name or any text.)
 //	meaning-report     [--user-id ID] [--workers N]
+//	ai-help-report     [--ask]
 //	                   (ADR-067, #351: what search by meaning would cost and reach, before
 //	                   it is turned on: messages by how much of their text is used, and by
 //	                   reason why there is less to go on; disk space and time; and what the
@@ -513,6 +514,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"attachment-report":            runAttachmentReport,
 	"attachment-text-report":       runAttachmentTextReport,
 	"meaning-report":               runMeaningReport,
+	"ai-help-report":               runAIHelpReport,
 	"backfill-attachments":         runBackfillAttachments,
 	"backfill-recipients":          runBackfillRecipients,
 	"backfill-from-verified":       runBackfillFromVerified,

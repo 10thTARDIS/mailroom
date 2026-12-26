@@ -1180,6 +1180,13 @@ docker exec "$DV" sh -c "for f in /tmp/hard/*.eml; do doveadm save -u '$TESTUSER
 echo "delivered the five hardening messages into $TESTUSER Archive"
 
 echo "--- accounts file (the app connects to dovecot over implicit TLS, verifying the cert)"
+# Two language models for Settings, AI help. Nothing here ever asks them anything.
+cat > "$WORK/ai-providers.json" <<EOF
+{"providers": [
+  {"name": "Model on this server", "url": "http://model:11434/v1", "model": "example-small", "local": true},
+  {"name": "Example AI", "url": "https://ai.example.com/v1", "model": "example-large"}
+]}
+EOF
 cat > "$WORK/accounts.json" <<EOF
 {"accounts":[{"name":"dovecot","imap_host":"dovecot","imap_port":993,
   "smtp_host":"dovecot","smtp_port":465,
@@ -1233,10 +1240,12 @@ APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -e MAILROOM_SYNC_INTERVAL=2s \
   -e MAILROOM_LINK_WARN_SIGNALS=userinfo \
   -e MAILROOM_SEARCH_BY_MEANING=1 \
+  -e MAILROOM_AI_PROVIDERS_FILE=/tmp/ai-providers.json \
   -e SSL_CERT_FILE=/tmp/dovecot.crt \
   -e MAILROOM_LOG_FORMAT=text \
   "$IMAGE")
 docker cp "$WORK_HOST/accounts.json" "$APPID:/tmp/accounts.json"
+docker cp "$WORK_HOST/ai-providers.json" "$APPID:/tmp/ai-providers.json"
 docker cp "$WORK_HOST/dovecot.crt" "$APPID:/tmp/dovecot.crt"
 docker start "$APPID" >/dev/null
 

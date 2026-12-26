@@ -77,6 +77,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDef[] = [
       { id: "search", name: "settings.search", rows: ["search"] },
       { id: "keys", name: "settings.keys", rows: ["keys"] },
       { id: "api-keys", name: "settings.aiTools", rows: ["api-keys"] },
+      // Only on a server with a language model (SettingsRoute leaves it out).
+      { id: "ai-help", name: "settings.aiHelp", rows: ["ai-help"] },
       { id: "activity", name: "settings.activity", rows: ["activity"] },
       { id: "devices", name: "settings.devices", rows: ["devices"] },
     ],

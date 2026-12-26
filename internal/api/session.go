@@ -248,6 +248,13 @@ func (a *API) SessionHandler(w http.ResponseWriter, r *http.Request) {
 	accountsCap := map[string]any{"oauthProviders": a.oauthProviders()}
 	capabilities[capAccounts] = accountsCap
 	acctCaps[capAccounts] = accountsCap
+	if a.assist != nil && principalFrom(r.Context()) == nil {
+		capabilities[capAssist] = a.assistCapability()
+		acctCaps[capAssist] = capabilities[capAssist]
+	} else {
+		delete(capabilities, capAssist)
+		delete(acctCaps, capAssist)
+	}
 	capabilities[capServer] = map[string]any{"version": a.serverVersion}
 	// Revision and stability on every Mailroom capability (ADR-060 section
 	// 3.2-3.3), after the live values above, in both maps.

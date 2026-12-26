@@ -39,6 +39,8 @@ const (
 	ActivitySourceAddressBook = "address_book"
 	// ActivitySourceUnsubscribe: one-click unsubscribe requests (ADR-070).
 	ActivitySourceUnsubscribe = "unsubscribe"
+	// ActivitySourceAIHelp: calls to a language model (ADR-068).
+	ActivitySourceAIHelp = "ai_help"
 
 	ActivityKindAITool     = "ai_tool"
 	ActivityKindAIKey      = "ai_key"
@@ -70,6 +72,10 @@ const (
 	// app.unsubscribe_requests. outcome is its outcome, key_name the sender,
 	// method the host it went to.
 	ActivityKindUnsubscribe = "unsubscribe"
+	// ActivityKindAIHelp: one call to a language model, read from app.ai_usage.
+	// key_name is the provider, method the feature, purpose "outside" or "local",
+	// count the messages that were sent and tokens what it used.
+	ActivityKindAIHelp = "ai_help"
 
 	// The audit_log vocabulary of a rule bulk apply (ADR-053, gap 1).
 	RuleApplyObjectType = "Rule"
@@ -81,7 +87,7 @@ const (
 var ActivitySources = []string{
 	ActivitySourceAITool, ActivitySourceDecryption, ActivitySourcePurge,
 	ActivitySourceSession, ActivitySourceBulk, ActivitySourceUnsubscribe,
-	ActivitySourceAddressBook,
+	ActivitySourceAddressBook, ActivitySourceAIHelp,
 }
 
 // Activity page bounds: Limit is 1..ActivityMaxLimit.
@@ -123,6 +129,7 @@ var kindSource = map[string]string{
 	ActivityKindAppDevice:     ActivitySourceSession,
 	ActivityKindLostEdit:      ActivitySourceAddressBook,
 	ActivityKindUnsubscribe:   ActivitySourceUnsubscribe,
+	ActivityKindAIHelp:        ActivitySourceAIHelp,
 }
 
 // ActivityKinds is every kind the store can return, sorted.
@@ -197,7 +204,8 @@ type ActivityEntry struct {
 	Method string
 	// Reason is why an AI call was refused, from the server's fixed list.
 	Reason string
-	// Purpose is "body" or "attachment" for a decryption.
+	// Purpose is "body" or "attachment" for a decryption, and "outside" or "local"
+	// for a call to a language model.
 	Purpose string
 	// Fingerprint is the decrypting key's primary fingerprint.
 	Fingerprint string
@@ -206,6 +214,8 @@ type ActivityEntry struct {
 	UserAgent string
 	// Count is how many things a bulk action touched (0 when not recorded).
 	Count int
+	// Tokens is what a call to a language model used, or reserved.
+	Tokens int64
 	// ObjectType and ObjectID name what the entry concerns ("" when nothing).
 	ObjectType string
 	ObjectID   string
@@ -274,13 +284,13 @@ func (b *actBuilder) timeCond(f ActivityFilter, kind, col, idExpr string, audit 
 
 // activityBranch builds the SQL of one kind. Every branch returns the same
 // columns: at, kind, id, outcome, key_name, method, reason, purpose,
-// fingerprint, user_agent, cnt, object_type, object_id, object_exists.
+// fingerprint, user_agent, cnt, tokens, object_type, object_id, object_exists.
 func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) string {
 	switch kind {
 	case ActivityKindAITool:
 		return `(SELECT e.at AS at, 'ai_tool' AS kind, e.id::text AS id, e.outcome::text AS outcome,
 			k.name::text AS key_name, e.method::text AS method, e.reason::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			'ApiKey'::text AS object_type, e.key_id::text AS object_id, (k.id IS NOT NULL) AS object_exists
 		   FROM app.api_key_events e
 		   LEFT JOIN app.api_keys k ON k.id = e.key_id AND k.user_id = $1
@@ -290,7 +300,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 	case ActivityKindAIKey:
 		return `(SELECT a.created_at AS at, 'ai_key' AS kind, lpad(a.id::text, 20, '0') AS id, NULL::text AS outcome,
 			k.name::text AS key_name, a.action::text AS method, NULL::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			'ApiKey'::text AS object_type, a.object_id::text AS object_id, (k.id IS NOT NULL) AS object_exists
 		   FROM app.audit_log a
 		   LEFT JOIN app.api_keys k ON k.user_id = $1 AND k.id::text = a.object_id
@@ -300,7 +310,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 	case ActivityKindDecryption:
 		return `(SELECT d.decrypted_at AS at, 'decryption' AS kind, d.id::text AS id, d.outcome::text AS outcome,
 			NULL::text AS key_name, NULL::text AS method, NULL::text AS reason,
-			d.purpose::text AS purpose, d.key_fingerprint::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			d.purpose::text AS purpose, d.key_fingerprint::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			'Email'::text AS object_type, d.message_id::text AS object_id,
 			EXISTS (SELECT 1 FROM app.messages m WHERE m.user_id = $1 AND m.id = d.message_id) AS object_exists
 		   FROM app.pgp_decrypt_audit d
@@ -310,7 +320,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 	case ActivityKindPurge:
 		return `(SELECT a.created_at AS at, 'purge' AS kind, lpad(a.id::text, 20, '0') AS id, NULL::text AS outcome,
 			NULL::text AS key_name, NULL::text AS method, NULL::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			'Email'::text AS object_type, a.object_id::text AS object_id, false AS object_exists
 		   FROM app.audit_log a
 		  WHERE a.user_id = $1 AND a.object_type = 'Email' AND a.action = '` + PurgeAction + `'` +
@@ -322,7 +332,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		// (AuditDevice) and get their own Activity entries in increment 2.
 		return `(SELECT s.created_at AS at, 'sign_in' AS kind, s.id::text AS id, NULL::text AS outcome,
 			NULL::text AS key_name, NULL::text AS method, NULL::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, s.user_agent::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, s.user_agent::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM app.sessions s
 		  WHERE s.user_id = $1 AND s.kind = 'browser'` +
@@ -332,7 +342,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		// 'replaced' is a new sign-in taking an old session's place: noise.
 		return `(SELECT s.revoked_at AS at, 'sign_out' AS kind, s.id::text AS id, s.revoked_reason::text AS outcome,
 			NULL::text AS key_name, NULL::text AS method, NULL::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, s.user_agent::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, s.user_agent::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM app.sessions s
 		  WHERE s.user_id = $1 AND s.kind = 'browser' AND s.revoked_at IS NOT NULL AND s.revoked_reason <> 'replaced'` +
@@ -363,7 +373,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		}
 		return `(SELECT g.at AS at, 'placement' AS kind, g.bid AS id, g.action AS outcome,
 			NULL::text AS key_name, NULL::text AS method, NULL::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, g.cnt AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, g.cnt AS cnt, NULL::bigint AS tokens,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM (SELECT max(a.created_at) AS at, a.object_id::text AS bid, a.action::text AS action,
 		                COALESCE(sum((a.detail->>'count')::bigint), 0)::int AS cnt
@@ -375,7 +385,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 	case ActivityKindAppDevice:
 		return `(SELECT a.created_at AS at, 'app_device' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
 			s.client_name::text AS key_name, s.platform::text AS method, s.device_name::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			'SignedInDevice'::text AS object_type, a.object_id::text AS object_id,
 			(s.id IS NOT NULL AND s.revoked_at IS NULL) AS object_exists
 		   FROM app.audit_log a
@@ -391,7 +401,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		// not an address.
 		return `(SELECT a.created_at AS at, 'learned_sender' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
 			e.address::text AS key_name, a.detail->>'scope' AS method, NULL::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM app.audit_log a
 		   LEFT JOIN app.learned_sender_events e ON e.user_id = $1 AND e.id::text = a.object_id
@@ -402,7 +412,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 	case ActivityKindLostEdit:
 		return `(SELECT i.applied_at AS at, 'lost_edit' AS kind, i.id::text AS id, NULL::text AS outcome,
 			b.name::text AS key_name, NULL::text AS method, i.dead_reason::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			'Contact'::text AS object_type, i.contact_id::text AS object_id, (i.contact_id IS NOT NULL) AS object_exists
 		   FROM app.contact_intents i
 		   JOIN app.address_books b ON b.user_id = $1 AND b.id = i.book_id
@@ -412,10 +422,20 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 	case ActivityKindUnsubscribe:
 		return `(SELECT q.created_at AS at, 'unsubscribe' AS kind, q.id::text AS id, q.outcome::text AS outcome,
 			q.sender::text AS key_name, q.host::text AS method, NULL::text AS reason,
-			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt, NULL::bigint AS tokens,
 			'Email'::text AS object_type, q.message_id::text AS object_id,
 			EXISTS (SELECT 1 FROM app.messages m WHERE m.user_id = $1 AND m.id = q.message_id) AS object_exists
 		   FROM app.unsubscribe_requests q
+		  WHERE q.user_id = $1` +
+			b.timeCond(f, kind, "q.created_at", "q.id", false) + `
+		  ORDER BY q.created_at DESC, q.id DESC LIMIT ` + n + `)`
+	case ActivityKindAIHelp:
+		return `(SELECT q.created_at AS at, 'ai_help' AS kind, q.id::text AS id, q.outcome::text AS outcome,
+			q.provider::text AS key_name, q.feature::text AS method, NULL::text AS reason,
+			CASE WHEN q.is_external THEN 'outside' ELSE 'local' END AS purpose,
+			NULL::text AS fingerprint, NULL::text AS user_agent, q.messages AS cnt, q.tokens AS tokens,
+			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
+		   FROM app.ai_usage q
 		  WHERE q.user_id = $1` +
 			b.timeCond(f, kind, "q.created_at", "q.id", false) + `
 		  ORDER BY q.created_at DESC, q.id DESC LIMIT ` + n + `)`
@@ -423,7 +443,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		return `(SELECT a.created_at AS at, 'rule_apply' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
 			r.name::text AS key_name, NULL::text AS method, NULL::text AS reason,
 			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent,
-			COALESCE((a.detail->>'changed')::int, 0) AS cnt,
+			COALESCE((a.detail->>'changed')::int, 0) AS cnt, NULL::bigint AS tokens,
 			'Rule'::text AS object_type, a.object_id::text AS object_id, (r.id IS NOT NULL) AS object_exists
 		   FROM app.audit_log a
 		   LEFT JOIN app.rules r ON r.user_id = $1 AND r.id::text = a.object_id
@@ -511,10 +531,11 @@ func (tx *UserTx) ListActivity(ctx context.Context, f ActivityFilter) (ActivityP
 			e                                                  ActivityEntry
 			outcome, keyName, method, reason, purpose, fpr, ua *string
 			cnt                                                *int
+			tokens                                             *int64
 			objType, objID                                     *string
 		)
 		if err := rows.Scan(&e.At, &e.Kind, &e.ID, &outcome, &keyName, &method, &reason, &purpose, &fpr, &ua,
-			&cnt, &objType, &objID, &e.ObjectExists); err != nil {
+			&cnt, &tokens, &objType, &objID, &e.ObjectExists); err != nil {
 			return ActivityPage{}, fmt.Errorf("store: scan activity: %w", err)
 		}
 		deref := func(s *string) string {
@@ -528,6 +549,9 @@ func (tx *UserTx) ListActivity(ctx context.Context, f ActivityFilter) (ActivityP
 		e.ObjectType, e.ObjectID = deref(objType), deref(objID)
 		if cnt != nil {
 			e.Count = *cnt
+		}
+		if tokens != nil {
+			e.Tokens = *tokens
 		}
 		if e.Kind == ActivityKindPurge || e.Kind == ActivityKindAIKey || e.Kind == ActivityKindRuleApply || e.Kind == ActivityKindLearnedSender || e.Kind == ActivityKindAppDevice {
 			e.ID = strings.TrimLeft(e.ID, "0")
@@ -563,6 +587,7 @@ func (tx *UserTx) activityCovers(ctx context.Context, kinds []string) (map[strin
 		ActivityKindPurge: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = 'Email' AND a.action = '` + PurgeAction + `'`,
 		ActivityKindUnsubscribe: `SELECT min(created_at) FROM app.unsubscribe_requests WHERE user_id = $1`,
+		ActivityKindAIHelp:      `SELECT min(created_at) FROM app.ai_usage WHERE user_id = $1`,
 		ActivityKindSignIn:      `SELECT min(created_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser'`,
 		ActivityKindSignOut:     `SELECT min(revoked_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser' AND revoked_at IS NOT NULL AND revoked_reason <> 'replaced'`,
 		ActivityKindPlacement: `SELECT min(a.created_at) FROM app.audit_log a

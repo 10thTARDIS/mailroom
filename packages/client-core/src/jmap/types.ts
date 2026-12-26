@@ -309,7 +309,7 @@ export interface SignedInDevice {
 export const CAP_ACTIVITY = "urn:mailroom:activity";
 
 /** The filter groups of the Activity list, in display order. */
-export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "unsubscribe" | "address_book";
+export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "unsubscribe" | "address_book" | "ai_help";
 
 /** The branch an entry came from (finer than its source). */
 export type ActivityKind =
@@ -324,7 +324,8 @@ export type ActivityKind =
   | "learned_sender"
   | "app_device"
   | "unsubscribe"
-  | "lost_edit";
+  | "lost_edit"
+  | "ai_help";
 
 /** One entry. Fields a kind does not have are null. Never message content. */
 export interface ActivityEntry {
@@ -339,7 +340,8 @@ export interface ActivityEntry {
   keyName: string | null;
   method: string | null;
   reason: string | null;
-  purpose: "body" | "attachment" | null;
+  /** What was decrypted, or where a language model runs. */
+  purpose: "body" | "attachment" | "outside" | "local" | null;
   fingerprint: string | null;
   /** In English: "Firefox on Linux" for a session, "App on Device" for an app; the
    * raw user agent is never sent. Compose it from the facts below instead when the
@@ -357,6 +359,8 @@ export interface ActivityEntry {
    * is then English words for older apps). */
   senderMissing?: boolean;
   count: number | null;
+  /** What a call to a language model used. Absent from a server before v2.4. */
+  tokens?: number | null;
   /** What the entry concerns; `exists` is false once it is gone. */
   object: { type: string; id: Id; exists: boolean } | null;
 }
@@ -368,6 +372,33 @@ export interface ActivityPage {
   next: string | null;
   limit: number;
   covers: Partial<Record<ActivitySource, string | null>>;
+}
+
+/**
+ * AI help (ADR-068). A session has it only when the server's operator set up a
+ * language model. Absent from `MAILROOM_USING` for CAP_PGP's reason.
+ */
+export const CAP_ASSIST = "urn:mailroom:assist";
+
+/** A language model a person can choose. */
+export interface AIProvider {
+  name: string;
+  /** Where questions go. */
+  host: string;
+  model: string;
+  /** True unless the operator says it runs on their own network. */
+  isExternal: boolean;
+}
+
+/** `Assist/get`'s answer: where a person stands with AI help. */
+export interface AIHelp {
+  /** What they agreed to, or null when AI help is off. */
+  provider: (AIProvider & { agreedAt: string }) | null;
+  /** It does not count now, because the language model changed since. */
+  askAgain: boolean;
+  /** Tokens in any 24 hours. */
+  tokenLimit: number;
+  tokensUsed: number;
 }
 
 /** The `urn:mailroom:apikeys` session object (internal/api/agent_keys.go

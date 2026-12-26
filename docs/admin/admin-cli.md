@@ -184,6 +184,21 @@ Read-only, and it changes nothing about where mail goes. It prints counts and yo
 `--split-days` (default 45) sets the split day D, printed in the report, and `--window-days`
 (default 365) how far back sections 4 and 5 read.
 
+## `ai-help-report`
+
+What [AI help](ai-help.md) is set up to do (ADR-068). **Read-only.**
+
+```
+mailroom-admin ai-help-report [--ask]
+```
+
+For each language model: whether it counts as an outside company's, whether its address is one
+Mailroom may connect to, and how many people chose it. Then how many people have AI help off, and
+the tokens used in the last 24 hours. A line that starts with ⚠ needs your attention.
+
+`--ask` also sends each model one fixed sentence, with no mail in it, and says how long the answer
+took and whether it was right. It counts toward nobody's limit.
+
 ## `meaning-report`
 
 What [search by meaning](search-by-meaning.md) would cost and reach (ADR-067, #351). **Read-only; there is no `--apply`.** `MAILROOM_SEARCH_BY_MEANING` turns it on, and this is to be read first.

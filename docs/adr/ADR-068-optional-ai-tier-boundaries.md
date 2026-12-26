@@ -25,7 +25,7 @@ No defense reliably stops a model from following instructions found in its input
 - A provider is an OpenAI-compatible endpoint in the server's configuration: name, address, model, a secret file for its key, and limits. Users choose among them and cannot add an address.
 - **Local or outside.** A provider is *outside* unless the operator declares it local **and** every address its host resolves to is private. A provider declared local that resolves to a public address is refused when the connection is made, not only at startup.
 - Mailroom cannot see past the endpoint. A program on the operator's network that forwards to a company looks local. The setting's documentation says the operator must declare it as outside.
-- Connections go through `internal/egress` with a policy of their own: only the configured host and port, no redirects. Private addresses are allowed for a declared-local provider and for nothing else. An outside provider needs `https`.
+- Connections go through `internal/egress` with a policy of their own: only the configured host and port, no redirects. Private addresses are allowed for a declared-local provider and for nothing else. Shared address space (100.64/10) counts as private here, because overlay networks use it; link-local does not, because cloud metadata services are there. An outside provider needs `https`.
 - **Why not user-added addresses:** a user could make the server connect to machines on the operator's network, or send their mail anywhere with the operator's server as the sender. If it is wanted later, it can be limited to public `https` addresses.
 
 ### 2. What is sent
@@ -53,6 +53,7 @@ No defense reliably stops a model from following instructions found in its input
 - Consent is read immediately before the connection is made. Withdrawing it stops new calls at once and cancels one in progress. It cannot recall what was already sent, and the page says so.
 - **Only when the user asks, one action at a time.** Nothing runs on arrival, in the background, or in advance. That keeps cost, load and disclosure tied to something the user did.
 - An operator cannot give consent for a user.
+- **One record is both the choice and the consent** (#353). Turning AI help on records the provider, host, model and whether it was outside, and for an outside provider all of them must still match. A person who turned on a local provider has therefore not agreed to a company, even one the operator later puts under the same name.
 
 ### 4. Output is untrusted text
 
@@ -73,7 +74,7 @@ What is left: a message can still make its own summary or translation wrong, or 
 
 ### 6. Budgets
 
-- Each user has a token budget over the last 24 hours, as AI assistants' keys do (ADR-042). The operator sets the default. **Zero means off.**
+- Each user has a token budget over the last 24 hours, as AI assistants' keys do (ADR-042). The operator sets one limit for everyone. **Zero means off.** `users.quota_llm_daily_tokens` stays unused: a limit per person can be added when somebody needs one.
 - Before a call, the estimated input plus the maximum output is **reserved** in one statement. If it does not fit, no connection is made and the user is told when more becomes available. Afterwards the reservation is replaced with the usage the provider reports.
 - If the provider reports nothing, or the server stops mid-call, the reservation stands. An estimate can be too low, so one call can overshoot. The next is then refused.
 - Also: one call at a time per user, a limit for the whole server, and a time limit per call.
@@ -93,7 +94,8 @@ Each call adds a row to Activity: feature, provider, local or outside, number of
 
 - `app.ai_providers` was made for user-added endpoints. No code reads or writes it.
 - Expand: add `app.ai_consents` (user, provider, host, model, given, withdrawn) and `app.ai_usage` (user, provider, feature, reserved, used, time), both with forced row-level security. Neither is exported: they describe this server, as `ai_providers` does today.
-- Contract, in a later release: drop `ai_providers`, after a report that it is empty everywhere it is checked.
+- `ai_consents` has at most one row in force for each user. A row in `ai_usage` is written before the call and is what Activity lists.
+- Contract, in a later release: drop `ai_providers` and `users.quota_llm_daily_tokens`, after a report that it is empty everywhere it is checked.
 - The capability `urn:mailroom:assist` is advertised only when the user has a usable provider, so with none configured there is nothing in the API or the interface.
 
 ## Threat model additions (spec §9 and §11)

@@ -805,6 +805,12 @@ services:
       # index again in the background. See deploy/.env.example.
       MAILROOM_SEARCH_BY_MEANING: ${MAILROOM_SEARCH_BY_MEANING:-}
       MAILROOM_SEARCH_MODEL_DIR: ${MAILROOM_SEARCH_MODEL_DIR:-}
+      # AI help (ADR-068): a file naming the language models people may use, tokens
+      # per person in 24 hours, and calls at once. Default: none, so AI help is not
+      # offered. The file has to be mounted too. See deploy/.env.example.
+      MAILROOM_AI_PROVIDERS_FILE: ${MAILROOM_AI_PROVIDERS_FILE:-}
+      MAILROOM_AI_DAILY_TOKENS: ${MAILROOM_AI_DAILY_TOKENS:-}
+      MAILROOM_AI_MAX_CALLS: ${MAILROOM_AI_MAX_CALLS:-}
       # How often each mailbox's provenance is reconciled against the server's
       # live UID set (#86) — i.e. how quickly mail you deleted in another IMAP
       # client disappears here. "0" disables the reaper, at the cost of that

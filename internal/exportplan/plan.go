@@ -301,6 +301,14 @@ var plan = map[string]Entry{
 	"unsubscribe_requests": {Dropped, "",
 		"the record of one-click unsubscribe requests behind Activity; the Activity record itself is not exported"},
 
+	// The optional AI tier (migration 00130). DROPPED: consent is for a provider of
+	// this server, and nobody can agree on another server by importing a file; usage
+	// is an Activity record.
+	"ai_consents": {Dropped, "",
+		"which of this server's language models the user agreed to; another server has to ask again"},
+	"ai_usage": {Dropped, "",
+		"the record of calls to a language model behind Activity; the Activity record itself is not exported"},
+
 	// Stored-area readiness (ADR-049, migration 00086). DROPPED: whether THIS
 	// instance's stored area column is complete for the user; an import writes
 	// messages through the triggers and the flag is earned by `area-index`.

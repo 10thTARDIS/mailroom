@@ -155,20 +155,22 @@ export function ActivityBody({
   loadMore,
   filters,
   setFilters,
+  aiHelp = false,
 }: {
   reading: ActivityReading;
   loadMore: () => void;
   filters: ActivityFilters;
   setFilters: (f: ActivityFilters) => void;
+  /** Whether this server has AI help. Without it there is no filter for it. */
+  aiHelp?: boolean;
 }): JSX.Element {
   if (reading.kind === "unavailable") return <p className="field-hint">{t("activity.unavailableLong")}</p>;
 
+  const shown = ACTIVITY_SOURCES.filter((s) => s !== "ai_help" || aiHelp);
   const toggle = (s: ActivitySource): void => {
-    const on = filters.sources.includes(s);
-    setFilters({
-      ...filters,
-      sources: ACTIVITY_SOURCES.filter((x) => (x === s ? !on : filters.sources.includes(x))),
-    });
+    const on = shown.filter((x) => filters.sources.includes(x) !== (x === s));
+    // One that is not shown follows the rest, so that all on is still no filter.
+    setFilters({ ...filters, sources: on.length === shown.length ? ACTIVITY_SOURCES : on });
   };
   const backwards = rangeIsBackwards(filters.from, filters.to);
 
@@ -177,7 +179,7 @@ export function ActivityBody({
       <form className="activity-filters" onSubmit={(e) => e.preventDefault()}>
         <fieldset className="activity-sources">
           <legend>{t("activity.filter.show")}</legend>
-          {ACTIVITY_SOURCES.map((s) => (
+          {shown.map((s) => (
             <label key={s} className="activity-source-choice">
               <input type="checkbox" checked={filters.sources.includes(s)} onChange={() => toggle(s)} /> {sourceLabel(s)}
             </label>
