@@ -472,6 +472,23 @@ func TestWebhookTestsAreLimited(t *testing.T) {
 	}
 }
 
+// Each webhook shows its own last request, whoever's comes last.
+func TestWebhookLastAttemptIsItsOwn(t *testing.T) {
+	h := newHookHarness(t)
+	var ids []string
+	for i, status := range []int{201, 202, 203} {
+		id, _ := h.made(t, fmt.Sprint("hook", i), nil)
+		h.rec.result = webhook.Result{Status: status}
+		h.test(t, id)
+		ids = append(ids, id)
+	}
+	for i, id := range ids {
+		if got := mapOf(h.get(t, id)["lastAttempt"])["status"]; got != float64(201+i) {
+			t.Errorf("webhook %d shows an attempt answered with %v, want %d", i, got, 201+i)
+		}
+	}
+}
+
 func TestWebhookAttemptsKept(t *testing.T) {
 	h := newHookHarness(t)
 	id, _ := h.made(t, "a", nil)
