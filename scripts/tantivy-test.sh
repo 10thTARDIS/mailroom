@@ -99,6 +99,10 @@ CID=$(docker create \
       exit 1
     fi
     tar -xzf /tmp/tantivy.tar.gz -C /usr/local/lib
+    # The model for search by meaning, so that its quality is tested on this engine
+    # (ADR-067): without it those tests are skipped.
+    RETRY_TIMEOUT=600 retry sh scripts/search-model.sh "${MAILROOM_TEST_SEARCH_MODEL_DIR:=/tmp/search-model}"
+    export MAILROOM_TEST_SEARCH_MODEL_DIR
     echo "--- build (tags: tantivy)"
     go build -tags tantivy ./...
     echo "--- vet (tags: tantivy)"

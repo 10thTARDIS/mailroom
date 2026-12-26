@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -155,6 +156,9 @@ type userIndex struct {
 	backend SearchBackend
 	vectors *vectorStore // nil without vectors of the current model
 	meta    meta
+	// rebuilt is how many messages a rebuild has written so far, and one more, so that
+	// 0 means that none is running.
+	rebuilt atomic.Int64
 }
 
 // Indexer owns every user's index directory and drives them from the change log.
@@ -550,6 +554,8 @@ func (ix *Indexer) Reindex(ctx context.Context, userID ulid.ULID) (Progress, err
 		"have_version", have.SchemaVersion, "want_version", schemaVersion)
 	ix.reportIndexState(userID, IndexState{SchemaVersion: have.SchemaVersion, Rebuilding: true})
 	start := time.Now()
+	ui.rebuilt.Store(1)
+	defer ui.rebuilt.Store(0)
 
 	prog, swapped, err := ix.reindex(ctx, ui, userID, have.SchemaVersion, start)
 	if err != nil && !swapped {
@@ -644,6 +650,7 @@ func (ix *Indexer) reindex(ctx context.Context, ui *userIndex, userID ulid.ULID,
 				}
 			}
 			prog.Indexed += len(docs)
+			ui.rebuilt.Store(int64(prog.Indexed) + 1)
 		}
 		prog.BodiesMissing += missing
 		after = ids[len(ids)-1]
@@ -874,6 +881,13 @@ type Stats struct {
 	// Embedded is how many messages have vectors for search by meaning, and Pieces
 	// how many vectors that is.
 	Embedded, Pieces int
+	// Meaning is true when search by meaning can answer for this user: the index has
+	// the vectors of the current model.
+	Meaning bool
+	// Rebuilding is true while a new index is being made, and Rebuilt how many
+	// messages it has so far.
+	Rebuilding bool
+	Rebuilt    int
 }
 
 // Stats reads the user's index health.
@@ -891,7 +905,11 @@ func (ix *Indexer) Stats(ctx context.Context, userID ulid.ULID) (Stats, error) {
 	backend := ui.backend
 	st := Stats{Cursor: cursor, Head: head, Lag: head - cursor}
 	if v := ui.vectors; v != nil {
+		st.Meaning = true
 		st.Embedded, st.Pieces = len(v.slots), v.count()-len(v.free)
+	}
+	if n := ui.rebuilt.Load(); n > 0 {
+		st.Rebuilding, st.Rebuilt = true, int(n-1)
 	}
 	ui.mu.RUnlock()
 

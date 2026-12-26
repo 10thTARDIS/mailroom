@@ -26,6 +26,7 @@ New here? Start with the [install guide](../../deploy/README.md), then work down
 | Watch health, metrics and logs | [Monitoring](monitoring.md) |
 | Back up and restore | [Backup runbook](../backup-restore-runbook.md), [key escrow](../key-escrow.md) |
 | Connect an AI tool | [MCP tools](../mcp.md) |
+| Let people search by meaning | [Search by meaning](search-by-meaning.md) |
 | Work out why something is broken | [Troubleshooting](troubleshooting.md) |
 
 ## Pages
@@ -37,6 +38,7 @@ New here? Start with the [install guide](../../deploy/README.md), then work down
 - [PGP keys](pgp-keys.md): generating, publishing and backing up keys.
 - [Upgrading](upgrading.md): new versions, post-upgrade commands and rollback.
 - [Admin CLI](admin-cli.md): `mailroom-admin` and the report-first convention.
+- [Search by meaning](search-by-meaning.md): what it costs and how to turn it on.
 - [Monitoring](monitoring.md): probes, metrics, logs and slow queries.
 - [Troubleshooting](troubleshooting.md): symptom, cause, fix.
 

@@ -44,6 +44,9 @@ type file struct {
 	sha256 string
 }
 
+// Dims is how many numbers a vector of the model has.
+const Dims = 256
+
 // source is a model that this version can load.
 type source struct {
 	id               string

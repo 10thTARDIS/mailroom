@@ -801,6 +801,10 @@ services:
       # deploy/.env.example.
       MAILROOM_INDEX_INTERVAL: ${MAILROOM_INDEX_INTERVAL:-}
       MAILROOM_SEARCH_DISABLED: ${MAILROOM_SEARCH_DISABLED:-}
+      # Search by meaning, `about:` (ADR-067). Default OFF; "1" makes every search
+      # index again in the background. See deploy/.env.example.
+      MAILROOM_SEARCH_BY_MEANING: ${MAILROOM_SEARCH_BY_MEANING:-}
+      MAILROOM_SEARCH_MODEL_DIR: ${MAILROOM_SEARCH_MODEL_DIR:-}
       # How often each mailbox's provenance is reconciled against the server's
       # live UID set (#86) — i.e. how quickly mail you deleted in another IMAP
       # client disappears here. "0" disables the reaper, at the cost of that

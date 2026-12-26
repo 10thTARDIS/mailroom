@@ -193,7 +193,9 @@ type Metrics struct {
 	// highlighting), #724. It is the engine's time alone — what the web
 	// client's live-search debounce (SEARCH_DEBOUNCE_MS) has to be weighed
 	// against — and it is the number to read before changing that constant.
-	// The label is a closed set of two (search.TimingKind), never query text.
+	// kind="meaning" is the comparison of a text with every message, for
+	// `about:` (ADR-067). The label is a closed set of three
+	// (search.TimingKind), never query text.
 	SearchDuration *prometheus.HistogramVec // labels: kind
 
 	// LearnedPlacementTotal counts learned placement's arrival decisions, one
@@ -389,7 +391,7 @@ func New() *Metrics {
 		SearchDuration: factory.NewHistogramVec(prometheus.HistogramOpts{
 			Namespace: namespace,
 			Name:      "search_duration_seconds",
-			Help:      "Seconds one search-index read took: kind=search (a query's matches) or kind=snippet (highlighting a page).",
+			Help:      "Seconds one search-index read took: kind=search (a query's matches), kind=snippet (highlighting a page) or kind=meaning (comparing about: with every message).",
 			Buckets:   searchDurationBuckets,
 		}, []string{"kind"}),
 

@@ -19,6 +19,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/embed"
 )
 
 // wordEmbedder gives each word a direction of its own, so that texts are close when
@@ -634,4 +636,19 @@ func BenchmarkVectorSearch(b *testing.B) {
 			}
 		}
 	})
+}
+
+// pausing waits before its call number at.
+type pausing struct {
+	embed.Embedder
+	at, calls       int
+	reached, resume chan struct{}
+}
+
+func (p *pausing) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	if p.calls++; p.calls == p.at {
+		close(p.reached)
+		<-p.resume
+	}
+	return p.Embedder.Embed(ctx, texts)
 }

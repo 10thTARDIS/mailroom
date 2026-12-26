@@ -329,3 +329,26 @@ func BenchmarkEmbed(b *testing.B) {
 		})
 	}
 }
+
+// The image and the tests get the model from a script, which has the sums again.
+func TestScriptFetchesTheExpectedModel(t *testing.T) {
+	raw, err := os.ReadFile("../../scripts/search-model.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := string(raw)
+	for _, f := range []file{potion.weights, potion.wording} {
+		if !strings.Contains(script, "\n"+f.sha256+" "+f.name+"\n") {
+			t.Errorf("the script fetches another %s", f.name)
+		}
+	}
+	if !strings.Contains(script, "/bf8b056651a2c21b8d2565580b8569da283cab23\n") {
+		t.Error("the script fetches another revision")
+	}
+}
+
+func TestDims(t *testing.T) {
+	if got := small(t).Dims(); got != Dims {
+		t.Errorf("%d numbers, not %d", got, Dims)
+	}
+}

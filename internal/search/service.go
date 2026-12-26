@@ -27,7 +27,7 @@ type Service struct {
 
 // TimingKind says which of the service's two index reads a timing is for. It
 // is the ONLY label mailroom_search_duration_seconds carries (#724): a closed
-// set of two, never anything from the query, so the series count is fixed.
+// set of three, never anything from the query, so the series count is fixed.
 type TimingKind string
 
 const (
@@ -36,6 +36,9 @@ const (
 	TimingSearch TimingKind = "search"
 	// TimingSnippet is SearchSnippet/get's highlighting read over one page.
 	TimingSnippet TimingKind = "snippet"
+	// TimingMeaning is the comparison of a text with all of a user's messages, for
+	// `about:` (ADR-067).
+	TimingMeaning TimingKind = "meaning"
 )
 
 // ServiceOption configures a Service.

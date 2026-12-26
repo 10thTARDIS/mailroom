@@ -331,7 +331,7 @@ func parseToken(t token, opts ParseOptions, last bool, now time.Time) (Node, err
 			return StoreTerm{Kind: StoreArea, Value: v}, nil
 		}
 		return None{}, nil
-	case aboutOperator:
+	case AboutOperator:
 		// Empty mid-keystroke: nothing, as an empty area: does.
 		if v := strings.TrimSpace(t.value); v != "" {
 			return About{Text: v}, nil
@@ -694,10 +694,10 @@ var operatorNames = []string{
 	"larger", "smaller",
 }
 
-// aboutOperator asks for messages by meaning. The parser always knows it, so that a
+// AboutOperator asks for messages by meaning. The parser always knows it, so that a
 // server that cannot answer it says so instead of searching for "about:holiday" as a
 // word; only a server that can lists it.
-const aboutOperator = "about"
+const AboutOperator = "about"
 
 // Operators returns the operator names the parser accepts (without the colon), less
 // "about", which not every server can answer.
@@ -709,7 +709,7 @@ func Operators() []string { return append([]string(nil), operatorNames...) }
 // than a bogus `https:` field query.
 func isOperator(w string) bool {
 	w = strings.ToLower(w)
-	if w == aboutOperator {
+	if w == AboutOperator {
 		return true
 	}
 	for _, op := range operatorNames {
