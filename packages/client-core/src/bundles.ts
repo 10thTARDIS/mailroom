@@ -18,6 +18,7 @@
 // its bound).
 
 import type { AreaMember, Id } from "./jmap/types";
+import { trimChars } from "./trimEnd";
 
 /** The id inside the LAST `<...>` when there is one, else the raw value; trimmed;
  * lower-cased; `@` as `.`; `<`, `>`, `*`, spaces and outer dots trimmed. Empty
@@ -29,8 +30,9 @@ export function normalizeListKey(raw: string): string {
     const j = v.indexOf(">", i + 1);
     if (j >= 0) v = v.slice(i + 1, j);
   }
-  v = v.replace(/^ +| +$/g, "").toLowerCase().replaceAll("@", ".");
-  return v.replace(/^[.<>* ]+|[.<>* ]+$/g, "");
+  // Not a regex: the value is a header of somebody else's message, as long as they like.
+  v = trimChars(v, " ").toLowerCase().replaceAll("@", ".");
+  return trimChars(v, ".<>* ");
 }
 
 /** The member a message would be, by the server's keying: its list when it has
