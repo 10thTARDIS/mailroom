@@ -62,6 +62,29 @@ describe("sign-out", () => {
   });
 });
 
+describe("sign-out and notifications (#366)", () => {
+  const install = (getNotifications: () => Promise<unknown[]>) =>
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { getRegistration: async () => ({ getNotifications }) },
+    });
+
+  it("closes what is on the screen before the browser leaves", async () => {
+    const order: string[] = [];
+    install(async () => [{ close: () => order.push("closed") }]);
+    await logoutWith(() => order.push("left"));
+    expect(order).toEqual(["closed", "left"]);
+  });
+
+  it("leaves all the same when the browser never answers", async () => {
+    install(() => new Promise(() => undefined));
+    const seen: string[] = [];
+    await logoutWith((url) => seen.push(url), 20);
+    expect(seen).toEqual(["/auth/logout"]);
+    Reflect.deleteProperty(navigator, "serviceWorker");
+  });
+});
+
 describe("sign-out when the database is slow or hung", () => {
   it("sets the marker, deletes the database, and still navigates", async () => {
     window.localStorage.clear();

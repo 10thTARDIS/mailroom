@@ -66,9 +66,10 @@ Notifications are set per device.
 1. On the device, go to Settings → **Accounts** → **Notifications**.
 2. Choose **Enable notifications**, and allow them when the browser asks.
 3. Under **This device notifies you about**, choose **Every new message**, **Important mail**, **Mail from VIPs** or **Important mail or mail from VIPs**.
-4. If you like, turn on **Quiet hours**. During quiet hours, only mail from VIPs notifies you.
+4. If you like, check **Show who wrote and the subject**. You then get a notification for each message, with **Archive** and **Reply** on it. Anyone who can see the device can read them, also while it is locked. The text of the message is never shown. When more than three messages arrive together, you see only how many.
+5. If you like, turn on **Quiet hours**. During quiet hours, only mail from VIPs notifies you.
 
-On iPhone, notifications work only after Mailroom is installed to the Home Screen. If you see "This server doesn't offer push notifications", your operator has not turned them on.
+On iPhone, notifications have no buttons: press one to open the message. They work only after Mailroom is installed to the Home Screen. If you see "This server doesn't offer push notifications", your operator has not turned them on.
 
 ## Choose a theme
 

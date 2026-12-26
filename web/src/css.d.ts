@@ -77,3 +77,10 @@ interface ImportMeta {
   glob<T>(patterns: string | string[]): Record<string, () => Promise<T>>;
   glob<T>(patterns: string | string[], options: { eager: true }): Record<string, T>;
 }
+
+// The service worker's own text, for the test that runs it (#366): public/ is served as
+// it is, so there is no module to import.
+declare module "*/sw.js?raw" {
+  const text: string;
+  export default text;
+}

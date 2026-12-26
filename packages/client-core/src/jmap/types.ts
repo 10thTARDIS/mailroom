@@ -4160,6 +4160,9 @@ export interface WebPushSubscription {
   /** This device's push mode (#59). It replaced `importantOnly`, which the
    * server never read; a server before #59 sends no mode, read as "all". */
   notifyMode?: PushMode;
+  /** This device's notifications name the sender and the subject, one for each
+   * message (#365). Absent from a server before push revision 2. */
+  showMessage?: boolean;
   createdAt: string;
   expiredAt: string | null;
 }
@@ -4176,6 +4179,8 @@ export interface WebPushSubscriptionCreate {
   keys: { p256dh: string; auth: string };
   deviceName?: string;
   notifyMode?: PushMode;
+  /** Absent keeps a re-registered device's choice; a new one is off. */
+  showMessage?: boolean;
 }
 
 /** The `WebPushSubscription/get` response (no keys), RLS-scoped to the caller. */

@@ -17,6 +17,13 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Nothing is taken out of your Inbox.** A message in a box is also in its area, and the counts of your areas stay the same.
 - **Saved searches now stay in step between devices** without a reload, in the sidebar too.
 
+### Notifications
+
+- **See who wrote, and archive without opening Mailroom.** In Settings, under **Notifications**, check **Show who wrote and the subject**. This device then gets a notification for each message, with **Archive** and **Reply** on it. When more than three messages arrive together, you still get one notification that says how many.
+- **It is off until you turn it on, for each device.** Anyone who can see the screen can read these notifications, also while the device is locked. The text of the message is never shown.
+- **Signing out takes Mailroom's notifications off the screen.**
+- iPhones show no buttons on notifications from websites. Press the notification to open the message.
+
 ### For the person who runs the server
 
 - **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.

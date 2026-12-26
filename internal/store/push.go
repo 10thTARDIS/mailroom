@@ -36,8 +36,11 @@ type PushSubscription struct {
 	// constants. It replaces important_only, which nothing ever read (#626
 	// §E) and which this package no longer reads or writes either.
 	NotifyMode string
-	CreatedAt  time.Time
-	ExpiredAt  *time.Time
+	// ShowMessage is whether this device's notifications name the sender and the
+	// subject of each message (#365, ADR-073). Off unless someone turned it on.
+	ShowMessage bool
+	CreatedAt   time.Time
+	ExpiredAt   *time.Time
 }
 
 // The per-device push modes (app.push_subscriptions.notify_mode, #59). What
@@ -74,6 +77,9 @@ type PushSubscriptionInput struct {
 	// new one the column default ('all') — the browser re-subscribes the same
 	// endpoint on every "turn on", and that must not silently reset a choice.
 	NotifyMode *string
+	// ShowMessage follows NotifyMode's rule: nil keeps a re-subscribed device's
+	// choice, and gives a new one the column default (off).
+	ShowMessage *bool
 	// SessionID is the browser session registering the subscription (ADR-048
 	// section 6), so signing that device out can delete it. Nil for dev-auth and
 	// for anything with no session. A re-registration OVERWRITES it, including
@@ -96,6 +102,7 @@ func (tx *UserTx) CreatePushSubscription(ctx context.Context, in PushSubscriptio
 		returnedID string
 		createdAt  time.Time
 		mode       string
+		show       bool
 		sessionID  *string
 	)
 	if in.SessionID != nil {
@@ -104,18 +111,19 @@ func (tx *UserTx) CreatePushSubscription(ctx context.Context, in PushSubscriptio
 	}
 	err := tx.tx.QueryRow(ctx, `
 		INSERT INTO app.push_subscriptions
-			(id, user_id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, session_id)
-		VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'all'), $8)
+			(id, user_id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, session_id, show_message)
+		VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'all'), $8, COALESCE($9, false))
 		ON CONFLICT (user_id, endpoint) DO UPDATE SET
 			keys_p256dh = EXCLUDED.keys_p256dh,
 			keys_auth   = EXCLUDED.keys_auth,
 			device_name = EXCLUDED.device_name,
 			notify_mode = COALESCE($7, app.push_subscriptions.notify_mode),
 			session_id  = EXCLUDED.session_id,
+			show_message = COALESCE($9, app.push_subscriptions.show_message),
 			expired_at  = NULL
-		RETURNING id, created_at, notify_mode`,
+		RETURNING id, created_at, notify_mode, show_message`,
 		id.String(), tx.userID.String(), in.Endpoint, in.KeysP256dh, in.KeysAuth,
-		in.DeviceName, in.NotifyMode, sessionID).Scan(&returnedID, &createdAt, &mode)
+		in.DeviceName, in.NotifyMode, sessionID, in.ShowMessage).Scan(&returnedID, &createdAt, &mode, &show)
 	if err != nil {
 		return PushSubscription{}, fmt.Errorf("store: create push subscription: %w", err)
 	}
@@ -124,13 +132,14 @@ func (tx *UserTx) CreatePushSubscription(ctx context.Context, in PushSubscriptio
 		return PushSubscription{}, fmt.Errorf("store: create push subscription id %q: %w", returnedID, err)
 	}
 	return PushSubscription{
-		ID:         rid,
-		Endpoint:   in.Endpoint,
-		KeysP256dh: in.KeysP256dh,
-		KeysAuth:   in.KeysAuth,
-		DeviceName: in.DeviceName,
-		NotifyMode: mode,
-		CreatedAt:  createdAt,
+		ID:          rid,
+		Endpoint:    in.Endpoint,
+		KeysP256dh:  in.KeysP256dh,
+		KeysAuth:    in.KeysAuth,
+		DeviceName:  in.DeviceName,
+		NotifyMode:  mode,
+		ShowMessage: show,
+		CreatedAt:   createdAt,
 	}, nil
 }
 
@@ -151,12 +160,26 @@ func (tx *UserTx) SetPushSubscriptionMode(ctx context.Context, id ulid.ULID, mod
 	return tag.RowsAffected() > 0, nil
 }
 
+// SetPushSubscriptionShowMessage changes whether one device's notifications name
+// the sender and the subject (#365). found is false when the id does not exist for
+// the caller, as for SetPushSubscriptionMode.
+func (tx *UserTx) SetPushSubscriptionShowMessage(ctx context.Context, id ulid.ULID, show bool) (found bool, err error) {
+	tag, err := tx.tx.Exec(ctx, `
+		UPDATE app.push_subscriptions SET show_message = $3
+		 WHERE user_id = $1 AND id = $2`,
+		tx.userID.String(), id.String(), show)
+	if err != nil {
+		return false, fmt.Errorf("store: set push subscription show message: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 // ListActivePushSubscriptions returns the caller's subscriptions that have not
 // been marked expired (expired_at IS NULL) — the set the sync-loop notifier
 // actually sends to. Keys are included: the sender needs them.
 func (tx *UserTx) ListActivePushSubscriptions(ctx context.Context) ([]PushSubscription, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, created_at, expired_at
+		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at
 		  FROM app.push_subscriptions
 		 WHERE user_id = $1 AND expired_at IS NULL
 		 ORDER BY created_at, id`,
@@ -172,7 +195,7 @@ func (tx *UserTx) ListActivePushSubscriptions(ctx context.Context) ([]PushSubscr
 // expired), ordered stably — the WebPushSubscription/get "ids:null" surface.
 func (tx *UserTx) ListPushSubscriptions(ctx context.Context) ([]PushSubscription, error) {
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, created_at, expired_at
+		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at
 		  FROM app.push_subscriptions
 		 WHERE user_id = $1
 		 ORDER BY created_at, id`,
@@ -192,7 +215,7 @@ func (tx *UserTx) GetPushSubscriptions(ctx context.Context, ids []ulid.ULID) ([]
 		return nil, nil
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, created_at, expired_at
+		SELECT id, endpoint, keys_p256dh, keys_auth, device_name, notify_mode, show_message, created_at, expired_at
 		  FROM app.push_subscriptions
 		 WHERE user_id = $1 AND id = ANY($2)`,
 		tx.userID.String(), ulidStrings(ids))
@@ -247,7 +270,7 @@ func scanPushSubscriptions(rows interface {
 			id string
 		)
 		if err := rows.Scan(&id, &ps.Endpoint, &ps.KeysP256dh, &ps.KeysAuth,
-			&ps.DeviceName, &ps.NotifyMode, &ps.CreatedAt, &ps.ExpiredAt); err != nil {
+			&ps.DeviceName, &ps.NotifyMode, &ps.ShowMessage, &ps.CreatedAt, &ps.ExpiredAt); err != nil {
 			return nil, fmt.Errorf("store: scan push subscription: %w", err)
 		}
 		var err error

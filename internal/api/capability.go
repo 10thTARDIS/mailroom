@@ -160,6 +160,8 @@ var capabilityRevision = map[string]int{
 	// 2: SavedSearch.showInInbox, inboxPosition and isInboxCollapsed, and maxInInbox
 	// (2.5.0).
 	capSavedSearches: 2,
+	// 2: WebPushSubscription.showMessage (2.5.0).
+	capPush: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability

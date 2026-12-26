@@ -12,6 +12,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/notify"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 	"mailroom/internal/webpush"
 )
@@ -213,36 +214,125 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 			}
 			counts.AboveLine, counts.VIP, counts.AboveLineOrVIP = pc.AboveLine, pc.VIP, pc.AboveLineOrVIP
 		}
-		payloads := map[int][]byte{}
+		lang := servertext.EnglishLocale
+		if prefs.Language != nil {
+			lang = servertext.Negotiate(*prefs.Language, "")
+		}
+		summaries := map[int][]byte{}
+		each := map[notify.Category][][]byte{}
 		for i, sub := range subs {
-			n := notify.Decide(modes[i], counts, quietNow, quiet.AllowVIP)
+			category := notify.Choose(modes[i], quietNow, quiet.AllowVIP)
+			n := counts.Of(category)
 			if n == 0 {
 				continue
 			}
-			payload, ok := payloads[n]
-			if !ok {
-				if payload, err = newMailPayload(acct.Name, n); err != nil {
-					return err
+			var payloads [][]byte
+			if sub.ShowMessage && n <= maxMessagesNamed {
+				list, ok := each[category]
+				if !ok {
+					if list, err = messagePayloads(ctx, tx, lang, ids, prefs.LineThreshold, category, n); err != nil {
+						return err
+					}
+					each[category] = list
 				}
-				payloads[n] = payload
+				payloads = list
 			}
-			res, serr := p.sender.Send(ctx, webpush.Subscription{
-				Endpoint: sub.Endpoint,
-				P256dh:   sub.KeysP256dh,
-				Auth:     sub.KeysAuth,
-			}, payload)
-			switch {
-			case serr != nil:
-				p.log.Warn("web push send failed; keeping subscription for retry",
-					"account_id", acct.ID.String(), "err", serr)
-			case res == webpush.Gone:
-				if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
-					return merr
+			if payloads == nil {
+				summary, ok := summaries[n]
+				if !ok {
+					if summary, err = newMailPayload(acct.Name, n); err != nil {
+						return err
+					}
+					summaries[n] = summary
+				}
+				payloads = [][]byte{summary}
+			}
+			for _, payload := range payloads {
+				res, serr := p.sender.Send(ctx, webpush.Subscription{
+					Endpoint: sub.Endpoint,
+					P256dh:   sub.KeysP256dh,
+					Auth:     sub.KeysAuth,
+				}, payload)
+				if serr != nil {
+					p.log.Warn("web push send failed; keeping subscription for retry",
+						"account_id", acct.ID.String(), "err", serr)
+					break // the same endpoint would fail for the others too
+				}
+				if res == webpush.Gone {
+					if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
+						return merr
+					}
+					break
 				}
 			}
 		}
 		return nil
 	})
+}
+
+// maxMessagesNamed is how many messages of one pass a device is told about one by one
+// (ADR-073 section 2). More become one notification with the count: a phone that has
+// been off should not buzz forty times.
+const maxMessagesNamed = 3
+
+// messagePayloads is one payload for each message of the category, oldest first, so the
+// newest ends up on top. It returns nil when the messages found do not account for the n
+// that were counted (one was removed in between): the caller then says the count, which
+// is never a claim about a particular message.
+func messagePayloads(ctx context.Context, tx *store.UserTx, lang servertext.Locale, ids []ulid.ULID, threshold float32, category notify.Category, n int) ([][]byte, error) {
+	important := category == notify.AboveLine || category == notify.AboveLineOrVIP
+	vip := category == notify.VIP || category == notify.AboveLineOrVIP
+	msgs, err := tx.PushMessages(ctx, ids, threshold, important, vip, maxMessagesNamed+1)
+	if err != nil {
+		return nil, err
+	}
+	if len(msgs) != n {
+		return nil, nil
+	}
+	out := make([][]byte, 0, len(msgs))
+	for _, m := range msgs {
+		b, err := messagePayload(lang, m)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+// messagePayload is the notification for one message (ADR-073): who wrote it, the
+// subject, the message's id for the buttons, and the words the service worker needs. The
+// worker has no catalog of its own, so its words travel with the notification, in the
+// language the user reads.
+func messagePayload(lang servertext.Locale, m store.PushMessage) ([]byte, error) {
+	title := notify.SenderLine(m.FromName, m.FromAddress)
+	if title == "" {
+		title = lang.T("server.push.noSender")
+	}
+	subject := notify.SubjectLine(m.Subject)
+	if subject == "" {
+		subject = lang.T("server.push.noSubject")
+	}
+	id := m.ID.String()
+	b, err := json.Marshal(pushPayload{
+		Title: title,
+		Body:  subject,
+		URL:   "/#/inbox?m=" + id,
+		Tag:   "message-" + id,
+		Ref:   id,
+		Actions: []pushAction{
+			{Action: "archive", Title: lang.T("server.push.archive")},
+			{Action: "reply", Title: lang.T("server.push.reply")},
+		},
+		Said: map[string]string{
+			"handled": lang.T("server.push.handled"),
+			"failed":  lang.T("server.push.failed"),
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("syncrunner: marshal message push payload: %w", err)
+	}
+	return b, nil
 }
 
 // quietHoursOf converts the stored setting into internal/notify's terms.
@@ -257,11 +347,25 @@ func quietHoursOf(q store.QuietHours) notify.QuietHours {
 	}
 }
 
-// pushPayload is the minimal notification the service worker renders.
+// pushPayload is the notification the service worker renders. The part after URL is
+// there only for a notification about one message.
 type pushPayload struct {
 	Title string `json:"title"`
 	Body  string `json:"body"`
 	URL   string `json:"url"`
+	// Tag makes a repeated notification for one message replace the first.
+	Tag string `json:"tag,omitempty"`
+	// Ref is the message's id. It opens nothing without the user's sign-in.
+	Ref     string       `json:"ref,omitempty"`
+	Actions []pushAction `json:"actions,omitempty"`
+	// Said is what the worker says after a button: "handled" and "failed".
+	Said map[string]string `json:"said,omitempty"`
+}
+
+// pushAction is one button of a notification.
+type pushAction struct {
+	Action string `json:"action"`
+	Title  string `json:"title"`
 }
 
 // newMailPayload builds the small JSON body for a new-mail notification.

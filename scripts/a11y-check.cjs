@@ -110,7 +110,8 @@
 //                                 in and out, or fit at 360px; or the search
 //                                 by meaning (its name, state and results)
 //    22  NOTIFY <what>          — Settings › Notifications and › Senders
-//                                 (#59): a control whose computed name does not
+//                                 (#59), and the buttons of a notification
+//                                 (#366): a control whose computed name does not
 //                                 contain its visible label, a group with no
 //                                 name, or the in-run negative control staying
 //                                 green
@@ -3001,7 +3002,135 @@ async function labelInNameProblems(page, cdp, scope) {
   return { count: controls.length, bad };
 }
 
+/**
+ * ARCHIVE FROM A NOTIFICATION (#366, ADR-073), in the browser's own service worker: a
+ * push is delivered through CDP, the notification it shows is pressed, and the mailbox is
+ * read back over JMAP. web/src/app/sw.test.ts covers every other answer; this is the one
+ * place where the worker, its sign-in, the CSRF guard and the server are all real.
+ *
+ * The press is an event made inside the worker, because no protocol presses a
+ * notification. Such an event may not extend the worker's life nor focus a tab, so
+ * waitUntil is replaced, and Reply is checked by opening the address it leads to.
+ *
+ * A BROWSER OF ITS OWN, because this lane is served over plain HTTP, where a browser has
+ * no service worker at all. The flag makes it treat this one address as secure; the rest
+ * of the lane keeps the browser it has always had.
+ */
+async function notificationButtons() {
+  const browser = await puppeteer.launch({
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--unsafely-treat-insecure-origin-as-secure=" + new URL(BASE).origin,
+    ],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.goto(BASE + "/#/inbox/all", { waitUntil: "networkidle2", timeout: 60000 });
+    await pressNotification(browser, page, await page.createCDPSession());
+  } finally {
+    await browser.close();
+  }
+}
+
+async function pressNotification(browser, page, cdp) {
+  const fail = (why) => new Fail(22, "NOTIFY buttons: " + why);
+  const jmap = (calls) =>
+    page.evaluate(async (methodCalls) => {
+      const r = await fetch("/jmap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"], methodCalls }),
+      });
+      return (await r.json()).methodResponses.map((m) => m[1]);
+    }, calls);
+  const [boxes] = await jmap([["Mailbox/get", { ids: null, properties: ["id", "role"] }, "b"]]);
+  const box = (role) => (boxes.list.find((b) => b.role === role) || {}).id;
+  const inbox = box("inbox");
+  const archive = box("archive");
+  const [found] = await jmap([["Email/query", { filter: { inMailbox: inbox }, limit: 1 }, "q"]]);
+  const id = found.ids && found.ids[0];
+  if (!inbox || !archive || !id) throw fail("no Inbox, Archive or message to press on");
+  const where = async () => (await jmap([["Email/get", { ids: [id], properties: ["mailboxIds", "keywords", "subject"] }, "g"]]))[0].list[0];
+  const before = await where();
+
+  await browser.defaultBrowserContext().overridePermissions(new URL(BASE).origin, ["notifications"]);
+  const registration = new Promise((resolve) =>
+    cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => {
+      const r = e.registrations.find((x) => !x.isDeleted);
+      if (r) resolve(r.registrationId);
+    }),
+  );
+  await cdp.send("ServiceWorker.enable");
+  const registrationId = await Promise.race([registration, new Promise((r) => setTimeout(r, 30000, null))]);
+  if (!registrationId) throw fail("the service worker is not registered");
+
+  const tag = "message-" + id;
+  await cdp.send("ServiceWorker.deliverPushMessage", {
+    origin: new URL(BASE).origin,
+    registrationId,
+    data: JSON.stringify({
+      title: "Ann",
+      body: "Lunch",
+      url: "/#/inbox?m=" + id,
+      tag,
+      ref: id,
+      actions: [{ action: "archive", title: "Archive" }, { action: "reply", title: "Reply" }],
+      said: { handled: "Already handled", failed: "Not archived" },
+    }),
+  });
+  const target = await browser.waitForTarget((x) => x.type() === "service_worker" && x.url().endsWith("/sw.js"), { timeout: 30000 });
+  const worker = await target.worker();
+  const shown = () =>
+    worker.evaluate(
+      async (t) => (await self.registration.getNotifications({ tag: t })).map((n) => ({ title: n.title, body: n.body, actions: n.actions.map((a) => a.title) })),
+      tag,
+    );
+  await until("NOTIFY buttons: the notification is shown", 15000, async () => (await shown()).length === 1, 22);
+  const first = (await shown())[0];
+  if (first.title !== "Ann" || first.body !== "Lunch" || first.actions.join() !== "Archive,Reply") {
+    throw fail("shown as " + JSON.stringify(first));
+  }
+  const press = () =>
+    worker.evaluate(async (t) => {
+      const [notification] = await self.registration.getNotifications({ tag: t });
+      const waits = [];
+      const event = new NotificationEvent("notificationclick", { notification, action: "archive" });
+      Object.defineProperty(event, "waitUntil", { value: (p) => waits.push(p) });
+      self.dispatchEvent(event);
+      await Promise.all(waits);
+    }, tag);
+
+  await press();
+  const after = await where();
+  if (!after.mailboxIds[archive] || after.mailboxIds[inbox]) throw fail("pressed Archive, and the message is in " + JSON.stringify(after.mailboxIds));
+  if ((await shown()).length !== 0) throw fail("archived, and still shown: " + JSON.stringify(await shown()));
+
+  // Pressed again on the same message: nothing moves, and it says so. That it says
+  // something here is also what shows that saying nothing above was an answer.
+  await worker.evaluate((t, ref) => self.registration.showNotification("Ann", { tag: t, data: { ref, url: "/", said: { handled: "Already handled", failed: "Not archived" } } }), tag, id);
+  await press();
+  const again = await shown();
+  if (again.length !== 1 || again[0].body !== "Already handled") throw fail("a second press said " + JSON.stringify(again));
+
+  // As it was, for the checks that follow.
+  const back = { ["mailboxIds/" + inbox]: true };
+  if (!before.keywords.$seen) back["keywords/$seen"] = null;
+  await jmap([["Email/set", { update: { [id]: back } }, "s"]]);
+  const restored = await where();
+  if (!restored.mailboxIds[inbox]) throw fail("could not put the message back: " + JSON.stringify(restored));
+  await worker.evaluate(async (t) => (await self.registration.getNotifications({ tag: t })).forEach((n) => n.close()), tag);
+
+  await page.goto(BASE + "/#/inbox?m=" + id + "&compose=reply:" + id, { waitUntil: "networkidle2", timeout: 60000 });
+  await waitForSelectorD(page, ".compose", { timeout: 30000 });
+  const subject = await until("NOTIFY buttons: Reply's address opens a reply", 15000, () =>
+    page.evaluate(() => [...document.querySelectorAll(".compose input")].map((i) => i.value).find((v) => /^Re:/i.test(v)) || null), 22);
+  console.log("notify-buttons    Archive moved the message, a second press moved nothing, Reply opens " + JSON.stringify(subject));
+}
+
 async function notifySurfaces(page, cdp) {
+  await notificationButtons();
   await load(page, "#/settings/notifications");
   await waitForSelectorD(page, "form.quiet-hours", { timeout: 30000 });
   await injectAxe(page);
