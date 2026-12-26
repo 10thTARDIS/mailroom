@@ -140,3 +140,6 @@ f-droid.org
 signal.org
 support.google.com
 unifiedpush.org
+
+# The webhook standard ADR-076 follows. Linked from the record only.
+www.standardwebhooks.com
