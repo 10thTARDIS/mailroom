@@ -390,6 +390,11 @@ func probeAssist(method string) func(t *testing.T, h *rlsHarness, a, b rlsUser) 
 		there := outside(t, "There", "big")
 		s := h.assistWith(10_000, there)
 		t.Cleanup(func() { h.api.assist = nil })
+		// A may have asked something of their own already: the probes share one harness.
+		own, err := s.Settings(context.Background(), a.UserID)
+		if err != nil {
+			t.Fatal(err)
+		}
 		h.turnOn(t, b.UserID, there)
 		if err := h.store.UserTx(context.Background(), b.UserID, func(tx *store.UserTx) error {
 			_, err := tx.ReserveAI(context.Background(), store.AICall{Provider: "There", External: true, Feature: "test", Tokens: 77}, 10_000)
@@ -401,8 +406,8 @@ func probeAssist(method string) func(t *testing.T, h *rlsHarness, a, b rlsUser) 
 		if mErr != nil {
 			t.Fatalf("%s: %+v", method, mErr)
 		}
-		if on := method == "Assist/turnOn"; (got["provider"] != nil) != on || got["tokensUsed"] != 0.0 {
-			t.Errorf("%s for A = %v", method, got)
+		if on := method == "Assist/turnOn"; (got["provider"] != nil) != on || got["tokensUsed"] != float64(own.Used) {
+			t.Errorf("%s for A = %v, who used %d", method, got, own.Used)
 		}
 		st, err := s.Settings(context.Background(), b.UserID)
 		if err != nil || st.Consent == nil || st.Used < 77 {
