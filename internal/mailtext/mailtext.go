@@ -6,6 +6,7 @@
 package mailtext
 
 import (
+	"maps"
 	"math"
 	"regexp"
 	"strconv"
@@ -110,8 +111,8 @@ func FromHTML(s string) string {
 	var walk func(n *html.Node, c colors)
 	walk = func(n *html.Node, c colors) {
 		if n.Type == html.ElementNode {
-			style := declarations(n)
-			if hiddenElement(n, style) {
+			style, perhaps := declarations(n)
+			if hiddenElement(n, style, perhaps) {
 				return
 			}
 			c = c.under(n, style)
@@ -176,7 +177,7 @@ func FromHTML(s string) string {
 // What it cannot see (ADR-044 §5): rules in a <style> block or a class, text over a
 // picture, and text that something else covers. Those stay a residual risk, bounded by scopes,
 // approvals and soft deletes, and for AI help by ADR-068 section 4.
-func hiddenElement(n *html.Node, decl map[string]string) bool {
+func hiddenElement(n *html.Node, decl map[string]string, perhaps []declaration) bool {
 	for _, a := range n.Attr {
 		switch strings.ToLower(a.Key) {
 		case "hidden":
@@ -187,6 +188,21 @@ func hiddenElement(n *html.Node, decl map[string]string) bool {
 			}
 		}
 	}
+	if hides(decl) {
+		return true
+	}
+	for _, d := range perhaps {
+		with := maps.Clone(decl)
+		with[d.prop] = d.val
+		if hides(with) {
+			return true
+		}
+	}
+	return false
+}
+
+// hides says whether nothing of an element with this style can be seen.
+func hides(decl map[string]string) bool {
 	switch {
 	case decl["display"] == "none",
 		decl["visibility"] == "hidden", decl["visibility"] == "collapse",
@@ -196,7 +212,8 @@ func hiddenElement(n *html.Node, decl map[string]string) bool {
 		offPage(decl["left"]), offPage(decl["top"]), offPage(decl["text-indent"]), offPage(decl["margin-left"]), offPage(decl["margin-top"]):
 		return true
 	}
-	if strings.Contains(decl["overflow"], "hidden") || decl["overflow-y"] == "hidden" || decl["overflow-x"] == "hidden" {
+	// Anything but visible cuts off, or scrolls in a box without a size.
+	if clips(decl["overflow"]) || clips(decl["overflow-x"]) || clips(decl["overflow-y"]) {
 		for _, p := range []string{"height", "max-height", "width", "max-width"} {
 			if isZero(decl[p]) {
 				return true
@@ -214,16 +231,18 @@ var (
 
 // declarations is an element's style attribute, in lower case, as a browser reads it:
 // the last value of a property counts, one marked important before any other, and a
-// value that means nothing for its property is skipped. Where it can't be sure that a
-// browser takes a value, the earlier one stays. A background is split into its
+// value that means nothing for its property is skipped. perhaps has the values some
+// browsers take and others skip: the text counts as hidden if it is with any of them. A background is split into its
 // color and its picture.
-func declarations(n *html.Node) map[string]string {
-	decl, fixed := map[string]string{}, map[string]bool{}
+func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) {
+	decl = map[string]string{}
+	fixed := map[string]bool{}
 	set := func(prop, val string, imp bool) {
-		// A value this code can't check does not replace one it can: if a browser skips
-		// it, what came before still hides the text.
-		if _, has := decl[prop]; has && !certain(prop, val) {
-			return
+		if !certain(prop, val) {
+			perhaps = append(perhaps, declaration{prop, val})
+			if _, has := decl[prop]; has {
+				return
+			}
 		}
 		if imp || !fixed[prop] {
 			decl[prop], fixed[prop] = val, imp
@@ -233,7 +252,11 @@ func declarations(n *html.Node) map[string]string {
 		if !strings.EqualFold(a.Key, "style") {
 			continue
 		}
-		for _, d := range strings.Split(cssComment.ReplaceAllString(strings.ToLower(a.Val), " "), ";") {
+		for _, d := range strings.Split(cssComment.ReplaceAllString(a.Val, " "), ";") {
+			if !ascii(d) {
+				continue // no value read here has such a letter, and Go would call some of them a space
+			}
+			d = strings.ToLower(d)
 			prop, val, ok := strings.Cut(d, ":")
 			if !ok {
 				continue
@@ -252,7 +275,15 @@ func declarations(n *html.Node) map[string]string {
 			}
 		}
 	}
-	return decl
+	return decl, perhaps
+}
+
+type declaration struct{ prop, val string }
+
+func clips(overflow string) bool { return overflow != "" && !plainlyVisible[overflow] }
+
+var plainlyVisible = map[string]bool{
+	"visible": true, "visible visible": true, "inherit": true, "initial": true, "unset": true, "revert": true, "revert-layer": true,
 }
 
 // background splits the shorthand.
@@ -281,6 +312,10 @@ func background(v string) (color, picture string) {
 	return color, picture
 }
 
+func ascii(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool { return r >= utf8.RuneSelf || r == '\v' })
+}
+
 // certain says whether a browser takes val for sure, and what it does with it is known.
 func certain(prop, val string) bool {
 	if strings.HasPrefix(prop, "background-") && (val == "transparent" || val == "none" || val == "picture") {
@@ -294,13 +329,13 @@ func certain(prop, val string) bool {
 	case "font-size", "height", "max-height", "width", "max-width", "left", "top", "text-indent", "margin-left", "margin-top":
 		// Every browser takes these units. A number without one counts only in old pages.
 		f, starts := leading(val)
-		return !starts || f == 0 || everyUnit.MatchString(val)
+		return !starts || everyUnit.MatchString(val) || f == 0 && cssNumber.MatchString(val)
 	}
 	return true
 }
 
 var (
-	everyUnit = regexp.MustCompile(`[0-9](?:px|pt|pc|cm|mm|in|em|rem|ex|ch|%|vw|vh|vmin|vmax)$`)
+	everyUnit = regexp.MustCompile(`^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?(?:px|pt|pc|cm|mm|in|em|rem|ex|ch|%|vw|vh|vmin|vmax)$`)
 	overflows = map[string]bool{"visible": true, "hidden": true, "clip": true, "scroll": true, "auto": true}
 )
 

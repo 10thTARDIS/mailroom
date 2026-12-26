@@ -121,6 +121,9 @@ func TestInvisibleColors(t *testing.T) {
 		"max-height:0;overflow:hidden;max-height:-5px",
 		"max-height:0;overflow:hidden;max-height:auto", "height:0;overflow:hidden;height:none", "font-size:0;font-size:12.px",
 		"font-size:0;font-size:12", "font-size:0;font-size:2dvw", "height:0;overflow:hidden;overflow:visible x", "height:0;overflow:visible hidden",
+		"font-size:16px;font-size:0.01dvh", "height:100px;height:0.01dvh;overflow:hidden", "left:-9999px;left:0dvw", "height:0;overflow:clip",
+		"height:0;overflow:auto", "height:0;overflow:hidden;overflow:visible\u00a0visible", "font-size:0;font-size:14px\u00a0",
+		"display:none;display:bloc\u212a", "font-size:0;font-size:2rex",
 	} {
 		if got := FromHTML(`<p>Seen.</p><p style="` + style + `">secret</p>`); got != "Seen." {
 			t.Errorf("%s: %q", style, got)
@@ -133,7 +136,7 @@ func TestInvisibleColors(t *testing.T) {
 		"color:gray", "color:nonsense", "background:navy;color:white", "background:url(x) white;color:white",
 		"color:black!important;color:white", "display:none;display:block", "color:var(--x)", "color:hsl(0,0%,40%)",
 		"background-color:navy;background:none", "color:#fff;background:linear-gradient(red, blue)",
-		"font-size:0;font-size:14px", "opacity:0;opacity:1", "font-size:calc(1rem + 2px)", "font-size:1e1px", "color:white;color:rgb(0,0,0)",
+		"font-size:0;font-size:14px", "height:0;overflow:visible", "font-family:Caf\u00e9;color:black", "font-size:2dvw", "opacity:0;opacity:1", "font-size:calc(1rem + 2px)", "font-size:1e1px", "color:white;color:rgb(0,0,0)",
 	} {
 		if got := FromHTML(`<p style="` + style + `">seen</p>`); got != "seen" {
 			t.Errorf("%s: %q, want it read", style, got)
