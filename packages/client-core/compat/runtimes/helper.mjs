@@ -27,6 +27,6 @@ const h = async (q, r) => {
     if (u.pathname === "/messages") { const x = await fetch(SINK + "/messages", { method: q.method }); return send(x.status, await x.text()); }
     if (u.pathname === "/log") { let b = ""; for await (const c of q) b += c; console.log(b); return send(200, "{}"); }
     send(404, "{}");
-  } catch (e) { send(500, JSON.stringify(String(e))); }
+  } catch (e) { console.error(e); send(500, "{}"); }
 };
 createServer(h).listen(8091, "0.0.0.0"); createServer(h).listen(8092, "0.0.0.0"); console.log("helper up");

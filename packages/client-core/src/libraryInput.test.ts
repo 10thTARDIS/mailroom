@@ -7,9 +7,11 @@
 // answers), and against the worst case that regex was slow on (now fast).
 import { describe, expect, it } from "vitest";
 import { searchableAddress } from "./contacts";
+import { phoneHref } from "./contactDetails";
 import { normalizeOrigin } from "./host";
 import { PrefsLedger } from "./prefsLedger";
 import { bumpRuleName } from "./ruleIdentity";
+import { normalizeListKey } from "./bundles";
 import { trimTrailingSlashes, trimTrailingSpace } from "./trimEnd";
 
 const OLD_ADDRESS = (a: string): boolean =>
@@ -54,6 +56,48 @@ describe("trailing trims are the old regexes, in linear time", () => {
     const old = timed((s) => s.replace(/\/+$/, ""), slashes);
     const now = timed(trimTrailingSlashes, slashes);
     expect(old).toBeGreaterThan(now * 10);
+  });
+});
+
+describe("a list's key is the old one, in linear time", () => {
+  const OLD_KEY = (raw: string): string => {
+    let v = raw;
+    const i = v.lastIndexOf("<");
+    if (i >= 0) {
+      const j = v.indexOf(">", i + 1);
+      if (j >= 0) v = v.slice(i + 1, j);
+    }
+    v = v.replace(/^ +| +$/g, "").toLowerCase().replaceAll("@", ".");
+    return v.replace(/^[.<>* ]+|[.<>* ]+$/g, "");
+  };
+  it("answers as the old patterns on every short string", () => {
+    for (const s of strings("<>@.* A\t", 5)) expect(normalizeListKey(s)).toBe(OLD_KEY(s));
+  });
+  it("a List-Id with a long run of spaces is fast, where the old pattern was slow", () => {
+    const run = (n: number): string => "a" + " ".repeat(n) + "b";
+    expect(timed(normalizeListKey, run(200_000))).toBeLessThan(100);
+    expect(timed(OLD_KEY, run(20_000))).toBeGreaterThan(timed(normalizeListKey, run(20_000)) * 10);
+  });
+});
+
+describe("a phone's link is the old one, in linear time", () => {
+  const OLD_HREF = (value: string): string | null => {
+    const main = value.split(/\s*(?:x|ext\.?|#)\s*\d+\s*$/i)[0] ?? "";
+    if (/[a-z]/i.test(main)) return null;
+    const digits = main.replace(/\D/g, "");
+    if (digits.length < 3) return null;
+    return `tel:${main.trim().startsWith("+") ? "+" : ""}${digits}`;
+  };
+  it("answers as the old pattern, with every short ending after a number", () => {
+    for (const s of strings("1 xet.#", 5)) {
+      expect(phoneHref("+155" + s)).toBe(OLD_HREF("+155" + s));
+      expect(phoneHref(" " + s)).toBe(OLD_HREF(" " + s));
+    }
+  });
+  it("a long run of spaces is fast, where the old pattern was slow", () => {
+    const run = (n: number): string => "555" + " ".repeat(n) + "-";
+    expect(timed(phoneHref, run(200_000))).toBeLessThan(100);
+    expect(timed(OLD_HREF, run(20_000))).toBeGreaterThan(timed(phoneHref, run(20_000)) * 10);
   });
 });
 

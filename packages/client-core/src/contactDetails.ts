@@ -159,7 +159,8 @@ export function addressLines(a: PostalAddress): string[] {
 /** The `tel:` link for a phone, or null when it holds no number to call. */
 export function phoneHref(value: string): string | null {
   // An extension ("x12", "ext. 12") is not part of the number dialed.
-  const main = value.split(/\s*(?:x|ext\.?|#)\s*\d+\s*$/i)[0] ?? "";
+  // The space before it stays: looking for that as well is slow on a long run of spaces.
+  const main = value.split(/(?:x|ext\.?|#)\s*\d+\s*$/i)[0] ?? "";
   if (/[a-z]/i.test(main)) return null;
   const digits = main.replace(/\D/g, "");
   if (digits.length < 3) return null;
