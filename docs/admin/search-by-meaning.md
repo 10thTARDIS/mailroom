@@ -41,7 +41,8 @@ As a rule of thumb, for 100,000 messages:
 
 - up to 120 MB in the `search` volume, and for a while the size of the search index again;
 - about 40 MB of memory for the server;
-- a search takes up to a tenth of a second longer.
+- a search takes about a tenth to a third of a second, and up to about two thirds with a few
+  filters such as `is:important`, on an old and busy server.
 
 **The `search` volume must be on an encrypted disk**, as it already must for ordinary search.
 The numbers are made from the text of your mail and can give part of it away. See
