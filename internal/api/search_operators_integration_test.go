@@ -154,6 +154,7 @@ type opsResult struct {
 	IDs          []string `json:"ids"`
 	Total        int      `json:"total"`
 	SearchCapped int      `json:"searchCapped"`
+	SearchBehind bool     `json:"searchBehind"`
 }
 
 func (x *opsFixture) query(t *testing.T, user ulid.ULID, q string, extra map[string]any) opsResult {
@@ -435,6 +436,42 @@ func TestSearchReportsTheIndexBound(t *testing.T) {
 	if res := x.query(t, x.a.UserID, "area:Work", nil); res.SearchCapped != 0 || res.Total != 3 {
 		t.Errorf("area:Work: total %d searchCapped %d, want 3 and absent", res.Total, res.SearchCapped)
 	}
+}
+
+// The index follows the change log a little later. A search answered before it has the
+// newest mail says so, because nothing announces when it has caught up (ADR-069).
+func TestSearchSaysWhenItsIndexIsBehind(t *testing.T) {
+	x := newOpsFixture(t)
+	ctx := context.Background()
+	behind := func(when string, want bool, queries ...string) {
+		t.Helper()
+		for _, q := range queries {
+			if got := x.query(t, x.a.UserID, q, nil).SearchBehind; got != want {
+				t.Errorf("%s, %q: searchBehind = %v, want %v", when, q, got, want)
+			}
+		}
+	}
+	// The index alone, and the index inside a tree the store answers.
+	indexed := []string{"invoice", "invoice OR is:snoozed"}
+	storeOnly := []string{"area:Work", "is:snoozed"}
+	behind("with a current index", false, append(indexed, storeOnly...)...)
+
+	if err := x.h.store.UserTx(ctx, x.a.UserID, func(tx *store.UserTx) error {
+		_, err := tx.AppendChange(ctx, store.ObjectEmail, x.ids["plain"], store.OpUpdated)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	behind("after a change", true, indexed...)
+	behind("after a change, without the index", false, storeOnly...)
+	if x.query(t, x.b.UserID, "invoice", nil).SearchBehind {
+		t.Error("another user's change puts this user's index behind")
+	}
+
+	if _, err := x.ix.Sync(ctx, x.a.UserID); err != nil {
+		t.Fatal(err)
+	}
+	behind("once it has caught up", false, indexed...)
 }
 
 // Email/query's searchLimit (#769) is what lets a bulk action reach every match.
