@@ -10,6 +10,7 @@ import { searchableAddress } from "./contacts";
 import { normalizeOrigin } from "./host";
 import { PrefsLedger } from "./prefsLedger";
 import { bumpRuleName } from "./ruleIdentity";
+import { normalizeListKey } from "./bundles";
 import { trimTrailingSlashes, trimTrailingSpace } from "./trimEnd";
 
 const OLD_ADDRESS = (a: string): boolean =>
@@ -54,6 +55,27 @@ describe("trailing trims are the old regexes, in linear time", () => {
     const old = timed((s) => s.replace(/\/+$/, ""), slashes);
     const now = timed(trimTrailingSlashes, slashes);
     expect(old).toBeGreaterThan(now * 10);
+  });
+});
+
+describe("a list's key is the old one, in linear time", () => {
+  const OLD_KEY = (raw: string): string => {
+    let v = raw;
+    const i = v.lastIndexOf("<");
+    if (i >= 0) {
+      const j = v.indexOf(">", i + 1);
+      if (j >= 0) v = v.slice(i + 1, j);
+    }
+    v = v.replace(/^ +| +$/g, "").toLowerCase().replaceAll("@", ".");
+    return v.replace(/^[.<>* ]+|[.<>* ]+$/g, "");
+  };
+  it("answers as the old patterns on every short string", () => {
+    for (const s of strings("<>@.* A\t", 5)) expect(normalizeListKey(s)).toBe(OLD_KEY(s));
+  });
+  it("a List-Id with a long run of spaces is fast, where the old pattern was slow", () => {
+    const run = (n: number): string => "a" + " ".repeat(n) + "b";
+    expect(timed(normalizeListKey, run(200_000))).toBeLessThan(100);
+    expect(timed(OLD_KEY, run(20_000))).toBeGreaterThan(timed(normalizeListKey, run(20_000)) * 10);
   });
 });
 
