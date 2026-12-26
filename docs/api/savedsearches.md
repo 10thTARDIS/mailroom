@@ -15,7 +15,7 @@ advertises. The set is small and read whole: there is no `/query`.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.5.0 | `maxInInbox`; `showInInbox`, `inboxPosition` and `isInboxCollapsed` of SavedSearch. |
+| 2 | 2.5.0 | `maxInInbox`; `showInInbox`, `inboxPosition` and `isInboxCollapsed` of SavedSearch; the event stream announces `SavedSearch`. |
 
 ## Capability object
 

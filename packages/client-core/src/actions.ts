@@ -2618,6 +2618,42 @@ export class MailActions {
     }
   }
 
+  /**
+   * Changes how saved searches are shown in the Inbox (ADR-069): whether, where and
+   * folded or open. Shown at once, and put back when the server refuses.
+   */
+  async arrangeInboxSearches(
+    changes: Record<Id, Pick<SavedSearch, "showInInbox" | "inboxPosition" | "isInboxCollapsed">>,
+  ): Promise<boolean> {
+    const { accountId, savedSearches: before } = this.store.getState();
+    const update: Record<Id, Omit<SavedSearch, "id">> = {};
+    const after = { ...before };
+    for (const [id, change] of Object.entries(changes)) {
+      const cur = before[id];
+      if (!cur) continue;
+      after[id] = { ...cur, ...change };
+      // The server replaces the whole search on an update, apart from these three.
+      const { name, query, inSidebar, position } = cur;
+      update[id] = { name, query, inSidebar, position, ...change };
+    }
+    if (Object.keys(update).length === 0) return true;
+    this.store.putSavedSearches(Object.values(after));
+    let failed: string | null = null;
+    try {
+      const res = await this.client.savedSearchSet({ accountId, update });
+      const err = Object.values(res.notUpdated ?? {})[0];
+      if (err) failed = describeSetError(err, "Could not change the Inbox");
+    } catch (err) {
+      failed = describeError(err, "Could not change the Inbox");
+    }
+    if (failed !== null) {
+      this.store.putSavedSearches(Object.values(before));
+      this.events.onError?.(failed);
+    }
+    await this.loadSavedSearches();
+    return failed === null;
+  }
+
   async deleteSavedSearch(id: Id): Promise<boolean> {
     const accountId = this.store.getState().accountId;
     try {

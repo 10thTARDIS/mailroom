@@ -1248,6 +1248,14 @@ export class JmapClient {
     return Array.isArray(cap?.operators) && cap.operators.includes(ABOUT);
   }
 
+  /** How many saved searches the Inbox can show (ADR-069), or 0 on a server that
+   * cannot show any. */
+  maxInInbox(): number {
+    if (!this.hasCapability(CAP_SAVED_SEARCHES)) return 0;
+    const cap = this.session?.capabilities[CAP_SAVED_SEARCHES] as { maxInInbox?: unknown } | null | undefined;
+    return typeof cap?.maxInInbox === "number" ? cap.maxInInbox : 0;
+  }
+
   /**
    * Whether THIS SERVER can sign outbound mail AT ALL (#492), read from the
    * `signing` property of the session's `urn:mailroom:pgp` capability object

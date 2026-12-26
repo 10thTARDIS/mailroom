@@ -95,6 +95,9 @@ var eventSourceTypes = []store.ObjectType{
 	// which is exactly the cost the ClientPreferences omission above already
 	// paid for once.
 	store.ObjectSetupRun,
+	// SavedSearch (ADR-069): the blocks above the Inbox list are arranged on one
+	// device and drawn on all of them.
+	store.ObjectSavedSearch,
 }
 
 // EventSourceHandler implements GET /jmap/eventsource/ (RFC 8620 §7.3):

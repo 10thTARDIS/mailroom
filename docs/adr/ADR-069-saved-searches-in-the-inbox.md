@@ -73,6 +73,10 @@ A block calls `Email/query` with the saved text, like the search box. There is n
 ## Consequences
 
 - #361 stores a place, an order and an open state for each saved search (`showInInbox`, `inboxPosition`, `isInboxCollapsed`). The order is a fraction, so moving a block writes one row. An update that leaves the three out does not change them, because an app from before 2.5 sends a saved search whole. #362 has little left to build beyond its parity test. #363 is most of the work.
+- A block asks for the newest 20 messages and shows the first three conversations among them. Asking the server for conversations would be a second kind of search, and the count is messages, as on the results page.
+- With one account chosen the Inbox shows no blocks: a saved search looks in all accounts, as it does when it is opened from the sidebar.
+- On a phone the arrow opens a block for that visit only. Folding it for every device is done on a larger screen, and then the phone does not run it either until it is opened.
+- `SavedSearch` is now one of the types the event stream announces, so an arrangement made on one device appears on the others. A client names it only to a server that has `maxInInbox`, because an older one refuses the whole stream for a type it does not know.
 - "Unread" as a block costs the most on very large mailboxes. It is allowed, and refreshes less often.
 - If the maintainer decides the sidebar pin is enough, #41 and its children close without code.
 

@@ -46,6 +46,7 @@
 // The overlay is persisted (KeyValueStorage) so a reload does not resurrect
 // archived mail.
 
+import type { SearchBlock } from "./searchBlocks";
 import type {
   Area,
   AreaSummaryRow,
@@ -222,6 +223,9 @@ export interface MailState {
   /** Saved searches / smart folders (#57), keyed by id. Loaded with the other
    * reference data because the sidebar needs the pinned ones before it renders. */
   savedSearches: Record<Id, SavedSearch>;
+  /** What the saved searches shown in the Inbox last answered, by saved search id
+   * (searchBlocks.ts). One that has not run yet is not here. */
+  searchBlocks: Record<Id, SearchBlock>;
   /** The category-tab strip (#228), keyed by tab name. Sorted on each row's own
    * `position` when rendered — NOT on the vocabulary order, which is only the
    * default a fresh account starts from. */
@@ -382,6 +386,7 @@ export function initialState(): MailState {
     remoteAllows: {},
     composeSnippets: {},
     savedSearches: {},
+    searchBlocks: {},
     categoryTabs: {},
     identities: {},
     emails: {},
@@ -745,6 +750,10 @@ export class MailStore {
     const savedSearches: Record<Id, SavedSearch> = {};
     for (const s of list) savedSearches[s.id] = s;
     this.set({ savedSearches });
+  }
+
+  putSearchBlock(id: Id, block: SearchBlock): void {
+    this.set({ searchBlocks: { ...this.state.searchBlocks, [id]: block } });
   }
 
   putRemoteAllows(list: RemoteAllow[]): void {
@@ -1350,6 +1359,11 @@ export class MailStore {
     this.set({ overlay });
     this.persistOverlay();
   }
+}
+
+/** Whether `id` was moved after a list that was queried at `listEpoch`. */
+export function movedSince(state: MailState, id: Id, listEpoch: number): boolean {
+  return moveFor(state, id, listEpoch) !== null;
 }
 
 /**

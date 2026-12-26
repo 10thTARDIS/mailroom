@@ -1277,6 +1277,39 @@ const SURFACES = [
     },
   },
   {
+    // SAVED SEARCHES ABOVE THE LIST (ADR-069): open ones with mail, one that finds
+    // nothing and a folded one, side by side. Then that they are kept and stay current.
+    name: "inbox-searches",
+    async open(page) {
+      await inboxSearches(page, true);
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await untilBlocks(page, "the blocks have their mail", (b) => b.length === 4 && b[0].rows === 2 && b[1].rows > 0 && b[2].note !== "" && !b[3].open);
+    },
+    async after(page) {
+      await inboxSearchesAreKept(page);
+      await inboxSearches(page, false);
+    },
+  },
+  {
+    name: "inbox-searches-phone",
+    async open(page) {
+      await inboxSearches(page, true);
+      await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+      await load(page, "#/inbox/all");
+      await waitForDesk(page);
+      await untilBlocks(page, "every block is closed on a phone and has its count", (b) => b.length === 4 && b.every((x) => !x.open) && b[0].count === "2 messages");
+      await page.click(".inbox-block:nth-of-type(1) [aria-expanded]");
+      await untilBlocks(page, "one opens in place", (b) => b[0].open && b[0].rows === 2);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (wide > 0) throw new Fail(21, "INBOXSEARCHES the phone page is " + wide + "px wider than the screen");
+    },
+    async after(page) {
+      await page.setViewport(DESKTOP_SIZE);
+      await inboxSearches(page, false);
+    },
+  },
+  {
     // THE TAB ROW ON ITS OWN (#151): All selected, the row focused, so axe
     // lints the tablist, its tabs' names and the dimmed tab (an area with
     // nothing above the line and an empty drawer) in every theme.
@@ -8412,6 +8445,85 @@ async function aiHelp(page, on) {
     return (await res.json()).methodResponses[0];
   }, on);
   if (got[0] === "error" || (got[1].provider !== null) !== on) throw new Fail(21, "AIHELP could not be turned " + (on ? "on" : "off") + ": " + JSON.stringify(got));
+}
+
+async function savedSearchSet(page, args) {
+  const got = await page.evaluate(async (args) => {
+    const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+    const res = await fetch(sess.apiUrl, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:mailroom:savedsearches"], methodCalls: [["SavedSearch/set", args, "s"]] }),
+    });
+    return (await res.json()).methodResponses[0];
+  }, args);
+  const refused = ["notCreated", "notUpdated", "notDestroyed"].filter((k) => Object.keys(got[1][k] || {}).length > 0);
+  if (got[0] === "error" || refused.length > 0) throw new Fail(21, "INBOXSEARCHES SavedSearch/set: " + JSON.stringify(got));
+  return got[1];
+}
+
+let inboxSearchIds = [];
+
+/** Puts four saved searches in the Inbox, or takes them away. */
+async function inboxSearches(page, on) {
+  if (!on) {
+    await savedSearchSet(page, { destroy: inboxSearchIds });
+    inboxSearchIds = [];
+    return;
+  }
+  const of = (name, query, inboxPosition, isInboxCollapsed = false) => ({ name, query, inSidebar: false, showInInbox: true, inboxPosition, isInboxCollapsed });
+  const { created } = await savedSearchSet(page, {
+    create: {
+      a: of("Compiler notes", 'subject:"compiler notes"', 0),
+      b: of("Everything in the Inbox", "in:inbox", 1),
+      c: of("Nothing yet", "subject:zebrafinch", 2),
+      d: of("Unread", "is:unread", 3, true),
+    },
+  });
+  inboxSearchIds = Object.values(created).map((s) => s.id);
+}
+
+/** Waits until what the blocks show satisfies `ok`. */
+async function untilBlocks(page, label, ok) {
+  const read = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".inbox-block")].map((b) => ({
+        name: b.querySelector("h2").textContent,
+        open: b.querySelector("[aria-expanded]").getAttribute("aria-expanded") === "true",
+        count: (b.querySelector(".inbox-block-count") || { textContent: "" }).textContent,
+        rows: b.querySelectorAll(".inbox-block-row").length,
+        note: (b.querySelector(".inbox-block-note:not(.is-loading)") || { textContent: "" }).textContent,
+      })),
+    );
+  await until("INBOXSEARCHES " + label, 40000, async () => ok(await read()), 21, async () => JSON.stringify(await read()));
+}
+
+/** Moved and folded by the keyboard, both survive a reload; and mail that arrives is in
+ * its block without one. */
+async function inboxSearchesAreKept(page) {
+  await page.focus('.inbox-block [aria-label="Move Compiler notes later"]');
+  await page.keyboard.press("Enter");
+  await page.focus('.inbox-block [aria-label="Messages of Everything in the Inbox"]');
+  await page.keyboard.press("Enter");
+  const arranged = (b) => b.length === 4 && b[0].name === "Everything in the Inbox" && !b[0].open && b[1].name === "Compiler notes" && b[1].rows === 2;
+  await untilBlocks(page, "moved and folded", arranged);
+  await load(page, "#/inbox/all");
+  await untilBlocks(page, "still moved and folded after a reload", arranged);
+
+  await page.evaluate(() => (window.__sameDocument = true));
+  const [made] = await bundleCall(page, [
+    ["Mailbox/get", { ids: null }],
+  ]);
+  const drafts = (made.value.list || []).find((m) => m.role === "drafts");
+  const [set] = await bundleCall(page, [
+    ["Email/set", { create: { n: { mailboxIds: { [drafts.id]: true }, keywords: { $draft: true }, subject: "The zebrafinch has landed", textBody: [{ partId: "1", type: "text/plain" }], bodyValues: { 1: { value: "Hello." } } } } }],
+  ]);
+  const draft = set.value.created && set.value.created.n;
+  if (!draft) throw new Fail(21, "INBOXSEARCHES could not make a message: " + JSON.stringify(set));
+  await untilBlocks(page, "new mail is in its block without a reload", (b) => b[2].name === "Nothing yet" && b[2].rows === 1 && b[2].count === "1 message");
+  if (!(await page.evaluate(() => window.__sameDocument === true))) throw new Fail(21, "INBOXSEARCHES the page was reloaded");
+  await bundleCall(page, [["Email/set", { destroy: [draft.id] }]]);
 }
 
 /** Presses the first button with these words inside `scope`. */

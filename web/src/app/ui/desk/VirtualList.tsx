@@ -200,6 +200,13 @@ export function VirtualList<T extends { kind: string }>({
   const chromeOf = (scroller: HTMLElement, list: HTMLElement): number =>
     list.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
 
+  /** How much of the top of the scroller is covered while it is scrolled: the sticky
+   * header, and not what scrolls away above the list (ui/desk/InboxBlocks.tsx). */
+  const stickyOf = (above: number): number => {
+    const height = chromeRef.current?.getBoundingClientRect().height ?? 0;
+    return height > 0 ? Math.min(height, above) : above;
+  };
+
   const measure = useCallback(() => {
     const scroller = scrollRef.current;
     const list = listRef.current;
@@ -260,6 +267,9 @@ export function VirtualList<T extends { kind: string }>({
     observer.observe(scroller);
     if (probeRef.current) observer.observe(probeRef.current);
     if (chromeRef.current) observer.observe(chromeRef.current);
+    // What stands between the sticky header and the list changes height too, and
+    // moves the list without a scroll.
+    if (listRef.current?.parentElement) observer.observe(listRef.current.parentElement);
     return () => {
       scroller.removeEventListener("scroll", schedule);
       observer.disconnect();
@@ -322,7 +332,8 @@ export function VirtualList<T extends { kind: string }>({
     const chrome = chromeOf(scroller, list);
     const top = chrome + index * metrics.rowHeight;
     const bottom = top + metrics.rowHeight;
-    if (top < scroller.scrollTop + chrome) scroller.scrollTop = top - chrome;
+    const sticky = stickyOf(chrome);
+    if (top < scroller.scrollTop + sticky) scroller.scrollTop = top - sticky;
     else if (bottom > scroller.scrollTop + scroller.clientHeight) {
       scroller.scrollTop = bottom - scroller.clientHeight;
     }
@@ -364,7 +375,7 @@ export function VirtualList<T extends { kind: string }>({
    * is the right way round for a key whose job is to get down a long list. */
   const rowsPerPage = (): number => {
     if (metrics.rowHeight <= 0) return 1;
-    return Math.max(1, Math.floor((metrics.viewport - metrics.chrome) / metrics.rowHeight));
+    return Math.max(1, Math.floor((metrics.viewport - stickyOf(metrics.chrome)) / metrics.rowHeight));
   };
 
   const onKeyDown = (ev: React.KeyboardEvent<HTMLUListElement>): void => {
