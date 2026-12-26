@@ -11,7 +11,7 @@ This page is for the person who writes or sets up the program that receives the 
 3. Copy the signing secret into the receiver. Mailroom shows it once.
 4. Press **Send a test**. The webhook starts when the receiver accepts the test.
 
-The address must start with `https` and lead to a server on the internet. For a program on your own network, the person who runs Mailroom has to list its host in [`MAILROOM_WEBHOOK_PRIVATE_HOSTS`](admin/configuration.md#mail-and-sync). A listed host can also use `http`.
+The address must start with `https` and lead to a server on the internet. For a program on your own network, the person who runs Mailroom has to list its host and port in [`MAILROOM_WEBHOOK_PRIVATE_HOSTS`](admin/configuration.md#mail-and-sync). A listed host can also use `http`.
 
 ## What arrives
 
@@ -35,12 +35,12 @@ A `POST` with a JSON body:
 
 One request names up to 100 messages. `timestamp` is when Mailroom put the request together, and stays the same when it is sent again.
 
-With **Include the sender and subject**, `mail.received` and `mail.changed` also have `data.emails`, a list of objects with `id`, `from` (`name` and `address`), `subject` and `receivedAt`. This counts against the key's daily limit, as if the key had read the messages. Over the limit, only the ids are sent, so a receiver has to work without `emails`.
+With **Include the sender and subject**, `mail.received` and `mail.changed` also have `data.emails`, a list of objects with `id`, `from` (`name` and `address`), `subject` and `receivedAt`. This counts against the key's daily limit, as if the key had read the messages, and can take half of it at most. Beyond that, only the ids are sent, so a receiver has to work without `emails`.
 
 The text of a message is never sent. To read it, call the [API](api/README.md) with the key:
 
 ```sh
-curl https://mail.example.com/jmap/api \
+curl https://mail.example.com/jmap \
   -H "Authorization: Bearer mr_…" -H "Content-Type: application/json" \
   -d '{"using": ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
        "methodCalls": [["Email/get", {"ids": ["01J0EXAMPLEMESSAGE0000001"], "properties": ["subject", "preview"]}, "a"]]}'
@@ -72,11 +72,12 @@ It needs Python 3 and nothing else. Our tests run this code against a real deliv
 
 <!-- internal/webhook/docs_test.go runs the next block. -->
 ```python
-import base64, hashlib, hmac, json, os, time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import base64, hashlib, hmac, json, os, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEY = base64.b64decode(os.environ["WEBHOOK_SECRET"].removeprefix("whsec_"))
 seen = set()  # a real receiver keeps these where a restart does not lose them
+lock = threading.Lock()
 
 
 def is_genuine(headers, body):
@@ -91,8 +92,15 @@ def is_genuine(headers, body):
 
 
 class Receiver(BaseHTTPRequestHandler):
+    timeout = 10  # seconds a connection may say nothing
+
     def do_POST(self):
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        length = self.headers.get("Content-Length", "")
+        if not (length.isdecimal() and int(length) <= 256 * 1024):
+            self.send_response(413)
+            self.end_headers()
+            return
+        body = self.rfile.read(int(length))
         if not is_genuine(self.headers, body):
             self.send_response(401)
             self.end_headers()
@@ -100,13 +108,15 @@ class Receiver(BaseHTTPRequestHandler):
         # Answer first, within 10 seconds. Do slow work afterwards.
         self.send_response(204)
         self.end_headers()
-        if self.headers["webhook-id"] not in seen:
+        with lock:
+            if self.headers["webhook-id"] in seen:
+                return
             seen.add(self.headers["webhook-id"])
-            event = json.loads(body)
-            print(event["type"], event["data"].get("emailIds", []), flush=True)
+        event = json.loads(body)
+        print(event["type"], event["data"].get("emailIds", []), flush=True)
 
 
-HTTPServer(("127.0.0.1", int(os.environ.get("PORT", "8000"))), Receiver).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT", "8000"))), Receiver).serve_forever()
 ```
 
 Put it behind a web server that has a certificate.
@@ -119,7 +129,7 @@ Any answer from 200 to 299 within 10 seconds means that the receiver has it. Mai
 - **After the last attempt, about 3 days later, the webhook is turned off.** Activity lists it, and the key's page says why.
 - **An answer of 410 turns it off at once.**
 - **Redirects are not followed.** Enter the final address.
-- **Requests come in order, one at a time.** The next one waits until the one before was accepted. At least 5 seconds lie between them, and what happens meanwhile is collected.
+- **Requests come in order, one at a time.** The next one waits until the one before was accepted. At least 5 seconds lie between them, or 5 times as long as the receiver took to answer. What happens meanwhile is collected.
 - **A request can arrive twice**, for example when its answer was lost. That is what step 5 above is for.
 - When a webhook is turned on again, what happened while it was off is not sent. The first request is `mail.resync`.
 

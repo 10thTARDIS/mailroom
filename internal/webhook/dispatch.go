@@ -36,7 +36,14 @@ const (
 	// maxMessages is how many messages one request names.
 	maxMessages = 100
 	// maxAtOnce is how many requests the whole server has open.
-	maxAtOnce = 8
+	maxAtOnce = 32
+	// slowFactor times the length of an accepted request is the least time to the next one
+	// of that webhook, so that a receiver that always answers late holds a place for a
+	// fifth of the time at most, and not all of it.
+	slowFactor = 5
+	// maxLooks is how many stretches of the log one pass reads for a webhook when there is
+	// nothing to say about them. The next pass goes on from there.
+	maxLooks = 20
 	// unitMessages is how many messages with details cost a key one unit of its daily
 	// budget, as when it reads them itself (api.ReadUnitObjects).
 	unitMessages = 50
@@ -127,6 +134,7 @@ type prepared struct {
 	hook     store.Webhook
 	request  Request
 	messages int
+	took     time.Duration
 }
 
 func (d *Dispatcher) deliver(ctx context.Context, userID ulid.ULID, w store.Webhook, now time.Time) error {
@@ -155,7 +163,9 @@ func (d *Dispatcher) send(ctx context.Context, userID ulid.ULID, w store.Webhook
 	}); err != nil || p == nil {
 		return nil, Result{}, err
 	}
+	start := time.Now()
 	res, err := d.sender.Send(ctx, p.request) // no transaction is open meanwhile
+	p.took = time.Since(start)
 	return p, res, err
 }
 
@@ -204,13 +214,16 @@ func (d *Dispatcher) prepare(ctx context.Context, tx *store.UserTx, userID, id, 
 // next finds the event to tell about, moving w past everything there is nothing to say
 // about. An empty event: nothing is left. changed: w moved.
 func next(ctx context.Context, tx *store.UserTx, w *store.Webhook, key store.APIKey) (event string, ids []ulid.ULID, changed bool, err error) {
-	for {
+	for looks := 0; ; looks++ {
 		if w.Resync {
 			if w.DeliveryID == nil {
 				pos := w.Position
 				w.DeliveryTo, w.DeliveryEvent = &pos, store.WebhookMailResync
 			}
 			return store.WebhookMailResync, nil, true, nil
+		}
+		if looks == maxLooks && w.DeliveryTo == nil {
+			return "", nil, changed, nil
 		}
 		c, err := tx.WebhookChanges(ctx, key, w.Position, w.DeliveryTo, maxMessages)
 		if errors.Is(err, store.ErrCannotCalculateChanges) {
@@ -281,7 +294,13 @@ func (d *Dispatcher) body(ctx context.Context, tx *store.UserTx, w store.Webhook
 		if err != nil {
 			return nil, err
 		}
-		if used.CostLast24h+cost <= key.DailyBudget {
+		// At most half of the budget: anyone who writes to the user causes deliveries, and
+		// must not be able to use up what the key's own calls need.
+		spent, err := tx.WebhookCostLast24h(ctx, key.ID)
+		if err != nil {
+			return nil, err
+		}
+		if used.CostLast24h+cost <= key.DailyBudget && spent+cost <= key.DailyBudget/2 {
 			msgs, err := tx.WebhookMessages(ctx, ids)
 			if err != nil {
 				return nil, err
@@ -291,7 +310,7 @@ func (d *Dispatcher) body(ctx context.Context, tx *store.UserTx, w store.Webhook
 				emails[i] = message{ID: m.ID.String(), From: from{m.FromName, m.FromAddress}, Subject: m.Subject, ReceivedAt: m.ReceivedAt.UTC()}
 			}
 			data["emails"] = emails
-			if _, err := tx.InsertAPIKeyEvent(ctx, store.APIKeyEvent{KeyID: key.ID, Method: "Webhook/send",
+			if _, err := tx.InsertAPIKeyEvent(ctx, store.APIKeyEvent{KeyID: key.ID, Method: store.WebhookSendMethod,
 				Outcome: store.KeyOutcomeOK, Cost: cost, Summary: map[string]any{"ids": len(ids), "host": w.Host}}); err != nil {
 				return nil, err
 			}
@@ -319,7 +338,7 @@ func (d *Dispatcher) settle(ctx context.Context, tx *store.UserTx, p *prepared, 
 		if w.DeliveryEvent == store.WebhookMailResync {
 			w.Resync, w.DeliveryTo, w.DeliveryEvent = false, nil, ""
 		}
-		at := now.Add(betweenDeliveries)
+		at := now.Add(max(betweenDeliveries, slowFactor*p.took))
 		w.DeliveryID, w.NextAttemptAt = nil, &at
 		return tx.UpdateWebhook(ctx, w)
 	case res.Reason == ReasonGone:

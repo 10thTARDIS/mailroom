@@ -100,7 +100,7 @@ func TestSealedValuesOpenOnlyWhereTheyBelong(t *testing.T) {
 }
 
 func TestCheckAddress(t *testing.T) {
-	s := NewSender([]string{"Automation.example.com", "10.0.0.5", "169.254.169.254"})
+	s := NewSender([]string{"Automation.example.com", "10.0.0.5:5678", "169.254.169.254"})
 	for in, host := range map[string]string{
 		"https://hooks.example.com/a?key=1": "hooks.example.com",
 		"https://hooks.example.com:8443/":   "hooks.example.com:8443",
@@ -143,6 +143,12 @@ type receiver struct {
 	answer func(http.ResponseWriter, *http.Request)
 }
 
+// sender is a Sender whose operator listed this receiver.
+func (r *receiver) sender() *Sender {
+	u, _ := url.Parse(r.URL)
+	return NewSender([]string{"localhost:" + u.Port()})
+}
+
 func newReceiver(t *testing.T, answer func(http.ResponseWriter, *http.Request)) *receiver {
 	t.Helper()
 	r := &receiver{answer: answer}
@@ -173,7 +179,7 @@ func request(address string) Request {
 
 func TestSendIsWhatAReceiverChecks(t *testing.T) {
 	r := newReceiver(t, nil)
-	s := NewSender([]string{"localhost"})
+	s := r.sender()
 	res, err := s.Send(context.Background(), request(r.at("localhost", "/hook?key=1")))
 	if err != nil || res != (Result{Status: 200}) {
 		t.Fatalf("Send = %+v, %v", res, err)
@@ -215,7 +221,7 @@ func TestSendResults(t *testing.T) {
 	} {
 		r := newReceiver(t, c.answer)
 		t0 := time.Now()
-		res, err := NewSender([]string{"localhost"}).Send(context.Background(), request(r.at("localhost", "/")))
+		res, err := r.sender().Send(context.Background(), request(r.at("localhost", "/")))
 		if err != nil || res != c.want {
 			t.Errorf("%s: %+v, %v; want %+v", c.name, res, err, c.want)
 		}
@@ -230,7 +236,9 @@ func TestSendNeverFollowsARedirect(t *testing.T) {
 	r := newReceiver(t, func(w http.ResponseWriter, q *http.Request) {
 		http.Redirect(w, q, target.at("localhost", "/"), http.StatusTemporaryRedirect)
 	})
-	res, err := NewSender([]string{"localhost"}).Send(context.Background(), request(r.at("localhost", "/")))
+	ru, _ := url.Parse(r.URL)
+	tu, _ := url.Parse(target.URL)
+	res, err := NewSender([]string{"localhost:" + ru.Port(), "localhost:" + tu.Port()}).Send(context.Background(), request(r.at("localhost", "/")))
 	if err != nil || res != (Result{Reason: ReasonMoved, Status: 307}) || target.count() != 0 {
 		t.Errorf("%+v, %v; the target got %d requests", res, err, target.count())
 	}
@@ -244,13 +252,13 @@ func TestSendRefusesAPrivateHostThatIsNotListed(t *testing.T) {
 	if res, err := open.Send(context.Background(), request(r.at("localhost", "/"))); err != nil || res.Reason != ReasonDenied {
 		t.Errorf("http to a host not listed: %+v, %v", res, err)
 	}
-	if res, err := open.Send(context.Background(), request(strings.Replace(r.at("localhost", "/"), "http:", "https:", 1))); err != nil || res.Reason != ReasonDenied {
+	if res, err := open.Send(context.Background(), request(strings.Replace(r.at("localhost", "/"), "http:", "https:", 1))); err != nil || res.Reason != ReasonNoWay {
 		t.Errorf("https to a host not listed: %+v, %v", res, err)
 	}
 	if r.count() != 0 {
 		t.Fatalf("the receiver got %d requests", r.count())
 	}
-	if res, _ := NewSender([]string{"localhost"}).Send(context.Background(), request(r.at("localhost", "/"))); res.Reason != Accepted || r.count() != 1 {
+	if res, _ := r.sender().Send(context.Background(), request(r.at("localhost", "/"))); res.Reason != Accepted || r.count() != 1 {
 		t.Errorf("listed: %+v, %d requests; the refusals above prove nothing without this", res, r.count())
 	}
 }
@@ -272,7 +280,7 @@ func TestSendSaysWhenTheCertificateIsWrong(t *testing.T) {
 	r := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer r.Close()
 	u, _ := url.Parse(r.URL)
-	res, err := NewSender([]string{"localhost"}).Send(context.Background(), request("https://localhost:"+u.Port()+"/"))
+	res, err := NewSender([]string{"localhost:" + u.Port()}).Send(context.Background(), request("https://localhost:"+u.Port()+"/"))
 	if err != nil || res.Reason != ReasonTLS {
 		t.Errorf("%+v, %v; want %s", res, err, ReasonTLS)
 	}
@@ -282,7 +290,7 @@ func TestSendGivesUpInTime(t *testing.T) {
 	r := newReceiver(t, func(_ http.ResponseWriter, q *http.Request) { <-q.Context().Done() })
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	res, err := NewSender([]string{"localhost"}).Send(ctx, request(r.at("localhost", "/")))
+	res, err := r.sender().Send(ctx, request(r.at("localhost", "/")))
 	if err != nil || res.Reason != ReasonSlow {
 		t.Errorf("%+v, %v; want %s", res, err, ReasonSlow)
 	}
@@ -381,7 +389,7 @@ func TestSendConnectsToNoAddressOfItsOwnNetwork(t *testing.T) {
 	for name, addrs := range refusedAddresses {
 		s := NewSender([]string{"another.example.org"}) // listing one host opens no other
 		dialed := wire(t, s, server, addrs...)
-		if res, err := s.Send(context.Background(), request("https://example.com/hook")); err != nil || res != (Result{Reason: ReasonDenied}) || len(*dialed) != 0 {
+		if res, err := s.Send(context.Background(), request("https://example.com/hook")); err != nil || res != (Result{Reason: ReasonNoWay}) || len(*dialed) != 0 {
 			t.Errorf("%s: %+v, %v, connected to %v", name, res, err, *dialed)
 		}
 		open := unguarded()
@@ -397,7 +405,7 @@ func TestSendToAListedHost(t *testing.T) {
 	server := hookServer.Listener.Addr().String()
 	for addr, want := range map[string]Result{
 		"10.0.0.5": {Status: 200}, "fc00::5": {Status: 200}, "93.184.216.34": {Status: 200},
-		"169.254.169.254": {Reason: ReasonDenied}, "fe80::1": {Reason: ReasonDenied}, "::ffff:169.254.169.254": {Reason: ReasonDenied},
+		"169.254.169.254": {Reason: ReasonNoWay}, "fe80::1": {Reason: ReasonNoWay}, "::ffff:169.254.169.254": {Reason: ReasonNoWay},
 	} {
 		s := NewSender([]string{"example.com"})
 		dialed := wire(t, s, server, addr)
@@ -406,7 +414,7 @@ func TestSendToAListedHost(t *testing.T) {
 		}
 	}
 	r := newReceiver(t, nil)
-	for addr, want := range map[string]Result{"10.0.0.5": {Status: 200}, "93.184.216.34": {Reason: ReasonDenied}, "169.254.169.254": {Reason: ReasonDenied}} {
+	for addr, want := range map[string]Result{"10.0.0.5": {Status: 200}, "93.184.216.34": {Reason: ReasonNoWay}, "169.254.169.254": {Reason: ReasonNoWay}} {
 		s := NewSender([]string{"example.com"})
 		dialed := wire(t, s, r.Listener.Addr().String(), addr)
 		if res, err := s.Send(context.Background(), request("http://example.com/hook")); err != nil || res != want || (len(*dialed) == 1) != (want.Status == 200) {
@@ -427,7 +435,39 @@ func TestSendIsNotFooledByANameThatChanges(t *testing.T) {
 	if res, _ := s.Send(context.Background(), request("https://example.com/hook")); res.Reason != ReasonNoWay || r.Calls() != 1 || len(dialed) != 1 || dialed[0] != "93.184.216.34:443" {
 		t.Errorf("%+v, %d lookups, connected to %v", res, r.Calls(), dialed)
 	}
-	if res, _ := s.Send(context.Background(), request("https://example.com/hook")); res.Reason != ReasonDenied || len(dialed) != 1 {
+	if res, _ := s.Send(context.Background(), request("https://example.com/hook")); res.Reason != ReasonNoWay || len(dialed) != 1 {
 		t.Errorf("the next request: %+v, connected to %v", res, dialed)
+	}
+}
+
+// Listing a host opens its web ports, or the one port listed, and no other service there.
+func TestListingAHostOpensOnePort(t *testing.T) {
+	s := NewSender([]string{"Automation.", "tool:5678", "10.0.0.5", "10.0.0.6:81", "fd00::5", "[fd00::6]:82"})
+	for addr, want := range map[string]bool{
+		"http://automation/": true, "http://AUTOMATION.:80/": true, "http://automation:6379/": false,
+		"http://tool:5678/x": true, "http://tool/": false, "http://tool:5679/": false,
+		"http://10.0.0.5/": true, "https://10.0.0.5/": true, "https://10.0.0.5:5432/": false, "http://10.0.0.6:81/": true, "http://10.0.0.6/": false,
+		"http://[fd00::5]/": true, "http://[fd00::6]:82/": true, "http://[fd00::6]/": false,
+	} {
+		if _, err := s.CheckAddress(addr); (err == nil) != want {
+			t.Errorf("%s: %v, want accepted %v", addr, err, want)
+		}
+	}
+	// A name that is not refused as written is refused at the connection.
+	dialed := wire(t, s, hookServer.Listener.Addr().String(), "10.0.0.5")
+	if res, _ := s.Send(context.Background(), request("https://tool:5432/")); res.Reason != ReasonNoWay || len(*dialed) != 0 {
+		t.Errorf("https to another port of a listed host: %+v, connected to %v", res, *dialed)
+	}
+}
+
+// What the person is told does not say whether a name exists inside the network.
+func TestARefusedNameLooksLikeOneThatIsNotThere(t *testing.T) {
+	there, gone := NewSender(nil), NewSender(nil)
+	wire(t, there, "127.0.0.1:1", "10.0.0.5")
+	gone.open.UseNetwork(egresstest.NewResolver(t), nil)
+	a, _ := there.Send(context.Background(), request("https://db.example.com/"))
+	b, _ := gone.Send(context.Background(), request("https://db.example.com/"))
+	if a != b || a.Reason == Accepted {
+		t.Errorf("a private one: %+v, one that is not there: %+v", a, b)
 	}
 }

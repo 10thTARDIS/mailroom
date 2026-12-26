@@ -50,7 +50,7 @@ There is no second list of events. Each webhook has its own position in the chan
 ```
 
 - By default only ids. The receiver reads the messages with its key, where scopes, budget and Activity apply as always.
-- **Include sender and subject** can be turned on for each webhook. Each message then also has `from`, `subject` and `receivedAt`. That counts as the key reading those messages, against its budget and its warnings.
+- **Include sender and subject** can be turned on for each webhook. Each message then also has `from`, `subject` and `receivedAt`. That counts as the key reading those messages, against its daily budget. It can take half of the budget at most: anyone who writes to the user causes deliveries, and must not be able to use up what the key's own calls need. Beyond that, only ids are sent.
 - Never the text of a message, a preview, an attachment name or a recipient.
 
 ### 4. Signature
@@ -68,15 +68,15 @@ There is no second list of events. Each webhook has its own position in the chan
 - What waits meanwhile stays small, because it is a position in the change log and not a queue.
 - A webhook that is switched on again starts from now and first sends `mail.resync`. So does one whose position the change log no longer reaches back to.
 - A retry has the same id and the same messages. It can say less than the first attempt if the key was narrowed in between.
-- One delivery at a time for each user, and eight for the server. A receiver that answers slowly delays only its own user.
+- One delivery at a time for each user, and 32 for the server. After a slow answer the webhook waits 5 times as long as the answer took, so a receiver that is always late holds one of the 32 for a fifth of the time at most. It takes about 160 users with such receivers to delay everyone.
 
 ### 6. Where it may connect (Q172)
 
 - Every request goes through `internal/egress`: HTTPS only, and the address that was checked is the address that is connected to. Loopback, private, link-local and metadata addresses are refused, also when a name resolves to both a public and a private one.
-- **The operator can list hosts on the server's own network**, by name, in `MAILROOM_WEBHOOK_PRIVATE_HOSTS`. It is empty by default. A self-hosted automation tool usually runs there. A listed host may also use plain `http`, because such tools often have no certificate. Link-local addresses stay refused, and every user can send to a listed host. The setting for address books is a separate one.
+- **The operator can list hosts on the server's own network**, by name, in `MAILROOM_WEBHOOK_PRIVATE_HOSTS`. It is empty by default. A self-hosted automation tool usually runs there. A host is listed with its port, or without one for 80 and 443: every user can send there, and could otherwise try its other services. A listed host may also use plain `http`, because such tools often have no certificate. Link-local addresses stay refused, and every user can send to a listed host. The setting for address books is a separate one.
 - The operator can turn webhooks off for the whole server with `MAILROOM_WEBHOOKS_DISABLED`.
 - A new webhook, or one with a new address, is off until a test was answered with a 2xx.
-- The page shows the status number and one of a few fixed reasons, such as "The address is not allowed" or "No answer in 10 seconds". It never shows the receiver's answer or which address a name resolved to, so a webhook cannot be used to look around inside a network.
+- The page shows the status number and one of a few fixed reasons, such as "The address is not allowed" or "No answer in 10 seconds". It never shows the receiver's answer or which address a name resolved to. A name that leads to a refused address looks like one that does not exist, so a webhook cannot be used to look around inside a network.
 - The address may hold a secret in its path or query. It is stored encrypted like the signing secret, and logs and Activity name only the host.
 - At most 10 tests a minute for each user: a test connects before anyone there agreed to it.
 - A listed host gets plain `http` only while its name leads to a private address. If the name began to lead elsewhere, the request would cross the internet unencrypted.
@@ -87,7 +87,7 @@ There is no second list of events. Each webhook has its own position in the chan
 |---|---|
 | The server is made to call itself, its network or a metadata service | Section 6. The connection is made to the checked address, so a name that changes between check and use gains nothing. No redirects |
 | A listed private host is used by someone it was not meant for | The operator lists it by name, and the documentation says every user can reach it |
-| A webhook sends more than its key may read | Section 1: checked at each delivery, by the code the key's own calls go through |
+| A webhook sends more than its key may read | Section 1: the key's scopes and accounts are read again for each delivery, after the wait for a free place. The accounts are checked by the code the key's own calls go through. The key's limit per minute does not apply; its daily budget does |
 | Someone writes the user's own address as the sender, to keep a message from being announced | "Mail you sent" is decided by where the message is filed and what Mailroom sent, never by its sender |
 | A key that was stolen makes a webhook | A key cannot |
 | A revoked key goes on sending | The same transaction ends its webhooks. A request already on its way at that moment may still arrive |

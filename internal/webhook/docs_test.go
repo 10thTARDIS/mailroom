@@ -77,7 +77,7 @@ func TestTheDocumentedReceiverWorks(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	s := NewSender([]string{"localhost"})
+	s := NewSender([]string{"localhost:" + port})
 	r := Request{Address: "http://localhost:" + port + "/", ID: "01J0A", Body: []byte(`{"type":"mail.received","timestamp":"2026-12-26T09:30:00Z","data":{"emailIds":["01J0M"]}}`), Secrets: []string{secret}}
 	send := func(what string, r Request, want int) {
 		t.Helper()
@@ -120,6 +120,27 @@ func TestTheDocumentedReceiverWorks(t *testing.T) {
 	raw("changed", time.Now(), strings.Replace(string(r.Body), "01J0M", "01J0X", 1))
 	raw("too old", time.Now().Add(-6*time.Minute), string(r.Body))
 	raw("unchanged", time.Now(), string(r.Body))
+
+	// A body it must not wait for, and one connection that says nothing: the next request
+	// is answered all the same.
+	idle, err := net.Dial("tcp", "127.0.0.1:"+port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = idle.Close() }()
+	for _, length := range []string{"-1", "99999999", "x"} {
+		c, err := net.Dial("tcp", "127.0.0.1:"+port)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+		_, _ = c.Write([]byte("POST / HTTP/1.1\r\nHost: x\r\nContent-Length: " + length + "\r\n\r\n"))
+		line, err := bufio.NewReader(c).ReadString('\n')
+		if err != nil || !strings.Contains(line, " 413 ") {
+			t.Errorf("a body of length %s: %q, %v", length, line, err)
+		}
+		_ = c.Close()
+	}
 
 	want := []string{"mail.received ['01J0M']", "mail.received ['01J0M']", "mail.resync []", "mail.received ['01J0M']"}
 	lines := bufio.NewScanner(out)

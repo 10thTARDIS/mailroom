@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -74,12 +73,18 @@ type ChangesPage struct {
 // COMMITTED, which is the only reason the query below is safe. Do not split
 // it back into separate floor/state/scan queries.
 func (tx *UserTx) Changes(ctx context.Context, t ObjectType, since int64, maxChanges int) (ChangesPage, error) {
-	return tx.changesBetween(ctx, t, since, nil, maxChanges)
+	return tx.changesBetween(ctx, t, since, nil, maxChanges, 0)
 }
 
 // changesBetween is Changes, leaving out what came after the change `to`. With a `to`
 // the page is the same whenever it is read, as long as the log reaches back to since.
-func (tx *UserTx) changesBetween(ctx context.Context, t ObjectType, since int64, to *int64, maxChanges int) (ChangesPage, error) {
+// maxRows, unless it is 0, is how many rows of the log are read: the page then ends at the
+// last of them, and NewState says where.
+func (tx *UserTx) changesBetween(ctx context.Context, t ObjectType, since int64, to *int64, maxChanges, maxRows int) (ChangesPage, error) {
+	var limit *int
+	if maxRows > 0 {
+		limit = &maxRows
+	}
 	// f and c are each single-row CTEs (COALESCE over a scalar subquery), so
 	// `f CROSS JOIN c` always yields exactly one row; the LEFT JOIN against
 	// change_log can only ADD rows to that one, never remove it. The extra
@@ -106,8 +111,9 @@ func (tx *UserTx) changesBetween(ctx context.Context, t ObjectType, since int64,
 		  LEFT JOIN app.change_log l
 		    ON l.user_id = $1 AND l.object_type = $2 AND l.seq > $3
 		   AND $3 >= f.floor_seq AND $3 <= c.cur
-		 ORDER BY l.seq`,
-		planForValues, tx.userID.String(), t, since)
+		   AND ($4::bigint IS NULL OR l.seq <= $4)
+		 ORDER BY l.seq LIMIT $5::bigint`,
+		planForValues, tx.userID.String(), t, since, to, limit)
 	if err != nil {
 		return ChangesPage{}, fmt.Errorf("store: scan change log (%s): %w", t, err)
 	}
@@ -163,7 +169,9 @@ func (tx *UserTx) changesBetween(ctx context.Context, t ObjectType, since int64,
 
 	if to != nil && *to < current {
 		current = *to
-		entries = slices.DeleteFunc(entries, func(e changeEntry) bool { return e.seq > current })
+	}
+	if maxRows > 0 && len(entries) == maxRows {
+		current = entries[maxRows-1].seq
 	}
 	return collapseChanges(entries, since, current, maxChanges), nil
 }

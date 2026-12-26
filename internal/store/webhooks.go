@@ -302,7 +302,7 @@ const webhookNewMail = 48 * time.Hour
 //
 // ErrCannotCalculateChanges: the log no longer reaches back to since.
 func (tx *UserTx) WebhookChanges(ctx context.Context, key APIKey, since int64, to *int64, limit int) (WebhookChanges, error) {
-	page, err := tx.changesBetween(ctx, ObjectEmail, since, to, limit)
+	page, err := tx.changesBetween(ctx, ObjectEmail, since, to, limit, webhookMaxRows)
 	if err != nil {
 		return WebhookChanges{}, err
 	}
@@ -366,6 +366,24 @@ func (tx *UserTx) WebhookChanges(ctx context.Context, key APIKey, since int64, t
 		}
 	}
 	return out, nil
+}
+
+// webhookMaxRows is how many rows of the change log one look reads.
+const webhookMaxRows = 1000
+
+// WebhookSendMethod is what a key's record calls the reading its webhooks do.
+const WebhookSendMethod = "Webhook/send"
+
+// WebhookCostLast24h is what a key's webhooks took from its daily budget.
+func (tx *UserTx) WebhookCostLast24h(ctx context.Context, keyID ulid.ULID) (int, error) {
+	var n int
+	if err := tx.tx.QueryRow(ctx, `
+		SELECT COALESCE(sum(cost), 0) FROM app.api_key_events
+		 WHERE user_id = $1 AND key_id = $2 AND at > now() - interval '24 hours' AND method = $3`,
+		tx.userID.String(), keyID.String(), WebhookSendMethod).Scan(&n); err != nil {
+		return 0, fmt.Errorf("store: cost of a key's webhooks: %w", err)
+	}
+	return n, nil
 }
 
 // WebhookMessage is what a webhook says about a message when its owner asked for more

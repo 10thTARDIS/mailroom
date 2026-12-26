@@ -5192,7 +5192,7 @@ export const en = {
   "webhooks.result.notAllowed": "This server does not connect to that address.",
   "webhooks.result.timeout": "No answer in 10 seconds.",
   "webhooks.result.certificate": "The receiver's certificate is not valid for its address.",
-  "webhooks.result.noConnection": "The receiver couldn't be reached.",
+  "webhooks.result.noConnection": "The receiver couldn't be reached. If it is on this server's own network, the person who runs the server has to allow it.",
   "webhooks.result.other": "It was not accepted.",
   "webhooks.problem.name": "Enter a name of 1 to 100 characters.",
   "webhooks.problem.url": "Enter an address that starts with https, without a user name or a part after #. It must be on the internet, unless the person who runs this server allowed it.",

@@ -39,7 +39,7 @@ const (
 	ReasonStatus Reason = "status"       // an answer that is not 2xx
 	ReasonGone   Reason = "gone"         // 410: the receiver wants no more
 	ReasonMoved  Reason = "redirect"     // 3xx, which is never followed
-	ReasonDenied Reason = "notAllowed"   // the address is not one this server connects to
+	ReasonDenied Reason = "notAllowed"   // the address as written is not one this server connects to
 	ReasonSlow   Reason = "timeout"      // no answer in time
 	ReasonTLS    Reason = "certificate"  // the certificate is not valid for the host
 	ReasonNoWay  Reason = "noConnection" // anything else before an answer
@@ -74,7 +74,9 @@ type Sender struct {
 	now         func() time.Time
 }
 
-// NewSender builds a Sender. privateHosts are the host names the operator listed.
+// NewSender builds a Sender. privateHosts are what the operator listed: a host, for the
+// usual ports of http and https, or a host and a port. Only that port is opened, because
+// every user can send there and could otherwise try all the others.
 func NewSender(privateHosts []string) *Sender {
 	base := egress.Policy{Timeout: Timeout, MaxBytes: maxAnswer, MaxRedirects: -1, UserAgent: "Mailroom-Webhook"}
 	tlsListed, plain := base, base
@@ -83,9 +85,23 @@ func NewSender(privateHosts []string) *Sender {
 	s := &Sender{private: map[string]bool{}, open: egress.New(base), listedTLS: egress.New(tlsListed),
 		listedPlain: egress.New(plain), plainPolicy: plain, now: time.Now}
 	for _, h := range privateHosts {
-		s.private[hostKey(h)] = true
+		if host, port, err := net.SplitHostPort(h); err == nil {
+			s.private[net.JoinHostPort(hostKey(host), port)] = true
+			continue
+		}
+		s.private[net.JoinHostPort(hostKey(h), "80")] = true
+		s.private[net.JoinHostPort(hostKey(h), "443")] = true
 	}
 	return s
+}
+
+// listed reports whether the operator listed the host and port of u.
+func (s *Sender) listed(u *url.URL) bool {
+	port := u.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	}
+	return s.private[net.JoinHostPort(hostKey(u.Hostname()), port)]
 }
 
 func hostKey(h string) string { return strings.TrimSuffix(strings.ToLower(h), ".") }
@@ -109,7 +125,7 @@ func (s *Sender) CheckAddress(raw string) (host string, err error) {
 	switch u.Scheme {
 	case "https":
 	case "http":
-		if !s.private[hostKey(u.Hostname())] {
+		if !s.listed(u) {
 			return "", &ErrAddress{"the address must start with https"}
 		}
 	default:
@@ -123,7 +139,7 @@ func (s *Sender) CheckAddress(raw string) (host string, err error) {
 
 func (s *Sender) client(u *url.URL) *egress.Client {
 	switch {
-	case !s.private[hostKey(u.Hostname())]:
+	case !s.listed(u):
 		return s.open
 	case u.Scheme == "http":
 		return s.listedPlain
@@ -191,13 +207,13 @@ func reasonOf(err error) Reason {
 		name x509.HostnameError
 	)
 	switch {
-	case errors.Is(err, egress.ErrBlockedAddress), errors.Is(err, egress.ErrSchemeNotPermitted):
-		return ReasonDenied
 	case errors.As(err, &cert), errors.As(err, &auth), errors.As(err, &name):
 		return ReasonTLS
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &ne) && ne.Timeout():
 		return ReasonSlow
 	default:
+		// Also when the name leads to a refused address. Told apart, the two would say which
+		// names exist inside the server's network.
 		return ReasonNoWay
 	}
 }

@@ -4,6 +4,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/netip"
 	"net/url"
 	"os"
@@ -912,8 +913,9 @@ type Config struct {
 	// they are HTTP. Link-local addresses stay refused for all of them.
 	PrivateAddressBookHosts []string
 
-	// WebhookPrivateHosts are the only host names on the server's own network a webhook
-	// may be sent to, also over plain http. Empty, the default, allows none. A list of
+	// WebhookPrivateHosts are the only hosts on the server's own network a webhook may be
+	// sent to, also over plain http: a name or an IP address, with the port or, for the
+	// usual ports of http and https, without. Empty, the default, allows none. A list of
 	// its own, because it is about other programs than the one above.
 	WebhookPrivateHosts []string
 
@@ -1159,9 +1161,9 @@ func Load() (*Config, error) {
 		cfg.PrivateAddressBookHosts = append(cfg.PrivateAddressBookHosts, h)
 	}
 	for _, h := range envFields(EnvWebhookPrivateHosts) {
-		if _, err := netip.ParseAddr(h); err != nil && !hostNamePattern.MatchString(h) {
+		if !hostMaybePort(h) {
 			problems = append(problems, fmt.Sprintf(
-				"%s takes host names and IP addresses only, with no scheme, port, path or wildcard, got %q", EnvWebhookPrivateHosts, h))
+				"%s takes host names and IP addresses, each with a port or without, and no scheme, path or wildcard, got %q", EnvWebhookPrivateHosts, h))
 			continue
 		}
 		cfg.WebhookPrivateHosts = append(cfg.WebhookPrivateHosts, h)
@@ -1786,6 +1788,21 @@ func ValidateAuthservIDs() error {
 }
 
 // hostNamePattern is a host name or an IPv4 address, Unicode letters included.
+// hostMaybePort reports whether h is a host name or an IP address, with a port or without.
+func hostMaybePort(h string) bool {
+	host := h
+	if _, err := netip.ParseAddr(h); err != nil {
+		if name, port, err := net.SplitHostPort(h); err == nil {
+			if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+				return false
+			}
+			host = name
+		}
+	}
+	_, err := netip.ParseAddr(host)
+	return err == nil || hostNamePattern.MatchString(host)
+}
+
 var hostNamePattern = regexp.MustCompile(`^[\p{L}\p{N}]([\p{L}\p{N}\p{M}._-]*[\p{L}\p{N}])?$`)
 
 // ParseTrustedProxies parses MAILROOM_TRUSTED_PROXIES: comma-separated IP

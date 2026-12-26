@@ -88,7 +88,7 @@ Properties of a `create` (the first four are required) and an `update`:
 |---|---|---|---|
 | `apiKeyId` | String | create | A key of kind `key` that is not revoked. It cannot be changed. |
 | `name` | String | both | 1 to 100 characters, not used by another webhook. |
-| `url` | String | both | `https`, at a public address, with no user name, password or fragment. A host that the server's operator listed can also be on the server's own network and use `http`. A new address turns the webhook to `new`. |
+| `url` | String | both | `https`, at a public address, with no user name, password or fragment. A host and port that the server's operator listed can also be on the server's own network and use `http`. A new address turns the webhook to `new`. |
 | `events` | String[] | both | At least one. The key needs `mail:read`. A key limited to some accounts cannot ask for `mail.deleted`. |
 | `includeDetails` | Boolean | both | Also send the sender, the subject and the time of each message, within the key's daily budget. `false` when absent. |
 | `enabled` | Boolean | update | Turns the webhook off, or on again. One that is `new` needs `Webhook/test` instead. |
@@ -185,5 +185,6 @@ Clients must tolerate unknown values.
 - `offReason`: `user`, `failures` (nothing was accepted for about three days), `gone` (the
   receiver answered 410).
 - `reason`: `status` (an answer that is not a 2xx), `gone` (410), `redirect` (never
-  followed), `notAllowed` (this server does not connect to that address), `timeout`,
-  `certificate` (not valid for the host), `noConnection`.
+  followed), `notAllowed` (this server does not connect to the address as it is written), `timeout`,
+  `certificate` (not valid for the host), `noConnection` (also when the name leads to an
+  address this server does not connect to).

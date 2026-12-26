@@ -525,7 +525,7 @@ func TestDispatchPausesWithTheKey(t *testing.T) {
 func TestDispatchDetailsCostTheKey(t *testing.T) {
 	f := newFixture(t)
 	f.exec(`UPDATE app.webhooks SET include_details = true WHERE id = $1`, f.hook.String())
-	f.setKey(func(k *store.APIKey) { k.DailyBudget = 3 })
+	f.setKey(func(k *store.APIKey) { k.DailyBudget = 6 })
 	for range 51 {
 		f.add(mail{subject: "hello there"})
 	}
@@ -553,6 +553,52 @@ func TestDispatchDetailsCostTheKey(t *testing.T) {
 	f.remove(last)
 	if s := f.want(f.pass(), "mail.deleted", last); len(s.Data.Emails) != 0 || spent() != 3 {
 		t.Errorf("a deletion: %+v, %d spent", s, spent())
+	}
+	// The key's own calls count too.
+	f.setKey(func(k *store.APIKey) { k.DailyBudget = 20 })
+	own := func(cost int) {
+		f.tx(func(tx *store.UserTx) error {
+			_, err := tx.InsertAPIKeyEvent(context.Background(), store.APIKeyEvent{KeyID: f.key, Method: "Email/get", Outcome: store.KeyOutcomeOK, Cost: cost})
+			return err
+		})
+	}
+	own(16)
+	f.add(mail{})
+	if s := f.pass()[0]; len(s.Data.Emails) != 1 || spent() != 20 {
+		t.Errorf("the last unit of the day: %d with details, %d spent", len(s.Data.Emails), spent())
+	}
+	f.add(mail{})
+	if s := f.pass()[0]; len(s.Data.Emails) != 0 || spent() != 20 {
+		t.Errorf("a day that is used up: %d with details, %d spent", len(s.Data.Emails), spent())
+	}
+}
+
+// A long stretch there is nothing to say about is read a piece at a time, so that no one
+// waits for it.
+func TestDispatchReadsALongLogInPieces(t *testing.T) {
+	f := newFixture(t)
+	a := f.add(mail{age: 100 * time.Hour})
+	f.exec(`UPDATE app.webhooks SET events = ARRAY['mail.received'] WHERE id = $1`, f.hook.String())
+	const rows = 25000
+	f.exec(`INSERT INTO app.change_log (user_id, object_type, seq, object_id, op)
+		SELECT $1, 'Email', 1 + g, $2, 'updated' FROM generate_series(1, $3::int) g`, f.user.String(), a, rows)
+	f.exec(`UPDATE app.change_seq SET last_seq = $2 WHERE user_id = $1 AND object_type = 'Email'`, f.user.String(), 1+rows)
+	b := f.add(mail{})
+	f.nothing(f.pass())
+	if w := f.get(f.hook); w.Position != 20000 || w.DeliveryTo != nil {
+		t.Errorf("after one pass it is at %d, want 20000", w.Position)
+	}
+	f.want(f.pass(), "mail.received", b)
+}
+
+// A receiver that always answers late is asked less often, and leaves the places to others.
+func TestDispatchWaitsLongerForASlowReceiver(t *testing.T) {
+	f := newFixture(t)
+	f.add(mail{})
+	f.rec.during = func(context.Context) { time.Sleep(1500 * time.Millisecond) }
+	f.pass()
+	if d := f.get(f.hook).NextAttemptAt.Sub(f.now); d < 7*time.Second || d > 12*time.Second {
+		t.Errorf("next after %v, want 5 times what the answer took", d)
 	}
 }
 
