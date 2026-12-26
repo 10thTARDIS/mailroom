@@ -104,7 +104,10 @@ RUN npm run build && test -f dist/index.html
 # Rust toolchain in the image, no cross-compiler, just `apk add gcc musl-dev`
 # and a pinned 58 MB artifact. On a glibc base we would additionally need
 # x86_64-linux-musl-gcc for no benefit.
-FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder-base
+RUN apk add --no-cache gcc musl-dev curl tar
+
+FROM builder-base AS builder
 
 # TANTIVY_VERSION pins the native library to the same release the Go module is
 # pinned to in go.mod. Both must move together.
@@ -120,8 +123,6 @@ ARG MAILROOM_VERSION=0.0.0-dev
 ARG MAILROOM_EXTRA_TAGS=
 
 WORKDIR /src
-
-RUN apk add --no-cache gcc musl-dev curl tar
 
 # The prebuilt Rust static library the CGO binding links against. Fetched, not
 # built: no Rust toolchain enters this image (search-spike.md §3).
@@ -158,6 +159,14 @@ RUN CGO_ENABLED=1 go build -tags "tantivy ${MAILROOM_EXTRA_TAGS}" \
  && CGO_ENABLED=0 go build \
       -ldflags="-s -w -X main.version=${MAILROOM_VERSION}" -o /out/mailroom-crypto ./cmd/mailroom-crypto \
  && CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/mailroom-census ./cmd/mailroom-census
+
+# The model for search by meaning (ADR-067), 31 MB. Fetched at a pinned revision and
+# checked against the sums the server checks again when it loads it. It has a stage of
+# its own so that a change of the source doesn't fetch it again.
+FROM builder-base AS search-model
+COPY scripts/search-model.sh /search-model.sh
+RUN sh /search-model.sh /model
+COPY internal/embed/LICENSE.potion-base-8M /model/LICENSE
 
 # ---------------------------------------------------------------------------
 # Stage 2: minimal non-root runtime.
@@ -230,6 +239,9 @@ COPY --from=builder /out/mailroom-migrate /mailroom-migrate
 COPY --from=builder /out/mailroom-admin /mailroom-admin
 COPY --from=builder /out/mailroom-crypto /mailroom-crypto
 COPY --from=builder /out/mailroom-census /mailroom-census
+
+# config.DefaultSearchModelDir. Used only when MAILROOM_SEARCH_BY_MEANING is on.
+COPY --from=search-model /model /usr/share/mailroom/search-model
 
 # The web client (Forgejo #23), at config.DefaultWebRoot. cmd/mailroom's
 # webHandler stats this directory at boot: present → http.FileServer over it,

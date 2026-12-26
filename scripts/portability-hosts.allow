@@ -126,3 +126,8 @@ login.bankofexample.com
 news.bankofexample.com
 login.evil.github.io # a private public suffix: evil.github.io is its own domain
 www.bank.example.co.uk # a three-label registrable domain
+
+# Where the model for search by meaning comes from (ADR-067): fetched at one pinned
+# revision and checked against known sums when the image is built and by the search
+# tests, never by a running server. Its license notice names the same page.
+huggingface.co

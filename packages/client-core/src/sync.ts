@@ -65,6 +65,7 @@ import type { MailState, MailStore, SectionState, SyncErrorKind } from "./store"
 import type { ChangeType, JmapSession, SyncCursor } from "./session";
 import { CHANGE_TYPES, PUSH_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet } from "./session";
 import type { OfflineMirror } from "./offlineMirror";
+import { aboutOf } from "./searchQuery";
 import type { View } from "./views";
 import { planFor, snippetFilter, viewKey } from "./views";
 import type { DeskSection, DeskTab } from "./desk";
@@ -905,7 +906,7 @@ export class SyncEngine {
     const prev = st.list;
     const carry =
       !sameView && view.kind === "search" && prev.key.startsWith("search:")
-        ? { ids: prev.ids, total: prev.total, searchCapped: prev.searchCapped, epoch: prev.epoch }
+        ? { ids: prev.ids, total: prev.total, searchCapped: prev.searchCapped, foundByMeaning: prev.foundByMeaning, epoch: prev.epoch }
         : {};
     this.store.setList({ key, error: null, limit, ...carry, ...(quiet ? {} : { loading: true }) });
     const gen = ++this.listGen;
@@ -961,12 +962,15 @@ export class SyncEngine {
       const emails: Email[] = [];
       let total = 0;
       let searchCapped: number | null = null;
+      const foundByMeaning: Id[] = [];
       let searchUnavailable = false;
       let error: string | null = null;
 
       for (const r of results) {
         if (r.error) {
-          if (r.error.type === "unsupportedFilter") searchUnavailable = true;
+          // Search by meaning can be off on a server that has a search index.
+          const byMeaning = view.kind === "search" && aboutOf(view.query) !== null;
+          if (r.error.type === "unsupportedFilter" && !byMeaning) searchUnavailable = true;
           else if (r.error.type !== "invalidResultReference") error = r.error.message;
           continue;
         }
@@ -979,6 +983,7 @@ export class SyncEngine {
           // lower bound, and the list has to say so rather than print it as
           // the number of matches.
           if (typeof q.searchCapped === "number") searchCapped = Math.max(searchCapped ?? 0, q.searchCapped);
+          foundByMeaning.push(...(q.foundByMeaning ?? []));
           // The Email cursor rides the query state: both are the Email change
           // sequence (internal/api/email.go), so the first list establishes it.
           const cursor = this.store.getState().cursor;
@@ -1032,6 +1037,7 @@ export class SyncEngine {
           error,
           searchUnavailable,
           searchCapped,
+          foundByMeaning,
           epoch,
         },
         queriedAt,

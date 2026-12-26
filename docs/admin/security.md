@@ -20,7 +20,7 @@ Both items below are the host's job and look identical to the server whether don
 
 | Volume | What is in it in the clear | Needed |
 |---|---|---|
-| `search` | The plaintext of your mail: subject and the first 256 KiB of each body. Mail that arrived encrypted is the exception: Mailroom never stores its decrypted text, so only its subject and addresses are here. The index has no encryption of its own. | **Required** |
+| `search` | The plaintext of your mail: subject and the first 256 KiB of each body. Mail that arrived encrypted is the exception: Mailroom never stores its decrypted text, so only its subject and addresses are here. With [search by meaning](search-by-meaning.md) on, also numbers made from that text. The index has no encryption of its own. | **Required** |
 | `pgdata` | `subject`, `snippet`, sender name and address for every message, plus every correspondent. | **Required** |
 | `blobs` | Ciphertext, plus wrapped key material and file layout. | Defence in depth |
 

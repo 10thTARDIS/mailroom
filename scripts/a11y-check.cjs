@@ -107,7 +107,8 @@
 //    21  SEARCHBOX <what>       — the search box (#724): the suggestion
 //                                 combobox's role/expanded/activedescendant/
 //                                 Escape, or the options form's names, focus
-//                                 in and out, or fit at 360px
+//                                 in and out, or fit at 360px; or the search
+//                                 by meaning (its name, state and results)
 //    22  NOTIFY <what>          — Settings › Notifications and › Senders
 //                                 (#59): a control whose computed name does not
 //                                 contain its visible label, a group with no
@@ -2803,6 +2804,43 @@ async function searchBoxSurfaces(page, cdp) {
   } finally {
     await page.setViewport({ width: 1680, height: 1100 });
   }
+
+  // ---- 4. by meaning (ADR-067) ---------------------------------------------
+  // The server has it on (a11y-e2e.sh), so this is also the only place where the
+  // image's own model answers a search in the app.
+  await load(page, "#/search/Grand");
+  const MEANING = ".search-sort button:nth-of-type(3)";
+  await waitForSelectorD(page, MEANING, { timeout: 30000 });
+  const before = await axCDP(cdp, MEANING);
+  if (!before || before.role !== "button" || before.name !== "By meaning" || String(before.props.pressed) !== "false") {
+    throw new Fail(21, "SEARCHBOX by meaning: computed " + JSON.stringify(before) + ", want a button By meaning, not pressed");
+  }
+  await page.click(MEANING);
+  const meaningState = () =>
+    page.evaluate(() => ({
+      query: document.querySelector("input.search-input").value,
+      note: !!document.querySelector(".search-meaning-note"),
+      rows: document.querySelectorAll("ul.messages > li").length,
+      marked: document.querySelectorAll("ul.messages .tag-meaning").length,
+      error: (document.querySelector(".empty.error") || {}).textContent || null,
+    }));
+  await until(
+    "search-box: by meaning lists messages and marks those it found",
+    60000,
+    async () => {
+      const s = await meaningState();
+      return s.query === 'about:"Grand"' && s.note && s.marked > 0 && s.error === null;
+    },
+    21,
+    async () => JSON.stringify(await meaningState()),
+  );
+  const after = await axCDP(cdp, MEANING);
+  if (!after || String(after.props.pressed) !== "true") {
+    throw new Fail(21, "SEARCHBOX by meaning: computed " + JSON.stringify(after) + " when it is on, want pressed");
+  }
+  await injectAxe(page);
+  await axeAA(page, "search-by-meaning", "light");
+
   tally.searchBox = 1;
   console.log(
     "search-box        combobox ok (role, expanded, activedescendant, Escape); options form ok (" +

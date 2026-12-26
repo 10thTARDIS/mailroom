@@ -14,6 +14,18 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
 
+### Search by meaning
+
+- **Find a message by what it was about.** When you don't remember the words, search for what you do remember, such as "money I lent to family", and choose **By meaning** above the results. Mailroom then finds messages about that, also when they use none of your words. You can add the usual filters, such as a sender or a date, or type `about:` yourself. Ordinary search works exactly as before.
+- **It tells you what it doesn't know.** There is always a closest message, so many results may be about something else. The page says so, and each message that was found by its meaning is marked. It understands English only.
+- **Your mail stays on your server.** The model is part of Mailroom and runs on the server's own processor. Nothing is sent anywhere.
+- **AI assistants can use it too**, if their key may search your mail.
+
+### For administrators
+
+- **Search by meaning is off until you turn it on** with `MAILROOM_SEARCH_BY_MEANING=1`. Run `mailroom-admin meaning-report` first: it says how much disk space it takes for each user and how much of their mail it can use. Turning it on makes every search index again in the background, while the old one keeps working. The account health panel shows how far it is. The new page "Search by meaning" in the administrator documentation has the details.
+- The image is about 31 MB larger, because it contains the model.
+
 ## [2.3.0-beta.1] — 2026-12-25
 
 **Mailroom 2.3 gives you a real address book, and keeps it in step with the one on your phone.** Contacts can have phone numbers, addresses, birthdays and photos, you can sort people into groups and write to a whole group, and changes go both ways between Mailroom and address books such as Nextcloud. Mailroom also warns you when a sender's domain imitates one you know. This is a first test version. It includes everything in the 2.2 test versions.

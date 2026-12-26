@@ -184,6 +184,24 @@ Read-only, and it changes nothing about where mail goes. It prints counts and yo
 `--split-days` (default 45) sets the split day D, printed in the report, and `--window-days`
 (default 365) how far back sections 4 and 5 read.
 
+## `meaning-report`
+
+What [search by meaning](search-by-meaning.md) would cost and reach (ADR-067, #351). **Read-only; there is no `--apply`.** `MAILROOM_SEARCH_BY_MEANING` turns it on, and this is to be read first.
+
+```
+mailroom-admin meaning-report [--user-id 01J...] [--workers N]
+```
+
+It says whether the setting is on and whether the model loads, and then for one user or every active user:
+
+- how many messages it read;
+- how many have less to go on, by reason: encrypted (only the subject), no text (only the subject), file unreadable (subject and preview), and no subject or text at all (never found);
+- how many are one, two, three or four pieces of about 1,000 characters, and how many are longer, so that the rest isn't used;
+- the disk space, and the time to make the numbers on one thread;
+- what the index has now: which model, how many messages, and how many changes are waiting.
+
+It reads every message, `--workers` at a time (four unless you say otherwise). Counts only: no address, subject, message id or text.
+
 ## `attachment-text-report`
 
 Search inside Office and OpenDocument attachments (ADR-058 §9, #21). **Read-only; there is no `--apply`.** The setting is the user's own (Settings → Privacy and security → Search) and the backfill runs by itself, so this report exists to be read first: it tells "the backfill ran and found nothing" apart from "there was nothing to do".

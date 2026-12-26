@@ -148,14 +148,17 @@ var summaryProps = []string{"id", "threadId", "from", "subject", "receivedAt", "
 func searchMail() tool {
 	return tool{
 		name: "search_mail", title: "Search mail", readOnly: true, idempotent: true,
-		description: "Search the mailbox, newest first. All filters are optional and combine with AND. " +
-			"text uses the full-text index and needs the search:read scope; from, to and subject match the stored " +
+		description: "Search the mailbox, newest first unless you use about. All filters are optional and combine with AND. " +
+			"text uses the full-text index and needs the search:read scope, and so does about, which finds messages by what " +
+			"they mean, closest first instead of newest first. There is always a closest message, so many of those are about " +
+			"something else: check them before you rely on one. The operator of the server has to turn about on. from, to and subject match the stored " +
 			"sender, recipients and subject as text and need only mail:read. " +
 			"mailboxId comes from list_mailboxes and areaId from list_areas. unread and flagged can be combined only as " +
 			"unread+flagged or read+unflagged (the server takes one required and one excluded keyword). " +
 			"Returns message summaries; use read_message for a body." + untrustedNote,
 		input: object(nil, map[string]any{
 			"text":      strProp("words anywhere in the message", 500),
+			"about":     strProp("what the message is about, in English and in your own words; it need not use those words", 500),
 			"from":      strProp("sender name or address contains", 320),
 			"to":        strProp("recipient name or address contains", 320),
 			"subject":   strProp("subject contains", 500),
@@ -171,10 +174,10 @@ func searchMail() tool {
 		uses: []Use{useEmailQuery, useEmailGet},
 		run: func(ctx context.Context, j *jmap, raw json.RawMessage) (output, error) {
 			var in struct {
-				Text, From, To, Subject, MailboxID, AreaID string
-				Unread, Flagged                            *bool
-				After, Before                              string
-				Limit, Position                            int
+				Text, About, From, To, Subject, MailboxID, AreaID string
+				Unread, Flagged                                   *bool
+				After, Before                                     string
+				Limit, Position                                   int
 			}
 			if err := decode(raw, &in); err != nil {
 				return output{}, err
@@ -184,6 +187,12 @@ func searchMail() tool {
 				if strings.TrimSpace(v) != "" {
 					filter[k] = v
 				}
+			}
+			sort := map[string]any{"property": "receivedAt", "isAscending": false}
+			if about := strings.TrimSpace(strings.ReplaceAll(in.About, `"`, " ")); about != "" {
+				// In quotes, so that nothing in it is read as another operator.
+				filter["query"] = `about:"` + about + `"`
+				sort = map[string]any{"property": "relevance"}
 			}
 			if in.MailboxID != "" {
 				filter["inMailbox"] = in.MailboxID
@@ -230,7 +239,7 @@ func searchMail() tool {
 			rs, err := j.run(ctx,
 				call{id: "q", method: "Email/query", args: map[string]any{
 					"filter": filter, "position": in.Position, "limit": in.Limit,
-					"sort": []any{map[string]any{"property": "receivedAt", "isAscending": false}}}},
+					"sort": []any{sort}}},
 				call{id: "g", method: "Email/get", args: map[string]any{
 					"#ids":       map[string]any{"resultOf": "q", "name": "Email/query", "path": "/ids"},
 					"properties": summaryProps}})
@@ -250,10 +259,18 @@ func searchMail() tool {
 				m := obj(e)
 				byID[str(m["id"])] = m
 			}
+			byMeaning := map[string]bool{}
+			for _, id := range arr(q["foundByMeaning"]) {
+				byMeaning[str(id)] = true
+			}
 			msgs := []any{}
 			for _, id := range arr(q["ids"]) {
 				if m, ok := byID[str(id)]; ok {
-					msgs = append(msgs, summary(m))
+					s := summary(m)
+					if byMeaning[str(id)] {
+						s["foundByMeaning"] = true // and not by its words
+					}
+					msgs = append(msgs, s)
 				}
 			}
 			return output{data: map[string]any{"messages": msgs, "position": q["position"]},

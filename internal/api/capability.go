@@ -127,7 +127,10 @@ var capabilityRevision = map[string]int{
 	capPGP: 2,
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
 	// and learnFolderSuggestions, junk feedback through learning folders (2.2.0).
-	capAccounts: 2,
+	// 3: searchByMeaning in Account/getHealth (2.4.0).
+	capAccounts: 3,
+	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
+	capSearch: 2,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
 	// description (2.2.0).
 	capDevices: 2,

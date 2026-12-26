@@ -144,6 +144,12 @@ func parse(q string, opts ParseOptions) (Query, error) {
 	if root == nil {
 		root = All{}
 	}
+	if err := checkAbout(root); err != nil {
+		root = None{}
+		if p.firstErr == nil {
+			p.firstErr = err
+		}
+	}
 	return Query{Root: root, Fuzzy: !opts.NoFuzzy, Anywhere: p.anywhere}, p.firstErr
 }
 
@@ -323,6 +329,12 @@ func parseToken(t token, opts ParseOptions, last bool, now time.Time) (Node, err
 		// (mid-keystroke) matches nothing, as an empty label: does.
 		if v := strings.TrimSpace(t.value); v != "" {
 			return StoreTerm{Kind: StoreArea, Value: v}, nil
+		}
+		return None{}, nil
+	case AboutOperator:
+		// Empty mid-keystroke: nothing, as an empty area: does.
+		if v := strings.TrimSpace(t.value); v != "" {
+			return About{Text: v}, nil
 		}
 		return None{}, nil
 	case "list":
@@ -682,7 +694,13 @@ var operatorNames = []string{
 	"larger", "smaller",
 }
 
-// Operators returns the operator names the parser accepts (without the colon).
+// AboutOperator asks for messages by meaning. The parser always knows it, so that a
+// server that cannot answer it says so instead of searching for "about:holiday" as a
+// word; only a server that can lists it.
+const AboutOperator = "about"
+
+// Operators returns the operator names the parser accepts (without the colon), less
+// "about", which not every server can answer.
 func Operators() []string { return append([]string(nil), operatorNames...) }
 
 // isOperator reports whether a bare word before a ':' is one of Mailroom's
@@ -691,6 +709,9 @@ func Operators() []string { return append([]string(nil), operatorNames...) }
 // than a bogus `https:` field query.
 func isOperator(w string) bool {
 	w = strings.ToLower(w)
+	if w == AboutOperator {
+		return true
+	}
 	for _, op := range operatorNames {
 		if w == op {
 			return true

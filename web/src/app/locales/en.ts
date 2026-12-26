@@ -174,6 +174,13 @@ export const en = {
   "search.sort.label": "Sort search results",
   "search.sort.newest": "Newest first",
   "search.sort.relevance": "Best match",
+  "search.sort.meaning": "By meaning",
+  "search.sort.meaningHelp": "Find messages about this, also when they use other words",
+  "search.sort.meaningNeedsWords": "Type a few words first. This doesn't work with OR or brackets.",
+  "search.meaningNote":
+    "These are the messages closest in meaning to your words. There is always a closest one, so many may be about something else.",
+  "search.byMeaning": "By meaning",
+  "search.byMeaningTitle": "Found by what it means, not by your words",
   "nav.smartFolders": "Smart folders",
   "savedSearch.manage": "Saved searches",
   "savedSearch.none": "You have not saved a search yet.",
@@ -1273,6 +1280,8 @@ export const en = {
   // Search staleness (spec §7, mailroom#41): one per-USER line, shown only when
   // the server has a search index installed — absent means the field itself was
   // omitted from Account/getHealth, not that it is stale.
+  "health.meaningPreparing": "Search by meaning is being prepared: {prepared} of {messages} messages so far",
+  "health.meaningPreparingStart": "Search by meaning is being prepared",
   "health.searchUpToDate": "Search up to date",
   "health.searchStale": "Search results can be up to {minutes} minutes old",
 

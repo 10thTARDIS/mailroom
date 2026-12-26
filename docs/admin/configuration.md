@@ -78,6 +78,8 @@ No password is ever written into a connection string on disk.
 | `MAILROOM_SEARCH_ROOT` | `/var/lib/mailroom/search` | Search index (`search` volume). A disposable cache holding plaintext. See [security](security.md#encrypt-the-volumes). |
 | `MAILROOM_INDEX_INTERVAL` | `5s` | How often the indexer drains pending changes when idle. Positive. |
 | `MAILROOM_SEARCH_DISABLED` | off | `1` turns the indexer and search off, so no plaintext index exists on disk. Text filters are then rejected. |
+| `MAILROOM_SEARCH_BY_MEANING` | off | `1` turns on [search by meaning](search-by-meaning.md) for everyone on the server. Read what it costs first. |
+| `MAILROOM_SEARCH_MODEL_DIR` | `/usr/share/mailroom/search-model` | Where the model for search by meaning is. The image has it. Only for a server that runs without the image; a different model is refused. |
 
 ## Sign-in
 

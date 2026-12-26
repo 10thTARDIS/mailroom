@@ -1286,6 +1286,9 @@ export interface QueryResult {
    * value. `total` and `ids` then count only those, so `total` is a LOWER BOUND
    * on the matches, never the number of them. */
   searchCapped?: number;
+  /** Mailroom extension (urn:mailroom:search revision 2, ADR-067): those of `ids` that
+   * an `about:` found only by meaning. They have no words to highlight. */
+  foundByMeaning?: Id[];
 }
 
 /**
@@ -3972,6 +3975,14 @@ export interface AppClientChange {
   newRedirectUris: string[];
 }
 
+/** While `ready` is false, `about:` is refused, and `prepared` is how many of
+ * `messages` are done. */
+export interface SearchByMeaningHealth {
+  ready: boolean;
+  prepared: number;
+  messages: number;
+}
+
 /** The `Account/getHealth` response: one entry per mail account, RLS-scoped to
  * the caller's own accounts.
  *
@@ -3983,6 +3994,8 @@ export interface AccountHealthResult {
   accountId: Id;
   list: AccountHealth[];
   searchStalenessSeconds?: number;
+  /** How far search by meaning is; absent when it is off on this server (ADR-067). */
+  searchByMeaning?: SearchByMeaningHealth;
   /** Admins only, and only when a sign-in provider is configured (#52). */
   operatorNotices?: OperatorNotice[];
 }

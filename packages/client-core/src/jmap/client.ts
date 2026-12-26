@@ -112,7 +112,8 @@ import type {
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
+import { ABOUT } from "../searchQuery";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
   ContactMergeResult,
@@ -1222,6 +1223,13 @@ export class JmapClient {
   hasCapability(urn: string): boolean {
     const caps = this.session?.capabilities;
     return caps !== undefined && caps !== null && Object.hasOwn(caps, urn);
+  }
+
+  /** Whether this server searches by meaning (`about:`, ADR-067). */
+  findsByMeaning(): boolean {
+    if (!this.hasCapability(CAP_SEARCH)) return false;
+    const cap = this.session?.capabilities[CAP_SEARCH] as { operators?: unknown } | null | undefined;
+    return Array.isArray(cap?.operators) && cap.operators.includes(ABOUT);
   }
 
   /**
