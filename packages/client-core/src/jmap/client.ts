@@ -33,6 +33,8 @@ import type {
   ApiKeySettings,
   OAuthClient,
   ApiKeysCapability,
+  AIHelp,
+  AIProvider,
   ActivityPage,
   ActivitySource,
   SignedInDevice,
@@ -112,7 +114,7 @@ import type {
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_ASSIST, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SEARCH, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
 import { ABOUT } from "../searchQuery";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
@@ -266,6 +268,7 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["OAuthFamily", CAP_APIKEYS],
   ["SignedInDevice", CAP_DEVICES],
   ["Activity", CAP_ACTIVITY],
+  ["Assist", CAP_ASSIST],
 ]);
 
 /** A method call the caller wants dispatched, before it is turned into an
@@ -1877,6 +1880,41 @@ export class JmapClient {
       if (!r || r.error || !r.value) return null;
       const v = r.value as unknown as Partial<ActivityPage>;
       return { list: v.list ?? [], next: v.next ?? null, limit: v.limit ?? 0, covers: v.covers ?? {} };
+    } catch {
+      return null;
+    }
+  }
+
+  // -- AI help (ADR-068) --------------------------------------------------------
+
+  /** The language models to choose from, or null when this server has no AI help:
+   * the app then shows nothing about it. */
+  aiProviders(): AIProvider[] | null {
+    if (!this.hasCapability(CAP_ASSIST)) return null;
+    const cap = this.session?.capabilities[CAP_ASSIST] as { providers?: AIProvider[] } | null | undefined;
+    return cap?.providers ?? [];
+  }
+
+  /** Where the person stands, or null when it could not be asked. */
+  aiHelp(): Promise<AIHelp | null> {
+    return this.assist("Assist/get");
+  }
+
+  /** Records that the person agrees to this language model, as it was shown to them.
+   * Null when nothing was recorded. */
+  aiHelpOn(p: AIProvider): Promise<AIHelp | null> {
+    return this.assist("Assist/turnOn", { name: p.name, host: p.host, model: p.model });
+  }
+
+  aiHelpOff(): Promise<AIHelp | null> {
+    return this.assist("Assist/turnOff");
+  }
+
+  private async assist(name: string, args: Record<string, unknown> = {}): Promise<AIHelp | null> {
+    if (!this.hasCapability(CAP_ASSIST)) return null;
+    try {
+      const [r] = await this.request([{ name, args: { accountId: this.accountId, ...args }, id: "h" }], [...MAILROOM_USING, CAP_ASSIST]);
+      return !r || r.error || !r.value ? null : (r.value as unknown as AIHelp);
     } catch {
       return null;
     }

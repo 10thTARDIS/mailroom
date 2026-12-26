@@ -54,6 +54,8 @@ func seedAdminActivity(t *testing.T, super *pgxpool.Pool, tag string) adminActiv
 		store.NewULID().String(), s.user, store.NewULID().String())
 	exec(`INSERT INTO app.unsubscribe_requests (id, user_id, message_id, sender, host) VALUES ($1,$2,$3,'news@example.net','u.example.net')`,
 		store.NewULID().String(), s.user, store.NewULID().String())
+	exec(`INSERT INTO app.ai_usage (id, user_id, provider, is_external, feature, messages, tokens) VALUES ($1,$2,'Example AI',true,'test',2,50)`,
+		store.NewULID().String(), s.user)
 	account, book := store.NewULID().String(), store.NewULID().String()
 	exec(`INSERT INTO app.address_book_accounts (id, user_id, name, server_url, username, credentials_ct, credentials_dek)
 	      VALUES ($1,$2,'Family','https://dav.example.net/','ann','x',$3)`, account, s.user, store.NewULID().String())

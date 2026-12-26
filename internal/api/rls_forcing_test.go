@@ -225,6 +225,9 @@ var crossUserProbedMethods = map[string]bool{
 	// unsubscribed from.
 	"Unsubscribe/check": true,
 	"Unsubscribe/send":  true,
+	"Assist/get":        true,
+	"Assist/turnOn":     true,
+	"Assist/turnOff":    true,
 	"OAuthClient/get":   true,
 	"OAuthClient/set":   true,
 	"OAuthFamily/set":   true,

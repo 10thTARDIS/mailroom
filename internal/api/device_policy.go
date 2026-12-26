@@ -64,6 +64,8 @@ const (
 	whyDevResolve = "retrying or dismissing the user's own stuck changes and messages not imported, as the health panel does"
 	// Denials: so a stolen phone cannot persist, exfiltrate or lock the owner out.
 	whyDevUnsub   = "a one-click unsubscribe, sent only when a person confirms it"
+	whyDevAIOff   = "turning AI help off only takes a permission away"
+	whyDevAIOn    = "agreeing to send mail to a language model outlives the device and is decided in a browser"
 	whyDevKeys    = "key and grant management is for a person in a browser: a device must never mint, widen or approve another credential"
 	whyDevPrivate = "operations with your private keys are for a person in a browser"
 	whyDevCreds   = "accounts, identities and their credentials are for a person in a browser"
@@ -91,6 +93,8 @@ var devicePolicies = map[string]deviceDecision{
 	"UserKey/get":         deviceAllow(whyDevRead),
 	"Unsubscribe/check":   deviceAllow(whyDevRead),
 	"Unsubscribe/send":    deviceAllow(whyDevUnsub),
+	"Assist/get":          deviceAllow(whyDevRead),
+	"Assist/turnOff":      deviceAllow(whyDevAIOff),
 	"ContactKey/get":      deviceAllow(whyDevRead),
 	"ContactKey/history":  deviceAllow(whyDevRead),
 	"RecipientKey/lookup": deviceAllow(whyDevRead),
@@ -166,6 +170,7 @@ var devicePolicies = map[string]deviceDecision{
 	"Account/oauthStart":      deviceDeny(whyDevCreds),
 	"Account/oauthDisconnect": deviceDeny(whyDevCreds),
 	"OutOfOffice/set":         deviceDeny(whyDevOutlive),
+	"Assist/turnOn":           deviceDeny(whyDevAIOn),
 	"ServerFilters/set":       deviceDeny(whyDevOutlive),
 	"Email/releaseAttachment": deviceDeny(whyDevBypass),
 	"WebPushSubscription/get": deviceDeny(whyDevPush),

@@ -27,6 +27,7 @@ New here? Start with the [install guide](../../deploy/README.md), then work down
 | Back up and restore | [Backup runbook](../backup-restore-runbook.md), [key escrow](../key-escrow.md) |
 | Connect an AI tool | [MCP tools](../mcp.md) |
 | Let people search by meaning | [Search by meaning](search-by-meaning.md) |
+| Let people ask a language model about their mail | [AI help](ai-help.md) |
 | Work out why something is broken | [Troubleshooting](troubleshooting.md) |
 
 ## Pages
@@ -39,6 +40,7 @@ New here? Start with the [install guide](../../deploy/README.md), then work down
 - [Upgrading](upgrading.md): new versions, post-upgrade commands and rollback.
 - [Admin CLI](admin-cli.md): `mailroom-admin` and the report-first convention.
 - [Search by meaning](search-by-meaning.md): what it costs and how to turn it on.
+- [AI help](ai-help.md): what is sent to a language model, how to set one up, and limits.
 - [Monitoring](monitoring.md): probes, metrics, logs and slow queries.
 - [Troubleshooting](troubleshooting.md): symptom, cause, fix.
 

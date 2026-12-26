@@ -69,7 +69,7 @@ var appTables = []string{
 	"proxy_image_cache", "proxy_image_refs",
 	"contacts", "contact_addresses", "contact_keys",
 	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions",
-	"audit_log", "ai_providers",
+	"audit_log", "ai_providers", "ai_consents", "ai_usage",
 	"oauth_grants", "oauth_flows",
 	"sessions", "device_tokens", "dpop_proofs",
 	"oauth_tokens", "oauth_requests", "oauth_codes", "oauth_clients",
@@ -602,6 +602,11 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.ai_providers (id, user_id, name, base_url)
 	      VALUES ($1, $2, 'local', 'http://ollama.example.com')`,
 		NewULID().String(), u.ID)
+
+	exec(`INSERT INTO app.ai_consents (id, user_id, provider, host, model, is_external)
+	      VALUES ($1, $2, 'Example AI', 'ai.example.com', 'example-model', true)`, NewULID().String(), u.ID)
+	exec(`INSERT INTO app.ai_usage (id, user_id, provider, is_external, feature, messages, tokens, created_at)
+	      VALUES ($1, $2, 'Example AI', true, 'test', 1, 10, now() - interval '30 days')`, NewULID().String(), u.ID)
 
 	// Mail-provider OAuth (#52, migration 00078): a grant on the seeded account
 	// and a pending flow, so the RLS suite proves B can neither see nor consume

@@ -2150,6 +2150,9 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	"Activity/list":     probeActivityList,
 	"Unsubscribe/check": probeUnsubscribe("Unsubscribe/check"),
 	"Unsubscribe/send":  probeUnsubscribe("Unsubscribe/send"),
+	"Assist/get":        probeAssist("Assist/get"),
+	"Assist/turnOn":     probeAssist("Assist/turnOn"),
+	"Assist/turnOff":    probeAssist("Assist/turnOff"),
 	"ApiKey/getEvents": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		bk := seedAgentKey(t, h, b)
 		for _, args := range []map[string]any{{}, {"keyId": bk.keyID}} {

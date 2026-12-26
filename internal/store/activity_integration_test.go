@@ -87,6 +87,8 @@ func seedActivity(t *testing.T, super *pgxpool.Pool, u fixtureUser, base time.Ti
 	      VALUES ($1,$2,$3,'body','decrypted','FFEEDDCC',$4)`, NewULID().String(), u.ID, u.MessageID, at(10))
 	exec(`INSERT INTO app.unsubscribe_requests (id, user_id, message_id, sender, host, outcome, status, created_at, answered_at)
 	      VALUES ($1,$2,$3,'news@example.net','u.example.net','accepted',200,$4,$4)`, NewULID().String(), u.ID, u.MessageID, at(18))
+	exec(`INSERT INTO app.ai_usage (id, user_id, provider, is_external, feature, messages, tokens, created_at)
+	      VALUES ($1,$2,'Example AI',true,'test',2,50,$3)`, NewULID().String(), u.ID, at(19))
 	sess := func(id string, created time.Time, revokedMin int, reason string) {
 		h := sha256.Sum256([]byte("act-sess-" + id))
 		if reason == "" {
@@ -154,9 +156,9 @@ func TestActivityIsolationPerKind(t *testing.T) {
 	got := kindsOf(activityPage(t, st, a.ID, ActivityFilter{}).Entries)
 	want := map[string]int{ActivityKindAITool: 2, ActivityKindAIKey: 1, ActivityKindDecryption: 2, ActivityKindPurge: 1,
 		ActivityKindSignIn: 3, ActivityKindSignOut: 1, ActivityKindPlacement: 1, ActivityKindRuleApply: 1,
-		ActivityKindAppDevice: 2, ActivityKindUnsubscribe: 2, ActivityKindLostEdit: 1}
-	// seedUser adds a decrypt row, a live session and an unsubscribe request of
-	// its own (one more of each).
+		ActivityKindAppDevice: 2, ActivityKindUnsubscribe: 2, ActivityKindLostEdit: 1, ActivityKindAIHelp: 2}
+	// seedUser adds a decrypt row, a live session, an unsubscribe request and a call
+	// to a language model of its own (one more of each).
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("A's kinds = %v, want %v", got, want)
 	}

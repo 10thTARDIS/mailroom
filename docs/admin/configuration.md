@@ -81,6 +81,16 @@ No password is ever written into a connection string on disk.
 | `MAILROOM_SEARCH_BY_MEANING` | off | `1` turns on [search by meaning](search-by-meaning.md) for everyone on the server. Read what it costs first. |
 | `MAILROOM_SEARCH_MODEL_DIR` | `/usr/share/mailroom/search-model` | Where the model for search by meaning is. The image has it. Only for a server that runs without the image; a different model is refused. |
 
+## AI help
+
+Off until a file names a language model. Read [AI help](ai-help.md) first: it says what is sent.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `MAILROOM_AI_PROVIDERS_FILE` | empty | A JSON file with the language models people may choose. Empty: AI help is not offered. A file that is named and missing or wrong stops the server. |
+| `MAILROOM_AI_DAILY_TOKENS` | `100000` | Tokens each person may use in any 24 hours. `0` turns AI help off. |
+| `MAILROOM_AI_MAX_CALLS` | `2` | Questions the whole server sends at once, 1 to 64. |
+
 ## Sign-in
 
 Pick exactly one block. A partly filled OIDC block stops the server. See [authentication](authentication.md).

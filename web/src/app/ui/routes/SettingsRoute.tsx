@@ -113,6 +113,7 @@ import { AddressBooksBody, addressBooksFacts, useAddressBooks } from "../setting
 import { ActivityBody, NO_FILTERS, activityFacts, useActivity } from "../settings/rows/ActivityRow";
 import type { ActivityFilters } from "../settings/rows/ActivityRow";
 import { useActivityApi } from "../settings/activity/api";
+import { AIHelpBody, aiHelpFacts, useAIHelp } from "../settings/rows/AIHelpRow";
 import { usePendingApprovals } from "../pendingApprovals";
 import { useKeepScope } from "../settings/nav";
 import { SettingsLink } from "../settings/SettingsLink";
@@ -433,7 +434,10 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   // returns — but the route type cannot say so, and narrowing it HERE rather than
   // asserting it means a future section that is not a row lands on the page with
   // nothing expanded instead of on a lookup that returns undefined.
-  const section: SettingsRowId | null = route.section === "shortcuts" ? null : route.section;
+  // Nor is AI help a section on a server without a language model.
+  const aiProviders = client.aiProviders();
+  const section: SettingsRowId | null =
+    route.section === "shortcuts" || (route.section === "ai-help" && aiProviders === null) ? null : route.section;
   const rulesOpen = section === "rules";
 
   /**
@@ -458,6 +462,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const accountId = state.accountId;
   const apiKeys = useApiKeys(apiKeysApi, Boolean(accountId));
   const devices = useDevices(devicesApi, Boolean(accountId));
+  const aiHelp = useAIHelp(client, Boolean(accountId));
   const addressBooks = useAddressBooks(client, Boolean(accountId));
   // Read only while its row is open: the list is a page of five tables' worth of
   // records, not a count the state line needs.
@@ -805,6 +810,16 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
         </>
       ),
     }),
+    // AI help (ADR-068): whether a language model may be asked, and which one.
+    "ai-help": row({
+      id: "ai-help",
+      title: t("settings.panel.aiHelp"),
+      name: t("settings.aiHelp"),
+      scopes: ["login"],
+      facts: aiHelpFacts(aiHelp.reading),
+      values: [...(aiProviders ?? []).flatMap((p) => [p.name, p.host, p.model]), "AI", "LLM"],
+      body: <AIHelpBody providers={aiProviders ?? []} reading={aiHelp.reading} change={aiHelp.change} client={client} />,
+    }),
     // Signed-in devices (#937, ADR-048 section 6): the login's live sessions.
     devices: row({
       id: "devices",
@@ -836,6 +851,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
           loadMore={activity.loadMore}
           filters={activityFilters}
           setFilters={setActivityFilters}
+          aiHelp={aiProviders !== null}
         />
       ),
     }),
@@ -908,7 +924,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   };
 
   const matchedSections = sectionsMatching(
-    SETTINGS_ROWS.map((id) => specs[id]),
+    SETTINGS_ROWS.filter((id) => id !== "ai-help" || aiProviders !== null).map((id) => specs[id]),
     query,
   );
   const searching = query.trim() !== "";

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mailroom/internal/assist"
 	"mailroom/internal/linkcheck"
 	"net/http"
 	"sync/atomic"
@@ -308,6 +309,9 @@ const (
 	// `linkFindings` property, Email/linkFindings, and the Email/get `guardLinks`
 	// argument. Experimental until a signal has been promoted to WARN.
 	capLinkWarnings = "urn:mailroom:linkwarnings"
+	// capAssist is AI help (ADR-068). A session has it only on a server whose
+	// operator set up a language model, and an API key's session never does.
+	capAssist = "urn:mailroom:assist"
 )
 
 // maxRequestBytes caps the POST /jmap body (advertised as maxSizeRequestObject).
@@ -488,6 +492,9 @@ type API struct {
 	// oneClick sends one-click unsubscribe requests (ADR-070). Nil means every
 	// message answers "unavailable".
 	oneClick *oneClick
+	// assist asks language models (ADR-068). Nil, the usual case, means AI help is
+	// not offered: no capability, and its methods are unknown.
+	assist *assist.Service
 	// custody is the crypto process's key verbs for own-key management (#796,
 	// user_key_manage.go). Nil means those methods answer
 	// keyManagementUnavailable.
@@ -825,6 +832,9 @@ func New(st *store.Store, opts ...Option) *API {
 		"Activity/list":                 a.activityList,
 		"Unsubscribe/check":             a.unsubscribeCheck,
 		"Unsubscribe/send":              a.unsubscribeSend,
+		"Assist/get":                    a.assistGet,
+		"Assist/turnOn":                 a.assistTurnOn,
+		"Assist/turnOff":                a.assistTurnOff,
 		"Email/linkFindings":            a.emailLinkFindings,
 		"OAuthClient/get":               a.oauthClientGet,
 		"OAuthClient/set":               a.oauthClientSet,
@@ -1030,7 +1040,7 @@ func (a *API) RequestHandler(w http.ResponseWriter, r *http.Request) {
 	// request-level failure. Without this check a client can call a method for a
 	// capability the server never offered and get a straight answer — which is
 	// exactly how a client ends up depending on semantics we never promised.
-	if reqErr := validateUsing(req.Using); reqErr != nil {
+	if reqErr := a.validateUsing(req.Using); reqErr != nil {
 		writeProblem(w, http.StatusBadRequest, *reqErr)
 		return
 	}

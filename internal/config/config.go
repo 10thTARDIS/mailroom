@@ -524,6 +524,11 @@ const (
 	EnvSearchByMeaning = "MAILROOM_SEARCH_BY_MEANING"
 	EnvSearchModelDir  = "MAILROOM_SEARCH_MODEL_DIR"
 
+	// AI help (ADR-068). See ai.go and Config.AIProvidersFile.
+	EnvAIProvidersFile = "MAILROOM_AI_PROVIDERS_FILE"
+	EnvAIDailyTokens   = "MAILROOM_AI_DAILY_TOKENS"
+	EnvAIMaxCalls      = "MAILROOM_AI_MAX_CALLS"
+
 	// EnvWritebackDisabled is the instance-level half of ingest-only mode
 	// (ADR-028 §2, #521). See Config.WritebackDisabled for what it does.
 	EnvWritebackDisabled = "MAILROOM_WRITEBACK_DISABLED"
@@ -853,6 +858,14 @@ type Config struct {
 	// place. It is not a choice of model: one that is not the expected one is refused.
 	SearchModelDir string
 
+	// AIProvidersFile names the file with the language models AI help may use
+	// (LoadAIProviders). Empty, the default, means AI help is not offered.
+	AIProvidersFile string
+	// AIDailyTokens is how many tokens each person may use in any 24 hours; 0 turns AI
+	// help off. AIMaxCalls is how many calls the server makes at once.
+	AIDailyTokens int64
+	AIMaxCalls    int
+
 	// WritebackDisabled is the INSTANCE-level half of ingest-only mode
 	// (ADR-028 §2, MAILROOM_WRITEBACK_DISABLED=1). It ANDs with the per-account
 	// `writeback_enabled` column (store.Account.WritebackEnabled): either one
@@ -1037,6 +1050,9 @@ func Load() (*Config, error) {
 		SearchDisabled:           envBool(EnvSearchDisabled),
 		SearchByMeaning:          envBool(EnvSearchByMeaning),
 		SearchModelDir:           envOrDefault(EnvSearchModelDir, DefaultSearchModelDir),
+		AIProvidersFile:          strings.TrimSpace(os.Getenv(EnvAIProvidersFile)),
+		AIDailyTokens:            DefaultAIDailyTokens,
+		AIMaxCalls:               DefaultAIMaxCalls,
 		WritebackDisabled:        envBool(EnvWritebackDisabled),
 		AllowPrivateAccountHosts: envBool(EnvAllowPrivateAccountHosts),
 
@@ -1244,6 +1260,20 @@ func Load() (*Config, error) {
 	// it is the operator's explicit "this server has no SEARCH ceiling, do not
 	// pace me". Negative is refused — it would read as "disabled" through a typo
 	// on the one knob whose accidental OFF state produces the #638 refusals.
+	if raw := strings.TrimSpace(os.Getenv(EnvAIDailyTokens)); raw != "" {
+		v, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || v < 0 {
+			problems = append(problems, fmt.Sprintf("%s must be 0 or a positive integer (tokens per 24 hours), got %q", EnvAIDailyTokens, raw))
+		}
+		cfg.AIDailyTokens = v
+	}
+	if raw := strings.TrimSpace(os.Getenv(EnvAIMaxCalls)); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > 64 {
+			problems = append(problems, fmt.Sprintf("%s must be from 1 to 64, got %q", EnvAIMaxCalls, raw))
+		}
+		cfg.AIMaxCalls = v
+	}
 	if raw := strings.TrimSpace(os.Getenv(EnvGmailDailyDownloadMB)); raw != "" {
 		v, perr := strconv.Atoi(raw)
 		if perr != nil || v <= 0 {

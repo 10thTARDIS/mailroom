@@ -2,7 +2,10 @@
 
 package api
 
-import "net/http"
+import (
+	"net/http"
+	"slices"
+)
 
 // The capability set, in ONE place (RFC 8620 §2 / §3.3).
 //
@@ -51,6 +54,9 @@ func capabilityObjects() map[string]any {
 		capDevices:         map[string]any{},
 		capActivity:        activityCapability(),
 		capLinkWarnings:    linkWarningsCapability(),
+		// Only on a server with a language model, and never for an API key: the
+		// session builder fills it in or takes it out (session.go).
+		capAssist: map[string]any{},
 		// Whether this server can sign outbound mail at all is INSTANCE state (is
 		// a crypto process wired?), not something the code knows, so the session
 		// builder overwrites this entry — in BOTH the top-level and the
@@ -104,7 +110,9 @@ var capabilityStability = map[string]string{
 	// Link warnings stay experimental until at least one signal has been
 	// promoted to WARN and the shape has held for a release (ADR-063 section 5).
 	capLinkWarnings: "experimental",
-	capServer:       "stable",
+	// New in 2.4.0, and its features are still being built.
+	capAssist: "experimental",
+	capServer: "stable",
 }
 
 // capabilityRevision is each capability's additive revision (ADR-060 section
@@ -138,7 +146,8 @@ var capabilityRevision = map[string]int{
 	// the facts behind device and keyName (2.2.0).
 	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.2.0).
 	// 4: the address_book source (2.3.0).
-	capActivity: 4,
+	// 5: the ai_help source and kind, and ActivityEntry.tokens (2.4.0).
+	capActivity: 5,
 	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
 	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
 	capContacts: 2,
@@ -388,6 +397,10 @@ var methodCapabilities = map[string]string{
 	"Unsubscribe/check": capUnsubscribe,
 	"Unsubscribe/send":  capUnsubscribe,
 
+	"Assist/get":     capAssist,
+	"Assist/turnOn":  capAssist,
+	"Assist/turnOff": capAssist,
+
 	// Link analysis at render (#318, ADR-063): the findings for a message's links.
 	"Email/linkFindings": capLinkWarnings,
 
@@ -473,6 +486,19 @@ func validateUsing(using []string) *requestError {
 				"this server does not support the capability "+urn)
 			return &e
 		}
+	}
+	return nil
+}
+
+// validateUsing also refuses a capability this server knows and does not have on.
+func (a *API) validateUsing(using []string) *requestError {
+	if err := validateUsing(using); err != nil {
+		return err
+	}
+	if a.assist == nil && slices.Contains(using, capAssist) {
+		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
+			"this server does not support the capability "+capAssist)
+		return &e
 	}
 	return nil
 }

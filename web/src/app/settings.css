@@ -1264,6 +1264,37 @@
   border-radius: var(--radius);
 }
 
+/* AI help: what is sent, and the language models to choose from. */
+.settings-page .ai-help h3 {
+  margin: 20px 0 6px;
+}
+.settings-page .ai-help ul:not(.ai-help-models) {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.ai-help-said:empty {
+  margin: 0;
+}
+.ai-help-models {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-help-models > li {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.ai-help-in-use {
+  font-weight: 600;
+}
+
 /* Signed-in devices (#937): the "This device" tag beside the description. */
 .device-tag {
   display: inline-block;

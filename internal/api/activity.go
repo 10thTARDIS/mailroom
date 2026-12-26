@@ -66,6 +66,8 @@ type activityEntry struct {
 	System        *string `json:"system"`
 	DeviceName    *string `json:"deviceName"`
 	SenderMissing bool    `json:"senderMissing"`
+	// Tokens is what a call to a language model used, for ai_help.
+	Tokens *int64 `json:"tokens"`
 }
 
 // missingSender is KeyName for a learned_sender entry whose sender is gone.
@@ -103,6 +105,10 @@ func activityEntryOf(e store.ActivityEntry) activityEntry {
 	if e.Count > 0 {
 		c := e.Count
 		out.Count = &c
+	}
+	if e.Kind == store.ActivityKindAIHelp {
+		n, tokens := e.Count, e.Tokens
+		out.Count, out.Tokens = &n, &tokens
 	}
 	if e.ObjectType != "" {
 		out.Object = &activityObject{Type: e.ObjectType, ID: e.ObjectID, Exists: e.ObjectExists}

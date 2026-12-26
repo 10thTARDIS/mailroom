@@ -91,7 +91,7 @@ func TestEveryDeviceDecisionIsExplicit(t *testing.T) {
 		// v2.1: a read receipt, sent only when a person presses Send.
 		"MDN/send": true,
 		// v2.2: a one-click unsubscribe, sent only when a person confirms (ADR-070).
-		"Unsubscribe/check": true, "Unsubscribe/send": true,
+		"Unsubscribe/check": true, "Unsubscribe/send": true, "Assist/get": true, "Assist/turnOff": true,
 		// Added by the operator (Q122, 2026-12-12).
 		"Account/syncNow": true, "Account/retryStuckChanges": true, "Account/dismissStuckChanges": true,
 		"Account/retryImportFailures": true, "Account/dismissImportFailures": true,
@@ -530,7 +530,9 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 		// Key-only behavior (restrictions, paging, key-specific refusals): a
 		// device acts as a session here, which is the intent.
 		"changes.go": 1, "contact.go": 3, "decrypt.go": 1, "email.go": 9, "label.go": 1, "mailbox.go": 1,
-		"session.go": 2, "submission.go": 2, "agent_restrict.go": 2,
+		// session.go: the restricted key's name, isReadOnly, and AI help, which a key
+		// never sees and a device does.
+		"session.go": 3, "submission.go": 2, "agent_restrict.go": 2,
 		// Contact photos are for a person and their app (ADR-072 section 5).
 		"contact_create.go": 1, "contact_photo.go": 2,
 		// quoteOf is refused to every key; a device acts as a session (#456).

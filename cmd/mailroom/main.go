@@ -65,6 +65,7 @@ import (
 
 	"mailroom/internal/addressbook"
 	"mailroom/internal/api"
+	"mailroom/internal/assist"
 	"mailroom/internal/attachtext"
 	"mailroom/internal/auth"
 	"mailroom/internal/blob"
@@ -1141,6 +1142,17 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	opts = append(opts, api.WithOneClickUnsubscribe(unsubscribe.NewClient(), func() unsubscribe.Prover {
 		return dkimverify.New(dkimverify.Options{MaxLookups: 10})
 	}))
+	// AI help (ADR-068): off unless the operator names a file of language models.
+	models, err := config.LoadAIProviders(cfg.AIProvidersFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	if helper := assist.New(st, logger, models, cfg.AIDailyTokens, cfg.AIMaxCalls); helper != nil {
+		opts = append(opts, api.WithAssist(helper))
+		for _, m := range models {
+			logger.Info("ai help: language model", "name", m.Name, "host", m.Host, "model", m.Model, "outside", !m.Local)
+		}
+	}
 	opts = append(opts, api.WithRequestTiming(jmapTimingObserver(m, logger)))
 	opts = append(opts, api.WithVersion(version))
 	// The origin the JMAP session's URLs are built on: the same one OAuth
