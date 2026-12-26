@@ -448,6 +448,8 @@ self_test_denylist() {
   good="$st_root/patterns"; printf '# a comment\n%s\n' "$word" > "$good"
   printf '# only a comment\n' > "$st_root/empty"
   printf '%s\na(b\n' "$word" > "$st_root/broken"
+  printf '  # indented\r\n%s\r\n' "$word" > "$st_root/windows"
+  printf '  # indented\r\n\r\n' > "$st_root/windows-empty"
   g() { git -C "$d" "$@"; }
   st_do() { # want(0|1) label command...
     want="$1"; label="$2"; shift 2
@@ -473,6 +475,11 @@ self_test_denylist() {
   st_do 0 "a clean message" said "hello" "$good"
   st_do 1 "a message with the word" said "a $(printf %s "$word" | tr z Z)" "$good"
   st_do 1 "a message, and a list with no pattern" said "hello" "$st_root/empty"
+  st_do 1 "a message with the word, and a list from Windows" said "a $word" "$st_root/windows"
+  st_do 1 "a list from Windows with only a comment" said "hello" "$st_root/windows-empty"
+  printf '\000\001%s\000' "$word" > "$d/b.bin"; g add -A
+  st_do 1 "a binary file with the word" check --patterns-file "$good"
+  g rm -q --cached b.bin; rm "$d/b.bin"
 
   g config core.hooksPath scripts/hooks
   st_do 0 "push: clean" push origin main
@@ -481,6 +488,14 @@ self_test_denylist() {
 
   commit "$word" "second"; g rm -q --cached a.txt; printf 'one\n' > "$d/a.txt"; g add -A; g commit -q -m "third"
   st_do 1 "push: a line that was added and removed again" push origin main
+  g reset -q --hard "$start"
+
+  printf '\000\001%s\000' "$word" > "$d/b.bin"; g add -A; g commit -q -m bin; g rm -q b.bin; g commit -q -m gone
+  st_do 1 "push: a binary file that was added and removed again" push origin main
+  g reset -q --hard "$start"
+
+  : > "$d/$word.txt"; g add -A; g commit -q -m name; g rm -q "$word.txt"; g commit -q -m gone
+  st_do 1 "push: the name of an empty file" push origin main
   g reset -q --hard "$start"
 
   commit two "about a $word"
@@ -506,7 +521,9 @@ self_test_denylist() {
 
   g tag -a v1 -m "the $word release"
   st_do 1 "push: the message of a tag" push origin v1
-  g tag -d v1 >/dev/null; g tag -a v1 -m "a release"
+  g tag -a v2 -m "a tag of a tag" v1 >/dev/null 2>&1; g tag -d v1 >/dev/null
+  st_do 1 "push: the message of a tag inside a tag" push origin v2
+  g tag -d v2 >/dev/null; g tag -a v1 -m "a release"
   st_do 0 "push: a clean tag" push origin v1
 }
 
@@ -675,26 +692,28 @@ fi
 # A LIST THAT CANNOT BE USED IS NOT A PASS. A pattern grep cannot read matches
 # nothing, and a list of comments only checks nothing, and both look exactly like
 # "none found". Said by its number: the pattern itself is what must not be printed.
+#
+# Read the same way everywhere: no blank lines, no comments, indented or not, and
+# no carriage returns. A list saved on Windows has one at the end of every
+# pattern, which then matches nothing.
 if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
-  usable=0
+  MAILROOM_PORTABILITY_PATTERNS="$(printf '%s\n' "$MAILROOM_PORTABILITY_PATTERNS" | tr -d '\r' | grep -vE '^[[:space:]]*(#|$)' || true)"
+  if [ -z "$MAILROOM_PORTABILITY_PATTERNS" ]; then
+    echo "FAIL: the operator denylist has no pattern in it. Nothing would be checked."
+    exit 1
+  fi
   number=0
   while IFS= read -r pat; do
     number=$((number + 1))
-    case "$pat" in ''|\#*) continue ;; esac
-    usable=$((usable + 1))
     rc=0
     printf '' | grep -q -i -E -- "$pat" 2>/dev/null || rc=$?
     if [ "$rc" -gt 1 ]; then
-      echo "FAIL: line $number of the operator denylist is not a regular expression grep can read."
+      echo "FAIL: pattern $number of the operator denylist is not a regular expression grep can read."
       exit 1
     fi
   done <<PATS
 $MAILROOM_PORTABILITY_PATTERNS
 PATS
-  if [ "$usable" -eq 0 ]; then
-    echo "FAIL: the operator denylist has no pattern in it. Nothing would be checked."
-    exit 1
-  fi
 fi
 
 # COMMIT MESSAGES, IDENTITIES AND PR TITLES (#948). On a public forge a pushed
@@ -754,8 +773,9 @@ EXCLUDES=":(exclude,glob)**/package-lock.json"
 echo "== Layer 1: operator denylist (out-of-band) =="
 if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
   n=0
-  # One extended regex per line. Blank lines and '#' comments are ignored so the
-  # secret can be written readably.
+  # One extended regex per line; blank lines and '#' comments are gone by now.
+  # -a: a word in a binary file is as public as one in a text file. What is
+  # compressed (a picture, an archive) cannot be looked into this way.
   printf '%s\n' "$MAILROOM_PORTABILITY_PATTERNS" | while IFS= read -r pat; do
     case "$pat" in ''|\#*) continue ;; esac
     n=$((n + 1))
@@ -767,10 +787,10 @@ if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
     rc=0
     if [ -n "$REV" ]; then
       # A pushed commit, not the working tree: git grep prefixes REV: to each hit.
-      pathits=$(git grep -I -n -i -E -e "$pat" "$REV" -- . "$EXCLUDES" 2>/dev/null) || rc=$?
+      pathits=$(git grep -a -n -i -E -e "$pat" "$REV" -- . "$EXCLUDES" 2>/dev/null) || rc=$?
       pathits=$(printf '%s\n' "$pathits" | cut -d: -f2-)
     else
-      pathits=$(git grep -I -n -i -E -e "$pat" -- . "$EXCLUDES" 2>/dev/null) || rc=$?
+      pathits=$(git grep -a -n -i -E -e "$pat" -- . "$EXCLUDES" 2>/dev/null) || rc=$?
     fi
     if [ "$rc" -gt 1 ]; then
       echo "FAIL: the tree could not be searched for the operator denylist."
