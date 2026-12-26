@@ -65,7 +65,7 @@ import type { MailState, MailStore, SectionState, SyncErrorKind } from "./store"
 import type { ChangeType, JmapSession, SyncCursor } from "./session";
 import { CHANGE_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet, pushTypesFor } from "./session";
 import { BLOCK_WINDOW, SearchBlockRunner } from "./searchBlocks";
-import type { WantedBlock } from "./searchBlocks";
+import type { BlockRun, WantedBlock } from "./searchBlocks";
 import type { OfflineMirror } from "./offlineMirror";
 import { aboutOf } from "./searchQuery";
 import type { QueryPlan, View } from "./views";
@@ -166,6 +166,7 @@ interface ViewAnswer {
   emails: Email[];
   total: number;
   searchCapped: number | null;
+  searchBehind: boolean;
   foundByMeaning: Id[];
   searchUnavailable: boolean;
   error: string | null;
@@ -216,6 +217,7 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
     emails: [],
     total: 0,
     searchCapped: null,
+    searchBehind: false,
     foundByMeaning: [],
     searchUnavailable: false,
     error: null,
@@ -238,6 +240,7 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
       // lower bound, and the list has to say so rather than print it as
       // the number of matches.
       if (typeof q.searchCapped === "number") out.searchCapped = Math.max(out.searchCapped ?? 0, q.searchCapped);
+      if (q.searchBehind) out.searchBehind = true;
       out.foundByMeaning.push(...(q.foundByMeaning ?? []));
       out.queryState ??= q.queryState;
     } else if (r.name === "Email/get") {
@@ -1837,9 +1840,9 @@ export class SyncEngine {
     this.blocks.show(blocks);
   }
 
-  /** Runs one saved search the way typing it runs it. False when the server was not
-   * reached; then what the block shows stays. */
-  private async runBlock({ id, query }: WantedBlock): Promise<boolean> {
+  /** Runs one saved search the way typing it runs it. When the server was not
+   * reached, what the block shows stays. */
+  private async runBlock({ id, query }: WantedBlock): Promise<BlockRun> {
     const view: View = { kind: "search", query };
     const st = this.store.getState();
     const plan = planFor(view, Object.values(st.mailboxes), st.labels);
@@ -1849,7 +1852,7 @@ export class SyncEngine {
       results = await this.client.request(viewCalls(st.accountId, plan, BLOCK_WINDOW));
     } catch (err) {
       if (err instanceof JmapAuthError) this.handleFatal(err);
-      return false;
+      return "unreached";
     }
     const answer = readView(view, results);
     this.store.putEmails(answer.emails);
@@ -1862,7 +1865,7 @@ export class SyncEngine {
       searchUnavailable: answer.searchUnavailable,
       epoch,
     });
-    return true;
+    return answer.searchBehind ? "behind" : "done";
   }
 
   /**
