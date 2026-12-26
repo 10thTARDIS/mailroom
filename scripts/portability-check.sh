@@ -432,6 +432,84 @@ st_commit() {
   ( cd "$1" && git add -A >/dev/null )
 }
 
+# The denylist and the pre-push hook, with a made-up word in place of an operator's.
+# Real commits and a real remote (a folder), because what is tested is what git
+# answers when something is missing.
+self_test_denylist() {
+  echo
+  echo "--- the denylist, and the pre-push hook ---"
+  word="zebra""fish"
+  d="$st_root/hook"; st_init_repo "$d"
+  cp "$SELF" "$d/scripts/portability-check.sh"
+  mkdir -p "$d/scripts/hooks"
+  cp "$DEFAULT_DIR/scripts/hooks/pre-push" "$d/scripts/hooks/pre-push"
+  chmod +x "$d/scripts/hooks/pre-push"
+  git init -q --bare "$st_root/remote"
+  good="$st_root/patterns"; printf '# a comment\n%s\n' "$word" > "$good"
+  printf '# only a comment\n' > "$st_root/empty"
+  printf '%s\na(b\n' "$word" > "$st_root/broken"
+  g() { git -C "$d" "$@"; }
+  st_do() { # want(0|1) label command...
+    want="$1"; label="$2"; shift 2
+    got=0; "$@" >"$st_root/out" 2>&1 || got=1
+    if [ "$got" = "$want" ]; then echo "PASS $label"; else
+      echo "FAIL $label (want $want, got $got):"; sed 's/^/      /' "$st_root/out"; ST_FAILS=$((ST_FAILS + 1))
+    fi
+    if grep -q "$word" "$st_root/out"; then
+      echo "FAIL $label: it printed the pattern or the text it found"; ST_FAILS=$((ST_FAILS + 1))
+    fi
+  }
+  commit() { printf '%s\n' "$1" >> "$d/a.txt"; g add -A; g commit -q -m "$2"; }
+  push() { MAILROOM_PORTABILITY_PATTERNS_FILE="${P:-$good}" git -C "$d" push -q "$@"; }
+  check() { MAILROOM_PORTABILITY_PATTERNS= sh "$d/scripts/portability-check.sh" --denylist-only --scan-root "$d" "$@"; }
+  said() { printf '%s\n' "$1" | sh "$SELF" --messages --patterns-file "$2"; }
+
+  g remote add origin "$st_root/remote"
+  commit one "first"
+  st_do 0 "a clean tree" check --patterns-file "$good"
+  st_do 1 "a list with no pattern in it" check --patterns-file "$st_root/empty"
+  st_do 1 "a list with a pattern grep cannot read" check --patterns-file "$st_root/broken"
+  st_do 1 "a commit that does not exist" check --patterns-file "$good" --rev 1111111111111111111111111111111111111111
+  st_do 0 "a clean message" said "hello" "$good"
+  st_do 1 "a message with the word" said "a $(printf %s "$word" | tr z Z)" "$good"
+  st_do 1 "a message, and a list with no pattern" said "hello" "$st_root/empty"
+
+  g config core.hooksPath scripts/hooks
+  st_do 0 "push: clean" push origin main
+  P="$st_root/none" st_do 1 "push: no list" push origin main:other
+  start="$(g rev-parse HEAD)"
+
+  commit "$word" "second"; g rm -q --cached a.txt; printf 'one\n' > "$d/a.txt"; g add -A; g commit -q -m "third"
+  st_do 1 "push: a line that was added and removed again" push origin main
+  g reset -q --hard "$start"
+
+  commit two "about a $word"
+  st_do 1 "push: a message" push origin main
+  g reset -q --hard "$start"
+
+  # The word comes in with the merge itself: neither parent has it. It is gone at the tip.
+  g checkout -q -b side; printf 'x\n' > "$d/side.txt"; g add -A; g commit -q -m side
+  g checkout -q main; printf 'y\n' > "$d/main.txt"; g add -A; g commit -q -m main
+  g merge -q --no-commit --no-ff side >/dev/null 2>&1; printf '%s\n' "$word" > "$d/merge.txt"; g add -A; g commit -q -m merge
+  g rm -q merge.txt; g commit -q -m after
+  st_do 1 "push: a line that only a merge adds" push origin main
+  g reset -q --hard "$start"
+
+  # Somebody else pushed. The remote is at a commit this clone does not have, so
+  # nobody can say what is new by asking about that commit.
+  git clone -q "$st_root/remote" "$st_root/other"
+  ( cd "$st_root/other" && git config user.email o@example.com && git config user.name o \
+    && git checkout -q main && printf 'z\n' > z.txt && git add -A && git commit -q -m other && git push -q origin main )
+  commit "$word" "second"; g rm -q --cached a.txt; printf 'one\n' > "$d/a.txt"; g add -A; g commit -q -m "third"
+  st_do 1 "push: over a commit this clone does not have" push --force origin main
+  g reset -q --hard "$start"
+
+  g tag -a v1 -m "the $word release"
+  st_do 1 "push: the message of a tag" push origin v1
+  g tag -d v1 >/dev/null; g tag -a v1 -m "a release"
+  st_do 0 "push: a clean tag" push origin v1
+}
+
 self_test() {
   bad_part1="registry.notallowed"
   bad_part2="-example-host.net"
@@ -539,6 +617,8 @@ EOF
   st_commit "$d"
   st_expect_pass "postgres:18@sha256 / clamav org / localhost / mail.example.com / \${{ }} refs / Go module path" "$d"
 
+  self_test_denylist
+
   echo
   if [ "$ST_FAILS" != "0" ]; then
     echo "PORTABILITY-CHECK SELF-TEST FAILED ($ST_FAILS case(s))"
@@ -592,6 +672,31 @@ if [ -n "$PATTERNS_FILE" ]; then
   require_patterns=1
 fi
 
+# A LIST THAT CANNOT BE USED IS NOT A PASS. A pattern grep cannot read matches
+# nothing, and a list of comments only checks nothing, and both look exactly like
+# "none found". Said by its number: the pattern itself is what must not be printed.
+if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
+  usable=0
+  number=0
+  while IFS= read -r pat; do
+    number=$((number + 1))
+    case "$pat" in ''|\#*) continue ;; esac
+    usable=$((usable + 1))
+    rc=0
+    printf '' | grep -q -i -E -- "$pat" 2>/dev/null || rc=$?
+    if [ "$rc" -gt 1 ]; then
+      echo "FAIL: line $number of the operator denylist is not a regular expression grep can read."
+      exit 1
+    fi
+  done <<PATS
+$MAILROOM_PORTABILITY_PATTERNS
+PATS
+  if [ "$usable" -eq 0 ]; then
+    echo "FAIL: the operator denylist has no pattern in it. Nothing would be checked."
+    exit 1
+  fi
+fi
+
 # COMMIT MESSAGES, IDENTITIES AND PR TITLES (#948). On a public forge a pushed
 # commit message is published the moment it lands, exactly like a file, and
 # the tree check never sees it. --messages reads that text on stdin (the hook
@@ -611,9 +716,13 @@ if [ "$MESSAGES" -eq 1 ]; then
   while IFS= read -r pat; do
     case "$pat" in ''|\#*) continue ;; esac
     n=$((n + 1))
-    if printf '%s\n' "$text" | grep -q -i -E -- "$pat"; then
-      hit=1
-    fi
+    rc=0
+    printf '%s\n' "$text" | grep -q -a -i -E -- "$pat" || rc=$?
+    case "$rc" in
+      0) hit=1 ;;
+      1) ;;
+      *) echo "FAIL: the messages could not be searched."; exit 1 ;;
+    esac
   done <<PATS
 $MAILROOM_PORTABILITY_PATTERNS
 PATS
@@ -654,11 +763,18 @@ if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
     # canceled step gets SIGTERM, and a shell with no trap dies without
     # cleaning up — the exact mechanism that leaked containers into the CI
     # runner. Nothing to leak if nothing is written.
+    # 0 is a hit and 1 is none. Anything else is a search that did not happen.
+    rc=0
     if [ -n "$REV" ]; then
       # A pushed commit, not the working tree: git grep prefixes REV: to each hit.
-      pathits=$(git grep -I -n -i -E -- "$pat" "$REV" -- . "$EXCLUDES" 2>/dev/null | cut -d: -f2- || true)
+      pathits=$(git grep -I -n -i -E -e "$pat" "$REV" -- . "$EXCLUDES" 2>/dev/null) || rc=$?
+      pathits=$(printf '%s\n' "$pathits" | cut -d: -f2-)
     else
-      pathits=$(git grep -I -n -i -E -- "$pat" -- . "$EXCLUDES" 2>/dev/null || true)
+      pathits=$(git grep -I -n -i -E -e "$pat" -- . "$EXCLUDES" 2>/dev/null) || rc=$?
+    fi
+    if [ "$rc" -gt 1 ]; then
+      echo "FAIL: the tree could not be searched for the operator denylist."
+      exit 1
     fi
     if [ -n "$pathits" ]; then
       # ⚠ The matching LINES are never printed: they are, by construction, the
