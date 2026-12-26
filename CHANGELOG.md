@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
+
 ## [2.3.0-beta.1] — 2026-12-25
 
 **Mailroom 2.3 gives you a real address book, and keeps it in step with the one on your phone.** Contacts can have phone numbers, addresses, birthdays and photos, you can sort people into groups and write to a whole group, and changes go both ways between Mailroom and address books such as Nextcloud. Mailroom also warns you when a sender's domain imitates one you know. This is a first test version. It includes everything in the 2.2 test versions.

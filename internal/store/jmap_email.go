@@ -988,6 +988,9 @@ func (tx *UserTx) QueryEmails(ctx context.Context, q EmailQuery) (ids []ulid.ULI
 	if err != nil {
 		return nil, 0, err
 	}
+	// What the WHERE clause binds. The count statement of an uncollapsed query has no
+	// ORDER BY, so it must not be sent what that binds (a relevance sort's ids).
+	whereArgs := args[:len(args):len(args)]
 	keyTerms, err := tx.sortKeyTerms(ctx, q, bind)
 	if err != nil {
 		return nil, 0, err
@@ -1043,6 +1046,9 @@ func (tx *UserTx) QueryEmails(ctx context.Context, q EmailQuery) (ids []ulid.ULI
 	// keeps the fallback count from ever being sent those extra arguments (pgx
 	// rejects a mismatch).
 	countArgs := args[:len(args):len(args)]
+	if !bounded && !q.CollapseThreads {
+		countArgs = whereArgs
+	}
 	if q.LimitSet || q.Limit > 0 {
 		// An explicit limit: 0 (LimitSet, Limit == 0) must still bind and emit
 		// LIMIT 0 — RFC 8620 §5.5 makes a client-requested zero-length page a
