@@ -502,12 +502,12 @@ func TestActivityBranchesScopeByUserWithoutRLS(t *testing.T) {
 		}
 	}
 	// B's own fixture rows (one decrypt row, one session, one unsubscribe
-	// request) are B's. Everything A
+	// request, one call to a language model) are B's. Everything A
 	// seeded for the remaining kinds must be absent.
 	theirs := count(b.ID)
 	for _, k := range activityKinds {
 		own := 0
-		if k == ActivityKindDecryption || k == ActivityKindSignIn || k == ActivityKindUnsubscribe {
+		if k == ActivityKindDecryption || k == ActivityKindSignIn || k == ActivityKindUnsubscribe || k == ActivityKindAIHelp {
 			own = 1
 		}
 		if theirs[k] > own {
