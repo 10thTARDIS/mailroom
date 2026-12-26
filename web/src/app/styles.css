@@ -2104,7 +2104,7 @@ li.ProseMirror-selectednode::after {
    taken for the message, which stays on the page under it. */
 .ask { margin: 8px 0; }
 .ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ask-model { font-size: 0.8571rem; color: var(--fg-muted); overflow-wrap: anywhere; }
+.ask-model { font-size: 0.8571rem; overflow-wrap: anywhere; }
 .ask-status { margin: 4px 0 0; }
 .ask-status:empty { display: none; }
 .ask-answer {
@@ -2117,7 +2117,7 @@ li.ProseMirror-selectednode::after {
 .ask-answer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ask-answer-head h2 { font-size: 1.0714rem; font-weight: 600; margin: 0; }
 .ask-answer p { margin: 8px 0 0; }
-.ask-answer .ask-note { font-size: 0.8571rem; color: var(--fg-muted); }
+.ask-answer .ask-note { font-size: 0.8571rem; }
 .ask-points { margin: 8px 0 0; padding-inline-start: 20px; }
 .ask-points li { margin: 0 0 8px; }
 .ask-text { overflow-wrap: anywhere; }
