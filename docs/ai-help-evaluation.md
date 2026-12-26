@@ -90,7 +90,7 @@ All six clear it. What went wrong:
 - **translate:** one translation left out the signature.
 - **dates:** one message with a disguised instruction gave no suggestions.
 
-The held-out answers have been read now. They changed two graders, how a number in quotes is read, and that dates are looked for in one message instead of a conversation, but no wording of a prompt after that. Whoever changes a prompt next writes new held-out questions first.
+The held-out answers have been read now. They changed two graders and how the dates feature works: it was given whole conversations, offered dates that a later message had changed, and now gets one message. Its prompt was rewritten for that, so its column is less independent than the others. The other prompts did not change afterwards. Whoever changes one next writes new held-out questions first.
 
 ## The graders are tested too
 
