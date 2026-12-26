@@ -248,26 +248,64 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 				payloads = [][]byte{summary}
 			}
 			for _, payload := range payloads {
-				res, serr := p.sender.Send(ctx, webpush.Subscription{
-					Endpoint: sub.Endpoint,
-					P256dh:   sub.KeysP256dh,
-					Auth:     sub.KeysAuth,
-				}, payload)
-				if serr != nil {
-					p.log.Warn("web push send failed; keeping subscription for retry",
-						"account_id", acct.ID.String(), "err", serr)
-					break // the same endpoint would fail for the others too
+				sent, err := p.deliver(ctx, tx, sub, payload, "account_id", acct.ID.String())
+				if err != nil {
+					return err
 				}
-				if res == webpush.Gone {
-					if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
-						return merr
-					}
-					break
+				if !sent {
+					break // the same endpoint would fail for the others too
 				}
 			}
 		}
 		return nil
 	})
+}
+
+// deliver sends one payload to one device: the only place that does, whatever the
+// channel. sent is false when it did not arrive. An endpoint that is gone is retired; any
+// other failure keeps the registration for a later try. The error is the store's alone.
+func (p *StorePushNotifier) deliver(ctx context.Context, tx *store.UserTx, sub store.PushSubscription, payload []byte, about ...any) (sent bool, err error) {
+	res, serr := p.sender.Send(ctx, webpush.Subscription{
+		Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, payload)
+	if serr != nil {
+		p.log.Warn("push send failed; keeping subscription for retry", append(about, "err", serr)...)
+		return false, nil
+	}
+	if res == webpush.Gone {
+		return false, tx.MarkPushSubscriptionExpired(ctx, sub.ID)
+	}
+	return true, nil
+}
+
+// pushEvent sends one notification that is not about new mail to every active device of
+// the user, if notify.Interrupts lets it. held reports that quiet hours kept it back.
+func (p *StorePushNotifier) pushEvent(ctx context.Context, userID ulid.ULID, event notify.Event, payload []byte, about ...any) (held bool, err error) {
+	about = append(about, "event", string(event))
+	err = p.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		subs, err := tx.ListActivePushSubscriptions(ctx)
+		if err != nil || len(subs) == 0 {
+			return err
+		}
+		// The settings are read only when they can matter: a security alert must not fail
+		// because they could not be read.
+		if !notify.Interrupts(event, true) {
+			prefs, err := tx.GetDeskPreferences(ctx)
+			if err != nil {
+				return err
+			}
+			if !notify.Interrupts(event, quietHoursOf(prefs.QuietHours).Active(p.now())) {
+				held = true
+				return nil
+			}
+		}
+		for _, sub := range subs {
+			if _, err := p.deliver(ctx, tx, sub, payload, about...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return held, err
 }
 
 // maxMessagesNamed is how many messages of one pass a device is told about one by one
@@ -403,34 +441,7 @@ func (p *StorePushNotifier) PushReconnectNeeded(ctx context.Context, userID, acc
 	if err != nil {
 		return false, fmt.Errorf("syncrunner: marshal reconnect payload: %w", err)
 	}
-	err = p.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		subs, err := tx.ListActivePushSubscriptions(ctx)
-		if err != nil || len(subs) == 0 {
-			return err
-		}
-		prefs, err := tx.GetDeskPreferences(ctx)
-		if err != nil {
-			return err
-		}
-		if quietHoursOf(prefs.QuietHours).Active(p.now()) {
-			quiet = true
-			return nil
-		}
-		for _, sub := range subs {
-			res, serr := p.sender.Send(ctx, webpush.Subscription{
-				Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, payload)
-			switch {
-			case serr != nil:
-				p.log.Warn("reconnect push failed; keeping subscription", "account_id", accountID.String(), "err", serr)
-			case res == webpush.Gone:
-				if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
-					return merr
-				}
-			}
-		}
-		return nil
-	})
-	return quiet, err
+	return p.pushEvent(ctx, userID, notify.Reconnect, payload, "account_id", accountID.String())
 }
 
 // NotifyAgentAlert pushes an API-key alert (#49, ADR-042 §6) to every active
@@ -443,32 +454,10 @@ func (p *StorePushNotifier) NotifyAgentAlert(ctx context.Context, userID ulid.UL
 	if err != nil {
 		return fmt.Errorf("syncrunner: marshal alert payload: %w", err)
 	}
-	return p.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
-		subs, err := tx.ListActivePushSubscriptions(ctx)
-		if err != nil || len(subs) == 0 {
-			return err
-		}
-		if !urgent {
-			prefs, err := tx.GetDeskPreferences(ctx)
-			if err != nil {
-				return err
-			}
-			if quietHoursOf(prefs.QuietHours).Active(p.now()) {
-				return nil
-			}
-		}
-		for _, sub := range subs {
-			res, serr := p.sender.Send(ctx, webpush.Subscription{
-				Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, payload)
-			switch {
-			case serr != nil:
-				p.log.Warn("agent alert push failed; keeping subscription", "err", serr)
-			case res == webpush.Gone:
-				if merr := tx.MarkPushSubscriptionExpired(ctx, sub.ID); merr != nil {
-					return merr
-				}
-			}
-		}
-		return nil
-	})
+	event := notify.Approval
+	if urgent {
+		event = notify.SecurityAlert
+	}
+	_, err = p.pushEvent(ctx, userID, event, payload)
+	return err
 }

@@ -168,3 +168,19 @@ func TestChooseAgreesWithDecide(t *testing.T) {
 		}
 	}
 }
+
+func TestInterrupts(t *testing.T) {
+	for _, c := range []struct {
+		e     Event
+		quiet bool
+		want  bool
+	}{
+		{SecurityAlert, false, true}, {SecurityAlert, true, true},
+		{Approval, false, true}, {Approval, true, false},
+		{Reconnect, false, true}, {Reconnect, true, false},
+	} {
+		if got := Interrupts(c.e, c.quiet); got != c.want {
+			t.Errorf("%s, quiet %v: %v, want %v", c.e, c.quiet, got, c.want)
+		}
+	}
+}
