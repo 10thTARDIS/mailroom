@@ -56,9 +56,12 @@ func TestVectorsBesideTheEngine(t *testing.T) {
 		if err != nil || st.Embedded != n || st.Documents != uint64(n) || st.Lag != 0 {
 			t.Errorf("%s: %+v, %v, want %d messages", step, st, err, n)
 		}
-		got, err := ix.Similar(ctx, src.user, "zzz", 1, nil)
-		if err != nil || len(got) != 1 || got[0].ID != src.msgs[1].ID {
-			t.Errorf("%s: by meaning %v, %v", step, got, err)
+		r, err := ix.Rank(ctx, src.user, "zzz")
+		if err != nil {
+			t.Fatalf("%s: by meaning: %v", step, err)
+		}
+		if got := r.Next(1); len(got) != 1 || got[0].ID != src.msgs[1].ID {
+			t.Errorf("%s: by meaning %v", step, got)
 		}
 		res, err := ix.Search(ctx, src.user, search.Parse("pizza", search.ParseOptions{}))
 		if err != nil || len(res.Hits) != 1 || res.Hits[0].ID != src.msgs[1].ID {

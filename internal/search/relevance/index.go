@@ -137,10 +137,11 @@ func NewIndex(ctx context.Context, dir string, open search.BackendFactory, c Cor
 // Meaning ranks by how close messages are in meaning. The index needs an embedder.
 func (x *Index) Meaning() Ranker {
 	return RankerFunc(func(ctx context.Context, query string, k int) ([]ulid.ULID, error) {
-		found, err := x.ix.Similar(ctx, corpusUser, query, k, nil)
+		r, err := x.ix.Rank(ctx, corpusUser, query)
 		if err != nil {
 			return nil, err
 		}
+		found := r.Next(k)
 		ids := make([]ulid.ULID, len(found))
 		for i, s := range found {
 			ids[i] = s.ID

@@ -120,11 +120,11 @@ func (f *vectorFixture) sync() Progress {
 
 func (f *vectorFixture) similar(text string, limit int) []Similar {
 	f.t.Helper()
-	got, err := f.ix.Similar(f.t.Context(), f.user, text, limit, nil)
+	got, err := f.ix.Rank(f.t.Context(), f.user, text)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return got
+	return got.Next(limit)
 }
 
 func (f *vectorFixture) first(text string) ulid.ULID {
@@ -316,7 +316,7 @@ func TestVectorsOfAnotherModel(t *testing.T) {
 	next.mu.Lock()
 	next.hold = nil
 	next.mu.Unlock()
-	if _, err := f.ix.Similar(t.Context(), f.user, "leak", 1, nil); !errors.Is(err, ErrNoVectors) {
+	if _, err := f.ix.Rank(t.Context(), f.user, "leak"); !errors.Is(err, ErrNoVectors) {
 		t.Errorf("by meaning during the rebuild: %v", err)
 	}
 	select {
@@ -347,7 +347,7 @@ func TestVectorsOffAndLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.open(words())
-	if _, err := f.ix.Similar(t.Context(), f.user, "leak", 1, nil); !errors.Is(err, ErrNoVectors) {
+	if _, err := f.ix.Rank(t.Context(), f.user, "leak"); !errors.Is(err, ErrNoVectors) {
 		t.Errorf("lost: %v", err)
 	}
 	if p := f.sync(); !p.Rebuilt || f.first("leak") != m.ID {
@@ -361,7 +361,7 @@ func TestVectorsOffAndLost(t *testing.T) {
 	if _, err := os.Stat(f.file()); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("off: the file is still there: %v", err)
 	}
-	if _, err := f.ix.Similar(t.Context(), f.user, "leak", 1, nil); !errors.Is(err, ErrNoVectors) {
+	if _, err := f.ix.Rank(t.Context(), f.user, "leak"); !errors.Is(err, ErrNoVectors) {
 		t.Errorf("off: %v", err)
 	}
 	f.fs.put(f.user, msg(t, 2, "Lunch", "at noon"), "created")
@@ -472,7 +472,7 @@ func TestPieces(t *testing.T) {
 	}
 }
 
-func TestSimilarFilterComesBeforeTheLimit(t *testing.T) {
+func TestRankingOrder(t *testing.T) {
 	f := newVectorFixture(t, words())
 	for i := range int64(50) {
 		f.fs.put(f.user, msg(t, i+1, "leak", "leak"), "created")
@@ -480,17 +480,16 @@ func TestSimilarFilterComesBeforeTheLimit(t *testing.T) {
 	far := msg(t, 60, "Lunch", "at noon")
 	f.fs.put(f.user, far, "created")
 	f.sync()
-	got, err := f.ix.Similar(t.Context(), f.user, "leak", 5, func(id ulid.ULID) (bool, error) { return id == far.ID, nil })
-	if err != nil || len(got) != 1 || got[0].ID != far.ID {
-		t.Errorf("%v, %v", got, err)
+	r, err := f.ix.Rank(t.Context(), f.user, "leak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b, c := r.Next(20), r.Next(100), r.Next(5); len(a) != 20 || len(b) != 31 || b[30].ID != far.ID || len(c) != 0 {
+		t.Errorf("%d, %d, %d messages", len(a), len(b), len(c))
 	}
 	// Equals: newest first.
 	if got := f.similar("leak", 2); len(got) != 2 || got[0].ID.Compare(got[1].ID) < 0 || got[0].Score != got[1].Score || got[0].Score < 0.99 {
 		t.Errorf("%v", got)
-	}
-	no := errors.New("no")
-	if _, err := f.ix.Similar(t.Context(), f.user, "leak", 5, func(ulid.ULID) (bool, error) { return false, no }); !errors.Is(err, no) {
-		t.Errorf("%v", err)
 	}
 	if got := f.similar("", 5); len(got) != 0 {
 		t.Errorf("no words: %v", got)
@@ -545,9 +544,13 @@ func TestVectorStoreAgainstAList(t *testing.T) {
 			continue
 		}
 		x := random()
-		got, err := v.search(t.Context(), x, len(want)+1, nil)
-		if err != nil || len(got) != len(want) {
-			t.Fatalf("step %d: %d messages, want %d, %v", step, len(got), len(want), err)
+		r, err := v.rank(t.Context(), x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := r.Next(len(want) + 1)
+		if len(got) != len(want) {
+			t.Fatalf("step %d: %d messages, want %d", step, len(got), len(want))
 		}
 		cos := func(a, b []float32) float64 {
 			var ab, aa, bb float64
@@ -574,7 +577,7 @@ func TestVectorStoreAgainstAList(t *testing.T) {
 	}
 	stopped, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := v.search(stopped, random(), 5, nil); !errors.Is(err, context.Canceled) {
+	if _, err := v.rank(stopped, random()); !errors.Is(err, context.Canceled) {
 		t.Errorf("stopped: %v", err)
 	}
 }
@@ -626,8 +629,8 @@ func BenchmarkVectorSearch(b *testing.B) {
 	b.Run("search", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			if got, err := v.search(b.Context(), x, 100, nil); err != nil || len(got) != 100 {
-				b.Fatal(len(got), err)
+			if r, err := v.rank(b.Context(), x); err != nil || len(r.Next(100)) != 100 {
+				b.Fatal(err)
 			}
 		}
 	})

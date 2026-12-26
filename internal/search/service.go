@@ -110,6 +110,9 @@ func (s *Service) run(ctx context.Context, userID ulid.ULID, q Query, kind Timin
 		// evaluate one (Email/query, via SplitStore).
 		return Result{}, ErrStorePredicate
 	}
+	if ContainsAbout(q.Root) {
+		return Result{}, ErrAbout // for the same reason
+	}
 	root, err := s.resolve(ctx, userID, q.Root)
 	if err != nil {
 		return Result{}, err

@@ -243,16 +243,14 @@ type Similar struct {
 	Score float32
 }
 
-// search compares the vector with every one there is. It returns the closest
-// messages that keep accepts, at most limit of them, closest first. The filter comes
-// before the limit: a filter that matches little mail still gets what there is.
-func (v *vectorStore) search(ctx context.Context, x []float32, limit int, keep func(ulid.ULID) (bool, error)) ([]Similar, error) {
+// rank compares the vector with every one there is.
+func (v *vectorStore) rank(ctx context.Context, x []float32) (*Ranking, error) {
 	if len(x) != v.dims {
 		return nil, fmt.Errorf("search: a vector of %d numbers, not %d", len(x), v.dims)
 	}
 	query, scale := toBytes(x)
-	if limit <= 0 || scale == 0 {
-		return nil, nil
+	if scale == 0 {
+		return &Ranking{}, nil
 	}
 	n := v.count()
 	workers := min(maxScanners, runtime.GOMAXPROCS(0), n/4096+1)
@@ -284,19 +282,7 @@ func (v *vectorStore) search(ctx context.Context, x []float32, limit int, keep f
 		best = append(best, s)
 	}
 	heap.Init(&best)
-	var out []Similar
-	for len(best) > 0 && len(out) < limit {
-		s := heap.Pop(&best).(Similar)
-		if keep != nil {
-			if ok, err := keep(s.ID); err != nil {
-				return nil, err
-			} else if !ok {
-				continue
-			}
-		}
-		out = append(out, s)
-	}
-	return out, nil
+	return &Ranking{rest: best}, nil
 }
 
 // dot multiplies number by number and adds up. b holds 8-bit numbers with a sign.
@@ -447,10 +433,9 @@ func (ix *Indexer) dropVectors(ui *userIndex) error {
 	return nil
 }
 
-// Similar returns the user's messages closest in meaning to a text, at most limit
-// that keep accepts (nil accepts all), closest first. There is always a closest one:
-// it need not be close.
-func (ix *Indexer) Similar(ctx context.Context, userID ulid.ULID, text string, limit int, keep func(ulid.ULID) (bool, error)) ([]Similar, error) {
+// Rank orders all of the user's messages by how close in meaning they are to a text.
+// There is always a closest one: it need not be close.
+func (ix *Indexer) Rank(ctx context.Context, userID ulid.ULID, text string) (*Ranking, error) {
 	ui, err := ix.index(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -467,5 +452,5 @@ func (ix *Indexer) Similar(ctx context.Context, userID ulid.ULID, text string, l
 	if ui.vectors == nil {
 		return nil, ErrNoVectors
 	}
-	return ui.vectors.search(ctx, x[0], limit, keep)
+	return ui.vectors.rank(ctx, x[0])
 }
