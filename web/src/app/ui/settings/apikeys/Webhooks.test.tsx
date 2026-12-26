@@ -142,7 +142,7 @@ describe("a key's webhooks", () => {
     expect(item).toContain("A message arrives · message ids only");
     expect(item).toContain("A message arrives (3): Accepted (200).");
     expect(item).toContain("No answer in 10 seconds.");
-    expect(document.body.innerHTML).not.toContain("hunter2");
+    expect(new XMLSerializer().serializeToString(document.body)).not.toContain("hunter2");
     expect(text()).not.toContain("Not this key's");
     expect(await axeViolations()).toEqual([]);
   });
@@ -174,7 +174,7 @@ describe("a key's webhooks", () => {
     expect(dialog()).not.toBeNull();
     expect(await axeViolations()).toEqual([]);
     await press("Done, I've saved the secret");
-    expect(document.body.innerHTML).not.toContain("whsec_first");
+    expect(new XMLSerializer().serializeToString(document.body)).not.toContain("whsec_first");
 
     expect(text()).toContain("Not started. Send a test to start it.");
     expect(button("Turn on")).toBeUndefined(); // only a test starts a new one
