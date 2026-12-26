@@ -1,6 +1,6 @@
 # ADR-073: Notifications for each message, with Archive and Reply
 
-- **Status:** Proposed. Section 1 waits for the maintainer's answer (Q168).
+- **Status:** Accepted on 2026-12-26 (Q168: yes, off until it is turned on for a device).
 - **Issue:** #364 (parent #9). Carried out by #365 and #366.
 - **Builds on:** ADR-016 (Web Push), ADR-048 (sessions), `internal/notify` (modes and quiet hours).
 
@@ -12,7 +12,7 @@ The text travels encrypted to the browser (RFC 8291). The push service sees that
 
 ## Decision
 
-### 1. A choice for each device, off by default (Q168, proposed)
+### 1. A choice for each device, off by default (Q168)
 
 - Settings → **Notifications** gets **Show who wrote and the subject**, for this device. A phone that lies on a desk and a computer at home can differ.
 - Off, a notification stays the count it is today.

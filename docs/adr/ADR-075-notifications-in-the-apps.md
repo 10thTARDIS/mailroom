@@ -1,6 +1,6 @@
-# ADR-075: Notifications in the apps: Web Push on Android, a relay only for an iPhone app
+# ADR-075: Notifications in the apps: Web Push on Android, a relay for the iPhone
 
-- **Status:** Proposed. Section 2 waits for the maintainer's answer (Q170).
+- **Status:** Accepted on 2026-12-26. The proposal was to wait with the relay. The maintainer chose to plan and build it now (Q170).
 - **Issue:** #292 (parent #95). Carried out by #293–#296.
 - **Builds on:** ADR-016 (Web Push), ADR-061 (devices), ADR-073 (what a notification says), ADR-074 (publishing).
 
@@ -20,16 +20,19 @@ Apple has no such way. Only the holder of the app's key can send to an iPhone ap
 - The app registers through UnifiedPush. With a distributor on the phone, it uses the one the user chose. Without one, and with Google's services, it uses Google's. Without either, the app says that it can only check for mail from time to time, and does that.
 - The server gets an https endpoint and two keys, exactly as from a browser, and sends with the same code and the same VAPID key. No relay, no new credential and no setting for the operator.
 - The rules for a browser's endpoint hold: https only, public addresses only, through `internal/egress`.
-- **To prove first (#294):** a message from Mailroom's sender arrives through ntfy, and through Google's service, on a phone with and without Google. Also that the library for Google's service contains nothing F-Droid refuses. If it does, the F-Droid build leaves it out.
+- **To prove first (#294):** a message from Mailroom's sender arrives through ntfy, and through Google's service, on a phone with and without Google.
 
-### 2. iPhone: no relay now (Q170, proposed)
+### 2. iPhone: a relay the publisher runs (Q170)
 
-- There is no iPhone app until there is someone to publish it (ADR-074). The installed web app gets notifications today, without a relay.
-- When an iPhone app is built, it needs a relay that the publisher runs. What is settled now:
-  - Each message is encrypted for the phone (RFC 8291) before the relay sees it. The app decrypts it on the phone.
-  - The relay learns the phone's token, the address of the server that sends, and the times. It keeps the token only as long as the phone is registered, and no log of messages.
-  - A phone gives its server a token made by the relay, never Apple's own, so that a server can write only to phones that asked for it. The number for each phone and day is limited.
-  - The relay is free software in the same repository, so that a self-hoster who builds their own app can run their own.
+- **Each message is encrypted for the phone** (RFC 8291) before the relay sees it. An extension of the app decrypts it on the phone.
+- **To the server the relay is an ordinary Web Push service.** The phone gives its server an https endpoint at the relay and two keys, as a browser does. The server sends with the code and the VAPID key it has. It needs no setting and no account at the relay.
+- **The endpoint is a random name the relay made**, never Apple's own token. A server can write only to phones that gave it one. The relay accepts messages for an endpoint only from the VAPID key it was made for.
+- **What the relay stores:** the endpoint, Apple's token, the VAPID key and the day of the last message. An endpoint goes when the phone signs out, when Apple says that the app is gone, or after 90 days without use.
+- **What it can learn:** the address of each server that sends, and when each phone is notified. It keeps no log of messages. The app says this before notifications are turned on.
+- **Limits:** the size of a message, a number for each endpoint and hour, and a number of new endpoints for each address.
+- **Who may make an endpoint:** any copy of the app. Apple's App Attest can prove that a request comes from the real app. The relay asks for it when abuse makes it necessary, not from the first day.
+- It is a small program of its own in this repository, `mailroom-relay`, under the same licence. A self-hoster who builds their own app runs their own relay. The app takes the relay's address when it is built.
+- When the relay is down, notifications are missing and nothing else is: the app gets its mail from the server.
 
 ### 3. The same on every channel
 
@@ -44,13 +47,13 @@ Apple has no such way. Only the holder of the app's key can send to an iPhone ap
 | Alternative | Why |
 |---|---|
 | A relay for both systems | Android does not need one, and it would see when each user gets mail |
-| Firebase with the publisher's key | Needs a relay, and F-Droid refuses the library |
+| Firebase with the publisher's key | Needs a relay |
 | Every operator builds their own app | Possible (ADR-074 section 4), but too much to ask of everyone |
 | Only checking from time to time | The phone decides when, often hours later. It stays as the last resort |
 
 ## Consequences
 
-- #294 comes before #295, and #295 shrinks to the iPhone part and waits.
+- #295 shrinks to the iPhone part. The relay can be built and tested against a stand-in for Apple's service. Only the last step needs the publisher's key.
 - #9's buttons are the same on the web and on Android.
 
 ## Sources
