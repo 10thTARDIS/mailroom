@@ -282,16 +282,21 @@ func TestDispatchTellsWhatHappened(t *testing.T) {
 
 	f.exec(`INSERT INTO app.identities (id, user_id, account_id, address) VALUES ($1, $2, $3, 'me@example.com')`,
 		ulid.Make().String(), f.user.String(), f.account.String())
+	sent := ulid.Make()
+	f.exec(`INSERT INTO app.mailboxes (id, user_id, account_id, display_name, imap_name, special_use) VALUES ($1, $2, $3, 'Sent', 'Sent', '\Sent')`,
+		sent.String(), f.user.String(), f.account.String())
 	fresh, barely := f.add(mail{subject: "secret subject"}), f.add(mail{age: 47 * time.Hour})
 	f.add(mail{draft: true})
-	f.add(mail{from: "me@example.com"})
+	f.add(mail{from: "me@example.com", mailbox: sent})
+	// Anyone can write the user's own address as the sender. That must not hide it.
+	forged := f.add(mail{from: "me@example.com"})
 	gone := f.add(mail{})
 	f.remove(gone) // came and went in between: nobody needs to know
 	f.log(old, store.OpUpdated)
 	f.log(old, store.OpUpdated)
 
 	// One request for each event, in this order, apart in time.
-	s := f.want(f.pass(), "mail.received", fresh, barely)
+	s := f.want(f.pass(), "mail.received", fresh, barely, forged)
 	if len(s.Data.Emails) != 0 {
 		t.Errorf("details without being asked: %+v", s.Data.Emails)
 	}
@@ -484,6 +489,18 @@ func TestDispatchAsksTheKeyEachTime(t *testing.T) {
 	f.rec.result = Result{Status: 200}
 	d := f.add(mail{})
 	f.want(f.pass(), "mail.received", d)
+
+	// The same with another event in the stretch: that is a delivery of its own.
+	f.setKey(func(k *store.APIKey) { k.AccountIDs = nil })
+	e := f.add(mail{mailbox: otherBox})
+	f.log(d, store.OpUpdated)
+	f.rec.result = Result{Reason: ReasonStatus, Status: 500}
+	first = f.want(f.pass(), "mail.received", e)
+	f.setKey(func(k *store.APIKey) { k.AccountIDs = []ulid.ULID{f.account} })
+	f.rec.result = Result{Status: 200}
+	if next := f.want(f.pass(), "mail.changed", d); next.ID == first.ID {
+		t.Error("another event goes out under the id of the one before")
+	}
 }
 
 func TestDispatchPausesWithTheKey(t *testing.T) {
@@ -623,7 +640,16 @@ func TestDispatchLimitsOpenRequests(t *testing.T) {
 		t.Errorf("with every place taken: %v", err)
 	}
 	f.nothing(f.rec.take(t))
-	<-f.d.slots
+
+	// A key that loses the scope while its request waits for a place is not told.
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		f.setKey(func(k *store.APIKey) { k.Scopes = []string{"contacts:read"} })
+		<-f.d.slots
+	}()
+	f.nothing(f.pass())
+	f.setKey(func(k *store.APIKey) { k.Scopes = []string{"mail:read"} })
+	f.add(mail{})
 	if n := len(f.pass()); n != 1 || len(f.d.slots) != maxAtOnce-1 {
 		t.Errorf("with a place free: %d requests, %d places taken after", n, len(f.d.slots))
 	}

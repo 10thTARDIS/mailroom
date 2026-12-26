@@ -88,6 +88,7 @@ There is no second list of events. Each webhook has its own position in the chan
 | The server is made to call itself, its network or a metadata service | Section 6. The connection is made to the checked address, so a name that changes between check and use gains nothing. No redirects |
 | A listed private host is used by someone it was not meant for | The operator lists it by name, and the documentation says every user can reach it |
 | A webhook sends more than its key may read | Section 1: checked at each delivery, by the code the key's own calls go through |
+| Someone writes the user's own address as the sender, to keep a message from being announced | "Mail you sent" is decided by where the message is filed and what Mailroom sent, never by its sender |
 | A key that was stolen makes a webhook | A key cannot |
 | A revoked key goes on sending | The same transaction ends its webhooks. A request already on its way at that moment may still arrive |
 | Someone forges or replays a delivery | Signature, timestamp and id. Receivers that do not check them are not protected |

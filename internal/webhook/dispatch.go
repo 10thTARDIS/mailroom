@@ -130,27 +130,33 @@ type prepared struct {
 }
 
 func (d *Dispatcher) deliver(ctx context.Context, userID ulid.ULID, w store.Webhook, now time.Time) error {
+	p, res, err := d.send(ctx, userID, w, now)
+	if err != nil || p == nil {
+		return err
+	}
+	// When the server is stopping, ctx is over and nothing is recorded: that was not the
+	// receiver's failure, and the same request is made after the start.
+	return d.store.UserTx(ctx, userID, func(tx *store.UserTx) error { return d.settle(ctx, tx, p, res, now) })
+}
+
+// send waits for its turn, and only then asks what the key may read and makes the request:
+// the wait can be long, and the key can be narrowed or revoked meanwhile.
+func (d *Dispatcher) send(ctx context.Context, userID ulid.ULID, w store.Webhook, now time.Time) (*prepared, Result, error) {
+	select {
+	case d.slots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, Result{}, ctx.Err()
+	}
+	defer func() { <-d.slots }()
 	var p *prepared
 	if err := d.store.UserTx(ctx, userID, func(tx *store.UserTx) (err error) {
 		p, err = d.prepare(ctx, tx, userID, w.ID, w.KeyID, now)
 		return err
 	}); err != nil || p == nil {
-		return err
-	}
-	select {
-	case d.slots <- struct{}{}:
-	case <-ctx.Done():
-		return ctx.Err()
+		return nil, Result{}, err
 	}
 	res, err := d.sender.Send(ctx, p.request) // no transaction is open meanwhile
-	<-d.slots
-	if err != nil {
-		return err
-	}
-	if ctx.Err() != nil {
-		return ctx.Err() // the server is stopping: that is not the receiver's failure
-	}
-	return d.store.UserTx(ctx, userID, func(tx *store.UserTx) error { return d.settle(ctx, tx, p, res, now) })
+	return p, res, err
 }
 
 // prepare decides what a webhook says next and stores that decision. It returns nil when

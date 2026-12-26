@@ -330,9 +330,9 @@ func (tx *UserTx) WebhookChanges(ctx context.Context, key APIKey, since int64, t
 		return out, nil
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT id, received_at >= created_at - $3::float8 * interval '1 second', COALESCE(from_address::text, '')
-		  FROM app.messages WHERE user_id = $1 AND id = ANY($2) AND NOT is_draft
-		 ORDER BY received_at, id`,
+		SELECT m.id, m.received_at >= m.created_at - $3::float8 * interval '1 second', `+verifiedSentSQL+`
+		  FROM app.messages m WHERE m.user_id = $1 AND m.id = ANY($2) AND NOT m.is_draft
+		 ORDER BY m.received_at, m.id`,
 		tx.userID.String(), ulidStrings(ids), webhookNewMail.Seconds())
 	if err != nil {
 		return WebhookChanges{}, fmt.Errorf("store: read changed messages: %w", err)
@@ -340,11 +340,11 @@ func (tx *UserTx) WebhookChanges(ctx context.Context, key APIKey, since int64, t
 	type message struct {
 		id    ulid.ULID
 		fresh bool
-		from  string
+		sent  bool // from what the sender cannot forge: the From address alone could hide a message
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (m message, err error) {
 		var id string
-		if err = r.Scan(&id, &m.fresh, &m.from); err == nil {
+		if err = r.Scan(&id, &m.fresh, &m.sent); err == nil {
 			m.id, err = ulid.Parse(id)
 		}
 		return m, err
@@ -352,21 +352,13 @@ func (tx *UserTx) WebhookChanges(ctx context.Context, key APIKey, since int64, t
 	if err != nil {
 		return WebhookChanges{}, fmt.Errorf("store: read changed messages: %w", err)
 	}
-	own := map[string]bool{}
 	for _, m := range list {
 		if !added[m.id] {
 			out.Changed = append(out.Changed, m.id)
 			continue
 		}
-		mine, asked := own[m.from]
-		if !asked && m.from != "" {
-			if mine, err = tx.IsOwnAddress(ctx, m.from); err != nil {
-				return WebhookChanges{}, err
-			}
-			own[m.from] = mine
-		}
 		switch {
-		case mine: // the copy of something the user sent
+		case m.sent: // the copy of something the user sent
 		case m.fresh:
 			out.Received = append(out.Received, m.id)
 		default:
