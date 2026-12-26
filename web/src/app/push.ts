@@ -32,6 +32,9 @@ const SUB_ID_KEY = "mailroom.push.subscriptionId";
  * because the mode is per device and the server needs no new state for it. */
 const MODE_KEY = "mailroom.push.notifyMode";
 
+/** The same for "Show who wrote and the subject" (#365): "1" when this device has it on. */
+const SHOW_KEY = "mailroom.push.showMessage";
+
 const PUSH_MODES: ReadonlyArray<PushMode> = ["all", "above_line", "vip", "above_line_or_vip"];
 
 /** The remembered mode, or undefined when none (or a value we no longer know). */
@@ -184,6 +187,9 @@ async function registerSubscription(client: JmapClient, sub: PushSubscription, r
         keys: { p256dh, auth },
         deviceName: deviceName(),
         ...(rememberedMode() ? { notifyMode: rememberedMode() as PushMode } : {}),
+        // Sent only when on: a server without the property is never told about it by
+        // someone who did not choose it.
+        ...(localStorage.getItem(SHOW_KEY) === "1" ? { showMessage: true } : {}),
       },
     },
   });
@@ -257,7 +263,7 @@ export async function reconcilePush(client: JmapClient): Promise<void> {
  * than guess one. A server before #59 sends no mode, which is "all": that is
  * what it does.
  */
-export async function readDeviceMode(client: JmapClient): Promise<{ id: string; mode: PushMode } | null> {
+export async function readDeviceMode(client: JmapClient): Promise<DeviceChoices | null> {
   const id = localStorage.getItem(SUB_ID_KEY);
   if (!id) return null;
   const res = await client.webPushSubscriptionGet(client.accountId);
@@ -265,7 +271,46 @@ export async function readDeviceMode(client: JmapClient): Promise<{ id: string; 
   if (!sub) return null;
   const mode = sub.notifyMode ?? "all";
   localStorage.setItem(MODE_KEY, mode);
-  return { id, mode };
+  if (sub.showMessage === undefined) return { id, mode, showMessage: null };
+  rememberShowMessage(sub.showMessage);
+  return { id, mode, showMessage: sub.showMessage };
+}
+
+/** What this device's registration says. `showMessage` is null for a server that does
+ * not have the choice. */
+export interface DeviceChoices {
+  id: string;
+  mode: PushMode;
+  showMessage: boolean | null;
+}
+
+function rememberShowMessage(on: boolean): void {
+  if (on) localStorage.setItem(SHOW_KEY, "1");
+  else localStorage.removeItem(SHOW_KEY);
+}
+
+/** Sets whether this device's notifications name the sender and the subject (#365).
+ * Resolves true only when the server said so. */
+export async function setDeviceShowMessage(client: JmapClient, id: string, on: boolean): Promise<boolean> {
+  const res = await client.webPushSubscriptionSet({
+    accountId: client.accountId,
+    update: { [id]: { showMessage: on } },
+  });
+  const ok = Boolean(res.updated && id in res.updated);
+  if (ok) rememberShowMessage(on);
+  return ok;
+}
+
+/** Takes this app's notifications off the screen (ADR-073 section 4): they may name
+ * mail, and the person who signs out may be handing the device on. Never throws. */
+export async function closeShownNotifications(): Promise<void> {
+  try {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    for (const n of (await reg?.getNotifications?.()) ?? []) n.close();
+  } catch (err) {
+    console.debug("push: could not close notifications", err);
+  }
 }
 
 /** Sets this device's push mode. Resolves true only when the server said so. */

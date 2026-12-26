@@ -2488,6 +2488,9 @@ export const en = {
   "settings.notify.mode.above_line_or_vip": "Important mail or mail from VIPs",
   "settings.notify.mode.hint":
     "Important mail is mail above the line, plus mail a “Mark important” rule marked. Mail Mailroom has not judged yet does not count.",
+  "settings.notify.show.label": "Show who wrote and the subject",
+  "settings.notify.show.hint":
+    "Anyone who can see this device can read them, also while it is locked. You get a notification for each message, with Archive and Reply where the device shows buttons. When more than three messages arrive together, you see only how many.",
   "settings.notify.mode.refused": "the server did not change this device",
   "settings.quiet.legend": "Quiet hours",
   "settings.quiet.enabled": "Turn on quiet hours",
@@ -2864,6 +2867,13 @@ export const en = {
   // (mailroom-admin, logs, API error descriptions) stays English: docs/server-text.md.
 
   // Pages that show an error.
+  // New-mail notifications that name the message (#365). The service worker shows these.
+  "server.push.noSender": "Unknown sender",
+  "server.push.noSubject": "(no subject)",
+  "server.push.archive": "Archive",
+  "server.push.reply": "Reply",
+  "server.push.handled": "Already handled",
+  "server.push.failed": "Not archived. Open Mailroom to try again.",
   "server.page.errorTitle": "This request cannot continue - Mailroom",
   "server.page.errorHeading": "This request cannot continue",
   "server.page.tooLongTitle": "Mailroom",

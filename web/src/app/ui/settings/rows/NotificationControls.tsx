@@ -23,8 +23,8 @@ import type { JSX } from "react";
 
 import type { PushMode, QuietHours } from "@mailroom/client-core/jmap";
 import { t } from "../../../i18n";
-import { readDeviceMode, setDeviceMode } from "../../../push";
-import type { PushStatus } from "../../../push";
+import { readDeviceMode, setDeviceMode, setDeviceShowMessage } from "../../../push";
+import type { DeviceChoices, PushStatus } from "../../../push";
 import { useApp, useMailState } from "../../../state";
 import { useAccounts } from "../../useAccounts";
 import type { AccountEntry } from "../../useAccounts";
@@ -47,7 +47,7 @@ import {
  * registered would be a choice nothing reads. */
 export function DeviceModeControl({ status }: { status: PushStatus | null }): JSX.Element | null {
   const { client, pushToast } = useApp();
-  const [device, setDevice] = useState<{ id: string; mode: PushMode } | null>(null);
+  const [device, setDevice] = useState<DeviceChoices | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -65,11 +65,11 @@ export function DeviceModeControl({ status }: { status: PushStatus | null }): JS
 
   if (status !== "on" || device === null) return null;
 
-  const choose = (mode: PushMode): void => {
+  const change = (write: () => Promise<boolean>): void => {
     setBusy(true);
     void (async () => {
       try {
-        const ok = await setDeviceMode(client, device.id, mode);
+        const ok = await write();
         if (!ok) throw new Error(t("settings.notify.mode.refused"));
         const fresh = await readDeviceMode(client);
         setDevice(fresh);
@@ -84,7 +84,10 @@ export function DeviceModeControl({ status }: { status: PushStatus | null }): JS
     })();
   };
 
+  const choose = (mode: PushMode): void => change(() => setDeviceMode(client, device.id, mode));
+
   return (
+    <>
     <fieldset className="menu-group notify-mode">
       <legend>{t("settings.notify.mode.legend")}</legend>
       {PUSH_MODES.map((mode) => (
@@ -102,6 +105,28 @@ export function DeviceModeControl({ status }: { status: PushStatus | null }): JS
       ))}
       <p className="field-hint">{t("settings.notify.mode.hint")}</p>
     </fieldset>
+    {/* Not drawn against a server without the choice, as quiet hours are not. */}
+    {device.showMessage === null ? null : (
+      <div className="menu-group notify-show">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={device.showMessage}
+            disabled={busy}
+            aria-describedby="notify-show-hint"
+            onChange={(ev) => {
+              const on = ev.target.checked;
+              change(() => setDeviceShowMessage(client, device.id, on));
+            }}
+          />
+          {t("settings.notify.show.label")}
+        </label>
+        <p className="field-hint" id="notify-show-hint">
+          {t("settings.notify.show.hint")}
+        </p>
+      </div>
+    )}
+    </>
   );
 }
 

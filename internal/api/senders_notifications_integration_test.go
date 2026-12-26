@@ -126,6 +126,30 @@ func TestPushModeUpdateAndValidation(t *testing.T) {
 			t.Errorf("update %v was not refused: %v", bad, res)
 		}
 	}
+	// Whether it names the sender and subject (#365): off until asked for, changed
+	// alone or with the mode, and nothing but true or false.
+	if m := asMap(asArr(got["list"])[0])["showMessage"]; m != false {
+		t.Errorf("showMessage of a new device = %v, want false", m)
+	}
+	for _, bad := range []any{nil, "yes", 1} {
+		res = call(t, h.api.pushSet, a.UserID, map[string]any{"update": map[string]any{id: map[string]any{"showMessage": bad, "notifyMode": "vip"}}})
+		if !mapHasKey(res, "notUpdated", id) {
+			t.Errorf("showMessage %v was not refused: %v", bad, res)
+		}
+	}
+	got = call(t, h.api.pushGet, a.UserID, map[string]any{})
+	if m := asMap(asArr(got["list"])[0])["notifyMode"]; m != "above_line_or_vip" {
+		t.Errorf("a refused patch still changed notifyMode to %v", m)
+	}
+	res = call(t, h.api.pushSet, a.UserID, map[string]any{"update": map[string]any{id: map[string]any{"showMessage": true}}})
+	if !mapHasKey(res, "updated", id) {
+		t.Fatalf("showMessage update refused: %v", res)
+	}
+	other := seedAPIUser(t, h.super, "senders-"+store.NewULID().String())
+	res = call(t, h.api.pushSet, other.UserID, map[string]any{"update": map[string]any{id: map[string]any{"showMessage": false}}})
+	if !mapHasKey(res, "notUpdated", id) {
+		t.Errorf("another user changed this device: %v", res)
+	}
 	// Re-registering the same endpoint (what "turn on" does) keeps the mode.
 	call(t, h.api.pushSet, a.UserID, map[string]any{"create": map[string]any{"d": map[string]any{
 		"endpoint": "https://push.example.com/d", "keys": map[string]any{"p256dh": "p2", "auth": "a2"},
@@ -133,6 +157,9 @@ func TestPushModeUpdateAndValidation(t *testing.T) {
 	got = call(t, h.api.pushGet, a.UserID, map[string]any{})
 	if m := asMap(asArr(got["list"])[0])["notifyMode"]; m != "above_line_or_vip" {
 		t.Errorf("re-registering reset notifyMode to %v", m)
+	}
+	if m := asMap(asArr(got["list"])[0])["showMessage"]; m != true {
+		t.Errorf("re-registering reset showMessage to %v", m)
 	}
 }
 

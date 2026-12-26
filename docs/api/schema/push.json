@@ -49,6 +49,9 @@
                 "notifyMode": {
                   "type": "string"
                 },
+                "showMessage": {
+                  "type": "boolean"
+                },
                 "createdAt": {
                   "type": "string"
                 },
@@ -131,6 +134,9 @@
                     "vip",
                     "above_line_or_vip"
                   ]
+                },
+                "showMessage": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -155,6 +161,9 @@
                     "vip",
                     "above_line_or_vip"
                   ]
+                },
+                "showMessage": {
+                  "type": "boolean"
                 }
               },
               "additionalProperties": false
