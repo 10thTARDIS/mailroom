@@ -94,6 +94,19 @@ export function ownText(body: string, rich: boolean, signatures: readonly string
   return text.slice(0, Math.min(text.length, ...ends.filter((e) => e >= 0))).trimEnd();
 }
 
+/** The draft's HTML again. The app reads and writes no markup through the page's own
+ * elements (a test holds it to that), so this goes by the serializer, whose output is
+ * XHTML: a namespace on each outermost element, and `<br />`. In that output `<` and `>`
+ * stand only around tags, so neither change can touch the person's text. */
+function htmlOf(body: HTMLElement): string {
+  const xml = new XMLSerializer();
+  return [...body.childNodes]
+    .map((n) => xml.serializeToString(n))
+    .join("")
+    .replace(/<([a-z0-9]+) xmlns="http:\/\/www\.w3\.org\/1999\/xhtml"/g, "<$1")
+    .replace(/ ?\/>/g, ">");
+}
+
 /** The draft with one change made. */
 export function withCorrection(body: string, rich: boolean, c: Correction): string {
   const doc = rich ? parse(body) : null;
@@ -110,7 +123,7 @@ export function withCorrection(body: string, rich: boolean, c: Correction): stri
     p.write(p.text.slice(0, from) + (left ?? "") + p.text.slice(Math.min(p.text.length, end - p.at)));
     left = null;
   }
-  return doc ? doc.body.innerHTML : lines.join("\n");
+  return doc ? htmlOf(doc.body) : lines.join("\n");
 }
 
 const TOKEN = /\n|[^\S\n]+|[\p{L}\p{N}\p{M}'’]+|\S/gu;
