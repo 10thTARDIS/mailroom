@@ -3021,7 +3021,7 @@ components:
         urn:mailroom:push WebPushSubscription (ADR-016). The endpoint and keys
         (p256dh, auth) are write-only — accepted by /set, never returned by /get.
         This object is NOT a change-logged type, so its /set emits no oldState/
-        newState. notifyMode is the one updatable property; it replaced
+        newState. notifyMode and showMessage are updatable; notifyMode replaced
         importantOnly, which nothing ever read and which is no longer returned.
       properties:
         id: { type: string }
@@ -3030,6 +3030,9 @@ components:
           type: string
           enum: [all, above_line, vip, above_line_or_vip]
           description: Which new mail this device is told about. Default all.
+        showMessage:
+          type: boolean
+          description: Whether its notifications name the sender and the subject (#365). Default false.
         createdAt: { type: string, description: UTCDate. }
         expiredAt: { type: [string, "null"], description: UTCDate or null. }
 

@@ -5117,6 +5117,11 @@ ALTER TABLE app.push_subscriptions
   ADD COLUMN session_id app.ulid REFERENCES app.sessions(id) ON DELETE SET NULL;
 CREATE INDEX push_subscriptions_user_session ON app.push_subscriptions (user_id, session_id);
 
+-- Notifications for each message (#365, ADR-073, migration 00132): this device's new-mail
+-- notifications name the sender and the subject. Off until someone turns it on.
+ALTER TABLE app.push_subscriptions
+  ADD COLUMN show_message boolean NOT NULL DEFAULT false;
+
 -- What the sweep may delete: a row revoked more than 7 days ago, or a live row
 -- unseen for more than 45 days (past the provider's 30-day limit, with margin).
 -- The SELECT policy is the one that makes the DELETE work at all.

@@ -38,8 +38,8 @@ var pushEndpointPolicy = egress.Policy{}
 // the non-sensitive registration metadata a settings UI needs.
 
 // pushObject renders a stored subscription for WebPushSubscription/get. It
-// deliberately surfaces only {id, deviceName, notifyMode, createdAt,
-// expiredAt}: never the endpoint, never the keys.
+// deliberately surfaces only {id, deviceName, notifyMode, showMessage,
+// createdAt, expiredAt}: never the endpoint, never the keys.
 //
 // notifyMode (#59) is the device's push mode — "all" | "above_line" | "vip" |
 // "above_line_or_vip" — and REPLACES importantOnly, which defaulted to true
@@ -49,11 +49,12 @@ var pushEndpointPolicy = egress.Policy{}
 // default without anyone having chosen it.
 func pushObject(ps store.PushSubscription, props map[string]bool) map[string]any {
 	full := map[string]any{
-		"id":         ps.ID.String(),
-		"deviceName": ps.DeviceName,
-		"notifyMode": ps.NotifyMode,
-		"createdAt":  jmapDate(ps.CreatedAt),
-		"expiredAt":  jmapDatePtr(ps.ExpiredAt),
+		"id":          ps.ID.String(),
+		"deviceName":  ps.DeviceName,
+		"notifyMode":  ps.NotifyMode,
+		"showMessage": ps.ShowMessage,
+		"createdAt":   jmapDate(ps.CreatedAt),
+		"expiredAt":   jmapDatePtr(ps.ExpiredAt),
 	}
 	if props == nil {
 		return full
@@ -180,6 +181,9 @@ type pushCreate struct {
 	} `json:"keys"`
 	DeviceName string  `json:"deviceName"`
 	NotifyMode *string `json:"notifyMode"`
+	// ShowMessage: notifications name the sender and subject (#365, ADR-073).
+	// Absent keeps a re-registered device's choice; a new one is off.
+	ShowMessage *bool `json:"showMessage"`
 }
 
 func (a *API) pushSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
@@ -215,7 +219,8 @@ func (a *API) pushSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMes
 			res.Created[cid] = obj
 		}
 
-		// notifyMode is the one mutable property (#59): the device's push mode,
+		// notifyMode (#59) and showMessage (#365) are the mutable properties: what
+		// the device is told about and whether it names the sender and subject,
 		// changed from Settings › Notifications. Everything else about a
 		// registration is re-sent by re-subscribing (a create/upsert).
 		for id, raw := range args.Update {
@@ -288,11 +293,12 @@ func createPushSubscription(ctx context.Context, tx *store.UserTx, raw json.RawM
 		return nil, invalidPushMode()
 	}
 	in := store.PushSubscriptionInput{
-		Endpoint:   c.Endpoint,
-		KeysP256dh: c.Keys.P256dh,
-		KeysAuth:   c.Keys.Auth,
-		DeviceName: c.DeviceName,
-		NotifyMode: c.NotifyMode,
+		Endpoint:    c.Endpoint,
+		KeysP256dh:  c.Keys.P256dh,
+		KeysAuth:    c.Keys.Auth,
+		DeviceName:  c.DeviceName,
+		NotifyMode:  c.NotifyMode,
+		ShowMessage: c.ShowMessage,
 	}
 	// The browser session registering this subscription, so signing that device
 	// out deletes it (ADR-048 section 6). Dev-auth has no session: nil.
@@ -313,7 +319,8 @@ func invalidPushMode() *SetError {
 		Properties:  []string{"notifyMode"}}
 }
 
-// updatePushSubscription applies one /set update. Only notifyMode may change;
+// updatePushSubscription applies one /set update. Only notifyMode and showMessage
+// may change;
 // any other key is refused by name rather than ignored, so a client that
 // believes it renamed a device is told it did not.
 func updatePushSubscription(ctx context.Context, tx *store.UserTx, id string, raw json.RawMessage) *SetError {
@@ -326,10 +333,19 @@ func updatePushSubscription(ctx context.Context, tx *store.UserTx, id string, ra
 		return &SetError{Type: setInvalidPatch, Description: err.Error()}
 	}
 	var mode *string
+	var show *bool
 	for key, val := range patch {
+		if key == "showMessage" {
+			// A pointer, so that null is told apart from false and refused.
+			if err := json.Unmarshal(val, &show); err != nil || show == nil {
+				return &SetError{Type: setInvalidProps,
+					Description: "showMessage must be true or false", Properties: []string{"showMessage"}}
+			}
+			continue
+		}
 		if key != "notifyMode" {
 			return &SetError{Type: setInvalidProps,
-				Description: "only notifyMode can be updated on a push subscription", Properties: []string{key}}
+				Description: "only notifyMode and showMessage can be updated on a push subscription", Properties: []string{key}}
 		}
 		var m string
 		if err := json.Unmarshal(val, &m); err != nil || !store.ValidPushMode(m) {
@@ -337,10 +353,14 @@ func updatePushSubscription(ctx context.Context, tx *store.UserTx, id string, ra
 		}
 		mode = &m
 	}
-	if mode == nil {
-		return nil // an empty patch is a successful no-op
+	// Both values are checked by now, so a refusal never leaves half a patch behind.
+	found := true // an empty patch is a successful no-op
+	if mode != nil {
+		found, err = tx.SetPushSubscriptionMode(ctx, pid, *mode)
 	}
-	found, err := tx.SetPushSubscriptionMode(ctx, pid, *mode)
+	if err == nil && found && show != nil {
+		found, err = tx.SetPushSubscriptionShowMessage(ctx, pid, *show)
+	}
 	if err != nil {
 		if errors.Is(err, store.ErrPushModeInvalid) {
 			return invalidPushMode()

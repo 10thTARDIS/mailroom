@@ -70,27 +70,59 @@ func NeedsBreakdown(modes []Mode, quietNow bool) bool {
 	return false
 }
 
+// Category is which part of a batch a device is told about.
+type Category string
+
+// The categories. None is "say nothing"; the others are the modes' own words,
+// because outside quiet hours a device's category is its mode.
+const (
+	None           Category = ""
+	All            Category = Category(ModeAll)
+	AboveLine      Category = Category(ModeAboveLine)
+	VIP            Category = Category(ModeVIP)
+	AboveLineOrVIP Category = Category(ModeAboveLineOrVIP)
+)
+
+// Of is how many messages of the batch are in category k.
+func (c Counts) Of(k Category) int {
+	switch k {
+	case None:
+		return 0
+	case AboveLine:
+		return c.AboveLine
+	case VIP:
+		return c.VIP
+	case AboveLineOrVIP:
+		return c.AboveLineOrVIP
+	default:
+		return c.All
+	}
+}
+
 // Decide returns how many new messages a device in mode m is told about, given
 // the batch's counts and whether quiet hours are active right now. Zero means
 // send nothing. An unknown mode is treated as every message: the column's
 // CHECK makes it unreachable, and failing open to today's behavior is the
 // one choice that cannot lose a notification someone relied on.
 func Decide(m Mode, c Counts, quietNow, allowVIPWhenQuiet bool) int {
+	return c.Of(Choose(m, quietNow, allowVIPWhenQuiet))
+}
+
+// Choose returns which part of a batch a device in mode m is told about, by the
+// rules in the package comment. Decide counts it; a device that names each message
+// (#365) lists it. One function, so the two cannot disagree.
+func Choose(m Mode, quietNow, allowVIPWhenQuiet bool) Category {
 	if quietNow {
 		if allowVIPWhenQuiet {
-			return c.VIP
+			return VIP
 		}
-		return 0
+		return None
 	}
 	switch m {
-	case ModeAboveLine:
-		return c.AboveLine
-	case ModeVIP:
-		return c.VIP
-	case ModeAboveLineOrVIP:
-		return c.AboveLineOrVIP
+	case ModeAboveLine, ModeVIP, ModeAboveLineOrVIP:
+		return Category(m)
 	default:
-		return c.All
+		return All
 	}
 }
 

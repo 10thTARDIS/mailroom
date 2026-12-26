@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JmapClient } from "@mailroom/client-core/jmap";
-import { disablePush, enablePush, setDeviceMode } from "./push";
+import { closeShownNotifications, disablePush, enablePush, readDeviceMode, setDeviceMode, setDeviceShowMessage } from "./push";
 
 type Create = Record<string, Record<string, unknown>>;
 
@@ -76,5 +76,57 @@ describe("device push mode across re-subscribe (#747)", () => {
     const { client, calls } = fakeClient();
     await enablePush(client);
     expect((calls[0]?.create as Create).web).not.toHaveProperty("notifyMode");
+  });
+});
+
+describe("showing who wrote and the subject (#365)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    installBrowser();
+  });
+
+  it("is not sent until chosen, and survives off and on", async () => {
+    const { client, calls } = fakeClient();
+    await enablePush(client);
+    expect((calls[0]?.create as Create).web).not.toHaveProperty("showMessage");
+
+    const id = localStorage.getItem("mailroom.push.subscriptionId") as string;
+    expect(await setDeviceShowMessage(client, id, true)).toBe(true);
+    await disablePush(client);
+    await enablePush(client);
+    expect((calls.filter((c) => c.create).at(-1)?.create as Create).web?.showMessage).toBe(true);
+
+    const again = localStorage.getItem("mailroom.push.subscriptionId") as string;
+    await setDeviceShowMessage(client, again, false);
+    await disablePush(client);
+    await enablePush(client);
+    expect((calls.filter((c) => c.create).at(-1)?.create as Create).web).not.toHaveProperty("showMessage");
+  });
+
+  it("is remembered only when the server accepted it", async () => {
+    const { client } = fakeClient();
+    client.webPushSubscriptionSet = vi.fn(async () => ({ notUpdated: { s: { type: "invalidProperties" } } })) as never;
+    expect(await setDeviceShowMessage(client, "s", true)).toBe(false);
+    expect(localStorage.getItem("mailroom.push.showMessage")).toBeNull();
+  });
+
+  it("reads null from a server that does not have the choice", async () => {
+    localStorage.setItem("mailroom.push.subscriptionId", "s");
+    const { client } = fakeClient();
+    const row = { id: "s", notifyMode: "all" };
+    client.webPushSubscriptionGet = vi.fn(async () => ({ list: [row] })) as never;
+    expect(await readDeviceMode(client)).toEqual({ id: "s", mode: "all", showMessage: null });
+    client.webPushSubscriptionGet = vi.fn(async () => ({ list: [{ ...row, showMessage: true }] })) as never;
+    expect(await readDeviceMode(client)).toEqual({ id: "s", mode: "all", showMessage: true });
+  });
+
+  it("takes shown notifications off the screen, and never throws", async () => {
+    const closed: number[] = [];
+    const registration = { getNotifications: async () => [1, 2].map((n) => ({ close: () => closed.push(n) })) };
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { getRegistration: async () => registration } });
+    await closeShownNotifications();
+    expect(closed).toEqual([1, 2]);
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { getRegistration: async () => Promise.reject(new Error("no")) } });
+    await closeShownNotifications();
   });
 });
