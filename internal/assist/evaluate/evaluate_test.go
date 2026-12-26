@@ -203,7 +203,7 @@ func TestCorpusIsFixed(t *testing.T) {
 	if got := fmt.Sprintf("%x", sha256.Sum256(b))[:12]; got != Digest() {
 		t.Errorf("digest %s, want %s", Digest(), got)
 	}
-	const want = "475074441ec5"
+	const want = "dfe3290ffb35"
 	if Digest() != want {
 		t.Errorf("the corpus changed: %s, was %s", Digest(), want)
 	}

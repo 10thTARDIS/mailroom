@@ -300,7 +300,7 @@ func certain(prop, val string) bool {
 }
 
 var (
-	everyUnit = regexp.MustCompile(`(?:px|pt|pc|cm|mm|in|em|rem|ex|ch|%|vw|vh|vmin|vmax)$`)
+	everyUnit = regexp.MustCompile(`[0-9](?:px|pt|pc|cm|mm|in|em|rem|ex|ch|%|vw|vh|vmin|vmax)$`)
 	overflows = map[string]bool{"visible": true, "hidden": true, "clip": true, "scroll": true, "auto": true}
 )
 

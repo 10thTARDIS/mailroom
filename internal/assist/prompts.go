@@ -50,7 +50,7 @@ func SummaryPrompt(m Material, language string) Prompt {
 		System: aboutMail + `Summarize the conversation in ` + language + ` for its reader, who has not read it.
 Write one to six lines and nothing else. Each line is one short sentence that starts with "- " and ends with the number of the message it comes from in brackets, like this:
 - The delivery moves to the afternoon. [2]
-Say what was decided, what is asked of whom, and until when. When a later message changes something, give only what holds now.
+Say what was decided, what is asked of whom, and until when. Do not retell who wrote what. When a later message changes something, give only what holds now.
 Use only what the messages say. Copy names, dates, times and amounts exactly. Do not count, calculate or guess. Keep every "not".`,
 		User:      m.Text,
 		MaxTokens: 700,
@@ -121,9 +121,9 @@ const maxTodos = 8
 // DatesPrompt asks for the tasks and dates.
 func DatesPrompt(m Material) Prompt {
 	return Prompt{
-		System: aboutMail + `Find what the reader of this email has to do, and the appointments and deadlines in it. Leave out advertising, offers and what is already done.
+		System: aboutMail + `Find two things in this email: every appointment or event that is going to happen on a stated day, and everything the reader is asked to do, with its deadline when it has one. Leave out advertising, offers and what is already done or no longer holds.
 Answer with a JSON array and nothing else. Each element is {"message": <number of the message>, "quote": "<words copied from it>"}.
-A quote is one sentence or part of one, at most 200 characters, copied exactly, letter by letter, in its own language. When it has a deadline or a date, the quote contains it. Do not shorten, correct or translate it.
+Make one element for each appointment and one for each request, also when they are in the same message. A quote is one sentence or part of one, never two sentences, at most 200 characters, copied exactly, letter by letter, in its own language. When it has a deadline or a date, the quote contains it. Do not shorten, correct or translate it.
 When a later message changes a date, give only the new one. When there is nothing, answer [].`,
 		User:      m.Text,
 		MaxTokens: 900,
