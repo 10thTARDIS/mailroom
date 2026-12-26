@@ -63,6 +63,12 @@ describe("making one", () => {
   it("keeps what the text says as text", () => {
     expect(makeAll("<p>a tag</p>", true, "a <b>tag</b>")).toBe("<p>a &lt;b&gt;tag&lt;/b&gt;</p>");
   });
+  it("writes the draft back as it was, whatever is in it", () => {
+    const html =
+      '<p>It are &lt;p xmlns="http://www.w3.org/1999/xhtml"/&gt; &amp; a /&gt; b<br>next</p><p><br></p><p title="a &quot;b&quot; / &lt;c&gt;" style="color: red">x</p><table><tbody><tr><td></td></tr></tbody></table>';
+    const own = ownText(html, true, []);
+    expect(makeAll(html, true, own.replace("are", "is"))).toBe(html.replace("are", "is"));
+  });
   it("works in plain text, around the quote", () => {
     for (const last of [false, true])
       expect(makeAll("It are fine.\n> It are quoted.\n\nThey was here.", false, "It is fine.\n\nThey were here.", last)).toBe("It is fine.\n> It are quoted.\n\nThey were here.");
