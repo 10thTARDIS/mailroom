@@ -12,6 +12,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
+- **A contact's phone number with a long run of spaces no longer makes the page slow.**
+- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
 - **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
 
 ## [2.3.0-beta.1] — 2026-12-25
