@@ -5625,7 +5625,11 @@ async function webhookSurfaces(page, cdp) {
       await axeAA(page, "settings-webhooks", theme.name);
       if (SHOTS) {
         for (const phone of [false, true]) {
-          if (phone) await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+          if (phone) {
+            await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+            await openDetail(); // a change to a phone loads the page again
+            await says("its last requests are listed on a phone", "A message is moved, labeled or marked (");
+          }
           await page.evaluate(() => [...document.querySelectorAll(".apikey-detail h4")].find((h) => h.textContent === "Webhooks").scrollIntoView({ block: "start" }));
           await sleep(300);
           await page.screenshot({ path: "/tmp/shots/" + (phone ? "phone-" : "desktop-") + theme.name + "-webhooks.png" });

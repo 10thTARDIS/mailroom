@@ -442,11 +442,11 @@ func TestSendIsNotFooledByANameThatChanges(t *testing.T) {
 
 // Listing a host opens its web ports, or the one port listed, and no other service there.
 func TestListingAHostOpensOnePort(t *testing.T) {
-	s := NewSender([]string{"Automation.", "tool:5678", "10.0.0.5", "10.0.0.6:81", "fd00::5", "[fd00::6]:82"})
+	s := NewSender([]string{"Automation.", "tool:5678", "10.0.0.5", "10.0.0.1:81", "fd00::5", "[fd00::6]:82"})
 	for addr, want := range map[string]bool{
 		"http://automation/": true, "http://AUTOMATION.:80/": true, "http://automation:6379/": false,
 		"http://tool:5678/x": true, "http://tool/": false, "http://tool:5679/": false,
-		"http://10.0.0.5/": true, "https://10.0.0.5/": true, "https://10.0.0.5:5432/": false, "http://10.0.0.6:81/": true, "http://10.0.0.6/": false,
+		"http://10.0.0.5/": true, "https://10.0.0.5/": true, "https://10.0.0.5:5432/": false, "http://10.0.0.1:81/": true, "http://10.0.0.1/": false,
 		"http://[fd00::5]/": true, "http://[fd00::6]:82/": true, "http://[fd00::6]/": false,
 	} {
 		if _, err := s.CheckAddress(addr); (err == nil) != want {
