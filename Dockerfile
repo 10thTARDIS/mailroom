@@ -160,6 +160,30 @@ RUN CGO_ENABLED=1 go build -tags "tantivy ${MAILROOM_EXTRA_TAGS}" \
       -ldflags="-s -w -X main.version=${MAILROOM_VERSION}" -o /out/mailroom-crypto ./cmd/mailroom-crypto \
  && CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/mailroom-census ./cmd/mailroom-census
 
+# The relay for notifications on the iPhone (ADR-075): an image of its own, for whoever
+# publishes the app. Nobody who runs a Mailroom server needs it, so it is not in the
+# server's image:  docker build --target relay -t mailroom-relay .
+FROM builder-base AS relay-builder
+ARG MAILROOM_VERSION=0.0.0-dev
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY third_party/ ./third_party/
+RUN go mod download
+COPY internal/ ./internal/
+COPY cmd/mailroom-relay/ ./cmd/mailroom-relay/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${MAILROOM_VERSION}" -o /out/mailroom-relay ./cmd/mailroom-relay \
+ && mkdir -p /out/data
+
+FROM scratch AS relay
+COPY --from=relay-builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=relay-builder /out/mailroom-relay /mailroom-relay
+COPY --from=relay-builder --chown=65532:65532 --chmod=700 /out/data /var/lib/mailroom-relay
+USER 65532:65532
+VOLUME /var/lib/mailroom-relay
+EXPOSE 8090
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD ["/mailroom-relay", "-healthcheck"]
+ENTRYPOINT ["/mailroom-relay"]
+
 # The model for search by meaning (ADR-067), 31 MB. Fetched at a pinned revision and
 # checked against the sums the server checks again when it loads it. It has a stage of
 # its own so that a change of the source doesn't fetch it again.
