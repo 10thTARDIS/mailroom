@@ -1418,6 +1418,25 @@ const SURFACES = [
       await waitForSelectorD(page, ".settings-page #setting-body-reading", { timeout: 30000 });
     },
   },
+  // AI help (ADR-068). a11y-e2e.sh sets up two language models that are never asked:
+  // the page, and the question before an outside company may be sent mail.
+  {
+    name: "settings-ai-help",
+    async open(page) {
+      await load(page, "#/settings/ai-help");
+      await waitForSelectorD(page, ".settings-page .ai-help-state", { timeout: 30000 });
+    },
+  },
+  {
+    name: "settings-ai-help-question",
+    async open(page) {
+      await load(page, "#/settings/ai-help");
+      await waitForSelectorD(page, ".settings-page .ai-help-state", { timeout: 30000 });
+      await page.focus(".ai-help-models > li:nth-of-type(2) button");
+      await page.keyboard.press("Enter");
+      await waitForSelectorD(page, '.ai-help [role="dialog"]', { timeout: 30000 });
+    },
+  },
   {
     // YOUR OWN SHORTCUTS (#369), with a refusal showing. Then the point of the page:
     // a new key for Archive is the key the sheet prints, and Reset undoes it.
