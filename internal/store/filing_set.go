@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package store
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/oklog/ulid/v2"
+
+	"mailroom/internal/filingeval"
+)
+
+// FilingSet reads every label of an area's own on the user's mail, for the reports that
+// measure filing (internal/filingeval). Read-only. filingeval.NewSet keeps the user's
+// and counts the rest, so the rule "only the user teaches" is in one place.
+//
+// The same mail as learned placement's evidence (ADR-032 section 1): nothing in Trash,
+// no drafts. "Arrived" is when Mailroom got the message, as in placement-measure.
+func (tx *UserTx) FilingSet(ctx context.Context) (filingeval.Set, map[ulid.ULID]string, error) {
+	fail := func(err error) (filingeval.Set, map[ulid.ULID]string, error) {
+		return filingeval.Set{}, nil, fmt.Errorf("store: filing set: %w", err)
+	}
+	names, _, _, err := tx.measureAreas(ctx)
+	if err != nil {
+		return fail(err)
+	}
+	rows, err := tx.tx.Query(ctx, `
+		SELECT m.id, COALESCE(m.thread_id, ''), COALESCE(lower(btrim(m.from_address::text)), ''),
+		       a.id, ml.applied_by, ml.created_at, m.created_at
+		  FROM app.message_labels ml
+		  JOIN app.areas a ON a.user_id = ml.user_id AND a.label_id = ml.label_id
+		  JOIN app.messages m ON m.user_id = ml.user_id AND m.id = ml.message_id
+		 WHERE ml.user_id = $1 AND m.trashed_at IS NULL AND NOT m.is_draft`, tx.userID.String())
+	if err != nil {
+		return fail(err)
+	}
+	defer rows.Close()
+	var raw []filingeval.Filing
+	for rows.Next() {
+		var f filingeval.Filing
+		var message, thread, area string
+		var at, arrived time.Time
+		if err := rows.Scan(&message, &thread, &f.Sender, &area, &f.By, &at, &arrived); err != nil {
+			return fail(err)
+		}
+		for _, id := range []struct {
+			to   *ulid.ULID
+			from string
+		}{{&f.Message, message}, {&f.Thread, thread}, {&f.Area, area}} {
+			if id.from = strings.TrimSpace(id.from); id.from == "" {
+				continue
+			}
+			if *id.to, err = ulid.Parse(id.from); err != nil {
+				return fail(err)
+			}
+		}
+		f.At, f.Arrived = at, arrived
+		raw = append(raw, f)
+	}
+	if err := rows.Err(); err != nil {
+		return fail(err)
+	}
+	return filingeval.NewSet(raw), names, nil
+}

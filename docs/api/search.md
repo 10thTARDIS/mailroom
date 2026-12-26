@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:search
 stability: stable
-revision: 2
+revision: 3
 ---
 # Search (`urn:mailroom:search`)
 
@@ -19,6 +19,7 @@ is the standard RFC 8621 method.
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.4.0 | The operator `about` (search by meaning) and `foundByMeaning` on `Email/query`. |
+| 3 | 2.5.0 | `searchBehind` on `Email/query`. |
 
 ## Capability object
 
@@ -42,7 +43,7 @@ is the standard RFC 8621 method.
     "newer_than", "older_than", "larger", "smaller"],
   "maxSnippetsPerRequest": 100, "defaultSearchLimit": 500, "maxSearchLimit": 5000,
   "typoTolerance": true, "prefixSearch": true, "phraseSearch": true, "relevanceSort": true,
-  "revision": 2, "stability": "stable"
+  "revision": 3, "stability": "stable"
 }
 ```
 
@@ -78,6 +79,15 @@ Present (as the hit limit used) only when the index answered with as many hits a
 it returns, so the matches it handed on may be incomplete: `total` and `ids` then
 count only those. A client shows "at least" or "first N" rather than presenting
 the number as every match.
+
+### Email/query: `searchBehind` result property
+
+Present, and `true`, when the search index had not yet taken in every change that
+`queryState` counts. The index follows changes to mail by a few seconds, so the newest
+messages can be missing from `ids` and `total`. Nothing announces the moment it has
+caught up: a client that keeps a search on screen sends the same query again a little
+later, waiting longer each time it is still behind. Absent when the filter did not need
+the index.
 
 ### The operator `about`: search by meaning
 

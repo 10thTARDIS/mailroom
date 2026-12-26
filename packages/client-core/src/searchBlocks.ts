@@ -27,6 +27,20 @@ export const BLOCK_WAIT_FACTOR = 10;
 /** The wait after a run that did not reach the server. */
 export const BLOCK_RETRY_MS = 30_000;
 
+/** The longest wait of a block or an open search that ran before the index had the
+ * newest mail. */
+export const BLOCK_BEHIND_MAX_MS = 5 * 60_000;
+
+/** How long to wait before asking an index again that was behind `times` times in a
+ * row. */
+export function behindWait(times: number): number {
+  return Math.min(BLOCK_BEHIND_MAX_MS, BLOCK_MIN_WAIT_MS * 2 ** (times - 1));
+}
+
+/** How a run went. "behind": the search index did not have the newest mail yet, so the
+ * block must run again although no more mail changes. */
+export type BlockRun = "done" | "behind" | "unreached";
+
 /** What a block's search answered. */
 export interface SearchBlock {
   /** The text it was run with. A block whose saved text has changed since shows
@@ -100,12 +114,12 @@ export interface WantedBlock {
 }
 
 /**
- * Runs the blocks on screen: one at a time, only when mail has changed since a block
- * last ran, and never sooner than its wait (ADR-069 section 4).
+ * Runs the blocks on screen: one at a time, only when mail has changed since the
+ * search index last answered it in full, and never sooner than its wait (ADR-069 section 4).
  */
 export class SearchBlockRunner {
   private wanted: readonly WantedBlock[] = [];
-  private readonly runs = new Map<Id, { query: string; mail: number; notBefore: number }>();
+  private readonly runs = new Map<Id, { query: string; mail: number; notBefore: number; behind: number }>();
   /** Counts the changes to mail. A block that ran at an earlier count is out of date. */
   private mail = 0;
   private running = false;
@@ -113,9 +127,8 @@ export class SearchBlockRunner {
 
   constructor(
     private readonly opts: {
-      /** Runs one search and stores what it answered. False when the server was not
-       * reached. */
-      run: (block: WantedBlock) => Promise<boolean>;
+      /** Runs one search and stores what it answered. */
+      run: (block: WantedBlock) => Promise<BlockRun>;
       /** What the Inbox itself is loading, or null. A block waits for it. */
       inbox: () => Promise<unknown> | null;
       setTimer: (fn: () => void, ms: number) => unknown;
@@ -170,12 +183,24 @@ export class SearchBlockRunner {
     if (!this.wanted.some((w) => w.id === block.id && w.query === block.query)) return;
     const mail = this.mail;
     const started = this.now();
-    const reached = await this.opts.run(block).catch(() => false);
+    const how = await this.opts.run(block).catch((): BlockRun => "unreached");
     const ended = this.now();
+    const last = this.runs.get(block.id);
+    // How many times in a row the index was behind. More mail does not start the count
+    // again: a busy mailbox must not keep asking an index that has stopped.
+    const behind = how === "behind" ? (last?.query === block.query ? last.behind : 0) + 1 : 0;
+    const wait = Math.max(BLOCK_MIN_WAIT_MS, BLOCK_WAIT_FACTOR * (ended - started));
     this.runs.set(block.id, {
       query: block.query,
-      mail: reached ? mail : -1,
-      notBefore: ended + (reached ? Math.max(BLOCK_MIN_WAIT_MS, BLOCK_WAIT_FACTOR * (ended - started)) : BLOCK_RETRY_MS),
+      mail: how === "done" ? mail : -1,
+      behind,
+      notBefore:
+        ended +
+        (how === "unreached"
+          ? BLOCK_RETRY_MS
+          : behind > 0
+            ? Math.max(wait, behindWait(behind))
+            : wait),
     });
   }
 }

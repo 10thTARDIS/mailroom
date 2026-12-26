@@ -64,8 +64,8 @@ import {
 import type { MailState, MailStore, SectionState, SyncErrorKind } from "./store";
 import type { ChangeType, JmapSession, SyncCursor } from "./session";
 import { CHANGE_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet, pushTypesFor } from "./session";
-import { BLOCK_WINDOW, SearchBlockRunner } from "./searchBlocks";
-import type { WantedBlock } from "./searchBlocks";
+import { BLOCK_WINDOW, SearchBlockRunner, behindWait } from "./searchBlocks";
+import type { BlockRun, WantedBlock } from "./searchBlocks";
 import type { OfflineMirror } from "./offlineMirror";
 import { aboutOf } from "./searchQuery";
 import type { QueryPlan, View } from "./views";
@@ -166,6 +166,7 @@ interface ViewAnswer {
   emails: Email[];
   total: number;
   searchCapped: number | null;
+  searchBehind: boolean;
   foundByMeaning: Id[];
   searchUnavailable: boolean;
   error: string | null;
@@ -216,6 +217,7 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
     emails: [],
     total: 0,
     searchCapped: null,
+    searchBehind: false,
     foundByMeaning: [],
     searchUnavailable: false,
     error: null,
@@ -238,6 +240,7 @@ function readView(view: View, results: readonly CallResult[]): ViewAnswer {
       // lower bound, and the list has to say so rather than print it as
       // the number of matches.
       if (typeof q.searchCapped === "number") out.searchCapped = Math.max(out.searchCapped ?? 0, q.searchCapped);
+      if (q.searchBehind) out.searchBehind = true;
       out.foundByMeaning.push(...(q.foundByMeaning ?? []));
       out.queryState ??= q.queryState;
     } else if (r.name === "Email/get") {
@@ -452,6 +455,9 @@ export class SyncEngine {
   private readonly clearTimer: (handle: unknown) => void;
   private readonly pushFactory: PushFactory | null;
   private timer: unknown = null;
+  /** Asks an open search again whose index was behind (#548), and how many times in a
+   * row it was. */
+  private behind: { key: string; times: number; timer: unknown } | null = null;
   private push: PushChannel | null = null;
   private pushOpen = false;
   private running = false;
@@ -651,6 +657,7 @@ export class SyncEngine {
   stop(): void {
     this.running = false;
     this.blocks.show([]);
+    this.stopLookingAgain();
     this.clearPoll();
     this.push?.close();
     this.push = null;
@@ -1002,6 +1009,7 @@ export class SyncEngine {
     this.desk = null;
     const st = this.store.getState();
     const key = viewKey(view);
+    this.stopLookingAgain();
     const plan = planFor(view, Object.values(st.mailboxes), st.labels);
     const sameView = st.list.key === key;
     const limit =
@@ -1088,6 +1096,8 @@ export class SyncEngine {
         queriedAt,
       );
       this.store.setSyncError(null);
+      if (answer.searchBehind) this.lookAgain(key);
+      else this.behind = null;
       await this.loadSnippets(plan, windowed, stale);
     } catch (err) {
       // Superseded: the newer load owns the list, and an abort is not an error.
@@ -1105,7 +1115,22 @@ export class SyncEngine {
         err instanceof Error ? err.message : String(err),
         SyncEngine.errorKind(err),
       );
+      if (this.behind?.key === key) this.lookAgain(key);
     }
+  }
+
+  /** The newest mail may be missing from the search on screen, and no change will
+   * announce it: ask again later, less and less often while that stays so. */
+  private lookAgain(key: string): void {
+    const times = (this.behind?.key === key ? this.behind.times : 0) + 1;
+    const timer = this.setTimer(() => {
+      if (this.desk === null && viewKey(this.view) === key) void this.refreshView();
+    }, behindWait(times));
+    this.behind = { key, times, timer };
+  }
+
+  private stopLookingAgain(): void {
+    if (this.behind) this.clearTimer(this.behind.timer);
   }
 
   /** Re-runs the current view's query, preserving the window the user has
@@ -1837,9 +1862,9 @@ export class SyncEngine {
     this.blocks.show(blocks);
   }
 
-  /** Runs one saved search the way typing it runs it. False when the server was not
-   * reached; then what the block shows stays. */
-  private async runBlock({ id, query }: WantedBlock): Promise<boolean> {
+  /** Runs one saved search the way typing it runs it. When the server was not
+   * reached, what the block shows stays. */
+  private async runBlock({ id, query }: WantedBlock): Promise<BlockRun> {
     const view: View = { kind: "search", query };
     const st = this.store.getState();
     const plan = planFor(view, Object.values(st.mailboxes), st.labels);
@@ -1849,7 +1874,7 @@ export class SyncEngine {
       results = await this.client.request(viewCalls(st.accountId, plan, BLOCK_WINDOW));
     } catch (err) {
       if (err instanceof JmapAuthError) this.handleFatal(err);
-      return false;
+      return "unreached";
     }
     const answer = readView(view, results);
     this.store.putEmails(answer.emails);
@@ -1862,7 +1887,7 @@ export class SyncEngine {
       searchUnavailable: answer.searchUnavailable,
       epoch,
     });
-    return true;
+    return answer.searchBehind ? "behind" : "done";
   }
 
   /**
