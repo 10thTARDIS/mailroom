@@ -83,6 +83,16 @@ func (a *API) SetSearch(svc *search.Service) {
 	}
 }
 
+// liveSearchCapability is searchCapability for this server: `about` is one of the
+// operators when search by meaning is on (ADR-067 §6), which is how a client knows.
+func (a *API) liveSearchCapability() map[string]any {
+	c := searchCapability()
+	if a.search.FindsByMeaning() {
+		c["operators"] = append(search.Operators(), search.AboutOperator)
+	}
+	return c
+}
+
 // searchCapability advertises the extension's shape to clients (Session resource).
 func searchCapability() map[string]any {
 	return map[string]any{

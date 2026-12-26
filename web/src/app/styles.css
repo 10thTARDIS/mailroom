@@ -395,6 +395,13 @@ body.is-splitting * {
   background: var(--bg-selected);
   font-weight: 600;
 }
+.search-sort-option[aria-disabled="true"] { color: var(--fg-muted); cursor: default; }
+.search-meaning-note {
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+}
 .search-sort-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* THE PHONE (#724): the box is too narrow to hang the form from, so the form

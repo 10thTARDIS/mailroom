@@ -23,6 +23,7 @@ const (
 	errAnchorNotFound         = "anchorNotFound"
 	errStateMismatch          = "stateMismatch"
 	errServerFail             = "serverFail"
+	errServerUnavailable      = "serverUnavailable"
 	errRequestTooLarge        = "requestTooLarge"
 	// errUnsupportedSort is RFC 8620 §5.5's refusal of a sort the method does
 	// not implement (EmailSubmission/query has one fixed order, #653).

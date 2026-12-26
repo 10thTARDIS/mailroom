@@ -21,7 +21,7 @@ const contactAutocomplete = vi.fn(async (_text: string): Promise<Contact[]> => [
 vi.mock("../state", () => ({
   useApp: () => ({
     actions: { saveSavedSearch: async () => true },
-    client: { contactAutocomplete },
+    client: { contactAutocomplete, findsByMeaning: () => false },
     pushToast: () => 1,
   }),
   useMailState: () => useSyncExternalStore(store.subscribe, store.getState),

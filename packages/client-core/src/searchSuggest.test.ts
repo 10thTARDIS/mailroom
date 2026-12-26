@@ -229,3 +229,13 @@ describe("suggestSearch: bounds", () => {
     expect(() => suggestSearch('label:"', SRC)).not.toThrow();
   });
 });
+
+describe("about: (ADR-067)", () => {
+  it("is suggested only where the server searches by meaning", () => {
+    const labels = (byMeaning?: boolean): string[] =>
+      suggestSearch("ab", { ...SRC, ...(byMeaning === undefined ? {} : { byMeaning }) }).map((x) => x.label);
+    expect(labels()).toEqual([]);
+    expect(labels(false)).toEqual([]);
+    expect(labels(true)).toEqual(["about:"]);
+  });
+});

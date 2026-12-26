@@ -172,3 +172,36 @@ describe("loadView under live search", () => {
     expect(h.store.getState().list.searchCapped).toBeNull();
   });
 });
+
+describe("a search by meaning (ADR-067)", () => {
+  const ABOUT: View = { kind: "search", query: 'about:"money I lent"' };
+
+  it("keeps the server's order, and which messages were found by meaning", async () => {
+    const h = harness();
+    h.emails["old"] = email("old", "2020-01-01T00:00:00Z");
+    h.emails["new"] = email("new", "2026-01-01T00:00:00Z");
+    const load = h.engine.loadView(ABOUT);
+    expect(h.pending[0]!.calls[0]!.args).toMatchObject({ sort: [{ property: "relevance" }], filter: { query: ABOUT.query } });
+    h.pending[0]!.answer(["old", "new"], { foundByMeaning: ["old"] });
+    await load;
+    expect(h.store.getState().list.ids).toEqual(["old", "new"]);
+    expect(h.store.getState().list.foundByMeaning).toEqual(["old"]);
+
+    // The next search has none.
+    const next = h.engine.loadView(INVOICE);
+    h.pending[1]!.answer(["new"]);
+    await next;
+    expect(h.store.getState().list.foundByMeaning).toEqual([]);
+  });
+
+  it("shows the server's reason when it is off, not that there is no search", async () => {
+    const h = harness();
+    const refuse = { type: "unsupportedFilter", message: "about: needs search by meaning, which is off on this server" };
+    (h.engine as unknown as { client: { request: unknown } }).client.request = async (calls: Call[]) =>
+      calls.map((c) => ({ id: c.id, name: c.name, error: refuse }));
+    await h.engine.loadView(ABOUT);
+    expect(h.store.getState().list).toMatchObject({ searchUnavailable: false, error: refuse.message });
+    await h.engine.loadView(INVOICE);
+    expect(h.store.getState().list.searchUnavailable).toBe(true);
+  });
+});

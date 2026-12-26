@@ -3,7 +3,7 @@
 
 How to find mail across all your accounts, using plain words or operators.
 
-**On this page:** [Search basics](#search-basics) · [Operators](#operators) · [OR and brackets](#or-and-brackets) · [Search options](#search-options) · [Saved searches](#saved-searches)
+**On this page:** [Search basics](#search-basics) · [Operators](#operators) · [Search by meaning](#search-by-meaning) · [OR and brackets](#or-and-brackets) · [Search options](#search-options) · [Saved searches](#saved-searches)
 
 ## Search basics
 
@@ -59,6 +59,23 @@ Words inside Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and OpenDocum
 - Never searched: held or risky files, files with macros, and encrypted mail. A password-protected file, an older binary `.doc`, `.xls` or `.ppt`, a file that is damaged, and one with an enormous amount of text are skipped too, and counted on the Settings line as "could not be searched".
 - A file you release from the held list is read shortly afterwards and becomes searchable. If a file is held again (a later scan flags it, or you take the release back), its words stop being searchable at once.
 - Sheets that are hidden in a spreadsheet are searched too. Only text is read: formulas, comments, headers and footers, speaker notes and pictures are not.
+
+## Search by meaning
+
+When you remember what a message was about but not its words, search by meaning. It is there only if the person who runs your server has turned it on.
+
+1. Search for what you remember, such as `money I lent to family`.
+2. Choose **By meaning** above the results.
+
+The search box then shows `about:"money I lent to family"`. You can type that yourself too, and add other operators: `about:"summer plans" from:alice after:2025-01-01`.
+
+- Messages with all your words come first, then the closest in meaning, marked **By meaning**.
+- There is always a closest message. If you have no mail about something, you still get results, and they are about something else.
+- It understands English.
+- It finds up to 100 messages by meaning, and it doesn't look inside attachments.
+- It can't be combined with `OR` or brackets, or left out with `-`.
+
+Choose **Newest first** or **Best match** to go back to searching for the words.
 
 ## OR and brackets
 

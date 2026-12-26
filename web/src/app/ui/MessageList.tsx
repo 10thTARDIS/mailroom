@@ -183,6 +183,7 @@ export function MessageList(props: Props): JSX.Element {
   const state = useMailState();
   const { ids, selected, cursor, openId, inTrash, inJunk, inSnoozed, onDragIds, header } = props;
   const list = state.list;
+  const foundByMeaning = useMemo(() => new Set(list.foundByMeaning), [list.foundByMeaning]);
 
   const rows = useMemo(
     () => ids.map((id) => effectiveEmail(state, id)).filter((e): e is NonNullable<typeof e> => !!e),
@@ -500,6 +501,11 @@ export function MessageList(props: Props): JSX.Element {
                 </span>
                 <span className="subject">
                   {e.isDraft ? <span className="tag tag-draft">{t("list.draft")}</span> : null}
+                  {foundByMeaning.has(e.id) ? (
+                    <span className="tag tag-meaning" title={t("search.byMeaningTitle")}>
+                      {t("search.byMeaning")}
+                    </span>
+                  ) : null}
                   {snippet?.subject ? renderSnippet(snippet.subject) : subject}
                 </span>
                 <span className="preview">

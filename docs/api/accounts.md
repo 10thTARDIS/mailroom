@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:accounts
 stability: stable
-revision: 2
+revision: 3
 ---
 # Mail accounts (`urn:mailroom:accounts`)
 
@@ -21,6 +21,7 @@ or logged.
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.2.0 | `Account.learnAsJunkMailboxId`, `learnAsNotJunkMailboxId`, `junkFeedbackEnabled` and `learnFolderSuggestions`: junk feedback through learning folders. |
+| 3 | 2.4.0 | `searchByMeaning` in `Account/getHealth`. |
 
 ## Capability object
 
@@ -261,6 +262,7 @@ only the caller's own accounts.
 | `accountId` | String | The caller's account id. |
 | `list` | AccountHealth[] | One entry per mail account (see Objects). |
 | `searchStalenessSeconds` | Number | Present only when the server has a search backend and could read it: how many seconds the person's search index is behind their mail changes (the age of the oldest un-indexed change). Per person, not per account. |
+| `searchByMeaning` | Object | Present only when search by meaning is on (see [search](search.md)): `ready` (Boolean; `false` while this person's mail is being prepared, when `about:` is refused), `prepared` (UnsignedInt; how many messages can be found by meaning, or while it is not ready, how many are done so far) and `messages` (UnsignedInt; how many the search index has). |
 | `attachmentScanner` | Object | Present only when an attachment scanner is configured; see below. |
 | `operatorNotices` | Object[] | **Administrators only**, and only when the server reports provider issues; absent otherwise. Providers refusing this server's OAuth client registration (an instance-wide condition only the operator can fix). Each: `provider`, `code` (the provider's or the server's error code, never provider prose), `since`, `lastSeenAt` (UTCDates) and `accounts` (how many accounts of every user hit it since the server started; an aggregate, never which users). |
 | `appClientChanges` | Object[] | **Administrators only**, and only when the server reports them; absent otherwise. First-party apps whose published document changed, for the operator to review. Each: `clientId`, `changedAt`, `oldName`, `newName`, `oldRedirectUris`, `newRedirectUris`. |

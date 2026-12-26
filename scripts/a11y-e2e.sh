@@ -1232,6 +1232,7 @@ APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -e MAILROOM_ACCOUNTS_FILE=/tmp/accounts.json \
   -e MAILROOM_SYNC_INTERVAL=2s \
   -e MAILROOM_LINK_WARN_SIGNALS=userinfo \
+  -e MAILROOM_SEARCH_BY_MEANING=1 \
   -e SSL_CERT_FILE=/tmp/dovecot.crt \
   -e MAILROOM_LOG_FORMAT=text \
   "$IMAGE")
