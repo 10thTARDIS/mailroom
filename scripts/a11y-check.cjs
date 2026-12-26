@@ -1418,8 +1418,65 @@ const SURFACES = [
       await waitForSelectorD(page, ".settings-page #setting-body-reading", { timeout: 30000 });
     },
   },
-  // AI help (ADR-068). a11y-e2e.sh sets up two language models that are never asked:
-  // the page, and the question before an outside company may be sent mail.
+  // AI help in use: a11y-e2e.sh runs a stand-in model with fixed answers. Each surface
+  // turns AI help on and off again, so every other one is linted without it.
+  {
+    name: "ai-help-summary",
+    async open(page) {
+      await aiHelp(page, true);
+      await load(page, "#/all?m=" + FIX.folded.openId);
+      await askFor(page, ".thread-body > .ask", "Summarize conversation", ".ask-points li");
+    },
+    after: (page) => aiHelp(page, false),
+  },
+  {
+    name: "ai-help-dates",
+    async open(page) {
+      await aiHelp(page, true);
+      await load(page, "#/all?m=" + FIX.folded.openId);
+      await askFor(page, ".message .ask", "Find dates", ".ask-answer .ask-day input");
+    },
+    after: (page) => aiHelp(page, false),
+  },
+  {
+    name: "ai-help-corrections",
+    async open(page) {
+      await aiHelp(page, true);
+      await openComposeWith(page, async () => {
+        await page.click("section.compose .editor-surface");
+        await page.keyboard.type("I think teh plan are good.");
+        await askFor(page, "section.compose .ask", "Check my text", ".ask-change del");
+      });
+    },
+    async after(page) {
+      // Accepting one change puts it in the editor and leaves the other undecided.
+      await pressIn(page, "section.compose .ask-points", "Make this change");
+      await until(
+        "one correction is in the draft",
+        15000,
+        () =>
+          page.evaluate(
+            () =>
+              document.querySelector("section.compose .editor-surface").textContent.includes("I think the plan are good.") &&
+              document.querySelectorAll("section.compose .ask-change").length === 1,
+          ),
+        21,
+        () => page.evaluate(() => document.querySelector("section.compose .editor-surface").textContent),
+      );
+      await aiHelp(page, false);
+    },
+  },
+  {
+    name: "ai-help-search",
+    async open(page) {
+      await aiHelp(page, true);
+      await load(page, "#/search/" + encodeURIComponent("mail about the Grand opening"));
+      await askFor(page, ".ask", "Read this as a question", ".ask-part");
+    },
+    after: (page) => aiHelp(page, false),
+  },
+  // AI help (ADR-068), in Settings: the page, and the question before an outside
+  // company may be sent mail.
   {
     name: "settings-ai-help",
     async open(page) {
@@ -4934,6 +4991,8 @@ const APIKEY_USING = [
   "urn:mailroom:apikeys",
 ];
 const SHOTS = process.env.A11Y_SHOTS === "1";
+// Set by hand to lint only the surfaces whose name starts with this, then stop.
+const ONLY_SURFACES = process.env.A11Y_SURFACES || null;
 if (SHOTS) fs.mkdirSync("/tmp/shots", { recursive: true });
 const apiKeyState = { pendingIds: [] };
 
@@ -8335,6 +8394,67 @@ async function composerStyle(page, group, value) {
 /** Opens the composer the way the "compose" surface does, then runs `use` (opens
  * a palette, focuses a select). One place, so the beta-2 surfaces cannot drift from
  * the surface they extend. */
+/** Turns AI help on with the stand-in model, or off. */
+async function aiHelp(page, on) {
+  const got = await page.evaluate(async (on) => {
+    const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+    const urn = "urn:mailroom:assist";
+    const p = sess.capabilities[urn].providers[0];
+    const res = await fetch(sess.apiUrl, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        using: ["urn:ietf:params:jmap:core", urn],
+        methodCalls: [on ? ["Assist/turnOn", { name: p.name, host: p.host, model: p.model }, "c"] : ["Assist/turnOff", {}, "c"]],
+      }),
+    });
+    return (await res.json()).methodResponses[0];
+  }, on);
+  if (got[0] === "error" || (got[1].provider !== null) !== on) throw new Fail(21, "AIHELP could not be turned " + (on ? "on" : "off") + ": " + JSON.stringify(got));
+}
+
+/** Presses the first button with these words inside `scope`. */
+async function pressIn(page, scope, words) {
+  const find = () =>
+    page.evaluateHandle(
+      (scope, words) => [...document.querySelectorAll(scope + " button")].find((b) => b.textContent === words && !b.disabled) || null,
+      scope,
+      words,
+    );
+  await until("AI help: the button " + words, 30000, async () => (await find()).asElement() !== null, 21, async () => scope);
+  await (await find()).asElement().click();
+}
+
+/** Asks one question of AI help and waits for its answer to be drawn. */
+async function askFor(page, scope, words, answer) {
+  await pressIn(page, scope, words);
+  await until(
+    "AI help: an answer to " + words,
+    30000,
+    () => page.evaluate((s) => document.querySelector(s) !== null, answer),
+    21,
+    () => page.evaluate(() => [...document.querySelectorAll(".ask")].map((e) => e.textContent).join(" | ") || "no AI help row"),
+  );
+  // An answer has to fit a phone: nothing in it may be cut off at the side.
+  const size = page.viewport();
+  await page.setViewport({ width: 360, height: 740 });
+  try {
+    const off = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll(".ask-answer, .ask-answer *")]
+          .map((e) => ({ e, r: e.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && (r.left < -0.5 || r.right > window.innerWidth + 0.5))
+          .map(({ e, r }) => e.tagName + "." + e.className + " " + Math.round(r.left) + ".." + Math.round(r.right)),
+      );
+    await until("AI help: the answer to " + words + " fits 360px", 10000, async () => (await off()).length === 0, 21, async () => JSON.stringify((await off()).slice(0, 5)));
+    if (SHOTS) await page.screenshot({ path: "/tmp/shots/phone-" + words.toLowerCase().replace(/ /g, "-") + ".png" });
+  } finally {
+    await page.setViewport(size);
+  }
+  await waitForSelectorD(page, answer, { timeout: 15000 });
+}
+
 async function openComposeWith(page, use) {
   await load(page, "#/inbox/all");
   await waitForDesk(page);
@@ -12414,7 +12534,7 @@ async function main() {
     // confirmed, and nothing is trusted or untrusted), it needs no other step's
     // state, and a failure here should not cost the whole matrix first.
     await learnedSenderSurfaces(page, cdp);
-    if (SHOTS) await designShots(page);
+    if (SHOTS && ONLY_SURFACES === null) await designShots(page);
     // A11Y_SETTINGS_ONLY=1 runs the Settings layout check alone (to probe it against a build).
     // A11Y_OFFLINE_ONLY=1 runs the offline reading step alone.
     if (process.env.A11Y_OFFLINE_ONLY === "1") {
@@ -12437,6 +12557,7 @@ async function main() {
     for (const theme of THEMES) {
       await chooseTheme(page, theme);
       for (const surface of SURFACES) {
+        if (ONLY_SURFACES !== null && !surface.name.startsWith(ONLY_SURFACES)) continue;
         await surface.open(page);
         // ⚠ RE-ASSERTED PER SURFACE, because every surface now starts from a cold
         // document and a theme that failed to survive the reload would make this
@@ -12466,6 +12587,11 @@ async function main() {
         if (surface.after) await surface.after(page);
         if (theme === THEMES[0]) tally.surfaces += 1;
       }
+    }
+
+    if (ONLY_SURFACES !== null) {
+      console.log("A11Y_SURFACES=" + ONLY_SURFACES + ": stopping after " + tally.surfaces + " surfaces");
+      process.exit(0);
     }
 
     // ---- the announcement script (light) --------------------------------

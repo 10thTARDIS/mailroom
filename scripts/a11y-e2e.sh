@@ -295,6 +295,7 @@ CURL_IMAGE="${CURL_IMAGE:-curlimages/curl:8.10.1}"
 NET="mailroom-a11y-e2e-$UNIQ"
 VOL="mailroom-a11y-e2e-key-$UNIQ"
 PG="mailroom-a11y-e2e-pg-$UNIQ"
+MODEL="mailroom-a11y-e2e-model-$UNIQ"
 DV="mailroom-a11y-e2e-dovecot-$UNIQ"
 APP="mailroom-a11y-e2e-app-$UNIQ"
 # The crypto process (#796): Settings → Keys has real verbs only when one is
@@ -329,7 +330,7 @@ WORK_HOST="$(cd "$WORK" && { pwd -W 2>/dev/null || pwd; })"
 
 cleanup() {
   echo "--- cleaning up"
-  docker rm -fv "$APP" "$CR" "$CL" "$DV" "$PG" >/dev/null 2>&1 || true
+  docker rm -fv "$APP" "$CR" "$CL" "$DV" "$PG" "$MODEL" >/dev/null 2>&1 || true
   docker volume rm -f "$VOL" "$PGPVOL" "$SOCKVOL" "$CLAMVOL" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   # Only an image THIS run built (uniquely tagged); a MAILROOM_IMAGE override is the caller's.
@@ -928,6 +929,8 @@ MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 
 And the second section is done too.
+
+Please send your comments by next Friday.
 EOF
 docker cp "$WORK_HOST/fold" "$DV:/tmp/fold" >/dev/null
 docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/fold/f1.eml && doveadm save -u '$TESTUSER' -m Archive < /tmp/fold/f2.eml"
@@ -1180,7 +1183,8 @@ docker exec "$DV" sh -c "for f in /tmp/hard/*.eml; do doveadm save -u '$TESTUSER
 echo "delivered the five hardening messages into $TESTUSER Archive"
 
 echo "--- accounts file (the app connects to dovecot over implicit TLS, verifying the cert)"
-# Two language models for Settings, AI help. Nothing here ever asks them anything.
+# Two language models for AI help. The first is a stand-in with fixed answers
+# (scripts/a11y-model.cjs); the second is only ever looked at in Settings.
 cat > "$WORK/ai-providers.json" <<EOF
 {"providers": [
   {"name": "Model on this server", "url": "http://model:11434/v1", "model": "example-small", "local": true},
@@ -1222,6 +1226,11 @@ case "$CLAM_VERSION" in
 esac
 docker exec "$CL" sh -c 'clamconf 2>/dev/null | grep -qi "^AlertEncrypted = \"yes\""' || {
   echo "FATAL: clamd is not running the shipped clamd.conf (AlertEncrypted is not on)" >&2; exit 5; }
+
+docker create --name "$MODEL" --network "$NET" --network-alias model \
+  --entrypoint node "$CHROME_IMAGE" /tmp/a11y-model.cjs >/dev/null
+docker cp "$REPO_HOST/scripts/a11y-model.cjs" "$MODEL:/tmp/a11y-model.cjs" >/dev/null
+docker start "$MODEL" >/dev/null
 
 APPID=$(docker create --name "$APP" --network "$NET" --network-alias mailroom \
   -v "$VOL:/k:ro" \
@@ -2552,6 +2561,7 @@ CHKC=$(docker create --network "$NET" --shm-size=1g \
   -e A11Y_SHOTS_ONLY="${A11Y_SHOTS_ONLY:-0}" \
   -e A11Y_SETTINGS_ONLY="${A11Y_SETTINGS_ONLY:-0}" \
   -e A11Y_OFFLINE_ONLY="${A11Y_OFFLINE_ONLY:-0}" \
+  -e A11Y_SURFACES="${A11Y_SURFACES:-}" \
   -e A11Y_SHOT_SIZES="${A11Y_SHOT_SIZES:-}" \
   -e A11Y_SHOT_ALL="${A11Y_SHOT_ALL:-0}" \
   -e A11Y_SHOT_SECTIONS="${A11Y_SHOT_SECTIONS:-}" \

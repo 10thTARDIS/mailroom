@@ -42,7 +42,7 @@ To correct one message, move it to the right area. To turn learning off, clear *
 
 ## Does it send my mail to an AI?
 
-No, unless you connect an AI assistant yourself. See [AI assistants](ai-assistants.md).
+Only if you decide so. **AI help** is off until you turn it on, and then sends a message only when you press a button for it; its settings page says where the model runs. An AI assistant gets in only if you connect it yourself. See [AI help](ai-help.md) and [AI assistants](ai-assistants.md).
 
 ## Can the person who runs Mailroom read my mail?
 

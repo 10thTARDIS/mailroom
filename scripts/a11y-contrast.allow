@@ -101,6 +101,7 @@
 .sender 5.1 a READ message-list row's sender (unread is --fg), including on a hovered row
 .subject 5.1 a READ message-list row's subject, including on a hovered row
 .preview 5.1 the message-list row's preview text, including on a hovered row
+.subject>mark,.preview>mark 5.8 the words that were searched for, marked in a result (5.88:1 in the dark theme)
 .row-meta>time 5.1 the message-list row's time, including on a hovered row
 .digest-keys 5.3 the digest's one-line list of its keys (secondary help; measured 5.34 on the header strip)
 .digest-when>time 5.9 a digest message's date, the same decision as a message row's time (measured 5.94)
@@ -121,6 +122,9 @@
 .compose-attach-label 5.9 the composer's attachment label
 .compose-sendline>span 5.9 the composer's send line note
 .compose-save-state 5.9 the composer's autosave state
+.thread-count 5.9 how many messages the conversation has, in the reading pane (5.94:1 on white)
+.message-folded-preview 5.5 a folded message's preview, the same decision as the list row's (5.58:1 on the read face)
+.message-folded-time 5.5 a folded message's time, the same decision as the list row's
 .message-address 5.9 an address under a name in the reading pane
 .message-meta 5.9 a reading-pane meta line
 .pane-label-add 5.9 the reading pane's add-a-label control

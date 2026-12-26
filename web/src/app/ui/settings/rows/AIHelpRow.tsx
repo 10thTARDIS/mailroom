@@ -7,11 +7,12 @@
 // A model at an outside company also needs an answer to a question that names the
 // company's host, because mail that went there cannot be called back.
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import type { JSX } from "react";
 
 import type { AIHelp, AIProvider } from "@mailroom/client-core/jmap";
 import { keyDateLong } from "@mailroom/client-core/mail";
+import type { AIHelpReading } from "../../../aiHelp";
 import { formatNumber } from "../../../format";
 import { t } from "../../../i18n";
 import { ConfirmDialog } from "../../desk/ConfirmDialog";
@@ -25,26 +26,7 @@ export interface AIHelpApi {
   aiHelpOff(): Promise<AIHelp | null>;
 }
 
-export type AIHelpReading = { kind: "asking" } | { kind: "failed" } | { kind: "loaded"; help: AIHelp };
-
-export function useAIHelp(
-  api: AIHelpApi,
-  sessionReady: boolean,
-): { reading: AIHelpReading; change: (h: AIHelp) => void } {
-  const [reading, setReading] = useState<AIHelpReading>({ kind: "asking" });
-  useEffect(() => {
-    if (!sessionReady || api.aiProviders() === null) return;
-    let live = true;
-    void api.aiHelp().then((help) => {
-      if (live) setReading(help === null ? { kind: "failed" } : { kind: "loaded", help });
-    });
-    return () => {
-      live = false;
-    };
-  }, [api, sessionReady]);
-  const change = useCallback((help: AIHelp) => setReading({ kind: "loaded", help }), []);
-  return { reading, change };
-}
+export { useAIHelp } from "../../../aiHelp";
 
 export function aiHelpFacts(r: AIHelpReading): StateFact[] {
   if (r.kind !== "loaded") return [];
@@ -115,6 +97,7 @@ export function AIHelpBody({
       <ul>
         <li>{t("aiHelp.sent.text")}</li>
         <li>{t("aiHelp.sent.links")}</li>
+        <li>{t("aiHelp.sent.own")}</li>
       </ul>
       <h3>{t("aiHelp.notSent.heading")}</h3>
       <ul>

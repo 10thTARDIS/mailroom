@@ -25,6 +25,7 @@ export * from "../headerState";
 export * from "../junk";
 export * from "../refile";
 export * from "../snooze";
+export * from "../languageOf";
 export * from "../needsCategory";
 export * from "../categoryTabs";
 export * from "../folderGroups";

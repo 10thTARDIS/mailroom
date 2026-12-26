@@ -35,6 +35,9 @@ import type {
   ApiKeysCapability,
   AIHelp,
   AIProvider,
+  AIQuestions,
+  AIRefusal,
+  AIReply,
   ActivityPage,
   ActivitySource,
   SignedInDevice,
@@ -203,6 +206,16 @@ export class JmapMethodError extends Error {
     this.callId = callId;
   }
 }
+
+/** The server's words for a question that was not answered (docs/api/assist.md). */
+const AI_REFUSALS: ReadonlyMap<string, AIRefusal> = new Map([
+  ["assistOff", "off"],
+  ["assistAskAgain", "askAgain"],
+  ["assistBusy", "busy"],
+  ["assistNothingToRead", "nothingToRead"],
+  ["overQuota", "overLimit"],
+  ["requestTooLarge", "tooLong"],
+]);
 
 export interface JmapClientConfig {
   /** The JMAP session resource. Same-origin: `/jmap/session` (the server also
@@ -1908,6 +1921,28 @@ export class JmapClient {
 
   aiHelpOff(): Promise<AIHelp | null> {
     return this.assist("Assist/turnOff");
+  }
+
+  /** Asks the language model one question. Aborting `signal` stops it on the server
+   * too, and rejects; every other way of not getting an answer is a refusal. */
+  async aiAsk<M extends keyof AIQuestions>(
+    method: M,
+    args: AIQuestions[M][0],
+    signal?: AbortSignal,
+  ): Promise<AIReply<AIQuestions[M][1]>> {
+    if (!this.hasCapability(CAP_ASSIST)) return { ok: false, why: "off" };
+    try {
+      const [r] = await this.request(
+        [{ name: method, args: { accountId: this.accountId, ...args }, id: "q" }],
+        [...MAILROOM_USING, CAP_ASSIST],
+        signal,
+      );
+      if (r?.value) return { ok: true, answer: r.value as unknown as AIQuestions[M][1] };
+      return { ok: false, why: AI_REFUSALS.get(r?.error?.type ?? "") ?? "failed" };
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      return { ok: false, why: "failed" };
+    }
   }
 
   private async assist(name: string, args: Record<string, unknown> = {}): Promise<AIHelp | null> {

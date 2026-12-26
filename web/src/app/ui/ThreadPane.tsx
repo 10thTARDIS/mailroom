@@ -39,7 +39,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 
 import { effectiveEmail } from "@mailroom/client-core/sync";
-import type { EffectiveEmail } from "@mailroom/client-core/sync";
+import type { EffectiveEmail, MailState } from "@mailroom/client-core/sync";
+import { KEYWORD_DRAFT } from "@mailroom/client-core/jmap";
 import { isInJunk } from "@mailroom/client-core/mail";
 import { formatWake } from "@mailroom/client-core/mail";
 import { senderIdentity, stripBidiControls } from "@mailroom/client-core/mail";
@@ -83,6 +84,7 @@ import { useShell } from "./shellContext";
 import { focusMessageListSoon } from "./focusTrap";
 import { UnsubscribePanel } from "./UnsubscribePanel";
 import { BundlePanel } from "./BundlePanel";
+import { MessageAsks, ThreadAsks } from "./assist/readingAsks";
 import { bytesText, rowTime } from "./desk/format";
 import { MessageLabels } from "./pane/MessageLabels";
 import { BlobNotice, GuardedBlobLink, useBlobGuard } from "./blobGuard";
@@ -638,6 +640,12 @@ export function MessageBody({ m }: { m: EffectiveEmail }): JSX.Element {
       // own preview is the honest thing to show meanwhile.
       <p className="message-preview">{stripBidiControls(m.preview)}</p>
     );
+}
+
+/** Whether a language model may be asked about this message at all. */
+function canBeAskedAbout(state: MailState, m: EffectiveEmail): boolean {
+  const encrypted = m.encrypted === true || (m.decrypted !== undefined && m.decrypted !== null);
+  return !encrypted && m.keywords[KEYWORD_DRAFT] !== true && !isInJunk(state, m.id);
 }
 
 /** The decoded text of the first body part that has a value. */
@@ -1380,6 +1388,17 @@ export function ThreadPane({
     setAlsoExpanded(new Set());
   }, [email.id, email.threadId]);
   const plan = useMemo(() => foldPlan(messages, email.id), [messages, email.id]);
+
+  // Going to one message of the conversation: open it, then put focus on it.
+  const articles = useRef(new Map<Id, HTMLElement>());
+  const showMessage = (id: Id): void => {
+    setAlsoExpanded((prev) => new Set(prev).add(id));
+    requestAnimationFrame(() => {
+      const el = articles.current.get(id);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "start" });
+    });
+  };
   const now = Date.now();
 
   // View source (#43): the dialog is this pane's, opened from its More menu, and
@@ -1500,6 +1519,7 @@ export function ThreadPane({
             sender, so it sits beside Unsubscribe, visible rather than in the
             More menu. */}
         <BundlePanel email={email} />
+        <ThreadAsks threadId={email.threadId} messages={messages} onShow={showMessage} />
         {email.isSnoozed && email.snoozedUntil ? (
           // Say it in the pane, like the mute banner: a message you are reading
           // that is also scheduled to come back is a state worth stating, not
@@ -1557,7 +1577,16 @@ export function ThreadPane({
           }
 
           return (
-            <article className="message" key={m.id} aria-label={from.address || t("list.noSender")}>
+            <article
+              className="message"
+              key={m.id}
+              tabIndex={-1}
+              ref={(el) => {
+                if (el) articles.current.set(m.id, el);
+                else articles.current.delete(m.id);
+              }}
+              aria-label={from.address || t("list.noSender")}
+            >
               <header className="message-header">
                 <div>
                   {/* The name is a BUTTON now (#375 increment 5): hovering it
@@ -1636,6 +1665,12 @@ export function ThreadPane({
                   sent, the receipts that came back. */}
               <ReceiptPrompt email={m} />
               <ReceiptsLine email={m} />
+
+              {/* AI help (ADR-068), only once it is on, and never on mail that arrived
+                  encrypted, in Junk or a draft: the server would refuse those. */}
+              {canBeAskedAbout(state, m) ? (
+                <MessageAsks m={m} alone={messages.length === 1} onShow={showMessage} />
+              ) : null}
 
               {/* The body: one component, shared with the digest (ui/desk/DigestView.tsx),
                   so a message is drawn the same way wherever it is read. */}
