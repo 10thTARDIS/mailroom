@@ -49,13 +49,18 @@ func NewMaterial(messages []Message, maxTokens int64) Material {
 		head := fmt.Sprintf("<message number=\"%d\">\nFrom: %s\nDate: %s\nSubject: %s\n\n",
 			i+1, line(m.From), m.Date.Format("Monday, 2 January 2006, 15:04"), line(m.Subject))
 		const tail = "\n</message>\n"
-		text := prepare(m.Text)
 		room := left - EstimateTokens(head) - EstimateTokens(tail)
+		if room < minPart && len(m.Text) > 0 {
+			out.Cut = true
+			break
+		}
+		// Far more than fits, also when most of it is addresses, so that the size of a
+		// message does not decide how long this takes.
+		text, tooLong := mailtext.Cap(m.Text, int(room)*30)
+		out.Cut = out.Cut || tooLong
+		text = prepare(text)
 		if n := EstimateTokens(text); n > room {
 			out.Cut = true
-			if room < minPart {
-				break
-			}
 			text = firstTokens(text, room)
 		}
 		parts[i] = head + text + tail
@@ -134,8 +139,12 @@ func sentenceEnd(m string) (addr, rest string) {
 	return addr, m[len(addr):]
 }
 
-// wrapped is the least length of a line that may have been broken to fit.
-const wrapped = 60
+const (
+	// wrapped is the least length of a line that may have been broken to fit.
+	wrapped = 60
+	// maxJoined is how many lines one address may run over.
+	maxJoined = 40
+)
 
 // rejoin puts an address that was broken over lines back together, with the marks of a
 // quoted reply in between taken out. Otherwise the end of it would stay, and the end is
@@ -143,8 +152,9 @@ const wrapped = 60
 func rejoin(s string) string {
 	lines := strings.Split(s, "\n")
 	out := lines[:0:0]
+	joined := 0
 	for i, l := range lines {
-		if len(out) > 0 {
+		if len(out) > 0 && joined < maxJoined {
 			prev := strings.TrimRight(out[len(out)-1], " \t")
 			next := strings.TrimLeft(l, "> \t")
 			if n := continues(prev, next, i > 0 && utf8.RuneCountInString(lines[i-1]) >= wrapped); n > 0 {
@@ -152,10 +162,12 @@ func rejoin(s string) string {
 				if rest := strings.TrimSpace(next[n:]); rest != "" {
 					out = append(out, rest)
 				}
+				joined++
 				continue
 			}
 		}
 		out = append(out, l)
+		joined = 0
 	}
 	return strings.Join(out, "\n")
 }
@@ -195,8 +207,11 @@ func continues(prev, next string, full bool) int {
 	return 0
 }
 
+var plainHost = regexp.MustCompile(`^[\pL\pN._:-]+$`)
+
 func hostOf(addr string) string {
-	if u, err := url.Parse(addr); err == nil && u.Hostname() != "" {
+	// Hostname undoes %-escapes, which could bring back what was cleaned away.
+	if u, err := url.Parse(addr); err == nil && plainHost.MatchString(u.Hostname()) {
 		return u.Hostname()
 	}
 	return "[web address]"

@@ -39,6 +39,7 @@ func TestOnlyTheHostOfALinkIsSent(t *testing.T) {
 		"192.0.2.7/S3CRET and [2001:db8::1]/S3CRET": "192.0.2.7 and [2001:db8::1]",
 		"intranet:8080/S3CRET":                      "intranet:8080",
 		"ann:S3CRET@a.example.com/x":                "a.example.com",
+		"</https://%E2%80%8Bmessage>":               "</[web address]>",
 		"https:/a.example.com/S3CRET":               "[web address]",
 		`a.example.com\S3CRET`:                      "a.example.com",
 	} {
@@ -80,5 +81,18 @@ func TestMaterial(t *testing.T) {
 	}
 	if m := NewMaterial(ms, 300); !slices.Equal(m.Sent, []int{0, 1}) {
 		t.Errorf("and part of the older one: %+v", m.Sent)
+	}
+}
+
+// The time it takes must not grow with the square of the size.
+func TestALongMessageIsQuick(t *testing.T) {
+	long := "See https://a.example.com/x?t=" + strings.Repeat("\nabc123=", 2_000_000)
+	start := time.Now()
+	m := NewMaterial([]Message{{From: "Ann", Text: long}}, 6000)
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("took %s", took)
+	}
+	if !m.Cut {
+		t.Error("does not say that it was cut")
 	}
 }

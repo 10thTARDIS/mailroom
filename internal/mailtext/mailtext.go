@@ -291,12 +291,11 @@ func validFor(prop, val string) bool {
 	case "visibility":
 		return val == "visible" || val == "hidden" || val == "collapse"
 	case "opacity":
-		return startsNumber(val)
+		return cssNumber.MatchString(strings.TrimSuffix(val, "%")) || computed(val)
 	case "font-size":
-		return startsNumber(val) || strings.HasSuffix(val, "small") || strings.HasSuffix(val, "large") ||
-			val == "medium" || val == "smaller" || val == "larger" || strings.Contains(val, "(")
+		return isLength(val) || fontWords[val]
 	case "height", "max-height", "width", "max-width", "left", "top", "text-indent", "margin-left", "margin-top":
-		return startsNumber(val) || val == "auto" || val == "none" || strings.Contains(val, "(") || strings.HasSuffix(val, "-content")
+		return isLength(val) || val == "auto" || val == "none" || val == "min-content" || val == "max-content" || val == "fit-content"
 	case "overflow", "overflow-x", "overflow-y":
 		first, _, _ := strings.Cut(val, " ")
 		return first == "visible" || first == "hidden" || first == "clip" || first == "scroll" || first == "auto"
@@ -311,7 +310,26 @@ var displays = map[string]bool{
 	"table-column": true, "table-column-group": true, "table-caption": true, "run-in": true, "ruby": true, "ruby-base": true, "ruby-text": true,
 }
 
-func startsNumber(v string) bool { return v != "" && strings.ContainsRune("0123456789.+-", rune(v[0])) }
+var fontWords = map[string]bool{
+	"xx-small": true, "x-small": true, "small": true, "medium": true, "large": true, "x-large": true,
+	"xx-large": true, "xxx-large": true, "smaller": true, "larger": true,
+}
+
+// lengthUnit is a number with a unit, or 0. A browser may take a number without one in
+// an old page, so that counts too.
+var lengthUnit = regexp.MustCompile(`^([+-]?(?:\d+\.?\d*|\.\d+))(?:px|pt|pc|em|rem|ex|ch|cm|mm|q|in|%|vw|vh|vmin|vmax|lh|rlh)?$`)
+
+func isLength(v string) bool { return lengthUnit.MatchString(v) || computed(v) }
+
+// computed is a value a browser works out.
+func computed(v string) bool {
+	for _, f := range []string{"calc(", "min(", "max(", "clamp(", "var(--"} {
+		if strings.HasPrefix(v, f) && strings.HasSuffix(v, ")") {
+			return true
+		}
+	}
+	return false
+}
 
 // colors is the color of text and of what is behind it. Where one can't be told, such
 // as over a picture, text counts as visible.

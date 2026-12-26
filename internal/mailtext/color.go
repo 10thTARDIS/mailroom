@@ -4,6 +4,7 @@ package mailtext
 
 import (
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -40,14 +41,26 @@ func parseColor(v string) (c css, ok bool) {
 	if !found || !strings.HasSuffix(args, ")") {
 		return c, false
 	}
-	parts := strings.FieldsFunc(strings.TrimSuffix(args, ")"), func(r rune) bool { return r == ',' || r == '/' || r == ' ' })
+	args = strings.TrimSpace(strings.TrimSuffix(args, ")"))
+	parts := strings.FieldsFunc(args, func(r rune) bool { return r == ',' || r == '/' || r == ' ' })
 	switch strings.TrimSpace(name) {
 	case "rgb", "rgba", "hsl", "hsla":
+		if strings.Contains(args, "calc(") || strings.Contains(args, "var(") {
+			return css{unknown: true}, true
+		}
 		if len(parts) != 3 && len(parts) != 4 {
 			return c, false
 		}
-	case "var", "color", "color-mix", "hwb", "lab", "lch", "oklab", "oklch", "light-dark":
-		return css{unknown: true}, true
+	case "var":
+		return css{unknown: true}, strings.HasPrefix(args, "--")
+	case "hwb", "lab", "lch", "oklab", "oklch":
+		return css{unknown: true}, len(parts) >= 3 && allNumbers(parts)
+	case "color":
+		return css{unknown: true}, len(parts) >= 4 && allNumbers(parts[1:])
+	case "color-mix":
+		return css{unknown: true}, strings.HasPrefix(args, "in ")
+	case "light-dark":
+		return css{unknown: true}, len(parts) >= 2
 	default:
 		return c, false
 	}
@@ -55,9 +68,12 @@ func parseColor(v string) (c css, ok bool) {
 	for i, p := range parts {
 		num, pct := strings.CutSuffix(p, "%")
 		num = strings.TrimSuffix(num, "deg")
+		if num == "none" {
+			continue
+		}
 		f, err := strconv.ParseFloat(num, 64)
-		if err != nil {
-			return css{unknown: true}, true
+		if err != nil || !cssNumber.MatchString(num) {
+			return css{}, false
 		}
 		if pct && i < 3 && name[0] == 'r' {
 			f *= 2.55
@@ -71,6 +87,19 @@ func parseColor(v string) (c css, ok bool) {
 	}
 	c.r, c.g, c.b = fromHSL(n[0], min(max(n[1], 0), 100)/100, min(max(n[2], 0), 100)/100)
 	return c, true
+}
+
+// cssNumber leaves out what only Go reads as a number, such as "inf" and "0x1p4".
+var cssNumber = regexp.MustCompile(`^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$`)
+
+func allNumbers(parts []string) bool {
+	for _, p := range parts {
+		p = strings.TrimSuffix(strings.TrimSuffix(p, "%"), "deg")
+		if p != "none" && !cssNumber.MatchString(p) {
+			return false
+		}
+	}
+	return true
 }
 
 func clamp(f float64) float64 { return min(max(f, 0), 255) }
