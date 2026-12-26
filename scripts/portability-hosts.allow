@@ -131,3 +131,12 @@ www.bank.example.co.uk # a three-label registrable domain
 # revision and checked against known sums when the image is built and by the search
 # tests, never by a running server. Its license notice names the same page.
 huggingface.co
+
+# The sources of ADR-074 and ADR-075: what the app stores ask, and how Android apps get
+# notifications. Public documentation, linked from the records only.
+developer.android.com
+developer.apple.com
+f-droid.org
+signal.org
+support.google.com
+unifiedpush.org
