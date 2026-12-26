@@ -85,8 +85,8 @@ type Relay struct {
 	log     *slog.Logger
 	now     func() time.Time
 
-	messages, all *hourly
-	fromAddress   byAddress
+	limits            Limits
+	messages, created *hourly
 
 	// refusing is whether Apple turned the relay itself away the last time.
 	refusing atomic.Bool
@@ -102,9 +102,7 @@ func New(c Config) *Relay {
 	}
 	r := &Relay{
 		origin: c.Origin, book: c.Book, trusted: c.TrustedProxies, log: c.Log, now: c.Now,
-		messages:    newHourly(c.Limits.Messages, c.Now),
-		fromAddress: newByAddress(c.Limits.NewEndpoints, c.Now),
-		all:         newHourly(c.Limits.NewEndpointsAll, c.Now),
+		limits: c.Limits, messages: newHourly(c.Now), created: newHourly(c.Now),
 	}
 	if c.Apple != nil {
 		client := c.Client
@@ -183,15 +181,11 @@ func (r *Relay) create(w http.ResponseWriter, q *http.Request) {
 		refuse(w, http.StatusBadRequest, "vapidKey is not a VAPID public key")
 		return
 	}
-	// Counted after the checks, and the address before everyone: one address that is
-	// over its own limit must not use up what is there for all.
-	if !r.fromAddress.allow(clientaddr.Of(q, r.trusted)) {
-		r.tooMany(w, r.all)
-		return
-	}
-	if !r.all.allow("") {
-		r.log.Warn("the limit of new endpoints for everyone is reached")
-		r.tooMany(w, r.all)
+	if full, ok := r.created.allow(newEndpointLimits(clientaddr.Of(q, r.trusted), r.limits)...); !ok {
+		if full.key == everyone {
+			r.log.Warn("the limit of new endpoints for everyone is reached")
+		}
+		r.tooMany(w, r.created)
 		return
 	}
 	if r.book.Len() >= maxEndpoints {
@@ -264,7 +258,7 @@ func (r *Relay) push(w http.ResponseWriter, q *http.Request) {
 		refuse(w, status, why)
 		return
 	}
-	if !r.messages.allow(name) {
+	if _, ok := r.messages.allow(limit{name, r.limits.Messages}); !ok {
 		r.tooMany(w, r.messages)
 		return
 	}

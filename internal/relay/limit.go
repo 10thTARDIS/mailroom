@@ -10,35 +10,46 @@ import (
 
 // hourly counts events for each key in the current clock hour. It is kept in memory only:
 // the addresses it holds are gone with the hour.
+//
+// NOTHING REFUSED IS COUNTED OR KEPT. An event has one or more limits, and it takes a
+// place in each of them or in none. So the memory of an hour is as large as what was
+// allowed in it, and needs no bound of its own: one that is reached would shut out
+// everyone who has not been here yet.
 type hourly struct {
-	most int
-	now  func() time.Time
+	now func() time.Time
 
 	mu   sync.Mutex
 	hour int64
 	seen map[string]int
 }
 
-// maxLimitKeys bounds the memory of one hour. Past it, unknown keys are refused.
-const maxLimitKeys = 200_000
-
-func newHourly(most int, now func() time.Time) *hourly {
-	return &hourly{most: most, now: now, seen: map[string]int{}}
+// limit is one of the limits of an event: at most this many for this key.
+type limit struct {
+	key  string
+	most int
 }
 
-// allow counts one event for key and reports whether it is within the limit.
-func (h *hourly) allow(key string) bool {
+func newHourly(now func() time.Time) *hourly {
+	return &hourly{now: now, seen: map[string]int{}}
+}
+
+// allow counts one event when every limit has room. Otherwise it changes nothing and
+// returns the limit that has none.
+func (h *hourly) allow(limits ...limit) (full limit, ok bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if hour := h.now().Unix() / 3600; hour != h.hour {
 		h.hour, h.seen = hour, map[string]int{}
 	}
-	n := h.seen[key]
-	if n >= h.most || (n == 0 && len(h.seen) >= maxLimitKeys) {
-		return false
+	for _, l := range limits {
+		if h.seen[l.key] >= l.most {
+			return l, false
+		}
 	}
-	h.seen[key] = n + 1
-	return true
+	for _, l := range limits {
+		h.seen[l.key]++
+	}
+	return limit{}, true
 }
 
 // untilNextHour is what a refused caller is told to wait.
@@ -46,42 +57,30 @@ func (h *hourly) untilNextHour() time.Duration {
 	return time.Duration(3600-h.now().Unix()%3600) * time.Second
 }
 
-// byAddress limits what one address may do, and for IPv6 also what the networks around
-// it may. One customer has at least a /64, often a /56, and a /48 is easy to get: 65,536
-// networks that would each have a limit of their own. A wider network may do more, since
-// several people can be in it, and still far less than everyone together.
-type byAddress struct {
-	limits []*hourly
-}
+// everyone is the key of what all addresses may do together.
+const everyone = "everyone"
 
 // addressWidths are the IPv6 networks that are counted, and how many times the limit of
-// one address each may have.
-var addressWidths = []struct{ bits, times int }{{64, 1}, {56, 4}, {48, 16}}
+// one address each may have. One customer has at least a /64, often a /56; a /48 is easy
+// to get, and a /32 is a whole provider. A wider network may do more, since more people
+// can be in it, and still less than everyone together.
+var addressWidths = []struct{ bits, times int }{{64, 1}, {56, 4}, {48, 16}, {32, 64}}
 
-func newByAddress(most int, now func() time.Time) byAddress {
-	var b byAddress
-	for _, w := range addressWidths {
-		b.limits = append(b.limits, newHourly(most*w.times, now))
-	}
-	return b
-}
-
-// allow counts one event. The narrowest network comes first, so one that is over its
-// limit does not use up what its neighbors have.
-func (b byAddress) allow(addr string) bool {
+// newEndpointLimits are the limits of a new endpoint for a phone at this address.
+func newEndpointLimits(addr string, l Limits) []limit {
+	out := []limit{{everyone, l.NewEndpointsAll}}
 	ip, err := netip.ParseAddr(addr)
 	if err != nil {
-		return b.limits[0].allow(addr)
+		return append(out, limit{addr, l.NewEndpoints})
 	}
 	ip = ip.Unmap().WithZone("")
 	if ip.Is4() {
-		return b.limits[0].allow(ip.String())
+		return append(out, limit{ip.String(), l.NewEndpoints})
 	}
-	for i, w := range addressWidths {
-		p, err := ip.Prefix(w.bits)
-		if err != nil || !b.limits[i].allow(p.String()) {
-			return false
+	for _, w := range addressWidths {
+		if p, err := ip.Prefix(w.bits); err == nil {
+			out = append(out, limit{p.String(), l.NewEndpoints * w.times})
 		}
 	}
-	return true
+	return out
 }

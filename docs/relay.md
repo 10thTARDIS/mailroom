@@ -60,7 +60,7 @@ The key file must be readable by user 65532, which the relay runs as.
 | `MAILROOM_RELAY_DATA` | `/var/lib/mailroom-relay/endpoints.jsonl` | The file with the endpoints. |
 | `MAILROOM_RELAY_TRUSTED_PROXIES` | none | Addresses or ranges of your web server. Set it, or all phones count as one address and the limit below stops new ones. |
 | `MAILROOM_RELAY_MESSAGES_PER_HOUR` | 120 | For each endpoint. |
-| `MAILROOM_RELAY_NEW_ENDPOINTS_PER_HOUR` | 30 | For each address. For IPv6 it is for each network of 64 bits, four times as many for 56 bits, and sixteen times as many for 48. |
+| `MAILROOM_RELAY_NEW_ENDPOINTS_PER_HOUR` | 30 | For each address. For IPv6 it is for each network of 64 bits, and 4, 16 and 64 times as many for 56, 48 and 32 bits. |
 | `MAILROOM_RELAY_ALL_NEW_ENDPOINTS_PER_HOUR` | 5000 | For everyone together. |
 
 ## Keep the data

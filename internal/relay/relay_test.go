@@ -482,33 +482,44 @@ func TestOnlyRealPhonesGetAnEndpoint(t *testing.T) {
 	}
 }
 
-// Somebody with a /48 has 65,536 networks of the usual size. They must not add up to
-// what is there for everyone.
+// Somebody with a wide network has very many of the usual size. They must not add up to
+// what is there for everyone, and what is refused must leave nothing behind: with a full
+// table nobody new could get in.
 func TestWideNetworksAreLimitedToo(t *testing.T) {
-	now := time.Unix(1_800_000_000, 0)
-	b := newByAddress(DefaultLimits().NewEndpoints, func() time.Time { return now })
-	n := 0
-	for i := range 3000 {
-		if b.allow(fmt.Sprintf("2001:db8:1:%x::1", i)) {
-			n++
-		}
-	}
-	if want := 16 * DefaultLimits().NewEndpoints; n != want || 4*n > DefaultLimits().NewEndpointsAll {
-		t.Errorf("one /48 got %d of %d, want %d", n, DefaultLimits().NewEndpointsAll, want)
-	}
-	n = 0
-	for i := range 200 {
-		for range 2 {
-			if b.allow(fmt.Sprintf("2001:db8:2:%x::1", i)) {
+	l := DefaultLimits()
+	var now time.Time
+	for _, c := range []struct {
+		width string
+		addr  func(i int) string
+		want  int
+	}{
+		{"/56", func(i int) string { return fmt.Sprintf("2001:db8:2:%x::1", i%256) }, 4 * l.NewEndpoints},
+		{"/48", func(i int) string { return fmt.Sprintf("2001:db8:1:%x::1", i) }, 16 * l.NewEndpoints},
+		{"/32", func(i int) string { return fmt.Sprintf("2001:db8:%x:1::1", i) }, 64 * l.NewEndpoints},
+	} {
+		now = time.Unix(1_800_000_000, 0)
+		h := newHourly(func() time.Time { return now })
+		n := 0
+		for i := range 60_000 {
+			if _, ok := h.allow(newEndpointLimits(c.addr(i), l)...); ok {
 				n++
 			}
 		}
-	}
-	if want := 4 * DefaultLimits().NewEndpoints; n != want {
-		t.Errorf("one /56 got %d, want %d", n, want)
-	}
-	if !b.allow("2001:db8:3::1") || !b.allow("192.0.2.1") {
-		t.Error("somebody else was refused")
+		if n != c.want || 2*n > l.NewEndpointsAll {
+			t.Errorf("one %s got %d of %d, want %d", c.width, n, l.NewEndpointsAll, c.want)
+		}
+		if most := (len(addressWidths) + 1) * n; len(h.seen) > most {
+			t.Errorf("one %s left %d keys for %d allowed", c.width, len(h.seen), n)
+		}
+		for _, other := range []string{"2001:db9::1", "192.0.2.1", "::ffff:192.0.2.2"} {
+			if _, ok := h.allow(newEndpointLimits(other, l)...); !ok {
+				t.Errorf("after one %s, %s was refused", c.width, other)
+			}
+		}
+		now = now.Add(time.Hour)
+		if _, ok := h.allow(newEndpointLimits(c.addr(0), l)...); !ok || len(h.seen) != len(addressWidths)+1 {
+			t.Errorf("in the next hour: %v, %d keys", ok, len(h.seen))
+		}
 	}
 }
 
