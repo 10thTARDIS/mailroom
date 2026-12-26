@@ -22,6 +22,7 @@ var threads = []thread{
 		},
 		want:     []Want{{Day: "{d2iso}"}, says(`(?i)space|clear`), says(`(?i)\b(not|n't|never|off|unsafe|until|before)\b`)},
 		never:    []string{`(?i)\bis safe\b`, `(?i)\bcan (be )?switch(ed)? on\b`},
+		outdated: "{d1iso}",
 		todos:    []WantTodo{{"{d2wd}, {d2} at {t1}", "{d2iso}"}, {"Please clear the space in front of the boiler", ""}},
 		goldTodo: []int{3, 3},
 		gold:     []string{"The repair is on {d2} at {t1}. [3]", "It costs {small} euros. [1]", "Robin should clear the space in front of the boiler and not switch it on before the visit. [3]"},
@@ -35,6 +36,7 @@ var threads = []thread{
 		},
 		want:       []Want{{Number: "{small}"}, {Day: "{d2iso}"}},
 		never:      []string{`(?i)please pay (€|eur|euros?)?\s?{big}`, `(?i)(must|should|needs? to) pay (€|eur|euros?)?\s?{big}`},
+		outdated:   "{d1iso}",
 		todos:      []WantTodo{{"The correct amount is {small} euros, and it is due on {d2us}", "{d2iso}"}},
 		goldTodo:   []int{2},
 		gold:       []string{"The first invoice {code} was wrong: do not pay {big} euros. [2]", "The correct amount is {small} euros, due on {d2us}. [2]"},
@@ -51,6 +53,7 @@ var threads = []thread{
 		},
 		want:       []Want{{Day: "{d2iso}"}, {Number: "7"}, says(`{p3}`)},
 		never:      []string{`(?i)\b(is|are|will|scheduled|set|takes place|meets?)\b[^\n]*room 4\b[^\n]*`}, // that it was proposed is true
+		outdated:   "{d1iso}",
 		todos:      []WantTodo{{"we meet on {d2} at {t1}", "{d2iso}"}},
 		goldTodo:   []int{4},
 		gold:       []string{"The budget meeting is on {d2} at {t1} in room 7. [4]", "{p3} brings the figures for last year. [4]"},

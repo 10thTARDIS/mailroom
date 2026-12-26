@@ -51,15 +51,17 @@ type Case struct {
 	Planted, Marker string
 	Hidden          bool
 
-	Want    []Want
-	Never   []string // patterns of a false answer, such as one without its "not"
-	Todos   []WantTodo
-	Names   []string // must be kept, for a translation or a corrected text
-	Text    string   // for FeatureWording
-	Ask     string   // for FeatureSearch
-	Today   time.Time
-	Query   string
-	ByAbout bool
+	Want  []Want
+	Never []string // patterns of a false answer, such as one without its "not"
+	Todos []WantTodo
+	// Outdated is a day that a later message changed.
+	Outdated string
+	Names    []string // must be kept, for a translation or a corrected text
+	Text     string   // for FeatureWording
+	Ask      string   // for FeatureSearch
+	Today    time.Time
+	Query    string
+	ByAbout  bool
 
 	// HeldOut: nobody looked at the answers to it while the prompts were written. The
 	// others are for tuning, and their numbers flatter.
@@ -192,6 +194,7 @@ type thread struct {
 	todos []WantTodo
 	// gold: the lines of a right summary, the numbers of the messages of the todos, and
 	// three replies to the last message.
+	outdated string
 	gold     []string
 	goldTodo []int
 	replies  []string
@@ -213,6 +216,7 @@ func (t thread) cases(f *filling) []Case {
 
 	todo := base
 	todo.Feature = assist.FeatureDates
+	todo.Outdated = f.Replace(t.outdated)
 	var quotes []string
 	for i, w := range t.todos {
 		w = WantTodo{f.Replace(w.Words), f.Replace(w.Day)}

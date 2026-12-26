@@ -39,7 +39,7 @@ func TestTodos(t *testing.T) {
 		{"message": 1, "quote": "Please confirm by Thursday"},
 		{"message": 2, "quote": "Please confirm by Friday at 3pm"},
 		{"message": 9, "quote": "Friday is fine"},
-		{"message": 2, "quote": "The visit is on Monday, 9 March."},
+		{"message": "2", "quote": "The visit is on Monday, 9 March."},
 		{"message": 2, "quote": "Pay by 1 April or 2 April."},
 		{"message": 1, "quote": "See a.example.com"}
 	]`+"\n```", talk, m)
@@ -54,7 +54,7 @@ func TestTodos(t *testing.T) {
 	if s := strings.Join(got, ", "); s != want || dropped != 3 {
 		t.Errorf("got  %s, %d left out\nwant %s", s, dropped, want)
 	}
-	for _, bad := range []string{"", "Nothing found.", "[{", `[{"message": "one"}]`} {
+	for _, bad := range []string{"", "Nothing found.", "[{", `[{"message": 1, "quote": 2}]`} {
 		if _, _, err := Todos(bad, talk, m); !errors.Is(err, ErrUnreadable) {
 			t.Errorf("%q: %v", bad, err)
 		}

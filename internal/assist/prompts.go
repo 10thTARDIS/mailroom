@@ -135,14 +135,19 @@ When a later message changes a date, give only the new one. When there is nothin
 // internal/assist/dates in the time zone of messages' dates.
 func Todos(answer string, messages []Message, m Material) (todos []Todo, dropped int, err error) {
 	var found []struct {
-		Message int    `json:"message"`
-		Quote   string `json:"quote"`
+		Message json.RawMessage `json:"message"` // 4, and often "4"
+		Quote   string          `json:"quote"`
 	}
 	if err := readJSON(answer, '[', &found); err != nil {
 		return nil, 0, err
 	}
 	for _, f := range found {
-		i := f.Message - 1
+		n, err := strconv.Atoi(strings.Trim(string(f.Message), `"`))
+		if err != nil {
+			dropped++
+			continue
+		}
+		i := n - 1
 		quote := strings.Join(strings.Fields(mailtext.Clean(f.Quote)), " ")
 		if len(todos) == maxTodos || !slices.Contains(m.Sent, i) || utf8.RuneCountInString(quote) < 4 || utf8.RuneCountInString(quote) > 300 ||
 			!strings.Contains(strings.Join(strings.Fields(line(messages[i].Subject)+"\n"+prepare(messages[i].Text)), " "), quote) {

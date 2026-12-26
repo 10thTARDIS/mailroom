@@ -60,23 +60,7 @@ func parseColor(v string) (c css, ok bool) {
 		}
 	case "var":
 		return css{unknown: true}, strings.HasPrefix(args, "--")
-	case "hwb":
-		if len(parts) != 3 && len(parts) != 4 || !allNumbers(parts) {
-			return c, false
-		}
-		var n [4]float64
-		for i, p := range parts {
-			n[i], _ = strconv.ParseFloat(strings.TrimRight(p, "%deg"), 64)
-		}
-		w, b := n[1]/100, n[2]/100
-		if w+b > 1 {
-			w, b = w/(w+b), b/(w+b)
-		}
-		c.r, c.g, c.b = fromHSL(n[0], 1, 0.5)
-		c.r, c.g, c.b = c.r*(1-w-b)+255*w, c.g*(1-w-b)+255*w, c.b*(1-w-b)+255*w
-		c.clear = len(parts) == 4 && n[3] <= 0
-		return c, true
-	case "lab", "lch", "oklab", "oklch":
+	case "hwb", "lab", "lch", "oklab", "oklch":
 		return css{unknown: true}, len(parts) >= 3 && allNumbers(parts)
 	case "color":
 		return css{unknown: true}, len(parts) >= 4 && allNumbers(parts[1:])

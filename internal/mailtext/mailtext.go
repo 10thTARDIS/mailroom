@@ -116,12 +116,18 @@ func FromHTML(s string) string {
 			if hiddenElement(n, style, perhaps) {
 				return
 			}
+			outside := c
+			c = outside.under(n, style)
 			for _, d := range perhaps {
-				if d.prop == "color" || d.prop == "background-color" {
-					style[d.prop] = d.val
+				if d.prop != "color" && d.prop != "background-color" {
+					continue
+				}
+				with := maps.Clone(style)
+				with[d.prop] = d.val
+				if other := outside.under(n, with); other.same() {
+					c = other
 				}
 			}
-			c = c.under(n, style)
 			switch n.DataAtom {
 			case atom.Script, atom.Style, atom.Head, atom.Title, atom.Noscript, atom.Template:
 				return
@@ -225,7 +231,7 @@ func hides(decl map[string]string) bool {
 	// Anything but visible cuts off, or scrolls in a box without a size.
 	if clips(decl["overflow"]) || clips(decl["overflow-x"]) || clips(decl["overflow-y"]) {
 		for _, p := range []string{"height", "max-height", "width", "max-width"} {
-			if isZero(decl[p]) || slices.ContainsFunc(numbers(decl[p]), func(f float64) bool { return f == 0 }) {
+			if isZero(decl[p]) || shrinksBox(decl[p]) {
 				return true
 			}
 		}
@@ -249,8 +255,9 @@ var (
 func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) {
 	decl = map[string]string{}
 	fixed := map[string]bool{}
+	odd := false // the declaration has letters outside ASCII
 	set := func(prop, val string, imp bool) {
-		if !certain(prop, val) {
+		if odd || !certain(prop, val) {
 			perhaps = append(perhaps, declaration{prop, val})
 			if _, has := decl[prop]; has {
 				return
@@ -265,7 +272,7 @@ func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) 
 			continue
 		}
 		for _, d := range strings.Split(cssComment.ReplaceAllString(a.Val, " "), ";") {
-			if !ascii(d) {
+			if odd = !ascii(d); odd {
 				// Only the name of a font or a picture can have such a letter. To a browser
 				// none of them is a space, though Go says so of some.
 				name, _, _ := strings.Cut(strings.ToLower(d), ":")
@@ -509,9 +516,23 @@ func offPage(v string) bool {
 // calculate: arithmetic, or a small number in it, is enough.
 func shrinks(v string) bool {
 	return computed(v) && !strings.HasPrefix(v, "var(") &&
-		(strings.ContainsAny(v, "*/") || strings.Contains(v, " - ") || strings.Contains(v, "calc") ||
+		(strings.ContainsAny(v, "*/") || strings.Contains(v, " - ") || strings.Contains(v, "calc") || exponent.MatchString(v) ||
+			slices.ContainsFunc(pointSizes.FindAllString(v, -1), tinyFont) ||
 			slices.ContainsFunc(numbers(v), func(f float64) bool { return f < 1 }))
 }
+
+// shrinksBox is shrinks for a width or height, where subtracting is ordinary:
+// calc(100% - 20px).
+func shrinksBox(v string) bool {
+	return computed(v) && !ordinaryBox.MatchString(v) && (strings.Contains(v, "-") || strings.ContainsAny(v, "*/") || exponent.MatchString(v) ||
+		slices.ContainsFunc(numbers(v), func(f float64) bool { return f < 1 }))
+}
+
+var (
+	exponent    = regexp.MustCompile(`[0-9]e[+-]?[0-9]`)
+	pointSizes  = regexp.MustCompile(`[0-9.]+(?:px|pt)`)
+	ordinaryBox = regexp.MustCompile(`^calc\((?:100%|100vw) - \d{1,3}(?:px|em|rem)\)$`)
+)
 
 // numbers are the numbers in a calculated value.
 func numbers(v string) []float64 {
