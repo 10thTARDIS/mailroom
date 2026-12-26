@@ -397,9 +397,15 @@ var methodCapabilities = map[string]string{
 	"Unsubscribe/check": capUnsubscribe,
 	"Unsubscribe/send":  capUnsubscribe,
 
-	"Assist/get":     capAssist,
-	"Assist/turnOn":  capAssist,
-	"Assist/turnOff": capAssist,
+	"Assist/get":          capAssist,
+	"Assist/turnOn":       capAssist,
+	"Assist/turnOff":      capAssist,
+	"Assist/summarize":    capAssist,
+	"Assist/findDates":    capAssist,
+	"Assist/translate":    capAssist,
+	"Assist/draftReplies": capAssist,
+	"Assist/improve":      capAssist,
+	"Assist/search":       capAssist,
 
 	// Link analysis at render (#318, ADR-063): the findings for a message's links.
 	"Email/linkFindings": capLinkWarnings,

@@ -6,7 +6,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/oklog/ulid/v2"
@@ -167,4 +171,116 @@ func (tx *UserTx) SettleAI(ctx context.Context, id ulid.ULID, outcome string, to
 		return fmt.Errorf("store: settle ai usage: %d rows", ct.RowsAffected())
 	}
 	return nil
+}
+
+// AIMessage is a message a language model may be asked about, and what speaks against
+// it. The body is not here: whether that arrived encrypted is in its bytes.
+type AIMessage struct {
+	ID          ulid.ULID
+	ContentHash []byte
+	FromName    string
+	FromAddress string
+	Subject     string
+	ReceivedAt  time.Time
+	Junk        bool
+}
+
+// maxAIMessages bounds the messages of one conversation that are read. The newest count.
+const maxAIMessages = 100
+
+// AIMessages returns one message, or with thread every message of its conversation,
+// oldest first. Drafts and deleted mail are left out. more: there are older ones.
+func (tx *UserTx) AIMessages(ctx context.Context, id ulid.ULID, thread bool) (out []AIMessage, more bool, err error) {
+	args := []any{tx.userID.String(), id.String()}
+	bind := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	junk, err := tx.junkSQL(ctx, bind)
+	if err != nil {
+		return nil, false, err
+	}
+	which := `m.id = $2`
+	if thread {
+		which = `m.thread_id = $2`
+	}
+	rows, err := tx.tx.Query(ctx, `
+		SELECT m.id, m.content_hash, m.from_name, COALESCE(m.from_address::text, ''), m.subject, m.received_at, `+junk+`
+		  FROM app.messages m
+		 WHERE m.user_id = $1 AND `+which+` AND NOT m.is_draft AND m.trashed_at IS NULL
+		 ORDER BY m.received_at DESC, m.id DESC LIMIT `+bind(maxAIMessages+1), args...)
+	if err != nil {
+		return nil, false, fmt.Errorf("store: messages for ai help: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m AIMessage
+		var s string
+		if err := rows.Scan(&s, &m.ContentHash, &m.FromName, &m.FromAddress, &m.Subject, &m.ReceivedAt, &m.Junk); err != nil {
+			return nil, false, fmt.Errorf("store: messages for ai help: %w", err)
+		}
+		if m.ID, err = ulid.ParseStrict(s); err != nil {
+			return nil, false, fmt.Errorf("store: messages for ai help: %w", err)
+		}
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, fmt.Errorf("store: messages for ai help: %w", err)
+	}
+	if more = len(out) > maxAIMessages; more {
+		out = out[:maxAIMessages]
+	}
+	slices.Reverse(out)
+	return out, more, nil
+}
+
+// AddressesOfName returns the addresses of everybody with this name or part of a name, as
+// whole words, or none when they are more than limit: a search for some of them would
+// leave out the others without a word. It is how a search for "mail from Ann" finds her.
+func (tx *UserTx) AddressesOfName(ctx context.Context, name string, limit int) ([]string, error) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if name == "" {
+		return nil, nil
+	}
+	rows, err := tx.tx.Query(ctx, `
+		SELECT lower(ca.address::text), lower(c.display_name), lower(COALESCE(c.user_display_name, ''))
+		  FROM app.contacts c JOIN app.contact_addresses ca ON ca.contact_id = c.id AND ca.user_id = c.user_id
+		 WHERE c.user_id = $1 AND c.merged_into IS NULL
+		   AND (c.display_name ILIKE $2 ESCAPE '\' OR c.user_display_name ILIKE $2 ESCAPE '\')
+		 ORDER BY 1`, tx.userID.String(), "%"+escapeLike(name)+"%")
+	if err != nil {
+		return nil, fmt.Errorf("store: addresses of a name: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var address, shown, own string
+		if err := rows.Scan(&address, &shown, &own); err != nil {
+			return nil, fmt.Errorf("store: addresses of a name: %w", err)
+		}
+		if (hasWords(shown, name) || hasWords(own, name)) && !slices.Contains(out, address) {
+			if out = append(out, address); len(out) > limit {
+				return nil, nil
+			}
+		}
+	}
+	return out, rows.Err()
+}
+
+// hasWords: part stands in s and not inside a longer word.
+func hasWords(s, part string) bool {
+	letter := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	for at := 0; ; {
+		i := strings.Index(s[at:], part)
+		if i < 0 {
+			return false
+		}
+		i += at
+		before, _ := utf8.DecodeLastRuneInString(s[:i])
+		after, _ := utf8.DecodeRuneInString(s[i+len(part):])
+		if !letter(before) && !letter(after) {
+			return true
+		}
+		at = i + len(part)
+	}
 }

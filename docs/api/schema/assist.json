@@ -219,6 +219,375 @@
         ],
         "additionalProperties": true
       }
+    },
+    "Assist/summarize": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId",
+          "language"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "isExternal": {
+            "type": "boolean"
+          },
+          "isCut": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "emailId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "text",
+                "emailId"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "dropped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "messagesRead": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "leftOut": {
+            "type": "object",
+            "properties": {
+              "encrypted": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "junk": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unreadable": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tooLong": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "encrypted",
+              "junk",
+              "unreadable",
+              "tooLong"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "accountId",
+          "provider",
+          "isExternal",
+          "isCut",
+          "points",
+          "dropped",
+          "messagesRead",
+          "leftOut"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Assist/findDates": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "emailId": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "emailId"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "isExternal": {
+            "type": "boolean"
+          },
+          "isCut": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "quote": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasTime": {
+                  "type": "boolean"
+                },
+                "isUnsure": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "quote",
+                "date",
+                "hasTime",
+                "isUnsure"
+              ],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "provider",
+          "isExternal",
+          "isCut",
+          "items"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Assist/translate": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "emailId": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "emailId",
+          "language"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "isExternal": {
+            "type": "boolean"
+          },
+          "isCut": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "provider",
+          "isExternal",
+          "isCut",
+          "text"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Assist/draftReplies": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "emailId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "emailId"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "isExternal": {
+            "type": "boolean"
+          },
+          "isCut": {
+            "type": "boolean"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "provider",
+          "isExternal",
+          "isCut",
+          "replies"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Assist/improve": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "isExternal": {
+            "type": "boolean"
+          },
+          "isCut": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "provider",
+          "isExternal",
+          "isCut",
+          "text"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Assist/search": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "isExternal": {
+            "type": "boolean"
+          },
+          "isCut": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "provider",
+          "isExternal",
+          "isCut",
+          "query"
+        ],
+        "additionalProperties": true
+      }
     }
   }
 }

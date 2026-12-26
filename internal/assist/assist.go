@@ -176,6 +176,30 @@ func (s *Service) stop(userID ulid.ULID) {
 	}
 }
 
+// Model is the model a person's questions go to now, or why there is none. It is for
+// measuring a prompt; Ask looks again before it sends one.
+func (s *Service) Model(ctx context.Context, userID ulid.ULID) (config.AIProvider, error) {
+	var m *model
+	err := s.st.UserTx(ctx, userID, func(tx *store.UserTx) error {
+		c, err := tx.AIConsent(ctx)
+		if err != nil {
+			return err
+		}
+		m, err = s.usable(c)
+		return err
+	})
+	if err != nil {
+		return config.AIProvider{}, err
+	}
+	return m.conf, nil
+}
+
+// Room is how many tokens of mail fit into a question of m, beside the instructions and
+// an answer of answer tokens.
+func Room(m config.AIProvider, instructions string, answer int) int64 {
+	return int64(m.ContextTokens) - int64(min(answer, m.MaxAnswerTokens)) - EstimateTokens(instructions) - 50
+}
+
 // Question is one call.
 type Question struct {
 	// Feature names what it is for, in Activity.

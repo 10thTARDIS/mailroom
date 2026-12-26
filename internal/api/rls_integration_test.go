@@ -2147,12 +2147,18 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			t.Errorf("A's set reached B's key: scopes %v revoked %v", scopes, revoked)
 		}
 	},
-	"Activity/list":     probeActivityList,
-	"Unsubscribe/check": probeUnsubscribe("Unsubscribe/check"),
-	"Unsubscribe/send":  probeUnsubscribe("Unsubscribe/send"),
-	"Assist/get":        probeAssist("Assist/get"),
-	"Assist/turnOn":     probeAssist("Assist/turnOn"),
-	"Assist/turnOff":    probeAssist("Assist/turnOff"),
+	"Activity/list":       probeActivityList,
+	"Unsubscribe/check":   probeUnsubscribe("Unsubscribe/check"),
+	"Unsubscribe/send":    probeUnsubscribe("Unsubscribe/send"),
+	"Assist/get":          probeAssist("Assist/get"),
+	"Assist/turnOn":       probeAssist("Assist/turnOn"),
+	"Assist/turnOff":      probeAssist("Assist/turnOff"),
+	"Assist/summarize":    probeAssistAsk("Assist/summarize"),
+	"Assist/findDates":    probeAssistAsk("Assist/findDates"),
+	"Assist/translate":    probeAssistAsk("Assist/translate"),
+	"Assist/draftReplies": probeAssistAsk("Assist/draftReplies"),
+	"Assist/improve":      probeAssistAsk("Assist/improve"),
+	"Assist/search":       probeAssistAsk("Assist/search"),
 	"ApiKey/getEvents": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		bk := seedAgentKey(t, h, b)
 		for _, args := range []map[string]any{{}, {"keyId": bk.keyID}} {
