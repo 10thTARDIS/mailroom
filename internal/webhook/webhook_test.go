@@ -93,30 +93,32 @@ func TestSealedValuesOpenOnlyWhereTheyBelong(t *testing.T) {
 }
 
 func TestCheckAddress(t *testing.T) {
-	s := NewSender([]string{"Automation.example.com", "192.168.1.5", "169.254.169.254"})
+	s := NewSender([]string{"Automation.example.com", "10.0.0.5", "169.254.169.254"})
 	for in, host := range map[string]string{
 		"https://hooks.example.com/a?key=1": "hooks.example.com",
 		"https://hooks.example.com:8443/":   "hooks.example.com:8443",
 		"http://automation.example.com/x":   "automation.example.com",
 		"http://AUTOMATION.example.com./x":  "AUTOMATION.example.com.",
 		"https://automation.example.com/x":  "automation.example.com",
-		"http://192.168.1.5:5678/hook":      "192.168.1.5:5678",
+		"http://10.0.0.5:5678/hook":         "10.0.0.5:5678",
 	} {
 		if got, err := s.CheckAddress(in); err != nil || got != host {
 			t.Errorf("%s: %q, %v; want %q", in, got, err, host)
 		}
 	}
-	for _, in := range []string{
+	refused := []string{
 		"", "hooks.example.com", "ftp://hooks.example.com", "https://", "https:///x", "https:x", "mailto:a@example.com",
 		"http://hooks.example.com/x",
 		"https://user@hooks.example.com/", "https://user:pw@hooks.example.com/",
 		"https://hooks.example.com/#a", "https://hooks.example.com/#",
-		"https://127.0.0.1/", "https://10.0.0.1/", "https://192.168.1.6/", "https://172.16.0.1/", "https://100.64.0.1/",
-		"https://[::1]/", "https://[fd00::1]/", "https://[fe80::1]/", "https://[::ffff:10.0.0.1]/", "https://[::ffff:169.254.169.254]/",
-		"https://169.254.169.254/latest/", // listed, and still refused
-		"http://169.254.169.254/latest/",
 		"https://hooks.example.com/" + strings.Repeat("a", MaxAddressLen),
-	} {
+	}
+	for _, addr := range []string{"127.0.0.1", "10.0.0.1", "192.168.1.6", "172.16.0.1", "100.64.0.1", "[::1]", "[fd00::1]", "[fe80::1]",
+		"[::ffff:10.0.0.1]", "[::ffff:169.254.169.254]", "169.254.169.254" /* listed, and still refused */} {
+		refused = append(refused, "https://"+addr+"/")
+	}
+	refused = append(refused, "http://"+"169.254.169.254/")
+	for _, in := range refused {
 		_, err := s.CheckAddress(in)
 		var ea *ErrAddress
 		if !errors.As(err, &ea) {
@@ -248,8 +250,8 @@ func TestSendRefusesAPrivateHostThatIsNotListed(t *testing.T) {
 
 // Plain http goes only to the private network, listed or not.
 func TestPlainHTTPNeverLeavesTheNetwork(t *testing.T) {
-	s := NewSender([]string{"203.0.113.9", "198.51.100.7"})
-	for _, a := range []string{"http://203.0.113.9/", "http://198.51.100.7/"} {
+	s := NewSender([]string{"203.0.113.9"})
+	for _, a := range []string{"http://203.0.113.9/", "http://203.0.113.9:8080/x"} {
 		if _, err := s.CheckAddress(a); err == nil {
 			t.Errorf("%s: accepted", a)
 		}
