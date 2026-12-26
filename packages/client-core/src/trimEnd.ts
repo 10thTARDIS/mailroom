@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// TRAILING RUNS, IN LINEAR TIME.
+// RUNS AT THE END (AND AT BOTH ENDS), IN LINEAR TIME.
 //
 // `s.replace(/\/+$/, "")` and `s.replace(/\s+$/, "")` read as linear but are not:
 // on a long run of the character that does NOT reach the end ("////…/x"), the
@@ -20,4 +20,13 @@ export function trimTrailingSlashes(s: string): string {
  * `String.prototype.trimEnd`, which is linear). */
 export function trimTrailingSpace(s: string): string {
   return s.trimEnd();
+}
+
+/** `s` without any of the characters of `chars` at either end. */
+export function trimChars(s: string, chars: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && chars.includes(s.charAt(start))) start++;
+  while (end > start && chars.includes(s.charAt(end - 1))) end--;
+  return s.slice(start, end);
 }
