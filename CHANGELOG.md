@@ -23,6 +23,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
+- **For people who build apps with the client package:** it now refuses an answer that came through a redirect to another server, which some app runtimes follow although they are told not to. It also accepts `getRandomValues` where `randomUUID` is missing.
 - **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
 
 ### Search by meaning
