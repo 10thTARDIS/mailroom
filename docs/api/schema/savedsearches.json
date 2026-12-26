@@ -53,6 +53,17 @@
                 },
                 "position": {
                   "type": "integer"
+                },
+                "showInInbox": {
+                  "type": "boolean"
+                },
+                "inboxPosition": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "isInboxCollapsed": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -60,7 +71,10 @@
                 "name",
                 "query",
                 "inSidebar",
-                "position"
+                "position",
+                "showInInbox",
+                "inboxPosition",
+                "isInboxCollapsed"
               ],
               "additionalProperties": true
             }
@@ -180,6 +194,17 @@
                 },
                 "position": {
                   "type": "integer"
+                },
+                "showInInbox": {
+                  "type": "boolean"
+                },
+                "inboxPosition": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "isInboxCollapsed": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -205,6 +230,17 @@
                 },
                 "position": {
                   "type": "integer"
+                },
+                "showInInbox": {
+                  "type": "boolean"
+                },
+                "inboxPosition": {
+                  "type": "number",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "isInboxCollapsed": {
+                  "type": "boolean"
                 }
               },
               "required": [

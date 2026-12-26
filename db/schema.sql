@@ -2411,6 +2411,12 @@ CREATE TABLE app.saved_searches (
   position   int NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  -- A block above the Inbox list (ADR-069). The position is a fraction, so a block
+  -- moves between two others by changing its own row only.
+  in_inbox        boolean NOT NULL DEFAULT false,
+  inbox_position  double precision NOT NULL DEFAULT 0
+    CONSTRAINT saved_searches_inbox_position_bounded CHECK (inbox_position BETWEEN -1e6 AND 1e6),
+  inbox_collapsed boolean NOT NULL DEFAULT false,
   UNIQUE (user_id, name)
 );
 ALTER TABLE app.saved_searches ENABLE ROW LEVEL SECURITY;

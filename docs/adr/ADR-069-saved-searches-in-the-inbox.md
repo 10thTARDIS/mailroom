@@ -72,7 +72,7 @@ A block calls `Email/query` with the saved text, like the search box. There is n
 
 ## Consequences
 
-- #361 stores a place, an order and an open state for each saved search. #362 has little left to build beyond its parity test. #363 is most of the work.
+- #361 stores a place, an order and an open state for each saved search (`showInInbox`, `inboxPosition`, `isInboxCollapsed`). The order is a fraction, so moving a block writes one row. An update that leaves the three out does not change them, because an app from before 2.5 sends a saved search whole. #362 has little left to build beyond its parity test. #363 is most of the work.
 - "Unread" as a block costs the most on very large mailboxes. It is allowed, and refreshes less often.
 - If the maintainer decides the sidebar pin is enough, #41 and its children close without code.
 
