@@ -27,8 +27,15 @@ export const BLOCK_WAIT_FACTOR = 10;
 /** The wait after a run that did not reach the server. */
 export const BLOCK_RETRY_MS = 30_000;
 
-/** The longest wait of a block whose search ran before the index had the newest mail. */
+/** The longest wait of a block or an open search that ran before the index had the
+ * newest mail. */
 export const BLOCK_BEHIND_MAX_MS = 5 * 60_000;
+
+/** How long to wait before asking an index again that was behind `times` times in a
+ * row. */
+export function behindWait(times: number): number {
+  return Math.min(BLOCK_BEHIND_MAX_MS, BLOCK_MIN_WAIT_MS * 2 ** (times - 1));
+}
 
 /** How a run went. "behind": the search index did not have the newest mail yet, so the
  * block must run again although no more mail changes. */
@@ -191,8 +198,8 @@ export class SearchBlockRunner {
         ended +
         (how === "unreached"
           ? BLOCK_RETRY_MS
-          : behind > 1
-            ? Math.max(wait, Math.min(BLOCK_BEHIND_MAX_MS, BLOCK_MIN_WAIT_MS * 2 ** (behind - 1)))
+          : behind > 0
+            ? Math.max(wait, behindWait(behind))
             : wait),
     });
   }
