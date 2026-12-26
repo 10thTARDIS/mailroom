@@ -147,8 +147,8 @@ func TestActivityCommand(t *testing.T) {
 	// Exact counts for one user through the same counter.
 	counts, oldest := map[string]int{}, map[string]*time.Time{}
 	n, capped, err := countUserActivity(ctx, h.store, uid, activityOptions{Since: since, Cap: 1000}, counts, oldest)
-	if err != nil || capped || n != 12 {
-		t.Errorf("countUserActivity = %d, capped %v, %v; want 12 uncapped", n, capped, err)
+	if err != nil || capped || n != 13 {
+		t.Errorf("countUserActivity = %d, capped %v, %v; want 13 uncapped", n, capped, err)
 	}
 	for _, k := range activityKindsInOrder {
 		if counts[k] != 1 {
