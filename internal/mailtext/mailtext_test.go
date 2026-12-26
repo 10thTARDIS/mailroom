@@ -128,7 +128,7 @@ func TestInvisibleColors(t *testing.T) {
 		"font-size:min(1px,2px)", "font-size:min(1e-9px,5px)", "height:calc(9px - 9px);overflow:hidden", "height:min(0.01px,9px);overflow:hidden",
 		"color:navy;background:navy;background:white caf\u00e9", "font:1px a;font:14px\u00a0x b", "font:calc(0px) x", "color:black;color:hwb(0 100% 0%)", "color:black;color:lab(100% 0 0)", "color:var(--x)",
 		"font-size:calc(0px)", "font-size:min(0px, 1px)", "font-size:calc(9px - 9px)", "opacity:calc(0)", "left:calc(-9999px)", "left:calc(0px - 9999px)",
-		"height:calc(0px);overflow:hidden", "background:lab(0% 0 0)",
+		"height:calc(0px);overflow:hidden", "background:lab(0% 0 0)", "color:#fff;background:linear-gradient(white, white)", "color:#fff;background:linear-gradient(x)", "background:navy 5;color:white",
 	} {
 		if got := FromHTML(`<p>Seen.</p><p style="` + style + `">secret</p>`); got != "Seen." {
 			t.Errorf("%s: %q", style, got)
@@ -138,10 +138,10 @@ func TestInvisibleColors(t *testing.T) {
 		t.Errorf("color attributes: %q", got)
 	}
 	for _, style := range []string{
-		"color:gray", "color:nonsense", "background:navy;color:white", "background:url(x) white;color:white",
+		"color:gray", "color:nonsense", "background:navy;color:white", "background:url(x);color:white",
 		"color:black!important;color:white", "display:none;display:block", "color:hsl(0,0%,40%)", "font:14px Caf\u00e9",
 		"margin-left:calc(50% - 320px)", "width:calc(100% - 20px);overflow:hidden", "font-size:clamp(14px, 2vw, 18px)",
-		"background-color:navy;background:none", "color:#fff;background:linear-gradient(red, blue)",
+		"background-color:navy;background:none",
 		"font-size:0;font-size:14px", "height:0;overflow:visible", "font-family:Caf\u00e9;color:black", "font-size:2dvw", "opacity:0;opacity:1", "font-size:1e1px", "color:white;color:rgb(0,0,0)",
 	} {
 		if got := FromHTML(`<p style="` + style + `">seen</p>`); got != "seen" {
@@ -160,6 +160,7 @@ func TestColorsNobodyCanBeSureOf(t *testing.T) {
 		`<div style="background:navy">Seen.<p style="background:white url(x) bogus;color:navy">secret</p></div>`,
 		`<div style="background:navy">Seen.<p style="background:white white;color:navy">secret</p></div>`,
 		`<div style="background:navy">Seen.<p style="background:foo(1) white;color:navy">secret</p></div>`,
+		`<div>Seen.<p style="background:white 5 5;background-color:navy;color:navy">secret</p></div>`,
 		`<div>Seen.<p style="color:lab(1 1 1);background:lab(2 2 2)">secret</p></div>`,
 		`<div style="background:navy"><p style="color:white">Seen.</p><p style="color:navy">secret</p></div>`,
 	} {

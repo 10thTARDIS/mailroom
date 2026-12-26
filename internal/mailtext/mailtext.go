@@ -315,14 +315,11 @@ var plainlyVisible = map[string]bool{
 	"visible": true, "visible visible": true, "inherit": true, "initial": true, "unset": true, "revert": true, "revert-layer": true,
 }
 
-// background splits the shorthand. plain: it has only words that belong there, so a
-// browser takes it.
+// background splits the shorthand. plain: it is one color or one picture. Only then is it
+// certain that every browser takes it, and sees the same in it.
 func background(v string) (color, picture string, plain bool) {
-	color, picture, plain = "transparent", "none", true
-	if strings.Contains(v, "url(") || strings.Contains(v, "gradient(") || strings.Contains(v, "image-set(") {
-		picture = "picture"
-	}
-	depth, start, colors, pictures, words := 0, 0, 0, 0, 0
+	color, picture = "transparent", "none"
+	depth, start, words := 0, 0, 0
 	for i := 0; i <= len(v); i++ {
 		if i < len(v) {
 			switch v[i] {
@@ -334,32 +331,26 @@ func background(v string) (color, picture string, plain bool) {
 		}
 		if i == len(v) || v[i] == ' ' && depth == 0 {
 			word := v[start:i]
-			c, ok := parseColor(word)
-			switch {
-			case word == "":
-			case ok || word == "currentcolor":
-				color = word
-				colors++
-				plain = plain && !c.unknown
-			case onePicture.MatchString(word):
-				pictures++
-			case !lengthUnit.MatchString(word) && !backgroundWords[word]:
-				plain = false
+			start = i + 1
+			if word == "" {
+				continue
 			}
 			words++
-			start = i + 1
+			if c, ok := parseColor(word); ok || word == "currentcolor" {
+				color, plain = word, !c.unknown
+			} else if oneURL.MatchString(word) {
+				picture, plain = "picture", true
+			} else if strings.Contains(word, "(") {
+				picture = "picture"
+			} else {
+				plain = plain || word == "none"
+			}
 		}
 	}
-	return color, picture, plain && depth == 0 && colors <= 1 && pictures <= 1 && words <= 12
+	return color, picture, plain && words == 1
 }
 
-var backgroundWords = map[string]bool{
-	"/": true, "none": true, "repeat": true, "repeat-x": true, "repeat-y": true, "no-repeat": true, "space": true, "round": true,
-	"scroll": true, "fixed": true, "local": true, "top": true, "bottom": true, "left": true, "right": true, "center": true,
-	"auto": true, "cover": true, "contain": true, "border-box": true, "padding-box": true, "content-box": true, "text": true,
-}
-
-var onePicture = regexp.MustCompile(`^(?:url|image-set|(?:repeating-)?(?:linear|radial|conic)-gradient)\(.*\)$`)
+var oneURL = regexp.MustCompile(`^url\([^()"'\s]+\)$`)
 
 func ascii(s string) bool {
 	return !strings.ContainsFunc(s, func(r rune) bool { return r >= utf8.RuneSelf || r == '\v' })
@@ -478,8 +469,8 @@ func (p palette) under(n *html.Node, decl map[string]string, perhaps []declarati
 		if d.prop != "color" && d.prop != "background" && d.prop != "background-color" && d.prop != "background-image" {
 			continue
 		}
-		if len(styles) > 1 {
-			return nil
+		if len(styles) > 1 || d.prop == "background" && decl["background-color"]+decl["background-image"] != "" {
+			return nil // which of them comes out on top depends on too much
 		}
 		taken, skipped := maps.Clone(decl), maps.Clone(decl)
 		if d.prop == "background" {
