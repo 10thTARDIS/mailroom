@@ -3065,6 +3065,15 @@ async function pressNotification(browser, page, cdp) {
   await cdp.send("ServiceWorker.enable");
   const registrationId = await Promise.race([registration, new Promise((r) => setTimeout(r, 30000, null))]);
   if (!registrationId) throw fail("the service worker is not registered");
+  // Registered is not active: a push that arrives while the worker is still being installed
+  // is dropped, and nothing says so.
+  const active = await page.evaluate(
+    () => Promise.race([navigator.serviceWorker.ready.then(async ({ active: w }) => {
+      while (w.state !== "activated") await new Promise((r) => w.addEventListener("statechange", r, { once: true }));
+      return true;
+    }), new Promise((r) => setTimeout(r, 30000, false))]),
+  );
+  if (!active) throw fail("the service worker does not become active");
 
   const tag = "message-" + id;
   await cdp.send("ServiceWorker.deliverPushMessage", {
