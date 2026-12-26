@@ -17,6 +17,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Nothing is taken out of your Inbox.** A message in a box is also in its area, and the counts of your areas stay the same.
 - **Saved searches now stay in step between devices** without a reload, in the sidebar too.
 
+### For the person who runs the server
+
+- **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
+
 ### Fixes
 
 - **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).

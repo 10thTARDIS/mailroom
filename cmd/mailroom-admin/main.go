@@ -271,6 +271,10 @@
 //	                   backfill of existing mail WOULD move (an upper bound), and
 //	                   arrival vs backfill outcomes. Counts and your area names only; read-only;
 //	                   --reset-gate re-enables an area the gate stopped. No --apply.)
+//	filing-report      --user-id [--split-days N]
+//	                   (#376: how much of the user's filing the sender already explains, by
+//	                   area, what is left over and why, with the measurement's own controls.
+//	                   Counts and your area names only; read-only.)
 //	placement-measure  --user-id [--window-days N] [--split-days N] [--recent-days N]
 //	                   [--auth-scan-max N] [--no-headers]
 //	                   (mailroom#28/#169: what learned sorting COULD do, measured before it
@@ -544,6 +548,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"placement-report":             runPlacementReport,
 	"placement-explain":            runPlacementExplain,
 	"placement-measure":            runPlacementMeasure,
+	"filing-report":                runFilingReport,
 	"plan-check":                   runPlanCheck,
 	"plaintext-report":             runPlaintextReport,
 	"nudge-report":                 runNudgeReport,
