@@ -109,25 +109,14 @@ func FromHTML(s string) string {
 		return s
 	}
 	var b strings.Builder
-	var walk func(n *html.Node, c colors)
-	walk = func(n *html.Node, c colors) {
+	var walk func(n *html.Node, c palette)
+	walk = func(n *html.Node, c palette) {
 		if n.Type == html.ElementNode {
 			style, perhaps := declarations(n)
 			if hiddenElement(n, style, perhaps) {
 				return
 			}
-			outside := c
-			c = outside.under(n, style)
-			for _, d := range perhaps {
-				if d.prop != "color" && d.prop != "background-color" {
-					continue
-				}
-				with := maps.Clone(style)
-				with[d.prop] = d.val
-				if other := outside.under(n, with); other.same() {
-					c = other
-				}
-			}
+			c = c.under(n, style, perhaps)
 			switch n.DataAtom {
 			case atom.Script, atom.Style, atom.Head, atom.Title, atom.Noscript, atom.Template:
 				return
@@ -162,7 +151,7 @@ func FromHTML(s string) string {
 	if strings.Contains(strings.ToLower(s), "<style") {
 		page.back = css{picture: true}
 	}
-	walk(doc, page)
+	walk(doc, palette{page})
 	lines := strings.Split(b.String(), "\n")
 	for i, l := range lines {
 		lines[i] = strings.TrimSpace(spaceRuns.ReplaceAllString(l, " "))
@@ -231,7 +220,7 @@ func hides(decl map[string]string) bool {
 	// Anything but visible cuts off, or scrolls in a box without a size.
 	if clips(decl["overflow"]) || clips(decl["overflow-x"]) || clips(decl["overflow-y"]) {
 		for _, p := range []string{"height", "max-height", "width", "max-width"} {
-			if isZero(decl[p]) || shrinksBox(decl[p]) {
+			if isZero(decl[p]) || shrinksBox(p, decl[p]) {
 				return true
 			}
 		}
@@ -295,7 +284,8 @@ func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) 
 			imp := important.MatchString(val)
 			val = strings.Join(strings.Fields(important.ReplaceAllString(val, "")), " ")
 			if prop == "background" {
-				color, picture := background(val)
+				color, picture, plain := background(val)
+				odd = odd || !plain
 				set("background-color", color, imp)
 				set("background-image", picture, imp)
 				continue
@@ -316,9 +306,10 @@ var plainlyVisible = map[string]bool{
 	"visible": true, "visible visible": true, "inherit": true, "initial": true, "unset": true, "revert": true, "revert-layer": true,
 }
 
-// background splits the shorthand.
-func background(v string) (color, picture string) {
-	color, picture = "transparent", "none"
+// background splits the shorthand. plain: it has only words that belong there, so a
+// browser takes it.
+func background(v string) (color, picture string, plain bool) {
+	color, picture, plain = "transparent", "none", true
 	if strings.Contains(v, "url(") || strings.Contains(v, "gradient(") || strings.Contains(v, "image-set(") {
 		picture = "picture"
 	}
@@ -333,13 +324,23 @@ func background(v string) (color, picture string) {
 			}
 		}
 		if i == len(v) || v[i] == ' ' && depth == 0 {
-			if _, ok := parseColor(v[start:i]); ok || v[start:i] == "currentcolor" {
-				color = v[start:i]
+			word := v[start:i]
+			if _, ok := parseColor(word); ok || word == "currentcolor" {
+				color = word
+			} else if !strings.Contains(word, "(") && !isLength(word) && !backgroundWords[word] {
+				plain = false
 			}
 			start = i + 1
 		}
 	}
-	return color, picture
+	return color, picture, plain
+}
+
+var backgroundWords = map[string]bool{
+	"": true, "/": true, "none": true, "repeat": true, "repeat-x": true, "repeat-y": true, "no-repeat": true, "space": true, "round": true,
+	"scroll": true, "fixed": true, "local": true, "top": true, "bottom": true, "left": true, "right": true, "center": true,
+	"auto": true, "cover": true, "contain": true, "border-box": true, "padding-box": true, "content-box": true, "text": true,
+	"inherit": true, "initial": true, "unset": true, "revert": true, "revert-layer": true,
 }
 
 func ascii(s string) bool {
@@ -442,6 +443,44 @@ type colors struct{ text, back css }
 
 func (c colors) same() bool { return c.text.looksLike(c.back) }
 
+// palette is every pair of colors a browser may show, where that depends on whether it
+// takes a value.
+type palette []colors
+
+// maxPalette bounds it. Mail that needs more is made to confuse, and counts as hidden.
+const maxPalette = 16
+
+func (p palette) same() bool { return len(p) > maxPalette || slices.ContainsFunc(p, colors.same) }
+
+// under is p inside an element: with its style as it is most likely read, with each
+// uncertain value taken, and with each one skipped.
+func (p palette) under(n *html.Node, decl map[string]string, perhaps []declaration) palette {
+	if len(p) > maxPalette {
+		return p
+	}
+	styles := []map[string]string{decl}
+	for _, d := range perhaps {
+		if d.prop != "color" && !strings.HasPrefix(d.prop, "background-") {
+			continue
+		}
+		taken, skipped := maps.Clone(decl), maps.Clone(decl)
+		taken[d.prop] = d.val
+		if skipped[d.prop] == d.val {
+			delete(skipped, d.prop)
+		}
+		styles = append(styles, taken, skipped)
+	}
+	var out palette
+	for _, c := range p {
+		for _, s := range styles {
+			if u := c.under(n, s); !slices.Contains(out, u) {
+				out = append(out, u)
+			}
+		}
+	}
+	return out
+}
+
 // under is c inside an element.
 func (c colors) under(n *html.Node, decl map[string]string) colors {
 	text, back, picture := decl["color"], decl["background-color"], decl["background-image"]
@@ -521,17 +560,17 @@ func shrinks(v string) bool {
 			slices.ContainsFunc(numbers(v), func(f float64) bool { return f < 1 }))
 }
 
-// shrinksBox is shrinks for a width or height, where subtracting is ordinary:
+// shrinksBox is shrinks for a width or height. Taking a margin off a width is ordinary:
 // calc(100% - 20px).
-func shrinksBox(v string) bool {
-	return computed(v) && !ordinaryBox.MatchString(v) && (strings.Contains(v, "-") || strings.ContainsAny(v, "*/") || exponent.MatchString(v) ||
+func shrinksBox(prop, v string) bool {
+	return computed(v) && (!strings.HasSuffix(prop, "width") || !ordinaryBox.MatchString(v)) && (strings.Contains(v, "-") || strings.ContainsAny(v, "*/") || exponent.MatchString(v) ||
 		slices.ContainsFunc(numbers(v), func(f float64) bool { return f < 1 }))
 }
 
 var (
 	exponent    = regexp.MustCompile(`[0-9]e[+-]?[0-9]`)
 	pointSizes  = regexp.MustCompile(`[0-9.]+(?:px|pt)`)
-	ordinaryBox = regexp.MustCompile(`^calc\((?:100%|100vw) - \d{1,3}(?:px|em|rem)\)$`)
+	ordinaryBox = regexp.MustCompile(`^calc\((?:100%|100vw) - [1-6]?\dpx\)$`)
 )
 
 // numbers are the numbers in a calculated value.

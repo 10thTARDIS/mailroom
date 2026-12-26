@@ -124,7 +124,7 @@ func TestInvisibleColors(t *testing.T) {
 		"font-size:16px;font-size:0.01dvh", "height:100px;height:0.01dvh;overflow:hidden", "left:-9999px;left:0dvw", "height:0;overflow:clip",
 		"height:0;overflow:auto", "height:0;overflow:hidden;overflow:visible\u00a0visible", "font-size:0;font-size:14px\u00a0",
 		"display:none;display:bloc\u212a", "font-size:0;font-size:2rex",
-		"font:1px Caf\u00e9", "font:0em x", "color:white;color:hwb(0,0%,100%)", "color:hwb(0 900% 0%)",
+		"font:1px Caf\u00e9", "font:0em x", "height:calc(100% - 20px);overflow:hidden", "width:calc(100% - 900px);overflow:hidden", "color:white;color:hwb(0,0%,100%)", "color:hwb(0 900% 0%)",
 		"font-size:min(1px,2px)", "font-size:min(1e-9px,5px)", "height:calc(9px - 9px);overflow:hidden", "height:min(0.01px,9px);overflow:hidden",
 		"color:navy;background:navy;background:white caf\u00e9", "font:1px a;font:14px\u00a0x b", "font:calc(0px) x", "color:black;color:hwb(0 100% 0%)", "color:black;color:lab(100% 0 0)", "color:var(--x)",
 		"font-size:calc(0px)", "font-size:min(0px, 1px)", "font-size:calc(9px - 9px)", "opacity:calc(0)", "left:calc(-9999px)", "left:calc(0px - 9999px)",
@@ -147,5 +147,25 @@ func TestInvisibleColors(t *testing.T) {
 		if got := FromHTML(`<p style="` + style + `">seen</p>`); got != "seen" {
 			t.Errorf("%s: %q, want it read", style, got)
 		}
+	}
+}
+
+func TestColorsNobodyCanBeSureOf(t *testing.T) {
+	for _, in := range []string{
+		// Over a picture nothing is hidden, but the color goes on inside.
+		`<div style="background:url(x);color:lab(100% 0 0)">Seen.<p style="background:white">secret</p></div>`,
+		// Without the second background, the first one is still there.
+		`<div style="background:navy">Seen.<p style="background:white caf\u00e9;color:navy">secret</p></div>`,
+		"<div style=\"background:navy\">Seen.<p style=\"background:white caf\u00e9;color:navy\">secret</p></div>",
+		`<div style="background:navy"><p style="color:white">Seen.</p><p style="color:navy">secret</p></div>`,
+	} {
+		if got := FromHTML(in); !strings.Contains(got, "Seen.") && !strings.Contains(in, `navy">Seen`) || strings.Contains(got, "secret") {
+			t.Errorf("%s: %q", in, got)
+		}
+	}
+	// Many uncertain colors do not take long, and end as hidden.
+	deep := strings.Repeat(`<div style="color:lab(1 2 3);background:lab(3 2 1);color:red;color:lab(2 2 2)">`, 200)
+	if got := FromHTML(deep + "secret"); got != "" {
+		t.Errorf("deep: %q", got)
 	}
 }
