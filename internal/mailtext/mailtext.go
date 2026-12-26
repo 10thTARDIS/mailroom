@@ -9,6 +9,7 @@ import (
 	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -115,6 +116,11 @@ func FromHTML(s string) string {
 			if hiddenElement(n, style, perhaps) {
 				return
 			}
+			for _, d := range perhaps {
+				if d.prop == "color" || d.prop == "background-color" {
+					style[d.prop] = d.val
+				}
+			}
 			c = c.under(n, style)
 			switch n.DataAtom {
 			case atom.Script, atom.Style, atom.Head, atom.Title, atom.Noscript, atom.Template:
@@ -148,7 +154,7 @@ func FromHTML(s string) string {
 	// The page is white, unless a style block could say otherwise.
 	page := colors{back: css{r: 255, g: 255, b: 255}}
 	if strings.Contains(strings.ToLower(s), "<style") {
-		page.back = css{unknown: true}
+		page.back = css{picture: true}
 	}
 	walk(doc, page)
 	lines := strings.Split(b.String(), "\n")
@@ -173,6 +179,9 @@ func FromHTML(s string) string {
 //     overflow:hidden;
 //   - a font under 3px, or a position or indent that puts it off the page;
 //   - text in the color of what is behind it, or nearly so (colors, below).
+//
+// Where a color or a size can't be worked out, the text counts as hidden: leaving out
+// something odd costs less than passing on what nobody saw.
 //
 // What it cannot see (ADR-044 §5): rules in a <style> block or a class, text over a
 // picture, and text that something else covers. Those stay a residual risk, bounded by scopes,
@@ -206,7 +215,8 @@ func hides(decl map[string]string) bool {
 	switch {
 	case decl["display"] == "none",
 		decl["visibility"] == "hidden", decl["visibility"] == "collapse",
-		faint(decl["opacity"]), isZero(decl["font-size"]),
+		faint(decl["opacity"]), isZero(decl["font-size"]), isZero(fontSize.FindString(decl["font"])),
+		shrinks(decl["font-size"]), shrinks(decl["opacity"]), shrinks(mathPart.FindString(decl["font"])),
 		transparentColor(decl["color"]),
 		tinyFont(decl["font-size"]), tinyFont(fontSize.FindString(decl["font"])),
 		offPage(decl["left"]), offPage(decl["top"]), offPage(decl["text-indent"]), offPage(decl["margin-left"]), offPage(decl["margin-top"]):
@@ -215,7 +225,7 @@ func hides(decl map[string]string) bool {
 	// Anything but visible cuts off, or scrolls in a box without a size.
 	if clips(decl["overflow"]) || clips(decl["overflow-x"]) || clips(decl["overflow-y"]) {
 		for _, p := range []string{"height", "max-height", "width", "max-width"} {
-			if isZero(decl[p]) {
+			if isZero(decl[p]) || slices.ContainsFunc(numbers(decl[p]), func(f float64) bool { return f == 0 }) {
 				return true
 			}
 		}
@@ -226,7 +236,9 @@ func hides(decl map[string]string) bool {
 var (
 	cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
 	important  = regexp.MustCompile(`\s*!\s*important\s*$`)
-	fontSize   = regexp.MustCompile(`(?:^| )[\d.]+(?:px|pt)`)
+	fontSize   = regexp.MustCompile(`(?:^| )[\d.]+(?:px|pt|em|rem|%)`)
+	mathPart   = regexp.MustCompile(`(?:calc|min|max|clamp)\(.*\)`)
+	anyNumber  = regexp.MustCompile(`\d+(?:\.\d+)?|\.\d+`)
 )
 
 // declarations is an element's style attribute, in lower case, as a browser reads it:
@@ -254,7 +266,18 @@ func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) 
 		}
 		for _, d := range strings.Split(cssComment.ReplaceAllString(a.Val, " "), ";") {
 			if !ascii(d) {
-				continue // no value read here has such a letter, and Go would call some of them a space
+				// Only the name of a font or a picture can have such a letter. To a browser
+				// none of them is a space, though Go says so of some.
+				name, _, _ := strings.Cut(strings.ToLower(d), ":")
+				if name = strings.TrimSpace(name); name != "font" && name != "background" {
+					continue
+				}
+				d = strings.Map(func(r rune) rune {
+					if r >= utf8.RuneSelf {
+						return 'x'
+					}
+					return r
+				}, d)
 			}
 			d = strings.ToLower(d)
 			prop, val, ok := strings.Cut(d, ":")
@@ -445,7 +468,7 @@ func (c colors) under(n *html.Node, decl map[string]string) colors {
 		c.back = b
 	}
 	if picture != "" && picture != "none" && picture != "initial" {
-		c.back = css{unknown: true}
+		c.back = css{picture: true}
 	}
 	return c
 }
@@ -474,7 +497,35 @@ func pixels(v string) (float64, bool) {
 
 func tinyFont(v string) bool { f, ok := pixels(v); return ok && f < 3 }
 
-func offPage(v string) bool { f, ok := pixels(v); return ok && f <= -500 }
+func offPage(v string) bool {
+	if computed(v) {
+		return strings.Contains(v, "-") && slices.ContainsFunc(numbers(v), func(f float64) bool { return f >= 500 })
+	}
+	f, ok := pixels(v)
+	return ok && f <= -500
+}
+
+// shrinks says whether a calculated size may come out as next to nothing. It does not
+// calculate: arithmetic, or a small number in it, is enough.
+func shrinks(v string) bool {
+	return computed(v) && !strings.HasPrefix(v, "var(") &&
+		(strings.ContainsAny(v, "*/") || strings.Contains(v, " - ") || strings.Contains(v, "calc") ||
+			slices.ContainsFunc(numbers(v), func(f float64) bool { return f < 1 }))
+}
+
+// numbers are the numbers in a calculated value.
+func numbers(v string) []float64 {
+	if !computed(v) {
+		return nil
+	}
+	var out []float64
+	for _, n := range anyNumber.FindAllString(v, -1) {
+		if f, err := strconv.ParseFloat(n, 64); err == nil {
+			out = append(out, f)
+		}
+	}
+	return out
+}
 
 // leading is the number a value starts with.
 func leading(v string) (float64, bool) {

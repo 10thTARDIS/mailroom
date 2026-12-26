@@ -124,6 +124,9 @@ func TestInvisibleColors(t *testing.T) {
 		"font-size:16px;font-size:0.01dvh", "height:100px;height:0.01dvh;overflow:hidden", "left:-9999px;left:0dvw", "height:0;overflow:clip",
 		"height:0;overflow:auto", "height:0;overflow:hidden;overflow:visible\u00a0visible", "font-size:0;font-size:14px\u00a0",
 		"display:none;display:bloc\u212a", "font-size:0;font-size:2rex",
+		"font:1px Caf\u00e9", "font:0em x", "font:calc(0px) x", "color:black;color:hwb(0 100% 0%)", "color:black;color:lab(100% 0 0)", "color:var(--x)",
+		"font-size:calc(0px)", "font-size:min(0px, 1px)", "font-size:calc(9px - 9px)", "opacity:calc(0)", "left:calc(-9999px)", "left:calc(0px - 9999px)",
+		"height:calc(0px);overflow:hidden", "background:lab(0% 0 0)",
 	} {
 		if got := FromHTML(`<p>Seen.</p><p style="` + style + `">secret</p>`); got != "Seen." {
 			t.Errorf("%s: %q", style, got)
@@ -134,9 +137,10 @@ func TestInvisibleColors(t *testing.T) {
 	}
 	for _, style := range []string{
 		"color:gray", "color:nonsense", "background:navy;color:white", "background:url(x) white;color:white",
-		"color:black!important;color:white", "display:none;display:block", "color:var(--x)", "color:hsl(0,0%,40%)",
+		"color:black!important;color:white", "display:none;display:block", "color:hsl(0,0%,40%)", "color:hwb(0 0% 100%)", "font:14px Caf\u00e9",
+		"margin-left:calc(50% - 320px)", "width:calc(100% - 20px);overflow:hidden", "font-size:clamp(14px, 2vw, 18px)",
 		"background-color:navy;background:none", "color:#fff;background:linear-gradient(red, blue)",
-		"font-size:0;font-size:14px", "height:0;overflow:visible", "font-family:Caf\u00e9;color:black", "font-size:2dvw", "opacity:0;opacity:1", "font-size:calc(1rem + 2px)", "font-size:1e1px", "color:white;color:rgb(0,0,0)",
+		"font-size:0;font-size:14px", "height:0;overflow:visible", "font-family:Caf\u00e9;color:black", "font-size:2dvw", "opacity:0;opacity:1", "font-size:1e1px", "color:white;color:rgb(0,0,0)",
 	} {
 		if got := FromHTML(`<p style="` + style + `">seen</p>`); got != "seen" {
 			t.Errorf("%s: %q, want it read", style, got)
