@@ -12,7 +12,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
-- **A message can no longer freeze the page with a very long List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
+- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
 
 ## [2.2.0-beta.2] — 2026-12-25
 
