@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
+
 ## [2.2.0-beta.2] — 2026-12-25
 
 **This second test version of 2.2 adds one-click unsubscribe.** When a newsletter supports it, you can stop it from inside Mailroom without opening a web page. Everything from the first test version is here too. Suggestions for what to bundle and learning from your junk decisions are still to come.
