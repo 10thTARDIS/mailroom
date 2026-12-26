@@ -303,15 +303,25 @@ func Find(text string, sent time.Time) []Found {
 			}
 			// An earlier pattern says more about the same words.
 			taken := slices.ContainsFunc(out, func(f Found) bool { return start < f.End && f.Start < end })
-			if f, ok := p.read(g, midnight); ok && !taken {
-				f.Start, f.End = start, start+len(strings.TrimSuffix(text[start:end], "."))
+			if f, ok := p.read(g, midnight); ok && !taken && !partOfNumber(text, start) {
+				f.Start, f.End = start, end
 				out = append(out, f)
 			}
 			at = end
 		}
 	}
 	slices.SortFunc(out, func(a, b Found) int { return a.Start - b.Start })
-	return withTimes(text, out)
+	out = withTimes(text, out)
+	for i, f := range out { // the end of a sentence, not of the date
+		out[i].End = f.Start + len(strings.TrimSuffix(text[f.Start:f.End], "."))
+	}
+	return out
+}
+
+// partOfNumber: "4.1." in "version 2.4.1." is no date.
+func partOfNumber(text string, at int) bool {
+	digit := func(i int) bool { return text[i] >= '0' && text[i] <= '9' }
+	return at >= 2 && digit(at) && strings.IndexByte("./-", text[at-1]) >= 0 && digit(at-2)
 }
 
 // near is how far a time may stand from its date.

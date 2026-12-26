@@ -60,7 +60,7 @@ func TestFind(t *testing.T) {
 		// Where the reader is decides what "tomorrow" is.
 		{"tomorrow", time.Date(2026, 3, 4, 23, 0, 0, 0, time.UTC).In(auckland), "2026-03-06"},
 		{"Friday 6 March, 10:30", wed, "2026-03-06 2026-03-06T10:30"},
-		{"You may have 5 of them. Order 1234-56-78, version 2.4.1, 555-0199", wed, ""},
+		{"You may have 5 of them. Order 1234-56-78, version 2.4.1. Call 555-0199", wed, ""},
 		{"room 2026-030-1", wed, ""},
 		{"", wed, ""},
 	} {
