@@ -2342,6 +2342,13 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
 		books.NewRunner(st, logger).Run(ctx, userID)
 	})
+	// WEBHOOKS (#372, ADR-076) — returns on context cancellation. One dispatcher for all
+	// users: it holds the limit on open requests. A user with none costs one small read
+	// every few seconds.
+	if !cfg.WebhooksDisabled {
+		hooks := webhook.NewDispatcher(st, webhook.Sealer{Keys: keys}, webhook.NewSender(cfg.WebhookPrivateHosts), logger)
+		tasks = append(tasks, hooks.Run)
+	}
 	if indexer != nil {
 		// INDEX — only ever returns on context cancellation.
 		tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {

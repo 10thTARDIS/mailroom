@@ -6048,16 +6048,20 @@ CREATE TABLE app.webhooks (
   position      bigint NOT NULL DEFAULT 0,
   -- Changes were missed: mail.resync goes first.
   resync        boolean NOT NULL DEFAULT false,
-  -- The delivery being tried: its id and the change it ends at stay the same on a retry.
-  delivery_id   app.ulid,
+  -- What is being told now: the changes after position up to delivery_to, one request for
+  -- each event. delivery_event is the one being tried, or with no delivery_id the last one
+  -- that is done. All three stay the same on a retry.
   delivery_to   bigint,
+  delivery_event text CHECK (delivery_event IN ('mail.received', 'mail.changed', 'mail.deleted', 'mail.resync')),
+  delivery_id   app.ulid,
   attempts      int NOT NULL DEFAULT 0,
   next_attempt_at timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, name),
   CONSTRAINT webhooks_off_reason CHECK ((state = 'off') = (off_reason IS NOT NULL)),
   CONSTRAINT webhooks_old_secret CHECK ((old_secret_ct IS NULL) = (old_secret_until IS NULL)),
-  CONSTRAINT webhooks_delivery CHECK ((delivery_id IS NULL) = (delivery_to IS NULL))
+  CONSTRAINT webhooks_delivery CHECK ((delivery_event IS NULL) = (delivery_to IS NULL)
+    AND (delivery_id IS NULL OR delivery_event IS NOT NULL))
 );
 CREATE INDEX webhooks_by_key ON app.webhooks (user_id, key_id);
 ALTER TABLE app.webhooks ENABLE ROW LEVEL SECURITY;

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package webhook makes, seals, signs and sends webhook requests (ADR-076). It has no
-// database: which webhooks there are is internal/store's, and what a request says is the
-// caller's.
+// Package webhook makes, seals, signs and sends webhook requests (ADR-076), and decides
+// when: the dispatcher in dispatch.go. The webhooks themselves are internal/store's.
 package webhook
 
 import (
@@ -20,6 +19,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/crypto"
+	"mailroom/internal/store"
 )
 
 // SecretPrefix marks a signing secret, as Standard Webhooks 1.0.0 writes it.
@@ -116,4 +116,25 @@ func (s Sealer) SealAddress(ctx context.Context, user, hook ulid.ULID, address s
 // OpenAddress opens what SealAddress sealed.
 func (s Sealer) OpenAddress(ctx context.Context, user, hook ulid.ULID, ct []byte) (string, error) {
 	return s.open(ctx, user, hook, addressInfoV1, ct)
+}
+
+// Open opens what a webhook's requests need: the address, and the secrets that sign now.
+func (s Sealer) Open(ctx context.Context, user ulid.ULID, w store.Webhook, now time.Time) (Request, error) {
+	var r Request
+	var err error
+	if r.Address, err = s.OpenAddress(ctx, user, w.ID, w.AddressCT); err != nil {
+		return r, err
+	}
+	sealed := [][]byte{w.SecretCT}
+	if w.OldSecretUntil != nil && now.Before(*w.OldSecretUntil) {
+		sealed = append(sealed, w.OldSecretCT)
+	}
+	for _, ct := range sealed {
+		secret, err := s.OpenSecret(ctx, user, w.ID, ct)
+		if err != nil {
+			return r, err
+		}
+		r.Secrets = append(r.Secrets, secret)
+	}
+	return r, nil
 }

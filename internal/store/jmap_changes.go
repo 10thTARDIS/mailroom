@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -73,6 +74,12 @@ type ChangesPage struct {
 // COMMITTED, which is the only reason the query below is safe. Do not split
 // it back into separate floor/state/scan queries.
 func (tx *UserTx) Changes(ctx context.Context, t ObjectType, since int64, maxChanges int) (ChangesPage, error) {
+	return tx.changesBetween(ctx, t, since, nil, maxChanges)
+}
+
+// changesBetween is Changes, leaving out what came after the change `to`. With a `to`
+// the page is the same whenever it is read, as long as the log reaches back to since.
+func (tx *UserTx) changesBetween(ctx context.Context, t ObjectType, since int64, to *int64, maxChanges int) (ChangesPage, error) {
 	// f and c are each single-row CTEs (COALESCE over a scalar subquery), so
 	// `f CROSS JOIN c` always yields exactly one row; the LEFT JOIN against
 	// change_log can only ADD rows to that one, never remove it. The extra
@@ -154,6 +161,10 @@ func (tx *UserTx) Changes(ctx context.Context, t ObjectType, since int64, maxCha
 		return ChangesPage{}, ErrCannotCalculateChanges
 	}
 
+	if to != nil && *to < current {
+		current = *to
+		entries = slices.DeleteFunc(entries, func(e changeEntry) bool { return e.seq > current })
+	}
 	return collapseChanges(entries, since, current, maxChanges), nil
 }
 

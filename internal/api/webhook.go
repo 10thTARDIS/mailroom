@@ -346,7 +346,7 @@ func (a *API) createWebhook(ctx context.Context, tx *store.UserTx, userID ulid.U
 	if err := tx.CreateWebhook(ctx, w); err != nil {
 		return nil, nil, err
 	}
-	if err := auditWebhook(ctx, tx, "create", w); err != nil {
+	if err := tx.AuditWebhook(ctx, "create", w, false); err != nil {
 		return nil, nil, err
 	}
 	obj := webhookObject(w, *s.URL, nil, !key.Active())
@@ -421,15 +421,7 @@ func (a *API) updateWebhook(ctx context.Context, tx *store.UserTx, userID ulid.U
 		}
 		told["state"], told["offReason"] = w.State, nullIfEmpty(w.OffReason)
 	}
-	return told, nil, auditWebhook(ctx, tx, action, w)
-}
-
-// auditWebhook records a change of a webhook with its key's others, so it is listed in
-// Activity. Never the secret, and of the address only the host.
-func auditWebhook(ctx context.Context, tx *store.UserTx, action string, w store.Webhook) error {
-	return tx.AuditAPIKeyLifecycle(ctx, "api_key.webhook_"+action, w.KeyID, map[string]any{
-		"webhookId": w.ID.String(), "name": w.Name, "host": w.Host, "events": w.Events,
-		"includeDetails": w.IncludeDetails, "state": w.State})
+	return told, nil, tx.AuditWebhook(ctx, action, w, false)
 }
 
 func (a *API) webhookSet(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
@@ -481,7 +473,7 @@ func (a *API) webhookSet(ctx context.Context, userID ulid.ULID, rawArgs json.Raw
 			if _, err := tx.DeleteWebhook(ctx, hid); err != nil {
 				return err
 			}
-			if err := auditWebhook(ctx, tx, "delete", w); err != nil {
+			if err := tx.AuditWebhook(ctx, "delete", w, false); err != nil {
 				return err
 			}
 			res.Destroyed = append(res.Destroyed, id)
@@ -528,7 +520,7 @@ func (a *API) webhookTest(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 		return nil, forbidden(fmt.Sprintf("at most %d tests a minute; try again shortly", webhookTestsPerWindow))
 	}
 	// No transaction is open while the receiver takes its time.
-	req, err := openWebhookRequest(ctx, a.webhooks.sealer, userID, w, now)
+	req, err := a.webhooks.sealer.Open(ctx, userID, w, now)
 	if err != nil {
 		return nil, serverFail(err)
 	}
@@ -564,7 +556,7 @@ func (a *API) webhookTest(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 			if err := tx.UpdateWebhook(ctx, cur); err != nil {
 				return serverFail(err)
 			}
-			if err := auditWebhook(ctx, tx, "on", cur); err != nil {
+			if err := tx.AuditWebhook(ctx, "on", cur, false); err != nil {
 				return serverFail(err)
 			}
 		}
@@ -574,28 +566,6 @@ func (a *API) webhookTest(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 		return nil, mErr
 	}
 	return mustMarshal(map[string]any{"accountId": userID.String(), "id": args.ID, "attempt": attemptObject(attempt), "state": state}), nil
-}
-
-// openWebhookRequest opens what a webhook's requests need: the address, and the secrets
-// that sign now.
-func openWebhookRequest(ctx context.Context, s webhook.Sealer, userID ulid.ULID, w store.Webhook, now time.Time) (webhook.Request, error) {
-	var r webhook.Request
-	var err error
-	if r.Address, err = s.OpenAddress(ctx, userID, w.ID, w.AddressCT); err != nil {
-		return r, err
-	}
-	sealed := [][]byte{w.SecretCT}
-	if w.OldSecretUntil != nil && now.Before(*w.OldSecretUntil) {
-		sealed = append(sealed, w.OldSecretCT)
-	}
-	for _, ct := range sealed {
-		secret, err := s.OpenSecret(ctx, userID, w.ID, ct)
-		if err != nil {
-			return r, err
-		}
-		r.Secrets = append(r.Secrets, secret)
-	}
-	return r, nil
 }
 
 func (a *API) webhookGetAttempts(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {

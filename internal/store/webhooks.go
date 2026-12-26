@@ -4,8 +4,10 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -73,9 +75,12 @@ type Webhook struct {
 	Position int64
 	// Resync: changes were missed, and the receiver has to be told first.
 	Resync bool
-	// The delivery being tried, if there is one.
-	DeliveryID    *ulid.ULID
+	// What is being told now: the changes after Position up to DeliveryTo, one request for
+	// each event. DeliveryEvent is the one being tried, or without a DeliveryID the last
+	// one that is done.
 	DeliveryTo    *int64
+	DeliveryEvent string
+	DeliveryID    *ulid.ULID
 	Attempts      int
 	NextAttemptAt *time.Time
 	CreatedAt     time.Time
@@ -111,12 +116,12 @@ func (w *Webhook) NewSecret(ct []byte, now time.Time) {
 }
 
 func (w *Webhook) dropDelivery() {
-	w.DeliveryID, w.DeliveryTo, w.Attempts, w.NextAttemptAt = nil, nil, 0, nil
+	w.DeliveryTo, w.DeliveryEvent, w.DeliveryID, w.Attempts, w.NextAttemptAt = nil, "", nil, 0, nil
 }
 
 const webhookColumns = `id, key_id, name, address_ct, host, events, include_details, state,
 	COALESCE(off_reason, ''), secret_ct, old_secret_ct, old_secret_until, position, resync,
-	delivery_id, delivery_to, attempts, next_attempt_at, created_at`
+	delivery_to, COALESCE(delivery_event, ''), delivery_id, attempts, next_attempt_at, created_at`
 
 func scanWebhook(row interface{ Scan(...any) error }) (Webhook, error) {
 	var (
@@ -126,7 +131,7 @@ func scanWebhook(row interface{ Scan(...any) error }) (Webhook, error) {
 	)
 	err := row.Scan(&id, &key, &w.Name, &w.AddressCT, &w.Host, &w.Events, &w.IncludeDetails, &w.State,
 		&w.OffReason, &w.SecretCT, &w.OldSecretCT, &w.OldSecretUntil, &w.Position, &w.Resync,
-		&delivery, &w.DeliveryTo, &w.Attempts, &w.NextAttemptAt, &w.CreatedAt)
+		&w.DeliveryTo, &w.DeliveryEvent, &delivery, &w.Attempts, &w.NextAttemptAt, &w.CreatedAt)
 	if err != nil {
 		return Webhook{}, err
 	}
@@ -222,11 +227,11 @@ func (tx *UserTx) UpdateWebhook(ctx context.Context, w Webhook) error {
 		UPDATE app.webhooks SET name = $3, address_ct = $4, host = $5, events = $6, include_details = $7,
 		       state = $8, off_reason = $9, secret_ct = $10, old_secret_ct = $11, old_secret_until = $12,
 		       position = $13, resync = $14, delivery_id = $15, delivery_to = $16, attempts = $17,
-		       next_attempt_at = $18
+		       next_attempt_at = $18, delivery_event = NULLIF($19, '')
 		 WHERE user_id = $1 AND id = $2`,
 		tx.userID.String(), w.ID.String(), w.Name, w.AddressCT, w.Host, w.Events, w.IncludeDetails,
 		w.State, off, w.SecretCT, w.OldSecretCT, w.OldSecretUntil,
-		w.Position, w.Resync, delivery, w.DeliveryTo, w.Attempts, w.NextAttemptAt)
+		w.Position, w.Resync, delivery, w.DeliveryTo, w.Attempts, w.NextAttemptAt, w.DeliveryEvent)
 	if err != nil {
 		return fmt.Errorf("store: update webhook: %w", err)
 	}
@@ -263,6 +268,166 @@ func (tx *UserTx) WebhookPosition(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("store: read the newest change: %w", err)
 	}
 	return seq, nil
+}
+
+// WebhookChanges is what a webhook tells about a stretch of the change log.
+type WebhookChanges struct {
+	Received, Changed, Deleted []ulid.ULID
+	// To is the change the stretch ends at.
+	To int64
+}
+
+// Of is the messages of one event.
+func (c WebhookChanges) Of(event string) []ulid.ULID {
+	switch event {
+	case WebhookMailReceived:
+		return c.Received
+	case WebhookMailChanged:
+		return c.Changed
+	case WebhookMailDeleted:
+		return c.Deleted
+	}
+	return nil
+}
+
+// webhookNewMail is how old a message can be when it is added and still count as
+// received. An import adds old ones by the thousand.
+const webhookNewMail = 48 * time.Hour
+
+// WebhookChanges reads the changes after since: up to and including to, or with a nil to
+// as many as name at most limit messages. key decides what may be told, as it is now.
+//
+// Received or changed is decided by facts that do not move, the message's date and when it
+// was added, so a retry days later says the same.
+//
+// ErrCannotCalculateChanges: the log no longer reaches back to since.
+func (tx *UserTx) WebhookChanges(ctx context.Context, key APIKey, since int64, to *int64, limit int) (WebhookChanges, error) {
+	page, err := tx.changesBetween(ctx, ObjectEmail, since, to, limit)
+	if err != nil {
+		return WebhookChanges{}, err
+	}
+	out := WebhookChanges{To: page.NewState}
+	if !slices.Contains(key.Scopes, "mail:read") {
+		return out, nil
+	}
+	added := map[ulid.ULID]bool{}
+	for _, id := range page.Created {
+		added[id] = true
+	}
+	ids := append(slices.Clone(page.Created), page.Updated...)
+	if key.AccountIDs != nil {
+		in, err := tx.MessagesInAccounts(ctx, ids, key.AccountIDs)
+		if err != nil {
+			return WebhookChanges{}, err
+		}
+		ids = slices.DeleteFunc(ids, func(id ulid.ULID) bool { return !in[id] })
+	} else {
+		// Nothing is left of these that says which account they were in, so a limited key
+		// is not told.
+		out.Deleted = page.Destroyed
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.tx.Query(ctx, `
+		SELECT id, received_at >= created_at - $3::float8 * interval '1 second', COALESCE(from_address::text, '')
+		  FROM app.messages WHERE user_id = $1 AND id = ANY($2) AND NOT is_draft
+		 ORDER BY received_at, id`,
+		tx.userID.String(), ulidStrings(ids), webhookNewMail.Seconds())
+	if err != nil {
+		return WebhookChanges{}, fmt.Errorf("store: read changed messages: %w", err)
+	}
+	type message struct {
+		id    ulid.ULID
+		fresh bool
+		from  string
+	}
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (m message, err error) {
+		var id string
+		if err = r.Scan(&id, &m.fresh, &m.from); err == nil {
+			m.id, err = ulid.Parse(id)
+		}
+		return m, err
+	})
+	if err != nil {
+		return WebhookChanges{}, fmt.Errorf("store: read changed messages: %w", err)
+	}
+	own := map[string]bool{}
+	for _, m := range list {
+		if !added[m.id] {
+			out.Changed = append(out.Changed, m.id)
+			continue
+		}
+		mine, asked := own[m.from]
+		if !asked && m.from != "" {
+			if mine, err = tx.IsOwnAddress(ctx, m.from); err != nil {
+				return WebhookChanges{}, err
+			}
+			own[m.from] = mine
+		}
+		switch {
+		case mine: // the copy of something the user sent
+		case m.fresh:
+			out.Received = append(out.Received, m.id)
+		default:
+			out.Changed = append(out.Changed, m.id)
+		}
+	}
+	return out, nil
+}
+
+// WebhookMessage is what a webhook says about a message when its owner asked for more
+// than the id.
+type WebhookMessage struct {
+	ID          ulid.ULID
+	FromName    string
+	FromAddress string
+	Subject     string
+	ReceivedAt  time.Time
+}
+
+// WebhookMessages reads the details of ids, in the order they arrived.
+func (tx *UserTx) WebhookMessages(ctx context.Context, ids []ulid.ULID) ([]WebhookMessage, error) {
+	rows, err := tx.tx.Query(ctx, `
+		SELECT id, from_name, COALESCE(from_address::text, ''), subject, received_at
+		  FROM app.messages WHERE user_id = $1 AND id = ANY($2) ORDER BY received_at, id`,
+		tx.userID.String(), ulidStrings(ids))
+	if err != nil {
+		return nil, fmt.Errorf("store: read messages for a webhook: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (m WebhookMessage, err error) {
+		var id string
+		if err = r.Scan(&id, &m.FromName, &m.FromAddress, &m.Subject, &m.ReceivedAt); err == nil {
+			m.ID, err = ulid.Parse(id)
+		}
+		return m, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("store: read messages for a webhook: %w", err)
+	}
+	return out, nil
+}
+
+// AuditWebhook records what happened to a webhook with its key's other records, so it is
+// listed in Activity. byServer: Mailroom did it, and not a person. Never the secret, and
+// of the address only the host.
+func (tx *UserTx) AuditWebhook(ctx context.Context, action string, w Webhook, byServer bool) error {
+	actor := "user"
+	if byServer {
+		actor = "system"
+	}
+	b, err := json.Marshal(map[string]any{"webhookId": w.ID.String(), "name": w.Name, "host": w.Host,
+		"events": w.Events, "includeDetails": w.IncludeDetails, "state": w.State, "offReason": w.OffReason})
+	if err != nil {
+		return fmt.Errorf("store: audit webhook: %w", err)
+	}
+	if _, err := tx.tx.Exec(ctx, `
+		INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id, detail)
+		VALUES ($1, $2, $3, 'ApiKey', $4, $5)`,
+		tx.userID.String(), actor, "api_key.webhook_"+action, w.KeyID.String(), b); err != nil {
+		return fmt.Errorf("store: audit webhook: %w", err)
+	}
+	return nil
 }
 
 // WebhookAttempt is one request to a receiver.
