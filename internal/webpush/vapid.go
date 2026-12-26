@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	jose "github.com/go-jose/go-jose/v4"
@@ -164,4 +165,69 @@ func originOf(endpoint string) (string, error) {
 		return "", errors.New("webpush: endpoint is not an absolute URL")
 	}
 	return u.Scheme + "://" + u.Host, nil
+}
+
+// maxVAPIDHorizon is how far ahead a token may expire (RFC 8292 section 2).
+const maxVAPIDHorizon = 24 * time.Hour
+
+// ErrVAPID is any Authorization header that does not prove who sends.
+var ErrVAPID = errors.New("webpush: not a valid VAPID authorization")
+
+// VerifyVAPID checks a push's Authorization header the way a push service does (RFC 8292)
+// and returns the sender's public key, as PublicKeyBase64URL writes it. audience is the
+// push service's own origin. The caller still has to compare the key with the one the
+// endpoint was made for: a valid signature only says that the sender holds SOME key.
+func VerifyVAPID(header, audience string, now time.Time) (string, error) {
+	scheme, params, _ := strings.Cut(strings.TrimSpace(header), " ")
+	if !strings.EqualFold(scheme, "vapid") {
+		return "", ErrVAPID
+	}
+	var token, key string
+	for _, p := range strings.Split(params, ",") {
+		name, value, _ := strings.Cut(strings.TrimSpace(p), "=")
+		switch name {
+		case "t":
+			token = value
+		case "k":
+			key = value
+		}
+	}
+	pub, err := ParseVAPIDPublicKey(key)
+	if err != nil {
+		return "", ErrVAPID
+	}
+	obj, err := jose.ParseSignedCompact(token, []jose.SignatureAlgorithm{jose.ES256})
+	if err != nil {
+		return "", ErrVAPID
+	}
+	payload, err := obj.Verify(pub)
+	if err != nil {
+		return "", ErrVAPID
+	}
+	var claims struct {
+		Aud string  `json:"aud"`
+		Exp float64 `json:"exp"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil || claims.Aud != audience {
+		return "", ErrVAPID
+	}
+	// In whole seconds, so that a huge number cannot wrap around into the past.
+	if left := claims.Exp - float64(now.Unix()); !(left > 0 && left <= maxVAPIDHorizon.Seconds()) {
+		return "", ErrVAPID
+	}
+	return key, nil
+}
+
+// ParseVAPIDPublicKey reads a VAPID public key: the 65-byte uncompressed P-256 point in
+// unpadded base64url. Only that one spelling, so that two equal keys are equal strings.
+func ParseVAPIDPublicKey(key string) (*ecdsa.PublicKey, error) {
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(key)
+	if err != nil || len(raw) != p256PointLen {
+		return nil, ErrVAPID
+	}
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), raw)
+	if err != nil {
+		return nil, ErrVAPID
+	}
+	return pub, nil
 }

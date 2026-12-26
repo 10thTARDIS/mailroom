@@ -143,3 +143,7 @@ unifiedpush.org
 
 # The webhook standard ADR-076 follows. Linked from the record only.
 www.standardwebhooks.com
+
+# Apple's push service, which the notification relay sends to (ADR-075).
+api.push.apple.com
+api.sandbox.push.apple.com

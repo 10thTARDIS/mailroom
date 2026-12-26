@@ -630,6 +630,10 @@ jobs:
         run: |
           sh scripts/docker-pull-retry.sh Dockerfile
           docker build -t mailroom:ci .
+          # The relay for the iPhone (ADR-075) is another target of the same file. It is
+          # started once: built from scratch, it could lack anything and still build.
+          docker build --target relay -t mailroom-relay:ci .
+          docker run --rm --read-only mailroom-relay:ci -version
       # #633: the production image now carries `age` (Dockerfile), so it can
       # seal a backup with no network — that is the whole point of pinning
       # MAILROOM_AGE_IMAGE to it instead of an unpinned alpine tag. Proved
