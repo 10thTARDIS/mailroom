@@ -12,6 +12,7 @@
 // ES256 key can bind, an alternative operating system included.
 
 import type { DpopPublicJwk, DpopSigner, Random } from "./host";
+import { randomId } from "./hostChecks";
 
 /** What a proof is for. */
 export interface DpopProofRequest {
@@ -60,9 +61,8 @@ export async function accessTokenHash(signer: DpopSigner, accessToken: string): 
 }
 
 function proofID(random?: Random): string {
-  if (random) return random.uuid().replace(/[^A-Za-z0-9_-]/g, "");
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-  if (typeof c?.randomUUID === "function") return c.randomUUID().replace(/-/g, "");
+  const id = randomId(random);
+  if (id !== null) return id;
   throw new Error("no source of randomness for the DPoP proof id");
 }
 

@@ -267,6 +267,15 @@ reset_to_seed() {
   [ "$got" = 8 ] || { echo "FATAL: reset to the seed gave $got messages, want 8" >&2; exit 1; }
 }
 
+# COMPAT_SERVE=1 stops here and leaves the seeded server up, for a run in another
+# runtime (packages/client-core/compat/runtimes).
+if [ "${COMPAT_SERVE:-}" = 1 ]; then
+  COMPAT_KEEP=1
+  echo "server: $SRV (its network: --network container:$SRV)"
+  echo "helper: COMPAT_ORIGIN=http://127.0.0.1:8080 COMPAT_CLIENT_ID=$CLIENT_ID COMPAT_REDIRECT_URI=$REDIRECT_URI COMPAT_SINK_URL=http://sink:8025"
+  exit 0
+fi
+
 # ---- the suite --------------------------------------------------------------------
 # In the server's network namespace (127.0.0.1:8080 is the server) with the same
 # DNS names as everything else. A named volume keeps the npm cache warm.

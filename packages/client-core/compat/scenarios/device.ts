@@ -11,8 +11,11 @@
 //       a block that needs a missing export is skipped, by name, and said so.
 import * as host from "@mailroom/client-core/host";
 import type { AuthProvider, AuthRequest, DpopSigner } from "@mailroom/client-core/host";
+import { webCryptoSigner } from "./browser";
 import { env } from "./env";
 import { authorizeCode, BearerDevice, refreshGrant, signIn, type RefreshOutcome } from "./signin";
+
+export { webCryptoSigner };
 
 /** The exports the current package must have for the suite to mean anything. */
 export const REQUIRED_EXPORTS = ["createDeviceAuth", "createDpopProof", "fetchTransport", "authorizedFetch", "MemoryStorage"] as const;
@@ -49,21 +52,6 @@ export interface Device extends AuthProvider {
   readonly refreshes: { attemptId: string; outcome: string }[];
   /** One raw refresh request, as the device itself would make it (a proof included). */
   rawRefresh(refreshToken: string, attemptId: string | null): Promise<RefreshOutcome & { status: number | null }>;
-}
-
-/** A WebCrypto ES256 key standing in for the platform's secure key. */
-export async function webCryptoSigner(): Promise<DpopSigner> {
-  const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"])) as CryptoKeyPair;
-  const jwk = (await crypto.subtle.exportKey("jwk", pair.publicKey)) as { kty: string; crv: string; x: string; y: string };
-  return {
-    jwk: () => jwk,
-    async sign(header: Record<string, unknown>, payload: Record<string, unknown>) {
-      const input = enc(header) + "." + enc(payload);
-      const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, new TextEncoder().encode(input));
-      return input + "." + Buffer.from(sig).toString("base64url");
-    },
-  };
 }
 
 type Stored = { accessToken: string; accessExpiresAt: number; refreshToken: string; tokenType?: "Bearer" | "DPoP" } | null;

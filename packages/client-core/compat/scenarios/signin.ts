@@ -3,11 +3,11 @@
 // way an app and its system browser do it: authorize, the consent page, the
 // approve POST, the code read from the redirect, then /oauth/token with PKCE.
 // Also the bearer AuthProvider an app builds on the device tokens (sections 4, 5).
-import { createHash, randomBytes } from "node:crypto";
 import { MemoryStorage, type AuthProvider } from "@mailroom/client-core/host";
+import { authorizeCode, newAttemptId } from "./browser";
 import { env } from "./env";
 
-const b64url = (b: Buffer): string => b.toString("base64url");
+export { authorizeCode, newAttemptId };
 
 export interface Tokens {
   access: string;
@@ -16,63 +16,9 @@ export interface Tokens {
   expiresIn: number;
 }
 
-export function pkcePair(): { verifier: string; challenge: string } {
-  const verifier = b64url(randomBytes(32));
-  return { verifier, challenge: b64url(createHash("sha256").update(verifier).digest()) };
-}
-
-/** A random value of the shape the refresh grant demands (16 to 128 URL-safe characters). */
-export function newAttemptId(): string {
-  return b64url(randomBytes(24));
-}
-
 export async function signIn(deviceName: string): Promise<Tokens> {
   const { code, verifier } = await authorizeCode(deviceName);
   return redeem(code, verifier);
-}
-
-/** The browser half of sign-in: authorize, consent, and the code from the
- * redirect, with the PKCE verifier that redeems it. */
-export async function authorizeCode(deviceName: string): Promise<{ code: string; verifier: string }> {
-  const { verifier, challenge } = pkcePair();
-  const authorize = new URL("/oauth/authorize", env.origin);
-  for (const [k, v] of Object.entries({
-    response_type: "code",
-    client_id: env.clientId,
-    redirect_uri: env.redirectUri,
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    state: "compat-state",
-    resource: `${env.origin}/jmap`,
-    device_name: deviceName,
-    platform: "ios",
-  })) {
-    authorize.searchParams.set(k, v);
-  }
-  const page = await fetch(authorize, { redirect: "manual" });
-  const html = await page.text();
-  if (page.status !== 200) throw new Error(`authorize: HTTP ${page.status}: ${html.slice(0, 300)}`);
-  const requestId = /name="request" value="([^"]+)"/.exec(html)?.[1];
-  if (!requestId) throw new Error(`authorize: no consent request id in the page: ${html.slice(0, 300)}`);
-
-  // The approve POST is what a browser sends: a form post from the server's own origin.
-  const approve = await fetch(new URL("/oauth/consent", env.origin), {
-    method: "POST",
-    redirect: "manual",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Origin: env.origin,
-      "Sec-Fetch-Site": "same-origin",
-    },
-    body: new URLSearchParams({ request: requestId, action: "approve" }),
-  });
-  if (approve.status !== 303) throw new Error(`consent: HTTP ${approve.status}: ${(await approve.text()).slice(0, 300)}`);
-  const loc = new URL(approve.headers.get("location") ?? "", env.redirectUri);
-  const code = loc.searchParams.get("code");
-  if (!code) throw new Error(`consent redirected to ${loc.toString()}, which has no code`);
-  if (loc.searchParams.get("state") !== "compat-state") throw new Error("the redirect lost the state parameter");
-  if (loc.searchParams.get("iss") !== env.origin) throw new Error(`the redirect names issuer ${loc.searchParams.get("iss")}`);
-  return { code, verifier };
 }
 
 async function redeem(code: string, verifier: string): Promise<Tokens> {
@@ -85,7 +31,7 @@ async function redeem(code: string, verifier: string): Promise<Tokens> {
       code_verifier: verifier,
       client_id: env.clientId,
       redirect_uri: env.redirectUri,
-    }),
+    }).toString(),
   });
   const body = (await res.json()) as Record<string, unknown>;
   if (res.status !== 200) throw new Error(`token: HTTP ${res.status}: ${JSON.stringify(body)}`);
@@ -122,7 +68,7 @@ export async function refreshGrant(
     fetch(new URL("/oauth/token", env.origin), {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", ...(proof ? { DPoP: await proof(nonce) } : {}) },
-      body: form,
+      body: form.toString(),
     });
   try {
     res = await send(undefined);

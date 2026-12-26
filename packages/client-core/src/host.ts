@@ -10,14 +10,25 @@
 // those). A native app passes its own: a bearer-token AuthProvider, the platform's
 // fetch, the server's origin from sign-in, the platform CSPRNG.
 
+import { refuseRedirected } from "./hostChecks";
 import { trimTrailingSlashes } from "./trimEnd";
 
 /** The bytes of a download or upload. A `Blob` in a browser; the runtime's own
  * Blob in another host. */
 export type BlobLike = Blob;
 
-/** The minimal subset of `fetch` the core uses. The `url` is absolute, or (web,
- * cookie mode) relative to the page's own origin. */
+/**
+ * The minimal subset of `fetch` the core uses. The `url` is absolute, or (web,
+ * cookie mode) relative to the page's own origin.
+ *
+ * An app's transport must do two things that `fetch` does in a browser and not
+ * everywhere else (ADR-077 has what was measured):
+ *
+ * - `redirect: "error"` FAILS on a redirect. React Native's fetch and Capacitor's
+ *   HTTP bridge ignore it and follow, which sends the request on to a server nobody
+ *   chose: with a sign-in request, the refresh token in its body.
+ * - the answer to an event stream has a `body` that can be read as it arrives.
+ */
 export interface HttpTransport {
   fetch(url: string, init?: RequestInit): Promise<Response>;
 }
@@ -155,6 +166,7 @@ export async function authorizedFetch(
       sent = { ...rest, credentials: "include" };
     }
     const res = await transport.fetch(url, sent);
+    if (auth.mode === "bearer") refuseRedirected(res, origin);
     if (res.status === 401 && auth.mode === "bearer" && attempt === 0) {
       if ((await auth.onUnauthorized()) === "retry") continue;
     }
