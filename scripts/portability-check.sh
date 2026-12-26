@@ -476,6 +476,12 @@ self_test_denylist() {
   st_do 1 "a message with the word" said "a $(printf %s "$word" | tr z Z)" "$good"
   st_do 1 "a message, and a list with no pattern" said "hello" "$st_root/empty"
   st_do 1 "a message with the word, and a list from Windows" said "a $word" "$st_root/windows"
+  printf '\357\273\277%s\n' "$word" > "$st_root/bom"
+  printf 'caf\351\n%s\n' "$word" > "$st_root/latin"
+  printf '\377\376z\000\n\000' > "$st_root/utf16"
+  st_do 1 "a message with the word, and a list with a mark at its start" said "a $word" "$st_root/bom"
+  st_do 1 "a message with the word, after a pattern that is not UTF-8" said "a $word" "$st_root/latin"
+  st_do 1 "a list in UTF-16" said "hello" "$st_root/utf16"
   st_do 1 "a list from Windows with only a comment" said "hello" "$st_root/windows-empty"
   printf '\000\001%s\000' "$word" > "$d/b.bin"; g add -A
   st_do 1 "a binary file with the word" check --patterns-file "$good"
@@ -697,7 +703,20 @@ fi
 # no carriage returns. A list saved on Windows has one at the end of every
 # pattern, which then matches nothing.
 if [ -n "${MAILROOM_PORTABILITY_PATTERNS:-}" ]; then
-  MAILROOM_PORTABILITY_PATTERNS="$(printf '%s\n' "$MAILROOM_PORTABILITY_PATTERNS" | tr -d '\r' | grep -vE '^[[:space:]]*(#|$)' || true)"
+  # As bytes (LC_ALL=C, -a): grep otherwise stops at a letter that is not UTF-8 and
+  # leaves the rest of the list out. A mark at the start of the file, which some
+  # editors write, goes too. One that says UTF-16 is refused.
+  bom="$(printf '\357\273\277')"
+  MAILROOM_PORTABILITY_PATTERNS="${MAILROOM_PORTABILITY_PATTERNS#"$bom"}"
+  case "$(printf '%s' "$MAILROOM_PORTABILITY_PATTERNS" | head -c 2 | od -An -tx1 | tr -d ' \n')" in
+    fffe|feff) echo "FAIL: the operator denylist is UTF-16. Save it as UTF-8."; exit 1 ;;
+  esac
+  rc=0
+  MAILROOM_PORTABILITY_PATTERNS="$(printf '%s\n' "$MAILROOM_PORTABILITY_PATTERNS" | tr -d '\r' | LC_ALL=C grep -a -vE '^[[:space:]]*(#|$)')" || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    echo "FAIL: the operator denylist could not be read."
+    exit 1
+  fi
   if [ -z "$MAILROOM_PORTABILITY_PATTERNS" ]; then
     echo "FAIL: the operator denylist has no pattern in it. Nothing would be checked."
     exit 1
