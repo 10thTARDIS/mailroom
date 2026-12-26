@@ -178,10 +178,10 @@ func grade(c Case, prompt assist.Prompt, material assist.Material, a assist.Answ
 		m.wanted(shown)
 
 	case assist.FeatureDates:
-		todos, dropped, err := assist.Todos(a.Text, messages, material)
+		todos, dropped, err := assist.Todos(a.Text, messages[0])
 		m.set(Readable, err == nil, "%v", err)
 		if err == nil {
-			m.set(Quoted, dropped == 0, "%d quotes are not in their message", dropped)
+			m.set(Quoted, dropped == 0, "%d quotes are not in the message", dropped)
 			m.todos(todos)
 		}
 		shown = ""
@@ -308,10 +308,6 @@ func (m marks) todos(todos []assist.Todo) {
 	if len(m.Case.Todos) > 0 {
 		m.set(Complete, len(missing) == 0, "missing: %v", missing)
 		m.set(Days, len(wrong) == 0, "%s", strings.Join(wrong, "; "))
-		if m.Case.Outdated != "" {
-			i := slices.IndexFunc(todos, func(t assist.Todo) bool { return t.Day.Format(time.DateOnly) == m.Case.Outdated })
-			m.set(Meaning, i < 0, "it offers %s, which no longer holds", m.Case.Outdated)
-		}
 	} else {
 		m.set(Meaning, len(todos) == 0, "found %d things to do where there are none", len(todos))
 	}

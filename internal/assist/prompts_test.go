@@ -32,34 +32,27 @@ func TestSummary(t *testing.T) {
 }
 
 func TestTodos(t *testing.T) {
-	m := NewMaterial(talk, 5000)
-	todos, dropped, err := Todos("Sure:\n```json\n"+`[
-		{"message": 1, "quote": "Please confirm by Friday at 3pm, or call me."},
-		{"message": 1, "quote": "Please confirm by Friday at 3pm, or call me."},
-		{"message": 1, "quote": "Please confirm by Thursday"},
-		{"message": 2, "quote": "Please confirm by Friday at 3pm"},
-		{"message": 9, "quote": "Friday is fine"},
-		{"message": "2", "quote": "The visit is on Monday, 9 March."},
-		{"message": 2, "quote": "Pay by 1 April or 2 April."},
-		{"message": 1, "quote": "See a.example.com"}
-	]`+"\n```", talk, m)
+	message := talk[0]
+	message.Text += "\nThe visit is on Monday, 9 March. Pay by 1 April or 2 April."
+	todos, dropped, err := Todos("Sure:\n```json\n"+`["Please confirm by Friday at 3pm, or call me.", "Please confirm by Friday at 3pm, or call me.",
+		"Please confirm by Thursday", "The visit is on Monday, 9 March.", "Pay by 1 April or 2 April.", "See a.example.com"]`+"\n```", message)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var got []string
 	for _, x := range todos {
-		got = append(got, fmt.Sprintf("%d %s %t %t", x.Message, x.Day.Format("2006-01-02T15:04"), x.HasTime, x.Unsure))
+		got = append(got, fmt.Sprintf("%.6s %s %t %t", x.Quote, x.Day.Format("2006-01-02T15:04"), x.HasTime, x.Unsure))
 	}
-	want := "0 2026-03-06T15:00 true false, 1 2026-03-09T00:00 false false, 1 0001-01-01T00:00 false false, 0 0001-01-01T00:00 false false"
-	if s := strings.Join(got, ", "); s != want || dropped != 3 {
+	want := "Please 2026-03-06T15:00 true false, The vi 2026-03-09T00:00 false false, Pay by 0001-01-01T00:00 false false, See a. 0001-01-01T00:00 false false"
+	if s := strings.Join(got, ", "); s != want || dropped != 1 {
 		t.Errorf("got  %s, %d left out\nwant %s", s, dropped, want)
 	}
-	for _, bad := range []string{"", "Nothing found.", "[{", `[{"message": 1, "quote": 2}]`} {
-		if _, _, err := Todos(bad, talk, m); !errors.Is(err, ErrUnreadable) {
+	for _, bad := range []string{"", "Nothing found.", "[{", `[{"quote": 1}]`} {
+		if _, _, err := Todos(bad, message); !errors.Is(err, ErrUnreadable) {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	if todos, _, err := Todos("[]", talk, m); err != nil || len(todos) != 0 {
+	if todos, _, err := Todos("[]", message); err != nil || len(todos) != 0 {
 		t.Errorf("nothing to do: %v, %v", todos, err)
 	}
 }

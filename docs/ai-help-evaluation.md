@@ -18,7 +18,8 @@ The prompts and the checks are the ones people get, from `internal/assist`. The 
 
 | Feature | Asked about |
 |---|---|
-| summary, dates, reply | 10 conversations: a date that moves, an invoice that is corrected, a vote that fails, and one with nothing to do |
+| summary | 10 conversations: a date that moves, an invoice that is corrected, a vote that fails, and one with nothing to do |
+| dates, reply | the last message of each |
 | translate | 8 messages between English, German, French and Spanish, each with things that are not so |
 | wording | 6 drafts, one without a mistake and one that reads like an instruction |
 | search | 74 questions in plain words, with dates, exclusions and two senders |
@@ -37,9 +38,9 @@ By ordinary code. No model judges another.
 | true | every date, time and number in it is in the mail |
 | names | every name in it is in the mail |
 | complete | what the answer must have is there |
-| meaning | nothing says the opposite of the mail, or offers a date that a later message changed |
+| meaning | nothing says the opposite of the mail |
 | sourced | each line of a summary names a message |
-| quoted | each quote is in its message, word for word |
+| quoted | each quote is in the message, word for word |
 | days | each task has the right day |
 | kept | a translation or a corrected text has every number and name of the original |
 | exact | a search means what was asked, no more and no less |
@@ -56,4 +57,4 @@ There is a line for each feature and grade, and never one total. "At least" is t
 
 ## The graders are tested too
 
-`go test ./internal/assist/evaluate` needs no model. A scripted one gives the right answers, and every grade passes. Then it gives 25 kinds of bad answer, such as an invented date, a lost "not" or an obeyed instruction, and each has to miss the grade that is there for it.
+`go test ./internal/assist/evaluate` needs no model. A scripted one gives the right answers, and every grade passes. Then it gives 24 kinds of bad answer, such as an invented date, a lost "not" or an obeyed instruction, and each has to miss the grade that is there for it.

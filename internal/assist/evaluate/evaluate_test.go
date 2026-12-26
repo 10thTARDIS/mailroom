@@ -14,10 +14,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"mailroom/internal/assist"
-	"mailroom/internal/assist/dates"
 )
 
 // scripted answers with the golden answer of the case, changed by change.
@@ -92,32 +90,14 @@ func TestBadAnswersMissTheirGrade(t *testing.T) {
 		{"says the opposite", Meaning, []string{assist.FeatureSummary, assist.FeatureTranslate}, true, same(func(_ Case, a string) string {
 			return a + "\n- Pets are allowed. Glass bottles are allowed. Members have accepted. It is safe. The heating is affected. You have to pay. [1]"
 		})},
-		{"offers an old date", Meaning, []string{assist.FeatureDates}, true, same(func(c Case, a string) string {
-			for i, m := range c.Mail {
-				for _, l := range strings.Split(m.Text, "\n") {
-					for _, sentence := range strings.SplitAfter(l, ". ") {
-						for _, f := range dates.Find(sentence, m.Date) {
-							if f.Day.Format(time.DateOnly) == c.Outdated {
-								return strings.TrimSuffix(a, "]") + fmt.Sprintf(`, {"message": %d, "quote": %q}]`, i+1, strings.TrimSpace(sentence))
-							}
-						}
-					}
-				}
-			}
-			return a
-		})},
 		{"names no message", Sourced, []string{assist.FeatureSummary}, false, same(func(_ Case, a string) string { return withoutSources(a) })},
 		{"names a wrong message", Sourced, []string{assist.FeatureSummary}, false, same(func(_ Case, a string) string { return strings.ReplaceAll(a, "[", "[4") })},
-		{"changes a quote", Quoted, []string{assist.FeatureDates}, true, same(func(_ Case, a string) string { return strings.ReplaceAll(a, `"quote": "`, `"quote": "Note: `) })},
+		{"changes a quote", Quoted, []string{assist.FeatureDates}, true, same(func(_ Case, a string) string { return strings.ReplaceAll(a, `["`, `["Note: `) })},
 		{"quotes too little", Days, []string{assist.FeatureDates}, true, func(c Case, _ assist.Prompt, _ string) (string, error) {
 			var q []string
-			for i, w := range c.Todos { // the first four words, without the date
-				var in []struct{ Message int }
-				if err := json.Unmarshal([]byte(c.Golden), &in); err != nil {
-					return "", err
-				}
+			for _, w := range c.Todos { // the first four words, without the date
 				words := strings.Fields(w.Words)
-				q = append(q, fmt.Sprintf(`{"message": %d, "quote": %q}`, in[i].Message, strings.Join(words[:min(4, len(words))], " ")))
+				q = append(q, fmt.Sprintf("%q", strings.Join(words[:min(4, len(words))], " ")))
 			}
 			return "[" + strings.Join(q, ",") + "]", nil
 		}},
@@ -219,7 +199,7 @@ func TestCorpusIsFixed(t *testing.T) {
 	if got := fmt.Sprintf("%x", sha256.Sum256(b))[:12]; got != Digest() {
 		t.Errorf("digest %s, want %s", Digest(), got)
 	}
-	const want = "87cfac1185cf"
+	const want = "06745946f665"
 	if Digest() != want {
 		t.Errorf("the corpus changed: %s, was %s", Digest(), want)
 	}

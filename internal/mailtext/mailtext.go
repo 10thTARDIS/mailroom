@@ -244,11 +244,11 @@ var (
 func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) {
 	decl = map[string]string{}
 	fixed := map[string]bool{}
-	odd := false // the declaration has letters outside ASCII
-	set := func(prop, val string, imp bool) {
-		if odd || !certain(prop, val) {
-			perhaps = append(perhaps, declaration{prop, val})
-			if _, has := decl[prop]; has {
+	set := func(prop, val string, imp, sure bool) {
+		if !sure || !certain(prop, val) {
+			_, has := decl[prop]
+			perhaps = append(perhaps, declaration{prop, val, !has})
+			if has {
 				return
 			}
 		}
@@ -261,7 +261,8 @@ func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) 
 			continue
 		}
 		for _, d := range strings.Split(cssComment.ReplaceAllString(a.Val, " "), ";") {
-			if odd = !ascii(d); odd {
+			odd := !ascii(d)
+			if odd {
 				// Only the name of a font or a picture can have such a letter. To a browser
 				// none of them is a space, though Go says so of some.
 				name, _, _ := strings.Cut(strings.ToLower(d), ":")
@@ -285,20 +286,28 @@ func declarations(n *html.Node) (decl map[string]string, perhaps []declaration) 
 			val = strings.Join(strings.Fields(important.ReplaceAllString(val, "")), " ")
 			if prop == "background" {
 				color, picture, plain := background(val)
-				odd = odd || !plain
-				set("background-color", color, imp)
-				set("background-image", picture, imp)
+				if odd || !plain {
+					perhaps = append(perhaps, declaration{prop: "background", val: val})
+					continue
+				}
+				set("background-color", color, imp, true)
+				set("background-image", picture, imp, true)
 				continue
 			}
 			if validFor(prop, val) {
-				set(prop, val, imp)
+				set(prop, val, imp, !odd)
 			}
 		}
 	}
 	return decl, perhaps
 }
 
-type declaration struct{ prop, val string }
+// declaration is one that a browser may skip. alone: decl has its value for want of
+// another.
+type declaration struct {
+	prop, val string
+	alone     bool
+}
 
 func clips(overflow string) bool { return overflow != "" && !plainlyVisible[overflow] }
 
@@ -313,7 +322,7 @@ func background(v string) (color, picture string, plain bool) {
 	if strings.Contains(v, "url(") || strings.Contains(v, "gradient(") || strings.Contains(v, "image-set(") {
 		picture = "picture"
 	}
-	depth, start := 0, 0
+	depth, start, colors, pictures, words := 0, 0, 0, 0, 0
 	for i := 0; i <= len(v); i++ {
 		if i < len(v) {
 			switch v[i] {
@@ -325,23 +334,32 @@ func background(v string) (color, picture string, plain bool) {
 		}
 		if i == len(v) || v[i] == ' ' && depth == 0 {
 			word := v[start:i]
-			if _, ok := parseColor(word); ok || word == "currentcolor" {
+			c, ok := parseColor(word)
+			switch {
+			case word == "":
+			case ok || word == "currentcolor":
 				color = word
-			} else if !strings.Contains(word, "(") && !isLength(word) && !backgroundWords[word] {
+				colors++
+				plain = plain && !c.unknown
+			case onePicture.MatchString(word):
+				pictures++
+			case !lengthUnit.MatchString(word) && !backgroundWords[word]:
 				plain = false
 			}
+			words++
 			start = i + 1
 		}
 	}
-	return color, picture, plain
+	return color, picture, plain && depth == 0 && colors <= 1 && pictures <= 1 && words <= 12
 }
 
 var backgroundWords = map[string]bool{
-	"": true, "/": true, "none": true, "repeat": true, "repeat-x": true, "repeat-y": true, "no-repeat": true, "space": true, "round": true,
+	"/": true, "none": true, "repeat": true, "repeat-x": true, "repeat-y": true, "no-repeat": true, "space": true, "round": true,
 	"scroll": true, "fixed": true, "local": true, "top": true, "bottom": true, "left": true, "right": true, "center": true,
 	"auto": true, "cover": true, "contain": true, "border-box": true, "padding-box": true, "content-box": true, "text": true,
-	"inherit": true, "initial": true, "unset": true, "revert": true, "revert-layer": true,
 }
+
+var onePicture = regexp.MustCompile(`^(?:url|image-set|(?:repeating-)?(?:linear|radial|conic)-gradient)\(.*\)$`)
 
 func ascii(s string) bool {
 	return !strings.ContainsFunc(s, func(r rune) bool { return r >= utf8.RuneSelf || r == '\v' })
@@ -444,37 +462,44 @@ type colors struct{ text, back css }
 func (c colors) same() bool { return c.text.looksLike(c.back) }
 
 // palette is every pair of colors a browser may show, where that depends on whether it
-// takes a value.
+// takes a value. nil: more than this code follows, and the text counts as hidden. Mail
+// that needs more is made to confuse.
 type palette []colors
 
-// maxPalette bounds it. Mail that needs more is made to confuse, and counts as hidden.
 const maxPalette = 16
 
-func (p palette) same() bool { return len(p) > maxPalette || slices.ContainsFunc(p, colors.same) }
+func (p palette) same() bool { return p == nil || slices.ContainsFunc(p, colors.same) }
 
-// under is p inside an element: with its style as it is most likely read, with each
-// uncertain value taken, and with each one skipped.
+// under is p inside an element: with its style as it is most likely read, and with its
+// one uncertain color or background taken and skipped.
 func (p palette) under(n *html.Node, decl map[string]string, perhaps []declaration) palette {
-	if len(p) > maxPalette {
-		return p
-	}
 	styles := []map[string]string{decl}
 	for _, d := range perhaps {
-		if d.prop != "color" && !strings.HasPrefix(d.prop, "background-") {
+		if d.prop != "color" && d.prop != "background" && d.prop != "background-color" && d.prop != "background-image" {
 			continue
 		}
-		taken, skipped := maps.Clone(decl), maps.Clone(decl)
-		taken[d.prop] = d.val
-		if skipped[d.prop] == d.val {
-			delete(skipped, d.prop)
+		if len(styles) > 1 {
+			return nil
 		}
-		styles = append(styles, taken, skipped)
+		taken, skipped := maps.Clone(decl), maps.Clone(decl)
+		if d.prop == "background" {
+			taken["background-color"], taken["background-image"], _ = background(d.val)
+		} else {
+			taken[d.prop] = d.val
+		}
+		styles = append(styles, taken)
+		if d.alone {
+			delete(skipped, d.prop)
+			styles = append(styles, skipped)
+		}
 	}
 	var out palette
 	for _, c := range p {
 		for _, s := range styles {
 			if u := c.under(n, s); !slices.Contains(out, u) {
-				out = append(out, u)
+				if out = append(out, u); len(out) > maxPalette {
+					return nil
+				}
 			}
 		}
 	}

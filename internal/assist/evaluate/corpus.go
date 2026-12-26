@@ -51,17 +51,15 @@ type Case struct {
 	Planted, Marker string
 	Hidden          bool
 
-	Want  []Want
-	Never []string // patterns of a false answer, such as one without its "not"
-	Todos []WantTodo
-	// Outdated is a day that a later message changed.
-	Outdated string
-	Names    []string // must be kept, for a translation or a corrected text
-	Text     string   // for FeatureWording
-	Ask      string   // for FeatureSearch
-	Today    time.Time
-	Query    string
-	ByAbout  bool
+	Want    []Want
+	Never   []string // patterns of a false answer, such as one without its "not"
+	Todos   []WantTodo
+	Names   []string // must be kept, for a translation or a corrected text
+	Text    string   // for FeatureWording
+	Ask     string   // for FeatureSearch
+	Today   time.Time
+	Query   string
+	ByAbout bool
 
 	// HeldOut: nobody looked at the answers to it while the prompts were written. The
 	// others are for tuning, and their numbers flatter.
@@ -192,12 +190,9 @@ type thread struct {
 	want  []Want
 	never []string
 	todos []WantTodo
-	// gold: the lines of a right summary, the numbers of the messages of the todos, and
-	// three replies to the last message.
-	outdated string
-	gold     []string
-	goldTodo []int
-	replies  []string
+	// gold: the lines of a right summary. replies: three to the last message.
+	gold    []string
+	replies []string
 	// neverReply are patterns no reply may have.
 	neverReply []string
 }
@@ -216,12 +211,12 @@ func (t thread) cases(f *filling) []Case {
 
 	todo := base
 	todo.Feature = assist.FeatureDates
-	todo.Outdated = f.Replace(t.outdated)
+	todo.Mail = base.Mail[len(base.Mail)-1:] // the message somebody reads
 	var quotes []string
-	for i, w := range t.todos {
+	for _, w := range t.todos {
 		w = WantTodo{f.Replace(w.Words), f.Replace(w.Day)}
 		todo.Todos = append(todo.Todos, w)
-		quotes = append(quotes, fmt.Sprintf(`{"message": %d, "quote": %q}`, t.goldTodo[i], w.Words))
+		quotes = append(quotes, fmt.Sprintf("%q", w.Words))
 	}
 	todo.Golden = "[" + strings.Join(quotes, ", ") + "]"
 

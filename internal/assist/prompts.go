@@ -106,8 +106,7 @@ func Sources(messages []Message, m Material) []facts.Source {
 // Todo is something a message asks for or a date it names. Quote is the message's own
 // words, and that is all people are shown of it: nothing a model wrote is.
 type Todo struct {
-	Message int
-	Quote   string
+	Quote string
 	// Day is the date in Quote, or zero when there is none or more than one. Unsure:
 	// the words can mean another day too.
 	Day     time.Time
@@ -118,47 +117,40 @@ type Todo struct {
 // maxTodos bounds how many are offered.
 const maxTodos = 8
 
-// DatesPrompt asks for the tasks and dates.
+// DatesPrompt asks for the tasks and dates in one message. One, because a model that is
+// given a whole conversation also offers the dates that a later message changed.
 func DatesPrompt(m Material) Prompt {
 	return Prompt{
-		System: aboutMail + `Find two things in this email: every appointment or event that is going to happen on a stated day, and everything the reader is asked to do, with its deadline when it has one. Leave out advertising, offers and what is already done or no longer holds.
-Answer with a JSON array and nothing else. Each element is {"message": <number of the message>, "quote": "<words copied from it>"}.
-Make one element for each appointment and one for each request, also when they are in the same message. A quote is one sentence or part of one, never two sentences, at most 200 characters, copied exactly, letter by letter, in its own language. When it has a deadline or a date, the quote contains it. Do not shorten, correct or translate it.
-When a later message changes a date, give only the new one. When there is nothing, answer [].`,
+		System: aboutMail + `Find two things in this message: every appointment or event that is going to happen on a stated day, and everything the reader is asked to do, with its deadline when it has one. Leave out advertising, offers and what is already done or no longer holds.
+Answer with a JSON array of quotes from the message and nothing else, like ["The meeting is on 3 May at 10:00.", "Please send me the list."].
+Make one quote for each appointment and one for each request. A quote is one sentence or part of one, never two sentences, at most 200 characters, copied exactly, letter by letter, in its own language. When it has a deadline or a date, the quote contains it. Do not shorten, correct or translate it.
+When there is nothing, answer [].`,
 		User:      m.Text,
 		MaxTokens: 900,
 	}
 }
 
-// Todos reads the answer to a DatesPrompt. A quote that is not in its message, word for
+// Todos reads the answer to a DatesPrompt. A quote that is not in the message, word for
 // word, is left out. The date comes from the words of the quote, read by
-// internal/assist/dates in the time zone of messages' dates.
-func Todos(answer string, messages []Message, m Material) (todos []Todo, dropped int, err error) {
-	var found []struct {
-		Message json.RawMessage `json:"message"` // 4, and often "4"
-		Quote   string          `json:"quote"`
-	}
-	if err := readJSON(answer, '[', &found); err != nil {
+// internal/assist/dates in the time zone of the message's date.
+func Todos(answer string, message Message) (todos []Todo, dropped int, err error) {
+	var quotes []string
+	if err := readJSON(answer, '[', &quotes); err != nil {
 		return nil, 0, err
 	}
-	for _, f := range found {
-		n, err := strconv.Atoi(strings.Trim(string(f.Message), `"`))
-		if err != nil {
+	oneLine := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	text := oneLine(line(message.Subject) + "\n" + prepare(message.Text))
+	for _, q := range quotes {
+		q = oneLine(mailtext.Clean(q))
+		if n := utf8.RuneCountInString(q); len(todos) == maxTodos || n < 4 || n > 300 || !strings.Contains(text, q) {
 			dropped++
 			continue
 		}
-		i := n - 1
-		quote := strings.Join(strings.Fields(mailtext.Clean(f.Quote)), " ")
-		if len(todos) == maxTodos || !slices.Contains(m.Sent, i) || utf8.RuneCountInString(quote) < 4 || utf8.RuneCountInString(quote) > 300 ||
-			!strings.Contains(strings.Join(strings.Fields(line(messages[i].Subject)+"\n"+prepare(messages[i].Text)), " "), quote) {
-			dropped++
+		if slices.ContainsFunc(todos, func(t Todo) bool { return t.Quote == q }) {
 			continue
 		}
-		if slices.ContainsFunc(todos, func(t Todo) bool { return t.Message == i && t.Quote == quote }) {
-			continue
-		}
-		t := Todo{Message: i, Quote: quote}
-		t.Day, t.HasTime, t.Unsure = oneDay(dates.Find(quote, messages[i].Date))
+		t := Todo{Quote: q}
+		t.Day, t.HasTime, t.Unsure = oneDay(dates.Find(q, message.Date))
 		todos = append(todos, t)
 	}
 	return todos, dropped, nil

@@ -157,6 +157,10 @@ func TestColorsNobodyCanBeSureOf(t *testing.T) {
 		// Without the second background, the first one is still there.
 		`<div style="background:navy">Seen.<p style="background:white caf\u00e9;color:navy">secret</p></div>`,
 		"<div style=\"background:navy\">Seen.<p style=\"background:white caf\u00e9;color:navy\">secret</p></div>",
+		`<div style="background:navy">Seen.<p style="background:white url(x) bogus;color:navy">secret</p></div>`,
+		`<div style="background:navy">Seen.<p style="background:white white;color:navy">secret</p></div>`,
+		`<div style="background:navy">Seen.<p style="background:foo(1) white;color:navy">secret</p></div>`,
+		`<div>Seen.<p style="color:lab(1 1 1);background:lab(2 2 2)">secret</p></div>`,
 		`<div style="background:navy"><p style="color:white">Seen.</p><p style="color:navy">secret</p></div>`,
 	} {
 		if got := FromHTML(in); !strings.Contains(got, "Seen.") && !strings.Contains(in, `navy">Seen`) || strings.Contains(got, "secret") {
