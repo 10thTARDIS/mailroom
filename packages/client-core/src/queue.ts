@@ -78,12 +78,18 @@ function nextQueueId(): string {
  */
 export class StorageActionQueue implements OfflineActionQueue {
   private readonly storage: KeyValueStorage;
+  /**
+   * What the storage did not take (it is full, or blocked), by queue id. `null` for an
+   * action that was removed. These hold for as long as the app runs, and every later
+   * write tries to put them down.
+   */
+  private readonly unwritten = new Map<string, QueuedAction | null>();
 
   constructor(storage: KeyValueStorage = new MemoryStorage()) {
     this.storage = storage;
   }
 
-  private read(): QueuedAction[] {
+  private stored(): QueuedAction[] {
     const raw = this.storage.getItem(QUEUE_KEY);
     if (!raw) return [];
     try {
@@ -95,13 +101,41 @@ export class StorageActionQueue implements OfflineActionQueue {
     }
   }
 
-  private write(actions: QueuedAction[]): void {
+  private read(): QueuedAction[] {
+    const stored = this.stored();
+    if (this.unwritten.size === 0) return stored;
+    const all: QueuedAction[] = [];
+    const seen = new Set<string>();
+    for (const a of stored) {
+      seen.add(a.queueId);
+      const mine = this.unwritten.get(a.queueId);
+      if (mine === null) continue;
+      all.push(mine ?? a);
+    }
+    for (const [id, a] of this.unwritten) if (a !== null && !seen.has(id)) all.push(a);
+    return all;
+  }
+
+  /** Writes the queue after `changed` became `to` (null: it was removed). */
+  private write(actions: QueuedAction[], changed: string, to: QueuedAction | null): void {
     try {
       this.storage.setItem(QUEUE_KEY, JSON.stringify(actions));
+      this.unwritten.clear();
     } catch {
-      // Storage full/blocked: the queue degrades to in-memory for this session
-      // rather than dropping the user's action on the floor.
+      // The action is kept in memory rather than lost: it is still done, as long as the
+      // app is not closed first.
+      this.unwritten.set(changed, to);
     }
+  }
+
+  private change(queueId: string, fn: (a: QueuedAction) => QueuedAction): void {
+    const all = this.read();
+    const i = all.findIndex((a) => a.queueId === queueId);
+    const was = all[i];
+    if (was === undefined) return;
+    const now = fn(was);
+    all[i] = now;
+    this.write(all, queueId, now);
   }
 
   async enqueue(action: NewAction): Promise<QueuedAction> {
@@ -114,7 +148,7 @@ export class StorageActionQueue implements OfflineActionQueue {
     };
     const all = this.read();
     all.push(full);
-    this.write(all);
+    this.write(all, full.queueId, full);
     return full;
   }
 
@@ -123,22 +157,19 @@ export class StorageActionQueue implements OfflineActionQueue {
   }
 
   async remove(queueId: string): Promise<void> {
-    this.write(this.read().filter((a) => a.queueId !== queueId));
+    this.write(this.read().filter((a) => a.queueId !== queueId), queueId, null);
   }
 
   async markFailed(queueId: string, error: string): Promise<void> {
-    this.write(
-      this.read().map((a) =>
-        a.queueId === queueId ? { ...a, attempts: a.attempts + 1, lastError: error } : a,
-      ),
-    );
+    this.change(queueId, (a) => ({ ...a, attempts: a.attempts + 1, lastError: error }));
   }
 
   async setPayload(queueId: string, payload: PatchObject): Promise<void> {
-    this.write(this.read().map((a) => (a.queueId === queueId ? { ...a, payload } : a)));
+    this.change(queueId, (a) => ({ ...a, payload }));
   }
 
   async clear(): Promise<void> {
+    this.unwritten.clear();
     this.storage.removeItem(QUEUE_KEY);
   }
 }
