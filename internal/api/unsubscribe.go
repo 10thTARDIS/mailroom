@@ -3,9 +3,10 @@
 package api
 
 import (
-	"mime"
 	"net/url"
 	"strings"
+
+	"mailroom/internal/unsubscribe"
 )
 
 // UNSUBSCRIBE DETECTION (#58, matrix §6) — parsing List-Unsubscribe (RFC 2369).
@@ -83,7 +84,9 @@ func parseListUnsubscribe(raw string) *unsubscribeTargets {
 	if len(raw) > maxUnsubscribeHeader {
 		raw = raw[:maxUnsubscribeHeader]
 	}
-	raw = decodeEncodedWords(raw)
+	// Decoded here and not at ingest: that would fix new mail only, and leave every
+	// message already stored as it is until somebody ran a backfill.
+	raw = unsubscribe.DecodeHeader(raw)
 
 	var out unsubscribeTargets
 	for _, entry := range unsubscribeEntries(raw) {
@@ -150,28 +153,6 @@ func unsubscribeEntries(raw string) []string {
 		rest = rest[close+1:]
 	}
 	return out
-}
-
-// decodeEncodedWords MIME-decodes a header that arrived as RFC 2047 encoded-words.
-//
-// Encoded-words are NOT legal in a structured field like List-Unsubscribe, and three
-// messages in the measured mailbox use them anyway — arriving as
-// `=?us-ascii?Q?=3Chttps=3A=2F=2F…`, i.e. entirely unusable as stored. Decoding is done
-// HERE rather than at ingest deliberately: doing it at ingest would fix new mail and
-// leave every message already in the database broken until someone ran a backfill, and a
-// read-time decode needs neither a migration nor a backfill to work on all of it.
-//
-// A value with no encoded-word is returned untouched, and a decode failure returns the
-// original — a header we cannot decode is no worse off than before we tried.
-func decodeEncodedWords(raw string) string {
-	if !strings.Contains(raw, "=?") {
-		return raw
-	}
-	decoded, err := new(mime.WordDecoder).DecodeHeader(raw)
-	if err != nil || strings.TrimSpace(decoded) == "" {
-		return raw
-	}
-	return decoded
 }
 
 // validUnsubscribeURL is the last gate before a URL is handed to a client that will put
