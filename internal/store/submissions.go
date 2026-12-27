@@ -308,6 +308,31 @@ func (tx *UserTx) submissionByIdempotencyKey(ctx context.Context, key string) (u
 	return parsed, true, nil
 }
 
+// SubmissionForReplay finds the submission this caller made before under the same
+// key, so that a repeat is answered before anything is checked (#592): by then the
+// message may have been sent, and is no draft any more. apiKeyID is the API key
+// that asks, nil for a session; one never gets the other's.
+func (tx *UserTx) SubmissionForReplay(ctx context.Context, key string, apiKeyID *ulid.ULID) (Submission, bool, error) {
+	id, found, err := tx.submissionByIdempotencyKey(ctx, key)
+	if err != nil || !found {
+		return Submission{}, false, err
+	}
+	var same bool
+	if err := tx.tx.QueryRow(ctx, `
+		SELECT api_key_id IS NOT DISTINCT FROM $3 FROM app.submissions WHERE user_id = $1 AND id = $2`,
+		tx.userID.String(), id.String(), ulidPtrString(apiKeyID)).Scan(&same); err != nil {
+		return Submission{}, false, fmt.Errorf("store: submission for replay: %w", err)
+	}
+	if !same {
+		return Submission{}, false, nil
+	}
+	subs, err := tx.GetSubmissions(ctx, []ulid.ULID{id})
+	if err != nil || len(subs) == 0 {
+		return Submission{}, false, err
+	}
+	return subs[0], true, nil
+}
+
 // SetSubmissionJob links a submission to the durable job that will send it.
 // The link is bookkeeping, not a JMAP-visible property, so it appends no
 // change_log row.

@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **Mail that was sent is no longer reported as not sent.** When the connection dropped just as you sent a message, and came back only after it had gone out, Mailroom said that it was not sent. Now it says that it was. It never sent the message twice by itself.
+
 ## [2.4.0-beta.1] — 2026-12-27
 
 **Mailroom 2.4 finds mail by what it was about, and can help you read and write it.** You can search for what you remember when you don't remember the words. If you want, a language model that the person running your server chose can summarize a conversation, find dates, translate, suggest replies and check your text. Both are off until they are turned on, and nothing changes for you until then. This first test version is here so that people can try both.

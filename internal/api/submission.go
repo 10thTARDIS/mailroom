@@ -874,6 +874,18 @@ func (a *API) createSubmissionAs(ctx context.Context, tx *store.UserTx, userID u
 		kid := p.key.ID
 		req.APIKeyID = &kid
 	}
+	// A REPEAT IS ANSWERED FIRST (#592). The checks below are about a message that
+	// is still to be sent. Once the first request has sent it they refuse it, and
+	// the person would be told that their mail did not go out.
+	if req.IdempotencyKey != "" {
+		sub, found, err := tx.SubmissionForReplay(ctx, req.IdempotencyKey, req.APIKeyID)
+		if err != nil {
+			return nil, ulid.ULID{}, ulid.ULID{}, &SetError{Type: setForbidden, Description: err.Error()}
+		}
+		if found {
+			return submissionObject(sub, nil, nil, nil), sub.ID, sub.MessageID, nil
+		}
+	}
 	if serr := keyMaySubmitDraft(ctx, tx, emailID, true); serr != nil {
 		return nil, ulid.ULID{}, ulid.ULID{}, serr
 	}

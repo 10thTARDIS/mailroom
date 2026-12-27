@@ -21,6 +21,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"mailroom/internal/store"
 )
 
 // countRows is a scalar helper for the two tables that decide whether a send happens.
@@ -222,5 +224,71 @@ func TestSubmissionRejectsAnUnusableKey(t *testing.T) {
 	if got := sendCount(t, h, `SELECT count(*) FROM app.submissions WHERE user_id=$1`,
 		a.UserID.String()); got != 0 {
 		t.Errorf("submissions = %d, want 0", got)
+	}
+}
+
+// The repeat that matters most comes late: a laptop was closed, and the message
+// has gone out by the time it asks again (#592). It is no draft then, and the
+// answer must still be the submission that sent it.
+func TestSubmissionReplayAfterTheMessageWasSent(t *testing.T) {
+	h := newComposeHarness(t)
+	ctx := context.Background()
+	a, b := seedTwo(t, h.super)
+	seedSendable(t, h.super, a, "me@example.com", "")
+	seedSendable(t, h.super, b, "other@example.com", "")
+	draft := draftFor(t, h, a, "me@example.com", "sent long ago")
+	const key = "queued-action-0123456789"
+	submit := func(user apiFixture, key string) map[string]any {
+		return call(t, h.api.submissionSet, user.UserID, map[string]any{
+			"create": map[string]any{"s": map[string]any{"emailId": draft, "idempotencyKey": key}}})
+	}
+	id := func(res map[string]any) string {
+		created, _ := res["created"].(map[string]any)
+		obj, _ := created["s"].(map[string]any)
+		s, _ := obj["id"].(string)
+		return s
+	}
+	first := id(submit(a, key))
+	if first == "" {
+		t.Fatal("the first submit was refused")
+	}
+	for _, sql := range []string{
+		`UPDATE app.submissions SET state = 'sent', sent_at = now() WHERE id = $1`,
+		`UPDATE app.messages SET is_draft = false WHERE id = (SELECT message_id FROM app.submissions WHERE id = $1)`,
+		`DELETE FROM app.jobs WHERE id = (SELECT job_id FROM app.submissions WHERE id = $1)`,
+	} {
+		if _, err := h.super.Exec(ctx, sql, first); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if res := submit(a, key); id(res) != first {
+		t.Fatalf("the repeat after sending: %#v, want submission %s", res, first)
+	}
+	if n := sendCount(t, h, `SELECT count(*) FROM app.submissions WHERE user_id = $1`, a.UserID.String()); n != 1 {
+		t.Errorf("submissions = %d, want 1", n)
+	}
+	if n := sendCount(t, h, `SELECT count(*) FROM app.jobs WHERE user_id = $1 AND kind = 'submit'`, a.UserID.String()); n != 0 {
+		t.Errorf("submit jobs = %d, want 0: the message would go out again", n)
+	}
+
+	// A key that was not used before still meets the checks, and so does another
+	// user with this one.
+	if res := submit(a, "another-action-0123456789"); id(res) != "" {
+		t.Fatalf("a sent message was submitted again under a new key: %#v", res)
+	}
+	if res := submit(b, key); id(res) != "" {
+		t.Fatalf("another user got this submission: %#v", res)
+	}
+
+	// A submission an API key made is not a session's to find by its key.
+	if _, err := h.super.Exec(ctx, `
+		WITH k AS (INSERT INTO app.api_keys (id, user_id, name, token_hash, scopes) VALUES ($2, $3, 'k', $4, ARRAY['mail:send']) RETURNING id)
+		UPDATE app.submissions SET api_key_id = (SELECT id FROM k) WHERE id = $1`,
+		first, store.NewULID().String(), a.UserID.String(), []byte(strings.Repeat("h", 32))); err != nil {
+		t.Fatal(err)
+	}
+	if res := submit(a, key); id(res) != "" {
+		t.Fatalf("a session got an API key's submission: %#v", res)
 	}
 }
