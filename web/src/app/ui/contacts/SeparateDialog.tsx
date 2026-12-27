@@ -4,9 +4,10 @@
 // address goes to a NEW contact made from what it had before it was merged
 // (its own name, notes, VIP and block). When the chosen addresses are all of
 // a merge's, the contact they leave goes back to how it was before that merge,
-// keeping the user's later edits (#834; the page says which). At least one
-// address is chosen, and at least one is left — the server refuses either,
-// and the dialog says so before asking it.
+// keeping the user's later edits (#834; the page says which). A contact merged
+// in without an address is chosen by its name (#338). Something is chosen, and
+// an address is left unless the contact had none of its own — the server
+// refuses either, and the dialog says so before asking it.
 
 import { useId, useState } from "react";
 import type { JSX } from "react";
@@ -17,6 +18,11 @@ import { t } from "../../i18n";
 import { KeyDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi } from "./api";
 import { contactErrorText } from "./text";
+
+/** What a contact merged in without an address went by. */
+export function mergedName(name: string): string {
+  return cleanContactText(name) || t("contacts.noName");
+}
 
 export function SeparateDialog({
   api,
@@ -35,6 +41,7 @@ export function SeparateDialog({
   const whyId = useId();
   const name = contactLabel(contact);
   const allowed = separateAllowed(contact, chosen);
+  const noAddress = contact.mergedNoAddress ?? [];
 
   const toggle = (id: Id, on: boolean): void => {
     setChosen((cur) => {
@@ -49,7 +56,8 @@ export function SeparateDialog({
     if (allowed !== "ok") return;
     setBusy(true);
     setError(null);
-    const out = await api.separate(contact.id, [...chosen]);
+    const merged = noAddress.map((m) => m.id).filter((id) => chosen.has(id));
+    const out = await api.separate(contact.id, [...chosen].filter((id) => !merged.includes(id)), merged);
     setBusy(false);
     if (!out.ok) {
       setError(contactErrorText(out.error));
@@ -75,6 +83,12 @@ export function SeparateDialog({
             </label>
           ) : null,
         )}
+        {noAddress.map((m) => (
+          <label key={m.id} className="checkbox">
+            <input type="checkbox" checked={chosen.has(m.id)} onChange={(ev) => toggle(m.id, ev.target.checked)} />
+            {t("contacts.separate.noAddress", { name: mergedName(m.name) })}
+          </label>
+        ))}
       </fieldset>
       <p id={whyId} className={allowed === "all" ? "field-error" : "field-hint"}>
         {allowed === "none"

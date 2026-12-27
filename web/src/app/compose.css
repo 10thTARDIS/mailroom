@@ -380,6 +380,10 @@
   font-size: 0.8571rem;
 }
 
+/* What came of choosing a group (#342). It is always there, to be read out. */
+.compose-group-note:empty { margin: 0; }
+.compose-bcc-hint p { margin: 0 0 4px; }
+
 /* ---- the send line ------------------------------------------------------ */
 
 .compose-sendline {

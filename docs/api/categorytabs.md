@@ -7,7 +7,9 @@ revision: 1
 
 Gmail-style categories (Gmail's own Social, Promotions and so on) for the inbox. The set of tabs is fixed (five of
 them); a user may switch each tab on or off and reorder them. Mail from a
-switched-off tab folds into Primary. Which labels feed which tab is a property
+switched-off tab folds into `primary`. The identifiers (`primary`, `social`, `promotions`, `updates`, `forums`) do not change;
+the app shows them as Personal, Social, Promotional, Notifications and Forums, so they do not share names with
+the Inbox areas. Which labels feed which tab is a property
 of the label (`Label.tab`, see `urn:mailroom:labels`). The tab rows are created
 for a user the first time they are read.
 

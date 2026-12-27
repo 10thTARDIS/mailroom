@@ -51,9 +51,7 @@ func TestSenderChecksTrustDoesNotWaiveAnyOtherCheck(t *testing.T) {
 	trusted := map[string]bool{"robot@example.org": true, "boss@mail.example.net": true}
 
 	// A domain warning still blocks a trusted sender (the control that trust is
-	// not "skip everything"). The look-alike warning is switched off in
-	// internal/senderwarn (lookalikeEnabled); the punycode one is live and is
-	// the same kind of check, a verdict on the domain and not on the message.
+	// not "skip everything"): punycode, and a look-alike of a known domain.
 	puny := "robot@xn--80ak6aa92e.example"
 	ix := senderwarn.NewIndex(nil, nil)
 	if ws := ix.Check(senderwarn.Sender{Domain: "xn--80ak6aa92e.example", AuthPassed: true}); len(ws) == 0 {
@@ -62,6 +60,11 @@ func TestSenderChecksTrustDoesNotWaiveAnyOtherCheck(t *testing.T) {
 	s := trustSender(puny, noPass)
 	if got := senderChecks(s, ix, map[string]bool{puny: true}).Refusal; got != placement.SenderWarned {
 		t.Fatalf("trusted sender at a punycode domain: refusal %q, want warned", got)
+	}
+
+	like := senderwarn.NewIndex(nil, []string{"shop.example"})
+	if got := senderChecks(trustSender("robot@sh0p.example", noPass), like, map[string]bool{"robot@sh0p.example": true}).Refusal; got != placement.SenderWarned {
+		t.Fatalf("trusted look-alike of a known domain: refusal %q, want warned", got)
 	}
 
 	// A self-spoof warning still blocks: the user's own domain, no pass.

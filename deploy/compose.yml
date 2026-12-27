@@ -741,6 +741,9 @@ services:
       # SMTP host (#527, #625). Off by default — see deploy/.env.example
       # before turning it on.
       MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS: ${MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS:-}
+      # Address book servers, by host name, that may have a private address
+      # (ADR-066). Empty allows none. See deploy/.env.example.
+      MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS: ${MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS:-}
       # OAuth for AI tools on /mcp (ADR-050). On whenever a public https URL is
       # known; these only narrow or widen it. See deploy/.env.example.
       MAILROOM_OAUTH: ${MAILROOM_OAUTH:-}

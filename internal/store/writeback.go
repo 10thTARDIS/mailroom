@@ -35,6 +35,10 @@ const (
 	IntentMove          IntentOp = "move"
 	IntentAppend        IntentOp = "append"
 	IntentExpunge       IntentOp = "expunge"
+	// IntentCopy files a COPY of a message in another folder of the account
+	// and changes nothing else: the junk feedback option's learning folders
+	// (#414, junk_learning_folders.go). Payload: {"mailbox": <IMAP name>}.
+	IntentCopy IntentOp = "copy"
 
 	// IntentRenameLabel and IntentDeleteLabel are Gmail's label-level
 	// writeback (#37, ADR-047 section 3): a RENAME or DELETE of the label's

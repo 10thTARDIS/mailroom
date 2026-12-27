@@ -47,6 +47,7 @@ vi.mock("./shellContext", () => ({
 
 import { AttachmentList, HtmlBody } from "./ThreadPane";
 import { listedParts } from "./messageParts";
+import { settle } from "../../testing/settle";
 
 function part(partId: string, type: string, extra: Partial<EmailBodyPart> = {}): EmailBodyPart {
   return { partId, blobId: `B.${partId}`, size: 2048, name: null, type, charset: null, disposition: null, cid: null, ...extra };
@@ -77,7 +78,6 @@ const email = {
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

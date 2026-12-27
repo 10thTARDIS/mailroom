@@ -202,8 +202,8 @@ wait_for() {
 # either in this file would keep "passing" against a client that had moved on —
 # in the control's case, against a sandbox nobody ships. `set -e` plus the guard
 # below means a moved source stops the suite instead.
-SHOW_REMOTE="$(sed -n 's/^[[:space:]]*"thread\.showRemote":[[:space:]]*"\(.*\)",[[:space:]]*$/\1/p' web/src/app/i18n.ts | head -1)"
-ALWAYS_ALLOW="$(sed -n 's/^[[:space:]]*"thread\.alwaysAllowSender":[[:space:]]*"\(.*\)",[[:space:]]*$/\1/p' web/src/app/i18n.ts | head -1)"
+SHOW_REMOTE="$(sed -n 's/^[[:space:]]*"thread\.showRemote":[[:space:]]*"\(.*\)",[[:space:]]*$/\1/p' web/src/app/locales/en.ts | head -1)"
+ALWAYS_ALLOW="$(sed -n 's/^[[:space:]]*"thread\.alwaysAllowSender":[[:space:]]*"\(.*\)",[[:space:]]*$/\1/p' web/src/app/locales/en.ts | head -1)"
 MESSAGE_SANDBOX="$(sed -n 's/^export const MESSAGE_SANDBOX = "\(.*\)";[[:space:]]*$/\1/p' web/src/app/ui/messageDocument.ts | head -1)"
 if [ -z "$SHOW_REMOTE" ] || [ -z "$ALWAYS_ALLOW" ] || [ -z "$MESSAGE_SANDBOX" ]; then
   echo "FATAL: could not read the client's own strings out of web/src:" >&2

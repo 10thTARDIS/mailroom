@@ -155,6 +155,44 @@ func (tx *UserTx) MailboxIsSent(ctx context.Context, mailboxID ulid.ULID) (bool,
 	return sent, nil
 }
 
+// SentEvidence is what the store knows of who wrote a message.
+type SentEvidence struct {
+	Sent    bool // verifiedSentSQL
+	Archive bool // imported, so its place says nothing
+	// Verified is messages.from_verified.
+	Verified bool
+}
+
+// SentEvidenceFor returns it for each of the messages.
+func (tx *UserTx) SentEvidenceFor(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID]SentEvidence, error) {
+	out := map[ulid.ULID]SentEvidence{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.tx.Query(ctx, `
+		SELECT m.id, `+verifiedSentSQL+`,
+		       m.local_mailbox_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM app.message_provenance p WHERE p.user_id = m.user_id AND p.message_id = m.id),
+		       COALESCE(m.from_verified, false)
+		  FROM app.messages m WHERE m.user_id = $1 AND m.id = ANY($2)`, tx.userID.String(), ulidStrings(ids))
+	if err != nil {
+		return nil, fmt.Errorf("store: sent evidence: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var e SentEvidence
+		if err := rows.Scan(&id, &e.Sent, &e.Archive, &e.Verified); err != nil {
+			return nil, fmt.Errorf("store: sent evidence: %w", err)
+		}
+		u, err := ulid.Parse(id)
+		if err != nil {
+			return nil, fmt.Errorf("store: parse message id %q: %w", id, err)
+		}
+		out[u] = e
+	}
+	return out, rows.Err()
+}
+
 // verifiedSent reports whether an already-stored message is verifiably the
 // user's own sent mail.
 func (tx *UserTx) verifiedSent(ctx context.Context, msgID ulid.ULID) (bool, error) {

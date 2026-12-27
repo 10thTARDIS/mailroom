@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 
 import { contactMethodErrorOf, contactSetErrorOf, recentMailQuery } from "@mailroom/client-core/mail";
-import type { ContactError } from "@mailroom/client-core/mail";
+import type { ContactError, DetailInput } from "@mailroom/client-core/mail";
 import type {
   BlockDestination,
   Contact,
@@ -18,6 +18,9 @@ import type {
   Id,
 } from "@mailroom/client-core/jmap";
 import { useApp } from "../../state";
+import type { ContactBooksApi } from "./ContactBooks";
+import type { ContactGroupsApi } from "./ContactGroups";
+import type { LostEditsApi } from "./LostEdits";
 
 export type ContactOutcome<T = undefined> = { ok: true; value: T } | { ok: false; error: ContactError };
 
@@ -28,6 +31,10 @@ export interface ContactPatch {
   blockDestination?: BlockDestination;
   userName?: string | null;
   notes?: string;
+  /** The whole list; an entry with its id is kept, one without is new. */
+  details?: DetailInput[];
+  /** The blobId of an upload, or null for no photo. */
+  photo?: string | null;
 }
 
 export interface ContactsPage {
@@ -50,7 +57,7 @@ export interface RecentMail {
 /** How many recent messages the page shows. */
 export const RECENT_MAIL = 10;
 
-export interface ContactsApi {
+export interface ContactsApi extends LostEditsApi, ContactBooksApi, ContactGroupsApi {
   query(args: {
     filter: Record<string, unknown>;
     sort: { property: string; isAscending: boolean }[];
@@ -62,8 +69,12 @@ export interface ContactsApi {
   /** Any contact with exactly this address, saved or not. Null: none. */
   byAddress(address: string): Promise<ContactOutcome<Contact | null>>;
   update(id: Id, patch: ContactPatch): Promise<ContactOutcome>;
+  /** Uploads the picture and makes it the contact's photo. */
+  setPhoto(id: Id, picture: Blob): Promise<ContactOutcome>;
+  /** A contact the user writes: a name, an address, or both. */
+  create(contact: { userName?: string; address?: string }): Promise<ContactOutcome<Contact>>;
   merge(into: Id, from: Id): Promise<ContactOutcome<ContactMergeResult>>;
-  separate(id: Id, addressIds: Id[]): Promise<ContactOutcome<ContactSeparateResult>>;
+  separate(id: Id, addressIds: Id[], mergedContactIds: Id[]): Promise<ContactOutcome<ContactSeparateResult>>;
   /** The last messages from or to any of the addresses, through the search
    * path every `from:`/`to:` search takes. The messages land in the mail
    * store, which is where the page reads their subject and date. */
@@ -74,6 +85,20 @@ export function useContactsApi(): ContactsApi {
   const { client, sync } = useApp();
   return useMemo<ContactsApi>(() => {
     const api: ContactsApi = {
+      addressBooks: () => client.addressBooks(),
+      addToAddressBook: (book, contact, addresses) => client.addToAddressBook(book, contact, addresses),
+      deleteCard: (card) => client.deleteCard(card),
+      missingAddresses: (contact) => client.missingAddresses(contact),
+      addCardAddresses: (card, addresses) => client.addCardAddresses(card, addresses),
+      detachCard: (card) => client.detachCard(card),
+      contactGroups: (ids) => client.contactGroups(ids),
+      createContactGroup: (name, members) => client.createContactGroup(name, members),
+      updateContactGroup: (id, change) => client.updateContactGroup(id, change),
+      deleteContactGroup: (id) => client.deleteContactGroup(id),
+      addGroupToAddressBook: (book, group) => client.addGroupToAddressBook(book, group),
+      lostEdits: (id, limit) => client.lostEdits(id, limit),
+      applyLostEdit: (id) => client.applyLostEdit(id),
+      dismissLostEdit: (id) => client.dismissLostEdit(id),
       query: async (args) => {
         try {
           const r = await client.contactsQuery(args);
@@ -108,6 +133,28 @@ export function useContactsApi(): ContactsApi {
           return { ok: false, error: contactMethodErrorOf(err) };
         }
       },
+      setPhoto: async (id, picture) => {
+        try {
+          const { blobId } = await client.upload(picture);
+          return await api.update(id, { photo: blobId });
+        } catch {
+          return { ok: false, error: "failed" };
+        }
+      },
+      create: async ({ userName, address }) => {
+        try {
+          const contact = { ...(userName ? { userName } : {}), ...(address ? { addresses: [{ address }] } : {}) };
+          const res = await client.contactSet({ accountId: client.accountId, create: { contact } });
+          const made = res.created?.["contact"];
+          if (made) return { ok: true, value: made };
+          const refused = res.notCreated?.["contact"];
+          // A server before contacts revision 2 refuses every create.
+          if (refused?.type === "forbidden") return { ok: false, error: "unavailable" };
+          return { ok: false, error: refused ? contactSetErrorOf(refused) : "failed" };
+        } catch (err) {
+          return { ok: false, error: contactMethodErrorOf(err) };
+        }
+      },
       merge: async (into, from) => {
         try {
           return { ok: true, value: await client.contactMerge(into, from) };
@@ -115,9 +162,9 @@ export function useContactsApi(): ContactsApi {
           return { ok: false, error: contactMethodErrorOf(err) };
         }
       },
-      separate: async (id, addressIds) => {
+      separate: async (id, addressIds, mergedContactIds) => {
         try {
-          return { ok: true, value: await client.contactSeparate(id, addressIds) };
+          return { ok: true, value: await client.contactSeparate(id, addressIds, mergedContactIds) };
         } catch (err) {
           return { ok: false, error: contactMethodErrorOf(err) };
         }

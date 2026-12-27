@@ -42,20 +42,24 @@ const archive = vi.fn(async (_ids: Id[]) => ({ ok: true, markedRead: [] as Id[] 
 const setContactsMarkers = vi.fn(async (ids: Id[]) => ids);
 const undos: string[] = [];
 
+// One object for every render, as the app's own context gives: a new `client` each time would
+// make the page ask for the ranking again after every answer.
+const app = {
+  client: { senderStatsGet, senderStatsEmailIds },
+  actions: { archiveTracked: archive, setContactsMarkers, relabel: vi.fn(), moveToJunk: vi.fn(async () => true), trash: vi.fn(), restoreToInbox: vi.fn(), untrash: vi.fn(), settle: vi.fn(async () => true) },
+  sync: { allMatchingIds, loadEmails },
+  store,
+  offerUndo: (label: string) => void undos.push(label),
+  pushToast: () => 1,
+};
 vi.mock("../../../state", () => ({
-  useApp: () => ({
-    client: { senderStatsGet, senderStatsEmailIds },
-    actions: { archiveTracked: archive, setContactsMarkers, relabel: vi.fn(), moveToJunk: vi.fn(async () => true), trash: vi.fn(), restoreToInbox: vi.fn(), untrash: vi.fn(), settle: vi.fn(async () => true) },
-    sync: { allMatchingIds, loadEmails },
-    store,
-    offerUndo: (label: string) => void undos.push(label),
-    pushToast: () => 1,
-  }),
+  useApp: () => app,
   useMailState: () => useSyncExternalStore(store.subscribe, store.getState),
 }));
 vi.mock("../../UnsubscribePanel", () => ({ UnsubscribePanel: () => <p className="unsub-panel">unsubscribe panel</p> }));
 
 import { CleanupBody, actionable } from "./CleanupRow";
+import { settle } from "../../../../testing/settle";
 
 function email(id: string): Email {
   return {
@@ -71,7 +75,6 @@ function stat(key: string, over: Partial<SenderStat> = {}): SenderStat {
   };
 }
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 async function click(el: Element): Promise<void> {
   flushSync(() => {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

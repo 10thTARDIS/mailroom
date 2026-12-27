@@ -16,12 +16,16 @@ import type { Email, Receipt } from "@mailroom/client-core/jmap";
 const answerReceiptRequest = vi.fn(async () => true);
 const pushToast = vi.fn();
 
+// The synced setting (DeskPreferences.readReceiptPolicy) the prompt reads.
+let policy: unknown = undefined;
+const saveReceiptPolicy = (p: "never" | "ask"): void => {
+  policy = p;
+};
 vi.mock("../../state", () => ({
   useApp: () => ({ actions: { answerReceiptRequest }, pushToast }),
-  useMailState: () => ({}),
+  useMailState: () => ({ deskPreferences: { id: "U1", readReceiptPolicy: policy } }),
 }));
 
-import { saveReceiptPolicy } from "../../prefs";
 import { ReceiptPrompt } from "./ReceiptPrompt";
 import { ReceiptsLine } from "./ReceiptsLine";
 
@@ -41,6 +45,7 @@ let root: Root;
 
 beforeEach(() => {
   localStorage.clear();
+  policy = undefined;
   answerReceiptRequest.mockClear();
   pushToast.mockClear();
   host = document.createElement("div");
@@ -59,6 +64,21 @@ const button = (name: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll("button")].find((b) => b.textContent === name);
 
 describe("ReceiptPrompt", () => {
+  it("fails closed: preferences that did not load, or a value that is not exactly ask, show nothing", () => {
+    for (const bad of [undefined, null, "", "ASK", "always", true]) {
+      policy = bad;
+      render(<ReceiptPrompt email={email()} />);
+      expect(host.textContent).toBe("");
+    }
+    expect(answerReceiptRequest).not.toHaveBeenCalled();
+  });
+
+  it("ignores a browser-local choice: only the synced setting counts", () => {
+    localStorage.setItem("mailroom.readReceipts", "ask");
+    render(<ReceiptPrompt email={email()} />);
+    expect(host.textContent).toBe("");
+  });
+
   it("Never (the default) shows nothing and sends nothing", () => {
     render(<ReceiptPrompt email={email()} />);
     expect(host.textContent).toBe("");

@@ -548,3 +548,35 @@ func TestSearchLimitArgument(t *testing.T) {
 		t.Errorf("searchLimit -1: %v, want invalidArguments", mErr)
 	}
 }
+
+// Best match with nothing left on the page: the count is asked for on its own then, and
+// was sent the ids of the order it doesn't have, so the search failed.
+func TestRelevanceWithoutResults(t *testing.T) {
+	x := newOpsFixture(t)
+	byRank := []any{map[string]any{"property": "relevance"}}
+	all := x.query(t, x.a.UserID, "invoice", map[string]any{"sort": byRank})
+	if all.Total == 0 {
+		t.Fatal("control: the words match nothing")
+	}
+	if got := x.query(t, x.a.UserID, "invoice before:1990-01-01", map[string]any{"sort": byRank}); got.Total != 0 {
+		t.Errorf("in the index: %d", got.Total)
+	}
+	for name, args := range map[string]map[string]any{
+		"a filter that leaves nothing": {"filter": map[string]any{"query": "invoice", "minSize": 1 << 30}},
+		"past the end":                 {"filter": map[string]any{"query": "invoice"}, "position": all.Total + 5},
+		"no page":                      {"filter": map[string]any{"query": "invoice"}, "limit": 0},
+	} {
+		args["sort"] = byRank
+		want := all.Total
+		if name == "a filter that leaves nothing" {
+			want = 0
+		}
+		raw, mErr := x.h.api.methods["Email/query"](context.Background(), x.a.UserID, mustJSON(t, args))
+		var got opsResult
+		if mErr != nil {
+			t.Errorf("%s: %+v", name, mErr)
+		} else if err := json.Unmarshal(raw, &got); err != nil || len(got.IDs) != 0 || got.Total != want {
+			t.Errorf("%s: %s, %v, want a total of %d", name, raw, err, want)
+		}
+	}
+}

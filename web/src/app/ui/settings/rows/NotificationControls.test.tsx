@@ -16,9 +16,9 @@ import type { QuietHours } from "@mailroom/client-core/jmap";
 vi.mock("../../../state", () => ({ useApp: () => ({}), useMailState: () => ({}) }));
 
 import { QuietHoursForm } from "./NotificationControls";
+import { settle } from "../../../../testing/settle";
 
 const stored: QuietHours = { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timeZone: "UTC", allowVip: true };
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 function setValue(input: HTMLInputElement | HTMLSelectElement, value: string): void {
   const proto = input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;

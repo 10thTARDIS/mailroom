@@ -36,6 +36,7 @@ import { effectiveEmail } from "@mailroom/client-core/sync";
 import type { SyncEngine } from "@mailroom/client-core/sync";
 import { t } from "../i18n";
 import type { Toast } from "../state";
+import { formatNumber } from "../format";
 
 /** Where one sender's mail is being moved. */
 export type BulkTarget =
@@ -162,7 +163,7 @@ export async function moveSenderMail(
 
 /** The toast's sentence: moveToArea's own wording, with the folder's name. */
 export function bulkText(o: MoveOutcome, name: string): string {
-  const fmt = (n: number): string => n.toLocaleString("en-US");
+  const fmt = (n: number): string => formatNumber(n);
   const parts: string[] = [];
   if (o.moved === 0) {
     parts.push(t("areaMove.nothing", { area: name }));

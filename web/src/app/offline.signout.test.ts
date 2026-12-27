@@ -15,6 +15,7 @@ import { OFFLINE_USER_KEY, OFFLINE_WIPE_KEY } from "@mailroom/client-core/host";
 import { makeFakeIndexedDB } from "../../../packages/client-core/src/idbShim.testdata";
 import type { Email } from "@mailroom/client-core/jmap";
 import { MailStore } from "@mailroom/client-core/sync";
+import { settle } from "../testing/settle";
 
 const SESSION = {
   capabilities: {},
@@ -50,7 +51,7 @@ describe("sign-out", () => {
       [],
     );
     for (let i = 0; i < 50; i++) await Promise.resolve();
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
     // NEGATIVE CONTROL: there is something to clear.
     expect(idb.rowCount()).toBeGreaterThan(0);
 
@@ -73,7 +74,7 @@ describe("sign-out when the database is slow or hung", () => {
       [],
     );
     for (let i = 0; i < 50; i++) await Promise.resolve();
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
     expect(idb.dump()).toContain("hang-secret");
 
     idb.hangClears(true); // the clear will never finish
@@ -96,7 +97,7 @@ describe("sign-out when the database is slow or hung", () => {
     await mirror.sessionStarted(SESSION, client, "A1");
     mirror.noteOpened([{ id: "O3", threadId: "T3", keywords: {}, receivedAt: "2026-12-07T00:00:00Z" } as unknown as Email], []);
     for (let i = 0; i < 50; i++) await Promise.resolve();
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
     idb.hangClears(true);
     idb.blockDeletes(true);
     await logoutWith(() => undefined, 50);

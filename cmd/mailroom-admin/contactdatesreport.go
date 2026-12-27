@@ -14,6 +14,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/crypto"
+	"mailroom/internal/ingest"
 	"mailroom/internal/mime"
 	"mailroom/internal/store"
 	"mailroom/internal/syncrunner"
@@ -125,6 +126,7 @@ type sentStats struct {
 	examined   int // non-draft messages walked
 	own        int // ...whose From resolved to one of the user's identities
 	unreadable int // own messages whose blob could not be read or parsed
+	unproven   int // ...that say they are from the user, with nothing to show for it
 }
 
 // collectSent walks the user's messages and returns, per normalized recipient
@@ -137,6 +139,7 @@ func collectSent(ctx context.Context, st *store.Store, userID ulid.ULID, read ra
 	after := ulid.ULID{}
 	for {
 		var page []store.ContactSentRef
+		var evidence map[ulid.ULID]store.SentEvidence
 		if err := st.UserTx(ctx, userID, func(tx *store.UserTx) error {
 			var e error
 			if page, e = tx.ContactSentRefsAfter(ctx, after, batch); e != nil {
@@ -157,7 +160,14 @@ func collectSent(ctx context.Context, st *store.Store, userID ulid.ULID, read ra
 					return e
 				}
 			}
-			return nil
+			ids := []ulid.ULID{}
+			for _, r := range page {
+				if own[store.NormalizeAddress(r.FromAddress)] {
+					ids = append(ids, r.ID)
+				}
+			}
+			evidence, e = tx.SentEvidenceFor(ctx, ids)
+			return e
 		}); err != nil {
 			return nil, stats, fmt.Errorf("contact-dates-report: walk messages: %w", err)
 		}
@@ -176,6 +186,10 @@ func collectSent(ctx context.Context, st *store.Store, userID ulid.ULID, read ra
 			msg, err := mime.ParseBytes(raw)
 			if err != nil || msg == nil {
 				stats.unreadable++
+				continue
+			}
+			if e := evidence[r.ID]; !ingest.SentByUser(msg, e.Sent, e.Archive, e.Verified) {
+				stats.unproven++
 				continue
 			}
 			for _, a := range recipientAddresses(msg.Header) {
@@ -442,8 +456,8 @@ func (r *contactDatesReport) fprint(w io.Writer) {
 			_, _ = fmt.Fprintf(w, "    %s\n", a)
 		}
 	}
-	_, _ = fmt.Fprintf(w, "bounds: %d messages walked for the sent side, %d from the user's own identities, %d of those unreadable\n",
-		r.sent.examined, r.sent.own, r.sent.unreadable)
+	_, _ = fmt.Fprintf(w, "bounds: %d messages walked for the sent side, %d from the user's own identities, %d of those unreadable, %d with nothing to show that the user wrote them\n",
+		r.sent.examined, r.sent.own, r.sent.unreadable, r.sent.unproven)
 	if r.sent.unreadable > 0 {
 		_, _ = fmt.Fprintln(w, "  (recipients of unreadable messages are missing from the sent side)")
 	}

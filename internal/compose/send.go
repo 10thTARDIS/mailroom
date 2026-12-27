@@ -144,6 +144,17 @@ func NewSendWorker(st *store.Store, blobs blob.BlobStore, keys Keys, sender prov
 // submitPayload is the job payload Composer.Submit writes.
 type submitPayload struct {
 	SubmissionID string `json:"submission_id"`
+	// NullSender asks for MAIL FROM:<> (RFC 8098 section 2.1). It is a typed
+	// fact the read-receipt send path records at enqueue time and nothing a
+	// request can supply (see SubmitRequest.NullSender); the worker carries it
+	// through every re-enqueue so a held or deferred receipt stays null-sender.
+	NullSender bool `json:"null_sender,omitempty"`
+}
+
+// submitPayloadJSON is the one writer of a submit job's payload.
+func submitPayloadJSON(subID ulid.ULID, nullSender bool) []byte {
+	b, _ := json.Marshal(submitPayload{SubmissionID: subID.String(), NullSender: nullSender})
+	return b
 }
 
 // Handle runs one `submit` job. Register it with jobs.Dispatcher under
@@ -171,7 +182,7 @@ func (w *SendWorker) Handle(ctx context.Context, job store.Job) error {
 	if err != nil {
 		return fmt.Errorf("compose: submit job %s: bad submission id: %w", job.ID, err)
 	}
-	return w.Send(ctx, userID, subID, job.Attempts, job.MaxAttempts)
+	return w.send(ctx, userID, subID, job.Attempts, job.MaxAttempts, p.NullSender)
 }
 
 // Send performs one submission end to end. attempts and maxAttempts are the
@@ -187,6 +198,12 @@ func (w *SendWorker) Handle(ctx context.Context, job store.Job) error {
 // behavior) — for a caller with no job attempt budget to compare against;
 // there are none today, Handle is the only caller and always has one.
 func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts, maxAttempts int) error {
+	return w.send(ctx, userID, subID, attempts, maxAttempts, false)
+}
+
+// send is Send with the job's null-sender fact, which only Handle can supply
+// (it comes from the job payload the receipt send path wrote).
+func (w *SendWorker) send(ctx context.Context, userID, subID ulid.ULID, attempts, maxAttempts int, nullSender bool) error {
 	log := w.log.With("submission_id", subID.String(), "user_id", userID.String())
 
 	// --- 0. Held? ------------------------------------------------------------
@@ -194,7 +211,7 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 	// or the operator's fix) is never moved to 'sending' and back every few
 	// minutes (each move is an EmailSubmission change row every client would
 	// refetch).
-	if held, err := w.holdIfAccountCannotSend(ctx, userID, subID, log); err != nil || held {
+	if held, err := w.holdIfAccountCannotSend(ctx, userID, subID, nullSender, log); err != nil || held {
 		return err
 	}
 
@@ -234,7 +251,7 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 		return err
 	})
 	if errors.Is(err, store.ErrOverQuota) {
-		return w.deferForQuota(ctx, userID, subID, log)
+		return w.deferForQuota(ctx, userID, subID, nullSender, log)
 	}
 	if err != nil {
 		return err // transient: the dispatcher retries
@@ -280,6 +297,7 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 		Auth:        login.Auth,
 		ImplicitTLS: login.ImplicitTLS,
 		MailFrom:    sub.FromAddress,
+		NullSender:  nullSender,
 		RcptTo:      sub.EnvelopeTo,
 		// Bcc never goes on the wire (build.go).
 		Data: SendPayload(raw),
@@ -291,13 +309,13 @@ func (w *SendWorker) Send(ctx context.Context, userID, subID ulid.ULID, attempts
 			// grant). Nothing was sent: held, not failed (decided
 			// 2026-10-27), and checked before ErrPermanent, which a token
 			// failure also carries.
-			return w.holdClaimed(ctx, userID, sub, AwaitingReconnectReason, log)
+			return w.holdClaimed(ctx, userID, sub, nullSender, AwaitingReconnectReason, log)
 		}
 		if errors.Is(err, xoauth2.ErrProviderMisconfigured) {
 			// The provider refused THIS SERVER's client (an expired or rotated
 			// secret): the operator's to fix, never the user's mail to lose.
 			// Held with the provider reason, exactly like a reconnect.
-			return w.holdClaimed(ctx, userID, sub, store.HeldProviderReason(acct.ProviderProfile), log)
+			return w.holdClaimed(ctx, userID, sub, nullSender, store.HeldProviderReason(acct.ProviderProfile), log)
 		}
 		if errors.Is(err, provider.ErrSMTPAuthDisabled) {
 			// 5.7.139: the organization turned SMTP AUTH off. Mark the account
@@ -508,7 +526,7 @@ func (w *SendWorker) archiveAfterSend(ctx context.Context, tx *store.UserTx, sub
 // commit in between; an unguarded write would put the canceled submission
 // back to 'scheduled' and send it after the reconnect. held is false — and
 // nothing is requeued — when the submission is no longer scheduled.
-func (w *SendWorker) holdIfAccountCannotSend(ctx context.Context, userID, subID ulid.ULID, log *slog.Logger) (held bool, err error) {
+func (w *SendWorker) holdIfAccountCannotSend(ctx context.Context, userID, subID ulid.ULID, nullSender bool, log *slog.Logger) (held bool, err error) {
 	var (
 		sub    store.Submission
 		acct   store.Account
@@ -557,7 +575,7 @@ func (w *SendWorker) holdIfAccountCannotSend(ctx context.Context, userID, subID 
 		if held, e = tx.MarkSubmissionHeld(ctx, sub.ID, reason); e != nil || !held {
 			return e
 		}
-		return w.requeueLater(ctx, tx, sub.ID)
+		return w.requeueLater(ctx, tx, sub.ID, nullSender)
 	})
 	if err != nil {
 		return false, err
@@ -574,7 +592,7 @@ func (w *SendWorker) holdIfAccountCannotSend(ctx context.Context, userID, subID 
 // the account has no grant, or the provider refused this server's client):
 // the reserved quota is given back, it returns to 'scheduled' with reason —
 // guarded on the 'sending' state it claimed — and a fresh job looks again.
-func (w *SendWorker) holdClaimed(ctx context.Context, userID ulid.ULID, sub store.Submission, reason string, log *slog.Logger) error {
+func (w *SendWorker) holdClaimed(ctx context.Context, userID ulid.ULID, sub store.Submission, nullSender bool, reason string, log *slog.Logger) error {
 	log.Info("submission held: its account cannot send right now",
 		"account_id", sub.AccountID.String(), "reason", reason, "retry_in", reconnectHoldInterval.String())
 	return w.store.UserTx(ctx, userID, func(tx *store.UserTx) error {
@@ -585,17 +603,17 @@ func (w *SendWorker) holdClaimed(ctx context.Context, userID ulid.ULID, sub stor
 		if err != nil || !held {
 			return err
 		}
-		return w.requeueLater(ctx, tx, sub.ID)
+		return w.requeueLater(ctx, tx, sub.ID, nullSender)
 	})
 }
 
 // requeueLater queues a fresh submit job for subID reconnectHoldInterval from
 // now and links it, so Undo Send still cancels the job that will actually run.
-func (w *SendWorker) requeueLater(ctx context.Context, tx *store.UserTx, subID ulid.ULID) error {
+func (w *SendWorker) requeueLater(ctx context.Context, tx *store.UserTx, subID ulid.ULID, nullSender bool) error {
 	at := time.Now().Add(reconnectHoldInterval)
 	key := fmt.Sprintf("submit:%s:reconnect:%d", subID, at.UnixNano())
 	jobID, err := tx.EnqueueJob(ctx, SubmitJobKind, at,
-		[]byte(`{"submission_id":"`+subID.String()+`"}`), key)
+		submitPayloadJSON(subID, nullSender), key)
 	if err != nil {
 		return err
 	}
@@ -665,7 +683,7 @@ func (w *SendWorker) requeue(ctx context.Context, userID ulid.ULID, sub store.Su
 // "queue rather than silently failing late" when a provider's daily cap is
 // reached — so the send is neither dropped nor burned through the job's retry
 // budget in the next hour, it waits for the budget to come back.
-func (w *SendWorker) deferForQuota(ctx context.Context, userID, subID ulid.ULID, log *slog.Logger) error {
+func (w *SendWorker) deferForQuota(ctx context.Context, userID, subID ulid.ULID, nullSender bool, log *slog.Logger) error {
 	next := nextQuotaReset(time.Now())
 	log.Warn("account outbound daily quota is exhausted; the send is queued until the cap resets",
 		"retry_at", next)
@@ -674,7 +692,7 @@ func (w *SendWorker) deferForQuota(ctx context.Context, userID, subID ulid.ULID,
 		// successive days is not a duplicate-key failure.
 		key := fmt.Sprintf("submit:%s:%s", subID, next.Format("2006-01-02"))
 		jobID, err := tx.EnqueueJob(ctx, SubmitJobKind, next,
-			[]byte(`{"submission_id":"`+subID.String()+`"}`), key)
+			submitPayloadJSON(subID, nullSender), key)
 		if err != nil {
 			return err
 		}

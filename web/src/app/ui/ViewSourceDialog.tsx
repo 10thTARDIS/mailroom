@@ -31,6 +31,7 @@ import type { BlobFetch } from "@mailroom/client-core/jmap";
 import { decodeAll, decodeSource, parseHeaderRowsCapped } from "@mailroom/client-core/mail";
 import { t } from "../i18n";
 import { closeFocusTarget, trapTab } from "./focusTrap";
+import { formatDecimal } from "../format";
 
 type Tab = "source" | "headers";
 
@@ -38,8 +39,8 @@ type Loaded = { bytes: Uint8Array };
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KiB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MiB`;
+  if (n < 1024 * 1024) return `${formatDecimal(n / 1024, 1)} KiB`;
+  return `${formatDecimal(n / (1024 * 1024), 1)} MiB`;
 }
 
 export function ViewSourceDialog({

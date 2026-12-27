@@ -17,6 +17,7 @@ import type { ApiKeysApi } from "../apikeys/api";
 import { axeViolations } from "../apikeys/axe.testdata";
 import { KEY, NO_APPS } from "../apikeys/fixtures.testdata";
 import { ApiKeysBody, apiKeysFacts } from "./ApiKeysRow";
+import { settle } from "../../../../testing/settle";
 
 const SUSPENDED: ApiKey = {
   ...KEY,
@@ -62,7 +63,6 @@ const api: ApiKeysApi = {
   decide: async () => ({ ok: false, error: { type: "notFound" } }),
   subjects: async () => new Map(),
 };
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

@@ -60,7 +60,9 @@ type Job struct {
 // ⚠ Adding a key is a decision about what the dispatcher may see for EVERY user,
 // not a local change to one handler.
 var jobPayloadKeys = map[string]map[string]bool{
-	"submit":       {"submission_id": true},
+	// null_sender is a bare boolean (a read receipt goes out with MAIL FROM:<>);
+	// it names nothing about the user or the message.
+	"submit":       {"submission_id": true, "null_sender": true},
 	"snooze_wake":  {},
 	"purge_trash":  {},
 	"ml_train":     {},

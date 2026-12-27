@@ -17,6 +17,7 @@ import {
   mergePreview,
   notesLength,
   recentMailQuery,
+  canSeparate,
   separateAllowed,
   separateOutcome,
 } from "./contacts";
@@ -206,6 +207,27 @@ describe("separate", () => {
     expect(separateAllowed(ADA_MERGED, new Set(ids))).toBe("all");
     expect(separateAllowed(ADA_MERGED, new Set([ids[1] as string]))).toBe("ok");
     expect(ADA_SEPARATED.addresses).toHaveLength(1);
+  });
+
+  it("every address may go only from a contact that had none of its own (#338)", () => {
+    const [a] = ADA_MERGED.addresses;
+    const one = { ...ADA_MERGED, userName: "Card", addresses: [{ ...a!, isMerged: true }] };
+    const all = new Set([a!.id as string]);
+    expect(separateAllowed(one, all)).toBe("ok");
+    expect(canSeparate(one)).toBe(true);
+    const nameless = { ...one, userName: null, details: [] };
+    expect(separateAllowed(nameless, all)).toBe("all");
+    expect(canSeparate(nameless)).toBe(false);
+    const own = { ...one, addresses: [{ ...a!, isMerged: false }] };
+    expect(separateAllowed(own, all)).toBe("all");
+    expect(canSeparate(own)).toBe(false);
+  });
+
+  it("a contact merged in without an address can be split off alone (#338)", () => {
+    const c = { ...ADA_NAMED, mergedNoAddress: [{ id: "card", name: "Pat" }] };
+    expect(canSeparate(c)).toBe(true);
+    expect(separateAllowed(c, new Set(["card"]))).toBe("ok");
+    expect(canSeparate(ADA_NAMED)).toBe(false);
   });
 
   it("reads what the separate did to the contact left (#834)", () => {

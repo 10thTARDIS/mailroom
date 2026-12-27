@@ -35,16 +35,20 @@ Every section of Settings on one page, with where to read more.
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Accounts** | Add, pause, reconnect or remove a mail account; account health and color; which folders sync; **Ingest only** | [Getting started](getting-started.md#add-a-mail-account) |
+| **Accounts** | Add, pause, reconnect or remove a mail account; account health and color; which folders sync; **Junk learning folders**; **Ingest only** | [Getting started](getting-started.md#add-a-mail-account) |
+| **Address books** | Connect the address book your phone uses, choose what to sync, see changes that could not be sent, change its password or disconnect it | [Contacts](contacts-and-calendar.md#connect-an-address-book) |
 | **Addresses and signatures** | The addresses you send from, signatures and templates | [Writing](writing.md#signatures-and-templates) |
 | **Out of office** | An automatic reply, per account | [Contacts and calendar](contacts-and-calendar.md#out-of-office) |
 | **Notifications** | Push on this device, what notifies you, **Quiet hours**, which accounts notify | [Getting started](getting-started.md#turn-on-notifications) |
+
+**Junk learning folders.** Some providers, Fastmail for one, learn what is junk only from folders you name for it, and ignore a move into or out of Junk. Open the account, then under **Junk learning folders** choose a **Folder for Mark as junk** and a **Folder for Not junk**, and **Save junk learning folders**. Once both are set, Mark as junk and Not junk also copy the message into the matching folder, and the message itself moves as usual. Create the two folders at your provider first; Mailroom never creates them. If a copy fails, it shows under **Stuck changes** with **Retry** and **Dismiss**. Mail moved by your rules, assistants or blocks is never copied. Set-up steps are in [Junk feedback to providers](../provider-junk-feedback.md#setting-it-up-learning-folders-414).
 
 ## Privacy and security
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Senders** | VIPs and blocked senders, and, under **Reading and safety**, **Senders whose images load** | [Contacts](contacts-and-calendar.md#vips-and-blocking), [Reading safely](reading.md#remote-images) |
+| **Senders** | VIPs and blocked senders | [Contacts](contacts-and-calendar.md#vips-and-blocking) |
+| **Reading and safety** | Read receipts, and **Senders whose images load** | [Read receipts](reading.md#read-receipts), [Remote images](reading.md#remote-images) |
 | **Search** | One switch, **Search inside attachments** (on by default, for every device); what is never searched; and progress, such as "1,240 of 3,500 attachments searched so far" | [Search](search.md#searching-inside-attachments) |
 | **Keys** | Your PGP keys and your correspondents' keys | [Encryption](encryption.md) |
 | **AI tools** | API keys, connected apps and approvals, with a link to **Activity** | [AI assistants](ai-assistants.md) |
@@ -62,17 +66,18 @@ Every section of Settings on one page, with where to read more.
 
 | Section | What it is for | Guide |
 |---|---|---|
-| **Appearance and shortcuts** | **Theme**, **Density**, **Text size**, **Rows**, **Reading pane**, **Message opens**, and the **Keyboard shortcuts** button | [Getting started](getting-started.md#choose-a-theme), [Keyboard shortcuts](keyboard-shortcuts.md) |
+| **Appearance** | **Theme**, **Density**, **Text size**, **Rows**, **Show photos in the message list**, **Reading pane** and **Message opens** | [Getting started](getting-started.md#choose-a-theme) |
+| **Keyboard shortcuts** | Change, remove or reset the key for a command, or turn single-key shortcuts off. Your choices follow you to every device | [Keyboard shortcuts](keyboard-shortcuts.md#change-a-shortcut) |
 | **Offline reading** | One switch, **Keep recently read mail on this device for offline reading** (on by default, for this browser only), and how many messages are stored and about how much space they take | [FAQ](faq.md#can-i-read-my-mail-without-a-connection) |
 
 **What offline reading keeps:** the last 200 messages you opened, and up to 200 that arrived in the last 14 days, so a reload with no network still shows them.
 
-- New mail is saved Important first: mail from VIPs and Important mail before promotions.
+- New mail is saved Important first: mail from VIPs and Important mail before promotional mail.
 - Encrypted messages are never saved readable. Attachments and remote images are never saved.
 - Anyone who can open this browser profile can read what is saved.
 - Turning the switch off removes it at once. Signing out, or being signed out from **Signed-in devices**, removes it too.
 
-**Old links still work.** **Reading and safety** is now inside **Senders**. The old `remote-content`, `snippets` and `category-tabs` links open **Senders**, **Addresses and signatures** and **Areas and drawers**.
+**Old links still work.** The old `remote-content`, `snippets` and `category-tabs` links open **Reading and safety**, **Addresses and signatures** and **Areas and drawers**.
 
 ## Signed-in devices
 

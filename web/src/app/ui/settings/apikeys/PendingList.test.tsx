@@ -24,6 +24,7 @@ import type { ApiKeysApi, Decision } from "./api";
 import { axeViolations } from "./axe.testdata";
 import { HELD_DELETE, HOSTILE_SEND, NO_APPS, RLO } from "./fixtures.testdata";
 import { PendingList } from "./PendingList";
+import { settle } from "../../../../testing/settle";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -53,7 +54,6 @@ const api: ApiKeysApi = {
   subjects: (ids, accountId) => subjects(ids, accountId),
 };
 const NOW = Date.parse("2026-10-24T09:00:00Z");
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

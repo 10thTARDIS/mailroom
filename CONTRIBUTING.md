@@ -64,3 +64,8 @@ Mailroom is licensed under the
 [GNU Affero General Public License v3.0 only](LICENSE). By contributing, you
 agree that your contribution is licensed under the same terms. There is no
 contributor license agreement.
+
+Contributions to the app and to `packages/client-core` are made under
+AGPL-3.0-only together with the additional permission in
+[`LICENSE-APP-STORES`](packages/client-core/LICENSE-APP-STORES). Without it,
+nobody could publish the app in the App Store.

@@ -33,6 +33,7 @@ vi.mock("./shellContext", () => ({
 }));
 
 import { AttachmentList } from "./ThreadPane";
+import { settle } from "../../testing/settle";
 
 function part(partId: string, type: string, name: string, riskyType?: string | null): EmailBodyPart {
   return {
@@ -54,7 +55,6 @@ let clicked: string[];
 const userClick = (el: HTMLElement): void => {
   el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 };
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const dialog = (): HTMLElement | null => host.querySelector<HTMLElement>('[role="alertdialog"]');
 const button = (label: string): HTMLButtonElement =>
   Array.from(host.querySelectorAll("button")).find((b) => b.textContent === label) as HTMLButtonElement;

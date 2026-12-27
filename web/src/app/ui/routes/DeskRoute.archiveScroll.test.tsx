@@ -93,6 +93,7 @@ vi.mock("../ThreadPane", () => ({
 
 import { navigate } from "../../routing";
 import { DeskRoute } from "./DeskRoute";
+import { settle } from "../../../testing/settle";
 
 const id = (i: number): string => `e${String(i).padStart(2, "0")}`;
 
@@ -193,8 +194,10 @@ function stubGeometry(): void {
   });
 }
 
-const settle = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+const drawn = async (): Promise<void> => {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await settle();
+};
 
 /** The item index of a message's row, read off the grid. */
 function rowIndexOfId(emailId: string): number {
@@ -224,12 +227,12 @@ describe("archive-and-advance on the desk (#685)", () => {
   it("does not scroll the list when the next row is already on screen", async () => {
     navigate({ page: "inbox", tab: "review" }, { replace: true });
     flushSync(() => root.render(<DeskRoute />));
-    await settle();
+    await drawn();
     loadSection();
-    await settle();
+    await drawn();
     // The reader opens a message from the loaded list.
     navigate({ page: "inbox", tab: "review", m: id(20) });
-    await settle();
+    await drawn();
     const pane = document.querySelector(".list-pane") as HTMLElement;
 
     // Scrolled so rows 17..23 or so are on screen, the open row and the one
@@ -237,7 +240,7 @@ describe("archive-and-advance on the desk (#685)", () => {
     const at = rowIndexOfId(id(20));
     expect(at).toBeGreaterThan(0);
     pane.scrollTop = (at - 3) * ROW_H;
-    await settle();
+    await drawn();
     const before = scrollTop;
     const nextAt = rowIndexOfId(id(21));
     expect(CHROME_H + nextAt * ROW_H).toBeGreaterThanOrEqual(before + CHROME_H);
@@ -250,11 +253,11 @@ describe("archive-and-advance on the desk (#685)", () => {
     let open!: () => void;
     archiveGate = new Promise<void>((r) => (open = r));
     (document.querySelector(".thread-pane .archive") as HTMLButtonElement).click();
-    await settle();
+    await drawn();
     // The overlay has dropped the row and the archive is still awaiting.
     open();
-    await settle();
-    await settle();
+    await drawn();
+    await drawn();
 
     // The pane advanced to the next message...
     expect(document.querySelector(".thread-pane")?.getAttribute("data-open")).toBe(id(21));

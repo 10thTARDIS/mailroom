@@ -139,6 +139,13 @@ describe("a route survives being written down and read back", () => {
   // the two halves that could disagree — the route table and views.ts's own hash
   // reader — are checked against each other rather than against one expectation
   // written twice.
+  it("keeps the open group with a contact, and back", () => {
+    for (const r of [
+      { page: "contacts", group: "G1" },
+      { page: "contacts", id: "C1", group: "G1", sort: "last", q: "a b" },
+    ] as Route[]) expect(parseRoute(formatRoute(r))).toEqual(r);
+  });
+
   it("routes #/outbox to the Outbox view, and back", () => {
     expect(parseRoute("#/outbox")).toEqual({ page: "view", view: { kind: "outbox" } });
     expect(viewForRoute(parseRoute("#/outbox"))).toEqual(viewFromHash("#/outbox"));

@@ -883,6 +883,10 @@ func validateOp(op store.IntentOp, p intentPayload) (string, bool) {
 			}
 			return "move: payload missing destination mailbox", false
 		}
+	case store.IntentCopy:
+		if p.Mailbox == "" {
+			return "copy: payload missing destination folder", false
+		}
 	case store.IntentExpunge:
 		// no payload args required
 	default:
@@ -940,6 +944,13 @@ func (e *Engine) applyToTarget(ctx context.Context, op store.IntentOp, p intentP
 		// is the cost, and it is the lesser one.
 		_, err := expungeOne(ctx, w, t.IMAPName, uid)
 		return false, err
+	case store.IntentCopy:
+		// A junk learning folder's copy (#414): UID COPY and nothing else, so the
+		// message's own place is unchanged. Re-applying after a partial failure
+		// files a second copy in the learning folder; the provider learns from
+		// the same bytes twice, which is harmless, and content-hash identity
+		// shows the copies as one message.
+		return false, w.Copy(ctx, t.IMAPName, uid, p.Mailbox)
 	case store.IntentExpunge:
 		// Clamped to one by expungeOne asking about exactly one UID: one
 		// copy is the most this call may claim. A server with no UIDPLUS

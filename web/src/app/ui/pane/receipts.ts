@@ -11,6 +11,7 @@ import type { Receipt } from "@mailroom/client-core/jmap";
 import { stripBidiControls } from "@mailroom/client-core/mail";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
+import { formatDateTime } from "../../format";
 
 const VERIFIED_KEYS: Record<Receipt["type"], MessageKey> = {
   displayed: "receipt.read",
@@ -25,6 +26,6 @@ export function receiptLine(r: Receipt): string {
   const who = stripBidiControls(r.recipient);
   if (!r.verified) return t("receipt.unverified", { who });
   const d = new Date(r.reportedAt);
-  const when = Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
+  const when = Number.isNaN(d.getTime()) ? "" : formatDateTime(d);
   return t(VERIFIED_KEYS[r.type] ?? "receipt.unverified", { who, when });
 }

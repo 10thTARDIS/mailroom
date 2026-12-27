@@ -379,7 +379,7 @@ rule's), and reports what it did in `areaFiling`.
 | `limit` | UnsignedInt | no | Lowers the scan bound; as in `Rule/preview`. |
 | `undo` | Boolean | no | Removes the labels this rule applied to `messageIds`, recording no corrections. |
 | `messageIds` | Id[] | with `undo` | The messages to undo, as returned by the apply. |
-| `restoreAreaLabels` | Map of message id to `{labelId, appliedBy}[]` | no | With `undo`: the `removedAreaLabels` of the apply being undone, put back. Only labels that are some area's own with an Inbox or setup attribution are restored; anything else is ignored. |
+| `restoreAreaLabels` | Map of message id to `{labelId, appliedBy}[]` | no | With `undo`: the `removedAreaLabels` of the apply being undone, put back. Only labels that are some area's own with an Inbox, setup or bundle attribution are restored; anything else is ignored. |
 
 **Response**
 

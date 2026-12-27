@@ -206,6 +206,60 @@
 .contact-counts,
 .contact-dates { margin: 2px 0; }
 
+.contact-details {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.contact-detail {
+  display: grid;
+  grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr);
+  gap: 2px 12px;
+}
+.contact-detail dt { color: var(--fg-muted); overflow-wrap: anywhere; }
+.contact-detail dd { margin: 0; }
+.contact-detail-value { overflow-wrap: anywhere; }
+a.contact-detail-value { color: var(--accent); }
+.contact-detail-lines { white-space: pre-line; }
+.contact-details-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.contact-detail-fields {
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0 8px;
+}
+/* The value and its label share a line; everything else takes the row. */
+.contact-detail-fields > :not(.field) { grid-column: 1 / -1; }
+.contact-detail-fields legend { padding: 0 4px; font-weight: 600; }
+.contact-detail-fields > .button { justify-self: start; }
+.contact-detail-parts,
+.contact-detail-birthday {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 8px;
+}
+.contact-detail-street { min-height: 0; width: 100%; }
+.contact-details-add .select { width: auto; }
+.contact-details-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 480px) {
+  .contact-detail,
+  .contact-detail-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
 .contact-actions {
   display: flex;
   flex-wrap: wrap;
@@ -278,3 +332,94 @@
 /* The real address under a name that could pass for another contact (#816:
    the name contained "@" or directional controls; core/contacts.ts). */
 .contact-real-address { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 600; }
+
+/* Edits that did not reach the address book (#341): the fields of one together. */
+.lost-edits .own-key-facts,
+.deleted-cards .own-key-facts {
+  margin-block: 0 4px;
+}
+.lost-edits > .sheet-actions,
+.deleted-cards > .sheet-actions {
+  margin-block-end: 12px;
+}
+
+/* Email addresses to choose from in a dialog (#341): a long one wraps. */
+.address-choice { min-width: 0; }
+.address-choice .checkbox { min-width: 0; white-space: normal; }
+.address-choice .checkbox > input { flex: none; }
+.address-choice .checkbox > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Contact groups (#342). */
+.contacts-group { margin-top: 10px; }
+.contacts-group-name { margin: 0; font-size: 1.1429rem; overflow-wrap: anywhere; }
+.contacts-group .own-key-actions { margin-top: 8px; }
+.contacts-group-pick { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.contacts-group-select { max-width: 100%; }
+
+/* Choosing several contacts, for an address book (#341) or a group. */
+.contacts-choose { align-self: flex-start; margin-top: 8px; }
+.contacts-row-choice { flex-direction: row; align-items: flex-start; gap: 10px; cursor: pointer; }
+.contacts-row-choice > input { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+.contacts-row-choice > span { display: flex; flex-direction: column; min-width: 0; }
+.contacts-row-choice:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.contacts-choosing {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+.contacts-choosing > p { margin: 0 0 8px; }
+.contacts-many p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.contacts-many legend { overflow-wrap: anywhere; text-transform: none; letter-spacing: normal; font-size: 1rem; font-weight: 600; color: var(--fg); }
+
+/* ---- photos (#343) ------------------------------------------------------ */
+
+.contact-photo {
+  flex: none;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--bg-hover);
+}
+.contact-photo.is-row { width: 1.4286rem; height: 1.4286rem; margin-right: 6px; vertical-align: middle; }
+/* No taller than the line, so a row with a photo is as high as the others. */
+.desk-sender > .contact-photo.is-row { margin: -2px 0; }
+/* The dot of an unread message comes first, as in the message list. */
+.desk-row.is-unread .desk-sender:has(> .contact-photo)::before {
+  content: "";
+  flex: none;
+  width: 0.5714rem;
+  height: 0.5714rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.desk-row.is-unread .contact-photo + .desk-sender-name::before { display: none; }
+.contact-photo.is-list { width: 2.5714rem; height: 2.5714rem; }
+.contact-photo.is-card { width: 2.8571rem; height: 2.8571rem; align-self: center; }
+.contact-photo.is-page { width: 6.8571rem; height: 6.8571rem; border-radius: var(--radius); }
+.contact-photo.is-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+/* The photo beside the lines of a row, however many there are. */
+.contacts-row.has-photo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+}
+.contacts-row.has-photo > * { grid-column: 2; }
+.contacts-row.has-photo > .contact-photo { grid-column: 1; grid-row: 1 / span 3; align-self: center; }
+
+.contact-photo-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 8px 0;
+}
+.contact-photo-side { flex: 1 1 14rem; min-width: 0; }

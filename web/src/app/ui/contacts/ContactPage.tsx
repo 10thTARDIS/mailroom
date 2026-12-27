@@ -15,10 +15,12 @@
 //     VIP when a VIP is un-saved (captured: store.SetContactMarkers), so the
 //     confirm says that — they stay a VIP, under the VIP filter — rather than
 //     promising a removal the server does not make.
+//   * DETAILS (#338): phones, postal addresses and so on (ContactDetails.tsx).
+//   * THE PHOTO (#343): theirs from an address book, or one you chose (Photo.tsx).
 //   * NOTES, capped at the server's 4,000 characters, counted as it counts them.
 //   * THE KEY: Settings → Keys' own component, narrowed to this contact.
 //   * RECENT MAIL from or to ANY of the addresses, through the search path.
-//   * MERGE WITH… and SEPARATE (the second only with two or more addresses).
+//   * MERGE WITH… and SEPARATE (the second only when there is something to split off).
 //
 // The page works for an UNSAVED contact too (a deep link from Settings → Keys,
 // the sender card): it says so and offers "Add to contacts".
@@ -34,6 +36,7 @@ import {
   contactLabel,
   learnedNameBeside,
   notesLength,
+  canSeparate,
   separateOutcome,
   userNameLength,
 } from "@mailroom/client-core/mail";
@@ -50,9 +53,15 @@ import { useKeysApi } from "../settings/keys/api";
 import { CorrespondentKeys } from "../settings/keys/CorrespondentKeys";
 import { KeyConfirmDialog } from "../settings/keys/KeyDialog";
 import type { ContactsApi, RecentMail } from "./api";
+import { ContactBooks } from "./ContactBooks";
+import { GroupsOfContact } from "./ContactGroups";
+import { ContactDetails } from "./ContactDetails";
+import { LostEdits } from "./LostEdits";
+import { PhotoOfContact } from "./Photo";
 import { MergeDialog } from "./MergeDialog";
-import { SeparateDialog } from "./SeparateDialog";
+import { SeparateDialog, mergedName } from "./SeparateDialog";
 import { contactErrorText, separateOutcomeText } from "./text";
+import { formatNumber } from "../../format";
 
 type Reading =
   | { kind: "asking" }
@@ -156,7 +165,7 @@ function ContactBody({
   // Every string of theirs through the one formatter (core/contacts.ts):
   // `name` is the one-line form for sentences, `identity` the heading's parts.
   const identity = contactIdentity(c);
-  const name = contactLabel(c);
+  const name = contactLabel(c) || t("contacts.noName");
   const learned = learnedNameBeside(c);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -260,7 +269,7 @@ function ContactBody({
   const onKeyDown = (ev: React.KeyboardEvent): void => {
     if (ev.key !== "Escape") return;
     const el = ev.target as HTMLElement;
-    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.tagName === "SELECT") {
       ev.stopPropagation();
       if (editing && el === nameInput.current) {
         setEditing(false);
@@ -295,6 +304,7 @@ function ContactBody({
           </p>
         ) : null}
         {!saved ? <p className="field-hint">{t("contacts.notSaved")}</p> : null}
+        <PhotoOfContact api={api} contact={c} onMessage={onMessage} onChanged={onChanged} />
         {editing ? (
           <form
             className="contact-name-form"
@@ -357,6 +367,8 @@ function ContactBody({
         )}
       </header>
 
+      <LostEdits api={api} contact={c} onMessage={onMessage} onApplied={onChanged} />
+
       <section className="contact-section" aria-labelledby={`${headingId}-addresses`}>
         <h2 id={`${headingId}-addresses`} className="contact-section-heading">
           {t("contacts.addresses")}
@@ -394,6 +406,19 @@ function ContactBody({
           </div>
         ) : null}
       </section>
+
+      <ContactDetails api={api} contact={c} onMessage={onMessage} onChanged={onChanged} />
+
+      <ContactBooks api={api} contact={c} onMessage={onMessage} onChanged={onChanged} />
+
+      <GroupsOfContact
+        api={api}
+        contact={c}
+        hrefOf={(group) => formatRoute({ page: "contacts", group })}
+        onOpen={(group) => navigate({ page: "contacts", group })}
+        onMessage={onMessage}
+        onChanged={onChanged}
+      />
 
       <section className="contact-section" aria-labelledby={`${headingId}-activity`}>
         <h2 id={`${headingId}-activity`} className="contact-section-heading">
@@ -467,7 +492,7 @@ function ContactBody({
         <button type="button" className="button contact-merge-open" disabled={busy} onClick={() => setDialog("merge")}>
           {t("contacts.merge.open")}
         </button>
-        {c.addresses.length >= 2 ? (
+        {canSeparate(c) ? (
           <button
             type="button"
             className="button contact-separate-open"
@@ -541,8 +566,8 @@ function ContactBody({
         />
         <p id={notesCountId} className={notesOver ? "field-error contact-notes-count" : "field-hint contact-notes-count"}>
           {notesOver
-            ? t("contacts.notes.over", { count: notesCount.toLocaleString("en-US"), max: MAX_NOTES.toLocaleString("en-US") })
-            : t("contacts.notes.count", { count: notesCount.toLocaleString("en-US"), max: MAX_NOTES.toLocaleString("en-US") })}
+            ? t("contacts.notes.over", { count: formatNumber(notesCount), max: formatNumber(MAX_NOTES) })
+            : t("contacts.notes.count", { count: formatNumber(notesCount), max: formatNumber(MAX_NOTES) })}
         </p>
         {notesError ? (
           <p className="field-error" role="alert">
@@ -693,6 +718,12 @@ function ContactBody({
               id: contactId,
               address: cleanContactText(c.addresses.find((a) => a.id === addressId)?.address),
             }));
+            for (const [mergedId, contactId] of Object.entries(result.mergedContacts ?? {})) {
+              byContact.push({
+                id: contactId,
+                address: mergedName(c.mergedNoAddress?.find((m) => m.id === mergedId)?.name ?? ""),
+              });
+            }
             setSeparated(byContact);
             setSeparatedNote(separateOutcomeText(separateOutcome(result)));
             onMessage(tCount("contacts.separate.toast", byContact.length));

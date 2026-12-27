@@ -57,7 +57,7 @@ Some tools sign in through your browser instead of using a key. When one asks, y
 
 Settings → **Privacy and security** → **Activity** lists what happened to your mail and your access, newest first. The **AI tools** section links to it.
 
-- It covers what **AI tools** did or were refused, **Decryptions**, permanent **Deletes**, **Sign-ins** and **Bulk changes**.
+- It covers what **AI tools** did or were refused, **Decryptions**, permanent **Deletes**, **Sign-ins**, **Bulk changes** and **Unsubscribe requests**.
 - Check the kinds you want under **Show**, and set **From** and **To** dates.
 - A refused request gives the reason, such as "it needs your approval first" or "it has used its daily allowance".
 - A key's own page shows its activity too.

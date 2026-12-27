@@ -12,17 +12,25 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
-import type { Contact, RecipientKeyInfo } from "@mailroom/client-core/jmap";
+import type { Contact, ContactGroup, RecipientKeyInfo } from "@mailroom/client-core/jmap";
 import {
   LOOKUP_ALICE_SOON,
   LOOKUP_CAROL_EXPIRED,
   LOOKUP_NO_KEY,
 } from "../../../../../packages/client-core/src/keyFixtures.testdata";
+import { useState } from "react";
+import { settle } from "../../../testing/settle";
 import { RecipientChips } from "./RecipientChips";
+import type { Chip } from "./chips";
 import { chipKeyFact, chipKeyFactFromLookup } from "./chips";
 import { sendLine } from "./sendLine";
 
-vi.mock("../../state", () => ({ useApp: () => ({ client: {} }) }));
+const client = {
+  contactAutocomplete: vi.fn(async (): Promise<Contact[]> => []),
+  contactGroups: vi.fn(async (): Promise<ContactGroup[] | null> => null),
+  contactGroupMembers: vi.fn(async (): Promise<Contact[] | null> => null),
+};
+vi.mock("../../state", () => ({ useApp: () => ({ client }) }));
 
 const heldContact: Contact = {
   id: "c1",
@@ -107,5 +115,77 @@ describe("send line follows the same lookup (#809)", () => {
       expect(keys).not.toContain("compose.send.keysHeldFor");
       expect(keys).toContain("compose.send.noKeyFor");
     }
+  });
+});
+
+describe("a group in To (#342)", () => {
+  const group = (id: string, name: string, members: string[]): ContactGroup => ({ id, name, memberIds: Object.fromEntries(members.map((m) => [m, true as const])), onlyInMailroom: [], addressBooks: [] });
+  const person = (name: string, ...addresses: string[]): Contact => ({ id: name, displayName: name, name, addresses: addresses.map((address) => ({ address, reachedMeAt: null })) });
+  const needed: string[] = [];
+  const added: Chip[][] = [];
+  let chips: Chip[];
+  function Field({ start, taken }: { start: Chip[]; taken: string[] }) {
+    const [now, setNow] = useState(start);
+    chips = now;
+    return (
+      <RecipientChips label="To" chips={now} onChips={setNow} taken={taken} onGroup={(c) => added.push(c)} factFor={() => "unknown"} onNeedFact={(a, known) => needed.push(`${a} ${known?.id}`)} keysAvailable={false} />
+    );
+  }
+  const options = (): string[] => [...host.querySelectorAll("[role=option]")].map((o) => o.textContent ?? "");
+  const note = (): string => host.querySelector("[role=status]")?.textContent ?? "";
+  async function type(value: string, start: Chip[] = [], taken: string[] = []): Promise<void> {
+    vi.useFakeTimers();
+    needed.length = added.length = 0;
+    flushSync(() => root.render(<Field start={start} taken={taken} />));
+    const input = host.querySelector("input")!;
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    vi.useRealTimers();
+    await settle();
+  }
+  async function enter(): Promise<void> {
+    flushSync(() => host.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    await settle();
+    await settle();
+  }
+  beforeEach(() => {
+    client.contactGroups.mockResolvedValue([group("1", "My family", ["x"]), group("2", "Family", ["a", "b"]), group("3", "Family of none", [])]);
+    client.contactAutocomplete.mockResolvedValue([person("Fam Ous", "fam@example.com")]);
+  });
+
+  it("is offered before people, the closest name first, and never one with nobody in it", async () => {
+    await type("fam");
+    expect(options()).toEqual(["FamilyGroup, 2 people", "My familyGroup, 1 person", "Fam Ousfam@example.com"]);
+  });
+
+  it("becomes its people at once: one address each, nobody twice, and who has none is named", async () => {
+    client.contactGroupMembers.mockResolvedValue([
+      person("Cy", "cy@example.com"),
+      person("Bo", "bo@example.com", "bo@old.example"),
+      person("Ann", "ann@example.com"),
+      person("Di"),
+      person("Ed", "ed@example.com"),
+    ]);
+    // Cy is in this field under the same address; Ed is in Cc.
+    await type("fam", [{ address: "CY@example.com", name: null }], ["ed@example.com"]);
+    await enter();
+    expect(client.contactGroupMembers).toHaveBeenCalledWith("2");
+    expect(chips.map((c) => c.address)).toEqual(["CY@example.com", "ann@example.com", "bo@example.com"]);
+    expect(needed).toEqual(["ann@example.com Ann", "bo@example.com Bo"]);
+    expect(added).toEqual([[{ address: "ann@example.com", name: "Ann" }, { address: "bo@example.com", name: "Bo" }]]);
+    expect(note()).toBe("2 people from Family were added. Left out, with no email address: Di.");
+    expect(host.querySelector("input")!.value).toBe("");
+  });
+
+  it("adds nobody when it can't be read", async () => {
+    client.contactGroupMembers.mockResolvedValue(null);
+    await type("fam");
+    await enter();
+    expect(chips).toEqual([]);
+    expect(added).toEqual([]);
+    expect(note()).toContain("nobody was added");
   });
 });

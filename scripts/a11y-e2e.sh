@@ -183,6 +183,35 @@
 #                                 generated script off screen, a disclosure, or
 #                                 Save with no visible outcome. The lane has no
 #                                 ManageSieve server: only the refusal is run.
+#    43  DIGEST                 — the digest of a bundle's unread messages (ADR-065
+#                                 section 5), in light and dark, at 360 px and at
+#                                 desktop width: the dialog, its heading and one
+#                                 heading per message out of order, a message
+#                                 frame without exactly the reader's sandbox or
+#                                 able to read the page or a sibling frame (probed
+#                                 from inside each frame), a control without a
+#                                 visible label equal to its accessible name, Tab
+#                                 leaving the digest or visiting messages out of
+#                                 order, j / k, Shift+I, Shift+E or Escape not
+#                                 doing their job, one message's remote-content
+#                                 choice reaching another, sideways scroll at
+#                                 360 px, an axe AA or AAA contrast failure in
+#                                 the digest, or an in-run negative control (an
+#                                 unsandboxed frame) staying green
+#    42  BUNDLE                 — the bundle on the Inbox (ADR-065), in light and
+#                                 dark, at 360 px and at desktop width: not one
+#                                 row per member, a line inside the bundle, a row
+#                                 action without a visible label equal to its
+#                                 accessible name or not reachable by Tab, the
+#                                 member's messages not shown on open, sideways
+#                                 scroll at 360 px, a contrast failure, or an
+#                                 in-run negative control staying green
+#    41  SMIME                  — the S/MIME notice on an encrypted message
+#                                 (#431), in light and dark: wording not exactly
+#                                 the app's, missing or repeated, any word or
+#                                 mark of verification, smime.p7m not
+#                                 downloadable, a contrast failure, or an in-run
+#                                 negative control staying green
 #    40  LINKWARN               — the link warning page and the reader's note
 #                                 (#418): the note missing, repeated or a live
 #                                 region; the flagged link's name not its
@@ -811,6 +840,64 @@ docker cp "$WORK_HOST/linkwarn/linkwarn.eml" "$DV:/tmp/linkwarn.eml" >/dev/null
 docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/linkwarn.eml"
 echo "delivered the link warning message into $TESTUSER Archive"
 
+# --- AN S/MIME ENCRYPTED MESSAGE (#431), filed in ARCHIVE ----------------------
+# The reader's S/MIME notice. The body is synthetic base64 in one
+# application/pkcs7-mime part: Mailroom cannot open it, so the reader shows the
+# notice and keeps smime.p7m downloadable. Archive for the held message's reason:
+# off the desk, so no count above changes.
+mkdir -p "$WORK/smime"
+cat > "$WORK/smime/smime.eml" <<EOF
+From: Sender <sender@example.org>
+To: Reader <$TESTUSER>
+Subject: S/MIME fixture: encrypted
+Message-ID: <a11y-smime@example.test>
+Date: Mon, 07 Sep 2026 11:05:00 +0000
+MIME-Version: 1.0
+Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"
+Content-Disposition: attachment; filename="smime.p7m"
+Content-Transfer-Encoding: base64
+
+U3ludGhldGljIGZpeHR1cmUgYnl0ZXMsIG5vdCByZWFsIGNpcGhlcnRleHQu
+EOF
+docker cp "$WORK_HOST/smime/smime.eml" "$DV:/tmp/smime.eml" >/dev/null
+docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/smime.eml"
+echo "delivered the S/MIME message into $TESTUSER Archive"
+
+# --- TWO MESSAGES FROM ONE SENDER, FOR THE BUNDLE ROWS, filed in ARCHIVE ------
+# The bundle step (exit 42) makes a bundle holding this sender and brings these
+# two messages onto the Inbox through the app's own calls, then puts everything
+# back. They are filed in Archive so no desk count above changes before then.
+# The digest step (exit 43) reads the same two messages. Each has an HTML part
+# with a remote image (so the frame and the per-message remote-content control
+# exist) and a List-Unsubscribe header (so Unsubscribe is offered).
+mkdir -p "$WORK/bundle"
+for n in first second; do
+  if [ "$n" = first ]; then day="Mon, 07 Sep 2026 11:10:00 +0000"; else day="Mon, 07 Sep 2026 11:20:00 +0000"; fi
+  cat > "$WORK/bundle/bundle-$n.eml" <<BUNDLEEML
+From: Bundle Sender <bundle-sender@example.org>
+To: Reader <$TESTUSER>
+Subject: Bundle fixture: $n
+Message-ID: <a11y-bundle-$n@example.test>
+Date: $day
+List-Unsubscribe: <https://news.example.org/leave/$n>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="bundle-bnd-$n"
+
+--bundle-bnd-$n
+Content-Type: text/plain; charset=utf-8
+
+Synthetic bundle fixture message ($n).
+--bundle-bnd-$n
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Synthetic bundle fixture message ($n).</p><img src="https://images.example.net/$n.png" alt="Fixture picture $n" width="20" height="20"><p>The digest step reads this in a sandboxed frame.</p></body></html>
+--bundle-bnd-$n--
+BUNDLEEML
+  docker cp "$WORK_HOST/bundle/bundle-$n.eml" "$DV:/tmp/bundle-$n.eml" >/dev/null
+  docker exec "$DV" sh -c "doveadm save -u '$TESTUSER' -m Archive < /tmp/bundle-$n.eml"
+done
+echo "delivered the two bundle fixture messages into $TESTUSER Archive"
+
 # --- A THREAD WITH A FOLDED MESSAGE (#759), filed in ARCHIVE -----------------
 # The pane folds every READ message that is not the one opened, so the fixture
 # below marks the first of these two read and the check opens the second. It
@@ -1204,6 +1291,8 @@ const NEED = [
   "urn:mailroom:triage",
   // The link warning message's linkFindings (#418).
   "urn:mailroom:linkwarnings",
+  // The S/MIME message's smime property (#431).
+  "urn:mailroom:pgp",
 ];
 
 let USING = NEED;
@@ -1374,6 +1463,50 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (lwFound.length !== 1) {
     console.log("NOFIXTURE the link warning message's HTML part has " + lwFound.length + " userinfo link(s), want 1: " + JSON.stringify(linkWarn.linkFindings));
     process.exit(5);
+  }
+
+  // ---- the S/MIME message (#431), in Archive --------------------------------
+  // Waited for like the link warning message. It must read as the encrypted
+  // form: a fixture that did not would make the notice assertions run over an
+  // ordinary message.
+  let smimeMsg = null;
+  for (const t0 = Date.now(); !smimeMsg; ) {
+    const [sq] = await jmap([["Email/query", { accountId, filter: {}, limit: 80 }, "sq"]]);
+    const [sg] = await jmap([
+      ["Email/get", { accountId, ids: sq[1].ids || [], properties: ["subject", "smime"] }, "sg"],
+    ]);
+    smimeMsg = (sg[1].list || []).find((m) => m.subject === "S/MIME fixture: encrypted") || null;
+    if (smimeMsg) break;
+    if (Date.now() - t0 > 120000) {
+      console.log("NOFIXTURE the S/MIME message never synced from Archive");
+      process.exit(5);
+    }
+    await sleep(2000);
+  }
+  if (!smimeMsg.smime || smimeMsg.smime.form !== "encrypted") {
+    console.log("NOFIXTURE the S/MIME message is not the encrypted form: " + JSON.stringify(smimeMsg.smime));
+    process.exit(5);
+  }
+
+  // ---- the two bundle messages, in Archive ---------------------------------
+  // Waited for like the S/MIME message. They are the same sender, so one member
+  // holds both; the browser stage brings them onto the Inbox and bundles them.
+  let bundleFirst = null;
+  let bundleSecond = null;
+  for (const t0 = Date.now(); !(bundleFirst && bundleSecond); ) {
+    const [bq] = await jmap([["Email/query", { accountId, filter: {}, limit: 80 }, "bq"]]);
+    const [bg] = await jmap([
+      ["Email/get", { accountId, ids: bq[1].ids || [], properties: ["subject", "mailboxIds"] }, "bg"],
+    ]);
+    const list = bg[1].list || [];
+    bundleFirst = list.find((m) => m.subject === "Bundle fixture: first") || null;
+    bundleSecond = list.find((m) => m.subject === "Bundle fixture: second") || null;
+    if (bundleFirst && bundleSecond) break;
+    if (Date.now() - t0 > 120000) {
+      console.log("NOFIXTURE the two bundle messages never synced from Archive");
+      process.exit(5);
+    }
+    await sleep(2000);
   }
 
   // ---- the folded thread (#759), in Archive -------------------------------
@@ -1743,6 +1876,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     heldInline: { id: held.id, subject: held.subject, name: "banner.png" },
     invite: { id: invite.id, subject: invite.subject, title: "Accessibility review" },
     linkWarn: { id: linkWarn.id, subject: linkWarn.subject, linkText: "Review your account", plainText: "Example website" },
+    smime: { id: smimeMsg.id, subject: smimeMsg.subject },
+    bundle: {
+      address: "bundle-sender@example.org",
+      name: "Bundle fixture",
+      first: { id: bundleFirst.id, subject: bundleFirst.subject, mailboxIds: bundleFirst.mailboxIds },
+      second: { id: bundleSecond.id, subject: bundleSecond.subject, mailboxIds: bundleSecond.mailboxIds },
+    },
     folded: { openId: fold2.id, foldedId: fold1.id, subject: fold2.subject },
     newsletter: { id: newsletter.id, subject: newsletter.subject },
     risky,

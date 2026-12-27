@@ -112,12 +112,37 @@ var capabilityStability = map[string]string{
 // listed in the extensions reference. A capability not named here is at 1.
 var capabilityRevision = map[string]int{
 	// 2: DeskPreferences.archiveMarksRead (2.1.0).
-	capDesk: 2,
+	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.3.0).
+	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.3.0).
+	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.3.0).
+	// 6: DeskPreferences.language, the synced language (2.3.0).
+	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.3.0).
+	capDesk: 8,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
 	// from the stored message (an Email create option and an Email property).
 	capCompose: 3,
+	// 2: Email.smime, the S/MIME form of a message (2.3.0).
+	capPGP: 2,
+	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
+	// and learnFolderSuggestions, junk feedback through learning folders (2.3.0).
+	capAccounts: 2,
+	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
+	// description (2.3.0).
+	capDevices: 2,
+	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
+	// the facts behind device and keyName (2.3.0).
+	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.3.0).
+	// 4: the address_book source (2.3.0).
+	capActivity: 4,
+	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
+	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
+	capContacts: 2,
+	// 2: Email.fromVerified (2.3.0).
+	capSenderAuth: 2,
+	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.3.0).
+	capUnsubscribe: 2,
 }
 
 // versionCapabilities adds revision and stability to every Mailroom capability
@@ -284,14 +309,39 @@ var methodCapabilities = map[string]string{
 	"Contact/get": capContacts,
 	"Contact/set": capContacts,
 	// #816 (ADR-041): merge two contacts by hand, and separate them again.
-	"Contact/merge":    capContacts,
-	"Contact/separate": capContacts,
+	"Contact/merge":        capContacts,
+	"Contact/separate":     capContacts,
+	"ContactGroup/get":     capContacts,
+	"ContactGroup/query":   capContacts,
+	"ContactGroup/changes": capContacts,
+	"ContactGroup/set":     capContacts,
+	"AddressBook/addGroup": capContacts,
 	// #53: the clean-up ranking. Read-only and computed on demand, gated with
 	// the contacts it is about.
 	"SenderStats/get":      capContacts,
 	"SenderStats/emailIds": capContacts,
 	"Contact/query":        capContacts,
 	"Contact/changes":      capContacts,
+	// Address books on other servers (#339, ADR-066).
+	"AddressBookAccount/get":       capContacts,
+	"AddressBookAccount/changes":   capContacts,
+	"AddressBookAccount/set":       capContacts,
+	"AddressBook/get":              capContacts,
+	"AddressBook/changes":          capContacts,
+	"AddressBook/set":              capContacts,
+	"AddressBook/preview":          capContacts,
+	"AddressBook/questions":        capContacts,
+	"AddressBook/answer":           capContacts,
+	"AddressBook/addContact":       capContacts,
+	"AddressBook/deleteCard":       capContacts,
+	"AddressBook/detachCard":       capContacts,
+	"AddressBook/missingAddresses": capContacts,
+	"AddressBook/addAddresses":     capContacts,
+	"AddressBook/deletedCards":     capContacts,
+	"AddressBook/putBackCard":      capContacts,
+	"AddressBook/lostEdits":        capContacts,
+	"AddressBook/applyLostEdit":    capContacts,
+	"AddressBook/dismissLostEdit":  capContacts,
 
 	// #448/#374 increment 1: the login's own keys, public facts only.
 	"UserKey/get": capPGP,
@@ -331,6 +381,10 @@ var methodCapabilities = map[string]string{
 	// The merged Activity list (ADR-053, #45), read-only and session-only.
 	"Activity/list": capActivity,
 
+	// One-click unsubscribe (ADR-070), session-only.
+	"Unsubscribe/check": capUnsubscribe,
+	"Unsubscribe/send":  capUnsubscribe,
+
 	// Link analysis at render (#318, ADR-063): the findings for a message's links.
 	"Email/linkFindings": capLinkWarnings,
 
@@ -348,6 +402,9 @@ var methodCapabilities = map[string]string{
 	// "Always put mail from X in <area>?" after a manual move, and its "Not now".
 	"Area/ruleSuggestion":        capDesk,
 	"Area/dismissRuleSuggestion": capDesk,
+	// Moving a bundle member's EXISTING mail into it, report first (ADR-065 section 3).
+	"Area/previewMemberMove":     capDesk,
+	"Area/moveMemberMail":        capDesk,
 	"LearnedPlacement/getStatus": capDesk,
 	// Search inside attachments: the progress line (ADR-058 §9).
 	"AttachmentSearch/getStatus": capDesk,
@@ -488,11 +545,8 @@ func mayCall(using map[string]bool, name string) bool {
 //   - urn:mailroom:search advertises the query SYNTAX (the operator vocabulary in
 //     searchCapability) as a `query` FilterCondition on Email/query, which is
 //     gated by urn:ietf:params:jmap:mail. There is no Search/* method to gate.
-//   - urn:mailroom:unsubscribe advertises the `unsubscribe` PROPERTY on Email,
-//     read through Email/get — likewise gated by the mail capability. Nothing
-//     here sends an unsubscribe, so there is no method for it either.
 //   - urn:mailroom:senderauth advertises the `authResults` PROPERTY on Email —
-//     the same shape again. Mailroom verifies nothing itself; it relays what the
+//     the same shape. Mailroom verifies nothing itself; it relays what the
 //     receiving servers already wrote into Authentication-Results, so there is no
 //     method to gate and nothing for a client to call.
 //
@@ -505,9 +559,8 @@ func mayCall(using map[string]bool, name string) bool {
 // TestCapabilitiesGatingNoMethodArePinned asserts this list against the real
 // tables in both directions.
 var capabilitiesGatingNoMethod = map[string]bool{
-	capSearch:      true,
-	capUnsubscribe: true,
-	capSenderAuth:  true,
+	capSearch:     true,
+	capSenderAuth: true,
 	// urn:mailroom:server (ADR-060 section 3.2) only states the server's
 	// version, for display and bug reports; there is nothing to call.
 	capServer: true,

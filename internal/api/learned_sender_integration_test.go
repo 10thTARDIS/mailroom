@@ -215,6 +215,21 @@ func TestLearnedSenderAddressNeverReachesTheAuditLog(t *testing.T) {
 	if n := leaked(); n != 0 {
 		t.Errorf("%d audit row(s) carry the sender address", n)
 	}
+	// One sender's record gone: its entry stays, says so in a field, and keeps the
+	// English words for older apps (#450).
+	if _, err := h.super.Exec(context.Background(), `DELETE FROM app.learned_sender_events
+		WHERE id = (SELECT id FROM app.learned_sender_events WHERE address = $1 LIMIT 1)`, addr); err != nil {
+		t.Fatal(err)
+	}
+	missing := 0
+	for _, x := range asArr(call(t, h.api.activityList, a.UserID, map[string]any{"limit": 100})["list"]) {
+		if m := x.(map[string]any); m["kind"] == "learned_sender" && m["senderMissing"] == true && m["keyName"] == "a sender" {
+			missing++
+		}
+	}
+	if missing != 1 {
+		t.Errorf("%d entries say their sender is gone, want 1", missing)
+	}
 
 	// After the hard delete: the audit rows survive, anonymised, and still no address.
 	if err := h.store.SystemTx(context.Background(), func(tx *store.SystemTx) error {

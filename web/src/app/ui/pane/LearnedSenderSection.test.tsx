@@ -23,6 +23,7 @@ const appValue = { actions: { learnedSender, forgetLearnedSender, trustLearnedSe
 vi.mock("../../state", () => ({ useApp: () => appValue, useMailState: () => store.getState() }));
 
 import { LearnedSenderSection } from "./LearnedSenderSection";
+import { settle } from "../../../testing/settle";
 
 const ev = (over: Partial<LearnedSenderEvidence>): LearnedSenderEvidence => ({
   areaId: null, filings: 0, verdict: "none", acting: false, reason: "none", ...over,
@@ -43,7 +44,6 @@ const acting = (decidedBy: "address" | "domain"): LearnedSender =>
     domain: { domain: "example.com", ...ev({ areaId: "AU", filings: 6, verdict: "confident", acting: decidedBy === "domain", reason: null }) },
   });
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 async function click(el: Element): Promise<void> {
   flushSync(() => {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

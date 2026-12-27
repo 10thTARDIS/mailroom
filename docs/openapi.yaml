@@ -948,7 +948,7 @@ components:
               description: Objects one budget unit reads (50). A /get costs ceil(ids/50), a /query ceil(limit/50); a read whose size its arguments do not state costs 1 and is topped up from the size of its answer.
         urn:mailroom:push: { $ref: "#/components/schemas/PushCapability" }
         urn:mailroom:devices: { type: object, description: 'Signed-in devices (ADR-048 section 6): SignedInDevice/get {ids: null} → {list, state, notFound}, each {id, description ("Firefox on Linux"; the raw user agent is never returned), createdAt, lastSeenAt, lastAddr, isCurrent, kind}; any other ids are notFound. There is no /changes; re-fetch. SignedInDevice/set supports only destroy: a list of ids and/or the literal "*others*" (every session but this one) ends those sessions, deletes the push subscriptions registered from them and revokes their provider refresh token; destroying the current session equals signing out here (the next request is 401). create and update are forbidden. SESSION ONLY: an API key is refused both methods. A first-party app (ADR-061) appears in the list as kind "app" (browsers are kind "browser") with expired (its newest refresh token has expired), clientName, clientHost (the verified document host), deviceName (text the app supplied, shown as given by the app) and platform; a device may destroy only ITSELF (any other id, and "*others*", is notDestroyed/forbidden). The app-only AppDevice/get {accountId} → {accountId, device} describes the calling device (a browser or an API key is refused). No capability properties.' }
-        urn:mailroom:activity: { type: object, description: 'The merged Activity list (ADR-053): Activity/list {sources?, since?, until?, before?, limit? (1-100, default 50)} → {list, next, limit, covers}. One newest-first list read from the records that already exist: AI-tool actions and refusals (not routine reads) and key lifecycle (sources ai_tool), decryptions (decryption), purges (purge), sign-ins and sign-outs (session), rule and learned-placement bulk actions (bulk). sources filters by group (unknown is invalidArguments); since is inclusive and until exclusive (UTCDate). Each entry is {id, kind, source, at, outcome, keyName, method, reason, purpose, fingerprint, device, count, object: {type, id, exists} | null}: never message content, subjects, or the raw user agent; object.exists is false once the message, key or rule is gone, and the entry stays. Pagination is keyset on (time, kind, id): pass `next` back as `before`; next is null at the end. There is NO total: covers is, per source, the time of the oldest record that source still holds (sessions are swept a week after they end), so the list can say how far back it can go. There is no /changes and no state. SESSION ONLY: an API key (and an OAuth grant) is refused. Capability properties: sources, defaultLimit, maxLimit.' }
+        urn:mailroom:activity: { type: object, description: 'The merged Activity list (ADR-053): Activity/list {sources?, since?, until?, before?, limit? (1-100, default 50)} → {list, next, limit, covers}. One newest-first list read from the records that already exist: AI-tool actions and refusals (not routine reads) and key lifecycle (sources ai_tool), decryptions (decryption), purges (purge), sign-ins and sign-outs (session), rule and learned-placement bulk actions (bulk), one-click unsubscribe requests (unsubscribe). sources filters by group (unknown is invalidArguments); since is inclusive and until exclusive (UTCDate). Each entry is {id, kind, source, at, outcome, keyName, method, reason, purpose, fingerprint, device, count, object: {type, id, exists} | null}: never message content, subjects, or the raw user agent; object.exists is false once the message, key or rule is gone, and the entry stays. Pagination is keyset on (time, kind, id): pass `next` back as `before`; next is null at the end. There is NO total: covers is, per source, the time of the oldest record that source still holds (sessions are swept a week after they end), so the list can say how far back it can go. There is no /changes and no state. SESSION ONLY: an API key (and an OAuth grant) is refused. Capability properties: sources, defaultLimit, maxLimit.' }
         urn:mailroom:linkwarnings: { type: object, description: 'Link analysis at render (ADR-063, experimental): every http(s) link of a message''s text/html and text/plain body parts carries findings (userinfo, lookalikeKnown, textMismatch, confusableHost, punycode, ipLiteral, insecure), each annotate or warn. Email/linkFindings {ids} → {accountId, state, list: [{id, linkFindings}], notFound}; the same list is the Email property linkFindings. Email/get with guardLinks: true rewrites ONLY the anchors carrying a warn finding to /go/<emailId>/<partId>/<index>; with no signal configured warn the HTML is byte-identical, and an API key always gets the real hrefs. Nothing is fetched or stored. Capability properties: signals.' }
         urn:mailroom:pgp:
           type: object
@@ -1407,7 +1407,8 @@ components:
         the objects and methods it gates.
 
         **Area** — `{id, name, position, labelId, tabs, labelIds,
-        autoArchive, autoArchiveDays, hiddenFromRail}`. An area OWNS a label
+        autoArchive, autoArchiveDays, hiddenFromRail, presentation, notify,
+        members}`. An area OWNS a label
         (`labelId`, immutable — placing a message in the area IS applying
         that label, "areas are labels") plus any number of ADDITIONAL feeds:
         `tabs` (category tabs whose mail lands here) and `labelIds` (other
@@ -1419,7 +1420,8 @@ components:
         `autoArchive: false`. Area/get and /changes are the ordinary
         RFC 8620 §5.1/§5.2 shapes; Area/set creates, patches (a full
         replace-all of `tabs`/`labelIds` when either is present in the
-        patch) and destroys — an area's own label survives its destruction,
+        patch; `members` replaces the whole bundle member set the same way) and
+        destroys — an area's own label survives its destruction,
         and every message that carried it keeps the label.
 
         **Area/getSummary** — a Mailroom Type/verb extension, not a get/
@@ -1445,8 +1447,10 @@ components:
         threshold?, sections?: [{areaId, position?, limit?}]}` — `areaId`
         is an area's id, or `null` for Needs sorting; `position` defaults to
         `0`, `limit` to `50`, and a `limit` above `500` (maxObjectsInGet) is
-        clamped and reported. At most 100 sections; omitted or empty asks
-        for the counts alone. Response `{accountId, mailAccountId?, state,
+        clamped and reported. To read past that, name the same area again
+        with a later `position`: the windows are answered from one
+        snapshot. At most 100 sections; omitted or empty asks for the
+        counts alone. Response `{accountId, mailAccountId?, state,
         queryState, threshold, list, sections: [{areaId, position, total,
         ids, limit?}], notFound}`: `state`, `threshold` and `list` are
         exactly Area/getSummary's (the Area state; the line actually used),
@@ -1537,6 +1541,16 @@ components:
         (re-dismissing refreshes it). An unknown area is `invalidArguments`.
         Closed to API keys.
 
+        **Area/previewMemberMove** and **Area/moveMemberMail** — moving a bundle
+        member's EXISTING mail into the bundle, report first: `{accountId, areaId,
+        member: {kind, key}}` → `{accountId, areaId, member, total, considered,
+        capped, move, alreadyThere, contestedByUser, contestedByRule,
+        contestedOther}`. The preview is read-only. The move also takes
+        `expectMove` (the `move` count the preview gave) and returns `moved` and
+        `alreadyDone`; a count that no longer matches fails with `stateMismatch`
+        and moves nothing. Mail you or a rule filed in another area stays put.
+        Closed to API keys. See docs/api/desk.md.
+
         **LearnedPlacement/getStatus** — the status line under Settings,
         Learned sorting: `{accountId}` → `{accountId, enabled, placed,
         corrected, kept, open, senders, moreSenders, sendersTruncated}`.
@@ -1623,7 +1637,8 @@ components:
         **DeskPreferences** — the desk-wide settings SINGLETON:
         `{id, lineThreshold, drawerDefaultDays, trayNagDays,
         drawerSweepEnabled, setupCompletedAt, learnedPlacementEnabled,
-        attachmentSearchEnabled, archiveMarksRead}`,
+        attachmentSearchEnabled, archiveMarksRead, readReceiptPolicy, language,
+        shortcuts}`,
         where `id` is the user's own id (there is
         exactly one record). `lineThreshold` is the Surface/Drawer score
         cutoff Area/getSummary defaults to. `drawerSweepEnabled` is
@@ -1638,6 +1653,16 @@ components:
         `archiveMarksRead` (default `true`) is "Mark as read when archiving": the
         Mailroom clients' Archive verb also sets `$seen` in the same change when
         it is on. The server does not apply it; Email/set is unchanged.
+        `readReceiptPolicy` (`never` or `ask`, default `never`) is what the
+        clients do when a message asks for a read receipt; the server stores it
+        and does not act on it.
+        `language` (a BCP 47 tag or `pseudo`, or `null` to follow the browser) is
+        the user's language: the web app uses it, and the server uses it for the
+        pages and emails it writes itself.
+        `shortcuts` (`{singleKey, keys}`) is the keyboard shortcuts the user
+        changed: `keys` maps a command to one printable character or `null`, and
+        `singleKey: false` turns every single-character shortcut off. The server
+        stores it and does not act on it.
         DeskPreferences/set accepts only
         `update`; create and destroy are `forbidden` — the record cannot be
         created or removed, only changed.
@@ -2367,6 +2392,14 @@ components:
             spf: { type: [array, "null"], items: { type: string } }
             dkim: { type: [array, "null"], items: { type: string } }
             dmarc: { type: [array, "null"], items: { type: string } }
+        fromVerified:
+          type: boolean
+          description: |
+            urn:mailroom:senderauth, revision 2: the domain of the one From
+            address was vouched for as the message arrived, by a trusted server's
+            DMARC pass or Mailroom's own DKIM check. false is not a warning: it is
+            also imported mail and mail from before 2.3.0. Opt-in; stored, so it
+            costs no blob parse.
         senderWarnings:
           type: [array, "null"]
           description: |
@@ -2478,6 +2511,17 @@ components:
             signedAt: { type: string, description: "reason keyExpired only; UTCDate the signature claims it was made." }
             keyExpiredAt: { type: string, description: "reason keyExpired only; UTCDate the signing key expired." }
             validWhenSigned: { type: boolean, description: "reason keyExpired only; signedAt is before keyExpiredAt. Context for wording, never an upgrade to verified: the date is the signer's own claim." }
+        smime:
+          type: [object, "null"]
+          description: |
+            urn:mailroom:pgp revision 2: which S/MIME form the message shows,
+            or null. Requested with the body properties. It is the sender's
+            label, never a verdict: Mailroom does not check S/MIME signatures or
+            open S/MIME mail, and nothing is fetched. There is no verified,
+            signer or trust field. See docs/api/pgp.md.
+          properties:
+            form: { type: string, enum: [signed, encrypted, opaqueSigned] }
+            signaturePartId: { type: [string, "null"], description: "signed only; the partId of the signature part (smime.p7s)." }
         sender: { type: [array, "null"], items: { $ref: "#/components/schemas/EmailAddress" }, description: Present only when body properties were requested. }
         to: { type: [array, "null"], items: { $ref: "#/components/schemas/EmailAddress" } }
         cc: { type: [array, "null"], items: { $ref: "#/components/schemas/EmailAddress" } }
@@ -2746,11 +2790,13 @@ components:
         **Contact/set** changes ONLY the user's own state: isVip,
         isBlocked, blockDestination, isSaved, userName (string, or null to
         clear; trimmed, control and directional characters removed, at most
-        200 characters) and notes (at most 4,000 characters; newlines kept).
+        200 characters), notes (at most 4,000 characters; newlines kept)
+        and details (the whole list, replaced; an entry keeps its id).
         isVip:true also saves the contact; isBlocked does not; isSaved:false
         deletes nothing (keys, history, VIP and block stay). isVip:true with
         isSaved:false in one patch is invalidProperties. displayName (the
-        name learned from mail) is refused; create and destroy are refused.
+        name learned from mail) is refused, and so is destroy. create makes a
+        contact by hand (docs/api/contacts.md).
         One Contact change per real change, none for a no-op.
 
         **Contact/query** filters (AND): text (address, learned name or
@@ -2764,8 +2810,8 @@ components:
 
         **Contact/merge** `{accountId, into, from, ifInState?}` →
         `{accountId, oldState, newState, id, destroyedId, addressesMoved,
-        keysMoved, keysCombined}`: every address and key of `from` moves to
-        `into`; saved and VIP if either; blocked if either, with the earlier
+        keysMoved, keysCombined, detailsMoved}`: every address, key and detail
+        of `from` moves to `into`; saved and VIP if either; blocked if either, with the earlier
         blockedAt and the stricter destination (trash over junk); notes joined
         with a `---` separator; userName from `into` unless it has none.
         Pins stay per address. `from` is reported destroyed. Errors:
@@ -2775,11 +2821,11 @@ components:
 
         **Contact/separate** `{accountId, id, addressIds, ifInState?}` →
         `{accountId, oldState, newState, id, created: [id],
-        addressContacts: {addressId: contactId}, keysMoved, restored,
-        keptFields: [property]}`: the named addresses move to new contacts
+        addressContacts: {addressId: contactId}, keysMoved, detailsMoved,
+        restored, keptFields: [property]}`: the named addresses move to new contacts
         (one per contact they were merged in from), restored from that
-        contact's own state, block included; keys go with the last address of
-        their original contact. When the named addresses are every address a
+        contact's own state, block included; keys and details go with the last
+        address of their original contact. When the named addresses are every address a
         merge moved, that merge is undone on `id`: each field it wrote
         (displayName, userName, notes, isVip, isSaved, isBlocked) goes back to
         its pre-merge value unless it was changed since; `keptFields` names
@@ -2798,6 +2844,27 @@ components:
         name: { type: string, description: "The displayed name: userName when set, else displayName." }
         userName: { type: [string, "null"], description: "The user's own name for the contact; ingest never writes it." }
         notes: { type: string, description: "The user's notes, at most 4,000 characters." }
+        details:
+          type: array
+          description: Phones, postal addresses and so on, in the user's order; at most 100.
+          items:
+            type: object
+            properties:
+              id: { type: string, description: Left out for a new detail. }
+              kind: { type: string, enum: [phone, address, url, organization, title, birthday, nickname, note] }
+              label: { type: string, description: At most 60 characters. }
+              value: { type: string, description: "What to show. Birthday: YYYY-MM-DD or --MM-DD. Address: made by the server from address." }
+              address:
+                type: [object, "null"]
+                description: The parts of a postal address; null for every other kind.
+                properties:
+                  poBox: { type: string }
+                  extended: { type: string }
+                  street: { type: string }
+                  locality: { type: string }
+                  region: { type: string }
+                  postalCode: { type: string }
+                  country: { type: string }
         isSaved: { type: boolean, description: "Listed on the Contacts page: set by sending to the contact, by isSaved, or by isVip." }
         savedAt: { type: [string, "null"], description: UTCDate it was saved; null while not saved. }
         inboundCount:

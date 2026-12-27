@@ -25,6 +25,7 @@ vi.mock("../../state", () => ({
 }));
 
 import { InviteCard } from "./InviteCard";
+import { settle } from "../../../testing/settle";
 
 const t = (s: string) => ({ kind: "utc" as const, utc: s, date: null, local: null, timeZone: null });
 
@@ -63,7 +64,6 @@ const email = (inv: CalendarInvite | null): Email =>
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

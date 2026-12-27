@@ -182,3 +182,48 @@ func TestAppDeviceGetDescribesTheCaller(t *testing.T) {
 		t.Errorf("AppDevice/get by a browser = %+v", mErr)
 	}
 }
+
+// An app that gave no device name has none stored; a row from before 2.2 holds the
+// English words. Both read as unnamed, in the list and in Activity (#450).
+func TestUnnamedDeviceIsMarkedInTheListAndActivity(t *testing.T) {
+	h := newAPIHarness(t)
+	user := seedAPIUser(t, h.super, "dv"+store.NewULID().String()).UserID
+	_, bctx := makeSession(t, h, user, uaFirefoxLinux, "192.0.2.5", nil)
+	names := map[string]string{}
+	for _, name := range []string{"", store.LegacyUnnamedDevice, "Phone"} {
+		id, _ := makeDevice(t, h, user, name)
+		names[id.String()] = name
+		if err := h.store.UserTx(context.Background(), user, func(tx *store.UserTx) error {
+			return tx.AuditDevice(context.Background(), store.DeviceAuditSignIn, id, nil)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen := 0
+	for _, x := range asArr(callCtx(t, bctx, h.api.signedInDeviceGet, user, map[string]any{})["list"]) {
+		o := x.(map[string]any)
+		name, app := names[o["id"].(string)]
+		if !app {
+			if o["browser"] != "Firefox" || o["system"] != "Linux" {
+				t.Errorf("the browser row = %v", o)
+			}
+			continue
+		}
+		seen++
+		if unnamed := name != "Phone"; (o["deviceUnnamed"] == true) != unnamed || (unnamed && o["deviceName"] != "Unnamed device") {
+			t.Errorf("stored name %q: %v", name, o)
+		}
+	}
+	if seen != 3 {
+		t.Fatalf("saw %d app devices, want 3", seen)
+	}
+	got := map[any]int{}
+	for _, x := range asArr(callCtx(t, bctx, h.api.activityList, user, map[string]any{"limit": 100})["list"]) {
+		if o := x.(map[string]any); o["kind"] == "app_device" {
+			got[o["deviceName"]]++
+		}
+	}
+	if got[nil] != 2 || got["Phone"] != 1 {
+		t.Errorf("Activity device names = %v, want two unnamed and one Phone", got)
+	}
+}

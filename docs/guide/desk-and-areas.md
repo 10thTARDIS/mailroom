@@ -3,7 +3,7 @@
 
 Mailroom sorts your Inbox into areas and puts the Important mail in each area first.
 
-**On this page:** [The Inbox](#the-inbox) · [Areas](#areas) · [The line](#move-the-line) · [Drawers](#drawers) · [Starred](#starred) · [Follow-ups](#follow-ups) · [Day-one setup](#day-one-setup)
+**On this page:** [The Inbox](#the-inbox) · [Areas](#areas) · [The line](#move-the-line) · [Drawers](#drawers) · [Bundles](#bundles) · [Starred](#starred) · [Follow-ups](#follow-ups) · [Day-one setup](#day-one-setup)
 
 ## The Inbox
 
@@ -43,6 +43,7 @@ An area is a section of your Inbox, such as **Primary**, **Updates** or **Promot
 | you placed it | You moved it there. |
 | by rule | One of your rules. |
 | Learned sorting | [Learned sorting](sorting.md#learned-sorting) placed it. |
+| in a bundle you made | The message's sender or mailing list is in one of your bundles. |
 | by Day-one setup | [Day-one setup](#day-one-setup) placed it. |
 | filed by an AI tool (API key) | An [AI assistant](ai-assistants.md) moved it. |
 | by type | Mailroom's built-in sorting by what the mail is, such as a receipt or a newsletter. |
@@ -52,7 +53,7 @@ An area is a section of your Inbox, such as **Primary**, **Updates** or **Promot
 | Column | What you can change |
 |---|---|
 | **Area** | **Rename**, reorder with **↑** and **↓**, or **Delete**. Delete asks first. The area's label stays on its mail; only the area goes, so its mail moves to **Needs sorting**. |
-| **Fed by** | The categories and labels that feed the area, as checkboxes. |
+| **Fed by** | The categories (Personal, Social, Promotional, Notifications and Forums) and labels that feed the area. |
 | **Drawer archives after** | How long the area's drawer waits before auto-archive. |
 | **In sidebar** | Clear it to remove the area from the sidebar but keep it in the Inbox. |
 
@@ -85,6 +86,54 @@ The line, or the drawer's heading, says how long its mail waits ("archives after
 - Set how long each area waits in Settings → **Sorting** → **Areas and drawers**: **Drawer archives after** in the area's row, or **Default drawer period** above the table.
 
 If you see "Auto-archive is off", drawers do not archive by themselves, whatever their periods say. Choosing a drawer period in [Day-one setup](#day-one-setup) turns auto-archive on; your operator can turn it on too.
+
+## Bundles
+
+A bundle is an area that groups newsletters and similar mail by sender, so you read them in one place. A bundle shows one row for each sender or mailing list instead of one row for each message.
+
+Each row shows:
+
+- who it is from, or the name of the mailing list;
+- how many messages are unread;
+- the subject and time of the newest message.
+
+A bundle has no Important and Not important line, because the bundle is already where mail that can wait goes. Open a row to see that sender's messages, and open a message as usual.
+
+**Row actions.** Under each row are four buttons:
+
+- **Mark all read** marks that sender's unread messages as read.
+- **Archive all** archives that sender's messages.
+- **Unsubscribe** opens the same unsubscribe window as the message view. It explains that unsubscribing tells the sender your address is real, and it does nothing until you choose a way to unsubscribe. If the sender's newest message has no unsubscribe link, the window says so.
+- **Read as digest** reads that sender's unread messages in one scroll, as described below.
+
+Mark all read and Archive all offer **Undo**.
+
+**Read as digest.** To read a bundle's newsletters without opening them one at a time, choose **Read as digest**. It is on the bundle's own row, which reads for example "Newsletters: 3 unread", and under each sender's row. The first reads all the bundle's unread messages and the second only that sender's. It does nothing when there is nothing unread.
+
+A digest shows those messages one after another in one scroll, newest first. It is a window over the Inbox, so close it when you are done.
+
+- Each message appears as it does when you open it on its own: the same sandboxed view, with remote images blocked until you choose **Show remote content** for that one message. Allowing one message's images does not allow another's.
+- Each message has its sender, subject and date, **Mark as read**, **Archive**, and **Unsubscribe** where the message offers it.
+- A message counts as read when you mark it. Scrolling past it does not.
+- **Archive all read** archives the messages you have marked read in this digest. **Archive** and **Archive all read** offer **Undo**.
+- It shows 10 messages, then **Show more** with how many are left. A message's text loads as you scroll to it.
+- Press `j` and `k` for the next and previous message, `e` to archive the one you are on, `Shift+I` to mark it read, `Shift+E` for **Archive all read**, and `Esc` to close the digest and return to the button you used.
+
+If the Inbox has not loaded all of a bundle, the digest says how many messages it covers.
+
+The Inbox loads all of a bundle by itself, up to 500 Important and 500 Not important conversations, so the counts and the two actions cover the whole bundle. If a bundle holds more than that, a line under it says how many are loaded. The counts and the actions then cover only those, and the rest appear as you archive them. If part of a bundle could not be loaded, **Show more** tries again.
+
+**Bundle a sender.** Open a message and choose **Bundle mail like this**. Pick a bundle, or make a new one by choosing **A new bundle** and naming it. From then on, new mail from that sender, or from that mailing list if the message came from one, goes to the bundle. Mailroom then asks "Move the 34 earlier messages too?" with the real count. Choose **Move** to move them, or **Not now** to leave them where they are. Messages you filed in another area yourself stay there.
+
+To take a sender out, open one of its messages and choose **Stop bundling**.
+
+**Set up bundles in Settings.** Go to Settings → **Sorting** → **Areas and drawers** → **Bundles**. For each area you can:
+
+- choose whether it shows as a **List** or a **Bundle**. A bundle that still has senders in it cannot go back to a list. Remove its senders first;
+- turn **Notify me** on or off for a bundle. It is off by default, so a bundle does not buzz your phone. A sender you marked as VIP always notifies;
+- see the senders and lists in a bundle, **Remove** one, or add one by typing its address or its mailing list ID.
+
+A sender or list can be in only one bundle. Your block list and your own rules win over a bundle, so a blocked sender's mail never goes into one.
 
 ## Starred
 

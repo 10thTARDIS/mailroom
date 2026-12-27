@@ -49,13 +49,10 @@ vi.mock("../state", () => ({
 
 import { AccountHealthContent } from "./AccountHealthPanel";
 import { forgetAccounts } from "./useAccounts";
+import { settle } from "../../testing/settle";
 
 let root: Root;
 let host: HTMLDivElement;
-async function settle(): Promise<void> {
-  for (let i = 0; i < 8; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
-}
 async function mount(): Promise<void> {
   flushSync(() => root.render(<AccountHealthContent />));
   await settle();

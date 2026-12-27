@@ -782,3 +782,69 @@ func (h *harness) seedSubmission(t *testing.T, accountID, identityID, msgID stri
 	}
 	return id
 }
+
+// TestContactsJSONCarriesWhatTheUserWrote: the user's own name, notes, saved
+// state and details (#338) reach contacts.json, address parts included, with no
+// internal id.
+func TestContactsJSONCarriesWhatTheUserWrote(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	id := store.NewULID()
+	if _, err := h.super.Exec(ctx, `INSERT INTO app.contacts (id, user_id, display_name) VALUES ($1, $2, 'Learned')`,
+		id.String(), h.userID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.super.Exec(ctx, `WITH g AS (INSERT INTO app.contact_groups (id, user_id, name, name_key, made_here) VALUES ($1, $2, 'Family', 'family', true) RETURNING id)
+		INSERT INTO app.contact_group_members (user_id, group_id, contact_id) SELECT $2, id, $3 FROM g`,
+		store.NewULID().String(), h.userID.String(), id.String()); err != nil {
+		t.Fatal(err)
+	}
+	name, notes, saved := "Mine", "met once", true
+	photo := store.NewULID()
+	if err := h.st.UserTx(ctx, h.userID, func(tx *store.UserTx) error {
+		if err := tx.SetContactPhoto(ctx, id, &store.SealedPhoto{ID: photo, CT: []byte("sealed"), DEK: store.NewULID()}, "digest"); err != nil {
+			return err
+		}
+		_, err := tx.SetContactMarkers(ctx, id, store.ContactMarkersPatch{
+			UserNameSet: true, UserName: &name, Notes: &notes, Saved: &saved,
+			Details: &[]store.ContactDetail{
+				{Kind: store.DetailPhone, Label: "work", Value: "+1 555 0100"},
+				{Kind: store.DetailAddress, Parts: &store.PostalAddress{Street: "1 Main St", Locality: "Springfield"}},
+			}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "archive")
+	if _, err := exporter.Export(ctx, h.st, h.blobs, h.dek, exporter.Options{UserID: h.userID, OutDir: filepath.Join(t.TempDir(), "x")}); err == nil {
+		t.Error("an export that can't open a photo says nothing")
+	}
+	if _, err := exporter.Export(ctx, h.st, h.blobs, h.dek, exporter.Options{UserID: h.userID, OutDir: out, OpenPhoto: func(id ulid.ULID, ct []byte) ([]byte, error) {
+		if id != photo || string(ct) != "sealed" {
+			t.Errorf("opens %s %q", id, ct)
+		}
+		return []byte("a photo"), nil
+	}}); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(out, "contacts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"user_name":"Mine"`, `"notes":"met once"`, `"saved_at":"`, `"groups":["Family"]`, `"photo":"YSBwaG90bw=="`,
+		`{"kind":"phone","label":"work","value":"+1 555 0100"}`,
+		`{"kind":"address","value":"1 Main St, Springfield","address":{"street":"1 Main St","locality":"Springfield"}}`,
+	} {
+		if !strings.Contains(compact.String(), want) {
+			t.Errorf("contacts.json lacks %s:\n%s", want, raw)
+		}
+	}
+	if bytes.Contains(raw, []byte(id.String())) || bytes.Contains(raw, []byte(photo.String())) {
+		t.Error("contacts.json holds the contact's internal id")
+	}
+}

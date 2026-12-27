@@ -39,6 +39,12 @@ type ContactQueryFilter struct {
 	// contact-dates-report does: production measured 53 vs 51, close enough
 	// for a filter, and a query cannot read blobs.
 	OnlyCoRecipient *bool
+	// InGroup, when non-nil, requires the contact to be in this contact group
+	// (#342). One that is gone has nobody in it.
+	InGroup *ulid.ULID
+	// HasPhoto, when non-nil, requires (true) or forbids (false) that the contact
+	// shows a photo (#343).
+	HasPhoto *bool
 }
 
 // Contact/query sorts (#816). The empty sort is the autocomplete order.
@@ -92,9 +98,10 @@ func (tx *UserTx) QueryContacts(ctx context.Context, f ContactQueryFilter, limit
 // the same value Contact.lastMailAt shows. Ties break on the id, so paging is
 // stable.
 //
-// A tombstone (merged_into set) has no addresses, so the address join already
-// excludes it; the predicate is stated anyway so the rule does not rest on
-// that.
+// A CONTACT WITH NO ADDRESS IS LISTED (#338): a card synced from an address
+// book may carry only a phone number. The addresses are LEFT JOINed for that,
+// so the merged_into predicate below is what keeps tombstones out. Such a
+// contact sorts last by mail and by sightings, whichever the direction.
 func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, page ContactPage) ([]ulid.ULID, int, int, error) {
 	text := strings.TrimSpace(f.Text)
 	pattern := "%" + escapeLike(text) + "%"
@@ -106,9 +113,9 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 	case f.HasKey == nil:
 		// no constraint
 	case *f.HasKey:
-		cond += ` AND EXISTS (SELECT 1 FROM app.contact_keys k WHERE k.user_id = ca.user_id AND k.contact_id = ca.contact_id AND k.removed_at IS NULL)`
+		cond += ` AND EXISTS (SELECT 1 FROM app.contact_keys k WHERE k.user_id = c.user_id AND k.contact_id = c.id AND k.removed_at IS NULL)`
 	default:
-		cond += ` AND NOT EXISTS (SELECT 1 FROM app.contact_keys k WHERE k.user_id = ca.user_id AND k.contact_id = ca.contact_id AND k.removed_at IS NULL)`
+		cond += ` AND NOT EXISTS (SELECT 1 FROM app.contact_keys k WHERE k.user_id = c.user_id AND k.contact_id = c.id AND k.removed_at IS NULL)`
 	}
 	// Literal SQL, no binds: each is a fixed predicate chosen by a Go value.
 	// $4 is the exact address, bound in both queries (empty = no constraint).
@@ -128,17 +135,32 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 	if f.OnlyCoRecipient != nil {
 		// One probe of messages_user_bulk (user_id, from_address) per address.
 		mail := `EXISTS (SELECT 1 FROM app.contact_addresses x
-		                  WHERE x.user_id = ca.user_id AND x.contact_id = ca.contact_id
+		                  WHERE x.user_id = c.user_id AND x.contact_id = c.id
 		                    AND (x.outbound_count > 0 OR EXISTS (
 		                         SELECT 1 FROM app.messages m
 		                          WHERE m.user_id = x.user_id AND m.from_address = x.address AND NOT m.is_draft)))`
 		if *f.OnlyCoRecipient {
-			cond += ` AND NOT ` + mail
+			// Seen on someone's mail, so it has an address mail has used: a card
+			// with none, or one the user typed, was never a co-recipient.
+			cond += ` AND ca.seen_count > 0 AND NOT ` + mail
 		} else {
 			cond += ` AND ` + mail
 		}
 	}
-	cond += ` AND ( $4::text = '' OR ca.contact_id IN (SELECT x.contact_id FROM app.contact_addresses x WHERE x.user_id = $1 AND x.address = $4::citext) )`
+	if f.InGroup != nil {
+		// A ULID prints as 26 letters and digits, so it needs no bind.
+		cond += ` AND c.id IN (SELECT g.contact_id FROM (` + groupMembers + `) g WHERE g.group_id = '` + f.InGroup.String() + `')`
+	}
+	if f.HasPhoto != nil {
+		// As shownPhotos has it, without the order.
+		const own = `SELECT 1 FROM app.contact_photos p WHERE p.user_id = c.user_id AND p.contact_id = c.id AND NOT p.lost`
+		cond += ` AND ` + boolLit(*f.HasPhoto) + ` = (EXISTS (` + own + ` AND p.ct IS NOT NULL) OR NOT EXISTS (` + own + `) AND (
+			EXISTS (SELECT 1 FROM app.contact_photos p JOIN app.contacts m ON m.user_id = p.user_id AND m.id = p.contact_id
+			         WHERE p.user_id = c.user_id AND m.merged_into = c.id AND p.ct IS NOT NULL AND NOT p.lost)
+			OR EXISTS (SELECT 1 FROM app.contact_photos p JOIN app.address_book_cards k ON k.user_id = p.user_id AND k.id = p.card_id
+			            WHERE p.user_id = c.user_id AND k.contact_id = c.id AND p.ct IS NOT NULL)))`
+	}
+	cond += ` AND ( $4::text = '' OR c.id IN (SELECT x.contact_id FROM app.contact_addresses x WHERE x.user_id = $1 AND x.address = $4::citext) )`
 	exact := NormalizeAddress(f.Address)
 
 	dir := "DESC"
@@ -148,22 +170,22 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 	var order string
 	switch page.Sort {
 	case ContactSortDefault:
-		order = `max(ca.seen_count) DESC, max(ca.last_seen_at) DESC, c.id`
+		order = `max(ca.seen_count) DESC NULLS LAST, max(ca.last_seen_at) DESC NULLS LAST, c.id`
 	case ContactSortName:
-		order = `lower(COALESCE(NULLIF(c.user_display_name, ''), NULLIF(c.display_name, ''), min(ca.address)::text)) ` + dir + `, c.id ` + dir
+		order = `lower(COALESCE(NULLIF(c.user_display_name, ''), NULLIF(c.display_name, ''), min(ca.address)::text)) ` + dir + ` NULLS LAST, c.id ` + dir
 	case ContactSortLastMailAt:
 		order = `(SELECT max(y.last_seen_at) FROM app.contact_addresses y
-		           WHERE y.user_id = c.user_id AND y.contact_id = c.id) ` + dir + `, c.id ` + dir
+		           WHERE y.user_id = c.user_id AND y.contact_id = c.id AND y.seen_count > 0) ` + dir + ` NULLS LAST, c.id ` + dir
 	default:
 		return nil, 0, 0, ErrContactSortInvalid
 	}
 
 	var total int
 	if err := tx.tx.QueryRow(ctx, `
-		SELECT count(DISTINCT ca.contact_id)
-		  FROM app.contact_addresses ca
-		  JOIN app.contacts c ON c.user_id = ca.user_id AND c.id = ca.contact_id
-		 WHERE ca.user_id = $1 AND `+textCond+cond,
+		SELECT count(DISTINCT c.id)
+		  FROM app.contacts c
+		  LEFT JOIN app.contact_addresses ca ON ca.user_id = c.user_id AND ca.contact_id = c.id
+		 WHERE c.user_id = $1 AND `+textCond+cond,
 		tx.userID.String(), text, pattern, exact).Scan(&total); err != nil {
 		return nil, 0, 0, fmt.Errorf("store: count contacts for query: %w", err)
 	}
@@ -192,9 +214,9 @@ func (tx *UserTx) QueryContactsPage(ctx context.Context, f ContactQueryFilter, p
 
 	rows, err := tx.tx.Query(ctx, `
 		SELECT c.id
-		  FROM app.contact_addresses ca
-		  JOIN app.contacts c ON c.user_id = ca.user_id AND c.id = ca.contact_id
-		 WHERE ca.user_id = $1 AND `+textCond+cond+`
+		  FROM app.contacts c
+		  LEFT JOIN app.contact_addresses ca ON ca.user_id = c.user_id AND ca.contact_id = c.id
+		 WHERE c.user_id = $1 AND `+textCond+cond+`
 		 GROUP BY c.id
 		 ORDER BY `+order+`
 		 LIMIT $5 OFFSET $6`,

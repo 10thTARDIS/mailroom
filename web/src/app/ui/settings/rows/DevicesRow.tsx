@@ -26,6 +26,7 @@ import { t, tCount } from "../../../i18n";
 import type { StateFact } from "../SettingsRow";
 import type { DevicesApi } from "../devices/api";
 import { lastActiveText, sortDevices } from "../devices/model";
+import { appOnDeviceWords, browserWords, platformWords } from "../devices/words";
 
 export type DevicesReading =
   | { kind: "unavailable" }
@@ -70,9 +71,32 @@ export function devicesFacts(reading: DevicesReading): StateFact[] {
 /** How a device is named in a button and a toast: an app as "Name on Device". */
 function deviceLabel(d: SignedInDevice): string {
   if (d.kind === "app" && d.clientName) {
-    return d.deviceName ? t("devices.appLabel", { app: d.clientName, device: d.deviceName }) : d.clientName;
+    if (d.deviceUnnamed) return appOnDeviceWords(d.clientName, null);
+    return d.deviceName ? appOnDeviceWords(d.clientName, d.deviceName) : d.clientName;
   }
-  return d.description;
+  return browserLabel(d);
+}
+
+/** A browser in the reader's language, or the server's English from one before v2.2. */
+function browserLabel(d: SignedInDevice): string {
+  return d.kind === "app" || d.browser === undefined ? d.description : browserWords(d.browser, d.system);
+}
+
+/** The line under an app: "On Kitchen iPad (iOS) (name given by the app)". */
+function AppDeviceLine({ d }: { d: SignedInDevice }): JSX.Element {
+  const device = d.deviceUnnamed ? t("devices.unnamed") : (d.deviceName ?? "");
+  const platform = platformWords(d.platform);
+  return (
+    <p className="own-key-facts">
+      {platform ? t("devices.appOn", { device, platform }) : t("devices.appOnNoPlatform", { device })}
+      {d.deviceUnnamed ? null : (
+        <>
+          {" "}
+          <span className="field-hint">{t("devices.nameGivenByApp")}</span>
+        </>
+      )}
+    </p>
+  );
 }
 
 export function DevicesBody({
@@ -126,7 +150,7 @@ export function DevicesBody({
         {devices.map((d) => (
           <li key={d.id} className="own-key device-item">
             <p className="own-key-heading">
-              {d.kind === "app" ? (d.clientName ?? d.description) : d.description}
+              {d.kind === "app" ? (d.clientName ?? d.description) : browserLabel(d)}
               {d.kind === "app" ? (
                 <>
                   {" "}
@@ -153,12 +177,7 @@ export function DevicesBody({
             </p>
             {d.kind === "app" ? (
               <>
-                <p className="own-key-facts">
-                  {d.platform
-                    ? t("devices.appOn", { device: d.deviceName ?? "", platform: d.platform })
-                    : t("devices.appOnNoPlatform", { device: d.deviceName ?? "" })}{" "}
-                  <span className="field-hint">{t("devices.nameGivenByApp")}</span>
-                </p>
+                <AppDeviceLine d={d} />
                 {d.clientHost ? (
                   <p className="own-key-facts field-hint">{t("devices.publishedBy", { host: d.clientHost })}</p>
                 ) : null}

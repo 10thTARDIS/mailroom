@@ -60,6 +60,9 @@ type Options struct {
 	// merged into a populated directory would produce an archive nobody could
 	// describe: part this user's, part whatever was already there.
 	OutDir string
+	// OpenPhoto opens a contact's sealed photo. An export of contacts that have one
+	// fails without it, rather than leaving them out unsaid.
+	OpenPhoto func(id ulid.ULID, ct []byte) ([]byte, error)
 }
 
 // Result is what an export did.

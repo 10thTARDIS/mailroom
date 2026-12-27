@@ -215,4 +215,6 @@ jobs:
 
       - name: Prove the drill can fail, then restore a real backup and prove it is alive
         if: steps.relevance.outputs.relevant == 'true'
-        run: sh scripts/restore-drill.sh --self-test
+        run: |
+          sh scripts/docker-pull-retry.sh scripts/restore-drill.sh
+          sh scripts/restore-drill.sh --self-test

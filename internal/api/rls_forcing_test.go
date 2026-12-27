@@ -128,6 +128,32 @@ var crossUserProbedMethods = map[string]bool{
 	"Account/oauthStart":      true,
 	"Account/oauthDisconnect": true,
 
+	// #339: the servers another user signs in to, and with which name.
+	"AddressBookAccount/get":       true,
+	"AddressBookAccount/changes":   true,
+	"AddressBookAccount/set":       true,
+	"AddressBook/get":              true,
+	"AddressBook/changes":          true,
+	"AddressBook/set":              true,
+	"AddressBook/preview":          true,
+	"AddressBook/questions":        true,
+	"AddressBook/answer":           true,
+	"AddressBook/addContact":       true,
+	"AddressBook/addGroup":         true,
+	"ContactGroup/get":             true,
+	"ContactGroup/query":           true,
+	"ContactGroup/changes":         true,
+	"ContactGroup/set":             true,
+	"AddressBook/deleteCard":       true,
+	"AddressBook/detachCard":       true,
+	"AddressBook/missingAddresses": true,
+	"AddressBook/addAddresses":     true,
+	"AddressBook/deletedCards":     true,
+	"AddressBook/putBackCard":      true,
+	"AddressBook/lostEdits":        true,
+	"AddressBook/applyLostEdit":    true,
+	"AddressBook/dismissLostEdit":  true,
+
 	"Identity/get":     true,
 	"Identity/changes": true,
 	"Identity/set":     true,
@@ -194,7 +220,11 @@ var crossUserProbedMethods = map[string]bool{
 	"ApiKey/set":       true,
 	"ApiKey/getEvents": true,
 	// The merged Activity list (ADR-053): every source it reads, for another user.
-	"Activity/list":     true,
+	"Activity/list": true,
+	// One-click unsubscribe (ADR-070): another user's message, and what they
+	// unsubscribed from.
+	"Unsubscribe/check": true,
+	"Unsubscribe/send":  true,
 	"OAuthClient/get":   true,
 	"OAuthClient/set":   true,
 	"OAuthFamily/set":   true,
@@ -228,6 +258,8 @@ var crossUserProbedMethods = map[string]bool{
 	// of B (not even that the area exists) and must write nothing against it.
 	"Area/ruleSuggestion":        true,
 	"Area/dismissRuleSuggestion": true,
+	"Area/previewMemberMove":     true,
+	"Area/moveMemberMail":        true,
 	// Learned placement's status: counts and sender list are the caller's own.
 	"LearnedPlacement/getStatus": true,
 	// Search inside attachments' progress (ADR-058 §9): counts of the caller's own.

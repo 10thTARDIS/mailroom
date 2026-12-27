@@ -35,6 +35,10 @@ const (
 	ActivitySourcePurge      = "purge"
 	ActivitySourceSession    = "session"
 	ActivitySourceBulk       = "bulk"
+	// ActivitySourceAddressBook: edits of a contact that did not reach its card.
+	ActivitySourceAddressBook = "address_book"
+	// ActivitySourceUnsubscribe: one-click unsubscribe requests (ADR-070).
+	ActivitySourceUnsubscribe = "unsubscribe"
 
 	ActivityKindAITool     = "ai_tool"
 	ActivityKindAIKey      = "ai_key"
@@ -48,15 +52,24 @@ const (
 	// learned sorting. Shown in the bulk-actions group: it is the user's own
 	// change to how their mail is sorted. The entry's KeyName is the sender, read
 	// through app.learned_sender_events (never from the audit row, which survives
-	// a hard delete), or "a sender" when that row is gone.
+	// a hard delete), or empty when that row is gone.
 	ActivityKindLearnedSender = "learned_sender"
 	// ActivityKindAppDevice: a first-party app device (ADR-061 section 5)
 	// signed in, signed out, had a refresh token reused or a code replayed, or
 	// was refused by the identity provider. Read from the Device audit rows.
 	// outcome is the audit action, key_name the app's name and reason the
-	// device's name (both the app's own words, cleaned when stored), method
+	// device's name (both the app's own words, cleaned when stored; the device's
+	// is empty, or LegacyUnnamedDevice, when the app gave none), method
 	// the platform; the session row may be gone, and then both are null.
 	ActivityKindAppDevice = "app_device"
+	// ActivityKindLostEdit: an edit of a contact that did not reach its address
+	// book card (contact_lost.go). reason is why, key_name the address book's
+	// name. What was edited is not here.
+	ActivityKindLostEdit = "lost_edit"
+	// ActivityKindUnsubscribe: a one-click unsubscribe request, read from
+	// app.unsubscribe_requests. outcome is its outcome, key_name the sender,
+	// method the host it went to.
+	ActivityKindUnsubscribe = "unsubscribe"
 
 	// The audit_log vocabulary of a rule bulk apply (ADR-053, gap 1).
 	RuleApplyObjectType = "Rule"
@@ -67,7 +80,8 @@ const (
 // ActivitySources is the closed list a filter may name, in display order.
 var ActivitySources = []string{
 	ActivitySourceAITool, ActivitySourceDecryption, ActivitySourcePurge,
-	ActivitySourceSession, ActivitySourceBulk,
+	ActivitySourceSession, ActivitySourceBulk, ActivitySourceUnsubscribe,
+	ActivitySourceAddressBook,
 }
 
 // Activity page bounds: Limit is 1..ActivityMaxLimit.
@@ -107,6 +121,18 @@ var kindSource = map[string]string{
 	ActivityKindPlacement: ActivitySourceBulk, ActivityKindRuleApply: ActivitySourceBulk,
 	ActivityKindLearnedSender: ActivitySourceBulk,
 	ActivityKindAppDevice:     ActivitySourceSession,
+	ActivityKindLostEdit:      ActivitySourceAddressBook,
+	ActivityKindUnsubscribe:   ActivitySourceUnsubscribe,
+}
+
+// ActivityKinds is every kind the store can return, sorted.
+func ActivityKinds() []string {
+	kinds := make([]string, 0, len(kindSource))
+	for k := range kindSource {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+	return kinds
 }
 
 // ActivitySourceOf is the filter group of a kind ("" for an unknown kind).
@@ -364,7 +390,7 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		// scope, key_name the sender. The audit row's object_id is the EVENT id,
 		// not an address.
 		return `(SELECT a.created_at AS at, 'learned_sender' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
-			COALESCE(e.address, 'a sender')::text AS key_name, a.detail->>'scope' AS method, NULL::text AS reason,
+			e.address::text AS key_name, a.detail->>'scope' AS method, NULL::text AS reason,
 			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
 			NULL::text AS object_type, NULL::text AS object_id, false AS object_exists
 		   FROM app.audit_log a
@@ -373,6 +399,26 @@ func (b *actBuilder) activityBranch(kind string, f ActivityFilter, n string) str
 		    AND a.action IN ('` + LearnedSenderForget + `', '` + LearnedSenderTrust + `', '` + LearnedSenderUntrust + `')` +
 			b.timeCond(f, kind, "a.created_at", "a.id", true) + `
 		  ORDER BY a.created_at DESC, a.id DESC LIMIT ` + n + `)`
+	case ActivityKindLostEdit:
+		return `(SELECT i.applied_at AS at, 'lost_edit' AS kind, i.id::text AS id, NULL::text AS outcome,
+			b.name::text AS key_name, NULL::text AS method, i.dead_reason::text AS reason,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			'Contact'::text AS object_type, i.contact_id::text AS object_id, (i.contact_id IS NOT NULL) AS object_exists
+		   FROM app.contact_intents i
+		   JOIN app.address_books b ON b.user_id = $1 AND b.id = i.book_id
+		  WHERE i.user_id = $1 AND i.state = 'dead'` +
+			b.timeCond(f, kind, "i.applied_at", "i.id", false) + `
+		  ORDER BY i.applied_at DESC, i.id DESC LIMIT ` + n + `)`
+	case ActivityKindUnsubscribe:
+		return `(SELECT q.created_at AS at, 'unsubscribe' AS kind, q.id::text AS id, q.outcome::text AS outcome,
+			q.sender::text AS key_name, q.host::text AS method, NULL::text AS reason,
+			NULL::text AS purpose, NULL::text AS fingerprint, NULL::text AS user_agent, NULL::int AS cnt,
+			'Email'::text AS object_type, q.message_id::text AS object_id,
+			EXISTS (SELECT 1 FROM app.messages m WHERE m.user_id = $1 AND m.id = q.message_id) AS object_exists
+		   FROM app.unsubscribe_requests q
+		  WHERE q.user_id = $1` +
+			b.timeCond(f, kind, "q.created_at", "q.id", false) + `
+		  ORDER BY q.created_at DESC, q.id DESC LIMIT ` + n + `)`
 	case ActivityKindRuleApply:
 		return `(SELECT a.created_at AS at, 'rule_apply' AS kind, lpad(a.id::text, 20, '0') AS id, a.action::text AS outcome,
 			r.name::text AS key_name, NULL::text AS method, NULL::text AS reason,
@@ -516,8 +562,9 @@ func (tx *UserTx) activityCovers(ctx context.Context, kinds []string) (map[strin
 		ActivityKindDecryption: `SELECT min(decrypted_at) FROM app.pgp_decrypt_audit WHERE user_id = $1`,
 		ActivityKindPurge: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = 'Email' AND a.action = '` + PurgeAction + `'`,
-		ActivityKindSignIn:  `SELECT min(created_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser'`,
-		ActivityKindSignOut: `SELECT min(revoked_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser' AND revoked_at IS NOT NULL AND revoked_reason <> 'replaced'`,
+		ActivityKindUnsubscribe: `SELECT min(created_at) FROM app.unsubscribe_requests WHERE user_id = $1`,
+		ActivityKindSignIn:      `SELECT min(created_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser'`,
+		ActivityKindSignOut:     `SELECT min(revoked_at) FROM app.sessions WHERE user_id = $1 AND kind = 'browser' AND revoked_at IS NOT NULL AND revoked_reason <> 'replaced'`,
 		ActivityKindPlacement: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + backfillObjectType + `'`,
 		ActivityKindRuleApply: `SELECT min(a.created_at) FROM app.audit_log a
@@ -526,6 +573,7 @@ func (tx *UserTx) activityCovers(ctx context.Context, kinds []string) (map[strin
 		   WHERE a.user_id = $1 AND a.object_type = '` + LearnedSenderObjectType + `'`,
 		ActivityKindAppDevice: `SELECT min(a.created_at) FROM app.audit_log a
 		   WHERE a.user_id = $1 AND a.object_type = '` + DeviceAuditObjectType + `'`,
+		ActivityKindLostEdit: `SELECT min(applied_at) FROM app.contact_intents WHERE user_id = $1 AND state = 'dead'`,
 	}
 	out := map[string]*time.Time{}
 	for _, k := range kinds {

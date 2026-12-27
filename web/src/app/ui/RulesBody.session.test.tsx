@@ -14,12 +14,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const listRules = vi.fn(async () => [] as never[]);
 let accountId: string | null = null;
+// One object for every render, as the app's own context gives: a new `actions` each time would
+// make the page ask again after every answer.
+const app = { actions: { listRules }, pushToast: vi.fn() };
 vi.mock("../state", () => ({
-  useApp: () => ({ actions: { listRules }, pushToast: vi.fn() }),
+  useApp: () => app,
   useMailState: () => ({ accountId, labels: {}, mailboxes: {}, areas: {}, rules: [] }),
 }));
 
 import { RulesBody } from "./RuleEditor";
+import { settle } from "../../testing/settle";
 
 let root: Root;
 let host: HTMLElement;
@@ -34,7 +38,6 @@ afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
 });
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 describe("RulesBody and the session", () => {
   it("asks for no rules until the account id has arrived, then asks once", async () => {

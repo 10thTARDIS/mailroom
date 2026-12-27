@@ -36,7 +36,7 @@
 import { useEffect, useState } from "react";
 import type { JSX } from "react";
 
-import { t, tCount } from "../i18n";
+import { formatLocale, t, tCount } from "../i18n";
 import type { MessageKey } from "../i18n";
 import type {
   AccountHealth,
@@ -48,6 +48,7 @@ import type {
 import { useAccounts } from "./useAccounts";
 import { SettingsLink } from "./settings/SettingsLink";
 import "./accountHealth.css";
+import { formatDate } from "../format";
 
 type Severity = "ok" | "warn" | "error";
 
@@ -63,7 +64,7 @@ function severityOf(h: AccountHealth): Severity {
 /** A localized "N units ago" for a non-negative age in seconds, via the platform
  * Intl formatter (a Web API, not a UI dependency). Clamps negatives to now. */
 function formatAgo(seconds: number): string {
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(formatLocale(), { numeric: "auto" });
   const abs = Math.max(0, Math.floor(seconds));
   const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ["day", 86400],
@@ -144,7 +145,7 @@ function DeliveryFailures({ h }: { h: AccountHealth }): JSX.Element {
 /** "10 weeks ago" for a stuck change: weeks, not months, because a change that
  * has been stuck for ten weeks should read as exactly that. */
 function formatStuckAgo(seconds: number): string {
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(formatLocale(), { numeric: "auto" });
   const abs = Math.max(0, Math.floor(seconds));
   const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ["week", 604800],
@@ -198,7 +199,7 @@ function StuckItem({
   const ago = Number.isNaN(when) ? "" : formatStuckAgo((Date.now() - when) / 1000);
   const date = Number.isNaN(when)
     ? ""
-    : new Date(when).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    : formatDate(new Date(when), { year: "numeric", month: "short", day: "numeric" });
   const what = opLabel(item.op);
   return (
     <li className="health-stuck-item">
@@ -368,7 +369,7 @@ function ImportFailureItem({
   const ago = Number.isNaN(when) ? "" : formatStuckAgo((Date.now() - when) / 1000);
   const date = Number.isNaN(when)
     ? ""
-    : new Date(when).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    : formatDate(new Date(when), { year: "numeric", month: "short", day: "numeric" });
   const retrying = item.state === "retrying";
   const what = retrying
     ? t("health.importFailures.itemRetrying", { mailbox: item.mailbox })

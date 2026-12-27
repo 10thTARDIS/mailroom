@@ -120,6 +120,7 @@ func notForKeys(why string) keyPolicy { return keyPolicy{notForKeys: true, why: 
 func deviceOnlyMethod(why string) keyPolicy { return keyPolicy{deviceOnly: true, why: why} }
 
 const (
+	whyUnsubscribe   = "an unsubscribe tells the sender the address is in use, and is for a person to confirm"
 	whyKeyManagement = "key management is session-only: a key can never create, widen or approve keys"
 	whyPrivateKeys   = "operations with your private keys are session-only"
 	whyNotOpened     = "not available to API keys in this release"
@@ -201,6 +202,11 @@ var keyPolicies = map[string]keyPolicy{
 	// own detection or when the person signed in.
 	"Activity/list": sessionOnly("the activity list records what keys and other sessions did, and is for the person"),
 
+	// One-click unsubscribe (ADR-070): a request to a stranger's server, which
+	// tells them the address is in use, is sent for a person who confirmed it.
+	"Unsubscribe/check": sessionOnly(whyUnsubscribe),
+	"Unsubscribe/send":  sessionOnly(whyUnsubscribe),
+
 	// OAuth clients and token families (ADR-050): managing what may connect to
 	// the account is a person's, never a key's.
 	"OAuthClient/get": sessionOnly(whyKeyManagement),
@@ -243,6 +249,27 @@ var keyPolicies = map[string]keyPolicy{
 		"a person signs in at the provider"),
 	"Account/oauthDisconnect": sessionOnly(whyCredentials),
 
+	"AddressBookAccount/get":       sessionOnly(whyCredentials),
+	"AddressBookAccount/changes":   sessionOnly(whyCredentials),
+	"AddressBookAccount/set":       sessionOnly(whyCredentials),
+	"AddressBook/get":              sessionOnly(whyCredentials),
+	"AddressBook/changes":          sessionOnly(whyCredentials),
+	"AddressBook/set":              sessionOnly(whyCredentials),
+	"AddressBook/preview":          sessionOnly(whyCredentials),
+	"AddressBook/questions":        sessionOnly(whyCredentials),
+	"AddressBook/answer":           sessionOnly(whyCredentials),
+	"AddressBook/addContact":       sessionOnly(whyCredentials),
+	"AddressBook/addGroup":         sessionOnly(whyCredentials),
+	"AddressBook/deleteCard":       sessionOnly(whyCredentials),
+	"AddressBook/detachCard":       sessionOnly(whyCredentials),
+	"AddressBook/missingAddresses": sessionOnly(whyCredentials),
+	"AddressBook/addAddresses":     sessionOnly(whyCredentials),
+	"AddressBook/deletedCards":     sessionOnly(whyCredentials),
+	"AddressBook/putBackCard":      sessionOnly(whyCredentials),
+	"AddressBook/lostEdits":        sessionOnly(whyCredentials),
+	"AddressBook/applyLostEdit":    sessionOnly(whyCredentials),
+	"AddressBook/dismissLostEdit":  sessionOnly(whyCredentials),
+
 	"Email/replyToInvite": sessionOnly(whySendsOutside),
 	// A read receipt is a tracking signal sent only because a person pressed Send.
 	"MDN/send":                sessionOnly(whySendsOutside),
@@ -272,6 +299,10 @@ var keyPolicies = map[string]keyPolicy{
 	"Thread/set":                 notForKeys(whyNotOpened),
 	"Contact/merge":              notForKeys(whyNotOpened),
 	"Contact/separate":           notForKeys(whyNotOpened),
+	"ContactGroup/get":           notForKeys(whyNotOpened),
+	"ContactGroup/query":         notForKeys(whyNotOpened),
+	"ContactGroup/changes":       notForKeys(whyNotOpened),
+	"ContactGroup/set":           notForKeys(whyNotOpened),
 	"SenderStats/get":            notForKeys(whyNotOpened),
 	"SenderStats/emailIds":       notForKeys(whyNotOpened),
 	"FollowUp/get":               notForKeys(whyNotOpened),
@@ -303,6 +334,8 @@ var keyPolicies = map[string]keyPolicy{
 	"Area/getDesk":               notForKeys(whyNotOpened),
 	"Area/ruleSuggestion":        notForKeys(whyNotOpened),
 	"Area/dismissRuleSuggestion": notForKeys(whyNotOpened),
+	"Area/previewMemberMove":     notForKeys(whyNotOpened),
+	"Area/moveMemberMail":        notForKeys(whyNotOpened),
 	"LearnedPlacement/getStatus": notForKeys(whyNotOpened),
 	"AttachmentSearch/getStatus": notForKeys(whyNotOpened),
 	"LearnedSender/get":          notForKeys(whyNotOpened),

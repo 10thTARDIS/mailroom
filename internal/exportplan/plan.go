@@ -123,6 +123,8 @@ var plan = map[string]Entry{
 	"contacts": {Exported, "contacts.json", ""},
 	"contact_addresses": {Exported, "contacts.json (nested under their contact)",
 		""},
+	"contact_details": {Exported, "contacts.json (nested under their contact)",
+		""},
 	"contact_keys": {Exported, "contacts.json (public keys only)", ""},
 	// Encryption pins (#47, migration 00068): which key was last encrypted to for
 	// an address. Re-derivable trust state on this instance, not the user's data.
@@ -169,6 +171,8 @@ var plan = map[string]Entry{
 	"areas": {Exported, "areas.json", ""},
 	"area_feeds": {Exported, "areas.json (nested feeds under their area)",
 		"part of the Area object above; same file, same reasoning"},
+	"area_members": {Exported, "areas.json (nested members under their bundle)",
+		"part of the Area object above; the user's own choice of which senders and lists a bundle holds"},
 	"desk_preferences":   {Exported, "desk_preferences.json", ""},
 	"client_preferences": {Exported, "client_preferences.json", ""},
 	// Out of office (#50, migration 00065): the user's own reply text and
@@ -292,6 +296,11 @@ var plan = map[string]Entry{
 	"learned_sender_events": {Dropped, "",
 		"the sender addresses behind Activity entries for Forget and trust; the Activity record itself is not exported"},
 
+	// One-click unsubscribe requests (migration 00121). DROPPED, like the other
+	// Activity records: what the user asked for here, not their mail.
+	"unsubscribe_requests": {Dropped, "",
+		"the record of one-click unsubscribe requests behind Activity; the Activity record itself is not exported"},
+
 	// Stored-area readiness (ADR-049, migration 00086). DROPPED: whether THIS
 	// instance's stored area column is complete for the user; an import writes
 	// messages through the triggers and the flag is earned by `area-index`.
@@ -402,6 +411,26 @@ var plan = map[string]Entry{
 		"holds the user's IMAP/SMTP credentials (encrypted at rest). An export is a file " +
 			"that leaves the machine; provider passwords must not be in it. The account's " +
 			"non-secret shape is re-entered when the user reconnects"},
+	"address_book_accounts": {Withheld, "",
+		"holds the user's address book password (encrypted at rest), like a mail account's; " +
+			"the user signs in again on the importing side"},
+	"address_books": {Dropped, "",
+		"which collections this instance syncs and how far it got; signing in finds them again"},
+	"address_book_cards": {Dropped, "",
+		"copies of entries whose original is in the user's own address book; the contacts and " +
+			"details made from them are in contacts.json"},
+	"contact_groups": {Exported, "contacts.json (each contact's groups)",
+		"a group with nobody in it is not carried"},
+	"contact_group_members": {Exported, "contacts.json (each contact's groups)", ""},
+	"contact_group_places": {Dropped, "",
+		"which address book cards keep a group; syncing the address book finds them again"},
+	"contact_group_uids": {Dropped, "",
+		"what a group's card in an address book lists; syncing the address book reads it again"},
+	"contact_photos": {Exported, "contacts.json (each contact's photo)",
+		"the one a contact shows"},
+	"contact_intents": {Dropped, "",
+		"edits on their way to this instance's address books; the contact in contacts.json " +
+			"already shows them"},
 	"api_keys": {Withheld, "",
 		"hashed API credentials for this instance; useless elsewhere and not to be circulated"},
 	"api_key_events": {Withheld, "",

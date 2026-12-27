@@ -15,6 +15,7 @@ import type { Root } from "react-dom/client";
 import type { UserKey } from "@mailroom/client-core/jmap";
 import { RevokeKeyDialog } from "./RevokeKeyDialog";
 import { USER_KEY_BOUND } from "../../../../../../packages/client-core/src/keyFixtures.testdata";
+import { settle } from "../../../../testing/settle";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -22,7 +23,6 @@ const onRevoke = vi.fn(async (..._a: unknown[]) => ({ ok: true as const }));
 const onClose = vi.fn();
 // The settings page behind the dialog: a React ancestor with its own keydown.
 const pageKeyDown = vi.fn();
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const KEY: UserKey = USER_KEY_BOUND;
 const TAIL = KEY.fingerprint.slice(-8);
 

@@ -28,16 +28,22 @@ import type { JSX } from "react";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
-import { loadReceiptPolicy, saveReceiptPolicy } from "../prefs";
+import { receiptPolicyOf } from "../receiptPolicy";
 import type { ReceiptPolicy } from "../prefs";
 
 /** The incoming read-receipt setting: Never (default) or Ask each time. There is
  * no "always"; a receipt is a tracking signal like a remote image. */
 function ReadReceiptSetting(): JSX.Element {
-  const [policy, setPolicy] = useState<ReceiptPolicy>(() => loadReceiptPolicy());
+  const { actions } = useApp();
+  const policy = receiptPolicyOf(useMailState().deskPreferences);
+  const [busy, setBusy] = useState(false);
+  // Written from the server's answer, not optimistically: the radio shows what the
+  // server holds, so it can never claim a choice that did not save.
   const pick = (p: ReceiptPolicy): void => {
-    saveReceiptPolicy(p);
-    setPolicy(p);
+    setBusy(true);
+    void actions
+      .updateDeskPreferences({ readReceiptPolicy: p }, t("settings.receipts.failed"))
+      .finally(() => setBusy(false));
   };
   return (
     <fieldset className="menu-group">
@@ -50,6 +56,7 @@ function ReadReceiptSetting(): JSX.Element {
             name="read-receipts"
             value={v}
             checked={policy === v}
+            disabled={busy}
             onChange={() => pick(v)}
           />
           {t(`settings.receipts.${v}` as MessageKey)}
@@ -77,40 +84,43 @@ export function RemoteAllowsBody(): JSX.Element {
   return (
     <>
       <ReadReceiptSetting />
-      {/* The list has its own heading inside the row: the row is "Reading and
-          safety", and the remembered senders are one of the things it holds. */}
-      <h4 className="sheet-section">{t("remoteAllows.title")}</h4>
-      <p className="field-hint">{t("remoteAllows.explain")}</p>
+      {/* The panel's second group, beside the first when there is room (the panel
+          is laid out in blocks). It has its own heading: the remembered senders
+          are one of the two things "Reading and safety" holds. */}
+      <section className="setting-block" aria-labelledby="remote-allows-h">
+        <h4 className="sheet-section" id="remote-allows-h">{t("remoteAllows.title")}</h4>
+        <p className="field-hint">{t("remoteAllows.explain")}</p>
 
-      {list.length === 0 ? (
-        // The empty state is a GOOD state here, and says so: nothing remembered
-        // means every message still asks, which is the safe default rather than a
-        // feature that has not been set up.
-        <p className="field-hint">{t("remoteAllows.empty")}</p>
-      ) : (
-        <ul className="remote-allow-list">
-          {list.map((a) => (
-            <li key={a.id} className="remote-allow">
-              <span className="remote-allow-value">
-                {a.kind === "domain" ? t("remoteAllows.anyoneAt", { domain: a.value }) : a.value}
-              </span>
-              {/* The breadth of a domain grant is restated here, not only at the
-                  point of granting: this list is where someone comes back weeks
-                  later, having forgotten which kind they picked. */}
-              {a.kind === "domain" ? (
-                <span className="remote-allow-kind">{t("remoteAllows.broad")}</span>
-              ) : null}
-              <button
-                type="button"
-                className="button-quiet"
-                onClick={() => void actions.revokeRemoteContent(a.id)}
-              >
-                {t("remoteAllows.revoke")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+        {list.length === 0 ? (
+          // The empty state is a GOOD state here, and says so: nothing remembered
+          // means every message still asks, which is the safe default rather than a
+          // feature that has not been set up.
+          <p className="field-hint">{t("remoteAllows.empty")}</p>
+        ) : (
+          <ul className="remote-allow-list">
+            {list.map((a) => (
+              <li key={a.id} className="remote-allow">
+                <span className="remote-allow-value">
+                  {a.kind === "domain" ? t("remoteAllows.anyoneAt", { domain: a.value }) : a.value}
+                </span>
+                {/* The breadth of a domain grant is restated here, not only at the
+                    point of granting: this list is where someone comes back weeks
+                    later, having forgotten which kind they picked. */}
+                {a.kind === "domain" ? (
+                  <span className="remote-allow-kind">{t("remoteAllows.broad")}</span>
+                ) : null}
+                <button
+                  type="button"
+                  className="button-quiet"
+                  onClick={() => void actions.revokeRemoteContent(a.id)}
+                >
+                  {t("remoteAllows.revoke")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }

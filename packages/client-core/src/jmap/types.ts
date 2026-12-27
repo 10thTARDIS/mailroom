@@ -57,11 +57,27 @@ export const CAP_RULES = "urn:mailroom:rules";
 export const CAP_REMOTE_CONTENT = "urn:mailroom:remotecontent";
 /** Saved signatures and templates (#56): ComposeSnippet/get|changes|set. */
 export const CAP_COMPOSE_SNIPPETS = "urn:mailroom:composesnippets";
-/** Unsubscribe detection (#58): the read-only `unsubscribe` property on Email. Declared
+/** Unsubscribe (#58): the read-only `unsubscribe` property on Email, and one-click
+ * unsubscribe (Unsubscribe/check and /send, from revision 2). Declared
  * because RFC 8620 §3.3 requires it, not because it withholds anything — the `using`
  * gate is per-method. What makes the value safe is that the server refused every scheme
  * it could not vouch for before sending it. */
 export const CAP_UNSUBSCRIBE = "urn:mailroom:unsubscribe";
+/**
+ * The S/MIME form of a message (`smime`, urn:mailroom:pgp revision 2, #431).
+ *
+ * - `signed`: multipart/signed with a pkcs7 signature; the body is readable and
+ *   `signaturePartId` names the signature part (smime.p7s).
+ * - `encrypted`: application/pkcs7-mime, enveloped-data or unlabeled.
+ * - `opaqueSigned`: application/pkcs7-mime, signed-data.
+ *
+ * There is no verified state, signer or trust field, on purpose.
+ */
+export interface SmimeInfo {
+  form: "signed" | "encrypted" | "opaqueSigned";
+  signaturePartId?: string | null;
+}
+
 /**
  * What a PGP signature on a message means (`pgpSignature`, #47, #626 section E,
  * ADR-039) - on the message itself, or inside its decrypted entity.
@@ -256,8 +272,13 @@ export const CAP_DEVICES = "urn:mailroom:devices";
  * be empty. `isCurrent` is the session making the request. */
 export interface SignedInDevice {
   id: Id;
-  /** Parsed from the user agent: "Firefox on Linux". */
+  /** In English: "Firefox on Linux", or "App on Device". Compose it from the facts
+   * below instead when the server sends them. */
   description: string;
+  /** The browser and system named by the user agent. Null for an app and for an
+   * unknown browser; absent from a server before v2.2. */
+  browser?: string | null;
+  system?: string | null;
   createdAt: string;
   lastSeenAt: string;
   lastAddr: string;
@@ -272,7 +293,10 @@ export interface SignedInDevice {
   clientHost?: string;
   /** The device name the app gave: shown as given by the app, never as fact. */
   deviceName?: string;
-  /** The device's kind, as a label ("iOS", "Android", ...). */
+  /** True when the app gave no device name (`deviceName` is then English words for
+   * older apps). Absent otherwise, and from a server before v2.2. */
+  deviceUnnamed?: boolean;
+  /** The platform code: "ios", "android", "macos", "windows", "linux" or "other". */
   platform?: string;
 }
 
@@ -285,7 +309,7 @@ export interface SignedInDevice {
 export const CAP_ACTIVITY = "urn:mailroom:activity";
 
 /** The filter groups of the Activity list, in display order. */
-export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk";
+export type ActivitySource = "ai_tool" | "decryption" | "purge" | "session" | "bulk" | "unsubscribe" | "address_book";
 
 /** The branch an entry came from (finer than its source). */
 export type ActivityKind =
@@ -298,7 +322,9 @@ export type ActivityKind =
   | "placement"
   | "rule_apply"
   | "learned_sender"
-  | "app_device";
+  | "app_device"
+  | "unsubscribe"
+  | "lost_edit";
 
 /** One entry. Fields a kind does not have are null. Never message content. */
 export interface ActivityEntry {
@@ -315,8 +341,21 @@ export interface ActivityEntry {
   reason: string | null;
   purpose: "body" | "attachment" | null;
   fingerprint: string | null;
-  /** "Firefox on Linux" for a session; the raw user agent is never sent. */
+  /** In English: "Firefox on Linux" for a session, "App on Device" for an app; the
+   * raw user agent is never sent. Compose it from the facts below instead when the
+   * server sends them. */
   device: string | null;
+  /** What `device` is, or null when the entry has none. Absent, like the four
+   * properties after it, from a server before v2.2. */
+  deviceKind?: "browser" | "app" | null;
+  /** The browser and system named by the user agent, null when unknown. */
+  browser?: string | null;
+  system?: string | null;
+  /** The device name an app gave, null when it gave none (`keyName` is the app). */
+  deviceName?: string | null;
+  /** True when a learned_sender entry's sender is no longer on record (`keyName`
+   * is then English words for older apps). */
+  senderMissing?: boolean;
   count: number | null;
   /** What the entry concerns; `exists` is false once it is gone. */
   object: { type: string; id: Id; exists: boolean } | null;
@@ -754,6 +793,23 @@ export interface Account {
    * a server before #59; absent reads as "cannot say". */
   notifyPush?: boolean;
   /**
+   * Junk feedback through learning folders (#414, `urn:mailroom:accounts`
+   * revision 2): the folders a Mark as junk and a Not junk also COPY the message
+   * into, for a provider that learns only from such folders. Each is a folder of
+   * this account, or null. Optional for a server before revision 2; absent reads
+   * as "not set". The option is on only when both are set.
+   */
+  learnAsJunkMailboxId?: Id | null;
+  learnAsNotJunkMailboxId?: Id | null;
+  /** Read-only: both learning folders are set. */
+  junkFeedbackEnabled?: boolean;
+  /**
+   * Read-only: the lower-case folder names this provider's documentation gives
+   * for its learning folders. A client may offer an existing folder of that name
+   * as the starting choice; nothing is ever created.
+   */
+  learnFolderSuggestions?: { asJunk: string[]; asNotJunk: string[] };
+  /**
    * How the account signs in (#52, internal/api/account.go accountAuthProps),
    * all four READ-ONLY. Optional for a server before v1.96; absent reads as "a
    * password account", which is all an older server had.
@@ -801,6 +857,154 @@ export interface SetError {
   type: string;
   description?: string;
   properties?: string[];
+  /** On `alreadyExists`: the object that is in the way, when there is one. */
+  existingId?: Id;
+  /** On `validationFailed` from AddressBookAccount/set: why the sign-in failed. */
+  reason?: string;
+  /** With the reason `host`: the other host the person has to agree to. */
+  host?: string;
+}
+
+/** An address book server the person signs in to (contacts revision 2, 2.3).
+ * The password is write-only and never comes back. */
+export interface AddressBookAccount {
+  id: Id;
+  name: string;
+  serverUrl: string;
+  username: string;
+  allowedHosts: string[];
+  /** `new`, `ok`, `needsPassword`, `needsHost` or `error`. */
+  state: string;
+  /** For `needsHost`, the host to agree to; otherwise words for people. */
+  stateDetail: string;
+  checkedAt: string | null;
+}
+
+/** One address book on such a server. */
+export interface AddressBook {
+  id: Id;
+  addressBookAccountId: Id;
+  /** May be empty. */
+  name: string;
+  url: string;
+  syncEnabled: boolean;
+  isReadOnly: boolean;
+  /** `idle`, `ok`, `paused` or `error`. */
+  state: string;
+  stateDetail: string;
+  /** While `paused`: how many cards disappeared at once. Otherwise 0. */
+  missingCards: number;
+  lastSyncedAt: string | null;
+}
+
+/** What importing an address book would do, in cards unless it says otherwise. */
+export interface AddressBookReport {
+  cards: number;
+  newContacts: number;
+  newWithoutAddress: number;
+  linked: number;
+  askSeveral: number;
+  askSecond: number;
+  groups: number;
+  unreadable: number;
+  alreadyHere: number;
+  notFetched: number;
+  /** Contacts that become saved. */
+  saved: number;
+  keepsName: number;
+  readOnly: number;
+  ownAddresses: number;
+  badAddresses: number;
+  leftOut: number;
+}
+
+/** `AddressBook/preview`: ask again while it is `running`. */
+export interface AddressBookPreview {
+  status: "running" | "done" | "failed";
+  /** Why it failed. */
+  reason: string | null;
+  report: AddressBookReport | null;
+}
+
+/** A card that could belong to more than one person, with those contacts. */
+export interface AddressBookQuestion {
+  cardId: Id;
+  /** May be empty. */
+  name: string;
+  addresses: string[];
+  contacts: Contact[];
+  /** The one contact it may belong to has another card of this address book. */
+  hasOtherCard: boolean;
+}
+
+/** One side of an edited detail. */
+export interface LostDetail {
+  kind: ContactDetailKind | "email";
+  label: string;
+  value: string;
+}
+
+/** A contact group (`ContactGroup/get`). Two never have the same name. */
+export interface ContactGroup {
+  id: Id;
+  name: string;
+  memberIds: Record<Id, true>;
+  /** Those of them that no address book has in it. */
+  onlyInMailroom: Id[];
+  /** Where it is kept; empty for one that is in Mailroom only. */
+  addressBooks: {
+    addressBookId: Id;
+    form: "card" | "category";
+    /** How many in it there are nobody Mailroom has. */
+    unknownMembers: number;
+    isReadOnly: boolean;
+    isPending: boolean;
+  }[];
+}
+
+/** An edit of a contact that did not reach its address book card. */
+export interface LostEdit {
+  id: Id;
+  /** "add": the contact did not get into the address book at all. "delete": it
+   * is still there. "putBack": a deleted card is not back. */
+  op: "update" | "add" | "delete" | "putBack";
+  addressBookId: Id;
+  /** Null when the contact is gone. */
+  contactId: Id | null;
+  /** "changedThere", "deletedThere", "refused", "readOnly", "cantHold",
+   * "trouble", or one that is newer than this client. */
+  reason: string;
+  at: string;
+  name: { was: string; now: string } | null;
+  /** Without `was` it was added, without `now` removed. */
+  details: { was: LostDetail | null; now: LostDetail | null }[];
+  /** For an edit about a contact group. Its name is "" when it is gone. `adds`
+   * and `removes`: how many people or groups, on that card. */
+  group?: { name: string; adds: number; removes: number } | null;
+  /** "chosen" or "removed" when it is about the photo. */
+  photo?: string | null;
+  canApply: boolean;
+}
+
+/** A card deleted from an address book, kept for 30 days. */
+export interface DeletedCard {
+  cardId: Id;
+  addressBookId: Id;
+  /** May be empty, and the addresses too. */
+  name: string;
+  addresses: string[];
+  deletedAt: string;
+  canPutBack: boolean;
+  isOnItsWay: boolean;
+}
+
+/** What `AddressBookAccount/set` create takes. */
+export interface AddressBookSignIn {
+  serverUrl: string;
+  username: string;
+  password: string;
+  name?: string;
+  allowedHosts?: string[];
 }
 
 /** A JMAP method-level error (RFC 8620 §3.6.2; internal/api/errors.go). */
@@ -1188,6 +1392,9 @@ export interface ContactAddress {
   id?: Id;
   address: string;
   reachedMeAt: string | null;
+  /** It came with a contact merged into this one (#338). Absent from a server
+   * before contacts revision 2. */
+  isMerged?: boolean;
 }
 
 /** One OpenPGP key held for a correspondent (`urn:mailroom:pgp`, #374).
@@ -1223,6 +1430,23 @@ export interface ContactKey {
  * to say. */
 export interface Contact {
   id: Id;
+  /** Phones, postal addresses and so on, in the user's order (#338). Set as a
+   * whole list. Absent from a server before revision 2 of
+   * `urn:mailroom:contacts`, which cannot store them. */
+  details?: ContactDetail[];
+  /** The contacts merged into this one that brought no address (#338), which
+   * `Contact/separate` names by id. `name` may be "". Absent from a server
+   * before contacts revision 2. */
+  mergedNoAddress?: { id: Id; name: string }[];
+  /** Its cards in address books, with `id` null for one on its way there.
+   * Absent from a server before contacts revision 2. */
+  cards?: { id: Id | null; addressBookId: Id; isReadOnly: boolean; isDeleting: boolean }[];
+  /** The photo the contact shows (#343), or null. `blobId` goes into the download
+   * URL. Absent from a server before contacts revision 2. */
+  photo?: { blobId: BlobId; source: string } | null;
+  /** It shows none, and an address book has the web address of one, which nobody
+   * opens. */
+  photoIsLink?: boolean;
   displayName: string;
   addresses: ContactAddress[];
   keys?: ContactKey[];
@@ -1261,6 +1485,40 @@ export interface Contact {
   lastMailAt?: string | null;
 }
 
+/** The kinds of contact detail (#338, ADR-066). */
+export type ContactDetailKind =
+  | "phone"
+  | "address"
+  | "url"
+  | "organization"
+  | "title"
+  | "birthday"
+  | "nickname"
+  | "note";
+
+/** One detail of a contact. */
+export interface ContactDetail {
+  id: Id;
+  kind: ContactDetailKind;
+  /** The user's label, such as "work"; "" when none. At most 60 characters. */
+  label: string;
+  /** What to show. A birthday is `YYYY-MM-DD`, or `--MM-DD` without the year;
+   * an address's value is made by the server from `address`. */
+  value: string;
+  /** The parts of a postal address; null for every other kind. */
+  address: PostalAddress | null;
+}
+
+export interface PostalAddress {
+  poBox: string;
+  extended: string;
+  street: string;
+  locality: string;
+  region: string;
+  postalCode: string;
+  country: string;
+}
+
 /** `Contact/merge` (#816, ADR-041 §4): `from` becomes a tombstone and is
  * reported destroyed; `id` is `into`. */
 export interface ContactMergeResult {
@@ -1269,6 +1527,8 @@ export interface ContactMergeResult {
   addressesMoved: number;
   keysMoved: number;
   keysCombined: number;
+  /** Absent from a server before contacts revision 2. */
+  detailsMoved?: number;
   oldState?: string;
   newState?: string;
 }
@@ -1279,7 +1539,12 @@ export interface ContactSeparateResult {
   id: Id;
   created: Id[];
   addressContacts: Record<Id, Id>;
+  /** Where each contact named by id went. Absent from a server before contacts
+   * revision 2. */
+  mergedContacts?: Record<Id, Id>;
   keysMoved?: number;
+  /** Absent from a server before contacts revision 2. */
+  detailsMoved?: number;
   /** #834: every address of each merge the separated addresses came in by
    * was taken back, so those merges were undone on `id`. False for a partial
    * separate (nothing on `id` changed back). Absent from an older server. */
@@ -1693,6 +1958,34 @@ export interface Unsubscribe {
   email: { to: string; subject: string; body: string } | null;
 }
 
+/** What came of a one-click unsubscribe request. `pending`: no answer is recorded. */
+export type UnsubscribeOutcome = "accepted" | "refused" | "unreachable" | "pending";
+
+export interface UnsubscribeRequest {
+  id: Id;
+  at: string;
+  outcome: UnsubscribeOutcome;
+}
+
+/** `Unsubscribe/check`: whether one-click can be offered (ADR-070). The address is
+ * never sent to the client, only its host. */
+export interface UnsubscribeCheck {
+  oneClick: boolean;
+  host: string | null;
+  /** The domain that vouches for the address, when it is not the sender's own. */
+  signer: string | null;
+  reason: string | null;
+  /** The newest request to the same sender and host within a day. */
+  lastRequest: UnsubscribeRequest | null;
+}
+
+/** `Unsubscribe/send`: `sent` is true when a request was made, whatever came of it. */
+export interface UnsubscribeSendResult {
+  sent: boolean;
+  reason: string | null;
+  request: UnsubscribeRequest | null;
+}
+
 export interface SuggestedLabel {
   labelId: Id;
   /**
@@ -1911,11 +2204,9 @@ export interface Email {
    * this sender, already parsed and validated server-side, or null when the
    * message offers no usable way.
    *
-   * SURFACING ONLY. Mailroom never sends the unsubscribe itself: the `url` is for
-   * the user's own browser to open, and `email` is sent through the ordinary
-   * compose path from the user's own identity. Nothing here is fetched by the
-   * server or by the app — see internal/api/unsubscribe.go for why that boundary
-   * exists and what it refuses.
+   * SURFACING ONLY. The `url` is for the user's own browser to open, and `email`
+   * is sent through the ordinary compose path from the user's own identity.
+   * One-click unsubscribe is asked for separately: see UnsubscribeCheck.
    *
    * Body-only: absent from the list-view property set. */
   unsubscribe?: Unsubscribe | null;
@@ -1948,6 +2239,10 @@ export interface Email {
    * core/senderWarnings.ts — away from the JSX, under test, for the same reason
    * senderAuthNotice does. Body-only: absent from the list-view property set. */
   senderWarnings?: SenderWarningRaw[] | null;
+  /** urn:mailroom:senderauth revision 2 (#343): the From domain was vouched for as
+   * the message arrived. False is not a warning; it is only no reason to show
+   * something that vouches for the sender. Missing from an older server. */
+  fromVerified?: boolean;
   /** urn:mailroom:linkwarnings: the message's http(s) links with their findings,
    * `null` when the stored bytes could not be read. Only when asked for. */
   linkFindings?: LinkEntry[] | null;
@@ -1964,6 +2259,10 @@ export interface Email {
   /** urn:mailroom:pgp (#47, ADR-039): the verdict on a PGP/MIME signature - on the
    * message, or inside its decrypted entity - or null when unsigned. Body-only. */
   pgpSignature?: PgpSignature | null;
+  /** urn:mailroom:pgp revision 2 (#431): which S/MIME form the message shows, or
+   * null. The sender's label, never a verdict: Mailroom does not check S/MIME
+   * signatures or open S/MIME mail. Body-only. */
+  smime?: SmimeInfo | null;
   /** Mailroom extension (urn:mailroom:attachmentscan, #396/#412): the malware
    * scanner's verdict on every projected part of this message, or `null` for a
    * message with no projected parts (never a signal that everything is clean —
@@ -2011,7 +2310,7 @@ export interface Email {
   area?: Id | null;
   /** Mailroom extension (urn:mailroom:desk, #714): who put this message in its
    * area — the `applied_by` of the resolved area's OWN label ("user", "rule",
-   * "desk", "setup", "learned", ...), or null when it is in no area or is there
+   * "desk", "setup", "learned", "bundle", ...), or null when it is in no area or is there
    * without its own label. OPT-IN and body-only, like `area`.
    *
    * It exists because an area's own label is LOCAL-ONLY (ADR-031) and so has
@@ -2094,6 +2393,13 @@ export const EMAIL_LIST_PROPERTIES = [
   "preview",
   "hasAttachment",
   "from",
+  // urn:mailroom:rules (#155): the List-Id value. A LIST property since bundles
+  // (ADR-065): a bundle's rows are grouped by list key, else by From, exactly as
+  // membership is keyed, and a client cannot group a section by a value it does
+  // not have. A short plain string, so it costs a row almost nothing.
+  "listId",
+  // urn:mailroom:senderauth revision 2: stored on the row, for the photo beside it.
+  "fromVerified",
   "messageId",
   "inReplyTo",
   "references",
@@ -2172,9 +2478,6 @@ export const EMAIL_BODY_PROPERTIES = [
   // ONE open message, and carrying an attribution array for every row scrolled
   // past would pay for an answer nobody asked for.
   "labelProvenance",
-  // Same extension: what "create a rule from this mailing list" keys on. Only
-  // needed for the message someone is actually looking at.
-  "listId",
   // urn:mailroom:unsubscribe (#58): body-only for the same reason. "How do I get
   // off this list?" is asked of the message in front of you, and most real mail
   // carries the header — putting a URL on every row scrolled past would ship a
@@ -2190,6 +2493,8 @@ export const EMAIL_BODY_PROPERTIES = [
   "encrypted",
   "decrypted",
   "pgpSignature",
+  // urn:mailroom:pgp revision 2 (#431): the S/MIME form, from the stored bytes.
+  "smime",
   // urn:mailroom:attachmentscan (#396/#412): opt-in, same body-only reasoning —
   // the reading pane is the only surface that shows it, so asking for it on
   // every row scrolled past would cost a batched quarantine-state read nobody
@@ -2327,6 +2632,56 @@ export interface Area {
    * the desk and its mail still resolves here — only the navigation entry goes
    * away — so nothing may treat this as "the area does not exist". */
   hiddenFromRail: boolean;
+  /** How the area is shown: `"list"` (the default) or `"bundle"` (one row per
+   * member sender or list). Placement, counts and the resolved area are the
+   * same either way. A client that does not know `"bundle"` should show it as
+   * an ordinary area. Absent from a server older than 2.2, which means `"list"`;
+   * the three bundle fields are optional for that reason. */
+  presentation?: AreaPresentation;
+  /** A bundle's own notification setting (default false). Stored for every
+   * area, but only a bundle uses it. */
+  notify?: boolean;
+  /** The senders and lists a bundle holds, by kind then key. Always present,
+   * empty unless `presentation` is `"bundle"`. A key belongs to at most one
+   * bundle. */
+  members?: AreaMember[];
+}
+
+/** `Area.presentation` (ADR-065). */
+export type AreaPresentation = "list" | "bundle";
+
+/** One member of a bundle: `key` is the normalized list key (`kind: "list"`) or
+ * a lower-cased From address (`kind: "address"`). */
+export interface AreaMember {
+  kind: "list" | "address";
+  key: string;
+}
+
+/** `Area/previewMemberMove` (ADR-065): what adding a sender or list to a bundle
+ * would do to mail already in the mailbox. Read-only. */
+export interface AreaMemberMovePreview {
+  accountId: AccountId;
+  areaId: Id;
+  member: AreaMember;
+  /** Every message the key matches. */
+  total: number;
+  /** How many the plan looked at: at most 1000, newest first. */
+  considered: number;
+  /** True when `total` is larger than `considered`, so the counts below are a
+   * lower bound. */
+  capped: boolean;
+  /** Messages that would move into the bundle. */
+  move: number;
+  alreadyThere: number;
+  contestedByUser: number;
+  contestedByRule: number;
+  contestedOther: number;
+}
+
+/** `Area/moveMemberMail`: the plan as it stood, plus what changed. */
+export interface AreaMemberMoveResult extends AreaMemberMovePreview {
+  moved: number;
+  alreadyDone: number;
 }
 
 /** One row of `Area/getSummary` (#375/#442): how much mail an area holds, split
@@ -2449,6 +2804,19 @@ export interface DeskPreferences {
    * a server before this setting does not send it; absent reads as on (the
    * default), which is also what the server would have said. */
   archiveMarksRead?: boolean;
+  /** THE INCOMING READ-RECEIPT SETTING (#417): "never" (default) or "ask". The
+   * server only stores it. Optional because a server before this setting does
+   * not send it; absent reads as "never", the safe direction. */
+  readReceiptPolicy?: "never" | "ask";
+  /** THE USER'S LANGUAGE (#298): a canonical BCP 47 tag, or "pseudo" (the
+   * development language), or null to follow the browser. The web app reads it as
+   * the user's setting when it picks its language, and the server uses it for the
+   * pages and emails it writes itself. Optional because a server before this
+   * setting does not send it; absent reads as null. */
+  language?: string | null;
+  /** THE USER'S KEYBOARD SHORTCUTS (#368). Written whole. Optional because a server
+   * before this setting does not send it; absent reads as the defaults. */
+  shortcuts?: ShortcutPrefs;
   /** QUIET HOURS (#59), per login and server-enforced: while in force only VIP
    * pushes go through (and only with `allowVip`). Optional for a server before
    * #59 — absent means the setting does not exist there. */
@@ -2494,6 +2862,15 @@ export interface FollowUpResult {
   settings: FollowUpSettings;
   truncated: string[];
   unreadable: number;
+}
+
+/** What the user changed about the keyboard. `keys` maps a command
+ * (`"mail.archive"`) to one character, or to null for no key; a command that is
+ * absent has its default. `singleKey: false` turns off every single-character
+ * shortcut (WCAG 2.1.4). */
+export interface ShortcutPrefs {
+  singleKey: boolean;
+  keys: Record<string, string | null>;
 }
 
 /** The quiet-hours setting (internal/api/desk_preferences.go quietHoursObject).
@@ -2552,6 +2929,9 @@ export interface ClientPreferences {
    * in whatever room the subject leaves) or `multiLine` (sender and time,
    * subject, snippet). Server-exact, like textSize. */
   rowLayout: "oneLine" | "multiLine";
+  /** Whether the message list shows the photos of contacts (#343). Absent from a
+   * server before desk revision 8, which keeps no such choice. */
+  rowPhotos?: boolean;
 }
 
 // ---- day-one setup (urn:mailroom:desk, #446) -------------------------------
@@ -3008,7 +3388,7 @@ export interface RuleAreaFiling {
 /** One automatically applied area label an area-filing apply removed. */
 export interface RemovedAreaLabel {
   labelId: Id;
-  appliedBy: "desk" | "setup";
+  appliedBy: "desk" | "setup" | "bundle";
 }
 
 /** What Rule/tighten reports (#170). */
@@ -3228,7 +3608,7 @@ export interface RuleInduceResult {
 export interface LabelProvenance {
   /** The label's keyword atom, as it appears in Email.keywords. */
   keyword: string;
-  appliedBy: "user" | "rule" | "ml" | "agent" | "desk" | "setup" | "learned";
+  appliedBy: "user" | "rule" | "ml" | "agent" | "desk" | "setup" | "learned" | "bundle";
   /** The rule that did it, or null — including when a rule DID it but has since
    * been deleted (the attribution is dropped, the label is not). */
   rule: { id: Id; name: string } | null;

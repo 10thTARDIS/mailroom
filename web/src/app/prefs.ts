@@ -7,6 +7,8 @@
 // No transparency anywhere in the palettes (spec §12): every surface is a solid
 // color, so text never sits on a blend of two layers.
 
+import { setRowPhotos } from "./rowPhotos";
+
 export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "cozy" | "compact";
 
@@ -31,6 +33,7 @@ const THEME_KEY = "mailroom.theme";
 const DENSITY_KEY = "mailroom.density";
 const TEXT_SIZE_KEY = "mailroom.textSize";
 const ROW_LAYOUT_KEY = "mailroom.rowLayout";
+const ROW_PHOTOS_KEY = "mailroom.rowPhotos";
 const PANE_LAYOUT_KEY = "mailroom.paneLayout";
 const PANE_SPLIT_KEY = "mailroom.paneSplit";
 /** The last layout the reading pane was BESIDE the list in (#375 increment 5).
@@ -280,6 +283,24 @@ export function applyRowLayout(layout: RowLayout): void {
   }
 }
 
+/** Contact photos in the message list (#343). Off until it is turned on. */
+export function loadRowPhotos(): boolean {
+  try {
+    return localStorage.getItem(ROW_PHOTOS_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function applyRowPhotos(on: boolean): void {
+  try {
+    localStorage.setItem(ROW_PHOTOS_KEY, on ? "on" : "off");
+  } catch {
+    /* see applyTextSize */
+  }
+  setRowPhotos(on);
+}
+
 export function loadPaneLayout(): PaneLayout {
   const v = localStorage.getItem(PANE_LAYOUT_KEY);
   return v === "vertical" || v === "horizontal" || v === "off" ? v : "vertical";
@@ -369,25 +390,28 @@ export function saveViewsOpen(open: boolean): void {
 /** What to do when an incoming message asks for a read receipt. There is NO
  *  "always": a receipt is a tracking signal, like a remote image, so Mailroom
  *  never sends one by itself. "never" (the default) shows nothing and sends
- *  nothing; "ask" shows a prompt with Send / Don't send, and only Send sends. */
+ *  nothing; "ask" shows a prompt with Send / Don't send, and only Send sends.
+ *  The choice is synced (DeskPreferences.readReceiptPolicy); see receiptPolicy.ts. */
 export type ReceiptPolicy = "never" | "ask";
 
-const RECEIPT_POLICY_KEY = "mailroom.readReceipts";
+const LEGACY_RECEIPT_POLICY_KEY = "mailroom.readReceipts";
 
-/** Anything but a stored "ask" is "never", including a failed read: the
- *  failure direction is the safe one. */
-export function loadReceiptPolicy(): ReceiptPolicy {
+/** The choice an older version stored in THIS browser, or null. Read only by the
+ *  one-time migration to the server (receiptPolicy.ts); nothing else uses it.
+ *  A failed read is null: the migration then does nothing. */
+export function readLegacyReceiptChoice(): string | null {
   try {
-    return localStorage.getItem(RECEIPT_POLICY_KEY) === "ask" ? "ask" : "never";
+    return localStorage.getItem(LEGACY_RECEIPT_POLICY_KEY);
   } catch {
-    return "never";
+    return null;
   }
 }
 
-export function saveReceiptPolicy(policy: ReceiptPolicy): void {
+/** Forget the browser-local choice, once the server holds the setting. */
+export function clearLegacyReceiptChoice(): void {
   try {
-    localStorage.setItem(RECEIPT_POLICY_KEY, policy);
+    localStorage.removeItem(LEGACY_RECEIPT_POLICY_KEY);
   } catch {
-    /* storage disabled: the setting stays at its safe default */
+    /* storage disabled: nothing to forget */
   }
 }

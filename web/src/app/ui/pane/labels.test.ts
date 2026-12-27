@@ -169,6 +169,10 @@ describe("area provenance (#714)", () => {
     expect(t(areaProvenanceKey("learned"))).toBe("Learned sorting");
   });
 
+  it('says "in a bundle you made" for a bundle placement, not "by type"', () => {
+    expect(t(areaProvenanceKey("bundle"))).toBe("in a bundle you made");
+  });
+
   it("keeps every other producer's words, and a default for one it does not know", () => {
     expect(t(areaProvenanceKey("user"))).toBe("you placed it");
     expect(t(areaProvenanceKey("rule"))).toBe("by rule");

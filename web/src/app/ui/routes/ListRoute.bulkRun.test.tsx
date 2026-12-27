@@ -72,6 +72,7 @@ vi.mock("../CommandPalette", () => ({ CommandPalette: () => null }));
 
 import { navigate } from "../../routing";
 import { ListRoute } from "./ListRoute";
+import { settle as drawn } from "../../../testing/settle";
 
 function email(i: number): Email {
   return {
@@ -112,12 +113,11 @@ function seed(): void {
   });
 }
 
-const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 async function click(el: Element): Promise<void> {
   flushSync(() => {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   });
-  await tick();
+  await drawn();
 }
 const byText = (sel: string, text: string): HTMLElement => {
   const found = [...document.querySelectorAll<HTMLElement>(sel)].find((n) => n.textContent?.trim() === text);
@@ -143,7 +143,7 @@ describe("a truncated select-all-matching carries on (#769)", () => {
     document.body.replaceChildren(app);
     root = createRoot(app);
     flushSync(() => root.render(<ListRoute />));
-    await tick();
+    await drawn();
     await click(document.querySelector('input[aria-label="Select all"], .list-toolbar input[type=checkbox]') as Element);
     await click(document.querySelector(".select-all-banner button") as Element);
   });

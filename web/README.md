@@ -33,7 +33,7 @@ web/                 # an npm workspace member; the lockfile is at the repositor
 │       ├── state.tsx    # the React binding (useSyncExternalStore over the core store);
 │       │                # `view` is DERIVED from the route
 │       ├── prefs.ts     # theme (system/light/dark) + density
-│       ├── i18n.ts      # t() + the `en` catalog — no hardcoded user-facing strings
+│       ├── i18n.ts      # t(), locale negotiation, plurals (catalogs: locales/) — no hardcoded user-facing strings
 │       ├── styles.css   # the design system (solid surfaces, no transparencies)
 │       ├── desk.css     # the desk
 │       ├── settings.css # the settings page — one searchable page, twelve rows

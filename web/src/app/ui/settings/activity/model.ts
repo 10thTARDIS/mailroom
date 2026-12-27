@@ -8,9 +8,10 @@ import type { ActivityEntry, ActivityPage, ActivitySource } from "@mailroom/clie
 import type { Route } from "../../../../core/routes";
 import { keyDateLong } from "@mailroom/client-core/mail";
 import { t, tCount } from "../../../i18n";
+import { appOnDeviceWords, browserWords } from "../devices/words";
 
-/** The five filter groups, in display order. */
-export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk"];
+/** The filter groups, in display order. */
+export const ACTIVITY_SOURCES: readonly ActivitySource[] = ["ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe", "address_book"];
 
 export function sourceLabel(s: ActivitySource): string {
   return t(`activity.source.${s}`);
@@ -43,6 +44,15 @@ const NAME = "{name}";
 
 function withName(key: Parameters<typeof t>[0], params: Record<string, string | number> = {}): string {
   return t(key, { name: NAME, ...params });
+}
+
+/** The device an entry names, in the reader's language. A server before v2.2 sends
+ * only `device`, in English, and that is shown as it is. */
+function deviceWords(e: ActivityEntry): string {
+  if (e.deviceKind === "browser") return browserWords(e.browser ?? null, e.system);
+  // No app name: the device's record is gone.
+  if (e.deviceKind === "app") return e.keyName ? appOnDeviceWords(e.keyName, e.deviceName ?? null) : t("activity.appDevice.unknown");
+  return e.device ?? t(e.kind === "app_device" ? "activity.appDevice.unknown" : "activity.session.unknownDevice");
 }
 
 /** The sentence for one entry. Unknown outcomes fall back to a plain sentence
@@ -98,9 +108,9 @@ export function entryWords(e: ActivityEntry): EntryWords {
     case "purge":
       return { template: t("activity.purge"), name: null, tone: "plain" };
     case "sign_in":
-      return { template: withName("activity.session.in"), name: e.device ?? t("activity.session.unknownDevice"), tone: "plain" };
+      return { template: withName("activity.session.in"), name: deviceWords(e), tone: "plain" };
     case "sign_out": {
-      const name = e.device ?? t("activity.session.unknownDevice");
+      const name = deviceWords(e);
       switch (e.outcome) {
         case "signed_out_elsewhere":
           return { template: withName("activity.session.outElsewhere"), name, tone: "plain" };
@@ -113,9 +123,8 @@ export function entryWords(e: ActivityEntry): EntryWords {
       }
     }
     case "app_device": {
-      // A first-party app (ADR-061 section 5): device is "App on Device", in the
-      // app's own words; outcome is the event.
-      const name = e.device ?? t("activity.appDevice.unknown");
+      // A first-party app (ADR-061 section 5); outcome is the event.
+      const name = deviceWords(e);
       switch (e.outcome) {
         case "device.sign_in":
           return { template: withName("activity.appDevice.signIn"), name, tone: "plain" };
@@ -139,7 +148,7 @@ export function entryWords(e: ActivityEntry): EntryWords {
       return { template: tCount(undo ? "activity.placement.undo" : "activity.placement.move", n), name: null, tone: "plain" };
     }
     case "learned_sender": {
-      const name = e.keyName !== null && e.keyName !== "" ? e.keyName : t("activity.learnedSender.unnamed");
+      const name = !e.senderMissing && e.keyName ? e.keyName : t("activity.learnedSender.unnamed");
       switch (e.outcome) {
         case "learned_sender.trust":
           return { template: withName("activity.learnedSender.trust"), name, tone: "plain" };
@@ -153,11 +162,28 @@ export function entryWords(e: ActivityEntry): EntryWords {
           };
       }
     }
+    case "unsubscribe": {
+      // keyName is the sender and method the host the request went to.
+      const name = e.keyName || t("activity.unsubscribe.unnamed");
+      const host = e.method ?? "";
+      switch (e.outcome) {
+        case "accepted":
+          return { template: withName("activity.unsubscribe.accepted", { host }), name, tone: "plain" };
+        case "refused":
+          return { template: withName("activity.unsubscribe.refused", { host }), name, tone: "warn" };
+        case "unreachable":
+          return { template: withName("activity.unsubscribe.unreachable", { host }), name, tone: "warn" };
+        default:
+          return { template: withName("activity.unsubscribe.pending", { host }), name, tone: "warn" };
+      }
+    }
     case "rule_apply": {
       const n = e.count ?? 0;
       const undo = e.outcome === "rule.apply_undo";
       return { template: tCount(undo ? "activity.rule.undo" : "activity.rule.apply", n, { name: NAME }), name: key, tone: "plain" };
     }
+    case "lost_edit":
+      return { template: withName("activity.lostEdit"), name: e.keyName || t("addressBooks.unnamed"), tone: "warn" };
     default:
       return { template: t("activity.unknown"), name: null, tone: "plain" };
   }
@@ -172,6 +198,7 @@ export function entryLink(e: ActivityEntry): { route: Route; label: string } | n
   if (o.type === "Email") return { route: { page: "all", m: o.id }, label: t("activity.link.message") };
   if (o.type === "ApiKey") return { route: { page: "settings", section: "api-keys", apiKeyId: o.id }, label: t("activity.link.key") };
   if (o.type === "Rule") return { route: { page: "settings", section: "rules" }, label: t("activity.link.rule") };
+  if (o.type === "Contact") return { route: { page: "contacts", id: o.id }, label: t("activity.link.contact") };
   return null;
 }
 

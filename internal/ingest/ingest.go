@@ -163,6 +163,13 @@ type Result struct {
 	// set on a dedup hit or on bulk archive import.
 	Blocked bool
 
+	// BundleQuiet is set on a NEW message that bundle membership placed in a
+	// bundle whose Notify setting is off and whose sender is not a VIP (ADR-065
+	// section 4). Like Muted it keeps the message out of the new-mail push; a VIP
+	// or a bundle that notifies leaves it false. Live path only; never set on a
+	// dedup hit or on bulk archive import.
+	BundleQuiet bool
+
 	// LeftAlone is set only by IngestArchive: the archived bytes deduplicated
 	// onto a message that IMAP SYNC ALREADY OWNS (it has live provenance), so the
 	// archive copy adds nothing and the message was not touched at all. See
@@ -393,7 +400,7 @@ func (in *Ingestor) Ingest(ctx context.Context, userID ulid.ULID, dek []byte, de
 		// the same reasons: new messages only (so a replay is idempotent) and
 		// strictly best-effort. The MDN stays ordinary mail either way.
 		trustTime := prov.InternalDate
-		in.maybeRecordMDN(ctx, tx, res.MessageID, proj, parsed, dkimOutcome.row, trustTime)
+		in.maybeRecordMDN(ctx, tx, res.MessageID, proj, parsed, dkimOutcome.row, trustTime, prov)
 		in.maybeQueueImagePrefetch(ctx, tx, &res, proj, parsed, prov)
 		return nil
 	})
@@ -478,12 +485,13 @@ func (in *Ingestor) maybeRecordDSN(ctx context.Context, tx *store.UserTx, dsnMes
 // store.RecordMDN runs under a SAVEPOINT, so a malformed or hostile MDN degrades
 // to an ordinary message and never disturbs the ingest of the message carrying
 // it. Nothing is recorded unless the MDN names a message we sent and an address
-// it went to (store.RecordMDN).
+// it went to (store.RecordMDN). A VERIFIED receipt is also filed out of the
+// Inbox there; an unverified claim stays where it arrived.
 //
 // WHAT THE RECEIPT PROVES is decided in store.RecordMDN from Authenticated and
 // the From address: the report's Final-Recipient is the sender's claim.
 func (in *Ingestor) maybeRecordMDN(ctx context.Context, tx *store.UserTx, mdnMessageID ulid.ULID, proj projection,
-	parsed *mime.Message, local *store.LocalDKIM, trustTime time.Time) {
+	parsed *mime.Message, local *store.LocalDKIM, trustTime time.Time, prov Provenance) {
 	if parsed == nil {
 		return
 	}
@@ -496,6 +504,8 @@ func (in *Ingestor) maybeRecordMDN(ctx context.Context, tx *store.UserTx, mdnMes
 		FinalRecipient:    report.FinalRecipient,
 		OriginalRecipient: report.OriginalRecipient,
 		Disposition:       report.Type,
+		AccountID:         prov.AccountID,
+		ArrivingMailboxID: prov.MailboxID,
 		ActionMode:        report.ActionMode,
 		SendingMode:       report.SendingMode,
 		// The From is authenticated by the verdicts already stored for this
@@ -887,6 +897,7 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 		ListUnsubscribe: proj.ListUnsubscribe,
 		RecipientCount:  len(proj.Participants),
 		AuthFail:        proj.AuthFail,
+		FromVerified:    in.fromVerified(proj, parsed, localDKIM, prov, localMailbox != nil),
 
 		// #156: the rest of kind.Facts (migration 00027), same reasoning.
 		ListUnsubscribePost: proj.ListUnsubscribePost,
@@ -971,7 +982,22 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	// sender reached the user at. The store applies the me-exclusion and appends
 	// a Contact change_log row only when client-visible state actually moves
 	// (never on a pure re-sighting — see store.UpsertContactsFromMessage).
+	inSent, err := tx.MailboxIsSent(ctx, prov.MailboxID)
+	if err != nil {
+		return err
+	}
+	if localMailbox != nil {
+		if inSent, err = tx.MailboxIsSent(ctx, *localMailbox); err != nil {
+			return err
+		}
+	}
+	if prov.Gmail != nil {
+		// Gmail puts it on what the account sent, wherever the copy was read.
+		inSent = inSent || slices.Contains(prov.Gmail.Labels, `\Sent`)
+	}
 	if err := tx.UpsertContactsFromMessage(ctx, store.ContactSourceMessage{
+		Sent: !flags.Draft && SentByUser(parsed, inSent, localMailbox != nil,
+			in.fromVerified(proj, parsed, localDKIM, prov, localMailbox != nil)),
 		FromName:         proj.FromName,
 		FromAddress:      proj.FromAddress,
 		Recipients:       proj.Participants,
@@ -1060,6 +1086,18 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 		// fail-soft. Additive by construction — it can apply a label or queue a
 		// question, and it has no vocabulary for moving or archiving anything.
 		in.classifyMessage(ctx, tx, userID, msgID, proj, parsed, addressed)
+		// BUNDLE MEMBERSHIP (ADR-065 section 3). After mute, scoring and
+		// categorization, BEFORE learned placement: membership is an explicit
+		// choice and learned placement is inferred, so an inferred placement
+		// never overrides it. Block already decided above (this block does not
+		// run for a blocked sender) and a rule's area label is already on the
+		// message, which the store checks: a rule's label wins. Written as the
+		// bundle area's own label, through the same store write learned placement
+		// uses, so the message resolves to the bundle by label and learned
+		// placement below sees a label-decided area and leaves it alone. Live
+		// path only; STRICTLY FAIL-SOFT; NEVER a provider move (no writeback).
+		// res.BundleQuiet keeps the message out of the new-mail push.
+		res.BundleQuiet = in.applyBundleMembershipAtIngest(ctx, tx, msgID)
 		// LEARNED PLACEMENT (#714, ADR-032). AFTER applyRules, so a rule's area
 		// label is already on the message and learned placement leaves it
 		// alone (it never acts over a label-decided area). BEFORE the desk's
@@ -1355,6 +1393,26 @@ func (in *Ingestor) applyAreaLabelAtIngest(ctx context.Context, tx *store.UserTx
 		slog.WarnContext(ctx, "ingest: applying the area's own label failed",
 			"message_id", msgID.String(), "err", err)
 	}
+}
+
+// applyBundleMembershipAtIngest wraps store.UserTx.BundleMembershipForNewMessage
+// in the fail-soft log-and-swallow shape of its neighbours: an error is logged
+// (the store ran it under a savepoint, so the ingest transaction is untouched)
+// and the message ingests normally. It reports whether the message went into a
+// bundle that must not push (the bundle's notify is off and the sender is no
+// VIP); an error reports false, so a failure never silences mail.
+func (in *Ingestor) applyBundleMembershipAtIngest(ctx context.Context, tx *store.UserTx, msgID ulid.ULID) bool {
+	p, err := tx.BundleMembershipForNewMessage(ctx, msgID)
+	if err != nil {
+		slog.WarnContext(ctx, "ingest: bundle membership failed; the message is placed as usual",
+			"message_id", msgID.String(), "err", err)
+		return false
+	}
+	if p.Placed() {
+		slog.DebugContext(ctx, "ingest: bundle membership filed the message",
+			"message_id", msgID.String(), "area_id", p.AreaID.String(), "notify", p.Notify, "vip", p.VIP)
+	}
+	return p.Quiet()
 }
 
 // applyLearnedPlacementAtIngest wraps store.UserTx.LearnedPlacementForNewMessage
@@ -1983,6 +2041,47 @@ func (in *Ingestor) recordAutocryptKey(ctx context.Context, tx *store.UserTx, pr
 			"from", proj.FromAddress, "fingerprint", key.Fingerprint,
 			"uid_covers_address", key.CoversAddress(proj.FromAddress))
 	}
+}
+
+// SentByUser reports whether there is evidence that the user wrote a message that
+// says it is from them. A forger writes that line, but not one of these:
+//
+//   - the message is in Sent (inSent);
+//   - their domain was vouched for (FromVerified);
+//   - it was never delivered: whatever delivers a message adds a Received line, and
+//     a program that files the user's own copy does not;
+//   - for an imported one, no server checked it. Gmail's exports of sent mail can
+//     have a Received line from when it was handed in.
+func SentByUser(parsed *mime.Message, inSent, archive, fromVerified bool) bool {
+	if inSent || fromVerified {
+		return true
+	}
+	if parsed == nil {
+		return false
+	}
+	return parsed.Header.FieldCount("Received") == 0 ||
+		archive && parsed.Header.FieldCount("Authentication-Results") == 0
+}
+
+// fromVerified is what messages.from_verified records (#343). Nothing the sender can
+// write counts, and an archive's dates are not evidence.
+func (in *Ingestor) fromVerified(proj projection, parsed *mime.Message, local *store.LocalDKIM, prov Provenance, archive bool) bool {
+	at := prov.InternalDate
+	if archive {
+		at, local = time.Time{}, nil
+	}
+	return FromVerified(proj.FromAddress, parsed, in.trustedAuthservIDs, at, local)
+}
+
+// FromVerified reports whether the domain of a message's one From address was
+// vouched for: by a DMARC pass of a server the operator trusts, or by Mailroom's
+// own check of the signature. from is the stored address.
+func FromVerified(from string, parsed *mime.Message, trusted []string, received time.Time, local *store.LocalDKIM) bool {
+	if parsed == nil || from == "" {
+		return false
+	}
+	s := LearnedSender(from, parsed, trusted, received)
+	return !s.Ambiguous() && (s.Auth().DMARCPass || local.LocalDKIMPass() && local.DisplayBlocked == "")
 }
 
 // autocryptAuthenticated reports whether the message that carries an Autocrypt

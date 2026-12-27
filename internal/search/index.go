@@ -233,8 +233,8 @@ func NewIndexer(root string, open BackendFactory, src Source, content Content, o
 		return nil, fmt.Errorf("search: create index root %s: %w", root, err)
 	}
 	// MkdirAll honors umask and does nothing to an existing directory, so state
-	// the mode explicitly: the index holds the plaintext of every message,
-	// including mail that arrived encrypted (spec §7).
+	// the mode explicitly: the index holds the plaintext of mail (spec §7;
+	// not of mail that arrived encrypted, ADR-037).
 	if err := os.Chmod(root, dirMode); err != nil {
 		return nil, fmt.Errorf("search: secure index root %s: %w", root, err)
 	}

@@ -29,10 +29,10 @@ vi.mock("../state", () => ({ useApp: () => ({ client }) }));
 
 import { PreviewBody } from "./attachmentPreview";
 import { PREVIEW_TEXT_MAX_CHARS } from "./attachmentPreviewPolicy";
+import { settle } from "../../testing/settle";
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 function part(over: Partial<EmailBodyPart> = {}): EmailBodyPart {
   return {

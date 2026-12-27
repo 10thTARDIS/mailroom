@@ -16,15 +16,11 @@ vi.mock("../state", () => ({ useApp: () => ({ client }) }));
 import { OAUTH_RESULT_CODES } from "../../core/oauth";
 import { OAuthReturnBanner } from "./OAuthReturnBanner";
 import { resetOAuthReturn, takeOAuthReturn } from "./oauthReturn";
+import { settle } from "../../testing/settle";
 
 const ACCT = "01JB00000000000000000000A1";
 let root: Root;
 let host: HTMLDivElement;
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 3; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
-}
 
 function at(url: string): void {
   window.history.replaceState(null, "", url);

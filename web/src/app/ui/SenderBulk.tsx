@@ -19,6 +19,7 @@ import { bulkText, moveSenderMail, restStart, targetName } from "./senderBulk";
 import type { BulkTarget } from "./senderBulk";
 import { useApp, useMailState } from "../state";
 import { t } from "../i18n";
+import { formatNumber } from "../format";
 
 /** The cap one page of a sender's mail is read in — allMatchingIds' own. */
 export const BULK_CAP = 1000;
@@ -137,7 +138,7 @@ export function SenderBulkPanel({
   const s = bulk.state;
   if (!s) return null;
   const name = targetName(s.target, state.areas);
-  const fmt = (n: number): string => n.toLocaleString("en-US");
+  const fmt = (n: number): string => formatNumber(n);
   return (
     <section className="sender-bulk" aria-live="polite">
       {s.phase === "counting" || s.phase === "moving" ? (

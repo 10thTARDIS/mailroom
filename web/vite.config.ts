@@ -39,7 +39,8 @@ export default defineConfig({
   // compared two empty lists and PASSED, which is the exact shape of a check
   // that cannot fail. Nothing else in the suite imports a stylesheet, so this
   // costs the run nothing.
-  test: { css: true },
+  // reactWork lets the tests' settle() know when React has finished drawing.
+  test: { css: true, setupFiles: ["./src/testing/reactWork.ts"] },
   build: {
     outDir: "dist",
     emptyOutDir: true,
@@ -56,7 +57,7 @@ export default defineConfig({
     // The workspace's own packages and its lockfile are read the same way: the
     // client-core's source (symlinked into node_modules, resolved to its real
     // path) and the root lockfile that supplyChain/checkLock.test.ts checks.
-    fs: { allow: [".", "../docs", "../internal/oauthserver/testdata", "../cmd/mailroom", "../packages", "../package-lock.json"] },
+    fs: { allow: [".", "../docs", "../internal/oauthserver/testdata", "../internal/servertext", "../cmd/mailroom", "../packages", "../package-lock.json"] },
     proxy: {
       "/jmap": { target, changeOrigin: false },
       "/.well-known/jmap": { target, changeOrigin: false },

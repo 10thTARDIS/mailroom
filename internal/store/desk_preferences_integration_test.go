@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -280,5 +281,240 @@ func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
 	update(false)
 	if d := state() - before; d != 0 {
 		t.Errorf("a no-op appended %d change rows, want 0", d)
+	}
+}
+
+// ReadReceiptPolicy (#417, migration 00117): materializes "never", one change
+// row for a real change, none for a repeat, and the CHECK refuses other values
+// without poisoning the transaction.
+func TestDeskPreferencesReadReceiptPolicy(t *testing.T) {
+	h := newHarness(t)
+	s := h.appStore()
+	ctx := context.Background()
+	u := seedUser(t, h.super, "rcpt-"+NewULID().String())
+	userID := mustULID(t, u.ID)
+
+	state := func() int64 {
+		var n int64
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			var e error
+			n, e = tx.ChangeState(ctx, ObjectDeskPreferences)
+			return e
+		}); err != nil {
+			t.Fatalf("state: %v", err)
+		}
+		return n
+	}
+	get := func() string {
+		var v string
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			p, e := tx.GetDeskPreferences(ctx)
+			v = p.ReadReceiptPolicy
+			return e
+		}); err != nil {
+			t.Fatalf("get: %v", err)
+		}
+		return v
+	}
+	update := func(v string) error {
+		return s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{ReadReceiptPolicy: &v})
+		})
+	}
+	if got := get(); got != ReadReceiptNever {
+		t.Fatalf("ReadReceiptPolicy defaults %q, want never", got)
+	}
+	before := state()
+	if err := update(ReadReceiptAsk); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(); got != ReadReceiptAsk {
+		t.Errorf("ReadReceiptPolicy = %q after setting ask", got)
+	}
+	if d := state() - before; d != 1 {
+		t.Errorf("a real change appended %d change rows, want 1", d)
+	}
+	before = state()
+	if err := update(ReadReceiptAsk); err != nil {
+		t.Fatal(err)
+	}
+	if d := state() - before; d != 0 {
+		t.Errorf("a no-op appended %d change rows, want 0", d)
+	}
+	if err := update("always"); !errors.Is(err, ErrDeskPreferencesInvalid) {
+		t.Errorf("update(always) = %v, want ErrDeskPreferencesInvalid", err)
+	}
+	if got := get(); got != ReadReceiptAsk {
+		t.Errorf("a refused value changed the setting to %q", got)
+	}
+}
+
+// Language (#298, migration 00118): NULL by default, one change row for a real
+// change and none for a repeat, set back to NULL, DeskLanguage reads it without
+// creating the row, the CHECK refuses a malformed tag without poisoning the
+// transaction, and the pseudo-locale is allowed.
+func TestDeskPreferencesLanguage(t *testing.T) {
+	h := newHarness(t)
+	s := h.appStore()
+	ctx := context.Background()
+	u := seedUser(t, h.super, "lang-"+NewULID().String())
+	userID := mustULID(t, u.ID)
+
+	state := func() int64 {
+		var n int64
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			var e error
+			n, e = tx.ChangeState(ctx, ObjectDeskPreferences)
+			return e
+		}); err != nil {
+			t.Fatalf("state: %v", err)
+		}
+		return n
+	}
+	deskLanguage := func() string {
+		var v string
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			var e error
+			v, e = tx.DeskLanguage(ctx)
+			return e
+		}); err != nil {
+			t.Fatalf("DeskLanguage: %v", err)
+		}
+		return v
+	}
+	set := func(v *string) error {
+		return s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{SetLanguage: true, Language: v})
+		})
+	}
+	str := func(v string) *string { return &v }
+
+	// No preferences row yet: the read says "none" and creates nothing. seedUser
+	// writes a preferences row for every seeded user (the RLS suite needs rows
+	// to probe), so remove it first; otherwise the premise is false.
+	if _, err := h.super.Exec(ctx, `DELETE FROM app.desk_preferences WHERE user_id = $1`, userID.String()); err != nil {
+		t.Fatalf("remove the seeded preferences row: %v", err)
+	}
+	before := state()
+	if got := deskLanguage(); got != "" {
+		t.Fatalf("DeskLanguage with no row = %q, want empty", got)
+	}
+	if d := state() - before; d != 0 {
+		t.Errorf("reading the language appended %d change rows, want 0", d)
+	}
+	var created int
+	if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+		return tx.tx.QueryRow(ctx, `SELECT count(*) FROM app.desk_preferences WHERE user_id = $1`, userID.String()).Scan(&created)
+	}); err != nil || created != 0 {
+		t.Errorf("reading the language created %d rows (err %v), want none", created, err)
+	}
+
+	before = state()
+	if err := set(str("pt-BR")); err != nil {
+		t.Fatal(err)
+	}
+	if got := deskLanguage(); got != "pt-BR" {
+		t.Errorf("DeskLanguage = %q after setting pt-BR", got)
+	}
+	// Materializing the row and the change are in one transaction: at most the
+	// created row plus the update, never more.
+	if d := state() - before; d < 1 || d > 2 {
+		t.Errorf("setting the language appended %d change rows, want 1 (or 2 with the row's creation)", d)
+	}
+	before = state()
+	if err := set(str("pt-BR")); err != nil {
+		t.Fatal(err)
+	}
+	if d := state() - before; d != 0 {
+		t.Errorf("a repeat appended %d change rows, want 0", d)
+	}
+	before = state()
+	if err := set(nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := deskLanguage(); got != "" {
+		t.Errorf("DeskLanguage = %q after clearing, want empty", got)
+	}
+	if d := state() - before; d != 1 {
+		t.Errorf("clearing appended %d change rows, want 1", d)
+	}
+	if err := set(str("pseudo")); err != nil {
+		t.Errorf("the pseudo-locale was refused: %v", err)
+	}
+	for _, bad := range []string{"english", "PT-br", "pt_BR", "", "x", "de de", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"} {
+		if err := set(str(bad)); !errors.Is(err, ErrDeskPreferencesInvalid) {
+			t.Errorf("set(%q) = %v, want ErrDeskPreferencesInvalid", bad, err)
+		}
+	}
+	if got := deskLanguage(); got != "pseudo" {
+		t.Errorf("a refused value changed the setting to %q", got)
+	}
+}
+
+// Shortcuts (#368): the defaults, a round trip, one change row for a real change and
+// none for a repeat (jsonb ignores key order), and a shape the CHECK refuses without
+// costing the transaction.
+func TestDeskPreferencesShortcuts(t *testing.T) {
+	h := newHarness(t)
+	s := h.appStore()
+	ctx := context.Background()
+	userID := mustULID(t, seedUser(t, h.super, "keys-"+NewULID().String()).ID)
+
+	get := func() Shortcuts {
+		var p DeskPreferences
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) (err error) {
+			p, err = tx.GetDeskPreferences(ctx)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return p.Shortcuts
+	}
+	changes := func() (n int) {
+		if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.tx.QueryRow(ctx, `SELECT count(*) FROM app.change_log WHERE object_type = 'DeskPreferences'`).Scan(&n)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	set := func(v Shortcuts) error {
+		return s.UserTx(ctx, userID, func(tx *UserTx) error {
+			return tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{Shortcuts: &v})
+		})
+	}
+	if got := get(); !got.SingleKey || len(got.Keys) != 0 {
+		t.Fatalf("default shortcuts = %+v, want single keys on and nothing changed", got)
+	}
+	y := "y"
+	before := changes()
+	for range 2 {
+		if err := set(Shortcuts{SingleKey: false, Keys: map[string]*string{"mail.mute": nil, "mail.archive": &y}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d := changes() - before; d != 1 {
+		t.Errorf("a change and its repeat appended %d change rows, want 1", d)
+	}
+	got := get()
+	mute, muteSet := got.Keys["mail.mute"]
+	if got.SingleKey || len(got.Keys) != 2 || got.Keys["mail.archive"] == nil || *got.Keys["mail.archive"] != "y" || !muteSet || mute != nil {
+		t.Errorf("shortcuts after the write = %+v", got)
+	}
+	if err := set(Shortcuts{SingleKey: true}); err != nil {
+		t.Errorf("a reset with no map was refused: %v", err)
+	}
+	if got := get(); !got.SingleKey || len(got.Keys) != 0 {
+		t.Errorf("shortcuts after a reset = %+v", got)
+	}
+	long := strings.Repeat("k", 9000)
+	if err := s.UserTx(ctx, userID, func(tx *UserTx) error {
+		if err := tx.UpdateDeskPreferences(ctx, DeskPreferencesPatch{Shortcuts: &Shortcuts{Keys: map[string]*string{long: nil}}}); !errors.Is(err, ErrDeskPreferencesInvalid) {
+			t.Errorf("an oversized setting: %v, want ErrDeskPreferencesInvalid", err)
+		}
+		_, err := tx.GetDeskPreferences(ctx)
+		return err
+	}); err != nil {
+		t.Errorf("the refused write cost the transaction: %v", err)
 	}
 }

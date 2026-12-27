@@ -3,8 +3,11 @@
 package auth
 
 import (
+	"html/template"
 	"net/http"
 	"net/url"
+
+	"mailroom/internal/servertext"
 )
 
 // middlewareOptions configures Middleware's behavior on an unauthenticated
@@ -30,8 +33,15 @@ const OAuthAuthorizePath = "/oauth/authorize"
 // A longer request is refused with a page rather than lost in a dropped cookie.
 const maxAuthorizeReturnLen = 2048
 
-const authorizeTooLongPage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mailroom</title></head>` +
-	`<body><h1>This request is too long to continue</h1><p>Start again from the app you were connecting.</p></body></html>`
+// authorizeTooLongPage is the page for an authorize request too long to carry
+// through sign-in. Nobody is signed in yet, so it follows Accept-Language.
+func authorizeTooLongPage(r *http.Request) string {
+	loc := servertext.FromRequest(r, servertext.DevFlag(r))
+	return `<!doctype html><html lang="` + template.HTMLEscapeString(loc.HTMLLang()) + `"><head><meta charset="utf-8"><title>` +
+		template.HTMLEscapeString(loc.T("server.page.tooLongTitle")) + `</title></head>` +
+		`<body><h1>` + template.HTMLEscapeString(loc.T("server.page.tooLongHeading")) + `</h1><p>` +
+		template.HTMLEscapeString(loc.T("server.page.tooLongBody")) + `</p></body></html>`
+}
 
 // WithUnauthenticatedRedirect makes Middleware redirect unauthenticated
 // requests to loginPath (with a "return_to" query parameter carrying the
@@ -55,9 +65,10 @@ func WithUnauthenticatedRedirect(loginPath string) MiddlewareOption {
 					h := w.Header()
 					h.Set("Content-Type", "text/html; charset=utf-8")
 					h.Set("Cache-Control", "no-store")
+					h.Set("Vary", "Accept-Language")
 					h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 					w.WriteHeader(http.StatusBadRequest)
-					_, _ = w.Write([]byte(authorizeTooLongPage))
+					_, _ = w.Write([]byte(authorizeTooLongPage(r)))
 					return
 				}
 				if q.Has("code") {

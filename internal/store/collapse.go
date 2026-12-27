@@ -747,7 +747,7 @@ func (tx *UserTx) carryDayOneJournal(
 //
 // Anything not listed (the column has no CHECK) ranks below all of these.
 var collapseProvenanceOrder = []string{
-	LabelByUser, LabelByRule, LabelByLearned, LabelByAgent, LabelByDesk, LabelBySetup, LabelByML,
+	LabelByUser, LabelByRule, LabelByBundle, LabelByLearned, LabelByAgent, LabelByDesk, LabelBySetup, LabelByML,
 }
 
 // collapseProvenanceRankSQL renders collapseProvenanceOrder as a CASE over col:

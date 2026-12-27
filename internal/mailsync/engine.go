@@ -246,8 +246,16 @@ type Summary struct {
 	// arrival never reaches the mute check). syncrunner pushes for neither.
 	MessagesBlocked int
 
+	// MessagesBundled is the part of MessagesIngested that bundle membership
+	// placed in a bundle that does not notify, from a sender who is no VIP
+	// (ingest.Result.BundleQuiet, ADR-065 section 4). A subset, disjoint from
+	// the muted and blocked counts (the arrival switch takes the first). The
+	// push leaves these out and NotifyIDs does not hold them; a bundle that
+	// notifies, and any VIP's message, are not counted here.
+	MessagesBundled int
+
 	// NotifyIDs are the new canonical messages this pass that the user may be
-	// notified about — MessagesIngested minus the muted and the blocked ones,
+	// notified about — MessagesIngested minus the muted, blocked and bundled ones,
 	// one id each, in ingest order. The push sender counts them by category
 	// (store.PushCounts) for the triage-aware push modes (#59). Held for one
 	// pass only; a first sync of 25k messages is 25k ids (~400 KB).
@@ -959,6 +967,7 @@ func (e *Engine) syncMailbox(ctx context.Context, req AccountSync, sess sync.Rea
 			summary.MessagesIngested += fb.created
 			summary.MessagesMuted += fb.muted
 			summary.MessagesBlocked += fb.blocked
+			summary.MessagesBundled += fb.bundled
 			summary.NotifyIDs = append(summary.NotifyIDs, fb.notify...)
 			summary.FlagUpdates += fb.count - fb.created
 			summary.BodiesFetched += fb.bodies
@@ -999,6 +1008,7 @@ func (e *Engine) syncMailbox(ctx context.Context, req AccountSync, sess sync.Rea
 			summary.MessagesIngested += b.created
 			summary.MessagesMuted += b.muted
 			summary.MessagesBlocked += b.blocked
+			summary.MessagesBundled += b.bundled
 			summary.NotifyIDs = append(summary.NotifyIDs, b.notify...)
 			summary.FlagUpdates += b.count - b.created
 			summary.BodiesFetched += b.bodies
@@ -1355,6 +1365,7 @@ func (e *Engine) verifyMailbox(ctx context.Context, req AccountSync, sess sync.R
 	summary.MessagesIngested += b.created
 	summary.MessagesMuted += b.muted
 	summary.MessagesBlocked += b.blocked
+	summary.MessagesBundled += b.bundled
 	summary.NotifyIDs = append(summary.NotifyIDs, b.notify...)
 	summary.FlagUpdates += b.count - b.created
 	summary.GapsBackfilled += b.count
@@ -2065,12 +2076,46 @@ func uidInts(uids []sync.UID) []int64 {
 	return out
 }
 
+// arrival says how a NEW canonical message counts toward the new-mail push.
+type arrival int
+
+const (
+	// arrivalNotify: a push may be about it (Summary.NotifyIDs).
+	arrivalNotify arrival = iota
+	// arrivalMuted: it arrived in a muted conversation.
+	arrivalMuted
+	// arrivalBlocked: it is from a blocked sender.
+	arrivalBlocked
+	// arrivalBundled: bundle membership placed it in a bundle that does not
+	// notify, and the sender is no VIP (ADR-065 section 4).
+	arrivalBundled
+)
+
+// arrivalOf is the ONE decision: the first reason that applies. Muted and
+// blocked are disjoint by ingest's own order; a quiet bundle is last, so a
+// muted or blocked message is counted as that and a bundled one only when
+// nothing else already kept it out. A bundle that notifies and a VIP's
+// message (ingest leaves BundleQuiet false for both) fall through to notify,
+// and so does all mail that did not enter a bundle.
+func arrivalOf(res ingest.Result) arrival {
+	switch {
+	case res.Muted:
+		return arrivalMuted
+	case res.Blocked:
+		return arrivalBlocked
+	case res.BundleQuiet:
+		return arrivalBundled
+	}
+	return arrivalNotify
+}
+
 // ingestBatch summarizes one fetch+ingest pass over a UID set.
 type ingestBatch struct {
 	count   int // messages ingested
 	created int // new canonical messages (Result.Created)
 	muted   int // of those, arrivals a mute diverted (Result.Muted)
 	blocked int // of those, arrivals from a blocked sender (Result.Blocked)
+	bundled int // of those, arrivals a quiet bundle took (Result.BundleQuiet)
 	// notify are the created messages that were neither muted nor blocked —
 	// the ones a push may be about (Summary.NotifyIDs).
 	notify []ulid.ULID
@@ -2224,11 +2269,13 @@ func (e *Engine) fetchAndIngest(ctx context.Context, req AccountSync, sess sync.
 		b.count++
 		if res.Created {
 			b.created++
-			switch {
-			case res.Muted:
+			switch arrivalOf(res) {
+			case arrivalMuted:
 				b.muted++
-			case res.Blocked:
+			case arrivalBlocked:
 				b.blocked++
+			case arrivalBundled:
+				b.bundled++
 			default:
 				b.notify = append(b.notify, res.MessageID)
 			}
@@ -2306,6 +2353,7 @@ func (b *ingestBatch) add(o ingestBatch) {
 	b.created += o.created
 	b.muted += o.muted
 	b.blocked += o.blocked
+	b.bundled += o.bundled
 	b.notify = append(b.notify, o.notify...)
 	b.flagsAbsent = append(b.flagsAbsent, o.flagsAbsent...)
 	b.bodies += o.bodies

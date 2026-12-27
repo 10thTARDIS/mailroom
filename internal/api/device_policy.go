@@ -63,6 +63,7 @@ const (
 	whyDevCheck   = "checking the user's own accounts for new mail, which the app's refresh does"
 	whyDevResolve = "retrying or dismissing the user's own stuck changes and messages not imported, as the health panel does"
 	// Denials: so a stolen phone cannot persist, exfiltrate or lock the owner out.
+	whyDevUnsub   = "a one-click unsubscribe, sent only when a person confirms it"
 	whyDevKeys    = "key and grant management is for a person in a browser: a device must never mint, widen or approve another credential"
 	whyDevPrivate = "operations with your private keys are for a person in a browser"
 	whyDevCreds   = "accounts, identities and their credentials are for a person in a browser"
@@ -88,6 +89,8 @@ var devicePolicies = map[string]deviceDecision{
 	"Account/getHealth":   deviceAllow(whyDevRead),
 	"Activity/list":       deviceAllow(whyDevRead),
 	"UserKey/get":         deviceAllow(whyDevRead),
+	"Unsubscribe/check":   deviceAllow(whyDevRead),
+	"Unsubscribe/send":    deviceAllow(whyDevUnsub),
 	"ContactKey/get":      deviceAllow(whyDevRead),
 	"ContactKey/history":  deviceAllow(whyDevRead),
 	"RecipientKey/lookup": deviceAllow(whyDevRead),
@@ -116,6 +119,28 @@ var devicePolicies = map[string]deviceDecision{
 	"Account/dismissStuckChanges":   deviceAllow(whyDevResolve),
 	"Account/retryImportFailures":   deviceAllow(whyDevResolve),
 	"Account/dismissImportFailures": deviceAllow(whyDevResolve),
+
+	// Address book servers (#339): no app connects to one yet.
+	"AddressBook/get":              deviceDeny(whyDevCreds),
+	"AddressBook/changes":          deviceDeny(whyDevCreds),
+	"AddressBook/set":              deviceDeny(whyDevCreds),
+	"AddressBook/preview":          deviceDeny(whyDevCreds),
+	"AddressBook/questions":        deviceDeny(whyDevCreds),
+	"AddressBook/answer":           deviceDeny(whyDevCreds),
+	"AddressBook/addContact":       deviceDeny(whyDevCreds),
+	"AddressBook/addGroup":         deviceDeny(whyDevCreds),
+	"AddressBook/deleteCard":       deviceDeny(whyDevCreds),
+	"AddressBook/detachCard":       deviceDeny(whyDevCreds),
+	"AddressBook/missingAddresses": deviceDeny(whyDevCreds),
+	"AddressBook/addAddresses":     deviceDeny(whyDevCreds),
+	"AddressBook/deletedCards":     deviceDeny(whyDevCreds),
+	"AddressBook/putBackCard":      deviceDeny(whyDevCreds),
+	"AddressBook/lostEdits":        deviceDeny(whyDevCreds),
+	"AddressBook/applyLostEdit":    deviceDeny(whyDevCreds),
+	"AddressBook/dismissLostEdit":  deviceDeny(whyDevCreds),
+	"AddressBookAccount/get":       deviceDeny(whyDevCreds),
+	"AddressBookAccount/changes":   deviceDeny(whyDevCreds),
+	"AddressBookAccount/set":       deviceDeny(whyDevCreds),
 
 	// --- Denied in increment 1 ------------------------------------------------
 	"ApiKey/get":              deviceDeny(whyDevKeys),
@@ -162,6 +187,10 @@ var devicePolicies = map[string]deviceDecision{
 	"Thread/set":                 deviceAllow(whyDevOrg),
 	"Contact/merge":              deviceDeny(whyDevMarkers),
 	"Contact/separate":           deviceDeny(whyDevMarkers),
+	"ContactGroup/set":           deviceDeny(whyDevMarkers),
+	"ContactGroup/get":           deviceAllow(whyDevRead),
+	"ContactGroup/query":         deviceAllow(whyDevRead),
+	"ContactGroup/changes":       deviceAllow(whyDevRead),
 	"SenderStats/get":            deviceAllow(whyDevRead),
 	"SenderStats/emailIds":       deviceAllow(whyDevRead),
 	"FollowUp/get":               deviceAllow(whyDevRead),
@@ -192,6 +221,8 @@ var devicePolicies = map[string]deviceDecision{
 	"Area/getDesk":               deviceAllow(whyDevRead),
 	"Area/ruleSuggestion":        deviceAllow(whyDevRead),
 	"Area/dismissRuleSuggestion": deviceAllow(whyDevOrg),
+	"Area/previewMemberMove":     deviceAllow(whyDevRead),
+	"Area/moveMemberMail":        deviceAllow(whyDevOrg),
 	"LearnedPlacement/getStatus": deviceAllow(whyDevRead),
 	"AttachmentSearch/getStatus": deviceAllow(whyDevRead),
 	"LearnedSender/get":          deviceAllow(whyDevRead),

@@ -41,6 +41,7 @@ import {
   TEXT_SIZES,
   applyDensity,
   applyRowLayout,
+  applyRowPhotos,
   applyTextSize,
   applyTheme,
   contentSizePx,
@@ -48,6 +49,7 @@ import {
   loadBesideLayout,
   loadDensity,
   loadRowLayout,
+  loadRowPhotos,
   loadTextSize,
   loadTheme,
   pctToPx,
@@ -56,6 +58,7 @@ import type { Density, PaneLayout, RowLayout, TextSize, Theme } from "../../../p
 import { useApp, useMailState } from "../../../state";
 import { useShell } from "../../shellContext";
 import { APPEARANCE_DEFAULTS, changedControls } from "../changed";
+import { LanguageSetting } from "./LanguageSetting";
 import type { AppearanceControl, AppearanceState } from "../changed";
 
 /**
@@ -81,6 +84,7 @@ export interface AppearanceApi {
   pickDensity: (v: Density) => void;
   pickTextSize: (v: TextSize) => void;
   pickRowLayout: (v: RowLayout) => void;
+  pickRowPhotos: (v: boolean) => void;
   pickOpens: (v: "beside" | "focused") => void;
   resetSplit: () => void;
 }
@@ -107,12 +111,14 @@ export function useAppearance(): AppearanceApi {
   const [density, setDensity] = useState<Density>(() => loadDensity());
   const [textSize, setTextSize] = useState<TextSize>(() => loadTextSize());
   const [rowLayout, setRowLayout] = useState<RowLayout>(() => loadRowLayout());
+  const [rowPhotos, setPhotos] = useState<boolean>(() => loadRowPhotos());
 
   useEffect(() => {
     setTheme(loadTheme());
     setDensity(loadDensity());
     setTextSize(loadTextSize());
     setRowLayout(loadRowLayout());
+    setPhotos(loadRowPhotos());
   }, [web]);
 
   const reading: AppearanceReading = {
@@ -120,6 +126,7 @@ export function useAppearance(): AppearanceApi {
     density,
     textSize,
     rowLayout,
+    rowPhotos,
     messageOpens: shell.paneLayout === "off" ? "focused" : "beside",
     splitPct: web?.paneSplitPct ?? APPEARANCE_DEFAULTS.splitPct,
     splitKnown: web !== undefined,
@@ -163,6 +170,12 @@ export function useAppearance(): AppearanceApi {
     void actions.saveClientPreferences({ rowLayout: v });
   };
 
+  const pickRowPhotos = (v: boolean): void => {
+    setPhotos(v);
+    applyRowPhotos(v);
+    void actions.saveClientPreferences({ rowPhotos: v });
+  };
+
   // Choosing Beside restores the orientation this device last had one in, rather
   // than defaulting to vertical and quietly discarding a horizontal pane the user
   // chose. setPaneLayout does the local apply and the upward write together.
@@ -203,6 +216,7 @@ export function useAppearance(): AppearanceApi {
     pickDensity,
     pickTextSize,
     pickRowLayout,
+    pickRowPhotos,
     pickOpens,
     resetSplit,
   };
@@ -240,6 +254,7 @@ export function appearanceStateText(a: AppearanceReading): string[] {
     ...(a.rowLayout === APPEARANCE_DEFAULTS.rowLayout
       ? []
       : [t("settings.state.rows", { value: t(`settings.rows.${a.rowLayout}` as MessageKey) })]),
+    ...(a.rowPhotos ? [t("settings.state.rowPhotos")] : []),
     t(a.messageOpens === "beside" ? "settings.state.opensBeside" : "settings.state.opensFocused"),
   ];
 }
@@ -274,12 +289,14 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
     pickDensity,
     pickTextSize,
     pickRowLayout,
+    pickRowPhotos,
     pickOpens,
     resetSplit,
   } = api;
 
   return (
     <>
+      <LanguageSetting />
       <fieldset className="menu-group">
         <legend>
           {t("settings.theme")}
@@ -388,6 +405,19 @@ export function AppearanceBody({ api }: { api: AppearanceApi }): JSX.Element {
           ))}
         </div>
         <p className="menu-note">{t("settings.rows.hint")}</p>
+      </fieldset>
+
+      {/* PHOTOS (#343). One checkbox: it is on or it is not. */}
+      <fieldset className="menu-group">
+        <legend>
+          {t("settings.rowPhotos")}
+          <Changed control="rowPhotos" changed={changed} onReset={() => pickRowPhotos(APPEARANCE_DEFAULTS.rowPhotos)} />
+        </legend>
+        <label className="checkbox">
+          <input type="checkbox" checked={reading.rowPhotos} onChange={(ev) => pickRowPhotos(ev.target.checked)} />
+          {t("settings.rowPhotos.show")}
+        </label>
+        <p className="menu-note">{t("settings.rowPhotos.hint")}</p>
       </fieldset>
 
       {/* Beside vs focused — the SYNCED half. "Focused" is PaneLayout "off": one

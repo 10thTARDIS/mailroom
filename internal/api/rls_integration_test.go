@@ -36,6 +36,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/attachscan"
 	"mailroom/internal/auth"
 	"mailroom/internal/ml"
@@ -115,6 +116,15 @@ type rlsUser struct {
 	OOFSubject string
 	// SFValue is the distinctive value of the user's server filter (#29).
 	SFValue string
+	// AddressBookAccountID and AddressBookID are the user's address book server
+	// and one address book on it (#339); BookLogin is the distinctive user name.
+	AddressBookAccountID, AddressBookID ulid.ULID
+	BookLogin                           string
+	// AddressBookCardID is a card of it that waits for the user's answer (#340).
+	AddressBookCardID ulid.ULID
+	// ContactGroupID is a group with that name and ContactID in it (#342).
+	ContactGroupID   ulid.ULID
+	ContactGroupName string
 }
 
 // identifiers is every id/atom that is B's and must NEVER surface in A's
@@ -132,6 +142,8 @@ func (u rlsUser) identifiers() []string {
 		u.UserKeyID.String(), u.UserKeyFingerprint,
 		u.SetupRunID.String(), u.SetupLabelID.String(),
 		u.OOFSubject, u.SFValue,
+		u.AddressBookAccountID.String(), u.AddressBookID.String(), u.BookLogin, u.AddressBookCardID.String(),
+		u.ContactGroupID.String(), u.ContactGroupName,
 	}
 }
 
@@ -169,6 +181,9 @@ func newRLSHarness(t *testing.T) *rlsHarness {
 	c := newInProcCustody(t, h.store, nil)
 	h.api.custody = c
 	h.api.wkdDomain = "example.com"
+	// Address book cards (#340) with the real sealing. It has no transport: a
+	// probe that signed in anywhere would have used B's password.
+	h.api.addressBooks = &addressbook.Connector{Keys: fakeMasterKeys{}}
 	return &rlsHarness{composeHarness: h, custody: c}
 }
 
@@ -278,6 +293,14 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	        (id, user_id, kind, identity_id, name, body_html, body_text)
 	      VALUES ($1, $2, 'signature', $3, $4, '', $5)`,
 		snippetID.String(), f.UserID.String(), idID.String(), snippetName, "regards, "+tag)
+
+	bookAccountID, bookID, bookLogin := store.NewULID(), store.NewULID(), "dav-"+tag
+	exec(`INSERT INTO app.address_book_accounts (id, user_id, name, server_url, username, credentials_ct, credentials_dek)
+	      VALUES ($1, $2, 'Book', 'https://books.example.com/', $3, $4, $5)`,
+		bookAccountID.String(), f.UserID.String(), bookLogin, []byte{1}, store.NewULID().String())
+	exec(`INSERT INTO app.address_books (id, user_id, account_id, href, name)
+	      VALUES ($1, $2, $3, 'https://books.example.com/default/', 'Contacts')`,
+		bookID.String(), f.UserID.String(), bookAccountID.String())
 
 	savedID := store.NewULID()
 	savedName := "smart-" + tag
@@ -389,6 +412,22 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 	exec(`INSERT INTO app.server_filter_actions (user_id, filter_id, position, kind) VALUES ($1, $2, 0, 'stop')`,
 		f.UserID.String(), sfID)
 
+	cardID := store.NewULID()
+	master, _ := fakeMasterKeys{}.MasterKey(ctx)
+	cardCT, err := addressbook.SealCard(master, f.UserID, cardID, []byte("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:"+tag+"\r\nEND:VCARD\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO app.address_book_cards (id, user_id, book_id, href, raw_ct, raw_dek, state)
+	      VALUES ($1, $2, $3, 'https://dav.example.com/q.vcf', $4, $5, 'ask')`,
+		cardID.String(), f.UserID.String(), bookID.String(), cardCT, addressbook.CardSchemeV1.String())
+
+	groupID, groupName := store.NewULID(), "Group "+tag
+	exec(`INSERT INTO app.contact_groups (id, user_id, name, name_key, made_here, shown) VALUES ($1, $2, $3, lower($3), true, 'x')`,
+		groupID.String(), f.UserID.String(), groupName)
+	exec(`INSERT INTO app.contact_group_members (user_id, group_id, contact_id) VALUES ($1, $2, $3)`,
+		f.UserID.String(), groupID.String(), contactID.String())
+
 	return rlsUser{apiFixture: f, IdentityID: idID, SFValue: sfValue, SubmissionID: subID, RuleID: ruleID,
 		OOFSubject:    oofSubject,
 		RemoteAllowID: allowID, RemoteAllowValue: allowValue,
@@ -399,7 +438,9 @@ func seedRLSUser(t *testing.T, super *pgxpool.Pool, tag string) rlsUser {
 		BlobID: hex.EncodeToString(hash), AccountName: acctName,
 		AreaID: areaID, ClientPrefWebID: clientPrefID,
 		UserKeyID: userKeyID, UserKeyFingerprint: userKeyFingerprint,
-		SetupRunID: setupRunID, SetupLabelID: setupLabelID}
+		SetupRunID: setupRunID, SetupLabelID: setupLabelID,
+		AddressBookAccountID: bookAccountID, AddressBookID: bookID, BookLogin: bookLogin, AddressBookCardID: cardID,
+		ContactGroupID: groupID, ContactGroupName: groupName}
 }
 
 // TestRLSCrossUserEveryMethod is the suite. It first re-checks the forcing
@@ -695,6 +736,36 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		if vip || blocked {
 			t.Errorf("A's Contact/set reached B's contact: vip=%v blocked=%v", vip, blocked)
 		}
+		// #338: an address only B holds is free for A, and stays B's. Its own
+		// address, because other probes give A a contact at b.ContactAddr.
+		addr := "only-b-" + strings.ToLower(store.NewULID().String()) + "@example.net"
+		create := map[string]any{"create": map[string]any{"n": map[string]any{"addresses": []map[string]any{{"address": addr}}}}}
+		made := func(who rlsUser) string {
+			t.Helper()
+			res, mErr := invokeAs(t, h, "Contact/set", who.UserID, create)
+			if mErr != nil {
+				t.Fatalf("Contact/set create: %+v", mErr)
+			}
+			obj, _ := res["created"].(map[string]any)["n"].(map[string]any)
+			if obj == nil {
+				t.Fatalf("creating a contact at an address this user does not hold: %v", res)
+			}
+			return obj["id"].(string)
+		}
+		bNew, aNew := made(b), made(a)
+		var owner string
+		superScan(t, h, &owner, `SELECT user_id FROM app.contacts WHERE id=$1`, bNew)
+		if aNew == bNew || owner != b.UserID.String() {
+			t.Errorf("A and B share the contact %s (owner %s)", bNew, owner)
+		}
+		// The control: the refusal does fire, for one's own.
+		res, mErr = invokeAs(t, h, "Contact/set", a.UserID, create)
+		if mErr != nil {
+			t.Fatalf("Contact/set create again: %+v", mErr)
+		}
+		if no, _ := res["notCreated"].(map[string]any)["n"].(map[string]any); no["existingId"] != aNew {
+			t.Errorf("A's second create = %v, want alreadyExists naming A's own %s", res, aNew)
+		}
 	},
 
 	// #448/#374 increment 1: A's own keys list must show nothing of B's, and
@@ -941,6 +1012,245 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 	},
 
 	"ComposeSnippet/changes": probeChangesNoLeak("ComposeSnippet/changes"),
+
+	"AddressBookAccount/changes": probeChangesNoLeak("AddressBookAccount/changes"),
+	"AddressBook/changes":        probeChangesNoLeak("AddressBook/changes"),
+	"AddressBookAccount/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeAddressBookGet(t, h, a, b, "AddressBookAccount/get", b.AddressBookAccountID)
+	},
+	"AddressBook/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeAddressBookGet(t, h, a, b, "AddressBook/get", b.AddressBookID)
+	},
+	// A new password would lock B out, and agreeing to a host for B would send
+	// B's password there.
+	"AddressBookAccount/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		id := b.AddressBookAccountID
+		for _, patch := range []map[string]any{{"name": rlsSentinel}, {"allowedHosts": []string{}}, {"password": rlsSentinel}} {
+			res, mErr := invokeAs(t, h, "AddressBookAccount/set", a.UserID, map[string]any{
+				"update": map[string]any{id.String(): patch}, "destroy": []string{id.String()}})
+			if mErr != nil {
+				t.Fatalf("AddressBookAccount/set: %+v", mErr)
+			}
+			assertSetRefused(t, "AddressBookAccount/set", res, id.String())
+		}
+		assertRowExists(t, h, "address_book_accounts", id)
+		assertRowUnchanged(t, h, "address_book_accounts", "name", id)
+	},
+	// It would sign in with B's password.
+	"AddressBook/preview": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		res, mErr := invokeAs(t, h, "AddressBook/preview", a.UserID, map[string]any{"addressBookId": b.AddressBookID.String()})
+		if mErr == nil || mErr.Type != errInvalidArguments {
+			t.Errorf("AddressBook/preview of B's address book: %v, %+v", res, mErr)
+		}
+	},
+	// B's card must not even be known to exist. That B is told of it shows that
+	// the probe could have found it.
+	"AddressBook/questions": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
+			res, mErr := invokeAs(t, h, "AddressBook/questions", who, map[string]any{"addressBookId": b.AddressBookID.String()})
+			if mErr != nil || res["total"] != want || len(res["list"].([]any)) != int(want) {
+				t.Errorf("AddressBook/questions of B's address book: %v, %+v, want %v", res, mErr, want)
+			}
+		}
+	},
+	"AddressBook/answer": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, u := range []rlsUser{a, b} {
+			setBookSync(t, h, u, true)
+			defer setBookSync(t, h, u, false)
+		}
+		args := map[string]any{"cardId": b.AddressBookCardID.String(), "contactIds": []string{}}
+		res, mErr := invokeAs(t, h, "AddressBook/answer", a.UserID, args)
+		if mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("AddressBook/answer for B's card: %v, %+v", res, mErr)
+		}
+		// A's own card, given to B's contact.
+		res, mErr = invokeAs(t, h, "AddressBook/answer", a.UserID, map[string]any{"cardId": a.AddressBookCardID.String(), "contactIds": []string{b.ContactID.String()}})
+		if mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/answer with B's contact: %v, %+v", res, mErr)
+		}
+		// For B the card is there, which shows that the first probe could have found it.
+		args["contactIds"] = []string{a.ContactID.String()}
+		if res, mErr = invokeAs(t, h, "AddressBook/answer", b.UserID, args); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/answer by B: %v, %+v", res, mErr)
+		}
+	},
+	"ContactGroup/get":     probeGetFindsNothing("ContactGroup/get", "ids", func(b rlsUser) string { return b.ContactGroupID.String() }),
+	"ContactGroup/changes": probeChangesNoLeak("ContactGroup/changes"),
+	"ContactGroup/query": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, f := range []map[string]any{nil, {"hasMember": b.ContactID.String()}} {
+			res, mErr := invokeAs(t, h, "ContactGroup/query", a.UserID, map[string]any{"filter": f})
+			if mErr != nil {
+				t.Fatalf("ContactGroup/query: %+v", mErr)
+			}
+			assertNoBLeak(t, "ContactGroup/query", res, b)
+		}
+		res, mErr := invokeAs(t, h, "ContactGroup/query", b.UserID, map[string]any{"filter": map[string]any{"hasMember": b.ContactID.String()}})
+		if mErr != nil || len(asArr(res["ids"])) != 1 {
+			t.Errorf("ContactGroup/query by B: %v, %+v", res, mErr)
+		}
+	},
+	"ContactGroup/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		set := func(who ulid.ULID, args map[string]any) map[string]any {
+			t.Helper()
+			res, mErr := invokeAs(t, h, "ContactGroup/set", who, args)
+			if mErr != nil {
+				t.Fatalf("ContactGroup/set: %+v", mErr)
+			}
+			return res
+		}
+		id := b.ContactGroupID.String()
+		res := set(a.UserID, map[string]any{"update": map[string]any{id: map[string]any{"name": "A's now"}}, "destroy": []string{id}})
+		assertSetRefused(t, "ContactGroup/set", res, id)
+		if !mapHasKey(res, "notDestroyed", id) {
+			t.Errorf("destroying B's group: %v", res)
+		}
+		// B's contact can't be put in A's group.
+		mine := a.ContactGroupID.String()
+		assertSetRefused(t, "ContactGroup/set of B's contact",
+			set(a.UserID, map[string]any{"update": map[string]any{mine: map[string]any{"memberIds/" + b.ContactID.String(): true}}}), mine)
+		// A name only B uses is free for A.
+		res = set(a.UserID, map[string]any{"create": map[string]any{"n": map[string]any{"name": b.ContactGroupName}}})
+		made, _ := res["created"].(map[string]any)["n"].(map[string]any)
+		if made == nil {
+			t.Fatalf("a name of B's: %v", res)
+		}
+		set(a.UserID, map[string]any{"destroy": []any{made["id"]}})
+		var name string
+		superScan(t, h, &name, `SELECT name FROM app.contact_groups WHERE id = $1`, id)
+		if name != b.ContactGroupName {
+			t.Errorf("B's group is called %q", name)
+		}
+	},
+	"AddressBook/addGroup": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, u := range []rlsUser{a, b} {
+			setBookSync(t, h, u, true)
+			defer setBookSync(t, h, u, false)
+		}
+		add := func(who, book, group ulid.ULID) *MethodError {
+			_, mErr := invokeAs(t, h, "AddressBook/addGroup", who, map[string]any{"addressBookId": book.String(), "contactGroupId": group.String()})
+			return mErr
+		}
+		if mErr := add(a.UserID, b.AddressBookID, a.ContactGroupID); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/addGroup to B's address book: %+v", mErr)
+		}
+		if mErr := add(a.UserID, a.AddressBookID, b.ContactGroupID); mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("AddressBook/addGroup of B's group: %+v", mErr)
+		}
+		if mErr := add(b.UserID, b.AddressBookID, b.ContactGroupID); mErr != nil {
+			t.Errorf("AddressBook/addGroup by B: %+v", mErr)
+		}
+	},
+	"AddressBook/addContact": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		for _, u := range []rlsUser{a, b} {
+			setBookSync(t, h, u, true)
+			defer setBookSync(t, h, u, false)
+		}
+		add := func(who, book, contact ulid.ULID) *MethodError {
+			_, mErr := invokeAs(t, h, "AddressBook/addContact", who, map[string]any{"addressBookId": book.String(), "contactId": contact.String(), "addresses": []string{}})
+			return mErr
+		}
+		if mErr := add(a.UserID, b.AddressBookID, a.ContactID); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/addContact to B's address book: %+v", mErr)
+		}
+		if mErr := add(a.UserID, a.AddressBookID, b.ContactID); mErr == nil || mErr.Type != errNotFound {
+			t.Errorf("AddressBook/addContact of B's contact: %+v", mErr)
+		}
+		if mErr := add(b.UserID, b.AddressBookID, b.ContactID); mErr != nil {
+			t.Errorf("AddressBook/addContact by B: %+v", mErr)
+		}
+	},
+	"AddressBook/deleteCard": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedLostEdit(t, h, b) // links the card
+		setBookSync(t, h, b, true)
+		defer setBookSync(t, h, b, false)
+		args := map[string]any{"cardId": b.AddressBookCardID.String()}
+		if res, mErr := invokeAs(t, h, "AddressBook/deleteCard", a.UserID, args); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/deleteCard of B's card: %v, %+v", res, mErr)
+		}
+		if res, mErr := invokeAs(t, h, "AddressBook/deleteCard", b.UserID, args); mErr != nil {
+			t.Errorf("AddressBook/deleteCard by B: %v, %+v", res, mErr)
+		}
+	},
+	"AddressBook/missingAddresses": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		res, mErr := invokeAs(t, h, "AddressBook/missingAddresses", a.UserID, map[string]any{"contactId": b.ContactID.String()})
+		if mErr != nil || len(res["list"].([]any)) != 0 {
+			t.Errorf("AddressBook/missingAddresses of B's contact: %v, %+v", res, mErr)
+		}
+	},
+	"AddressBook/addAddresses": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedLostEdit(t, h, b) // links the card
+		setBookSync(t, h, b, true)
+		defer setBookSync(t, h, b, false)
+		res, mErr := invokeAs(t, h, "AddressBook/addAddresses", a.UserID, map[string]any{"cardId": b.AddressBookCardID.String(), "addresses": []string{"a@example.com"}})
+		if mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/addAddresses to B's card: %v, %+v", res, mErr)
+		}
+	},
+	"AddressBook/detachCard": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedLostEdit(t, h, b) // links the card
+		setBookSync(t, h, b, true)
+		defer setBookSync(t, h, b, false)
+		if res, mErr := invokeAs(t, h, "AddressBook/detachCard", a.UserID, map[string]any{"cardId": b.AddressBookCardID.String()}); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/detachCard of B's card: %v, %+v", res, mErr)
+		}
+		var holder string
+		superScan(t, h, &holder, `SELECT contact_id FROM app.address_book_cards WHERE id = $1`, b.AddressBookCardID.String())
+		if holder != b.ContactID.String() {
+			t.Errorf("A moved B's card to %s", holder)
+		}
+	},
+	"AddressBook/deletedCards": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedDeletedCard(t, h, b)
+		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
+			res, mErr := invokeAs(t, h, "AddressBook/deletedCards", who, nil)
+			if mErr != nil || res["total"] != want || strings.Contains(fmt.Sprint(res["list"]), b.AddressBookCardID.String()) != (want == 1) {
+				t.Errorf("AddressBook/deletedCards: %v, %+v, want %v", res, mErr, want)
+			}
+		}
+	},
+	"AddressBook/putBackCard": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		seedDeletedCard(t, h, b)
+		setBookSync(t, h, b, true)
+		defer setBookSync(t, h, b, false)
+		args := map[string]any{"cardId": b.AddressBookCardID.String()}
+		if res, mErr := invokeAs(t, h, "AddressBook/putBackCard", a.UserID, args); mErr == nil || mErr.Type != errStateMismatch {
+			t.Errorf("AddressBook/putBackCard of B's card: %v, %+v", res, mErr)
+		}
+		if res, mErr := invokeAs(t, h, "AddressBook/putBackCard", b.UserID, args); mErr != nil {
+			t.Errorf("AddressBook/putBackCard by B: %v, %+v", res, mErr)
+		}
+	},
+	"AddressBook/lostEdits": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		id := seedLostEdit(t, h, b)
+		for who, want := range map[ulid.ULID]float64{a.UserID: 0, b.UserID: 1} {
+			for _, args := range []map[string]any{{}, {"contactId": b.ContactID.String()}} {
+				res, mErr := invokeAs(t, h, "AddressBook/lostEdits", who, args)
+				if mErr != nil || res["total"] != want || strings.Contains(fmt.Sprint(res["list"]), id) != (want == 1) {
+					t.Errorf("AddressBook/lostEdits with B's %v: %v, %+v, want %v", args, res, mErr, want)
+				}
+			}
+		}
+	},
+	"AddressBook/applyLostEdit": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeLostEdit(t, h, a, b, "AddressBook/applyLostEdit")
+	},
+	"AddressBook/dismissLostEdit": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		probeLostEdit(t, h, a, b, "AddressBook/dismissLostEdit")
+	},
+	"AddressBook/set": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		id := b.AddressBookID.String()
+		res, mErr := invokeAs(t, h, "AddressBook/set", a.UserID, map[string]any{
+			"update": map[string]any{id: map[string]any{"syncEnabled": true}}, "destroy": []string{id}})
+		if mErr != nil {
+			t.Fatalf("AddressBook/set: %+v", mErr)
+		}
+		assertSetRefused(t, "AddressBook/set", res, id)
+		var on bool
+		superScan(t, h, &on, `SELECT sync_enabled FROM app.address_books WHERE id = $1`, id)
+		if on {
+			t.Error("A turned on the sync of B's address book")
+		}
+	},
 
 	// A destroy or an update naming B's snippet must not reach it. An update is the
 	// sharper case: overwriting someone else's signature would put words in their
@@ -1837,7 +2147,9 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 			t.Errorf("A's set reached B's key: scopes %v revoked %v", scopes, revoked)
 		}
 	},
-	"Activity/list": probeActivityList,
+	"Activity/list":     probeActivityList,
+	"Unsubscribe/check": probeUnsubscribe("Unsubscribe/check"),
+	"Unsubscribe/send":  probeUnsubscribe("Unsubscribe/send"),
 	"ApiKey/getEvents": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		bk := seedAgentKey(t, h, b)
 		for _, args := range []map[string]any{{}, {"keyId": bk.keyID}} {
@@ -2322,6 +2634,41 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// Area/previewMemberMove and Area/moveMemberMail: A naming B's area is
+	// answered exactly as an area that does not exist, never as B's real area.
+	// The control is A's OWN area, which exists (and is a list, not a bundle), so
+	// the answer differs: "no such area" against B's, "not a bundle" against A's.
+	"Area/previewMemberMove": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		member := map[string]any{"kind": "address", "key": "friend@example.com"}
+		_, mErr := invokeAs(t, h, "Area/previewMemberMove", a.UserID, map[string]any{
+			"areaId": b.AreaID.String(), "member": member})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description != "no such area" {
+			t.Fatalf("Area/previewMemberMove naming B's area: got %+v, want invalidArguments \"no such area\"", mErr)
+		}
+		_, mErr = invokeAs(t, h, "Area/previewMemberMove", a.UserID, map[string]any{
+			"areaId": a.AreaID.String(), "member": member})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description == "no such area" {
+			t.Errorf("Area/previewMemberMove on A's own list area: got %+v, want a not-a-bundle refusal (the control)", mErr)
+		}
+		if _, mErr := invokeAs(t, h, "Area/previewMemberMove", a.UserID, map[string]any{
+			"accountId": b.UserID.String(), "areaId": a.AreaID.String(), "member": member}); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Fatalf("Area/previewMemberMove naming B's account: got %+v, want accountNotFound", mErr)
+		}
+	},
+	"Area/moveMemberMail": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		member := map[string]any{"kind": "address", "key": "friend@example.com"}
+		_, mErr := invokeAs(t, h, "Area/moveMemberMail", a.UserID, map[string]any{
+			"areaId": b.AreaID.String(), "member": member, "expectMove": 0})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description != "no such area" {
+			t.Fatalf("Area/moveMemberMail naming B's area: got %+v, want invalidArguments \"no such area\"", mErr)
+		}
+		_, mErr = invokeAs(t, h, "Area/moveMemberMail", a.UserID, map[string]any{
+			"areaId": a.AreaID.String(), "member": member, "expectMove": 0})
+		if mErr == nil || mErr.Type != errInvalidArguments || mErr.Description == "no such area" {
+			t.Errorf("Area/moveMemberMail on A's own list area: got %+v, want a refusal that is not \"no such area\" (the control)", mErr)
+		}
+	},
+
 	// AttachmentSearch/getStatus (ADR-058 §9): counts of the caller's own
 	// attachments. B has an Office attachment; A's status must count none of it and
 	// B's own must count it (the control that proves the probe can see the row).
@@ -2763,6 +3110,28 @@ func probeQueryNoLeak(method string) func(*testing.T, *rlsHarness, rlsUser, rlsU
 			t.Fatalf("%s: %+v", method, mErr)
 		}
 		assertNoBLeak(t, method, res, b)
+	}
+}
+
+// probeAddressBookGet reads everything, then B's id by name. A sees its own row,
+// so an empty answer cannot pass for isolation.
+func probeAddressBookGet(t *testing.T, h *rlsHarness, a, b rlsUser, method string, bID ulid.ULID) {
+	t.Helper()
+	res, mErr := invokeAs(t, h, method, a.UserID, map[string]any{})
+	if mErr != nil {
+		t.Fatalf("%s: %+v", method, mErr)
+	}
+	if l, _ := res["list"].([]any); len(l) != 1 {
+		t.Errorf("%s: A reads %d of its own, want 1", method, len(l))
+	}
+	assertNoBLeak(t, method, res, b)
+	res, mErr = invokeAs(t, h, method, a.UserID, map[string]any{"ids": []string{bID.String()}})
+	if mErr != nil {
+		t.Fatalf("%s by id: %+v", method, mErr)
+	}
+	assertNoBLeakExcept(t, method+" by id", res, b, bID.String())
+	if !strInArr(res["notFound"], bID.String()) {
+		t.Errorf("%s by a foreign id did not report notFound: %v", method, res)
 	}
 }
 

@@ -33,7 +33,8 @@
 // (fetchableInlineRefs). The server's gate (internal/api/blob.go) is unchanged
 // and is still what actually refuses them.
 
-import type { AttachmentScan, EmailBodyPart, EmailBodyValue } from "@mailroom/client-core/jmap";
+import type { AttachmentScan, EmailBodyPart, EmailBodyValue, SmimeInfo } from "@mailroom/client-core/jmap";
+import { withoutSmimeSignature } from "@mailroom/client-core/mail";
 import { htmlToRender } from "./bodyChoice";
 import { isWithheld } from "./attachmentScanPolicy";
 import { normalizeCid, referencedCids } from "./inlineImages";
@@ -45,6 +46,9 @@ export interface PartsSource {
   textBody?: EmailBodyPart[];
   bodyValues?: Record<string, EmailBodyValue>;
   attachmentScan?: AttachmentScan | null;
+  /** The S/MIME form (#431): its signature part is listed by the S/MIME notice,
+   * as the signature, and not here. */
+  smime?: SmimeInfo | null;
 }
 
 /** Inline MEDIA: the only part types body.go puts in a body list other than
@@ -69,7 +73,7 @@ function renderedHtml(src: PartsSource): string {
  * Each part appears once, keyed by partId.
  */
 export function listedParts(src: PartsSource): EmailBodyPart[] {
-  const attachments = src.attachments ?? [];
+  const attachments = withoutSmimeSignature(src.attachments ?? [], src.smime);
   const seen = new Set<string>();
   for (const a of attachments) seen.add(a.partId ?? `blob:${a.blobId ?? ""}`);
 

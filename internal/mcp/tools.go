@@ -279,7 +279,7 @@ func readMessage() tool {
 		name: "read_message", title: "Read a message", readOnly: true, idempotent: true,
 		description: fmt.Sprintf("Read one message: headers, the text body (HTML converted to text, at most %d KiB, "+
 			"with truncated: true when cut) and the attachments' names, types, sizes and riskyType (why a file is risky to open, or null). Attachment contents "+
-			"are never returned. An encrypted message's body is not decrypted for API keys. links lists the http(s) links "+
+			"are never returned. An encrypted message's body is not decrypted for API keys. smime says when the message is S/MIME signed or encrypted; Mailroom checks no S/MIME signatures and cannot open S/MIME mail. links lists the http(s) links "+
 			"of the body with their real addresses and findings: findings are Mailroom's own analysis of each link (signals "+
 			"such as userinfo or lookalikeKnown), while the links themselves are third-party content and are never rewritten.", maxBodyBytes>>10) +
 			untrustedNote,
@@ -293,7 +293,7 @@ func readMessage() tool {
 			res, err := j.one(ctx, "Email/get", map[string]any{
 				"ids": []string{in.EmailID},
 				"properties": []string{"id", "threadId", "from", "to", "cc", "replyTo", "subject", "receivedAt",
-					"sentAt", "mailboxIds", "keywords", "textBody", "bodyValues", "attachments", "encrypted", "linkFindings"},
+					"sentAt", "mailboxIds", "keywords", "textBody", "bodyValues", "attachments", "encrypted", "linkFindings", "smime"},
 				"fetchTextBodyValues": true, "maxBodyValueBytes": maxBodyBytes})
 			if err != nil {
 				return output{}, err
@@ -333,6 +333,9 @@ func readMessage() tool {
 					"id": m["id"], "threadId": m["threadId"], "receivedAt": m["receivedAt"], "sentAt": m["sentAt"],
 					"mailboxIds": idList(m["mailboxIds"]), "keywords": keywordList(m["keywords"]),
 					"encrypted": m["encrypted"], "truncated": truncated,
+					// Mailroom's own statement about S/MIME, never sender text. It
+					// never says an S/MIME signature was checked, because none is.
+					"smime": smimeNote(m["smime"]),
 					"untrusted_content": map[string]any{
 						"from": m["from"], "to": m["to"], "cc": m["cc"], "replyTo": m["replyTo"],
 						"subject": m["subject"], "body": body, "attachments": atts,
@@ -1467,4 +1470,24 @@ func linkList(v any) []any {
 		out = append(out, pick(obj(e), "partId", "index", "href", "host", "findings"))
 	}
 	return out
+}
+
+// smimeNote says what Mailroom does with an S/MIME message, in the same words as
+// the reader. It is nil for a message with no S/MIME form. It never reports a
+// signature as checked or names a signer: Mailroom does not check S/MIME
+// signatures and does not open S/MIME mail, so there is nothing true to add.
+func smimeNote(v any) any {
+	form := str(obj(v)["form"])
+	var note string
+	switch form {
+	case "signed":
+		note = "Signed with S/MIME. Mailroom doesn't check S/MIME signatures."
+	case "encrypted":
+		note = "Encrypted with S/MIME. Mailroom can't open it, so the message text is not available."
+	case "opaqueSigned":
+		note = "Signed with S/MIME in a form Mailroom can't open."
+	default:
+		return nil
+	}
+	return map[string]any{"form": form, "signatureChecked": false, "note": note}
 }

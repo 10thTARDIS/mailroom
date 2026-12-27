@@ -17,6 +17,7 @@ import { ApiKeysBody } from "../rows/ApiKeysRow";
 import type { ApiKeysApi } from "./api";
 import { axeViolations } from "./axe.testdata";
 import { APP_MANUAL, APP_UNVERIFIED, APP_VERIFIED, CLIENT, KEY } from "./fixtures.testdata";
+import { settle } from "../../../../testing/settle";
 
 const REVOKED_APP: ApiKey = { ...APP_UNVERIFIED, id: "01APPREVOKEDREVOKEDREVOK1", name: "Old Tool", revokedAt: "2026-10-01T00:00:00Z" };
 const ROWS = [KEY, APP_VERIFIED, APP_UNVERIFIED, APP_MANUAL, REVOKED_APP];
@@ -49,10 +50,6 @@ const api: ApiKeysApi = {
   pending: async () => [],
   decide: async () => ({ ok: false, error: { type: "notFound" } }),
   subjects: async () => new Map(),
-};
-const settle = async (): Promise<void> => {
-  // Several turns: a write, the re-read it triggers, and the render of that.
-  for (let i = 0; i < 4; i++) await new Promise<void>((r) => setTimeout(r, 0));
 };
 
 beforeEach(() => {

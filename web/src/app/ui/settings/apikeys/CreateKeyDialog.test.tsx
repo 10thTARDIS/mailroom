@@ -21,6 +21,7 @@ import type { ApiKeysApi } from "./api";
 import { axeViolations } from "./axe.testdata";
 import { CreateKeyDialog } from "./CreateKeyDialog";
 import { KEY, NO_APPS } from "./fixtures.testdata";
+import { settle } from "../../../../testing/settle";
 
 const TOKEN = "mr_" + "q7".repeat(26);
 const CAP: ApiKeysCapability = {
@@ -50,7 +51,6 @@ const api: ApiKeysApi = {
   decide: async () => ({ ok: false, error: { type: "notFound" } }),
   subjects: async () => new Map(),
 };
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 // The document as markup, read (never written) through a serializer.
 const markup = (): string => new XMLSerializer().serializeToString(document.body);
 

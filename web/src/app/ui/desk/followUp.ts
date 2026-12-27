@@ -13,6 +13,7 @@
 
 import type { FollowUpItem } from "@mailroom/client-core/jmap";
 import { t, tCount } from "../../i18n";
+import { formatDate } from "../../format";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -20,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function followUpDay(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  return at.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return formatDate(at, { weekday: "short", month: "short", day: "numeric" });
 }
 
 /** Who the nudge is about, as a person reads it: the name when there is one. */

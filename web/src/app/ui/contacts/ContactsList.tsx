@@ -18,17 +18,20 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { CONTACTS_FILTERS, CONTACTS_PAGE, contactIdentity, contactLabel, contactsQueryArgs, hasSavedSurface } from "@mailroom/client-core/mail";
+import { CONTACTS_FILTERS, CONTACTS_PAGE, MAX_USER_NAME, contactIdentity, contactLabel, contactsQueryArgs, hasSavedSurface } from "@mailroom/client-core/mail";
 import type { ContactError, ContactsFilter } from "@mailroom/client-core/mail";
-import type { Contact } from "@mailroom/client-core/jmap";
+import type { AddressBook, Contact, Id } from "@mailroom/client-core/jmap";
 import { contactsListOf, formatRoute } from "../../../core/routes";
 import type { ContactsRoute } from "../../../core/routes";
-import { keyDateLong } from "@mailroom/client-core/mail";
+import { groupName, keyDateLong } from "@mailroom/client-core/mail";
 import { looksLikeAddress } from "../compose/chips";
 import { loadPosition, navigate, savePosition } from "../../routing";
 import { t, tCount } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import type { ContactsApi } from "./api";
+import { AddManyToBook, takesContacts } from "./AddManyToBook";
+import { AddToGroup, GroupBar, GroupPicker, useContactGroups } from "./ContactGroups";
+import { PhotoOrLetter } from "./Photo";
 import { contactErrorText } from "./text";
 
 const FILTER_LABEL: Record<ContactsFilter, MessageKey> = {
@@ -53,7 +56,7 @@ type Reading =
 
 /** Where the list's scroll is remembered (routing.ts savePosition). */
 function positionKey(r: ContactsRoute): string {
-  return `contacts:${r.filter ?? "saved"}:${r.sort ?? "name"}:${r.q ?? ""}`;
+  return `contacts:${r.group ?? ""}:${r.filter ?? "saved"}:${r.sort ?? "name"}:${r.q ?? ""}`;
 }
 
 /** A plain click navigates through the router (so Back and Escape agree); a
@@ -85,8 +88,28 @@ export function ContactsList({
   const [box, setBox] = useState(text);
   const [adding, setAdding] = useState(false);
   const [addAddress, setAddAddress] = useState("");
+  const [addName, setAddName] = useState("");
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  // Choosing contacts for an address book or a group: null when not.
+  const [chosen, setChosen] = useState<ReadonlySet<Id> | null>(null);
+  const [asking, setAsking] = useState<"book" | "group" | null>(null);
+  const [taking, setTaking] = useState(false);
+  const [allBooks, setBooks] = useState<AddressBook[]>([]);
+  const books = allBooks.filter(takesContacts);
+  const { groups, reload: reloadGroups } = useContactGroups(api, version);
+  const group = route.group;
+  const opened = groups?.find((g) => g.id === group);
+  const chooseRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void api.addressBooks().then((r) => {
+      if (!cancelled && r !== null) setBooks(r.books);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
   const searchId = useId();
   const addId = useId();
   const headingId = useId();
@@ -114,14 +137,14 @@ export function ContactsList({
 
   const read = useCallback(
     async (limit: number): Promise<Reading> => {
-      const out = await api.query(contactsQueryArgs({ filter, sort, text, position: 0, limit }));
+      const out = await api.query(contactsQueryArgs({ filter, sort, text, position: 0, limit, ...(group ? { group } : {}) }));
       if (!out.ok) return out.error === "unavailable" ? { kind: "unavailable" } : { kind: "failed", error: out.error };
       // A server before #816 ignores `isSaved` and answers with contacts that
       // carry no saved state at all: that is "cannot say", not a list.
       if (out.value.list.some((c) => !hasSavedSurface(c))) return { kind: "unavailable" };
       return { kind: "loaded", list: out.value.list, total: out.value.total };
     },
-    [api, filter, sort, text],
+    [api, filter, sort, text, group],
   );
 
   // A new filter, sort or text starts from the first page. A change made on a
@@ -130,7 +153,7 @@ export function ContactsList({
   const lastQuery = useRef("");
   useEffect(() => {
     let cancelled = false;
-    const queryKey = `${filter}|${sort}|${text}`;
+    const queryKey = `${group ?? ""}|${filter}|${sort}|${text}`;
     const sameQuery = lastQuery.current === queryKey;
     lastQuery.current = queryKey;
     const limit = sameQuery ? Math.min(100, Math.max(CONTACTS_PAGE, shownRef.current)) : CONTACTS_PAGE;
@@ -141,12 +164,12 @@ export function ContactsList({
     return () => {
       cancelled = true;
     };
-  }, [read, filter, sort, text, version]);
+  }, [read, filter, sort, text, group, version]);
 
   const showMore = async (): Promise<void> => {
     if (reading.kind !== "loaded") return;
     setMore(true);
-    const out = await api.query(contactsQueryArgs({ filter, sort, text, position: reading.list.length }));
+    const out = await api.query(contactsQueryArgs({ filter, sort, text, position: reading.list.length, ...(group ? { group } : {}) }));
     setMore(false);
     if (!out.ok) {
       onMessage(contactErrorText(out.error));
@@ -180,40 +203,84 @@ export function ContactsList({
     navigate(f === "saved" ? rest : { ...rest, filter: f }, { replace: true });
   };
 
+  const setGroup = (g: Id | undefined): void => {
+    const { group: _g, filter: _f, ...rest } = listRoute;
+    navigate(g === undefined ? rest : { ...rest, group: g });
+  };
+
   const setSort = (s: "name" | "last"): void => {
     const { sort: _s, ...rest } = route;
     navigate(s === "name" ? rest : { ...rest, sort: s }, { replace: true });
   };
 
+  // Only what is on screen is chosen: another filter or search leaves the rest out.
+  const listed = reading.kind === "loaded" ? reading.list : [];
+  const withPhotos = listed.some((c) => c.photo);
+  const picked = chosen === null ? [] : listed.filter((c) => chosen.has(c.id));
+  const stopChoosing = (): void => {
+    setChosen(null);
+    // The buttons that had the focus go away.
+    setTimeout(() => chooseRef.current?.focus());
+  };
+
+  const takeOut = async (): Promise<void> => {
+    if (!opened || picked.length === 0) return;
+    setTaking(true);
+    const no = await api.updateContactGroup(opened.id, { remove: picked.map((c) => c.id) });
+    setTaking(false);
+    if (no !== null) return onMessage(t(no.type === "forbidden" ? "contacts.groups.error.readOnly" : "contacts.error.failed"));
+    onMessage(tCount("contacts.groups.take.done", picked.length, { name: groupName(opened) }));
+    stopChoosing();
+    onChanged();
+  };
+
+  // A name, an address, or both; an address only when it is one.
+  const addable =
+    addAddress.trim() === "" ? addName.trim() !== "" : looksLikeAddress(addAddress.trim());
+
+  // An address Mailroom knows from mail already has a contact: that one is
+  // saved, under the typed name unless the user named it before. Anything else
+  // is a new contact.
   const add = async (): Promise<void> => {
+    if (!addable) return;
     const address = addAddress.trim();
-    if (!looksLikeAddress(address)) return;
+    const userName = addName.trim();
     setAddBusy(true);
     setAddError(null);
-    const found = await api.byAddress(address);
-    if (!found.ok) {
+    const fail = (message: string): void => {
       setAddBusy(false);
-      setAddError(contactErrorText(found.error));
-      return;
+      setAddError(message);
+    };
+    let c: Contact | null = null;
+    if (address !== "") {
+      const found = await api.byAddress(address);
+      if (!found.ok) return fail(contactErrorText(found.error));
+      c = found.value;
     }
-    const c = found.value;
     if (c === null) {
-      setAddBusy(false);
-      setAddError(t("contacts.add.unknown", { address }));
-      return;
-    }
-    if (c.isSaved !== true) {
-      const saved = await api.update(c.id, { isSaved: true });
-      if (!saved.ok) {
-        setAddBusy(false);
-        setAddError(contactErrorText(saved.error));
-        return;
+      const made = await api.create({ ...(userName ? { userName } : {}), ...(address ? { address } : {}) });
+      if (!made.ok) {
+        return fail(
+          made.error === "unavailable" && address !== ""
+            ? t("contacts.add.unknown", { address })
+            : contactErrorText(made.error),
+        );
       }
+      c = made.value;
       onMessage(t("contacts.added", { name: contactLabel(c) }));
       onChanged();
+    } else {
+      const name = userName !== "" && !c.userName ? { userName } : {};
+      if (c.isSaved !== true || "userName" in name) {
+        const saved = await api.update(c.id, { isSaved: true, ...name });
+        if (!saved.ok) return fail(contactErrorText(saved.error));
+        onMessage(t("contacts.added", { name: userName !== "" && !c.userName ? userName : contactLabel(c) }));
+        onChanged();
+      }
     }
     setAddBusy(false);
     setAddAddress("");
+    setAddName("");
     setAdding(false);
     navigate({ ...listRoute, id: c.id });
   };
@@ -233,7 +300,21 @@ export function ContactsList({
           value={box}
           onChange={(ev) => setBox(ev.target.value)}
         />
-        <div className="contacts-filters" role="group" aria-label={t("contacts.filter.label")}>
+        {groups !== null ? (
+          <GroupPicker
+            api={api}
+            groups={groups}
+            open={group}
+            onOpen={setGroup}
+            onMade={(id, name) => {
+              onMessage(t("contacts.groups.made", { name }));
+              reloadGroups();
+              setGroup(id);
+            }}
+          />
+        ) : null}
+        {/* A group shows everyone in it, so these don't go with one. */}
+        {group === undefined ? <div className="contacts-filters" role="group" aria-label={t("contacts.filter.label")}>
           {CONTACTS_FILTERS.map((f) => (
             <button
               key={f}
@@ -245,7 +326,7 @@ export function ContactsList({
               {t(FILTER_LABEL[f])}
             </button>
           ))}
-        </div>
+        </div> : null}
         <label className="contacts-sort">
           <span className="field-label">{t("contacts.sort")}</span>
           <select
@@ -259,6 +340,13 @@ export function ContactsList({
         </label>
       </header>
 
+      {opened ? (
+        <GroupBar key={opened.id} api={api} group={opened} books={allBooks} onChanged={onChanged} onMessage={onMessage} onDeleted={() => {
+          reloadGroups();
+          setGroup(undefined);
+        }} />
+      ) : null}
+
       {reading.kind === "asking" ? (
         <p className="field-hint contacts-state" role="status">
           {t("contacts.loading")}
@@ -271,20 +359,42 @@ export function ContactsList({
         </p>
       ) : reading.list.length === 0 ? (
         <p className="field-hint contacts-state contacts-empty">
-          {text.trim() !== "" ? t("contacts.empty.search", { text: text.trim() }) : t(EMPTY_TEXT[filter])}
+          {text.trim() !== "" ? t("contacts.empty.search", { text: text.trim() }) : t(group === undefined ? EMPTY_TEXT[filter] : groups === null || opened ? "contacts.groups.empty" : "contacts.groups.error.gone")}
         </p>
       ) : (
         <>
-          <ul className="contacts-rows" aria-label={t(FILTER_LABEL[filter])}>
+          <ul className="contacts-rows" aria-label={opened ? groupName(opened) : t(FILTER_LABEL[filter])}>
             {reading.list.map((c) => {
               // The one formatter (core/contacts.ts): cleaned text, and the
               // address shown whenever it is not the name itself.
               const { name, address } = contactIdentity(c);
               const to = { ...listRoute, id: c.id };
+              if (chosen !== null)
+                return (
+                  <li key={c.id}>
+                    <label className="contacts-row contacts-row-choice">
+                      <input
+                        type="checkbox"
+                        checked={chosen.has(c.id)}
+                        onChange={(ev) => {
+                          const next = new Set(chosen);
+                          if (ev.target.checked) next.add(c.id);
+                          else next.delete(c.id);
+                          setChosen(next);
+                        }}
+                      />
+                      {withPhotos ? <PhotoOrLetter contact={c} /> : null}
+                      <span>
+                        <span className="contacts-row-name">{name || t("contacts.noName")}</span>
+                        {address !== name ? <span className="contacts-row-address">{address}</span> : null}
+                      </span>
+                    </label>
+                  </li>
+                );
               return (
                 <li key={c.id}>
                   <a
-                    className="contacts-row"
+                    className={`contacts-row${withPhotos ? " has-photo" : ""}`}
                     href={formatRoute(to)}
                     aria-current={route.id === c.id ? "page" : undefined}
                     onClick={(ev) => {
@@ -293,7 +403,8 @@ export function ContactsList({
                       open(c);
                     }}
                   >
-                    <span className="contacts-row-name">{name}</span>
+                    {withPhotos ? <PhotoOrLetter contact={c} /> : null}
+                    <span className="contacts-row-name">{name || t("contacts.noName")}</span>
                     {address !== name ? <span className="contacts-row-address">{address}</span> : null}
                     <span className="contacts-row-meta">
                       {c.lastMailAt ? (
@@ -327,6 +438,69 @@ export function ContactsList({
         </>
       )}
 
+      {chosen !== null ? (
+        <div className="contacts-choosing" role="group" aria-label={t("contacts.many.label")}>
+          <p role="status">{tCount("contacts.many.chosen", picked.length)}</p>
+          <div className="own-key-actions">
+            {opened ? (
+              <button type="button" className="button" disabled={picked.length === 0 || taking} onClick={() => void takeOut()}>
+                {t("contacts.groups.take", { name: groupName(opened) })}
+              </button>
+            ) : null}
+            {groups !== null ? (
+              <button type="button" className="button" disabled={picked.length === 0} onClick={() => setAsking("group")}>
+                {t("contacts.groups.put")}
+              </button>
+            ) : null}
+            {books.length > 0 ? (
+              <button type="button" className="button" disabled={picked.length === 0} onClick={() => setAsking("book")}>
+                {t("contacts.books.add")}
+              </button>
+            ) : null}
+            <button type="button" className="button" disabled={listed.length === 0 || picked.length === listed.length} onClick={() => setChosen(new Set(listed.map((c) => c.id)))}>
+              {t("contacts.many.all")}
+            </button>
+            <button type="button" className="button" onClick={stopChoosing}>
+              {t("action.cancel")}
+            </button>
+          </div>
+        </div>
+      ) : (books.length > 0 || groups !== null) && listed.length > 0 ? (
+        <button type="button" ref={chooseRef} className="button button-quiet contacts-choose" onClick={() => setChosen(new Set())}>
+          {t("contacts.many.open")}
+        </button>
+      ) : null}
+      {asking === "group" && groups !== null && picked.length > 0 ? (
+        <AddToGroup
+          api={api}
+          groups={groups}
+          contacts={picked.map((c) => c.id)}
+          onCancel={() => setAsking(null)}
+          onDone={(message) => {
+            setAsking(null);
+            stopChoosing();
+            onMessage(message);
+            onChanged();
+          }}
+        />
+      ) : null}
+      {asking === "book" && picked.length > 0 ? (
+        <AddManyToBook
+          api={api}
+          books={books}
+          contacts={picked}
+          onCancel={() => setAsking(null)}
+          onStopped={onChanged}
+          onDone={(message, left) => {
+            setAsking(null);
+            if (left.length > 0) setChosen(new Set(left));
+            else stopChoosing();
+            onMessage(message);
+            onChanged();
+          }}
+        />
+      ) : null}
+
       <div className="contacts-add">
         <button
           type="button"
@@ -347,6 +521,17 @@ export function ContactsList({
               void add();
             }}
           >
+            <label className="field-label" htmlFor={`${addId}-name`}>
+              {t("contacts.add.name")}
+            </label>
+            <input
+              id={`${addId}-name`}
+              className="text-input"
+              autoComplete="off"
+              maxLength={MAX_USER_NAME}
+              value={addName}
+              onChange={(ev) => setAddName(ev.target.value)}
+            />
             <label className="field-label" htmlFor={addId}>
               {t("contacts.add.label")}
             </label>
@@ -362,11 +547,12 @@ export function ContactsList({
               <button
                 type="submit"
                 className="button"
-                disabled={addBusy || !looksLikeAddress(addAddress.trim())}
+                disabled={addBusy || !addable}
               >
                 {addBusy ? t("contacts.add.busy") : t("contacts.add.submit")}
               </button>
             </div>
+            <p className="field-hint">{t("contacts.add.hint")}</p>
             {addError ? (
               <p className="field-error" role="alert">
                 {addError}

@@ -54,8 +54,8 @@ vi.mock("../../../state", () => ({
 }));
 
 import { ServerFiltersBody, isQuoted } from "./ServerFiltersRow";
+import { settle } from "../../../../testing/settle";
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 let host: HTMLDivElement;
 let root: Root;
 

@@ -40,10 +40,11 @@ import {
   syncedAgoSeconds,
   trayStats,
 } from "@mailroom/client-core/mail";
+import { bundleCoverage, groupBundle } from "@mailroom/client-core/mail";
 import type { DeskTab } from "@mailroom/client-core/mail";
 import { KEYWORD_FLAGGED } from "@mailroom/client-core/jmap";
 import type { Area, Id } from "@mailroom/client-core/jmap";
-import { PAGE_SIZE } from "@mailroom/client-core/sync";
+import { BUNDLE_LIMIT, PAGE_SIZE } from "@mailroom/client-core/sync";
 import { invertChanges, refileChanges } from "@mailroom/client-core/mail";
 import { offerRuleSuggestion } from "../ruleSuggestion";
 import { formatRoute, withCompose } from "../../../core/routes";
@@ -74,7 +75,13 @@ import { DESK_GRID_ID, DESK_PANEL_ID, DeskTabs, deskTabId } from "../desk/DeskTa
 import { AreaLabel } from "../desk/AreaLabel";
 import { ArchiveAll, DrawerRow } from "../desk/DrawerRow";
 import { DeskStrip } from "../desk/DeskStrip";
-import { UNSORTED } from "../desk/flatten";
+import { UNSORTED, expandedKey } from "../desk/flatten";
+import { BundleHeadRow, BundleMemberActions, BundleMemberRow, BundlePartialNote } from "../desk/BundleRows";
+import { DigestView } from "../desk/DigestView";
+import { digestIds } from "../desk/digest";
+import { focusMessageListSoon } from "../focusTrap";
+import { BundleUnsubscribe } from "../desk/BundleUnsubscribe";
+import type { BundleGroup } from "@mailroom/client-core/mail";
 import { buildTabs, resolveTab, stepTab } from "../desk/tabModel";
 import { ShadowBanners } from "../desk/ShadowBanner";
 import { KeyExpiryBanners, useOwnKeysForBanner } from "../desk/KeyExpiryBanner";
@@ -93,9 +100,10 @@ import {
   rowIds,
   rowIndexOf,
 } from "../desk/flatten";
-import type { DeskItem, DrawerView, SectionView } from "../desk/flatten";
+import type { BundlePartial, DeskItem, DrawerView, SectionView } from "../desk/flatten";
 import type { SwipeAction } from "../desk/swipe";
 import { lineSummaryText, moreText } from "../desk/format";
+import { dispatch } from "../keymap";
 
 /** How often the header sentence re-states how long ago the last sync was. Ten
  * seconds is the granularity the sentence itself has ("just now" below that),
@@ -150,6 +158,20 @@ export function DeskRoute(): JSX.Element {
   const [snoozeIds, setSnoozeIds] = useState<Id[] | null>(null);
   const [confirm, setConfirm] = useState<{ areaId: Id; name: string; count: number } | null>(null);
   const [archiving, setArchiving] = useState(false);
+  // A bundle's members whose messages are shown under their row (flatten.ts
+  // expandedKey). Opening a row is how you read what a member sent.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // The member whose "Unsubscribe" is open: the existing affordance, in a dialog.
+  const [unsubscribeFor, setUnsubscribeFor] = useState<BundleGroup | null>(null);
+  // The open digest (ui/desk/DigestView.tsx): what it is of, and the unread
+  // messages it was opened on, kept as they were so marking one read does not
+  // take it out of the view. `opener` is the control to hand focus back to.
+  const [digest, setDigest] = useState<{
+    title: string;
+    ids: Id[];
+    partial: BundlePartial | null;
+  } | null>(null);
+  const digestOpener = useRef<HTMLElement | null>(null);
   // The line being considered, and what the server says it would show. Nothing
   // moves until Apply — see ui/desk/TheLine.tsx.
   const [pendingLine, setPendingLine] = useState<number | null>(null);
@@ -268,15 +290,66 @@ export function DeskRoute(): JSX.Element {
       .map((section) => {
         const key = sectionKey(section.kind, section.areaId, scope);
         const stored = state.sections[key];
-        return {
+        const surfaceIds = sectionIds(state, key, { move: "inbox" });
+        const base = {
           key,
           areaId: section.areaId,
-          ids: sectionIds(state, key, { move: "inbox" }),
+          ids: surfaceIds,
           total: stored?.total ?? 0,
           // The label prints what the SUMMARY says the area holds, never the
           // number of rows fetched.
           count: areaCounts(summaryRows, section.areaId).review,
           error: stored?.error ?? null,
+        };
+        const area = section.areaId === null ? undefined : state.areas[section.areaId];
+        if (!area || area.presentation !== "bundle") return base;
+
+        // A BUNDLE IS ONE LIST (ADR-065 section 1): no Important / Not important
+        // line inside it, so its mail above the line and in its drawer are
+        // grouped together, and the total is the two server totals added.
+        const drawerKey = sectionKey("drawer", area.id, scope);
+        const drawerStored = state.sections[drawerKey];
+        const drawerIds = sectionIds(state, drawerKey, { move: "inbox" });
+        const ids = [...surfaceIds, ...drawerIds.filter((id) => !surfaceIds.includes(id))];
+        const messages = ids.flatMap((id) => {
+          const e = effectiveEmail(state, id);
+          return e
+            ? [
+                {
+                  id,
+                  listId: e.listId ?? null,
+                  fromEmail: e.from?.[0]?.email ?? null,
+                  fromName: e.from?.[0]?.name ?? null,
+                  isSeen: e.isSeen,
+                  receivedAt: e.receivedAt,
+                  subject: e.subject,
+                },
+              ]
+            : [];
+        });
+        const groups = groupBundle(messages, area.members ?? []);
+        // Until the drawer has loaded its own total, the summary's count stands
+        // in for it, so the bundle does not read as complete while a part of it
+        // has not been asked for.
+        const drawerTotal = drawerStored?.total ?? areaCounts(summaryRows, area.id).drawer;
+        // What the server holds and has not sent. Counted against the ids it DID
+        // send, not the rows on screen: an archive on its way out hides rows, and
+        // a whole bundle must not read as partly loaded until it settles.
+        const sent = new Set([...(stored?.ids ?? []), ...(drawerStored?.ids ?? [])]).size;
+        const missing = Math.max(0, (stored?.total ?? 0) + drawerTotal - sent);
+        // At BUNDLE_LIMIT there is nothing more to ask for.
+        const canGrow = (loaded: number, held: number): boolean => loaded < held && loaded < BUNDLE_LIMIT;
+        const moreKey = canGrow(stored?.ids.length ?? 0, stored?.total ?? 0)
+          ? key
+          : canGrow(drawerStored?.ids.length ?? 0, drawerTotal)
+            ? drawerKey
+            : null;
+        return {
+          ...base,
+          ids,
+          total: ids.length + missing,
+          error: base.error ?? drawerStored?.error ?? null,
+          bundle: { groups, moreKey },
         };
       });
   }, [view, areas, scope, state, summaryRows]);
@@ -308,9 +381,15 @@ export function DeskRoute(): JSX.Element {
     return out;
   }, [drawers]);
 
+  /** The drawers that are drawn below the line: a bundle's drawer is part of the
+   * bundle's own rows (above), so it has no place under the line. */
+  const lineDrawers = useMemo(
+    () => drawers.filter((d) => state.areas[d.areaId]?.presentation !== "bundle"),
+    [drawers, state.areas],
+  );
   const items: DeskItem[] = useMemo(
-    () => flatten({ view, sections, drawers }),
-    [view, sections, drawers],
+    () => flatten({ view, sections, drawers: lineDrawers, expanded }),
+    [view, sections, lineDrawers, expanded],
   );
   /** The rows, flattened across every section — what `j`/`k` walk and what the
    * reading pane advances through. */
@@ -377,6 +456,7 @@ export function DeskRoute(): JSX.Element {
     setAnchor(null);
     setCursor(null);
     setRefileOpen(false);
+    setExpanded(new Set());
   }, [view, scope]);
 
   /**
@@ -402,6 +482,17 @@ export function DeskRoute(): JSX.Element {
     }
   }, [drawers, state.sections, state.accountId, areasReady, scope, sync]);
 
+  /** A BUNDLE ON SCREEN LOADS ALL OF ITSELF (#470), up to BUNDLE_LIMIT: its
+   * counts and its actions are about the whole bundle, so the first page is not
+   * enough. The engine decides what is missing and never repeats a load that did
+   * not help (core/sync.ts fillBundles). */
+  useEffect(() => {
+    const partial = sections.flatMap((s) =>
+      s.bundle && s.bundle.moreKey !== null && s.areaId !== null ? [s.areaId] : [],
+    );
+    if (partial.length > 0) void sync.fillBundles(partial);
+  }, [sections, sync]);
+
   // Keep the cursor pointing at a row that still exists — and when its row
   // leaves, on the row that took its place rather than the first one, or
   // archive-and-advance scrolls the list twice (#685, desk/flatten.ts
@@ -419,8 +510,14 @@ export function DeskRoute(): JSX.Element {
 
   // -- selection --------------------------------------------------------------
 
+  /** The messages a bundle member's action is about, for the length of that one
+   * call (`runOnIds`). The verbs below read their targets synchronously before
+   * their first await, so setting this and calling one is the existing bulk path
+   * (and its Undo) with the member's messages as the selection. */
+  const forcedTargets = useRef<Id[] | null>(null);
   const targets = useCallback(
     (id?: Id | null): Id[] => {
+      if (forcedTargets.current) return forcedTargets.current;
       if (selected.size > 0) return [...selected];
       const one = id ?? cursor;
       return one ? [one] : [];
@@ -452,6 +549,57 @@ export function DeskRoute(): JSX.Element {
     },
     [anchor, ids],
   );
+
+  /** Runs one of the list verbs on exactly `list`. */
+  const runOnIds = useCallback((list: Id[], run: () => Promise<void> | void): void => {
+    forcedTargets.current = list;
+    try {
+      void run();
+    } finally {
+      forcedTargets.current = null;
+    }
+  }, []);
+
+  /** Opens a digest on `unread`, the messages it is of. */
+  const openDigest = (
+    title: string,
+    unread: Id[],
+    partial: BundlePartial | null,
+  ): void => {
+    digestOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setDigest({ title, ids: digestIds(unread), partial });
+  };
+
+  /** Closes it and goes back to where the reader came from: the button that
+   * opened it, or the list when that button is gone (its member has nothing
+   * unread left, so it is disabled). */
+  const closeDigest = (): void => {
+    const back = digestOpener.current;
+    digestOpener.current = null;
+    setDigest(null);
+    requestAnimationFrame(() => {
+      if (back?.isConnected) back.focus();
+      if (!back || document.activeElement !== back) focusMessageListSoon();
+    });
+  };
+
+  /** What a bundle's section has not loaded, or null when it has all of it. */
+  function bundlePartialOf(sectionKey: string): BundlePartial | null {
+    const sec = sections.find((x) => x.key === sectionKey);
+    return sec && sec.ids.length < sec.total
+      ? { loaded: sec.ids.length, total: sec.total, atLimit: sec.bundle?.moreKey === null }
+      : null;
+  }
+
+  const toggleMember = useCallback((section: string, group: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      const key = expandedKey(section, group);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
 
   const clearSelection = useCallback(() => {
     setSelected(new Set());
@@ -584,6 +732,11 @@ export function DeskRoute(): JSX.Element {
 
   const loadMore = useCallback(
     (sectionKeyName: string) => {
+      const bundle = sections.find((s) => s.bundle?.moreKey === sectionKeyName);
+      if (bundle && bundle.areaId !== null) {
+        void sync.fillBundle(bundle.areaId);
+        return;
+      }
       const areaId = drawerByKey.get(sectionKeyName);
       if (areaId !== undefined) {
         void sync.loadDrawer(areaId, { more: true });
@@ -591,7 +744,7 @@ export function DeskRoute(): JSX.Element {
       }
       void sync.loadDesk(tab, scope, { more: sectionKeyName });
     },
-    [drawerByKey, sync, tab, scope],
+    [sections, drawerByKey, sync, tab, scope],
   );
 
   // -- the line ---------------------------------------------------------------
@@ -915,179 +1068,57 @@ export function DeskRoute(): JSX.Element {
 
   const handleVerb = useCallback(
     (ev: KeyboardEvent): boolean => {
-      switch (ev.key) {
-        // CROSS THE LINE (#464). Shift+↑ is "this belongs on the surface",
-        // Shift+↓ is "this belongs in the drawer" — over the cursor, or over
-        // the whole selection.
-        //
-        // ⚠ THE UNMODIFIED ARROWS ARE THE GRID'S NOW (#447), which SUPERSEDES the
-        // decision that used to be written here: "unmodified arrows are left
-        // alone — they are the browser's own scrolling, which is the only way to
-        // move a long list without a pointer". That was true of a `<ul>` of
-        // links. The list is a `role="grid"` with one tab stop and a current row
-        // named by `aria-activedescendant`, and a grid that says that owes the
-        // keyboard its arrows: the thing being moved is the active descendant,
-        // which the browser cannot scroll to because it does not know it exists.
-        // So ui/desk/VirtualList.tsx consumes them WHILE FOCUS IS IN THE LIST and
-        // this chain still returns false for them, which leaves the browser's own
-        // scrolling exactly where it was from everywhere else on the route.
-        case "ArrowUp":
-          if (!ev.shiftKey) return false;
-          ev.preventDefault();
-          void crossLine(true);
-          return true;
-        case "ArrowDown":
-          if (!ev.shiftKey) return false;
-          ev.preventDefault();
-          void crossLine(false);
-          return true;
-        // `j`/`k` work from anywhere on the desk, not only in the list — that is
-        // why they stay here rather than moving into the grid, and why the grid
-        // calls this same mover rather than reimplementing it.
-        case "j":
-          ev.preventDefault();
-          moveCursor(1);
-          return true;
-        case "k":
-          ev.preventDefault();
-          moveCursor(-1);
-          return true;
-        // `[` and `]` step to the previous and next TAB (#151) — from anywhere on
-        // the desk, as `j`/`k` do, and clamped at the ends rather than wrapping.
-        // Neither is bound anywhere else outside the composer's editor, which
-        // owns them for outdent/indent and never reaches this chain.
-        case "[":
-        case "]":
-          ev.preventDefault();
-          goToTab(stepTab(tabs, view, ev.key === "]" ? 1 : -1));
-          return true;
-        case "Enter":
-        case "o":
-          if (cursor) {
-            ev.preventDefault();
-            openMessage(cursor);
-          }
-          return true;
-        case "e":
-          ev.preventDefault();
-          void doArchive();
-          return true;
-        case "#":
-          ev.preventDefault();
-          void doTrash();
-          return true;
-        // `s` is the tray's own key here — the tray IS the flag (#444). It used
-        // to share this case with `f`, which is Forward's key everywhere else
-        // (#582) and made Forward's own `case "f":` below unreachable: the
-        // first matching case in a switch wins, so every `f` on the desk ran
-        // this toggle and the later Forward case was dead code the compiler
-        // never flagged (`noFallthroughCasesInSwitch` checks for a missing
-        // break, not a repeated label). #624 §1 gave `f` back to Forward
-        // everywhere; `s` alone is now this surface's toggle.
-        case "s":
-          ev.preventDefault();
-          void doStar();
-          return true;
-        case "p":
-          ev.preventDefault();
-          void doPin();
-          return true;
-        case "b":
-          ev.preventDefault();
-          doSnooze();
-          return true;
-        // Importance, as two verbs (#392): `!` (Shift+1) marks important, `n`
-        // marks not important. `g n` is consumed by the shell's goto sequence
-        // before a bare `n` reaches this chain.
-        case "!":
-          ev.preventDefault();
-          void doImportant(true);
-          return true;
-        case "n":
-          ev.preventDefault();
-          void doImportant(false);
-          return true;
-        case "m":
-          ev.preventDefault();
-          void doMute();
-          return true;
-        case "x":
-          if (cursor) {
-            ev.preventDefault();
-            toggleSelect(cursor, ev.shiftKey);
-          }
-          return true;
-        case "r": {
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            replyTo(target);
-          }
-          return true;
-        }
-        // Reply all (#646), beside Reply — see ListRoute's case for why `a` and
-        // not shift-r, and why it cannot collide with `g a` (Archive).
-        case "a": {
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            replyAllTo(target);
-          }
-          return true;
-        }
-        case "f": {
-          // Forward (#582), next to reply: the composer takes ONE parent, so this
-          // acts on the open message or the cursor row, never the selection.
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            forwardOn(target);
-          }
-          return true;
-        }
-        case "F": {
-          // Forward as attachment (#456), Shift+F beside Forward's `f`.
-          const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
-          if (target) {
-            ev.preventDefault();
-            forwardAsAttachment(target);
-          }
-          return true;
-        }
-        case "l":
-          ev.preventDefault();
-          setLabelMenuOpen(true);
-          return true;
-        // Shift+J: "Mark as junk" (#310). Free on every surface (`j` is next-row, a
-        // different ev.key), and it follows Shift+I / Shift+U, the other
-        // capital-letter verbs. `!` was taken by Mark important.
-        case "J":
-          ev.preventDefault();
-          void doMarkJunk();
-          return true;
-        case "I":
-          ev.preventDefault();
-          void doRead(true);
-          return true;
-        case "U":
-          ev.preventDefault();
-          void doRead(false);
-          return true;
-        default: {
-          // `1`–`9` re-file to the Nth area in position order. In Needs sorting
-          // this IS placing: the same label write, because an area owns a label
-          // and putting mail in one is applying it. (The rule the placement
-          // implies is offered in #375 increment 5.) It goes through the SAME
-          // `refile` as the menu, so the keyboard swaps labels exactly as the
-          // menu does (#704) — local area labels included.
-          if (!/^[1-9]$/.test(ev.key)) return false;
-          const area = areas[Number(ev.key) - 1];
-          if (!area) return true;
-          ev.preventDefault();
+      // The composer takes ONE parent, so these act on the open message or the
+      // cursor row, never the selection.
+      const onTarget = (run: (email: EffectiveEmail) => void) => () => {
+        const target = open ?? (cursor ? effectiveEmail(state, cursor) : null);
+        if (!target) return false;
+        run(target);
+      };
+      return dispatch("desk", ev, {
+        next: () => moveCursor(1),
+        previous: () => moveCursor(-1),
+        open: () => {
+          if (!cursor) return false;
+          openMessage(cursor);
+        },
+        archive: () => void doArchive(),
+        trash: () => void doTrash(),
+        star: () => void doStar(),
+        pin: () => void doPin(),
+        snooze: () => doSnooze(),
+        important: () => void doImportant(true),
+        notImportant: () => void doImportant(false),
+        mute: () => void doMute(),
+        select: () => {
+          if (!cursor) return false;
+          toggleSelect(cursor, false);
+        },
+        selectRange: () => {
+          if (!cursor) return false;
+          toggleSelect(cursor, true);
+        },
+        reply: onTarget(replyTo),
+        replyAll: onTarget(replyAllTo),
+        forward: onTarget(forwardOn),
+        forwardAsAttachment: onTarget(forwardAsAttachment),
+        label: () => setLabelMenuOpen(true),
+        markJunk: () => void doMarkJunk(),
+        markRead: () => void doRead(true),
+        markUnread: () => void doRead(false),
+        // The Nth area in position order, through the same `refile` as the menu, so
+        // the keyboard swaps labels exactly as the menu does (#704).
+        refile: (_ev, n) => {
+          const area = areas[n - 1];
+          if (!area) return false;
           refile(area.id);
-          return true;
-        }
-      }
+        },
+        // Over the cursor, or the whole selection.
+        aboveLine: () => void crossLine(true),
+        belowLine: () => void crossLine(false),
+        previousTab: () => goToTab(stepTab(tabs, view, -1)),
+        nextTab: () => goToTab(stepTab(tabs, view, 1)),
+      });
     },
     [
       items,
@@ -1128,6 +1159,11 @@ export function DeskRoute(): JSX.Element {
     listKeys.current = {
       openPalette: () => setPaletteOpen(true),
       closeTopPopover: () => {
+        // The digest covers the whole screen, so it is the innermost layer.
+        if (digest) {
+          closeDigest();
+          return true;
+        }
         // Innermost first. The confirm dialog is modal and traps focus, so it
         // normally consumes its own Escape; this is the fallback for the case
         // where focus is somehow outside it.
@@ -1158,7 +1194,7 @@ export function DeskRoute(): JSX.Element {
         clearSelection();
         return true;
       },
-      blocksVerbs: () => paletteOpen || snoozeIds !== null || confirm !== null,
+      blocksVerbs: () => paletteOpen || snoozeIds !== null || confirm !== null || digest !== null,
       handleVerb,
     };
     return () => {
@@ -1248,7 +1284,10 @@ export function DeskRoute(): JSX.Element {
             className="button desk-more"
             onClick={() => loadMore(item.section)}
           >
-            {moreText(item.remaining, PAGE_SIZE, sectionTotalOf(item.section))}
+            {/* A bundle's loads all the rest at once, so it names no page. */}
+            {sections.some((s) => s.bundle?.moreKey === item.section)
+              ? t("bundle.more")
+              : moreText(item.remaining, PAGE_SIZE, sectionTotalOf(item.section))}
           </button>
         );
       case "error":
@@ -1313,6 +1352,59 @@ export function DeskRoute(): JSX.Element {
           />
         );
       }
+      case "member": {
+        const group = bundleGroupOf(item.section, item.group);
+        if (!group) return null;
+        return (
+          <BundleMemberRow
+            group={group}
+            expanded={item.expanded}
+            now={now}
+            onToggle={() => toggleMember(item.section, item.group)}
+          />
+        );
+      }
+      case "memberActions": {
+        const group = bundleGroupOf(item.section, item.group);
+        if (!group) return null;
+        return (
+          <BundleMemberActions
+            group={group}
+            onMarkRead={() => runOnIds(group.unreadIds, () => doRead(true))}
+            onArchive={() => runOnIds(group.ids, () => doArchive())}
+            onUnsubscribe={() => setUnsubscribeFor(group)}
+            onDigest={() =>
+              openDigest(
+                group.name,
+                group.unreadIds,
+                // A member's own digest is whole when the Inbox holds all of its
+                // section; the bundle's note says otherwise on the bundle row.
+                bundlePartialOf(item.section),
+              )
+            }
+          />
+        );
+      }
+      case "bundleHead": {
+        const sec = sections.find((x) => x.key === item.section);
+        const groups = sec?.bundle?.groups ?? [];
+        return (
+          <BundleHeadRow
+            sectionKey={item.section}
+            name={areaName(sec?.areaId ?? null)}
+            unread={item.unread}
+            onDigest={() =>
+              openDigest(
+                areaName(sec?.areaId ?? null),
+                groups.flatMap((g) => g.unreadIds),
+                bundlePartialOf(item.section),
+              )
+            }
+          />
+        );
+      }
+      case "bundlePartial":
+        return <BundlePartialNote loaded={item.loaded} total={item.total} atLimit={item.atLimit} />;
       case "empty":
         return (
           <p className="desk-nothing">
@@ -1325,6 +1417,12 @@ export function DeskRoute(): JSX.Element {
         );
     }
   };
+
+  /** One member's row, found from the section it was drawn in. */
+  function bundleGroupOf(section: string, group: string): BundleGroup | null {
+    const sec = sections.find((x) => x.key === section);
+    return sec?.bundle?.groups.find((g) => g.id === group) ?? null;
+  }
 
   /** Which area's section a row was drawn in — the row's name says it in words
    * ("in Bills"), and Needs sorting names itself.
@@ -1405,6 +1503,14 @@ export function DeskRoute(): JSX.Element {
         return "line";
       case "drawer":
         return `d:${item.areaId}`;
+      case "member":
+        return `bm:${item.section}:${item.group}`;
+      case "memberActions":
+        return `ba:${item.section}:${item.group}`;
+      case "bundlePartial":
+        return `bp:${item.section}`;
+      case "bundleHead":
+        return `bh:${item.section}`;
       case "empty":
         return `empty:${index}`;
     }
@@ -1589,6 +1695,21 @@ export function DeskRoute(): JSX.Element {
           hasSelection={selected.size > 0 || cursor !== null}
           onPrint={open ? () => window.print() : undefined}
         />
+      ) : null}
+      {digest ? (
+        <DigestView
+          title={digest.title}
+          ids={digest.ids.filter((id) => sections.some((sec) => sec.ids.includes(id)))}
+          partial={digest.partial}
+          // The app's own verbs, on exactly these messages: set-seen and archive,
+          // each with its Undo and its change rows.
+          onSetRead={(id, seen) => runOnIds([id], () => doRead(seen))}
+          onArchive={(list) => runOnIds(list, () => doArchive())}
+          onClose={closeDigest}
+        />
+      ) : null}
+      {unsubscribeFor ? (
+        <BundleUnsubscribe group={unsubscribeFor} onClose={() => setUnsubscribeFor(null)} />
       ) : null}
       {confirm ? (
         <ConfirmDialog

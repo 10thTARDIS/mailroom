@@ -155,8 +155,8 @@ func TestParseAppDocument(t *testing.T) {
 func TestCleanDeviceNameAndPlatform(t *testing.T) {
 	for in, want := range map[string]string{
 		"Test phone":                "Test phone",
-		"":                          "Unnamed device",
-		"   ":                       "Unnamed device",
+		"":                          "",
+		"   ":                       "",
 		"a\u202eb\u200bc\x00d\x1be": "abcde",
 		"<script>x</script>":        "<script>x</script>", // text: escaped when rendered, never interpreted
 		strings.Repeat("é", 150):    strings.Repeat("é", 100),

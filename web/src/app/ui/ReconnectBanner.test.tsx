@@ -32,6 +32,7 @@ vi.mock("../routing", () => ({ navigate: (...a: unknown[]) => navigate(...a) }))
 import { RECONNECT_DISMISSED_KEY, ReconnectBanner } from "./ReconnectBanner";
 import { forgetAccounts, ACCOUNTS_FOCUS_DEBOUNCE_MS } from "./useAccounts";
 import { resetOAuthReturn } from "./oauthReturn";
+import { settle } from "../../testing/settle";
 
 const base = { providerProfile: "microsoft", imapHost: "", imapPort: 993, smtpHost: "", smtpPort: 587,
   syncEnabled: true, writebackEnabled: true, color: null, authKind: "oauth2" as const, authProvider: "microsoft" };
@@ -42,10 +43,6 @@ const OP = { ...base, id: "01JB00000000000000000000C1", name: "Broken server", a
 let root: Root;
 let host: HTMLDivElement;
 
-async function settle(): Promise<void> {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
-  await new Promise((r) => setTimeout(r, 0));
-}
 async function mount(): Promise<void> {
   flushSync(() => root.render(<ReconnectBanner />));
   await settle();

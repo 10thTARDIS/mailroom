@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"mailroom/internal/auth"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 )
 
@@ -36,13 +37,14 @@ func (s *Server) Authorize() http.Handler {
 		// trusted-proxy-aware address helper (auth's forwardedClientAddr) is
 		// display-only by its own contract and unexported.
 		key := "u:" + userID.String()
+		loc := s.localeFor(r, userID)
 		refuse := func(status int, msg string) {
 			if blocked, _ := s.authLimiter.Blocked(key); blocked {
-				errorPage(w, http.StatusTooManyRequests, "Too many failed attempts. Wait a moment and start again from the app.")
+				errorPage(w, loc, http.StatusTooManyRequests, loc.T("server.error.tooManyAttempts"))
 				return
 			}
 			s.authLimiter.Fail(key)
-			errorPage(w, status, msg)
+			errorPage(w, loc, status, msg)
 		}
 		allowFetch := func() bool {
 			if blocked, _ := s.authLimiter.Blocked(key); blocked {
@@ -56,7 +58,7 @@ func (s *Server) Authorize() http.Handler {
 		for _, k := range []string{"client_id", "redirect_uri", "response_type", "code_challenge",
 			"code_challenge_method", "resource", "scope", "state"} {
 			if len(q[k]) > 1 {
-				refuse(http.StatusBadRequest, "The request repeats a parameter ("+k+"), so it cannot be trusted.")
+				refuse(http.StatusBadRequest, loc.T("server.error.repeatsParam", "name", k))
 				return
 			}
 		}
@@ -64,26 +66,26 @@ func (s *Server) Authorize() http.Handler {
 		if err != nil {
 			var ec errClient
 			if asClientErr(err, &ec) {
-				refuse(http.StatusBadRequest, ec.msg)
+				refuse(http.StatusBadRequest, ec.text(loc))
 				return
 			}
 			s.log.ErrorContext(r.Context(), "oauth: resolve client", "err", err)
-			errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
+			errorPage(w, loc, http.StatusServiceUnavailable, loc.T("server.error.fault"))
 			return
 		}
 		if client.Class == store.OAuthClassApp {
 			// A first-party client takes the app branch, decided before anything is
 			// stored (ADR-061 section 1 step 3). Its redirect rules are its own.
-			s.authorizeApp(w, r, userID, key, client, refuse)
+			s.authorizeApp(w, r, loc, userID, key, client, refuse)
 			return
 		}
 		if client.Kind == store.OAuthClientManual && (client.OwnerID == nil || *client.OwnerID != userID) {
-			refuse(http.StatusBadRequest, "This application is registered to a different account.")
+			refuse(http.StatusBadRequest, loc.T("server.error.otherAccount"))
 			return
 		}
 		redirectURI := q.Get("redirect_uri")
 		if redirectURI == "" || !MatchRedirectURI(client.RedirectURIs, redirectURI) {
-			refuse(http.StatusBadRequest, "The address this application asked to be sent back to is not one it registered, so the request was refused.")
+			refuse(http.StatusBadRequest, loc.T("server.error.returnNotRegistered"))
 			return
 		}
 
@@ -130,7 +132,7 @@ func (s *Server) Authorize() http.Handler {
 
 		raw, hash, err := randomSecret("mrq_")
 		if err != nil {
-			errorPage(w, http.StatusInternalServerError, "Something went wrong on our side.")
+			errorPage(w, loc, http.StatusInternalServerError, loc.T("server.error.faultShort"))
 			return
 		}
 		req := store.NewOAuthRequest{ID: store.NewULID(), Hash: hash, ClientID: client.ID, ClientName: client.Name,
@@ -143,15 +145,15 @@ func (s *Server) Authorize() http.Handler {
 				return err
 			}
 			var verr error
-			view, verr = s.buildConsent(r.Context(), tx, req, raw, "")
+			view, verr = s.buildConsent(r.Context(), tx, loc, req, raw, "")
 			return verr
 		})
 		if err != nil {
 			s.log.ErrorContext(r.Context(), "oauth: authorize", "err", err)
-			errorPage(w, http.StatusServiceUnavailable, "Something went wrong on our side. Try again in a moment.")
+			errorPage(w, loc, http.StatusServiceUnavailable, loc.T("server.error.fault"))
 			return
 		}
-		renderConsent(w, http.StatusOK, view)
+		renderConsent(w, http.StatusOK, loc, view)
 	})
 }
 
@@ -178,7 +180,11 @@ func (s *Server) redirectError(w http.ResponseWriter, r *http.Request, redirectU
 func (s *Server) redirectBack(w http.ResponseWriter, r *http.Request, redirectURI, state string, params map[string]string) {
 	u, err := url.Parse(redirectURI)
 	if err != nil {
-		errorPage(w, http.StatusBadRequest, "The return address is not valid.")
+		loc := servertext.FromRequest(r, "")
+		if userID, ok := auth.UserIDFromContext(r.Context()); ok {
+			loc = s.localeFor(r, userID)
+		}
+		errorPage(w, loc, http.StatusBadRequest, loc.T("server.error.returnInvalid"))
 		return
 	}
 	q := u.Query()

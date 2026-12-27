@@ -16,9 +16,12 @@
         "clientName": { "type": "string" },
         "clientHost": { "type": "string" },
         "deviceName": { "type": "string" },
-        "platform": { "type": "string" }
+        "deviceUnnamed": { "type": "boolean" },
+        "platform": { "type": "string" },
+        "browser": { "type": ["string", "null"] },
+        "system": { "type": ["string", "null"] }
       },
-      "required": ["id", "description", "createdAt", "lastSeenAt", "lastAddr", "isCurrent", "kind", "expired"],
+      "required": ["id", "description", "createdAt", "lastSeenAt", "lastAddr", "isCurrent", "kind", "expired", "browser", "system"],
       "additionalProperties": true
     },
     "SetError": {

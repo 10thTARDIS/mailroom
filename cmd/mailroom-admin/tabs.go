@@ -174,7 +174,7 @@ func runTabs(ctx context.Context, args []string) error {
 	for _, t := range tabs.All {
 		note := ""
 		if !enabled[t] {
-			note = "  (disabled — folded into primary)"
+			note = "  (disabled — folded into Personal)"
 		}
 		fmt.Printf("  %-12s %8d %6.1f%%   %8d%s\n",
 			t, stats.byTab[t], pct(stats.byTab[t]), stats.byTabFolded[t], note)
@@ -189,12 +189,12 @@ func runTabs(ctx context.Context, args []string) error {
 	fmt.Println("  (the second needs one more mapping edit, not a classifier)")
 	fmt.Println()
 
-	fmt.Println("PRECEDENCE TIE-BREAK (tabs.FromLabels: forums > social > promotions > updates > primary)")
+	fmt.Println("PRECEDENCE TIE-BREAK (tabs.FromLabels: Forums > Social > Promotional > Notifications > Personal)")
 	if stats.contestedTotal == 0 {
 		fmt.Println("  invoked on 0 messages — no message's labels span more than one tab.")
 		fmt.Println("  EXPECTED: #223 left every labelled message with exactly one label. The rule")
 		fmt.Println("  is therefore untested against real mail, and the arbitrary pair in it")
-		fmt.Println("  (promotions before updates) has not yet had to decide anything.")
+		fmt.Println("  (Promotional before Notifications) has not yet had to decide anything.")
 	} else {
 		fmt.Printf("  invoked on %d messages (%.1f%%):\n", stats.contestedTotal, pct(stats.contestedTotal))
 		keys := make([]string, 0, len(stats.contested))

@@ -157,6 +157,16 @@ is this contact get a copy of its learned name, saved, VIP and block (not its
 notes or the user's name, which describe the merged person). A home's keys go
 with the last of its addresses to leave. A contact keeps at least one address.
 
+**Contacts without an address** (amended by #338, ADR-066). A contact the user
+writes, or a card with only a phone number, may have no address, so
+`Contact/separate` could not name it once merged. It is now named by its own id:
+Contact lists such contacts in `mergedNoAddress`, and separate takes them in
+`mergedContactIds`. The same rules apply: a new contact from the tombstone's own
+state, its keys, details and cards, and the merge undone. The other direction
+needed a rule too: every address may leave a contact when all of them were
+merged in and it still has a name from the user, or a detail or card, of its
+own, because that is what it was before the merge.
+
 **Separating gives back what the merge borrowed** (amended). As
 first shipped, the contact left behind kept its combined state: a learned name
 it had borrowed because its own mail carried none, the joined notes (so the

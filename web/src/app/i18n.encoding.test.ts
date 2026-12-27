@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import src from "./i18n.ts?raw";
+import src from "./locales/en.ts?raw";
 
 describe("i18n catalogue encoding", () => {
   it("holds no U+FFFD replacement character", () => {

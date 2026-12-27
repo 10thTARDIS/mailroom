@@ -29,13 +29,9 @@ import (
 // claim is REPRODUCIBLE against whatever mailbox it is pointed at, rather than
 // something only true of the one corpus it was designed against.
 //
-// ⚠ THE COLLISION COUNT IN §2 IS THE SHIPPABILITY GATE, not a curiosity. If a
-// user's own OWN correspondents collide with each other under Skeleton, then
-// LookalikeDomain fires on mail from someone they already know — the exact
-// false-positive senderAuth.ts and the display-name rule were both retired
-// for (see the package comment's "WHAT WAS MEASURED" section). Zero collisions
-// on this corpus is not evidence the mechanism is safe everywhere; it is
-// evidence it did not already fail on the one corpus that could be checked.
+// The collision count in §2 says how often two domains a user knows look alike.
+// Neither is ever warned about (senderwarn.Index.Lookalike), so it is no longer
+// a source of false warnings, only of a choice between two right names.
 //
 // ⚠ PER-KIND COUNTS, NEVER ONE TOTAL (CLAUDE.md's measurement discipline,
 // #177/#191/#206). "N messages warned" cannot distinguish a mailbox with no
@@ -117,8 +113,7 @@ type senderAgg struct {
 	// skeleton. Non-empty here is the FINDING #2 exists to surface.
 	collisionGroups [][]string
 
-	// The lookalike rule under the #320 "known" definition, measured whether
-	// or not the warning is switched on (senderwarn.Index.Lookalike).
+	// The lookalike rule under the #320 "known" definition (senderwarn.Index.Lookalike).
 	lookalikeMessages int            // messages whose From domain imitates a known domain
 	lookalikePairs    map[string]int // "sender -> known" -> messages
 	lookalikeSamples  []lookalikeRow // populated only when --verbose
@@ -377,10 +372,9 @@ func (a *senderAgg) print(label string, listWarnings bool) {
 		fmt.Printf("  — no domains at all: the index is empty, so Check() can only ever report\n")
 		fmt.Printf("    PunycodeDomain here; LookalikeDomain and SelfSpoof are structurally silent.\n")
 	case a.distinctSkeletons < a.distinctDomains:
-		fmt.Printf("  ⚠ FINDING: %d domain(s) collide with another domain the user legitimately\n",
+		fmt.Printf("  %d domain(s) look like another domain the user knows. Neither gets a warning;\n",
 			a.distinctDomains-a.distinctSkeletons)
-		fmt.Printf("    knows. That is a FALSE-POSITIVE SOURCE and the number that decides\n")
-		fmt.Printf("    whether this feature is shippable:\n")
+		fmt.Printf("    an imitation is said to resemble the first of them:\n")
 		for _, g := range a.collisionGroups {
 			fmt.Printf("      %s\n", strings.Join(g, "  <->  "))
 		}
@@ -388,7 +382,7 @@ func (a *senderAgg) print(label string, listWarnings bool) {
 		fmt.Printf("  — zero collisions: every known domain reduces to its own distinct skeleton.\n")
 	}
 
-	fmt.Printf("\n=== %s: lookalike under the known definition (warning itself is off) ===\n", label)
+	fmt.Printf("\n=== %s: lookalike under the known definition ===\n", label)
 	fmt.Printf("  messages from a domain imitating a known one   %d\n", a.lookalikeMessages)
 	fmt.Printf("  distinct (sender domain -> known domain) pairs %d\n", len(a.lookalikePairs))
 	if listWarnings {

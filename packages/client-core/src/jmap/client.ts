@@ -36,6 +36,16 @@ import type {
   ActivityPage,
   ActivitySource,
   SignedInDevice,
+  AddressBook,
+  AddressBookAccount,
+  AddressBookPreview,
+  AddressBookQuestion,
+  DeletedCard,
+  LostEdit,
+  ContactGroup,
+  AddressBookSignIn,
+  UnsubscribeCheck,
+  UnsubscribeSendResult,
   PendingAction,
   SuppressedRefusal,
   Area,
@@ -77,6 +87,9 @@ import type {
   RuleApplyResult,
   RuleCondition,
   RuleInduceResult,
+  AreaMember,
+  AreaMemberMovePreview,
+  AreaMemberMoveResult,
   AreaRuleSuggestion,
   LearnedSender,
   LearnedSortingStatus,
@@ -99,7 +112,7 @@ import type {
   WebPushSubscription,
   WebPushSubscriptionGetResult,
 } from "./types";
-import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SERVER_FILTERS, CAP_TRIAGE, MAILROOM_USING } from "./types";
+import { CAP_ACCOUNTS, CAP_ACTIVITY, CAP_APIKEYS, CAP_CATEGORY_TABS, CAP_COMPOSE_SNIPPETS, CAP_CONTACTS, CAP_DEVICES, CAP_LABELS, CAP_OUT_OF_OFFICE, CAP_PGP, CAP_PUSH, CAP_REMOTE_CONTENT, CAP_RULES, CAP_SAVED_SEARCHES, CAP_SERVER_FILTERS, CAP_TRIAGE, CAP_UNSUBSCRIBE, MAILROOM_USING } from "./types";
 import type { OutOfOffice, OutOfOfficeUpdate, ServerFilter, ServerFilters, ServerFiltersCapability } from "./types";
 import type {
   ContactMergeResult,
@@ -238,6 +251,8 @@ const METHOD_PREFIX_CAPABILITY: ReadonlyMap<string, string> = new Map([
   ["Triage", CAP_TRIAGE],
   ["Account", CAP_ACCOUNTS],
   ["SenderStats", CAP_CONTACTS],
+  ["AddressBookAccount", CAP_CONTACTS],
+  ["AddressBook", CAP_CONTACTS],
   ["WebPushSubscription", CAP_PUSH],
   ["UserKey", CAP_PGP],
   ["RecipientKey", CAP_PGP],
@@ -354,6 +369,9 @@ const INLINE_IMAGE_TYPES = new Set([
   "image/tiff",
   "image/heic",
 ]);
+
+/** Errors of Unsubscribe/send that come before the request is made. */
+const UNSUBSCRIBE_NOT_SENT = new Set(["notFound", "invalidArguments", "accountNotFound", "forbidden", "unknownMethod"]);
 
 export class JmapClient {
   private readonly sessionUrl: string;
@@ -986,6 +1004,23 @@ export class JmapClient {
   }): Promise<AreaRuleSuggestion> {
     return this.call("Area/ruleSuggestion", args as unknown as Record<string, unknown>) as Promise<AreaRuleSuggestion>;
   }
+  /** urn:mailroom:desk: how many earlier messages adding this member would move into the bundle. Read-only. */
+  areaPreviewMemberMove(args: {
+    accountId: string;
+    areaId: string;
+    member: AreaMember;
+  }): Promise<AreaMemberMovePreview> {
+    return this.call("Area/previewMemberMove", args as unknown as Record<string, unknown>) as Promise<AreaMemberMovePreview>;
+  }
+  /** urn:mailroom:desk: moves the member's earlier mail into the bundle; `expectMove` is the count the user was shown. */
+  areaMoveMemberMail(args: {
+    accountId: string;
+    areaId: string;
+    member: AreaMember;
+    expectMove: number;
+  }): Promise<AreaMemberMoveResult> {
+    return this.call("Area/moveMemberMail", args as unknown as Record<string, unknown>) as Promise<AreaMemberMoveResult>;
+  }
   /** urn:mailroom:desk: learned placement's 30-day status and unlearned senders. Read-only. */
   learnedPlacementGetStatus(args: { accountId: string }): Promise<LearningStatus> {
     return this.call("LearnedPlacement/getStatus", args as unknown as Record<string, unknown>) as Promise<LearningStatus>;
@@ -1495,6 +1530,316 @@ export class JmapClient {
     }
   }
 
+  // -- Address books on other servers (#339, ADR-066) --------------------------
+  //
+  // SESSION ONLY on the server. None of these throws; a password goes into the
+  // call and nowhere else.
+
+  /** True when the server can connect to address books (contacts revision 2). */
+  hasAddressBooks(): boolean {
+    const cap = this.session?.capabilities[CAP_CONTACTS] as { revision?: number } | undefined;
+    return (cap?.revision ?? 0) >= 2;
+  }
+
+  /** Every connected server and its address books, or null when they cannot be read. */
+  async addressBooks(): Promise<{ accounts: AddressBookAccount[]; books: AddressBook[] } | null> {
+    if (!this.hasAddressBooks()) return null;
+    try {
+      const args = { accountId: this.accountId, ids: null };
+      const [a, b] = await this.request(
+        [
+          { name: "AddressBookAccount/get", args, id: "a" },
+          { name: "AddressBook/get", args, id: "b" },
+        ],
+        MAILROOM_USING,
+      );
+      if (!a?.value || a.error || !b?.value || b.error) return null;
+      return {
+        accounts: (a.value as unknown as GetResult<AddressBookAccount>).list ?? [],
+        books: (b.value as unknown as GetResult<AddressBook>).list ?? [],
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /** One change through a /set method: null when it was made, else why not. */
+  private async addressBookChange(
+    method: "AddressBookAccount/set" | "AddressBook/set",
+    kind: "create" | "update" | "destroy",
+    id: string,
+    value?: object,
+    more: object = {},
+  ): Promise<SetError | null> {
+    const failed: SetError = { type: "serverFail" };
+    try {
+      const res = await this.call<SetResult<unknown>>(method, {
+        accountId: this.accountId,
+        [kind]: kind === "destroy" ? [id] : { [id]: value },
+        ...more,
+      });
+      const no = { create: res.notCreated, update: res.notUpdated, destroy: res.notDestroyed }[kind];
+      const done = { create: res.created, update: res.updated, destroy: res.destroyed }[kind];
+      if (no?.[id]) return no[id];
+      return (Array.isArray(done) ? done.includes(id) : done !== null && done !== undefined && id in done) ? null : failed;
+    } catch {
+      return failed;
+    }
+  }
+
+  /** Signs in to a server and stores it with its address books. */
+  connectAddressBooks(signIn: AddressBookSignIn): Promise<SetError | null> {
+    return this.addressBookChange("AddressBookAccount/set", "create", "n", signIn);
+  }
+
+  /** Signs in again, with a new password or one more agreed host. */
+  updateAddressBookAccount(id: Id, patch: { name?: string; password?: string; allowedHosts?: string[] }): Promise<SetError | null> {
+    return this.addressBookChange("AddressBookAccount/set", "update", id, patch);
+  }
+
+  /** Removes a server from Mailroom, and what was imported if asked. Nothing
+   * changes on the server itself. */
+  disconnectAddressBooks(id: Id, removeImported = false): Promise<SetError | null> {
+    return this.addressBookChange("AddressBookAccount/set", "destroy", id, undefined, removeImported ? { removeImported } : {});
+  }
+
+  setAddressBookSync(id: Id, syncEnabled: boolean): Promise<SetError | null> {
+    return this.addressBookChange("AddressBook/set", "update", id, { syncEnabled });
+  }
+
+  /** The answer for a paused address book: the number shown, or 0 to look again. */
+  removeMissingCards(id: Id, removeMissing: number): Promise<SetError | null> {
+    return this.addressBookChange("AddressBook/set", "update", id, { removeMissing });
+  }
+
+  /** What importing would do. The first call starts it; null when unreachable. */
+  async previewAddressBook(id: Id, refresh = false): Promise<AddressBookPreview | null> {
+    try {
+      return await this.call<AddressBookPreview>("AddressBook/preview", { accountId: this.accountId, addressBookId: id, refresh });
+    } catch {
+      return null;
+    }
+  }
+
+  /** The first cards that wait for the user, and how many do; null when that
+   * can't be read. A contact deleted in between is left out. */
+  async addressBookQuestions(id: Id, limit = 20): Promise<{ questions: AddressBookQuestion[]; total: number } | null> {
+    const accountId = this.accountId;
+    type Wire = Omit<AddressBookQuestion, "contacts"> & { contactIds: Id[] };
+    try {
+      const { list, total } = await this.call<{ list: Wire[]; total: number }>("AddressBook/questions", { accountId, addressBookId: id, limit });
+      const ids = [...new Set(list.flatMap((q) => q.contactIds))];
+      const contacts = ids.length === 0 ? [] : (await this.call<GetResult<Contact>>("Contact/get", { accountId, ids })).list;
+      const byId = new Map(contacts.map((c) => [c.id, c]));
+      return {
+        questions: list.map(({ contactIds, ...q }) => ({ ...q, contacts: contactIds.map((c) => byId.get(c)).filter((c): c is Contact => Boolean(c)) })),
+        total,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Says whose a card is: one contact, several who are one person and are
+   * merged, or none of them (a new contact). Null when done, else the error type. */
+  async answerAddressBookQuestion(cardId: Id, contactIds: Id[]): Promise<string | null> {
+    try {
+      await this.call("AddressBook/answer", { accountId: this.accountId, cardId, contactIds });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** The newest edits that did not reach an address book, of one contact or of
+   * all, each with its contact, and how many there are; null when that can't be
+   * read. */
+  async lostEdits(contactId: Id | null, limit = 20): Promise<{ edits: (LostEdit & { contact: Contact | null })[]; total: number } | null> {
+    if (!this.hasAddressBooks()) return null;
+    const accountId = this.accountId;
+    try {
+      const { list, total } = await this.call<{ list: LostEdit[]; total: number }>("AddressBook/lostEdits", { accountId, ...(contactId === null ? {} : { contactId }), limit });
+      const ids = [...new Set(list.map((e) => e.contactId).filter((id): id is Id => id !== null))];
+      const contacts = contactId !== null || ids.length === 0 ? [] : (await this.call<GetResult<Contact>>("Contact/get", { accountId, ids })).list;
+      return { edits: list.map((e) => ({ ...e, contact: contacts.find((c) => c.id === e.contactId) ?? null })), total };
+    } catch {
+      return null;
+    }
+  }
+
+  /** The user's contact groups by name, or only those with these ids. Null when
+   * they can't be read, or the server has none to give (contacts revision 2). */
+  async contactGroups(ids: Id[] | null = null): Promise<ContactGroup[] | null> {
+    if (!this.hasAddressBooks()) return null;
+    try {
+      return (await this.call<GetResult<ContactGroup>>("ContactGroup/get", { accountId: this.accountId, ids })).list;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Makes a group, in Mailroom only. The new group's id, or why not. */
+  async createContactGroup(name: string, memberIds: Id[] = []): Promise<{ id: Id } | SetError> {
+    const members = Object.fromEntries(memberIds.map((id) => [id, true]));
+    try {
+      const res = await this.call<SetResult<{ id: Id }>>("ContactGroup/set", { accountId: this.accountId, create: { g: { name, memberIds: members } } });
+      const made = res.created?.["g"];
+      return made ? { id: made.id } : (res.notCreated?.["g"] ?? { type: "serverFail" });
+    } catch {
+      return { type: "serverFail" };
+    }
+  }
+
+  /** Renames a group, or puts people in it and takes them out. Null when done. */
+  async updateContactGroup(id: Id, change: { name?: string; add?: Id[]; remove?: Id[] }): Promise<SetError | null> {
+    const patch: Record<string, unknown> = change.name === undefined ? {} : { name: change.name };
+    for (const c of change.add ?? []) patch[`memberIds/${c}`] = true;
+    for (const c of change.remove ?? []) patch[`memberIds/${c}`] = null;
+    return this.contactGroupSet({ update: { [id]: patch } }, id);
+  }
+
+  /** Deletes a group, in its address books too. The people in it stay. */
+  deleteContactGroup(id: Id): Promise<SetError | null> {
+    return this.contactGroupSet({ destroy: [id] }, id);
+  }
+
+  private async contactGroupSet(change: object, id: Id): Promise<SetError | null> {
+    try {
+      const res = await this.call<SetResult<unknown>>("ContactGroup/set", { accountId: this.accountId, ...change });
+      if ((res.updated && id in res.updated) || res.destroyed?.includes(id)) return null;
+      return res.notUpdated?.[id] ?? res.notDestroyed?.[id] ?? { type: "serverFail" };
+    } catch {
+      return { type: "serverFail" };
+    }
+  }
+
+  /** Puts a group in an address book too. Null when done, else the error type. */
+  async addGroupToAddressBook(addressBookId: Id, contactGroupId: Id): Promise<string | null> {
+    try {
+      await this.call("AddressBook/addGroup", { accountId: this.accountId, addressBookId, contactGroupId });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** Who is in a group now, for addressing a message: read at the moment it is
+   * chosen, since a list from earlier may name someone who has left. In no
+   * particular order. Null when that can't be read, or the group is gone. */
+  async contactGroupMembers(groupId: Id): Promise<Contact[] | null> {
+    const group = (await this.contactGroups([groupId]))?.[0];
+    if (!group) return null;
+    const ids = Object.keys(group.memberIds);
+    const out: Contact[] = [];
+    // With their keys, which the chips show.
+    const using = this.hasCapability(CAP_PGP) ? [...MAILROOM_USING, CAP_PGP] : MAILROOM_USING;
+    try {
+      for (let i = 0; i < ids.length; i += 200) {
+        out.push(...(await this.call<GetResult<Contact>>("Contact/get", { accountId: this.accountId, ids: ids.slice(i, i + 200) }, using)).list);
+      }
+    } catch {
+      return null; // some of them would look like all of them
+    }
+    return out;
+  }
+
+  /** Queues a card for the contact, with these of its addresses. Null when done,
+   * else the error type. */
+  async addToAddressBook(addressBookId: Id, contactId: Id, addresses: string[]): Promise<string | null> {
+    try {
+      await this.call("AddressBook/addContact", { accountId: this.accountId, addressBookId, contactId, addresses });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** Queues the deletion of a card on its server. The contact stays. Null when
+   * done, else the error type. */
+  async deleteCard(cardId: Id): Promise<string | null> {
+    try {
+      await this.call("AddressBook/deleteCard", { accountId: this.accountId, cardId });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** The cards of a contact that lack an email address of its, and can be given
+   * it. Empty when that can't be read. */
+  async missingAddresses(contactId: Id): Promise<{ cardId: Id; addressBookId: Id; addresses: string[] }[]> {
+    if (!this.hasAddressBooks()) return [];
+    try {
+      return (await this.call<{ list: { cardId: Id; addressBookId: Id; addresses: string[] }[] }>("AddressBook/missingAddresses", { accountId: this.accountId, contactId })).list;
+    } catch {
+      return [];
+    }
+  }
+
+  /** Queues addresses of a contact for its card. Null when done, else the error
+   * type. */
+  async addCardAddresses(cardId: Id, addresses: string[]): Promise<string | null> {
+    try {
+      await this.call("AddressBook/addAddresses", { accountId: this.accountId, cardId, addresses });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** Takes a card from a contact it does not belong to. Returns the new contact
+   * made for it, else the error type. */
+  async detachCard(cardId: Id): Promise<{ contactId: Id } | { error: string }> {
+    try {
+      const { contactId } = await this.call<{ contactId: Id }>("AddressBook/detachCard", { accountId: this.accountId, cardId });
+      return { contactId };
+    } catch (e) {
+      return { error: e instanceof JmapMethodError ? e.type : "serverFail" };
+    }
+  }
+
+  /** The cards deleted last from any address book, and how many are kept; null
+   * when that can't be read. */
+  async deletedCards(limit = 20): Promise<{ cards: DeletedCard[]; total: number } | null> {
+    if (!this.hasAddressBooks()) return null;
+    try {
+      const { list, total } = await this.call<{ list: DeletedCard[]; total: number }>("AddressBook/deletedCards", { accountId: this.accountId, limit });
+      return { cards: list, total };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Queues a deleted card to be written to its server again. Null when done,
+   * else the error type. */
+  async putBackCard(cardId: Id): Promise<string | null> {
+    try {
+      await this.call("AddressBook/putBackCard", { accountId: this.accountId, cardId });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
+  /** Makes a lost edit again. Null when done, else the error type. */
+  applyLostEdit(id: Id): Promise<string | null> {
+    return this.lostEdit("AddressBook/applyLostEdit", id);
+  }
+
+  /** Takes a lost edit off the list. Null when done, else the error type. */
+  dismissLostEdit(id: Id): Promise<string | null> {
+    return this.lostEdit("AddressBook/dismissLostEdit", id);
+  }
+
+  private async lostEdit(method: string, id: Id): Promise<string | null> {
+    try {
+      await this.call(method, { accountId: this.accountId, id });
+      return null;
+    } catch (e) {
+      return e instanceof JmapMethodError ? e.type : "serverFail";
+    }
+  }
+
   // -- Activity (ADR-053) -------------------------------------------------------
   //
   // One merged, newest-first, keyset-paged list. SESSION ONLY on the server.
@@ -1524,6 +1869,53 @@ export class JmapClient {
       if (!r || r.error || !r.value) return null;
       const v = r.value as unknown as Partial<ActivityPage>;
       return { list: v.list ?? [], next: v.next ?? null, limit: v.limit ?? 0, covers: v.covers ?? {} };
+    } catch {
+      return null;
+    }
+  }
+
+  // -- One-click unsubscribe (ADR-070) ------------------------------------------
+  //
+  // CAP_UNSUBSCRIBE is in MAILROOM_USING; the methods came with its revision 2.
+
+  private unsubscribeRevision(): number {
+    const cap = this.session?.capabilities[CAP_UNSUBSCRIBE] as { revision?: number } | undefined;
+    return cap?.revision ?? 0;
+  }
+
+  /** Whether one-click can be offered for a message. Null when it can't be asked. */
+  async unsubscribeCheck(emailId: Id): Promise<UnsubscribeCheck | null> {
+    if (this.unsubscribeRevision() < 2) return null;
+    try {
+      const [r] = await this.request([
+        { name: "Unsubscribe/check", args: { accountId: this.accountId, emailId }, id: "u" },
+      ]);
+      if (!r || r.error || !r.value) return null;
+      return r.value as unknown as UnsubscribeCheck;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Sends the one request. Call it only after the person confirmed the sender and
+   * `host`. `lastRequestId` is the earlier request they were told about, to send
+   * again within a day. Null means it is NOT KNOWN whether a request was made: the
+   * answer to the call was lost, so a caller must not say that nothing was sent.
+   */
+  async unsubscribeSend(emailId: Id, host: string, lastRequestId?: Id): Promise<UnsubscribeSendResult | null> {
+    try {
+      const [r] = await this.request([
+        {
+          name: "Unsubscribe/send",
+          args: { accountId: this.accountId, emailId, host, ...(lastRequestId ? { lastRequestId } : {}) },
+          id: "u",
+        },
+      ]);
+      // Refused before anything could be sent.
+      if (r?.error && UNSUBSCRIBE_NOT_SENT.has(r.error.type)) return { sent: false, reason: r.error.type, request: null };
+      if (!r || r.error || !r.value) return null;
+      return r.value as unknown as UnsubscribeSendResult;
     } catch {
       return null;
     }
@@ -2249,6 +2641,21 @@ export class JmapClient {
     return (r.list ?? []).find((c) => c.id === id) ?? null;
   }
 
+  /** Which photo belongs to which address (#343), for the message list: the blobId
+   * by lowercase address. At most 2,000 contacts. A server that has no photos
+   * answers with none. Throws what the query throws. */
+  async contactPhotos(): Promise<Map<string, BlobId>> {
+    const out = new Map<string, BlobId>();
+    for (let position = 0; position < 2000; ) {
+      const page = await this.contactsQuery({ filter: { hasPhoto: true }, position, limit: 100 });
+      for (const c of page.list) if (c.photo) for (const a of c.addresses) out.set(a.address.toLowerCase(), c.photo.blobId);
+      position += page.ids.length;
+      // A server that doesn't know the filter answers with everyone.
+      if (page.ids.length === 0 || position >= page.total || !page.list.some((c) => c.photo)) break;
+    }
+    return out;
+  }
+
   /** `Contact/merge` (#816): `from` into `into`. Throws the method error
    * (invalidArguments, notFound, stateMismatch, notesTooLong). */
   contactMerge(into: Id, from: Id): Promise<ContactMergeResult> {
@@ -2258,8 +2665,14 @@ export class JmapClient {
   /** `Contact/separate` (#816): split the named addresses off into new
    * contacts. Throws the method error (invalidArguments, notFound,
    * stateMismatch). */
-  contactSeparate(id: Id, addressIds: Id[]): Promise<ContactSeparateResult> {
-    return this.call("Contact/separate", { accountId: this.accountId, id, addressIds });
+  contactSeparate(id: Id, addressIds: Id[], mergedContactIds: Id[] = []): Promise<ContactSeparateResult> {
+    return this.call("Contact/separate", {
+      accountId: this.accountId,
+      id,
+      addressIds,
+      // Left out unless used: a server before contacts revision 2 has no such argument.
+      ...(mergedContactIds.length > 0 ? { mergedContactIds } : {}),
+    });
   }
 
   searchSnippetGet(args: {

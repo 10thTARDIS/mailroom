@@ -56,6 +56,7 @@ var ErrAccountNameTaken = errors.New("store: account name already exists")
 const accountColumns = `id, name, provider_profile, imap_host, imap_port,
 	smtp_host, smtp_port, auth_kind, credentials_ct, credentials_dek,
 	envelope_ver, sync_enabled, outbound_daily_quota, color, writeback_enabled, notify_push,
+	learn_junk_mailbox_id, learn_not_junk_mailbox_id,
 	COALESCE((SELECT g.state FROM app.oauth_grants g
 	           WHERE g.user_id = accounts.user_id AND g.account_id = accounts.id), '')`
 
@@ -141,6 +142,13 @@ type Account struct {
 	// NotifyPush false silences Web Push for new mail in this account (#59),
 	// on every device. Default true.
 	NotifyPush bool
+	// LearnJunkMailboxID and LearnNotJunkMailboxID are the two learning folders
+	// of the junk feedback option (#414, migration 00119): where Mark as junk
+	// and Not junk also COPY a message, for a provider that trains only from
+	// such folders. Each is nil when unset; the option is on only when BOTH are
+	// set (JunkFeedbackOn).
+	LearnJunkMailboxID    *ulid.ULID
+	LearnNotJunkMailboxID *ulid.ULID
 	// AuthState is the account's OAuth grant state (OAuthStateActive,
 	// OAuthStateNeedsReauth, OAuthStateOperatorError), "" when it has no grant
 	// — every password account, and an OAuth account that was disconnected.
@@ -368,6 +376,15 @@ type AccountPatch struct {
 	// NotifyPush switches new-mail pushes for this account on or off (#59).
 	// nil leaves it alone.
 	NotifyPush *bool
+	// SetLearnJunk / SetLearnNotJunk say that the matching id is part of the
+	// patch (nil clears it), so a patch that omits them leaves them alone
+	// (#414). The merged result is validated: both must be folders of this
+	// account, neither Inbox, Junk or Trash, and not the same folder
+	// (ErrLearningFolder).
+	SetLearnJunk          bool
+	LearnJunkMailboxID    *ulid.ULID
+	SetLearnNotJunk       bool
+	LearnNotJunkMailboxID *ulid.ULID
 }
 
 // UpdateAccount applies a partial update to an account and appends exactly one
@@ -417,6 +434,17 @@ func (tx *UserTx) UpdateAccount(ctx context.Context, id ulid.ULID, patch Account
 	if patch.NotifyPush != nil {
 		n.NotifyPush = *patch.NotifyPush
 	}
+	if patch.SetLearnJunk {
+		n.LearnJunkMailboxID = patch.LearnJunkMailboxID
+	}
+	if patch.SetLearnNotJunk {
+		n.LearnNotJunkMailboxID = patch.LearnNotJunkMailboxID
+	}
+	if patch.SetLearnJunk || patch.SetLearnNotJunk {
+		if err := tx.checkLearningFolders(ctx, id, n); err != nil {
+			return true, err
+		}
+	}
 	if c := patch.Connection; c != nil {
 		n.ProviderProfile = firstNonEmptyStr(c.ProviderProfile, provider.DetectProfile(c.IMAPHost, c.SMTPHost))
 		n.IMAPHost, n.IMAPPort = c.IMAPHost, defaultPort(c.IMAPPort, 993)
@@ -439,18 +467,20 @@ func (tx *UserTx) UpdateAccount(ctx context.Context, id ulid.ULID, patch Account
 		   SET name = $3, sync_enabled = $4, provider_profile = $5,
 		       imap_host = $6, imap_port = $7, smtp_host = $8, smtp_port = $9,
 		       credentials_ct = $10, credentials_dek = $11, envelope_ver = $12,
-		       color = $13, writeback_enabled = $14, notify_push = $15
+		       color = $13, writeback_enabled = $14, notify_push = $15,
+		       learn_junk_mailbox_id = $16, learn_not_junk_mailbox_id = $17
 		 WHERE user_id = $1 AND id = $2
 		   AND (name, sync_enabled, provider_profile, imap_host, imap_port,
 		        smtp_host, smtp_port, credentials_ct, credentials_dek, envelope_ver, color,
-		        writeback_enabled, notify_push)
+		        writeback_enabled, notify_push, learn_junk_mailbox_id, learn_not_junk_mailbox_id)
 		       IS DISTINCT FROM
-		       ($3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::boolean)
+		       ($3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::boolean, $16, $17)
 		RETURNING id`,
 		tx.userID.String(), id.String(), n.Name, n.SyncEnabled, n.ProviderProfile,
 		n.IMAPHost, n.IMAPPort, n.SMTPHost, n.SMTPPort,
 		n.CredentialsCT, n.CredentialsDEK.String(), n.EnvelopeVer, n.Color,
-		n.WritebackEnabled, n.NotifyPush).Scan(&touched)
+		n.WritebackEnabled, n.NotifyPush,
+		ulidPtrString(n.LearnJunkMailboxID), ulidPtrString(n.LearnNotJunkMailboxID)).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			// The row exists (we locked it) but nothing changed: a true no-op, so no
@@ -814,14 +844,15 @@ func (tx *UserTx) queryAccounts(ctx context.Context, sql string, args ...any) ([
 // scanAccount scans one account row in accountColumns order.
 func scanAccount(row pgx.Row) (Account, error) {
 	var (
-		a      Account
-		idStr  string
-		dekStr string
+		a                  Account
+		idStr              string
+		dekStr             string
+		learnJunk, learnNJ *string
 	)
 	if err := row.Scan(&idStr, &a.Name, &a.ProviderProfile, &a.IMAPHost, &a.IMAPPort,
 		&a.SMTPHost, &a.SMTPPort, &a.AuthKind, &a.CredentialsCT, &dekStr,
 		&a.EnvelopeVer, &a.SyncEnabled, &a.OutboundDailyQuota, &a.Color,
-		&a.WritebackEnabled, &a.NotifyPush, &a.AuthState); err != nil {
+		&a.WritebackEnabled, &a.NotifyPush, &learnJunk, &learnNJ, &a.AuthState); err != nil {
 		return Account{}, err
 	}
 	id, err := ulid.Parse(idStr)
@@ -834,5 +865,18 @@ func scanAccount(row pgx.Row) (Account, error) {
 	}
 	a.ID = id
 	a.CredentialsDEK = dek
+	for _, f := range []struct {
+		raw *string
+		dst **ulid.ULID
+	}{{learnJunk, &a.LearnJunkMailboxID}, {learnNJ, &a.LearnNotJunkMailboxID}} {
+		if f.raw == nil {
+			continue
+		}
+		u, err := ulid.Parse(*f.raw)
+		if err != nil {
+			return Account{}, fmt.Errorf("parse learning folder id %q: %w", *f.raw, err)
+		}
+		*f.dst = &u
+	}
 	return a, nil
 }

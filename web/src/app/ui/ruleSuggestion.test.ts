@@ -15,6 +15,7 @@ import { MailStore } from "@mailroom/client-core/sync";
 import type { Toast } from "../state";
 import { movableSenderAddress, offerRuleSuggestion } from "./ruleSuggestion";
 import { UNDO_TTL_MS } from "@mailroom/client-core/sync";
+import { settle } from "../../testing/settle";
 
 function label(id: string): Label {
   return { id, name: id, color: null, parentId: null, mirrorToImap: false, keyword: null, tab: null };
@@ -76,8 +77,6 @@ function harness(emails: Email[], suggestion: () => Promise<AreaRuleSuggestion |
   };
   return { store, deps, toasts, ruleSuggestion, dismissRuleSuggestion, createRule, relabel, allMatchingIds, undos };
 }
-
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 describe("the offer after a manual move", () => {
   it("is made when every moved message is from one sender and the server says suggest", async () => {

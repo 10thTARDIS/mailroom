@@ -377,7 +377,7 @@ func (e *tabEval) print(listIDLimit int) {
 	fmt.Println()
 	fmt.Println("  FORUMS RECALL 0 IS EXPECTED, not a broken tab: List-Id is the strongest")
 	fmt.Println("  function signal there is, and the operator's mapping currently routes every")
-	fmt.Println("  labelled list message to Updates or Promotions. See the reconciliation list")
+	fmt.Println("  labelled list message to Notifications or Promotional. See the reconciliation list")
 	fmt.Println("  at the end — that disagreement is the report's OUTPUT, not its error.")
 	fmt.Println()
 
@@ -446,7 +446,7 @@ func (e *tabEval) printConfusion() {
 	}
 	pu := e.confusion[[2]tabs.Tab{tabs.Promotions, tabs.Updates}]
 	up := e.confusion[[2]tabs.Tab{tabs.Updates, tabs.Promotions}]
-	fmt.Printf("\n  THE CELL TO READ: promotions↔updates, %d + %d = %d messages. #219 names that\n", pu, up, pu+up)
+	fmt.Printf("\n  THE CELL TO READ: Promotional↔Notifications, %d + %d = %d messages. #219 names that\n", pu, up, pu+up)
 	fmt.Println("  boundary as the hard one — both sides are bulk with an unsubscribe header —")
 	fmt.Println("  so it is where the classifier earns or loses its keep.")
 	fmt.Println()
@@ -482,7 +482,7 @@ func (e *tabEval) printRules() {
 	if n := e.ruleScored[tabs.RuleBulkApparatus]; n > 0 {
 		fmt.Printf("  %q decided %d of the %d scored messages (%.1f%%) — that is the residue\n",
 			tabs.RuleBulkApparatus, n, e.truth, 100*ratio(n, e.truth))
-		fmt.Println("  rule, which knows only that the mail is machine-sent bulk. Updates precision")
+		fmt.Println("  rule, which knows only that the mail is machine-sent bulk. Notifications precision")
 		fmt.Println("  is worth very little if most of it arrives this way.")
 		fmt.Println()
 	}
@@ -490,7 +490,7 @@ func (e *tabEval) printRules() {
 		fmt.Printf("  ⚠ %q fired on %d messages. The rule list is supposed to be TOTAL —\n",
 			tabs.RuleNone, n)
 		fmt.Println("  its last two rules partition every message — so this means someone narrowed")
-		fmt.Println("  one of them and mail is now defaulting silently into Primary.")
+		fmt.Println("  one of them and mail is now defaulting silently into Personal.")
 		fmt.Println()
 	}
 }

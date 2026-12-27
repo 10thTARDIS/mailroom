@@ -40,6 +40,7 @@ import {
   applyPaneLayout,
   applyPaneSplit,
   applyRowLayout,
+  applyRowPhotos,
   applyTextSize,
   applyTheme,
   contentSizePx,
@@ -54,6 +55,7 @@ import {
   textSizeFromServer,
 } from "../prefs";
 import type { PaneLayout } from "../prefs";
+import { migrateLegacyReceiptChoice } from "../receiptPolicy";
 import { rememberSearch } from "../searchHistory";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { AddAccountWizard } from "./AddAccountWizard";
@@ -78,6 +80,7 @@ import { composePlacement as composeFor } from "./compose/placement";
 import { shouldOpenSetup } from "./setup/openSetup";
 import { alreadyOffered, markOffered } from "./setup/setupStorage";
 import { activatesOnEnter } from "./keyTarget";
+import { commandFor, dispatch } from "./keymap";
 
 /** How long the splitter's writes coalesce for (#375 increment 5). A drag
  * fires on every pointermove; without this, dragging across the window would be
@@ -309,6 +312,7 @@ export function Shell({
       applyDensity(densityFromServer(p.density));
       applyTextSize(textSizeFromServer(p.textSize));
       applyRowLayout(rowLayoutFromServer(p.rowLayout));
+      applyRowPhotos(p.rowPhotos === true);
       const layout: PaneLayout = p.messageOpens === "focused" ? "off" : loadBesideLayout();
       applyLayoutLocally(layout);
       // The split belongs to the orientation it is VISIBLE in: with the pane
@@ -378,6 +382,21 @@ export function Shell({
     markOffered();
     navigate({ page: "setup", step: 1, ...(route.acct ? { acct: route.acct } : {}) });
   }, [state.deskPreferences, state.mailboxes, accounts.length, route]);
+
+  // THE READ-RECEIPT CHOICE MOVES TO THE SERVER ONCE (#417): a value an older
+  // version left in this browser is written to DeskPreferences only when the
+  // server is still at its default, then forgotten. The ref keeps the refresh the
+  // write triggers from starting a second run while the first is in flight.
+  const migratingReceipt = useRef(false);
+  useEffect(() => {
+    if (migratingReceipt.current) return;
+    migratingReceipt.current = true;
+    void migrateLegacyReceiptChoice(state.deskPreferences, (patch) =>
+      actions.updateDeskPreferences(patch, t("settings.receipts.failed")),
+    ).finally(() => {
+      migratingReceipt.current = false;
+    });
+  }, [state.deskPreferences, actions]);
 
   const beginPaneDrag = useCallback(() => {
     dragging.current = true;
@@ -468,8 +487,9 @@ export function Shell({
   useEffect(() => {
     const onKey = (ev: KeyboardEvent): void => {
       const list = listKeys.current;
+      const anywhere = commandFor("anywhere", ev)?.command;
 
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+      if (anywhere === "palette") {
         ev.preventDefault();
         list?.openPalette();
         return;
@@ -485,7 +505,7 @@ export function Shell({
       // The key is NOT printed on the toast's button (the sheet is the one
       // place a shortcut is written down, ui/ShortcutsHelp.tsx), and it is the
       // reason the toast is reachable at all without a tab-hunt.
-      if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === "z") {
+      if (anywhere === "undo") {
         if (isTyping(ev.target)) return;
         // Only prevented when something was actually undone: with an empty log
         // the browser's own Ctrl+Z should still reach whatever it would have.
@@ -493,7 +513,7 @@ export function Shell({
         return;
       }
 
-      if (ev.key === "Escape") {
+      if (anywhere === "escape") {
         // A sheet that closed itself on this very keystroke has already
         // navigated; acting again would back out two layers for one press.
         if (consumeEscape()) return;
@@ -560,30 +580,22 @@ export function Shell({
         return;
       }
 
-      switch (ev.key) {
-        case "g":
+      const taken = dispatch("shell", ev, {
+        goto: () => {
           gotoRef.current = true;
-          return;
-        case "c":
-          ev.preventDefault();
-          navigate(withCompose(route, "new"));
-          return;
-        case "u":
-          // Close the reading pane. The same one-layer decision Escape makes,
-          // so `u` and the back button agree too.
+          return false;
+        },
+        compose: () => navigate(withCompose(route, "new")),
+        // Close the reading pane. The same one-layer decision Escape makes, so `u`
+        // and the back button agree too.
+        back: () => {
           if (route.m) leaveTo(withM(route, null));
-          return;
-        case "/":
-          ev.preventDefault();
-          searchRef.current?.focus();
-          return;
-        case "?":
-          ev.preventDefault();
-          navigate({ page: "settings", section: "shortcuts" });
-          return;
-        default:
-          list?.handleVerb(ev);
-      }
+          return false;
+        },
+        search: () => searchRef.current?.focus(),
+        help: () => navigate({ page: "settings", section: "shortcuts" }),
+      });
+      if (!taken) list?.handleVerb(ev);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

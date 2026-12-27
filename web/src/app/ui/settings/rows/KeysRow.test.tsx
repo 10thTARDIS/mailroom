@@ -35,6 +35,7 @@ import type { Identity, UserKey } from "@mailroom/client-core/jmap";
 import type { KeysApi } from "../keys/api";
 import { KeysBody, keysStateText } from "./KeysRow";
 import type { KeysReading } from "./KeysRow";
+import { settle } from "../../../../testing/settle";
 
 const BOUND_IDENTITY: Identity = { ...IDENTITY_READER, signingKeyId: USER_KEY_BOUND.id };
 
@@ -64,7 +65,6 @@ let host: HTMLDivElement;
 let root: Root;
 let api: ReturnType<typeof fakeApi>;
 const reload = vi.fn();
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 function loaded(keys: UserKey[], over: Partial<Extract<KeysReading, { kind: "loaded" }>> = {}): KeysReading {
   return { kind: "loaded", keys, correspondents: 2, ...USER_KEYS_WKD, ...over };

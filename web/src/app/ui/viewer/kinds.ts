@@ -26,6 +26,7 @@ import type { MessageKey } from "../../i18n";
 import { t } from "../../i18n";
 import { previewKind } from "../attachmentPreviewPolicy";
 import { isWithheld, scanStateFor } from "../attachmentScanPolicy";
+import { formatDate } from "../../format";
 
 /**
  * What the file area of the viewer renders for the current attachment.
@@ -174,7 +175,7 @@ export function releasedNote(part: AttachmentScanPart | null | undefined): strin
   if (!iso) return t("viewer.released");
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return t("viewer.released");
-  const month = d.toLocaleDateString(undefined, { month: "short" });
+  const month = formatDate(d, { month: "short" });
   return t("viewer.releasedOn", { date: `${d.getDate()} ${month} ${d.getFullYear()}` });
 }
 

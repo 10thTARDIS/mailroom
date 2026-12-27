@@ -151,6 +151,10 @@ func (a *API) DownloadHandler(w http.ResponseWriter, r *http.Request) {
 		blobNotFound(w)
 		return
 	}
+	if id, ok := photoBlobID(r.PathValue("blobId")); ok {
+		a.servePhoto(w, r, userID, id)
+		return
+	}
 	ref, err := parseBlobID(r.PathValue("blobId"))
 	if err != nil || a.blobs == nil {
 		blobNotFound(w)

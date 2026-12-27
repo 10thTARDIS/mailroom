@@ -75,6 +75,7 @@ var eventSourceTypes = []store.ObjectType{
 	store.ObjectIdentity,
 	store.ObjectEmailSubmission,
 	store.ObjectContact,
+	store.ObjectContactGroup,
 	// Area and DeskPreferences (#375, urn:mailroom:desk) each have their own
 	// /changes method and append change_log rows like every other type here —
 	// the desk client is about to subscribe to both rather than poll them.

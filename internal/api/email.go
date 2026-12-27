@@ -628,6 +628,9 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 		// verified for this user).
 		"deliveredTo": nilIfEmpty(ev.DeliveredTo),
 		"identityId":  nilIfZero(ev.AddressedIdentityID),
+		// Mailroom extension (urn:mailroom:senderauth, revision 2, #343), opt-in: for
+		// lists, which can't afford authResults.
+		"fromVerified": ev.FromVerified,
 		// Mailroom extension (urn:mailroom:triage), spec §8's T1 priority scoring:
 		// priorityScore is the model's [0,1] priority (null when the message has
 		// not been scored), and isImportant is the same score thresholded at
@@ -695,9 +698,9 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 		// browser to open, and a mailto split into the parts a compose needs.
 		// Null when the message carries no header or nothing usable in it.
 		//
-		// SURFACING ONLY — Mailroom never sends the unsubscribe itself and does not
-		// implement RFC 8058 one-click. See unsubscribe.go for why that boundary is
-		// deliberate, and what real mail actually looks like.
+		// SURFACING ONLY: reading it sends nothing. One-click unsubscribe is its own
+		// method (unsubscribe_oneclick.go). See unsubscribe.go for what real mail
+		// actually looks like.
 		"unsubscribe": parseListUnsubscribe(ev.ListUnsubscribe),
 		// Mailroom extension (urn:mailroom:organize), spec §6's local-first
 		// organization: isPinned is the boolean most clients want, pinnedAt the
@@ -788,6 +791,12 @@ func emailObject(ev store.EmailView, props map[string]bool, body *emailBody) map
 			full["pgpSignature"] = body.pgpSignature
 		} else {
 			full["pgpSignature"] = nil
+		}
+		// urn:mailroom:pgp revision 2 (#431): the S/MIME form, or null.
+		if body.smime != nil {
+			full["smime"] = body.smime
+		} else {
+			full["smime"] = nil
 		}
 	}
 
@@ -1865,6 +1874,9 @@ type emailSetArgs struct {
 	// key's OWN unsent drafts to move to Trash, under mail:draft. A session
 	// destroys a draft instead.
 	DiscardDrafts []string `json:"discardDrafts"`
+	// RemoveImported is for AddressBookAccount/set only: destroy also takes what
+	// was imported off the contacts.
+	RemoveImported bool `json:"removeImported"`
 }
 
 type setResult struct {

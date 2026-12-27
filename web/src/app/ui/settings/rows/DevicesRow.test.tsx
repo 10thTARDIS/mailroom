@@ -16,6 +16,7 @@ import type { DevicesApi } from "../devices/api";
 import { axeViolations } from "../apikeys/axe.testdata";
 import { DevicesBody, devicesFacts } from "./DevicesRow";
 import type { DevicesReading } from "./DevicesRow";
+import { settle } from "../../../../testing/settle";
 
 const NOW = Date.parse("2026-10-30T12:00:00Z");
 const THIS: SignedInDevice = {
@@ -58,7 +59,6 @@ const api: DevicesApi = {
   signOut: (ids) => signOut(ids),
   signOutHere: () => signOutHere(),
 };
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

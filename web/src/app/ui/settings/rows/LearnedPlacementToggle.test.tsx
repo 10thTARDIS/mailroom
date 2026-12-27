@@ -36,6 +36,7 @@ vi.mock("../../../state", () => ({
 }));
 
 import { LearnedPlacementToggle } from "./LearnedPlacementToggle";
+import { settle } from "../../../../testing/settle";
 
 function prefs(over: Partial<DeskPreferences>): DeskPreferences {
   return {
@@ -118,10 +119,6 @@ describe("LearnedPlacementToggle (#714)", () => {
     expect(box()).toBeNull();
   });
 });
-
-const settle = async (): Promise<void> => {
-  await new Promise((r) => setTimeout(r, 0));
-};
 
 function status(over: Partial<LearningStatus> = {}): LearningStatus {
   return {

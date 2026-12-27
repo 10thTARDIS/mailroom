@@ -3,7 +3,7 @@
 
 How to sign and encrypt mail with PGP, and what to do when a correspondent's key changes.
 
-**On this page:** [What PGP gives you](#what-pgp-gives-you) · [Your keys](#your-keys) · [Send encrypted or signed](#send-encrypted-or-signed) · [Read signed and encrypted mail](#read-signed-and-encrypted-mail) · [When a key changes](#when-a-key-changes)
+**On this page:** [What PGP gives you](#what-pgp-gives-you) · [Your keys](#your-keys) · [Send encrypted or signed](#send-encrypted-or-signed) · [Read signed and encrypted mail](#read-signed-and-encrypted-mail) · [When a key changes](#when-a-key-changes) · [S/MIME mail](#smime-mail)
 
 ## What PGP gives you
 
@@ -81,6 +81,18 @@ Choose **Compare the keys** for advice. In short: ask them to read their fingerp
 When you try to send them an encrypted message, you are asked the same question ("… has a new key.") before it can go.
 
 To change a decision later, open Settings → **Privacy and security** → **Keys** → **Correspondents' keys** and use **Use this key again** or **Don't use this key…**.
+
+## S/MIME mail
+
+S/MIME is a different kind of signing and encryption, common in companies, governments and health care. Mailroom does not check S/MIME signatures and does not open S/MIME messages. It tells you what the message is, so it does not look broken. Nothing is looked up online.
+
+| You see | Meaning | What to do |
+|---|---|---|
+| "Signed with S/MIME. Mailroom doesn't check S/MIME signatures." | The message is readable. A sender claims to have signed it, and nobody checked. The signature file `smime.p7s` is listed next to this line. | Treat it like any unsigned message. |
+| "Encrypted with S/MIME. Mailroom can't open it. Open it in a mail app that has your S/MIME certificate." | The text is inside `smime.p7m`. The message has no preview and does not appear in search. | Mailroom can't scan an encrypted file for viruses, so `smime.p7m` is shown as **Withheld**. Press **Release**, then download the file and open it in a mail app that holds your certificate. |
+| "Signed with S/MIME in a form Mailroom can't open." | The text and the signature are packed together in `smime.p7m`. | Download `smime.p7m` and open it in a mail app that supports S/MIME. |
+
+Mailroom never shows an S/MIME message as verified: there is no check mark and no "signed by" name. AI assistants that read your mail are told the same thing. You cannot send S/MIME mail from Mailroom.
 
 ## Related
 

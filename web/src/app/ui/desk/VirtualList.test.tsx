@@ -26,6 +26,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 
 import { VirtualList } from "./VirtualList";
+import { settle } from "../../../testing/settle";
 
 const ROW_H = 68;
 const CHROME_H = 160;
@@ -133,8 +134,10 @@ function drawn(): number[] {
 }
 
 /** Long enough for the passive effects and the one-per-frame measurement. */
-const settle = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+const nextFrame = async (): Promise<void> => {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await settle();
+};
 
 describe("VirtualList inside a parent-owned scroller", () => {
   let root: Root;
@@ -160,14 +163,14 @@ describe("VirtualList inside a parent-owned scroller", () => {
 
   it("draws the rows the pane was scrolled to", async () => {
     flushSync(() => root.render(<Pane items={rows(600)} />));
-    await settle();
+    await nextFrame();
     // The first window: the viewport's rows plus the overscan, from the top.
     expect(drawn()[0]).toBe(0);
     expect(drawn().length).toBeLessThan(30);
 
     const pane = document.querySelector(".list-pane") as HTMLElement;
     pane.scrollTop = 3000;
-    await settle();
+    await nextFrame();
 
     // (3000 - 160) / 68 is row 41: it must be in the document, and the rows the
     // pane has left behind must not be. On the unfixed component this window is
@@ -186,10 +189,10 @@ describe("VirtualList inside a parent-owned scroller", () => {
   // (Seen in Chromium at 360px, scrolled to 5000px: back at 1930px.)
   it("keeps its window and its full height while the pane is hidden", async () => {
     flushSync(() => root.render(<Pane items={rows(600)} />));
-    await settle();
+    await nextFrame();
     const pane = document.querySelector(".list-pane") as HTMLElement;
     pane.scrollTop = 3000;
-    await settle();
+    await nextFrame();
     const grid = document.querySelector("ul[role=grid]") as HTMLElement;
     const height = grid.style.height;
     expect(height).toBe(`${600 * ROW_H}px`);
@@ -198,8 +201,8 @@ describe("VirtualList inside a parent-owned scroller", () => {
     // The message opens: the pane is hidden and the zero measurements arrive.
     hidden = true;
     pane.dispatchEvent(new Event("scroll"));
-    await settle();
-    await settle();
+    await nextFrame();
+    await nextFrame();
     expect(grid.className).toContain("is-virtual");
     expect(grid.style.height).toBe(height);
 
@@ -208,14 +211,14 @@ describe("VirtualList inside a parent-owned scroller", () => {
     hidden = false;
     scrollTop = 3000;
     pane.dispatchEvent(new Event("scroll"));
-    await settle();
+    await nextFrame();
     expect(drawn()).toContain(41);
     expect(grid.style.height).toBe(height);
   });
 
   it("watches the scroller, the row-height probe and the chrome for a resize", async () => {
     flushSync(() => root.render(<Pane items={rows(40)} />));
-    await settle();
+    await nextFrame();
     const classes = observed.map((el) => el.className);
     expect(classes).toContain("list-pane");
     expect(classes).toContain("desk-probe");
@@ -234,27 +237,27 @@ describe("VirtualList inside a parent-owned scroller", () => {
 
     it("does not scroll when rows are inserted above the cursor", async () => {
       flushSync(() => root.render(<Pane items={withSection(0)} cursor="k50" />));
-      await settle();
+      await nextFrame();
       const pane = document.querySelector(".list-pane") as HTMLElement;
       // Put the pane where the user left it, with the cursor row on screen.
       pane.scrollTop = CHROME_H + 50 * ROW_H - 100;
-      await settle();
+      await nextFrame();
       const before = scrollTop;
 
       // Unfold a section above: the cursor is still k50, now at index 70.
       flushSync(() => root.render(<Pane items={withSection(20)} cursor="k50" />));
-      await settle();
+      await nextFrame();
 
       expect(scrollTop).toBe(before);
     });
 
     it("scrolls when the cursor moves to a row outside the view", async () => {
       flushSync(() => root.render(<Pane items={rows(100)} cursor="k0" />));
-      await settle();
+      await nextFrame();
       expect(scrollTop).toBe(0);
 
       flushSync(() => root.render(<Pane items={rows(100)} cursor="k50" />));
-      await settle();
+      await nextFrame();
 
       // Bottom of row 50 at the bottom edge of the viewport.
       expect(scrollTop).toBe(CHROME_H + 51 * ROW_H - VIEWPORT);
@@ -267,19 +270,19 @@ describe("VirtualList inside a parent-owned scroller", () => {
     // scrolls nothing, and one that lands off screen scrolls the least it can.
     it("does not scroll when the cursor's row leaves and the next one, on screen, takes it", async () => {
       flushSync(() => root.render(<Pane items={rows(100)} cursor="k40" />));
-      await settle();
+      await nextFrame();
       const pane = document.querySelector(".list-pane") as HTMLElement;
       // Rows 38.. on screen under the chrome; the cursor row and the one after
       // it well inside.
       pane.scrollTop = CHROME_H + 38 * ROW_H - CHROME_H;
-      await settle();
+      await nextFrame();
       const before = scrollTop;
 
       // k40 is archived: gone from the items, and the cursor is on k41 — which
       // now sits at index 40, exactly where k40 was.
       const without = rows(100).filter((r) => r.key !== "k40");
       flushSync(() => root.render(<Pane items={without} cursor="k41" />));
-      await settle();
+      await nextFrame();
 
       expect(scrollTop).toBe(before);
     });
@@ -294,13 +297,13 @@ describe("VirtualList inside a parent-owned scroller", () => {
       const scrollAway = async (to: number): Promise<HTMLElement> => {
         const pane = document.querySelector(".list-pane") as HTMLElement;
         pane.scrollTop = to;
-        await settle();
+        await nextFrame();
         return pane;
       };
 
       it("leaves the pane where the user scrolled it when the row height wobbles", async () => {
         flushSync(() => root.render(<Pane items={rows(200)} cursor="k1" />));
-        await settle();
+        await nextFrame();
         const pane = await scrollAway(3000);
         expect(scrollTop).toBe(3000);
 
@@ -310,22 +313,22 @@ describe("VirtualList inside a parent-owned scroller", () => {
         for (const [i, wobble] of [2e-5, 0, 1e-5, 0].entries()) {
           probeH = ROW_H + wobble;
           pane.scrollTop = 3000 + (i + 1) * 40;
-          await settle();
+          await nextFrame();
           expect(scrollTop).toBe(3000 + (i + 1) * 40);
         }
       });
 
       it("leaves the pane where it is when the density changes the row height", async () => {
         flushSync(() => root.render(<Pane items={rows(200)} cursor="k1" />));
-        await settle();
+        await nextFrame();
         const pane = await scrollAway(3000);
 
         probeH = 46;
         pane.dispatchEvent(new Event("scroll"));
         // Two: the measurement lands on a frame, and the effect it re-runs after
         // the render that frame scheduled. One settle observed nothing either way.
-        await settle();
-        await settle();
+        await nextFrame();
+        await nextFrame();
 
         expect(scrollTop).toBe(3000);
         // ...and the window is the new height's window, so the measurement was
@@ -335,24 +338,24 @@ describe("VirtualList inside a parent-owned scroller", () => {
 
       it("does not scroll when the cursor leaves the list for a moment and comes back", async () => {
         flushSync(() => root.render(<Pane items={rows(200)} cursor="k1" />));
-        await settle();
+        await nextFrame();
         await scrollAway(3000);
 
         flushSync(() => root.render(<Pane items={rows(200)} cursor={null} />));
-        await settle();
+        await nextFrame();
         flushSync(() => root.render(<Pane items={rows(200)} cursor="k1" />));
-        await settle();
+        await nextFrame();
 
         expect(scrollTop).toBe(3000);
       });
 
       it("still follows a cursor that moved after the user scrolled away", async () => {
         flushSync(() => root.render(<Pane items={rows(200)} cursor="k1" />));
-        await settle();
+        await nextFrame();
         await scrollAway(3000);
 
         flushSync(() => root.render(<Pane items={rows(200)} cursor="k2" />));
-        await settle();
+        await nextFrame();
 
         // k2's top just under the chrome.
         expect(scrollTop + CHROME_H).toBe(CHROME_H + 2 * ROW_H);
@@ -362,14 +365,14 @@ describe("VirtualList inside a parent-owned scroller", () => {
         // Nothing measured: the probe has no height yet.
         probeH = 0;
         flushSync(() => root.render(<Pane items={rows(200)} cursor="k50" />));
-        await settle();
+        await nextFrame();
         expect(scrollTop).toBe(0);
 
         probeH = ROW_H;
         const pane = document.querySelector(".list-pane") as HTMLElement;
         pane.dispatchEvent(new Event("scroll"));
-        await settle();
-        await settle();
+        await nextFrame();
+        await nextFrame();
 
         expect(scrollTop).toBe(CHROME_H + 51 * ROW_H - VIEWPORT);
       });
@@ -377,13 +380,13 @@ describe("VirtualList inside a parent-owned scroller", () => {
 
     it("scrolls up only as far as the row, its top just under the chrome", async () => {
       flushSync(() => root.render(<Pane items={rows(100)} cursor="k50" />));
-      await settle();
+      await nextFrame();
       const pane = document.querySelector(".list-pane") as HTMLElement;
       pane.scrollTop = CHROME_H + 50 * ROW_H - CHROME_H;
-      await settle();
+      await nextFrame();
 
       flushSync(() => root.render(<Pane items={rows(100)} cursor="k45" />));
-      await settle();
+      await nextFrame();
 
       // Row 45's top at the bottom of the sticky chrome: no further.
       expect(scrollTop + CHROME_H).toBe(CHROME_H + 45 * ROW_H);

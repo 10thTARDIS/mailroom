@@ -14,12 +14,12 @@
 import { describe, expect, it } from "vitest";
 
 // Every shipped source (tests excluded) and the catalog, as raw text.
-const sources = import.meta.glob(["../../**/*.ts", "../../**/*.tsx", "!../../**/*.test.ts", "!../../**/*.test.tsx", "!../../app/i18n.ts"], {
+const sources = import.meta.glob(["../../**/*.ts", "../../**/*.tsx", "!../../**/*.test.ts", "!../../**/*.test.tsx", "!../../app/locales/**", "!../../app/i18n.ts"], {
   query: "?raw",
   import: "default",
   eager: true,
 }) as Record<string, string>;
-const catalog = import.meta.glob("../i18n.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const catalog = import.meta.glob("../locales/en.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 /** The retired words for the flag, as a user would read them. */
 const TRAY_WORD = /\bin-?tray\b|\btray\b/i;

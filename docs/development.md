@@ -62,6 +62,11 @@ before merge.
   a required CI job.
 - **Report before you act.** Operator commands that change data print what they
   would do and need `--apply` to do it.
+- **Web tests wait with `settle()`** (`web/src/testing/settle.ts`), which returns
+  when React has finished drawing. A single `setTimeout(0)` can run before React
+  does on a busy machine, and a test refuses it. If `settle()` says React was
+  still drawing after 5 seconds, look for a stand-in that returns a new object on
+  every render: an effect that depends on it never stops running.
 - **Probe your tests.** When a new test passes first time, break the thing it
   covers and watch it go red.
 

@@ -4,6 +4,8 @@ package main
 
 import (
 	"mailroom/internal/store"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -43,8 +45,10 @@ func TestParseActivityOptions(t *testing.T) {
 // Every kind the store can return has a row in the report, or it would be counted
 // and never printed.
 func TestActivityReportListsEveryKind(t *testing.T) {
-	if len(activityKindsInOrder) != 8 {
-		t.Errorf("the report lists %d kinds; update it with the store", len(activityKindsInOrder))
+	got := append([]string(nil), activityKindsInOrder...)
+	sort.Strings(got)
+	if want := store.ActivityKinds(); !reflect.DeepEqual(got, want) {
+		t.Errorf("the report lists %v, the store returns %v", got, want)
 	}
 }
 

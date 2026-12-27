@@ -44,6 +44,7 @@ import "./compose.css";
 import "./viewer.css";
 // View source (#43): one dialog, its own small rules, loaded last.
 import "./source.css";
+import { initLocale } from "./i18n";
 import { AppProvider } from "./state";
 import { App } from "./ui/App";
 import { installPopoverFit } from "./ui/popoverFit";
@@ -76,13 +77,20 @@ watchSystemTheme(loadTheme);
 const rootEl = document.getElementById("app");
 if (!rootEl) throw new Error("mailroom: #app root element missing from index.html");
 
-createRoot(rootEl).render(
-  <StrictMode>
-    <AppProvider>
-      <App />
-    </AppProvider>
-  </StrictMode>,
-);
+// The locale is chosen before the first render (setting, then the browser, then
+// English). English needs no download, so the common case renders at once; another
+// locale's catalog is one small chunk, and a failed load falls back to English.
+void initLocale()
+  .catch(() => undefined)
+  .then(() => {
+    createRoot(rootEl).render(
+      <StrictMode>
+        <AppProvider>
+          <App />
+        </AppProvider>
+      </StrictMode>,
+    );
+  });
 
 // Every anchored pop-up (menus, suggestion lists) is kept on the screen by one
 // shared rule (#880), not by a rule per menu.

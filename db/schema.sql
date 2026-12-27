@@ -220,7 +220,9 @@ CREATE TYPE app.object_type      AS ENUM ('Email', 'Mailbox', 'Thread',
                                           'CategoryTab',
                                           'Area', 'DeskPreferences',
                                           'ClientPreferences', 'SetupRun',
-                                          'OutOfOffice', 'ServerFilters');
+                                          'OutOfOffice', 'ServerFilters',
+                                          'AddressBook', 'AddressBookAccount',
+                                          'ContactGroup');
 -- The Gmail-style category tabs (migration 00028, #219). A closed vocabulary:
 -- a tab is only useful if something can decide it and the decider is code, so a
 -- sixth tab needs a release regardless of how it is stored.
@@ -1147,6 +1149,11 @@ CREATE TABLE app.messages (
   rcpt_bcc               text,
   rcpt_to_sort           text,
   list_id_key            text,
+  -- The From domain was vouched for as the message arrived (#343, migration 00129):
+  -- a DMARC pass by a server the operator trusts, or Mailroom's own DKIM check.
+  -- NULL is a message from before the column. Only ever a reason to show less
+  -- when it is not true. Declared last to match ADD COLUMN order.
+  from_verified          boolean,
   UNIQUE (user_id, content_hash),
   FOREIGN KEY (user_id, content_hash)
     REFERENCES app.blobs (user_id, content_hash)
@@ -2456,6 +2463,8 @@ CREATE POLICY contacts_isolation ON app.contacts
 -- the ingest-time block (blocked) (#59).
 CREATE INDEX contacts_user_vip ON app.contacts (user_id) WHERE vip;
 CREATE INDEX contacts_user_blocked ON app.contacts (user_id) WHERE blocked;
+-- The contacts merged into a contact, for Contact/get (#338, migration 00124).
+CREATE INDEX contacts_user_merged ON app.contacts (user_id, merged_into) WHERE merged_into IS NOT NULL;
 
 CREATE TABLE app.contact_addresses (
   id            app.ulid PRIMARY KEY,
@@ -2563,6 +2572,39 @@ CREATE INDEX contact_merges_by_into ON app.contact_merges (user_id, into_contact
 ALTER TABLE app.contact_merges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.contact_merges FORCE ROW LEVEL SECURITY;
 CREATE POLICY contact_merges_isolation ON app.contact_merges
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+-- Contact details (migration 00122, #338, ADR-066): phones, postal addresses,
+-- links, birthday. Part of the Contact object, so a write rides with the
+-- contact's own change row; a merge moves them and records their home.
+CREATE TABLE app.contact_details (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  contact_id    app.ulid NOT NULL REFERENCES app.contacts(id) ON DELETE CASCADE,
+  kind          text NOT NULL CHECK (kind IN ('phone', 'address', 'url', 'organization',
+                                              'title', 'birthday', 'nickname', 'note')),
+  label         text NOT NULL DEFAULT '',
+  -- what is shown; for an address, its parts on one line.
+  value         text NOT NULL,
+  -- an address's seven parts in vCard ADR order (PO box, extended, street,
+  -- locality, region, postal code, country); NULL for every other kind.
+  parts         text[],
+  position      int NOT NULL,
+  -- the home contact this detail was merged in from (now a tombstone), as on
+  -- contact_addresses; NULL while it is in its home contact.
+  merged_from_contact app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT contact_details_label_length CHECK (char_length(label) <= 60),
+  CONSTRAINT contact_details_value_length CHECK (char_length(value) BETWEEN 1 AND 4000),
+  CONSTRAINT contact_details_parts CHECK ((kind = 'address') = (parts IS NOT NULL)
+                                          AND (parts IS NULL OR cardinality(parts) = 7))
+);
+CREATE INDEX contact_details_by_contact ON app.contact_details (user_id, contact_id, position);
+ALTER TABLE app.contact_details ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_details FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_details_isolation ON app.contact_details
   FOR ALL TO mailroom_app
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
@@ -3791,7 +3833,14 @@ CREATE TABLE app.areas (
   -- Whether this drawer auto-archives at all (migration 00048, #443), default
   -- ON. Declared LAST to match ALTER TABLE ... ADD COLUMN's append order —
   -- migrate-check diffs the two schemas column-for-column, order included.
-  auto_archive      boolean NOT NULL DEFAULT true
+  auto_archive      boolean NOT NULL DEFAULT true,
+  -- How the area is shown (migration 00116, ADR-065): 'list' or 'bundle'. Also
+  -- declared in ADD COLUMN order.
+  presentation      text NOT NULL DEFAULT 'list'
+    CONSTRAINT areas_presentation CHECK (presentation IN ('list', 'bundle')),
+  -- Whether a bundle notifies (ADR-065 section 4); stored for every area, read
+  -- only for a bundle.
+  notify            boolean NOT NULL DEFAULT false
 );
 CREATE UNIQUE INDEX areas_user_lower_name ON app.areas (user_id, lower(name));
 ALTER TABLE app.areas ENABLE ROW LEVEL SECURITY;
@@ -3821,6 +3870,27 @@ CREATE INDEX area_feeds_area ON app.area_feeds (user_id, area_id);
 ALTER TABLE app.area_feeds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.area_feeds FORCE ROW LEVEL SECURITY;
 CREATE POLICY area_feeds_isolation ON app.area_feeds
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+-- Who a bundle holds (migration 00116, ADR-065 section 2): the normalized list
+-- key or the lower-cased From address. A key belongs to at most one bundle per
+-- user (area_members_once, which is also the ingest lookup). A member is part
+-- of the owning Area object: the store appends that Area's change_log row, and
+-- app.object_type has no 'AreaMember' value. Inserted and deleted, never edited.
+CREATE TABLE app.area_members (
+  user_id    app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  area_id    app.ulid NOT NULL REFERENCES app.areas(id) ON DELETE CASCADE,
+  key_kind   text NOT NULL CONSTRAINT area_members_kind CHECK (key_kind IN ('list', 'address')),
+  key        text NOT NULL CONSTRAINT area_members_key CHECK (key <> '' AND length(key) <= 320),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, area_id, key_kind, key),
+  CONSTRAINT area_members_once UNIQUE (user_id, key_kind, key)
+);
+ALTER TABLE app.area_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.area_members FORCE ROW LEVEL SECURITY;
+CREATE POLICY area_members_isolation ON app.area_members
   FOR ALL TO mailroom_app
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
@@ -4209,7 +4279,27 @@ CREATE TABLE app.desk_preferences (
   -- "MARK AS READ WHEN ARCHIVING" (migration 00113, #393). Read by the clients'
   -- Archive verb; Email/set is unaffected. Default ON. Declared LAST (ADD
   -- COLUMN append order; migrate-check).
-  archive_marks_read boolean NOT NULL DEFAULT true
+  archive_marks_read boolean NOT NULL DEFAULT true,
+  -- THE INCOMING READ-RECEIPT SETTING (migration 00117, #417): 'never' or 'ask'.
+  -- Read by the clients' receipt prompt; the server does not act on it. Default
+  -- 'never'. Declared LAST (ADD COLUMN append order; migrate-check).
+  read_receipt_policy text NOT NULL DEFAULT 'never' CHECK (read_receipt_policy IN ('never', 'ask')),
+  -- THE USER'S LANGUAGE (migration 00118, #298): a canonical BCP 47 tag or the
+  -- development pseudo-locale; NULL follows the browser. The server's own pages and
+  -- emails and the web app's language negotiation read it. Declared LAST (ADD
+  -- COLUMN append order; migrate-check).
+  language text CHECK (language IS NULL OR language = 'pseudo' OR (
+    length(language) <= 35
+    AND language ~ '^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[a-wyz0-9](-[a-z0-9]{2,8})+)*$'
+  )),
+  -- THE USER'S KEYBOARD SHORTCUTS (migration 00120, #368): the keys they changed
+  -- and whether single-character shortcuts are on. A payload the clients read
+  -- whole. Declared LAST (ADD COLUMN append order; migrate-check).
+  shortcuts jsonb NOT NULL DEFAULT '{"singleKey": true, "keys": {}}'
+  CHECK (jsonb_typeof(shortcuts) = 'object'
+    AND jsonb_typeof(shortcuts->'singleKey') IS NOT DISTINCT FROM 'boolean'
+    AND jsonb_typeof(shortcuts->'keys') IS NOT DISTINCT FROM 'object'
+    AND octet_length(shortcuts::text) <= 8192)
 );
 ALTER TABLE app.desk_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.desk_preferences FORCE ROW LEVEL SECURITY;
@@ -4247,6 +4337,8 @@ CREATE TABLE app.client_preferences (
   -- two schemas column-for-column, order included.
   text_size      text NOT NULL DEFAULT 'm' CHECK (text_size IN ('xs', 's', 'm', 'l', 'xl')),
   row_layout     text NOT NULL DEFAULT 'oneLine' CHECK (row_layout IN ('oneLine', 'multiLine')),
+  -- contact photos in the message list too (migration 00129, #343).
+  row_photos     boolean NOT NULL DEFAULT false,
   UNIQUE (user_id, family)
 );
 ALTER TABLE app.client_preferences ENABLE ROW LEVEL SECURITY;
@@ -4604,6 +4696,37 @@ CREATE INDEX learned_sender_events_by_user ON app.learned_sender_events (user_id
 ALTER TABLE app.learned_sender_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.learned_sender_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY learned_sender_events_isolation ON app.learned_sender_events
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+-- ONE-CLICK UNSUBSCRIBE REQUESTS (#390, ADR-070, migration 00121): one row for
+-- each request Mailroom sent to an address out of a message, because a person
+-- asked. Written as 'pending' before the request, so two presses can't send two;
+-- a row left 'pending' means Mailroom stopped before it could record the answer.
+-- `host`, never the address, which is often a key to the subscription.
+-- message_id has no foreign key: the record outlives the message. Not a
+-- JMAP-visible object: no change_log row.
+CREATE TABLE app.unsubscribe_requests (
+  id          app.ulid PRIMARY KEY,
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  message_id  app.ulid NOT NULL,
+  sender      text NOT NULL CHECK (length(sender) <= 320),
+  host        text NOT NULL CHECK (length(host) BETWEEN 1 AND 253),
+  outcome     text NOT NULL DEFAULT 'pending'
+              CHECK (outcome IN ('pending', 'accepted', 'refused', 'unreachable')),
+  status      integer CHECK (status BETWEEN 100 AND 999),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  answered_at timestamptz,
+  CONSTRAINT unsubscribe_requests_answered
+    CHECK ((outcome = 'pending') = (answered_at IS NULL)),
+  CONSTRAINT unsubscribe_requests_status
+    CHECK ((outcome IN ('accepted', 'refused')) = (status IS NOT NULL))
+);
+CREATE INDEX unsubscribe_requests_by_user ON app.unsubscribe_requests (user_id, created_at DESC, id DESC);
+ALTER TABLE app.unsubscribe_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.unsubscribe_requests FORCE ROW LEVEL SECURITY;
+CREATE POLICY unsubscribe_requests_isolation ON app.unsubscribe_requests
   FOR ALL TO mailroom_app
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
@@ -5415,10 +5538,17 @@ GRANT SELECT, INSERT, UPDATE ON app.learned_sender_forgotten TO mailroom_app;
 -- Learned-sorting activity events (migration 00104): written once, never changed.
 GRANT SELECT, INSERT ON app.learned_sender_events TO mailroom_app;
 
+-- One-click unsubscribe requests (migration 00121): written once; only the answer
+-- is filled in.
+GRANT SELECT, INSERT, UPDATE (outcome, status, answered_at) ON app.unsubscribe_requests TO mailroom_app;
+
 -- Extracted attachment text (migration 00106): replaced when re-extracted, deleted
 -- when the setting goes off.
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.attachment_text TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.mdn_events TO mailroom_app;
+
+-- Bundle members (migration 00116): inserted and deleted, never edited.
+GRANT SELECT, INSERT, DELETE ON app.area_members TO mailroom_app;
 
 -- Local DKIM verdicts (#776): written once with the message, gone with it; no UPDATE.
 GRANT SELECT, INSERT, DELETE ON app.message_local_auth TO mailroom_app;
@@ -5450,6 +5580,7 @@ GRANT SELECT, INSERT ON app.pgp_decrypt_audit TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_key_pins TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_key_events TO mailroom_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_merges TO mailroom_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_details TO mailroom_app;
 
 -- Mail-provider OAuth (#52, migration 00078). Grants change state and rotate;
 -- flows are written once and consumed by DELETE, never edited — no UPDATE.
@@ -5584,3 +5715,253 @@ CREATE INDEX junk_evidence_by_account
 -- Cascades from a message delete use this.
 CREATE INDEX junk_evidence_by_message
   ON app.junk_evidence (user_id, message_id);
+
+-- Junk feedback through learning folders (migration 00119, #414): the folder a
+-- message is copied into on Mark as junk, and the one on Not junk. Both
+-- nullable; the option is on only when both are set. An ALTER here because
+-- app.mailboxes is created after app.accounts. Columns on an RLS table: the
+-- accounts policy already covers them. NOTE: this block sits after the 00117
+-- objects; 00118's (Inbox language) schema lines go before it once that merges.
+ALTER TABLE app.accounts
+  ADD COLUMN learn_junk_mailbox_id app.ulid REFERENCES app.mailboxes(id) ON DELETE SET NULL,
+  ADD COLUMN learn_not_junk_mailbox_id app.ulid REFERENCES app.mailboxes(id) ON DELETE SET NULL;
+
+-- Address books (migration 00123, #338, ADR-066): the servers contact sync
+-- signs in to, their collections, the cards in them and the user's edits on
+-- their way out. After app.contact_details, which gains the card a detail came
+-- from.
+CREATE TABLE app.address_book_accounts (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  name          text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  -- as the user typed it, https only.
+  server_url    text NOT NULL CHECK (server_url LIKE 'https://%'),
+  username      text NOT NULL,
+  credentials_ct  bytea NOT NULL,
+  credentials_dek app.ulid NOT NULL,                 -- key scheme, as on accounts
+  envelope_ver  smallint NOT NULL DEFAULT 1,
+  -- where discovery found the user's address books; '' until it has.
+  home_url      text NOT NULL DEFAULT '',
+  -- hosts outside server_url's own domain the user agreed to sign in to.
+  allowed_hosts text[] NOT NULL DEFAULT '{}',
+  state         text NOT NULL DEFAULT 'new'
+                CHECK (state IN ('new', 'ok', 'needs_password', 'needs_host', 'error')),
+  -- why, in words that never hold a password; for needs_host, the host.
+  state_detail  text NOT NULL DEFAULT '',
+  checked_at    timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, name)
+);
+ALTER TABLE app.address_book_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.address_book_accounts FORCE ROW LEVEL SECURITY;
+CREATE POLICY address_book_accounts_isolation ON app.address_book_accounts
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.address_books (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  account_id    app.ulid NOT NULL REFERENCES app.address_book_accounts(id) ON DELETE CASCADE,
+  href          text NOT NULL,                       -- the whole URL, host included
+  name          text NOT NULL DEFAULT '',
+  sync_enabled  boolean NOT NULL DEFAULT false,
+  read_only     boolean NOT NULL DEFAULT false,
+  sync_token    text NOT NULL DEFAULT '',            -- RFC 6578; '' = list everything
+  -- 'paused' waits for the user: too many cards vanished in one pass.
+  state         text NOT NULL DEFAULT 'idle' CHECK (state IN ('idle', 'ok', 'paused', 'error')),
+  state_detail  text NOT NULL DEFAULT '',
+  last_synced_at timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, account_id, href)
+);
+ALTER TABLE app.address_books ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.address_books FORCE ROW LEVEL SECURITY;
+CREATE POLICY address_books_isolation ON app.address_books
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.address_book_cards (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  book_id       app.ulid NOT NULL REFERENCES app.address_books(id) ON DELETE CASCADE,
+  -- NULL while the card is not linked: waiting for the user, unreadable, or
+  -- deleted on the server.
+  contact_id    app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
+  href          text NOT NULL,
+  uid           text NOT NULL DEFAULT '',
+  etag          text NOT NULL DEFAULT '',            -- as sent, weak mark and quotes included
+  -- the vCard as received, sealed. Never regenerated: an edit changes lines.
+  raw_ct        bytea NOT NULL,
+  raw_dek       app.ulid NOT NULL,
+  envelope_ver  smallint NOT NULL DEFAULT 1,
+  -- 'ask': matching needs the user's answer. 'unreadable': kept and shown,
+  -- never written back. 'removed': gone from the server, kept for "Put back"
+  -- until removed_at is 30 days old. 'group': lists other cards, not a person.
+  state         text NOT NULL DEFAULT 'ask' CHECK (state IN ('linked', 'ask', 'unreadable', 'removed', 'group')),
+  read_only     boolean NOT NULL DEFAULT false,      -- the reader does not fully understand it
+  -- whether the contact was saved before the link, so unlinking can put it back.
+  contact_was_saved boolean,
+  -- the home contact this link was merged in from, as on contact_addresses.
+  merged_from_contact app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
+  removed_at    timestamptz,
+  linked_at     timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  -- the contact it was linked to until removed_at, for putting it back.
+  removed_from  app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
+  -- the UID for comparing, as vcard.MemberKey has it.
+  member_key    text NOT NULL GENERATED ALWAYS AS (regexp_replace(lower(btrim(uid)), '^urn:uuid:', '')) STORED,
+  UNIQUE (user_id, book_id, href),
+  CONSTRAINT address_book_cards_removed CHECK ((state = 'removed') = (removed_at IS NOT NULL)),
+  -- one way only: a hard-deleted contact leaves its card 'linked' to nothing.
+  CONSTRAINT address_book_cards_linked CHECK (contact_id IS NULL OR state = 'linked')
+);
+CREATE INDEX address_book_cards_by_contact ON app.address_book_cards (user_id, contact_id)
+  WHERE contact_id IS NOT NULL;
+CREATE INDEX address_book_cards_by_uid ON app.address_book_cards (user_id, book_id, uid);
+CREATE INDEX address_book_cards_by_member_key ON app.address_book_cards (user_id, book_id, member_key)
+  WHERE state = 'linked';
+ALTER TABLE app.address_book_cards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.address_book_cards FORCE ROW LEVEL SECURITY;
+CREATE POLICY address_book_cards_isolation ON app.address_book_cards
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.contact_intents (
+  id            app.ulid PRIMARY KEY,
+  user_id       app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  book_id       app.ulid NOT NULL REFERENCES app.address_books(id) ON DELETE CASCADE,
+  card_id       app.ulid REFERENCES app.address_book_cards(id) ON DELETE CASCADE,
+  contact_id    app.ulid REFERENCES app.contacts(id) ON DELETE SET NULL,
+  op            text NOT NULL CHECK (op IN ('create', 'update', 'delete')),
+  -- for each edited field, what it was and what the user made it: a conflict
+  -- compares both with what the server has.
+  payload       jsonb NOT NULL DEFAULT '{}',
+  idempotency_key text NOT NULL,
+  state         app.intent_state NOT NULL DEFAULT 'pending',
+  attempts      int NOT NULL DEFAULT 0,
+  last_error    text,
+  dead_reason   text,                                -- shown to the user
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  claimed_at    timestamptz,                         -- reclaims one a crash left 'inflight'
+  applied_at    timestamptz,
+  UNIQUE (user_id, idempotency_key),
+  CONSTRAINT contact_intents_card CHECK (op = 'create' OR card_id IS NOT NULL)
+);
+-- the queue of one book, oldest first.
+CREATE INDEX contact_intents_open ON app.contact_intents (user_id, book_id, id)
+  WHERE state IN ('pending', 'inflight');
+ALTER TABLE app.contact_intents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_intents FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_intents_isolation ON app.contact_intents
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+ALTER TABLE app.contact_details
+  ADD COLUMN card_id app.ulid REFERENCES app.address_book_cards(id) ON DELETE SET NULL;
+CREATE INDEX contact_details_by_card ON app.contact_details (user_id, card_id)
+  WHERE card_id IS NOT NULL;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  app.address_book_accounts, app.address_books, app.address_book_cards, app.contact_intents
+TO mailroom_app;
+
+-- CONTACT GROUPS (migration 00128, #342, ADR-071). One group for each name,
+-- wherever it is kept. Who is in one is worked out when it is read: from the
+-- cards that keep it (places, and the UIDs a group's own card lists) and from
+-- those the user put in it in Mailroom. shown is a digest of what clients were
+-- last told. made_here: it stays when no address book has it.
+CREATE TABLE app.contact_groups (
+  id          app.ulid PRIMARY KEY,
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  name        text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  name_key    text NOT NULL CHECK (name_key <> ''),
+  made_here   boolean NOT NULL DEFAULT false,
+  shown       text NOT NULL DEFAULT '',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, name_key)
+);
+ALTER TABLE app.contact_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_groups FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_groups_isolation ON app.contact_groups
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.contact_group_places (
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  group_id    app.ulid NOT NULL REFERENCES app.contact_groups(id) ON DELETE CASCADE,
+  card_id     app.ulid NOT NULL REFERENCES app.address_book_cards(id) ON DELETE CASCADE,
+  by_category boolean NOT NULL,
+  PRIMARY KEY (user_id, group_id, card_id)
+);
+CREATE INDEX contact_group_places_by_card ON app.contact_group_places (user_id, card_id);
+ALTER TABLE app.contact_group_places ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_group_places FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_group_places_isolation ON app.contact_group_places
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.contact_group_uids (
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  card_id     app.ulid NOT NULL REFERENCES app.address_book_cards(id) ON DELETE CASCADE,
+  uid         text NOT NULL CHECK (octet_length(uid) BETWEEN 1 AND 500),
+  PRIMARY KEY (user_id, card_id, uid)
+);
+ALTER TABLE app.contact_group_uids ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_group_uids FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_group_uids_isolation ON app.contact_group_uids
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+CREATE TABLE app.contact_group_members (
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  group_id    app.ulid NOT NULL REFERENCES app.contact_groups(id) ON DELETE CASCADE,
+  contact_id  app.ulid NOT NULL REFERENCES app.contacts(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, group_id, contact_id)
+);
+CREATE INDEX contact_group_members_by_contact ON app.contact_group_members (user_id, contact_id);
+ALTER TABLE app.contact_group_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_group_members FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_group_members_isolation ON app.contact_group_members
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  app.contact_groups, app.contact_group_places, app.contact_group_uids, app.contact_group_members
+TO mailroom_app;
+
+-- CONTACT PHOTOS (migration 00129, #343, ADR-072). A small JPEG of our own making,
+-- sealed, of a card or of a contact (chosen in Mailroom; no bytes: none is to
+-- show). Which one a contact shows is worked out when it is read. is_link: the card
+-- only has an address of one. lost: the address book's stands.
+CREATE TABLE app.contact_photos (
+  id          app.ulid PRIMARY KEY,
+  user_id     app.ulid NOT NULL REFERENCES app.users(id) ON DELETE CASCADE,
+  card_id     app.ulid REFERENCES app.address_book_cards(id) ON DELETE CASCADE,
+  contact_id  app.ulid REFERENCES app.contacts(id) ON DELETE CASCADE,
+  is_link     boolean NOT NULL DEFAULT false,
+  ct          bytea,
+  dek         app.ulid,
+  lost        boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, card_id),
+  UNIQUE (user_id, contact_id),
+  CONSTRAINT contact_photos_owner CHECK (num_nonnulls(card_id, contact_id) = 1),
+  CONSTRAINT contact_photos_sealed CHECK ((ct IS NULL) = (dek IS NULL)),
+  CONSTRAINT contact_photos_card CHECK (card_id IS NULL OR is_link = (ct IS NULL) AND NOT lost),
+  CONSTRAINT contact_photos_own CHECK (contact_id IS NULL OR NOT is_link)
+);
+ALTER TABLE app.contact_photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.contact_photos FORCE ROW LEVEL SECURITY;
+CREATE POLICY contact_photos_isolation ON app.contact_photos
+  FOR ALL TO mailroom_app
+  USING (user_id = app.current_user_id())
+  WITH CHECK (user_id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE, DELETE ON app.contact_photos TO mailroom_app;

@@ -726,6 +726,7 @@ func (s *Summary) addBatch(b ingestBatch) {
 	s.MessagesIngested += b.created
 	s.MessagesMuted += b.muted
 	s.MessagesBlocked += b.blocked
+	s.MessagesBundled += b.bundled
 	s.NotifyIDs = append(s.NotifyIDs, b.notify...)
 	s.FlagUpdates += b.count - b.created
 	s.BodiesFetched += b.bodies

@@ -10,12 +10,9 @@ import (
 
 // UNSUBSCRIBE DETECTION (#58, matrix §6) — parsing List-Unsubscribe (RFC 2369).
 //
-// This is SURFACING ONLY. Mailroom never sends the unsubscribe itself, and in
-// particular does not implement RFC 8058 one-click: a server-side POST to a URL taken
-// out of a message would be Mailroom's FIRST outbound fetch on behalf of a message,
-// which docs/hostile-content.md §2.3 says it makes none of, and it would be an SSRF
-// surface pointed at whatever an untrusted sender wrote. #58 scopes this to offering
-// the affordance, and that boundary is deliberate rather than incidental.
+// This is SURFACING ONLY: the property sends nothing. One-click unsubscribe (RFC
+// 8058) is separate, in unsubscribe_oneclick.go and internal/unsubscribe, with its
+// own stricter reading of the same header (ADR-070).
 //
 // PARSING HAPPENS HERE, ON THE SERVER, and the client receives structured, validated
 // pieces. That is the anti-corruption-layer position (spec §3): List-Unsubscribe is a

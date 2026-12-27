@@ -4,6 +4,7 @@ package exporter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -142,6 +143,18 @@ type sidecarArea struct {
 	AutoArchive     bool `json:"auto_archive"`
 	AutoArchiveDays *int `json:"auto_archive_days,omitempty"`
 	HiddenFromRail  bool `json:"hidden_from_rail,omitempty"`
+	// Presentation, Notify and Members are a bundle's settings and the keys it
+	// holds (ADR-065): "list" or "bundle", whether the bundle notifies, and its
+	// members as {kind, key}. A key is a list key or a From address, never an id.
+	Presentation string          `json:"presentation,omitempty"`
+	Notify       bool            `json:"notify,omitempty"`
+	Members      []sidecarMember `json:"members,omitempty"`
+}
+
+// sidecarMember is one bundle member in areas.json.
+type sidecarMember struct {
+	Kind string `json:"kind"`
+	Key  string `json:"key"`
 }
 
 // sidecarDeskPreferences is the desk-wide settings singleton (#442).
@@ -165,6 +178,14 @@ type sidecarDeskPreferences struct {
 	// ArchiveMarksRead is "Mark as read when archiving" (migration 00113),
 	// default true, exported for the same reason.
 	ArchiveMarksRead bool `json:"archive_marks_read"`
+	// ReadReceiptPolicy is the incoming read-receipt setting (migration 00117),
+	// "never" or "ask", exported so a migrated user keeps their choice.
+	ReadReceiptPolicy string `json:"read_receipt_policy"`
+	// Language is the user's saved language (migration 00118), a BCP 47 tag or
+	// null to follow the browser, exported so a migrated user keeps their choice.
+	Language *string `json:"language"`
+	// Shortcuts is the user's keyboard shortcuts (migration 00120).
+	Shortcuts store.Shortcuts `json:"shortcuts"`
 	// QuietHours (#59, migration 00061): the user's own setting, exported for
 	// learned_placement_enabled's reason — a migrated user must not find
 	// their nights noisy again.
@@ -266,6 +287,33 @@ type sidecarContact struct {
 	VIP              bool   `json:"vip,omitempty"`
 	Blocked          bool   `json:"blocked,omitempty"`
 	BlockDestination string `json:"block_destination,omitempty"`
+	// What else the user wrote or chose (#816), and the details (#338).
+	SavedAt  string                 `json:"saved_at,omitempty"`
+	UserName string                 `json:"user_name,omitempty"`
+	Notes    string                 `json:"notes,omitempty"`
+	Details  []sidecarContactDetail `json:"details,omitempty"`
+	// Groups are the names of the groups they are in (#342).
+	Groups []string `json:"groups,omitempty"`
+	// Photo is the one they show, a JPEG in base64 (#343).
+	Photo []byte `json:"photo,omitempty"`
+}
+
+type sidecarContactDetail struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label,omitempty"`
+	Value string `json:"value"`
+	// Address holds a postal address's parts; Value is the same on one line.
+	Address *sidecarPostalAddress `json:"address,omitempty"`
+}
+
+type sidecarPostalAddress struct {
+	POBox      string `json:"po_box,omitempty"`
+	Extended   string `json:"extended,omitempty"`
+	Street     string `json:"street,omitempty"`
+	Locality   string `json:"locality,omitempty"`
+	Region     string `json:"region,omitempty"`
+	PostalCode string `json:"postal_code,omitempty"`
+	Country    string `json:"country,omitempty"`
 }
 
 type sidecarSubmission struct {
@@ -300,6 +348,8 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		allows      []store.RemoteAllow
 		trusted     []string
 		contacts    []store.Contact
+		groups      []store.ContactGroup
+		photos      = map[ulid.ULID][]byte{}
 		keys        map[string][]store.ExportContactKey
 		subs        []store.ExportSubmission
 		identAddr   map[string]string
@@ -373,6 +423,24 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		}
 		if contacts, e = tx.ListContacts(ctx); e != nil {
 			return e
+		}
+		if groups, e = tx.ContactGroups(ctx); e != nil {
+			return e
+		}
+		for _, c := range contacts {
+			if c.Photo == nil {
+				continue
+			}
+			ct, _, e := tx.ReadPhoto(ctx, c.Photo.ID)
+			if e != nil {
+				return e
+			}
+			if opt.OpenPhoto == nil {
+				return errors.New("a contact has a photo, and nothing to open it with was given")
+			}
+			if photos[c.ID], e = opt.OpenPhoto(c.Photo.ID, ct); e != nil {
+				return fmt.Errorf("the photo of a contact: %w", e)
+			}
 		}
 		raw, e := tx.ExportContactKeys(ctx)
 		if e != nil {
@@ -492,6 +560,10 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		e := sidecarArea{
 			Name: v.Name, Label: labelName[v.LabelID.String()], Position: v.Position,
 			AutoArchive: v.AutoArchive, AutoArchiveDays: v.AutoArchiveDays, HiddenFromRail: v.HiddenFromRail,
+			Presentation: v.Presentation, Notify: v.Notify,
+		}
+		for _, m := range v.Members {
+			e.Members = append(e.Members, sidecarMember{Kind: string(m.Kind), Key: m.Key})
 		}
 		for _, f := range v.Feeds {
 			switch {
@@ -520,6 +592,9 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 		LearnedPlacementEnabled: deskPrefs.LearnedPlacementEnabled,
 		AttachmentSearchEnabled: deskPrefs.AttachmentSearchEnabled,
 		ArchiveMarksRead:        deskPrefs.ArchiveMarksRead,
+		ReadReceiptPolicy:       deskPrefs.ReadReceiptPolicy,
+		Language:                deskPrefs.Language,
+		Shortcuts:               deskPrefs.Shortcuts,
 		QuietHours: sidecarQuietHours{
 			Enabled: deskPrefs.QuietHours.Enabled, Start: deskPrefs.QuietHours.Start, End: deskPrefs.QuietHours.End,
 			Days: deskPrefs.QuietHours.Days, Timezone: deskPrefs.QuietHours.Timezone, AllowVIP: deskPrefs.QuietHours.AllowVIP,
@@ -605,8 +680,28 @@ func writeConfig(ctx context.Context, st *store.Store, opt Options) (map[string]
 	counts["learned_sender_trust.json"] = len(outTrusted)
 
 	outContacts := make([]sidecarContact, 0, len(contacts))
+	groupsOf := map[ulid.ULID][]string{}
+	for _, g := range groups {
+		for _, m := range g.Members {
+			groupsOf[m] = append(groupsOf[m], g.Name)
+		}
+	}
 	for _, c := range contacts {
-		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked}
+		e := sidecarContact{DisplayName: c.DisplayName, VIP: c.VIP, Blocked: c.Blocked, Notes: c.Notes, Groups: groupsOf[c.ID], Photo: photos[c.ID]}
+		if c.SavedAt != nil {
+			e.SavedAt = c.SavedAt.UTC().Format(rfc3339)
+		}
+		if c.UserDisplayName != nil {
+			e.UserName = *c.UserDisplayName
+		}
+		for _, d := range c.Details {
+			sd := sidecarContactDetail{Kind: d.Kind, Label: d.Label, Value: d.Value}
+			if d.Parts != nil {
+				p := sidecarPostalAddress(*d.Parts)
+				sd.Address = &p
+			}
+			e.Details = append(e.Details, sd)
+		}
 		if c.Blocked {
 			e.BlockDestination = c.BlockDestination
 		}

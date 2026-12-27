@@ -28,7 +28,7 @@ import (
 // this file: a backfill acts on the user's BEHALF, not at their hand, so it
 // may only take off labels an AUTOMATION put there.
 //
-//   - applied_by desk/setup, on another area's own label: removed. That is the
+//   - applied_by desk/setup/bundle, on another area's own label: removed. That is the
 //     desk's (or day-one's) bookkeeping about where the message sits, and the
 //     rule the user just asked for is a better answer to the same question.
 //   - applied_by user: never removed. The user filed it somewhere else
@@ -205,7 +205,7 @@ func (tx *UserTx) PlanAreaFiling(
 		// Removable: another area's OWN label (not a topic label that happens to
 		// feed one), routing nowhere but that area, put there by an automation.
 		if otherOwn && (feedArea == nil || *feedArea == *ownArea) &&
-			(by == LabelByDesk || by == LabelBySetup) {
+			SwappableAreaLabel(by) {
 			remove[m] = append(remove[m], RemovedAreaLabel{LabelID: l, AppliedBy: by})
 			continue
 		}

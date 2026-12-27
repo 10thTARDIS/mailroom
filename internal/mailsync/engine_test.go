@@ -489,6 +489,9 @@ type fakeIngester struct {
 	// blockedBodies are bodies the fake reports as arrivals from a blocked
 	// sender (Result.Blocked) the first time it creates them (#908).
 	blockedBodies map[string]bool
+	// quietBundleBodies are bodies the fake reports as arrivals a quiet bundle took
+	// (ingest.Result.BundleQuiet).
+	quietBundleBodies map[string]bool
 	// failBodies are bodies whose ingest fails (#228), standing in for a
 	// message the store refuses.
 	failBodies map[string]bool
@@ -521,8 +524,9 @@ func (f *fakeIngester) Ingest(_ context.Context, _ ulid.ULID, _ []byte, _ ulid.U
 	created := !f.seen[h]
 	f.seen[h] = true
 	return ingest.Result{MessageID: newULID(), ContentHash: h, Created: created,
-		Muted:   created && f.mutedBodies[string(raw)],
-		Blocked: created && !f.mutedBodies[string(raw)] && f.blockedBodies[string(raw)]}, nil
+		Muted:       created && f.mutedBodies[string(raw)],
+		Blocked:     created && !f.mutedBodies[string(raw)] && f.blockedBodies[string(raw)],
+		BundleQuiet: created && f.quietBundleBodies[string(raw)]}, nil
 }
 
 // RefreshFlags mirrors store.RefreshLiveProvenanceFlags (#523): Found iff the

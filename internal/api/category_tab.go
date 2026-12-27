@@ -220,7 +220,7 @@ func (a *API) categoryTabSet(ctx context.Context, userID ulid.ULID, rawArgs json
 			if err != nil {
 				if errors.Is(err, store.ErrPrimaryTabRequired) {
 					res.NotUpdated[id] = SetError{Type: setInvalidProps,
-						Description: "the Primary tab cannot be disabled: mail from a disabled tab appears there",
+						Description: "the Personal category cannot be disabled: mail from a disabled category appears there",
 						Properties:  []string{"enabled"}}
 					continue
 				}

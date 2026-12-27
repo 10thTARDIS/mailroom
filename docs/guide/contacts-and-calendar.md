@@ -3,7 +3,7 @@
 
 How to manage the people you write to, answer meeting invitations, and set an automatic reply.
 
-**On this page:** [Contacts](#contacts) · [VIPs and blocking](#vips-and-blocking) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
+**On this page:** [Contacts](#contacts) · [Groups](#contact-groups) · [Photos](#photos) · [VIPs and blocking](#vips-and-blocking) · [Connect an address book](#connect-an-address-book) · [Merge contacts](#merge-two-addresses-into-one-contact) · [Meeting invitations](#meeting-invitations) · [Out of office](#out-of-office)
 
 ## Contacts
 
@@ -13,18 +13,75 @@ Mailroom builds your contacts from your mail: people you send to appear by thems
 - show **All saved**, **VIP**, **Has a key** or **Blocked senders**;
 - sort by **Name** or **Last mail (newest first)**.
 
-To add someone you have mail from but have not written to, choose **Add a contact by address…**. You can add only addresses that already appear in your mail.
+To add someone else, choose **Add a contact…** and fill in a name, an email address, or both. They don't need to have written to you. If Mailroom already knows the address from your mail, that person is added with their history. Your own addresses can't be contacts.
 
 Open a contact to see their addresses, how often you have written, recent mail (**See all mail with …** runs a search), and the key you hold for them.
 
+- **Add photo** puts a picture on the contact. See [Photos](#photos).
 - **Edit name** sets *your* name for them. **Use theirs** goes back to the name their mail uses.
+- **Details** holds phone numbers, postal addresses, websites, a birthday and more. Choose **Add details** (or **Edit details**), add as many as you like, give each a label such as "work", and choose **Save details**.
 - **Notes** holds up to 4,000 characters, for you only.
 - **Remove from contacts…** hides them from the list. Nothing is deleted: mail, keys, notes and any block stay.
+
+## Contact groups
+
+A group is a list of people with a name, such as "Family". Choose one under **Group** on the Contacts page to see everyone in it.
+
+- **Make one** with **New group…**.
+- **Put people in it.** Choose **Choose contacts…** under the list, check the people, then **Add to group…**. On a contact's page, **Add to group…** does the same for that person. **Remove from …** takes people out.
+- **Write to a group.** Type its name in **To**, **Cc** or **Bcc** and choose it. Everyone in it is added at once, so you can see who gets the message and remove anyone. Mailroom names those it left out because they have no email address.
+- **Rename…** and **Delete group…** are above the list. Deleting a group asks first. The people in it stay in your contacts.
+
+**Groups and your address book.** Groups in a connected address book appear in Mailroom, and a group with the same name in two address books is one group here. What you change goes to the address book within about a minute, and deleting the group deletes it there too. A group you make in Mailroom stays in Mailroom until you choose **Add to address book…** above its list. People who have no card in that address book stay in the group in Mailroom only, and the group says how many they are.
+
+## Photos
+
+Photos in a connected address book show in the contacts list, on the contact's page and on the card you get when you select a sender's name.
+
+- **Add photo** or **Change photo** on a contact's page uses a picture of your own. When the contact is in an address book you can change, it goes there too, and so to your phone. **Remove photo** removes it in both, after asking.
+- **Mailroom keeps a small copy** without the place and time your camera adds, and never sends that copy over a photo you didn't change.
+- **A web address instead of a photo** is never opened, because that would tell its owner that you looked. The contact's page says so. You can add a photo yourself.
+- **In the message list**, turn on **Show photos in the message list** in Settings → **Appearance**. It is off at first. A photo shows only when a check confirmed the sender's address, and never in Junk. If you see none, ask the person who runs your Mailroom whether older mail has been checked.
+- **A photo doesn't prove who sent a message.** Look at the address and any warning.
 
 ## VIPs and blocking
 
 - **VIP** marks someone you always want to hear from. Their mail can notify you during quiet hours, and `is:vip` finds it. Turn it on or off on their contact page, on the sender card, or in Settings → **Privacy and security** → **Senders**.
 - **Block…** sends their new mail to Junk or Trash (you choose, under **New mail from them goes to**). Mail already here stays where it is. A block matches the exact address. **Unblock** reverses it.
+
+## Connect an address book
+
+Mailroom can sign in to the address book your phone uses, and bring in the people in it.
+
+1. Go to Settings → **Accounts** → **Address books**.
+2. Under **Connect an address book**, fill in the **Server address**, **User name** and **Password** from the table below, and choose **Connect**.
+3. Check **Sync** next to an address book. Mailroom reads it and shows what importing it would do: how many new contacts, how many cards join a contact you already have, and what is left out. Nothing changes yet.
+4. Choose **Import**. Mailroom then checks for changes every 15 minutes.
+
+| Provider | Server address | User name | Password |
+|---|---|---|---|
+| iCloud | `contacts.icloud.com` | Your Apple Account email address | An app-specific password, made in your Apple Account's sign-in settings |
+| Fastmail | `carddav.fastmail.com` | Your full Fastmail address | An app password with access to contacts, made in Fastmail's privacy and security settings |
+| Nextcloud | Your Nextcloud address, such as `cloud.example.com` | Your Nextcloud user name | An app password, made in Nextcloud's security settings |
+| Another provider | The CardDAV address on its help pages | As its help pages say | An app password if it offers one |
+
+- **Cards are matched by email address**, never by name, and Mailroom never merges two people by itself. A card whose addresses could belong to more than one person waits in the list until you say whose it is.
+- **What you wrote in Mailroom stays**: a name you gave a contact, your notes, VIP and blocks.
+- **Your edits are sent back.** When you change the name or the details of a contact that came from an address book, the change is there within about a minute. Your notes, VIP, blocks and addresses learned from mail are never sent, and importing by itself changes nothing in the address book.
+- **Add a contact to your address book** with **Add to address book…** on the contact's page. You choose which of their email addresses go. For several at once, use **Choose contacts…** under the list of contacts. Nothing is added by itself, however often you write to someone.
+- **Email addresses Mailroom learned from mail** stay in Mailroom until you send them. When someone's entry lacks one, their contact page says so, and **Add there…** lets you choose which to add.
+- **Delete someone from your address book** with **Delete…** next to its name on the contact's page. They are deleted on your phone too, and stay in Mailroom. Removing a contact in Mailroom never deletes them from the address book.
+- **When a change can't be sent**, the contact's page and **Address books** in Settings say what it was and why. If the same thing was changed on your phone, that version stays. **Apply again** sends yours once more: a name or a birthday is replaced, and a phone number or other detail is added next to theirs. **Dismiss** takes it off the list. Mailroom keeps these for 30 days.
+- **When a card is deleted there**, the details that came from it go, and the contact and its mail stay.
+- **When an entry was matched to the wrong contact**, choose **Not this person…** next to the address book on that contact's page. The entry gets a contact of its own, with the details that came from it. If that person was in your contacts already, merge the two. Nothing changes in the address book.
+- **Undo a deletion** under **Address books** in Settings, which lists the contacts deleted in the last 30 days, on your phone or in Mailroom. **Put back** writes one to the address book again exactly as it was.
+- **"Paused"** means many cards disappeared at once, which can be a mistake or a fault on the server. Mailroom removes nothing until you choose **Remove their details**. **Check again** looks whether they are back.
+- **Use an app password** wherever you can. It gives access to less than your main password, and you can cancel it without changing anything else.
+- **Google contacts can't be connected.** Google doesn't accept a password for them.
+- **"Sign in to … ?"** appears when your provider sends Mailroom to a server under another name. Your password has not been sent there. Choose **Sign in there** only if you know the name belongs to your provider.
+- **A server on your own network** has to be allowed by the person who runs your Mailroom. The message says which setting to use.
+- **Change password** signs in again with a new one. **Disconnect…** makes Mailroom forget the password and the address books, and asks whether to remove what was imported. Nothing is deleted on the server.
+- **Unchecking Sync** only stops the updates. Your contacts stay as they are, and checking it again goes on from there.
 
 ## Merge two addresses into one contact
 
@@ -34,7 +91,7 @@ If someone writes from two addresses:
 2. Search for the other and review **What will be combined**.
 3. Choose **Merge**.
 
-Keys stay tied to each address. **Separate…** splits them apart again.
+Keys stay tied to each address. Both contacts' details are kept, so remove any you now have twice. **Separate…** splits them apart again and gives each contact its own details back. A contact that had no email address is listed there by name.
 
 ## Meeting invitations
 

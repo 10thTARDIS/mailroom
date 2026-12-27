@@ -19,7 +19,7 @@
 //   * the closed set of refusals, so no server code is ever printed.
 
 import { hasBidiControls, stripBidiControls } from "./hostileText";
-import type { Contact, ContactAddress, ContactSeparateResult, Id, SetError } from "./jmap/types";
+import type { Contact, ContactAddress, ContactGroup, ContactSeparateResult, Id, SetError } from "./jmap/types";
 
 export type ContactsFilter = "saved" | "vip" | "key" | "blocked";
 export type ContactsSort = "name" | "last";
@@ -44,6 +44,8 @@ export function contactsQueryArgs(opts: {
   text: string;
   position: number;
   limit?: number;
+  /** Everyone in this group instead, saved or not. `filter` is not asked for. */
+  group?: Id;
 }): {
   filter: Record<string, unknown>;
   sort: { property: string; isAscending: boolean }[];
@@ -51,7 +53,8 @@ export function contactsQueryArgs(opts: {
   limit: number;
 } {
   const filter: Record<string, unknown> = {};
-  switch (opts.filter) {
+  if (opts.group !== undefined) filter["inGroup"] = opts.group;
+  else switch (opts.filter) {
     case "saved":
       filter["isSaved"] = true;
       break;
@@ -271,12 +274,32 @@ export function mergePreview(into: Contact, from: Contact): MergePreview {
   };
 }
 
-/** Separate: which address ids may be split off — at least one, never all. */
+/** Every address was merged in, and the contact has something else to go by:
+ * it had no address before the merge, so all of them may go (#338). */
+function addressesAllMerged(c: Contact): boolean {
+  return (
+    c.addresses.every((a) => a.isMerged === true) &&
+    (cleanContactText(c.userName) !== "" || (c.details?.length ?? 0) > 0)
+  );
+}
+
+/** Separate: which may be split off. `chosen` holds address ids and the ids of
+ * merged contacts that brought no address: at least one, and never every
+ * address unless the contact had none of its own. */
 export function separateAllowed(c: Contact, chosen: ReadonlySet<Id>): "ok" | "none" | "all" {
   if (chosen.size === 0) return "none";
   const ids = c.addresses.map((a) => a.id).filter((x): x is Id => typeof x === "string");
-  if (ids.every((id) => chosen.has(id))) return "all";
+  if (ids.length > 0 && ids.every((id) => chosen.has(id)) && !addressesAllMerged(c)) return "all";
   return "ok";
+}
+
+/** Whether there is anything to separate. */
+export function canSeparate(c: Contact): boolean {
+  return (
+    c.addresses.length >= 2 ||
+    (c.mergedNoAddress?.length ?? 0) > 0 ||
+    (c.addresses.length === 1 && addressesAllMerged(c))
+  );
 }
 
 /** The fields a separate can report as kept that the user can edit, in the
@@ -304,6 +327,10 @@ export type ContactError =
   | "notFound"
   | "userNameTooLong"
   | "notesTooLong"
+  | "detailsRefused"
+  | "addressRefused"
+  | "addressTaken"
+  | "photoRefused"
   | "vipConflict"
   | "invalid"
   | "stateMismatch"
@@ -313,11 +340,15 @@ export type ContactError =
 /** A SetError from Contact/set, named by the property the server refused. */
 export function contactSetErrorOf(e: SetError): ContactError {
   if (e.type === "notFound") return "notFound";
+  if (e.type === "alreadyExists") return "addressTaken";
   if (e.type === "invalidProperties") {
     const props = e.properties ?? [];
     if (props.includes("isVip") && props.includes("isSaved")) return "vipConflict";
     if (props.includes("userName")) return "userNameTooLong";
     if (props.includes("notes")) return "notesTooLong";
+    if (props.includes("details")) return "detailsRefused";
+    if (props.includes("photo")) return "photoRefused";
+    if (props.includes("addresses")) return "addressRefused";
     return "invalid";
   }
   return "failed";
@@ -345,4 +376,45 @@ export function contactMethodErrorOf(err: unknown): ContactError {
     default:
       return "failed";
   }
+}
+
+// -- contact groups (#342, ADR-071) -----------------------------------------
+
+/** What a group is called on screen: its name comes from an address book. */
+export const groupName = (g: ContactGroup): string => cleanContactText(g.name);
+
+export const groupSize = (g: ContactGroup): number => Object.keys(g.memberIds).length;
+
+/** The groups to offer for what is typed in To, Cc or Bcc: those with someone in
+ * them and the text in their name, the ones that begin with it first. */
+export function groupsMatching(groups: readonly ContactGroup[], text: string, limit = 3): ContactGroup[] {
+  const want = text.trim().toLowerCase();
+  if (want === "") return [];
+  const at = (g: ContactGroup): number => groupName(g).toLowerCase().indexOf(want);
+  const found = groups.filter((g) => groupSize(g) > 0 && at(g) >= 0);
+  return [...found.filter((g) => at(g) === 0), ...found.filter((g) => at(g) > 0)].slice(0, limit);
+}
+
+/** Who a chosen group adds to a message, by name: one address each, the one with
+ * the most mail, which is first. An address in `taken` is on the message already.
+ * `without` are those who have no address, for the field to name. */
+export function groupRecipients(
+  members: readonly Contact[],
+  taken: readonly string[],
+): { add: { contact: Contact; address: ContactAddress }[]; without: Contact[] } {
+  const seen = new Set(taken.map((a) => a.toLowerCase()));
+  const add: { contact: Contact; address: ContactAddress }[] = [];
+  const without: Contact[] = [];
+  for (const contact of [...members].sort((a, b) => contactLabel(a).localeCompare(contactLabel(b)))) {
+    const address = contact.addresses[0];
+    if (!address?.address) {
+      without.push(contact);
+      continue;
+    }
+    // Someone who is on it under another of their addresses is on it.
+    if (contact.addresses.some((a) => seen.has(a.address.toLowerCase()))) continue;
+    seen.add(address.address.toLowerCase());
+    add.push({ contact, address });
+  }
+  return { add, without };
 }

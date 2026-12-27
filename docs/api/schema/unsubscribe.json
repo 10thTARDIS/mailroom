@@ -1,5 +1,66 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "capability": "urn:mailroom:unsubscribe",
-  "methods": {}
+  "$defs": {
+    "UnsubscribeRequest": {
+      "type": ["object", "null"],
+      "properties": {
+        "id": { "type": "string" },
+        "at": { "type": "string" },
+        "outcome": { "type": "string" }
+      },
+      "required": ["id", "at", "outcome"],
+      "additionalProperties": true
+    }
+  },
+  "methods": {
+    "Unsubscribe/check": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "emailId": { "type": "string" }
+        },
+        "required": ["emailId"]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "emailId": { "type": "string" },
+          "oneClick": { "type": "boolean" },
+          "host": { "type": ["string", "null"] },
+          "signer": { "type": ["string", "null"] },
+          "reason": { "type": ["string", "null"] },
+          "lastRequest": { "$ref": "#/$defs/UnsubscribeRequest" }
+        },
+        "required": ["accountId", "emailId", "oneClick", "host", "signer", "reason", "lastRequest"],
+        "additionalProperties": true
+      }
+    },
+    "Unsubscribe/send": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "emailId": { "type": "string" },
+          "host": { "type": "string" },
+          "lastRequestId": { "type": ["string", "null"] }
+        },
+        "required": ["emailId", "host"]
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "emailId": { "type": "string" },
+          "sent": { "type": "boolean" },
+          "reason": { "type": ["string", "null"] },
+          "request": { "$ref": "#/$defs/UnsubscribeRequest" }
+        },
+        "required": ["accountId", "emailId", "sent", "reason", "request"],
+        "additionalProperties": true
+      }
+    }
+  }
 }

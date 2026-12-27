@@ -55,6 +55,63 @@ type activityEntry struct {
 	Device      *string         `json:"device"`
 	Count       *int            `json:"count"`
 	Object      *activityObject `json:"object"`
+	// What Device and KeyName are composed from, so a client can say them in the
+	// reader's language (revision 2). DeviceKind is "browser" for a session,
+	// "app" for an app device. DeviceName is the name the app gave, null when it
+	// gave none or its session is gone (KeyName is then null too). SenderMissing
+	// marks a learned_sender entry whose sender is no longer on record; KeyName
+	// then holds the English words older clients show.
+	DeviceKind    *string `json:"deviceKind"`
+	Browser       *string `json:"browser"`
+	System        *string `json:"system"`
+	DeviceName    *string `json:"deviceName"`
+	SenderMissing bool    `json:"senderMissing"`
+}
+
+// missingSender is KeyName for a learned_sender entry whose sender is gone.
+const missingSender = "a sender"
+
+// activityEntryOf renders one stored entry.
+func activityEntryOf(e store.ActivityEntry) activityEntry {
+	out := activityEntry{
+		ID: e.Kind + ":" + e.ID, Kind: e.Kind, Source: store.ActivitySourceOf(e.Kind), At: jmapDate(e.At),
+		Outcome: strOrNull(e.Outcome), KeyName: strOrNull(e.KeyName), Method: strOrNull(e.Method),
+		Reason: strOrNull(e.Reason), Purpose: strOrNull(e.Purpose), Fingerprint: strOrNull(e.Fingerprint),
+	}
+	if e.UserAgent != "" || e.Kind == store.ActivityKindSignIn || e.Kind == store.ActivityKindSignOut {
+		d := describeUserAgent(e.UserAgent)
+		browser, system := browserAndSystem(e.UserAgent)
+		kind := "browser"
+		out.Device, out.DeviceKind, out.Browser, out.System = &d, &kind, strOrNull(browser), strOrNull(system)
+	}
+	if e.Kind == store.ActivityKindAppDevice {
+		// An app device (ADR-061 section 5): device is "App on Device" in
+		// the app's own words (cleaned when stored), keyName the app,
+		// method the platform. reason carried the device name from the
+		// store and is not a reason here. The session row may be gone.
+		d := "an app"
+		if e.KeyName != "" {
+			out.DeviceName = strOrNull(store.GivenDeviceName(e.Reason))
+			d = e.KeyName + " on " + store.LegacyUnnamedDevice
+			if out.DeviceName != nil {
+				d = e.KeyName + " on " + *out.DeviceName
+			}
+		}
+		kind := "app"
+		out.Device, out.DeviceKind, out.Reason = &d, &kind, nil
+	}
+	if e.Count > 0 {
+		c := e.Count
+		out.Count = &c
+	}
+	if e.ObjectType != "" {
+		out.Object = &activityObject{Type: e.ObjectType, ID: e.ObjectID, Exists: e.ObjectExists}
+	}
+	if e.Kind == store.ActivityKindLearnedSender && e.KeyName == "" {
+		gone := missingSender
+		out.KeyName, out.SenderMissing = &gone, true
+	}
+	return out
 }
 
 func (a *API) activityList(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
@@ -124,37 +181,7 @@ func (a *API) activityList(ctx context.Context, userID ulid.ULID, rawArgs json.R
 
 	list := make([]activityEntry, 0, len(page.Entries))
 	for _, e := range page.Entries {
-		out := activityEntry{
-			ID: e.Kind + ":" + e.ID, Kind: e.Kind, Source: store.ActivitySourceOf(e.Kind), At: jmapDate(e.At),
-			Outcome: strOrNull(e.Outcome), KeyName: strOrNull(e.KeyName), Method: strOrNull(e.Method),
-			Reason: strOrNull(e.Reason), Purpose: strOrNull(e.Purpose), Fingerprint: strOrNull(e.Fingerprint),
-		}
-		if e.UserAgent != "" || e.Kind == store.ActivityKindSignIn || e.Kind == store.ActivityKindSignOut {
-			d := describeUserAgent(e.UserAgent)
-			out.Device = &d
-		}
-		if e.Kind == store.ActivityKindAppDevice {
-			// An app device (ADR-061 section 5): device is "App on Device" in
-			// the app's own words (cleaned when stored), keyName the app,
-			// method the platform. reason carried the device name from the
-			// store and is not a reason here. The session row may be gone.
-			d := "an app"
-			if e.KeyName != "" {
-				d = e.KeyName
-				if e.Reason != "" {
-					d = e.KeyName + " on " + e.Reason
-				}
-			}
-			out.Device, out.Reason = &d, nil
-		}
-		if e.Count > 0 {
-			c := e.Count
-			out.Count = &c
-		}
-		if e.ObjectType != "" {
-			out.Object = &activityObject{Type: e.ObjectType, ID: e.ObjectID, Exists: e.ObjectExists}
-		}
-		list = append(list, out)
+		list = append(list, activityEntryOf(e))
 	}
 	covers := map[string]any{}
 	for src, t := range page.Covers {

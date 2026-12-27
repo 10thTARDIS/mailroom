@@ -21,6 +21,7 @@ import { C1_CAPTURED_AT, C1_LOOKUP_CAROL_EXPIRED } from "../../../../../packages
 import type { ComposeRefreshResult } from "@mailroom/client-core/mail";
 import { EncryptSwitch } from "./EncryptSwitch";
 import type { EncryptOffer } from "./encryptOffer";
+import { settle } from "../../../testing/settle";
 
 const OLD = "0123456789ABCDEF0123456789ABCDEF01234567";
 const NEW = "FEDCBA9876543210FEDCBA9876543210FEDCBA98";
@@ -42,7 +43,6 @@ let host: HTMLDivElement;
 let root: Root;
 const onDecideKey = vi.fn(async (..._a: unknown[]) => true);
 const onImportKey = vi.fn();
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   host = document.createElement("div");

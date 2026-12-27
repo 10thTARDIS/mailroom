@@ -43,11 +43,12 @@ var appTables = []string{
 	"blobs", "messages", "threads", "message_provenance", "attachments",
 	"attachment_releases", "attachment_text",
 	"labels", "message_labels", "label_keyword_map", "category_tabs",
-	"areas", "area_feeds", "desk_preferences", "client_preferences", "drawer_archives",
+	"areas", "area_feeds", "area_members", "desk_preferences", "client_preferences", "drawer_archives",
 	"setup_runs", "setup_journal",
 	"learned_placements", "learned_placement_gate_resets", "learned_placement_abstentions",
 	"learned_sender_trust", "learned_sender_forgotten",
 	"learned_sender_events",
+	"unsubscribe_requests",
 	"calendar_invites", "calendar_responses",
 	"nudge_dismissals", "rule_suggestion_dismissals", "area_index_state",
 	"out_of_office",
@@ -57,6 +58,9 @@ var appTables = []string{
 	"contact_key_pins",
 	"contact_key_events",
 	"contact_merges",
+	"contact_details",
+	"address_book_accounts", "address_books", "address_book_cards", "contact_intents",
+	"contact_groups", "contact_group_places", "contact_group_uids", "contact_group_members", "contact_photos",
 	"writeback_intents", "ingest_failures", "junk_evidence", "jobs",
 	"submissions", "outbound_ledger", "dsn_events", "mdn_events", "account_sync_status",
 	"triage_scores", "feedback_events", "ml_models", "rules", "label_suggestions",
@@ -380,6 +384,14 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	      VALUES ($1, $2, $3, $4)`,
 		NewULID().String(), u.ID, areaID, labelID)
 
+	// One bundle member (#331, migration 00116), so the RLS inventory has an
+	// area_members row to probe. The area is made a bundle first, as the store
+	// requires; the key is a synthetic, per-user address.
+	exec(`UPDATE app.areas SET presentation = 'bundle' WHERE id = $1`, areaID)
+	exec(`INSERT INTO app.area_members (user_id, area_id, key_kind, key)
+	      VALUES ($1, $2, 'address', $3)`,
+		u.ID, areaID, tag+"-member@example.net")
+
 	// The desk's settings singleton (#442): defaults are enough to give the RLS
 	// inventory a desk_preferences row.
 	exec(`INSERT INTO app.desk_preferences (user_id) VALUES ($1)`, u.ID)
@@ -427,6 +439,11 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	// user which senders another has forgotten or trusted.
 	exec(`INSERT INTO app.learned_sender_events (id, user_id, address, kind, scope) VALUES ($1, $2, $3, 'forget', 'address')`,
 		NewULID().String(), u.ID, tag+"-event@example.net")
+
+	// One one-click unsubscribe request (#390, migration 00121): a leak would
+	// tell one user which senders another has unsubscribed from.
+	exec(`INSERT INTO app.unsubscribe_requests (id, user_id, message_id, sender, host, created_at) VALUES ($1, $2, $3, $4, 'news.example.net', now() - interval '30 days')`,
+		NewULID().String(), u.ID, u.MessageID, tag+"-list@example.net")
 
 	// One follow-up nudge dismissal (#58, migration 00064): a leak would tell
 	// one user which of another's conversations they have closed.
@@ -495,6 +512,29 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.contact_addresses (id, user_id, contact_id, address, reached_me_at)
 	      VALUES ($1, $2, $3, 'friend@example.com', $4)`,
 		NewULID().String(), u.ID, contactID, tag+"@example.com")
+	exec(`INSERT INTO app.contact_details (id, user_id, contact_id, kind, label, value, position)
+	      VALUES ($1, $2, $3, 'phone', 'home', '+1 555 0100', 0)`,
+		NewULID().String(), u.ID, contactID)
+	// An address book with one linked card and one edit on its way to it
+	// (#338): a leak would show another user's server, login or contacts.
+	abAccountID, abID, cardID := NewULID().String(), NewULID().String(), NewULID().String()
+	exec(`INSERT INTO app.address_book_accounts (id, user_id, name, server_url, username, credentials_ct, credentials_dek)
+	      VALUES ($1, $2, 'Book', 'https://books.example.com/', $3, $4, $5)`,
+		abAccountID, u.ID, tag, []byte{0x01}, NewULID().String())
+	exec(`INSERT INTO app.address_books (id, user_id, account_id, href, name)
+	      VALUES ($1, $2, $3, 'https://books.example.com/default/', 'Contacts')`, abID, u.ID, abAccountID)
+	exec(`INSERT INTO app.address_book_cards (id, user_id, book_id, contact_id, href, raw_ct, raw_dek, state)
+	      VALUES ($1, $2, $3, $4, 'https://books.example.com/default/1.vcf', $5, $6, 'linked')`,
+		cardID, u.ID, abID, contactID, []byte{0x01}, NewULID().String())
+	exec(`INSERT INTO app.contact_intents (id, user_id, book_id, card_id, contact_id, op, idempotency_key)
+	      VALUES ($1, $2, $3, $4, $5, 'update', $6)`,
+		NewULID().String(), u.ID, abID, cardID, contactID, "contact-"+tag)
+	groupID := NewULID().String()
+	exec(`INSERT INTO app.contact_groups (id, user_id, name, name_key) VALUES ($1, $2, 'Family', 'family')`, groupID, u.ID)
+	exec(`INSERT INTO app.contact_group_places (user_id, group_id, card_id, by_category) VALUES ($1, $2, $3, true)`, u.ID, groupID, cardID)
+	exec(`INSERT INTO app.contact_group_uids (user_id, card_id, uid) VALUES ($1, $2, 'someone')`, u.ID, cardID)
+	exec(`INSERT INTO app.contact_group_members (user_id, group_id, contact_id) VALUES ($1, $2, $3)`, u.ID, groupID, contactID)
+	exec(`INSERT INTO app.contact_photos (id, user_id, contact_id, ct, dek) VALUES ($1, $2, $3, '\x01', $4)`, NewULID().String(), u.ID, contactID, NewULID().String())
 	contactKeyID := NewULID().String()
 	exec(`INSERT INTO app.contact_keys (id, user_id, contact_id, kind, fingerprint,
 	        public_key, source)

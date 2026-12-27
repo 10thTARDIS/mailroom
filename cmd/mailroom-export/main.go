@@ -80,6 +80,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/blob"
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
@@ -151,6 +152,9 @@ func run(args []string) error {
 	res, err := exporter.Export(ctx, d.store, d.blobs, dek, exporter.Options{
 		UserID: uid,
 		OutDir: outDir,
+		OpenPhoto: func(id ulid.ULID, ct []byte) ([]byte, error) {
+			return addressbook.OpenPhoto(d.master, uid, id, ct)
+		},
 	})
 	// The result is reported even on failure: a partial export's counts are the
 	// only thing that says how far it got.

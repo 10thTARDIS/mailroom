@@ -79,7 +79,7 @@ func TestEveryMethodHasAKeyPolicy(t *testing.T) {
 	for _, name := range []string{"ApiKey/get", "ApiKey/set", "ApiKey/getEvents", "Activity/list", "PendingAction/set",
 		"UserKey/get", "UserKey/generate", "UserKey/import", "UserKey/export", "UserKey/revoke",
 		"UserKey/extend", "UserKey/set", "UserKey/replace", "Identity/set", "Account/set", "Account/get",
-		"Mailbox/set", "OutOfOffice/set", "Email/replyToInvite", "MDN/send", "Rule/set", "Rule/apply", "Setup/apply",
+		"Mailbox/set", "OutOfOffice/set", "Email/replyToInvite", "MDN/send", "Unsubscribe/check", "Unsubscribe/send", "Rule/set", "Rule/apply", "Setup/apply",
 		"WebPushSubscription/set", "Email/releaseAttachment"} {
 		if pol := keyPolicies[name]; !pol.sessionOnly {
 			t.Errorf("%s must be sessionOnly", name)

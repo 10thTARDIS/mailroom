@@ -8,7 +8,7 @@ How Mailroom writes: in the app, in the docs, and in code comments. Use the fewe
 
 | Applies to | Notes |
 |---|---|
-| App text (`web/src/app/i18n.ts`, server-generated text the user sees) | Every rule, and the length limits |
+| App text (`web/src/app/locales/*.ts`, server-generated text the user sees) | Every rule, and the length limits |
 | User guide, admin docs, API docs, development docs, README files | Every rule except the length limits |
 | Code comments | Every rule. Comments explain why the code is the way it is; identifiers are quoted as they are |
 | Changelog and release notes | Every rule, plus the release-notes rules in `CLAUDE.md` |
@@ -55,10 +55,12 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 |---|---|---|---|
 | **Inbox** | Mailroom's main view: your mail, sorted into areas. | desk | One name for the place you read mail. |
 | **the inbox in your other mail apps** | A provider's own INBOX folder, as other apps show it. | (bare) inbox | Keeps it apart from Mailroom's Inbox. |
+| **Bundle** | An area that groups newsletters and similar mail by sender, so you read them in one place. | digest (for the area) | New in 2.2. |
+| **Digest** | Reading several of a bundle's messages in one scroll. | | New in 2.2. |
 | **Area** | A section of your Inbox, such as Primary, Updates or Promotions. | | Do not explain areas as labels in app text or the user guide. |
 | **Label** | A tag on a message. A message can have several. | tag | |
 | **Folder** | A folder on your mail provider. | mailbox | |
-| **Category** | One of Mailroom's five built-in categories: Primary, Social, Promotions, Updates and Forums. Each sorts mail by what it is and can feed an area. | category tab, Gmail category | Not the Inbox's area tabs, and not Gmail's own categories. |
+| **Category** | One of Mailroom's five built-in categories: Personal, Social, Promotional, Notifications and Forums. Each sorts mail by what it is and can feed an area. Areas keep their own names (by default Primary, Updates and Promotions), so a category never shares a name with an area. | category tab, Gmail category; the old category names Primary, Promotions and Updates | Not the Inbox's area tabs, and not Gmail's own categories. The old category names clash with area names: "Promotions is fed by Promotions" names two things. Primary, Promotions and Updates remain right for areas. |
 | **Needs sorting** | Mail that no area has claimed yet. | unsorted | |
 | **Junk** | Mail you or your provider marked as junk. Show a provider's own folder name as it is (for example Gmail's "Spam"). | spam (in our own wording) | One word for the concept. |
 | **Archive**, **Trash** | | | |
@@ -97,6 +99,7 @@ Use the **Term** column. Words in **Not** are retired from text people read; the
 | **message** | One email. | email (as a noun in app text), mail item | "Email" stays as a verb and in "email address". |
 | **conversation** | A message and its replies. | thread | |
 | **account** | A mail account connected to Mailroom. | mailbox | |
+| **Address book** | A collection of contacts on another server that Mailroom syncs with. | CardDAV (except to name the server a provider's help pages describe), collection | New in 2.3. |
 | **address** | An address you send from. | identity | |
 | **sign in**, **sign out** | | log in, login, log out, logout | |
 | **app** | A Mailroom app on a phone or computer. | client (in app text) | |

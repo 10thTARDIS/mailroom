@@ -20,8 +20,8 @@ import type { JSX } from "react";
 
 import type { Email } from "@mailroom/client-core/jmap";
 import { stripBidiControls } from "@mailroom/client-core/mail";
-import { loadReceiptPolicy } from "../../prefs";
-import { useApp } from "../../state";
+import { receiptPolicyOf } from "../../receiptPolicy";
+import { useApp, useMailState } from "../../state";
 import { t } from "../../i18n";
 
 /** Whether the keyword list says a receipt was already answered (case-insensitive). */
@@ -31,12 +31,13 @@ export function receiptAnswered(email: Email): boolean {
 
 export function ReceiptPrompt({ email }: { email: Email }): JSX.Element | null {
   const { actions, pushToast } = useApp();
+  const { deskPreferences } = useMailState();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
   const rr = email.receiptRequest;
   // NEVER (the default) draws nothing and, by never reaching a button, sends nothing.
-  if (loadReceiptPolicy() !== "ask") return null;
+  if (receiptPolicyOf(deskPreferences) !== "ask") return null;
   if (!rr || !rr.answerable || done || receiptAnswered(email)) return null;
 
   const from = email.from?.[0];

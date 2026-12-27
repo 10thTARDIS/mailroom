@@ -84,13 +84,18 @@ func (tx *UserTx) mailboxRoleRefs(ctx context.Context, ids []string) ([]mailboxR
 // compares the Junk ROLE of the message's mailbox before and after, per account.
 // Already-in-Junk to Junk, and Junk to Junk, record nothing; a move to Trash is a
 // dismissal, not a verdict, and records nothing.
-func (tx *UserTx) recordJunkMoveEvidence(ctx context.Context, msgID ulid.ULID, movedMailbox string, dest ulid.ULID, notJunkAction bool) error {
+//
+// It returns the decisions it recorded evidence for, one per account. That list
+// is exactly "the user's own Mark as junk or Not junk" and is what the learning
+// folder copy (junk_learning_folders.go) is driven by, so a copy can never
+// happen for a move that was not also counted as the user's evidence.
+func (tx *UserTx) recordJunkMoveEvidence(ctx context.Context, msgID ulid.ULID, movedMailbox string, dest ulid.ULID, notJunkAction bool) ([]JunkDecision, error) {
 	after, err := tx.mailboxRoleRefs(ctx, []string{dest.String()})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(after) != 1 {
-		return nil
+		return nil, nil
 	}
 	dst := after[0]
 
@@ -105,24 +110,24 @@ func (tx *UserTx) recordJunkMoveEvidence(ctx context.Context, msgID ulid.ULID, m
 			 WHERE user_id = $1 AND message_id = $2 AND state = 'live'`,
 			tx.userID.String(), msgID.String())
 		if err != nil {
-			return fmt.Errorf("store: junk evidence (provenance): %w", err)
+			return nil, fmt.Errorf("store: junk evidence (provenance): %w", err)
 		}
 		for rows.Next() {
 			var m string
 			if err := rows.Scan(&m); err != nil {
 				rows.Close()
-				return fmt.Errorf("store: junk evidence (scan provenance): %w", err)
+				return nil, fmt.Errorf("store: junk evidence (scan provenance): %w", err)
 			}
 			beforeIDs = append(beforeIDs, m)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	before, err := tx.mailboxRoleRefs(ctx, beforeIDs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	wasJunk := map[string]bool{}
 	for _, b := range before {
@@ -134,22 +139,27 @@ func (tx *UserTx) recordJunkMoveEvidence(ctx context.Context, msgID ulid.ULID, m
 	switch dst.role {
 	case "junk":
 		if wasJunk[dst.account] {
-			return nil // already in this account's Junk: a no-op
+			return nil, nil // already in this account's Junk: a no-op
 		}
-		return tx.insertJunkEvidence(ctx, msgID, dst.account, JunkEvidenceJunk, JunkSourceMove)
+		if err := tx.insertJunkEvidence(ctx, msgID, dst.account, JunkEvidenceJunk, JunkSourceMove); err != nil {
+			return nil, err
+		}
+		return []JunkDecision{{AccountID: dst.account, Direction: JunkEvidenceJunk}}, nil
 	case "trash":
-		return nil
+		return nil, nil
 	}
 	source := JunkSourceMove
 	if notJunkAction {
 		source = JunkSourceNotJunk
 	}
+	var decisions []JunkDecision
 	for acct := range wasJunk {
 		if err := tx.insertJunkEvidence(ctx, msgID, acct, JunkEvidenceNotJunk, source); err != nil {
-			return err
+			return nil, err
 		}
+		decisions = append(decisions, JunkDecision{AccountID: acct, Direction: JunkEvidenceNotJunk})
 	}
-	return nil
+	return decisions, nil
 }
 
 func (tx *UserTx) insertJunkEvidence(ctx context.Context, msgID ulid.ULID, accountID, direction, source string) error {

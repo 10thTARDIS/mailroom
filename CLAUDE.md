@@ -192,7 +192,7 @@ paths, production) are not committed: they live in the gitignored
 - **forge:** GitHub `10thTARDIS/mailroom`. Not Forgejo: runs, jobs and logs come from the GitHub REST API with a token, not the Forgejo MCP. # session
 - **default branch:** main # from .github/workflows/ci.yml on.push
 - **protected main:** yes. PRs only, strict (up to date with base), admins included; `release/**` branches have the same required checks and PR rule through the "Release branches" ruleset. # from GitHub branch protection (main) and repository ruleset (release/**)
-- **required checks:** build-test, web, portability, lint, govulncheck, schema-apply, migrate-check, isolation-tests, sync-harness, tantivy-backend, pgp-interop, clamav-live, sieve-live, docker-image, web-build, mailsync-harness, login-gate, hostile-content, inline-images, proxied-images, tabs-e2e, accessibility, restore-drill. Not required but run on every PR: client-core-compat, jmap-client, openapi-lint. # from GitHub branch protection and ruleset; .github/workflows/ci.yml
+- **required checks:** build-test, web, portability, lint, govulncheck, schema-apply, migrate-check, isolation-tests, sync-harness, tantivy-backend, pgp-interop, clamav-live, sieve-live, docker-image, web-build, mailsync-harness, login-gate, hostile-content, inline-images, proxied-images, tabs-e2e, accessibility, restore-drill. Not required but run on every PR: client-core-compat, jmap-client, openapi-lint, carddav-live. # from GitHub branch protection and ruleset; .github/workflows/ci.yml
 
 ### Test recipes
 - **where:** local. Go unit tests, lint and the web/client-core suites need no services; every `scripts/*.sh` lane below starts its own containers through the Docker API and needs a working Docker. # from docs/development.md "Running the tests"; scripts/integration-test.sh header
@@ -203,7 +203,7 @@ paths, production) are not committed: they live in the gitignored
     ```
   - `lint-vet`: vet with every build tag that hides tests. # from ci.yml job build-test
     ```sh
-    go vet -tags integration,interop,sievelive,jmapclient ./...
+    go vet -tags integration,interop,sievelive,carddavlive,jmapclient ./...
     ```
   - `lint-golangci`: golangci-lint, pinned; build tags come from `.golangci.yml`. # from ci.yml job lint
     ```sh
@@ -252,7 +252,7 @@ paths, production) are not committed: they live in the gitignored
   - `e2e`: the remaining service-backed lanes, one script each. Needs Docker. (slow) # from ci.yml jobs of the same names
     ```sh
     sh scripts/sync-test.sh && sh scripts/mailsync-test.sh && sh scripts/tantivy-test.sh \
-      && sh scripts/pgp-interop-test.sh && sh scripts/clamav-test.sh && sh scripts/sieve-live-test.sh \
+      && sh scripts/pgp-interop-test.sh && sh scripts/clamav-test.sh && sh scripts/sieve-live-test.sh && sh scripts/carddav-live-test.sh \
       && sh scripts/gate-e2e.sh && sh scripts/hostile-content-e2e.sh && sh scripts/inline-images-e2e.sh \
       && sh scripts/proxied-images-e2e.sh && sh scripts/tabs-e2e.sh && sh scripts/jmap-client-test.sh
     ```
@@ -280,8 +280,7 @@ paths, production) are not committed: they live in the gitignored
   - A change to a stable capability is additive, bumps its revision and updates `docs/api/` (the reference test fails otherwise). # session; ADR-060
   - A new or changed migration is forward-only and `sh scripts/migrate-check.sh` passes. # from CLAUDE.md conventions; ci.yml job migrate-check
 - **generated artifacts:**
-  - `web/src/app/ui/editor/testdata/sanitizer-roundtrip.json`, `web/src/app/ui/compose/testdata/quote-roundtrip.json`: written by the web round-trip tests (`npx vitest run -u` in `web/` regenerates them); the Go sanitiser tests read them. # from web/src/app/ui/editor/roundTrip.test.tsx, quote.roundtrip.test.tsx
-  - `web/src/app/ui/compose/testdata/quote-received.json`: `QUOTE_FIXTURE_UPDATE=1 go test ./internal/api -run TestQuoteReceivedFixture`. # from internal/api/sanitize_quote_received_test.go
+  - `web/src/app/ui/editor/testdata/sanitizer-roundtrip.json`: written by the web round-trip test (`npx vitest run -u` in `web/` regenerates it); the Go sanitiser tests read it. # from web/src/app/ui/editor/roundTrip.test.tsx
   - `docs/api/` against the server: checked by `go test ./internal/api -run TestExtensionsReferenceMatchesServer`. # session
 - **never:**
   - push with `--no-verify`, or without `core.hooksPath=scripts/hooks` (the pre-push denylist gate) # from CLAUDE.md

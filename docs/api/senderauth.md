@@ -1,11 +1,11 @@
 ---
 urn: urn:mailroom:senderauth
 stability: stable
-revision: 1
+revision: 2
 ---
 # Sender authentication (`urn:mailroom:senderauth`)
 
-What the reading pane can say about a message's **sender**. Two read-only,
+What the reading pane can say about a message's **sender**. Three read-only,
 opt-in properties on `Email`:
 
 - `authResults`: the `Authentication-Results` header (RFC 8601) parsed per
@@ -16,6 +16,8 @@ opt-in properties on `Email`:
   knows, or claims to be the person's own. This is not a refinement of the
   first: a lookalike domain passes SPF and DKIM perfectly, because its owner
   configured them.
+- `fromVerified`: a yes or no that is stored, so a list can ask for it on every
+  row.
 
 The capability gates no method.
 
@@ -24,6 +26,7 @@ The capability gates no method.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
+| 2 | 2.3.0 | `Email.fromVerified`. |
 
 ## Capability object
 
@@ -35,7 +38,7 @@ No capability-specific properties.
 | `stability` | String | `"stable"`. |
 
 ```json
-"urn:mailroom:senderauth": { "revision": 1, "stability": "stable" }
+"urn:mailroom:senderauth": { "revision": 2, "stability": "stable" }
 ```
 
 ## Methods
@@ -93,6 +96,17 @@ text is for the client to word carefully.
 ```json
 "senderWarnings": [{ "kind": "lookalikeDomain", "domain": "examp1e.net", "resembles": "example.net" }]
 ```
+
+### Email.fromVerified
+
+Opt-in, Boolean, since revision 2. `true` when the domain of the message's one
+`From` address was vouched for as the message arrived: by a DMARC pass of a server
+the operator trusts, or by Mailroom's own DKIM check. `false` when it was not, or
+when nobody knows: imported mail, the person's own mail, and mail from before 2.3.0
+until the server's operator has filled it in.
+
+`false` is not a warning, and most of it is harmless. A client uses `true` to decide
+whether to show something that vouches for the sender, such as a contact's photo.
 
 Example request:
 

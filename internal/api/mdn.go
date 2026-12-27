@@ -484,7 +484,7 @@ func (a *API) sendOneReceipt(ctx context.Context, userID ulid.ULID, identityID s
 			return nil
 		}
 		rawSub, _ := json.Marshal(map[string]any{"emailId": res.EmailID.String()})
-		if _, _, _, se := a.createSubmission(ctx, tx, userID, rawSub); se != nil {
+		if _, _, _, se := a.createSubmissionAs(ctx, tx, userID, rawSub, true); se != nil {
 			setErr = se
 			return nil
 		}

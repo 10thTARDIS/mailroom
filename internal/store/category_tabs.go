@@ -57,7 +57,7 @@ type CategoryTabPatch struct {
 // category does in Gmail). A disabled Primary would therefore be a tab that is
 // off and still holding mail. app.category_tabs enforces this with a CHECK; this
 // error exists so a client gets a sentence instead of a constraint name.
-var ErrPrimaryTabRequired = errors.New("store: the Primary tab cannot be disabled")
+var ErrPrimaryTabRequired = errors.New("store: the Personal category cannot be disabled")
 
 // ListCategoryTabs returns every tab for the caller in strip order,
 // MATERIALIZING the rows on first call.

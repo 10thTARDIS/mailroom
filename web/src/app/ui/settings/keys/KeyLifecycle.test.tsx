@@ -51,6 +51,7 @@ import type { HeldContactKey, Identity, UserKey } from "@mailroom/client-core/jm
 import type { KeysApi } from "./api";
 import { KeysBody } from "../rows/KeysRow";
 import type { KeysReading } from "../rows/KeysRow";
+import { settle } from "../../../../testing/settle";
 
 // The identity as the page sees it once the replacement is its signing key.
 const IDENTITY: Identity = { ...C1_IDENTITY, signingKeyId: C1_KEY_REPLACEMENT.id };
@@ -87,7 +88,6 @@ let host: HTMLDivElement;
 let root: Root;
 let api: FakeApi;
 const reload = vi.fn();
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 function render(keys: UserKey[] = C1_KEYS_AFTER_REPLACE): void {
   const reading: KeysReading = {

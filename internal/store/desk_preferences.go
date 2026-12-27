@@ -64,7 +64,26 @@ type DeskPreferences struct {
 	// default true. It governs the clients' Archive verb only; the server's
 	// Email/set does not read it.
 	ArchiveMarksRead bool
-	UpdatedAt        time.Time
+	// ReadReceiptPolicy is what the clients do when an incoming message asks
+	// for a read receipt (migration 00117): "never" (default) or "ask". The
+	// server stores it and does not act on it.
+	ReadReceiptPolicy string
+	// Language is the user's saved language (migration 00118): a canonical BCP
+	// 47 tag or the development pseudo-locale, or nil to follow the browser. The
+	// server's own pages and emails and the web app's language choice read it.
+	Language *string
+	// Shortcuts is the user's keyboard shortcuts (migration 00120, #368). The
+	// server stores them and does not act on them.
+	Shortcuts Shortcuts
+	UpdatedAt time.Time
+}
+
+// Shortcuts is what a user changed about the keyboard: SingleKey switches every
+// single-character shortcut on or off, and Keys maps a command to its key, or to
+// nil for none. A command that is absent has its default key.
+type Shortcuts struct {
+	SingleKey bool               `json:"singleKey"`
+	Keys      map[string]*string `json:"keys"`
 }
 
 // FollowUpSettings mirrors the desk_preferences nudge_* columns: "no one
@@ -122,7 +141,26 @@ type DeskPreferencesPatch struct {
 	AttachmentSearchEnabled *bool
 	// ArchiveMarksRead switches "Mark as read when archiving" on or off.
 	ArchiveMarksRead *bool
+	// ReadReceiptPolicy is "never" or "ask"; anything else is refused as
+	// ErrDeskPreferencesInvalid.
+	ReadReceiptPolicy *string
+	// SetLanguage is the guard for Language, the three-state shape
+	// SetSetupCompletedAt uses: nil is itself a value ("follow the browser"), so
+	// a nil pointer cannot also mean "leave it". False leaves the column alone;
+	// true writes Language, including nil. The caller validates the tag
+	// (servertext.ValidSetting); the CHECK is only a backstop for its shape.
+	SetLanguage bool
+	Language    *string
+	// Shortcuts replaces the whole shortcuts setting when non-nil (#368). The
+	// caller validates it; the CHECK is only a backstop for its shape.
+	Shortcuts *Shortcuts
 }
+
+// Values of DeskPreferences.ReadReceiptPolicy.
+const (
+	ReadReceiptNever = "never"
+	ReadReceiptAsk   = "ask"
+)
 
 // ErrDeskPreferencesInvalid wraps a CHECK-constraint failure on desk
 // preferences (line_threshold outside [0,1], a dwell period <= 0) as a typed
@@ -131,7 +169,7 @@ var ErrDeskPreferencesInvalid = errors.New("store: invalid desk preferences")
 
 const deskPreferencesColumns = `line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at, learned_placement_enabled, ` +
 	`quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days, quiet_hours_timezone, quiet_hours_allow_vip, ` +
-	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, updated_at`
+	`nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days, attachment_search_enabled, archive_marks_read, read_receipt_policy, language, shortcuts, updated_at`
 
 // deskPreferencesDest is the Scan destination list matching
 // deskPreferencesColumns, in one place so the two reads cannot drift.
@@ -141,7 +179,7 @@ func deskPreferencesDest(p *DeskPreferences) []any {
 		&p.QuietHours.Enabled, &p.QuietHours.Start, &p.QuietHours.End, &p.QuietHours.Days,
 		&p.QuietHours.Timezone, &p.QuietHours.AllowVIP,
 		&p.FollowUp.Outbound, &p.FollowUp.Inbound, &p.FollowUp.InboundDays,
-		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead,
+		&p.AttachmentSearchEnabled, &p.ArchiveMarksRead, &p.ReadReceiptPolicy, &p.Language, &p.Shortcuts,
 		&p.UpdatedAt}
 }
 
@@ -230,6 +268,21 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 	if patch.ArchiveMarksRead != nil {
 		nArchiveRead = *patch.ArchiveMarksRead
 	}
+	nReceipt := current.ReadReceiptPolicy
+	if patch.ReadReceiptPolicy != nil {
+		nReceipt = *patch.ReadReceiptPolicy
+	}
+	nLanguage := current.Language
+	if patch.SetLanguage {
+		nLanguage = patch.Language
+	}
+	nShortcuts := current.Shortcuts
+	if patch.Shortcuts != nil {
+		nShortcuts = *patch.Shortcuts
+	}
+	if nShortcuts.Keys == nil {
+		nShortcuts.Keys = map[string]*string{} // null would fail the CHECK
+	}
 	nSetupDone := current.SetupCompletedAt
 	if patch.SetSetupCompletedAt {
 		nSetupDone = patch.SetupCompletedAt
@@ -272,7 +325,8 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		       quiet_hours_enabled = $8, quiet_hours_start = $9, quiet_hours_end = $10,
 		       quiet_hours_days = $11, quiet_hours_timezone = $12, quiet_hours_allow_vip = $13,
 		       nudge_outbound_enabled = $14, nudge_inbound_enabled = $15, nudge_inbound_days = $16,
-		       attachment_search_enabled = $17, archive_marks_read = $18,
+		       attachment_search_enabled = $17, archive_marks_read = $18, read_receipt_policy = $19, language = $20,
+		       shortcuts = $21,
 		       updated_at = now()
 		 WHERE user_id = $1
 		   AND (line_threshold, drawer_default_days, tray_nag_days, drawer_sweep_enabled, setup_completed_at,
@@ -280,14 +334,14 @@ func (tx *UserTx) UpdateDeskPreferences(ctx context.Context, patch DeskPreferenc
 		        quiet_hours_enabled, quiet_hours_start, quiet_hours_end, quiet_hours_days,
 		        quiet_hours_timezone, quiet_hours_allow_vip,
 		        nudge_outbound_enabled, nudge_inbound_enabled, nudge_inbound_days,
-		        attachment_search_enabled, archive_marks_read)
+		        attachment_search_enabled, archive_marks_read, read_receipt_policy, language, shortcuts)
 		       IS DISTINCT FROM ($2, $3, $4, $5, $6::timestamptz, $7,
 		        $8::boolean, $9::smallint, $10::smallint, $11::smallint, $12::text, $13::boolean,
-		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean)
+		        $14::boolean, $15::boolean, $16::smallint, $17::boolean, $18::boolean, $19::text, $20::text, $21::jsonb)
 		RETURNING user_id`,
 		tx.userID.String(), nThreshold, nDrawer, nNag, nSweep, setupArg, nLearned,
 		nQuiet.Enabled, nQuiet.Start, nQuiet.End, nQuiet.Days, nQuiet.Timezone, nQuiet.AllowVIP,
-		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead).Scan(&touched)
+		nFollow.Outbound, nFollow.Inbound, nFollow.InboundDays, nAttach, nArchiveRead, nReceipt, nLanguage, nShortcuts).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			// A true no-op: no SQL error occurred, so RELEASE rather than ROLLBACK.
@@ -371,6 +425,8 @@ type ClientPreferences struct {
 	// (migration 00052, #514). The server stores the CHOICE and knows nothing
 	// about the geometry; what a line contains is the client's business.
 	RowLayout string
+	// RowPhotos: contact photos show in the message list too (#343).
+	RowPhotos bool
 	UpdatedAt time.Time
 }
 
@@ -383,9 +439,10 @@ type ClientPreferencesPatch struct {
 	PaneSplitPct *int
 	TextSize     *string
 	RowLayout    *string
+	RowPhotos    *bool
 }
 
-const clientPreferencesColumns = `theme, density, message_opens, pane_split_pct, text_size, row_layout, updated_at`
+const clientPreferencesColumns = `theme, density, message_opens, pane_split_pct, text_size, row_layout, row_photos, updated_at`
 
 // GetClientPreferences returns the caller's preferences for family,
 // materializing the default row (and appending its ClientPreferences created
@@ -410,7 +467,7 @@ func (tx *UserTx) GetClientPreferences(ctx context.Context, family ClientFamily)
 		ON CONFLICT (user_id, family) DO NOTHING
 		RETURNING `+clientPreferencesColumns,
 		newID.String(), tx.userID.String(), string(family)).
-		Scan(&p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.UpdatedAt)
+		Scan(&p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.RowPhotos, &p.UpdatedAt)
 	if err == nil {
 		p.ID, p.Family = newID, family
 		if _, aerr := tx.AppendChange(ctx, ObjectClientPreferences, newID, OpCreated); aerr != nil {
@@ -441,7 +498,7 @@ func (tx *UserTx) readClientPreferences(ctx context.Context, family ClientFamily
 		SELECT id, `+clientPreferencesColumns+`
 		  FROM app.client_preferences WHERE user_id = $1 AND family = $2::app.client_family`,
 		tx.userID.String(), string(family)).
-		Scan(&id, &p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.UpdatedAt)
+		Scan(&id, &p.Theme, &p.Density, &p.MessageOpens, &p.PaneSplitPct, &p.TextSize, &p.RowLayout, &p.RowPhotos, &p.UpdatedAt)
 	if isNoRows(err) {
 		return ClientPreferences{}, false, nil
 	}
@@ -470,7 +527,7 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 		return err
 	}
 	nTheme, nDensity, nOpens, nPct := current.Theme, current.Density, current.MessageOpens, current.PaneSplitPct
-	nText, nLayout := current.TextSize, current.RowLayout
+	nText, nLayout, nPhotos := current.TextSize, current.RowLayout, current.RowPhotos
 	if patch.Theme != nil {
 		nTheme = *patch.Theme
 	}
@@ -489,6 +546,9 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 	if patch.RowLayout != nil {
 		nLayout = *patch.RowLayout
 	}
+	if patch.RowPhotos != nil {
+		nPhotos = *patch.RowPhotos
+	}
 
 	sp, err := tx.tx.Begin(ctx) // SAVEPOINT
 	if err != nil {
@@ -502,12 +562,12 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 	err = sp.QueryRow(ctx, `
 		UPDATE app.client_preferences
 		   SET theme = $3, density = $4, message_opens = $5, pane_split_pct = $6,
-		       text_size = $7, row_layout = $8, updated_at = now()
+		       text_size = $7, row_layout = $8, row_photos = $9, updated_at = now()
 		 WHERE user_id = $1 AND family = $2::app.client_family
-		   AND (theme, density, message_opens, pane_split_pct, text_size, row_layout)
-		       IS DISTINCT FROM ($3, $4, $5, $6, $7, $8)
+		   AND (theme, density, message_opens, pane_split_pct, text_size, row_layout, row_photos)
+		       IS DISTINCT FROM ($3, $4, $5, $6, $7, $8, $9)
 		RETURNING id`,
-		tx.userID.String(), string(family), nTheme, nDensity, nOpens, nPct, nText, nLayout).Scan(&touched)
+		tx.userID.String(), string(family), nTheme, nDensity, nOpens, nPct, nText, nLayout, nPhotos).Scan(&touched)
 	if err != nil {
 		if isNoRows(err) {
 			if cerr := sp.Commit(ctx); cerr != nil {
@@ -532,4 +592,23 @@ func (tx *UserTx) UpdateClientPreferences(ctx context.Context, family ClientFami
 		return err
 	}
 	return nil
+}
+
+// DeskLanguage is the caller's saved language, or "" when none is saved (follow
+// the browser). It is a plain read: unlike GetDeskPreferences it never creates
+// the preferences row, so a page that only needs the language appends no change
+// row. A user with no row has no saved language.
+func (tx *UserTx) DeskLanguage(ctx context.Context) (string, error) {
+	var lang *string
+	err := tx.tx.QueryRow(ctx, `SELECT language FROM app.desk_preferences WHERE user_id = $1`, tx.userID.String()).Scan(&lang)
+	if err != nil {
+		if isNoRows(err) {
+			return "", nil
+		}
+		return "", fmt.Errorf("store: read desk language: %w", err)
+	}
+	if lang == nil {
+		return "", nil
+	}
+	return *lang, nil
 }

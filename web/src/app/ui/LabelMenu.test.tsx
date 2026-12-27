@@ -41,6 +41,7 @@ vi.mock("../state", () => ({
 }));
 
 import { LabelMenu } from "./LabelMenu";
+import { settle } from "../../testing/settle";
 
 function label(id: string, name: string, keyword: string | null): Label {
   return { id, name, color: null, parentId: null, mirrorToImap: keyword !== null, keyword, tab: null };
@@ -139,7 +140,6 @@ function area(id: string, name: string, position: number, labelId: string): Area
   return { id, name, position, labelId, tabs: [], labelIds: [], autoArchive: true, autoArchiveDays: null, hiddenFromRail: false } as Area;
 }
 const PROMO = label("L-PRO", "Promotions", null);
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const labelsOf = (id: string): string =>
   Object.keys(effectiveEmail(liveStore.getState(), id)?.labelIds ?? {})
     .sort()

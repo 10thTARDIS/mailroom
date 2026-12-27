@@ -80,6 +80,8 @@ import { useMediaQuery } from "../useMediaQuery";
 import type { AccountsSnapshot } from "../useAccounts";
 import { thresholdText } from "../desk/format";
 import { ShortcutsHelp } from "../ShortcutsHelp";
+import { COMMANDS } from "../shortcuts";
+import { KeyboardBody } from "../settings/rows/KeyboardRow";
 import { CategoryTabsBody } from "../CategoryTabsSheet";
 import { RemoteAllowsBody } from "../RemoteAllowsSheet";
 import { SavedSearchesBody } from "../SavedSearchesSheet";
@@ -107,6 +109,7 @@ import { ApiKeysBody, apiKeysFacts, useApiKeys } from "../settings/rows/ApiKeysR
 import { useApiKeysApi } from "../settings/apikeys/api";
 import { DevicesBody, devicesFacts, useDevices } from "../settings/rows/DevicesRow";
 import { useDevicesApi } from "../settings/devices/api";
+import { AddressBooksBody, addressBooksFacts, useAddressBooks } from "../settings/rows/AddressBooksRow";
 import { ActivityBody, NO_FILTERS, activityFacts, useActivity } from "../settings/rows/ActivityRow";
 import type { ActivityFilters } from "../settings/rows/ActivityRow";
 import { useActivityApi } from "../settings/activity/api";
@@ -455,6 +458,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   const accountId = state.accountId;
   const apiKeys = useApiKeys(apiKeysApi, Boolean(accountId));
   const devices = useDevices(devicesApi, Boolean(accountId));
+  const addressBooks = useAddressBooks(client, Boolean(accountId));
   // Read only while its row is open: the list is a page of five tables' worth of
   // records, not a count the state line needs.
   const activity = useActivity(activityApi, Boolean(accountId) && section === "activity", activityFilters);
@@ -596,6 +600,22 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       // Two tabs (#30): Mailroom's own rules, and the server-side filters (#29).
       body: <RulesAndFilters initialDraft={shell.ruleDraft ?? undefined} />,
     }),
+    // Address books on other servers (#339, ADR-066).
+    "address-books": row({
+      id: "address-books",
+      title: t("settings.panel.addressBooks"),
+      wide: true,
+      name: t("settings.addressBooks"),
+      scopes: ["login"],
+      facts: addressBooksFacts(addressBooks.reading),
+      values: [
+        ...(addressBooks.reading.kind === "loaded"
+          ? [...addressBooks.reading.accounts.map((a) => a.name), ...addressBooks.reading.books.map((b) => b.name)]
+          : []),
+        t("addressBooks.searchWords"),
+      ],
+      body: <AddressBooksBody reading={addressBooks.reading} reload={addressBooks.reload} api={client} notify={pushToast} />,
+    }),
     identities: row({
       id: "identities",
       title: t("settings.panel.identities"),
@@ -678,7 +698,9 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
     }),
     reading: row({
       id: "reading",
-      title: t("settings.reading"),
+      title: t("settings.panel.reading"),
+      // Two independent groups: the read-receipt choice, and the senders whose images load.
+      blocks: true,
       name: t("settings.reading"),
       scopes: ["login"],
       facts: readingFacts(remoteAllows.length),
@@ -845,14 +867,25 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
       // line when they are NOT the default (AppearanceRow.tsx says why), so
       // without this a user at the default could not find the setting they were
       // looking for by typing its name — which is the one moment they need to.
-      values: [t("settings.textSize"), t("settings.rows"), t("settings.shortcuts"), "keyboard", "keys"],
+      values: [t("settings.textSize"), t("settings.rows")],
+      body: <AppearanceBody api={appearance} />,
+      extra: <AppearanceMore />,
+    }),
+    keyboard: row({
+      id: "keyboard",
+      title: t("settings.panel.keyboard"),
+      blocks: true,
+      name: t("settings.shortcuts"),
+      scopes: ["login"],
+      facts: keyboardFacts(state),
+      // Every command, so a search for "archive" or "snooze" finds its key.
+      values: ["keyboard", "keys", ...Object.values(COMMANDS).flatMap((g) => Object.values(g).map((k) => t(k)))],
       body: (
         <>
-          <AppearanceBody api={appearance} />
+          <KeyboardBody />
           <ShortcutsEntry />
         </>
       ),
-      extra: <AppearanceMore />,
     }),
     offline: row({
       id: "offline",
@@ -984,9 +1017,7 @@ function SettingsPage({ route }: { route: SettingsRouteValue }): JSX.Element {
   );
 }
 
-/** The keyboard sheet's door, in the section it belongs to: nothing on it can be
- * changed, so it is a sheet and not a setting, but it is where a reader looking at
- * how this device behaves expects to find it. `?` still opens it from anywhere. */
+/** The keyboard sheet's door, under the keys it lists. `?` opens it from anywhere. */
 function ShortcutsEntry(): JSX.Element {
   const route = useRoute();
   const acct = route.acct ? { acct: route.acct } : {};
@@ -997,10 +1028,21 @@ function ShortcutsEntry(): JSX.Element {
         className="button button-quiet"
         onClick={() => navigate({ page: "settings", section: "shortcuts", ...acct })}
       >
-        {t("settings.shortcuts")}
+        {t("settings.keyboard.sheet")}
       </button>
     </p>
   );
+}
+
+/** What the user changed about the keyboard; nothing when it is all as it came. */
+function keyboardFacts(state: MailState): StateFact[] {
+  const s = state.deskPreferences?.shortcuts;
+  if (!s) return [];
+  const changed = Object.keys(s.keys).length;
+  return [
+    ...(s.singleKey ? [] : [fact(t("settings.keyboard.state.off"))]),
+    ...(changed === 0 ? [] : [fact(t("settings.keyboard.state.changed", { count: changed }))]),
+  ];
 }
 
 /** `On` or `off` for Learned sorting — said only when the server sent the field

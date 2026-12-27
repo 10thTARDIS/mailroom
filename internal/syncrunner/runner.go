@@ -1251,8 +1251,12 @@ func (r *Runner) recordHealth(ctx context.Context, userID ulid.ULID, acct store.
 // Mail from a BLOCKED sender (#59) is left out for the same reason as muted
 // mail, more strongly: the user asked never to see it. The two are disjoint
 // (ingest decides the block first and never reaches the mute check).
+//
+// Mail that bundle membership placed in a bundle with notifications off is left
+// out too (ADR-065 section 4): the user put that sender where mail waits. A
+// bundle that notifies, and a VIP's mail wherever it lands, are NOT left out.
 func pushCount(summary mailsync.Summary) int {
-	return summary.MessagesIngested - summary.MessagesMuted - summary.MessagesBlocked
+	return summary.MessagesIngested - summary.MessagesMuted - summary.MessagesBlocked - summary.MessagesBundled
 }
 
 // notifyPush fires the new-mail Web Push for one account. It is FAIL-SOFT by

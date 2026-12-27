@@ -130,6 +130,10 @@ mradmin key-discover --user <ULID> --apply    # store what it finds
 Lookups use the guarded egress client. Expect a near-empty result; the report prints how many
 addresses it tried, so a zero reads as "nobody publishes".
 
+## S/MIME
+
+Mailroom shows S/MIME mail for what it is (signed, encrypted, or signed in a form it can't open) and does not check S/MIME signatures, open S/MIME messages or fetch certificates. To see whether your users receive enough of it to need full support, run `mailroom-admin smime-report`. It is read-only and counts messages per form and per user. See [Admin CLI](admin-cli.md).
+
 ## Related
 
 - [Security](security.md)

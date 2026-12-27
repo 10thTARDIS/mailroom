@@ -86,6 +86,7 @@ vi.mock("../ThreadPane", () => ({
 
 import { currentRoute, escapeNow, navigate } from "../../routing";
 import { DeskRoute } from "./DeskRoute";
+import { settle } from "../../../testing/settle";
 
 const id = (i: number): string => `e${String(i).padStart(2, "0")}`;
 
@@ -168,8 +169,10 @@ function stubGeometry(): void {
 
 /** A frame, then a task — long enough for a measurement, its render, and a
  * hashchange the navigation queued. */
-const settle = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+const drawn = async (): Promise<void> => {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await settle();
+};
 
 function cell(i: number, which: "main" | "sender"): HTMLElement {
   const found = document.querySelector<HTMLElement>(`li[id$="-item-r-${id(i)}"] .desk-${which}`);
@@ -181,7 +184,7 @@ async function click(target: HTMLElement, mods: MouseEventInit = {}): Promise<vo
   flushSync(() => {
     target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...mods }));
   });
-  await settle();
+  await drawn();
 }
 
 /** The ids the grid says are selected — `aria-selected` is the selection, read
@@ -212,8 +215,8 @@ describe("the desk's row clicks and its reading pane", () => {
     document.body.replaceChildren(app);
     root = createRoot(app);
     flushSync(() => root.render(<DeskRoute />));
-    await settle();
-    await settle();
+    await drawn();
+    await drawn();
   });
 
   afterEach(() => {
@@ -270,7 +273,7 @@ describe("the desk's row clicks and its reading pane", () => {
         flushSync(() => {
           grid.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
         });
-        await settle();
+        await drawn();
       };
       grid.focus();
       // The cursor starts on the first row; select it and the next one.
@@ -306,7 +309,7 @@ describe("the desk's row clicks and its reading pane", () => {
       await openThree();
 
       await click(document.querySelector<HTMLElement>(".thread-pane .pane-back") as HTMLElement);
-      await settle();
+      await drawn();
 
       expect(openId()).toBeNull();
       expect(document.querySelector(".thread-pane")).toBeNull();
@@ -317,8 +320,8 @@ describe("the desk's row clicks and its reading pane", () => {
 
       // What the shell's Escape does once nothing smaller is open (ui/Shell.tsx).
       expect(escapeNow(currentRoute())).toBe(true);
-      await settle();
-      await settle();
+      await drawn();
+      await drawn();
 
       expect(openId()).toBeNull();
       expect(document.querySelector(".thread-pane")).toBeNull();

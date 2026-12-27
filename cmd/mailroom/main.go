@@ -63,15 +63,18 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/api"
 	"mailroom/internal/attachtext"
 	"mailroom/internal/auth"
 	"mailroom/internal/blob"
+	"mailroom/internal/carddav"
 	"mailroom/internal/changelog"
 	"mailroom/internal/clamd"
 	"mailroom/internal/compose"
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
+	"mailroom/internal/dkimverify"
 	"mailroom/internal/drawer"
 	"mailroom/internal/egress"
 	"mailroom/internal/ingest"
@@ -96,6 +99,7 @@ import (
 	"mailroom/internal/store"
 	imapsync "mailroom/internal/sync"
 	"mailroom/internal/syncrunner"
+	"mailroom/internal/unsubscribe"
 	"mailroom/internal/webpush"
 	"mailroom/internal/wkd"
 	"mailroom/internal/writeback"
@@ -965,6 +969,9 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	// production IMAP dialer defaults to sync.Dial inside the API.
 	opts = append(opts, api.WithAccountSecrets(&keyResolver{keys: keys}))
 	opts = append(opts, api.WithAllowPrivateAccountHosts(cfg.AllowPrivateAccountHosts))
+	// Address books on other servers (#339, ADR-066).
+	opts = append(opts, api.WithAddressBooks(&addressbook.Connector{
+		Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}))
 	// Connect by signing in at the provider (#52, ADR-046): the two methods,
 	// the oauthProviders capability field, and Forget on account deletion.
 	// Left unwired (not a typed nil) when no provider is configured.
@@ -1128,6 +1135,11 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 		Timeout:  10 * time.Second,
 		MaxBytes: pgpkeys.MaxKeyBytes,
 	}), logger)))
+	// One-click unsubscribe (ADR-070): the one request to an address out of a
+	// message besides the image proxy, through the same guard.
+	opts = append(opts, api.WithOneClickUnsubscribe(unsubscribe.NewClient(), func() unsubscribe.Prover {
+		return dkimverify.New(dkimverify.Options{MaxLookups: 10})
+	}))
 	opts = append(opts, api.WithRequestTiming(jmapTimingObserver(m, logger)))
 	opts = append(opts, api.WithVersion(version))
 	// The origin the JMAP session's URLs are built on: the same one OAuth
@@ -2307,6 +2319,12 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 			}
 		})
 	}
+	// ADDRESS BOOKS (#340, ADR-066 section 6) — returns on context cancellation. A
+	// user with none costs one small read a minute.
+	books := &addressbook.Connector{Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}
+	tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
+		books.NewRunner(st, logger).Run(ctx, userID)
+	})
 	if indexer != nil {
 		// INDEX — only ever returns on context cancellation.
 		tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {

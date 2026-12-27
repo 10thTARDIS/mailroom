@@ -141,7 +141,7 @@ func TestUpsertContactsSentCopy(t *testing.T) {
 	bob := "bob-" + run + "@ext.com"
 
 	mustUpsert(t, s, aID, ContactSourceMessage{
-		FromName: "", FromAddress: myAddr, // From = me (sent copy)
+		FromName: "", FromAddress: myAddr, Sent: true, // From = me (sent copy)
 		Recipients:       []ContactParticipant{{Address: bob, Name: "Bob"}},
 		AddressedAddress: bob, // derived alias points at the recipient; irrelevant here
 	})

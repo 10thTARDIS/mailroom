@@ -228,6 +228,10 @@ type EmailView struct {
 	// actively wrong, so authResults is null for them rather than empty — "this
 	// question does not apply" and "nobody answered it" are different claims.
 	LocallyAuthored bool
+
+	// FromVerified: the From domain was vouched for as the message arrived (#343).
+	// False when it was not, or is not known.
+	FromVerified bool
 }
 
 // LabelProvenance is one label on a message, plus who applied it.
@@ -270,7 +274,8 @@ func (tx *UserTx) GetEmails(ctx context.Context, ids []ulid.ULID) ([]EmailView, 
 		       (SELECT ts.score::double precision FROM app.triage_scores ts
 		         WHERE ts.user_id = messages.user_id AND ts.message_id = messages.id),
 		       (SELECT ts.top_features FROM app.triage_scores ts
-		         WHERE ts.user_id = messages.user_id AND ts.message_id = messages.id)
+		         WHERE ts.user_id = messages.user_id AND ts.message_id = messages.id),
+		       COALESCE(from_verified, false)
 		  FROM app.messages
 		 WHERE user_id = $1 AND id = ANY($2)`,
 		tx.userID.String(), idStrs)
@@ -307,7 +312,7 @@ func (tx *UserTx) GetEmails(ctx context.Context, ids []ulid.ULID) ([]EmailView, 
 			&ev.DeliveredTo, &identityID,
 			&ev.MessageIDHint, &ev.InReplyTo, &ev.References,
 			&localMailbox, &movedMailbox, &ev.ListID, &ev.ListUnsubscribe,
-			&priorityScore, &topFeatures); err != nil {
+			&priorityScore, &topFeatures, &ev.FromVerified); err != nil {
 			return nil, fmt.Errorf("store: scan email: %w", err)
 		}
 		ev.PriorityScore = priorityScore
@@ -983,6 +988,9 @@ func (tx *UserTx) QueryEmails(ctx context.Context, q EmailQuery) (ids []ulid.ULI
 	if err != nil {
 		return nil, 0, err
 	}
+	// What the WHERE clause binds. The count statement of an uncollapsed query has no
+	// ORDER BY, so it must not be sent what that binds (a relevance sort's ids).
+	whereArgs := args[:len(args):len(args)]
 	keyTerms, err := tx.sortKeyTerms(ctx, q, bind)
 	if err != nil {
 		return nil, 0, err
@@ -1038,6 +1046,9 @@ func (tx *UserTx) QueryEmails(ctx context.Context, q EmailQuery) (ids []ulid.ULI
 	// keeps the fallback count from ever being sent those extra arguments (pgx
 	// rejects a mismatch).
 	countArgs := args[:len(args):len(args)]
+	if !bounded && !q.CollapseThreads {
+		countArgs = whereArgs
+	}
 	if q.LimitSet || q.Limit > 0 {
 		// An explicit limit: 0 (LimitSet, Limit == 0) must still bind and emit
 		// LIMIT 0 — RFC 8620 §5.5 makes a client-requested zero-length page a
@@ -2285,6 +2296,9 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 	if err != nil {
 		return false, 0, err
 	}
+	// The user's own junk decisions this update recorded evidence for; they
+	// also drive the learning-folder copy (junk_learning_folders.go).
+	var junkDecisions []JunkDecision
 	moveRole := up.MoveToRole
 	moveTarget := up.MoveToMailboxID
 	switch {
@@ -2316,7 +2330,8 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 			// before the placement is overwritten (junk_evidence.go). Never
 			// for an automation's update, whatever the caller set.
 			if up.RecordJunkEvidence && !up.Trash && !byAgent && (up.LabelSource.Kind == "" || up.LabelSource.Kind == LabelByUser) {
-				if err := tx.recordJunkMoveEvidence(ctx, id, movedMailbox, *placement, up.Junk != nil && !*up.Junk); err != nil {
+				junkDecisions, err = tx.recordJunkMoveEvidence(ctx, id, movedMailbox, *placement, up.Junk != nil && !*up.Junk)
+				if err != nil {
 					return false, 0, err
 				}
 			}
@@ -2406,6 +2421,12 @@ func (tx *UserTx) applyEmailUpdate(ctx context.Context, id ulid.ULID, up EmailUp
 	// copy in the folder it is leaving, because the MOVE carries whatever
 	// keywords that copy still has.
 	if err := tx.enqueueJunkVerdictIntents(ctx, action, intentSource, id, up, moveRole); err != nil {
+		return false, 0, err
+	}
+	// The learning-folder copy (#414), also BEFORE the move for the same
+	// reason: it copies from the folder the message is leaving. Driven only by
+	// the user's own recorded Mark as junk / Not junk decisions.
+	if err := tx.enqueueJunkLearningCopies(ctx, action, intentSource, id, junkDecisions); err != nil {
 		return false, 0, err
 	}
 	for _, kw := range up.AddKeywords {

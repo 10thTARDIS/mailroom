@@ -386,6 +386,11 @@ func (e *Engine) applyGmailToTarget(ctx context.Context, op store.IntentOp, p in
 		res.labelsAdd, res.labelsRemove = echoedAdd, remove
 		return res, nil
 
+	case store.IntentCopy:
+		// Gmail has no learning folders: its labels are not folders a copy can
+		// be filed in. The option is for providers that train from folders.
+		return res, deadError{"gmail: a copy into a learning folder is not supported on Gmail"}
+
 	case store.IntentMove:
 		return e.gmailMove(ctx, p, t, src, uid, w, g, st)
 

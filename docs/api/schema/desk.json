@@ -78,6 +78,39 @@
                 },
                 "hiddenFromRail": {
                   "type": "boolean"
+                },
+                "presentation": {
+                  "type": "string",
+                  "enum": [
+                    "list",
+                    "bundle"
+                  ]
+                },
+                "notify": {
+                  "type": "boolean"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "address"
+                        ]
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "key"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
@@ -234,6 +267,39 @@
                 },
                 "hiddenFromRail": {
                   "type": "boolean"
+                },
+                "presentation": {
+                  "type": "string",
+                  "enum": [
+                    "list",
+                    "bundle"
+                  ]
+                },
+                "notify": {
+                  "type": "boolean"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "address"
+                        ]
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "key"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "required": [
@@ -280,6 +346,39 @@
                 },
                 "hiddenFromRail": {
                   "type": "boolean"
+                },
+                "presentation": {
+                  "type": "string",
+                  "enum": [
+                    "list",
+                    "bundle"
+                  ]
+                },
+                "notify": {
+                  "type": "boolean"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "list",
+                          "address"
+                        ]
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "key"
+                    ],
+                    "additionalProperties": true
+                  }
                 }
               },
               "additionalProperties": true
@@ -738,6 +837,216 @@
         },
         "required": [
           "accountId"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/previewMemberMove": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "areaId",
+          "member"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          },
+          "total": {
+            "type": "integer"
+          },
+          "considered": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "move": {
+            "type": "integer"
+          },
+          "alreadyThere": {
+            "type": "integer"
+          },
+          "contestedByUser": {
+            "type": "integer"
+          },
+          "contestedByRule": {
+            "type": "integer"
+          },
+          "contestedOther": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "areaId",
+          "member",
+          "total",
+          "considered",
+          "capped",
+          "move",
+          "alreadyThere",
+          "contestedByUser",
+          "contestedByRule",
+          "contestedOther"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "Area/moveMemberMail": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          },
+          "expectMove": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "areaId",
+          "member",
+          "expectMove"
+        ],
+        "additionalProperties": true
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "areaId": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": true
+          },
+          "total": {
+            "type": "integer"
+          },
+          "considered": {
+            "type": "integer"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "move": {
+            "type": "integer"
+          },
+          "alreadyThere": {
+            "type": "integer"
+          },
+          "contestedByUser": {
+            "type": "integer"
+          },
+          "contestedByRule": {
+            "type": "integer"
+          },
+          "contestedOther": {
+            "type": "integer"
+          },
+          "moved": {
+            "type": "integer"
+          },
+          "alreadyDone": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accountId",
+          "areaId",
+          "member",
+          "total",
+          "considered",
+          "capped",
+          "move",
+          "alreadyThere",
+          "contestedByUser",
+          "contestedByRule",
+          "contestedOther",
+          "moved",
+          "alreadyDone"
         ],
         "additionalProperties": true
       }
@@ -1643,6 +1952,49 @@
                 "archiveMarksRead": {
                   "type": "boolean"
                 },
+                "readReceiptPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "never",
+                    "ask"
+                  ]
+                },
+                "shortcuts": {
+                  "type": "object",
+                  "properties": {
+                    "singleKey": {
+                      "type": "boolean"
+                    },
+                    "keys": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "singleKey",
+                    "keys"
+                  ],
+                  "additionalProperties": true
+                },
+                "language": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "quietHours": {
                   "type": "object",
                   "properties": {
@@ -1849,6 +2201,49 @@
                 },
                 "archiveMarksRead": {
                   "type": "boolean"
+                },
+                "readReceiptPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "never",
+                    "ask"
+                  ]
+                },
+                "shortcuts": {
+                  "type": "object",
+                  "properties": {
+                    "singleKey": {
+                      "type": "boolean"
+                    },
+                    "keys": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "singleKey",
+                    "keys"
+                  ],
+                  "additionalProperties": true
+                },
+                "language": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "setupCompletedAt": {
                   "oneOf": [
@@ -2302,6 +2697,9 @@
                 },
                 "rowLayout": {
                   "type": "string"
+                },
+                "rowPhotos": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -2442,6 +2840,9 @@
                 },
                 "rowLayout": {
                   "type": "string"
+                },
+                "rowPhotos": {
+                  "type": "boolean"
                 }
               },
               "additionalProperties": true

@@ -339,7 +339,7 @@ func (tx *UserTx) PlanPlacementBackfill(ctx context.Context, opts PlacementBackf
 	}
 	joins, areaResolved := areaSourceSQL(stored, bind, nil)
 	onDesk := deskMessageSQL(bind, tx.userID, nil)
-	decided := bind([]string{LabelByDesk, LabelBySetup})
+	decided := bind(automaticAreaPlacements)
 	rows, err := tx.tx.Query(ctx, `
 		SELECT m.id, COALESCE(m.from_address::text, ''), m.auth_fail, m.content_hash, `+areaResolved+`, `+onDesk+`,
 		       (m.id IN (SELECT hml.message_id
@@ -1134,7 +1134,7 @@ func (tx *UserTx) undoPlacementBackfillMove(ctx context.Context, batchID ulid.UL
 			// A label the undo would put back is already on again: someone
 			// put it there after the batch.
 			laterDecision = true
-		case by != LabelByDesk && by != LabelBySetup:
+		case !AutomaticAreaPlacement(by):
 			laterDecision = true
 		}
 	}

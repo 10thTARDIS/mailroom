@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -15,14 +16,14 @@ import (
 
 // MERGE AND SEPARATE (#816, ADR-041 §4).
 //
-// Merge moves every address and key of `from` into `into`, combines the user's
+// Merge moves every address, key, detail and address book card of `from` into `into`, combines the user's
 // state by fixed rules, and leaves `from` behind as a TOMBSTONE
 // (contacts.merged_into = into): hidden from every read, reported destroyed,
 // and still holding its own pre-merge state. Each moved row records its home
 // (merged_from_contact, set only when NULL so a merge of a merge keeps the
 // original home). Separate moves addresses back out into a NEW contact made
-// from their home tombstone's state; a home's keys go with the last of its
-// addresses. Each merge also writes a record of what it borrowed
+// from their home tombstone's state; a home's keys, details and cards go
+// with the last of its addresses. Each merge also writes a record of what it borrowed
 // (app.contact_merges, #834), and a separate that takes back every address a
 // merge moved undoes it (contact_merge_record.go).
 //
@@ -42,10 +43,13 @@ var (
 	ErrMergeNotesTooLong = fmt.Errorf("store: the two contacts' notes together would pass %d characters; shorten one first", MaxContactNotes)
 	// ErrContactAddressNotFound: an address id that is not one of the contact's.
 	ErrContactAddressNotFound = errors.New("store: that address is not one of the contact's")
+	// ErrMergedContactNotFound: an id that is not a contact merged into this one
+	// without an address.
+	ErrMergedContactNotFound = errors.New("store: that is not a contact without an address merged into this one")
 	// ErrSeparateAll: separating every address would leave the contact empty.
 	ErrSeparateAll = errors.New("store: a contact keeps at least one address; separate the others")
-	// ErrSeparateNone: no addresses named.
-	ErrSeparateNone = errors.New("store: name at least one address to separate")
+	// ErrSeparateNone: nothing named.
+	ErrSeparateNone = errors.New("store: name at least one address or merged contact to separate")
 )
 
 // mergeNotesSeparator joins two contacts' notes on merge.
@@ -199,6 +203,8 @@ type ContactMergeResult struct {
 	// fingerprint): from's copy was merged into into's row, its history moved
 	// onto it, and its row deleted.
 	Keys, KeysCombined int
+	// Details moved to into, after into's own.
+	Details int
 }
 
 // MergeContacts merges contact from into contact into (ADR-041 §4). Change
@@ -244,6 +250,15 @@ func (tx *UserTx) MergeContacts(ctx context.Context, into, from ulid.ULID) (Cont
 			return fmt.Errorf("store: merge keys: %w", err)
 		}
 		res.Keys = int(tag.RowsAffected())
+
+		if res.Details, err = tx.moveDetailsForMerge(ctx, into, from); err != nil {
+			return err
+		}
+
+		if err := tx.moveCardsForMerge(ctx, into, from); err != nil {
+			return err
+		}
+		tx.noteGroups()
 
 		// The tombstone, and every older tombstone that pointed at it, now
 		// point at the live contact.
@@ -376,8 +391,12 @@ type SeparateResult struct {
 	Created []ulid.ULID
 	// AddressContact maps each separated address id to its new contact.
 	AddressContact map[ulid.ULID]ulid.ULID
-	// Keys is how many keys moved with their home's last address.
-	Keys int
+	// MergedContact maps each named merged contact to its new contact.
+	MergedContact map[ulid.ULID]ulid.ULID
+	// Keys is how many keys moved with their home's last address, and Details
+	// how many details did.
+	Keys    int
+	Details int
 	// Restored: the separate took back every address of each merge the
 	// separated addresses came in by, so those merges were undone on this
 	// contact (#834). False for a partial separate, for addresses whose home
@@ -396,8 +415,17 @@ type SeparateResult struct {
 // home H (a tombstone) go to a new contact made from H's own state — its
 // names, notes, VIP, saved and block. Addresses whose home is this contact go
 // to one new contact that copies this contact's learned name, saved, VIP and
-// block, without its notes or the user's name. H's keys go with them when no
-// address from H is left behind.
+// block, without its notes, details or the user's name. H's keys and details
+// go with them when no address from H is left behind.
+//
+// A CONTACT MERGED IN WITHOUT AN ADDRESS (#338) has nothing addressIDs could
+// name, so merged names it by its own id (Contact.MergedNoAddress). It goes to
+// a new contact made from its own state, with its keys, details and cards, and
+// its merge is undone like any other.
+//
+// EVERY ADDRESS may go only when each was merged in and the contact has a name
+// from the user, or a detail or card, of its own: it had no address before the
+// merge, and is what it was again. Otherwise ErrSeparateAll.
 //
 // UNDOING THE MERGE (#834). When the separated addresses include every
 // address a recorded merge moved (that is still here), that merge is undone
@@ -418,9 +446,9 @@ type SeparateResult struct {
 // it changed (a nested merge whose middle contact an earlier separate
 // recreated), in one savepoint with every write. A tombstone's restored state
 // writes no row: it was reported destroyed and is invisible.
-func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs []ulid.ULID) (SeparateResult, error) {
-	res := SeparateResult{AddressContact: map[ulid.ULID]ulid.ULID{}, KeptFields: []string{}}
-	if len(addressIDs) == 0 {
+func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs, merged []ulid.ULID) (SeparateResult, error) {
+	res := SeparateResult{AddressContact: map[ulid.ULID]ulid.ULID{}, MergedContact: map[ulid.ULID]ulid.ULID{}, KeptFields: []string{}}
+	if len(addressIDs) == 0 && len(merged) == 0 {
 		return res, ErrSeparateNone
 	}
 	err := tx.inSavepoint(ctx, func() error {
@@ -473,8 +501,13 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs 
 			}
 			wanted[a] = true
 		}
-		if len(wanted) >= len(home) {
-			return ErrSeparateAll
+		all := len(wanted) > 0 && len(wanted) == len(home)
+		if all {
+			for _, h := range home {
+				if h == (ulid.ULID{}) {
+					return ErrSeparateAll
+				}
+			}
 		}
 
 		// Group by home, in the order the caller named them.
@@ -490,10 +523,35 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs 
 			}
 		}
 
-		// Undo the merges these addresses complete, and write what changed.
-		u := &mergeUndo{tx: tx, x: id, cur: cur, self: cur, home: home, wanted: wanted}
+		if len(merged) > 0 {
+			here, err := tx.mergedNoAddress(ctx, []ulid.ULID{id})
+			if err != nil {
+				return err
+			}
+			for _, m := range merged {
+				if !slices.ContainsFunc(here[id], func(c MergedContact) bool { return c.ID == m }) {
+					return ErrMergedContactNotFound
+				}
+				if _, seen := groups[m]; !seen {
+					homes = append(homes, m)
+					groups[m] = nil
+				}
+			}
+		}
+
+		// Undo the merges these complete, and write what changed.
+		u := &mergeUndo{tx: tx, x: id, cur: cur, self: cur, home: home, wanted: wanted, merged: merged}
 		if err := u.run(ctx); err != nil {
 			return err
+		}
+		if all && (u.self.userName == nil || *u.self.userName == "") {
+			own, err := tx.hasOwnDetailOrCard(ctx, id)
+			if err != nil {
+				return err
+			}
+			if !own {
+				return ErrSeparateAll
+			}
 		}
 		if !sameState(u.self, cur) {
 			if err := tx.writeContactState(ctx, u.self); err != nil {
@@ -541,6 +599,20 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs 
 						return fmt.Errorf("store: move separated keys: %w", err)
 					}
 					res.Keys += int(tag.RowsAffected())
+					n, err := tx.moveDetailsForSeparate(ctx, id, h, newState.id)
+					if err != nil {
+						return err
+					}
+					res.Details += n
+					if err := tx.moveCardsForSeparate(ctx, id, h, newState.id); err != nil {
+						return err
+					}
+					if err := tx.moveGroupsForSeparate(ctx, h, newState.id); err != nil {
+						return err
+					}
+					if err := tx.movePhotoForSeparate(ctx, h, newState.id); err != nil {
+						return err
+					}
 					if _, err := tx.tx.Exec(ctx, `
 						UPDATE app.contact_merges SET into_contact = $3
 						 WHERE user_id = $1 AND into_contact = $2`,
@@ -552,6 +624,9 @@ func (tx *UserTx) SeparateContact(ctx context.Context, id ulid.ULID, addressIDs 
 			res.Created = append(res.Created, newState.id)
 			for _, a := range groups[h] {
 				res.AddressContact[a] = newState.id
+			}
+			if len(groups[h]) == 0 {
+				res.MergedContact[h] = newState.id
 			}
 		}
 		var updated []ulid.ULID
@@ -585,6 +660,7 @@ type mergeUndo struct {
 	self   contactState            // x after the undo
 	home   map[ulid.ULID]ulid.ULID // x's addresses -> home
 	wanted map[ulid.ULID]bool      // the separated addresses
+	merged []ulid.ULID             // the separated contacts that brought no address
 
 	touched  []contactMergeRecord // records that moved any separated address
 	complete map[ulid.ULID]bool   // touched records none of whose addresses stay in x
@@ -616,6 +692,15 @@ func (u *mergeUndo) run(ctx context.Context) error {
 	touched, err := tx.mergeRecords(ctx, `addresses::text[] && $2::text[]`, sep)
 	if err != nil {
 		return err
+	}
+	if len(u.merged) > 0 {
+		// Oldest first within each list; undoOn takes its own order from the
+		// target's records, so the two lists need no merging.
+		none, err := tx.mergeRecords(ctx, `cardinality(addresses) = 0 AND from_contact = ANY($2)`, ulidStrings(u.merged))
+		if err != nil {
+			return err
+		}
+		touched = append(touched, none...)
 	}
 	u.touched = touched
 	onX := false
@@ -694,6 +779,11 @@ func (u *mergeUndo) run(ctx context.Context) error {
 		if !found {
 			covered = false
 			break
+		}
+	}
+	for _, m := range u.merged {
+		if !slices.ContainsFunc(touched, func(r contactMergeRecord) bool { return r.into == u.x && r.from == m }) {
+			covered = false
 		}
 	}
 	u.restored = anyOnX && allOnX && covered

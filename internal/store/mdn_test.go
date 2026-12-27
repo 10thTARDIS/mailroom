@@ -2,7 +2,11 @@
 
 package store
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/oklog/ulid/v2"
+)
 
 var mdnSentTo = []string{"reader@example.net", "other@example.org"}
 
@@ -66,5 +70,27 @@ func TestMDNRecipientFieldDisagreementIsUnverified(t *testing.T) {
 	rec = MDNRecord{FromAddress: "reader@example.net", OriginalRecipient: "someone-else@example.net", Authenticated: true}
 	if _, verified := mdnVerdict(rec, mdnSentTo); verified {
 		t.Error("Original-Recipient disagreeing with the authenticated From was verified")
+	}
+}
+
+// Only a verified receipt with an account leaves the Inbox. Every other row is
+// the negative control: an unverified claim, or one with nowhere to be filed, is
+// never hidden.
+func TestMDNFilesOutOfInboxOnlyWhenVerified(t *testing.T) {
+	acct := NewULID()
+	for _, tc := range []struct {
+		name     string
+		verified bool
+		account  ulid.ULID
+		want     bool
+	}{
+		{"verified with an account", true, acct, true},
+		{"unverified claim stays", false, acct, false},
+		{"verified without an account stays", true, ulid.ULID{}, false},
+		{"unverified without an account stays", false, ulid.ULID{}, false},
+	} {
+		if got := mdnFilesOutOfInbox(tc.verified, tc.account); got != tc.want {
+			t.Errorf("%s: mdnFilesOutOfInbox = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

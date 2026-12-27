@@ -168,6 +168,10 @@
 //	sender-report      --user [--verbose]   (mailroom#397 sender warnings)
 //	smime-report       [--user U] [--verbose] [--batch N]   (mailroom#323 how much S/MIME mail there is)
 //	link-report        --user [--verbose]   (ADR-063 link signals per signal, read-only)
+//	carddav-report     [--user U]   (#340 what a first address book sync would do, per case, read-only)
+//	junk-report        [--user U]   (#312 the user's own junk corrections, per direction, read-only)
+//	unsubscribe-report [--user U] [--top N]   (#390 one-click unsubscribe: messages and senders per form, read-only)
+//	bundle-report      [--user U] [--days N] [--read-rate R]   (mailroom#330 newsletter bundle signals and false-bundle risk, read-only)
 //	contact-dates-report --user-id [--sample N] [--batch N]   (mailroom#816 stored vs true
 //	                   first/last mail per contact address, read-only)
 //	contact-dates-backfill --user-id [--apply] [--list] [--contacts-per-batch N]
@@ -188,6 +192,8 @@
 //	backfill-attachments --user [--apply]   (mailroom#396 attachment rows)
 //	backfill-recipients [--apply] [--user U] [--batch N]   (ADR-055: fill the searchable
 //	                   To/Cc/Bcc and List-Id columns for older mail. Report-only by DEFAULT.)
+//	backfill-from-verified [--apply] [--user U] [--batch N]   (#343: record for older mail
+//	                   whether its sender was vouched for. Report-only by DEFAULT.)
 //	quarantine         --user U [--release msgID:part] [--revoke msgID:part] [--batch N]
 //	                   (ADR-027 §8: what the download gate refuses, and the two
 //	                   decisions that change it. Read-only with neither flag.)
@@ -488,6 +494,10 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"sender-report":                runSenderReport,
 	"smime-report":                 runSMIMEReport,
 	"link-report":                  runLinkReport,
+	"carddav-report":               runCarddavReport,
+	"junk-report":                  runJunkReport,
+	"unsubscribe-report":           runUnsubscribeReport,
+	"bundle-report":                runBundleReport,
 	"contact-dates-report":         runContactDatesReport,
 	"contact-dates-backfill":       runContactDatesBackfill,
 	"contact-names-clean":          runContactNamesClean,
@@ -499,6 +509,7 @@ var subcommands = map[string]func(context.Context, []string) error{
 	"attachment-text-report":       runAttachmentTextReport,
 	"backfill-attachments":         runBackfillAttachments,
 	"backfill-recipients":          runBackfillRecipients,
+	"backfill-from-verified":       runBackfillFromVerified,
 	"quarantine":                   runQuarantine,
 	"thread-report":                runThreadReport,
 	"delete-user":                  runDeleteUser,

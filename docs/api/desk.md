@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 2
+revision: 8
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -23,6 +23,12 @@ without reading the compatibility rules (`compatibility.md`).
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.1.0 | `DeskPreferences.archiveMarksRead`. |
+| 3 | 2.3.0 | `Area.presentation`, `Area.notify` and `Area.members` (bundles), and the same three in `Area/set`. |
+| 4 | 2.3.0 | `Area/previewMemberMove` and `Area/moveMemberMail`: moving a bundle member's existing mail into the bundle, report first. |
+| 5 | 2.3.0 | `DeskPreferences.readReceiptPolicy`: the incoming read-receipt setting, so the choice follows you to every device. |
+| 6 | 2.3.0 | `DeskPreferences.language`: the language the web app and the server's own pages and emails use, so the choice follows you to every device. |
+| 7 | 2.3.0 | `DeskPreferences.shortcuts`: the keyboard shortcuts the user changed, and the switch for single-character shortcuts. |
+| 8 | 2.3.0 | `ClientPreferences.rowPhotos`: contact photos in the message list. |
 
 ## Capability object
 
@@ -43,7 +49,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 1, "stability": "experimental"
+  "getDesk": true, "revision": 8, "stability": "experimental"
 }
 ```
 
@@ -87,7 +93,8 @@ Returns areas in Inbox order.
 ["Area/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:30",
   "list": [ { "id": "01J0EXAMPLEAREA00000001", "name": "Family", "position": 0,
     "labelId": "01J0EXAMPLELABEL000000010", "tabs": [], "labelIds": [],
-    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false } ],
+    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false,
+    "presentation": "list", "notify": false, "members": [] } ],
   "notFound": [] }, "a1"]
 ```
 
@@ -115,8 +122,8 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 |---|---|---|---|
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails the whole call with `stateMismatch` when it is not the current state. |
-| `create` | Id[object] | no | Creation id to an area. `name` is required; `position` defaults to after the last area; `labelId` reuses an existing label as the area's own label (absent: a new one named like the area is made); `tabs` and `labelIds` give extra feeds; `autoArchive` defaults to `true`; `autoArchiveDays` positive or `null`; `hiddenFromRail` defaults to `false`. |
-| `update` | Id[PatchObject] | no | Area id to a patch of `name`, `position`, `tabs`, `labelIds`, `autoArchive`, `autoArchiveDays` (positive integer or `null`), `hiddenFromRail`. `tabs` and `labelIds` replace the whole set of that kind; the other kind is kept when only one is sent. `id` and `labelId` are immutable. |
+| `create` | Id[object] | no | Creation id to an area. `name` is required; `position` defaults to after the last area; `labelId` reuses an existing label as the area's own label (absent: a new one named like the area is made); `tabs` and `labelIds` give extra feeds; `autoArchive` defaults to `true`; `autoArchiveDays` positive or `null`; `hiddenFromRail` defaults to `false`; `presentation` is `"list"` (default) or `"bundle"`; `notify` defaults to `false`; `members` is an array of `{ kind, key }` and needs `presentation: "bundle"`. |
+| `update` | Id[PatchObject] | no | Area id to a patch of `name`, `position`, `tabs`, `labelIds`, `autoArchive`, `autoArchiveDays` (positive integer or `null`), `hiddenFromRail`, `presentation`, `notify`, `members`. `tabs` and `labelIds` replace the whole set of that kind; the other kind is kept when only one is sent. `members` replaces the whole member set too (the same rule, so a client holds the set from `Area/get`, and `ifInState` guards a lost update); sending the set it already has changes nothing. `id` and `labelId` are immutable. |
 | `destroy` | Id[] | no | Area ids to destroy. |
 
 **Response:** the `/set` shape described in Conventions; `created` maps creation ids to Area objects.
@@ -125,7 +132,7 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 
 | Type | When |
 |---|---|
-| `invalidProperties` | A missing or empty `name`; a `name` over 64 characters or with disallowed characters, or already used (`properties: ["name"]`); a `labelId` that is not a valid id, names no label of the user (`properties: ["labelId"]`), or is already another area's own label; a `tabs` entry that is not a tab value (see Vocabularies); a `labelIds` entry that is invalid, unknown, or the area's own label; a tab or label already feeding another area (`properties` names `tabs` or `labelIds`); `autoArchiveDays` not a positive integer or `null`; a value of the wrong type; an unknown property in a patch; `id` or `labelId` in a patch. |
+| `invalidProperties` | A missing or empty `name`; a `name` over 64 characters or with disallowed characters, or already used (`properties: ["name"]`); a `labelId` that is not a valid id, names no label of the user (`properties: ["labelId"]`), or is already another area's own label; a `tabs` entry that is not a tab value (see Vocabularies); a `labelIds` entry that is invalid, unknown, or the area's own label; a tab or label already feeding another area (`properties` names `tabs` or `labelIds`); `autoArchiveDays` not a positive integer or `null`; a `presentation` that is neither `"list"` nor `"bundle"`, or a bundle that still holds members becoming a list (`properties: ["presentation"]`); a `members` value that is not an array of `{ kind, key }`, a `kind` other than `list` or `address`, a key that is empty, over 320 characters, contains whitespace, is not an address (kind `address`), more than 2000 members, members on an area whose `presentation` is not `"bundle"`, or a key already in another bundle (all `properties: ["members"]`); a value of the wrong type; an unknown property in a patch; `id` or `labelId` in a patch. |
 | `invalidPatch` | A patch that is not a JSON object. |
 | `notFound` | An update or destroy target that does not exist. |
 | `forbidden` | The store refused for another reason; the description says why. The code does not enumerate these. |
@@ -141,7 +148,8 @@ Creates, updates and destroys areas. Creating an area also creates its own label
 ["Area/set", { "accountId": "01J0EXAMPLEUSER000000000A", "oldState": "s:30", "newState": "s:32",
   "created": { "k1": { "id": "01J0EXAMPLEAREA00000003", "name": "Family", "position": 2,
     "labelId": "01J0EXAMPLELABEL000000011", "tabs": ["social"], "labelIds": [],
-    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false } },
+    "autoArchive": true, "autoArchiveDays": null, "hiddenFromRail": false,
+    "presentation": "list", "notify": false, "members": [] } },
   "updated": { "01J0EXAMPLEAREA00000002": null }, "destroyed": [],
   "notCreated": {}, "notUpdated": {}, "notDestroyed": {} }, "a3"]
 ```
@@ -277,6 +285,76 @@ The "Not now" answer to `Area/ruleSuggestion`: the offer is not made again for t
 ```
 ```json
 ["Area/dismissRuleSuggestion", { "accountId": "01J0EXAMPLEUSER000000000A" }, "a7"]
+```
+
+### Area/previewMemberMove
+
+"If I add this sender or list to the bundle, how many messages already in the mailbox would move?" Read-only: it writes nothing, and the key does not have to be a member yet. The messages counted are the ones the clean-up assistant counts for that key (not in Trash or Junk, not drafts, not from you). An address leaves out mail whose list belongs to another bundle, because the list wins.
+
+**Arguments**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `accountId` | Id | no | The caller's account id. |
+| `areaId` | Id | yes | The bundle. An unknown area, or an area that is not a bundle: `invalidArguments`. |
+| `member` | Object | yes | `{ "kind": "list" or "address", "key": String }`, as in `Area.members`. An invalid member: `invalidArguments`. |
+
+**Response**
+
+| Name | Type | Description |
+|---|---|---|
+| `accountId`, `areaId` | Id | As asked. |
+| `member` | Object | The member in stored form (an address lower-cased, a list key normalized). |
+| `total` | Int | Every message the key matches. |
+| `considered` | Int | How many the plan looked at: at most 1000, newest first. |
+| `capped` | Boolean | `true` when `total` is larger than `considered`; the counts below are then a lower bound. |
+| `move` | Int | Messages that would move into the bundle. |
+| `alreadyThere` | Int | Messages already in the bundle. |
+| `contestedByUser` | Int | Messages you filed in another area yourself. They stay there. |
+| `contestedByRule` | Int | Messages a rule filed in another area. They stay there. |
+| `contestedOther` | Int | Messages something else routes to another area (a label that feeds an area). They stay there. |
+
+**Errors:** `accountNotFound`, `invalidArguments`, `serverFail`.
+
+**Who may call it:** a person in a browser; a first-party app device. An API key is refused.
+
+```json
+["Area/previewMemberMove", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" } }, "a8"]
+```
+```json
+["Area/previewMemberMove", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" }, "total": 40, "considered": 40, "capped": false,
+  "move": 34, "alreadyThere": 0, "contestedByUser": 6, "contestedByRule": 0, "contestedOther": 0 }, "a8"]
+```
+
+### Area/moveMemberMail
+
+Moves the member's existing mail into the bundle: the action behind "Move the 34 earlier messages too?". It runs the same plan as `Area/previewMemberMove` and takes the `move` count that report gave. If the plan no longer gives that count, nothing moves and the call fails with `stateMismatch`, so report again and ask again. Messages you or a rule filed in another area stay where they are. Each message that moves appends one Email change; a message already in the bundle appends none. No mail is moved on the mail server.
+
+**Arguments:** as in `Area/previewMemberMove`, plus:
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `expectMove` | Int | yes | The `move` count the user was shown. Missing or negative: `invalidArguments`. |
+
+The key must already be a member of the bundle; otherwise `invalidArguments`.
+
+**Response:** the same properties as `Area/previewMemberMove` (the plan as it stood), plus `moved` (Int: messages that changed) and `alreadyDone` (Int: planned messages a no-op update found already in place). At most 1000 messages move per call; `capped` says more remain, and a second report and move continue.
+
+**Errors:** `accountNotFound`, `invalidArguments`, `stateMismatch`, `serverFail`.
+
+**Who may call it:** a person in a browser; a first-party app device. An API key is refused.
+
+```json
+["Area/moveMemberMail", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" }, "expectMove": 34 }, "a9"]
+```
+```json
+["Area/moveMemberMail", { "accountId": "01J0EXAMPLEUSER000000000A", "areaId": "01J0EXAMPLEAREA00000001",
+  "member": { "kind": "address", "key": "shop@example.com" }, "total": 40, "considered": 40, "capped": false,
+  "move": 34, "alreadyThere": 0, "contestedByUser": 6, "contestedByRule": 0, "contestedOther": 0,
+  "moved": 34, "alreadyDone": 0 }, "a9"]
 ```
 
 ### LearnedPlacement/getStatus
@@ -507,7 +585,8 @@ The Inbox's per-user settings: one record whose id is the account id.
 ```json
 ["DeskPreferences/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:8", "list": [ { "id": "01J0EXAMPLEUSER000000000A",
   "lineThreshold": 0.7, "drawerDefaultDays": 14, "trayNagDays": 7, "drawerSweepEnabled": false, "setupCompletedAt": null,
-  "learnedPlacementEnabled": true, "attachmentSearchEnabled": true, "archiveMarksRead": true,
+  "learnedPlacementEnabled": true, "attachmentSearchEnabled": true, "archiveMarksRead": true, "readReceiptPolicy": "never", "language": null,
+  "shortcuts": { "singleKey": true, "keys": {} },
   "quietHours": { "enabled": false, "start": 1320, "end": 420, "days": [0,1,2,3,4,5,6], "timeZone": "Europe/London", "allowVip": true },
   "followUp": { "outbound": true, "inbound": false, "inboundDays": 3 } } ], "notFound": [] }, "d1"]
 ```
@@ -537,7 +616,7 @@ Updates the preferences record. It cannot be created or destroyed: those fail wi
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails with `stateMismatch` when not current. |
 | `create` | Id[object] | no | Always rejected. |
-| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled`, `archiveMarksRead` (Booleans), `setupCompletedAt` (UTCDate or `null`), `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
+| `update` | Id[PatchObject] | no | The account id to a patch of any of: `lineThreshold` (0 to 1), `drawerDefaultDays` (positive integer), `trayNagDays` (positive integer), `drawerSweepEnabled`, `learnedPlacementEnabled`, `attachmentSearchEnabled`, `archiveMarksRead` (Booleans), `readReceiptPolicy` (`"never"` or `"ask"`), `language` (a BCP 47 tag, `"pseudo"` or `null`), `setupCompletedAt` (UTCDate or `null`), `shortcuts`, `quietHours` and `followUp` (whole objects, every member required; see Objects). Patches are flat top-level properties. |
 | `destroy` | Id[] | no | Always rejected. |
 
 **Response:** the `/set` shape in Conventions.
@@ -646,7 +725,7 @@ Display preferences, one record per client family (`web`, `phone`, `desktop`), s
 ```json
 ["ClientPreferences/get", { "accountId": "01J0EXAMPLEUSER000000000A", "state": "s:3", "list": [ { "id": "01J0EXAMPLECPREF0000001",
   "family": "web", "theme": "system", "density": "normal", "messageOpens": "beside", "paneSplitPct": 50,
-  "textSize": "m", "rowLayout": "oneLine" } ], "notFound": [] }, "p1"]
+  "textSize": "m", "rowLayout": "oneLine", "rowPhotos": false } ], "notFound": [] }, "p1"]
 ```
 
 ### ClientPreferences/changes
@@ -674,7 +753,7 @@ Updates a family's record. The records are a fixed set: create and destroy fail 
 | `accountId` | Id | no | The caller's account id. |
 | `ifInState` | String | no | Fails with `stateMismatch` when not current. |
 | `create` | Id[object] | no | Always rejected. |
-| `update` | Id[PatchObject] | no | Record id to a patch of `theme`, `density`, `messageOpens`, `textSize`, `rowLayout` (each from its vocabulary) and `paneSplitPct` (integer, 20 to 80). `id` and `family` are immutable. |
+| `update` | Id[PatchObject] | no | Record id to a patch of `theme`, `density`, `messageOpens`, `textSize`, `rowLayout` (each from its vocabulary) `paneSplitPct` (integer, 20 to 80) and `rowPhotos` (Boolean). `id` and `family` are immutable. |
 | `destroy` | Id[] | no | Always rejected. |
 
 **Response:** the `/set` shape in Conventions.
@@ -870,8 +949,20 @@ Starts undoing a finished setup run. The run's `status` becomes `undoing`, then 
 | `autoArchive` | Boolean | no | Whether this area's drawer is swept at all. |
 | `autoArchiveDays` | Int or null | no | The drawer's dwell period in days; `null` means the user's `drawerDefaultDays`. It is a period, never an off switch. |
 | `hiddenFromRail` | Boolean | no | Whether the area is left out of the navigation rail. |
+| `presentation` | String | no | How the area is shown: `"list"` (the default) or `"bundle"` (one row per member). Placement, counts and the resolved area are the same either way. A client that does not know a value shows the area as an ordinary one. |
+| `notify` | Boolean | no | A bundle's own notification setting, `false` by default. Stored and returned for every area; only a bundle uses it. |
+| `members` | AreaMember[] | no | The senders and lists a bundle holds, ordered by `kind` then `key`. Always present, empty unless `presentation` is `"bundle"`. |
 
-A tab or label feeds at most one area.
+A tab or label feeds at most one area. A key (an `AreaMember`) is in at most one bundle.
+
+### AreaMember
+
+| Property | Type | Description |
+|---|---|---|
+| `kind` | String | `list` (a mailing list) or `address` (a From address). |
+| `key` | String | For `list`, the list key: the id inside the last `<...>` of the List-Id header (or the whole value), lower-cased, `@` as `.`, with outer dots, angle brackets and `*` trimmed. For `address`, the lower-cased address. The server normalizes what it is sent and returns the normalized form, so `"<News.Example.com>"` is stored as `"news.example.com"`. This is the key the clean-up assistant ranks senders by. |
+
+Adding or removing members changes the Area, so it appears in `Area/changes` as one `updated` entry however many members changed, and a patch that changes nothing appears as none.
 
 ### SummaryRow
 
@@ -911,6 +1002,9 @@ A tab or label feeds at most one area.
 | `learnedPlacementEnabled` | Boolean | no | Learned placement on or off. |
 | `attachmentSearchEnabled` | Boolean | no | "Search inside attachments" on or off. |
 | `archiveMarksRead` | Boolean | no | "Mark as read when archiving", default `true`. It is read by the Mailroom clients' Archive verb, which then also sets `$seen` in the same change. The server does not apply it: `Email/set` moving a message into Archive does exactly what it says and nothing more. |
+| `readReceiptPolicy` | String | no | What the Mailroom clients do when an incoming message asks for a read receipt: `"never"` (default), which shows nothing and sends nothing, or `"ask"`, which shows a prompt with Send and Don't send. There is no always. The server only stores it: `MDN/send` is manual either way. Any other value is `invalidProperties`. |
+| `language` | String\|null | no | The language the user chose, or `null` (the default) to follow the browser. It is a well-formed BCP 47 language tag, which the server stores in canonical form (`"pt-br"` is saved as `"pt-BR"`), or `"pseudo"`, a development language that is accented and lengthened so untranslated text shows. Any other value is `invalidProperties`. The web app reads it as the user's setting when it picks its language. The server reads it for the words it says itself: the sign-in, error and app-approval pages, and the emails Mailroom sends, falling back to the browser's `Accept-Language` and then to English, one phrase at a time. A language the server has no words for behaves as English. Changing it is one `DeskPreferences` change. |
+| `shortcuts` | Object | no | The user's keyboard shortcuts: `singleKey` (Boolean, default `true`) and `keys` (String[String\|null], default empty). `keys` maps a command, two names joined by a dot such as `"mail.archive"`, to one printable character that is not a digit or a space, or to `null` for no key; at most 100 commands. A command that is absent has its default key. When `singleKey` is `false`, clients act on no single-character shortcut. The server stores the object and does not know the commands or whether two of them clash: a client refuses a clash before it writes, ignores a saved key it can't use, and keeps commands it does not know when it writes the object back. |
 | `quietHours` | QuietHours | no | See below. |
 | `followUp` | FollowUpSettings | no | See below. |
 
@@ -944,6 +1038,7 @@ An entry of `FollowUp/get`'s `list`.
 | `paneSplitPct` | Int | no | List/reading pane split, 20 to 80. |
 | `textSize` | String | no | See Vocabularies. |
 | `rowLayout` | String | no | See Vocabularies. |
+| `rowPhotos` | Boolean | no | Whether the message list shows the photos of contacts. `false` until it is turned on. Since revision 8. |
 
 ### FolderCensus
 

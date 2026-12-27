@@ -28,6 +28,11 @@ const DefaultTrashRetention = 30 * 24 * time.Hour
 // Store owns the database pool. The pool must connect as mailroom_app —
 // a non-owner role without BYPASSRLS, so FORCE ROW LEVEL SECURITY applies
 // to every statement issued through it.
+// Connected reports whether the store has a database behind it. A zero Store, which
+// some wiring tests build, has none. Callers that only want a best-effort read (a
+// page's language) check it so they fall back instead of dereferencing a nil pool.
+func (s *Store) Connected() bool { return s != nil && s.pool != nil }
+
 type Store struct {
 	pool *pgxpool.Pool
 	// trashRetention is stamped onto purge_after when a message is soft-deleted
@@ -127,6 +132,8 @@ type UserTx struct {
 	// moved, flushed as Mailbox change rows just before commit (mailbox_counts.go,
 	// ADR-052). Nil until the first note.
 	counts *mailboxCountNotes
+	// groupsNoted: contact groups may have changed (contact_groups.go).
+	groupsNoted bool
 }
 
 // UserID returns the identity this transaction is scoped to.
@@ -158,6 +165,9 @@ func (s *Store) UserTx(ctx context.Context, userID ulid.ULID, fn func(tx *UserTx
 		}
 		// The Mailbox count rows go in the SAME transaction as the mutations that
 		// noted them (the load-bearing invariant), and only when fn succeeded.
+		if err := utx.SettleGroups(ctx); err != nil {
+			return err
+		}
 		return utx.flushMailboxCounts(ctx)
 	})
 }

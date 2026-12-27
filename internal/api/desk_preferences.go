@@ -11,6 +11,7 @@ import (
 	"github.com/oklog/ulid/v2"
 
 	"mailroom/internal/notify"
+	"mailroom/internal/servertext"
 	"mailroom/internal/store"
 )
 
@@ -50,6 +51,15 @@ func deskPreferencesObject(userID ulid.ULID, p store.DeskPreferences) map[string
 		// archiveMarksRead (#393): "Mark as read when archiving", default true.
 		// Read by the clients' Archive verb; Email/set does not consult it.
 		"archiveMarksRead": p.ArchiveMarksRead,
+		// readReceiptPolicy (#417): "never" or "ask", what the clients do when
+		// a message asks for a read receipt. Stored, not enforced, by the server.
+		"readReceiptPolicy": p.ReadReceiptPolicy,
+		// language (#298): a canonical BCP 47 tag or "pseudo", or null to follow
+		// the browser. The server's own pages and emails and the web app read it.
+		"language": nilIfNilString(p.Language),
+		// shortcuts (#368): the keys the user changed. Stored, not acted on, by
+		// the server. See parseShortcuts.
+		"shortcuts": shortcutsObject(p.Shortcuts),
 		// quietHours (#59): off by default. See quietHoursObject.
 		"quietHours": quietHoursObject(p.QuietHours),
 		// followUp (#58): the follow-up nudges. See followUpObject.
@@ -288,6 +298,46 @@ func updateDeskPreferences(ctx context.Context, tx *store.UserTx, raw json.RawMe
 					Properties:  []string{"archiveMarksRead"}}
 			}
 			p.ArchiveMarksRead = &b
+		case "readReceiptPolicy":
+			var v string
+			if err := json.Unmarshal(val, &v); err != nil || (v != store.ReadReceiptNever && v != store.ReadReceiptAsk) {
+				return &SetError{Type: setInvalidProps,
+					Description: `readReceiptPolicy must be "never" or "ask"`,
+					Properties:  []string{"readReceiptPolicy"}}
+			}
+			p.ReadReceiptPolicy = &v
+		case "language":
+			// A language tag, or null for "follow the browser". It is stored in
+			// canonical form ("pt-br" is saved as "pt-BR"), so every client and
+			// the server read the same string; the pseudo-locale is allowed.
+			if isJSONNull(val) {
+				p.SetLanguage = true
+				p.Language = nil
+				continue
+			}
+			var v string
+			if err := json.Unmarshal(val, &v); err != nil {
+				return &SetError{Type: setInvalidProps,
+					Description: "language must be a BCP 47 language tag or null",
+					Properties:  []string{"language"}}
+			}
+			if v != servertext.Pseudo {
+				c, ok := servertext.CanonicalTag(v)
+				if !ok {
+					return &SetError{Type: setInvalidProps,
+						Description: "language must be a BCP 47 language tag, \"pseudo\", or null",
+						Properties:  []string{"language"}}
+				}
+				v = c
+			}
+			p.SetLanguage = true
+			p.Language = &v
+		case "shortcuts":
+			v, serr := parseShortcuts(val)
+			if serr != nil {
+				return serr
+			}
+			p.Shortcuts = &v
 		case "quietHours":
 			q, serr := parseQuietHours(val)
 			if serr != nil {
@@ -429,6 +479,7 @@ func clientPreferencesObject(p store.ClientPreferences) map[string]any {
 		"paneSplitPct": p.PaneSplitPct,
 		"textSize":     p.TextSize,
 		"rowLayout":    p.RowLayout,
+		"rowPhotos":    p.RowPhotos,
 	}
 }
 
@@ -559,6 +610,12 @@ func updateClientPreferences(ctx context.Context, tx *store.UserTx, fam store.Cl
 					Properties:  []string{"rowLayout"}}
 			}
 			p.RowLayout = &s
+		case "rowPhotos":
+			var b *bool
+			if err := json.Unmarshal(val, &b); err != nil || b == nil {
+				return &SetError{Type: setInvalidProps, Description: "rowPhotos must be a boolean", Properties: []string{"rowPhotos"}}
+			}
+			p.RowPhotos = b
 		case "id", "family":
 			return &SetError{Type: setInvalidProps, Description: key + " is immutable", Properties: []string{key}}
 		default:
@@ -656,4 +713,12 @@ func (a *API) clientPreferencesSet(ctx context.Context, userID ulid.ULID, rawArg
 		return nil, &MethodError{Type: errServerFail, Description: err.Error()}
 	}
 	return mustMarshal(res), nil
+}
+
+// nilIfNilString is a nullable string as JSON: null for nil, the value otherwise.
+func nilIfNilString(p *string) any {
+	if p == nil {
+		return nil
+	}
+	return *p
 }

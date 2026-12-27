@@ -124,10 +124,9 @@ const (
 	capComposeSnippets = "urn:mailroom:composesnippets"
 	// capUnsubscribe is unsubscribe detection (#58, matrix §6): the `unsubscribe`
 	// property on Email, which is List-Unsubscribe (RFC 2369) parsed into an https
-	// link and a mailto. Read-only, and SURFACING ONLY — nothing here sends an
-	// unsubscribe, and RFC 8058 one-click is deliberately not implemented, because a
-	// server-side POST to a URL out of a message would be this project's first
-	// outbound fetch on behalf of a message (docs/hostile-content.md §2.3).
+	// link and a mailto, and one-click unsubscribe (RFC 8058, ADR-070):
+	// Unsubscribe/check and Unsubscribe/send. The property is read-only and sends
+	// nothing; Unsubscribe/send makes one request, for a person who confirmed.
 	//
 	// Its own capability rather than a corner of capMail, because RFC 8621 defines no
 	// such property and naming it separately keeps the mail capability honestly
@@ -142,10 +141,7 @@ const (
 	// it. The safety of the value does not rest on the capability at all — it rests on
 	// parseListUnsubscribe having refused everything it could not vouch for.
 	//
-	// This URN in fact gates NO METHOD AT ALL — there is no Unsubscribe/* method,
-	// because nothing here sends one — so it is purely a conformance signal. It is
-	// listed as such, and that listing is asserted, in capability.go's
-	// capabilitiesGatingNoMethod (Forgejo #310).
+	// It does gate the two methods.
 	capUnsubscribe = "urn:mailroom:unsubscribe"
 	// capSenderAuth is what the reading pane can say about a SENDER (#55, #397,
 	// matrix §2). Two read-only properties on Email, and they answer different
@@ -188,7 +184,7 @@ const (
 	// mailbox) and display-name impersonation (wrong every time, because
 	// it measures ESP delegation). See internal/senderwarn.
 	//
-	// Like capUnsubscribe and capSearch this URN gates NO METHOD AT ALL — there is
+	// Like capSearch this URN gates NO METHOD AT ALL — there is
 	// no SenderAuth/* method, because there is nothing to call — so it is purely a
 	// conformance signal, listed and asserted as such in capability.go's
 	// capabilitiesGatingNoMethod.
@@ -398,6 +394,8 @@ type API struct {
 	// Account read/metadata paths still work, but a create (or connection change)
 	// returns notImplemented rather than storing an unsealed secret.
 	accountSecrets AccountSecrets
+	addressBooks   AddressBookConnector
+	previews       addressBookPreviews
 	// accountDialer validates a new/changed account by dialing its IMAP server.
 	// Nil means "use onboarding's production sync.Dial"; tests inject a fake.
 	accountDialer onboarding.Dialer
@@ -487,6 +485,9 @@ type API struct {
 	// keyFetcher looks up recipients' keys over WKD for RecipientKey/lookup
 	// (#47, ADR-038). Nil means only stored keys are consulted.
 	keyFetcher KeyFetcher
+	// oneClick sends one-click unsubscribe requests (ADR-070). Nil means every
+	// message answers "unavailable".
+	oneClick *oneClick
 	// custody is the crypto process's key verbs for own-key management (#796,
 	// user_key_manage.go). Nil means those methods answer
 	// keyManagementUnavailable.
@@ -733,6 +734,30 @@ func New(st *store.Store, opts ...Option) *API {
 		"Contact/set":                   a.contactSet,
 		"Contact/merge":                 a.contactMerge,
 		"Contact/separate":              a.contactSeparate,
+		"ContactGroup/get":              a.contactGroupGet,
+		"ContactGroup/query":            a.contactGroupQuery,
+		"ContactGroup/changes":          a.contactGroupChanges,
+		"ContactGroup/set":              a.contactGroupSet,
+		"AddressBook/addGroup":          a.addressBookAddGroup,
+		"AddressBookAccount/get":        a.addressBookAccountGet,
+		"AddressBookAccount/changes":    a.addressBookAccountChanges,
+		"AddressBookAccount/set":        a.addressBookAccountSet,
+		"AddressBook/get":               a.addressBookGet,
+		"AddressBook/changes":           a.addressBookChanges,
+		"AddressBook/set":               a.addressBookSet,
+		"AddressBook/preview":           a.addressBookPreview,
+		"AddressBook/questions":         a.addressBookQuestions,
+		"AddressBook/answer":            a.addressBookAnswer,
+		"AddressBook/addContact":        a.addressBookAddContact,
+		"AddressBook/deleteCard":        a.addressBookDeleteCard,
+		"AddressBook/detachCard":        a.addressBookDetachCard,
+		"AddressBook/missingAddresses":  a.addressBookMissingAddresses,
+		"AddressBook/addAddresses":      a.addressBookAddAddresses,
+		"AddressBook/deletedCards":      a.addressBookDeletedCards,
+		"AddressBook/putBackCard":       a.addressBookPutBackCard,
+		"AddressBook/lostEdits":         a.addressBookLostEdits,
+		"AddressBook/applyLostEdit":     a.addressBookApplyLostEdit,
+		"AddressBook/dismissLostEdit":   a.addressBookDismissLostEdit,
 		"SenderStats/get":               a.senderStatsGet,
 		"FollowUp/get":                  a.followUpGet,
 		"FollowUp/set":                  a.followUpSet,
@@ -768,6 +793,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"Area/getDesk":                  a.areaGetDesk,
 		"Area/ruleSuggestion":           a.areaRuleSuggestion,
 		"Area/dismissRuleSuggestion":    a.areaDismissRuleSuggestion,
+		"Area/previewMemberMove":        a.areaPreviewMemberMove,
+		"Area/moveMemberMail":           a.areaMoveMemberMail,
 		"LearnedPlacement/getStatus":    a.learnedPlacementGetStatus,
 		"AttachmentSearch/getStatus":    a.attachmentSearchGetStatus,
 		"LearnedSender/get":             a.learnedSenderGet,
@@ -796,6 +823,8 @@ func New(st *store.Store, opts ...Option) *API {
 		"ApiKey/set":                    a.apiKeySet,
 		"ApiKey/getEvents":              a.apiKeyGetEvents,
 		"Activity/list":                 a.activityList,
+		"Unsubscribe/check":             a.unsubscribeCheck,
+		"Unsubscribe/send":              a.unsubscribeSend,
 		"Email/linkFindings":            a.emailLinkFindings,
 		"OAuthClient/get":               a.oauthClientGet,
 		"OAuthClient/set":               a.oauthClientSet,

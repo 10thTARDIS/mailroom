@@ -33,6 +33,7 @@ import { useApp } from "../../state";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { ConfirmDialog } from "../desk/ConfirmDialog";
+import { formatDecimal } from "../../format";
 
 /** A file the user attached here. */
 export interface UploadTile {
@@ -65,7 +66,7 @@ export type Tile = UploadTile | ForwardTile;
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} kB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${formatDecimal(bytes / (1024 * 1024), 1)} MB`;
 }
 
 export function AttachmentTiles({

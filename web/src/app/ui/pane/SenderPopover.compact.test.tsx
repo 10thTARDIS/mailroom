@@ -44,8 +44,8 @@ vi.mock("../shellContext", () => ({ useShell: () => ({ openRuleDraft }) }));
 vi.mock("../useMediaQuery", async (orig) => ({ ...(await orig<object>()), useMediaQuery: () => false }));
 
 import { SenderPopover } from "./SenderPopover";
+import { settle } from "../../../testing/settle";
 
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 async function click(el: Element | null): Promise<void> {
   if (!el) throw new Error("nothing to click");
   flushSync(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));

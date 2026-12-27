@@ -22,19 +22,20 @@
 import type { Id } from "@mailroom/client-core/jmap";
 import type { View } from "@mailroom/client-core/sync";
 
-/** The letter destinations. A table rather than a switch so the help sheet's
- * claim — "g then i/p/n/s/b/e/d/t/a" — is one list that can be read at a
- * glance, and so this module can be diffed against that sheet. */
-export const GOTO_VIEWS: Record<string, View> = {
-  i: { kind: "role", role: "inbox" },
-  s: { kind: "starred" },
-  b: { kind: "snoozed" },
-  p: { kind: "priority" },
-  n: { kind: "needsCategory" },
-  t: { kind: "role", role: "trash" },
-  d: { kind: "role", role: "drafts" },
-  a: { kind: "role", role: "archive" },
-  e: { kind: "role", role: "sent" },
+import { commandFor } from "./keymap";
+import type { CommandIn } from "./keymap";
+
+/** The commands that are places. Which key each one has is ui/keymap.ts's. */
+export const GOTO_VIEWS: Record<Exclude<CommandIn<"goto">, "switcher" | "undoToast" | "allAccounts" | "nthAccount">, View> = {
+  inbox: { kind: "role", role: "inbox" },
+  starred: { kind: "starred" },
+  snoozed: { kind: "snoozed" },
+  priority: { kind: "priority" },
+  needsSorting: { kind: "needsCategory" },
+  trash: { kind: "role", role: "trash" },
+  drafts: { kind: "role", role: "drafts" },
+  archive: { kind: "role", role: "archive" },
+  sent: { kind: "role", role: "sent" },
 };
 
 /** What the second key of a `g` sequence asks for. */
@@ -86,15 +87,20 @@ export type GotoTarget =
  * Nth key and the Nth row of the list are the same account by construction.
  */
 export function gotoTarget(secondKey: string, accounts: readonly Id[]): GotoTarget | null {
-  const key = secondKey.toLowerCase();
-  if (key === "g") return { kind: "switcher" };
-  if (key === "u") return { kind: "undo" };
-  if (/^[0-9]$/.test(key)) {
-    const n = Number(key);
-    if (n === 0) return { kind: "scope", acct: null };
-    const acct = accounts[n - 1];
-    return acct ? { kind: "scope", acct } : null;
+  const hit = commandFor("goto", { key: secondKey });
+  if (!hit) return null;
+  switch (hit.command) {
+    case "switcher":
+      return { kind: "switcher" };
+    case "undoToast":
+      return { kind: "undo" };
+    case "allAccounts":
+      return { kind: "scope", acct: null };
+    case "nthAccount": {
+      const acct = accounts[hit.n - 1];
+      return acct ? { kind: "scope", acct } : null;
+    }
+    default:
+      return { kind: "view", view: GOTO_VIEWS[hit.command] };
   }
-  const view = GOTO_VIEWS[key];
-  return view ? { kind: "view", view } : null;
 }

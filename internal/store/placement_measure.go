@@ -369,7 +369,7 @@ func (tx *UserTx) measureAuth(ctx context.Context, filings []placementFiling, op
 		return out, err
 	}
 
-	decided := []string{LabelByDesk, LabelBySetup}
+	decided := automaticAreaPlacements
 	rows, err := tx.tx.Query(ctx, `
 		SELECT m.id, COALESCE(m.from_address::text, ''), m.auth_fail, m.content_hash, m.received_at,
 		       `+providerDatedExpr("m")+`
@@ -797,7 +797,7 @@ func measureLeftAlone(msgs map[ulid.ULID]*measureMessage, userEvents []placement
 			case LabelByLearned:
 				cov.ExcludedLearned++
 				excluded = true
-			case LabelBySetup, LabelByML:
+			case LabelBySetup, LabelByML, LabelByBundle:
 				cov.ExcludedOther++
 				excluded = true
 			case LabelByUser, LabelByAgent:

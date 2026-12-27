@@ -42,12 +42,10 @@ import type { ContactsFilter, ContactsSort } from "@mailroom/client-core/mail";
  * shape of the desk next, then the things that act on mail, then the things
  * that only change how it looks, then the door marked out.
  *
- * `shortcuts` IS NOT A ROW. It is the keyboard sheet the `?` key and the settings
- * page's own "Keyboard shortcuts" button open, and it is a sheet rather than a
- * row because it holds no settings at all — nothing on it can be changed,
- * searched for by value, or scoped. (It is spelled out rather than shortened to
- * "Keys" because the KEYS row on the same page is about OpenPGP.) Keeping it in
- * this union is what lets `#/settings/shortcuts` go on meaning what it always
+ * `shortcuts` IS NOT A ROW. It is the keyboard sheet that `?` and the button on the
+ * `keyboard` row open: a list to read, with nothing on it to change. The keys
+ * themselves are changed on `keyboard` (#369), and `keys` is about OpenPGP. Keeping
+ * it in this union is what lets `#/settings/shortcuts` go on meaning what it always
  * meant.
  */
 export type SettingsSection =
@@ -58,6 +56,7 @@ export type SettingsSection =
   | "line"
   | "tray"
   | "rules"
+  | "address-books"
   | "identities"
   | "notifications"
   | "senders"
@@ -71,6 +70,7 @@ export type SettingsSection =
   | "activity"
   | "saved-searches"
   | "appearance"
+  | "keyboard"
   | "offline"
   | "data"
   | "shortcuts";
@@ -94,6 +94,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "line",
   "tray",
   "rules",
+  "address-books",
   "identities",
   "notifications",
   "senders",
@@ -107,6 +108,7 @@ export const SETTINGS_ROWS: readonly SettingsRowId[] = [
   "activity",
   "saved-searches",
   "appearance",
+  "keyboard",
   "offline",
   "data",
 ];
@@ -259,7 +261,7 @@ export type Route =
   // page's route as well as the list's, so opening a contact and going back
   // returns to exactly the list it was opened from (and a pasted link means
   // what it says). Absent = the default: saved contacts, by name, no text.
-  | ({ page: "contacts"; id?: Id; filter?: ContactsFilter; sort?: ContactsSort; q?: string } & Shared)
+  | ({ page: "contacts"; id?: Id; filter?: ContactsFilter; sort?: ContactsSort; q?: string; group?: Id } & Shared)
 
   // THE LINK WARNING PAGE (ADR-063, #319): `#/go/<emailId>/<partId>/<n>` names link
   // n of one body part of one message. It carries NO address: the page reads the
@@ -480,10 +482,12 @@ export function parseRoute(hash: string): Route {
       // Bounded: it is typed into a search box, and a URL is not where a
       // megabyte of text belongs.
       const q = (query["q"] ?? "").slice(0, 200);
+      const group = query["group"] === undefined ? undefined : asId(query["group"]);
       const { m: _m, ...rest } = shared;
       return {
         page: "contacts",
         ...(id ? { id } : {}),
+        ...(group ? { group } : {}),
         ...(filter ? { filter } : {}),
         ...(sort ? { sort } : {}),
         ...(q.trim() !== "" ? { q } : {}),
@@ -592,6 +596,7 @@ function render(r: Route, transient: boolean): string {
     case "contacts":
       path = "#/contacts";
       if (r.id) path += `/${encodeURIComponent(r.id)}`;
+      if (r.group) q.push(`group=${encodeURIComponent(r.group)}`);
       if (r.filter && r.filter !== "saved") q.push(`filter=${r.filter}`);
       if (r.sort === "last") q.push("sort=last");
       if (r.q && r.q.trim() !== "") q.push(`q=${encodeURIComponent(r.q)}`);

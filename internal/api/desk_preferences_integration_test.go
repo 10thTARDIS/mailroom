@@ -9,6 +9,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"mailroom/internal/store"
@@ -245,7 +246,7 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 
 	// ---- the round trip ---------------------------------------------------
 	setRes := call(t, h.api.clientPreferencesSet, a.UserID, map[string]any{
-		"update": map[string]any{id: map[string]any{"textSize": "xl", "rowLayout": "multiLine"}},
+		"update": map[string]any{id: map[string]any{"textSize": "xl", "rowLayout": "multiLine", "rowPhotos": true}},
 	})
 	if updated, _ := setRes["updated"].(map[string]any); updated == nil {
 		t.Fatalf("the reading-comfort update was refused: %#v", setRes)
@@ -256,6 +257,9 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 	if got, _ := obj["textSize"].(string); got != "xl" {
 		t.Errorf("textSize = %q after update, want xl", got)
 	}
+	if obj["rowPhotos"] != true {
+		t.Errorf("rowPhotos = %v after update", obj["rowPhotos"])
+	}
 	if got, _ := obj["rowLayout"].(string); got != "multiLine" {
 		t.Errorf("rowLayout = %q after update, want multiLine", got)
 	}
@@ -264,9 +268,14 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 	//
 	// Both directions, because a validator that names the wrong property is a
 	// settings form that highlights the wrong control.
-	for _, bad := range []struct{ prop, value string }{
+	for _, bad := range []struct {
+		prop  string
+		value any
+	}{
 		{"textSize", "huge"},
 		{"rowLayout", "twoLine"},
+		{"rowPhotos", nil},
+		{"rowPhotos", "yes"},
 	} {
 		setRes = call(t, h.api.clientPreferencesSet, a.UserID, map[string]any{
 			"update": map[string]any{id: map[string]any{bad.prop: bad.value}},
@@ -274,10 +283,10 @@ func TestClientPreferencesReadingComfort(t *testing.T) {
 		notUpdated, _ := setRes["notUpdated"].(map[string]any)
 		serr, ok := notUpdated[id].(map[string]any)
 		if !ok {
-			t.Fatalf("%s %q was not refused: %#v", bad.prop, bad.value, setRes)
+			t.Fatalf("%s %v was not refused: %#v", bad.prop, bad.value, setRes)
 		}
 		if props, _ := serr["properties"].([]any); len(props) != 1 || props[0] != bad.prop {
-			t.Errorf("refusing %s %q did not name it: %#v", bad.prop, bad.value, serr)
+			t.Errorf("refusing %s %v did not name it: %#v", bad.prop, bad.value, serr)
 		}
 	}
 	// And the refusal changed nothing.
@@ -359,5 +368,145 @@ func TestDeskPreferencesArchiveMarksRead(t *testing.T) {
 	res = set("no")
 	if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
 		t.Errorf("a non-boolean archiveMarksRead must be refused: %#v", res)
+	}
+}
+
+// readReceiptPolicy (#417): default "never", settable to "ask", one change row
+// per real change and none for a no-op, and so synced through
+// DeskPreferences/changes to another session; "always" is refused.
+func TestDeskPreferencesReadReceiptPolicy(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+
+	get := func() map[string]any {
+		res := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})
+		list, _ := res["list"].([]any)
+		obj, _ := list[0].(map[string]any)
+		return obj
+	}
+	if got, _ := get()["readReceiptPolicy"].(string); got != "never" {
+		t.Fatalf("readReceiptPolicy = %v, want never by default", get()["readReceiptPolicy"])
+	}
+	state, _ := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})["state"].(string)
+
+	set := func(v any) map[string]any {
+		return call(t, h.api.deskPreferencesSet, a.UserID, map[string]any{
+			"update": map[string]any{a.UserID.String(): map[string]any{"readReceiptPolicy": v}},
+		})
+	}
+	if res := set("ask"); res["updated"] == nil {
+		t.Fatalf("readReceiptPolicy update refused: %#v", res)
+	}
+	if got, _ := get()["readReceiptPolicy"].(string); got != "ask" {
+		t.Errorf("readReceiptPolicy after set = %q, want ask", got)
+	}
+	changes := call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state})
+	if upd, _ := changes["updated"].([]any); len(upd) != 1 {
+		t.Errorf("changes since the old state: updated = %v, want exactly the one desk record", changes["updated"])
+	}
+	state2, _ := changes["newState"].(string)
+	set("ask")
+	changes = call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state2})
+	if upd, _ := changes["updated"].([]any); len(upd) != 0 {
+		t.Errorf("a no-op readReceiptPolicy write produced a change: %v", changes["updated"])
+	}
+	res := set("always")
+	if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
+		t.Errorf(`"always" must be refused: %#v`, res)
+	}
+}
+
+// language (#298): null by default, settable to a tag (stored in canonical form),
+// "pseudo" and back to null, one change per real change and none for a repeat, and
+// so synced through DeskPreferences/changes; anything that is not a tag is refused.
+func TestDeskPreferencesLanguage(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+
+	get := func() map[string]any {
+		res := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})
+		list, _ := res["list"].([]any)
+		obj, _ := list[0].(map[string]any)
+		return obj
+	}
+	if v, present := get()["language"]; !present || v != nil {
+		t.Fatalf("language = %v (present %v), want null by default", v, present)
+	}
+	state, _ := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})["state"].(string)
+	set := func(v any) map[string]any {
+		return call(t, h.api.deskPreferencesSet, a.UserID, map[string]any{
+			"update": map[string]any{a.UserID.String(): map[string]any{"language": v}},
+		})
+	}
+	if res := set("pt-br"); res["updated"] == nil {
+		t.Fatalf("language update refused: %#v", res)
+	}
+	if got, _ := get()["language"].(string); got != "pt-BR" {
+		t.Errorf("language after set(pt-br) = %q, want the canonical pt-BR", got)
+	}
+	changes := call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state})
+	if upd, _ := changes["updated"].([]any); len(upd) != 1 {
+		t.Errorf("changes since the old state: updated = %v, want exactly the one desk record", changes["updated"])
+	}
+	state2, _ := changes["newState"].(string)
+	set("pt-BR")
+	changes = call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state2})
+	if upd, _ := changes["updated"].([]any); len(upd) != 0 {
+		t.Errorf("a no-op language write produced a change: %v", changes["updated"])
+	}
+	if res := set("pseudo"); res["updated"] == nil {
+		t.Errorf("the pseudo-locale was refused: %#v", res)
+	}
+	if res := set(nil); res["updated"] == nil {
+		t.Errorf("clearing the language was refused: %#v", res)
+	}
+	if v := get()["language"]; v != nil {
+		t.Errorf("language after clearing = %v, want null", v)
+	}
+	for _, bad := range []any{"english", "pt_BR", "", 7, true, []string{"de"}} {
+		res := set(bad)
+		if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
+			t.Errorf("language %#v must be refused: %#v", bad, res)
+		}
+	}
+}
+
+// shortcuts (#368): defaults on the wire, a round trip, and reaching a second client
+// through DeskPreferences/changes; a refused value changes nothing.
+func TestDeskPreferencesShortcuts(t *testing.T) {
+	h := newAPIHarness(t)
+	a, _ := seedTwo(t, h.super)
+
+	get := func() string {
+		res := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})
+		list, _ := res["list"].([]any)
+		obj, _ := list[0].(map[string]any)
+		b, _ := json.Marshal(obj["shortcuts"])
+		return string(b)
+	}
+	set := func(v any) map[string]any {
+		return call(t, h.api.deskPreferencesSet, a.UserID, map[string]any{
+			"update": map[string]any{a.UserID.String(): map[string]any{"shortcuts": v}},
+		})
+	}
+	if got := get(); got != `{"keys":{},"singleKey":true}` {
+		t.Fatalf("default shortcuts = %s", got)
+	}
+	state, _ := call(t, h.api.deskPreferencesGet, a.UserID, map[string]any{})["state"].(string)
+	want := `{"keys":{"mail.archive":"y","mail.mute":null},"singleKey":false}`
+	set(map[string]any{"singleKey": false, "keys": map[string]any{"mail.archive": "y", "mail.mute": nil}})
+	if got := get(); got != want {
+		t.Errorf("shortcuts = %s, want %s", got, want)
+	}
+	changes := call(t, h.api.deskPreferencesChanges, a.UserID, map[string]any{"sinceState": state})
+	if upd, _ := changes["updated"].([]any); len(upd) != 1 {
+		t.Errorf("changes since the old state: updated = %v, want the one desk record", changes["updated"])
+	}
+	res := set(map[string]any{"singleKey": true, "keys": map[string]any{"mail.archive": "Enter"}})
+	if notUpdated, _ := res["notUpdated"].(map[string]any); notUpdated[a.UserID.String()] == nil {
+		t.Errorf("a key that is not a character must be refused: %#v", res)
+	}
+	if got := get(); got != want {
+		t.Errorf("a refused value changed the setting to %s", got)
 	}
 }

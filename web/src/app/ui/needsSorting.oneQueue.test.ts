@@ -10,10 +10,10 @@ import { describe, expect, it } from "vitest";
 
 import { viewForRoute } from "../../core/routes";
 import { viewKey } from "@mailroom/client-core/sync";
-import { GOTO_VIEWS } from "./goto";
+import { gotoTarget } from "./goto";
 import { t } from "../i18n";
 
-const catalog = import.meta.glob("../i18n.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const catalog = import.meta.glob("../locales/en.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 describe("Needs sorting is the only name of the queue", () => {
   it("the palette, the sidebar and the shortcut all say Needs sorting", () => {
@@ -31,7 +31,9 @@ describe("Needs sorting is the only name of the queue", () => {
 
   it("the sidebar's entry and `g n` open the same list", () => {
     const sidebar = viewForRoute({ page: "inbox", tab: null, sort: true });
-    expect(viewKey(sidebar)).toBe(viewKey(GOTO_VIEWS["n"]!));
+    const target = gotoTarget("n", []);
+    if (target?.kind !== "view") throw new Error("g n is not a view");
+    expect(viewKey(sidebar)).toBe(viewKey(target.view));
     expect(sidebar.kind).toBe("needsCategory");
   });
 });

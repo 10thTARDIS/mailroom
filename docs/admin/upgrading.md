@@ -72,6 +72,7 @@ Until you do, the feature works but older mail does not benefit.
 |---|---|---|
 | v1.102 | `mradmin backfill-recipients [--user <id>]` | Fills the searchable To, Cc, Bcc and list-id columns for older mail. Until then older mail does not match recipient and list searches. |
 | v1.103 | `mradmin placement-backfill-summaries --user-id <id>` | Writes the Activity entries for placement backfills run before they existed. Run once per user who ran one. |
+| v2.3 | `mradmin backfill-from-verified [--user <id>]` | Records for older mail whether its sender was vouched for. Until then contact photos show in the message list only on newer mail. |
 
 Add `--apply` to write. `mradmin` is defined in [admin CLI](admin-cli.md#run-a-command).
 

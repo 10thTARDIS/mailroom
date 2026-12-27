@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -83,8 +84,8 @@ const (
 	// DefaultSearchRoot is where the per-user search indexes live (spec §7). It
 	// is a DISPOSABLE CACHE: never back it up, and losing it costs only a
 	// reindex. It must sit on an at-rest-encrypted volume — the index holds the
-	// plaintext of every message, including mail that arrived encrypted
-	// (spec §7/§11, ADR-006).
+	// plaintext of mail (spec §7/§11, ADR-006; not of mail that arrived
+	// encrypted, ADR-037).
 	DefaultSearchRoot = "/var/lib/mailroom/search"
 	// DefaultIndexInterval is how often the indexer drains the change log when
 	// idle. Seconds, not minutes: spec §15's "new mail visible within seconds"
@@ -525,6 +526,11 @@ const (
 	// private/loopback hosts (#527, #625 §3). See Config.AllowPrivateAccountHosts.
 	EnvAllowPrivateAccountHosts = "MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS"
 
+	// EnvPrivateAddressBookHosts lists the address book servers, by host name,
+	// that may have a private address (ADR-066 section 7). See
+	// Config.PrivateAddressBookHosts.
+	EnvPrivateAddressBookHosts = "MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS"
+
 	// Send. The undo-send hold window is how long a submission sits cancelable
 	// before the durable job fires (spec §5: Undo Send and Send Later are the
 	// same mechanism).
@@ -816,7 +822,7 @@ type Config struct {
 	// both directions: this directory is a CACHE. Do not back it up (it is
 	// rebuildable from Postgres at any time, and a restored-but-stale index is
 	// worse than no index). DO put it on an at-rest-encrypted volume: it holds
-	// the plaintext of every message, including mail that arrived encrypted,
+	// the plaintext of mail (not of mail that arrived encrypted, ADR-037),
 	// and Tantivy has no encryption of its own (spec §7/§11, ADR-006).
 	SearchRoot string
 
@@ -864,6 +870,13 @@ type Config struct {
 	// project should not make impossible, and the refusal message names this
 	// variable so the way out is discoverable from the error.
 	AllowPrivateAccountHosts bool
+
+	// PrivateAddressBookHosts are the only host names an address book server may
+	// have while resolving to a private, loopback or unique-local address. Empty,
+	// the default, allows none. It is a list of names and not a switch like the
+	// one above, because every user of the instance chooses these requests and
+	// they are HTTP. Link-local addresses stay refused for all of them.
+	PrivateAddressBookHosts []string
 
 	// TrustedProxies are the reverse proxies whose X-Forwarded-For is believed
 	// when recording the address a session last connected from
@@ -1087,6 +1100,16 @@ func Load() (*Config, error) {
 		problems = append(problems, err.Error())
 	}
 	cfg.TrustedProxies = trusted
+
+	// A malformed name would never match a server, so it is a startup error too.
+	for _, h := range envFields(EnvPrivateAddressBookHosts) {
+		if !hostNamePattern.MatchString(h) {
+			problems = append(problems, fmt.Sprintf(
+				"%s takes host names only, with no scheme, port, path or wildcard, got %q", EnvPrivateAddressBookHosts, h))
+			continue
+		}
+		cfg.PrivateAddressBookHosts = append(cfg.PrivateAddressBookHosts, h)
+	}
 
 	dbURL, err := resolveSecret(EnvDatabaseURL)
 	if err != nil {
@@ -1689,6 +1712,9 @@ func ValidateAuthservIDs() error {
 	}
 	return nil
 }
+
+// hostNamePattern is a host name or an IPv4 address, Unicode letters included.
+var hostNamePattern = regexp.MustCompile(`^[\p{L}\p{N}]([\p{L}\p{N}\p{M}._-]*[\p{L}\p{N}])?$`)
 
 // ParseTrustedProxies parses MAILROOM_TRUSTED_PROXIES: comma-separated IP
 // addresses or CIDR prefixes, surrounding space ignored, blank entries skipped

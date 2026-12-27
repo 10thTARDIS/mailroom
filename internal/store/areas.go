@@ -55,9 +55,17 @@ type AreaView struct {
 	// AutoArchive=false.
 	AutoArchiveDays *int
 	HiddenFromRail  bool
-	Feeds           []AreaFeed
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// Presentation is how the area is shown: AreaPresentationList or
+	// AreaPresentationBundle (ADR-065). Notify is a bundle's own notification
+	// setting; stored for every area, read only for a bundle (nothing reads it
+	// yet, #332). Members is the bundle's membership, ordered by kind then key;
+	// it is empty unless Presentation is a bundle.
+	Presentation string
+	Notify       bool
+	Members      []AreaMember
+	Feeds        []AreaFeed
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // AreaRow is the input to CreateArea. LabelID nil means "mint a new label
@@ -75,6 +83,10 @@ type AreaRow struct {
 	HiddenFromRail  bool
 	LabelID         *ulid.ULID
 	Feeds           []AreaFeed
+	// Presentation "" means AreaPresentationList. Members need a bundle.
+	Presentation string
+	Notify       bool
+	Members      []AreaMember
 }
 
 // AreaPatch is a partial update for UpdateArea. A nil pointer means "leave
@@ -97,6 +109,12 @@ type AreaPatch struct {
 	HiddenFromRail     *bool
 	SetFeeds           bool
 	Feeds              []AreaFeed
+	// Presentation and Notify are nil to leave unchanged. SetMembers replaces
+	// the WHOLE member set, as SetFeeds does for feeds; a no-op writes nothing.
+	Presentation *string
+	Notify       *bool
+	SetMembers   bool
+	Members      []AreaMember
 }
 
 // ErrFeedTaken is returned when a feed (a tab or a label) already belongs to
@@ -221,7 +239,15 @@ const areaListSQL = `
 	SELECT a.id, a.name, a.position, a.label_id, a.auto_archive, a.auto_archive_days,
 	       a.hidden_from_rail, a.created_at, a.updated_at,
 	       COALESCE(array_agg(f.tab::text) FILTER (WHERE f.tab IS NOT NULL), '{}') AS tabs,
-	       COALESCE(array_agg(f.label_id::text) FILTER (WHERE f.label_id IS NOT NULL), '{}') AS label_ids
+	       COALESCE(array_agg(f.label_id::text) FILTER (WHERE f.label_id IS NOT NULL), '{}') AS label_ids,
+	       a.presentation, a.notify,
+	       -- Members are two parallel arrays from a subquery, not a second join: a
+	       -- join against area_feeds AND area_members would multiply the rows and
+	       -- duplicate every feed.
+	       COALESCE((SELECT array_agg(m.key_kind ORDER BY m.key_kind, m.key)
+	                   FROM app.area_members m WHERE m.user_id = a.user_id AND m.area_id = a.id), '{}') AS member_kinds,
+	       COALESCE((SELECT array_agg(m.key ORDER BY m.key_kind, m.key)
+	                   FROM app.area_members m WHERE m.user_id = a.user_id AND m.area_id = a.id), '{}') AS member_keys
 	  FROM app.areas a
 	  LEFT JOIN app.area_feeds f ON f.user_id = a.user_id AND f.area_id = a.id`
 
@@ -237,10 +263,17 @@ func scanAreas(rows interface {
 			v                  AreaView
 			id, labelID        string
 			tabsRaw, labelsRaw []string
+			kindsRaw, keysRaw  []string
 		)
 		if err := rows.Scan(&id, &v.Name, &v.Position, &labelID, &v.AutoArchive, &v.AutoArchiveDays,
-			&v.HiddenFromRail, &v.CreatedAt, &v.UpdatedAt, &tabsRaw, &labelsRaw); err != nil {
+			&v.HiddenFromRail, &v.CreatedAt, &v.UpdatedAt, &tabsRaw, &labelsRaw,
+			&v.Presentation, &v.Notify, &kindsRaw, &keysRaw); err != nil {
 			return nil, fmt.Errorf("store: scan area: %w", err)
+		}
+		for i, k := range kindsRaw {
+			if i < len(keysRaw) {
+				v.Members = append(v.Members, AreaMember{Kind: AreaMemberKind(k), Key: keysRaw[i]})
+			}
 		}
 		parsed, err := ulid.Parse(id)
 		if err != nil {
@@ -292,6 +325,19 @@ func (tx *UserTx) CreateArea(ctx context.Context, row AreaRow) (ulid.ULID, error
 			return ulid.ULID{}, err
 		}
 	}
+	if row.Presentation == "" {
+		row.Presentation = AreaPresentationList
+	}
+	if err := validateAreaPresentation(row.Presentation); err != nil {
+		return ulid.ULID{}, err
+	}
+	members, err := normalizeAreaMembers(row.Members)
+	if err != nil {
+		return ulid.ULID{}, err
+	}
+	if len(members) > 0 && row.Presentation != AreaPresentationBundle {
+		return ulid.ULID{}, ErrAreaMembersNeedBundle
+	}
 
 	areaID := NewULID()
 	var autoArchiveDaysArg any
@@ -337,10 +383,11 @@ func (tx *UserTx) CreateArea(ctx context.Context, row AreaRow) (ulid.ULID, error
 	}
 
 	if _, err := sp.Exec(ctx, `
-		INSERT INTO app.areas (id, user_id, name, position, label_id, auto_archive, auto_archive_days, hidden_from_rail)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		INSERT INTO app.areas (id, user_id, name, position, label_id, auto_archive, auto_archive_days, hidden_from_rail,
+		                       presentation, notify)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 		areaID.String(), tx.userID.String(), row.Name, row.Position, labelID.String(),
-		autoArchive, autoArchiveDaysArg, row.HiddenFromRail); err != nil {
+		autoArchive, autoArchiveDaysArg, row.HiddenFromRail, row.Presentation, row.Notify); err != nil {
 		_ = sp.Rollback(ctx) // ROLLBACK TO SAVEPOINT — the outer tx stays usable
 		// #442 increment 3: the constraint NAME tells the two collisions apart,
 		// where the old isUniqueViolation(err) check could only say "one of them
@@ -368,6 +415,10 @@ func (tx *UserTx) CreateArea(ctx context.Context, row AreaRow) (ulid.ULID, error
 			_ = sp.Rollback(ctx) // ROLLBACK TO SAVEPOINT — undoes the area row too
 			return ulid.ULID{}, err
 		}
+	}
+	if _, err := tx.replaceAreaMembers(ctx, sp, areaID, members); err != nil {
+		_ = sp.Rollback(ctx) // ROLLBACK TO SAVEPOINT — undoes the area row and its feeds too
+		return ulid.ULID{}, err
 	}
 	if err := sp.Commit(ctx); err != nil { // RELEASE SAVEPOINT
 		return ulid.ULID{}, fmt.Errorf("store: create area (release): %w", err)
@@ -480,6 +531,18 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 			}
 		}
 	}
+	if patch.Presentation != nil {
+		if err := validateAreaPresentation(*patch.Presentation); err != nil {
+			return false, err
+		}
+	}
+	var members []AreaMember
+	if patch.SetMembers {
+		members, err = normalizeAreaMembers(patch.Members)
+		if err != nil {
+			return false, err
+		}
+	}
 
 	var (
 		name            string
@@ -488,13 +551,16 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 		autoArchive     bool
 		autoArchiveDays *int
 		hidden          bool
+		presentation    string
+		notify          bool
 	)
 	err = tx.tx.QueryRow(ctx, `
-		SELECT name, position, label_id, auto_archive, auto_archive_days, hidden_from_rail
+		SELECT name, position, label_id, auto_archive, auto_archive_days, hidden_from_rail, presentation, notify
 		  FROM app.areas
 		 WHERE user_id = $1 AND id = $2
 		 FOR UPDATE`,
-		tx.userID.String(), id.String()).Scan(&name, &position, &labelID, &autoArchive, &autoArchiveDays, &hidden)
+		tx.userID.String(), id.String()).Scan(&name, &position, &labelID, &autoArchive, &autoArchiveDays, &hidden,
+		&presentation, &notify)
 	if err != nil {
 		if isNoRows(err) {
 			return false, nil
@@ -528,6 +594,33 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 	if nAutoArchiveDays != nil {
 		autoArchiveDaysArg = *nAutoArchiveDays
 	}
+	nPresentation, nNotify := presentation, notify
+	if patch.Presentation != nil {
+		nPresentation = *patch.Presentation
+	}
+	if patch.Notify != nil {
+		nNotify = *patch.Notify
+	}
+	// Members need a bundle, before AND after this patch: a member set on a list
+	// area is refused, and so is turning a bundle that still holds members into a
+	// list (the same patch may empty the set first).
+	if nPresentation != AreaPresentationBundle {
+		if patch.SetMembers {
+			if len(members) > 0 {
+				return true, ErrAreaMembersNeedBundle
+			}
+		} else if patch.Presentation != nil && presentation == AreaPresentationBundle {
+			var held int
+			if err := tx.tx.QueryRow(ctx,
+				`SELECT count(*) FROM app.area_members WHERE user_id = $1 AND area_id = $2`,
+				tx.userID.String(), id.String()).Scan(&held); err != nil {
+				return false, fmt.Errorf("store: update area (count members): %w", err)
+			}
+			if held > 0 {
+				return true, ErrAreaBundleHasMembers
+			}
+		}
+	}
 
 	// ONE outer SAVEPOINT for the whole mutation — the scalar UPDATE and (if
 	// requested) the feed replacement both run against it, so either can be
@@ -541,12 +634,13 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 	err = sp.QueryRow(ctx, `
 		UPDATE app.areas
 		   SET name = $3, position = $4, auto_archive = $5, auto_archive_days = $6,
-		       hidden_from_rail = $7, updated_at = now()
+		       hidden_from_rail = $7, presentation = $8, notify = $9, updated_at = now()
 		 WHERE user_id = $1 AND id = $2
-		   AND (name, position, auto_archive, auto_archive_days, hidden_from_rail)
-		       IS DISTINCT FROM ($3, $4, $5, $6, $7)
+		   AND (name, position, auto_archive, auto_archive_days, hidden_from_rail, presentation, notify)
+		       IS DISTINCT FROM ($3, $4, $5, $6, $7, $8, $9)
 		RETURNING id`,
-		tx.userID.String(), id.String(), nName, nPosition, nAutoArchive, autoArchiveDaysArg, nHidden).Scan(&touched)
+		tx.userID.String(), id.String(), nName, nPosition, nAutoArchive, autoArchiveDaysArg, nHidden,
+		nPresentation, nNotify).Scan(&touched)
 	scalarChanged := true
 	if err != nil {
 		if isNoRows(err) {
@@ -574,11 +668,21 @@ func (tx *UserTx) UpdateArea(ctx context.Context, id ulid.ULID, patch AreaPatch)
 		}
 	}
 
+	membersChanged := false
+	if patch.SetMembers {
+		membersChanged, err = tx.replaceAreaMembers(ctx, sp, id, members)
+		if err != nil {
+			_ = sp.Rollback(ctx) // ROLLBACK TO SAVEPOINT — undoes the scalar and feed changes too
+			return true, err
+		}
+	}
+
 	if err := sp.Commit(ctx); err != nil { // RELEASE SAVEPOINT
 		return false, fmt.Errorf("store: update area (release): %w", err)
 	}
 
-	if scalarChanged || feedsChanged {
+	// ONE Area change row however many of the three parts changed.
+	if scalarChanged || feedsChanged || membersChanged {
 		if _, err := tx.AppendChange(ctx, ObjectArea, id, OpUpdated); err != nil {
 			return false, err
 		}

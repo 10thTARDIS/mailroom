@@ -27,7 +27,7 @@ type activityIDs struct {
 }
 
 // activityKindsAll is every kind the list can return.
-var activityKindsAll = []string{"ai_tool", "ai_key", "decryption", "purge", "sign_in", "sign_out", "placement", "rule_apply", "learned_sender"}
+var activityKindsAll = []string{"ai_tool", "ai_key", "decryption", "purge", "sign_in", "sign_out", "placement", "rule_apply", "learned_sender", "unsubscribe"}
 
 // seedActivityRows writes one record for every Activity source, each carrying a
 // value no other user's rows share, so a leak is visible in the JSON by name.
@@ -64,6 +64,8 @@ func seedActivityRows(t *testing.T, super *pgxpool.Pool, u apiFixture, tag strin
 		evt, u.UserID.String(), "sender-"+tag+"@example.net")
 	exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id, detail) VALUES ($1,'user',$2,$3,$4,'{"scope":"address"}')`,
 		u.UserID.String(), store.LearnedSenderForget, store.LearnedSenderObjectType, evt)
+	exec(`INSERT INTO app.unsubscribe_requests (id, user_id, message_id, sender, host) VALUES ($1,$2,$3,$4,'u.example.net')`,
+		store.NewULID().String(), u.UserID.String(), u.MessageID.String(), "unsub-"+tag+"@example.net")
 	exec(`INSERT INTO app.rules (id, user_id, name, conditions, actions) VALUES ($1,$2,$3,'{}','[]')`,
 		ids.rule, u.UserID.String(), "rule-"+tag)
 	exec(`INSERT INTO app.pgp_decrypt_audit (id, user_id, message_id, purpose, outcome, key_fingerprint) VALUES ($1,$2,$3,'body','decrypted','AABBCCDD11')`,
@@ -99,7 +101,8 @@ func probeActivityList(t *testing.T, h *rlsHarness, a, b rlsUser) {
 	for what, leak := range map[string]string{
 		"key id": bi.keyID, "key name": bi.keyName, "purged message": bi.purged, "placement batch": bi.batch,
 		"rule": bi.rule, "session user agent": "secret-" + strings.TrimPrefix(bi.keyName, "tool-"),
-		"B's message id": b.MessageID.String(),
+		"B's message id":      b.MessageID.String(),
+		"unsubscribed sender": "unsub-" + strings.TrimPrefix(bi.keyName, "tool-"),
 	} {
 		if strings.Contains(string(blob), leak) {
 			t.Errorf("A's activity carries B's %s (%q): %s", what, leak, blob)
@@ -115,13 +118,14 @@ func probeActivityList(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		t.Errorf("A's own key name is missing from A's list: %s", blob)
 	}
 	// Each source asked for alone, too: a branch that lost its predicate is named.
-	for _, src := range []string{"ai_tool", "decryption", "purge", "session", "bulk"} {
+	for _, src := range []string{"ai_tool", "decryption", "purge", "session", "bulk", "unsubscribe"} {
 		r, mErr := invokeAs(t, h, "Activity/list", a.UserID, map[string]any{"sources": []string{src}})
 		if mErr != nil {
 			t.Fatalf("Activity/list %s: %+v", src, mErr)
 		}
 		blob, _ := json.Marshal(r)
-		for _, leak := range []string{bi.keyID, bi.keyName, bi.purged, bi.batch, bi.rule, b.MessageID.String()} {
+		for _, leak := range []string{bi.keyID, bi.keyName, bi.purged, bi.batch, bi.rule, b.MessageID.String(),
+			"unsub-" + strings.TrimPrefix(bi.keyName, "tool-")} {
 			if strings.Contains(string(blob), leak) {
 				t.Errorf("source %s: A's list carries B's %q", src, leak)
 			}

@@ -75,6 +75,14 @@ type FolderNames struct {
 	Sent, Drafts, Trash, Junk, Archive []string
 }
 
+// LearnFolderNames are the folder names a provider's own documentation uses for
+// its junk learning folders (#414), lower-case; compared without regard to case
+// against the account's existing folders. They only PRE-FILL the choice in
+// Settings: nothing is created and nothing is chosen for the user.
+type LearnFolderNames struct {
+	AsJunk, AsNotJunk []string
+}
+
 // Preset is everything Mailroom knows about one provider profile.
 type Preset struct {
 	Profile     string
@@ -100,7 +108,8 @@ type Preset struct {
 	SendRatePerMinute int
 
 	Folders       FolderNames
-	NonMail       []string // top-level folders that hold no mail (lower-case)
+	LearnFolders  LearnFolderNames // the provider's junk learning folders, if it has them
+	NonMail       []string         // top-level folders that hold no mail (lower-case)
 	SendAs        SendAsModel
 	Keywords      KeywordStance
 	NoManageSieve string // non-empty: the provider has no ManageSieve; this is why
@@ -204,6 +213,15 @@ var presets = map[string]Preset{
 		// Send-as: Fastmail sends only from addresses set up under the
 		// account's identities / aliases.
 		SendAs: SendAsProviderPermission,
+		// Learning folders (#414, docs/provider-junk-feedback.md): Fastmail
+		// trains its personal filter from a folder the user sets to "learn as
+		// spam" and one set to "learn as not spam". The folder names are the
+		// user's own; these are the names its help uses, so a folder called
+		// that is offered as the starting choice.
+		LearnFolders: LearnFolderNames{
+			AsJunk:    []string{"learn as spam"},
+			AsNotJunk: []string{"learn as not spam"},
+		},
 	},
 	ProfileMigadu: {
 		Profile:     ProfileMigadu,

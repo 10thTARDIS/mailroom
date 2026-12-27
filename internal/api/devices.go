@@ -84,6 +84,14 @@ type deviceObject struct {
 	ClientHost string `json:"clientHost,omitempty"`
 	DeviceName string `json:"deviceName,omitempty"`
 	Platform   string `json:"platform,omitempty"`
+	// The facts Description is built from, so a client can compose it in the
+	// reader's language (revision 2). Browser and System are always present: null
+	// for an app and for a user agent that names no known browser. DeviceUnnamed
+	// marks an app that gave no device name; DeviceName then holds the English
+	// words older clients show.
+	Browser       *string `json:"browser"`
+	System        *string `json:"system"`
+	DeviceUnnamed bool    `json:"deviceUnnamed,omitempty"`
 }
 
 // deviceObjectOf renders one live session row.
@@ -98,11 +106,17 @@ func deviceObjectOf(r store.SessionRow, current ulid.ULID) deviceObject {
 	}
 	if r.Kind == store.SessionKindApp {
 		o.Kind, o.Expired = "app", r.Expired
-		o.Description = r.ClientName + " on " + r.DeviceName
-		o.ClientName, o.ClientHost, o.DeviceName, o.Platform = r.ClientName, r.ClientHost, r.DeviceName, r.Platform
+		o.DeviceName, o.DeviceUnnamed = r.DeviceName, store.GivenDeviceName(r.DeviceName) == ""
+		if o.DeviceUnnamed {
+			o.DeviceName = store.LegacyUnnamedDevice
+		}
+		o.Description = r.ClientName + " on " + o.DeviceName
+		o.ClientName, o.ClientHost, o.Platform = r.ClientName, r.ClientHost, r.Platform
 		return o
 	}
 	o.Description = describeUserAgent(r.UserAgent)
+	browser, system := browserAndSystem(r.UserAgent)
+	o.Browser, o.System = strOrNull(browser), strOrNull(system)
 	return o
 }
 
@@ -397,14 +411,24 @@ const unknownBrowser = "Unknown browser"
 // recognizing your own devices, not a fingerprint, and it never echoes the raw
 // string back (which is attacker-controlled text and can be long).
 func describeUserAgent(ua string) string {
-	browser := firstMatch(uaBrowsers, ua)
-	if browser == "" {
+	browser, system := browserAndSystem(ua)
+	switch {
+	case browser == "":
 		return unknownBrowser
+	case system == "":
+		return browser
 	}
-	if system := firstMatch(uaSystems, ua); system != "" {
-		return browser + " on " + system
+	return browser + " on " + system
+}
+
+// browserAndSystem is describeUserAgent's two facts, each a product name from the
+// tables above or "". A system is named only beside a known browser, so the facts
+// and the description never disagree.
+func browserAndSystem(ua string) (browser, system string) {
+	if browser = firstMatch(uaBrowsers, ua); browser != "" {
+		system = firstMatch(uaSystems, ua)
 	}
-	return browser
+	return browser, system
 }
 
 func firstMatch(rules []uaRule, s string) string {

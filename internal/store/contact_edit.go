@@ -52,6 +52,12 @@ type ContactMarkersPatch struct {
 	UserName    *string
 	// Notes, when non-nil, replaces the notes ("" clears them).
 	Notes *string
+	// Details, when non-nil, replaces the contact's whole list of details, in
+	// this order (contact_details.go).
+	Details *[]ContactDetail
+
+	// notToCard is a card that gets no edit from this (ApplyEditAgain).
+	notToCard string
 }
 
 // isBidiControl reports the explicit directional formatting characters
@@ -149,6 +155,51 @@ type contactEditable struct {
 	notes        string
 }
 
+// cleanedMarkers is a patch's text and details as they will be stored.
+type cleanedMarkers struct {
+	userName *string // nil clears it
+	notes    *string // nil leaves it
+	details  []ContactDetail
+}
+
+// cleanMarkersPatch validates patch and cleans what the user typed.
+func cleanMarkersPatch(patch ContactMarkersPatch) (cleanedMarkers, error) {
+	var out cleanedMarkers
+	if patch.BlockDestination != nil {
+		d := *patch.BlockDestination
+		if d != BlockToJunk && d != BlockToTrash {
+			return out, ErrBlockDestinationInvalid
+		}
+	}
+	if patch.VIP != nil && *patch.VIP && patch.Saved != nil && !*patch.Saved {
+		return out, ErrContactSaveConflict
+	}
+	if patch.UserNameSet && patch.UserName != nil {
+		clean, err := CleanContactUserName(*patch.UserName)
+		if err != nil {
+			return out, err
+		}
+		if clean != "" {
+			out.userName = &clean
+		}
+	}
+	if patch.Notes != nil {
+		clean, err := CleanContactNotes(*patch.Notes)
+		if err != nil {
+			return out, err
+		}
+		out.notes = &clean
+	}
+	if patch.Details != nil {
+		details, err := cleanContactDetails(*patch.Details)
+		if err != nil {
+			return out, err
+		}
+		out.details = details
+	}
+	return out, nil
+}
+
 // SetContactMarkers applies patch to contact id and appends exactly one
 // Contact `updated` change_log row when anything actually changed (none for a
 // no-op), in the same savepoint as the write — so a caller that recovers from
@@ -159,32 +210,9 @@ type contactEditable struct {
 // goes, say) keeps the original stamp. isVip:true also SAVES the contact
 // (#816); blocking does not. A merged-away contact (a tombstone) is not found.
 func (tx *UserTx) SetContactMarkers(ctx context.Context, id ulid.ULID, patch ContactMarkersPatch) (changed bool, err error) {
-	if patch.BlockDestination != nil {
-		d := *patch.BlockDestination
-		if d != BlockToJunk && d != BlockToTrash {
-			return false, ErrBlockDestinationInvalid
-		}
-	}
-	if patch.VIP != nil && *patch.VIP && patch.Saved != nil && !*patch.Saved {
-		return false, ErrContactSaveConflict
-	}
-	var userName *string
-	if patch.UserNameSet && patch.UserName != nil {
-		clean, cerr := CleanContactUserName(*patch.UserName)
-		if cerr != nil {
-			return false, cerr
-		}
-		if clean != "" {
-			userName = &clean
-		}
-	}
-	var notes *string
-	if patch.Notes != nil {
-		clean, cerr := CleanContactNotes(*patch.Notes)
-		if cerr != nil {
-			return false, cerr
-		}
-		notes = &clean
+	clean, err := cleanMarkersPatch(patch)
+	if err != nil {
+		return false, err
 	}
 
 	err = tx.inSavepoint(ctx, func() error {
@@ -214,10 +242,10 @@ func (tx *UserTx) SetContactMarkers(ctx context.Context, id ulid.ULID, patch Con
 			next.dest = *patch.BlockDestination
 		}
 		if patch.UserNameSet {
-			next.userName = userName
+			next.userName = clean.userName
 		}
-		if notes != nil {
-			next.notes = *notes
+		if clean.notes != nil {
+			next.notes = *clean.notes
 		}
 		saveNow := (patch.Saved != nil && *patch.Saved) || (patch.VIP != nil && *patch.VIP)
 		unsave := patch.Saved != nil && !*patch.Saved
@@ -225,8 +253,29 @@ func (tx *UserTx) SetContactMarkers(ctx context.Context, id ulid.ULID, patch Con
 		visible := next.vip != cur.vip || next.blocked != cur.blocked || next.dest != cur.dest ||
 			!sameStringPtr(next.userName, cur.userName) || next.notes != cur.notes ||
 			(saveNow && cur.savedAt == nil) || (unsave && cur.savedAt != nil)
+		var before, after []ContactDetail
+		if patch.Details != nil {
+			wrote, was, e := tx.replaceContactDetails(ctx, id, clean.details)
+			if e != nil {
+				return e
+			}
+			if visible = visible || wrote; wrote {
+				before, after = was, clean.details
+			}
+		}
 		if !visible {
 			return nil // a true no-op: nothing changed, so no change row
+		}
+		// A name taken away is Mailroom's own business: the card keeps its name.
+		var name *NameEdit
+		if next.userName != nil && !sameStringPtr(next.userName, cur.userName) {
+			name = &NameEdit{Now: *next.userName}
+			if cur.userName != nil {
+				name.Was = *cur.userName
+			}
+		}
+		if e := tx.queueCardEdits(ctx, id, name, before, after, patch.notToCard); e != nil {
+			return e
 		}
 		if _, e := tx.tx.Exec(ctx, `
 			UPDATE app.contacts c

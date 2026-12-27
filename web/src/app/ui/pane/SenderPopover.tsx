@@ -83,6 +83,9 @@ import { areaProvenanceKey, messageLabels } from "./labels";
 import { lineSideSentence } from "./lineSide";
 import { placePopover } from "./popover";
 import type { PopoverPlacement } from "./popover";
+import { formatNumber } from "../../format";
+import { Photo } from "../contacts/Photo";
+import { senderWarningsList } from "@mailroom/client-core/mail";
 
 /** How long the pointer has to rest on the name before the popover opens.
  * Long enough that crossing the name on the way somewhere else does not open
@@ -572,6 +575,8 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
               accessible path — the ✕ beside it and Escape are. */}
           {sheet ? <span className="sender-popover-grip" aria-hidden="true" /> : null}
           <div className="sender-popover-head">
+            {/* Not when the message may not be from them (#343). */}
+            {contact?.photo && !notice && senderWarningsList(email.senderWarnings).length === 0 ? <Photo blobId={contact.photo.blobId} size="card" /> : null}
             {saved?.isSaved && contactRoute ? (
               <a className="sender-popover-name sender-popover-contact" href={formatRoute(contactRoute)} onClick={openContact}>
                 {sender}
@@ -901,8 +906,8 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
                     {senderMove.total > senderMove.ids.length
                       ? t("areaMove.sender.confirm.capped", {
                           address: from.address,
-                          total: senderMove.total.toLocaleString("en-US"),
-                          n: senderMove.ids.length.toLocaleString("en-US"),
+                          total: formatNumber(senderMove.total),
+                          n: formatNumber(senderMove.ids.length),
                           area: senderAreaName(senderMove.areaId),
                         })
                       : senderMove.ids.length === 1
@@ -912,7 +917,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
                           })
                         : t("areaMove.sender.confirm.other", {
                             address: from.address,
-                            n: senderMove.ids.length.toLocaleString("en-US"),
+                            n: formatNumber(senderMove.ids.length),
                             area: senderAreaName(senderMove.areaId),
                           })}
                   </p>
@@ -954,7 +959,7 @@ export function SenderPopover({ email }: { email: EffectiveEmail }): JSX.Element
                       onClick={() => moveTheRest(senderMove)}
                     >
                       {t("areaMove.sender.rest", {
-                        n: (senderMove.outcome.total - senderMove.outcome.looked).toLocaleString("en-US"),
+                        n: formatNumber(senderMove.outcome.total - senderMove.outcome.looked),
                       })}
                     </button>
                   </div>
