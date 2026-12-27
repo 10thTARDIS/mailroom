@@ -120,31 +120,31 @@ var capabilityStability = map[string]string{
 // listed in the extensions reference. A capability not named here is at 1.
 var capabilityRevision = map[string]int{
 	// 2: DeskPreferences.archiveMarksRead (2.1.0).
-	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.2.0).
-	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.2.0).
-	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.2.0).
-	// 6: DeskPreferences.language, the synced language (2.2.0).
-	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.2.0).
+	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.3.0).
+	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.3.0).
+	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.3.0).
+	// 6: DeskPreferences.language, the synced language (2.3.0).
+	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.3.0).
 	capDesk: 8,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
 	// from the stored message (an Email create option and an Email property).
 	capCompose: 3,
-	// 2: Email.smime, the S/MIME form of a message (2.2.0).
+	// 2: Email.smime, the S/MIME form of a message (2.3.0).
 	capPGP: 2,
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
-	// and learnFolderSuggestions, junk feedback through learning folders (2.2.0).
+	// and learnFolderSuggestions, junk feedback through learning folders (2.3.0).
 	// 3: searchByMeaning in Account/getHealth (2.4.0).
 	capAccounts: 3,
 	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
 	capSearch: 2,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
-	// description (2.2.0).
+	// description (2.3.0).
 	capDevices: 2,
 	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
-	// the facts behind device and keyName (2.2.0).
-	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.2.0).
+	// the facts behind device and keyName (2.3.0).
+	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.3.0).
 	// 4: the address_book source (2.3.0).
 	// 5: the ai_help source and kind, and ActivityEntry.tokens (2.4.0).
 	capActivity: 5,
@@ -153,7 +153,7 @@ var capabilityRevision = map[string]int{
 	capContacts: 2,
 	// 2: Email.fromVerified (2.3.0).
 	capSenderAuth: 2,
-	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.2.0).
+	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.3.0).
 	capUnsubscribe: 2,
 }
 

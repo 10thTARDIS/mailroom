@@ -746,7 +746,7 @@ type DeviceNames struct {
 }
 
 // LegacyUnnamedDevice is what a device whose app gave no name was stored as
-// before 2.2.0. Nothing is stored now (an empty name), so the reader's own
+// before 2.3.0. Nothing is stored now (an empty name), so the reader's own
 // language can say it; older rows still hold these words.
 const LegacyUnnamedDevice = "Unnamed device"
 

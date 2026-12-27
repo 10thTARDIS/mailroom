@@ -143,7 +143,11 @@ func (tx *UserTx) FollowUpMessages(ctx context.Context, q FollowUpQuery) (Follow
 		}
 	}
 	related, err := tx.queryNudgeMessages(ctx, func(bind func(any) string) string {
-		return `(m.thread_id = ANY(` + bind(threads) + `::text[]) OR m.in_reply_to = ANY(` + bind(msgIDs) + `::text[]))
+		// Both lists are long and this reads every message. PostgreSQL hashes the
+		// list of an = ANY only when it plans for these very values. Once it reuses
+		// a plan, it compares each message with each entry, one by one (#583). A
+		// subquery is hashed either way.
+		return `(m.thread_id IN (SELECT unnest(` + bind(threads) + `::text[])) OR m.in_reply_to IN (SELECT unnest(` + bind(msgIDs) + `::text[])))
 		ORDER BY m.received_at LIMIT ` + bind(FollowUpMaxRelated+1)
 	})
 	if err != nil {
