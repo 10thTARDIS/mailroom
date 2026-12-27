@@ -17,5 +17,10 @@ somewhere else; the AGPL is what keeps a hosted fork from quietly becoming that.
 - **If you self-host it for yourself, your family or your team**, the license
   asks nothing of you. That is the case this project is built for.
 
+`packages/client-core`, which the phone apps are built on, carries an
+[additional permission](../packages/client-core/LICENSE-APP-STORES), because the
+App Store's terms do not fit the AGPL. The server and the web app are not
+covered by it.
+
 Contributions are accepted under the same license; see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
