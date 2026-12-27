@@ -41,7 +41,7 @@ import { useApp, useMailState } from "../../../state";
 import { AreaMenu } from "../../AreaMenu";
 import { SenderBulkPanel, useSenderBulk } from "../../SenderBulk";
 import { UnsubscribePanel } from "../../UnsubscribePanel";
-import { looksLikeAddress } from "../../compose/chips";
+import { looksLikeAddress } from "@mailroom/client-core/mail";
 import { formatDate, formatNumber } from "../../../format";
 
 /** The windows offered, in days; null is all time. */

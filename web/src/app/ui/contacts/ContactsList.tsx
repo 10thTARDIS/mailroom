@@ -24,7 +24,7 @@ import type { AddressBook, Contact, Id } from "@mailroom/client-core/jmap";
 import { contactsListOf, formatRoute } from "../../../core/routes";
 import type { ContactsRoute } from "../../../core/routes";
 import { groupName, keyDateLong } from "@mailroom/client-core/mail";
-import { looksLikeAddress } from "../compose/chips";
+import { looksLikeAddress } from "@mailroom/client-core/mail";
 import { loadPosition, navigate, savePosition } from "../../routing";
 import { t, tCount } from "../../i18n";
 import type { MessageKey } from "../../i18n";

@@ -8,8 +8,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { autosaveDecision, draftDirty, draftEmpty } from "./autosave";
-import type { AutosaveState, DraftSnapshot } from "./autosave";
+import { autosaveDecision, draftDirty, draftEmpty } from "./draftAutosave";
+import type { AutosaveState, DraftSnapshot } from "./draftAutosave";
 
 function snap(over: Partial<DraftSnapshot> = {}): DraftSnapshot {
   return {

@@ -13,11 +13,11 @@
 //   2. THE FROM IS A SENTENCE. A <select> of every identity plus an editable
 //      address box plus a hint became `house@example.com · because you are
 //      replying to mail sent there`, with **Change** for the rest
-//      (./compose/from.ts + FromLine.tsx).
+//      (client-core sendingAddress.ts + FromLine.tsx).
 //   3. RECIPIENTS ARE CHIPS THAT CARRY THE KEY FACT. `⚿ key held` / `no key` /
 //      nothing, per recipient — which is unsayable about a substring of a
 //      comma-separated string, and is the reason the field is chips at all
-//      (./compose/chips.ts + RecipientChips.tsx).
+//      (client-core chips.ts + RecipientChips.tsx).
 //   4. THE SEND LINE. One sentence saying what will happen cryptographically, and
 //      never a silent downgrade (./compose/sendLine.ts + SendLine.tsx).
 //
@@ -32,7 +32,7 @@
 // AUTOSAVE, AND THE SERVER FACT UNDER IT. A JMAP Email is immutable apart from
 // keywords and mailboxIds, so a draft is EDITED by creating the new version and
 // destroying the old one IN THE SAME `Email/set` (internal/api/draft.go →
-// store.RetireDraft). `MailActions.saveDraft` is that call; ./compose/autosave.ts
+// store.RetireDraft). `MailActions.saveDraft` is that call; ./client-core draftAutosave.ts
 // is the decision of when to make it. A failed save is reported in the FOOTER,
 // not as a toast: it is a fact about this panel, and a toast every fifteen seconds
 // behind a refusing server would be a machine gun.
@@ -70,7 +70,7 @@ import type {
   Identity,
 } from "@mailroom/client-core/jmap";
 import { CAP_PGP } from "@mailroom/client-core/jmap";
-import { isInJunk } from "@mailroom/client-core/mail";
+import { isEncryptedOriginal, isInJunk, prefixedSubject, threadingOf } from "@mailroom/client-core/mail";
 import { formatWake } from "@mailroom/client-core/mail";
 import { markdownToHtml } from "@mailroom/client-core/mail";
 import { automaticSignatureBody } from "@mailroom/client-core/mail";
@@ -85,7 +85,7 @@ import { RichEditor } from "./editor/LazyRichEditor";
 import { MAX_PREVIEW_BYTES, createPreviewStore, isPreviewableType } from "./editor/previewStore";
 import { blobToDataUrl } from "./inlineImages";
 import { htmlToText } from "./editor/plainText";
-import { splitDraftHtml } from "./compose/originalMarker";
+import { splitDraftHtml } from "@mailroom/client-core/mail";
 import { isWithheld, scanStateFor, withheldReasonKey } from "./attachmentScanPolicy";
 import { focusMessageListSoon, trapTab } from "./focusTrap";
 import { t, type MessageKey } from "../i18n";
@@ -101,8 +101,8 @@ import type { RecipientKeyInfo } from "@mailroom/client-core/jmap";
 import { heldKeyForAddress, refreshOutcome } from "@mailroom/client-core/mail";
 import type { ComposeRefreshResult } from "@mailroom/client-core/mail";
 import { keyOutcome } from "@mailroom/client-core/mail";
-import { addChips, chipKeyFact, chipKeyFactFromLookup, chipLabel } from "./compose/chips";
-import type { Chip, ChipKeyFact } from "./compose/chips";
+import { addChips, chipKeyFact, chipKeyFactFromLookup, chipLabel } from "@mailroom/client-core/mail";
+import type { Chip, ChipKeyFact } from "@mailroom/client-core/mail";
 import { gmailSendAsWarning } from "./compose/sendAs";
 import { useAccounts } from "./useAccounts";
 import {
@@ -111,10 +111,10 @@ import {
   primaryIdentity,
   resumedIdentity,
   wildcardDomain,
-} from "./compose/from";
+} from "@mailroom/client-core/mail";
 import { aliasDisclosure } from "./compose/aliasDisclosure";
-import { autosaveDecision, draftDirty, draftEmpty } from "./compose/autosave";
-import type { DraftSnapshot } from "./compose/autosave";
+import { autosaveDecision, draftDirty, draftEmpty } from "@mailroom/client-core/mail";
+import type { DraftSnapshot } from "@mailroom/client-core/mail";
 import { trapsFocus } from "./compose/placement";
 import type { ComposePlacement } from "./compose/placement";
 import { initialReplyFields } from "./compose/replySeed";
@@ -143,7 +143,7 @@ import { formatDateTime } from "../format";
  * resumes a draft the server holds, which is how the Drafts list opens a row.
  *
  * `replyAll` is #646's addition: the same parent as `reply`, addressed
- * differently — see ./compose/recipients.ts for the decision of who that is.
+ * differently — see client-core recipients.ts for the decision of who that is.
  */
 export type ComposeIntent =
   | { kind: "new" }
@@ -305,14 +305,6 @@ function signatureBlockStrings(
   return { text: sig.text || htmlToText(sig.html), html: sig.html || textToHtml(sig.text) };
 }
 
-/** Whether a reply's or forward's original is an encrypted message, in any state.
- * ADR-037: its plaintext is never persisted, so its quote stays the escaped
- * plain-text one built here (ADR-051 section 8 item 8). */
-function isEncryptedOriginal(parent: EffectiveEmail | null): boolean {
-  if (!parent) return false;
-  return parent.encrypted === true || (parent.decrypted !== undefined && parent.decrypted !== null);
-}
-
 /** The attribution the SERVER writes above the original, in the user's language:
  * "On {date}, {who} wrote:" for a reply, the header block for a forward. Plain
  * text, one string per line; the server escapes it. */
@@ -406,12 +398,6 @@ export function emlFileName(subject: string | null | undefined): string {
   return `${(clean || t("compose.forwardAttachedFallbackName")).slice(0, 120)}.eml`;
 }
 
-/** `Fwd: x` / `Re: x`, added only when it is not already there. */
-function prefixedSubject(subject: string, prefix: "Re" | "Fwd"): string {
-  const re = prefix === "Re" ? /^re:/i : /^fwd?:/i;
-  return re.test(subject) ? subject : `${prefix}: ${subject}`;
-}
-
 /** The read-only preview of the original: the reader's own sandboxed frame for an
  * HTML message, its text otherwise. */
 function OriginalPreview({ original }: { original: EffectiveEmail }): JSX.Element {
@@ -439,7 +425,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
 
   /**
    * WHETHER THE USER HAS EDITED ANYTHING (#614). Autosave waits for it
-   * (compose/autosave.ts): a reply or forward opens non-empty, and without this an
+   * (client-core draftAutosave.ts): a reply or forward opens non-empty, and without this an
    * untouched one was saved as a draft within one tick of opening.
    *
    * ⚠ ONLY THE USER'S OWN ACTIONS MAY SET IT, never an effect: the composer changes
@@ -475,7 +461,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
    * Disabled ones are here because the **Change** list prints them (with
    * `disabled` on the row), which is how "why can I not send from that address?"
    * gets answered. The order is the store's, which is `Identity/get`'s: "primary"
-   * is a POSITION, not a flag (there is no flag on Identity — ./compose/from.ts
+   * is a POSITION, not a flag (there is no flag on Identity — client-core sendingAddress.ts
    * says so), so re-sorting here would make it mean something else.
    */
   const identities = useMemo(
@@ -535,7 +521,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
     [parent],
   );
 
-  /** The identity compose opens on (./compose/from.ts). For a RESUMED draft it is
+  /** The identity compose opens on (client-core sendingAddress.ts). For a RESUMED draft it is
    * the one the draft's own From resolved to, so continuing a draft does not
    * silently change who it is from. */
   const initialIdentity = useMemo(() => {
@@ -1313,16 +1299,7 @@ export function Compose({ intent, placement, scope, onClose, onDraftSaved }: Pro
   snapshotRef.current = snapshot;
   const draftIdRef = useRef(draftId);
   draftIdRef.current = draftId;
-  const parentRefs = useMemo(
-    () =>
-      parent
-        ? {
-            inReplyTo: parent.messageId ?? [],
-            references: [...(parent.references ?? []), ...(parent.messageId ?? [])].filter(Boolean),
-          }
-        : { inReplyTo: [], references: [] },
-    [parent],
-  );
+  const parentRefs = useMemo(() => threadingOf(parent), [parent]);
   const parentRefsRef = useRef(parentRefs);
   parentRefsRef.current = parentRefs;
   const tilesRef = useRef(tiles);
