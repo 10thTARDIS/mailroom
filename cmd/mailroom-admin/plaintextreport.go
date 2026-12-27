@@ -241,7 +241,7 @@ func (a *ptAgg) add(id ulid.ULID, raw []byte) {
 		a.unreadable++
 		return
 	}
-	// "Shown as plain text" is the client's own rule (app/ui/bodyChoice.ts): the
+	// "Shown as plain text" is the client's own rule (client-core bodyChoice.ts): the
 	// HTML path is taken only when a text/html part exists.
 	if msg.HTML != "" || strings.TrimSpace(msg.Text) == "" {
 		a.notPlain++
