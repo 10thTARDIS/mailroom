@@ -16,6 +16,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
 - **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
 
+### Under the hood
+
+- **The code that phone apps are built on may be published in app stores.** The App Store's terms don't fit Mailroom's license, so the shared package `@mailroom/client-core` now carries an additional permission for app stores. The server and the web app keep the license as it was.
+
 ## [2.3.0-beta.1] — 2026-12-25
 
 **Mailroom 2.3 gives you a real address book, and keeps it in step with the one on your phone.** Contacts can have phone numbers, addresses, birthdays and photos, you can sort people into groups and write to a whole group, and changes go both ways between Mailroom and address books such as Nextcloud. Mailroom also warns you when a sender's domain imitates one you know. This is a first test version. It includes everything in the 2.2 test versions.
