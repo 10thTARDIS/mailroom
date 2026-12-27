@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **The Inbox no longer looks for follow-ups again when nothing has changed.** In a mailbox with tens of thousands of messages, that took about a second every time the page refreshed. Mailroom now keeps the answer until mail arrives, or you change something. A new follow-up can show up to ten minutes later than before.
+
 ## [2.4.0-beta.1] — 2026-12-27
 
 **Mailroom 2.4 finds mail by what it was about, and can help you read and write it.** You can search for what you remember when you don't remember the words. If you want, a language model that the person running your server chose can summarize a conversation, find dates, translate, suggest replies and check your text. Both are off until they are turned on, and nothing changes for you until then. This first test version is here so that people can try both.
@@ -47,12 +51,12 @@ Mailroom can now ask a language model about your mail when you press a button fo
 
 ## [2.3.1] — 2026-12-27
 
-**Mailroom 2.3.1 makes one-click unsubscribe work for many more newsletters, and the Inbox quicker in a large mailbox.**
+**Mailroom 2.3.1 makes one-click unsubscribe work for many more newsletters, and stops one part of the Inbox from getting slower over time.**
 
 ### Fixes
 
 - **One-click unsubscribe works for many more newsletters.** Some mailing services write the unsubscribe address in an encoded form. Mailroom's **Unsubscribe** link could read it, but one-click couldn't, so those newsletters only offered the web page. Now both read it. The check that the sender really wrote the address is the same as before.
-- **The Inbox loads its follow-ups much faster in a large mailbox.** On a server with tens of thousands of messages, looking for mail that waits for an answer could take seconds each time the Inbox refreshed.
+- **Looking for follow-ups no longer gets slower the longer the server runs.** On a server with tens of thousands of messages, it could take several seconds each time the Inbox refreshed. It can still take about a second there, and a later release will improve that.
 
 ### Upgrading
 
