@@ -67,6 +67,22 @@ genuinely open.
 - The choice is recorded as `AGPL-3.0-only`, not `AGPL-3.0-or-later`: adopting
   a future FSF version is a decision to take deliberately, not automatically.
 
+## Amendment: app stores (2026-12-27)
+
+The phone apps are to be published in the App Store and on Google Play. The App
+Store's terms put limits on the people who install an app that AGPL-3.0 does not
+allow. As long as one person holds all the copyright that is no obstacle, but an
+outside contribution would make it one.
+
+`packages/client-core`, which the apps are built on, therefore carries an
+additional permission under section 7 of the license, in
+`packages/client-core/LICENSE-APP-STORES`. The app's own repository carries the
+same text. It allows conveying the app through such a store and nothing else: the
+source must still be offered, under the license and without those limits. The
+server and the web app are not covered. Contributions to the app and to the
+package are made with this permission (`CONTRIBUTING.md`), and it was added
+before the first one from outside.
+
 ## References
 
 spec §18.3, §0 · design review P2-14, D11 · `LICENSE`

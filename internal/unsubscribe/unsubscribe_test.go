@@ -95,6 +95,25 @@ func TestProve(t *testing.T) {
 	}
 }
 
+// Many services write the address in encoded words. The signature is over those
+// bytes, so it vouches for the address in them, and for no other.
+func TestProveReadsEncodedWords(t *testing.T) {
+	const encoded = "List-Unsubscribe: =?us-ascii?Q?=3Chttps=3A=2F=2Fnews=2Eexample=2Enet=2Fu?=\r\n =?us-ascii?Q?=2Ftok=3Fx=3D1=3E?=\r\n"
+	s := newSigner(t)
+	good := s.sign(t, encoded+hPost, both...)
+	o, why := Prove(context.Background(), s.prover(), []byte(good), "news@example.net")
+	if o == nil || o.Address.String() != "https://news.example.net/u/tok?x=1" {
+		t.Fatalf("offer = %+v, reason %q", o, why)
+	}
+	changed := strings.Replace(good, "=3Chttps=3A=2F=2Fnews", "=3Chttps=3A=2F=2Fevil", 1)
+	if changed == good {
+		t.Fatal("the fixture was not changed")
+	}
+	if o, why := Prove(context.Background(), s.prover(), []byte(changed), "news@example.net"); o != nil || why != ReasonNotVerified {
+		t.Errorf("changed after signing: offer %v, reason %q, want notVerified", o != nil, why)
+	}
+}
+
 // A valid signature that covers neither header must not vouch for another
 // signature that covers both and fails.
 func TestProveNeedsTheCoveringSignatureToPass(t *testing.T) {
@@ -140,6 +159,13 @@ func TestReadForms(t *testing.T) {
 		{"no host", lu("<https:///u>"), ReasonUnusableAddress},
 		{"a host that is not plain letters", lu("<https://n\u0435ws.example.net/u>"), ReasonUnusableAddress},
 		{"an IPv6 literal", lu("<https://[::1]/u>"), ReasonUnusableAddress},
+		{"encoded words, folded", lu("=?us-ascii?Q?=3Chttps=3A=2F=2Fnews=2Eexample=2Enet?=\r\n =?us-ascii?Q?=2Fu=3Fa=5Fb=3E?="), ""},
+		{"an encoded Post value", msg(hTargets + "List-Unsubscribe-Post: =?utf-8?Q?List-Unsubscribe=3DOne-Click?=\r\n"), ""},
+		{"a second https address in an encoded word", lu("<https://a.example/u>, =?us-ascii?Q?=3Chttps=3A=2F=2Fb=2Eexample=2Fu=3E?="), ReasonAmbiguous},
+		{"an encoded host that is not plain letters", lu("=?utf-8?Q?=3Chttps://n=D0=B5ws.example.net/u=3E?="), ReasonUnusableAddress},
+		{"an underscore that was not encoded", lu("=?us-ascii?Q?=3Chttps=3A=2F=2Fnews.example.net=2Fu_x=3E?="), ReasonUnusableAddress},
+		{"a line break in an encoded word", lu("=?us-ascii?Q?=3Chttps://news.example.net/u=0D=0AX=3E?="), ReasonUnusableAddress},
+		{"an encoded word in an unknown charset", lu("=?x-none?Q?=3Chttps://news.example.net/u=3E?="), ReasonNotOffered},
 		{"far too long", lu("<https://news.example.net/" + strings.Repeat("a", maxTargets) + ">"), ReasonNotOffered},
 		{"a header block too large to read whole", msg(hTargets + hPost + "X: " + strings.Repeat("a", 300<<10) + "\r\n"), ReasonAmbiguous},
 		{"the headers only in the body", []byte("From: a@example.net\n\r\n" + hTargets + hPost), ReasonNotOffered},

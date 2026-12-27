@@ -23,7 +23,7 @@ no `Webhook/changes`, and `state` is always `"0"`.
 
 | Revision | Release | Added |
 |---|---|---|
-| 1 | 2.7.0 | The capability. |
+| 1 | 2.5.0 | The capability. |
 
 ## Capability object
 

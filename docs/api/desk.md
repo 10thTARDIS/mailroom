@@ -23,11 +23,11 @@ without reading the compatibility rules (`compatibility.md`).
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.1.0 | `DeskPreferences.archiveMarksRead`. |
-| 3 | 2.2.0 | `Area.presentation`, `Area.notify` and `Area.members` (bundles), and the same three in `Area/set`. |
-| 4 | 2.2.0 | `Area/previewMemberMove` and `Area/moveMemberMail`: moving a bundle member's existing mail into the bundle, report first. |
-| 5 | 2.2.0 | `DeskPreferences.readReceiptPolicy`: the incoming read-receipt setting, so the choice follows you to every device. |
-| 6 | 2.2.0 | `DeskPreferences.language`: the language the web app and the server's own pages and emails use, so the choice follows you to every device. |
-| 7 | 2.2.0 | `DeskPreferences.shortcuts`: the keyboard shortcuts the user changed, and the switch for single-character shortcuts. |
+| 3 | 2.3.0 | `Area.presentation`, `Area.notify` and `Area.members` (bundles), and the same three in `Area/set`. |
+| 4 | 2.3.0 | `Area/previewMemberMove` and `Area/moveMemberMail`: moving a bundle member's existing mail into the bundle, report first. |
+| 5 | 2.3.0 | `DeskPreferences.readReceiptPolicy`: the incoming read-receipt setting, so the choice follows you to every device. |
+| 6 | 2.3.0 | `DeskPreferences.language`: the language the web app and the server's own pages and emails use, so the choice follows you to every device. |
+| 7 | 2.3.0 | `DeskPreferences.shortcuts`: the keyboard shortcuts the user changed, and the switch for single-character shortcuts. |
 | 8 | 2.3.0 | `ClientPreferences.rowPhotos`: contact photos in the message list. |
 
 ## Capability object
