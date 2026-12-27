@@ -13,6 +13,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Fixes
 
 - **One-click unsubscribe works for many more newsletters.** Some mailing services write the unsubscribe address in an encoded form. Mailroom's **Unsubscribe** link could read it, but one-click couldn't, so those newsletters only offered the web page. Now both read it. The check that the sender really wrote the address is the same as before.
+- **The Inbox loads its follow-ups much faster in a large mailbox.** On a server with tens of thousands of messages, looking for mail that waits for an answer could take seconds each time the Inbox refreshed.
 
 ## [2.3.0] — 2026-12-27
 

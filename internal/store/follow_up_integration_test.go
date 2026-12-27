@@ -9,11 +9,14 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"os"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/oklog/ulid/v2"
 )
 
@@ -256,4 +259,64 @@ func TestDeskPreferencesFollowUp(t *testing.T) {
 		t.Fatalf("read back %+v, want %+v", p.FollowUp, want)
 	}
 	_ = ulid.ULID{}
+}
+
+// The statement that reads the conversations compares every message with two
+// lists of up to a thousand entries. A plan PostgreSQL reuses must look them up
+// in a hash table, not go through them one by one (#583).
+func TestFollowUpRelatedIsHashedInAReusedPlan(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	a, _ := seedTwoUsers(t, h.super)
+	s := &fuSeed{t: t, h: h, u: a, me: strings.ToLower(a.Tag) + "@example.com", now: time.Now().UTC()}
+	s.msg(s.thread(), s.me, 10, "")
+	rec, statements, err := OpenRecording(ctx, os.Getenv("MAILROOM_TEST_APP_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rec.Close()
+	statements.Start()
+	err = rec.UserTx(ctx, mustULID(t, a.ID), func(tx *UserTx) error {
+		_, err := tx.FollowUpMessages(ctx, FollowUpQuery{Now: s.now, MinAge: 5 * 24 * time.Hour})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compares := regexp.MustCompile(`(thread_id\)?(::text)?|in_reply_to) = ANY \(\$`)
+	plan := func(sql string) string {
+		// Not through Query: with the placeholders left in, there are no values to bind.
+		conn, err := pgconn.Connect(ctx, os.Getenv("MAILROOM_TEST_SUPER_URL"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close(ctx) }()
+		res, err := conn.Exec(ctx, "EXPLAIN (GENERIC_PLAN, COSTS OFF) "+sql).ReadAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, row := range res[0].Rows {
+			b.WriteString(string(row[0]) + "\n")
+		}
+		return b.String()
+	}
+	found := 0
+	for _, st := range statements.Stop() {
+		if !strings.Contains(st.SQL, "m.in_reply_to IN") && !strings.Contains(st.SQL, "m.in_reply_to = ANY") {
+			continue
+		}
+		found++
+		if p := plan(st.SQL); compares.MatchString(p) || strings.Count(p, "hashed SubPlan") < 2 {
+			t.Errorf("a reused plan goes through the lists one by one:\n%s", p)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("found the statement %d times, want once", found)
+	}
+	// The pattern sees the plan it is there to refuse.
+	old := `SELECT id FROM app.messages m WHERE user_id = $1 AND (m.thread_id = ANY($2::text[]) OR m.in_reply_to = ANY($3::text[]))`
+	if p := plan(old); len(compares.FindAllString(p, -1)) != 2 {
+		t.Errorf("the pattern does not see a list that is compared one by one:\n%s", p)
+	}
 }
