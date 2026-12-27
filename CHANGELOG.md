@@ -41,6 +41,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
+- **Mail written while offline no longer leaves a second draft behind.** That could happen when the connection dropped, or the browser closed, just as Mailroom saved the draft. The message was never sent twice.
 - **What you do while offline is no longer lost when the browser's storage is full.** Mailroom now keeps it as long as the page is open, and saves it as soon as there is room.
 - **A message that repeats one picture many times no longer freezes the page.** Mailroom shows as many of them as fit in a sensible size, and the description of the rest.
 - **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.

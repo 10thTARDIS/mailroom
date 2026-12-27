@@ -1154,6 +1154,11 @@ CREATE TABLE app.messages (
   -- NULL is a message from before the column. Only ever a reason to show less
   -- when it is not true. Declared last to match ADD COLUMN order.
   from_verified          boolean,
+  -- What the program that made this draft calls it, so that a repeated create gets
+  -- this draft and does not make another (#306, migration 00134). NULL for all other
+  -- mail. Never shown. Declared last to match ADD COLUMN order.
+  create_key             text
+    CONSTRAINT messages_create_key_bounded CHECK (length(create_key) BETWEEN 8 AND 200),
   UNIQUE (user_id, content_hash),
   FOREIGN KEY (user_id, content_hash)
     REFERENCES app.blobs (user_id, content_hash)
@@ -1193,6 +1198,10 @@ CREATE INDEX messages_flagged_since ON app.messages (user_id, flagged_at)
 -- only overridden rows are interesting, so partial (#464, migration 00049).
 CREATE INDEX messages_line_side ON app.messages (user_id, line_side)
   WHERE line_side IS NOT NULL;
+-- One draft for each create key (#306, migration 00134).
+CREATE UNIQUE INDEX messages_user_create_key
+  ON app.messages (user_id, create_key)
+  WHERE create_key IS NOT NULL;
 
 -- WHICH MESSAGES KEEP A CACHED PROXIED IMAGE ALIVE (migration 00081, #922,
 -- ADR-026 amendment of 2026-10-27). One row = "this message shows the image

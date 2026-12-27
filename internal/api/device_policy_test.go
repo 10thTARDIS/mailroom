@@ -530,7 +530,7 @@ func TestPrincipalFromCallSitesAreReviewed(t *testing.T) {
 	reviewed := map[string]int{
 		// Key-only behavior (restrictions, paging, key-specific refusals): a
 		// device acts as a session here, which is the intent.
-		"changes.go": 1, "contact.go": 3, "decrypt.go": 1, "email.go": 9, "label.go": 1, "mailbox.go": 1,
+		"changes.go": 1, "contact.go": 3, "decrypt.go": 1, "email.go": 10, "label.go": 1, "mailbox.go": 1,
 		// session.go: the restricted key's name, isReadOnly, and AI help, which a key
 		// never sees and a device does.
 		"session.go": 4, "submission.go": 2, "agent_restrict.go": 2,

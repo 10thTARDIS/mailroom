@@ -29,12 +29,11 @@
 // written, INTO THE QUEUED ACTION, before the submission is attempted. A replay that
 // finds it set skips phase 1 rather than creating a second draft.
 //
-// The window that remains, stated rather than implied: if the process dies after the
-// draft is created but before `draftId` is persisted, the replay creates a second
-// DRAFT. It does not send twice — the key still collapses the submissions onto the
-// first draft's — so the artifact is one orphaned draft in the Drafts folder, which is
-// visible and deletable. That is the trade taken deliberately: duplicate drafts are
-// recoverable, duplicate mail is not.
+// The process can also die after the draft is created but before `draftId` is
+// persisted. A phone ends apps all the time, so the draft carries the same key
+// (#306, `keyedDraft` below): the replay gets the draft that is there. A server
+// older than 2.5 ignores the key and makes a second DRAFT, which can be seen and
+// deleted. It never sends twice.
 //
 // Attachments are referenced by `blobId`, not held here. An upload needs the network,
 // so a send with attachments only ever gets queued AFTER its uploads succeeded, which
@@ -136,6 +135,15 @@ export function resetWeakKeyWarning(): void {
 /** True when `key` is one the server will accept. */
 export function usableIdempotencyKey(key: string): boolean {
   return key.length >= KEY_MIN && key.length <= KEY_MAX;
+}
+
+/**
+ * The `Email/set` create of a send's draft. It carries the send's own key: a
+ * repeated create then gets the first draft, and the server keeps the keys of
+ * drafts and of sends apart.
+ */
+export function keyedDraft(send: QueuedSend): Record<string, unknown> {
+  return { ...send.draft, idempotencyKey: send.idempotencyKey };
 }
 
 /** Reads a queued action's payload back as a send, or null if it is not one. */
