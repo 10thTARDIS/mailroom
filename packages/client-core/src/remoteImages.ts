@@ -22,6 +22,8 @@
 // network itself: the caller passes the fetch in, so everything here is testable
 // without a browser.
 
+import { imageRoom } from "./inlineImages";
+
 /** The shape of a proxy path the server writes (internal/api/proxy.go): two
  * ULIDs and a 32-hex token. Anything else in a parked attribute is not a proxy
  * reference and is never fetched. */
@@ -99,10 +101,11 @@ export function failedImageCount(html: string, resolved: ReadonlyMap<string, str
  * content OFF. A tracking pixel is parked under a different name
  * (`data-mailroom-pixel-src`) and is not touched here at all. */
 export function inlineProxiedImages(html: string, resolved: ReadonlyMap<string, string>): string {
+  const fits = imageRoom();
   const inline = (attr: string) => (_whole: string, path: string) => {
     const url = isProxyPath(path) ? resolved.get(path) : undefined;
     // A data: URL never contains a `"`, so it is safe to inline unescaped.
-    return url !== undefined && url.startsWith("data:image/") ? ` ${attr}="${url}"` : "";
+    return url !== undefined && url.startsWith("data:image/") && fits(url) ? ` ${attr}="${url}"` : "";
   };
   // A parked background= (#26) is consumed the same way and comes back as a
   // background ATTRIBUTE holding a data: URL, never as CSS.

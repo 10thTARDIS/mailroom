@@ -43,6 +43,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Fixes
 
 - **What you do while offline is no longer lost when the browser's storage is full.** Mailroom now keeps it as long as the page is open, and saves it as soon as there is room.
+- **A message that repeats one picture many times no longer freezes the page.** Mailroom shows as many of them as fit in a sensible size, and the description of the rest.
 - **A contact's phone number with a long run of spaces no longer makes the page slow.**
 - **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
 
