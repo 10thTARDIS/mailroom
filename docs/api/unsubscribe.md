@@ -18,7 +18,7 @@ sender, when a person confirms it.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.2.0 | `Unsubscribe/check` and `Unsubscribe/send`: one-click unsubscribe. |
+| 2 | 2.3.0 | `Unsubscribe/check` and `Unsubscribe/send`: one-click unsubscribe. |
 
 ## Capability object
 
