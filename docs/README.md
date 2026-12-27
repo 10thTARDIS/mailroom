@@ -18,7 +18,7 @@ The [user guide](guide/README.md) covers everything in the app and assumes no te
 
 1. [Install Mailroom](../deploy/README.md) with Docker Compose.
 2. Use the [operator guide](admin/README.md) for everything after that: [configuration](admin/configuration.md), [accounts](admin/accounts.md), [sign-in](admin/authentication.md), [upgrading](admin/upgrading.md), [admin commands](admin/admin-cli.md), [PGP keys](admin/pgp-keys.md), [monitoring](admin/monitoring.md) and [troubleshooting](admin/troubleshooting.md).
-3. Connect [Gmail and Outlook](oauth-providers.md) and [AI tools over MCP](mcp.md).
+3. Connect [Gmail and Outlook](oauth-providers.md) and [AI tools over MCP](mcp.md), or have Mailroom tell another program about new mail with [webhooks](webhooks.md).
 4. Keep it safe: [backups and restore](backup-restore-runbook.md), [key escrow](key-escrow.md) and [security](admin/security.md).
 5. Moving real mail in for the first time: [connecting your first real account](production-cutover-runbook.md).
 

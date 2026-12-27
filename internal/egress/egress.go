@@ -63,6 +63,9 @@ type Policy struct {
 	//     link-local (including the 169.254.169.254 metadata service, also as
 	//     ::ffff:169.254.169.254), CGNAT, multicast and the rest of the table
 	//     stay refused (oauthserver's TestCIMDPrivateOptInKeepsLinkLocalRefused).
+	//   - internal/webhook, for the hosts the operator listed by name in
+	//     MAILROOM_WEBHOOK_PRIVATE_HOSTS (ADR-076 section 6). It admits
+	//     IsPrivateNetwork, so not link-local.
 	//   - build-tagged test files (see internal/api/proxy_e2e_private.go), which
 	//     are not in the shipped binary.
 	// The account-host setting MAILROOM_ALLOW_PRIVATE_ACCOUNT_HOSTS does NOT use
@@ -85,14 +88,23 @@ var privatePrefixes = []netip.Prefix{
 	netip.MustParsePrefix("::1/128"), netip.MustParsePrefix("fc00::/7"),
 }
 
+// IsPrivateNetwork reports whether an address is on a private network or this machine.
+// Link-local addresses are not.
+func IsPrivateNetwork(a netip.Addr) bool {
+	a = a.Unmap().WithZone("")
+	for _, b := range privatePrefixes {
+		if b.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
 // check is CheckAddress with the Policy's optional exemption applied.
 func (p Policy) check(a netip.Addr) error {
 	if p.PrivateOnly {
-		a = a.Unmap().WithZone("")
-		for _, b := range privatePrefixes {
-			if b.Contains(a) {
-				return nil
-			}
+		if IsPrivateNetwork(a) {
+			return nil
 		}
 		return fmt.Errorf("%w: %s is not on a private network", ErrBlockedAddress, a)
 	}
@@ -177,6 +189,13 @@ func New(p Policy) *Client {
 		Jar: nil,
 	}
 	return c
+}
+
+// UseNetwork replaces name resolution and the connection beneath the guard, for the tests
+// of packages that hold a Client: they can then show what was dialled. The guard itself
+// stays in front of both.
+func (c *Client) UseNetwork(r Resolver, dial func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	c.resolver, c.dial = r, dial
 }
 
 // requestCheckKey carries a per-request URL check in a request's context.

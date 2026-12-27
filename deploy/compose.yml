@@ -744,6 +744,10 @@ services:
       # Address book servers, by host name, that may have a private address
       # (ADR-066). Empty allows none. See deploy/.env.example.
       MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS: ${MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS:-}
+      # Webhooks (ADR-076): hosts on this network they may be sent to, and the
+      # switch that turns them off. See deploy/.env.example.
+      MAILROOM_WEBHOOK_PRIVATE_HOSTS: ${MAILROOM_WEBHOOK_PRIVATE_HOSTS:-}
+      MAILROOM_WEBHOOKS_DISABLED: ${MAILROOM_WEBHOOKS_DISABLED:-}
       # OAuth for AI tools on /mcp (ADR-050). On whenever a public https URL is
       # known; these only narrow or widen it. See deploy/.env.example.
       MAILROOM_OAUTH: ${MAILROOM_OAUTH:-}

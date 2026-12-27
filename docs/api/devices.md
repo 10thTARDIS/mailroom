@@ -17,7 +17,7 @@ beyond `revision` and `stability`.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.2.0 | `browser`, `system` and `deviceUnnamed` on SignedInDevice: the facts behind `description`, so a client can say them in the reader's language. |
+| 2 | 2.3.0 | `browser`, `system` and `deviceUnnamed` on SignedInDevice: the facts behind `description`, so a client can say them in the reader's language. |
 | 3 | 2.5.0 | `AppDevice/setPush`: an app registers the phone it runs on for notifications. `push` on SignedInDevice. |
 
 ## Capability object

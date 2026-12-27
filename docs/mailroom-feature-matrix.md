@@ -137,11 +137,11 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | Needs-reply / follow-up nudges | The Inbox's Follow up strip. "No one answered your mail" (to people, no human answer in 7 days) is on by default; "you haven't replied to this" (from a person, to you, personal or a reply, after 1–14 days) is opt-in because its measured precision is low. Computed on read with the rules `mailroom-admin nudge-report` measured; Done is stored, Snooze reuses snooze, both expire at 30 days. No push | v1.90.0 |
 | Unsubscribe detection (List-Unsubscribe) | Shown, never auto-executed (hostile-content §2.10) | shipped (v1.16.0) |
 | One-click + bulk unsubscribe | One-click (RFC 8058, ADR-070): one request from the server when a person confirms, only if a DKIM signature covers the address. Bulk half: the clean-up view surfaces each sender's unsubscribe through the same panel, one sender at a time | shipped (bulk v1.89.0, one-click v2.2) |
-| Newsletter bundling / digest | A bundle is an area shown grouped by sender; membership by your choice only; per-bundle notifications, off by default; a digest reading view (ADR-065) | v2.2.0 — #7 (scheduled delivery later: #336) |
+| Newsletter bundling / digest | A bundle is an area shown grouped by sender; membership by your choice only; per-bundle notifications, off by default; a digest reading view (ADR-065) | v2.3.0 — #7 (scheduled delivery later: #336) |
 | Archive cleanup assistant (triage-clustered bulk actions) | Settings › Clean up: senders, domains or mailing lists ranked by volume or by neglect (unread, or archived unread from Mailroom) over 30/90/365 days or all time; per row unsubscribe (existing affordance), archive all, move all to an area (with a count, confirm and "Move the rest"), block. Measured at ~0.2 s all-time on a seeded 25k mailbox. Not clustered by the T1 model — ranked by counts | shipped (v1.89.0) |
 | Thread summarization | T2 optional (ADR-068) | v2 — #4 |
 | Task / date extraction | T2 optional (ADR-068) | v2 — #4 |
-| Junk filtering | Provider-side (for example rspamd); we mirror Junk; "Not junk" writes back (spec §6), clearing `$Junk`/`Junk` and setting `$NotJunk` where the provider accepts keywords, so a rescue survives the next sync | — (provider's job; mirroring shipped, v1.89.0). **ADR-064 (Accepted; build v2.2.0):** per-account junk learning for providers that do not learn. On by default (the user can switch it off), report-only until it passes its precision gate, and it only ever adds a junk placement, written back like the user's own moves (never clears a provider verdict). |
+| Junk filtering | Provider-side (for example rspamd); we mirror Junk; "Not junk" writes back (spec §6), clearing `$Junk`/`Junk` and setting `$NotJunk` where the provider accepts keywords, so a rescue survives the next sync | — (provider's job; mirroring shipped, v1.89.0). **ADR-064 (Accepted; build v2.3.0):** per-account junk learning for providers that do not learn. On by default (the user can switch it off), report-only until it passes its precision gate, and it only ever adds a junk placement, written back like the user's own moves (never clears a provider verdict). |
 
 ## 7. Contacts
 
@@ -274,7 +274,7 @@ Companion to **mailroom-spec.md** (v0.4). Goal: an exhaustive inventory of featu
 | MCP server | Hardened defaults: no send+delete keys by default, agent deletes always soft, mandatory rate/budget (spec §13a, ADR-042, ADR-044). Reference: `docs/mcp.md` | **shipped (v1.95.0)** |
 | Scoped API keys (read/send/organize/delete etc.) | Presets plus separate send and delete grants, optional account restriction, rate limit and daily budget, revocable | **shipped (v1.95.0)** |
 | Per-key human-in-the-loop confirm mode | "Ask me first" for sending and deleting, on by default: a banner and a push notification, unanswered requests denied after 24 hours | **shipped (v1.95.0)** |
-| Webhooks | | v2 — #9 |
+| Webhooks | Signed requests to an address the user chose when mail arrives or changes, within what an API key may read (ADR-076). Reference: `docs/webhooks.md` | v2.5 — #9 |
 | CalDAV / calendar hooks | iTIP accept/decline in mail shipped in v1.90.0; CalDAV sync stays here | v3 — #15 |
 | Third-party JMAP clients can connect | **[v0.4]** Falls out of the RFC 8620 core conformance committed in spec §13. The internal conformance suite exists; exercising a real third-party client (aerc) in CI (`.github/workflows/`) is not wired yet | v1.x (partial) — #33 |
 | Plugin/extension system | | — (revisit) |

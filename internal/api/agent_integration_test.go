@@ -120,8 +120,8 @@ func (h *agentHarness) newKey(t *testing.T, user ulid.ULID, settings map[string]
 var allUsing = func() []string {
 	var out []string
 	for urn := range capabilityObjects() {
-		if urn == capAssist {
-			continue // refused by a server without a language model
+		if urn == capAssist || urn == capWebhooks {
+			continue // refused by a server that has not got them turned on
 		}
 		out = append(out, urn)
 	}

@@ -17,6 +17,14 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Nothing is taken out of your Inbox.** A message in a box is also in its area, and the counts of your areas stay the same.
 - **Saved searches now stay in step between devices** without a reload, in the sidebar too.
 
+### Webhooks
+
+- **Have Mailroom tell another program when mail arrives or changes**, instead of having the program ask again and again. In Settings, open an API key and press **Add webhook**: give it an address and choose what it is told. It starts when the program accepted a test.
+- **A webhook never says more than its key may read.** It sends message ids only, unless you choose to include the sender and subject. The text of a message is never sent.
+- **Every request is signed**, so the program can tell that it comes from Mailroom. The [webhook guide](docs/webhooks.md) has a receiver to copy.
+- **Nothing gets lost when the program is away for a while.** Mailroom tries again for about 3 days, then turns the webhook off and says so in Activity. The key's page lists the last requests and what became of them.
+- For the person who runs the server: webhooks go only to addresses on the internet. To allow a program on your own network, list its host and port in `MAILROOM_WEBHOOK_PRIVATE_HOSTS`. `MAILROOM_WEBHOOKS_DISABLED` turns webhooks off.
+
 ### Notifications
 
 - **See who wrote, and archive without opening Mailroom.** In Settings, under **Notifications**, check **Show who wrote and the subject**. This device then gets a notification for each message, with **Archive** and **Reply** on it. When more than three messages arrive together, you still get one notification that says how many.
@@ -27,7 +35,6 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### For the person who runs the server
 
 - **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
-
 - **Ready for the phone apps:** with app sign-in on, the server now says so to anyone who asks, and an app can find it from an email address after one redirect on the website of your mail domain. The authentication page of the administrator documentation shows the line to add. The apps themselves are not out yet.
 - **For whoever publishes an iPhone app:** `mailroom-relay` passes notifications from servers to iPhones, because Apple accepts them only from the publisher. It can't read them and keeps no log of them. It has an image of its own, and nobody who runs a Mailroom server needs it.
 - **For people who build apps with the client package:** `findServer` goes from what a person typed to a checked server. `setDevicePush` registers the phone an app runs on for notifications. The registration ends when that device is signed out.
@@ -35,13 +42,14 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Fixes
 
 - **What you do while offline is no longer lost when the browser's storage is full.** Mailroom now keeps it as long as the page is open, and saves it as soon as there is room.
-- **A contact's phone number with a long run of spaces no longer makes the page slow.**
-- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
-
+- **A message that repeats one picture many times no longer freezes the page.** Mailroom shows as many of them as fit in a sensible size, and the description of the rest.
 - **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.
 - **An open search finds mail that has just arrived.** A new message could be missing from the results until some other mail came or changed. The page now looks again a few seconds later.
 - **For people who build apps with the client package:** it now refuses an answer that came through a redirect to another server, which some app runtimes follow although they are told not to. It also accepts `getRandomValues` where `randomUUID` is missing.
-- **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
+
+## [2.4.0-beta.1] — 2026-12-27
+
+**Mailroom 2.4 finds mail by what it was about, and can help you read and write it.** You can search for what you remember when you don't remember the words. If you want, a language model that the person running your server chose can summarize a conversation, find dates, translate, suggest replies and check your text. Both are off until they are turned on, and nothing changes for you until then. This first test version is here so that people can try both.
 
 ### Search by meaning
 
@@ -68,6 +76,130 @@ Mailroom can now ask a language model about your mail when you press a button fo
 - **Search by meaning is off until you turn it on** with `MAILROOM_SEARCH_BY_MEANING=1`. Run `mailroom-admin meaning-report` first: it says how much disk space it takes for each user and how much of their mail it can use. Turning it on makes every search index again in the background, while the old one keeps working. The account health panel shows how far it is. The new page "Search by meaning" in the administrator documentation has the details.
 - **AI help can be set up, and is off until you do.** You can name language models people may ask about their mail, on your own network or at an outside company. Each person turns it on for themselves, and first agrees to an outside company by name. Without a model, nothing about it is shown. The new page "AI help" in the administrator documentation says what is sent, what never is, and how to limit it. `mailroom-admin ai-help-report --ask` tests a model without sending any mail, and `mailroom-admin ai-help-measure` says how often its answers are right, using invented mail.
 - The image is about 31 MB larger, because it contains the model.
+
+### Upgrading
+
+- One database migration runs on start-up. It adds two tables and changes no mail. No settings need to change.
+- To try search by meaning, set `MAILROOM_SEARCH_BY_MEANING=1`. Mailroom then builds a new search index in the background, and ordinary search keeps working meanwhile. See "Search by meaning" in the administrator documentation first.
+
+## [2.3.1] — 2026-12-27
+
+**Mailroom 2.3.1 makes one-click unsubscribe work for many more newsletters, and stops one slow part of the Inbox from getting slower in a large mailbox.**
+
+### Fixes
+
+- **One-click unsubscribe works for many more newsletters.** Some mailing services write the unsubscribe address in an encoded form. Mailroom's **Unsubscribe** link could read it, but one-click couldn't, so those newsletters only offered the web page. Now both read it. The check that the sender really wrote the address is the same as before.
+- **Looking for follow-ups no longer gets slower the longer the server runs.** On a server with tens of thousands of messages, it could take several seconds each time the Inbox refreshed. It can still take about a second there, and a later release will improve that.
+
+### Upgrading
+
+- There is nothing to do by hand. The database and the settings don't change.
+
+## [2.3.0] — 2026-12-27
+
+**Mailroom 2.3 gives you a real address book, keeps newsletters together, and lets you leave them with one click.** Contacts can have phone numbers, addresses, birthdays and photos, you can write to a whole group, and changes go both ways between Mailroom and the address book on your phone. Bundles show one row for each newsletter or sender, and you can read a whole bundle in one scroll. You can also choose your own keyboard shortcuts, and Mailroom warns you when a sender's domain imitates one you know. There was no separate 2.2.0: these notes cover everything since 2.1.0.
+
+### Contacts
+
+- **Keep phone numbers, addresses and birthdays on a contact.** A contact's page has a new **Details** section for phone numbers, postal addresses, websites, organization, job title, birthday, nickname and notes, each with a label such as "work" if you want one. Choose **Add details** or **Edit details**, change what you like, and choose **Save details**. Phone numbers and websites are links. A birthday can leave out the year. Merging two contacts keeps the details of both, and separating them gives each its own back. If the details changed on another device while you were editing, Mailroom tells you instead of overwriting them. Your archive export includes them, together with your own names and notes for contacts, which it used to leave out.
+- **Add anyone to your contacts.** **Add a contact…** on the Contacts page now takes a name, an email address, or both, for people who have never written to you. If Mailroom already knows the address from your mail, it adds that person with their history. Add phone numbers and the rest on the contact's page. **Separate…** can also split off a merged contact that had no email address.
+- **Photos for your contacts.** Photos from your address book now show in the contacts list, on the contact's page and on the card you get when you select a sender's name. Choose **Add photo** or **Change photo** on a contact's page to use one of your own, and it is on your phone within about a minute when the contact is in an address book. Mailroom keeps a small copy without the place and time your camera adds. If an address book has only a web address for a photo, Mailroom doesn't open it, because that would tell its owner that you looked. Your archive export includes the photos.
+- **Faces in the message list, if you want them.** Turn on **Show photos in the message list** under Appearance in Settings for a small photo beside the names of contacts who have one. A photo shows only when a check confirmed the sender's address, and never in Junk, so a forged message doesn't arrive with a friend's face.
+- **Contact groups.** Keep lists of people such as "Family" or "Team". The Contacts page has a new **Group** choice that shows everyone in a group, and **New group…**, **Rename…** and **Delete group…**. Use **Add to group…** on a contact's page, or choose several contacts at once. Groups in your phone's address book appear too, and what you change in Mailroom is on your phone within about a minute. A group you make in Mailroom stays there until you add it to an address book.
+- **Write to a group.** Type a group's name in To, Cc or Bcc and choose it. Everyone in it is added right away, so you see who gets the message before you send it and can remove anyone. Mailroom tells you who was left out because they have no email address. With more than 20 people in To and Cc, it suggests Bcc so they don't all see each other's addresses.
+
+### Your phone's address book
+
+- **Bring in your phone's contacts.** The new **Address books** section in Settings signs in to the address book your phone uses, such as iCloud, Fastmail or Nextcloud. Check **Sync** next to an address book and Mailroom shows what importing it would do: how many new contacts, how many cards join people you already have, and what is left out. Nothing changes until you choose **Import**. After that, new, changed and deleted cards are picked up every 15 minutes. Cards are matched by email address and never merge two people, and a name or note you wrote in Mailroom stays. When a card could belong to more than one person, it waits in Settings until you say whose it is. If many cards disappear at once, Mailroom pauses and asks you first. Importing changes nothing in the address book. If your provider sends Mailroom to a server under another name, it asks you before your password goes there. When you disconnect, you choose whether what was imported stays.
+- **Edit a contact in Mailroom, and your phone has it too.** When a contact came from an address book, a change to its name or details is sent there within about a minute. Only the lines you changed are touched, and everything else in the card stays as it was. If the card was changed on your phone in the meantime, both changes are kept, and when both changed the same thing, the address book's version stays. Your notes, VIP and block, and addresses Mailroom learned from mail, are never sent. Address books and cards that are read-only are left alone. When a change can't be sent, the contact's page and Settings show what it was and why, with **Apply again** and **Dismiss**, and Activity records it.
+- **Put a contact in your phone's address book.** A contact's page has **Add to address book…**. You choose the address book and which email addresses go, and the contact is on your phone within about a minute, with its phone numbers and other details. Nobody is added unless you do it. The list of contacts lets you choose several and add them together. When Mailroom later learns another email address of theirs, the page offers to add that too. **Delete…** next to the address book takes them out again, on your phone too, and keeps them in Mailroom. If the card was changed on your phone in the meantime, Mailroom asks you again first.
+- **Correct a wrong match.** When an entry from your address book ended up with the wrong contact, **Not this person…** on that contact's page gives it a contact of its own and takes back the name, details and addresses that came with it.
+- **Undo a deletion in your address book.** Address books in Settings lists the contacts that were deleted in the last 30 days, whether on your phone or in Mailroom. **Put back** returns one exactly as it was, photo and all.
+
+### Newsletters and other bulk mail
+
+- **Bundles.** A bundle is an area that shows one row for each sender or mailing list instead of one row for each message, with the unread count and the newest subject. Under each row, **Mark all read**, **Archive all** and **Unsubscribe** are buttons you can see, and Undo takes back the first two. Unsubscribe still asks before it does anything. Open any message and choose **Bundle mail like this** to pick a bundle or make one, then Mailroom asks whether to move that sender's earlier messages too, with the exact count. **Stop bundling** takes a sender back out. In Settings, under **Areas and drawers**, you can show an area as a bundle or as a list, turn **Notify me** on for a bundle (it is off by default), and see and remove each bundle's senders. The counts and buttons cover the whole bundle, up to 500 Important and 500 Not important conversations. A bundle with more than that says how many it is showing.
+- **New mail from a bundle's senders goes into the bundle.** When a sender or mailing list is in a bundle, its new messages are filed there instead of in your Inbox, unless you block the sender or one of your own rules files the message somewhere. A bundle notifies you about new mail only if you turn its **Notify** setting on, and mail from a VIP always notifies. Mail already in your mailbox moves only when you ask: Mailroom first tells you how many messages would move and how many you filed elsewhere yourself (those stay put).
+- **Read a bundle as a digest.** Choose **Read as digest** on a bundle, or on one sender in it, to read its unread messages one after another in a single scroll, newest first. The next messages load before you scroll to them. Each message looks just as it does when you open it on its own, with remote images still blocked until you allow them for that one message. Mark a message read, archive it, or unsubscribe right where you read it, and use **Archive all read** to clear the ones you have finished. Press `j` and `k` to move between messages, `e` to archive the one you are on, `Shift+E` to archive all read, and `Esc` to go back. Messages load a page of 10 at a time, with **Show more** after that.
+- **Unsubscribe with one click.** Many newsletters let your mail app ask them to stop, with no web page to visit. When a message offers this, **Unsubscribe** now shows a question that names the sender and the website the request goes to, and one button sends it. Mailroom then tells you whether the sender accepted, refused or didn't answer. The link and the email way of unsubscribing are still there. You get the same question wherever Unsubscribe appears: in a message, a bundle, a digest and Clean up.
+- **You stay in control of it.** Mailroom sends the request only when you press the button. Your rules, AI assistants and API keys can't. It first checks a signature that proves the sender wrote the unsubscribe address; if it can't, it sends nothing and says so. When another company signed the message for the sender, such as a mailing service, the question names it. If you asked the same sender in the last day, Mailroom tells you what happened and asks before sending again.
+- **Activity lists your unsubscribe requests.** Settings, Privacy and security, Activity shows each one with the sender, the website and the answer.
+
+### Working your way
+
+- **Choose your own keyboard shortcuts.** Settings has a new **Keyboard shortcuts** section that lists every command whose key you can change. Choose **Change** and press the key you want; if it is taken or belongs to your browser, Mailroom says so. You can also remove a key, or reset one or all of them. Your keys work in every list and follow you to every device, and pressing `?` shows them. **Use single-key shortcuts** turns all single-letter, number and symbol shortcuts off, which helps with speech input. The Appearance section no longer has the shortcuts button.
+- **`Shift+X` selects a range of messages.** Press `x` on one message, move to another, and press `Shift+X` to select everything between them. It works in every message list, where until now it did nothing.
+- **Your read-receipt choice now follows you to your other devices.** Whether Mailroom asks before sending a read receipt ("Never" or "Ask me each time") is now saved with your account instead of in one browser, so it is the same on every device and app. A choice you made earlier in this browser moves to your account the first time you open the app, unless you already chose something else on another device. If Mailroom can't tell what you chose, it behaves as Never.
+- **Read receipts no longer pile up in your Inbox.** When someone's confirmed read receipt arrives for a message you sent, Mailroom shows it on that message and files the receipt itself under Archive. Receipts that Mailroom can't confirm, or that don't match a message you sent, stay in your Inbox so you can see them. Nothing is deleted from your mail provider.
+- **Reading and safety has its own place in Settings.** The read-receipt choice and the list of senders whose images load are now under **Privacy and security → Reading and safety**, next to Senders, so you can see them in the Settings list. Old links still open the right page.
+- **The categories have new names.** Mailroom's categories are now called Personal, Social, Promotional, Notifications and Forums, so they no longer share names with your Inbox areas. Your areas keep their names.
+- **Activity and Signed-in devices follow your language.** Both pages now describe each browser, app and device in the language you chose, where a few phrases used to be English whatever you picked. Phones and computers are named the way their makers write them, "iOS" instead of "ios", and an app that gave no name for its device now shows as being on "an unnamed device". Apps made for earlier versions keep working as they did.
+- **Pages and emails Mailroom writes follow your language.** Everything Mailroom says that does not come from the app itself, the sign-in page, the approval pages, the error pages and the alert email about a signed-in device, is now translated from the same files as the app, in your saved language and otherwise your browser's. Once a second language exists, Settings, Look and feel offers a **Language** choice that is saved with your account and used on every device. Only English ships today, so you will notice almost nothing: a few words on the sign-in and approval pages were tidied (for example, the theme button now reads "Match system"). Operator tool output stays English.
+
+### Safety
+
+- **A warning when a sender's domain imitates one you know.** If a message comes from a domain that looks like one you have written to or saved a contact at, such as `examp1e.com` for `example.com`, Mailroom now says so above the message and names the real one. A domain that has only written to you doesn't count as known, so an imitation can't make itself look familiar. If you have written to both, neither gets the warning. Mail with this warning isn't sorted by what Mailroom has learned.
+- **Forged mail can't add people to your contacts.** Mailroom saves the people you write to as contacts and treats their addresses as familiar. It now does so only when something besides the From line shows that you wrote the message, such as finding it in Sent. A message that somebody else sent in your name no longer counts.
+- **Teach your provider what is junk, even when it only learns from folders.** Some providers, Fastmail for one, ignore a move into or out of Junk and learn only from folders you name for it. In Settings, under Accounts, choose a **Folder for Mark as junk** and a **Folder for Not junk** for that account. Once both are set, Mark as junk and Not junk also copy the message into the matching folder, while the message itself moves exactly as before. If a copy fails, it shows under Stuck changes with Retry and Dismiss. Mail moved by your rules, assistants or blocks is never copied, and nothing is set up unless you choose both folders. Mailroom never creates the folders for you; on Fastmail it offers a folder named "learn as spam" or "learn as not spam" as the starting choice if you already have one. <!-- wording-ok: a provider's own folder or quoted help title -->
+- **S/MIME mail says what it is.** A message signed with S/MIME shows "Signed with S/MIME. Mailroom doesn't check S/MIME signatures.", with its signature file listed as the signature instead of as an attachment. An encrypted one says Mailroom can't open it, tells you to open it in a mail app that has your S/MIME certificate, and keeps `smime.p7m` available to download. Mailroom never shows S/MIME mail as verified, and AI assistants are told the same thing.
+
+### Fixes
+
+- **Show more keeps going in a large area.** In an Inbox area with more than 500 Important conversations, **Show more** stopped adding any after the first 500. It now carries on to the end.
+- **Not important mail says when it couldn't load.** If the messages in an area's Not important section failed to load, their rows could be missing with nothing to say why. The section now shows the error.
+- **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
+- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
+- **A contact's phone number with a long run of spaces no longer makes the page slow.**
+
+### For administrators
+
+- **Which address book servers have been tested.** Contact sync and groups are tested against real Nextcloud and Radicale servers. iCloud and Fastmail follow the same standard, but nobody has tried them with Mailroom yet. If you use one, start with the preview, which changes nothing, and report what you find.
+- **See what importing an address book would do, before it does it.** For people who run a Mailroom server: `mailroom-admin carddav-report` reads each connected address book and counts how many cards would become new contacts, link to contacts you have, or need a question answered first. It changes nothing.
+- **Address book servers on your own network.** Mailroom refuses servers with a private address unless their names are in the new `MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS` setting. It is empty by default, which allows none.
+- **Ingest-only mode covers address books.** With `MAILROOM_WRITEBACK_DISABLED` set, contact edits are not sent to address books either.
+- **Mailroom's server contacts the sender's website for this.** The website sees your server's network address instead of your browser's. The request can only go to a public address, follows no redirects, and is never repeated on its own.
+- **Contact photos in the message list need checked mail.** Mailroom shows one only when a mail server you trust (`MAILROOM_AUTHSERV_IDS`), or its own signature check, confirmed the sender. New mail is covered. For mail you already have, run `mailroom-admin backfill-from-verified`, which reports first and writes with `--apply`.
+- **Look for people that forged mail added.** Until 2.3, a forged message with your own address as its sender could mark the people it was sent to as people you have written to. New mail can't do that anymore. To find earlier cases, run `mailroom-admin backfill-from-verified --apply`, then `mailroom-admin repair-contacts --user-id U`, which lists them. Add `--clear-unproven --apply` to set them back. It lists people too when you have deleted everything you wrote to them, so read the list first. It doesn't remove anyone from your contacts.
+- **The restore drill checks address books too.** It now also opens each address book password and one stored card from the restored backup, so you know your key covers them.
+- **Deleted cards don't stay forever.** When a card is deleted on the address book server, Mailroom keeps its encrypted copy for 30 days and then removes it.
+- **A report on junk corrections.** `mailroom-admin junk-report` shows, per account, how often each user marked mail as junk or as not junk, whether those senders kept writing afterwards and where their later mail landed, and which stored signals the corrected mail shared. It changes nothing, says "no corrections" instead of printing zero rates, and says when there are too few corrections to read a rate.
+- **A report for one-click unsubscribe.** `mailroom-admin unsubscribe-report` counts, for each sender, how many messages could be unsubscribed from with one click and a trustworthy signature, how many only offer a link or an email address, and how many offer nothing. It only reads your mail and changes nothing.
+- **A report on which senders could be bundled.** `mailroom-admin bundle-report` measures, per signal and for all signals together, how many senders look like newsletters (List-Id, unsubscribe link, kind, sending service, never written to, rarely read) and how many of those you have replied to or starred, so you can judge which senders are worth bundling. It only reads; nothing is moved or changed.
+- **The admin security guide no longer says decrypted mail is in the search index.** It never was: Mailroom decrypts a PGP message when you open it and does not store the text. The index still holds your other mail in readable form, so its volume still needs encryption.
+
+### Under the hood
+
+- **Read receipts you send use the standard empty sender.** A read receipt now goes out with an empty envelope sender, as the read receipt standard asks, so a receipt can't bounce back as another receipt. Messages you write are sent exactly as before, and a receipt still counts toward your account's daily sending limit.
+- **Ready for more languages.** The app's text now lives in one file per language, with English as the source and other languages loaded only when chosen, and plurals, dates, numbers and sizes follow the chosen language. A development language with accented, longer text shows any text that skips the translation system. English users notice nothing.
+- **A guide for translators.** `docs/translating.md` explains how to add a language to the app, how plurals and parameters work, and what a reviewer checks.
+- **Search quality is now measured.** An invented mailbox of 522 messages and 154 searches with known answers shows how well search does, for exact words and for searches by meaning. Nothing changes in your search today. It is there so that a future search by meaning has to prove it helps, and that the searches you already rely on don't get worse.
+- **The keyboard shortcut list is accurate again.** It said `u` leaves a digest, but only `Esc` does. It also now says that the arrow keys, `Home`, `End`, `PageUp` and `PageDown` move through the list only in the Inbox and Starred, and that `l` then a number picks from the labels being shown.
+- **The phone's screens are checked for readable text.** The accessibility check now also reads the whole Inbox at phone width in the light and dark themes, so the bottom bar and the Inbox tabs are covered the way the desktop screens already are. Nothing about how they look changes.
+- **The code that phone apps are built on may be published in app stores.** The App Store's terms don't fit Mailroom's license, so the shared package `@mailroom/client-core` now carries an additional permission for app stores. The server and the web app keep the license as it was.
+
+### Upgrading
+
+- Fourteen database migrations run on start-up. They add to what is stored and change no mail. No settings need to change. Going back to 2.1 afterwards means restoring a backup from before the upgrade, so make one first.
+- To show contact photos beside mail you already have, run `mailroom-admin backfill-from-verified --apply`. New mail needs nothing.
+- To see which senders could be bundled, how much mail supports one-click unsubscribe, and what your junk corrections have in common, run `mailroom-admin bundle-report`, `mailroom-admin unsubscribe-report` and `mailroom-admin junk-report`. They only read.
+
+## [2.3.0-rc.1] — 2026-12-27
+
+**This is the release candidate for Mailroom 2.3, which gives you a real address book.** Contacts, photos, groups and address book sync are as they were in 2.3.0-beta.1, whose notes describe them. This version adds fixes and is meant to become 2.3.0 if nothing else turns up. If you come from a 2.2 test version, everything in it is here too.
+
+### Fixes
+
+- **A contact's phone number with a long run of spaces no longer makes the page slow.**
+- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
+- **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
+
+### Under the hood
+
+- **The code that phone apps are built on may be published in app stores.** The App Store's terms don't fit Mailroom's license, so the shared package `@mailroom/client-core` now carries an additional permission for app stores. The server and the web app keep the license as it was.
+
+### Upgrading
+
+- There is nothing to do by hand. From 2.3.0-beta.1, the database does not change.
 
 ## [2.3.0-beta.1] — 2026-12-25
 

@@ -58,6 +58,8 @@ func capabilityObjects() map[string]any {
 		// Only on a server with a language model, and never for an API key: the
 		// session builder fills it in or takes it out (session.go).
 		capAssist: map[string]any{},
+		// Taken out by the session builder when webhooks are off.
+		capWebhooks: webhooksCapability(),
 		// Whether this server can sign outbound mail at all is INSTANCE state (is
 		// a crypto process wired?), not something the code knows, so the session
 		// builder overwrites this entry — in BOTH the top-level and the
@@ -113,7 +115,9 @@ var capabilityStability = map[string]string{
 	capLinkWarnings: "experimental",
 	// New in 2.4.0, and its features are still being built.
 	capAssist: "experimental",
-	capServer: "stable",
+	// New in 2.5.0.
+	capWebhooks: "experimental",
+	capServer:   "stable",
 }
 
 // capabilityRevision is each capability's additive revision (ADR-060 section
@@ -121,33 +125,33 @@ var capabilityStability = map[string]string{
 // listed in the extensions reference. A capability not named here is at 1.
 var capabilityRevision = map[string]int{
 	// 2: DeskPreferences.archiveMarksRead (2.1.0).
-	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.2.0).
-	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.2.0).
-	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.2.0).
-	// 6: DeskPreferences.language, the synced language (2.2.0).
-	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.2.0).
+	// 3: Area.presentation, Area.notify and Area.members, the bundle properties (2.3.0).
+	// 4: Area/previewMemberMove and Area/moveMemberMail, existing mail into a bundle (2.3.0).
+	// 5: DeskPreferences.readReceiptPolicy, the synced read-receipt setting (2.3.0).
+	// 6: DeskPreferences.language, the synced language (2.3.0).
+	// 7: DeskPreferences.shortcuts, the user's keyboard shortcuts (2.3.0).
 	capDesk: 8,
 	// 2: read receipts (v2.1): Email.receiptRequest, Email.receipts and the
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
 	// from the stored message (an Email create option and an Email property).
 	capCompose: 3,
-	// 2: Email.smime, the S/MIME form of a message (2.2.0).
+	// 2: Email.smime, the S/MIME form of a message (2.3.0).
 	capPGP: 2,
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
-	// and learnFolderSuggestions, junk feedback through learning folders (2.2.0).
+	// and learnFolderSuggestions, junk feedback through learning folders (2.3.0).
 	// 3: searchByMeaning in Account/getHealth (2.4.0).
 	capAccounts: 3,
 	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
 	// 3: Email/query's searchBehind (2.5.0).
 	capSearch: 3,
 	// 2: SignedInDevice.browser, system and deviceUnnamed, the facts behind
-	// description (2.2.0).
+	// description (2.3.0).
 	// 3: AppDevice/setPush and SignedInDevice.push (2.5.0).
 	capDevices: 3,
 	// 2: ActivityEntry.deviceKind, browser, system, deviceName and senderMissing,
-	// the facts behind device and keyName (2.2.0).
-	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.2.0).
+	// the facts behind device and keyName (2.3.0).
+	// 3: the unsubscribe source and kind, one-click unsubscribe requests (2.3.0).
 	// 4: the address_book source (2.3.0).
 	// 5: the ai_help source and kind, and ActivityEntry.tokens (2.4.0).
 	capActivity: 5,
@@ -156,7 +160,7 @@ var capabilityRevision = map[string]int{
 	capContacts: 2,
 	// 2: Email.fromVerified (2.3.0).
 	capSenderAuth: 2,
-	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.2.0).
+	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.3.0).
 	capUnsubscribe: 2,
 	// 2: SavedSearch.showInInbox, inboxPosition and isInboxCollapsed, and maxInInbox
 	// (2.5.0).
@@ -407,6 +411,10 @@ var methodCapabilities = map[string]string{
 	"Unsubscribe/send":  capUnsubscribe,
 
 	"Assist/get":          capAssist,
+	"Webhook/get":         capWebhooks,
+	"Webhook/set":         capWebhooks,
+	"Webhook/test":        capWebhooks,
+	"Webhook/getAttempts": capWebhooks,
 	"Assist/turnOn":       capAssist,
 	"Assist/turnOff":      capAssist,
 	"Assist/summarize":    capAssist,
@@ -513,6 +521,11 @@ func (a *API) validateUsing(using []string) *requestError {
 	if a.assist == nil && slices.Contains(using, capAssist) {
 		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
 			"this server does not support the capability "+capAssist)
+		return &e
+	}
+	if a.webhooks == nil && slices.Contains(using, capWebhooks) {
+		e := newRequestError(errUnknownCapability, http.StatusBadRequest,
+			"this server does not support the capability "+capWebhooks)
 		return &e
 	}
 	return nil

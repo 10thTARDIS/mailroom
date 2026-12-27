@@ -5512,6 +5512,152 @@ async function apiKeysSurfaces(page, cdp) {
   tally.apiKeys = 1;
 }
 
+// ---------------------------------------------------------------------------
+// Webhooks (#373): the whole way, with this check as the receiver
+// ---------------------------------------------------------------------------
+//
+// A webhook is added in the page to a fixture key, its secret is read from the dialog that
+// shows it once, and a test starts it. Then one message is changed, and the request that
+// arrives here has to be about that message and signed with that secret. The receiver
+// refuses the first test, so an accepted one is shown to depend on its answer. axe on the
+// dialogs and on the page, in light and dark.
+
+const HOOK_PORT = 8099;
+
+/** A receiver that keeps what it got and answers with `status`. */
+function webhookReceiver() {
+  const r = { got: [], status: 500 };
+  r.server = require("http")
+    .createServer((req, res) => {
+      const parts = [];
+      req.on("data", (d) => parts.push(d));
+      req.on("end", () => {
+        r.got.push({ headers: req.headers, body: Buffer.concat(parts).toString("utf8") });
+        res.writeHead(r.status);
+        res.end();
+      });
+    })
+    .listen(HOOK_PORT);
+  return r;
+}
+
+/** Checks a signature the way docs/webhooks.md tells a receiver to. */
+function webhookIsSigned(q, secret) {
+  const h = q.headers;
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  const want = "v1," + require("crypto").createHmac("sha256", key).update(h["webhook-id"] + "." + h["webhook-timestamp"] + "." + q.body).digest("base64");
+  return Math.abs(Date.now() / 1000 - Number(h["webhook-timestamp"])) < 300 && String(h["webhook-signature"]).split(" ").includes(want);
+}
+
+async function webhookSurfaces(page, cdp) {
+  const fail = (what) => new Fail(31, "WEBHOOKS " + what);
+  const press = (label) =>
+    page.evaluate((l) => {
+      const root = document.querySelector('.key-dialog[role="dialog"]') || document.querySelector(".apikey-detail");
+      const b = [...root.querySelectorAll("button")].find((x) => (x.textContent || "").trim() === l);
+      if (!b) throw new Error("no button " + l + " in " + (root.textContent || "").slice(0, 300));
+      b.focus();
+      b.click();
+    }, label);
+  const says = (what, text) =>
+    until("webhooks: " + what, 20000, () => page.evaluate((x) => (document.querySelector(".apikey-detail").textContent || "").includes(x), text), 31, () =>
+      page.evaluate(() => "WEBHOOKS page: " + (document.querySelector(".apikey-detail").textContent || "").slice(0, 1200)),
+    );
+  const openDetail = async () => {
+    await load(page, "#/settings/api-keys");
+    await until("webhooks: the keys are drawn", 30000, () => page.evaluate(() => /Fixture cleaner/.test((document.querySelector(".apikey-list") || {}).textContent || "")), 31);
+    await page.evaluate(() => {
+      const li = [...document.querySelectorAll(".apikey-list > li")].find((x) => /Fixture cleaner/.test(x.textContent || ""));
+      [...li.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "Details").click();
+    });
+    await waitForSelectorD(page, ".apikey-detail", { timeout: 15000 });
+    await until("webhooks: the section is read", 15000, () =>
+      page.evaluate(() => [...document.querySelectorAll(".apikey-detail button")].some((b) => (b.textContent || "").trim() === "Add webhook" && !b.disabled)), 31);
+  };
+  const receiver = webhookReceiver();
+  try {
+    await chooseTheme(page, THEMES[0]);
+    await openDetail();
+    await press("Add webhook");
+    await waitForSelectorD(page, '.key-dialog[role="dialog"] input[type="url"]', { timeout: 5000 });
+    await injectAxe(page);
+    await axeAA(page, "settings-webhook-add", THEMES[0].name);
+    await namedModal(cdp, '.key-dialog[role="dialog"]', "Add a webhook");
+    await page.keyboard.type("Automation");
+    await page.focus('.key-dialog input[type="url"]');
+    await page.keyboard.type("http://hooks:" + HOOK_PORT + "/in?key=hunter2");
+    await page.click('.key-dialog input[value="mail.changed"]');
+    await shoot(page, "desktop-light-webhook-add");
+    await press("Add webhook");
+    await waitForSelectorD(page, ".key-dialog .apikey-token-value", { timeout: 15000 });
+    await injectAxe(page);
+    await axeAA(page, "settings-webhook-secret", THEMES[0].name);
+    await shoot(page, "desktop-light-webhook-secret");
+    const secret = await page.$eval(".key-dialog .apikey-token-value", (i) => i.value);
+    if (!/^whsec_.{40,}$/.test(secret)) throw fail("the dialog shows no signing secret");
+    await press("Done, I've saved the secret");
+    await says("a new one waits for a test", "Not started.");
+
+    await press("Send a test");
+    await says("a refused test says so", "The receiver answered with an error (500).");
+    receiver.status = 204;
+    await press("Send a test");
+    await says("an accepted test starts it", "accepted the test and is now on.");
+    if (receiver.got.length !== 2) throw fail("two tests made " + receiver.got.length + " requests");
+
+    const changed = FIX.messages[2].id;
+    await page.evaluate(async (id) => {
+      const sess = await (await fetch("/jmap/session", { credentials: "include" })).json();
+      const accountId = Object.values(sess.primaryAccounts)[0];
+      for (const on of [true, null]) {
+        const r = await fetch(sess.apiUrl, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({
+          using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
+          methodCalls: [["Email/set", { accountId, update: { [id]: { "keywords/a11yhook": on } } }, "e"]] }) });
+        const a = (await r.json()).methodResponses[0][1];
+        if (!a.updated || !(id in a.updated)) throw new Error("Email/set: " + JSON.stringify(a));
+      }
+    }, changed);
+    const about = () => receiver.got.slice(2).filter((q) => q.body.includes(changed));
+    await until("webhooks: the changed message is announced", 40000, async () => about().length > 0, 31, async () =>
+      "WEBHOOKS the receiver got " + JSON.stringify(receiver.got.map((q) => q.body)));
+    const said = JSON.parse(about()[0].body);
+    if (said.type !== "mail.changed" || said.data.emails) throw fail("the request says " + about()[0].body);
+    for (const q of receiver.got) if (!webhookIsSigned(q, secret)) throw fail("a request is not signed with the secret shown: " + q.body);
+    if (webhookIsSigned({ ...about()[0], body: about()[0].body + " " }, secret)) throw fail("the signature check accepts a changed body");
+
+    for (const theme of [THEMES[0], THEMES[1]]) {
+      await chooseTheme(page, theme);
+      await openDetail();
+      await says("its last requests are listed", "A message is moved, labeled or marked (");
+      if (await page.evaluate(() => document.body.innerHTML.includes("hunter2"))) throw fail("the page shows the whole address");
+      await injectAxe(page);
+      await axeAA(page, "settings-webhooks", theme.name);
+      if (SHOTS) {
+        for (const phone of [false, true]) {
+          if (phone) {
+            await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+            await openDetail(); // a change to a phone loads the page again
+            await says("its last requests are listed on a phone", "A message is moved, labeled or marked (");
+          }
+          await page.evaluate(() => [...document.querySelectorAll(".apikey-detail h4")].find((h) => h.textContent === "Webhooks").scrollIntoView({ block: "start" }));
+          await sleep(300);
+          await page.screenshot({ path: "/tmp/shots/" + (phone ? "phone-" : "desktop-") + theme.name + "-webhooks.png" });
+          if (phone) await page.setViewport({ width: 1680, height: 1100 });
+        }
+      }
+    }
+    await chooseTheme(page, THEMES[0]);
+    await openDetail();
+    await press("Delete…");
+    await waitForSelectorD(page, '.key-dialog[role="dialog"]', { timeout: 5000 });
+    await press("Delete webhook");
+    await says("it is deleted", "Deleted \"Automation\".");
+    console.log("webhooks requests=" + receiver.got.length + " about the changed message=" + about().length);
+  } finally {
+    receiver.server.close();
+  }
+}
+
 /** Deny every request the fixture left, so no later stage sees a banner. */
 async function apiKeysCleanup(page) {
   const out = await page.evaluate(
@@ -12887,6 +13033,7 @@ async function main() {
     // the approve dialog with the requests this step leaves waiting; they are
     // denied right after it, so nothing later carries the banner.
     await apiKeysSurfaces(page, cdp);
+    await webhookSurfaces(page, cdp);
     // Mail-provider sign-in (#52) before the phone-width pass, which measures
     // the same surfaces with the same in-page fixture.
     await oauthSurfaces(page, cdp);

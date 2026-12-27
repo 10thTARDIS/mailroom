@@ -27,6 +27,7 @@ Mailroom is **not a mail server**. Your mail stays with your provider; Mailroom 
 | **Use Mailroom** | [The user guide](docs/guide/README.md): the Inbox, sorting, search, writing, encryption |
 | **Run my own server** | [Install Mailroom](deploy/README.md), then the [operator guide](docs/admin/README.md) |
 | **Connect an AI assistant** | [AI assistants](docs/guide/ai-assistants.md) (for users) or [MCP setup](docs/mcp.md) (technical) |
+| **Tell another program about new mail** | [Webhooks](docs/webhooks.md) |
 | **Build an app on Mailroom** | [The API reference](docs/api/README.md) |
 | **Work on the code** | [Developing Mailroom](docs/development.md) and [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Find anything else** | [All documentation](docs/README.md) |
@@ -83,17 +84,13 @@ flowchart LR
 
 ## Roadmap
 
-Every release is in the [changelog](CHANGELOG.md). The current release is **2.0**, which makes the API a stable, documented contract for apps.
+Every release is in the [changelog](CHANGELOG.md). The current release is **2.3**, which adds a real address book, newsletter bundles and one-click unsubscribe.
 
 | Release | Focus |
 |---|---|
-| [v2.1](https://github.com/10thTARDIS/mailroom/milestone/15) | Safer mail: Mark as junk, link and lookalike warnings, read receipts |
-| [v2.2](https://github.com/10thTARDIS/mailroom/milestone/16) | Newsletter bundles, one-click unsubscribe, the first non-English language, and junk learning |
-| [v2.3](https://github.com/10thTARDIS/mailroom/milestone/17) | Contacts: CardDAV sync, groups and photos |
 | [v2.4](https://github.com/10thTARDIS/mailroom/milestone/18) | Semantic search and optional self-hosted AI features |
-| [v2.5](https://github.com/10thTARDIS/mailroom/milestone/19) | Inbox sections from saved searches, custom shortcuts, actions on notifications |
+| [v2.5](https://github.com/10thTARDIS/mailroom/milestone/19) | Saved searches above the Inbox list, actions on notifications, and webhooks |
 | [v2.6](https://github.com/10thTARDIS/mailroom/milestone/20) | Sorting that learns from what mail says, not only who sent it |
-| [v2.7](https://github.com/10thTARDIS/mailroom/milestone/21) | Webhooks |
 | [v2.8](https://github.com/10thTARDIS/mailroom/milestone/22), [v2.9](https://github.com/10thTARDIS/mailroom/milestone/23) | [Native phone apps](https://github.com/10thTARDIS/mailroom/issues/5) |
 | [3.x](https://github.com/10thTARDIS/mailroom/milestone/4) | [A desktop app](https://github.com/10thTARDIS/mailroom/issues/13), [shared mailboxes](https://github.com/10thTARDIS/mailroom/issues/14), [CalDAV](https://github.com/10thTARDIS/mailroom/issues/15), [hardware-key PGP](https://github.com/10thTARDIS/mailroom/issues/16) |
 

@@ -43,7 +43,7 @@ differs from the tag. `package.json` keeps `"private": true` so that an
 accidental `npm publish` is refused; `npm pack` is unaffected.
 
 The tarball holds compiled ES2022 JavaScript and `.d.ts` declarations (with
-their doc comments) under `dist/`, the license and this README, and nothing else:
+their doc comments) under `dist/`, the license with its additional permission and this README, and nothing else:
 no `src/`, no `compat/`, no tests. It runs under plain Node ESM and
 non-Vite toolchains such as React Native's Metro.
 
@@ -69,4 +69,5 @@ sh scripts/client-core-pack-check.sh         # pack, install into an empty proje
 
 ## License
 
-AGPL-3.0-only, as the rest of Mailroom (ADR-011).
+AGPL-3.0-only, as the rest of Mailroom (ADR-011), with an
+[additional permission for app stores](LICENSE-APP-STORES).

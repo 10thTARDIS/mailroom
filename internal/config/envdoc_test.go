@@ -180,6 +180,7 @@ func TestLoadTreatsEmptyPassthroughVarsAsUnset(t *testing.T) {
 		EnvSyncMaxBackoff, EnvIMAPIdle, EnvIMAPIdleTimeout, EnvIMAPPool, EnvIMAPPoolIdleTimeout,
 		EnvImageProxy, EnvTrashRetention, EnvPurgeInterval, EnvChangeLogRetention, EnvClamdMaxBytes,
 		EnvIndexInterval, EnvSearchDisabled, EnvSearchByMeaning, EnvSearchModelDir, EnvWritebackDisabled, EnvAllowPrivateAccountHosts, EnvPrivateAddressBookHosts,
+		EnvWebhookPrivateHosts, EnvWebhooksDisabled,
 		EnvUndoSendWindow, EnvRateLimitPerSecond, EnvRateLimitBurst, EnvWKDRateLimitPerSecond,
 		EnvWKDRateLimitBurst, EnvImageProxyPrefetch, EnvImageProxyPrefetchMaxAge, EnvImageProxyPrefetchMaxBytes,
 		EnvTrustedProxies, EnvJobRetention, EnvDeadJobRetention,
