@@ -19,8 +19,8 @@ content.
 | Revision | Release | Added |
 |---|---|---|
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
-| 2 | 2.2.0 | `deviceKind`, `browser`, `system`, `deviceName` and `senderMissing` on ActivityEntry: the facts behind `device` and `keyName`, so a client can say them in the reader's language. |
-| 3 | 2.2.0 | The `unsubscribe` source and kind: one-click unsubscribe requests. |
+| 2 | 2.3.0 | `deviceKind`, `browser`, `system`, `deviceName` and `senderMissing` on ActivityEntry: the facts behind `device` and `keyName`, so a client can say them in the reader's language. |
+| 3 | 2.3.0 | The `unsubscribe` source and kind: one-click unsubscribe requests. |
 | 4 | 2.3.0 | The source `address_book` with the kind `lost_edit`, and the `object.type` `Contact`. |
 
 ## Capability object
