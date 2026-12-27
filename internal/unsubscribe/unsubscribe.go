@@ -13,6 +13,7 @@ package unsubscribe
 
 import (
 	"context"
+	"mime"
 	"net/url"
 	"strings"
 	"time"
@@ -66,11 +67,29 @@ type Offer struct {
 	Signer string
 }
 
+// DecodeHeader returns v with its RFC 2047 encoded words read. They aren't legal
+// in these headers, and many mailing services write them all the same, as
+// =?us-ascii?Q?=3Chttps=3A=2F=2F…?=. A signature covers the bytes as they came,
+// and there is one way to read them, so this changes nothing about what a
+// signature proves. A value without encoded words, or one that can't be read,
+// comes back as it is.
+func DecodeHeader(v string) string {
+	if !strings.Contains(v, "=?") {
+		return v
+	}
+	d, err := new(mime.WordDecoder).DecodeHeader(v)
+	if err != nil || strings.TrimSpace(d) == "" {
+		return v
+	}
+	return d
+}
+
 // ParseTargets reads List-Unsubscribe values: RFC 2369 URIs in angle brackets,
-// separated by commas. malformed is true when a value holds no well-formed
+// separated by commas, in encoded words or not. malformed is true when a value holds no well-formed
 // <...> item at all.
 func ParseTargets(values []string) (uris []string, malformed bool) {
 	for _, v := range values {
+		v = DecodeHeader(v)
 		found := false
 		for {
 			i := strings.IndexByte(v, '<')
@@ -96,7 +115,9 @@ func ParseTargets(values []string) (uris []string, malformed bool) {
 
 // IsOneClick reports whether a List-Unsubscribe-Post value is the one RFC 8058
 // defines.
-func IsOneClick(v string) bool { return strings.EqualFold(strings.TrimSpace(v), oneClickBody) }
+func IsOneClick(v string) bool {
+	return strings.EqualFold(strings.TrimSpace(DecodeHeader(v)), oneClickBody)
+}
 
 // Read reads the offer in raw. A nil Offer comes with the reason. It checks the
 // form only: nothing here says the sender wrote it.
@@ -125,6 +146,11 @@ func Read(raw []byte) (*Offer, Reason) {
 	case 1:
 	default:
 		return nil, ReasonAmbiguous
+	}
+	// In an encoded word an underscore is a space. A service that forgot to encode
+	// the underscores of its address would have the request go to another one.
+	if DecodeHeader(targets[0]) != targets[0] && strings.ContainsAny(https[0], " \t") {
+		return nil, ReasonUnusableAddress
 	}
 	u, err := url.Parse(https[0])
 	if err != nil || checkAddress(u) != nil || !plainHost(u.Hostname()) {

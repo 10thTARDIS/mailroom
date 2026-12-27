@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Fixes
+
+- **One-click unsubscribe works for many more newsletters.** Some mailing services write the unsubscribe address in an encoded form. Mailroom's **Unsubscribe** link could read it, but one-click couldn't, so those newsletters only offered the web page. Now both read it. The check that the sender really wrote the address is the same as before.
+
 ## [2.3.0] — 2026-12-27
 
 **Mailroom 2.3 gives you a real address book, keeps newsletters together, and lets you leave them with one click.** Contacts can have phone numbers, addresses, birthdays and photos, you can write to a whole group, and changes go both ways between Mailroom and the address book on your phone. Bundles show one row for each newsletter or sender, and you can read a whole bundle in one scroll. You can also choose your own keyboard shortcuts, and Mailroom warns you when a sender's domain imitates one you know. There was no separate 2.2.0: these notes cover everything since 2.1.0.

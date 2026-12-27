@@ -71,6 +71,7 @@ func TestUnsubscribeReportFiveForms(t *testing.T) {
 		{"one-click, signature h= omits Post", unsubMail(unsubAR(arPassSnd), unsubSig("sender.example", unsubNoPost), hdrHTTPS, hdrOneClk), formOneClickUncovered},
 		{"one-click, no signature at all", unsubMail(unsubAR(arPassSnd), hdrHTTPS, hdrOneClk), formOneClickUncovered},
 		{"one-click, covering signature but no trusted pass", unsubMail(unsubAR("dkim=fail header.d=sender.example"), unsubSig("sender.example", unsubAllHeaders), hdrHTTPS, hdrOneClk), formOneClickUncovered},
+		{"one-click covered, in encoded words", unsubMail(unsubAR(arPassSnd), unsubSig("sender.example", unsubAllHeaders), "List-Unsubscribe: =?us-ascii?Q?=3Chttps=3A=2F=2Fsender=2Eexample=2Fu=2F1=3E?=\r\n", hdrOneClk), formOneClickCovered},
 		{"https only", unsubMail(hdrHTTPS), formHTTPSOnly},
 		{"mailto only", unsubMail(hdrMailto), formMailtoOnly},
 		{"none", unsubMail(), formNone},
