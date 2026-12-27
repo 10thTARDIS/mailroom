@@ -41,6 +41,18 @@ if [ ! -r "$patterns" ]; then
   exit 1
 fi
 
+# The text of every annotated tag from $1 down to the commit.
+tags() {
+  at="$1"
+  while kind="$(git cat-file -t "$at")" || return 1; [ "$kind" = tag ]; do
+    git cat-file tag "$at" || return 1
+    at="$(git cat-file tag "$at" | sed -n '1s/^object //p')"
+  done
+}
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT INT TERM
+
 zero="0000000000000000000000000000000000000000"
 status=0
 while read -r local_ref local_sha remote_ref remote_sha; do
@@ -48,29 +60,52 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue
 
   # Which commits does this push publish? Against a branch the remote already
-  # has: the new ones. Against a new branch: everything not already on the
-  # remote under any name.
-  if [ "$remote_sha" = "$zero" ]; then
+  # has: the new ones. Against a new branch, or when the remote is at a commit this
+  # clone does not have (somebody else pushed, and this push is forced): everything
+  # not already on the remote under any name.
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     range="$local_sha --not --remotes=$remote_name"
   else
     range="$remote_sha..$local_sha"
   fi
 
+  # Written to a file first: in a pipe, a `git log` that fails looks like one that
+  # found nothing.
+  #
+  # The message of an annotated tag is published with it, and so is that of a tag it
+  # points to.
   # shellcheck disable=SC2086 # $range is deliberately split into rev-list args
-  if ! git log --format='%an%n%ae%n%cn%n%ce%n%B' $range \
-       | sh "$check" --patterns-file "$patterns" --messages >/dev/null; then
-    echo "pre-push: REFUSED — $local_ref: a commit message or author/committer identity" >&2
-    echo "  matches the operator denylist. Reword (git commit --amend / rebase) or fix" >&2
-    echo "  the identity (git config user.email), then push again." >&2
+  if ! { git log --format='%an%n%ae%n%cn%n%ce%n%B' $range &&
+         tags "$local_sha"
+       } > "$work/messages"; then
+    echo "pre-push: REFUSED — $local_ref: git could not list the commits. Nothing was checked." >&2
+    status=1
+    continue
+  fi
+  if ! sh "$check" --patterns-file "$patterns" --messages < "$work/messages" >/dev/null; then
+    echo "pre-push: REFUSED — $local_ref: a commit or tag message, or an author/committer" >&2
+    echo "  identity, matches the operator denylist. Reword (git commit --amend / rebase) or" >&2
+    echo "  fix the identity (git config user.email), then push again." >&2
     status=1
   fi
 
   # Lines ADDED by any pushed commit. The tip's tree (below) is not enough: a
   # leak added in one commit and removed in a later one leaves a clean tip,
   # but the intermediate commit is published with the history all the same.
+  # -m: a merge can add lines of its own, and git shows none of them otherwise.
+  # --text: the same for a binary file. And the names of all files: that of an empty
+  # one is in no added line.
   # shellcheck disable=SC2086
-  if ! git log --format= -p --no-ext-diff --no-color $range \
-       | grep -a '^+' | sh "$check" --patterns-file "$patterns" --messages >/dev/null; then
+  if ! git log --format= -p -m --text --no-ext-diff --no-textconv --no-color $range > "$work/patches" ||
+     ! git -c core.quotePath=false log --format= --name-only -m --no-renames $range > "$work/names"; then
+    echo "pre-push: REFUSED — $local_ref: git could not show the changes. Nothing was checked." >&2
+    status=1
+    continue
+  fi
+  # No added line at all is fine: grep then says 1.
+  grep -a '^+' "$work/patches" > "$work/added" || [ $? -eq 1 ] || { echo "pre-push: REFUSED — grep failed." >&2; exit 1; }
+  if ! sh "$check" --patterns-file "$patterns" --messages < "$work/added" >/dev/null ||
+     ! sh "$check" --patterns-file "$patterns" --messages < "$work/names" >/dev/null; then
     echo "pre-push: REFUSED — $local_ref: a pushed commit ADDS operator-specific text" >&2
     echo "  (it may be gone at the tip, but the commit would still be published)." >&2
     echo "  Rewrite the commits that add it (git rebase -i), then push again." >&2
