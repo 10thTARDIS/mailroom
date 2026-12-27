@@ -22,14 +22,14 @@ npm pack --dry-run --json 2>/dev/null > "$WORK/dry.json"
 node -e '
 const [{ files }] = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
 const names = files.map((f) => f.path);
-const need = ["LICENSE", "package.json", "README.md", "dist/index.js", "dist/index.d.ts", "dist/platform.d.ts",
+const need = ["LICENSE", "LICENSE-APP-STORES", "package.json", "README.md", "dist/index.js", "dist/index.d.ts", "dist/platform.d.ts",
   ...["jmap", "sync", "host", "mail"].flatMap((e) => [`dist/entries/${e}.js`, `dist/entries/${e}.d.ts`])];
 const bad = [];
 for (const n of need) if (!names.includes(n)) bad.push(`missing from the tarball: ${n}`);
 for (const n of names) {
   if (/^(compat|src|scripts)\//.test(n) || /\.(test|testdata)\./.test(n) || /fixture/.test(n) || /tsconfig/.test(n))
     bad.push(`must not be in the tarball: ${n}`);
-  if (!/^(dist\/|LICENSE$|package\.json$|README\.md$)/.test(n)) bad.push(`unexpected file in the tarball: ${n}`);
+  if (!/^(dist\/|LICENSE(-APP-STORES)?$|package\.json$|README\.md$)/.test(n)) bad.push(`unexpected file in the tarball: ${n}`);
 }
 const dts = names.filter((n) => n.endsWith(".d.ts"));
 if (dts.length < 10) bad.push(`only ${dts.length} .d.ts files; expected the whole API surface`);

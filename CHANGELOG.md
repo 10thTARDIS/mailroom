@@ -10,11 +10,9 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
-### Fixes
+## [2.4.0-beta.1] — 2026-12-27
 
-- **A contact's phone number with a long run of spaces no longer makes the page slow.**
-- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
-- **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
+**Mailroom 2.4 finds mail by what it was about, and can help you read and write it.** You can search for what you remember when you don't remember the words. If you want, a language model that the person running your server chose can summarize a conversation, find dates, translate, suggest replies and check your text. Both are off until they are turned on, and nothing changes for you until then. This first test version is here so that people can try both.
 
 ### Search by meaning
 
@@ -41,6 +39,29 @@ Mailroom can now ask a language model about your mail when you press a button fo
 - **Search by meaning is off until you turn it on** with `MAILROOM_SEARCH_BY_MEANING=1`. Run `mailroom-admin meaning-report` first: it says how much disk space it takes for each user and how much of their mail it can use. Turning it on makes every search index again in the background, while the old one keeps working. The account health panel shows how far it is. The new page "Search by meaning" in the administrator documentation has the details.
 - **AI help can be set up, and is off until you do.** You can name language models people may ask about their mail, on your own network or at an outside company. Each person turns it on for themselves, and first agrees to an outside company by name. Without a model, nothing about it is shown. The new page "AI help" in the administrator documentation says what is sent, what never is, and how to limit it. `mailroom-admin ai-help-report --ask` tests a model without sending any mail, and `mailroom-admin ai-help-measure` says how often its answers are right, using invented mail.
 - The image is about 31 MB larger, because it contains the model.
+
+### Upgrading
+
+- One database migration runs on start-up. It adds two tables and changes no mail. No settings need to change.
+- To try search by meaning, set `MAILROOM_SEARCH_BY_MEANING=1`. Mailroom then builds a new search index in the background, and ordinary search keeps working meanwhile. See "Search by meaning" in the administrator documentation first.
+
+## [2.3.0-rc.1] — 2026-12-27
+
+**This is the release candidate for Mailroom 2.3, which gives you a real address book.** Contacts, photos, groups and address book sync are as they were in 2.3.0-beta.1, whose notes describe them. This version adds fixes and is meant to become 2.3.0 if nothing else turns up. If you come from a 2.2 test version, everything in it is here too.
+
+### Fixes
+
+- **A contact's phone number with a long run of spaces no longer makes the page slow.**
+- **A message can no longer freeze the page with an overlong List-Id.** Finding its bundle took far too long when that header held a long run of spaces.
+- **Best match no longer fails when nothing is left to show.** A search sorted by **Best match** could show an error instead of "nothing found", for example when words matched some mail but none of it was important (`invoice is:important`).
+
+### Under the hood
+
+- **The code that phone apps are built on may be published in app stores.** The App Store's terms don't fit Mailroom's license, so the shared package `@mailroom/client-core` now carries an additional permission for app stores. The server and the web app keep the license as it was.
+
+### Upgrading
+
+- There is nothing to do by hand. From 2.3.0-beta.1, the database does not change.
 
 ## [2.3.0-beta.1] — 2026-12-25
 
