@@ -654,13 +654,28 @@ func TestMessageSandboxIsNotRelaxed(t *testing.T) {
 	// (internal/api/sanitize.go: remoteSrcAttr / remoteSrcsetAttr / blockedAttr).
 	// The Go side asserts its half in TestRemoteContentContract; if they drift,
 	// the "Show remote content" button silently stops working.
-	for _, want := range []string{
-		`data-mailroom-blocked`,
-		`'data-mailroom-remote-src="'`,
-		`'data-mailroom-remote-srcset="'`,
+	markers, err := os.ReadFile(filepath.Join(filepath.Dir(webRoot(t)), "packages", "client-core", "src", "messageMarkers.ts"))
+	if err != nil {
+		t.Fatalf("read client-core's messageMarkers.ts: %v", err)
+	}
+	for _, in := range []struct {
+		file, code string
+		want       []string
+	}{
+		{"messageDocument.ts", code, []string{
+			`'data-mailroom-remote-src="'`,
+			`'data-mailroom-remote-srcset="'`,
+		}},
+		{"messageMarkers.ts", stripComments(string(markers)), []string{
+			`"data-mailroom-blocked"`,
+			`'data-mailroom-pixel-src="'`,
+			`'data-mailroom-pixel-srcset="'`,
+		}},
 	} {
-		if !strings.Contains(code, want) {
-			t.Errorf("messageDocument.ts no longer agrees with internal/api/sanitize.go about %s", want)
+		for _, want := range in.want {
+			if !strings.Contains(in.code, want) {
+				t.Errorf("%s no longer agrees with internal/api/sanitize.go about %s", in.file, want)
+			}
 		}
 	}
 }

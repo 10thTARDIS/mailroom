@@ -892,7 +892,7 @@ func hostileCorpus() []string {
 
 // The remote-content contract the WEB CLIENT depends on: the marker it looks for
 // (data-mailroom-blocked), and the attribute it restores from
-// (data-mailroom-remote-src). web/src/app/ui/messageDocument.ts hard-codes both
+// (data-mailroom-remote-src). web/src/app/ui/messageDocument.ts and client-core hard-code
 // strings; if either name changes here and not there, the "Show remote content"
 // button silently stops working — so the names are asserted, not assumed.
 func TestRemoteContentContract(t *testing.T) {
@@ -902,8 +902,8 @@ func TestRemoteContentContract(t *testing.T) {
 		pixelSrcAttr != "data-mailroom-pixel-src" ||
 		pixelSrcsetAttr != "data-mailroom-pixel-srcset" ||
 		remoteBackgroundAttr != "data-mailroom-remote-background" {
-		t.Fatalf("the remote-content attribute names changed: web/src/app/ui/messageDocument.ts " +
-			"hard-codes them and must be changed in the same commit")
+		t.Fatalf("the remote-content attribute names changed: web/src/app/ui/messageDocument.ts and client-core " +
+			"hard-code them and must be changed in the same commit")
 	}
 
 	// ⚠ THE PIXEL NAMES MUST NOT BEGIN WITH THE RESTORABLE ONES. The client
