@@ -10,6 +10,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.3.0-rc.1] — 2026-12-27
+
+**This is the release candidate for Mailroom 2.3, which gives you a real address book.** Contacts, photos, groups and address book sync are as they were in 2.3.0-beta.1, whose notes describe them. This version adds fixes and is meant to become 2.3.0 if nothing else turns up. If you come from a 2.2 test version, everything in it is here too.
+
 ### Fixes
 
 - **A contact's phone number with a long run of spaces no longer makes the page slow.**
@@ -19,6 +23,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Under the hood
 
 - **The code that phone apps are built on may be published in app stores.** The App Store's terms don't fit Mailroom's license, so the shared package `@mailroom/client-core` now carries an additional permission for app stores. The server and the web app keep the license as it was.
+
+### Upgrading
+
+- There is nothing to do by hand. From 2.3.0-beta.1, the database does not change.
 
 ## [2.3.0-beta.1] — 2026-12-25
 
