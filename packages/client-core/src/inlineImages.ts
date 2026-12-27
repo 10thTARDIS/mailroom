@@ -114,11 +114,31 @@ export function fetchableInlineRefs(
  * than as a dangling `cid:` reference. Remote (`data-mailroom-remote-src`) and
  * `data:` images are untouched. */
 export function rewriteCidImages(html: string, resolved: Map<string, string>): string {
+  const fits = imageRoom();
   return html.replace(CID_SRC, (_whole, escapedCid: string) => {
     const url = resolved.get(normalizeCid(htmlUnescape(escapedCid)));
     // A data: URL never contains a `"`, so it is safe to inline unescaped.
-    return url ? ` src="${url}"` : "";
+    return url && fits(url) ? ` src="${url}"` : "";
   });
+}
+
+/** The most characters of image data one document may be given: the 16 MiB a message's images may
+ * weigh, as base64. */
+export const INLINED_IMAGE_CHARS = Math.ceil((16 * 1024 * 1024 * 4) / 3);
+
+/**
+ * Counts what goes INTO the document, not what was fetched. A message can name one image a
+ * thousand times: the fetch happens once, and the document would hold a thousand copies of it,
+ * which ends the tab or the app that shows it. An image that does not fit any more is left out
+ * and shows its alt text.
+ */
+export function imageRoom(limit = INLINED_IMAGE_CHARS): (url: string) => boolean {
+  let room = limit;
+  return (url) => {
+    if (url.length > room) return false;
+    room -= url.length;
+    return true;
+  };
 }
 
 /** Reverses the handful of entities html.EscapeString produces, so a captured
