@@ -57,10 +57,11 @@ export interface QueuedFile {
  * were uploaded before can be sent.
  */
 export interface OutgoingFiles {
-  /** Uploads the bytes. Null when the host does not have them any more. Throws
+  /** Uploads the bytes to `accountId`, the account the message is from, and to no
+   * other. Null when the host does not have them any more. Throws
    * `JmapTransportError` when the server could not be reached, and
    * `FileRefusedError` when it said no. */
-  upload(file: QueuedFile): Promise<{ blobId: BlobId } | null>;
+  upload(file: QueuedFile, accountId: Id): Promise<{ blobId: BlobId } | null>;
 }
 
 /** The server will not take this file, however often it is asked. */

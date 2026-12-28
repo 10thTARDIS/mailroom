@@ -214,7 +214,7 @@ export interface ActionEvents {
   /** The server refused a message of the queue, which is about to forget it, in place
    * of `onError`. With `send.draftId` it is still among the drafts. Without it, THIS IS
    * THE ONLY COPY LEFT, so it is awaited. */
-  onSendRefused?: (send: QueuedSend, reason: string) => void | Promise<void>;
+  onSendRefused?: (send: QueuedSend, reason: string, accountId: Id) => void | Promise<void>;
 }
 
 /**
@@ -3741,7 +3741,7 @@ export class MailActions {
     // Before it is removed: a host that keeps the text must have it by then.
     if (this.events.onSendRefused) {
       try {
-        await this.events.onSendRefused(send, reason);
+        await this.events.onSendRefused(send, reason, a.accountId || this.store.getState().accountId);
       } catch {
         return; // It could not be kept, so it stays in the queue.
       }
@@ -3807,6 +3807,10 @@ export class MailActions {
    * RESPONSE to step 3 resolve to the submission the server already made.
    */
   private async flushSend(a: QueuedAction): Promise<void> {
+    // Somebody else's, on a device more than one person signs in on. It waits for
+    // them: its files must not reach this account, nor its subject this person.
+    const signedIn = this.store.getState().accountId;
+    if (a.accountId && signedIn && a.accountId !== signedIn) return;
     let send = asQueuedSend(a.payload);
     if (!send) {
       // An entry we cannot read — a payload from an older shape, or a corrupted
@@ -3824,7 +3828,7 @@ export class MailActions {
     for (let file = send.files?.[0]; file && !draftId; file = send.files?.[0]) {
       let uploaded: { blobId: BlobId } | null;
       try {
-        uploaded = (await this.files?.upload(file)) ?? null;
+        uploaded = (await this.files?.upload(file, accountId)) ?? null;
       } catch (err) {
         if (err instanceof FileRefusedError) {
           await this.sendRefused(a, send, err.message, `“${a.label}” was not sent: ${err.message}`);

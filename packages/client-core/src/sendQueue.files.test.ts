@@ -77,16 +77,16 @@ function harness(storage = new MemoryStorage(), withEvents = true) {
       : {}),
   };
   const actions = new MailActions(client, store, queue, noSync, events, undefined, {
-    upload: async (f) => {
+    upload: async (f, accountId) => {
       const no = take("upload");
       if (no instanceof Error) throw no;
       if (gone.has(f.key)) return null;
-      log.push(`upload ${f.name}`);
+      log.push(`upload ${f.name} for ${accountId}`);
       return { blobId: `blob-${f.key}` as BlobId };
     },
   });
   return {
-    log, drafts, fail, gone, kept, sent, refused, errors, storage, queue, actions,
+    store, log, drafts, fail, gone, kept, sent, refused, errors, storage, queue, actions,
     cannotKeep: () => (keep = () => { throw new Error("full"); }),
   };
 }
@@ -96,7 +96,7 @@ describe("files that are not on the server yet", () => {
     const h = harness();
     await h.actions.queueMessage({ ...message, attachments: [{ blobId: "had" as BlobId, name: "had.txt", type: "text/plain" }] }, [a, b]);
     await h.actions.drain();
-    expect(h.log).toEqual(["upload a.jpg", "upload b.pdf", "draft", "send"]);
+    expect(h.log).toEqual(["upload a.jpg for A1", "upload b.pdf for A1", "draft", "send"]);
     expect(h.drafts[0]!["attachments"]).toEqual([
       { blobId: "had", name: "had.txt", type: "text/plain" },
       { blobId: "blob-file-a", name: "a.jpg", type: "image/jpeg" },
@@ -112,7 +112,7 @@ describe("files that are not on the server yet", () => {
     h.fail.draft = lost();
     await h.actions.queueMessage(message, [a, b]);
     await h.actions.drain();
-    expect(h.log).toEqual(["upload a.jpg", "upload b.pdf"]);
+    expect(h.log).toEqual(["upload a.jpg for A1", "upload b.pdf for A1"]);
 
     const next = harness(h.storage);
     await next.actions.drain();
@@ -128,7 +128,7 @@ describe("files that are not on the server yet", () => {
     expect(h.drafts).toEqual([]);
     expect((await h.kept())[0]!.files).toEqual([a]);
     await h.actions.drain();
-    expect(h.log).toEqual(["upload a.jpg", "draft", "send"]);
+    expect(h.log).toEqual(["upload a.jpg for A1", "draft", "send"]);
   });
 
   it("never let the message go without them", async () => {
@@ -136,7 +136,7 @@ describe("files that are not on the server yet", () => {
     h.gone.add(b.key);
     await h.actions.queueMessage(message, [a, b]);
     await h.actions.drain();
-    expect(h.log).toEqual(["upload a.jpg"]);
+    expect(h.log).toEqual(["upload a.jpg for A1"]);
     expect(h.refused[0]!.reason).toContain("b.pdf");
     expect(h.refused[0]!.send.draft["bodyValues"]).toEqual({ body: { value: "here they are" } });
   });
@@ -188,6 +188,24 @@ describe("a message the server refuses", () => {
     expect(h.errors[0]).toContain("no room");
     expect(await h.kept()).toEqual([]);
   });
+});
+
+it("of another account waits, and nothing of it is uploaded, sent or shown", async () => {
+  const h = harness();
+  h.fail.upload = lost();
+  await h.actions.queueMessage(message, [a]);
+  await h.actions.drain();
+
+  const other = harness(h.storage);
+  other.store.setSession({} as never, "A2");
+  await other.actions.drain();
+  expect(other.log).toEqual([]);
+  expect([other.errors, other.refused, other.sent]).toEqual([[], [], []]);
+  expect(await other.kept()).toHaveLength(1);
+
+  other.store.setSession({} as never, "A1");
+  await other.actions.drain();
+  expect(other.log).toEqual(["upload a.jpg for A1", "draft", "send"]);
 });
 
 it("is on the device before the server is asked", async () => {
