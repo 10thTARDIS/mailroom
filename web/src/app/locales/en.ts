@@ -124,6 +124,10 @@ export const en = {
   "search.clear": "Clear search",
   "search.unavailable":
     "This view needs the search index, and this server has none (or it is disabled).",
+  "list.fromDevice": "Couldn't reach the server. This is from the mail saved on this device, so there may be more.",
+  "list.fromDevice.waiting":
+    "The server hasn't answered yet. Until it does, this is from the mail saved on this device.",
+  "search.onlyServer": "Only the server can search with {parts}. Try again when Mailroom can reach it.",
   "search.help":
     "Operators: from: to: cc: alias: subject: body: label: area: list: is: has: in: filename: attachment: larger: smaller: account: before: after: on: date: newer_than: older_than: — prefix any with “-” to exclude; combine with OR and (brackets).",
   // #57. The suggestion list is now the real documentation for the operators; the

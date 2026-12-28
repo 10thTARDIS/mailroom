@@ -32,6 +32,11 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Signing out takes Mailroom's notifications off the screen.**
 - iPhones show no buttons on notifications from websites. Press the notification to open the message.
 
+### Search
+
+- **Search works without a connection.** When Mailroom can't reach the server, it searches the mail saved on your device, with the same words and operators. It tells you that there may be more. When the server is back, its results take over.
+- **Folders and labels open without a connection too**, with the mail that is saved on your device. Before, they said only that something went wrong.
+
 ### For the person who runs the server
 
 - **`mailroom-admin filing-report`** shows how much of where someone files their mail is explained by the sender alone, and what is left over. It answers whether a feature that reads mail to sort it would be worth having. It changes nothing, prints counts only, and checks its own measurement each time.
