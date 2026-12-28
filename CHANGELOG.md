@@ -43,6 +43,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **Mail that was sent is no longer reported as not sent.** When the connection dropped just as you sent a message, and came back only after it had gone out, Mailroom said that it was not sent. Now it says that it was. It never sent the message twice by itself.
 - **Mail written while offline no longer leaves a second draft behind.** That could happen when the connection dropped, or the browser closed, just as Mailroom saved the draft. The message was never sent twice.
+- **Something you send or change just as Mailroom catches up on earlier changes no longer waits.** It could stay on the device, shown as a waiting change, until something else happened. Now it goes out right after the others.
 - **What you do while offline is no longer lost when the browser's storage is full.** Mailroom now keeps it as long as the page is open, and saves it as soon as there is room.
 - **A message that repeats one picture many times no longer freezes the page.** Mailroom shows as many of them as fit in a sensible size, and the description of the rest.
 - **A browser that is signed out while it turns on notifications gets none.** If both happened in the same moment, it could stay registered.

@@ -339,6 +339,9 @@ export class MailActions {
   /** The drain in flight, or null. A PROMISE rather than a boolean so a
    * concurrent caller can await the one already running (see drain). */
   private draining: Promise<void> | null = null;
+  /** Somebody asked for a drain while one was running. */
+  private drainAsked = false;
+  private stopped = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   /** The coalescing state behind saveClientPreferences' debounce — see there. */
   private prefsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -3778,6 +3781,8 @@ export class MailActions {
 
   /** The end of a queued message the server said no to. */
   private async sendRefused(a: QueuedAction, send: QueuedSend, reason: string, said: string): Promise<void> {
+    // It stays, and the next session is told.
+    if (this.stopped) return;
     // Before it is removed: a host that keeps the text must have it by then.
     if (this.events.onSendRefused) {
       try {
@@ -3803,33 +3808,63 @@ export class MailActions {
    * the labeling had left the client.
    */
   async drain(): Promise<void> {
-    if (this.draining) return this.draining;
+    if (this.draining) {
+      this.drainAsked = true;
+      return this.draining;
+    }
+    if (this.stopped) return;
     const run = (async () => {
+      // What a pass has tried is not tried again by the same drain: a server that
+      // cannot be reached is asked again by the retry, which waits.
+      const tried = new Set<string>();
       try {
-        const pending = await this.queue.list();
-        if (pending.length === 0) return;
-
-        // SENDS ARE NOT PATCHES, so they do not go through flushChunk — which
-        // builds exactly one Email/set out of a whole chunk, and a send is a create
-        // followed by a second method call whose argument only exists once the first
-        // has answered. They are replayed one at a time, first, because a message
-        // waiting to go out is the most consequential thing in the queue; a star
-        // that lands a second later is not.
-        for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
-          await this.flushSend(send);
-        }
-        const patches = pending.filter((a) => a.entity !== "EmailSubmission");
-        for (let i = 0; i < patches.length; i += SET_CHUNK) {
-          const chunk = patches.slice(i, i + SET_CHUNK);
-          await this.flushChunk(chunk);
-        }
-        await this.publishQueue();
+        do {
+          this.drainAsked = false;
+          await this.drainOnce(tried);
+          // Somebody queued something after the pass had read the queue, and joined
+          // this drain (#306). Without another pass it would lie there until the next
+          // reason to drain, and a message would look sent and not be.
+        } while (this.drainAsked && !this.stopped);
       } finally {
         this.draining = null;
       }
     })();
     this.draining = run;
     return run;
+  }
+
+  /**
+   * The end of this session in a program that goes on (#306): what is queued stays on
+   * the device, and nothing more of it is sent with these credentials. The retry would
+   * otherwise find the queue of whoever signs in next.
+   */
+  stop(): void {
+    this.stopped = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+  }
+
+  private async drainOnce(tried: Set<string>): Promise<void> {
+    const pending = (await this.queue.list()).filter((a) => !tried.has(a.queueId));
+    if (pending.length === 0) return;
+    for (const a of pending) tried.add(a.queueId);
+
+    // SENDS ARE NOT PATCHES, so they do not go through flushChunk — which
+    // builds exactly one Email/set out of a whole chunk, and a send is a create
+    // followed by a second method call whose argument only exists once the first
+    // has answered. They are replayed one at a time, first, because a message
+    // waiting to go out is the most consequential thing in the queue; a star
+    // that lands a second later is not.
+    for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
+      await this.flushSend(send);
+    }
+    const patches = pending.filter((a) => a.entity !== "EmailSubmission");
+    for (let i = 0; i < patches.length; i += SET_CHUNK) {
+      if (this.stopped) return;
+      const chunk = patches.slice(i, i + SET_CHUNK);
+      await this.flushChunk(chunk);
+    }
+    await this.publishQueue();
   }
 
   /**
@@ -3866,6 +3901,7 @@ export class MailActions {
     // The files first: a draft cannot name one that is not on the server. One at a
     // time, each written down, so that a large one is not uploaded again.
     for (let file = send.files?.[0]; file && !draftId; file = send.files?.[0]) {
+      if (this.stopped) return;
       let uploaded: { blobId: BlobId } | null;
       try {
         uploaded = (await this.files?.upload(file, accountId)) ?? null;
@@ -3885,6 +3921,8 @@ export class MailActions {
       await this.queue.setPayload(a.queueId, send as unknown as PatchObject);
     }
 
+    // Each step is written down, so the next session goes on from here.
+    if (this.stopped) return;
     if (!draftId) {
       let res: SetResult<Email>;
       try {
@@ -3918,6 +3956,7 @@ export class MailActions {
       return;
     }
 
+    if (this.stopped) return;
     let sub: SetResult<EmailSubmission>;
     try {
       sub = await this.client.submissionSet({
@@ -3966,6 +4005,8 @@ export class MailActions {
    * having declined it; the toast names the subject so the user knows which one.
    */
   private async sendFailed(a: QueuedAction, err: unknown, send: QueuedSend): Promise<void> {
+    // The end is why it failed, and no more to be said about it.
+    if (this.stopped) return;
     if (err instanceof JmapAuthError) {
       // Not counted as an attempt: nothing is wrong with the send, the session
       // lapsed. Signing in drains the queue and the message goes out.
@@ -4082,7 +4123,7 @@ export class MailActions {
   }
 
   private scheduleRetry(chunk: QueuedAction[]): void {
-    if (this.retryTimer) return;
+    if (this.retryTimer || this.stopped) return;
     const attempts = Math.max(...chunk.map((a) => a.attempts), 0);
     const delay = BACKOFF_MS[Math.min(attempts, BACKOFF_MS.length - 1)] ?? 60_000;
     this.retryTimer = setTimeout(() => {
