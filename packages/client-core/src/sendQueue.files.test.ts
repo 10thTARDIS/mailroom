@@ -4,7 +4,7 @@
 // server is asked anything, with files that still have to be uploaded, and when the
 // server says no, the host gets it back.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MailActions, type ActionEvents, type OutgoingMessage } from "./actions";
 import { JmapTransportError } from "./jmap/client";
@@ -235,5 +235,39 @@ describe("a message queued while others are being sent", () => {
     await Promise.all([h.actions.drain(), h.actions.drain(), h.actions.drain()]);
     expect(h.log).toEqual([]);
     expect(await h.kept()).toHaveLength(1);
+  });
+});
+
+describe("after the session ended", () => {
+  it("the retry sends nothing, and what waited stays", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const ended of [false, true]) {
+        const h = harness();
+        h.fail.draft = lost();
+        await h.actions.queueMessage(message);
+        await h.actions.drain();
+        if (ended) h.actions.stop();
+        await vi.advanceTimersByTimeAsync(120_000);
+        await h.actions.drain();
+        expect(h.log).toEqual(ended ? [] : ["draft", "send"]);
+        expect(await h.kept()).toHaveLength(ended ? 1 : 0);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("nothing behind the one that is on its way is sent", async () => {
+    const h = harness();
+    h.fail.draft = lost();
+    await h.actions.queueMessage(message);
+    await h.actions.drain();
+    await h.actions.queueMessage(message, [a]);
+    const first = h.actions.drain();
+    h.actions.stop();
+    await first;
+    expect(h.log.filter((l) => l === "send").length).toBeLessThan(2);
+    expect((await h.kept()).length).toBeGreaterThan(0);
   });
 });

@@ -341,6 +341,7 @@ export class MailActions {
   private draining: Promise<void> | null = null;
   /** Somebody asked for a drain while one was running. */
   private drainAsked = false;
+  private stopped = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   /** The coalescing state behind saveClientPreferences' debounce — see there. */
   private prefsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -3805,6 +3806,7 @@ export class MailActions {
    * the labeling had left the client.
    */
   async drain(): Promise<void> {
+    if (this.stopped) return;
     if (this.draining) {
       this.drainAsked = true;
       return this.draining;
@@ -3820,13 +3822,24 @@ export class MailActions {
           // Somebody queued something after the pass had read the queue, and joined
           // this drain (#306). Without another pass it would lie there until the next
           // reason to drain, and a message would look sent and not be.
-        } while (this.drainAsked);
+        } while (this.drainAsked && !this.stopped);
       } finally {
         this.draining = null;
       }
     })();
     this.draining = run;
     return run;
+  }
+
+  /**
+   * The end of this session in a program that goes on (#306): what is queued stays on
+   * the device, and nothing more of it is sent with these credentials. The retry would
+   * otherwise find the queue of whoever signs in next.
+   */
+  stop(): void {
+    this.stopped = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
   }
 
   private async drainOnce(tried: Set<string>): Promise<void> {
@@ -3841,10 +3854,12 @@ export class MailActions {
     // waiting to go out is the most consequential thing in the queue; a star
     // that lands a second later is not.
     for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
+      if (this.stopped) return;
       await this.flushSend(send);
     }
     const patches = pending.filter((a) => a.entity !== "EmailSubmission");
     for (let i = 0; i < patches.length; i += SET_CHUNK) {
+      if (this.stopped) return;
       const chunk = patches.slice(i, i + SET_CHUNK);
       await this.flushChunk(chunk);
     }
@@ -4101,7 +4116,7 @@ export class MailActions {
   }
 
   private scheduleRetry(chunk: QueuedAction[]): void {
-    if (this.retryTimer) return;
+    if (this.retryTimer || this.stopped) return;
     const attempts = Math.max(...chunk.map((a) => a.attempts), 0);
     const delay = BACKOFF_MS[Math.min(attempts, BACKOFF_MS.length - 1)] ?? 60_000;
     this.retryTimer = setTimeout(() => {
