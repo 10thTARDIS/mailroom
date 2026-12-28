@@ -3700,6 +3700,46 @@ export class MailActions {
   }
 
   /**
+   * SENDS A FAILED MESSAGE AGAIN, as it is (#306): a new submission of the draft.
+   * The failed one is dismissed once the server took the new one, and not in the same
+   * call: that would dismiss it also when the new one is refused.
+   *
+   * The key is made from the failed submission's id. A second press, or a repeat after
+   * a lost answer, then gets the submission the first one made. When that fails too,
+   * it has an id of its own, and so a new key.
+   */
+  async resendFailed(submissionId: Id): Promise<EmailSubmission | null> {
+    const failed = this.store.getState().submissions[submissionId];
+    if (failed?.mailroomState !== "failed") return null;
+    try {
+      const res = await this.client.submissionSet({
+        accountId: this.store.getState().accountId,
+        create: {
+          s: {
+            emailId: failed.emailId,
+            identityId: failed.identityId,
+            idempotencyKey: `resend-${submissionId}`,
+            ...(failed.archiveOnSuccess?.length ? { archiveOnSuccess: failed.archiveOnSuccess } : {}),
+          },
+        },
+      });
+      const no = res.notCreated?.["s"];
+      const created = res.created?.["s"];
+      if (no || !created) {
+        this.events.onError?.(no ? describeSetError(no, "Could not send it again") : "Could not send it again.");
+        return null;
+      }
+      this.store.putSubmissions([created]);
+      await this.dismissSubmission(submissionId);
+      return created;
+    } catch (err) {
+      if (err instanceof JmapAuthError) this.store.setConn("unauthenticated");
+      this.events.onError?.(describeError(err, "Could not send it again"));
+      return null;
+    }
+  }
+
+  /**
    * Holds a send the server could not be told about, and reports it as held (#62).
    *
    * The alternative this replaces is losing the message: `sendMessage` used to
