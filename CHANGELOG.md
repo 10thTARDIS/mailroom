@@ -41,6 +41,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ### Fixes
 
+- **The Inbox no longer looks for follow-ups again when nothing has changed.** In a mailbox with tens of thousands of messages, that took about a second every time the page refreshed. Mailroom now keeps the answer until mail arrives, or you change something. A new follow-up can show up to ten minutes later than before.
+
 - **Mail that was sent is no longer reported as not sent.** When the connection dropped just as you sent a message, and came back only after it had gone out, Mailroom said that it was not sent. Now it says that it was. It never sent the message twice by itself.
 - **Mail written while offline no longer leaves a second draft behind.** That could happen when the connection dropped, or the browser closed, just as Mailroom saved the draft. The message was never sent twice.
 - **Something you send or change just as Mailroom catches up on earlier changes no longer waits.** It could stay on the device, shown as a waiting change, until something else happened. Now it goes out right after the others.
@@ -87,7 +89,7 @@ Mailroom can now ask a language model about your mail when you press a button fo
 
 ## [2.3.1] — 2026-12-27
 
-**Mailroom 2.3.1 makes one-click unsubscribe work for many more newsletters, and stops one slow part of the Inbox from getting slower in a large mailbox.**
+**Mailroom 2.3.1 makes one-click unsubscribe work for many more newsletters, and stops one part of the Inbox from getting slower over time.**
 
 ### Fixes
 

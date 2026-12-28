@@ -35,6 +35,10 @@ import (
 // arrived since the last one. Entries are keyed by user AND message, and are
 // only ever looked up with ids the caller's RLS-scoped read just returned.
 //
+// THE WHOLE ANSWER is also kept per user until something it depends on changes
+// (follow_up_cache.go): the queries read the whole mailbox, and clients ask far
+// more often than mail changes.
+//
 // FollowUp/set's one operation is `dismiss`: the user's Done. It appends an
 // Email `updated` change row (store.DismissNudge), so every client sees the
 // message change and re-asks.
@@ -110,6 +114,8 @@ func (a *API) followUpGet(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 		set   store.FollowUpSet
 		ids   store.NudgeIdentities
 		disp  map[ulid.ULID]followUpDisplay
+		key   followUpKey
+		kept  json.RawMessage
 	)
 	read := func(tx *store.UserTx) error {
 		var e error
@@ -117,6 +123,15 @@ func (a *API) followUpGet(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 			return e
 		}
 		if !prefs.FollowUp.Outbound && !prefs.FollowUp.Inbound {
+			return nil
+		}
+		// Before anything it covers is read: see followUpAnswers.
+		if key.states, e = tx.FollowUpStates(ctx); e != nil {
+			return e
+		}
+		key.settings = prefs.FollowUp
+		var ok bool
+		if kept, ok = a.followUpAnswers.get(userID, key, now); ok {
 			return nil
 		}
 		if ids, e = tx.NudgeIdentities(ctx); e != nil {
@@ -132,6 +147,10 @@ func (a *API) followUpGet(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 	}
 	if err := a.store.UserTx(ctx, userID, read); err != nil {
 		return nil, &MethodError{Type: errServerFail, Description: err.Error()}
+	}
+
+	if kept != nil {
+		return kept, nil
 	}
 
 	me := nudge.NewMe(ids.Addresses, ids.Domains)
@@ -229,7 +248,7 @@ func (a *API) followUpGet(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 	if truncated == nil {
 		truncated = []string{}
 	}
-	return mustMarshal(map[string]any{
+	body := mustMarshal(map[string]any{
 		"accountId": userID.String(),
 		"list":      list,
 		"settings":  followUpObject(prefs.FollowUp),
@@ -237,7 +256,11 @@ func (a *API) followUpGet(ctx context.Context, userID ulid.ULID, rawArgs json.Ra
 		// debugging one) can tell "nothing due" from "nothing could be read".
 		"truncated":  truncated,
 		"unreadable": unreadable,
-	}), nil
+	})
+	if key != (followUpKey{}) { // both kinds off reads nothing, so there is nothing to keep
+		a.followUpAnswers.put(userID, key, now, body)
+	}
+	return body, nil
 }
 
 func firstOther(m *nudge.Message, me nudge.Me) string {
