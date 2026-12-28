@@ -339,6 +339,8 @@ export class MailActions {
   /** The drain in flight, or null. A PROMISE rather than a boolean so a
    * concurrent caller can await the one already running (see drain). */
   private draining: Promise<void> | null = null;
+  /** Somebody asked for a drain while one was running. */
+  private drainAsked = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   /** The coalescing state behind saveClientPreferences' debounce — see there. */
   private prefsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -3803,33 +3805,50 @@ export class MailActions {
    * the labeling had left the client.
    */
   async drain(): Promise<void> {
-    if (this.draining) return this.draining;
+    if (this.draining) {
+      this.drainAsked = true;
+      return this.draining;
+    }
     const run = (async () => {
+      // What a pass has tried is not tried again by the same drain: a server that
+      // cannot be reached is asked again by the retry, which waits.
+      const tried = new Set<string>();
       try {
-        const pending = await this.queue.list();
-        if (pending.length === 0) return;
-
-        // SENDS ARE NOT PATCHES, so they do not go through flushChunk — which
-        // builds exactly one Email/set out of a whole chunk, and a send is a create
-        // followed by a second method call whose argument only exists once the first
-        // has answered. They are replayed one at a time, first, because a message
-        // waiting to go out is the most consequential thing in the queue; a star
-        // that lands a second later is not.
-        for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
-          await this.flushSend(send);
-        }
-        const patches = pending.filter((a) => a.entity !== "EmailSubmission");
-        for (let i = 0; i < patches.length; i += SET_CHUNK) {
-          const chunk = patches.slice(i, i + SET_CHUNK);
-          await this.flushChunk(chunk);
-        }
-        await this.publishQueue();
+        do {
+          this.drainAsked = false;
+          await this.drainOnce(tried);
+          // Somebody queued something after the pass had read the queue, and joined
+          // this drain (#306). Without another pass it would lie there until the next
+          // reason to drain, and a message would look sent and not be.
+        } while (this.drainAsked);
       } finally {
         this.draining = null;
       }
     })();
     this.draining = run;
     return run;
+  }
+
+  private async drainOnce(tried: Set<string>): Promise<void> {
+    const pending = (await this.queue.list()).filter((a) => !tried.has(a.queueId));
+    if (pending.length === 0) return;
+    for (const a of pending) tried.add(a.queueId);
+
+    // SENDS ARE NOT PATCHES, so they do not go through flushChunk — which
+    // builds exactly one Email/set out of a whole chunk, and a send is a create
+    // followed by a second method call whose argument only exists once the first
+    // has answered. They are replayed one at a time, first, because a message
+    // waiting to go out is the most consequential thing in the queue; a star
+    // that lands a second later is not.
+    for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
+      await this.flushSend(send);
+    }
+    const patches = pending.filter((a) => a.entity !== "EmailSubmission");
+    for (let i = 0; i < patches.length; i += SET_CHUNK) {
+      const chunk = patches.slice(i, i + SET_CHUNK);
+      await this.flushChunk(chunk);
+    }
+    await this.publishQueue();
   }
 
   /**

@@ -216,3 +216,24 @@ it("is on the device before the server is asked", async () => {
   expect(await h.kept()).toHaveLength(1);
   expect(h.drafts).toEqual([]);
 });
+
+describe("a message queued while others are being sent", () => {
+  it("goes out when it arrives in the middle of a pass", async () => {
+    const h = harness();
+    await h.actions.queueMessage(message, [a]);
+    // The first is on its way, and has read the queue.
+    const first = h.actions.drain();
+    await h.actions.queueMessage(message, [b]);
+    await first;
+    expect(h.log.filter((l) => l === "send")).toHaveLength(2);
+  });
+
+  it("does not make the one that failed be tried again at once", async () => {
+    const h = harness();
+    h.fail.draft = lost();
+    await h.actions.queueMessage(message);
+    await Promise.all([h.actions.drain(), h.actions.drain(), h.actions.drain()]);
+    expect(h.log).toEqual([]);
+    expect(await h.kept()).toHaveLength(1);
+  });
+});
