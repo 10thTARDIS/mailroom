@@ -30,7 +30,7 @@ import type { MoveDeps } from "./moveToArea";
 import { moveToArea } from "./moveToArea";
 import type { SyncEngine } from "@mailroom/client-core/sync";
 import { t } from "../i18n";
-import { looksLikeAddress } from "./compose/chips";
+import { looksLikeAddress } from "@mailroom/client-core/mail";
 import { UNDO_TTL_MS } from "@mailroom/client-core/sync";
 
 /**

@@ -116,7 +116,7 @@ interface Props {
   email: EffectiveEmail;
   onClose: () => void;
   onReply: () => void;
-  /** Reply all (#646) — see ui/compose/recipients.ts for who it addresses and
+  /** Reply all (#646) — see client-core recipients.ts for who it addresses and
    * why that differs from Reply. */
   onReplyAll: () => void;
   onArchive: () => void;

@@ -248,7 +248,7 @@ export const en = {
   "action.reply": "Reply",
   // #646. The decision of who this goes to (Reply-To over From, plus the
   // parent's To/Cc minus the user's own addresses) lives in
-  // ui/compose/recipients.ts.
+  // client-core recipients.ts.
   "action.replyAll": "Reply all",
   // #582. The composer for this shipped in #448; nothing outside the attachment
   // viewer opened it, so a message with no attachment could not be forwarded.

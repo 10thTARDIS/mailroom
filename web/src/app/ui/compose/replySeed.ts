@@ -2,7 +2,7 @@
 
 // THE COMPOSER'S INITIAL To/Cc FOR A REPLY OR REPLY-ALL (#646).
 //
-// Pulled out of Compose.tsx so `replyRecipients` (./recipients.ts) is asked
+// Pulled out of Compose.tsx so `replyRecipients` (client-core recipients.ts) is asked
 // exactly ONCE per composer. `to` and `cc` are separate pieces of React state
 // with separate lazy initializers, and each used to compute its own half of
 // the same decision — which is the "two callers of one question" shape
@@ -14,8 +14,8 @@
 // harness in this project, so the part worth pinning is kept clear of JSX.
 
 import type { Identity } from "@mailroom/client-core/jmap";
-import type { Chip } from "./chips";
-import { replyRecipients, type ReplyMode, type ReplyParent } from "./recipients";
+import type { Chip } from "@mailroom/client-core/mail";
+import { replyRecipients, type ReplyMode, type ReplyParent } from "@mailroom/client-core/mail";
 
 export interface ReplySeed {
   to: Chip[];
