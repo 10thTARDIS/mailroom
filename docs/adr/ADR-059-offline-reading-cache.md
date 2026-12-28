@@ -182,8 +182,10 @@ has checked anything. Queued actions work through the existing queue against the
 restored mail. On reconnect the engine connects, reconciles (§6), applies the result
 to what is on screen, and then performs the ordinary start.
 
-**Search (2.5).** A search that the server does not answer, or not within 1.5 seconds, runs
-over the cached mail and what the store holds. It reads the query as the server does: both
+**Lists and search (2.5).** A list or a search that the server does not answer, or not within
+1.5 seconds, is filled from the cached mail and what the store holds. The filters of the view
+are evaluated here. A list that only the server knows, such as an area or a category, stays
+an error. A query is read as the server reads it: both
 parsers are tested against one file of queries and answers
 (`packages/client-core/src/localSearch.cases.json`). The list says that it is from this
 device. What only the server can answer (`about:`, `area:`, `account:`, `attachment:`,

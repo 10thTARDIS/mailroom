@@ -18,7 +18,7 @@
 //     nobody asked for, and treating it as "no match" would say that there is none.
 
 import { KEYWORD_JUNK } from "./jmap/types";
-import type { Email, EmailAddress, EmailBodyPart, Id, Label, Mailbox } from "./jmap/types";
+import type { Email, EmailAddress, EmailBodyPart, EmailFilter, Id, Label, Mailbox } from "./jmap/types";
 import { ABOUT, isOperatorName } from "./searchQuery";
 
 /** What a search of this device needs to know besides the messages. */
@@ -117,10 +117,64 @@ const FREE_TEXT: readonly TextField[] = ["subject", "people", "body"];
 
 /** Finds the messages of `emails` that `query` asks for. */
 export function searchLocally(query: string, emails: Iterable<Email>, ctx: LocalSearchContext): LocalSearch {
-  const { test, cannot } = new Reader(query, ctx).read();
-  if (cannot.length > 0) return { cannot, ids: null };
+  return listLocally([ctx.prefix ? { query, queryPrefix: true } : { query }], emails, ctx) as LocalSearch;
+}
+
+/**
+ * The messages of `emails` that at least one of `filters` asks for: the filters of a view
+ * (planFor in views.ts), so that a folder or a label can be shown from this device as well.
+ * Null when one of them asks for something that is not known here, such as an area.
+ */
+export function listLocally(
+  filters: readonly EmailFilter[],
+  emails: Iterable<Email>,
+  ctx: LocalSearchContext,
+): LocalSearch | null {
+  const cannot = new Set<string>();
+  const any: Test[] = [];
+  for (const filter of filters) {
+    const all: Test[] = [];
+    let scoped = false;
+    for (const [name, value] of Object.entries(filter)) {
+      switch (name) {
+        case "query": {
+          const read = new Reader(value as string, { ...ctx, prefix: filter.queryPrefix === true }).read();
+          read.cannot.forEach((part) => cannot.add(part));
+          all.push(read.test);
+          scoped = true;
+          break;
+        }
+        case "queryPrefix":
+          break;
+        case "inMailbox":
+          all.push((m) => m.email.mailboxIds[value as Id] === true);
+          scoped ||= ctx.mailboxes[value as Id]?.role === "trash";
+          break;
+        case "inAccount":
+          all.push((m) => Object.keys(m.email.mailboxIds).some((id) => ctx.mailboxes[id]?.accountId === value));
+          break;
+        case "hasKeyword":
+          all.push((m) => m.email.keywords[value as string] === true);
+          break;
+        case "notKeyword":
+          all.push((m) => m.email.keywords[value as string] !== true);
+          break;
+        case "isSnoozed":
+          all.push((m) => m.flag("snoozed") === value);
+          break;
+        default:
+          return null;
+      }
+    }
+    // As on the server: deleted mail is in Trash, and only where that is what is asked for.
+    any.push((m) => (scoped || !m.flag("trashed")) && all.every((t) => t(m)));
+  }
+  if (cannot.size > 0) return { cannot: [...cannot], ids: null };
   const found: Email[] = [];
-  for (const e of emails) if (test(new Held(e, ctx))) found.push(e);
+  for (const e of emails) {
+    const m = new Held(e, ctx);
+    if (any.some((t) => t(m))) found.push(e);
+  }
   const at = (e: Email): number => Date.parse(e.receivedAt) || 0;
   found.sort((a, b) => at(b) - at(a) || (a.id < b.id ? 1 : -1));
   return { cannot: null, ids: found.map((e) => e.id) };
@@ -291,8 +345,7 @@ class Reader {
         const name = v.toLowerCase();
         const label = Object.values(this.ctx.labels).find((l) => l.name.toLowerCase() === name);
         if (!label) return NOTHING;
-        return ({ email: e }) =>
-          e.labelIds?.[label.id] === true || (!!label.keyword && e.keywords[label.keyword] === true);
+        return (m) => m.email.labelIds?.[label.id] === true || (!!label.keyword && m.email.keywords[label.keyword] === true);
       }
       case "list": {
         const want = listId(v);

@@ -346,7 +346,7 @@ export function MessageList(props: Props): JSX.Element {
         <p className="empty" role="status">
           {list.onlyServer.length > 0
             ? t("search.onlyServer", { parts: list.onlyServer.join(", ") })
-            : t(list.loading ? "search.fromDevice.waiting" : "search.fromDevice")}
+            : t(list.loading ? "list.fromDevice.waiting" : "list.fromDevice")}
         </p>
       ) : null}
       {list.error ? (

@@ -67,8 +67,9 @@ import { CHANGE_TYPES, hasDeskSnapshot, maxCallsInRequest, maxObjectsInGet, push
 import { BLOCK_WINDOW, SearchBlockRunner, behindWait } from "./searchBlocks";
 import type { BlockRun, WantedBlock } from "./searchBlocks";
 import type { OfflineMirror } from "./offlineMirror";
-import { searchLocally } from "./localSearch";
+import { listLocally } from "./localSearch";
 import { effectiveEmail } from "./store";
+import type { EffectiveEmail } from "./store";
 import { aboutOf } from "./searchQuery";
 import type { QueryPlan, View } from "./views";
 import { planFor, snippetFilter, viewKey } from "./views";
@@ -444,8 +445,8 @@ export interface SyncOptions {
   offline?: OfflineMirror | null;
 }
 
-/** How long a search waits for the server before it shows what this device has. */
-export const DEVICE_SEARCH_AFTER_MS = 1500;
+/** How long a list waits for the server before it shows what this device has. */
+export const DEVICE_AFTER_MS = 1500;
 
 /** The `searchLimit` Email/query is given when enumerating every match for a bulk
  * action (#769): the server's search.MaxLimit. Without it a text or `from:`
@@ -778,7 +779,7 @@ export class SyncEngine {
         this.pollAgain = false;
         await this.doPoll();
       } while (this.pollAgain);
-      // A search that was answered from this device gets the server's answer when it is back.
+      // A list that was filled from this device gets the server's answer when it is back.
       const { conn, list } = this.store.getState();
       if (conn === "online" && list.fromDevice && !list.loading && !this.desk && viewKey(this.view) === list.key) {
         await this.refreshView();
@@ -1088,11 +1089,11 @@ export class SyncEngine {
     // A slow connection shouldn't keep somebody from the mail that is right here. An answer
     // of the server that is on screen already is better, also when it can't be renewed.
     const has = sameView && !prev.fromDevice && !prev.loading && prev.ids.length > 0;
-    const search = view.kind === "search" && this.offline !== null && !has ? view : null;
+    const saved = this.offline !== null && !has;
     let answered = false;
     const device =
-      search && !sameView
-        ? this.setTimer(() => void this.searchDevice(search, () => answered || stale(), true), DEVICE_SEARCH_AFTER_MS)
+      saved && !sameView
+        ? this.setTimer(() => void this.showFromDevice(view, plan, () => answered || stale(), true), DEVICE_AFTER_MS)
         : null;
 
     try {
@@ -1139,7 +1140,7 @@ export class SyncEngine {
         this.handleFatal(err);
         return;
       }
-      const shown = search && err instanceof JmapTransportError && (await this.searchDevice(search, stale, false));
+      const shown = saved && err instanceof JmapTransportError && (await this.showFromDevice(view, plan, stale, false));
       if (stale()) return;
       if (!shown) {
         this.store.setList({
@@ -1157,11 +1158,11 @@ export class SyncEngine {
   }
 
   /**
-   * Shows what the mail kept on this device has for a search, while (`waiting`) or because
-   * the server doesn't answer. False when this device keeps no mail, so there was nothing to
-   * search.
+   * Fills a list or a search from the mail kept on this device, while (`waiting`) or because
+   * the server doesn't answer. False when that can't be done: this device keeps no mail, or
+   * only the server knows what is in the list.
    */
-  private async searchDevice(view: View & { kind: "search" }, stale: () => boolean, waiting: boolean): Promise<boolean> {
+  private async showFromDevice(view: View, plan: QueryPlan, stale: () => boolean, waiting: boolean): Promise<boolean> {
     const kept = await (this.offline as OfflineMirror).heldMail();
     if (stale()) return false;
     const st = this.store.getState();
@@ -1169,19 +1170,16 @@ export class SyncEngine {
     // The store is newer, and the device may have more of the message.
     for (const e of [...kept.emails, ...Object.values(st.emails)]) emails[e.id] = { ...emails[e.id], ...e };
     if (Object.keys(emails).length === 0) return false;
-    const inTrash = Object.fromEntries(
-      Object.values(st.mailboxes).filter((m) => m.role === "trash").map((m) => [m.id, true as const]),
-    );
+    // A message that was moved here and not yet on the server is where it was moved to.
     const asShown = Object.keys(emails).map((id) => {
-      const e = effectiveEmail({ ...st, emails }, id) as Email & { localMove: string | null };
-      return e.localMove === "trash" ? { ...e, mailboxIds: inTrash } : e;
+      const e = effectiveEmail({ ...st, emails }, id) as EffectiveEmail;
+      if (e.localMove === null) return e;
+      const there = Object.values(st.mailboxes).filter((m) => m.role === e.localMove);
+      return { ...e, mailboxIds: Object.fromEntries(there.map((m) => [m.id, true as const])) };
     });
-    const { ids, cannot } = searchLocally(view.query, asShown, {
-      labels: st.labels,
-      mailboxes: st.mailboxes,
-      now: Date.now(),
-      prefix: view.prefix === true,
-    });
+    const got = listLocally(plan.filters, asShown, { labels: st.labels, mailboxes: st.mailboxes, now: Date.now() });
+    if (got === null) return false;
+    const { ids, cannot } = got;
     // The rows, and the conversations they open.
     const opens = new Set((ids ?? []).map((id) => emails[id]?.threadId));
     this.store.putEmails(kept.emails.filter((e) => opens.has(e.threadId) && !st.emails[e.id]));

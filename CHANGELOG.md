@@ -35,6 +35,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### Search
 
 - **Search works without a connection.** When Mailroom can't reach the server, it searches the mail saved on your device, with the same words and operators. It tells you that there may be more. When the server is back, its results take over.
+- **Folders and labels open without a connection too**, with the mail that is saved on your device. Before, they said only that something went wrong.
 
 ### For the person who runs the server
 

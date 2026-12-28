@@ -10,7 +10,8 @@ import type { Call, CallResult, JmapClient } from "./jmap/client";
 import type { Email, Thread } from "./jmap/types";
 import type { OfflineMirror } from "./offlineMirror";
 import { MailStore } from "./store";
-import { DEVICE_SEARCH_AFTER_MS, SyncEngine } from "./sync";
+import type { View } from "./views";
+import { DEVICE_AFTER_MS, SyncEngine } from "./sync";
 
 const mail = (id: string, subject: string, patch: Partial<Email> = {}): Email =>
   ({
@@ -126,7 +127,7 @@ describe("a search without an answer from the server", () => {
   it("shows what is here while the server takes long, then the server's answer", async () => {
     const h = harness(KEPT);
     const done = h.search("invoice");
-    expect([...h.timers.values()].map((t) => t.ms)).toEqual([DEVICE_SEARCH_AFTER_MS]);
+    expect([...h.timers.values()].map((t) => t.ms)).toEqual([DEVICE_AFTER_MS]);
     h.timers.get(1)!.fn();
     await settle();
     expect(h.list()).toMatchObject({ ids: ["3", "1"], fromDevice: true, loading: true });
@@ -190,5 +191,65 @@ describe("a search without an answer from the server", () => {
     h.answer(2, [mail("9", "invoice from long ago")]);
     await polled;
     expect(h.list()).toMatchObject({ ids: ["9"], fromDevice: false });
+  });
+});
+
+describe("another list without an answer from the server", () => {
+  const kept = [
+    mail("1", "in the archive", { mailboxIds: { arc: true }, keywords: { $flagged: true } }),
+    mail("2", "in the inbox", { keywords: { $seen: true, "MailroomLabel-bills": true } }),
+    mail("3", "asleep", { snoozedUntil: "2999-01-01T00:00:00Z" }),
+    mail("4", "deleted", { mailboxIds: { bin: true }, keywords: { $flagged: true } }),
+    mail("5", "local label", { labelIds: { l2: true }, keywords: { $seen: true } }),
+    mail("6", "elsewhere", { mailboxIds: { inbox2: true }, keywords: { $seen: true } }),
+  ];
+  const show = async (view: View, before?: (h: ReturnType<typeof harness>) => void) => {
+    const h = harness(kept);
+    h.store.putMailboxes([
+      { id: "arc", role: "archive", accountId: "A" },
+      { id: "inbox", role: "inbox", accountId: "A" },
+      { id: "inbox2", role: "inbox", accountId: "B" },
+      { id: "club", role: null, accountId: "B" },
+    ] as never);
+    h.store.putLabels([
+      { id: "l1", name: "Bills", keyword: "MailroomLabel-bills" },
+      { id: "l2", name: "At home", keyword: null },
+    ] as never);
+    before?.(h);
+    const done = h.engine.loadView(view);
+    h.asked[0]!.no(NETWORK);
+    await done;
+    return h.list();
+  };
+
+  it.each<[View, string[]]>([
+    [{ kind: "role", role: "archive" }, ["1"]],
+    [{ kind: "role", role: "inbox" }, ["6", "5", "2"]],
+    [{ kind: "role", role: "inbox", accountId: "B" }, ["6"]],
+    [{ kind: "role", role: "trash" }, ["4"]],
+    [{ kind: "mailbox", mailboxId: "club" }, []],
+    [{ kind: "starred" }, ["1"]],
+    [{ kind: "unread" }, ["3", "1"]],
+    [{ kind: "snoozed" }, ["3"]],
+    [{ kind: "all" }, ["6", "5", "3", "2", "1"]],
+    [{ kind: "all", labelId: "l1" }, ["2"]],
+    [{ kind: "label", labelId: "l1" }, ["2"]],
+    [{ kind: "label", labelId: "l2" }, ["5"]],
+  ])("%j", async (view, ids) => {
+    expect(await show(view)).toMatchObject({ ids, fromDevice: true, error: null });
+  });
+
+  it("goes by where a message was just moved to", async () => {
+    const move = (h: ReturnType<typeof harness>) => {
+      h.store.putEmails(kept);
+      h.store.applyMove(["2"], "archive");
+    };
+    expect((await show({ kind: "role", role: "archive" }, move)).ids).toEqual(["2", "1"]);
+    expect((await show({ kind: "role", role: "inbox" }, move)).ids).toEqual(["6", "5"]);
+  });
+
+  it("is an error when only the server knows what is in it", async () => {
+    expect(await show({ kind: "all", areaId: "a1" })).toMatchObject({ fromDevice: false, error: NETWORK.message });
+    expect(await show({ kind: "tab", tab: "social" })).toMatchObject({ fromDevice: false, error: NETWORK.message });
   });
 });

@@ -66,7 +66,7 @@ const show = async (patch: Partial<ListState>): Promise<string> => {
 it("says that there may be more than this device has", async () => {
   const text = await show({});
   expect(text).toContain("Your invoice");
-  expect(text).toContain("Couldn't reach the server. These results are from the mail saved on this device");
+  expect(text).toContain("Couldn't reach the server. This is from the mail saved on this device");
 });
 
 it("says that the server has not answered yet", async () => {
