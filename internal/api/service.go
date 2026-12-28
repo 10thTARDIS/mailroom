@@ -862,6 +862,7 @@ func New(st *store.Store, opts ...Option) *API {
 		"PendingAction/set":             a.pendingSet,
 		"AppDevice/get":                 a.appDeviceGet,
 		"AppDevice/setPush":             a.appDeviceSetPush,
+		"AppDevice/collect":             a.appDeviceCollect,
 	}
 	return a
 }

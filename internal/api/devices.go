@@ -105,6 +105,7 @@ type devicePush struct {
 	ID          string  `json:"id"`
 	NotifyMode  string  `json:"notifyMode"`
 	ShowMessage bool    `json:"showMessage"`
+	Collects    bool    `json:"collects"`
 	CreatedAt   string  `json:"createdAt"`
 	ExpiredAt   *string `json:"expiredAt"`
 }
@@ -114,7 +115,7 @@ func devicePushOf(ps *store.PushSubscription) *devicePush {
 		return nil
 	}
 	return &devicePush{ID: ps.ID.String(), NotifyMode: ps.NotifyMode, ShowMessage: ps.ShowMessage,
-		CreatedAt: jmapDate(ps.CreatedAt), ExpiredAt: jmapDatePtr(ps.ExpiredAt)}
+		Collects: ps.Collects, CreatedAt: jmapDate(ps.CreatedAt), ExpiredAt: jmapDatePtr(ps.ExpiredAt)}
 }
 
 // deviceObjectOf renders one live session row.
@@ -441,13 +442,18 @@ func (a *API) appDeviceSetPush(ctx context.Context, userID ulid.ULID, rawArgs js
 		} `json:"keys"`
 		NotifyMode  *string `json:"notifyMode"`
 		ShowMessage *bool   `json:"showMessage"`
+		Collect     *bool   `json:"collect"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(args.Push))
 	dec.DisallowUnknownFields() // a misspelled showMessage must not pass for a saved one
 	if err := dec.Decode(&in); err != nil {
 		return nil, invalid("push: " + err.Error())
 	}
+	collects := in != nil && in.Collect != nil
 	if in != nil {
+		if collects && (!*in.Collect || in.Endpoint != nil || in.Keys != nil) {
+			return nil, invalid("push.collect is true or absent, and goes without endpoint and keys")
+		}
 		if (in.Endpoint == nil) != (in.Keys == nil) {
 			return nil, invalid("push.endpoint and push.keys belong together")
 		}
@@ -484,8 +490,10 @@ func (a *API) appDeviceSetPush(ctx context.Context, userID ulid.ULID, rawArgs js
 			return nil
 		}
 		reg := store.PushSubscriptionInput{SessionID: &sid, NotifyMode: in.NotifyMode, ShowMessage: in.ShowMessage}
-		if in.Endpoint != nil {
-			reg.Endpoint, reg.KeysP256dh, reg.KeysAuth = *in.Endpoint, in.Keys.P256dh, in.Keys.Auth
+		if in.Endpoint != nil || collects {
+			if reg.Collects = collects; !collects {
+				reg.Endpoint, reg.KeysP256dh, reg.KeysAuth = *in.Endpoint, in.Keys.P256dh, in.Keys.Auth
+			}
 			ps, err := tx.SetDevicePush(ctx, reg)
 			if err != nil {
 				return fail(err)
@@ -499,7 +507,7 @@ func (a *API) appDeviceSetPush(ctx context.Context, userID ulid.ULID, rawArgs js
 			return fail(err)
 		}
 		if ps == nil {
-			return invalid("this device has no registration to change: send endpoint and keys")
+			return invalid("this device has no registration to change: send endpoint and keys, or collect")
 		}
 		if in.NotifyMode != nil {
 			if _, err := tx.SetPushSubscriptionMode(ctx, ps.ID, *in.NotifyMode); err != nil {
@@ -520,6 +528,63 @@ func (a *API) appDeviceSetPush(ctx context.Context, userID ulid.ULID, rawArgs js
 		return nil, mErr
 	}
 	return mustMarshal(map[string]any{"accountId": userID.String(), "push": out}), nil
+}
+
+// maxCollectShown bounds what one AppDevice/collect says was shown: more than can wait.
+const maxCollectShown = 100
+
+// appDeviceCollect is AppDevice/collect (#308, ADR-075 section 1): a phone that nothing
+// can send to fetches its notifications. They were decided and worded when the mail came,
+// as for every other device. One stays until the phone says that it was shown, so an
+// answer that got lost on the way loses nothing.
+func (a *API) appDeviceCollect(ctx context.Context, userID ulid.ULID, rawArgs json.RawMessage) (json.RawMessage, *MethodError) {
+	var args struct {
+		AccountID string   `json:"accountId"`
+		Shown     []string `json:"shown"`
+	}
+	if err := json.Unmarshal(rawArgs, &args); err != nil {
+		return nil, &MethodError{Type: errInvalidArguments, Description: err.Error()}
+	}
+	if mErr := resolveAccount(userID, args.AccountID); mErr != nil {
+		return nil, mErr
+	}
+	pr := auth.PrincipalFromContext(ctx)
+	if pr.Kind != auth.PrincipalAppDevice {
+		return nil, forbidden("AppDevice/collect is available only to the Mailroom app")
+	}
+	if len(args.Shown) > maxCollectShown {
+		return nil, &MethodError{Type: errInvalidArguments, Description: "shown has too many ids"}
+	}
+	shown := make([]ulid.ULID, 0, len(args.Shown))
+	for _, s := range args.Shown {
+		id, err := ulid.Parse(s)
+		if err != nil {
+			return nil, &MethodError{Type: errInvalidArguments, Description: "shown: not an id"}
+		}
+		shown = append(shown, id)
+	}
+	var (
+		notes []store.PushNote
+		push  *store.PushSubscription
+	)
+	if mErr := a.withUserTx(ctx, userID, func(tx *store.UserTx) *MethodError {
+		var err error
+		if push, err = tx.DevicePush(ctx, pr.Session.ID); err == nil && push != nil {
+			notes, err = tx.WaitingPush(ctx, push.ID, shown)
+		}
+		if err != nil {
+			return &MethodError{Type: errServerFail, Description: err.Error()}
+		}
+		return nil
+	}); mErr != nil {
+		return nil, mErr
+	}
+	list := make([]map[string]any, 0, len(notes))
+	for _, n := range notes {
+		list = append(list, map[string]any{"id": n.ID.String(), "notification": n.Payload})
+	}
+	// push tells the phone when it has been turned off elsewhere.
+	return mustMarshal(map[string]any{"accountId": userID.String(), "push": devicePushOf(push), "list": list}), nil
 }
 
 // ---- user agent description ------------------------------------------------

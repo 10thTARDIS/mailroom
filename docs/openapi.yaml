@@ -497,8 +497,8 @@ components:
         needs, organising and replying to mail, rules, the Activity list, and an
         app signing ITSELF out), and a denied method answers the method error
         `browserRequired` ("Do this in Mailroom in a browser"). The app-only
-        methods `AppDevice/get` and `AppDevice/setPush` are refused to browsers
-        and keys.
+        methods `AppDevice/get`, `AppDevice/setPush` and `AppDevice/collect` are
+        refused to browsers and keys.
 
         Every failure — malformed, unknown, revoked or expired token, a
         refresh token used as a bearer, a token on a route outside the list, a

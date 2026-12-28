@@ -218,15 +218,16 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 		if prefs.Language != nil {
 			lang = servertext.Negotiate(*prefs.Language, "")
 		}
+		topic := "account-" + acct.ID.String()
 		summaries := map[int][]byte{}
-		each := map[notify.Category][][]byte{}
+		each := map[notify.Category][]note{}
 		for i, sub := range subs {
 			category := notify.Choose(modes[i], quietNow, quiet.AllowVIP)
 			n := counts.Of(category)
 			if n == 0 {
 				continue
 			}
-			var payloads [][]byte
+			var notes []note
 			if sub.ShowMessage && n <= maxMessagesNamed {
 				list, ok := each[category]
 				if !ok {
@@ -235,9 +236,21 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 					}
 					each[category] = list
 				}
-				payloads = list
+				notes = list
 			}
-			if payloads == nil {
+			if notes == nil && sub.Collects {
+				// It has not been told about the last ones yet: one count for all of them.
+				waiting, err := tx.PushWaitingCount(ctx, sub.ID, topic)
+				if err != nil {
+					return err
+				}
+				payload, err := newMailPayload(acct.Name, n+waiting)
+				if err != nil {
+					return err
+				}
+				notes = []note{{payload: payload, topic: topic, messages: n + waiting}}
+			}
+			if notes == nil {
 				summary, ok := summaries[n]
 				if !ok {
 					if summary, err = newMailPayload(acct.Name, n); err != nil {
@@ -245,10 +258,10 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 					}
 					summaries[n] = summary
 				}
-				payloads = [][]byte{summary}
+				notes = []note{{payload: summary, topic: topic}}
 			}
-			for _, payload := range payloads {
-				sent, err := p.deliver(ctx, tx, sub, payload, "account_id", acct.ID.String())
+			for _, one := range notes {
+				sent, err := p.deliver(ctx, tx, sub, one, "account_id", acct.ID.String())
 				if err != nil {
 					return err
 				}
@@ -261,12 +274,25 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 	})
 }
 
+// note is one notification, and what a device that fetches needs to know about it
+// (store.PushNote).
+type note struct {
+	payload  []byte
+	topic    string
+	message  *ulid.ULID
+	messages int
+}
+
 // deliver sends one payload to one device: the only place that does, whatever the
-// channel. sent is false when it did not arrive. An endpoint that is gone is retired; any
+// channel. For a phone that nothing can send to, it is kept until the phone asks. sent is false when it did not arrive. An endpoint that is gone is retired; any
 // other failure keeps the registration for a later try. The error is the store's alone.
-func (p *StorePushNotifier) deliver(ctx context.Context, tx *store.UserTx, sub store.PushSubscription, payload []byte, about ...any) (sent bool, err error) {
+func (p *StorePushNotifier) deliver(ctx context.Context, tx *store.UserTx, sub store.PushSubscription, n note, about ...any) (sent bool, err error) {
+	if sub.Collects {
+		return true, tx.KeepPush(ctx, sub.ID, store.PushNote{
+			Topic: n.topic, MessageID: n.message, Messages: n.messages, Payload: n.payload})
+	}
 	res, serr := p.sender.Send(ctx, webpush.Subscription{
-		Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, payload)
+		Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, n.payload)
 	if serr != nil {
 		p.log.Warn("push send failed; keeping subscription for retry", append(about, "err", serr)...)
 		return false, nil
@@ -299,7 +325,7 @@ func (p *StorePushNotifier) pushEvent(ctx context.Context, userID ulid.ULID, eve
 			}
 		}
 		for _, sub := range subs {
-			if _, err := p.deliver(ctx, tx, sub, payload, about...); err != nil {
+			if _, err := p.deliver(ctx, tx, sub, note{payload: payload, topic: string(event) + "-" + ulid.Make().String()}, about...); err != nil {
 				return err
 			}
 		}
@@ -317,7 +343,7 @@ const maxMessagesNamed = 3
 // newest ends up on top. It returns nil when the messages found do not account for the n
 // that were counted (one was removed in between): the caller then says the count, which
 // is never a claim about a particular message.
-func messagePayloads(ctx context.Context, tx *store.UserTx, lang servertext.Locale, ids []ulid.ULID, threshold float32, category notify.Category, n int) ([][]byte, error) {
+func messagePayloads(ctx context.Context, tx *store.UserTx, lang servertext.Locale, ids []ulid.ULID, threshold float32, category notify.Category, n int) ([]note, error) {
 	important := category == notify.AboveLine || category == notify.AboveLineOrVIP
 	vip := category == notify.VIP || category == notify.AboveLineOrVIP
 	msgs, err := tx.PushMessages(ctx, ids, threshold, important, vip, maxMessagesNamed+1)
@@ -327,13 +353,13 @@ func messagePayloads(ctx context.Context, tx *store.UserTx, lang servertext.Loca
 	if len(msgs) != n {
 		return nil, nil
 	}
-	out := make([][]byte, 0, len(msgs))
+	out := make([]note, 0, len(msgs))
 	for _, m := range msgs {
 		b, err := messagePayload(lang, m)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, b)
+		out = append(out, note{payload: b, topic: "message-" + m.ID.String(), message: &m.ID})
 	}
 	return out, nil
 }

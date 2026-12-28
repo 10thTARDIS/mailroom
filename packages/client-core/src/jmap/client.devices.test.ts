@@ -121,6 +121,14 @@ describe("an app registers the phone it runs on (#293)", () => {
     expect(sent[0]!.methodCalls[0]![1]).toStrictEqual({ accountId: "acct", push: null });
   });
 
+  it("fetches what waits for a phone, and says what it has shown", async () => {
+    const got = { push: { ...PUSH, collects: true }, list: [{ id: "N1", notification: { title: "New mail" } }] };
+    const { client, sent } = await clientWith(true, (n) => answer(n, { accountId: "acct", ...got }, "c0"));
+    expect(await client.collectPush(["N0"])).toMatchObject(got);
+    expect(sent[0]!.using).toContain(CAP_DEVICES);
+    expect(sent[0]!.methodCalls[0]!.slice(0, 2)).toEqual(["AppDevice/collect", { accountId: "acct", shown: ["N0"] }]);
+  });
+
   it("rejects when the server refuses, so that the app can say so", async () => {
     const { client } = await clientWith(true, () => answer("error", { type: "forbidden", description: "not set up" }, "c0"));
     await expect(client.setDevicePush({ showMessage: true })).rejects.toThrow(/forbidden/);

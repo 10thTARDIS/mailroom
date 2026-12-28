@@ -21,6 +21,7 @@ Apple has no such way. Only the holder of the app's key can send to an iPhone ap
 - Tried with a real ntfy server (2.39): it accepts Mailroom's requests, VAPID header included, and hands on the encrypted bytes unchanged. The distributor's server needs an `https` address on the internet: one on a private network is refused, as for every endpoint.
 - The server gets an https endpoint and two keys, exactly as from a browser, and sends with the same code and the same VAPID key. No relay, no new credential and no setting for the operator.
 - The rules for a browser's endpoint hold: https only, public addresses only, through `internal/egress`.
+- **Checking from time to time (#308):** the app registers the phone as one that fetches. The server decides and words each notification as for every other device, and keeps it until the phone asks (`AppDevice/collect`): at most 20, for at most three days. The phone says what it has shown, so an answer that got lost loses nothing. One about a message that was read meanwhile is dropped. The app asks when Android lets it, about every 15 minutes at best.
 - **To prove first (#294):** a message from Mailroom's sender arrives through ntfy, and through Google's service, on a phone with and without Google.
 
 ### 2. iPhone: a relay the publisher runs (Q170)

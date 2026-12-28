@@ -2463,6 +2463,55 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 		}
 	},
 
+	// ---- AppDevice/collect (#308): what waits for B's phone names who wrote to B ---
+	"AppDevice/collect": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
+		ctx := context.Background()
+		_, actx := makeDeviceWith(t, h.apiHarness, a.UserID, "Phone A", nil)
+		bdev, bctx := makeDeviceWith(t, h.apiHarness, b.UserID, "Phone B", nil)
+		for _, d := range []struct {
+			ctx  context.Context
+			user ulid.ULID
+		}{{actx, a.UserID}, {bctx, b.UserID}} {
+			if _, mErr := h.api.appDeviceSetPush(d.ctx, d.user, json.RawMessage(`{"push":{"collect":true}}`)); mErr != nil {
+				t.Fatal(mErr)
+			}
+		}
+		var sub ulid.ULID
+		if err := h.store.UserTx(ctx, b.UserID, func(tx *store.UserTx) error {
+			p, err := tx.DevicePush(ctx, bdev)
+			if err != nil {
+				return err
+			}
+			sub = p.ID
+			return tx.KeepPush(ctx, sub, store.PushNote{Topic: "t", Payload: json.RawMessage(`{"title":"for B only"}`)})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		own := callCtx(t, bctx, h.api.appDeviceCollect, b.UserID, map[string]any{})
+		if len(asArr(own["list"])) != 1 {
+			t.Fatalf("B's own = %v, want one", own)
+		}
+		noteID := asArr(own["list"])[0].(map[string]any)["id"]
+		// A says that B's was shown, and asks for its own.
+		if got := callCtx(t, actx, h.api.appDeviceCollect, a.UserID, map[string]any{"shown": []any{noteID}}); len(asArr(got["list"])) != 0 {
+			t.Errorf("A was given %v", got["list"])
+		}
+		if _, mErr := h.api.appDeviceCollect(actx, a.UserID, mustJSON(t, map[string]any{"accountId": b.UserID.String()})); mErr == nil || mErr.Type != errAccountNotFound {
+			t.Errorf("naming B's account: %+v, want accountNotFound", mErr)
+		}
+		if err := h.store.UserTx(ctx, a.UserID, func(tx *store.UserTx) error {
+			if l, err := tx.WaitingPush(ctx, sub, nil); err != nil || len(l) != 0 {
+				t.Errorf("A reads what waits for B's phone: %v %v", l, err)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := callCtx(t, bctx, h.api.appDeviceCollect, b.UserID, map[string]any{}); len(asArr(got["list"])) != 1 {
+			t.Errorf("after A's calls B has %v, want it still there", got["list"])
+		}
+	},
+
 	// ---- SearchSnippet/get: the id may be echoed, the CONTENT never ---------
 	"SearchSnippet/get": func(t *testing.T, h *rlsHarness, a, b rlsUser) {
 		res, mErr := invokeAs(t, h, "SearchSnippet/get", a.UserID, map[string]any{

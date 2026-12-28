@@ -68,7 +68,7 @@ var appTables = []string{
 	"saved_searches", "superseded_content",
 	"proxy_image_cache", "proxy_image_refs",
 	"contacts", "contact_addresses", "contact_keys",
-	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions", "webhooks", "webhook_attempts",
+	"user_keys", "api_keys", "api_key_events", "api_key_pending", "api_key_drafts", "api_key_suppressed_refusals", "push_subscriptions", "push_waiting", "webhooks", "webhook_attempts",
 	"audit_log", "ai_providers", "ai_consents", "ai_usage",
 	"oauth_grants", "oauth_flows",
 	"sessions", "device_tokens", "dpop_proofs",
@@ -599,9 +599,13 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.webhook_attempts (id, user_id, webhook_id, delivery_id, event) VALUES ($1, $2, $3, $4, 'webhook.test')`,
 		NewULID().String(), u.ID, hookID, NewULID().String())
 
+	pushID := NewULID().String()
 	exec(`INSERT INTO app.push_subscriptions (id, user_id, endpoint, keys_p256dh, keys_auth)
 	      VALUES ($1, $2, $3, 'p256dh', 'auth')`,
-		NewULID().String(), u.ID, "https://push.example.com/"+tag)
+		pushID, u.ID, "https://push.example.com/"+tag)
+	exec(`INSERT INTO app.push_waiting (id, user_id, subscription_id, topic, payload)
+	      VALUES ($1, $2, $3, 'seed', '{}')`,
+		NewULID().String(), u.ID, pushID)
 
 	exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id)
 	      VALUES ($1, 'user', 'test.seed', 'Email', $2)`,
