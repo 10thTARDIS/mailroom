@@ -82,7 +82,7 @@ func OpenRecording(ctx context.Context, dsn string) (*Store, *StatementRecorder,
 	if err != nil {
 		return nil, nil, fmt.Errorf("store: open pool: %w", err)
 	}
-	return &Store{pool: pool, trashRetention: DefaultTrashRetention}, rec, nil
+	return &Store{pool: pool, trashRetention: DefaultTrashRetention, gauge: newStorageGauge()}, rec, nil
 }
 
 // IsExplainable reports whether sql may be handed to ExplainAnalyze: it must

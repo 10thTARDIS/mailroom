@@ -54,6 +54,8 @@ type Store struct {
 	// says true — which is exactly the accumulate-then-fire hazard sync_enabled
 	// already has.
 	writebackDisabled bool
+	// gauge is how much each user has stored (StorageRoom).
+	gauge *storageGauge
 }
 
 // DefaultMaxConns is the connection pool size when the DSN sets no
@@ -78,12 +80,12 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open pool: %w", err)
 	}
-	return &Store{pool: pool, trashRetention: DefaultTrashRetention}, nil
+	return &Store{pool: pool, trashRetention: DefaultTrashRetention, gauge: newStorageGauge()}, nil
 }
 
 // NewFromPool wraps an existing pool (tests, custom pool config).
 func NewFromPool(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool, trashRetention: DefaultTrashRetention}
+	return &Store{pool: pool, trashRetention: DefaultTrashRetention, gauge: newStorageGauge()}
 }
 
 // SetTrashRetention overrides the Trash dwell time stamped onto purge_after
@@ -126,6 +128,8 @@ type UserTx struct {
 	// writebackDisabled is the instance-level half of the ingest-only switch,
 	// copied from the Store at transaction start (ADR-028 §2).
 	writebackDisabled bool
+	// gauge is the Store's.
+	gauge *storageGauge
 	// areaReady caches areaIndexReady for this transaction (nil = not read).
 	areaReady *bool
 	// counts is this transaction's note of the mailboxes whose counts may have
@@ -158,7 +162,7 @@ func (s *Store) UserTx(ctx context.Context, userID ulid.ULID, fn func(tx *UserTx
 		if retention <= 0 {
 			retention = DefaultTrashRetention
 		}
-		utx := &UserTx{tx: ptx, userID: userID, trashRetention: retention,
+		utx := &UserTx{tx: ptx, userID: userID, gauge: s.gauge, trashRetention: retention,
 			writebackDisabled: s.writebackDisabled, counts: newMailboxCountNotes()}
 		if err := fn(utx); err != nil {
 			return err

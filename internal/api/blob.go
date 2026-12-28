@@ -812,16 +812,15 @@ func (a *API) UploadHandler(w http.ResponseWriter, r *http.Request) {
 	// quota.go: a hit quota is an explicit refusal, never a silent partial write.
 	var over *Quota
 	if err := a.store.UserTx(r.Context(), userID, func(tx *store.UserTx) error {
-		limit, used, err := tx.StorageQuota(r.Context())
+		limit, used, fits, err := tx.StorageRoom(r.Context(), stored.SizeStored)
 		if err != nil {
 			return err
 		}
 		// Delta is the STORED (ciphertext) size, because that is what
 		// StorageQuota's usage sum counts (app.blobs.size_stored) — the on-disk
 		// footprint the cap actually bounds, not the plaintext length.
-		q := Quota{Kind: QuotaStorageBytes, Limit: limit, Used: used}
-		if !q.Admits(stored.SizeStored) {
-			over = &q
+		if !fits {
+			over = &Quota{Kind: QuotaStorageBytes, Limit: limit, Used: used}
 			return nil
 		}
 		return tx.InsertBlobMeta(r.Context(), blobMeta(stored))
