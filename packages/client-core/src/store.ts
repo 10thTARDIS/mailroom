@@ -146,6 +146,12 @@ export interface ListState {
   searchCapped: number | null;
   /** The messages of `ids` found only by meaning (`about:`, ADR-067). */
   foundByMeaning: Id[];
+  /** The server didn't answer this search, and `ids` are what was found among the mail
+   * that this device keeps. There may be more, and the list has to say so. */
+  fromDevice: boolean;
+  /** With `fromDevice`: the parts of the search that only the server can answer, as typed
+   * (`about:`). Nothing was looked for then. */
+  onlyServer: string[];
   /** The store's `moveEpoch` when the query behind `ids` was SENT (#685) —
    * what decides whether a settled move is newer than these ids. */
   epoch: number;
@@ -364,6 +370,8 @@ function emptyList(): ListState {
     loading: false,
     error: null,
     searchUnavailable: false,
+    fromDevice: false,
+    onlyServer: [],
     searchCapped: null,
     foundByMeaning: [],
     epoch: 0,

@@ -203,6 +203,32 @@ function receivedMs(email: Email): number {
   return Number.isFinite(t) ? t : 0;
 }
 
+/** The messages and conversations among what the cache keeps. */
+function heldIn(entries: readonly CacheEntry[]): { emails: Email[]; threads: Thread[] } {
+  const emails = new Map<Id, Email>();
+  // Desk rows first, then fresh and opened over them: the fullest copy wins.
+  for (const kind of ["desk", "new", "msg"] as const) {
+    for (const e of entries) if (e.kind === kind) emails.set(e.key, e.value as Email);
+  }
+  const byThread = new Map<Id, Email[]>();
+  for (const e of emails.values()) {
+    const list = byThread.get(e.threadId) ?? [];
+    list.push(e);
+    byThread.set(e.threadId, list);
+  }
+  // A thread lists only the messages this device holds; one with none is dropped.
+  const threads: Thread[] = [];
+  for (const [tid, list] of byThread) {
+    const real = entries.find((e) => e.kind === "thread" && e.key === tid)?.value as Thread | undefined;
+    const held = new Set(list.map((e) => e.id));
+    const ids = real
+      ? real.emailIds.filter((id) => held.has(id))
+      : list.sort((a, b) => receivedMs(a) - receivedMs(b)).map((e) => e.id);
+    if (ids.length > 0) threads.push({ ...(real ?? { id: tid }), id: tid, emailIds: ids });
+  }
+  return { emails: [...emails.values()], threads };
+}
+
 // ---------------------------------------------------------------------------
 // The mirror
 // ---------------------------------------------------------------------------
@@ -826,27 +852,7 @@ export class OfflineMirror {
       deskSummary: RestoredMail["deskSummary"];
       sections: SectionState[];
     };
-    const emails = new Map<Id, Email>();
-    // Desk rows first, then fresh and opened over them: the fullest copy wins.
-    for (const kind of ["desk", "new", "msg"] as const) {
-      for (const e of entries) if (e.kind === kind) emails.set(e.key, e.value as Email);
-    }
-    const byThread = new Map<Id, Email[]>();
-    for (const e of emails.values()) {
-      const list = byThread.get(e.threadId) ?? [];
-      list.push(e);
-      byThread.set(e.threadId, list);
-    }
-    // A thread lists only the messages this device holds; one with none is dropped.
-    const threads: Thread[] = [];
-    for (const [tid, list] of byThread) {
-      const real = entries.find((e) => e.kind === "thread" && e.key === tid)?.value as Thread | undefined;
-      const held = new Set(list.map((e) => e.id));
-      const ids = real
-        ? real.emailIds.filter((id) => held.has(id))
-        : list.sort((a, b) => receivedMs(a) - receivedMs(b)).map((e) => e.id);
-      if (ids.length > 0) threads.push({ ...(real ?? { id: tid }), id: tid, emailIds: ids });
-    }
+    const { emails, threads } = heldIn(entries);
     this.user = user;
     adopt?.(snap.session);
     this.store.hydrateFromCache({
@@ -860,10 +866,20 @@ export class OfflineMirror {
       deskPreferences: snap.deskPreferences ?? null,
       deskSummary: snap.deskSummary ?? null,
       sections: (snap.sections ?? []).map((s) => ({ ...s, loading: false, error: null })),
-      emails: [...emails.values()],
+      emails,
       threads,
     });
     return true;
+  }
+
+  /** The mail this device keeps, whether or not it is in the store: for a search of it
+   * when the server can't be asked. Empty when reading offline is off. */
+  async heldMail(): Promise<{ emails: Email[]; threads: Thread[] }> {
+    const epoch = this.epoch;
+    if (!this.active()) return { emails: [], threads: [] };
+    const entries = await this.cache.readAll(this.user as string);
+    // Wiped while it was read: it is nobody's to show any more.
+    return epoch === this.epoch && this.active() ? heldIn(entries) : { emails: [], threads: [] };
   }
 
   /** Drops what restore() put in the store when a DIFFERENT user turns out to be

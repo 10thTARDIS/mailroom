@@ -40,6 +40,7 @@ export * from "../bundles";
 export * from "../ruleIdentity";
 export * from "../ruleFromMessage";
 export * from "../searchQuery";
+export * from "../localSearch";
 export * from "../searchForm";
 export * from "../searchSuggest";
 export * from "../prefsLedger";

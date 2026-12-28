@@ -182,6 +182,14 @@ has checked anything. Queued actions work through the existing queue against the
 restored mail. On reconnect the engine connects, reconciles (§6), applies the result
 to what is on screen, and then performs the ordinary start.
 
+**Search (2.5).** A search that the server does not answer, or not within 1.5 seconds, runs
+over the cached mail and what the store holds. It reads the query as the server does: both
+parsers are tested against one file of queries and answers
+(`packages/client-core/src/localSearch.cases.json`). The list says that it is from this
+device. What only the server can answer (`about:`, `area:`, `account:`, `attachment:`,
+`is:vip`, `is:muted`) is named instead of being ignored. The text of an encrypted message is
+never searched. The server's answer replaces the list when it arrives.
+
 ### 8. Failure modes
 
 - **Quota errors** (`QuotaExceededError`) and any other storage failure: every
