@@ -603,8 +603,8 @@ func seedUser(t *testing.T, super *pgxpool.Pool, tag string) fixtureUser {
 	exec(`INSERT INTO app.push_subscriptions (id, user_id, endpoint, keys_p256dh, keys_auth)
 	      VALUES ($1, $2, $3, 'p256dh', 'auth')`,
 		pushID, u.ID, "https://push.example.com/"+tag)
-	exec(`INSERT INTO app.push_waiting (id, user_id, subscription_id, topic, payload)
-	      VALUES ($1, $2, $3, 'seed', '{}')`,
+	exec(`INSERT INTO app.push_waiting (id, user_id, subscription_id, topic, class, payload)
+	      VALUES ($1, $2, $3, 'seed', 'mail', '{}')`,
 		NewULID().String(), u.ID, pushID)
 
 	exec(`INSERT INTO app.audit_log (user_id, actor, action, object_type, object_id)

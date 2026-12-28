@@ -146,6 +146,38 @@ func TestWhatWaitsForAPhoneThatFetches(t *testing.T) {
 	}
 }
 
+// A lot of mail, or a lot of approvals an API key asks for, does not push out the one
+// security alert that waits.
+func TestASecurityAlertIsNotPushedOut(t *testing.T) {
+	ctx := context.Background()
+	f := newPushFixture(t)
+	f.channels(t, "all", true)
+	n := NewStorePushNotifier(f.st, &recordingSender{sent: map[string]string{}}, discardLogger())
+	if err := n.NotifyAgentAlert(ctx, f.user, "Alert", "the alert", "/#/x", true); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 25 {
+		id := f.written(t, "Ann", "ann@example.com", fmt.Sprintf("mail %d", i), nil)
+		if err := n.NotifyNewMail(ctx, f.user, f.account, 1, []ulid.ULID{id}); err != nil {
+			t.Fatal(err)
+		}
+		if err := n.NotifyAgentAlert(ctx, f.user, "Approval", "approve this", "/#/x", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := map[string]int{}
+	for _, w := range f.waiting(t) {
+		var p pushPayload
+		if err := json.Unmarshal(w, &p); err != nil {
+			t.Fatal(err)
+		}
+		count[p.Title]++
+	}
+	if count["Alert"] != 1 || count["Approval"] != 20 || count["Ann"] != 20 {
+		t.Errorf("waiting: %v, want the alert, 20 approvals and 20 messages", count)
+	}
+}
+
 // differences compares what each channel got with what the case wants.
 func differences(rec *recordingSender, channels map[string]string, want string) []string {
 	var bad []string

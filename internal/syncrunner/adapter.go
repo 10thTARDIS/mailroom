@@ -248,7 +248,7 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 				if err != nil {
 					return err
 				}
-				notes = []note{{payload: payload, topic: topic, messages: n + waiting}}
+				notes = []note{{payload: payload, topic: topic, class: store.PushClassMail, messages: n + waiting}}
 			}
 			if notes == nil {
 				summary, ok := summaries[n]
@@ -258,7 +258,7 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 					}
 					summaries[n] = summary
 				}
-				notes = []note{{payload: summary, topic: topic}}
+				notes = []note{{payload: summary, topic: topic, class: store.PushClassMail}}
 			}
 			for _, one := range notes {
 				sent, err := p.deliver(ctx, tx, sub, one, "account_id", acct.ID.String())
@@ -279,6 +279,7 @@ func (p *StorePushNotifier) NotifyNewMail(ctx context.Context, userID ulid.ULID,
 type note struct {
 	payload  []byte
 	topic    string
+	class    string
 	message  *ulid.ULID
 	messages int
 }
@@ -289,7 +290,7 @@ type note struct {
 func (p *StorePushNotifier) deliver(ctx context.Context, tx *store.UserTx, sub store.PushSubscription, n note, about ...any) (sent bool, err error) {
 	if sub.Collects {
 		return true, tx.KeepPush(ctx, sub.ID, store.PushNote{
-			Topic: n.topic, MessageID: n.message, Messages: n.messages, Payload: n.payload})
+			Topic: n.topic, Class: n.class, MessageID: n.message, Messages: n.messages, Payload: n.payload})
 	}
 	res, serr := p.sender.Send(ctx, webpush.Subscription{
 		Endpoint: sub.Endpoint, P256dh: sub.KeysP256dh, Auth: sub.KeysAuth}, n.payload)
@@ -324,8 +325,12 @@ func (p *StorePushNotifier) pushEvent(ctx context.Context, userID ulid.ULID, eve
 				return nil
 			}
 		}
+		one := note{payload: payload, topic: string(event) + "-" + ulid.Make().String(), class: store.PushClassNotice}
+		if event == notify.SecurityAlert {
+			one.class = store.PushClassAlert
+		}
 		for _, sub := range subs {
-			if _, err := p.deliver(ctx, tx, sub, note{payload: payload, topic: string(event) + "-" + ulid.Make().String()}, about...); err != nil {
+			if _, err := p.deliver(ctx, tx, sub, one, about...); err != nil {
 				return err
 			}
 		}
@@ -359,7 +364,7 @@ func messagePayloads(ctx context.Context, tx *store.UserTx, lang servertext.Loca
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, note{payload: b, topic: "message-" + m.ID.String(), message: &m.ID})
+		out = append(out, note{payload: b, topic: "message-" + m.ID.String(), class: store.PushClassMail, message: &m.ID})
 	}
 	return out, nil
 }

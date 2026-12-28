@@ -2483,7 +2483,7 @@ var crossUserProbes = map[string]func(t *testing.T, h *rlsHarness, a, b rlsUser)
 				return err
 			}
 			sub = p.ID
-			return tx.KeepPush(ctx, sub, store.PushNote{Topic: "t", Payload: json.RawMessage(`{"title":"for B only"}`)})
+			return tx.KeepPush(ctx, sub, store.PushNote{Topic: "t", Class: store.PushClassMail, Payload: json.RawMessage(`{"title":"for B only"}`)})
 		}); err != nil {
 			t.Fatal(err)
 		}

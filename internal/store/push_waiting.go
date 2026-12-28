@@ -16,11 +16,19 @@ import (
 // here. Operational data like the registration it belongs to: no change_log row.
 
 const (
-	// maxPushWaiting is how many wait for one phone. The oldest go first: a phone that
+	// maxPushWaiting is how many of one class wait for one phone. The oldest go first: a phone that
 	// comes back after a week should not buzz two hundred times.
 	maxPushWaiting = 20
 	// pushWaitingFor is how long one waits. What is older is no news.
 	pushWaitingFor = 72 * time.Hour
+)
+
+// The classes of what waits. Each has a limit of its own: mail comes from strangers and
+// approvals are asked for by API keys, and neither may push out a security alert.
+const (
+	PushClassMail   = "mail"
+	PushClassNotice = "notice"
+	PushClassAlert  = "alert"
 )
 
 // PushNote is one notification for a phone that fetches.
@@ -28,6 +36,8 @@ type PushNote struct {
 	ID ulid.ULID
 	// Topic is what it is about: a second one about the same replaces the first.
 	Topic string
+	// Class is one of PushClass*.
+	Class string
 	// MessageID is the message it names, if it names one.
 	MessageID *ulid.ULID
 	// Messages is how many new messages it counts (PushWaitingCount).
@@ -45,21 +55,21 @@ func (tx *UserTx) KeepPush(ctx context.Context, subscription ulid.ULID, n PushNo
 	// A new id each time: a phone that reports the old one as shown must not take the
 	// new one away with it.
 	if _, err := tx.tx.Exec(ctx, `
-		INSERT INTO app.push_waiting (id, user_id, subscription_id, topic, message_id, messages, payload, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, clock_timestamp())
+		INSERT INTO app.push_waiting (id, user_id, subscription_id, topic, message_id, messages, payload, class, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())
 		ON CONFLICT (user_id, subscription_id, topic) DO UPDATE SET
 			id = EXCLUDED.id, message_id = EXCLUDED.message_id, messages = EXCLUDED.messages,
-			payload = EXCLUDED.payload, created_at = EXCLUDED.created_at`,
-		NewULID().String(), tx.userID.String(), subscription.String(), n.Topic, message, n.Messages, []byte(n.Payload)); err != nil {
+			payload = EXCLUDED.payload, class = EXCLUDED.class, created_at = EXCLUDED.created_at`,
+		NewULID().String(), tx.userID.String(), subscription.String(), n.Topic, message, n.Messages, []byte(n.Payload), n.Class); err != nil {
 		return fmt.Errorf("store: keep push: %w", err)
 	}
 	if _, err := tx.tx.Exec(ctx, `
 		DELETE FROM app.push_waiting
 		 WHERE user_id = $1 AND subscription_id = $2 AND id IN (
 		       SELECT id FROM app.push_waiting
-		        WHERE user_id = $1 AND subscription_id = $2
+		        WHERE user_id = $1 AND subscription_id = $2 AND class = $4
 		        ORDER BY created_at DESC, id DESC OFFSET $3)`,
-		tx.userID.String(), subscription.String(), maxPushWaiting); err != nil {
+		tx.userID.String(), subscription.String(), maxPushWaiting, n.Class); err != nil {
 		return fmt.Errorf("store: trim waiting pushes: %w", err)
 	}
 	return nil

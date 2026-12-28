@@ -431,7 +431,7 @@ func TestDeviceCollects(t *testing.T) {
 	keep := func(topic, title string) {
 		t.Helper()
 		if err := h.store.UserTx(ctx, user, func(tx *store.UserTx) error {
-			return tx.KeepPush(ctx, id, store.PushNote{Topic: topic, Payload: json.RawMessage(`{"title":"` + title + `"}`)})
+			return tx.KeepPush(ctx, id, store.PushNote{Topic: topic, Class: store.PushClassMail, Payload: json.RawMessage(`{"title":"` + title + `"}`)})
 		}); err != nil {
 			t.Fatal(err)
 		}

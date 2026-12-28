@@ -6,8 +6,8 @@
 --
 -- app.push_subscriptions.collects: this device fetches. Its endpoint is a name of its
 -- own, never an address, and it has no keys.
--- app.push_waiting: what it has not fetched yet. The last 20 of a device, for at most
--- three days (store/push_waiting.go). It goes with the registration, so with the
+-- app.push_waiting: what it has not fetched yet. The last 20 of each class for a device,
+-- for at most three days (store/push_waiting.go). It goes with the registration, so with the
 -- sign-out too. Not a JMAP-synced object, like the registration: no change_log row.
 --
 -- EXPAND-ONLY (ADR-008): one column with a constant default, and a new table.
@@ -22,6 +22,9 @@ CREATE TABLE app.push_waiting (
   subscription_id app.ulid NOT NULL REFERENCES app.push_subscriptions(id) ON DELETE CASCADE,
   -- What it is about. A second one about the same takes the place of the first.
   topic           text NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 100),
+  -- Each class has a limit of its own, so that a lot of mail, or an API key that asks for
+  -- a lot of approvals, cannot push out a security alert.
+  class           text NOT NULL CHECK (class IN ('mail', 'notice', 'alert')),
   -- The message it names. NULL for a count and for what is not about mail.
   message_id      app.ulid REFERENCES app.messages(id) ON DELETE CASCADE,
   -- How many new messages it counts, for the next one to add to.

@@ -6108,7 +6108,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON app.webhooks TO mailroom_app;
 GRANT SELECT, INSERT, DELETE ON app.webhook_attempts TO mailroom_app;
 
 -- NOTIFICATIONS A PHONE FETCHES (#308, ADR-075 section 1; migration 00135): what waits for a
--- phone that nothing can send to. The last 20 of a device, for at most three days.
+-- phone that nothing can send to. The last 20 of each class, for at most three days.
 ALTER TABLE app.push_subscriptions
   ADD COLUMN collects boolean NOT NULL DEFAULT false;
 
@@ -6118,6 +6118,9 @@ CREATE TABLE app.push_waiting (
   subscription_id app.ulid NOT NULL REFERENCES app.push_subscriptions(id) ON DELETE CASCADE,
   -- What it is about. A second one about the same takes the place of the first.
   topic           text NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 100),
+  -- Each class has a limit of its own, so that a lot of mail, or an API key that asks for
+  -- a lot of approvals, cannot push out a security alert.
+  class           text NOT NULL CHECK (class IN ('mail', 'notice', 'alert')),
   -- The message it names. NULL for a count and for what is not about mail.
   message_id      app.ulid REFERENCES app.messages(id) ON DELETE CASCADE,
   -- How many new messages it counts, for the next one to add to.

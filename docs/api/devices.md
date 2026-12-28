@@ -274,7 +274,7 @@ other device.
 
 - A notification stays until the phone says that it was shown. Show it, then send its id
   with the next call.
-- At most 20 wait, for at most three days. One about a message that has been read is
+- At most 20 wait of each kind (mail, security alerts, other notices), for at most three days. One about a message that has been read is
   removed. New messages that are only counted become one notification with the sum.
 - Signing the device out removes what waits.
 
