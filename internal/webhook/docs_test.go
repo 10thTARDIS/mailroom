@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -142,11 +143,15 @@ func TestTheDocumentedReceiverWorks(t *testing.T) {
 		_ = c.Close()
 	}
 
-	want := []string{"mail.received ['01J0M']", "mail.received ['01J0M']", "mail.resync []", "mail.received ['01J0M']"}
-	lines := bufio.NewScanner(out)
-	for i, w := range want {
-		if !lines.Scan() || lines.Text() != w {
-			t.Fatalf("line %d says %q, want %q; %s", i+1, lines.Text(), w, errs.String())
-		}
+	// It answers first and prints afterwards, each request on a thread of its own, so two lines can
+	// change places.
+	want := []string{"mail.received ['01J0M']", "mail.received ['01J0M']", "mail.received ['01J0M']", "mail.resync []"}
+	var got []string
+	for lines := bufio.NewScanner(out); len(got) < len(want) && lines.Scan(); {
+		got = append(got, lines.Text())
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("it says %q, want %q; %s", got, want, errs.String())
 	}
 }

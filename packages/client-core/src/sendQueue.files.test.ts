@@ -4,7 +4,7 @@
 // server is asked anything, with files that still have to be uploaded, and when the
 // server says no, the host gets it back.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MailActions, type ActionEvents, type OutgoingMessage } from "./actions";
 import { JmapTransportError } from "./jmap/client";
@@ -38,6 +38,9 @@ function harness(storage = new MemoryStorage(), withEvents = true) {
     return v;
   };
   const gone = new Set<string>();
+  let asked: () => void = () => {};
+  /** Runs when that step has reached the server. */
+  const after: Partial<Record<"upload" | "draft", () => void>> = {};
   const kept = async (): Promise<QueuedSend[]> =>
     (await queue.list()).map((q) => asQueuedSend(q.payload) as QueuedSend);
   const client = {
@@ -47,7 +50,13 @@ function harness(storage = new MemoryStorage(), withEvents = true) {
       if (no) return { notCreated: { d: no } };
       drafts.push((args.create as Record<string, Record<string, unknown>>)["d"]!);
       log.push("draft");
+      after.draft?.();
       return { created: { d: { id: `M${drafts.length}`, keywords: {}, mailboxIds: {} } } };
+    },
+    // How a change to mail that is here goes out.
+    request: async () => {
+      log.push("star");
+      throw lost();
     },
     submissionSet: async () => {
       const no = take("send");
@@ -78,15 +87,18 @@ function harness(storage = new MemoryStorage(), withEvents = true) {
   };
   const actions = new MailActions(client, store, queue, noSync, events, undefined, {
     upload: async (f, accountId) => {
+      asked();
       const no = take("upload");
       if (no instanceof Error) throw no;
       if (gone.has(f.key)) return null;
       log.push(`upload ${f.name} for ${accountId}`);
+      after.upload?.();
       return { blobId: `blob-${f.key}` as BlobId };
     },
   });
   return {
-    store, log, drafts, fail, gone, kept, sent, refused, errors, storage, queue, actions,
+    store, log, drafts, fail, gone, after, kept, sent, refused, errors, storage, queue, actions,
+    onUpload: (then: () => void) => (asked = then),
     cannotKeep: () => (keep = () => { throw new Error("full"); }),
   };
 }
@@ -215,4 +227,82 @@ it("is on the device before the server is asked", async () => {
   await waiting;
   expect(await h.kept()).toHaveLength(1);
   expect(h.drafts).toEqual([]);
+});
+
+describe("a message queued while others are being sent", () => {
+  it("goes out when it arrives in the middle of a pass", async () => {
+    const h = harness();
+    await h.actions.queueMessage(message, [a]);
+    // The first is on its way, and has read the queue.
+    const first = h.actions.drain();
+    await h.actions.queueMessage(message, [b]);
+    await first;
+    expect(h.log.filter((l) => l === "send")).toHaveLength(2);
+  });
+
+  it("does not make the one that failed be tried again at once", async () => {
+    const h = harness();
+    h.fail.draft = lost();
+    await h.actions.queueMessage(message);
+    await Promise.all([h.actions.drain(), h.actions.drain(), h.actions.drain()]);
+    expect(h.log).toEqual([]);
+    expect(await h.kept()).toHaveLength(1);
+  });
+});
+
+describe("after the session ended", () => {
+  it("the retry sends nothing, and what waited stays", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const ended of [false, true]) {
+        const h = harness();
+        h.fail.draft = lost();
+        await h.actions.queueMessage(message);
+        await h.actions.drain();
+        if (ended) h.actions.stop();
+        await vi.advanceTimersByTimeAsync(120_000);
+        await h.actions.drain();
+        expect(h.log).toEqual(ended ? [] : ["draft", "send"]);
+        expect(await h.kept()).toHaveLength(ended ? 1 : 0);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["upload", "draft"] as const)("in the middle of a send, the step after the %s is not taken", async (step) => {
+    const h = harness();
+    h.after[step] = () => h.actions.stop();
+    await h.actions.queueMessage(message, [a, b]);
+    await h.actions.drain();
+    expect(h.log).toEqual(step === "upload" ? ["upload a.jpg for A1"] : ["upload a.jpg for A1", "upload b.pdf for A1", "draft"]);
+    // The next session goes on from there.
+    const next = harness(h.storage);
+    await next.actions.drain();
+    expect(next.log).toEqual(step === "upload" ? ["upload b.pdf for A1", "draft", "send"] : ["send"]);
+    expect(await next.kept()).toEqual([]);
+  });
+
+  it("nor is anything after the last file, or behind the message", async () => {
+    const h = harness();
+    h.after.upload = () => h.actions.stop();
+    await h.queue.enqueue({ accountId: "A1", entity: "Email", op: "update", targetId: "M9", payload: { "keywords/$flagged": true }, label: "Star" });
+    await h.actions.queueMessage(message, [a]);
+    await h.actions.drain();
+    expect(h.log).toEqual(["upload a.jpg for A1"]);
+    const next = harness(h.storage);
+    await next.actions.drain();
+    expect(next.log).toEqual(["draft", "send", "star"]);
+  });
+
+  it.each([new FileRefusedError("too large"), lost()])("an answer that comes too late is told to the next session: %s", async (no) => {
+    const h = harness();
+    h.fail.upload = no;
+    h.onUpload(() => h.actions.stop());
+    await h.actions.queueMessage(message, [a]);
+    await h.actions.drain();
+    expect((await h.queue.list())[0]!.attempts).toBe(0);
+    expect(h.refused).toEqual([]);
+    expect(await h.kept()).toHaveLength(1);
+  });
 });
