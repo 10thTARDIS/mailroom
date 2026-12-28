@@ -65,6 +65,33 @@ type FollowUpSet struct {
 	Truncated []string
 }
 
+// FollowUpStates are the change sequences of every kind of object a follow-up
+// answer is worked out from: messages (with their folders, snoozes and
+// dismissals), mailboxes (which one is Sent), threads, identities (which
+// addresses are the user's) and submissions (what was sent from here).
+type FollowUpStates struct {
+	Email, Mailbox, Thread, Identity, Submission int64
+}
+
+// FollowUpStates reads them in one statement. Read them before the data, in the
+// same transaction: while none has moved, the data cannot have changed.
+func (tx *UserTx) FollowUpStates(ctx context.Context) (FollowUpStates, error) {
+	var s FollowUpStates
+	err := tx.tx.QueryRow(ctx, `
+		SELECT COALESCE(max(last_seq) FILTER (WHERE object_type = $2), 0),
+		       COALESCE(max(last_seq) FILTER (WHERE object_type = $3), 0),
+		       COALESCE(max(last_seq) FILTER (WHERE object_type = $4), 0),
+		       COALESCE(max(last_seq) FILTER (WHERE object_type = $5), 0),
+		       COALESCE(max(last_seq) FILTER (WHERE object_type = $6), 0)
+		  FROM app.change_seq WHERE user_id = $1`,
+		tx.userID.String(), ObjectEmail, ObjectMailbox, ObjectThread, ObjectIdentity, ObjectEmailSubmission,
+	).Scan(&s.Email, &s.Mailbox, &s.Thread, &s.Identity, &s.Submission)
+	if err != nil {
+		return s, fmt.Errorf("store: read follow-up states: %w", err)
+	}
+	return s, nil
+}
+
 // FollowUpMessages reads the candidates for follow-up nudges, their
 // conversations, and (for the inbound rule) the user's sent mail. Candidates
 // exclude drafts, trashed and currently-snoozed mail (snoozing a nudge hides

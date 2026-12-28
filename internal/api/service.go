@@ -458,6 +458,9 @@ type API struct {
 	// followUps caches parsed message headers for FollowUp/get (#58):
 	// follow_up.go explains why a parse is paid once per message.
 	followUps *followUpCache
+	// followUpAnswers keeps each user's latest FollowUp/get answer until
+	// something it depends on changes (follow_up_cache.go).
+	followUpAnswers *followUpAnswers
 
 	// mailboxCache holds each user's latest Mailbox/get ids:null answer under the
 	// (Email, Mailbox) change sequences (mailbox_cache.go); onMailboxCache counts
@@ -672,6 +675,7 @@ func New(st *store.Store, opts ...Option) *API {
 		a.raw = a.composer
 	}
 	a.followUps = newFollowUpCache(followUpCacheSize)
+	a.followUpAnswers = newFollowUpAnswers(followUpAnswerUsers)
 	a.mailboxCache = newMailboxCache(mailboxCacheUsers)
 	if a.baseCtx == nil {
 		a.baseCtx = context.Background()
