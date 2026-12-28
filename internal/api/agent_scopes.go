@@ -306,6 +306,7 @@ var keyPolicies = map[string]keyPolicy{
 	"WebPushSubscription/set": sessionOnly("push devices are registered by a browser"),
 	"AppDevice/get":           deviceOnlyMethod("it describes the calling app's own device; an app is the only caller"),
 	"AppDevice/setPush":       deviceOnlyMethod("it registers the phone the calling app runs on; an app is the only caller"),
+	"AppDevice/collect":       deviceOnlyMethod("it fetches the notifications of the phone the calling app runs on; an app is the only caller"),
 	"SignedInDevice/get":      sessionOnly(whySessions),
 	"SignedInDevice/set":      sessionOnly(whySessions),
 	"Rule/set":                sessionOnly("a rule acts on future mail without asking; a person writes it"),

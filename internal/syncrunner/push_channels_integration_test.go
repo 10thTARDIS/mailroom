@@ -5,11 +5,12 @@
 package syncrunner
 
 // Every channel is told the same (#296, ADR-075 section 3): a browser, an Android phone
-// with a distributor of its own, and an iPhone behind the publisher's relay. One table,
-// each case for all three.
+// with a distributor of its own, an iPhone behind the publisher's relay, and a phone that
+// fetches because nothing can send to it. One table, each case for all four.
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -41,7 +42,7 @@ func (f *pushFixture) channels(t *testing.T, mode string, show bool) map[string]
 		if _, err := tx.CreatePushSubscription(ctx, in("browser", browser)); err != nil {
 			return err
 		}
-		for _, c := range []struct{ name, platform string }{{"distributor", "android"}, {"relay", "ios"}} {
+		for _, c := range []struct{ name, platform string }{{"distributor", "android"}, {"relay", "ios"}, {"collector", "android"}} {
 			id := ulid.Make()
 			if err := tx.CreateDeviceSession(ctx, store.NewDevice{ID: id, ClientID: "https://apps.example.com/m.json",
 				ClientName: "Mailroom app", ClientHost: "apps.example.com", DeviceName: c.name, Platform: c.platform}); err != nil {
@@ -52,7 +53,11 @@ func (f *pushFixture) channels(t *testing.T, mode string, show bool) map[string]
 				store.NewDeviceToken{Kind: store.DeviceTokenRefresh, Hash: hash("r"), ExpiresAt: time.Now().Add(24 * time.Hour)}); err != nil {
 				return err
 			}
-			if _, err := tx.SetDevicePush(ctx, in(c.name, id)); err != nil {
+			reg := in(c.name, id)
+			if reg.Collects = c.name == "collector"; reg.Collects {
+				out[c.name] = "collect:" + id.String()
+			}
+			if _, err := tx.SetDevicePush(ctx, reg); err != nil {
 				return err
 			}
 		}
@@ -61,6 +66,116 @@ func (f *pushFixture) channels(t *testing.T, mode string, show bool) map[string]
 		t.Fatal(err)
 	}
 	return out
+}
+
+// collect adds what waits for the phone that fetches to what the others were sent. Before
+// it, nothing may have been sent to it.
+func (f *pushFixture) collect(t *testing.T, rec *recordingSender, endpoint string) {
+	t.Helper()
+	if n := len(rec.all[endpoint]); n != 0 {
+		t.Errorf("%d notifications were sent to a phone that has no address", n)
+	}
+	for _, body := range f.waiting(t) {
+		if _, err := rec.Send(context.Background(), webpush.Subscription{Endpoint: endpoint}, body); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (f *pushFixture) waiting(t *testing.T) [][]byte {
+	t.Helper()
+	ctx := context.Background()
+	var out [][]byte
+	if err := f.st.UserTx(ctx, f.user, func(tx *store.UserTx) error {
+		subs, err := tx.ListActivePushSubscriptions(ctx)
+		if err != nil {
+			return err
+		}
+		for _, s := range subs {
+			if !s.Collects {
+				continue
+			}
+			notes, err := tx.WaitingPush(ctx, s.ID, nil)
+			if err != nil {
+				return err
+			}
+			for _, n := range notes {
+				out = append(out, n.Payload)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// A phone that fetches hours later (#308): counts add up to one notification, and a
+// message that was read meanwhile is not announced.
+func TestWhatWaitsForAPhoneThatFetches(t *testing.T) {
+	ctx := context.Background()
+	noon := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
+	for _, show := range []bool{false, true} {
+		f := newPushFixture(t)
+		f.channels(t, "all", show)
+		n := NewStorePushNotifier(f.st, &recordingSender{sent: map[string]string{}}, discardLogger()).WithClock(func() time.Time { return noon })
+		a := f.written(t, "Ann", "ann@example.com", "first", nil)
+		b := f.written(t, "Bob", "bob@example.com", "second", nil)
+		c := f.written(t, "Cy", "cy@example.com", "third", nil)
+		for _, ids := range [][]ulid.ULID{{a, b}, {c}} {
+			if err := n.NotifyNewMail(ctx, f.user, f.account, len(ids), ids); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.exec(t, `UPDATE app.messages SET is_seen = true WHERE id = $1`, b.String())
+		var got []string
+		for _, w := range f.waiting(t) {
+			var p pushPayload
+			if err := json.Unmarshal(w, &p); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, p.Body)
+		}
+		want := "3 new messages in Work"
+		if show {
+			want = "first | third"
+		}
+		if s := strings.Join(got, " | "); s != want {
+			t.Errorf("show=%v: waiting %q, want %q", show, s, want)
+		}
+	}
+}
+
+// A lot of mail, or a lot of approvals an API key asks for, does not push out the one
+// security alert that waits.
+func TestASecurityAlertIsNotPushedOut(t *testing.T) {
+	ctx := context.Background()
+	f := newPushFixture(t)
+	f.channels(t, "all", true)
+	n := NewStorePushNotifier(f.st, &recordingSender{sent: map[string]string{}}, discardLogger())
+	if err := n.NotifyAgentAlert(ctx, f.user, "Alert", "the alert", "/#/x", true); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 25 {
+		id := f.written(t, "Ann", "ann@example.com", fmt.Sprintf("mail %d", i), nil)
+		if err := n.NotifyNewMail(ctx, f.user, f.account, 1, []ulid.ULID{id}); err != nil {
+			t.Fatal(err)
+		}
+		if err := n.NotifyAgentAlert(ctx, f.user, "Approval", "approve this", "/#/x", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := map[string]int{}
+	for _, w := range f.waiting(t) {
+		var p pushPayload
+		if err := json.Unmarshal(w, &p); err != nil {
+			t.Fatal(err)
+		}
+		count[p.Title]++
+	}
+	if count["Alert"] != 1 || count["Approval"] != 20 || count["Ann"] != 20 {
+		t.Errorf("waiting: %v, want the alert, 20 approvals and 20 messages", count)
+	}
 }
 
 // differences compares what each channel got with what the case wants.
@@ -127,8 +242,8 @@ func TestEveryChannelIsToldTheSame(t *testing.T) {
 			f := newPushFixture(t)
 			f.vip(t, "boss@example.com")
 			ch := f.channels(t, c.mode, c.show)
-			if len(ch) != 3 {
-				t.Fatalf("%d channels, want 3", len(ch))
+			if len(ch) != 4 {
+				t.Fatalf("%d channels, want 4", len(ch))
 			}
 			ids := []ulid.ULID{
 				f.written(t, "Boss", "boss@example.com", "from the boss", f64(0.1)),
@@ -142,6 +257,7 @@ func TestEveryChannelIsToldTheSame(t *testing.T) {
 			if err := c.event(n, f, ids); err != nil {
 				t.Fatal(err)
 			}
+			f.collect(t, rec, ch["collector"])
 			for _, d := range differences(rec, ch, c.want) {
 				t.Error(d)
 			}
@@ -157,6 +273,7 @@ func TestAChannelOfItsOwnIsNoticed(t *testing.T) {
 	ids := []ulid.ULID{f.message(t, "news@example.com", f64(0.9))}
 	f.quiet(t, store.QuietHours{Enabled: true, Start: 22 * 60, End: 7 * 60, Days: 127, Timezone: "UTC"})
 	rec := f.record(t, time.Date(2026, 10, 15, 23, 0, 0, 0, time.UTC), ids, webpush.Delivered)
+	f.collect(t, rec, ch["collector"])
 	if d := differences(rec, ch, ""); len(d) != 0 {
 		t.Fatalf("before the bypass: %v", d)
 	}

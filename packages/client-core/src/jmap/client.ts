@@ -115,6 +115,7 @@ import type {
   Thread,
   UserKey,
   DevicePush,
+  CollectedPush,
   DevicePushInput,
   WebPushSubscription,
   WebPushSubscriptionGetResult,
@@ -3110,6 +3111,16 @@ export class JmapClient {
       [...MAILROOM_USING, CAP_DEVICES],
     );
     return r.push;
+  }
+
+  /** For a phone registered with `collect`: what waits for it. `shown` are the ids it has
+   * shown since the last call. They are removed, and the others come again. */
+  async collectPush(shown: string[] = []): Promise<CollectedPush> {
+    return this.call<CollectedPush>(
+      "AppDevice/collect",
+      { accountId: this.accountId, shown },
+      [...MAILROOM_USING, CAP_DEVICES],
+    );
   }
 
   /** Lists this user's stored Web Push subscriptions (no keys — write-only). */

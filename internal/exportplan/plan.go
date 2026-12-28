@@ -460,6 +460,8 @@ var plan = map[string]Entry{
 		"operator-configured provider endpoints and API keys"},
 	"push_subscriptions": {Withheld, "",
 		"browser push endpoints and their VAPID material, bound to this deployment"},
+	"push_waiting": {Withheld, "",
+		"notifications a phone of this deployment has not fetched yet; they expire within three days"},
 	"user_keys": {Withheld, "",
 		"PGP keys. The PUBLIC halves are safe and are carried in contacts.json; the PRIVATE " +
 			"halves are not carried by THIS export — `mailroom-admin pgp-export-wrapped` " +

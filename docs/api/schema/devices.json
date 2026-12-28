@@ -31,10 +31,11 @@
         "id": { "type": "string" },
         "notifyMode": { "type": "string" },
         "showMessage": { "type": "boolean" },
+        "collects": { "type": "boolean" },
         "createdAt": { "type": "string" },
         "expiredAt": { "type": ["string", "null"] }
       },
-      "required": ["id", "notifyMode", "showMessage", "createdAt", "expiredAt"],
+      "required": ["id", "notifyMode", "showMessage", "collects", "createdAt", "expiredAt"],
       "additionalProperties": true
     },
     "SetError": {
@@ -109,6 +110,33 @@
         "additionalProperties": true
       }
     },
+    "AppDevice/collect": {
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "shown": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accountId": { "type": "string" },
+          "push": { "anyOf": [{ "$ref": "#/$defs/DevicePush" }, { "type": "null" }] },
+          "list": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "id": { "type": "string" }, "notification": { "type": "object" } },
+              "required": ["id", "notification"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["accountId", "push", "list"],
+        "additionalProperties": true
+      }
+    },
     "AppDevice/setPush": {
       "arguments": {
         "type": "object",
@@ -124,7 +152,8 @@
                 "required": ["p256dh", "auth"]
               },
               "notifyMode": { "type": "string" },
-              "showMessage": { "type": "boolean" }
+              "showMessage": { "type": "boolean" },
+              "collect": { "const": true }
             },
             "additionalProperties": false
           }
