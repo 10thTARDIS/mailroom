@@ -74,7 +74,7 @@ import { MAX_NAME_ATTEMPTS, bumpRuleName, nameTakenBy } from "./ruleIdentity";
 import type { OfflineActionQueue, QueuedAction } from "./queue";
 import type { QueuedSend } from "./sendQueue";
 import type { Random } from "./host";
-import { asQueuedSend, newIdempotencyKey } from "./sendQueue";
+import { asQueuedSend, keyedDraft, newIdempotencyKey } from "./sendQueue";
 import { junkRestorePoints, notJunkPatch, notYetInJunk } from "./junk";
 import type { JunkRestorePoint } from "./junk";
 import { effectiveEmail } from "./store";
@@ -3271,7 +3271,7 @@ export class MailActions {
 
     let draft: SetResult<Email>;
     try {
-      draft = await this.client.emailSet({ accountId, create: { d: draftCreate } });
+      draft = await this.client.emailSet({ accountId, create: { d: keyedDraft(pending) } });
     } catch (err) {
       if (isUnreachable(err)) return this.queueSend(pending, err);
       this.events.onError?.(describeError(err, "Could not save the draft"));
@@ -3753,8 +3753,8 @@ export class MailActions {
    *   2. `queue.setPayload`      — the draft id, DURABLY, before anything else
    *   3. `EmailSubmission/set`   — the send, carrying the idempotency key
    *
-   * Step 2 between them is what makes a crash-and-replay create at most one extra
-   * draft instead of a second message, and the key in step 3 is what makes a lost
+   * Step 2 is what lets a replay skip step 1. The key in step 1 covers a crash
+   * between the two, and the key in step 3 is what makes a lost
    * RESPONSE to step 3 resolve to the submission the server already made.
    */
   private async flushSend(a: QueuedAction): Promise<void> {
@@ -3773,7 +3773,7 @@ export class MailActions {
     if (!draftId) {
       let res: SetResult<Email>;
       try {
-        res = await this.client.emailSet({ accountId, create: { d: send.draft } });
+        res = await this.client.emailSet({ accountId, create: { d: keyedDraft(send) } });
       } catch (err) {
         await this.sendFailed(a, err);
         return;

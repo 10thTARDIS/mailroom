@@ -931,6 +931,10 @@ components:
             - `discardDrafts: [ids]` moves drafts to Trash, answered in
               `discarded` / `notDiscarded`.
 
+            A SESSION's create may carry `idempotencyKey` (urn:mailroom:compose):
+            a repeat gets the draft the first one made, with `alreadySaved: true`.
+            An API key's is refused.
+
             A key's EmailSubmission create is refused for its draft once that
             draft is in Trash or out of Drafts (replaced or discarded).
           properties:

@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:compose
 stability: stable
-revision: 3
+revision: 4
 ---
 # Compose extensions (`urn:mailroom:compose`)
 
@@ -20,6 +20,7 @@ list here).
 | 1 | 2.0.0 | The capability as it stands at 2.0.0. |
 | 2 | 2.1.0 | Read receipts: `requestReceipt` on an `Email` create, and the read-only `Email` properties `receiptRequest` and `receipts`. |
 | 3 | 2.1.0 | Replies and forwards that keep the original exactly as it arrived: `quoteOf` on an `Email` create, and the read-only `Email` property `quoteOf`. |
+| 4 | 2.5.0 | A draft that is made once: `idempotencyKey` on an `Email` create. |
 
 ## Capability object
 
@@ -31,7 +32,7 @@ list here).
 It carries no other property.
 
 ```json
-"urn:mailroom:compose": { "revision": 3, "stability": "stable" }
+"urn:mailroom:compose": { "revision": 4, "stability": "stable" }
 ```
 
 ## Quoting the original: `quoteOf`
@@ -97,6 +98,27 @@ Reports, for each connected mail account, how many messages were sent today agai
     "remaining": 188, "resetAt": "2030-01-02T00:00:00Z" } ],
   "resetAt": "2030-01-02T00:00:00Z" }, "q1"]
 ```
+
+## A draft that is made once: `idempotencyKey` (revision 4)
+
+A program that keeps drafts while it is offline can lose the answer to a create,
+or end before it wrote down the new id. It then has to create the draft again. With
+an `idempotencyKey` on the `Email` create, the repeat gets the draft that is already
+there and makes no second one.
+
+- The key is a String of 8 to 200 characters that the program makes up at random,
+  once for each draft. A key outside that length is refused with
+  `invalidProperties`. It is never returned.
+- A create with a key this user has used before writes nothing. `created[cid]` is the
+  message the first create made, with `alreadySaved: true`, also when it has been sent
+  or moved to Trash since. What the repeat says is not compared with it.
+- Each version of a draft needs a key of its own. A call that repeats a key and
+  destroys the draft it belongs to is refused as a whole with `invalidArguments`.
+- Once the message is deleted for good, its key is forgotten.
+- An `EmailSubmission` has its own `idempotencyKey`. The two don't affect each other,
+  so a program may use one value for a draft and for sending it.
+- An API key may not use it. An identical draft from an API key is recognized
+  without one.
 
 ## Read receipts (revision 2)
 

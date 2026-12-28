@@ -135,7 +135,7 @@ var capabilityRevision = map[string]int{
 	// requestReceipt option on an Email create.
 	// 3: quoteOf (v2.1): the server builds a reply's or forward's quoted original
 	// from the stored message (an Email create option and an Email property).
-	capCompose: 3,
+	capCompose: 4,
 	// 2: Email.smime, the S/MIME form of a message (2.3.0).
 	capPGP: 2,
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
