@@ -821,11 +821,11 @@ func (in *Ingestor) ingestNew(ctx context.Context, tx *store.UserTx, userID ulid
 	// message we already store is correctly not gated (store.QuotaAdmits admits a
 	// delta <= 0 anyway). Delta is the STORED (ciphertext) size, matching what
 	// StorageQuota sums (app.blobs.size_stored).
-	limit, used, err := tx.StorageQuota(ctx)
+	limit, used, fits, err := tx.StorageRoom(ctx, storedSize)
 	if err != nil {
 		return err
 	}
-	if !store.QuotaAdmits(limit, used, storedSize) {
+	if !fits {
 		return &QuotaExhaustedError{Used: used, Limit: limit}
 	}
 

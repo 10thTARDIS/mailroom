@@ -322,7 +322,7 @@ func (s *Store) UserReadTx(ctx context.Context, userID ulid.ULID, fn func(tx *Us
 	if retention <= 0 {
 		retention = DefaultTrashRetention
 	}
-	return fn(&UserTx{tx: ptx, userID: userID, trashRetention: retention, writebackDisabled: s.writebackDisabled})
+	return fn(&UserTx{tx: ptx, userID: userID, gauge: s.gauge, trashRetention: retention, writebackDisabled: s.writebackDisabled})
 }
 
 // ── the closed label set of mailroom_learned_placement_total ────────────────

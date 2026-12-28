@@ -14,6 +14,8 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 - **The Inbox no longer looks for follow-ups again when nothing has changed.** In a mailbox with tens of thousands of messages, that took about a second every time the page refreshed. Mailroom now keeps the answer until mail arrives, or you change something. A new follow-up can show up to ten minutes later than before.
 
+- **Adding a large mailbox is faster.** Mailroom added up the size of all your stored mail for every message it imported, to check your storage limit, so an import became slower as it went. Now it does that about once a minute. The limit works as before.
+
 - **Mail that was sent is no longer reported as not sent.** When the connection dropped just as you sent a message, and came back only after it had gone out, Mailroom said that it was not sent. Now it says that it was. It never sent the message twice by itself.
 
 ## [2.4.0-beta.1] — 2026-12-27
