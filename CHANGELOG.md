@@ -10,13 +10,20 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.4.0-beta.2] — 2026-12-28
+
+**The second test version of Mailroom 2.4 fixes a wrong message about sent mail, and makes a large mailbox faster.** Search by meaning and AI help are the same as in the first test version. If you are trying them there, you can carry on where you are.
+
 ### Fixes
 
 - **The Inbox no longer looks for follow-ups again when nothing has changed.** In a mailbox with tens of thousands of messages, that took about a second every time the page refreshed. Mailroom now keeps the answer until mail arrives, or you change something. A new follow-up can show up to ten minutes later than before.
-
 - **Adding a large mailbox is faster.** Mailroom added up the size of all your stored mail for every message it imported, to check your storage limit, so an import became slower as it went. Now it does that about once a minute. The limit works as before.
-
 - **Mail that was sent is no longer reported as not sent.** When the connection dropped just as you sent a message, and came back only after it had gone out, Mailroom said that it was not sent. Now it says that it was. It never sent the message twice by itself.
+
+### Upgrading
+
+- From 2.4.0-beta.1 there is nothing to do: the database stays as it is.
+- From 2.3, the upgrade changes the database. In our test with 20,000 messages that took a few seconds, and ordinary search found the same messages before and after.
 
 ## [2.4.0-beta.1] — 2026-12-27
 
