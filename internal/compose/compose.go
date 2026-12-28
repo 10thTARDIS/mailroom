@@ -407,11 +407,11 @@ func (c *Composer) record(ctx context.Context, tx *store.UserTx, userID ulid.ULI
 	// store are just an unreferenced file GC reclaims, and the caller turns
 	// ErrOverQuota into a clean overQuota SetError so the client learns the draft
 	// was not saved — never a silent drop (spec §10, same rule as blob upload).
-	limit, used, err := tx.StorageQuota(ctx)
+	limit, used, fits, err := tx.StorageRoom(ctx, stored)
 	if err != nil {
 		return ulid.ULID{}, err
 	}
-	if !store.QuotaAdmits(limit, used, stored) {
+	if !fits {
 		return ulid.ULID{}, &QuotaError{Used: used, Limit: limit}
 	}
 
