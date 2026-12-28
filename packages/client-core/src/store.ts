@@ -146,8 +146,8 @@ export interface ListState {
   searchCapped: number | null;
   /** The messages of `ids` found only by meaning (`about:`, ADR-067). */
   foundByMeaning: Id[];
-  /** The server didn't answer this search, and `ids` are what was found among the mail
-   * that this device keeps. There may be more, and the list has to say so. */
+  /** The server didn't answer, and `ids` are what was found among the mail that this
+   * device keeps. There may be more, and the list has to say so. */
   fromDevice: boolean;
   /** With `fromDevice`: the parts of the search that only the server can answer, as typed
    * (`about:`). Nothing was looked for then. */
