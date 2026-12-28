@@ -3781,6 +3781,8 @@ export class MailActions {
 
   /** The end of a queued message the server said no to. */
   private async sendRefused(a: QueuedAction, send: QueuedSend, reason: string, said: string): Promise<void> {
+    // It stays, and the next session is told.
+    if (this.stopped) return;
     // Before it is removed: a host that keeps the text must have it by then.
     if (this.events.onSendRefused) {
       try {
@@ -3806,11 +3808,11 @@ export class MailActions {
    * the labeling had left the client.
    */
   async drain(): Promise<void> {
-    if (this.stopped) return;
     if (this.draining) {
       this.drainAsked = true;
       return this.draining;
     }
+    if (this.stopped) return;
     const run = (async () => {
       // What a pass has tried is not tried again by the same drain: a server that
       // cannot be reached is asked again by the retry, which waits.
@@ -3854,7 +3856,6 @@ export class MailActions {
     // waiting to go out is the most consequential thing in the queue; a star
     // that lands a second later is not.
     for (const send of pending.filter((a) => a.entity === "EmailSubmission")) {
-      if (this.stopped) return;
       await this.flushSend(send);
     }
     const patches = pending.filter((a) => a.entity !== "EmailSubmission");
@@ -3900,6 +3901,7 @@ export class MailActions {
     // The files first: a draft cannot name one that is not on the server. One at a
     // time, each written down, so that a large one is not uploaded again.
     for (let file = send.files?.[0]; file && !draftId; file = send.files?.[0]) {
+      if (this.stopped) return;
       let uploaded: { blobId: BlobId } | null;
       try {
         uploaded = (await this.files?.upload(file, accountId)) ?? null;
@@ -3919,6 +3921,8 @@ export class MailActions {
       await this.queue.setPayload(a.queueId, send as unknown as PatchObject);
     }
 
+    // Each step is written down, so the next session goes on from here.
+    if (this.stopped) return;
     if (!draftId) {
       let res: SetResult<Email>;
       try {
@@ -3952,6 +3956,7 @@ export class MailActions {
       return;
     }
 
+    if (this.stopped) return;
     let sub: SetResult<EmailSubmission>;
     try {
       sub = await this.client.submissionSet({
@@ -4000,6 +4005,8 @@ export class MailActions {
    * having declined it; the toast names the subject so the user knows which one.
    */
   private async sendFailed(a: QueuedAction, err: unknown, send: QueuedSend): Promise<void> {
+    // The end is why it failed, and no more to be said about it.
+    if (this.stopped) return;
     if (err instanceof JmapAuthError) {
       // Not counted as an attempt: nothing is wrong with the send, the session
       // lapsed. Signing in drains the queue and the message goes out.
