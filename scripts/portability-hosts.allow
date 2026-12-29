@@ -58,6 +58,10 @@ autocrypt.org
 accounts.google.com
 oauth2.googleapis.com
 www.googleapis.com     # Google contacts: its CardDAV address and permission (ADR-081)
+googleapis.com
+# Google hosts a test proves the token is never sent to (internal/carddav/google_test.go).
+people.googleapis.com
+x.www.googleapis.com
 vdirsyncer.pimutils.org  # the source of what Google's guide leaves out (ADR-081)
 mail.google.com
 login.microsoftonline.com
