@@ -1321,6 +1321,16 @@
                       "type": "null"
                     }
                   ]
+                },
+                "mailAccountId": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -1331,7 +1341,8 @@
                 "allowedHosts",
                 "state",
                 "stateDetail",
-                "checkedAt"
+                "checkedAt",
+                "mailAccountId"
               ],
               "additionalProperties": true
             }

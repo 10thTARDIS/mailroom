@@ -4509,6 +4509,7 @@ export const en = {
   // The result the provider's sign-in came back with (?oauth=<code>).
   "oauth.result.connected": "Your {provider} account is connected.",
   "oauth.result.reconnected": "Your {provider} account is reconnected. Syncing and sending carry on where they stopped.",
+  "oauth.result.contacts_allowed": "Google now lets Mailroom read your contacts. Choose what to import under Address books.",
   "oauth.result.already_connected": "That {provider} account is already connected here. If it has stopped working, reconnect it.",
   "oauth.result.denied": "You canceled at {provider}, so Mailroom connected nothing.",
   "oauth.result.provider_error": "{provider} reported a problem, so nothing was connected. Try again in a few minutes.",
@@ -4519,6 +4520,7 @@ export const en = {
   "oauth.result.exchange_failed": "Mailroom could not finish signing in with {provider}. Try again; if it keeps failing, tell the person who runs this server.",
   "oauth.result.identity_invalid": "{provider} did not confirm the account's address, so nothing was connected.",
   "oauth.result.missing_scope": "Mailroom needs access to your mail to sync it. Start again and leave the mail permission ticked.",
+  "oauth.result.missing_contacts_scope": "Mailroom can't read your Google contacts without that permission. Your mail goes on as before. To add them, start again and leave the contacts permission ticked.",
   "oauth.result.no_refresh_token": "{provider} did not give lasting access, so Mailroom could not stay connected. Start again; if this happens again, first remove Mailroom from your {provider} account's app permissions.",
   "oauth.result.mailbox_refused":
     "{provider} signed you in, but its mail server refused the connection. For an Outlook.com account, turn on IMAP in Outlook on the web (Settings, Mail, Forwarding and IMAP) and try again.",
@@ -4577,7 +4579,7 @@ export const en = {
   // -- Address books on other servers (#339) ----------------------------------
   // "Address book" is a collection of contacts on another server, such as iCloud
   // or Nextcloud. Never "CardDAV" in what the reader sees, except in the search words.
-  "addressBooks.searchWords": "contacts CardDAV iCloud Nextcloud Fastmail phone",
+  "addressBooks.searchWords": "contacts CardDAV iCloud Nextcloud Fastmail Google Gmail phone",
   "addressBooks.unavailable": "not available on this server",
   "addressBooks.unavailableLong": "Connecting to an address book is not available on this server.",
   "addressBooks.asking": "Reading your address books…",
@@ -4716,11 +4718,29 @@ export const en = {
   "addressBooks.connected": "Connected. Choose which address books to sync.",
   // The server answered with an address on another host; the reader decides
   // whether their password may be used there.
+  "addressBooks.google": "Google contacts",
+  "addressBooks.google.hint":
+    "Add the contacts of a Gmail account that you connected with Google sign-in. Mailroom reads them and changes nothing at Google.",
+  "addressBooks.google.add": "Add the contacts of {address}",
+  "addressBooks.google.adding": "Asking Google for the address book…",
+  "addressBooks.google.added": "Added. Choose which address books to sync.",
+  "addressBooks.google.ask.title": "Allow Mailroom to read your Google contacts?",
+  "addressBooks.google.ask.body":
+    "Google asks you to sign in as {address} again. It has no permission just for reading, so its page says that Mailroom can see, edit and delete your contacts. Mailroom only reads them. Leave both the mail and the contacts permission ticked.",
+  "addressBooks.google.as": "Google contacts of {username}. Mailroom only reads them.",
+  "addressBooks.google.disconnect.body":
+    "Mailroom stops syncing these contacts. The mail account stays connected, and nothing is deleted at Google.",
+  "addressBooks.google.signIn": "Sign in again",
+  "addressBooks.google.signInFor": "Sign in to Google again for {name}",
+  "addressBooks.google.needsSignIn": "Google no longer accepts the sign-in. Sign in again.",
+  "addressBooks.google.noAccount": "The mail account {username} is no longer in Mailroom. Connect it again, then add its contacts here.",
   "addressBooks.host.title": "Sign in to {host}?",
   "addressBooks.host.body":
     "{server} sends you to another host, {host}. Mailroom hasn't sent your password there. Continue only if you know that {host} belongs to your provider.",
   "addressBooks.host.agree": "Sign in there",
   "addressBooks.failed.password": "The server refused the user name or password. Many providers need an app password here.",
+  "addressBooks.failed.permission":
+    "Google didn't let Mailroom read the contacts. If you allowed it, the person who runs this server may still have to turn it on at Google.",
   "addressBooks.failed.notFound": "No address books were found at that address. Check your provider's help pages for its CardDAV address.",
   "addressBooks.failed.privateAddress":
     "That server has a private network address. The administrator of this Mailroom can allow it with the setting MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS.",

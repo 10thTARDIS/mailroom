@@ -46,6 +46,13 @@ func (c *Client) Discover(ctx context.Context) (Discovery, error) {
 	// The last thing that went wrong while reaching a place, told only when no
 	// place worked.
 	var failed error
+	if c.tokens != nil {
+		d, err := c.discoverAt(ctx, c.server)
+		if errors.Is(err, ErrNotFound) || err == nil && len(d.Books) == 0 {
+			d, err = c.googleBooks(ctx)
+		}
+		return d, c.denied(err)
+	}
 	for _, find := range []func(context.Context) *url.URL{c.typedPath, c.fromDNS, c.wellKnown, c.root} {
 		u := find(ctx)
 		if u == nil {
@@ -72,7 +79,7 @@ var errTooManyBooks = fmt.Errorf("%w: more than %d address books", ErrResponse, 
 
 func stops(err error) bool {
 	var host *HostError
-	return errors.As(err, &host) || errors.Is(err, ErrPassword) || errors.Is(err, ErrAuthMethod) ||
+	return errors.As(err, &host) || errors.Is(err, ErrPassword) || errors.Is(err, ErrAuthMethod) || errors.Is(err, ErrNotAllowed) ||
 		errors.Is(err, ErrPrivateAddress) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 

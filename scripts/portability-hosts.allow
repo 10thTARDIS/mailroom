@@ -57,6 +57,8 @@ autocrypt.org
 # without a scheme and need no entry.)
 accounts.google.com
 oauth2.googleapis.com
+www.googleapis.com     # Google contacts: its CardDAV address and permission (ADR-081)
+vdirsyncer.pimutils.org  # the source of what Google's guide leaves out (ADR-081)
 mail.google.com
 login.microsoftonline.com
 outlook.office.com

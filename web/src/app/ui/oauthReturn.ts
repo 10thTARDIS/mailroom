@@ -60,9 +60,10 @@ export async function startOAuth(
   provider: string,
   id?: Id,
   go: (url: string) => void = (url) => window.location.assign(url),
+  contacts = false,
 ): Promise<string | null> {
   try {
-    const res = await client.accountOAuthStart(provider, id);
+    const res = await (contacts ? client.accountOAuthStart(provider, id, true) : client.accountOAuthStart(provider, id));
     const url = res?.authorizationUrl;
     if (typeof url !== "string" || !url.startsWith("https://")) return START_BAD_URL;
     go(url);

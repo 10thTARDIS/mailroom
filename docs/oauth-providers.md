@@ -106,6 +106,27 @@ Mailroom instance** (your test and production servers each get their own), so
 two servers never compete for one account's allowance. Separate instances also
 need different redirect URIs anyway.
 
+### Google contacts
+
+People can also add the contacts of a Gmail account they connected. This is off until
+you turn it on. **It has not been tried with a real Google account yet**, only with
+stand-ins built from Google's guide and from what another CardDAV client reports, so try it with your own account first. Mailroom
+only reads: it changes nothing in anybody's Google contacts.
+
+1. In the same project, open **APIs & Services, Library**, look for **CardDAV API** and
+   enable it.
+2. On the consent screen add the scope `https://www.googleapis.com/auth/carddav`. Google
+   has none that only allows reading. Its guide names neither this scope nor the API in
+   step 1: both come from the documentation and source of
+   [vdirsyncer](https://vdirsyncer.pimutils.org/en/stable/config.html), which uses them.
+3. Set `MAILROOM_GOOGLE_CONTACTS=true` and restart Mailroom.
+
+People who have connected Gmail already see nothing new until they choose **Add the
+contacts of…** under **Address books** in Settings. Google then asks them once more.
+
+If they come back and Mailroom says that Google didn't let it read the contacts, step 1
+is the first thing to check.
+
 ## 3. Set up Microsoft
 
 Outlook.com has stopped accepting passwords over IMAP, so for those users
@@ -416,10 +437,11 @@ message. The codes behind them:
 
 | Code | What it means and what to do |
 |---|---|
-| `connected`, `reconnected` | Success. |
+| `connected`, `reconnected`, `contacts_allowed` | Success. |
 | `already_connected` | That provider account is already connected for this user. If it stopped working, use **Reconnect** on it. |
 | `denied` | The person canceled at the provider. Nothing was connected. |
 | `missing_scope` | They unticked the mail permission on the consent screen. Start again and leave it ticked. |
+| `missing_contacts_scope` | They were adding their Google contacts and unticked that permission. The mail account is as it was. |
 | `no_refresh_token` | The provider gave no lasting access. Remove Mailroom from the provider account's app permissions, then connect again. |
 | `wrong_account` | While reconnecting, they signed in as a different account from the original. Sign in as the original. |
 | `mailbox_refused` | The provider signed them in but the mailbox's IMAP refused. Outlook.com: switch IMAP on (section 3). Work or school: ask the administrator to enable IMAP for the mailbox. Gmail: a Workspace administrator may have turned IMAP off. |

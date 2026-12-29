@@ -63,13 +63,11 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
-	"mailroom/internal/addressbook"
 	"mailroom/internal/api"
 	"mailroom/internal/assist"
 	"mailroom/internal/attachtext"
 	"mailroom/internal/auth"
 	"mailroom/internal/blob"
-	"mailroom/internal/carddav"
 	"mailroom/internal/changelog"
 	"mailroom/internal/clamd"
 	"mailroom/internal/compose"
@@ -973,8 +971,7 @@ func buildAppHandler(ctx context.Context, st *store.Store, cfg *config.Config, o
 	opts = append(opts, api.WithAccountSecrets(&keyResolver{keys: keys}))
 	opts = append(opts, api.WithAllowPrivateAccountHosts(cfg.AllowPrivateAccountHosts))
 	// Address books on other servers (#339, ADR-066).
-	opts = append(opts, api.WithAddressBooks(&addressbook.Connector{
-		Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}))
+	opts = append(opts, api.WithAddressBooks(addressBookConnector(keys, cfg, oa.tokens)))
 	if !cfg.WebhooksDisabled {
 		opts = append(opts, api.WithWebhooks(webhook.Sealer{Keys: keys}, webhook.NewSender(cfg.WebhookPrivateHosts)))
 	}
@@ -2338,7 +2335,7 @@ func startUserFanout(ctx context.Context, st *store.Store, blobs blob.BlobStore,
 	}
 	// ADDRESS BOOKS (#340, ADR-066 section 6) — returns on context cancellation. A
 	// user with none costs one small read a minute.
-	books := &addressbook.Connector{Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}
+	books := addressBookConnector(keys, cfg, oa.tokens)
 	tasks = append(tasks, func(ctx context.Context, userID ulid.ULID) {
 		books.NewRunner(st, logger).Run(ctx, userID)
 	})

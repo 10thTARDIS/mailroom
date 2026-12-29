@@ -953,10 +953,12 @@ export class JmapClient {
     return Array.isArray(list) ? list.filter((p): p is string => typeof p === "string") : [];
   }
   /** `Account/oauthStart` (#52): records a pending sign-in and returns the
-   * provider's authorization URL. `id` names an existing account to reconnect. */
-  accountOAuthStart(provider: string, id?: Id): Promise<{ authorizationUrl: string; expiresAt: string }> {
+   * provider's authorization URL. `id` names an existing account to reconnect;
+   * `contacts` asks for its Google contacts as well (see hasGoogleContacts). */
+  accountOAuthStart(provider: string, id?: Id, contacts = false): Promise<{ authorizationUrl: string; expiresAt: string }> {
     const args: Record<string, unknown> = { accountId: this.accountId, provider };
     if (id) args["id"] = id;
+    if (contacts) args["contacts"] = true;
     return this.call("Account/oauthStart", args);
   }
   /** `Account/syncNow` (#251): ask the server to check the provider now, for
@@ -1631,6 +1633,23 @@ export class JmapClient {
   /** Signs in to a server and stores it with its address books. */
   connectAddressBooks(signIn: AddressBookSignIn): Promise<SetError | null> {
     return this.addressBookChange("AddressBookAccount/set", "create", "n", signIn);
+  }
+
+  /** True when an address book can sign in with a connected Google mail account
+   * (contacts revision 3, and switched on by the operator). */
+  hasGoogleContacts(): boolean {
+    const cap = this.session?.capabilities[CAP_CONTACTS] as { googleContacts?: unknown } | undefined;
+    return cap?.googleContacts === true;
+  }
+
+  /** Adds the contacts of a connected Google mail account, or signs the ones that
+   * are already here in again. The reasons `permission` and `password` mean that the
+   * person has to allow it at Google first: accountOAuthStart with `contacts`. */
+  async connectGoogleContacts(mailAccountId: Id): Promise<SetError | null> {
+    const no = await this.addressBookChange("AddressBookAccount/set", "create", "n", { mailAccountId });
+    return no?.type === "alreadyExists" && no.existingId
+      ? this.addressBookChange("AddressBookAccount/set", "update", no.existingId, { mailAccountId })
+      : no;
   }
 
   /** Signs in again, with a new password or one more agreed host. */
