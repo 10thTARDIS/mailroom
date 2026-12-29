@@ -65,3 +65,32 @@ func (tx *UserTx) FilingSet(ctx context.Context) (filingeval.Set, map[ulid.ULID]
 	}
 	return filingeval.NewSet(raw), names, nil
 }
+
+// CleanAttachmentTypes returns the content types of the attachments of messages, without
+// those a virus scan did not find clean: a report may not look at anything of these.
+func (tx *UserTx) CleanAttachmentTypes(ctx context.Context, ids []ulid.ULID) (map[ulid.ULID][]string, error) {
+	rows, err := tx.tx.Query(ctx, `
+		SELECT message_id, lower(content_type) FROM app.attachments
+		 WHERE user_id = $1 AND message_id = ANY($2) AND scan_status = 'clean'
+		 ORDER BY message_id, part_path`, tx.userID.String(), ulidStrings(ids))
+	if err != nil {
+		return nil, fmt.Errorf("store: clean attachment types: %w", err)
+	}
+	defer rows.Close()
+	out := map[ulid.ULID][]string{}
+	for rows.Next() {
+		var message, contentType string
+		if err := rows.Scan(&message, &contentType); err != nil {
+			return nil, fmt.Errorf("store: clean attachment types: %w", err)
+		}
+		id, err := ulid.Parse(message)
+		if err != nil {
+			return nil, fmt.Errorf("store: clean attachment types: %w", err)
+		}
+		out[id] = append(out[id], contentType)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: clean attachment types: %w", err)
+	}
+	return out, nil
+}

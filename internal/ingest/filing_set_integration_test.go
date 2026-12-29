@@ -6,6 +6,8 @@ package ingest
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/oklog/ulid/v2"
@@ -53,7 +55,30 @@ func TestFilingSet(t *testing.T) {
 		t.Errorf("split: %d teach, %d score, %v", len(split.Train), len(split.Test), split.Check())
 	}
 
+	// Only what a scan found clean may be looked at (#377).
+	for i, status := range []string{"clean", "flagged", "unknown", "unscanned"} {
+		w.exec(t, `INSERT INTO app.attachments (id, user_id, message_id, part_path, content_type, size_bytes, scan_status) VALUES ($1, $2, $3, $4, $5, 1, $6)`,
+			store.NewULID().String(), w.f.userID.String(), mine.String(), fmt.Sprint(i+2), "Application/"+status, status)
+	}
+	types := func(userID ulid.ULID) (got map[ulid.ULID][]string) {
+		t.Helper()
+		if err := w.f.st.UserReadTx(context.Background(), userID, func(tx *store.UserTx) error {
+			var e error
+			got, e = tx.CleanAttachmentTypes(context.Background(), []ulid.ULID{mine, learned})
+			return e
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := types(w.f.userID); len(got) != 1 || !slices.Equal(got[mine], []string{"application/clean"}) {
+		t.Errorf("attachment types = %v, want only the clean one", got)
+	}
+
 	other := newMMWorld(t)
+	if got := types(other.f.userID); len(got) != 0 {
+		t.Errorf("another person sees the attachment types %v", got)
+	}
 	if set, _ := read(other.f.userID); len(set.Filings) != 0 || len(set.NotUser) != 0 {
 		t.Errorf("another person sees %d filings and %v", len(set.Filings), set.NotUser)
 	}
