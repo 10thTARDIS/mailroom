@@ -22,7 +22,8 @@ ordinary processor, and nothing is sent anywhere.
   The page says so, and marks what was found this way.
 - **It understands English.** In another language it finds mostly unrelated mail. If your
   users write in other languages, leave it off.
-- **It uses the subject and the first 4,000 characters or so of a message.** It doesn't use
+- **It uses the subject and the first 3,500 characters or so of a message**, not counting links.
+  When a message comes both as text and as a web page, it uses one of them. It doesn't use
   attachments. Of mail that arrived encrypted it uses only the subject.
 
 ## See what it would cost
@@ -39,7 +40,7 @@ nothing to go on and why, and what the index has now. Add `--user-id` for one us
 
 As a rule of thumb, for 100,000 messages:
 
-- up to 120 MB in the `search` volume, and for a while the size of the search index again;
+- up to 230 MB in the `search` volume, and for a while the size of the search index again;
 - about 40 MB of memory for the server;
 - a search takes about a tenth to a third of a second, and up to about two thirds with a few
   filters such as `is:important`, on an old and busy server.
@@ -73,4 +74,5 @@ opened, and `about:` is refused. Nothing else changes.
   level ERROR, and everything else works.
 - `mailroom_search_index_rebuilding` is above zero while indexes are being made.
 - `mailroom_search_duration_seconds{kind="meaning"}` is how long the comparison takes. It grows
-  with the number of messages, because each search looks at all of them.
+  with the number of messages, because each search looks at all of them. `kind="meaning-words"` is
+  the second step, which puts the closest hundred in order and takes about as long in any mailbox.

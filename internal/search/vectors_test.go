@@ -228,7 +228,7 @@ func TestVectorsReplay(t *testing.T) {
 	f.fs.put(f.user, msg(t, 3, "Lunch", "at noon"), "created")
 	f.sync()
 	want, file := f.similar("leak at noon", 10), f.bytes()
-	if st := f.stats(); st.Embedded != 3 || st.Pieces != 5 {
+	if st := f.stats(); st.Embedded != 3 || st.Pieces != 7 {
 		t.Fatalf("%+v", st)
 	}
 	again := func(step string) {
@@ -249,7 +249,7 @@ func TestVectorsReplay(t *testing.T) {
 		if got := f.similar("leak at noon", 10); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", step, got, want)
 		}
-		if st := f.stats(); st.Embedded != 3 || st.Pieces != 5 {
+		if st := f.stats(); st.Embedded != 3 || st.Pieces != 7 {
 			t.Errorf("%s: %+v", step, st)
 		}
 	}
@@ -452,27 +452,37 @@ func TestWhatIsEmbedded(t *testing.T) {
 }
 
 func TestPieces(t *testing.T) {
-	if got := pieces(Document{}); got != nil {
+	if got := pieces(Document{Body: "only for full text"}); got != nil {
 		t.Errorf("nothing: %q", got)
 	}
-	if got := pieces(Document{Subject: "Hi", Body: "there"}); !slices.Equal(got, []string{"Hi\nthere"}) {
+	if got := pieces(Document{Subject: "Hi", About: "there"}); !slices.Equal(got, []string{"Hi\nthere"}) {
 		t.Errorf("short: %q", got)
 	}
+	if got := pieces(Document{Subject: " Hi "}); !slices.Equal(got, []string{"Hi"}) {
+		t.Errorf("only a subject: %q", got)
+	}
 	long := strings.Repeat("wörd ", 3000)
-	got := pieces(Document{Body: long})
+	got := pieces(Document{Subject: "Über", About: long})
 	if len(got) != maxPieces {
 		t.Fatalf("%d pieces", len(got))
 	}
 	for i, p := range got {
-		if n := utf8.RuneCountInString(p); n > pieceChars || n < pieceChars-5 || strings.Trim(p, " ") != p || !strings.HasSuffix(p, "wörd") {
+		n := utf8.RuneCountInString(p)
+		p, ok := strings.CutPrefix(p, "Über\n")
+		if !ok || n > pieceChars || n < pieceChars-5 || strings.Trim(p, " ") != p || !strings.HasSuffix(p, "wörd") {
 			t.Errorf("piece %d: %d characters, %.20q…", i, n, p)
 		}
+		got[i] = p
 	}
 	if !strings.HasPrefix(long, strings.Join(got, " ")) {
 		t.Error("something is missing between the pieces")
 	}
-	if got := pieces(Document{Body: strings.Repeat("日", 2500)}); len(got) != 3 || utf8.RuneCountInString(got[0]) != pieceChars {
+	if got := pieces(Document{About: strings.Repeat("日", 1250)}); len(got) != 3 || utf8.RuneCountInString(got[0]) != pieceChars {
 		t.Errorf("without spaces: %d pieces", len(got))
+	}
+	// A subject as long as a piece leaves room for the text.
+	if got := pieces(Document{Subject: strings.Repeat("s", 5000), About: "the point"}); len(got) != 1 || !strings.HasSuffix(got[0], "\nthe point") {
+		t.Errorf("a long subject: %d pieces", len(got))
 	}
 }
 

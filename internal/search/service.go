@@ -39,6 +39,8 @@ const (
 	// TimingMeaning is the comparison of a text with all of a user's messages, for
 	// `about:` (ADR-067).
 	TimingMeaning TimingKind = "meaning"
+	// TimingMeaningWords is putting the closest of them in order by their words.
+	TimingMeaningWords TimingKind = "meaning-words"
 )
 
 // ServiceOption configures a Service.

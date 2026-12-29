@@ -6,11 +6,14 @@ package tantivy_test
 
 import (
 	"context"
+	"math/rand/v2"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/embed"
 	"mailroom/internal/search"
 	"mailroom/internal/search/tantivy"
 )
@@ -89,4 +92,75 @@ func TestVectorsBesideTheEngine(t *testing.T) {
 	}
 	src.add("one more")
 	check("a rebuild", 15)
+}
+
+// Query.Text gives back what was indexed, and only when it is asked for.
+func TestTantivyHitCarriesText(t *testing.T) {
+	ctx := context.Background()
+	b, err := tantivy.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = b.Close() })
+	d := search.Document{ID: ulid.Make(), Subject: `A "quoted" subject`, Body: "first line\nsecond ü 🙂", About: "not for the index"}
+	empty := search.Document{ID: ulid.Make()}
+	if err := b.Upsert(ctx, []search.Document{d, empty}); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []bool{true, false} {
+		res, err := b.Search(ctx, search.Query{Root: search.Or{Nodes: []search.Node{search.IDTerm(search.FieldID, d.ID), search.IDTerm(search.FieldID, empty.ID)}}, Text: text})
+		if err != nil || len(res.Hits) != 2 {
+			t.Fatalf("%d hits, %v", len(res.Hits), err)
+		}
+		for _, h := range res.Hits {
+			want := search.Document{}
+			if text && h.ID == d.ID {
+				want = d
+			}
+			if h.Subject != want.Subject || h.Body != want.Body {
+				t.Errorf("text %v: %q, %q", text, h.Subject, h.Body)
+			}
+		}
+	}
+}
+
+// BenchmarkOrderByWords is what the second step of a search by meaning costs: a hundred
+// long messages.
+func BenchmarkOrderByWords(b *testing.B) {
+	model, err := embed.Load(os.Getenv("MAILROOM_TEST_SEARCH_MODEL_DIR"))
+	if err != nil {
+		b.Skip(err)
+	}
+	ctx := context.Background()
+	src := &streamSource{user: ulid.Make()}
+	ix, err := search.NewIndexer(b.TempDir(), tantivy.Open, src, nil, search.WithEmbedder(model))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { _ = ix.Close() })
+	r := rand.New(rand.NewPCG(1, 1)) //nolint:gosec // the same text each time
+	for range 1000 {
+		var text strings.Builder
+		for text.Len() < 16000 {
+			for range 3 + r.IntN(6) { // words nobody uses, so that few are seen twice
+				text.WriteByte(byte('a' + r.IntN(26)))
+			}
+			text.WriteByte(' ')
+		}
+		src.add(text.String())
+	}
+	if _, err := ix.Sync(ctx, src.user); err != nil {
+		b.Fatal(err)
+	}
+	svc := search.NewService(ix, nil)
+	ranking, err := svc.RankByMeaning(ctx, src.user, "money I lent to family")
+	if err != nil {
+		b.Fatal(err)
+	}
+	found := ranking.Next(search.MaxByMeaning)
+	for b.Loop() {
+		if _, err := svc.OrderByWords(ctx, src.user, "money I lent to family", found); err != nil {
+			b.Fatal(err)
+		}
+	}
 }

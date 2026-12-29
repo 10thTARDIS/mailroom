@@ -67,7 +67,7 @@ ADR-006 keeps CGO for the search engine only, and this keeps it that way.
 
 ### 4. What is embedded
 
-- The subject and body text the index already extracts, in pieces of about 1,000 characters, **at most the first four**. A message scores as its best piece. Four is chosen for cost and was not measured on its own; #351 reports how much mail is longer than that.
+- The subject and body text the index already extracts, in pieces of about 1,000 characters, **at most the first four**. A message scores as its best piece. Four is chosen for cost and was not measured on its own; #351 reports how much mail is longer than that. *Changed by the amendment of 2026-12-29 below.*
 - **Attachment text is not embedded** in the first version. Full-text search still finds it. This is narrower than #345 allows, and avoids any question about quarantined or unscanned files.
 - **Decrypted PGP text is never embedded** (ADR-037). The embedder is given the same document the full-text index gets, which does not contain it, and #348 adds a test that would find it if it did.
 - **Vectors are message content.** They get the same directory permissions and at-rest encryption requirement as the index, go when the message goes, and never appear in logs, metrics or the API.
@@ -132,6 +132,30 @@ The quality gates are the harness's: for "about" queries the lower bound of reca
 | A Postgres vector extension | Puts derived message content in the canonical store and its backups, against spec §7, and makes every operator install an extension |
 | A model path the operator sets | Every other model needs its own parity test and quality numbers. It can be added when a second model exists |
 | A download on first use | The server would call out to a third party, and an offline install would silently lack the feature |
+
+## Amendment, 2026-12-29: what is compared, and a second step (#608)
+
+People who tried 2.4 found the results unfocused: mail that was only vaguely related came before mail about the subject. The corpus could not show it, because its messages are short. With around each message what everyday mail has (`relevance.Everyday`), recall@10 of search by meaning fell from 0.53 to about 0.2 for "about" queries, and from 0.65 to between 0.18 and 0.28 for mixed ones.
+
+A vector is an average of all the words, so whatever says nothing about the subject pulls it away. Three changes to section 4, and one to section 5:
+
+- **The text is cleaned first.** Links are taken out, as are the invisible characters newsletters pad with. When a message has its text both plain and as HTML, one of them is used. Before, the second copy took up half of the pieces.
+- **Pieces are about 500 characters, at most eight, each with the subject in front.** This reaches about as far into a message as before.
+- **The hundred closest are then compared word by word.** For each word of the query the closest word in the message counts, rare words for more, and half of that is added to the score. It uses the same model and the text the index has already. It changes the order of what was found and never what is found. The strict matches still come first and the typo-tolerant ones last.
+
+Recall@10 in everyday mail is now about 0.40 and 0.65, and unchanged within the intervals in the short corpus.
+
+| Also measured | Result |
+|---|---|
+| Subtracting the average vector of the mailbox | Worse in both corpora |
+| Leaving out quoted text | Better order in everyday mail, but recall in the short corpus fell from 0.53 to 0.42: a reply is often about what it quotes |
+| Quoted text in pieces of its own | A few hundredths more recall, but less often the best message first. Not worth a second rule for what a quote is |
+| Pieces of 250 or 150 characters | No better, for two to three times the vectors |
+| Exact words only in the second step | Helps mixed queries, not "about" ones |
+
+**Cost.** At most eight vectors for each message instead of four, so up to 2,240 bytes on disk and a longer scan where mail is long. The budget of 1,200 bytes for each message no longer holds; the limit is now 2,300. Taking out links and second copies means that most messages have fewer pieces than their length suggests.
+
+An index made before this change is made again once, in the background, as after any change of model.
 
 ## A conflict in the spec
 

@@ -84,6 +84,8 @@ type Document struct {
 
 	Subject string
 	Body    string
+	// About is the text for search by meaning (aboutText); no backend indexes it.
+	About string
 
 	Flags    []string // the is:/has: atoms (FlagUnread, FlagStarred, …)
 	Keywords []string // raw JMAP keywords that are not labels and not system flags
@@ -398,6 +400,9 @@ type Hit struct {
 	Score      float64
 	ReceivedAt time.Time
 	Snippets   []Snippet
+
+	// With Query.Text only.
+	Subject, Body string
 }
 
 // Result is a ranked page of hits. Total is the number of hits RETURNED (bounded

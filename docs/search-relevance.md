@@ -51,6 +51,19 @@ Full-text search on the shipped engine, 24 December 2026, corpus `562a4d9f2798`:
 
 `TestFullTextOnTantivy` fails when these numbers move.
 
+## Everyday mail
+
+The messages above are short and to the point, and most real ones are not. `Everyday` puts around each message what real mail has: earlier messages quoted below, other business before the point, notices, long link addresses, and the text a second time as HTML. The questions and answers stay the same. What is added comes only from messages that answer no question.
+
+Search by meaning alone, two such mailboxes:
+
+| Recall@10 | about | mixed |
+|---|---|---|
+| Mailroom 2.4 | 0.221 [0.146, 0.304] and 0.175 [0.113, 0.246] | 0.279 [0.212, 0.350] and 0.179 [0.113, 0.250] |
+| Now | 0.400 [0.313, 0.496] and 0.396 [0.300, 0.492] | 0.646 [0.554, 0.738] and 0.667 [0.588, 0.750] |
+
+`TestMeaningInEverydayMail` fails when the low end falls below 0.25 (about) or 0.45 (mixed). What is around the messages is invented too, and how much of it real mail has differs from one mailbox to the next. The numbers compare two versions of Mailroom. They don't predict what a person will see.
+
 ## The gates
 
 Both read the low end of the interval, not the mean.
