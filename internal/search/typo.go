@@ -26,7 +26,7 @@ func SettleSpelling(ctx context.Context, b SearchBackend, q Query) (Query, error
 	if !q.Fuzzy {
 		return q, nil
 	}
-	s := speller{ctx: ctx, b: b, known: map[string]bool{}, forgiven: map[string]bool{}}
+	s := &speller{ctx: ctx, b: b, known: map[string]bool{}}
 	root, err := s.settle(q.Root)
 	if err != nil {
 		return q, err
@@ -44,11 +44,11 @@ type speller struct {
 	ctx   context.Context
 	b     SearchBackend
 	known map[string]bool
-	// forgiven holds the unknown words that keep their typo tolerance.
-	forgiven map[string]bool
+	// forgiven counts the words that keep their typo tolerance.
+	forgiven int
 }
 
-func (s speller) settle(n Node) (Node, error) {
+func (s *speller) settle(n Node) (Node, error) {
 	switch v := n.(type) {
 	case And:
 		ns, err := s.settleAll(v.Nodes)
@@ -79,7 +79,7 @@ func (s speller) settle(n Node) (Node, error) {
 	}
 }
 
-func (s speller) settleAll(ns []Node) ([]Node, error) {
+func (s *speller) settleAll(ns []Node) ([]Node, error) {
 	out := make([]Node, 0, len(ns))
 	for _, n := range ns {
 		m, err := s.settle(n)
@@ -91,7 +91,7 @@ func (s speller) settleAll(ns []Node) ([]Node, error) {
 	return out, nil
 }
 
-func (s speller) exists(word string) (bool, error) {
+func (s *speller) exists(word string) (bool, error) {
 	key := strings.ToLower(word)
 	if known, ok := s.known[key]; ok {
 		return known, nil
@@ -110,21 +110,14 @@ func (s speller) exists(word string) (bool, error) {
 	return s.known[key], nil
 }
 
-// forgive reports whether value may keep its typo tolerance.
-func (s speller) forgive(value string) bool {
-	words := strings.Fields(strings.ToLower(value))
-	added := map[string]bool{}
-	for _, w := range words {
-		if !s.forgiven[w] {
-			added[w] = true
-		}
-	}
-	if len(s.forgiven)+len(added) > maxForgiven {
+// forgive reports whether value may keep its typo tolerance. It counts a word each time,
+// because each one gets its own clauses.
+func (s *speller) forgive(value string) bool {
+	n := len(strings.Fields(value))
+	if s.forgiven+n > maxForgiven {
 		return false
 	}
-	for w := range added {
-		s.forgiven[w] = true
-	}
+	s.forgiven += n
 	return true
 }
 
