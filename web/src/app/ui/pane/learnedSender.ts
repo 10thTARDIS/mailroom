@@ -32,16 +32,25 @@ export function learnedSenderSentence(s: LearnedSender, areaName: (id: string) =
   const e = decidingEvidence(s);
   const area = e.areaId ? areaName(e.areaId) : null;
   if (e.acting && area) {
-    return t(s.decidedBy === "domain" ? "learnedSender.acting.domain" : "learnedSender.acting.address", {
-      area,
-      count: e.filings,
-    });
+    const by = s.decidedBy === "domain" ? "domain" : "address";
+    const params = { area, count: e.filings };
+    // What was filed teaches its own kind of mail only, so the sentence says which.
+    switch (s.kind) {
+      case "bulk":
+      case "event":
+      case "person":
+        return t(`learnedSender.acting.${by}.${s.kind}`, params);
+      default:
+        return t(`learnedSender.acting.${by}`, params);
+    }
   }
   switch (e.reason) {
     case "none":
       return nothingLearned(s);
     case "thin":
       return e.filings > 0 ? tCount("learnedSender.thin", e.filings) : nothingLearned(s);
+    case "other_kind":
+      return t("learnedSender.otherKind");
     case "mixed":
       return t("learnedSender.mixed");
     case "contradicted":
@@ -64,8 +73,10 @@ export function learnedSenderSentence(s: LearnedSender, areaName: (id: string) =
 /** The scope Forget should use, or null when there is nothing to forget. */
 export function forgetScope(s: LearnedSender): "address" | "domain" | null {
   if (s.decidedBy === "domain" && s.domain.filings > 0) return "domain";
-  if (s.address.filings > 0) return "address";
-  if (s.domain.filings > 0) return "domain";
+  // Filings of another kind of mail can be forgotten too.
+  const filed = (e: LearnedSenderEvidence): boolean => e.filings > 0 || e.verdict === "other_kind";
+  if (filed(s.address)) return "address";
+  if (filed(s.domain)) return "domain";
   return null;
 }
 

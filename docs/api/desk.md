@@ -1,7 +1,7 @@
 ---
 urn: urn:mailroom:desk
 stability: experimental
-revision: 8
+revision: 9
 ---
 # Inbox (`urn:mailroom:desk`)
 
@@ -29,6 +29,7 @@ without reading the compatibility rules (`compatibility.md`).
 | 6 | 2.3.0 | `DeskPreferences.language`: the language the web app and the server's own pages and emails use, so the choice follows you to every device. |
 | 7 | 2.3.0 | `DeskPreferences.shortcuts`: the keyboard shortcuts the user changed, and the switch for single-character shortcuts. |
 | 8 | 2.3.0 | `ClientPreferences.rowPhotos`: contact photos in the message list. |
+| 9 | 2.6.0 | `LearnedSender.kind`: what the user files teaches its own kind of mail only, and the answer says which kind it is about. The verdict and reason `other_kind`. |
 
 ## Capability object
 
@@ -49,7 +50,7 @@ without reading the compatibility rules (`compatibility.md`).
   "clientFamilies": ["web", "phone", "desktop"], "themes": ["system", "light", "dark"],
   "densities": ["compact", "normal", "relaxed"], "messageOpens": ["beside", "focused"],
   "textSizes": ["xs", "s", "m", "l", "xl"], "rowLayouts": ["oneLine", "multiLine"],
-  "getDesk": true, "revision": 8, "stability": "experimental"
+  "getDesk": true, "revision": 9, "stability": "experimental"
 }
 ```
 
@@ -435,7 +436,7 @@ What learned sorting knows about each sender address: whether it would file the 
 |---|---|---|---|
 | `accountId` | Id | no | The caller's account id. |
 | `senders` | String[] | yes | 1 to 50 addresses (otherwise `invalidArguments`). Trimmed, lower-cased and de-duplicated. An address that cannot be keyed returns an empty entry rather than failing. |
-| `messageId` | Id | no | A message from the sender. When given and readable, the answer also takes that message's authentication into account (`trustWouldHelp`, and `unauthenticated`/`failed` reasons). An unreadable or unknown message is ignored silently. |
+| `messageId` | Id | no | A message from the sender. When given and readable, the answer also takes that message's authentication into account (`trustWouldHelp`, and `unauthenticated`/`failed` reasons), and is about that message's kind of mail (`kind`). An unreadable or unknown message is ignored silently. |
 
 **Response**
 
@@ -444,6 +445,8 @@ What learned sorting knows about each sender address: whether it would file the 
 | `accountId` | Id | The account id. |
 | `list` | LearnedSender[] | One entry per distinct address, in request order. |
 | `notFound` | Id[] | Always empty. |
+
+An entry's `kind` is `bulk` (newsletters and advertising), `event` (codes, receipts and other notices) or `person`, and null when it is about all of the sender's mail. The reason `other_kind` means that the user filed mail from the sender, but none of this kind. Since revision 9.
 
 **Errors:** `accountNotFound`, `invalidArguments`, `serverFail`.
 
@@ -456,7 +459,7 @@ What learned sorting knows about each sender address: whether it would file the 
 ["LearnedSender/get", { "accountId": "01J0EXAMPLEUSER000000000A", "list": [ { "sender": "shop@example.com",
   "address": { "areaId": "01J0EXAMPLEAREA00000001", "filings": 4, "verdict": "confident", "acting": true, "reason": null, "forgottenAt": null },
   "domain": { "areaId": null, "filings": 0, "verdict": "none", "acting": false, "reason": "address_decides", "domain": "example.com", "forgottenAt": null },
-  "decidedBy": "address", "trusted": false, "trustUseful": true, "trustWouldHelp": false, "forgottenAt": null } ],
+  "decidedBy": "address", "kind": null, "trusted": false, "trustUseful": true, "trustWouldHelp": false, "forgottenAt": null } ],
   "notFound": [] }, "l2"]
 ```
 

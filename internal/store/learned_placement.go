@@ -11,6 +11,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/kind"
 	"mailroom/internal/placement"
 	"mailroom/internal/senderwarn"
 )
@@ -214,24 +215,29 @@ func (tx *UserTx) learnedGate(ctx context.Context, area ulid.ULID, resolveAged b
 	return placement.Gate(placement.GateCounts{Kept: c.GateKept, Corrected: c.GateCorrected}), nil
 }
 
-// decideLearned is placement.Decide on one message's keys, over the evidence
-// query narrowed to the key's domain: THE decision ingest makes, and the one
-// the backfill re-asks at apply time (placement_backfill.go), so the two
+// decideLearned is learnedMemory.decide on one message's keys and kind of mail, over
+// the evidence query narrowed to the key's domain: THE decision ingest makes, and the
+// one the backfill re-asks at apply time (placement_backfill.go), so the two
 // cannot drift.
-func (tx *UserTx) decideLearned(ctx context.Context, addrKey, domainKey placement.Key) (placement.Decision, error) {
-	d, _, err := tx.decideLearnedEvidence(ctx, addrKey, domainKey, time.Time{})
+func (tx *UserTx) decideLearned(ctx context.Context, addrKey, domainKey placement.Key, stream kind.Stream) (placement.Decision, error) {
+	d, _, err := tx.decideLearnedEvidence(ctx, addrKey, domainKey, stream, time.Time{})
 	return d, err
 }
 
 // LearnedEvidence is what decideLearned read, kept so the explain path can
 // show it.
 type LearnedEvidence struct {
+	// Stream is the kind of mail the evidence is for.
+	Stream          kind.Stream
 	Address, Domain placement.Evidence
 	// AddressVerdict and DomainVerdict are placement.Judge on each key alone
 	// (display only; the decision is Decide's).
 	AddressVerdict, DomainVerdict placement.Verdict
 	// DomainFallbackBlocked: the domain is freemail or one of the user's own.
 	DomainFallbackBlocked bool
+	// AddressOtherKind and DomainOtherKind: the user filed only other kinds of mail
+	// from the key.
+	AddressOtherKind, DomainOtherKind bool
 	// AddressForgotten and DomainForgotten are the user's Forget marks on the
 	// two keys (zero: none): evidence older than a mark is ignored.
 	AddressForgotten, DomainForgotten time.Time
@@ -240,20 +246,8 @@ type LearnedEvidence struct {
 // decideLearnedEvidence is decideLearned's body. asOf, when not zero, counts
 // only filings and corrections created before it (explain's --as-of); ingest
 // and the backfill pass the zero time.
-func (tx *UserTx) decideLearnedEvidence(ctx context.Context, addrKey, domainKey placement.Key, asOf time.Time) (placement.Decision, LearnedEvidence, error) {
-	filings, err := tx.placementFilings(ctx, domainKey.Value, asOf)
-	if err != nil {
-		return placement.Decision{}, LearnedEvidence{}, err
-	}
-	byAddr, byDomain := aggregatePlacementEvidence(filings)
-	corrections, err := tx.placementCorrections(ctx, []placement.Key{addrKey, domainKey}, asOf)
-	if err != nil {
-		return placement.Decision{}, LearnedEvidence{}, err
-	}
-	addrEv, domainEv := byAddr[addrKey.Value], byDomain[domainKey.Value]
-	corrections[addrKey].applyTo(&addrEv)
-	corrections[domainKey].applyTo(&domainEv)
-	own, err := tx.ownIdentityDomains(ctx)
+func (tx *UserTx) decideLearnedEvidence(ctx context.Context, addrKey, domainKey placement.Key, stream kind.Stream, asOf time.Time) (placement.Decision, LearnedEvidence, error) {
+	m, _, err := tx.learnedMemory(ctx, domainKey.Value, []placement.Key{addrKey, domainKey}, asOf)
 	if err != nil {
 		return placement.Decision{}, LearnedEvidence{}, err
 	}
@@ -261,14 +255,9 @@ func (tx *UserTx) decideLearnedEvidence(ctx context.Context, addrKey, domainKey 
 	if err != nil {
 		return placement.Decision{}, LearnedEvidence{}, err
 	}
-	ev := LearnedEvidence{
-		AddressForgotten: marks[addrKey], DomainForgotten: marks[domainKey],
-		Address: addrEv, Domain: domainEv,
-		AddressVerdict:        placement.Judge(placement.KeyAddress, addrEv),
-		DomainVerdict:         placement.Judge(placement.KeyDomain, domainEv),
-		DomainFallbackBlocked: placement.DomainFallbackBlocked(domainKey.Value, own),
-	}
-	return placement.Decide(addrKey, domainKey, addrEv, domainEv, own), ev, nil
+	d, ev := m.decide(addrKey, domainKey, stream)
+	ev.AddressForgotten, ev.DomainForgotten = marks[addrKey], marks[domainKey]
+	return d, ev, nil
 }
 
 // SenderChecks is every check senderRefusal makes, with its inputs. Refusal is
@@ -354,6 +343,8 @@ func senderRefusal(sender placement.Sender, warn *senderwarn.Index, trusted map[
 type placementFiling struct {
 	AreaID ulid.ULID
 	From   string
+	// Stream is the kind of mail that was filed.
+	Stream kind.Stream
 	At     time.Time
 	// HideAddr and HideDomain: the filing is older than a forget mark that
 	// hides it from the address key's / the domain key's evidence
@@ -392,7 +383,7 @@ func (tx *UserTx) placementFilings(ctx context.Context, domain string, asOf time
 		narrow += ` AND ml.created_at < $` + strconv.Itoa(len(args))
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT a.id, COALESCE(m.from_address::text, ''), ml.created_at
+		SELECT a.id, ml.created_at, `+kindFactColumns+`
 		  FROM app.message_labels ml
 		  JOIN app.areas a ON a.user_id = ml.user_id AND a.label_id = ml.label_id
 		  JOIN app.messages m ON m.user_id = ml.user_id AND m.id = ml.message_id
@@ -406,14 +397,15 @@ func (tx *UserTx) placementFilings(ctx context.Context, domain string, asOf time
 	for rows.Next() {
 		var areaStr string
 		var f placementFiling
-		if err := rows.Scan(&areaStr, &f.From, &f.At); err != nil {
+		var facts kind.Facts
+		if err := rows.Scan(append([]any{&areaStr, &f.At}, kindFactScan(&facts)...)...); err != nil {
 			return nil, fmt.Errorf("store: learned placement (scan evidence): %w", err)
 		}
 		id, err := ulid.Parse(areaStr)
 		if err != nil {
 			return nil, fmt.Errorf("store: learned placement: parse area id %q: %w", areaStr, err)
 		}
-		f.AreaID = id
+		f.AreaID, f.From, f.Stream = id, facts.FromAddress, streamOfFacts(facts)
 		all = append(all, f)
 	}
 	if err := rows.Err(); err != nil {
@@ -487,22 +479,29 @@ func aggregatePlacementEvidence(filings []placementFiling) (byAddr, byDomain map
 	return byAddr, byDomain
 }
 
-// placementCorrection is a key's corrections: the newest of any placement, and
+// placementCorrection is a key's corrections for one kind of mail: the newest of any placement, and
 // the newest of a placement made on WEAKER evidence, a single filing or a
 // recency run (the stricter undo, placement.SingleRelearnFilings). Zero when
 // there is none.
 type placementCorrection struct {
+	Key                  placement.Key
+	Stream               kind.Stream
 	Latest, LatestSingle time.Time
 }
 
-// applyTo puts the corrections on the key's evidence.
+// applyTo puts the correction on the key's evidence, which may have others already.
 func (c placementCorrection) applyTo(e *placement.Evidence) {
-	e.LatestCorrection, e.LatestSingleCorrection = c.Latest, c.LatestSingle
+	if c.Latest.After(e.LatestCorrection) {
+		e.LatestCorrection = c.Latest
+	}
+	if c.LatestSingle.After(e.LatestSingleCorrection) {
+		e.LatestSingleCorrection = c.LatestSingle
+	}
 }
 
-// placementCorrections returns the corrections per key, for the keys named
+// placementCorrections returns the corrections, one for each message, for the keys named
 // (nil = every key with a correction).
-func (tx *UserTx) placementCorrections(ctx context.Context, keys []placement.Key, asOf time.Time) (map[placement.Key]placementCorrection, error) {
+func (tx *UserTx) placementCorrections(ctx context.Context, keys []placement.Key, asOf time.Time) ([]placementCorrection, error) {
 	args := []any{tx.userID.String()}
 	filter := ""
 	if keys != nil {
@@ -512,7 +511,7 @@ func (tx *UserTx) placementCorrections(ctx context.Context, keys []placement.Key
 			ors = append(ors, `(p.key_kind = $`+strconv.Itoa(len(args)-1)+` AND p.key_value = $`+strconv.Itoa(len(args))+`)`)
 		}
 		if len(ors) == 0 {
-			return map[placement.Key]placementCorrection{}, nil
+			return nil, nil
 		}
 		filter = ` AND (` + strings.Join(ors, " OR ") + `)`
 	}
@@ -521,31 +520,32 @@ func (tx *UserTx) placementCorrections(ctx context.Context, keys []placement.Key
 		filter += ` AND p.corrected_at < $` + strconv.Itoa(len(args))
 	}
 	rows, err := tx.tx.Query(ctx, `
-		SELECT p.key_kind, p.key_value, max(p.corrected_at),
-		       max(p.corrected_at) FILTER (WHERE p.basis IN ('single', 'recency'))
+		SELECT p.key_kind, p.key_value, p.corrected_at, p.basis IN ('single', 'recency'), `+kindFactColumns+`
 		  FROM app.learned_placements p
+		  JOIN app.messages m ON m.user_id = p.user_id AND m.id = p.message_id
 		  LEFT JOIN app.learned_sender_forgotten f
 		         ON f.user_id = p.user_id AND f.key_kind = p.key_kind AND f.key_value = p.key_value
 		 WHERE p.user_id = $1 AND p.outcome = 'corrected'
-		   AND (f.forgotten_at IS NULL OR p.corrected_at >= f.forgotten_at)`+filter+`
-		 GROUP BY p.key_kind, p.key_value`, args...)
+		   AND (f.forgotten_at IS NULL OR p.corrected_at >= f.forgotten_at)`+filter, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: learned placement (corrections): %w", err)
 	}
 	defer rows.Close()
-	out := map[placement.Key]placementCorrection{}
+	var out []placementCorrection
 	for rows.Next() {
-		var kind, value string
-		var at time.Time
-		var single *time.Time
-		if err := rows.Scan(&kind, &value, &at, &single); err != nil {
+		var keyKind, value string
+		var single bool
+		var c placementCorrection
+		var facts kind.Facts
+		if err := rows.Scan(append([]any{&keyKind, &value, &c.Latest, &single}, kindFactScan(&facts)...)...); err != nil {
 			return nil, fmt.Errorf("store: learned placement (scan corrections): %w", err)
 		}
-		c := placementCorrection{Latest: at}
-		if single != nil {
-			c.LatestSingle = *single
+		if single {
+			c.LatestSingle = c.Latest
 		}
-		out[placement.Key{Kind: placement.KeyKind(kind), Value: value}] = c
+		c.Key = placement.Key{Kind: placement.KeyKind(keyKind), Value: value}
+		c.Stream = streamOfFacts(facts)
+		out = append(out, c)
 	}
 	return out, rows.Err()
 }

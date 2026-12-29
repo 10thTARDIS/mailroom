@@ -3727,6 +3727,10 @@ export interface LearnedSender {
   address: LearnedSenderEvidence;
   domain: LearnedSenderEvidence & { domain: string };
   decidedBy: "address" | "domain" | "none";
+  /** The kind of mail the entry is about, which is the message's: newsletters and
+   * advertising, codes and other notices, or mail a person wrote. Null for all of the
+   * sender's mail. Absent on an older server. */
+  kind?: "bulk" | "event" | "person" | null;
   trusted: boolean;
   /**
    * False when the address is at one of the user's own identity domains: mail

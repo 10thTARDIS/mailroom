@@ -5,12 +5,14 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/oklog/ulid/v2"
 
+	"mailroom/internal/kind"
 	"mailroom/internal/placement"
 	"mailroom/internal/senderwarn"
 )
@@ -350,12 +352,7 @@ func (tx *UserTx) measureAreas(ctx context.Context) (names map[ulid.ULID]string,
 // exactly as placement-backfill builds it.
 func (tx *UserTx) measureAuth(ctx context.Context, filings []placementFiling, opts PlacementMeasureOptions) (AuthRefusals, error) {
 	out := AuthRefusals{Exact: opts.Senders != nil}
-	byAddr, byDomain := aggregatePlacementEvidence(filings)
-	corrections, err := tx.placementCorrections(ctx, nil, time.Time{})
-	if err != nil {
-		return out, err
-	}
-	own, err := tx.ownIdentityDomains(ctx)
+	memory, err := tx.learnedMemoryOf(ctx, filings, nil, time.Time{})
 	if err != nil {
 		return out, err
 	}
@@ -371,7 +368,7 @@ func (tx *UserTx) measureAuth(ctx context.Context, filings []placementFiling, op
 
 	decided := automaticAreaPlacements
 	rows, err := tx.tx.Query(ctx, `
-		SELECT m.id, COALESCE(m.from_address::text, ''), m.auth_fail, m.content_hash, m.received_at,
+		SELECT m.id, `+kindFactColumns+`, m.auth_fail, m.content_hash, m.received_at,
 		       `+providerDatedExpr("m")+`
 		  FROM app.messages m
 		 WHERE m.user_id = $1 AND m.trashed_at IS NULL AND m.vanished_at IS NULL AND NOT m.is_draft
@@ -393,35 +390,31 @@ func (tx *UserTx) measureAuth(ctx context.Context, filings []placementFiling, op
 	var queue []cand
 	for rows.Next() {
 		var (
-			idStr, from   string
+			idStr         string
+			facts         kind.Facts
 			authFail      bool
 			hash          []byte
 			received      time.Time
 			providerDated bool
 		)
-		if err := rows.Scan(&idStr, &from, &authFail, &hash, &received, &providerDated); err != nil {
+		if err := rows.Scan(slices.Concat([]any{&idStr}, kindFactScan(&facts), []any{&authFail, &hash, &received, &providerDated})...); err != nil {
 			rows.Close()
 			return out, fmt.Errorf("store: placement measure (auth scan row): %w", err)
 		}
-		addrKey, domainKey, ok := placement.KeysFor(from)
+		addrKey, domainKey, ok := placement.KeysFor(facts.FromAddress)
 		if !ok {
 			continue
 		}
-		addrEv, domainEv := byAddr[addrKey.Value], byDomain[domainKey.Value]
-		corrections[addrKey].applyTo(&addrEv)
-		corrections[domainKey].applyTo(&domainEv)
-		d := placement.Decide(addrKey, domainKey, addrEv, domainEv, own)
+		d, ev := memory.decide(addrKey, domainKey, streamOfFacts(facts))
 		if !d.Act && d.Reason != placement.Thin {
 			continue
 		}
 		area := d.Area
 		if !d.Act {
-			ev := addrEv
-			kind := placement.KeyAddress
+			v := ev.AddressVerdict
 			if d.Key.Kind == placement.KeyDomain {
-				ev, kind = domainEv, placement.KeyDomain
+				v = ev.DomainVerdict
 			}
-			v := placement.Judge(kind, ev)
 			if v.Area == nil {
 				continue
 			}
@@ -433,7 +426,7 @@ func (tx *UserTx) measureAuth(ctx context.Context, filings []placementFiling, op
 			return out, fmt.Errorf("store: placement measure: message id %q: %w", idStr, err)
 		}
 		queue = append(queue, cand{
-			c:   PlacementCandidate{MessageID: id, ContentHash: hash, From: from, ReceivedAt: TrustTime(received, providerDated)},
+			c:   PlacementCandidate{MessageID: id, ContentHash: hash, From: facts.FromAddress, ReceivedAt: TrustTime(received, providerDated)},
 			dec: d, area: area, authBad: !(placement.SenderAuth{AuthFail: authFail}).Authenticated(),
 		})
 	}

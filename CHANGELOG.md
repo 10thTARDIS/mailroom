@@ -10,6 +10,12 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### Sorting by kind of mail
+
+- **One sender, several kinds of mail.** Some addresses send both a newsletter and your sign-in codes. Until now, moving the newsletter to News took the codes along. Now each kind learns by itself: newsletters and advertising, notices such as codes and receipts, and mail a person wrote.
+- **Moving mail teaches more.** If you gave up on a sender because sorting could only go by the address, move one message of each kind to where it belongs. The next ones follow.
+- **The sender's card says which kind it's about,** for example "Files notices from this sender, such as codes and receipts, to Updates".
+
 ### Search finds what you typed
 
 - **Every word counts now.** A search for several words also found mail with only some of them, because a few shared letters in a subject were enough to count as a typo. Now a word is only treated as a typo when none of your messages has it.

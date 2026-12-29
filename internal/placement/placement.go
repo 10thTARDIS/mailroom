@@ -210,6 +210,9 @@ const (
 	// user has not filed on the key since. It outranks Mixed and Thin when
 	// reporting, because it is the reinforcement signal itself.
 	Contradicted Reason = "contradicted"
+	// OtherKind: the user has filed mail on this key, but only other kinds of mail
+	// than this message (#627).
+	OtherKind Reason = "other_kind"
 	// NoKey: the message has no usable From address.
 	NoKey Reason = "nokey"
 	// DomainBlocked: the address has no evidence, its domain has some, and

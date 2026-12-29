@@ -765,6 +765,33 @@ here acts on a message a label already placed.
 - `placement-backfill` asks the same decision, so its report may find more
   mail to move; read it before `--apply`.
 
+## Amendment: each kind of mail learns by itself (2.6, #627)
+
+**Status:** Accepted, with the plan for 2.6.
+
+One address can send a newsletter and sign-in codes. Keyed on the address alone, filing
+the newsletter takes the codes along, and moving a code makes the sender mixed, so
+nothing of theirs is sorted. People then stop moving mail, because it can't teach the
+difference.
+
+1. **Streams.** `kind.StreamOf` groups the kinds of `internal/kind` into bulk, event and
+   person. Finer kinds are not used: the same newsletter is "list" one week and
+   "promotional" the next, because of a word in its subject.
+2. **Evidence.** A message goes by the filings of its own stream. When there are none, it
+   goes by filings of no known kind, and else learned sorting abstains
+   (`other_kind`) and the desk places it. A message of no known kind goes by all
+   filings, as before. The address still decides before the domain.
+3. **Corrections** count for the stream of the message that was corrected.
+4. **Read, not stored.** The stream comes from the message's header columns at each
+   decision, so a better classifier needs no backfill, and arrival, backfill, reports
+   and the sender card can't disagree. Forget marks stay per sender.
+5. **Rule suggestions** ask for each stream the user filed into the area.
+
+Measured first, on a long-used mailbox: of the mail that learned sorting had placed by
+sender, only about one in a hundred was of a stream the user had never filed from that
+sender, and most of that was codes, receipts and the like. So mail that is sorted right
+today stays where it is. `filing-kind-report` gives the same counts for any mailbox.
+
 ## References
 
 - **#28**: the next increments of learned placement.
