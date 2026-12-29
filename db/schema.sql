@@ -6138,3 +6138,13 @@ CREATE POLICY push_waiting_isolation ON app.push_waiting
   USING (user_id = app.current_user_id())
   WITH CHECK (user_id = app.current_user_id());
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.push_waiting TO mailroom_app;
+
+-- GOOGLE CONTACTS (#344, ADR-081; migration 00136): an address book account can sign in with a
+-- mail account's Google sign-in instead of a password. NULL for one with a password, and once
+-- the mail account is deleted. contacts: the person was asked for their contacts, so coming
+-- back without them is a refusal.
+ALTER TABLE app.address_book_accounts
+  ADD COLUMN mail_account_id app.ulid REFERENCES app.accounts(id) ON DELETE SET NULL;
+CREATE INDEX address_book_accounts_by_mail_account ON app.address_book_accounts (mail_account_id) WHERE mail_account_id IS NOT NULL;
+ALTER TABLE app.oauth_flows
+  ADD COLUMN contacts boolean NOT NULL DEFAULT false;

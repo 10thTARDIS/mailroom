@@ -12,11 +12,12 @@
 
 import type { Account, Id } from "@mailroom/client-core/jmap";
 
-/** The eighteen result codes, exactly as ADR-046 §10 lists them. Anything
+/** The result codes, exactly as ADR-046 §10 and ADR-081 list them. Anything
  * else in `?oauth=` did not come from this server's callback and is ignored. */
 export const OAUTH_RESULT_CODES = [
   "connected",
   "reconnected",
+  "contacts_allowed",
   "already_connected",
   "denied",
   "provider_error",
@@ -27,6 +28,7 @@ export const OAUTH_RESULT_CODES = [
   "exchange_failed",
   "identity_invalid",
   "missing_scope",
+  "missing_contacts_scope",
   "no_refresh_token",
   "mailbox_refused",
   "mailbox_unreachable",
@@ -63,7 +65,7 @@ const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /**
  * The result in a location's query string, or null when there is none — or
- * when `oauth` holds anything but one of the eighteen codes, because a link
+ * when `oauth` holds anything but one of the codes, because a link
  * someone else crafted must not put words of its choosing in front of the user.
  */
 export function parseOAuthReturn(search: string): OAuthReturn | null {
@@ -90,7 +92,7 @@ export function searchWithoutOAuth(search: string): string {
 
 /** How a result reads: done, a decision for the user, or a failure. */
 export function oauthResultTone(code: OAuthResultCode): "ok" | "info" | "error" {
-  if (code === "connected" || code === "reconnected") return "ok";
+  if (code === "connected" || code === "reconnected" || code === "contacts_allowed") return "ok";
   if (code === "already_connected") return "info";
   return "error";
 }

@@ -1041,6 +1041,9 @@ export interface AddressBookAccount {
   /** For `needsHost`, the host to agree to; otherwise words for people. */
   stateDetail: string;
   checkedAt: string | null;
+  /** The Google mail account whose sign-in it uses; null for one with a password, and
+   * once that mail account is gone. Absent before contacts revision 3. */
+  mailAccountId?: Id | null;
 }
 
 /** One address book on such a server. */

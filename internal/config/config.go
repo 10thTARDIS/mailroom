@@ -544,6 +544,10 @@ const (
 	// Config.PrivateAddressBookHosts.
 	EnvPrivateAddressBookHosts = "MAILROOM_PRIVATE_ADDRESS_BOOK_HOSTS"
 
+	// EnvGoogleContacts turns on reading Google contacts (ADR-081). See
+	// Config.GoogleContacts.
+	EnvGoogleContacts = "MAILROOM_GOOGLE_CONTACTS"
+
 	// Webhooks (ADR-076 section 6). See Config.WebhookPrivateHosts.
 	EnvWebhookPrivateHosts = "MAILROOM_WEBHOOK_PRIVATE_HOSTS"
 	EnvWebhooksDisabled    = "MAILROOM_WEBHOOKS_DISABLED"
@@ -913,6 +917,11 @@ type Config struct {
 	// they are HTTP. Link-local addresses stay refused for all of them.
 	PrivateAddressBookHosts []string
 
+	// GoogleContacts lets people add the contacts of their connected Google accounts.
+	// Off by default: the operator has to allow it at Google first, and until then every
+	// person who tried would be refused there.
+	GoogleContacts bool
+
 	// WebhookPrivateHosts are the only hosts on the server's own network a webhook may be
 	// sent to, also over plain http: a name or an IP address, with the port or, for the
 	// usual ports of http and https, without. Empty, the default, allows none. A list of
@@ -1070,6 +1079,7 @@ func Load() (*Config, error) {
 		WritebackDisabled:        envBool(EnvWritebackDisabled),
 		WebhooksDisabled:         envBool(EnvWebhooksDisabled),
 		AllowPrivateAccountHosts: envBool(EnvAllowPrivateAccountHosts),
+		GoogleContacts:           envBool(EnvGoogleContacts),
 
 		OAuthAllowPrivateClientHosts: envBool(EnvOAuthAllowPrivateClientHosts),
 		OAuthDCR:                     envBoolDefault(EnvOAuthDCR, true),
@@ -1227,6 +1237,10 @@ func Load() (*Config, error) {
 	if (cfg.OAuthMicrosoftClientID == "") != (cfg.OAuthMicrosoftClientSecret == "") {
 		problems = append(problems, fmt.Sprintf("Microsoft OAuth is partially configured: set both %s and %s (or neither)",
 			EnvOAuthMicrosoftClientID, EnvOAuthMicrosoftClientSecret))
+	}
+	if cfg.GoogleContacts && cfg.OAuthGoogleClientID == "" {
+		problems = append(problems, fmt.Sprintf("%s needs Google sign-in: set %s and %s too",
+			EnvGoogleContacts, EnvOAuthGoogleClientID, EnvOAuthGoogleClientSecret))
 	}
 	cfg.OAuthMicrosoftTenant = envOrDefault(EnvOAuthMicrosoftTenant, "common")
 	cfg.PublicURL = strings.TrimSpace(os.Getenv(EnvPublicURL))

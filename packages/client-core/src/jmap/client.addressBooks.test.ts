@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { JmapClient } from "./client";
-import { CAP_CONTACTS } from "./types";
+import { CAP_ACCOUNTS, CAP_CONTACTS } from "./types";
 
 type Call = [string, Record<string, unknown>, string];
 
@@ -23,7 +23,7 @@ async function clientWith(
         downloadUrl: "/jmap/download/{accountId}/{blobId}/{name}?type={type}",
         uploadUrl: "/jmap/upload/{accountId}",
         eventSourceUrl: "/jmap/eventsource",
-        capabilities: { [CAP_CONTACTS]: { revision } },
+        capabilities: { [CAP_CONTACTS]: { revision }, [CAP_ACCOUNTS]: {} },
         accounts: { acct: {} },
         primaryAccounts: { "urn:ietf:params:jmap:mail": "acct" },
         state: "s1",
@@ -53,6 +53,31 @@ describe("address books on the wire", () => {
     expect(await client.addressBooks()).toEqual({ accounts: [{ id: "AddressBookAccount/get" }], books: [{ id: "AddressBook/get" }] });
     expect(sent).toHaveLength(1);
     expect(sent[0]!.using).toContain(CAP_CONTACTS);
+  });
+
+  it("adds Google contacts, and signs the ones that are there in again", async () => {
+    const { client, sent } = await clientWith(3, ([, args]) =>
+      args.create ? { notCreated: { n: { type: "alreadyExists", existingId: "A" } } } : { updated: { A: null } },
+    );
+    expect(client.hasGoogleContacts()).toBe(false); // a server can have revision 3 with them off
+    expect(await client.connectGoogleContacts("M")).toBeNull();
+    expect(sent.map((s) => s.methodCalls[0]![1])).toEqual([
+      { accountId: "acct", create: { n: { mailAccountId: "M" } } },
+      { accountId: "acct", update: { A: { mailAccountId: "M" } } },
+    ]);
+    const no = await clientWith(3, () => ({ notCreated: { n: { type: "validationFailed", reason: "permission" } } }));
+    expect(await no.client.connectGoogleContacts("M")).toEqual({ type: "validationFailed", reason: "permission" });
+    expect(no.sent).toHaveLength(1);
+  });
+
+  it("asks for the contacts only when told to", async () => {
+    const { client, sent } = await clientWith(3, () => ({ authorizationUrl: "https://accounts.example/", expiresAt: "" }));
+    await client.accountOAuthStart("google", "M");
+    await client.accountOAuthStart("google", "M", true);
+    expect(sent.map((s) => s.methodCalls[0]![1])).toEqual([
+      { accountId: "acct", provider: "google", id: "M" },
+      { accountId: "acct", provider: "google", id: "M", contacts: true },
+    ]);
   });
 
   it("sends each change as one object of a /set", async () => {

@@ -40,6 +40,12 @@ const (
 	DetailTooLarge  = "the address book is larger than Mailroom can keep"
 )
 
+// Why a Google account is in the state "error" (address_book_accounts.state_detail).
+const (
+	DetailNotAllowed = "Google does not let Mailroom read the contacts"
+	DetailGoogleOff  = "Google contacts are off on this server"
+)
+
 // Runner syncs one user's address books on a schedule. It is not for concurrent
 // use: each user has their own.
 type Runner struct {
@@ -128,6 +134,15 @@ func (r *Runner) Pass(ctx context.Context, userID ulid.ULID, now time.Time) erro
 				}
 			}
 			continue
+		}
+		if a.State == store.AddressBookAccountOK && r.failures[a.ID] >= tellAfter {
+			// The user was told, and has signed in again since: nothing to wait out.
+			delete(r.failures, a.ID)
+			for _, b := range books {
+				if b.AccountID == a.ID && b.State != store.AddressBookError {
+					delete(r.next, b.ID)
+				}
+			}
 		}
 		var due []store.AddressBook
 		for _, b := range books {
@@ -240,6 +255,10 @@ func accountState(err error) (state, detail string) {
 		return store.AddressBookAccountNeedsHost, host.Host
 	case errors.Is(err, carddav.ErrPassword):
 		return store.AddressBookAccountNeedsPassword, ""
+	case errors.Is(err, carddav.ErrNotAllowed):
+		return store.AddressBookAccountError, DetailNotAllowed
+	case errors.Is(err, ErrGoogleOff):
+		return store.AddressBookAccountError, DetailGoogleOff
 	case errors.Is(err, carddav.ErrAuthMethod):
 		return store.AddressBookAccountError, "the server does not accept a password sign-in"
 	case errors.Is(err, carddav.ErrPrivateAddress):

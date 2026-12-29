@@ -26,8 +26,11 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
+	"strings"
 
+	"mailroom/internal/store"
 	"mailroom/internal/xoauth2"
 )
 
@@ -60,6 +63,9 @@ type Provider struct {
 	RevokeURL string
 	// Scopes is exactly what the authorization request asks for.
 	Scopes []string
+	// ContactsScope is asked for as well when the person connects their contacts
+	// (ADR-081). Empty: this server does not read contacts from the provider.
+	ContactsScope string
 	// RequiredScopes must all be granted; a partial grant is refused (Google's
 	// granular consent lets a user untick the mail scope).
 	RequiredScopes []string
@@ -89,6 +95,10 @@ type Provider struct {
 // grants IMAP and SMTP (it is "restricted"); Microsoft's two are delegated
 // permissions limited to the mail protocols.
 const (
+	// ScopeGoogleContacts reads and writes the person's contacts over CardDAV. Google
+	// has no scope that only reads them there.
+	ScopeGoogleContacts = "https://www.googleapis.com/auth/carddav"
+
 	scopeGoogleMail    = "https://mail.google.com/"
 	scopeMicrosoftIMAP = "https://outlook.office.com/IMAP.AccessAsUser.All"
 	scopeMicrosoftSMTP = "https://outlook.office.com/SMTP.Send"
@@ -113,6 +123,21 @@ func Google(c Client) Provider {
 		AddressClaims:   []string{"email"},
 		Client:          c,
 	}
+}
+
+// WithGoogleContacts lets the person add their contacts to the sign-in.
+func WithGoogleContacts(p Provider) Provider {
+	p.ContactsScope = ScopeGoogleContacts
+	return p
+}
+
+// GrantsGoogleContacts reports whether the person let Mailroom at their Google contacts.
+func GrantsGoogleContacts(g store.OAuthGrant) bool {
+	return g.Provider == ProviderGoogle && hasScope(g.Scopes, ScopeGoogleContacts)
+}
+
+func hasScope(scopes []string, want string) bool {
+	return want != "" && slices.ContainsFunc(scopes, func(s string) bool { return strings.EqualFold(s, want) })
 }
 
 // tenantPattern bounds the Microsoft tenant: "common", "consumers",

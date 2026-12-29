@@ -141,7 +141,8 @@ var capabilityRevision = map[string]int{
 	// 2: Account.learnAsJunkMailboxId, learnAsNotJunkMailboxId, junkFeedbackEnabled
 	// and learnFolderSuggestions, junk feedback through learning folders (2.3.0).
 	// 3: searchByMeaning in Account/getHealth (2.4.0).
-	capAccounts: 3,
+	// 4: contacts in Account/oauthStart (2.6.0).
+	capAccounts: 4,
 	// 2: the operator about, and Email/query's foundByMeaning (2.4.0).
 	// 3: Email/query's searchBehind (2.5.0).
 	// 4: group:NAME in from:, to:, cc: and recipient:, groupSearch, unknownGroup (2.6.0).
@@ -158,7 +159,8 @@ var capabilityRevision = map[string]int{
 	capActivity: 5,
 	// 2: Contact.details, and detailsMoved on Contact/merge and Contact/separate;
 	// AddressBookAccount, AddressBook and ContactGroup (2.3.0).
-	capContacts: 2,
+	// 3: googleContacts, and AddressBookAccount.mailAccountId (2.6.0).
+	capContacts: 3,
 	// 2: Email.fromVerified (2.3.0).
 	capSenderAuth: 2,
 	// 2: Unsubscribe/check and Unsubscribe/send, one-click unsubscribe (2.3.0).

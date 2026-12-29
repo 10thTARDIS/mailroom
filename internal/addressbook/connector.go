@@ -4,6 +4,7 @@ package addressbook
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/oklog/ulid/v2"
@@ -11,6 +12,7 @@ import (
 	"mailroom/internal/carddav"
 	"mailroom/internal/crypto"
 	"mailroom/internal/store"
+	"mailroom/internal/xoauth2"
 )
 
 // Connector signs in to address book servers and seals what that needs. One
@@ -21,6 +23,28 @@ type Connector struct {
 	// MaxBookBytes is how much the cards of one address book may take up; 0 means
 	// 1 GB.
 	MaxBookBytes int64
+	// GoogleTokens signs in to Google with a mail account's sign-in (ADR-081). Nil when
+	// the operator has not switched Google contacts on.
+	GoogleTokens func(userID, mailAccountID ulid.ULID) xoauth2.TokenSource
+}
+
+// ErrGoogleOff: this server does not read Google contacts.
+var ErrGoogleOff = errors.New("addressbook: Google contacts are off on this server")
+
+// GoogleEnabled reports whether this server reads Google contacts.
+func (c *Connector) GoogleEnabled() bool { return c.GoogleTokens != nil }
+
+// DiscoverGoogle lists the address books of a mail account's Google contacts. All are
+// read-only: what Google makes of a card that is written there has not been tried.
+func (c *Connector) DiscoverGoogle(ctx context.Context, userID, mailAccountID ulid.ULID) (carddav.Discovery, error) {
+	if c.GoogleTokens == nil {
+		return carddav.Discovery{}, ErrGoogleOff
+	}
+	d, err := carddav.NewGoogleClient(c.Transport, c.GoogleTokens(userID, mailAccountID)).Discover(ctx)
+	for i := range d.Books {
+		d.Books[i].ReadOnly = true
+	}
+	return d, err
 }
 
 // Discover signs in to server and lists the address books found there.
@@ -55,6 +79,15 @@ func (c *Connector) OpenPassword(ctx context.Context, userID, accountID ulid.ULI
 
 // Open signs in to a stored account, to read its address books.
 func (c *Connector) Open(ctx context.Context, userID ulid.ULID, a store.AddressBookAccount) (*carddav.Client, error) {
+	if a.ServerURL == carddav.GoogleServer {
+		switch {
+		case a.MailAccountID == nil: // the mail account was deleted
+			return nil, carddav.ErrPassword
+		case c.GoogleTokens == nil:
+			return nil, ErrGoogleOff
+		}
+		return carddav.NewGoogleClient(c.Transport, c.GoogleTokens(userID, *a.MailAccountID)), nil
+	}
 	password, err := c.OpenPassword(ctx, userID, a.ID, a.CredentialsCT)
 	if err != nil {
 		return nil, err

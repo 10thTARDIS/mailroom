@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 
-// The sign-in result (#52): each of the eighteen codes gets its own plain
+// The sign-in result (#52): each of the codes gets its own plain
 // sentence, the query comes off the URL (so a reload does not repeat it), and
 // already_connected offers Reconnect for the account the server named.
 
@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe("OAuthReturnBanner", () => {
-  it("gives each of the eighteen codes its own sentence, never the raw key", async () => {
+  it("gives each of the codes its own sentence, never the raw key", async () => {
     const seen = new Set<string>();
     for (const code of OAUTH_RESULT_CODES) {
       at(`/?oauth=${code}&provider=microsoft&account=${ACCT}#/settings`);
@@ -57,7 +57,7 @@ describe("OAuthReturnBanner", () => {
       expect(text, code).not.toContain("{provider}");
       seen.add(text);
     }
-    expect(seen.size).toBe(18);
+    expect(seen.size).toBe(20);
   });
 
   it("names the provider, and takes the query off the URL keeping the hash", async () => {

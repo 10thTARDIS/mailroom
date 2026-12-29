@@ -85,7 +85,8 @@ func (c *Client) Changes(ctx context.Context, book, token string) (Changes, erro
 		// refusal means it. The cost of being wrong is one full listing.
 		token = ""
 	}
-	return c.list(ctx, u)
+	ch, err := c.list(ctx, u)
+	return ch, c.denied(err)
 }
 
 // refused reports whether the server turned down this kind of request, so that

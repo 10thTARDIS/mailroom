@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"time"
 
+	"mailroom/internal/addressbook"
 	"mailroom/internal/api"
 	"mailroom/internal/auth"
+	"mailroom/internal/carddav"
 	"mailroom/internal/config"
 	"mailroom/internal/crypto"
 	"mailroom/internal/egress"
@@ -57,8 +59,12 @@ func buildOAuth(st *store.Store, keys crypto.KeyProvider, cfg *config.Config, lo
 	if err != nil {
 		return oauthWiring{}, fmt.Errorf("main: %s: %w", config.EnvOAuthMicrosoftTenant, err)
 	}
+	google := oauthmail.Google(oauthmail.Client{ID: cfg.OAuthGoogleClientID, Secret: xoauth2.Secret(cfg.OAuthGoogleClientSecret)})
+	if cfg.GoogleContacts {
+		google = oauthmail.WithGoogleContacts(google)
+	}
 	reg, err := oauthmail.NewRegistry(
-		oauthmail.Google(oauthmail.Client{ID: cfg.OAuthGoogleClientID, Secret: xoauth2.Secret(cfg.OAuthGoogleClientSecret)}),
+		google,
 		ms,
 	)
 	if err != nil {
@@ -118,6 +124,16 @@ func buildOAuth(st *store.Store, keys crypto.KeyProvider, cfg *config.Config, lo
 		}
 	}
 	return oauthWiring{tokens: mgr, connector: conn, ops: mgr}, nil
+}
+
+// addressBookConnector reads address books, and Google contacts when the operator has
+// switched those on (ADR-081).
+func addressBookConnector(keys crypto.KeyProvider, cfg *config.Config, tokens syncrunner.AccessTokens) *addressbook.Connector {
+	c := &addressbook.Connector{Keys: keys, Transport: carddav.NewTransport(cfg.PrivateAddressBookHosts)}
+	if cfg.GoogleContacts && tokens != nil {
+		c.GoogleTokens = tokens.TokenSource
+	}
+	return c
 }
 
 // oauthCallbackHandler serves GET /oauth/callback/{provider} behind the

@@ -16,6 +16,13 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **A saved search by group follows the group.** Add someone to "Family", and their mail is in it, old and new.
 - **If the group was renamed or deleted, the search says so.** It never just comes back empty.
 
+### Google contacts
+
+- **Add your Google contacts to Mailroom.** If you connected Gmail with **Connect Gmail**, choose **Add the contacts of…** under **Address books** in Settings. Google asks you to allow it, then you see what would be imported before anything is. There is no password to enter.
+- **Mailroom only reads them.** Google has no permission just for reading, so its page says that Mailroom can also edit and delete your contacts. It doesn't.
+- **We couldn't try this with a real Google account**, only with stand-ins built from Google's guide and from what other programs report. Labels, and birthdays without a year, may not come along. If something looks wrong, disconnect it under **Address books** and tell us.
+- For the person who runs the server: this is off until you set `MAILROOM_GOOGLE_CONTACTS=true`, after two steps in the Google console. The guide for connecting Gmail and Outlook explains them.
+
 ### For the person who runs the server
 
 - **`mailroom-admin filing-content-report`** shows whether the text of a message could tell where someone files it, when it comes from a new sender. It replays the last three months week by week and compares its answers with what that person did. It is the second question, after `filing-report`, before we decide whether Mailroom should sort mail by what it says. It changes nothing, keeps nothing of what it reads, and never looks inside encrypted mail.
