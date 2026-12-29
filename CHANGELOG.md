@@ -10,6 +10,49 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-28
+
+**Mailroom 2.4 can look for mail by what it was about, and can help you read and write it.** You can search for what you remember when you don't remember the words. If you want, a language model that the person running your server chose can summarize a conversation, find dates, translate, suggest replies and check your text. Both are a first version. They are off until they are turned on, and nothing changes for you until then.
+
+**What to expect:** in our own testing, the message we were looking for was mostly not at the top of the results by meaning. AI help is as good as the model behind it, and a small model that runs on your own server gave middling answers. We are working on both, and would like to hear how they do for you.
+
+### Search by meaning
+
+- **Find a message by what it was about.** When you don't remember the words, search for what you do remember, such as "money I lent to family", and choose **By meaning** above the results. Mailroom then looks for messages about that, also when they use none of your words. You can add the usual filters, such as a sender or a date, or type `about:` yourself. Ordinary search works exactly as before.
+- **It tells you what it doesn't know.** There is always a closest message, so many results may be about something else. The page says so, and each message that was found by its meaning is marked. It understands English only.
+- **Your mail stays on your server.** The model is part of Mailroom and runs on the server's own processor. Nothing is sent anywhere.
+- **AI assistants can use it too**, if their key may search your mail.
+
+### AI help
+
+Mailroom can now ask a language model about your mail when you press a button for it. **It is off until you turn it on** in Settings, under **AI help**, and it is there only if the person who runs your server set up a language model. The page says what is sent and what never is.
+
+- **Summarize a conversation.** Each line links to the message it comes from. A line with a date or number that isn't in the mail is left out, and you are told.
+- **Find dates and tasks in a message.** You see the exact words, and can snooze the message until that day. When words can mean two days, such as "next Friday", you are asked to check.
+- **Translate a message** that is in a language you don't read. The original stays below it.
+- **Get a reply to start from.** Choose one of three short replies and edit it. Nothing is sent until you send it.
+- **Check your own text.** Corrections are shown one by one, and only those you accept are made.
+- **Search with a question**, such as "unread mail from Ann since March". You see how it was read, and can take out any part.
+- **Encrypted mail is never sent to a language model**, and neither are attachments, mail in Junk, or text a message hides from you where Mailroom can tell. Each question is listed in Activity.
+- **Answers can be wrong.** Each one names the model that wrote it, is shown as plain text, and is gone when you close it.
+
+### For administrators
+
+- **Search by meaning is off until you turn it on** with `MAILROOM_SEARCH_BY_MEANING=1`. Run `mailroom-admin meaning-report` first: it says how much disk space it takes for each user and how much of their mail it can use. Turning it on makes every search index again in the background, while the old one keeps working. The account health panel shows how far it is. The new page "Search by meaning" in the administrator documentation has the details.
+- **AI help can be set up, and is off until you do.** You can name language models people may ask about their mail, on your own network or at an outside company. Each person turns it on for themselves, and first agrees to an outside company by name. Without a model, nothing about it is shown. The new page "AI help" in the administrator documentation says what is sent, what never is, and how to limit it. `mailroom-admin ai-help-report --ask` tests a model without sending any mail, and `mailroom-admin ai-help-measure` says how often its answers are right, using invented mail.
+- The image is about 31 MB larger, because it contains the model.
+
+### Fixes
+
+- **The Inbox no longer looks for follow-ups again when nothing has changed.** In a mailbox with tens of thousands of messages, that took about a second every time the page refreshed. Mailroom now keeps the answer until mail arrives, or you change something. A new follow-up can show up to ten minutes later than before.
+- **Adding a large mailbox is faster.** Mailroom added up the size of all your stored mail for every message it imported, to check your storage limit, so an import became slower as it went. Now it does that about once a minute. The limit works as before.
+- **Mail that was sent is no longer reported as not sent.** When the connection dropped just as you sent a message, and came back only after it had gone out, Mailroom said that it was not sent. Now it says that it was. It never sent the message twice by itself.
+
+### Upgrading
+
+- The upgrade changes the database by itself when the server starts. It adds two tables and changes no mail. In our test with 20,000 messages it took a few seconds, and ordinary search found the same messages before and after. No settings need to change.
+- To try search by meaning, set `MAILROOM_SEARCH_BY_MEANING=1`. Mailroom then builds a new search index in the background, and ordinary search keeps working meanwhile. See "Search by meaning" in the administrator documentation first.
+
 ## [2.4.0-beta.2] — 2026-12-28
 
 **The second test version of Mailroom 2.4 fixes a wrong message about sent mail, and makes a large mailbox faster.** Search by meaning and AI help are the same as in the first test version. If you are trying them there, you can carry on where you are.
