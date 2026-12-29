@@ -24,6 +24,7 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 - **Find the mail of everyone in a group:** type `from:group:Family` or `to:group:Family` in the search box. Mailroom suggests your groups as you type, and **See their mail** on a group's page does it for you.
 - **A saved search by group follows the group.** Add someone to "Family", and their mail is in it, old and new.
 - **If the group was renamed or deleted, the search says so.** It never just comes back empty.
+
 ### For the person who runs the server
 
 - **`mailroom-admin filing-content-report`** shows whether the text of a message could tell where someone files it, when it comes from a new sender. It replays the last three months week by week and compares its answers with what that person did. It is the second question, after `filing-report`, before we decide whether Mailroom should sort mail by what it says. It changes nothing, keeps nothing of what it reads, and never looks inside encrypted mail.
