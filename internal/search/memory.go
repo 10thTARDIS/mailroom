@@ -203,7 +203,7 @@ func evalTerm(t Term, d Document) (float64, bool) {
 			}
 		}
 	case MatchFuzzy:
-		if fuzzyMatch(text, t.Value) {
+		if strings.Contains(strings.ToLower(text), t.Value) {
 			return boost, true
 		}
 	default: // MatchToken
@@ -251,44 +251,6 @@ func containsPhrase(text, phrase string) bool {
 		}
 	}
 	return false
-}
-
-// fuzzyMatch approximates the n-gram typo tolerance the Tantivy backend gets
-// from an n-gram-tokenized field: a query term matches when a token in the text
-// shares enough trigrams with it. Same intent, same shape, deliberately not the
-// same scoring.
-func fuzzyMatch(text, term string) bool {
-	q := trigrams(strings.ToLower(term))
-	if len(q) == 0 {
-		return strings.Contains(strings.ToLower(text), strings.ToLower(term))
-	}
-	for _, tok := range analyze(text) {
-		t := trigrams(tok.text)
-		if len(t) == 0 {
-			continue
-		}
-		common := 0
-		for g := range q {
-			if t[g] {
-				common++
-			}
-		}
-		// Half the query's trigrams present is enough to survive one typo in a
-		// word of ordinary length.
-		if float64(common) >= 0.5*float64(len(q)) {
-			return true
-		}
-	}
-	return false
-}
-
-func trigrams(s string) map[string]bool {
-	out := map[string]bool{}
-	r := []rune(s)
-	for i := 0; i+3 <= len(r); i++ {
-		out[string(r[i:i+3])] = true
-	}
-	return out
 }
 
 // memToken is one analyzed token with its byte offsets in the source text (the
@@ -369,7 +331,7 @@ func matchesToken(t Term, tok string) bool {
 	case MatchPrefix:
 		return len(want) > 0 && strings.HasPrefix(tok, want[0].text)
 	case MatchFuzzy:
-		return fuzzyMatch(tok, t.Value)
+		return false // a piece of a word is not a word to mark
 	default: // MatchToken, MatchPhrase — any analyzed token of the value
 		for _, w := range want {
 			if w.text == tok {

@@ -41,7 +41,7 @@
 
 import { groupName, groupsMatching } from "./contacts";
 import type { ContactGroup } from "./jmap/types";
-import { ABOUT, GROUP_PREFIX, groupValue, quoteValue, tokenAtCaret } from "./searchQuery";
+import { ABOUT, GROUP_PREFIX, groupValue, isQuote, quoteValue, tokenAtCaret } from "./searchQuery";
 
 /** What kind of thing a suggestion is, so the UI can label and order it. */
 export type SuggestionKind = "history" | "operator" | "value";
@@ -243,7 +243,7 @@ export function suggestSearch(input: string, src: SuggestSources, caret: number 
     const op = token.slice(0, colon + 1).toLowerCase();
     let partial = token.slice(colon + 1);
     // A value the user opened a quote on (`area:"Side`) is still being typed.
-    if (partial.startsWith('"')) partial = partial.slice(1).replace(/"$/, "");
+    if (isQuote(partial[0])) partial = partial.slice(1).replace(/["“”„‟]$/, "");
     return valueSuggestions(op, partial, src, replace).slice(0, MAX_SUGGESTIONS);
   }
 
