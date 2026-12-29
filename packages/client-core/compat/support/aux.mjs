@@ -36,6 +36,31 @@ https
       );
       return;
     }
+    // The rest of what a published app has on its host (docs/admin/app-publishing.md).
+    if (new URL(req.url, clientId).pathname === new URL(redirect).pathname) {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.end(
+        "<!doctype html><title>Open this in the app</title><script>history.replaceState(null, '', location.pathname);</script><p>Open this in the app.</p>",
+      );
+      return;
+    }
+    if (req.url === "/.well-known/assetlinks.json") {
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify([
+          {
+            relation: ["delegate_permission/common.handle_all_urls"],
+            target: {
+              namespace: "android_app",
+              package_name: "test.example.compat",
+              sha256_cert_fingerprints: [Array(32).fill("AB").join(":")],
+            },
+          },
+        ]),
+      );
+      return;
+    }
     res.statusCode = 404;
     res.end();
   })

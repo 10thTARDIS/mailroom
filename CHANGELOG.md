@@ -10,6 +10,15 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 
 ## [Unreleased]
 
+### For people who publish their own build of the phone app
+
+- **A new guide, [Publish an app](docs/admin/app-publishing.md)**, lists what the app's website needs so that people can sign in safely, with files to copy.
+- **`mailroom-admin app-client-check`** looks at that website and says what is missing or unsafe. It also prints the line that allows the app on a server.
+
+### Under the hood
+
+- **Newer versions of the parts Mailroom is built from**, among them the PostgreSQL driver. Its new version fixes three security problems. None of them affects the database that comes with Mailroom. One matters if you run your own database elsewhere and connect to it with `sslmode=verify-ca` without naming a root certificate: the connection did not check the server's name. Now it does, and it fails if the name does not match the certificate.
+
 ### Search by contact group
 
 - **Find the mail of everyone in a group:** type `from:group:Family` or `to:group:Family` in the search box. Mailroom suggests your groups as you type, and **See their mail** on a group's page does it for you.
@@ -26,6 +35,10 @@ bumped the MINOR version.) `[Unreleased]` accumulates changes since the last tag
 ### For the person who runs the server
 
 - **`mailroom-admin filing-content-report`** shows whether the text of a message could tell where someone files it, when it comes from a new sender. It replays the last three months week by week and compares its answers with what that person did. It is the second question, after `filing-report`, before we decide whether Mailroom should sort mail by what it says. It changes nothing, keeps nothing of what it reads, and never looks inside encrypted mail.
+
+### Fixes
+
+- **Some slow database work takes a fraction of the time.** PostgreSQL prepared a few large queries in a way that took longer than running them. On a mailbox of 37,000 messages, checking which stored files are still in use went from 4.5 seconds to 0.3, and collecting examples for label suggestions from 4.3 to 1.3. Most of this runs in the background. Now and then it also made a large list wait for several seconds before it opened.
 
 ## [2.5.0-beta.2] — 2026-12-29
 

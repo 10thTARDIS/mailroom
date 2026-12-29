@@ -62,7 +62,7 @@ Escrow both roots: [key escrow](../key-escrow.md).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MAILROOM_DATABASE_URL` | none (required) | Connection URL for the `mailroom_app` role. Compose sets it, without a password. |
+| `MAILROOM_DATABASE_URL` | none (required) | Connection URL for the `mailroom_app` role. Compose sets it, without a password. Mailroom turns PostgreSQL's just-in-time compiler (`jit`) off for its connections, because it made large queries slower. Add `jit=on` to the URL to keep it. |
 | `MAILROOM_DATABASE_PASSWORD_FILE` | `/run/secrets/mailroom_app_password` in compose | Password file merged into the URL in memory. Setting this and a password in the URL is an error. |
 | `MAILROOM_MIGRATE_DATABASE_URL` | set by compose | URL for the `migrate` job, which connects as `mailroom_owner`. |
 | `MAILROOM_MIGRATE_DATABASE_PASSWORD_FILE` | `/run/secrets/mailroom_owner_password` in compose | Password file for the migrate job. |
