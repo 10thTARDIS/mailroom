@@ -19,12 +19,15 @@ var (
 	signInPhrase = regexp.MustCompile(
 		`\b(sign[- ]?in|log[- ]?in|verification|security|access|authenti(cation|cator)|one[- ]time|two[- ]factor|2fa|confirmation|activation|temporary|single[- ]use) (code|pin|passcode|password|link)\b` +
 			`|\bmagic (sign[- ]?in |log[- ]?in )?link\b` +
-			`|\b(sign|log)[- ]?in to (your )?\S+.{0,40}$` +
+			`|^(sign|log)[- ]?in to (your )?\S+.{0,40}$` +
 			`|\blink to (sign|log)[- ]?in\b` +
 			`|\b(verify|confirm) your (e-?mail|account|identity|sign[- ]?in|log[- ]?in|device|new device)\b` +
 			`|\breset your .{0,30}password\b|\bpassword reset\b` +
 			`|\b(bestätigungs|anmelde|einmal|sicherheits|verifizierungs)-?code\b|\bpasswort zurücksetzen\b` +
 			`|\bcode de (connexion|vérification|sécurité)\b|\bcódigo de (verificación|acceso|seguridad)\b`)
+	// afterward is about something that has happened: an alert about a sign-in, or a
+	// password that was changed. There is nothing to do with it right away.
+	afterward = regexp.MustCompile(`\b(new|recent|unusual|suspicious) (sign|log)[- ]?in\b|\b(detected|changed|completed?|successful|successfully|information)\b|\bsecurity questions\b`)
 	// codeWithNumber is a code next to the word for it, in either order.
 	codeWithNumber = regexp.MustCompile(
 		`\b(code|passcode|pin|otp|código)\b[^0-9]{0,40}\b(\d{4,8}|\d{3}[- ]\d{3})\b` +
@@ -49,7 +52,7 @@ func SignIn(f Facts) bool {
 		// A newsletter can be about sign-in codes. A message that is one hands it over.
 		return HasSignInCode(f) && (statedCode.MatchString(subject) || statedCode.MatchString(preview))
 	}
-	return HasSignInCode(f) || signInPhrase.MatchString(subject)
+	return HasSignInCode(f) || signInPhrase.MatchString(subject) && !afterward.MatchString(subject)
 }
 
 // HasSignInCode reports whether the code itself can be seen, in the subject or at the
